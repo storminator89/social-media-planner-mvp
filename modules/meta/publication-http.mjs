@@ -1,8 +1,9 @@
 import {PlannerRepository} from '../data/repository.mjs';
 import {boundedJSON, OAUTH_HTTP_HEADERS, trustedRequestOwner} from '../oauth/http-primitives.mjs';
 import {createDeadline} from '../oauth/x/http.mjs';
+import {isMetaOwner} from './oauth-contract.mjs';
 import {getMetaConnection} from './oauth-store.mjs';
-import {createInstagramPublisher, InstagramPublishError} from './instagram-publish.mjs';
+import {createInstagramPublisher, exactMediaOrigin, InstagramPublishError} from './instagram-publish.mjs';
 import {publishFacebookPagePost, FacebookPublishError} from './facebook-publish.mjs';
 import {metaPublicationState,readMetaPublicationHistory,resolveMetaPublicationSource,validMetaPublicationSource} from './publication-history.mjs';
 import {armScheduleJob,cancelScheduleJob,finishScheduleJob,hasConfirmedScheduleReceipt,hasManualScheduleReceipt,listScheduleJobs,readScheduleJob,reserveSchedulePoll,scheduleAvailability,scheduleCandidate,scheduleClaimGuard,scheduleReceipt} from './schedule-store.mjs';
@@ -34,13 +35,13 @@ async function hash(value) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function reviewRow(env, url, owner, id) {
+function reviewRow(env, siteOrigin, owner, id) {
   return env.DB.prepare('SELECT * FROM meta_publications WHERE site_origin=? AND owner_id=? AND id=?')
-    .bind(url.origin, owner, id).first();
+    .bind(siteOrigin, owner, id).first();
 }
 
 const publishingAvailable = env => env.TAKT_META_ENABLED === 'true' && env.TAKT_META_PUBLISHING_ENABLED === 'true';
-const schedulingEnabled = env => publishingAvailable(env) && env.TAKT_META_SCHEDULING_ENABLED === 'true';
+export const schedulingEnabled = env => publishingAvailable(env) && env.TAKT_META_SCHEDULING_ENABLED === 'true';
 
 async function knownScheduleConflict(db,row) {
   if (await hasManualScheduleReceipt(db,row)) return 'META_ALREADY_MANUALLY_PUBLISHED';
@@ -62,7 +63,7 @@ function responseFor(row, {job = null, schedule = null} = {}) {
   return json({id, provider, state, ...(remote_id ? {remoteId: remote_id} : {}), ...(warning ? {warning} : {})});
 }
 
-function validateCompose(body) {
+export function validateCompose(body) {
   if (!body || Object.keys(body).sort().join(',') !== (Object.hasOwn(body,'source') ? 'mediaId,provider,source,text' : 'mediaId,provider,text') ||
       (Object.hasOwn(body,'source') && !validMetaPublicationSource(body.source)) ||
       !['facebook', 'instagram'].includes(body.provider) || typeof body.text !== 'string' ||
@@ -73,11 +74,14 @@ function validateCompose(body) {
   return true;
 }
 
+export function metaMediaSupported(provider,mimeType) {
+  return mimeType === 'image/jpeg' || (provider === 'facebook' && mimeType === 'image/png');
+}
+
 async function loadAsset(env, owner, id, type, filename = null) {
   if (!env.BUCKET?.get) return null;
   const row = await new PlannerRepository(env.DB).getMedia(owner, id);
-  const supported = type === 'instagram' ? ['image/jpeg'] : ['image/jpeg', 'image/png'];
-  if (!row || !supported.includes(row.mime_type) || !Number.isSafeInteger(row.byte_size) ||
+  if (!row || !metaMediaSupported(type,row.mime_type) || !Number.isSafeInteger(row.byte_size) ||
       row.byte_size < 1 || row.byte_size > maxMediaBytes ||
       (filename !== null && row.filename !== filename)) return null;
   return row;
@@ -147,19 +151,29 @@ async function transition(env, row, from, to, {externalId = null, containerId = 
   return result?.meta?.changes === 1;
 }
 
+export function metaAutomationMediaOrigin(env) {
+  const origin=env?.TAKT_AUTOMATION_API_ORIGIN;
+  return exactMediaOrigin(origin) ? origin : null;
+}
+
 // Exact GET-only ticket. The owner and immutable asset reference come from the
 // reviewed row, never from the image URL or from a visitor header.
-export async function handleMetaMedia(request, env, {clock = Date.now} = {}) {
+export async function handleMetaMedia(request, env, {clock = Date.now,siteOrigin,automationOwner} = {}) {
   const url = new URL(request.url);
   const token = url.pathname.slice(META_MEDIA_PREFIX.length);
   if (!url.pathname.startsWith(META_MEDIA_PREFIX) || request.method !== 'GET' || url.search || !keyPattern.test(token) ||
       env.TAKT_META_ENABLED !== 'true' || env.TAKT_META_PUBLISHING_ENABLED !== 'true' ||
       env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED !== 'true') return fail(404, 'MEDIA_NOT_FOUND');
+  const automationOnly=automationOwner!==undefined;
+  if (automationOnly && (url.origin!==metaAutomationMediaOrigin(env) || !exactMediaOrigin(siteOrigin) || !isMetaOwner(automationOwner))) {
+    return fail(404,'MEDIA_NOT_FOUND');
+  }
+  const reviewScope = automationOnly ? ' AND automation_review=1 AND owner_id=?' : '';
   try {
     const row = await env.DB.prepare(
       "SELECT owner_id,media_id,media_name,media_hash FROM meta_publications WHERE site_origin=? AND media_ticket_hash=? AND media_ticket_expires_at_ms>? AND provider='instagram' AND status IN ('preparing','processing','sending','published','unconfirmed') " +
-      "AND NOT EXISTS (SELECT 1 FROM meta_scheduled_publications AS job WHERE job.id=meta_publications.id AND job.state<>'active')"
-    ).bind(url.origin, await hash(token), clock()).first();
+      "AND NOT EXISTS (SELECT 1 FROM meta_scheduled_publications AS job WHERE job.id=meta_publications.id AND job.state<>'active')" + reviewScope
+    ).bind(automationOnly ? siteOrigin : url.origin, await hash(token), clock(),...(automationOnly ? [automationOwner] : [])).first();
     if (!row) return fail(404, 'MEDIA_NOT_FOUND');
     const asset = await loadAsset(env,row.owner_id,row.media_id,'instagram',row.media_name);
     const bytes = asset && await assetBytes(env,asset);
@@ -193,7 +207,8 @@ async function executePublication(env,row,connection,{action,transport,clock,job
     return {};
   }
 
-  const instagram = createInstagramPublisher({enabled:true,mediaOrigin:connection.siteOrigin,fetchImpl:transport,
+  const mediaOrigin=row.automation_review===1 ? metaAutomationMediaOrigin(env) ?? connection.siteOrigin : connection.siteOrigin;
+  const instagram = createInstagramPublisher({enabled:true,mediaOrigin,fetchImpl:transport,
     apiVersion:connection.apiVersion,appSecret:env.TAKT_META_APP_SECRET});
   if (action === 'submit') {
     const asset = await loadAsset(env,owner,row.media_id,'instagram',row.media_name);
@@ -234,8 +249,7 @@ export async function runScheduledPublicationAttempt(env,job,{transport,clock=Da
   const block=(reason,state='blocked')=>finishScheduleJob(env.DB,job,{state,reason,now:clock()});
   if (job.deadline_at_ms<=now) { await block('META_SCHEDULE_MISSED','expired'); return; }
   if (job.scheduled_at_ms>now || job.state!=='active') return;
-  const site={origin:job.site_origin};
-  const row=await reviewRow(env,site,job.owner_id,job.id);
+  const row=await reviewRow(env,job.site_origin,job.owner_id,job.id);
   if (!row || !['review','processing'].includes(row.status)) return;
   if (row.provider==='instagram' && env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED!=='true') {
     await block('META_INSTAGRAM_MEDIA_DISABLED'); return;
@@ -258,13 +272,139 @@ export async function runScheduledPublicationAttempt(env,job,{transport,clock=Da
   const effect=await executePublication(env,row,connection,{action:row.status==='review'?'submit':'advance',transport,clock,job});
   if (effect.code) await block(effect.code);
   if (!effect.claimFailed) return;
-  const latest=await reviewRow(env,site,job.owner_id,job.id);
+  const latest=await reviewRow(env,job.site_origin,job.owner_id,job.id);
   if (latest?.status!==row.status) return;
   if (job.deadline_at_ms<=clock()) { await block('META_SCHEDULE_MISSED','expired'); return; }
   const live=await loadConnection(env,{owner:job.owner_id,siteOrigin:job.site_origin,clock});
   if (!live || live.connectionId!==row.connection_id || live.revision!==row.connection_revision) { await block('META_CONNECTION_CHANGED'); return; }
   if (!await eligible()) { await block(await reason()); return; }
   if (row.status==='review') await block('META_DUPLICATE');
+}
+
+export async function readMetaPublicationReceipt(env,{siteOrigin,owner,id}) {
+  const row = await reviewRow(env,siteOrigin,owner,id);
+  if (!row) return fail(404,'REVIEW_NOT_FOUND');
+  const job=await readScheduleJob(env.DB,siteOrigin,owner,id);
+  return row.status !== 'review' || publishingAvailable(env) || job ? responseFor(row,{job}) : fail(404,'REVIEW_NOT_FOUND');
+}
+
+async function refreshAutomationReview(env,row,body,{siteOrigin,owner,clock,loadConnection}) {
+  if (!publishingAvailable(env)) return fail(503,'META_PUBLISHING_DISABLED');
+  const {connection,failure}=await liveReviewConnection(env,row,{siteOrigin,owner,clock,loadConnection});
+  if (failure) return failure;
+  const source=await resolveMetaPublicationSource(env.DB,owner,body);
+  if (!source || source.variantId!==row.source_variant_id) return fail(409,'META_SOURCE_CHANGED');
+  const asset=row.media_id ? await loadAsset(env,owner,row.media_id,row.provider,row.media_name) : null;
+  const bytes=asset && await assetBytes(env,asset);
+  if (row.media_id && !bytes) return fail(400,'META_MEDIA_UNAVAILABLE');
+  const mediaHash=bytes && await hash(bytes);
+  if (mediaHash!==row.media_hash || await hash(JSON.stringify([body.text,mediaHash]))!==row.fingerprint) {
+    return fail(409,'META_SOURCE_CHANGED');
+  }
+  const now=clock();
+  await env.DB.prepare(`UPDATE meta_publications SET source_revision=?,expires_at_ms=?
+    WHERE id=? AND site_origin=? AND owner_id=? AND status='review' AND automation_review=1
+      AND source_revision=? AND source_variant_id=? AND fingerprint=? AND connection_id=? AND connection_revision=?
+      AND EXISTS (SELECT 1 FROM planner_profiles WHERE owner_id=? AND revision=?)
+      AND EXISTS (SELECT 1 FROM planner_meta_credentials WHERE site_id=? AND owner_id=? AND connection_id=? AND revision=? AND expires_at_ms>?)
+      AND NOT EXISTS (SELECT 1 FROM meta_scheduled_publications AS job WHERE job.id=meta_publications.id)`)
+    .bind(source.revision,now+reviewWindow,row.id,siteOrigin,owner,
+      row.source_revision,source.variantId,row.fingerprint,row.connection_id,row.connection_revision,
+      owner,source.revision,connection.siteId,owner,row.connection_id,row.connection_revision,now).run();
+  const latest=await reviewRow(env,siteOrigin,owner,row.id);
+  if (!latest) return fail(409,'META_SOURCE_CHANGED');
+  const job=await readScheduleJob(env.DB,siteOrigin,owner,row.id);
+  if (job || latest.status!=='review') return responseFor(latest,{job});
+  return latest.source_revision===source.revision && latest.expires_at_ms>now
+    ? responseFor(latest)
+    : fail(409,'META_SOURCE_CHANGED');
+}
+
+export async function prepareMetaPublicationReview(env,{siteOrigin,owner,body,clock,loadConnection,publicationId = null}) {
+  if (!validateCompose(body) || (publicationId !== null && (!keyPattern.test(word(publicationId)) || !body.source))) {
+    return fail(400,'INVALID_POST');
+  }
+  const exactSource = row => row.automation_review===1 && row.provider===body.provider && row.post_text===body.text && row.media_id===body.mediaId &&
+    row.source_post_id===body.source.postId && row.source_channel_id===body.source.channelId;
+  async function existingReceipt(row) {
+    if (!exactSource(row)) return fail(409,'META_AUTOMATION_CONFLICT');
+    const job=await readScheduleJob(env.DB,siteOrigin,owner,row.id);
+    if (job || row.status!=='review' || row.source_revision===body.source.revision && row.expires_at_ms>clock()) {
+      return responseFor(row,{job});
+    }
+    return refreshAutomationReview(env,row,body,{siteOrigin,owner,clock,loadConnection});
+  }
+  if (publicationId !== null) {
+    const previous=await reviewRow(env,siteOrigin,owner,publicationId);
+    if (previous) return existingReceipt(previous);
+  }
+  if (!publishingAvailable(env)) return fail(503,'META_PUBLISHING_DISABLED');
+  const connection = await loadConnection(env,{owner,siteOrigin,clock});
+  if (!connection) return fail(409,'META_CONNECTION_REQUIRED');
+  if (body.provider === 'instagram' && env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED !== 'true') return fail(503,'META_INSTAGRAM_MEDIA_DISABLED');
+  const target = targetInfo(connection,body.provider);
+  if (!target.id) return fail(409,'META_TARGET_UNAVAILABLE');
+  const asset = body.mediaId ? await loadAsset(env,owner,body.mediaId,body.provider) : null;
+  const bytes = asset && await assetBytes(env,asset);
+  if (body.mediaId && !bytes) return fail(400,'META_MEDIA_UNAVAILABLE');
+  const source = body.source ? await resolveMetaPublicationSource(env.DB,owner,body) : null;
+  if (body.source && !source) return fail(409,'META_SOURCE_CHANGED');
+  const id = publicationId ?? randomKey();
+  const mediaHash = bytes && await hash(bytes);
+  const fingerprint = await hash(JSON.stringify([body.text, mediaHash]));
+  const expiresAt = clock() + reviewWindow;
+  await env.DB.prepare("DELETE FROM meta_publications WHERE owner_id=? AND site_origin=? AND status='review' AND automation_review=0 AND expires_at_ms<=? " +
+    'AND NOT EXISTS (SELECT 1 FROM meta_scheduled_publications AS job WHERE job.id=meta_publications.id)')
+    .bind(owner,siteOrigin,clock()).run();
+  // The planner revision also guards insertion against a concurrent full snapshot write.
+  const sourceGuard = source ? 'WHERE EXISTS (SELECT 1 FROM planner_profiles WHERE owner_id=? AND revision=?)' : '';
+  const automationColumn = publicationId === null ? '' : ',automation_review';
+  const automationValue = publicationId === null ? '' : ',1';
+  const inserted = await env.DB.prepare(
+    'INSERT INTO meta_publications(id,owner_id,site_origin,provider,connection_id,connection_revision,target_id,target_label,post_text,media_id,media_name,media_hash,fingerprint,expires_at_ms,status,source_post_id,source_variant_id,source_channel_id,source_revision' + automationColumn + ') ' +
+    "SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,'review',?,?,?,?" + automationValue + ' ' + sourceGuard +
+    (publicationId === null ? '' : ' ON CONFLICT(id) DO NOTHING')
+  ).bind(id,owner,siteOrigin,body.provider,connection.connectionId,connection.revision,target.id,target.label,
+    body.text,body.mediaId,asset?.filename ?? null,mediaHash,fingerprint,expiresAt,
+    source?.postId ?? null,source?.variantId ?? null,source?.channelId ?? null,source?.revision ?? null,
+    ...(source ? [owner,source.revision] : [])).run();
+  const row=await reviewRow(env,siteOrigin,owner,id);
+  if (source && inserted?.meta?.changes === 0) {
+    return publicationId !== null && row ? existingReceipt(row) : fail(409,'META_SOURCE_CHANGED');
+  }
+  const schedule=publicationId === null && source && schedulingEnabled(env) && await scheduleAvailability(env.DB,siteOrigin,clock())
+    ? await scheduleCandidate(env.DB,row,clock()) : null;
+  return responseFor(row,{schedule});
+}
+
+async function liveReviewConnection(env,row,{siteOrigin,owner,clock,loadConnection}) {
+  const connection=await loadConnection(env,{owner,siteOrigin,clock});
+  if (!connection) return {failure:fail(409,'META_CONNECTION_REQUIRED')};
+  if (row.provider === 'instagram' && env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED !== 'true') return {failure:fail(503,'META_INSTAGRAM_MEDIA_DISABLED')};
+  const currentTarget = targetInfo(connection,row.provider);
+  if (connection.connectionId !== row.connection_id || connection.revision !== row.connection_revision ||
+      currentTarget.id !== row.target_id) return {failure:fail(409,'META_CONNECTION_CHANGED')};
+  return {connection};
+}
+
+export async function scheduleMetaPublicationReview(env,{siteOrigin,owner,id,clock,loadConnection,immediate = false,automation = false}) {
+  const row=await reviewRow(env,siteOrigin,owner,id);
+  if (!row) return fail(404,'REVIEW_NOT_FOUND');
+  const job=await readScheduleJob(env.DB,siteOrigin,owner,id);
+  if (job) return responseFor(row,{job});
+  if ((row.automation_review===1)!==automation) return fail(409,'META_AUTOMATION_CONFLICT');
+  const {connection,failure}=await liveReviewConnection(env,row,{siteOrigin,owner,clock,loadConnection});
+  if (failure) return failure;
+  const now=clock();
+  if (!schedulingEnabled(env) || !await scheduleAvailability(env.DB,siteOrigin,now)) return fail(503,'META_SCHEDULING_UNAVAILABLE');
+  if (row.status!=='review') return fail(409,'META_SCHEDULE_CONFLICT');
+  if (row.expires_at_ms<=now) return fail(409,'META_REVIEW_EXPIRED');
+  const conflict=await knownScheduleConflict(env.DB,row);
+  if (conflict) return fail(409,conflict);
+  if (!await scheduleCandidate(env.DB,row,now,{immediate})) return fail(409,'META_SCHEDULE_SOURCE_CHANGED');
+  const armed=await armScheduleJob(env.DB,{row,connection,now,immediate});
+  const existing=armed ?? await readScheduleJob(env.DB,siteOrigin,owner,row.id);
+  return existing ? responseFor(await reviewRow(env,siteOrigin,owner,row.id),{job:existing}) : fail(409,'META_SCHEDULE_CONFLICT');
 }
 
 export async function handleMetaPublication(request, env, {
@@ -303,10 +443,7 @@ export async function handleMetaPublication(request, env, {
     if (read) {
       const id=url.searchParams.get('id');
       if ([...url.searchParams].length !== 1 || !keyPattern.test(word(id))) return fail(400,'INVALID_REVIEW');
-      const row = await reviewRow(env,url,owner,id);
-      if (!row) return fail(404,'REVIEW_NOT_FOUND');
-      const job=await readScheduleJob(env.DB,url.origin,owner,id);
-      return row.status !== 'review' || publishingEnabled || job ? responseFor(row,{job}) : fail(404,'REVIEW_NOT_FOUND');
+      return await readMetaPublicationReceipt(env,{siteOrigin:url.origin,owner,id});
     }
     if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get('Content-Type') ?? '')) {
       return fail(415,'JSON_REQUIRED');
@@ -317,44 +454,12 @@ export async function handleMetaPublication(request, env, {
     } catch (error) {
       return fail(error.status || 400,'INVALID_REQUEST');
     }
-    if (action === 'preview') {
-      if (!validateCompose(body)) return fail(400,'INVALID_POST');
-      const connection = await loadConnection(env,{owner,siteOrigin:url.origin,clock});
-      if (!connection) return fail(409,'META_CONNECTION_REQUIRED');
-      if (body.provider === 'instagram' && env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED !== 'true') return fail(503,'META_INSTAGRAM_MEDIA_DISABLED');
-      const target = targetInfo(connection,body.provider);
-      if (!target.id) return fail(409,'META_TARGET_UNAVAILABLE');
-      const asset = body.mediaId ? await loadAsset(env,owner,body.mediaId,body.provider) : null;
-      const bytes = asset && await assetBytes(env,asset);
-      if (body.mediaId && !bytes) return fail(400,'META_MEDIA_UNAVAILABLE');
-      const source = body.source ? await resolveMetaPublicationSource(env.DB,owner,body) : null;
-      if (body.source && !source) return fail(409,'META_SOURCE_CHANGED');
-      const id = randomKey();
-      const mediaHash = bytes && await hash(bytes);
-      const fingerprint = await hash(JSON.stringify([body.text, mediaHash]));
-      const expiresAt = clock() + reviewWindow;
-      await env.DB.prepare("DELETE FROM meta_publications WHERE owner_id=? AND site_origin=? AND status='review' AND expires_at_ms<=? " +
-        'AND NOT EXISTS (SELECT 1 FROM meta_scheduled_publications AS job WHERE job.id=meta_publications.id)')
-        .bind(owner,url.origin,clock()).run();
-      // The planner revision also guards insertion against a concurrent full snapshot write.
-      const sourceGuard = source ? 'WHERE EXISTS (SELECT 1 FROM planner_profiles WHERE owner_id=? AND revision=?)' : '';
-      const inserted = await env.DB.prepare(
-        'INSERT INTO meta_publications(id,owner_id,site_origin,provider,connection_id,connection_revision,target_id,target_label,post_text,media_id,media_name,media_hash,fingerprint,expires_at_ms,status,source_post_id,source_variant_id,source_channel_id,source_revision) ' +
-        "SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,'review',?,?,?,? " + sourceGuard
-      ).bind(id,owner,url.origin,body.provider,connection.connectionId,connection.revision,target.id,target.label,
-        body.text,body.mediaId,asset?.filename ?? null,mediaHash,fingerprint,expiresAt,
-        source?.postId ?? null,source?.variantId ?? null,source?.channelId ?? null,source?.revision ?? null,
-        ...(source ? [owner,source.revision] : [])).run();
-      if (source && inserted?.meta?.changes === 0) return fail(409,'META_SOURCE_CHANGED');
-      const row=await reviewRow(env,url,owner,id);
-      const schedule=source && enabled && await scheduleAvailability(env.DB,url.origin,clock())
-        ? await scheduleCandidate(env.DB,row,clock()) : null;
-      return responseFor(row,{schedule});
-    }
+    if (action === 'preview') return await prepareMetaPublicationReview(env,{siteOrigin:url.origin,owner,body,clock,loadConnection});
 
     if (!body || Object.keys(body).sort().join(',') !== 'confirm,id' || body.confirm !== true ||
         typeof body.id !== 'string' || !keyPattern.test(body.id)) return fail(400,'INVALID_CONFIRMATION');
-    const row = await reviewRow(env,url,owner,body.id);
+    if (action==='schedule') return await scheduleMetaPublicationReview(env,{siteOrigin:url.origin,owner,id:body.id,clock,loadConnection});
+    const row = await reviewRow(env,url.origin,owner,body.id);
     if (!row) return fail(404,'REVIEW_NOT_FOUND');
     const job=await readScheduleJob(env.DB,url.origin,owner,row.id);
     if (action==='cancel') {
@@ -362,33 +467,18 @@ export async function handleMetaPublication(request, env, {
       if (job.state!=='cancelled') await cancelScheduleJob(env.DB,{siteOrigin:url.origin,owner,id:row.id,now:clock()});
       const latest=await readScheduleJob(env.DB,url.origin,owner,row.id);
       if (latest?.state!=='cancelled') return fail(409,'META_SCHEDULE_CONFLICT');
-      return responseFor(await reviewRow(env,url,owner,row.id),{job:latest});
+      return responseFor(await reviewRow(env,url.origin,owner,row.id),{job:latest});
     }
     if (job) return responseFor(row,{job});
-    const connection=await loadConnection(env,{owner,siteOrigin:url.origin,clock});
-    if (!connection) return fail(409,'META_CONNECTION_REQUIRED');
-    if (row.provider === 'instagram' && env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED !== 'true') return fail(503,'META_INSTAGRAM_MEDIA_DISABLED');
-    const currentTarget = targetInfo(connection,row.provider);
-    if (connection.connectionId !== row.connection_id || connection.revision !== row.connection_revision ||
-        currentTarget.id !== row.target_id) return fail(409,'META_CONNECTION_CHANGED');
-    if (action==='schedule') {
-      const now=clock();
-      if (!enabled || !await scheduleAvailability(env.DB,url.origin,now)) return fail(503,'META_SCHEDULING_UNAVAILABLE');
-      if (row.status!=='review') return fail(409,'META_SCHEDULE_CONFLICT');
-      if (row.expires_at_ms<=now) return fail(409,'META_REVIEW_EXPIRED');
-      const conflict=await knownScheduleConflict(env.DB,row);
-      if (conflict) return fail(409,conflict);
-      if (!await scheduleCandidate(env.DB,row,now)) return fail(409,'META_SCHEDULE_SOURCE_CHANGED');
-      const armed=await armScheduleJob(env.DB,{row,connection,now});
-      const existing=armed ?? await readScheduleJob(env.DB,url.origin,owner,row.id);
-      return existing ? responseFor(await reviewRow(env,url,owner,row.id),{job:existing}) : fail(409,'META_SCHEDULE_CONFLICT');
-    }
+    if (row.automation_review===1) return fail(409,'META_AUTOMATION_CONFLICT');
+    const {connection,failure}=await liveReviewConnection(env,row,{siteOrigin:url.origin,owner,clock,loadConnection});
+    if (failure) return failure;
     if ((action === 'submit' && row.status !== 'review') || (action === 'advance' && row.status !== 'processing')) return responseFor(row);
     if (action === 'submit' && row.expires_at_ms <= clock()) return fail(409,'META_REVIEW_EXPIRED');
 
     const effect = await executePublication(env,row,connection,{action,transport,clock});
     if (effect.code) return fail(effect.status,effect.code);
-    const current=await reviewRow(env,url,owner,row.id);
+    const current=await reviewRow(env,url.origin,owner,row.id);
     if (!current) return fail(404,'REVIEW_NOT_FOUND');
     const armed = await readScheduleJob(env.DB,url.origin,owner,row.id);
     if (armed) return responseFor(current,{job:armed});

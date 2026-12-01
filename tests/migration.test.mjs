@@ -36,7 +36,7 @@ test('append-only migration retains every legacy row, revision, owner, media ref
   const {directory,db}=await legacy(t),before=dump(db);db.close();
   let next=new LocalDatabase(directory);const after=dump(next.sql);
   for(const row of after.planner_variants){assert.equal(row.inherits_body,0);delete row.inherits_body;}
-  assert.deepEqual(after,before);assert.deepEqual(next.sql.prepare('SELECT version FROM local_migrations ORDER BY version').all().map(r=>r.version),[1,2,3,4,5,6,7,8,9]);
+  assert.deepEqual(after,before);assert.deepEqual(next.sql.prepare('SELECT version FROM local_migrations ORDER BY version').all().map(r=>r.version),[1,2,3,4,5,6,7,8,9,10]);
   const repo=new PlannerRepository(next);const alice=await repo.load('alice'),bob=await repo.load('bob');
   assert.equal(alice.schemaVersion,3);assert.equal(alice.revision,7);assert.equal(alice.posts[0].variants[0].inheritsBody,false);assert.equal(bob.posts[0].variants[0].body,'Eigene Fassung');
   next.close();next=new LocalDatabase(directory);assert.equal((await new PlannerRepository(next).load('alice')).revision,7);next.close();
@@ -59,7 +59,7 @@ test('migrated equal text remains independent through UI edits and keeps title, 
 test('changed or future migration ledger fails closed before applying any pending SQL',async t=>{
   for(const mode of ['changed','future']){
     const {directory,db}=await legacy(t);
-    if(mode==='changed')db.prepare("UPDATE local_migrations SET digest='changed'").run();else db.prepare("INSERT INTO local_migrations VALUES (10,'future')").run();
+    if(mode==='changed')db.prepare("UPDATE local_migrations SET digest='changed'").run();else db.prepare("INSERT INTO local_migrations VALUES (11,'future')").run();
     const before=dump(db);db.close();assert.throws(()=>new LocalDatabase(directory),/migration history/);
     const reopened=new DatabaseSync(join(directory,'planner.sqlite'));assert.deepEqual(dump(reopened),before);assert.ok(!reopened.prepare('PRAGMA table_info(planner_variants)').all().some(row=>row.name==='inherits_body'));reopened.close();
   }

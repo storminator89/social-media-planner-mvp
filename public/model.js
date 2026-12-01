@@ -5,13 +5,8 @@ import { normalizeEditorialMetadata, validateIdea } from './ideas.js';
 import { effectiveText, selectedVariantTexts, channelTextChecks, searchableText } from './variants.js';
 import { resolveLocalTime as resolveWorkflowTime } from './workflows/workflows.mjs';
 import { normalizePostingSchedule, normalizeScheduleBinding, scheduleLocalTime, validatePostScheduleBinding } from './workflows/posting-schedules.mjs';
-export const CHANNELS = [
-  { id: 'instagram', name: 'Instagram', handle: '@studio.nord', limit: 2200, color: '#b54488', abbreviation: 'ig' },
-  { id: 'facebook', name: 'Facebook', handle: 'Studio Nord', limit: 20000, color: '#1763d8', abbreviation: 'fb' },
-  { id: 'linkedin', name: 'LinkedIn', handle: 'Studio Nord', limit: 3000, color: '#2866aa', abbreviation: 'in' },
-  { id: 'bluesky', name: 'Bluesky', handle: '@studionord.example', limit: 300, color: '#1680d9', abbreviation: 'bs' },
-  { id: 'mastodon', name: 'Mastodon', handle: 'kanoa.de · Planungsziel', limit: 500, color: '#6364ff', abbreviation: 'm' }
-];
+import { CHANNELS } from './data-client/planner-targets.mjs';
+export { CHANNELS };
 export const SCHEMA_VERSION = 3;
 export function defaultTimeZone(){return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'}
 export function isTimeZone(zone){if(typeof zone!=='string'||/^[+-]/.test(zone))return false;try{new Intl.DateTimeFormat('en',{timeZone:zone}).format();return typeof zone==='string'&&zone.length>0}catch{return false}}

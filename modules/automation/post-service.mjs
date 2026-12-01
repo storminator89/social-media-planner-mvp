@@ -1,0 +1,236 @@
+import {PlannerRepository} from '../data/repository.mjs';
+import {PlannerError,LIMITS,instant,timezone,validId,validateState} from '../data/domain.mjs';
+import {CHANNELS,metaImageOnlyMedia} from '../data/planner-targets.mjs';
+import {normalizeIdeaTags} from '../workflows/ideas.mjs';
+import {normalizeMediaItems} from '../workflows/media-items.mjs';
+
+const modes = new Set(['draft','plan','schedule','publish']);
+const inputFields = new Set(['mode','text','title','tags','timezone','scheduledAt','channels']);
+const channelFields = new Set(['id','text','mediaIds']);
+const supportedChannels = new Map(CHANNELS.map(channel => [channel.id,channel]));
+const encoder = new TextEncoder();
+const postColumns = ['owner_id','id','title','body','stage','tags_json','cover','scheduled_at','timezone','created_at','updated_at','schedule_binding_json'];
+const variantColumns = ['owner_id','id','post_id','channel_id','body','inherits_body','format','status','scheduled_at','timezone','published_at','published_url','status_note','media_ids_json'];
+const ledgerColumns = ['owner_id','key_hash','request_digest','post_id','post_digest','mode','created_at','scheduled_at','targets_json'];
+
+function error(status,code,message) { throw new PlannerError(status,code,message); }
+
+function plainRecord(record,fields) {
+  return record && typeof record === 'object' && !Array.isArray(record) && Object.keys(record).every(key => fields.has(key));
+}
+
+function checkText(value,{max=LIMITS.body,label='Beitragstext'}={}) {
+  if(typeof value !== 'string' || value.length > max) error(400,'INVALID_TEXT',`${label}: höchstens ${max} Zeichen sind erlaubt.`);
+  return value;
+}
+
+function checkMediaIds(mediaIds) {
+  if(!Array.isArray(mediaIds) || mediaIds.length > LIMITS.mediaPerVariant || new Set(mediaIds).size !== mediaIds.length) {
+    error(400,'INVALID_MEDIA','Erwarte eine Liste unterschiedlicher Medien-IDs.');
+  }
+  return mediaIds.map(id => validId(id,'Medien-ID'));
+}
+
+/** Normalize only explicit input, before applying owner defaults or checking the clock. */
+export function normalizeAutomationPostInput(input) {
+  if(!plainRecord(input,inputFields) || !modes.has(input.mode)) error(400,'INVALID_POST','Erwarte einen Beitrag mit Modus draft, plan, schedule oder publish.');
+  const {mode} = input;
+  const text = checkText(input.text);
+  const title = checkText(input.title === undefined ? '' : input.title,{max:200,label:'Titel'});
+  let tags;
+  try { tags = normalizeIdeaTags(input.tags); }
+  catch (cause) { error(400,'INVALID_TAGS',cause.message); }
+  const timeZone = Object.hasOwn(input,'timezone') ? timezone(input.timezone) : undefined;
+  const dated = mode === 'plan' || mode === 'schedule';
+  const scheduledAt = dated ? instant(input.scheduledAt,'Termin') : undefined;
+  if((dated && (!scheduledAt || !/^\d{4}-.*:00\.000Z$/.test(scheduledAt))) || (!dated && Object.hasOwn(input,'scheduledAt'))) {
+    error(400,'INVALID_SCHEDULE',dated ? 'Erwarte einen Termin mit UTC- oder Offset-Angabe auf die volle Minute.' : 'Dieser Modus akzeptiert keinen Termin.');
+  }
+  if(!Array.isArray(input.channels) || input.channels.length > supportedChannels.size || (mode !== 'draft' && !input.channels.length)) {
+    error(400,'INVALID_CHANNELS','Wähle die Zielkanäle für diesen Beitrag.');
+  }
+  const channels = input.channels.map(channel => {
+    if(!plainRecord(channel,channelFields) || !supportedChannels.has(channel.id)) error(400,'INVALID_CHANNELS','Ein Zielkanal wird nicht unterstützt.');
+    const mediaIds = checkMediaIds(Object.hasOwn(channel,'mediaIds') ? channel.mediaIds : []);
+    return {id:channel.id,...(Object.hasOwn(channel,'text') ? {text:checkText(channel.text,{label:'Kanaltext'})} : {}),mediaIds};
+  });
+  if(new Set(channels.map(channel => channel.id)).size !== channels.length) error(400,'INVALID_CHANNELS','Ein Zielkanal ist doppelt angegeben.');
+  return {mode,text,title,tags,...(timeZone !== undefined ? {timezone:timeZone} : {}),...(dated ? {scheduledAt} : {}),channels};
+}
+
+function plannerChannels(snapshot) {
+  const present = new Set(snapshot.channels.map(channel => channel.id));
+  const additional = CHANNELS
+    .filter(channel => !present.has(channel.id) && (!snapshot.channels.length || ['facebook','mastodon'].includes(channel.id)))
+    .map(({id,name,color}) => ({id,platform:id,name,handle:'',color,enabled:true,connectionStatus:'manual',postingSchedule:null}));
+  return {channels:[...snapshot.channels,...additional],additional};
+}
+
+export async function listAutomationChannels(env,{owner}) {
+  const snapshot = await new PlannerRepository(env.DB).load(owner);
+  return plannerChannels(snapshot).channels
+    .filter(channel => supportedChannels.has(channel.id) && channel.platform === channel.id)
+    .map(({id,name,platform,enabled}) => ({id,name,provider:platform,enabled}));
+}
+
+async function hash(value) {
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(value))), byte => byte.toString(16).padStart(2,'0')).join('');
+}
+
+function fingerprint(post) {
+  // Repository saves update every row's timestamp. That bookkeeping change must
+  // not block a replay against a genuinely unchanged contribution.
+  const variants = post.variants.map(variant => [
+    variant.id,variant.channelId,variant.body,variant.inheritsBody,variant.format,variant.status,
+    variant.scheduledAt,variant.timezone,variant.publishedAt,variant.publishedUrl,variant.statusNote,variant.mediaIds
+  ]);
+  return hash(JSON.stringify([
+    post.id,post.title,post.body,post.stage,post.tags,post.cover,post.scheduledAt,post.timezone,post.createdAt,
+    post.scheduleBinding,variants
+  ]));
+}
+
+function canonicalMedia(input,snapshot) {
+  const owned = new Map(snapshot.media.map(media => [media.id,media]));
+  const lists = input.channels.map(channel => channel.mediaIds.map(id => {
+    const media = owned.get(id);
+    if(!media) error(400,'UNKNOWN_MEDIA','Mindestens ein Medium gehört nicht zu diesem Planer.');
+    if(!media.altText.trim()) error(400,'INVALID_MEDIA','Jedes Medium braucht eine Beschreibung.');
+    return {id,url:media.url,alt:media.altText,name:media.filename,type:media.mimeType};
+  }));
+  try { lists.forEach(normalizeMediaItems); }
+  catch (cause) { error(400,'INVALID_MEDIA',cause.message); }
+  const first = JSON.stringify(input.channels[0]?.mediaIds ?? []);
+  const divergent = input.channels.some(channel => JSON.stringify(channel.mediaIds) !== first);
+  if(divergent && lists.some(items => items.some(item => item.type.startsWith('video/')))) {
+    error(400,'INVALID_MEDIA','Unterschiedliche Medien je Kanal werden nur für Bilder unterstützt.');
+  }
+  return lists;
+}
+
+function canonicalPost(id,input,snapshot,channels,at) {
+  const now = new Date(at).toISOString();
+  const zone = input.timezone ?? snapshot.settings.timezone;
+  const planned = input.mode !== 'draft';
+  const scheduledAt = input.mode === 'publish' ? new Date(Math.floor(at/60000)*60000).toISOString() : input.scheduledAt ?? null;
+  if((input.mode === 'plan' || input.mode === 'schedule') && Date.parse(scheduledAt) <= at) {
+    error(400,'PAST_TIME','Wähle einen Termin in der Zukunft.');
+  }
+  const byId = new Map(channels.map(channel => [channel.id,channel]));
+  const lists = canonicalMedia(input,snapshot);
+  const maySend = input.mode === 'schedule' || input.mode === 'publish';
+  const imageOnly = (channel,items) => maySend && metaImageOnlyMedia(channel.id,items) ||
+    channel.id === 'mastodon' && items.length > 0 && items.every(item => item.type.startsWith('image/'));
+  if(!input.text.trim() && !input.channels.some(channel => channel.text?.trim()) &&
+     !(lists.length && lists.every((items,index) => planned ? imageOnly(input.channels[index],items)
+       : items.length > 0 && items.every(item => item.type.startsWith('image/'))))) {
+    error(400,'POST_TEXT_REQUIRED','Ergänze einen Beitragstext.');
+  }
+  const variants = input.channels.map((channel,index) => {
+    const target = byId.get(channel.id);
+    if(!target || target.platform !== channel.id) error(400,'INVALID_CHANNELS','Ein Zielkanal ist für diesen Planer nicht verfügbar.');
+    if(planned && !target.enabled) error(409,'CHANNEL_DISABLED',`${target.name} ist als Planungsziel deaktiviert.`);
+    const body = channel.text ?? input.text;
+    if(planned && !body.trim() && !imageOnly(channel,lists[index])) error(400,'CHANNEL_TEXT_REQUIRED',`${target.name} braucht einen Beitragstext.`);
+    const limit = supportedChannels.get(channel.id).limit;
+    if(planned && Array.from(body).length > limit) error(400,'CHANNEL_TEXT_LIMIT',`${target.name} erlaubt höchstens ${limit} Zeichen.`);
+    return {id:`${id}-${index}`,channelId:channel.id,body,inheritsBody:!Object.hasOwn(channel,'text'),format:'post',
+      status:planned?'planned':'draft',scheduledAt,timezone:zone,mediaIds:channel.mediaIds};
+  });
+  if(snapshot.posts.length >= LIMITS.posts || snapshot.posts.reduce((count,post) => count + post.variants.length,0) + variants.length > LIMITS.variants) {
+    error(413,'POST_LIMIT','Das Beitrags- oder Kanallimit dieses Planers ist erreicht.');
+  }
+  const candidate = {id,title:input.title,body:input.text,stage:planned?'planned':'draft',tags:input.tags,cover:null,
+    scheduledAt,timezone:zone,createdAt:now,updatedAt:now,scheduleBinding:null,variants};
+  // Canonical stage, format and identical per-channel timing are necessary for the Takt composer.
+  return validateState({...snapshot,channels,posts:[candidate]},now).posts[0];
+}
+
+function receiptByKey(repo,owner,keyHash) {
+  return repo.stmt('SELECT * FROM planner_automation_requests WHERE owner_id=? AND key_hash=?',owner,keyHash);
+}
+
+async function receiptResult(repo,owner,receipt) {
+  const {post,revision} = await repo.loadPost(owner,receipt.post_id);
+  return {postId:receipt.post_id,post,mode:receipt.mode,createdAt:receipt.created_at,scheduledAt:receipt.scheduled_at,
+    targets:JSON.parse(receipt.targets_json),revision,sourceMatches:post !== null && await fingerprint(post) === receipt.post_digest};
+}
+
+function assertSameRequest(receipt,requestDigest) {
+  if(receipt.request_digest !== requestDigest) error(409,'IDEMPOTENCY_CONFLICT','Dieser Idempotency-Key gehört bereits zu einer anderen Anfrage.');
+}
+
+function appendStatements(repo,{owner,keyHash,requestDigest,postDigest,post,mode,targets,additional,expectedRevision}) {
+  const token = crypto.randomUUID();
+  const guard = 'EXISTS (SELECT 1 FROM planner_profiles WHERE owner_id=? AND write_token=?)';
+  const now = post.createdAt;
+  const statements = [
+    repo.stmt("INSERT INTO planner_profiles (owner_id,revision,timezone,locale,updated_at) VALUES (?,0,'UTC','de-DE',?) ON CONFLICT(owner_id) DO NOTHING",owner,now),
+    repo.stmt('UPDATE planner_profiles SET revision=revision+1,write_token=?,updated_at=? WHERE owner_id=? AND revision=?' +
+      ' AND NOT EXISTS (SELECT 1 FROM planner_automation_requests WHERE owner_id=? AND key_hash=?)',token,now,owner,expectedRevision,owner,keyHash),
+    repo.stmt('UPDATE planner_posts SET updated_at=? WHERE owner_id=? AND '+guard,now,owner,owner,token)
+  ];
+  const insert = (table,columns,values) => {
+    statements.push(repo.stmt(`INSERT INTO ${table} (${columns.join(',')}) SELECT ${columns.map(() => '?').join(',')} WHERE ${guard}`,...values,owner,token));
+  };
+  for(const channel of additional) {
+    insert('planner_channels',['owner_id','id','platform','name','handle','color','enabled','connection_status','posting_schedule_json'],
+      [owner,channel.id,channel.platform,channel.name,channel.handle,channel.color,1,'manual',null]);
+  }
+  insert('planner_posts',postColumns,[owner,post.id,post.title,post.body,post.stage,JSON.stringify(post.tags),post.cover,
+    post.scheduledAt,post.timezone,now,now,null]);
+  for(const variant of post.variants) {
+    insert('planner_variants',variantColumns,[owner,variant.id,post.id,variant.channelId,variant.body,variant.inheritsBody ? 1 : 0,
+      variant.format,variant.status,variant.scheduledAt,variant.timezone,null,null,'',JSON.stringify(variant.mediaIds)]);
+  }
+  // The key is committed alongside the post. Its lifetime is that of the owner,
+  // so an edited or deleted post cannot be recreated by replaying a request.
+  insert('planner_automation_requests',ledgerColumns,[owner,keyHash,requestDigest,post.id,postDigest,mode,now,post.scheduledAt,JSON.stringify(targets)]);
+  statements.push(receiptByKey(repo,owner,keyHash));
+  return statements;
+}
+
+export async function createAutomationPost(env,{owner,idempotencyKey,input,clock=Date.now,beforeCreate}) {
+  if(typeof idempotencyKey !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(idempotencyKey)) {
+    error(400,'IDEMPOTENCY_KEY_REQUIRED','Erwarte einen Idempotency-Key mit höchstens 128 ASCII-Zeichen.');
+  }
+  const normalized = normalizeAutomationPostInput(input);
+  const [keyHash,requestDigest] = await Promise.all([hash(idempotencyKey),hash(JSON.stringify(normalized))]);
+  const repo = new PlannerRepository(env.DB,{hasBucket:!!env.BUCKET});
+  const prior = await receiptByKey(repo,owner,keyHash).first();
+  if(prior) {
+    assertSameRequest(prior,requestDigest);
+    return {...await receiptResult(repo,owner,prior),replayed:true};
+  }
+  const id = `api-${normalized.mode}-${crypto.randomUUID()}`;
+  for(let attempt=0;attempt<3;attempt++) {
+    const snapshot = await repo.load(owner);
+    const {channels,additional} = plannerChannels(snapshot);
+    const post = canonicalPost(id,normalized,snapshot,channels,clock());
+    const targets = normalized.channels.map(({id:channelId}) => ({channelId,provider:channelId}));
+    if(beforeCreate) {
+      const mediaIds = new Set(post.variants.flatMap(variant => variant.mediaIds));
+      const media = snapshot.media.filter(asset => mediaIds.has(asset.id)).map(({id,mimeType,size}) => ({id,mimeType,size}));
+      await beforeCreate({input:structuredClone(normalized),targets:structuredClone(targets),scheduledAt:post.scheduledAt,media});
+    }
+    const postDigest = await fingerprint(post);
+    const statements = appendStatements(repo,{owner,keyHash,requestDigest,postDigest,post,mode:normalized.mode,targets,additional,
+      expectedRevision:snapshot.revision});
+    const result = await env.DB.batch(statements);
+    const receipt = result.at(-1)?.results?.[0];
+    if(!receipt) continue;
+    assertSameRequest(receipt,requestDigest);
+    if(result[1]?.meta?.changes === 1 && receipt.post_id === id) {
+      return {postId:id,post,mode:normalized.mode,createdAt:post.createdAt,scheduledAt:post.scheduledAt,targets,
+        revision:snapshot.revision+1,sourceMatches:true,replayed:false};
+    }
+    return {...await receiptResult(repo,owner,receipt),replayed:true};
+  }
+  error(409,'REVISION_CONFLICT','Der Planer wurde gleichzeitig geändert. Sende die Anfrage mit demselben Idempotency-Key erneut.');
+}
+
+export async function getAutomationPost(env,{owner,id}) {
+  const repo = new PlannerRepository(env.DB,{hasBucket:!!env.BUCKET});
+  const receipt = await repo.stmt('SELECT * FROM planner_automation_requests WHERE owner_id=? AND post_id=?',owner,validId(id,'Beitrags-ID')).first();
+  return receipt ? receiptResult(repo,owner,receipt) : null;
+}

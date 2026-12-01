@@ -67,6 +67,77 @@ Der Versandverlauf übernimmt die von Meta gespeicherten Zustände. Wenn Text un
 
 Facebook sendet der Scheduler zur fälligen UTC-Zeit direkt an die Pages API. Für Instagram erstellt er zunächst den Mediencontainer und prüft beim nächsten Lauf, ob Meta ihn zur Veröffentlichung freigegeben hat. Der Versandverlauf zeigt unklare Provider-Antworten zur Prüfung. [Cloudflare Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/) · [Instagram Content Publishing](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
 
+## Automations-API
+
+Die Automations-API verwendet denselben Arbeitsbereich wie Takt. API-Beiträge erscheinen im Editor, im Kalender oder bei den Entwürfen. Facebook- und Instagram-Aufträge nutzen den bestehenden Scheduler und Versandverlauf.
+
+| Modus | Wirkung |
+| --- | --- |
+| `draft` | Als Entwurf speichern |
+| `plan` | Zum angegebenen Termin in den Kalender übernehmen |
+| `schedule` | Facebook oder Instagram zum angegebenen Termin veröffentlichen |
+| `publish` | Facebook oder Instagram zum nächstmöglichen Scheduler-Lauf freigeben |
+
+### Einrichtung
+
+1. Wende `drizzle/0018_automation_requests.sql` und `drizzle/0019_meta_immediate_jobs.sql` nach den bisherigen Migrationen an. `npm run build` erzeugt `dist/automation/index.js`. Veröffentliche dieses Artefakt als eigenen Worker auf einer HTTPS-Domain und binde dieselbe Datenbank `DB` sowie für Medien denselben Bucket `BUCKET`. Der Planer-Worker verwendet Sites Dispatch.
+2. Öffne in Takt **Einstellungen → API**. Übernimm die angezeigte Arbeitsbereichs-ID als `TAKT_AUTOMATION_OWNER_ID` und den Planer-Origin als `TAKT_AUTOMATION_SITE_ORIGIN`.
+3. Erzeuge einen Schlüssel und hinterlege den ausgegebenen SHA-256-Wert als `TAKT_AUTOMATION_TOKEN_SHA256`. Verwende den ursprünglichen Schlüssel im `Authorization`-Header deiner Automation.
+
+   ```sh
+   TAKT_API_TOKEN=$(openssl rand -hex 32)
+   printf '%s' "$TAKT_API_TOKEN" | openssl dgst -sha256 -r | cut -d ' ' -f 1
+   ```
+
+4. Für `publish` und `schedule` setze `TAKT_AUTOMATION_PUBLISH_ENABLED=true`. Der API-Worker braucht dieselbe Meta-Konfiguration und dieselben Meta-Secrets wie der Planer. Richte den [Meta-Scheduler](#meta-versand-zum-kalendertermin) ein und prüfe seine Verbindung.
+5. Für Instagram muss Meta das JPEG über einen befristeten HTTPS-Link abrufen können. Bei privaten Planern setze `TAKT_AUTOMATION_API_ORIGIN` auf die exakte HTTPS-Adresse des API-Workers, ohne abschließenden Schrägstrich. Hinterlege denselben Wert auf dem API-Worker und dem Scheduler. So bedient der API-Worker die befristeten Bildlinks seiner API-Aufträge. Aktiviere nach Prüfung des Abrufs `TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED=true` auf beiden Workern.
+
+Lokal kannst du `draft`, `plan` und den Upload unter `http://127.0.0.1:3000` testen. Starte dazu `npm run dev` mit `TAKT_AUTOMATION_TOKEN_SHA256` aus Schritt 3.
+
+### Beitragsabruf und Versand
+
+Verwende die Kanal-ID aus `GET /api/v1/channels`. Optional überschreibt `text` in einem Kanaleintrag den gemeinsamen Text. `mediaIds` verweist auf Dateien aus diesem Arbeitsbereich.
+
+```sh
+TAKT_API_URL=https://api.example.com
+curl -fsS "$TAKT_API_URL/api/v1/channels" \
+  -H "Authorization: Bearer $TAKT_API_TOKEN"
+
+curl -fsS "$TAKT_API_URL/api/v1/posts" \
+  -H "Authorization: Bearer $TAKT_API_TOKEN" \
+  -H 'Idempotency-Key: kampagne-001-entwurf' \
+  --json '{"mode":"draft","text":"Ein Blick ins Studio","channels":[{"id":"facebook"}]}'
+```
+
+So erstellst du einen Versandauftrag für Facebook und liest dessen Status. Setze `TAKT_POST_ID` auf das Feld `id` aus der Antwort.
+
+```sh
+curl -fsS "$TAKT_API_URL/api/v1/posts" \
+  -H "Authorization: Bearer $TAKT_API_TOKEN" \
+  -H 'Idempotency-Key: kampagne-001-facebook' \
+  --json '{"mode":"publish","text":"Ein Blick ins Studio","channels":[{"id":"facebook"}]}'
+
+curl -fsS "$TAKT_API_URL/api/v1/posts/$TAKT_POST_ID" \
+  -H "Authorization: Bearer $TAKT_API_TOKEN"
+```
+
+`plan` und `schedule` erfordern `scheduledAt` als RFC-3339-Zeit mit UTC oder Offset auf die volle Minute, zum Beispiel `2027-01-15T10:00:00+01:00`. Optional legt `timezone` die Anzeigezeitzone fest, etwa `Europe/Berlin`. Der Meta-Scheduler nimmt Termine von 1 Minute bis 30 Tage im Voraus an.
+
+```sh
+curl -fsS "$TAKT_API_URL/api/v1/media" \
+  -H "Authorization: Bearer $TAKT_API_TOKEN" \
+  -H 'Content-Type: image/jpeg' \
+  -H 'X-Planner-File-Name: studio.jpg' \
+  -H 'X-Planner-Alt-Text: Sonnenlicht%20im%20Studio' \
+  --data-binary @studio.jpg
+```
+
+Die Upload-Antwort liefert die Medien-ID für `mediaIds`. Gib beim Upload einen URL-kodierten Dateinamen und Alt-Text an. Facebook erlaubt Text, ein JPEG oder PNG bis 2 MiB oder beides. Instagram erfordert ein JPEG bis 2 MiB und akzeptiert eine optionale Bildunterschrift.
+
+Ein angenommener Auftrag liefert die Beitrags-ID `id`, seinen Status je Kanal und den Abrufpfad im Header `Location`. Frage das Ergebnis dort ab und beachte dabei `Retry-After`, falls gesetzt. Bei `unavailable` ist der Versandstatus vorübergehend nicht abrufbar. Wenn ein Kanal `not_armed` meldet und `planner.sourceMatches` wahr ist, kannst du den ursprünglichen POST mit demselben `Idempotency-Key` und denselben Eingaben wiederholen. Abweichende Eingaben mit demselben Schlüssel führen zu HTTP 409. Bei `unconfirmed` prüfe den Versandverlauf, bevor du einen neuen Auftrag erstellst.
+
+Die OpenAPI 3.1-Beschreibung liegt unter `/api/v1/openapi.json`.
+
 ## Tests und Snapshot-Grenzen
 
 Dieser bereinigte Quell-Snapshot enthält zwei zuvor freigegebene synthetische Video-Fixtures. 60 weitere Binärfixtures und interne Dokumentation wurden bis zur gesonderten Prüfung ausgeschlossen. Deshalb ist die vollständige Testsuite aus diesem Quell-Snapshot noch nicht reproduzierbar. Nicht als vollständiges Backup bezeichnen.

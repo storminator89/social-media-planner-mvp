@@ -1,0 +1,237 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {createAutomationPost,getAutomationPost,listAutomationChannels,normalizeAutomationPostInput} from '../../modules/automation/post-service.mjs';
+import {PlannerRepository} from '../../modules/data/repository.mjs';
+import {createTaktStore} from '../../modules/data/takt-adapter.mjs';
+import {CHANNELS,displayTitle,validatePost} from '../../public/model.js';
+import {channelTextReview} from '../../public/channel-text-review.js';
+import {LocalDatabase} from '../../server/storage.mjs';
+
+const owner = 'studio';
+const clock = () => Date.parse('2027-01-02T10:13:46.041Z');
+const plan = {
+  mode:'plan',
+  text:'Willkommen im Studio.',
+  timezone:'Europe/Berlin',
+  scheduledAt:'2027-01-03T11:30:00+01:00',
+  channels:[{id:'instagram'},{id:'facebook',text:'Hinter den Kulissen.'}],
+  title:'Studio',
+  tags:['Redaktion',' Redaktion ']
+};
+
+async function setup(t) {
+  const directory = await mkdtemp(join(tmpdir(),'takt-automation-storage-'));
+  const env = {DB:new LocalDatabase(directory)};
+  t.after(async () => { env.DB.close(); await rm(directory,{force:true,recursive:true}); });
+  return {env,directory};
+}
+
+function create(env,input=plan,options={}) {
+  return createAutomationPost(env,{owner,idempotencyKey:'studio-jan-03',clock,input,...options});
+}
+
+function ui(env) {
+  const repository = new PlannerRepository(env.DB);
+  return createTaktStore({channels:CHANNELS,timezone:'UTC',client:{
+    load:()=>repository.load(owner),
+    save:state=>repository.save(owner,state)
+  }});
+}
+
+test('fresh planner gets the editor channels and the API post opens in the canonical editor projection',async t=>{
+  const {env} = await setup(t);
+  const definitions = await listAutomationChannels(env,{owner});
+  assert.deepEqual(definitions,CHANNELS.map(({id,name})=>({id,name,provider:id,enabled:true})));
+  const created = await create(env);
+  assert.equal(created.mode,'plan');
+  assert.equal(created.revision,1);
+  assert.equal(created.replayed,false);
+  assert.equal(created.sourceMatches,true);
+  assert.equal(created.scheduledAt,'2027-01-03T10:30:00.000Z');
+  assert.equal(created.post.stage,'planned');
+  assert.deepEqual(created.targets,[{channelId:'instagram',provider:'instagram'},{channelId:'facebook',provider:'facebook'}]);
+
+  const editor = ui(env);
+  const view = await editor.load();
+  const post = view.posts[0];
+  assert.equal(post.id,created.postId);
+  assert.equal(post.status,'scheduled');
+  assert.equal(post.scheduledAt,'2027-01-03T11:30');
+  assert.deepEqual(post.tags,['Redaktion']);
+  assert.deepEqual(post.variantTexts,{facebook:'Hinter den Kulissen.'});
+  assert.deepEqual(post.channels,['instagram','facebook']);
+  post.title = 'Titel aus Redaktion';
+  const after = await editor.save(view);
+  assert.equal(after.posts[0].title,'Titel aus Redaktion');
+  const current = await getAutomationPost(env,{owner,id:created.postId});
+  assert.equal(current.sourceMatches,false);
+  assert.equal(current.post.title,'Titel aus Redaktion');
+});
+
+test('same request survives restart and clock changes; edits/deletes never create another post',async t=>{
+  const {env,directory} = await setup(t);
+  let checks = 0;
+  const beforeCreate = () => { checks++; };
+  const created = await create(env,plan,{beforeCreate});
+  env.DB.close();
+  env.DB = new LocalDatabase(directory);
+  const afterDue = () => Date.parse('2028-01-01T00:00:00Z');
+  const replay = await create(env,{...plan,scheduledAt:'2027-01-03T10:30Z'},{clock:afterDue,beforeCreate});
+  assert.equal(checks,1);
+  assert.deepEqual(replay,{...created,replayed:true});
+  await assert.rejects(create(env,{...plan,text:'Ein anderer Text'}), {code:'IDEMPOTENCY_CONFLICT',status:409});
+
+  const repo = new PlannerRepository(env.DB);
+  const snapshot = await repo.load(owner);
+  await repo.save(owner,{...snapshot,posts:[]});
+  const tombstone = await create(env,plan,{clock:afterDue,beforeCreate});
+  assert.equal(tombstone.replayed,true);
+  assert.equal(tombstone.sourceMatches,false);
+  assert.equal(tombstone.post,null);
+  assert.equal(tombstone.postId,created.postId);
+  assert.equal(tombstone.createdAt,created.createdAt);
+  assert.equal(tombstone.scheduledAt,created.scheduledAt);
+  assert.deepEqual(tombstone.targets,created.targets);
+  assert.equal((await getAutomationPost(env,{owner,id:created.postId})).post,null);
+  assert.equal(await getAutomationPost(env,{owner:'other',id:created.postId}),null);
+  assert.deepEqual((await repo.load(owner)).posts,[]);
+});
+
+test('concurrent retries coalesce by owner and key even when both preflights finish together',async t=>{
+  const {env} = await setup(t);
+  let arrived = 0, release;
+  const bothArrived = new Promise(resolve=>{ release=resolve; });
+  const beforeCreate = async () => {
+    arrived++;
+    if(arrived===2) release();
+    await bothArrived;
+  };
+  const results = await Promise.all([create(env,plan,{beforeCreate}),create(env,plan,{beforeCreate})]);
+  assert.equal(results[0].postId,results[1].postId);
+  assert.deepEqual(results.map(result=>result.replayed).sort(),[false,true]);
+  assert.equal((await new PlannerRepository(env.DB).load(owner)).revision,1);
+  const another = await create(env,plan,{owner:'other'});
+  assert.notEqual(another.postId,results[0].postId);
+  assert.equal(await getAutomationPost(env,{owner,id:another.postId}),null);
+});
+
+test('a lost append response is resolved by replay without another write',async t=>{
+  const {env} = await setup(t);
+  const batch = env.DB.batch.bind(env.DB);
+  env.DB.batch = async statements => {
+    const result = await batch(statements);
+    if(result.at(-1)?.results?.[0]?.request_digest) throw Error('Confirmed reply lost');
+    return result;
+  };
+  await assert.rejects(create(env),/Confirmed reply lost/);
+  env.DB.batch = batch;
+  const replay = await create(env);
+  assert.equal(replay.replayed,true);
+  assert.equal(replay.sourceMatches,true);
+  const snapshot = await new PlannerRepository(env.DB).load(owner);
+  assert.equal(snapshot.revision,1);
+  assert.deepEqual(snapshot.posts.map(post=>post.id),[replay.postId]);
+});
+
+test('concurrent editor save advances revision; append neither erases nor rewrites the older body',async t=>{
+  const {env} = await setup(t);
+  const repo = new PlannerRepository(env.DB);
+  const first = await create(env,{mode:'draft',text:'Alte Notiz',channels:[]},{idempotencyKey:'draft'});
+  let writes = 0;
+  const second = await create(env,plan,{beforeCreate:async ()=>{
+    if(writes++) return;
+    const state = await repo.load(owner);
+    state.posts[0].body = 'Korrigierte Notiz';
+    await repo.save(owner,state);
+  }});
+  assert.equal(second.revision,3);
+  const latest = await repo.load(owner);
+  assert.equal(latest.posts.find(post=>post.id===first.postId).body,'Korrigierte Notiz');
+  assert.ok(latest.posts.every(post=>post.updatedAt===latest.updatedAt));
+  assert.equal((await getAutomationPost(env,{owner,id:first.postId})).sourceMatches,false);
+  const later = await create(env,{mode:'draft',text:'Neue Notiz',channels:[]},{idempotencyKey:'next-draft'});
+  assert.equal(later.revision,4);
+  assert.equal((await getAutomationPost(env,{owner,id:second.postId})).sourceMatches,true);
+});
+
+test('unknown media, disabled channels, and failed preflights leave canonical state unmodified',async t=>{
+  const {env} = await setup(t);
+  const repo = new PlannerRepository(env.DB);
+  await repo.addMedia('other',{id:'picture',key:'other/photo',filename:'photo.jpg',mimeType:'image/jpeg',size:50,altText:'Studio'});
+  await assert.rejects(create(env,{...plan,channels:[{id:'instagram',mediaIds:['picture']}]}), {code:'UNKNOWN_MEDIA'});
+  await assert.rejects(create(env,plan,{beforeCreate(){throw Error('not ready');}}),/not ready/);
+  assert.deepEqual((await repo.load(owner)).posts,[]);
+  await create(env,{mode:'draft',text:'Entwurf',channels:[]},{idempotencyKey:'draft'});
+  const state = await repo.load(owner);
+  state.channels.find(channel=>channel.id==='facebook').enabled=false;
+  await repo.save(owner,state);
+  assert.equal((await listAutomationChannels(env,{owner})).find(target=>target.id==='facebook').enabled,false);
+  await assert.rejects(create(env,plan),{code:'CHANNEL_DISABLED'});
+  assert.equal((await repo.load(owner)).posts.length,1);
+});
+
+test('native Meta image-only post can be reopened and saved in Takt; non-automatic plan stays strict',async t=>{
+  const {env} = await setup(t);
+  const repo = new PlannerRepository(env.DB);
+  await repo.addMedia(owner,{id:'jpeg',key:'studio/photo.jpg',filename:'photo.jpg',mimeType:'image/jpeg',size:50,altText:'Blaue Kamera'});
+  await repo.addMedia(owner,{id:'png',key:'studio/photo.png',filename:'photo.png',mimeType:'image/png',size:60,altText:'Blaues Studio'});
+  const input = {...plan,mode:'schedule',text:'',channels:[{id:'instagram',mediaIds:['jpeg']},{id:'facebook',mediaIds:['png']}]};
+  await assert.rejects(create(env,{...input,mode:'plan'}),{code:'POST_TEXT_REQUIRED'});
+  await assert.rejects(create(env,{...input,channels:[{id:'instagram',mediaIds:['png']}]}),{code:'POST_TEXT_REQUIRED'});
+  const stored = await create(env,input,{beforeCreate({media}) {
+    assert.deepEqual([...media].sort((a,b)=>a.id.localeCompare(b.id)),[
+      {id:'jpeg',mimeType:'image/jpeg',size:50},{id:'png',mimeType:'image/png',size:60}
+    ]);
+  }});
+  const editor = ui(env);
+  const view = await editor.load();
+  const post = view.posts[0];
+  assert.equal(post.id,stored.postId);
+  assert.equal(displayTitle(post),'Bildbeitrag');
+  assert.deepEqual(validatePost(post,new Date(clock())),[]);
+  assert.equal(channelTextReview(post,CHANNELS).summary,'Bildbeitrag ohne Text');
+  post.title = 'Titel aus Redaktion';
+  const after = await editor.save(view);
+  assert.equal(after.posts[0].title,post.title);
+  assert.equal(after.posts[0].text,'');
+  assert.equal(after.posts[0].channelMediaItems.facebook[0].id,'png');
+  assert.equal((await getAutomationPost(env,{owner,id:stored.postId})).sourceMatches,false);
+});
+
+test('publish mode freezes the current UTC minute across replay without guessing a future date',async t=>{
+  const {env} = await setup(t);
+  const input = {mode:'publish',text:'Sofort',channels:[{id:'facebook'}]};
+  const initial = await create(env,input);
+  assert.equal(initial.scheduledAt,'2027-01-02T10:13:00.000Z');
+  const replay = await create(env,input,{clock:()=>clock()+120000});
+  assert.equal(replay.scheduledAt,initial.scheduledAt);
+  assert.equal(replay.postId,initial.postId);
+});
+
+test('input rejects ambiguous schedules, unknown fields, and invalid channel selections before accessing storage',()=>{
+  for(const input of [
+    {...plan,owner:'other'},
+    {...plan,scheduledAt:'2027-01-03T11:30:17Z'},
+    {...plan,scheduledAt:'2027-01-03T11:30'},
+    {...plan,channels:[]},
+    {...plan,channels:[{id:'x'}]},
+    {...plan,channels:[{id:'facebook'},{id:'facebook'}]},
+    {...plan,mode:'publish'},
+    {...plan,channels:[{id:'facebook',url:'https://example.invalid/photo.png'}]}
+  ]) assert.throws(()=>normalizeAutomationPostInput(input));
+  const canonical = normalizeAutomationPostInput(plan);
+  assert.deepEqual(normalizeAutomationPostInput(canonical),canonical);
+});
+
+test('local and hosted ledger migrations and the shared planner target definitions agree byte-for-byte',async ()=>{
+  for(const paths of [
+    ['server/0015_automation_requests.sql','drizzle/0018_automation_requests.sql'],
+    ['modules/data/planner-targets.mjs','public/data-client/planner-targets.mjs']
+  ]) {
+    const [left,right] = await Promise.all(paths.map(file=>readFile(new URL('../../'+file,import.meta.url))));
+    assert.deepEqual(left,right);
+  }
+});

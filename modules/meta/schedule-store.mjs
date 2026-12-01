@@ -3,6 +3,7 @@ import {metaPublicationState} from './publication-history.mjs';
 
 const minLeadMs = 60 * 1000;
 const maxLeadMs = 30 * 24 * 60 * 60 * 1000;
+const immediateWindowMs = 2 * minLeadMs;
 const graceMs = 2 * 60 * 60 * 1000;
 const heartbeatAgeMs = 5 * 60 * 1000;
 const listLimit = 200;
@@ -114,13 +115,15 @@ export async function listScheduleJobs(db, siteOrigin, owner) {
   return {jobs: results.slice(0,listLimit).map(row => scheduleReceipt(row,row)), hasMore: results.length > listLimit};
 }
 
-export async function scheduleCandidate(db, row, now) {
+export async function scheduleCandidate(db, row, now, {immediate = false} = {}) {
   if (!row?.source_variant_id || !milliseconds(now)) return null;
   const source = await stmt(db, `SELECT v.scheduled_at,v.timezone ${reviewedSource}`,
     row.id, row.site_origin, row.owner_id, now).first();
   if (!source) return null;
   const due = Date.parse(source.scheduled_at);
-  if (iso(due) !== source.scheduled_at || !milliseconds(due) || due < now + minLeadMs || due > now + maxLeadMs) return null;
+  const earliest = immediate ? now - immediateWindowMs : now + minLeadMs;
+  const latest = immediate ? now : now + maxLeadMs;
+  if (iso(due) !== source.scheduled_at || !milliseconds(due) || due < earliest || due > latest) return null;
   try {
     validateTimezone(source.timezone);
   } catch {
@@ -129,15 +132,17 @@ export async function scheduleCandidate(db, row, now) {
   return {scheduledAt: source.scheduled_at, timezone: source.timezone};
 }
 
-export async function armScheduleJob(db, {row, connection, now}) {
+export async function armScheduleJob(db, {row, connection, now, immediate = false}) {
   if (!row || !connection || connection.siteOrigin !== row.site_origin || connection.connectionId !== row.connection_id ||
       connection.revision !== row.connection_revision) return null;
-  const candidate = await scheduleCandidate(db,row,now);
+  const candidate = await scheduleCandidate(db,row,now,{immediate});
   if (!candidate) return null;
   const due = Date.parse(candidate.scheduledAt);
+  const dispatchColumn = immediate ? ',dispatch_immediate' : '';
+  const dispatchValue = immediate ? ',1' : '';
   const result = await stmt(db, `INSERT INTO meta_scheduled_publications
-    (id,site_origin,owner_id,scheduled_at,scheduled_at_ms,deadline_at_ms,timezone,state,created_at_ms,updated_at_ms)
-    SELECT r.id,r.site_origin,r.owner_id,v.scheduled_at,?,?,v.timezone,'active',?,? ${reviewedSource}
+    (id,site_origin,owner_id,scheduled_at,scheduled_at_ms,deadline_at_ms,timezone,state,created_at_ms,updated_at_ms${dispatchColumn})
+    SELECT r.id,r.site_origin,r.owner_id,v.scheduled_at,?,?,v.timezone,'active',?,?${dispatchValue} ${reviewedSource}
     AND v.scheduled_at=? AND v.timezone=? AND r.connection_id=? AND r.connection_revision=?
     AND EXISTS (SELECT 1 FROM planner_meta_credentials AS credential WHERE credential.site_id=?
       AND credential.owner_id=r.owner_id AND credential.connection_id=r.connection_id AND credential.revision=r.connection_revision
@@ -147,7 +152,7 @@ export async function armScheduleJob(db, {row, connection, now}) {
       WHERE job.site_origin=r.site_origin AND job.owner_id=r.owner_id AND existing.source_variant_id=r.source_variant_id
       AND job.state='active' AND existing.status IN ('review','preparing','processing','sending'))
     ON CONFLICT(id) DO NOTHING`, due, due + graceMs, now, now, row.id,row.site_origin,row.owner_id,now,
-    candidate.scheduledAt,candidate.timezone,connection.connectionId,connection.revision,connection.siteId,due).run();
+    candidate.scheduledAt,candidate.timezone,connection.connectionId,connection.revision,connection.siteId,Math.max(now,due)).run();
   if (result?.success === false || ![0,1].includes(result?.meta?.changes)) throw new Error('Unconfirmed schedule creation');
   const current = await readScheduleJob(db, row.site_origin, row.owner_id, row.id);
   if (current?.state === 'active' && current.scheduled_at_ms === due) return current;

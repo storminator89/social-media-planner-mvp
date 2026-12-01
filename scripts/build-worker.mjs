@@ -35,8 +35,8 @@ async function createBundle(entryFile,exportEntry){
 }
 
 const [flag,path]=process.argv.slice(2);
-if(process.argv.length!==2&&(process.argv.length!==4||!path||!['--output-directory','--scheduler-output-directory'].includes(flag)))throw new Error('Use --output-directory <path>, --scheduler-output-directory <path> or no arguments');
-if(flag!=='--scheduler-output-directory'){
+if(process.argv.length!==2&&(process.argv.length!==4||!path||!['--output-directory','--scheduler-output-directory','--automation-output-directory'].includes(flag)))throw new Error('Use --output-directory <path>, --scheduler-output-directory <path>, --automation-output-directory <path> or no arguments');
+if(!flag||flag==='--output-directory'){
   await walk(resolve(root,'public'));
   assets['/bootstrap.mjs'].body=await readFile(resolve(root,'worker/bootstrap.mjs'),'utf8');
   const output=await createBundle('worker/handler.mjs',entry=>`\nconst assets=${JSON.stringify(assets)};\nexport default ${entry}.createSitesHandler({assets,oauthTransport:request=>globalThis.fetch(request)});\n`);
@@ -45,10 +45,17 @@ if(flag!=='--scheduler-output-directory'){
   await writeFile(resolve(destination,'index.js'),output);
   console.log(`Built dependency-free Worker with ${Object.keys(assets).length} assets (${Buffer.byteLength(output)} bytes). Not registered or deployed.`);
 }
-if(flag!=='--output-directory'){
+if(!flag||flag==='--scheduler-output-directory'){
   const output=await createBundle('modules/meta/schedule-runner.mjs',entry=>`\nexport default {\n  async scheduled(_controller,env){\n    await ${entry}.runScheduledMetaPublications(env,{transport:request=>globalThis.fetch(request)});\n  }\n};\n`);
   const destination=path?resolve(path):resolve(root,'dist/scheduler');
   await mkdir(destination,{recursive:true});
   await writeFile(resolve(destination,'index.js'),output);
   console.log(`Built scheduled-only Worker (${Buffer.byteLength(output)} bytes). Not registered or deployed.`);
+}
+if(!flag||flag==='--automation-output-directory'){
+  const output=await createBundle('modules/automation/http.mjs',entry=>`\nexport default ${entry}.createAutomationHandler();\n`);
+  const destination=path?resolve(path):resolve(root,'dist/automation');
+  await mkdir(destination,{recursive:true});
+  await writeFile(resolve(destination,'index.js'),output);
+  console.log(`Built HTTP-only automation Worker (${Buffer.byteLength(output)} bytes). Not registered or deployed.`);
 }

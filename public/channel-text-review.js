@@ -11,11 +11,11 @@ export function channelTextReview(post,definitions){
     const text=effectiveText(post,check.channelId)||'';
     const excess=check.overLimit?check.count-check.limit:0;
     const imageOnly=check.empty&&!check.overLimit&&imageOnlyPlanningAllowed(post,check.channelId);
-    const reason=imageOnly?'Bildbeitrag · nur Planung':check.unknown?'Kanal nicht erkannt':excess?`${number(excess)} Zeichen zu lang`:check.empty?'Text fehlt':'Textlänge passt';
+    const reason=imageOnly?(check.channelId==='mastodon'?'Bildbeitrag · nur Planung':'Bildbeitrag ohne Text'):check.unknown?'Kanal nicht erkannt':excess?`${number(excess)} Zeichen zu lang`:check.empty?'Text fehlt':'Textlänge passt';
     return {...check,valid:check.valid||imageOnly,imageOnly,text,source:check.custom?'Eigener Text':'Basistext',reason};
   });
   const problems=items.filter(item=>!item.valid);
-  return {items,problemCount:problems.length,summary:!items.length?'Keine Kanäle ausgewählt.':problems.length?problems.map(item=>`${item.name}: ${item.reason}`).join(' · '):items.some(item=>item.imageOnly)?'Bildbeitrag · nur Planung':'Keine leeren oder zu langen Kanaltexte.'};
+  return {items,problemCount:problems.length,summary:!items.length?'Keine Kanäle ausgewählt.':problems.length?problems.map(item=>`${item.name}: ${item.reason}`).join(' · '):items.find(item=>item.imageOnly)?.reason??'Keine leeren oder zu langen Kanaltexte.'};
 }
 
 export function renderChannelTextReview(post,definitions){

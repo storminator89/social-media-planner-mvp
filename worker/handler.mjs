@@ -67,6 +67,11 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
           if(!providerStatus)return error(503,'PROVIDER_STATUS_UNAVAILABLE','Der Verbindungsstatus ist noch nicht verfügbar.');
           return secure(await providerStatus(request,env));
         }
+        if(url.pathname==='/api/automation/setup'){
+          if(request.method!=='GET')return error(405,'METHOD_NOT_ALLOWED','Nur lesender Zugriff ist verfügbar.');
+          if(url.search)return error(400,'INVALID_REQUEST','Dieser Endpunkt erwartet keine URL-Parameter.');
+          return secure(Response.json({ownerId:request.headers.get('oai-authenticated-user-id'),siteOrigin:url.origin}));
+        }
         const publishing=await handleHostedPublishing(request,env,{clock});if(publishing)return secure(publishing);
         const mastodon=await handleHostedMastodon(request,env,{clock});if(mastodon)return secure(mastodon);
         const meta=await handleMetaOAuth(request,env,{transport:oauthTransport,clock});if(meta)return secure(meta);

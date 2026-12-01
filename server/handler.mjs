@@ -11,6 +11,7 @@ import { resolve, sep, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handlePlannerRequest } from '../modules/data/api.mjs';
 import { MANUAL_PUBLICATION_PATH } from '../modules/data/manual-publication.mjs';
+import { createAutomationHandler } from '../modules/automation/http.mjs';
 import { LocalDatabase, LocalBucket } from './storage.mjs';
 
 export const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -21,7 +22,7 @@ const errorResponse = (status, message) => new Response(JSON.stringify({ error: 
 const MASTODON_PROFILE_STATUS = '/api/providers/mastodon/oauth/readiness';
 const MASTODON_PUBLISHING_STATUS = '/api/providers/mastodon/publishing/readiness';
 
-export function createLocalHandler({ directory = join(ROOT, '.local'), publicDirectory = join(ROOT, 'public'), siteOrigin = 'http://localhost:3000', allowLocalAliases = false, clock = Date.now } = {}) {
+export function createLocalHandler({ directory = join(ROOT, '.local'), publicDirectory = join(ROOT, 'public'), siteOrigin = 'http://localhost:3000', allowLocalAliases = false, clock = Date.now, automationTokenHash } = {}) {
   const origins = new Set([siteOrigin]);
   if (allowLocalAliases) {
     const url = new URL(siteOrigin);
@@ -33,6 +34,7 @@ export function createLocalHandler({ directory = join(ROOT, '.local'), publicDir
     origins.add('http://127.0.0.1' + port);
   }
   const DB = new LocalDatabase(directory), BUCKET = new LocalBucket(join(directory, 'media'));
+  const automation = createAutomationHandler({clock,allowLoopbackHttp:true});
   const workspaceRepository = new EditorWorkspaceRepository(DB, { siteId: 'local-preview-site' });
   const workspaceApis = new Map(Array.from(origins, origin => [origin, createEditorWorkspaceApi({
     repository: workspaceRepository,
@@ -49,6 +51,13 @@ export function createLocalHandler({ directory = join(ROOT, '.local'), publicDir
       if (request.headers.get('Origin') && request.headers.get('Origin') !== url.origin) return errorResponse(403, 'Fremde Webseiten dürfen nicht auf die lokale Planung zugreifen.');
       if (request.headers.has('oai-authenticated-user-id')) return errorResponse(400, 'Besucheridentität wird im lokalen Prototyp nicht akzeptiert.');
       if (request.headers.get('Sec-Fetch-Site') === 'cross-site') return errorResponse(403, 'Fremde Webseiten dürfen nicht auf die lokale Planung zugreifen.');
+      if (url.pathname === '/api/automation/setup' && request.method === 'GET' && !url.search && origins.has(url.origin)) {
+        return Response.json({ownerId:LOCAL_OWNER,siteOrigin:url.origin},{headers:SECURITY});
+      }
+      if (url.pathname.startsWith('/api/v1/') && origins.has(url.origin)) {
+        return automation.fetch(request,{DB,BUCKET,TAKT_AUTOMATION_OWNER_ID:LOCAL_OWNER,
+          TAKT_AUTOMATION_SITE_ORIGIN:url.origin,TAKT_AUTOMATION_TOKEN_SHA256:automationTokenHash});
+      }
       if (url.pathname === MANUAL_PUBLICATION_PATH && !origins.has(url.origin)) return errorResponse(421, 'Diese lokale Planer-Adresse ist nicht konfiguriert.');
       if (url.pathname.startsWith('/api/')) {
         const headers = new Headers(request.headers); headers.set('oai-authenticated-user-id', LOCAL_OWNER);

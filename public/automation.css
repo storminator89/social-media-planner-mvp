@@ -1,0 +1,138 @@
+:root {
+  color-scheme: light;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #242135;
+  background: #f7f6fb;
+  --ink: #242135;
+  --muted: #605b71;
+  --line: #dfdbea;
+  --purple: #584585;
+  --purple-dark: #423269;
+  --purple-light: #eeebf7;
+  --surface: #fff;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+
+.api-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+  padding: .5rem clamp(1rem, 4vw, 2.75rem);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.api-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 44px;
+  color: inherit;
+  font-size: 1.15rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+.api-brand span {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: .55rem;
+  background: var(--purple);
+  color: #fff;
+}
+main { max-width: 62rem; margin-inline: auto; padding: clamp(1rem, 4vw, 2.75rem); }
+.page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+h1 { margin: 0; font-size: clamp(1.7rem, 5vw, 2.55rem); line-height: 1.15; letter-spacing: -.035em; }
+h2 { margin: 0; font-size: 1.125rem; line-height: 1.25; }
+.api-context { margin: 0 0 1rem; color: var(--muted); }
+.api-card {
+  min-width: 0;
+  margin: 0 0 .85rem;
+  padding: clamp(.85rem, 3vw, 1.25rem);
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  background: var(--surface);
+}
+.api-card > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .25rem .75rem;
+  margin: 0 0 .45rem;
+}
+.api-card header button { min-width: 6.5rem; }
+.api-card pre {
+  margin: 0;
+  padding: .75rem .85rem;
+  border: 1px solid #e8e4ef;
+  border-radius: .65rem;
+  background: #f5f3f9;
+  color: #29233d;
+  font-size: .83rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.api-hint, .mode-detail { color: var(--muted); font-size: .88rem; }
+.api-hint { margin: .55rem 0 0; }
+.api-hint:has(+ pre) { margin: 0 0 .45rem; }
+.mode-detail { margin: .55rem 0 .45rem; }
+#api-modes { display: flex; flex-wrap: wrap; gap: .35rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+#api-modes label { position: relative; }
+#api-modes input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+#api-modes span {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 44px;
+  padding: .35rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  font-size: .875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+#api-modes span:hover, #api-modes input:checked + span { border-color: #b7a9cd; background: var(--purple-light); color: var(--purple-dark); }
+#api-modes input:focus-visible + span { outline: 2px solid var(--purple); outline-offset: 2px; }
+.api-workspace { padding-block: .2rem; }
+.api-workspace summary { display: flex; min-height: 44px; align-items: center; gap: .55rem; list-style: none; cursor: pointer; font-weight: 650; }
+.api-workspace summary::-webkit-details-marker { display: none; }
+.api-workspace .api-chevron { margin-inline-start: auto; }
+.api-workspace[open] .api-chevron { transform: rotate(180deg); }
+.api-workspace dl { margin: .15rem 0 .45rem; }
+.api-workspace dl > div { border-top: 1px solid var(--line); padding-block-start: .45rem; }
+.api-workspace dt { color: var(--muted); font-size: .84rem; }
+.api-workspace dd { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem; margin: 0; overflow-wrap: anywhere; }
+.api-workspace code { min-width: 0; }
+
+@media (max-width: 460px) {
+  #api-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #api-modes span { font-size: .8rem; }
+  .api-card pre { font-size: .78rem; }
+}
+@media (forced-colors: active) {
+  #api-modes input:checked + span { border-color: Highlight; }
+  #api-modes input:focus-visible + span { outline-color: Highlight; }
+}

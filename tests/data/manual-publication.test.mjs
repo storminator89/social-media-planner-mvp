@@ -131,7 +131,7 @@ test('local upgrade adds receipt storage without changing saved planner state an
   const planner = new PlannerRepository(legacy);
   const owner = 'local-preview-workspace';
   const before = await planner.save(owner, fixture());
-  legacy.sql.exec('DROP TABLE planner_manual_publications; DELETE FROM local_migrations WHERE version=9;');
+  legacy.sql.exec('DROP TABLE planner_automation_requests; DROP TABLE planner_manual_publications; DELETE FROM local_migrations WHERE version>=9;');
   legacy.close();
 
   handler = createLocalHandler({directory, clock});

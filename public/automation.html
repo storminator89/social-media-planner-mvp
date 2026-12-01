@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Takt · API</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/takt-controls.css">
+  <link rel="stylesheet" href="/takt-scenes.css">
+  <link rel="stylesheet" href="/automation.css">
+  <script type="module" src="/automation.js"></script>
+</head>
+<body class="takt-scene--connections">
+  <header class="api-topbar">
+    <a class="api-brand" href="/" aria-label="Takt Übersicht"><span aria-hidden="true">t.</span>Takt</a>
+    <a class="button quiet" href="/"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chevron-left"></use></svg>Planer</a>
+  </header>
+  <main>
+    <div class="page-heading takt-scene-banner">
+      <h1>Beiträge per API</h1>
+      <a class="button subtle" href="https://github.com/storminator89/social-media-planner-mvp/blob/codex/takt-kanal-integrationen/README.md#automations-api"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#settings"></use></svg>Einrichtung</a>
+    </div>
+    <p class="api-context">Setze in deiner Automation <code>TAKT_API_URL</code> auf deinen HTTPS-API-Host und <code>TAKT_API_TOKEN</code> auf den API-Schlüssel.</p>
+    <details class="api-card api-workspace" id="api-workspace" hidden>
+      <summary><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#settings"></use></svg>Workspace-Daten zur Einrichtung<svg class="takt-icon api-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chevron-down"></use></svg></summary>
+      <dl>
+        <div>
+          <dt>Workspace-ID</dt>
+          <dd><code id="api-owner-id"></code><button class="icon-button" type="button" aria-label="Workspace-ID kopieren" title="Kopieren" data-copy="api-owner-id"></button></dd>
+        </div>
+        <div>
+          <dt>Planer-Origin</dt>
+          <dd><code id="api-site-origin"></code><button class="icon-button" type="button" aria-label="Planer-Origin kopieren" title="Kopieren" data-copy="api-site-origin"></button></dd>
+        </div>
+      </dl>
+    </details>
+    <section class="api-card" aria-labelledby="api-channels-title">
+      <header>
+        <h2 id="api-channels-title">Kanäle abrufen</h2>
+        <button class="button quiet" type="button" data-copy="api-channels-code" aria-label="Beispiel für Kanäle kopieren" hidden>Kopieren</button>
+      </header>
+      <pre><code id="api-channels-code">curl --fail-with-body "$TAKT_API_URL/api/v1/channels" \
+  -H "Authorization: Bearer $TAKT_API_TOKEN"</code></pre>
+    </section>
+    <section class="api-card" aria-labelledby="api-post-title">
+      <header>
+        <h2 id="api-post-title">Beitrag übergeben</h2>
+        <button class="button quiet" type="button" data-copy="api-post-code" aria-label="Beitragsbeispiel kopieren" hidden>Kopieren</button>
+      </header>
+      <fieldset id="api-modes" hidden>
+        <legend class="sr-only">Beitragsmodus</legend>
+        <label><input type="radio" name="mode" value="draft" checked><span><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#file"></use></svg>Entwurf</span></label>
+        <label><input type="radio" name="mode" value="plan"><span><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#calendar"></use></svg>Kalendertermin</span></label>
+        <label><input type="radio" name="mode" value="schedule"><span><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#clock"></use></svg>Terminiert senden</span></label>
+        <label><input type="radio" name="mode" value="publish"><span><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#send"></use></svg>Jetzt senden</span></label>
+      </fieldset>
+      <p class="mode-detail" id="api-mode-detail" role="status">Legt einen Entwurf im Planer an.</p>
+      <pre><code id="api-post-code">curl --include --fail-with-body "$TAKT_API_URL/api/v1/posts" \
+  -H "Authorization: Bearer $TAKT_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: studio-draft-01" \
+  --data '{
+    "mode": "draft",
+    "text": "Ein Blick ins Studio.",
+    "channels": [{"id": "facebook"}]
+  }'</code></pre>
+      <p class="api-hint">Verwende bei Wiederholungen denselben <code>Idempotency-Key</code> und für jeden neuen Beitrag einen neuen.</p>
+    </section>
+    <section class="api-card" aria-labelledby="api-status-title">
+      <header>
+        <h2 id="api-status-title">Status prüfen</h2>
+        <button class="button quiet" type="button" data-copy="api-status-code" aria-label="Beispiel für den Statusabruf kopieren" hidden>Kopieren</button>
+      </header>
+      <p class="api-hint">Übernimm den Pfad aus dem Antwortheader <code>Location</code> in <code>TAKT_POST_LOCATION</code>.</p>
+      <pre><code id="api-status-code">curl --fail-with-body "$TAKT_API_URL$TAKT_POST_LOCATION" \
+  -H "Authorization: Bearer $TAKT_API_TOKEN"</code></pre>
+    </section>
+    <p class="sr-only" id="api-copy-status" role="status"></p>
+  </main>
+</body>
+</html>

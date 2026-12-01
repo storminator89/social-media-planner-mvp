@@ -17,6 +17,16 @@ export class PlannerRepository {
       this.stmt("SELECT post_id,payload_digest,expires_at FROM planner_schedule_undo WHERE owner_id=? AND expires_at>CAST(strftime('%s','now') AS INTEGER) ORDER BY post_id",owner)
     ];}
   async load(owner){return this.decodeSnapshot(await this.db.batch(this.readStatements(owner)));}
+  async loadPost(owner,id){
+    const [profile,posts,variants]=await this.db.batch([
+      this.stmt('SELECT revision,timezone,locale,updated_at FROM planner_profiles WHERE owner_id=?',owner),
+      this.stmt('SELECT * FROM planner_posts WHERE owner_id=? AND id=?',owner,id),
+      this.stmt('SELECT * FROM planner_variants WHERE owner_id=? AND post_id=? ORDER BY id',owner,id)
+    ]);
+    const empty={results:[]};
+    const snapshot=this.decodeSnapshot([profile,empty,posts,variants,empty,empty]);
+    return {revision:snapshot.revision,post:snapshot.posts[0]??null};
+  }
   decodeSnapshot(results){
     const [profiles,cs,ps,vs,ms,proofs]=results.map(resultRows);const profile=profiles[0];
     const byPost=new Map();const postBodies=new Map(ps.map(p=>[p.id,p.body]));

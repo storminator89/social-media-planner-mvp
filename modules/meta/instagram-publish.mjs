@@ -20,7 +20,7 @@ export class InstagramPublishError extends Error {
   }
 }
 
-function exactMediaOrigin(value) {
+export function exactMediaOrigin(value) {
   if (typeof value !== 'string') return false;
   try {
     const url = new URL(value);
