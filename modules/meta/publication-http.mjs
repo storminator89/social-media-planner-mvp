@@ -4,6 +4,7 @@ import {createDeadline} from '../oauth/x/http.mjs';
 import {getMetaConnection} from './oauth-store.mjs';
 import {createInstagramPublisher, InstagramPublishError} from './instagram-publish.mjs';
 import {publishFacebookPagePost, FacebookPublishError} from './facebook-publish.mjs';
+import {metaPublicationState,readMetaPublicationHistory,resolveMetaPublicationSource,validMetaPublicationSource} from './publication-history.mjs';
 
 const route = '/api/providers/meta/publishing/';
 export const META_MEDIA_PREFIX = '/api/providers/meta/media/';
@@ -45,12 +46,13 @@ function responseFor(row) {
       target: {id: row.target_id, label: row.target_label}
     });
   }
-  const state = status === 'preparing' || status === 'sending' ? 'unconfirmed' : status;
+  const state = metaPublicationState(status);
   return json({id, provider, state, ...(remote_id ? {remoteId: remote_id} : {}), ...(warning ? {warning} : {})});
 }
 
 function validateCompose(body) {
-  if (!body || Object.keys(body).sort().join(',') !== 'mediaId,provider,text' ||
+  if (!body || Object.keys(body).sort().join(',') !== (Object.hasOwn(body,'source') ? 'mediaId,provider,source,text' : 'mediaId,provider,text') ||
+      (Object.hasOwn(body,'source') && !validMetaPublicationSource(body.source)) ||
       !['facebook', 'instagram'].includes(body.provider) || typeof body.text !== 'string' ||
       body.text.length > 10000 || !body.text.isWellFormed() || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(body.text) ||
       [...body.text].length > (body.provider === 'instagram' ? 2200 : 5000) ||
@@ -102,7 +104,7 @@ function targetInfo(connection, provider) {
     {id: connection.instagramAccountId, label: connection.instagramUsername ? '@' + connection.instagramUsername : 'Instagram'};
 }
 
-async function transition(env, row, from, to, {externalId = null, containerId = null, ticketHash = null, ticketExpiry = null, warning = null, now = 0, connection = null} = {}) {
+async function transition(env, row, from, to, {externalId = null, containerId = null, ticketHash = null, ticketExpiry = null, warning = null, now, connection = null}) {
   const firstWrite = from === 'review';
   const claimChecks = firstWrite ? ` AND expires_at_ms>? AND NOT EXISTS (
     SELECT 1 FROM meta_publications AS existing
@@ -115,9 +117,9 @@ async function transition(env, row, from, to, {externalId = null, containerId = 
   const credentialChecks = connection ? [connection.siteId,row.owner_id,row.connection_id,row.connection_revision,now] : [];
   const result = await env.DB.prepare(
     'UPDATE meta_publications SET status=?, remote_id=COALESCE(?,remote_id), container_id=COALESCE(?,container_id), ' +
-    'media_ticket_hash=COALESCE(?,media_ticket_hash), media_ticket_expires_at_ms=COALESCE(?,media_ticket_expires_at_ms), warning=? ' +
+    'media_ticket_hash=COALESCE(?,media_ticket_hash), media_ticket_expires_at_ms=COALESCE(?,media_ticket_expires_at_ms), warning=?, recorded_at_ms=? ' +
     'WHERE id=? AND site_origin=? AND owner_id=? AND status=?' + claimChecks + liveCredential
-  ).bind(to,externalId,containerId,ticketHash,ticketExpiry,warning,row.id,row.site_origin,row.owner_id,from,...checks,...credentialChecks).run();
+  ).bind(to,externalId,containerId,ticketHash,ticketExpiry,warning,now,row.id,row.site_origin,row.owner_id,from,...checks,...credentialChecks).run();
   return result?.meta?.changes === 1;
 }
 
@@ -151,15 +153,16 @@ export async function handleMetaPublication(request, env, {
   const url = new URL(request.url);
   if (!url.pathname.startsWith(route)) return null;
   const action = url.pathname.slice(route.length);
-  if (!['preview','submit','advance','status'].includes(action)) return fail(404, 'NOT_FOUND');
+  if (!['preview','submit','advance','status','history'].includes(action)) return fail(404, 'NOT_FOUND');
   let owner;
   try {
     owner = trustedRequestOwner(request);
   } catch {
     return fail(401, 'SIGN_IN_REQUIRED');
   }
-  if (env.TAKT_META_ENABLED !== 'true' || env.TAKT_META_PUBLISHING_ENABLED !== 'true') return fail(503, 'META_PUBLISHING_DISABLED');
-  const read = action === 'status';
+  const publishingEnabled = env.TAKT_META_ENABLED === 'true' && env.TAKT_META_PUBLISHING_ENABLED === 'true';
+  const read = action === 'status' || action === 'history';
+  if (!read && !publishingEnabled) return fail(503, 'META_PUBLISHING_DISABLED');
   if (request.method !== (read ? 'GET' : 'POST')) return fail(405,'METHOD_NOT_ALLOWED');
   if (request.headers.get('Sec-Fetch-Site') === 'cross-site' ||
       (read ? request.headers.has('Origin') && request.headers.get('Origin') !== url.origin :
@@ -167,11 +170,15 @@ export async function handleMetaPublication(request, env, {
     return fail(403,'CROSS_ORIGIN_REQUEST');
   }
   try {
+    if (action === 'history') {
+      if (url.search) return fail(400,'INVALID_REQUEST');
+      return json(await readMetaPublicationHistory(env.DB,url.origin,owner));
+    }
     if (read) {
       const id=url.searchParams.get('id');
       if ([...url.searchParams].length !== 1 || !keyPattern.test(word(id))) return fail(400,'INVALID_REVIEW');
       const row = await reviewRow(env,url,owner,id);
-      return row ? responseFor(row) : fail(404,'REVIEW_NOT_FOUND');
+      return row && (row.status !== 'review' || publishingEnabled) ? responseFor(row) : fail(404,'REVIEW_NOT_FOUND');
     }
     if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get('Content-Type') ?? '')) {
       return fail(415,'JSON_REQUIRED');
@@ -193,17 +200,24 @@ export async function handleMetaPublication(request, env, {
       const asset = body.mediaId ? await loadAsset(env,owner,body.mediaId,body.provider) : null;
       const bytes = asset && await assetBytes(env,asset);
       if (body.mediaId && !bytes) return fail(400,'META_MEDIA_UNAVAILABLE');
+      const source = body.source ? await resolveMetaPublicationSource(env.DB,owner,body) : null;
+      if (body.source && !source) return fail(409,'META_SOURCE_CHANGED');
       const id = randomKey();
       const mediaHash = bytes && await hash(bytes);
       const fingerprint = await hash(JSON.stringify([body.text, mediaHash]));
       const expiresAt = clock() + reviewWindow;
       await env.DB.prepare("DELETE FROM meta_publications WHERE owner_id=? AND site_origin=? AND status='review' AND expires_at_ms<=?")
         .bind(owner,url.origin,clock()).run();
-      await env.DB.prepare(
-        'INSERT INTO meta_publications(id,owner_id,site_origin,provider,connection_id,connection_revision,target_id,target_label,post_text,media_id,media_name,media_hash,fingerprint,expires_at_ms,status) ' +
-        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'review')"
+      // The planner revision also guards insertion against a concurrent full snapshot write.
+      const sourceGuard = source ? 'WHERE EXISTS (SELECT 1 FROM planner_profiles WHERE owner_id=? AND revision=?)' : '';
+      const inserted = await env.DB.prepare(
+        'INSERT INTO meta_publications(id,owner_id,site_origin,provider,connection_id,connection_revision,target_id,target_label,post_text,media_id,media_name,media_hash,fingerprint,expires_at_ms,status,source_post_id,source_variant_id,source_channel_id,source_revision) ' +
+        "SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,'review',?,?,?,? " + sourceGuard
       ).bind(id,owner,url.origin,body.provider,connection.connectionId,connection.revision,target.id,target.label,
-        body.text,body.mediaId,asset?.filename ?? null,mediaHash,fingerprint,expiresAt).run();
+        body.text,body.mediaId,asset?.filename ?? null,mediaHash,fingerprint,expiresAt,
+        source?.postId ?? null,source?.variantId ?? null,source?.channelId ?? null,source?.revision ?? null,
+        ...(source ? [owner,source.revision] : [])).run();
+      if (source && inserted?.meta?.changes === 0) return fail(409,'META_SOURCE_CHANGED');
       return responseFor(await reviewRow(env,url,owner,id));
     }
 
@@ -241,9 +255,9 @@ export async function handleMetaPublication(request, env, {
           owner,text:row.post_text,transport,apiVersion:connection.apiVersion,appSecret:env.TAKT_META_APP_SECRET,
           image:asset ? {bytes,mimeType:asset.mime_type,filename:asset.filename,altText:asset.alt_text} : null
         });
-        await transition(env,row,'sending','published',{externalId:result.externalPostId});
+        await transition(env,row,'sending','published',{externalId:result.externalPostId,now:clock()});
       } catch (error) {
-        await transition(env,row,'sending',error instanceof FacebookPublishError && error.outcome === 'rejected' ? 'rejected' : 'unconfirmed');
+        await transition(env,row,'sending',error instanceof FacebookPublishError && error.outcome === 'rejected' ? 'rejected' : 'unconfirmed',{now:clock()});
       }
       return currentRow();
     }
@@ -261,24 +275,24 @@ export async function handleMetaPublication(request, env, {
       try {
         const {containerId} = await instagram.createContainer({accountId:row.target_id,pageAccessToken:connection.pageAccessToken,
           caption:row.post_text,imagePath:META_MEDIA_PREFIX + ticket});
-        await transition(env,row,'preparing','processing',{containerId});
+        await transition(env,row,'preparing','processing',{containerId,now:clock()});
       } catch (error) {
-        await transition(env,row,'preparing',error instanceof InstagramPublishError && !error.outcomeUnknown ? 'rejected' : 'unconfirmed');
+        await transition(env,row,'preparing',error instanceof InstagramPublishError && !error.outcomeUnknown ? 'rejected' : 'unconfirmed',{now:clock()});
       }
       return currentRow();
     }
     const result = await instagram.getContainerStatus({containerId:row.container_id,pageAccessToken:connection.pageAccessToken});
     if (result.status === 'IN_PROGRESS') return currentRow();
     if (result.status !== 'FINISHED') {
-      await transition(env,row,'processing',result.status === 'PUBLISHED' ? 'unconfirmed' : 'rejected');
+      await transition(env,row,'processing',result.status === 'PUBLISHED' ? 'unconfirmed' : 'rejected',{now:clock()});
       return currentRow();
     }
     if (!await transition(env,row,'processing','sending',{now:clock(),connection})) return failedClaim();
     try {
       const published = await instagram.publishContainer({accountId:row.target_id,containerId:row.container_id,pageAccessToken:connection.pageAccessToken});
-      await transition(env,row,'sending','published',{externalId:published.remoteId,warning:published.warning});
+      await transition(env,row,'sending','published',{externalId:published.remoteId,warning:published.warning,now:clock()});
     } catch (error) {
-      await transition(env,row,'sending',error instanceof InstagramPublishError && !error.outcomeUnknown ? 'rejected' : 'unconfirmed');
+      await transition(env,row,'sending',error instanceof InstagramPublishError && !error.outcomeUnknown ? 'rejected' : 'unconfirmed',{now:clock()});
     }
     return currentRow();
   } catch {

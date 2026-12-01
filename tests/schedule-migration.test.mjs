@@ -34,10 +34,10 @@ async function baseline(t){
  await repository.save('alice',{schemaVersion:1,workspaceId:'workspace-schedule-0001',expectedRevision:0,writeId:'schedule-write-00001',sourcePostId:'post-1',basePlannerRevision:9,payload:payload({rawTags:'"unfinished',text:'Unfinished\ntext'})});
  return{directory,db};
 }
-test('actual7→8 constructor preserves every old row and workspace; new columns are null, proof table empty, restart exact',async t=>{
+test('actual7→9 constructor preserves every old row and workspace; new columns are null, proof table empty, restart exact',async t=>{
  const {directory,db}=await baseline(t),oldTables=tables(db),before=dump(db);db.close();let next=new LocalDatabase(directory);
  const after=dump(next.sql,oldTables);after.local_migrations=after.local_migrations.filter(x=>x.version<=7);after.planner_channels=legacyScheduleProjection(after.planner_channels);after.planner_posts=legacyScheduleProjection(after.planner_posts);assert.deepEqual(after,before);
- assert.deepEqual(tables(next.sql),[...oldTables,'planner_schedule_undo'].sort());assert.equal(next.sql.prepare('SELECT count(*) n FROM planner_schedule_undo').get().n,0);assert.equal(next.sql.prepare('SELECT count(*) n FROM local_migrations').get().n,8);
+ assert.deepEqual(tables(next.sql),[...oldTables,'planner_schedule_undo','planner_manual_publications'].sort());assert.equal(next.sql.prepare('SELECT count(*) n FROM planner_schedule_undo').get().n,0);assert.equal(next.sql.prepare('SELECT count(*) n FROM local_migrations').get().n,9);
  const canonical=await new PlannerRepository(next).load('alice');assert.equal(canonical.schemaVersion,3);assert.equal(canonical.revision,9);assert.equal(canonical.posts[0].scheduledAt,'2026-10-25T01:30:17.123Z');assert.equal(canonical.posts[0].scheduleBinding,null);assert.equal(canonical.channels[0].postingSchedule,null);
  const beforeRestart=dump(next.sql);next.close();next=new LocalDatabase(directory);assert.deepEqual(dump(next.sql),beforeRestart);next.close();
 });
@@ -46,7 +46,7 @@ test('0008 index collision rolls back both added columns, new proof table and le
  const check=new DatabaseSync(join(directory,'planner.sqlite'));assert.deepEqual(dump(check),before);assert.ok(!check.prepare('PRAGMA table_info(planner_channels)').all().some(x=>x.name==='posting_schedule_json'));assert.ok(!check.prepare('PRAGMA table_info(planner_posts)').all().some(x=>x.name==='schedule_binding_json'));check.close();
 });
 test('changed or future ledger prevents any schedule DDL',async t=>{
- for(const mode of ['changed','future']){const {directory,db}=await baseline(t);if(mode==='changed')db.prepare("UPDATE local_migrations SET digest='bad' WHERE version=7").run();else db.prepare("INSERT INTO local_migrations VALUES(9,'future')").run();const before=dump(db);db.close();assert.throws(()=>new LocalDatabase(directory),/migration history/);const check=new DatabaseSync(join(directory,'planner.sqlite'));assert.deepEqual(dump(check),before);check.close();}
+ for(const mode of ['changed','future']){const {directory,db}=await baseline(t);if(mode==='changed')db.prepare("UPDATE local_migrations SET digest='bad' WHERE version=7").run();else db.prepare("INSERT INTO local_migrations VALUES(10,'future')").run();const before=dump(db);db.close();assert.throws(()=>new LocalDatabase(directory),/migration history/);const check=new DatabaseSync(join(directory,'planner.sqlite'));assert.deepEqual(dump(check),before);check.close();}
 });
 test('actual cached0.8 adapter write is rejected after upgrade; fresh old load and UI1 also fail without mutation',async t=>{
  const {directory,db}=await baseline(t);db.close();const next=new LocalDatabase(directory);t.after(()=>next.close());const repo=new PlannerRepository(next),before=await repo.load('alice');

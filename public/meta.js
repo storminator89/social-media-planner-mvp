@@ -1,6 +1,6 @@
 import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
 import {isSavedImage} from './saved-images.js';
-import {readMetaHandoff,savedMetaPost} from './meta-handoff.js';
+import {metaPublicationSource,readMetaHandoff,savedMetaPost} from './meta-handoff.js';
 
 const OAUTH = '/api/providers/meta/oauth/';
 const PUBLISHING = '/api/providers/meta/publishing/';
@@ -105,6 +105,7 @@ const errors = {
   META_CONNECTION_CHANGED:'Die Meta-Verbindung hat sich geändert. Aktualisiere den Status.',
   META_TARGET_UNAVAILABLE:'Das gewählte Konto ist für diese Meta-Verbindung nicht verfügbar.',
   META_MEDIA_UNAVAILABLE:'Das gespeicherte Bild kann nicht mehr verwendet werden. Aktualisiere den Status.',
+  META_SOURCE_CHANGED:'Der gespeicherte Planerstand hat sich geändert. Öffne den Beitrag erneut im Planer.',
   META_REVIEW_EXPIRED:'Die Vorschau ist abgelaufen. Prüfe den Beitrag erneut.',
   INVALID_POST:'Meta akzeptiert diese Eingaben nicht. Prüfe Text und Bild.',
   OWNER_REQUIRED:'Dieser Bereich steht dem eingerichteten Inhaber im geschützten Planer zur Verfügung.',
@@ -138,7 +139,7 @@ async function request(path, data, {empty = false} = {}) {
 export function initMetaPage(documentTarget = document, browser = window) {
   const ui = Object.fromEntries([...documentTarget.querySelectorAll('[id^="meta-"]')].map(element => [element.id.slice(5),element]));
   let readiness = null, mediaOptions = new Map(), catalogAvailable = false;
-  let pending = false, navigating = false, preview = null, receiptId = null, receipt = null;
+  let pending = false, navigating = false, preview = null, receiptId = null, receipt = null, plannerSource = null;
   let timer;
   const readyToPublish = () => readiness?.stage === 'linked' && readiness.publishingEnabled;
   const url = new URL(browser.location.href);
@@ -250,12 +251,14 @@ export function initMetaPage(documentTarget = document, browser = window) {
   function loadSavedPost(state) {
     if (!handoff) return;
     handoff = null;
-    const saved = savedMetaPost(state,readMetaHandoff(url.hash));
+    const reference = readMetaHandoff(url.hash);
+    const saved = savedMetaPost(state,reference);
     if (saved.provider === 'instagram' && !readiness.instagramPublishingEnabled) throw Error(errors.META_INSTAGRAM_MEDIA_DISABLED);
     const image = mediaOptions.get(saved.mediaId);
     if (saved.mediaId && !imageSupported(image,saved.provider)) throw Error(errors.META_MEDIA_UNAVAILABLE);
     ui.platform.value = saved.provider;
     ui.text.value = saved.text;
+    plannerSource = {saved,reference};
     refreshFields();
     ui.image.value = saved.mediaId ?? '';
     setImage(ui['image-preview'],ui['image-content'],image);
@@ -327,11 +330,12 @@ export function initMetaPage(documentTarget = document, browser = window) {
       return;
     }
     const input = {provider,text,mediaId:media?.id ?? null};
+    const source = plannerSource && metaPublicationSource(plannerSource.saved,plannerSource.reference,input);
     pending = true;
     updateButtons();
     ui['publish-status'].textContent = 'Vorschau wird vorbereitet …';
     try {
-      preview = readPreview(await request(PUBLISHING + 'preview',input),input,readiness.connection,Date.now());
+      preview = readPreview(await request(PUBLISHING + 'preview',source ? {...input,source} : input),input,readiness.connection,Date.now());
       ui['review-target'].textContent = PLATFORM[provider] + ' · ' + preview.target.label;
       ui['review-filename'].textContent = preview.media?.name || 'Kein Bild';
       setImage(ui['review-image'],ui['review-content'],media);
@@ -466,6 +470,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
   ui['new-post'].onclick = () => {
     if (pending || !['published','rejected'].includes(receipt?.state)) return;
     receiptId = null;
+    plannerSource = null;
     if (receipt.state === 'published') {
       ui.text.value = '';
       ui.image.value = '';

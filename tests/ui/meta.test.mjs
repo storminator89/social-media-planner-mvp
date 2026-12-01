@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readMetaReadiness,metaAuthorizationURL,metaSavedImages} from '../../public/meta.js';
 import {renderConnections} from '../../public/connections.js';
-import {metaHandoffReference,readMetaHandoff,savedMetaPost} from '../../public/meta-handoff.js';
+import {metaHandoffReference,metaPublicationSource,readMetaHandoff,savedMetaPost} from '../../public/meta-handoff.js';
 
 const origin = 'https://planner.example';
 const now = 1780000000000;
@@ -49,7 +49,12 @@ test('planner handoff carries the exact saved revision, channel text and at most
   const reference = readMetaHandoff(href.slice(href.indexOf('#')));
   const variant = {channelId:'facebook-studio',body:'  Eigener Kanaltext\n',format:'post',mediaIds:['owned-image']};
   const state = {revision:12,channels:[{id:'facebook-studio',platform:'facebook'}],posts:[{id:'post-1',stage:'planned',variants:[variant]}]};
-  assert.deepEqual(savedMetaPost(state,reference),{provider:'facebook',text:variant.body,mediaId:'owned-image'});
+  const saved = savedMetaPost(state,reference);
+  assert.deepEqual(saved,{provider:'facebook',text:variant.body,mediaId:'owned-image'});
+  assert.deepEqual(metaPublicationSource(saved,reference,{...saved}),{postId:'post-1',channelId:'facebook-studio',revision:12});
+  for (const change of [{text:saved.text.trim()},{provider:'instagram'},{mediaId:null},{mediaId:'other-image'}]) {
+    assert.equal(metaPublicationSource(saved,reference,{...saved,...change}),null);
+  }
   assert.throws(() => savedMetaPost({...state,revision:13},reference),/Planerstand/);
   variant.mediaIds.push('second-image');
   assert.throws(() => savedMetaPost(state,reference),/mehrere Medien/);

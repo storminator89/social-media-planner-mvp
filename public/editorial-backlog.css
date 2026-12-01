@@ -220,6 +220,52 @@
   overflow-wrap: anywhere;
 }
 
+.handoff-confirmation {
+  padding-top: 16px;
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.handoff-confirmation h3 {
+  margin: 0 0 5px;
+}
+
+.handoff-confirmation p {
+  margin: 0 0 8px;
+}
+
+.handoff-confirmation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.handoff-confirmation-form {
+  margin-top: 10px;
+}
+
+.handoff-confirmation-form label {
+  display: block;
+  margin-bottom: 5px;
+}
+
+.handoff-confirmation-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+}
+
+.handoff-confirmation .handoff-confirmation-error {
+  margin-top: 8px;
+  color: var(--danger, #8b2440);
+}
+
 @media (max-width: 760px) {
   .backlog-toolbar,
   .backlog-entry,

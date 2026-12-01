@@ -99,6 +99,20 @@
       "when": 1794070000005,
       "tag": "0014_meta_publications",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1794070000006,
+      "tag": "0015_manual_publications",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1794070000007,
+      "tag": "0016_meta_publication_history",
+      "breakpoints": true
     }
   ]
 }

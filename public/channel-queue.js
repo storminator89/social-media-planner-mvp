@@ -1,18 +1,21 @@
 import {calendarPosts,planningStatus} from './calendar-model.js';
-import {filterPosts,dateKey} from './model.js';
+import {filterPosts,dateKey,displayTitle} from './model.js';
+import {effectiveText} from './variants.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 
-export const QUEUE_STATUSES=Object.freeze({planned:'Kommend',review:'Termin prüfen',past:'Vergangen',all:'Alle Termine'});
+export const QUEUE_STATUSES=Object.freeze({planned:'Kommend',review:'Termin prüfen',draft:'Entwürfe',past:'Vergangen',all:'Alle Termine'});
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const headings={
   planned:'Deine nächsten Beiträge',
   review:'Termine zur Prüfung',
+  draft:'Deine Entwürfe',
   past:'Vergangene Planung',
   all:'Deine gesamte Planung'
 };
 const emptyMessages={
   planned:'Noch keine kommenden Beiträge.',
   review:'Keine Termine zur Prüfung.',
+  draft:'Noch keine Entwürfe.',
   past:'Keine vergangenen Termine.',
   all:'Noch keine eingeplanten Beiträge.'
 };
@@ -25,17 +28,22 @@ export function queueCalendarDay(value){
   return Number.isFinite(day.getTime())&&dateKey(day)===value?day:null;
 }
 
-// Read-only projection of confirmed planning. No queue jobs, writes or delivery evidence.
+// Drafts are sorted by edit time. Confirmed planning stays in chronological order.
 export function channelQueue(state,{channel='all',query='',tag='',status='planned',now=new Date()}={}){
   if(!Object.hasOwn(QUEUE_STATUSES,status))throw Error('Ungültiger Queue-Filter.');
   const zone=state.settings.timezone;
   const rows=calendarPosts(filterPosts(state.posts,{channel,query,tag,status:'scheduled'}),zone).map(post=>({
     ...post,planningStatus:planningStatus(post,{now,needsReview:!!post.scheduleBinding&&inspectScheduleBinding(post,state.channels).state==='needs_review'})
   }));
+  const drafts=filterPosts(state.posts,{channel,query,tag,status:'draft'});
+  const counts={planned:0,review:0,draft:drafts.length,past:0,all:rows.length};
+  for(const post of rows)counts[post.planningStatus.kind]++;
   return {
     channelName:channel==='all'?'Alle Planungsziele':state.channels.find(c=>c.id===channel)?.name||'Unbekanntes Planungsziel',
-    zone,rows:rows.filter(post=>status==='all'||post.planningStatus.kind===status),
-    counts:Object.fromEntries(Object.keys(QUEUE_STATUSES).map(key=>[key,key==='all'?rows.length:rows.filter(post=>post.planningStatus.kind===key).length])),
+    zone,rows:status==='draft'
+      ?drafts.sort((a,b)=>(b.updatedAt??'').localeCompare(a.updatedAt??'')||a.id.localeCompare(b.id))
+      :rows.filter(post=>status==='all'||post.planningStatus.kind===status),
+    counts,
     draftCount:filterPosts(state.posts,{channel,status:'draft'}).length
   };
 }
@@ -58,35 +66,68 @@ function renderStatusFilters(status,counts){
   </fieldset>`;
 }
 
+function renderDraftRows(rows,channels,channel){
+  const channelNames=new Map(channels.map(item=>[item.id,item.name]));
+  return `<ul class="queue-draft-list" role="list">${rows.map(post=>{
+    const text=effectiveText(post,channel).trim();
+    const explicitTitle=post.title?.trim();
+    const title=explicitTitle||displayTitle({...post,text});
+    const preview=explicitTitle&&text!==title?text:'';
+    const names=post.channels.map(id=>channelNames.get(id)??id).join(' · ')||'Ohne Kanal';
+    const media=(post.channelMediaItems?.[channel]??post.mediaItems??[]).find(item=>
+      item.type.startsWith('image/')&&/^[A-Za-z0-9_-]+$/.test(item.id??'')&&item.url===`/api/planner/media/${item.id}`
+    );
+    const tags=post.tags??[];
+    return `<li class="queue-draft-row">
+      <div class="queue-draft-content">
+        ${media?`<img class="queue-draft-thumbnail" src="${esc(media.url)}" alt="" loading="lazy" decoding="async">`:''}
+        <div class="queue-draft-copy"><strong>${esc(title)}</strong>
+          ${preview?`<p>${esc(preview)}</p>`:''}
+          <div class="queue-draft-context"><span>${esc(names)}</span>
+            ${tags.length?`<ul class="queue-draft-labels" aria-label="Labels">${tags.map(tag=>`<li>${esc(tag)}</li>`).join('')}</ul>`:''}
+          </div>
+        </div>
+      </div>
+      <div class="queue-draft-actions">
+        <button type="button" class="button subtle" data-post-id="${esc(post.id)}" aria-label="${esc(`Entwurf bearbeiten: ${title}`)}">Bearbeiten</button>
+        <button type="button" class="button subtle queue-draft-plan" data-queue-plan-draft="${esc(post.id)}" aria-label="${esc(`Termin wählen: ${title}`)}">Termin wählen</button>
+      </div>
+    </li>`;
+  }).join('')}</ul>`;
+}
+
 export function renderChannelQueue(state,{channel='all',query='',tag='',status='planned',now=new Date(),available=true,renderAgenda,actionsExpanded=false}={}){
   if(!available)return '<section class="queue-unavailable" role="status"><h2>Planung nicht verfügbar</h2><p>Lade die Seite erneut, sobald die Verbindung wieder verfügbar ist.</p></section>';
   const {channelName,zone,rows,counts,draftCount}=channelQueue(state,{channel,query,tag,status,now});
   const filtered=!!query||!!tag;
+  const draftView=status==='draft';
   const suggestionsPaused=channel!=='all'&&state.channels.some(item=>item.id===channel&&item.postingSchedule?.paused===true);
-  const canSwap=channel!=='all'&&rows.filter(post=>queueSwapEligible(state,post,channel,now)).length>=2;
-  return `<section class="channel-queue" aria-labelledby="queue-heading">
+  const canSwap=!draftView&&channel!=='all'&&rows.filter(post=>queueSwapEligible(state,post,channel,now)).length>=2;
+  const draftManager=`<button type="button" class="button subtle queue-draft-shortcut" data-action="queue-drafts">Entwürfe verwalten (${draftCount})</button>`;
+  return `<section class="channel-queue${draftView?' channel-queue-drafts':''}" aria-labelledby="queue-heading">
     <header class="channel-queue-head">
       <div>
         <p>${esc(channelName)} · ${esc(zone)}</p>
         <h2 id="queue-heading">${headings[status]}</h2>
         ${suggestionsPaused?'<span class="queue-paused" role="status"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M2 1h2v8H2zm4 0h2v8H6z"/></svg> Vorschläge pausiert</span>':''}
       </div>
-      <div class="channel-queue-tools">
-        <button type="button" class="button subtle queue-draft-shortcut" data-action="queue-drafts">Entwürfe ansehen (${draftCount})</button>
+      ${draftView?'':`<div class="channel-queue-tools">
+        ${draftManager}
         <details class="ui-disclosure channel-queue-actions" data-ui-actions="queue" ${actionsExpanded?'open':''}><summary>Queue-Aktionen</summary><div class="ui-disclosure-body">
           ${canSwap?'<button type="button" class="button subtle" data-action="queue-swap">Termine tauschen</button>':''}
           ${rows.length?'<button type="button" class="button subtle" data-action="return-drafts">Als Entwürfe speichern</button>':''}
           ${queueReflowAvailable(state,channel,now)?'<button type="button" class="button subtle" data-action="queue-reflow" aria-label="Gesamte Kanal-Queue neu einplanen">Neu einplanen</button>':''}
           <button type="button" class="button subtle" data-action="queue-times">Posting-Zeiten</button>
         </div></details>
-      </div>
+      </div>`}
     </header>
     ${renderStatusFilters(status,counts)}
     ${filtered?`<div class="queue-results-meta">
       <p role="status">${postCount(rows.length)} nach Suche oder Label-Filter</p>
       <button type="button" class="button subtle" data-action="queue-clear">Suche &amp; Labels zurücksetzen</button>
     </div>`:''}
-    ${rows.length?renderAgenda(rows):`<p class="queue-empty">${filtered?'Keine passenden Beiträge.':emptyMessages[status]}</p>`}
+    ${rows.length?(draftView?renderDraftRows(rows,state.channels,channel):renderAgenda(rows)):`<p class="queue-empty">${filtered||(draftView&&channel!=='all')?(draftView?'Keine passenden Entwürfe.':'Keine passenden Beiträge.'):emptyMessages[status]}</p>`}
+    ${draftView&&draftCount?`<footer class="queue-draft-footer">${draftManager}</footer>`:''}
   </section>`;
 }
 

@@ -9,7 +9,7 @@ const origin = 'https://planner.example';
 const base = origin + '/api/providers/meta/publishing/';
 const jpeg = Uint8Array.of(255,216,255,1,2,3);
 const now = 1796000000000;
-const migrations = JSON.parse(readFileSync(new URL('../../drizzle/meta/_journal.json', import.meta.url))).entries;
+const migrations = ['0013_meta_oauth','0014_meta_publications','0016_meta_publication_history'];
 
 function graphResponse(request, value, status = 200) {
   const response = Response.json(value, {status});
@@ -18,10 +18,10 @@ function graphResponse(request, value, status = 200) {
 }
 
 function harness({fetch: transport = () => assert.fail('Unexpected Meta request')} = {}) {
-  const DB = new D1TestAdapter({through:1});
-  for (const {tag} of migrations.filter(({tag}) => /^001[34]_/.test(tag))) {
+  const DB = new D1TestAdapter();
+  for (const tag of migrations) {
     const sql = readFileSync(new URL(`../../drizzle/${tag}.sql`,import.meta.url), 'utf8');
-    for (const statement of sql.split('--> statement-breakpoint')) DB.sql.exec(statement);
+    for (const statement of sql.split('--> statement-breakpoint')) DB.sql.prepare(statement).run();
   }
   const env = {DB, BUCKET:new R2TestAdapter(), TAKT_META_ENABLED:'true', TAKT_META_PUBLISHING_ENABLED:'true',
     TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED:'true'};
@@ -62,6 +62,111 @@ async function preview(h, provider, text, mediaId = null) {
 }
 
 const confirm = id => ({id,confirm:true});
+
+test('Meta history links only the exact owned saved variant and reports when its content changes', async () => {
+  let graphWrites = 0;
+  const h = harness({fetch: async request => {
+    graphWrites++;
+    h.move(345);
+    return graphResponse(request,{id:'123_987',post_id:'123_987'});
+  }});
+  const repo = new PlannerRepository(h.env.DB);
+  const text = '  Gespeicherter Kanaltext\n';
+  await h.image('cover',jpeg,'image/jpeg');
+  const sharedState = {
+    schemaVersion:3,revision:0,settings:{timezone:'Europe/Berlin'},
+    channels:[{id:'facebook-studio',platform:'facebook',name:'Studio',postingSchedule:null}],
+    posts:[{id:'post-1',stage:'draft',scheduleBinding:null,body:text,variants:[
+      {id:'variant-1',channelId:'facebook-studio',body:'ignored override',inheritsBody:true,format:'post',mediaIds:['cover']}
+    ]}]
+  };
+  const saved = await repo.save('alice',sharedState);
+  const source = {postId:'post-1',channelId:'facebook-studio',revision:saved.revision};
+  const input = {provider:'facebook',text,mediaId:'cover',source};
+  for (const change of [{text:text.trim()},{mediaId:null},{provider:'instagram'},
+    {source:{...source,postId:'missing'}},{source:{...source,revision:source.revision-1}}]) {
+    assert.deepEqual(await h.send('preview',{...input,...change}),{status:409,data:{error:{code:'META_SOURCE_CHANGED'}}});
+  }
+  assert.equal((await h.send('preview',{...input,source:{...source,variantId:'forged'}})).status,400);
+  const {status,data:review} = await h.send('preview',input);
+  assert.equal(status,200);
+  assert.equal(review.state,'review');
+  assert.deepEqual((await h.send('history')).data,{receipts:[],hasMore:false});
+  assert.equal(graphWrites,0);
+
+  assert.equal((await h.send('submit',confirm(review.id))).data.state,'published');
+  assert.deepEqual(await repo.load('alice'),saved);
+  const receipt = {id:review.id,provider:'facebook',state:'published',postId:'post-1',variantId:'variant-1',
+    channelId:'facebook-studio',recordedAt:new Date(h.clock()).toISOString(),remoteId:'123_987',targetLabel:'Takt Test',sourceMatches:true};
+  assert.deepEqual(await h.send('history'),{status:200,data:{receipts:[receipt],hasMore:false}});
+  assert.deepEqual(await h.send('history',undefined,{owner:'bob'}),{status:200,data:{receipts:[],hasMore:false}});
+  assert.equal((await h.send('history',undefined,{requestOrigin:'https://outside.example'})).status,403);
+  assert.equal((await h.send('history?owner=alice')).status,400);
+  assert.equal(graphWrites,1);
+
+  const changed = structuredClone(saved);
+  changed.posts[0].body = 'Später überarbeitet';
+  await repo.save('alice',changed);
+  assert.deepEqual((await h.send('history')).data,{receipts:[{...receipt,sourceMatches:false}],hasMore:false});
+  delete h.env.TAKT_META_ENABLED;
+  delete h.env.TAKT_META_PUBLISHING_ENABLED;
+  h.env.DB.sql.prepare("UPDATE planner_meta_credentials SET revision=revision+1,user_id=NULL,page_id=NULL,page_name=NULL,instagram_account_id=NULL,instagram_username=NULL,expires_at_ms=NULL,user_envelope=NULL,page_envelope=NULL WHERE owner_id='alice'").run();
+  assert.deepEqual((await h.send('history')).data,{receipts:[{...receipt,sourceMatches:false}],hasMore:false});
+  assert.equal((await h.send('status?id='+review.id)).data.state,'published');
+  assert.equal((await h.send('preview',input)).status,503);
+  assert.equal(graphWrites,1);
+});
+
+test('history includes standalone attempts, keeps unknown legacy timestamps and excludes reviews', async () => {
+  const h = harness({fetch: async () => { throw new Error('test connection interrupted'); }});
+  const legacy = 'a'.repeat(64);
+  h.env.DB.sql.prepare(`INSERT INTO meta_publications(id,owner_id,site_origin,provider,connection_id,connection_revision,
+      target_id,target_label,post_text,fingerprint,expires_at_ms,status,remote_id)
+    VALUES (?,?,?,'facebook','connection',1,'123','Old account','Old post','legacy-fingerprint',?,'published','123_001')`)
+    .run(legacy,'alice',origin,h.clock());
+  const unsent = await preview(h,'facebook','Do not send');
+  const submitted = await preview(h,'facebook','May have sent');
+  assert.equal((await h.send('submit',confirm(submitted.id))).data.state,'unconfirmed');
+  assert.equal((await h.send('status?id='+unsent.id)).data.state,'review');
+  assert.deepEqual((await h.send('history')).data,{receipts:[
+    {id:submitted.id,provider:'facebook',state:'unconfirmed',postId:null,variantId:null,channelId:null,
+      recordedAt:new Date(h.clock()).toISOString(),remoteId:null,targetLabel:'Takt Test',sourceMatches:null},
+    {id:legacy,provider:'facebook',state:'published',postId:null,variantId:null,channelId:null,
+      recordedAt:null,remoteId:'123_001',targetLabel:'Old account',sourceMatches:null}
+  ],hasMore:false});
+  h.env.TAKT_META_PUBLISHING_ENABLED = 'false';
+  assert.equal((await h.send('status?id='+unsent.id)).status,404);
+  assert.equal((await h.send('status?id='+submitted.id)).data.state,'unconfirmed');
+  const otherSite = new Request('https://different.example/api/providers/meta/publishing/history',{
+    headers:{'oai-authenticated-user-id':'alice'}
+  });
+  assert.deepEqual(await (await handleMetaPublication(otherSite,h.env)).json(),{receipts:[],hasMore:false});
+});
+
+test('history records a provider-confirmed rejection without assigning a remote ID', async () => {
+  const h = harness({fetch: async request => graphResponse(request,{error:{code:100}},400)});
+  const review = await preview(h,'facebook','Rejected by provider');
+  assert.equal((await h.send('submit',confirm(review.id))).data.state,'rejected');
+  assert.deepEqual((await h.send('history')).data,{receipts:[{
+    id:review.id,provider:'facebook',state:'rejected',postId:null,variantId:null,channelId:null,
+    recordedAt:new Date(h.clock()).toISOString(),remoteId:null,targetLabel:'Takt Test',sourceMatches:null
+  }],hasMore:false});
+});
+
+test('history reports bounded coverage and sorts newest recorded outcomes first', async () => {
+  const h = harness();
+  const insert = h.env.DB.sql.prepare(`INSERT INTO meta_publications(id,owner_id,site_origin,provider,connection_id,connection_revision,
+      target_id,target_label,post_text,fingerprint,expires_at_ms,status,remote_id,recorded_at_ms)
+    VALUES (?,'alice',?,'facebook','connection',1,'123','Page','Post','test',?,'published','123_001',?)`);
+  const id = number => number.toString(16).padStart(64,'0');
+  for (let number = 1; number <= 201; number++) insert.run(id(number),origin,h.clock(),h.clock()+number);
+  const {status,data:{receipts,hasMore}} = await h.send('history');
+  assert.equal(status,200);
+  assert.equal(hasMore,true);
+  assert.equal(receipts.length,200);
+  assert.equal(receipts[0].id,id(201));
+  assert.equal(receipts.at(-1).id,id(2));
+});
 
 test('Facebook sends one server-owned Page request only after confirmation and preserves the receipt', async () => {
   const requests = [];
@@ -153,6 +258,7 @@ test('Instagram checks its container and publishes at most once after explicit c
   assert.deepEqual(requests,['POST /v26.0/456/media']);
   assert.equal((await h.send('submit',confirm(review.id))).data.state,'processing');
   assert.equal((await h.send('status?id='+review.id)).data.state,'processing');
+  assert.equal((await h.send('history')).data.receipts[0].state,'processing');
   assert.equal(requests.length,1);
   assert.equal((await h.send('advance',confirm(review.id))).data.state,'processing');
   code = 'FINISHED';

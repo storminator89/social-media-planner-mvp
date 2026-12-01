@@ -10,6 +10,7 @@ import { readFile, realpath } from 'node:fs/promises';
 import { resolve, sep, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handlePlannerRequest } from '../modules/data/api.mjs';
+import { MANUAL_PUBLICATION_PATH } from '../modules/data/manual-publication.mjs';
 import { LocalDatabase, LocalBucket } from './storage.mjs';
 
 export const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -20,7 +21,7 @@ const errorResponse = (status, message) => new Response(JSON.stringify({ error: 
 const MASTODON_PROFILE_STATUS = '/api/providers/mastodon/oauth/readiness';
 const MASTODON_PUBLISHING_STATUS = '/api/providers/mastodon/publishing/readiness';
 
-export function createLocalHandler({ directory = join(ROOT, '.local'), publicDirectory = join(ROOT, 'public'), siteOrigin = 'http://localhost:3000', allowLocalAliases = false } = {}) {
+export function createLocalHandler({ directory = join(ROOT, '.local'), publicDirectory = join(ROOT, 'public'), siteOrigin = 'http://localhost:3000', allowLocalAliases = false, clock = Date.now } = {}) {
   const origins = new Set([siteOrigin]);
   if (allowLocalAliases) {
     const url = new URL(siteOrigin);
@@ -48,6 +49,7 @@ export function createLocalHandler({ directory = join(ROOT, '.local'), publicDir
       if (request.headers.get('Origin') && request.headers.get('Origin') !== url.origin) return errorResponse(403, 'Fremde Webseiten dürfen nicht auf die lokale Planung zugreifen.');
       if (request.headers.has('oai-authenticated-user-id')) return errorResponse(400, 'Besucheridentität wird im lokalen Prototyp nicht akzeptiert.');
       if (request.headers.get('Sec-Fetch-Site') === 'cross-site') return errorResponse(403, 'Fremde Webseiten dürfen nicht auf die lokale Planung zugreifen.');
+      if (url.pathname === MANUAL_PUBLICATION_PATH && !origins.has(url.origin)) return errorResponse(421, 'Diese lokale Planer-Adresse ist nicht konfiguriert.');
       if (url.pathname.startsWith('/api/')) {
         const headers = new Headers(request.headers); headers.set('oai-authenticated-user-id', LOCAL_OWNER);
         const internal = new Request(request, { headers });
@@ -59,7 +61,7 @@ export function createLocalHandler({ directory = join(ROOT, '.local'), publicDir
         }
         // The default workspace handler still checks its own exact origin.
         const workspace = workspaceApis.get(url.origin) ?? workspaceApis.get(siteOrigin);
-        const response = await handleXOAuth(internal) ?? await handleInstagramOAuth(internal) ?? await handleYouTube(internal, {DB, BUCKET}) ?? await handleLinkedInOAuth(internal, {DB, BUCKET}) ?? await handleProviderStatus(internal, { DB, BUCKET }) ?? await workspace(internal) ?? await handlePlannerRequest(internal, { DB, BUCKET });
+        const response = await handleXOAuth(internal) ?? await handleInstagramOAuth(internal) ?? await handleYouTube(internal, {DB, BUCKET}) ?? await handleLinkedInOAuth(internal, {DB, BUCKET}) ?? await handleProviderStatus(internal, { DB, BUCKET }) ?? await workspace(internal) ?? await handlePlannerRequest(internal, { DB, BUCKET }, { clock });
         if (!response) return errorResponse(404, 'Endpunkt nicht vorhanden.');
         // Keep capability labels truthful: this is disk-backed emulation, not deployed D1/R2.
         if (url.pathname === '/api/planner/state' && response.ok) {

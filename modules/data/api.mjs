@@ -1,5 +1,6 @@
 import {PlannerRepository} from './repository.mjs';
 import {PlannerError,LIMITS,validId,resolveLocalTime} from './domain.mjs';
+import {MANUAL_PUBLICATION_PATH,confirmManualPublication,listManualPublications,removeManualPublication} from './manual-publication.mjs';
 const PREFIX='/api/planner';
 const HEADERS={'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Vary':'oai-authenticated-user-id'};
 function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:HEADERS});}
@@ -22,7 +23,7 @@ async function bytes(request,max){
   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();throw new PlannerError(413,'PAYLOAD_TOO_LARGE','Die Datei oder Anfrage ist zu groß.');}parts.push(value);}}finally{reader.releaseLock();}
   const result=new Uint8Array(size);let offset=0;for(const p of parts){result.set(p,offset);offset+=p.length;}return result;
 }
-async function bodyJSON(request){if(request.headers.get('content-type')?.split(';')[0]!=='application/json')throw new PlannerError(415,'JSON_REQUIRED','JSON erwartet.');try{return JSON.parse(new TextDecoder().decode(await bytes(request,LIMITS.jsonBytes)));}catch(e){if(e instanceof PlannerError)throw e;throw new PlannerError(400,'INVALID_JSON','Ungültiges JSON.');}}
+async function bodyJSON(request,max=LIMITS.jsonBytes){if(request.headers.get('content-type')?.split(';')[0]!=='application/json')throw new PlannerError(415,'JSON_REQUIRED','JSON erwartet.');try{return JSON.parse(new TextDecoder().decode(await bytes(request,max)));}catch(e){if(e instanceof PlannerError)throw e;throw new PlannerError(400,'INVALID_JSON','Ungültiges JSON.');}}
 function namedHeader(request,key,max,fallback=''){let value=request.headers.get(key);if(value==null)return fallback;try{value=decodeURIComponent(value);}catch{throw new PlannerError(400,'INVALID_HEADER','Ungültige Dateiinformation.');}if(value.length>max||/[\u0000-\u001f\u007f]/.test(value))throw new PlannerError(400,'INVALID_HEADER','Ungültige Dateiinformation.');return value;}
 function validMediaSignature(bytes,mime){
   const at=(arr,index=0)=>arr.every((b,i)=>bytes[index+i]===b);const ascii=(text,index=0)=>at([...text].map(c=>c.charCodeAt(0)),index);
@@ -40,11 +41,31 @@ function mediaRange(value,size){
   if(first>=size||(last!==null&&last<first))return false;
   return {offset:first,length:Math.min(last??size-1,size-1)-first+1};
 }
+async function manualPublication(request,url,db,owner,clock){
+  if((request.headers.has('Origin')&&request.headers.get('Origin')!==url.origin)||request.headers.get('Sec-Fetch-Site')==='cross-site')throw new PlannerError(403,'CROSS_ORIGIN_REQUEST','Diese Anfrage ist nicht erlaubt.');
+  if(url.search)throw new PlannerError(400,'INVALID_MANUAL_RECEIPT','Ungültige Abfrage zur manuellen Veröffentlichung.');
+  try{
+    if(request.method==='GET')return json({receipts:await listManualPublications(db,owner)});
+    if(request.method==='POST'){
+      const {receipt,created}=await confirmManualPublication(db,owner,await bodyJSON(request,8192),clock);
+      return json({receipt},created?201:200);
+    }
+    if(request.method==='DELETE'){
+      await removeManualPublication(db,owner,await bodyJSON(request,8192));
+      return new Response(null,{status:204,headers:HEADERS});
+    }
+    throw new PlannerError(405,'METHOD_NOT_ALLOWED','Methode nicht erlaubt.');
+  }catch(error){
+    if(error instanceof PlannerError)throw error;
+    throw new PlannerError(503,'MANUAL_PUBLICATIONS_UNAVAILABLE','Manuelle Veröffentlichungen sind derzeit nicht verfügbar. Bitte neu laden und prüfen.');
+  }
+}
 /** Returns null for non-planner routes; integrate before the app's normal router. */
-export async function handlePlannerRequest(request,env){
+export async function handlePlannerRequest(request,env,{clock=Date.now}={}){
   const url=new URL(request.url);if(url.pathname!==PREFIX&&!url.pathname.startsWith(PREFIX+'/'))return null;
   try{
     const owner=principal(request);if(!['GET','HEAD'].includes(request.method))mutationGuard(request);
+    if(url.pathname===MANUAL_PUBLICATION_PATH)return await manualPublication(request,url,env.DB,owner,clock);
     const repo=new PlannerRepository(env.DB,{hasBucket:!!env.BUCKET});
     const path=url.pathname.slice(PREFIX.length);
     if(path==='/state'&&request.method==='GET')return json(await repo.load(owner));

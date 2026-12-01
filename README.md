@@ -22,7 +22,7 @@ Der lokale Server ist ausschließlich für Entwicklung auf Loopback gedacht. Er 
 - **Medienbibliothek** für referenzierte Bilder und Videos mit Vorschau und Suche nach Dateiname, Beschreibung und Ursprungsbeitrag. Gespeicherte Bilder lassen sich direkt in einen neuen Beitrag übernehmen.
 - **Planungsstatistik** für die nächsten 7, 30 oder 90 Tage. Sie zählt geplante Termine, belegte Tage und Kanäle. Ein Klick auf einen ausgewerteten Tag öffnet seinen Kalender.
 - **Inhaltsübersicht** mit Listen- und Kartenansicht, Statuszählern sowie Suche und Filtern. Öffne Beiträge direkt, wähle einen Termin für einen Entwurf oder kopiere Kanaltext und Mediendateien über die manuelle Übergabe.
-- **Queue** mit sichtbaren Statusfiltern und Trefferzahlen. Entwürfe erreichst du direkt aus der Warteschlange.
+- **Queue** mit Statusfiltern und Trefferzahlen. Unter **Planung → Entwürfe** kannst du Entwürfe öffnen oder einen Termin wählen. Der **Versandverlauf** zeigt fällige Kanalübergaben, manuell bestätigte Beiträge und gespeicherte Meta-Ergebnisse. Er kennzeichnet unklare Versuche und veröffentlicht selbstständig keine Beiträge.
 - **Belegung der Posting-Zeiten** zeigt je Kanal die angebotenen, belegten, freien und durch Mindestabstände blockierten Zeiten. Freie Termine führen zum entsprechenden Kalendertag.
 - **Eigene Vorlagen** unter **Textwerkzeuge → Vorlagen**. Im lokalen Prototyp speichert derselbe Browser deine Textbausteine und Hashtag-Sammlungen. Du kannst sie bearbeiten, sortieren und in einen Beitrag einfügen.
 
@@ -48,6 +48,14 @@ Facebook ist als Kanal im Planer auswählbar. Im gehosteten Planer führt **Verb
 5. Aktiviere den manuellen Versand mit `TAKT_META_PUBLISHING_ENABLED=true`. Für Instagram muss Meta das geprüfte JPG über eine befristete HTTPS-URL unter `/api/providers/meta/media/` ohne Anmeldung abrufen können. Prüfe, dass das Hosting diesen Abruf bis zum Worker durchlässt, und setze erst dann `TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED=true`. Jede Freigabe gilt für ein bestimmtes geprüftes Bild und verfällt nach 30 Minuten. Bei privaten Sites schützt der vorgeschaltete Login auch diese Route. Facebook lädt Bilder direkt zur Graph API hoch.
 
 [Facebook Login for Business](https://developers.facebook.com/documentation/facebook-login/facebook-login-for-business/) · [Pages API](https://developers.facebook.com/documentation/pages-api/posts) · [Instagram Content Publishing](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
+
+## Übergaben und Versandbelege
+
+Öffne eine Kanalvariante in der **Manuellen Übergabe**, kopiere den Text oder lade die Mediendateien herunter. Nach dem Posten auf der Plattform kannst du die Veröffentlichung für genau diesen Kanal bestätigen und einen optionalen HTTPS-Originallink hinterlegen. Eine versehentliche Bestätigung kannst du in Takt entfernen.
+
+Der Versandverlauf übernimmt die von Meta gespeicherten Zustände. Wenn Text und Medien beim Versand mit einer gespeicherten Kanalvariante übereinstimmen, erscheint der Beleg beim entsprechenden Planungsbeitrag. Änderungen an einer Variante können den Beleg als frühere Fassung ausweisen. Bei älteren Meta-Belegen kann das Bestätigungsdatum fehlen. Im gehosteten Betrieb braucht der Verlauf die Datenbankmigrationen `0015_manual_publications` und `0016_meta_publication_history`.
+
+[Publit.si-Referenz zur Queue](https://publit.si/de/docs/guide/calendar#queue-title) · [Publit.si-Referenz zu Veröffentlichungsbelegen](https://publit.si/de/docs/guide/backlog#publication-json-title)
 
 ## Tests und Snapshot-Grenzen
 

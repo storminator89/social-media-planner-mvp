@@ -27,6 +27,8 @@ import {editorialMedia, renderMediaLibrary, insightPeriods, renderPlanningInsigh
 import {readFolderDraft} from './folder-draft.js';
 import {backlogStages, renderBacklog} from './editorial-backlog.js';
 import {editorialHandoff, mountEditorialHandoff} from './editorial-handoff.js';
+import {createManualPublicationClient} from './manual-publication.js';
+import {JOURNAL_FILTERS,loadMetaHistory,renderPublicationJournal,renderQueueModes} from './publication-journal.js';
 import {createQueueSwapUI} from './queue-swap-ui.js';
 import {createQueuePriorityUI} from './queue-priority-ui.js';
 import {createQueueReflowUI} from './queue-reflow-ui.js';
@@ -36,6 +38,7 @@ import {savedImageCatalog,resolveSavedImage,decodeSavedImage} from './saved-imag
 import {createSavedImagePicker} from './saved-image-picker.js';
 import {installPlanningClock,planningClockKey} from './planning-clock.js';
 import {renderChannelTextReview} from './channel-text-review.js';
+import {loadedImageSize,renderChannelMediaReview} from './channel-media-review.js';
 import {renderPlanningGuidance,renderPlanningHint} from './planning-guidance.js';
 import {renderChannelQueue,channelQueue,queueCalendarDay,queuePriorityAvailable,QUEUE_STATUSES} from './channel-queue.js';
 import {createImageStudio} from './image-studio.js';
@@ -90,6 +93,9 @@ let archiveDraftsUI=null;let draftBatchUI=null;let draftLabelsUI=null;let draftR
 let returnDraftsUI=null;
 let calendarStatus='all';
 let queueStatus='planned';
+let queueMode='plan', journalFilter='all', journalRequest=0;
+let journal={phase:'idle',manual:[],meta:[],errors:[]};
+const manualPublications=createManualPublicationClient();
 let queueSwapUI=null;
 let dateShiftUI=null;
 let queuePriorityUI=null;
@@ -290,11 +296,16 @@ function render(){
     return;
   }
   if(view==='queue'){
-    $('#page-title').textContent='Queue';$('#page-description').textContent='Anstehende Beiträge je Kanal.';
+    $('#page-title').textContent='Queue';$('#page-description').textContent='Planung und Versand je Kanal.';
     $('.create-post').dataset.action='new-post';$('.create-post span:last-child').textContent='Beitrag erstellen';
     $('#channel-filter-wrap').hidden=false;$('#search').placeholder='Queue durchsuchen';$('#search').setAttribute('aria-label','Queue durchsuchen');
     $('#calendar-toolbar').hidden=true;$('#post-filter-summary').hidden=true;
-    $('#content').innerHTML=renderChannelQueue(state,{channel,query,tag:postTag,status:queueStatus,available:plannerLoaded,renderAgenda,actionsExpanded:expandedActions.has('queue')});$('#content').dataset.planningRenderedAt=planningRenderedAt;return;
+    const queue=queueMode==='journal'&&plannerLoaded
+      ?renderPublicationJournal(state,{...journal,channel,query,tag:postTag,filter:journalFilter})
+      :renderChannelQueue(state,{channel,query,tag:postTag,status:queueStatus,available:plannerLoaded,renderAgenda,actionsExpanded:expandedActions.has('queue')});
+    $('#content').innerHTML=(plannerLoaded?renderQueueModes(queueMode):'')+queue;
+    $('#content').dataset.planningRenderedAt=planningRenderedAt;
+    return;
   }
   $('#page-title').textContent=view==='ideas'?'Ideen':view==='drafts'?'Entwürfe':view==='calendar'?'Planung':'Beitragsliste';$('#page-description').textContent=view==='ideas'?'Notizen ohne Kanal oder Termin.':view==='drafts'?'Weiterarbeiten und planen.':'Deine Beiträge im Blick.';
   $('.create-post').dataset.action=view==='ideas'?'new-idea':view==='drafts'?'new-draft':'new-post';$('.create-post span:last-child').textContent=view==='ideas'?'Idee festhalten':view==='drafts'?'Entwurf erstellen':'Beitrag erstellen';$('#channel-filter-wrap').hidden=view==='ideas';$('#search').placeholder=view==='ideas'?'Ideen suchen':view==='drafts'?'Entwürfe durchsuchen':'Beiträge suchen';$('#search').setAttribute('aria-label',view==='ideas'?'Ideen durchsuchen':view==='drafts'?'Entwürfe durchsuchen':'Beiträge durchsuchen');
@@ -398,7 +409,49 @@ function renderPreview(preferredChannel=null){
   const currentText=activeTextTarget==='base'?composerBaseText:effectiveText(post,activeTextTarget),count=characterCount(currentText),inherit=inheritedChannels(post);const target=CHANNELS.find(c=>c.id===activeTextTarget),limit=target?target.limit:inherit.length?Math.min(...inherit.map(id=>CHANNELS.find(c=>c.id===id).limit)):null;
   $('#character-counter').textContent=limit?`${count.toLocaleString('de-DE')} / ${limit.toLocaleString('de-DE')} Zeichen`:`${count.toLocaleString('de-DE')} Zeichen`;$('#character-counter').classList.toggle('over-limit',limit&&count>limit);
   $('#character-hint').textContent=!selected.length?'':limit&&count>limit?'Zeichenlimit überschritten. Als Entwurf speicherbar.':'';
+  if(typeof renderComposerAttachmentReview==='function')renderComposerAttachmentReview(post);
   $('#schedule-timezone').textContent=`${$('#post-zone').value} · Kein automatischer Versand.`;renderTimingStatus();updateVariantSummary();if($('#composer').open&&!workspaceRestoring&&!saving)workspaceUI?.captureChanged();
+}
+function renderComposerAttachmentReview(post=editorPost()){
+  if(saving)return;
+  const region=$('#attachment-review'),list=$('#attachment-review-notes');
+  const thumbnails=$$('#media-strip .carousel-thumb img');
+  const markup=renderChannelMediaReview(post,CHANNELS,{
+    editable:!post.channelMediaItems,
+    size:(_,item,index)=>loadedImageSize(post.channelMediaItems?$('#preview-cover img'):thumbnails[index],mediaSource(item))
+  });
+  region.hidden=!markup;
+  if(list.innerHTML===markup)return;
+  const focused=list.contains(document.activeElement)?document.activeElement.dataset:null;
+  list.innerHTML=markup;
+  if(focused)Array.from(list.querySelectorAll('button')).find(({dataset})=>
+    dataset.attachmentReviewAction===focused.attachmentReviewAction&&
+    dataset.attachmentReviewChannel===focused.attachmentReviewChannel&&
+    dataset.attachmentReviewIndex===focused.attachmentReviewIndex)?.focus({preventScroll:true});
+}
+function handleAttachmentReviewAction(event){
+  const button=event.target.closest('button[data-attachment-review-action]');
+  if(!button||!$('#composer').open||saving||mediaLoading||savedAltEdit||composerChannelMedia)return;
+  const {attachmentReviewAction:action,attachmentReviewChannel:channelId,attachmentReviewIndex:index}=button.dataset;
+  if(!editorPost().channels.includes(channelId))return;
+  if(action==='add-image'&&!composerImages.length){
+    $('#add-media').focus();
+    $('#add-media').click();
+    return;
+  }
+  const row=composerImages.rows[Number(index)];
+  if(!row)return;
+  if(composerImages.selectedKey!==row.key)$('#media-strip').children[Number(index)]?.click();
+  if(composerImages.selectedKey!==row.key)return;
+  if(action==='edit-image'&&!isVideoMedia(row.media)){
+    const control=$('#media-editor [data-action="edit-image"]');
+    control?.focus();
+    control?.click();
+  }else if(action==='edit-description'){
+    const field=$('#media-alt');
+    if(field?.readOnly)openSavedAlt();
+    else field?.focus();
+  }
 }
 function renderTimingStatus(){
   const timing=composerTiming.snapshot,bound=!!timing.scheduleBinding,locked=bound||timing.needsReplan;
@@ -952,16 +1005,81 @@ function dismissFilterMenu(){
 }
 
 function goView(next){ideaReuseNavigation++;const fromMore=$('#more-dialog').open;if(fromMore)$('#more-dialog').close();queueCalendarReturnDay=null;const changed=view!==next;view=next;render();if(changed||fromMore)$('#page-title').focus();}
+
+function renderJournalChange() {
+  if (view!=='queue'||queueMode!=='journal') return;
+  const {queueMode:mode,journalFilter:filter}=document.activeElement?.dataset??{};
+  render();
+  if (mode==='journal') $('[data-queue-mode="journal"]')?.focus();
+  else if (Object.hasOwn(JOURNAL_FILTERS,filter)) $(`[data-journal-filter="${filter}"]`)?.focus();
+}
+
+async function refreshJournal() {
+  const generation=++journalRequest;
+  journal={phase:'loading',manual:[],meta:[],errors:[]};
+  renderJournalChange();
+  const meta=config.enableHostedProviderCallbacks===true?loadMetaHistory():Promise.resolve({receipts:[],hasMore:false});
+  const [manualResult,metaResult]=await Promise.allSettled([manualPublications.list(),meta]);
+  if (generation!==journalRequest) return;
+  journal={phase:'ready',manual:manualResult.value??[],meta:metaResult.value?.receipts??[],historyPartial:metaResult.value?.hasMore===true,errors:[]};
+  if (manualResult.status==='rejected') journal.errors.push('Manuelle Veröffentlichungen');
+  if (metaResult.status==='rejected') journal.errors.push('Meta-Verlauf');
+  renderJournalChange();
+}
+
+function openEditorialHandoff(postId,initialChannelId) {
+  if (!plannerLoaded||saving||document.querySelector('dialog[open]')) return;
+  const choices=editorialHandoff(state,postId,{metaEnabled:config.enableHostedProviderCallbacks===true});
+  if (!choices.length) return;
+  const revision=store.plannerRevision??state.revision;
+  let changed=false;
+  showInfo('Manuelle Übergabe','');
+  $('#info-dialog').addEventListener('close',()=>{
+    if (!changed||journal.phase==='idle') return;
+    if (view==='queue'&&queueMode==='journal') $('[data-queue-mode="journal"]')?.focus();
+    void refreshJournal();
+  },{once:true});
+  mountEditorialHandoff($('#info-content'),choices,{
+    initialChannelId,manualClient:manualPublications,timeZone:currentZone(),
+    manualReference:Number.isSafeInteger(revision)?{postId,revision}:null,
+    onManualChanged:()=>{changed=true;}
+  });
+  $('#handoff-channel').focus();
+}
+
+$('#content').addEventListener('click',event=>{
+  const button=event.target.closest('button');
+  if (!button||view!=='queue'||!plannerLoaded) return;
+  const {queueMode:mode,journalFilter:filter,journalHandoff,journalChannel,queuePlanDraft}=button.dataset;
+  if (mode==='plan'||mode==='journal') {
+    if (queueMode===mode) return;
+    queueMode=mode;
+    if (mode==='journal') void refreshJournal();
+    else render();
+    $(`[data-queue-mode="${mode}"]`)?.focus();
+  } else if (queueMode==='journal') {
+    if (Object.hasOwn(JOURNAL_FILTERS,filter)) {
+      journalFilter=filter;
+      renderJournalChange();
+    } else if (Object.hasOwn(button.dataset,'journalRefresh')) {
+      void refreshJournal();
+      $('[data-queue-mode="journal"]')?.focus();
+    } else if (journalHandoff) openEditorialHandoff(journalHandoff,journalChannel);
+  } else if (queueStatus==='draft'&&queuePlanDraft&&!saving&&!workspacePlannerReading&&!document.querySelector('dialog[open]')&&
+    state.posts.some(post=>post.id===queuePlanDraft&&post.status==='draft')) {
+    openComposer(queuePlanDraft);
+    if ($('#composer').open) $('#edit-composer-schedule').click();
+  }
+});
+
+window.addEventListener('pageshow',event=>{
+  if(event.persisted&&view==='queue'&&queueMode==='journal'&&plannerLoaded)void refreshJournal();
+});
+
 function backlogAction(button){
   if(view!=='backlog'||!plannerLoaded||!$('#content').contains(button))return;
   if(button.dataset.backlogHandoff){
-    if(saving||document.querySelector('dialog[open]'))return;
-    const choices=editorialHandoff(state,button.dataset.backlogHandoff,{metaEnabled:config.enableHostedProviderCallbacks===true});
-    if(choices.length){
-      showInfo('Manuelle Übergabe','');
-      mountEditorialHandoff($('#info-content'),choices);
-      $('#handoff-channel').focus();
-    }
+    openEditorialHandoff(button.dataset.backlogHandoff);
     return;
   }
   if(button.dataset.backlogPlan){
@@ -1160,6 +1278,10 @@ $('#edit-composer-schedule').addEventListener('click',()=>{
 });
 
 installVisualEditor({textarea:$('#post-text'),card:$('#visual-text-card'),modeButton:$('#visual-mode')});
+$('#attachment-review').addEventListener('click',handleAttachmentReviewAction);
+for(const preview of [$('#media-strip'),$('#preview-cover')])preview.addEventListener('load',event=>{
+  if(event.target.tagName==='IMG'&&$('#composer').open)renderComposerAttachmentReview();
+},true);
 
 plannerImportUI=createPlannerImportUI({dialog:$('#planner-import-dialog'),getState:()=>state,canOpen:()=>!!state&&!saving&&!$('#composer').open&&!$('#idea-dialog').open,save:async(next,expectedInstants,{requireFuture=false}={})=>{if(saving)throw Error('Speicherung läuft.');saving=true;try{const saved=normalizeState(await store.save(next,{expectedInstants,requireFuture}));state=saved;render();queuePanel?.invalidate();return saved;}finally{saving=false;}}});
 

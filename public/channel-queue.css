@@ -49,7 +49,7 @@ body[data-planner-view="queue"] .bottom-note {display:none}
 
 .queue-status-tiles {
   display:grid;
-  grid-template-columns:repeat(4,minmax(0,1fr));
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,134px),1fr));
   gap:8px;
 }
 
@@ -137,6 +137,67 @@ body[data-planner-view="queue"] .bottom-note {display:none}
 body[data-planner-view="queue"] .view-toolbar {flex-wrap:wrap}
 body[data-planner-view="queue"] .view-tabs {max-width:100%;overflow-x:auto}
 
+.queue-draft-list {
+  display:grid;
+  gap:8px;
+  margin:0;
+  padding:16px var(--queue-inline-padding) 12px;
+  list-style:none;
+}
+
+.queue-draft-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:12px 20px;
+  min-width:0;
+  padding:12px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:#fff;
+}
+
+.queue-draft-content {
+  display:flex;
+  align-items:center;
+  flex:1 1 240px;
+  gap:12px;
+  min-width:0;
+}
+
+.queue-draft-thumbnail {
+  flex:none;
+  width:52px;
+  height:52px;
+  object-fit:cover;
+  border-radius:7px;
+  background:var(--bg);
+}
+
+.queue-draft-copy {min-width:0;overflow-wrap:anywhere;line-height:1.45}
+.queue-draft-copy > strong {color:var(--ink);font-size:14px}
+.queue-draft-copy > p {
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
+  margin:3px 0 0;
+  color:var(--muted);
+  font-size:13px;
+  white-space:pre-line;
+}
+
+.queue-draft-context,.queue-draft-labels,.queue-draft-actions {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.queue-draft-context {margin-top:5px;color:var(--muted);font-size:12px}
+.queue-draft-labels {margin:0;padding:0;list-style:none}
+.queue-draft-labels li {padding:2px 6px;border-radius:4px;background:var(--bg)}
+.queue-draft-actions {justify-content:flex-end;margin-left:auto}
+.queue-draft-actions .button {min-height:44px}
+.queue-draft-actions .queue-draft-plan {border-color:var(--purple);color:var(--purple-dark);background:var(--purple-light)}
+.queue-draft-actions .queue-draft-plan:hover {border-color:var(--purple-dark)}
+.queue-draft-footer {padding:0 var(--queue-inline-padding) 20px}
+
 .channel-queue .agenda-body > strong {
   display:-webkit-box;
   -webkit-box-orient:vertical;
@@ -153,12 +214,9 @@ body[data-planner-view="queue"] .view-tabs {max-width:100%;overflow-x:auto}
 .channel-queue .agenda-time {font-variant-numeric:tabular-nums}
 .channel-queue .agenda-post > .status {font-size:11px}
 
-@media(max-width:980px) {
-  .queue-status-tiles {grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-
 @media(max-width:760px) {
   .channel-queue {--queue-inline-padding:16px}
+  .channel-queue-drafts .channel-queue-head {padding-top:16px}
   .channel-queue-tools .channel-queue-actions {width:auto}
   .queue-unavailable {padding:20px 16px}
   body[data-planner-view="queue"] .filter-actions {flex-wrap:wrap;min-width:0;width:100%}

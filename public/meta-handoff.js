@@ -30,3 +30,8 @@ export function savedMetaPost(state,{id,channelId,revision}) {
   }
   return {provider,text:variant.body,mediaId:variant.mediaIds[0] ?? null};
 }
+
+export function metaPublicationSource(saved,reference,input) {
+  if (!saved || saved.provider !== input.provider || saved.text !== input.text || saved.mediaId !== input.mediaId) return null;
+  return {postId:reference.id,channelId:reference.channelId,revision:reference.revision};
+}
