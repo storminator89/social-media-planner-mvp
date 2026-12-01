@@ -44,11 +44,13 @@ function actionHarness(writeText,{siteOrigin=origin,timeoutMs=20}={}){
 test('all four verified data sources use the same rendering without invented status',()=>{
  for(const data of [LINKEDIN_SETUP_DATA,YOUTUBE_SETUP_DATA,X_SETUP_DATA,INSTAGRAM_SETUP]){const html=renderProviderSetup(data,{siteOrigin:origin});assert.equal((html.match(/class="setup-step-heading"/g)||[]).length,3);assertSetupHelpLinks(html);assert.doesNotMatch(html,/data-(?:linkedin|youtube)-start|data-publish|type="password"/);if(['x','instagram'].includes(data.provider))assert.doesNotMatch(html,/<input|data-provider-setup-copy|oauth\/callback/);}
 });
-test('Instagram setup describes available planning and the current limit on live publishing',()=>{
+test('Instagram setup distinguishes planning and the explicitly authorized Meta flow',()=>{
  const html=renderProviderSetup(INSTAGRAM_SETUP,{siteOrigin:origin});
  assert.match(html,/Instagram steht als Planungsziel bereit/);
- assert.match(html,/Live-Verbindung und Veröffentlichung über Takt sind aktuell nicht verfügbar/);
- assert.doesNotMatch(html,/Publishing-Kern|fehlende Caption/);
+ assert.match(html,/Im lokalen Prototyp ist die Meta-Verbindung nicht verfügbar/);
+ assert.match(html,/Facebook Login für Unternehmen/);
+ assert.match(html,/erst deine ausdrückliche Bestätigung einen Versand/);
+ assert.doesNotMatch(html,/instagram_business_content_publish|Instagram Login\b/);
 });
 test('copy does nothing until an explicit click then writes only the derived callback',async()=>{
  const writes=[];const h=actionHarness(async v=>writes.push(v));await flush();assert.deepEqual(writes,[]);h.click();await flush();assert.deepEqual(writes,[origin+'/api/providers/linkedin/oauth/callback']);assert.match(h.node.textContent,/kopiert/);h.actions.destroy();assert.equal(h.events.size,0);

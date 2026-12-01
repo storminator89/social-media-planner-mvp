@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readMetaReadiness,metaAuthorizationURL,metaSavedImages} from '../../public/meta.js';
+import {renderConnections} from '../../public/connections.js';
+import {metaHandoffReference,readMetaHandoff,savedMetaPost} from '../../public/meta-handoff.js';
+
+const origin = 'https://planner.example';
+const now = 1780000000000;
+const linked = () => ({schemaVersion:1,provider:'meta',stage:'linked',publishingEnabled:true,instagramPublishingEnabled:true,canStart:false,canDisconnect:true,connection:{
+  id:'df51333b-bd96-4bb5-b166-553701ac580d',revision:4,pageId:'202',pageName:'Studio Nord',
+  instagramAccountId:'303',instagramUsername:'studio.nord',expiresAtMs:now + 60000
+}});
+const media = id => ({id,filename:id + '.jpg',mimeType:'image/jpeg',size:512,altText:'Vorschaubild',url:'/api/planner/media/' + id});
+
+test('Connections displays the Meta area only on the hosted site without reusing stale Instagram status',() => {
+  const state = {providers:[{provider:'instagram',status:'not_connected',accountLabel:'Legacy demo',blockerCodes:[]}]};
+  const render = siteOrigin => renderConnections({phase:'ready',state,siteOrigin});
+  for (const local of [null,'http://127.0.0.1:3000','https://localhost','https://preview.localhost']) assert.doesNotMatch(render(local),/href="\/meta\.html"/);
+  const hosted = render(origin);
+  assert.match(hosted,/href="\/meta\.html"/);
+  assert.match(hosted,/Meta-Verbindung separat prüfen/);
+  assert.doesNotMatch(hosted,/Legacy demo|Instagram-Versand nicht verfügbar/);
+});
+
+test('readiness only accepts server-confirmed account fields and consistent stage flags',() => {
+  for (const stage of ['linked','expired']) {
+    const value = {...linked(),stage,canStart:stage==='expired'};
+    value.connection.raw = 'secret';
+    assert.equal(readMetaReadiness(value).connection.pageName,'Studio Nord');
+    assert.equal(Object.hasOwn(readMetaReadiness(value).connection,'raw'),false);
+  }
+  for (const stage of ['ready','not_configured']) {
+    const value = {...linked(),stage,canStart:stage==='ready',canDisconnect:false,publishingEnabled:false,instagramPublishingEnabled:false,connection:null};
+    assert.deepEqual(readMetaReadiness(value),{stage,canStart:stage==='ready',canDisconnect:false,publishingEnabled:false,instagramPublishingEnabled:false,connection:null});
+  }
+  for (const patch of [{stage:'connected'},{publishingEnabled:undefined},{connection:null},{canStart:true},{canDisconnect:false},
+    {connection:{...linked().connection,instagramAccountId:null}},{connection:{...linked().connection,expiresAtMs:null}}]) {
+    assert.throws(() => readMetaReadiness({...linked(),...patch}));
+  }
+  const pageOnly = {...linked(),instagramPublishingEnabled:false};
+  pageOnly.connection.instagramAccountId = null;
+  pageOnly.connection.instagramUsername = null;
+  assert.equal(readMetaReadiness(pageOnly).connection.instagramAccountId,null);
+});
+
+test('planner handoff carries the exact saved revision, channel text and at most one media reference', () => {
+  const href = metaHandoffReference('post-1','facebook-studio',12);
+  assert.equal(href,'/meta.html#planner=post-1&channel=facebook-studio&revision=12');
+  const reference = readMetaHandoff(href.slice(href.indexOf('#')));
+  const variant = {channelId:'facebook-studio',body:'  Eigener Kanaltext\n',format:'post',mediaIds:['owned-image']};
+  const state = {revision:12,channels:[{id:'facebook-studio',platform:'facebook'}],posts:[{id:'post-1',stage:'planned',variants:[variant]}]};
+  assert.deepEqual(savedMetaPost(state,reference),{provider:'facebook',text:variant.body,mediaId:'owned-image'});
+  assert.throws(() => savedMetaPost({...state,revision:13},reference),/Planerstand/);
+  variant.mediaIds.push('second-image');
+  assert.throws(() => savedMetaPost(state,reference),/mehrere Medien/);
+  assert.throws(() => readMetaHandoff('#planner=a&channel=b&revision=1&revision=2'),/ungültig/);
+});
+
+test('only the exact unexpired Facebook OAuth redirect for the same site is usable',() => {
+  const url = new URL('https://www.facebook.com/v26.0/dialog/oauth');
+  url.search = new URLSearchParams({client_id:'13',config_id:'42',redirect_uri:origin+'/api/providers/meta/oauth/callback',response_type:'code',state:'a'.repeat(43)});
+  const dto = {authorizationUrl:url.href,expiresAtMs:now + 60000};
+  assert.equal(metaAuthorizationURL(dto,origin,now),url.href);
+  assert.throws(() => metaAuthorizationURL({...dto,expiresAtMs:now},origin,now));
+  for (const mutation of [next => next.hostname = 'evil.example', next => next.username = 'bad', next => next.hash = 'unexpected',
+    next => next.pathname = '/dialog/oauth',next => next.searchParams.set('redirect_uri','https://evil.example/'),
+    next => next.searchParams.append('state','another'),next => next.searchParams.set('response_type','token')]) {
+    const next = new URL(url);
+    mutation(next);
+    assert.throws(() => metaAuthorizationURL({...dto,authorizationUrl:next.href},origin,now));
+  }
+});
+
+test('saved media selection rejects external and duplicated references, inline data, videos and oversized files',() => {
+  const records = [media('valid'),media('dupe'),{...media('dupe'),filename:'changed.jpg'},
+    {...media('data'),dataUrl:'data:image/jpeg;base64,AAAA'},
+    {...media('external'),url:'https://remote.example/photo.jpg'},
+    {...media('escaped'),url:'/api/planner/media/elsewhere'},
+    {...media('video'),mimeType:'video/mp4'},
+    {...media('oversized'),size:2 * 1024 * 1024 + 1}];
+  const result = metaSavedImages(records);
+  assert.deepEqual([...result.values()],[{id:'valid',name:'valid.jpg',type:'image/jpeg',alt:'Vorschaubild',url:'/api/planner/media/valid'}]);
+});

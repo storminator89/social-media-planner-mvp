@@ -14,11 +14,14 @@ function validate(data){
   }
   if(data.limitations.some(v=>!text(v)))throw new Error('Setup-Anleitung ist nicht verfügbar.');return data;
 }
+export function isProviderSiteOrigin(siteOrigin){
+  if(typeof siteOrigin!=='string')return false;
+  try{const u=new URL(siteOrigin);return siteOrigin===u.origin&&u.protocol==='https:'&&!u.port&&!u.username&&!u.password&&u.hostname.includes('.')&&!u.hostname.endsWith('.localhost')&&!/^\d+(?:\.\d+){3}$/.test(u.hostname)&&!u.hostname.includes(':');}catch{return false;}
+}
 /** Display aid only. A valid address is not evidence of app registration or callback safety. */
 export function setupCallbackURL(provider,siteOrigin){
   if(!PROVIDERS.has(provider))throw new Error('Unbekannter Anbieter.');
-  if(!CALLBACKS[provider]||typeof siteOrigin!=='string')return null;
-  try{const u=new URL(siteOrigin);if(siteOrigin!==u.origin||u.protocol!=='https:'||u.port||u.username||u.password||!u.hostname.includes('.')||u.hostname.endsWith('.localhost')||/^\d+(?:\.\d+){3}$/.test(u.hostname)||u.hostname.includes(':'))return null;return u.origin+CALLBACKS[provider];}catch{return null;}
+  return CALLBACKS[provider]&&isProviderSiteOrigin(siteOrigin)?siteOrigin+CALLBACKS[provider]:null;
 }
 export function renderProviderSetup(data,{siteOrigin=null,expandedDetails=[]}={}){
   validate(data);const callback=setupCallbackURL(data.provider,siteOrigin),open=new Set(expandedDetails),prefix=`setup-${data.provider}`;

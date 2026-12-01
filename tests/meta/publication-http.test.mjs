@@ -1,0 +1,215 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {D1TestAdapter, R2TestAdapter, png} from '../data/support.mjs';
+import {PlannerRepository} from '../../modules/data/repository.mjs';
+import {handleMetaMedia, handleMetaPublication} from '../../modules/meta/publication-http.mjs';
+
+const origin = 'https://planner.example';
+const base = origin + '/api/providers/meta/publishing/';
+const jpeg = Uint8Array.of(255,216,255,1,2,3);
+const now = 1796000000000;
+const migrations = JSON.parse(readFileSync(new URL('../../drizzle/meta/_journal.json', import.meta.url))).entries;
+
+function graphResponse(request, value, status = 200) {
+  const response = Response.json(value, {status});
+  Object.defineProperty(response, 'url', {value: request.url});
+  return response;
+}
+
+function harness({fetch: transport = () => assert.fail('Unexpected Meta request')} = {}) {
+  const DB = new D1TestAdapter({through:1});
+  for (const {tag} of migrations.filter(({tag}) => /^001[34]_/.test(tag))) {
+    const sql = readFileSync(new URL(`../../drizzle/${tag}.sql`,import.meta.url), 'utf8');
+    for (const statement of sql.split('--> statement-breakpoint')) DB.sql.exec(statement);
+  }
+  const env = {DB, BUCKET:new R2TestAdapter(), TAKT_META_ENABLED:'true', TAKT_META_PUBLISHING_ENABLED:'true',
+    TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED:'true'};
+  const connection = {siteId:'planner', siteOrigin:origin, connectionId:'connection', revision:1, apiVersion:'v26.0',
+    pageId:'123', pageName:'Takt Test', instagramAccountId:'456', instagramUsername:'takt_test', pageAccessToken:'test-token'};
+  let time = now;
+  const clock = () => time;
+  DB.sql.prepare('INSERT INTO planner_meta_credentials VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .run('planner','alice','f'.repeat(64),'connection',1,'13','123','Takt Test','456','takt_test',now+3600000,'user-sealed','page-sealed',now);
+  const loadConnection = async (_env,{owner, siteOrigin}) => owner === 'alice' && siteOrigin === origin &&
+    DB.sql.prepare('SELECT expires_at_ms FROM planner_meta_credentials WHERE owner_id=?').get(owner)?.expires_at_ms > clock() ? connection : null;
+  async function send(action, body, {owner='alice', requestOrigin=origin, headers={}}={}) {
+    const request = new Request(base + action, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: {'oai-authenticated-user-id':owner, Origin:requestOrigin, 'X-Planner-Request':'1', 'Content-Type':'application/json', ...headers},
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    const response = await handleMetaPublication(request,env,{loadConnection,transport,clock});
+    return {status:response.status, data:await response.json()};
+  }
+  async function image(id, bytes, mimeType, owner = 'alice') {
+    const key = owner + '/' + id;
+    await env.BUCKET.put(key, bytes);
+    await new PlannerRepository(DB).addMedia(owner, {id,key,filename:mimeType === 'image/png' ? 'cover.png' : 'cover.jpg',
+      mimeType,size:bytes.length,altText:'Titelbild'});
+  }
+  return {env, connection, send, image, clock, move: value => {time += value;}};
+}
+
+async function preview(h, provider, text, mediaId = null) {
+  const {status,data:review} = await h.send('preview',{provider,text,mediaId});
+  assert.equal(status,200);
+  assert.equal(review.state,'review');
+  assert.equal(review.provider,provider);
+  assert.equal(review.text,text);
+  assert.ok(review.expiresAtMs > h.clock());
+  return review;
+}
+
+const confirm = id => ({id,confirm:true});
+
+test('Facebook sends one server-owned Page request only after confirmation and preserves the receipt', async () => {
+  const requests = [];
+  const h = harness({fetch: async request => {
+    requests.push(request);
+    assert.equal(request.url,'https://graph.facebook.com/v26.0/123/feed');
+    assert.equal(request.headers.get('Authorization'),'Bearer test-token');
+    const fields = await request.formData();
+    assert.equal(fields.get('message'),'Hallo Facebook');
+    assert.equal(fields.get('published'),'true');
+    return graphResponse(request,{id:'123_987'});
+  }});
+  const review = await preview(h,'facebook','Hallo Facebook');
+  assert.deepEqual(review.target,{id:'123',label:'Takt Test'});
+  assert.equal((await h.send('submit',{id:review.id,confirm:false})).status,400);
+  assert.equal((await h.send('submit',confirm(review.id),{requestOrigin:'https://other.example'})).status,403);
+  assert.equal((await h.send('status?id='+review.id,undefined,{owner:'bob'})).status,404);
+  assert.equal((await h.send('status?id='+review.id)).data.state,'review');
+  assert.equal(requests.length,0);
+  const competingReview = await preview(h,'facebook','Hallo Facebook');
+  const submissions = await Promise.all([h.send('submit',confirm(review.id)),h.send('submit',confirm(competingReview.id))]);
+  assert.equal(requests.length,1);
+  const submitted = submissions.find(x => x.data.state === 'published');
+  assert.ok(submitted);
+  assert.equal(submitted.data.remoteId,'123_987');
+  assert.deepEqual(submissions.find(x => x !== submitted),{status:409,data:{error:{code:'META_DUPLICATE'}}});
+  assert.deepEqual(await h.send('submit',confirm(submitted.data.id)),submitted);
+  assert.deepEqual(await h.send('status?id='+submitted.data.id),submitted);
+  assert.equal(requests.length,1);
+  h.move(300001);
+  const newReview = await preview(h,'facebook','Hallo Facebook');
+  assert.equal((await h.send('submit',confirm(newReview.id))).data.state,'published');
+  assert.equal(requests.length,2);
+});
+
+test('Facebook photo posts use the exact saved bytes, caption and alt text from the owner', async () => {
+  let calls = 0;
+  const h = harness({fetch: async request => {
+    calls++;
+    assert.equal(request.url,'https://graph.facebook.com/v26.0/123/photos');
+    const fields = await request.formData();
+    assert.equal(fields.get('caption'),'Unser Titelbild');
+    assert.equal(fields.get('alt_text_custom'),'Titelbild');
+    assert.equal(fields.get('source').name,'cover.png');
+    assert.deepEqual(new Uint8Array(await fields.get('source').arrayBuffer()),png);
+    return graphResponse(request,{id:'234',post_id:'123_235'});
+  }});
+  await h.image('other',png,'image/png','bob');
+  await h.image('cover',png,'image/png');
+  assert.equal((await h.send('preview',{provider:'facebook',text:'Hi',mediaId:'other'})).status,400);
+  const review = await preview(h,'facebook','Unser Titelbild','cover');
+  assert.deepEqual(review.media,{id:'cover',name:'cover.png'});
+  await h.env.BUCKET.put('alice/cover', Uint8Array.from(png, (byte,index) => index === 11 ? 1 : byte));
+  assert.equal((await h.send('submit',confirm(review.id))).status,400);
+  assert.equal(calls,0);
+  await h.env.BUCKET.put('alice/cover',png);
+  assert.equal((await h.send('submit',confirm(review.id))).data.remoteId,'123_235');
+  assert.equal(calls,1);
+});
+
+test('Instagram checks its container and publishes at most once after explicit continuation', async () => {
+  const requests = [];
+  let imageURL;
+  let code = 'IN_PROGRESS';
+  const h = harness({fetch: async request => {
+    requests.push(`${request.method} ${new URL(request.url).pathname}`);
+    assert.equal(request.headers.get('Authorization'),'Bearer test-token');
+    if (new URL(request.url).pathname.endsWith('/media')) {
+      const fields = await request.formData();
+      assert.equal(fields.get('caption'),'Hallo Instagram');
+      imageURL = fields.get('image_url');
+      assert.match(imageURL,/^https:\/\/planner\.example\/api\/providers\/meta\/media\/[a-f0-9]{64}$/);
+      const asset = await handleMetaMedia(new Request(imageURL),h.env,{clock:h.clock});
+      assert.equal(asset.status,200);
+      assert.equal(asset.headers.get('Content-Type'),'image/jpeg');
+      assert.deepEqual(new Uint8Array(await asset.arrayBuffer()),jpeg);
+      return graphResponse(request,{id:'765'});
+    }
+    if (request.method === 'GET') return graphResponse(request,{id:'765',status_code:code});
+    assert.equal((await request.formData()).get('creation_id'),'765');
+    return graphResponse(request,{id:'876'});
+  }});
+  await h.image('photo',jpeg,'image/jpeg');
+  await h.image('png',png,'image/png');
+  assert.equal((await h.send('preview',{provider:'instagram',text:'Hallo Instagram',mediaId:'png'})).status,400);
+  const review = await preview(h,'instagram','Hallo Instagram','photo');
+  assert.deepEqual(review.target,{id:'456',label:'@takt_test'});
+  assert.equal((await h.send('submit',confirm(review.id))).data.state,'processing');
+  assert.deepEqual(requests,['POST /v26.0/456/media']);
+  assert.equal((await h.send('submit',confirm(review.id))).data.state,'processing');
+  assert.equal((await h.send('status?id='+review.id)).data.state,'processing');
+  assert.equal(requests.length,1);
+  assert.equal((await h.send('advance',confirm(review.id))).data.state,'processing');
+  code = 'FINISHED';
+  await Promise.all([h.send('advance',confirm(review.id)),h.send('advance',confirm(review.id))]);
+  assert.equal(requests.filter(line => line.endsWith('/media_publish')).length,1);
+  assert.deepEqual((await h.send('status?id='+review.id)).data,{id:review.id,provider:'instagram',state:'published',remoteId:'876'});
+  assert.equal((await handleMetaMedia(new Request(imageURL+'?download=1'),h.env,{clock:h.clock})).status,404);
+  assert.equal((await handleMetaMedia(new Request(imageURL.replace(origin,'https://other.example')),h.env,{clock:h.clock})).status,404);
+  h.move(30*60000);
+  assert.equal((await handleMetaMedia(new Request(imageURL),h.env,{clock:h.clock})).status,404);
+});
+
+test('disabling publishing, replacing the connection, and expiring reviews prevent writes', async () => {
+  const h = harness();
+  h.env.TAKT_META_PUBLISHING_ENABLED = 'false';
+  assert.equal((await h.send('preview',{provider:'facebook',text:'Hi',mediaId:null})).status,503);
+  h.env.TAKT_META_PUBLISHING_ENABLED = 'true';
+  const review = await preview(h,'facebook','Hi');
+  h.connection.revision++;
+  assert.equal((await h.send('submit',confirm(review.id))).data.error.code,'META_CONNECTION_CHANGED');
+  const next = await preview(h,'facebook','Hi');
+  h.move(300000);
+  assert.equal((await h.send('submit',confirm(next.id))).data.error.code,'META_REVIEW_EXPIRED');
+});
+
+test('Instagram stays disabled until unauthenticated media reachability is enabled', async () => {
+  const h = harness();
+  h.env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED = 'false';
+  assert.equal((await h.send('preview',{provider:'instagram',text:'Hi',mediaId:'photo'})).data.error.code,'META_INSTAGRAM_MEDIA_DISABLED');
+  assert.equal((await handleMetaMedia(new Request(origin+'/api/providers/meta/media/'+'a'.repeat(64)),h.env)).status,404);
+  await preview(h,'facebook','Facebook ist getrennt freigeschaltet');
+});
+
+test('disconnecting while an image is read prevents a later Facebook claim', async () => {
+  const h = harness();
+  await h.image('cover',png,'image/png');
+  const review = await preview(h,'facebook','Hi','cover');
+  const read = h.env.BUCKET.get.bind(h.env.BUCKET);
+  const {promise: started,resolve: start} = Promise.withResolvers();
+  const {promise: resumed,resolve: resume} = Promise.withResolvers();
+  h.env.BUCKET.get = async key => {start(); await resumed; return read(key);};
+  const submission = h.send('submit',confirm(review.id));
+  await started;
+  h.env.DB.sql.exec('DELETE FROM planner_meta_credentials');
+  resume();
+  assert.equal((await submission).data.error.code,'META_CONNECTION_CHANGED');
+  assert.equal((await h.send('status?id='+review.id)).data.state,'review');
+});
+
+test('an ambiguous write stays unconfirmed across requests and prevents replay', async () => {
+  let requests = 0;
+  const h = harness({fetch: () => {requests++; throw new Error('Connection interrupted');}});
+  const review = await preview(h,'facebook','Unklar');
+  assert.equal((await h.send('submit',confirm(review.id))).data.state,'unconfirmed');
+  h.move(300001);
+  const replacement = await preview(h,'facebook','Unklar');
+  assert.equal((await h.send('submit',confirm(replacement.id))).data.error.code,'META_DUPLICATE');
+  assert.equal((await h.send('status?id='+review.id)).data.state,'unconfirmed');
+  assert.equal(requests,1);
+});

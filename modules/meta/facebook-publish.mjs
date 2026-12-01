@@ -1,0 +1,125 @@
+import {LIMITS} from '../data/domain.mjs';
+import {createDeadline, createHTTP} from '../oauth/x/http.mjs';
+import {META_GRAPH_ORIGIN, isMetaId, isMetaOwner, metaAppSecretProof} from './oauth-contract.mjs';
+
+export const FACEBOOK_GRAPH_API_VERSION = 'v27.0';
+export const FACEBOOK_PHOTO_MAX_BYTES = 10_000_000;
+export const FACEBOOK_PHOTO_MIME_TYPES = Object.freeze(['image/jpeg', 'image/png', 'image/gif']);
+
+const graphVersion = /^v(?:25|26|27)\.0$/;
+const bearerToken = /^[A-Za-z0-9._~+\/-]{1,4096}={0,2}$/;
+const appSecretPattern = /^[A-Za-z0-9._~-]{16,128}$/;
+const contentControls = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/;
+
+export class FacebookPublishError extends Error {
+  constructor(code, status, outcome = 'rejected') {
+    super(code);
+    this.name = 'FacebookPublishError';
+    this.code = code;
+    this.status = status;
+    this.outcome = outcome;
+  }
+}
+
+function validText(value, maxLength) {
+  return typeof value === 'string' && value.length <= maxLength && value.isWellFormed() && !contentControls.test(value);
+}
+
+function validPhotoSignature(bytes, mimeType) {
+  const startsWith = signature => signature.every((byte, i) => bytes[i] === byte);
+  if (mimeType === 'image/jpeg') return startsWith([0xff, 0xd8, 0xff]);
+  if (mimeType === 'image/png') return startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  return startsWith([0x47, 0x49, 0x46, 0x38, 0x37, 0x61]) || startsWith([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]);
+}
+
+function photoForm(image, text) {
+  const {bytes, mimeType, filename, altText = ''} = image;
+  if (!FACEBOOK_PHOTO_MIME_TYPES.includes(mimeType) || !(bytes instanceof Uint8Array) ||
+      !(bytes.buffer instanceof ArrayBuffer) || bytes.byteLength > FACEBOOK_PHOTO_MAX_BYTES ||
+      !validPhotoSignature(bytes, mimeType) || !validText(filename, 255) || !filename.trim() ||
+      /[\/\\\x00-\x1f\x7f]/.test(filename) || !validText(altText, 2000)) {
+    throw new FacebookPublishError('FACEBOOK_INVALID_PHOTO', 422);
+  }
+
+  const form = new FormData();
+  form.set('source', new Blob([bytes], {type: mimeType}), filename);
+  form.set('published', 'true');
+  if (text) form.set('caption', text);
+  if (altText) form.set('alt_text_custom', altText);
+  return form;
+}
+
+function unconfirmed() {
+  return new FacebookPublishError('FACEBOOK_PUBLICATION_UNCONFIRMED', 502, 'unconfirmed');
+}
+
+function providerFailure(status, body) {
+  if (![400, 401, 403, 429].includes(status) || Object.hasOwn(body, 'id') || Object.hasOwn(body, 'post_id')) {
+    return unconfirmed();
+  }
+  const code = body.error?.code;
+  if (!Number.isInteger(code)) return unconfirmed();
+  if ([4, 17, 32, 613, 80001].includes(code)) return new FacebookPublishError('FACEBOOK_RATE_LIMITED', 429);
+  if (body.error.is_transient === true) return unconfirmed();
+  if (code === 190 || (code >= 200 && code <= 299)) return new FacebookPublishError('FACEBOOK_RECONNECT_REQUIRED', 409);
+  if ([100, 324, 368].includes(code)) return new FacebookPublishError('FACEBOOK_CONTENT_REJECTED', 422);
+  return unconfirmed();
+}
+
+/** Publishes a single Page post using an authenticated, server-owned Page credential.
+ * The caller reserves the explicit publish attempt before this call and records the outcome.
+ */
+export async function publishFacebookPagePost({
+  env = {}, owner, text, image = null, transport = request => globalThis.fetch(request),
+  apiVersion = env?.TAKT_META_GRAPH_API_VERSION ?? FACEBOOK_GRAPH_API_VERSION, appSecret, timeoutMs = 15000,
+} = {}) {
+  if (env?.TAKT_FACEBOOK_ENABLED !== 'true') throw new FacebookPublishError('FACEBOOK_PUBLISH_DISABLED', 503);
+  if (!isMetaOwner(owner) || owner !== env.TAKT_FACEBOOK_OWNER_ID) {
+    throw new FacebookPublishError('FACEBOOK_OWNER_FORBIDDEN', 403);
+  }
+  const pageId = env.TAKT_FACEBOOK_PAGE_ID;
+  const token = env.TAKT_FACEBOOK_PAGE_ACCESS_TOKEN;
+  if (!isMetaId(pageId) || typeof token !== 'string' ||
+      !bearerToken.test(token) || typeof apiVersion !== 'string' || !graphVersion.test(apiVersion) ||
+      (appSecret !== undefined && (typeof appSecret !== 'string' || !appSecretPattern.test(appSecret))) ||
+      typeof transport !== 'function' || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30000) {
+    throw new FacebookPublishError('FACEBOOK_CONFIGURATION_INVALID', 503);
+  }
+  if (!validText(text, LIMITS.body) || (image === null && !text.trim()) ||
+      (image !== null && (typeof image !== 'object' || Array.isArray(image)))) {
+    throw new FacebookPublishError('FACEBOOK_PUBLISH_INPUT_INVALID', 422);
+  }
+
+  const body = image === null ? new URLSearchParams({message: text, published: 'true'}) : photoForm(image, text);
+  if (appSecret !== undefined) {
+    try {
+      body.set('appsecret_proof', await metaAppSecretProof(appSecret, token));
+    } catch {
+      throw new FacebookPublishError('FACEBOOK_CONFIGURATION_INVALID', 503);
+    }
+  }
+  const target = `${META_GRAPH_ORIGIN}/${apiVersion}/${pageId}/${image === null ? 'feed' : 'photos'}`;
+  const request = createHTTP(transport, {requestCache: false, requestRedirect: 'manual'});
+  const deadline = createDeadline(timeoutMs);
+  let response;
+  try {
+    response = await request(target, {
+      method: 'POST',
+      headers: {Authorization: `Bearer ${token}`, Accept: 'application/json', 'Cache-Control': 'no-store'},
+      body,
+    }, deadline);
+  } catch {
+    throw unconfirmed();
+  } finally {
+    deadline.close();
+  }
+
+  if (![200, 201].includes(response.status) || Object.hasOwn(response.body, 'error')) {
+    throw providerFailure(response.status, response.body);
+  }
+  // The Photos endpoint's id identifies the photo. The feed story is post_id.
+  const externalPostId = image === null ? response.body.id : response.body.post_id;
+  if (typeof externalPostId !== 'string' || !externalPostId.startsWith(`${pageId}_`) ||
+      !isMetaId(externalPostId.slice(pageId.length + 1))) throw unconfirmed();
+  return {provider: 'facebook', externalPostId};
+}

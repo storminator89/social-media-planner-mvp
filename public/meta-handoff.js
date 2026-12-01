@@ -1,0 +1,32 @@
+const idPattern = /^[A-Za-z0-9_-]{1,100}$/;
+const supported = ['facebook','instagram'];
+
+export function metaHandoffReference(postId,channelId,revision) {
+  if (typeof postId !== 'string' || typeof channelId !== 'string' ||
+      !idPattern.test(postId) || !idPattern.test(channelId) || !Number.isSafeInteger(revision) || revision < 0) return null;
+  return '/meta.html#' + new URLSearchParams({planner:postId,channel:channelId,revision:String(revision)});
+}
+
+export function readMetaHandoff(hash) {
+  const params = new URLSearchParams(hash.slice(1));
+  const [id,channelId,rawRevision] = ['planner','channel','revision'].map(key => params.get(key));
+  const revision = Number(rawRevision);
+  if ([...params.keys()].sort().join(',') !== 'channel,planner,revision' || !/^\d+$/.test(rawRevision ?? '') ||
+      !metaHandoffReference(id,channelId,revision)) throw Error('Diese Planer-Übergabe ist ungültig.');
+  return {id,channelId,revision};
+}
+
+export function savedMetaPost(state,{id,channelId,revision}) {
+  if (state?.revision !== revision) throw Error('Der Planerstand hat sich geändert. Öffne den Beitrag erneut im Planer.');
+  const post = state.posts?.find(item => item.id === id);
+  const provider = state.channels?.find(item => item.id === channelId)?.platform;
+  const variant = post?.variants?.find(item => item.channelId === channelId);
+  if (!['draft','planned'].includes(post?.stage) || !supported.includes(provider) || !variant || typeof variant.body !== 'string') {
+    throw Error('Der gespeicherte Beitrag ist für diesen Meta-Kanal nicht verfügbar.');
+  }
+  if (variant.format !== 'post' || !Array.isArray(variant.mediaIds) || variant.mediaIds.length > 1 ||
+      variant.mediaIds.some(value => typeof value !== 'string' || !idPattern.test(value))) {
+    throw Error('Dieser Beitrag enthält ein Format oder mehrere Medien, die der Meta-Dialog nicht übernimmt.');
+  }
+  return {provider,text:variant.body,mediaId:variant.mediaIds[0] ?? null};
+}

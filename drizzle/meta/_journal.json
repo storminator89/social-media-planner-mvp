@@ -85,6 +85,20 @@
       "when": 1794070000003,
       "tag": "0012_mastodon_publishing_repair",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1794070000004,
+      "tag": "0013_meta_oauth",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1794070000005,
+      "tag": "0014_meta_publications",
+      "breakpoints": true
     }
   ]
 }

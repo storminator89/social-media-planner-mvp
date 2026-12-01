@@ -2,6 +2,7 @@
  * No HTML conversion, Unicode faux styling, DOM parsing or persistence changes. */
 export const CHANNEL_PRESENTATION=Object.freeze({
  instagram:{name:'Instagram',note:'Klartext mit Absätzen. Kein Fett/Kursiv; Links hier nicht anklickbar.',mediaFirst:true},
+ facebook:{name:'Facebook',note:'Klartext mit Absätzen. Links erscheinen als Text.',mediaFirst:false},
  linkedin:{name:'LinkedIn',note:'Klartext, kein HTML/Artikelformat. Erwähnungen und Linkvorschauen werden nicht aufgelöst.',mediaFirst:false},
  bluesky:{name:'Bluesky',note:'Klartext. Keine Link-, Erwähnungs- oder Hashtag-Facets, kein Fett/Kursiv.',mediaFirst:false},
  mastodon:{name:'Mastodon',note:'Klartext, kein HTML/Markdown. Links, Hashtags und Erwähnungen stellt die Instanz dar.',mediaFirst:false}

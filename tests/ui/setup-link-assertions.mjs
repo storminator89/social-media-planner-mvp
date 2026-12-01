@@ -14,11 +14,13 @@ const allowed=new Set([
  'https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification',
  'https://docs.x.com/x-api/getting-started/pricing',
  'https://docs.x.com/fundamentals/authentication/oauth-2-0/authorization-code',
- 'https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/business-login',
+ 'https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/get-started',
+ 'https://developers.facebook.com/documentation/facebook-login/facebook-login-for-business/',
+ 'https://developers.facebook.com/documentation/pages-api/posts',
  'https://developers.facebook.com/documentation/instagram-platform/content-publishing'
 ]);
 export function assertSetupHelpLinks(html){
  const tags=[...html.matchAll(/<a\b[^>]*>/g)].map(m=>m[0]);assert.ok(tags.length>0);
- for(const tag of tags){const match=tag.match(/href="([^"]+)"/);assert.ok(match);if(/^#connection-(instagram|linkedin|youtube|x|mastodon)$/.test(match[1])){assert.doesNotMatch(tag,/target=|client_id|redirect_uri/);assert.ok(html.includes(`id="${match[1].slice(1)}"`));continue;}if(match[1]==='/mastodon.html'){assert.doesNotMatch(tag,/target=|client_id|redirect_uri/);continue;}assert.ok(allowed.has(match[1]),match[1]);assert.match(tag,/target="_blank"/);assert.match(tag,/rel="noopener noreferrer"/);assert.match(tag,/referrerpolicy="no-referrer"/);}
+ for(const tag of tags){const match=tag.match(/href="([^"]+)"/);assert.ok(match);if(/^#connection-(instagram|linkedin|youtube|x|mastodon)$/.test(match[1])){assert.doesNotMatch(tag,/target=|client_id|redirect_uri/);assert.ok(html.includes(`id="${match[1].slice(1)}"`));continue;}if(['/mastodon.html','/meta.html'].includes(match[1])){assert.doesNotMatch(tag,/target=|client_id|redirect_uri/);continue;}assert.ok(allowed.has(match[1]),match[1]);assert.match(tag,/target="_blank"/);assert.match(tag,/rel="noopener noreferrer"/);assert.match(tag,/referrerpolicy="no-referrer"/);}
  assert.doesNotMatch(html,/href="[^"]*(?:client_id|redirect_uri|response_type|oauth\/v2\/authorization|o\/oauth2\/v2\/auth)/);
 }

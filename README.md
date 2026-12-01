@@ -1,6 +1,6 @@
 # Takt · Social-Media-Planer
 
-Quell-Snapshot des Entwicklungsstands v92. Keine Zugangsdaten, Nutzerdaten oder Hosting-Konfiguration enthalten. Dieser Snapshot aktiviert keine Social-Media-Verbindung und veröffentlicht keine Beiträge.
+Der Quellstand basiert auf v92. Zugangsdaten, Nutzerdaten und Hosting-Konfiguration werden separat eingerichtet. Provider-Verbindungen und Veröffentlichungen sind standardmäßig deaktiviert.
 
 ## Lokal starten
 
@@ -36,6 +36,18 @@ Der lokale Server ist ausschließlich für Entwicklung auf Loopback gedacht. Er 
 - Servermodule für Provider-Verbindungen; Aktivierung und Berechtigungen werden getrennt eingerichtet
 
 OAuth-Vorbereitung ist kein Nachweis einer funktionsfähigen Live-Verbindung. Automatischer Versand, Analytics und Teamfunktionen sind nicht als vollständig verfügbar zugesichert.
+
+## Facebook und Instagram einrichten
+
+Facebook ist als Kanal im Planer auswählbar. Im gehosteten Planer führt **Verbindungen → Facebook & Instagram** zur gemeinsamen Meta-Einrichtung. Die **Manuelle Übergabe** in der Inhaltsübersicht übernimmt auf Wunsch eine gespeicherte Kanalvariante in die Versandansicht. Die Vorschau und beide Versandfreigaben erfolgen dort. Facebook unterstützt Seitenbeiträge mit Text und optional einem JPG oder PNG. Instagram unterstützt einen Feed-Beitrag mit einem JPG und optionaler Bildunterschrift. Takt erlaubt jeweils ein Bild aus der eigenen Medienbibliothek bis 2 MiB. Bei Instagram gelten zusätzlich Metas Bildvorgaben. Beiträge im Kalender haben weiterhin einen eigenen Planungsstatus.
+
+1. Wende die gehosteten Datenbankmigrationen an, einschließlich `0013_meta_oauth` und `0014_meta_publications`. Der Worker braucht seine bestehende `DB`-Bindung und für Bilder die `BUCKET`-Bindung.
+2. Erstelle in Meta eine **Facebook Login for Business**-Konfiguration für User Access Tokens. Hinterlege die genaue HTTPS-Rückrufadresse `https://<planer-domain>/api/providers/meta/oauth/callback`. Das verbindende Konto braucht das Recht `CREATE_CONTENT` für die eingerichtete Facebook-Seite. Für Instagram braucht diese Seite ein verknüpftes Profikonto.
+3. Lege serverseitig `TAKT_META_ENABLED=true` und `TAKT_META_CONFIGURATION` als JSON-Objekt mit `siteId`, `siteOrigin`, `appId`, `loginConfigId`, `appConfigVersion`, `apiVersion`, `redirectUri`, `pageId` und `instagramAccountId` an. `siteOrigin` ist der genaue HTTPS-Origin ohne abschließenden Schrägstrich. Graph API v25.0, v26.0 und v27.0 werden unterstützt. Verwende `null` für `instagramAccountId` bei einer reinen Facebook-Konfiguration.
+4. Hinterlege `TAKT_META_APP_SECRET` und `TAKT_META_KEYRING_JSON` als Worker-Secrets. Für den Schlüsselbund erfordert Takt `{"activeKeyId":"current","keys":{"current":"<Base64-kodierter AES-256-Schlüssel>"}}`. Die App benötigt `pages_show_list`, `pages_read_engagement` und `pages_manage_posts`. Für Instagram kommen `instagram_basic` und `instagram_content_publish` hinzu. In Meta gelten App Review und Advanced Access entsprechend den Konten, die Takt verbinden sollen.
+5. Aktiviere den manuellen Versand mit `TAKT_META_PUBLISHING_ENABLED=true`. Für Instagram muss Meta das geprüfte JPG über eine befristete HTTPS-URL unter `/api/providers/meta/media/` ohne Anmeldung abrufen können. Prüfe, dass das Hosting diesen Abruf bis zum Worker durchlässt, und setze erst dann `TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED=true`. Jede Freigabe gilt für ein bestimmtes geprüftes Bild und verfällt nach 30 Minuten. Bei privaten Sites schützt der vorgeschaltete Login auch diese Route. Facebook lädt Bilder direkt zur Graph API hoch.
+
+[Facebook Login for Business](https://developers.facebook.com/documentation/facebook-login/facebook-login-for-business/) · [Pages API](https://developers.facebook.com/documentation/pages-api/posts) · [Instagram Content Publishing](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
 
 ## Tests und Snapshot-Grenzen
 

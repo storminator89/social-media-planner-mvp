@@ -1,4 +1,6 @@
 import {handleHostedPublishing} from '../modules/mastodon/publishing-hosted.mjs';
+import {handleMetaOAuth,META_OAUTH_CALLBACK_PATH} from '../modules/meta/oauth-http.mjs';
+import {handleMetaPublication,handleMetaMedia,META_MEDIA_PREFIX} from '../modules/meta/publication-http.mjs';
 import {handleHostedMastodon} from '../modules/mastodon/hosted.mjs';
 import {handleXOAuth,X_CALLBACK_PATH} from '../modules/oauth/x/http-router.mjs';
 import {handleInstagramOAuth} from '../modules/instagram/http-router.mjs';
@@ -29,6 +31,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
       const url=new URL(request.url);
       // Dispatch owns these endpoints; this Worker must not implement another login flow.
       if(reserved.has(url.pathname))return error(404,'DISPATCH_ROUTE','Dieser Pfad wird vom Sites-Zugang verwaltet.');
+      if(url.pathname.startsWith(META_MEDIA_PREFIX))return secure(await handleMetaMedia(request,env,{clock}));
       // Exact provider callback only; the router independently requires full server
       // configuration, matching Dispatch identity, per-attempt cookie and state.
       if(url.pathname==='/api/providers/mastodon/publishing/oauth/callback'&&request.method==='GET'){return secure(await handleHostedPublishing(request,env,{clock}));}
@@ -36,6 +39,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
       if(url.pathname===LINKEDIN_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleLinkedInOAuth(request,env,{transport:oauthTransport,clock}));}catch{return error(503,'OAUTH_UNAVAILABLE','Die Kontoverbindung ist nicht verfügbar.');}}
       if(url.pathname===X_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleXOAuth(request,env,{transport:oauthTransport,authorizeAction:xAuthorizeAction,clock}));}catch{return error(503,'X_OAUTH_UNAVAILABLE','Die X-Verbindung ist nicht verfügbar.');}}
       if(url.pathname===YOUTUBE_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleYouTube(request,env,{transport:oauthTransport,clock}));}catch{return error(503,'YOUTUBE_UNAVAILABLE','Die YouTube-Verbindung ist nicht verfügbar.');}}
+      if(url.pathname===META_OAUTH_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleMetaOAuth(request,env,{transport:oauthTransport,clock}));}catch{return error(503,'META_UNAVAILABLE','Die Meta-Verbindung ist nicht verfügbar.');}}
       if(!validIdentity(request)){
         if(url.pathname==='/'&&request.method==='GET')return new Response('<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Takt · Anmelden</title><main><h1>Dein geschützter Planer</h1><p>Melde dich mit ChatGPT an, um deine Planung zu öffnen.</p><a href="/signin-with-chatgpt?return_to=%2F" target="_top">Mit ChatGPT anmelden</a><p>Social-Media-Konten werden dadurch nicht verbunden.</p></main></html>',{status:401,headers:{...SECURITY,'Content-Type':'text/html; charset=utf-8'}});
         return error(401,'SIGN_IN_REQUIRED','Bitte mit ChatGPT anmelden.');
@@ -47,7 +51,8 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
       // Match only the exact root query emitted by these callback routers.
       // Fragments are browser-only; never use them as authorization evidence.
       const rootOAuthResult=url.pathname==='/'&&/^\?(linkedin|youtube|x)=(linked|cancelled|failed|unconfirmed)$/.test(url.search);
-      const oauthReturnDocument=request.method==='GET'&&(rootOAuthResult||['/mastodon.html','/mastodon-publish.html'].includes(url.pathname))&&
+      const metaOAuthResult=url.pathname==='/meta.html'&&/^\?meta=(linked|cancelled|failed)$/.test(url.search);
+      const oauthReturnDocument=request.method==='GET'&&(rootOAuthResult||metaOAuthResult||['/mastodon.html','/mastodon-publish.html'].includes(url.pathname))&&
         request.headers.get('Sec-Fetch-Mode')==='navigate'&&request.headers.get('Sec-Fetch-Dest')==='document';
       if((request.headers.get('Sec-Fetch-Site')==='cross-site'&&!oauthReturnDocument)||(request.headers.has('Origin')&&request.headers.get('Origin')!==url.origin))return error(403,'CROSS_ORIGIN_REQUEST','Diese Anfrage ist nicht erlaubt.');
       // Fail closed. Hosted schema installation is a deployment step, not a request side effect.
@@ -60,6 +65,8 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
         }
         const publishing=await handleHostedPublishing(request,env,{clock});if(publishing)return secure(publishing);
         const mastodon=await handleHostedMastodon(request,env,{clock});if(mastodon)return secure(mastodon);
+        const meta=await handleMetaOAuth(request,env,{transport:oauthTransport,clock});if(meta)return secure(meta);
+        const metaPublication=await handleMetaPublication(request,env,{transport:oauthTransport,clock});if(metaPublication)return secure(metaPublication);
         const instagram=await handleInstagramOAuth(request);if(instagram)return secure(instagram);
         const x=await handleXOAuth(request,env,{transport:oauthTransport,authorizeAction:xAuthorizeAction,clock});if(x)return secure(x);
         const youtube=await handleYouTube(request,env,{transport:oauthTransport,clock});if(youtube)return secure(youtube);

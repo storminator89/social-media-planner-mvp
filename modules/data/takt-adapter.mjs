@@ -98,9 +98,11 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       scheduling(()=>validatePostScheduleBinding(p));
       return{id:p.id,scheduleBinding:structuredClone(p.scheduleBinding),scheduledInstant:p.stage==='archived'?null:p.scheduledAt,title:p.title,tags:[...p.tags],text:p.body,variantTexts:Object.fromEntries(variantEntries),channels:p.variants.map(v=>v.channelId),status:p.stage==='planned'?'scheduled':p.stage,scheduledAt:p.stage==='archived'?null:wallTime(p.scheduledAt,p.timezone),timeZone:p.timezone,cover:p.cover??null,mediaItems,...channelMedia,createdAt:p.createdAt,updatedAt:p.updatedAt};
     });
-    // Add only the newly supported planning target to this UI projection.
-    // No write until the ordinary revision-checked save; retain all existing metadata.
-    const loadedChannels=state.channels.length?[...state.channels,...definitions.filter(c=>c.id==='mastodon'&&!state.channels.some(existing=>existing.id===c.id))]:definitions;
+    // Add new built-in targets to older workspaces without changing saved channels.
+    // The ordinary revision-checked save will persist the resulting selection.
+    const existingChannelIds=new Set(state.channels.map(channel=>channel.id));
+    const newTargets=definitions.filter(channel=>['mastodon','facebook'].includes(channel.id)&&!existingChannelIds.has(channel.id));
+    const loadedChannels=state.channels.length?[...state.channels,...newTargets]:definitions;
     const uiChannels=loadedChannels.map(c=>{if(!Object.hasOwn(c,'postingSchedule'))error('Posting-Zeiten fehlen.','STATE_SCHEMA_CHANGED');return{...structuredClone(c),postingSchedule:scheduling(()=>normalizePostingSchedule(c.postingSchedule))};});
     return{schemaVersion:3,revision:state.revision,channels:uiChannels,settings:{timezone:currentZone},posts};
   }

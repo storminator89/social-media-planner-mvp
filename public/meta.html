@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Takt · Facebook und Instagram</title>
+  <link rel="stylesheet" href="/meta.css">
+  <script type="module" src="/meta.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Takt Übersicht"><span aria-hidden="true">t.</span>Takt</a>
+    <a href="/#connections">Zu den Konten</a>
+  </header>
+  <main>
+    <div class="page-heading">
+      <h1>Facebook &amp; Instagram</h1>
+      <p>Verbinde eine Facebook-Seite und ihr Instagram-Profikonto. Beiträge gehen erst nach deiner Bestätigung live.</p>
+    </div>
+    <div class="meta-layout">
+      <aside class="card connection" aria-labelledby="meta-connection-title">
+        <h2 id="meta-connection-title">Meta-Verbindung</h2>
+        <p id="meta-return" role="status" hidden></p>
+        <p id="meta-connection-status" class="status" role="status">Verbindung wird geprüft …</p>
+        <dl id="meta-account" hidden>
+          <dt>Facebook-Seite</dt><dd id="meta-page-name"></dd>
+          <dt>Instagram-Profikonto</dt><dd id="meta-instagram-name"></dd>
+        </dl>
+        <div class="actions">
+          <button type="button" class="button primary" id="meta-ask-connect" hidden>Verbindung einrichten</button>
+          <button type="button" class="button" id="meta-refresh">Status aktualisieren</button>
+          <button type="button" class="button" id="meta-ask-disconnect" hidden>Verbindung trennen</button>
+        </div>
+        <dialog id="meta-consent" aria-labelledby="meta-consent-title">
+          <h2 id="meta-consent-title">Weiter zu Facebook?</h2>
+          <p>Du autorisierst Takt bei Meta für die eingerichtete Facebook-Seite und, falls verbunden, ihr Instagram-Profikonto. Takt speichert den Zugriff serverseitig.</p>
+          <div class="actions">
+            <button type="button" class="button" id="meta-cancel-connect" autofocus>Abbrechen</button>
+            <button type="button" class="button primary" id="meta-start">Weiter zu Facebook</button>
+          </div>
+        </dialog>
+        <dialog id="meta-disconnect-confirm" aria-labelledby="meta-disconnect-title">
+          <h2 id="meta-disconnect-title">Verbindung in Takt trennen?</h2>
+          <p>Der gespeicherte Zugriff wird in Takt entfernt. Deine Beiträge bleiben auf Facebook und Instagram erhalten. Die App-Berechtigungen bei Meta verwaltest du in deinem Facebook-Konto.</p>
+          <div class="actions">
+            <button type="button" class="button" id="meta-cancel-disconnect" autofocus>Abbrechen</button>
+            <button type="button" class="button danger" id="meta-disconnect">Jetzt trennen</button>
+          </div>
+        </dialog>
+      </aside>
+      <section class="card publication" aria-labelledby="meta-publication-title">
+        <h2 id="meta-publication-title">Beitrag veröffentlichen</h2>
+        <p id="meta-publish-status" class="status" role="status">Die Kontofreigabe wird geprüft.</p>
+        <p id="meta-publish-error" class="field-error" role="alert" hidden></p>
+        <form id="meta-editor" novalidate hidden>
+          <label for="meta-platform">Ziel</label>
+          <select id="meta-platform">
+            <option value="facebook">Facebook-Seite</option>
+            <option value="instagram">Instagram-Profikonto</option>
+          </select>
+          <label for="meta-text">Beitragstext</label>
+          <textarea id="meta-text" rows="6" aria-describedby="meta-text-hint"></textarea>
+          <p class="hint" id="meta-text-hint"></p>
+          <label for="meta-image">Gespeichertes Bild</label>
+          <select id="meta-image" aria-describedby="meta-image-hint"><option value="">Kein Bild</option></select>
+          <p class="hint" id="meta-image-hint"></p>
+          <figure id="meta-image-preview" class="image-preview" hidden><img id="meta-image-content" alt=""></figure>
+          <div class="actions"><button type="submit" class="button primary" id="meta-prepare">Vorschau prüfen</button></div>
+        </form>
+        <section id="meta-review" class="review" aria-labelledby="meta-review-title" hidden>
+          <h3 id="meta-review-title" tabindex="-1">Beitrag bestätigen</h3>
+          <dl><dt>Ziel</dt><dd id="meta-review-target"></dd><dt>Bild</dt><dd id="meta-review-filename"></dd></dl>
+          <figure id="meta-review-image" class="image-preview" hidden><img id="meta-review-content" alt=""></figure>
+          <div id="meta-review-text" class="post-text"></div>
+          <p id="meta-review-note"></p>
+          <div class="actions">
+            <button type="button" class="button" id="meta-edit">Zurück zum Bearbeiten</button>
+            <button type="button" class="button primary" id="meta-send">Jetzt veröffentlichen</button>
+          </div>
+        </section>
+        <section id="meta-receipt" class="review" aria-labelledby="meta-receipt-title" hidden>
+          <h3 id="meta-receipt-title" tabindex="-1">Versandstatus</h3>
+          <p id="meta-receipt-detail"></p>
+          <div class="actions">
+            <button type="button" class="button" id="meta-check-status">Status abrufen</button>
+            <button type="button" class="button primary" id="meta-advance" hidden>Veröffentlichung fortsetzen</button>
+            <button type="button" class="button" id="meta-new-post" hidden>Neuen Beitrag erstellen</button>
+          </div>
+        </section>
+        <noscript><p>Für die Verbindungsprüfung und die Beitragsvorschau benötigst du JavaScript.</p></noscript>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
