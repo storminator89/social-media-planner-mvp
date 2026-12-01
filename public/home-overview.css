@@ -265,10 +265,6 @@ body[data-planner-view="home"] .planner-panel {
   .home-feature-empty .home-feature-clock { display: none; }
 }
 
-@media (max-width: 760px) {
-  .mobile-nav:has([data-view="home"]){grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:1fr}
-}
-
 @media (forced-colors: active) {
   .home-feature-clock, .home-feature-empty .home-feature-clock { background: Canvas; }
   .home-feature-clock strong, .home-feature-zone { color: CanvasText; }

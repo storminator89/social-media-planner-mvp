@@ -1,4 +1,5 @@
 import {dateKey, zonedNow} from './model.js';
+import {actionIcon} from './takt-icons.js';
 import {findNextPostingSlots, selectPostingSlot} from './workflows/posting-schedules.mjs';
 
 const dayMs = 86400000;
@@ -63,7 +64,7 @@ export function renderCalendarEntries(posts, slots, renderPost, renderSlot) {
 export function renderDayPlan(posts, slots, {day, zone, renderPost, renderSlot, now = new Date()}) {
   const localNow = zonedNow(zone, now), today = dateKey(localNow);
   const currentHour = localNow.getHours();
-  if(day < today && !posts.length) return '<p class="archive-empty">Für diesen Tag sind keine Beiträge geplant.</p>';
+  if (day < today && !posts.length) return '<p class="archive-empty">Keine geplanten Beiträge.</p>';
   const initialHour = day === today ? Math.max(0, currentHour - 1) : 7;
   const start = Math.min(initialHour, ...posts.map(post => Number(post.calendarTime.local.slice(11, 13))),
     ...slots.map(slot => Number(slot.candidate.local.slice(11, 13))));
@@ -71,20 +72,35 @@ export function renderDayPlan(posts, slots, {day, zone, renderPost, renderSlot, 
   const end = Math.max(lastHour, ...posts.map(post => Number(post.calendarTime.local.slice(11, 13))),
     ...slots.map(slot => Number(slot.candidate.local.slice(11, 13))));
   const rows = [];
+  let emptyHours = [];
+  const flushEmptyHours = () => {
+    if (!emptyHours.length) return;
+    rows.push(`<li class="day-plan-gap"><div role="group" aria-label="Uhrzeit für neuen Beitrag">${emptyHours.join('')}</div></li>`);
+    emptyHours = [];
+  };
   for (let hour = start; hour <= end; hour++) {
     const prefix = day + 'T' + String(hour).padStart(2, '0');
     const time = prefix.slice(11) + ':00';
     const entries = posts.filter(post => post.calendarTime.local.startsWith(prefix));
     const openSlots = slots.filter(slot => slot.candidate.local.startsWith(prefix));
     const future = day > today || (day === today && hour > currentHour);
-    rows.push(`<li class="day-plan-row${day === today && hour === currentHour ? ' day-plan-current' : ''}"${future ? ` data-calendar-day="${day}" data-calendar-time="${time}"` : ''}>
-      <span class="day-plan-hour">${time}</span>
+    const current = day === today && hour === currentHour;
+    const dropTarget = future ? ` data-calendar-day="${day}" data-calendar-time="${time}"` : '';
+    const createLabel = `aria-label="Beitrag um ${time} Uhr erstellen"`;
+    if (!entries.length && !openSlots.length && !current) {
+      if (future) emptyHours.push(`<button type="button" class="button subtle day-plan-hour-choice" data-calendar-hour="${time}"${dropTarget} ${createLabel}>${time}</button>`);
+      continue;
+    }
+    flushEmptyHours();
+    rows.push(`<li class="day-plan-row${current ? ' day-plan-current' : ''}"${dropTarget}>
+      <span class="day-plan-hour"${current ? ' aria-current="time"' : ''}>${time}</span>
       <div class="day-plan-content">
         ${renderCalendarEntries(entries, openSlots, renderPost, renderSlot)}
       </div>
-      ${future ? `<button type="button" class="icon-button day-plan-add" data-calendar-hour="${time}" aria-label="Beitrag um ${time} Uhr erstellen">+</button>` : ''}
+      ${future ? `<button type="button" class="icon-button day-plan-add" data-calendar-hour="${time}" ${createLabel}>${actionIcon('plus')}</button>` : ''}
     </li>`);
   }
+  flushEmptyHours();
   return `<ol class="day-plan" aria-label="Tagesplanung">${rows.join('')}</ol>`;
 }
 

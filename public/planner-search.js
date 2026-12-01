@@ -1,4 +1,5 @@
 import {displayTitle} from './model.js';
+import {foldSearchText} from './editorial-search-context.js';
 
 export const plannerViews = Object.freeze({
   home: 'Übersicht',
@@ -29,35 +30,48 @@ const commands = [
   {kind: 'new-idea', title: 'Idee festhalten', keywords: 'neu notiz'}
 ];
 
-function fold(value) {
-  return String(value ?? '').toLocaleLowerCase('de-DE').normalize('NFD').replace(/\p{M}/gu, '');
+function normalizedPhrase(value) {
+  return foldSearchText(value).trim().replace(/\s+/g, ' ');
 }
 
 export function searchPlanner(state, query, {available = true} = {}) {
-  const tokens = fold(query).trim().split(/\s+/).filter(Boolean);
-  const matches = text => {
-    const haystack = fold(text);
-    return tokens.every(token => haystack.includes(token));
+  const phrase = normalizedPhrase(query);
+  const tokens = phrase.split(' ');
+  const matchRank = (title, context) => {
+    const name = normalizedPhrase(title);
+    if (name === phrase) return 4;
+    if (name.startsWith(phrase)) return 3;
+    if (name.includes(phrase)) return 2;
+    if (tokens.every(token => name.includes(token))) return 1;
+    const searchable = name + ' ' + foldSearchText(context);
+    return tokens.every(token => searchable.includes(token)) ? 0 : -1;
   };
   const views = Object.entries(plannerViews).map(([view, title]) => ({
     kind: 'view', view, title, detail: 'Ansicht', keywords: viewKeywords[view] || ''
   }));
-  const actions = (available ? commands : []).concat(views).filter(item => matches(item.title + ' ' + item.keywords));
-  if (!tokens.length) return actions;
-  const posts = [];
+  const actions = (available ? commands : []).concat(views);
+  if (!phrase) return actions;
+  const rankedActions = actions.map(item => ({item, rank: matchRank(item.title,item.keywords)}))
+    .filter(result => result.rank >= 0);
+  const rankedPosts = [];
   if (available) {
+    const channelNames = new Map(state.channels.map(channel => [channel.id,channel.name]));
     for (const post of state.posts ?? []) {
       if (!['idea', 'draft', 'scheduled'].includes(post.status)) continue;
       const title = post.title?.trim() || displayTitle(post);
-      const channels = post.channels.map(id => state.channels.find(channel => channel.id === id)?.name || id).join(' · ');
-      if (!matches([title, post.text, ...Object.values(post.variantTexts ?? {}), ...post.tags, channels].join(' '))) continue;
+      const channels = post.channels.map(id => channelNames.get(id) || id).join(' · ');
+      const rank = matchRank(title,[post.text, ...Object.values(post.variantTexts ?? {}), ...post.tags, channels].join(' '));
+      if (rank < 0) continue;
       const stage = {idea: 'Idee', draft: 'Entwurf', scheduled: 'Eingeplant'}[post.status];
-      posts.push({kind: post.status === 'idea' ? 'idea' : 'post', id: post.id, title, detail: channels ? stage + ' · ' + channels : stage});
-      if (posts.length === 8) break;
+      const item = {kind: post.status === 'idea' ? 'idea' : 'post', id: post.id, title, detail: channels ? stage + ' · ' + channels : stage};
+      rankedPosts.push({item, rank});
     }
   }
+  const byRank = (left,right) => right.rank - left.rank;
+  const direct = [...rankedActions.sort(byRank).slice(0,6), ...rankedPosts.sort(byRank).slice(0,8)]
+    .sort(byRank).map(result => result.item);
   return [
-    ...actions.slice(0, 6), ...posts,
+    ...direct,
     ...['backlog', 'queue', 'media'].map(view => ({
       kind: 'filter', view, query: query.trim(), title: '„' + query.trim() + '“ suchen', detail: plannerViews[view]
     }))
@@ -100,7 +114,8 @@ export function createPlannerSearch({dialog, launcher, getState, isAvailable, on
     menu.replaceChildren(...options);
     menu.scrollTop = 0;
     setActive(0);
-    status.textContent = results.length ? results.length + ' Vorschläge' : 'Keine Treffer';
+    const direct = results.filter(item => item.kind !== 'filter').length;
+    status.textContent = !direct ? 'Keine direkten Treffer' : direct === 1 ? '1 Vorschlag' : direct + ' Vorschläge';
   }
 
   function open() {

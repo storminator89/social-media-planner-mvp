@@ -167,8 +167,6 @@
 @media (max-width: 760px) {
   .connections-view {--account-gutter: 14px; padding-bottom: 72px;}
   .account-row {grid-template-columns: minmax(0, 1fr) max-content;}
-  .mobile-nav {display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));}
-  .mobile-nav button {min-width: 0; min-height: 52px;}
 }
 
 @media (max-width: 600px) {

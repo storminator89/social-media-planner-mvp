@@ -10,6 +10,7 @@ export const JOURNAL_FILTERS = Object.freeze({all:'Alle',scheduled:'Geplant',wai
 const metaStates = ['processing','published','rejected','unconfirmed'];
 const scheduleStates = ['scheduled',...metaStates,'cancelled','expired','blocked'];
 const attentionStates = ['rejected','unconfirmed','expired','blocked'];
+const journalPriority = row => row.state === 'waiting' ? 0 : attentionStates.includes(row.state) ? 1 : 2;
 const idPattern = /^[A-Za-z0-9_-]{1,100}$/;
 const receiptPattern = /^[a-f0-9]{64}$/;
 const datePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -160,10 +161,12 @@ const jobWarnings = {
 };
 
 export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',manual = [],meta = [],schedule = null,errors = [],historyPartial = false,now = Date.now(),modeControls = '',...options} = {}) {
+  const loading = phase === 'loading' || phase === 'idle';
   const partial = historyPartial || schedule?.hasMore;
   const dueAvailable = phase === 'ready' && !errors.length && !partial;
   const {visible,counts,matches} = journalRows(state,{...options,manual,meta,schedule,dueAvailable,now});
-  const rows = visible.filter(row => matches(filter,row));
+  const rows = visible.filter(row => (!loading || row.state === 'published') && matches(filter,row));
+  if (filter === 'all') rows.sort((a,b) => journalPriority(a) - journalPriority(b));
   if (filter === 'scheduled') rows.sort((a,b) => a.scheduledAt.localeCompare(b.scheduledAt));
   const formats = new Map();
   const formatted = (timestamp,timeZone) => {
@@ -172,7 +175,8 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
   };
   const rowMarkup = row => {
     const waiting = row.source === 'planner';
-    const handoff = waiting || row.source === 'manual' && ['draft','scheduled'].includes(row.post?.status) && row.post?.channels.includes(row.channelId);
+    const editable = !loading && ['draft','scheduled'].includes(row.post?.status);
+    const handoff = waiting || row.source === 'manual' && editable && row.post.channels.includes(row.channelId);
     let original = null;
     if (row.source === 'manual' && row.url) {
       try { original = manualPublicationURL(row.url); } catch { /* The raw value is never rendered. */ }
@@ -186,14 +190,17 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
     const detail = jobNotes[row.reason] || jobWarnings[row.warning] ||
       (row.state === 'unconfirmed' ? 'Prüfe den Beitrag auf der Plattform, bevor du erneut sendest.' :
         scheduled && row.state === 'scheduled' && Date.parse(timestamp) <= now ? 'Fällig, Ausführung ausstehend.' : '');
-    const actions = [
+    const title = editable
+      ? `<button type="button" class="queue-post-title" data-post-id="${esc(row.post.id)}" aria-label="${esc(`${row.title} bearbeiten`)}"><span>${esc(row.title)}</span>${actionIcon('edit')}</button>`
+      : esc(row.title);
+    const actions = loading ? '' : [
       handoff ? `<button type="button" class="button ${waiting ? 'primary' : 'quiet'}" data-journal-handoff="${esc(row.postId)}" data-journal-channel="${esc(row.channelId)}">${actionIcon(waiting ? 'send' : 'circle-check')}${waiting ? 'Übergabe öffnen' : 'Bestätigung'}</button>` : '',
       scheduled || row.source === 'meta' ? `<a class="button subtle" href="/meta.html#receipt=${esc(row.id)}">${actionIcon(scheduled ? 'calendar' : 'file')}${scheduled ? 'Versandtermin' : 'Meta-Beleg'}</a>` : '',
       original ? `<a class="button subtle" href="${esc(original)}" target="_blank" rel="noopener noreferrer">${actionIcon('link')}Original</a>` : ''
     ].join('');
     return `<li class="journal-row">
       <div class="journal-copy">
-        <div class="journal-row-head"><h2>${esc(row.title)}</h2><span class="journal-state journal-state-${row.state}">${actionIcon(statusIcons[row.state])}${esc(label)}</span></div>
+        <div class="journal-row-head"><h2>${title}</h2><span class="journal-state journal-state-${row.state}">${actionIcon(statusIcons[row.state])}${esc(label)}</span></div>
         <div class="journal-details"><span>${esc(row.channelName)}</span>${target ? `<span>${esc(target)}</span>` : ''}
           ${isInstant(timestamp) ? `<time datetime="${esc(timestamp)}">${esc(formatted(timestamp,timeZone))}${scheduled ? ` · ${esc(timeZone)}` : ''}</time>` : ''}
           ${row.source === 'manual' ? '<span>Manuell bestätigt</span>' : ''}${previous && row.state !== 'published' ? '<span>Frühere Fassung</span>' : ''}
@@ -202,10 +209,9 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
       ${actions ? `<div class="journal-actions">${actions}</div>` : ''}
     </li>`;
   };
-  const loading = phase === 'loading' || phase === 'idle';
   const timerNote = schedule?.enabled && !schedule.runnerReady ? 'Keine aktuelle Rückmeldung vom Meta-Zeitdienst.' :
     schedule && !schedule.enabled && schedule.jobs.length ? 'Zeitgesteuerter Meta-Versand deaktiviert.' : '';
-  const feedback = loading ? ['Wird geladen …'] : [
+  const feedback = loading ? [rows.length ? 'Wird aktualisiert …' : 'Wird geladen …'] : [
     errors.length ? `${errors.join(' · ')} ${errors.length === 1 ? 'konnte' : 'konnten'} nicht geladen werden.` : '',
     partial ? 'Verlauf gekürzt. Fällige Übergaben sind ausgeblendet.' : '', timerNote
   ].filter(Boolean);
@@ -217,7 +223,7 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
         <select class="queue-filter-select" name="journal-filter" id="journal-filter" data-journal-filter="${esc(filter)}" aria-label="Versandstatus">
           ${Object.entries(JOURNAL_FILTERS).map(([key,label]) => `<option value="${key}"${key === filter ? ' selected' : ''}>${label}${countsAvailable ? ` · ${counts[key]}` : ''}</option>`).join('')}
         </select>
-        <button type="button" class="icon-button" data-journal-refresh aria-label="Versandverlauf aktualisieren" title="Aktualisieren" ${loading ? 'disabled' : ''}>${actionIcon('refresh')}</button>
+        <button type="button" class="icon-button" data-journal-refresh aria-label="Versandverlauf aktualisieren" title="Aktualisieren" aria-disabled="${loading}">${actionIcon('refresh')}</button>
       </div>
     </header>
     <div class="journal-feedback" role="status">${feedback.map(note => `<p>${esc(note)}</p>`).join('')}</div>

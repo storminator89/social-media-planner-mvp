@@ -41,6 +41,7 @@ test('v11 Mastodon planning lifecycle and dynamic channel controls remain presen
 });
 test('leaving libraries restores calendar and list controls without losing planning context',()=>{
  const {context,$}=harness('ideas');
+ context.plannerLoaded=true;
  context.renderCalendarSummary=()=>'<div>Safe planning summary</div>';
  context.renderWeek=()=>'<div>Week</div>';context.renderMonth=()=>'<div>Month</div>';context.renderAgenda=()=>'<div>Agenda</div>';
  context.view='calendar';context.render();

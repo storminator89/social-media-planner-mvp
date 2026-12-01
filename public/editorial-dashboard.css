@@ -195,6 +195,16 @@ body[data-planner-view="media"] .filter-actions .search-field {
   gap: 3px 8px;
 }
 
+.editorial-match {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.editorial-match strong {color: var(--ink); font-weight: 650}
+
 .library-media-meta small {
   margin: 0;
   color: var(--muted);

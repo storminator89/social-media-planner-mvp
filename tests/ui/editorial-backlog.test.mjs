@@ -65,6 +65,23 @@ test('a generated title does not repeat the opening line as the excerpt',()=>{
   assert.match(html,/<h2><button[^>]+aria-label="Weiterbearbeiten: Titel aus dem Text">Titel aus dem Text<\/button><\/h2>\s*<p>Der zweite Satz<\/p>/);
 });
 
+test('search previews the matching channel text and leaves ordinary browsing concise',()=>{
+  const state=fixture();
+  state.posts[1].variantTexts.instagram='I\u0307 '.repeat(130) + 'Eigener Frühsport <Script> im Park';
+  const matches=renderBacklog(state,{query:'fruhsport instagram'});
+  assert.match(matches,/<p class="editorial-match"><strong>Instagram<\/strong> · …[^<]*Eigener Frühsport &lt;Script&gt; im Park<\/p>/);
+  assert.doesNotMatch(matches,/<Script>|(?:I\u0307 ){16}/);
+  assert.doesNotMatch(renderBacklog(state),/editorial-match|Frühsport/);
+  assert.doesNotMatch(renderBacklog(state,{query:'Fenster',stage:'draft'}),/editorial-match/);
+});
+
+test('search quotes the relevant part of a long base text',()=>{
+  const text='Einführungsabschnitt '.repeat(12)+'Der gesuchte Novembertermin steht hier.';
+  const html=renderBacklog({...fixture(),posts:[make('draft',{text})]},{query:'Novembertermin'});
+  assert.match(html,/<p class="editorial-match"><strong>Beitragstext<\/strong> · …[^<]*Novembertermin steht hier\.<\/p>/);
+  assert.doesNotMatch(html,/Einführungsabschnitt Einführungsabschnitt Einführungsabschnitt/);
+});
+
 test('handoff selects real channel text and owned files and excludes archived data',()=>{
   const state=fixture();
   const post=state.posts[1];

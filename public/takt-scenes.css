@@ -39,6 +39,7 @@ body[data-planner-view="home"] .page-heading.takt-scene-banner {
 }
 
 body:is([data-planner-view="connections"], [data-planner-view="archive"], [data-planner-view="insights"]) #workspace-tools { display: none; }
+body:not(:is([data-planner-view="calendar"], [data-planner-view="list"])) #export-calendar { display: none; }
 
 .sidebar .main-nav { margin-block-end: .75rem; }
 .sidebar .nav-library {
@@ -76,6 +77,8 @@ body:is([data-planner-view="connections"], [data-planner-view="archive"], [data-
 @media (max-width: 400px) {
   .page-heading.takt-scene-banner { padding: .9rem; }
   body[data-planner-view="home"] .page-heading.takt-scene-banner { padding: .2rem 0; }
+  .page-heading .workspace-tools > summary { width: 44px; padding: 0; justify-content: center; }
+  .workspace-tools-label, .page-heading .workspace-tools > summary::after { display: none; }
 }
 
 @media (forced-colors: active) {

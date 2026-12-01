@@ -51,12 +51,23 @@ test('a posting slot is shown on its display civil day even when the channel use
   assert.deepEqual(actual.map(slot => slot.candidate.local), ['2027-01-12T02:00']);
 });
 
-test('a day renders early posts, real hours and only future drop targets', () => {
+test('a day groups empty hours and preserves chronological posts, slots and drop targets', () => {
   const early = {...post('early', '04:15'), calendarTime: {local: day + 'T04:15'}};
-  const html = renderDayPlan([early], [], {day, zone:'UTC', now, renderPost: row => '<p>' + row.id + '</p>', renderSlot: () => ''});
+  const late = {...post('late', '23:15'), calendarTime: {local: day + 'T23:15'}};
+  const slots = [{candidate: {local: day + 'T14:30'}}];
+  const html = renderDayPlan([early, late], slots, {
+    day, zone: 'UTC', now, renderPost: row => '<p>' + row.id + '</p>',
+    renderSlot: () => '<button>Posting-Zeit</button>'
+  });
   assert.match(html, /04:00[\s\S]*early/);
+  assert.doesNotMatch(html, /07:00/);
+  assert.match(html, /aria-current="time">08:00/);
   assert.doesNotMatch(html, /data-calendar-time="08:00"/);
-  assert.match(html, /data-calendar-time="09:00"/);
+  assert.match(html, /day-plan-gap[\s\S]*data-calendar-time="09:00"[\s\S]*Posting-Zeit[\s\S]*day-plan-gap[\s\S]*late/);
+  const createHours = [...html.matchAll(/data-calendar-hour="([^"]+)"/g)].map(match => match[1]);
+  const dropHours = [...html.matchAll(/data-calendar-time="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(createHours, Array.from({length: 15}, (_, index) => String(index + 9).padStart(2, '0') + ':00'));
+  assert.deepEqual(dropHours, createHours);
   const proposal = proposeCalendarReschedule(post('planned', '10:15'), day, 'UTC', {time: '11:00'});
   assert.equal(proposal.local, day + 'T11:00');
   assert.equal(proposal.unchanged, false);
@@ -112,6 +123,16 @@ test('the library exposes media actions and distinguishes an empty catalog from 
   assert.match(empty,/class="editorial-empty editorial-empty--media">/);
   assert.match(empty,/data-action="new-post"><svg[^>]*aria-hidden="true"[^>]*>[^\n]*<\/svg>Beitrag erstellen/);
   assert.match(renderMediaLibrary(null,{available:false}),/Medienbibliothek konnte nicht geladen werden/);
+});
+
+test('media search reveals a matching description or source title only when needed', () => {
+  const state = fixture();
+  const picture={...image,alt:'Fenster mit <Detail> und Laterne'};
+  state.posts=state.posts.map(item=>({...item,title:'Recherche für das Herbstmotiv',mediaItems:[picture]}));
+  assert.match(renderMediaLibrary(state,{query:'laterne stadtfenster'}),/<p class="editorial-match"><strong>Beschreibung<\/strong> · Fenster mit &lt;Detail&gt; und Laterne<\/p>/);
+  assert.match(renderMediaLibrary(state,{query:'herbstmotiv'}),/<p class="editorial-match"><strong>Beitrag<\/strong> · Recherche für das Herbstmotiv<\/p>/);
+  assert.doesNotMatch(renderMediaLibrary(state,{query:'stadtfenster'}),/editorial-match/);
+  assert.doesNotMatch(renderMediaLibrary(state),/editorial-match|Fenster mit/);
 });
 
 test('planning statistics use real future dates, weekdays and channel membership', () => {

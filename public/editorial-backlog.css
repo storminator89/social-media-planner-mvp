@@ -123,6 +123,8 @@
   white-space: pre-line;
 }
 
+.backlog-copy .editorial-match {display: block; white-space: normal}
+
 .backlog-tags,
 .backlog-channels {
   display: inline-flex;

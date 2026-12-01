@@ -10,8 +10,8 @@ const html=read('index.html'),app=read('app.js'),css=read('interface.css');
 function ancestors(markup,id){const stack=[];for(const match of markup.matchAll(/<\/?([a-z][\w-]*)\b[^>]*>/gi)){const [tag,name]=match;if(tag.startsWith('</')){if(stack.at(-1)?.name===name)stack.pop();continue;}const attrs=Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(m=>[m[1],m[2]]));if(attrs.id===id)return stack;if(!['input','img','meta','link','br','hr','source'].includes(name))stack.push({name,...attrs});}throw Error('Missing '+id);}
 const inDetails=id=>ancestors(html,id).filter(e=>e.name==='details').map(e=>e.id);
 test('global tools remain discoverable without enclosing recovery warnings',()=>{
- for(const id of ['open-posting-times','open-workspaces'])assert.deepEqual(inDetails(id),['workspace-tools']);
- assert.deepEqual(inDetails('workspace-global-notice'),[]);assert.match(html,/<summary>(?:<span[^>]*aria-hidden="true"[^>]*><\/span>)?Werkzeuge<\/summary>/);
+ for(const id of ['open-posting-times','export-calendar','open-workspaces'])assert.deepEqual(inDetails(id),['workspace-tools']);
+ assert.deepEqual(inDetails('workspace-global-notice'),[]);assert.match(html,/id="workspace-tools"><summary[^>]*aria-label="Werkzeuge"/);
  for(const id of ['planning-clock-notice','workspace-status','workspace-missing-media','form-errors','composer-file-drop-error','schedule-binding-status','media-editor'])assert.deepEqual(inDetails(id),[],id);
 });
 test('primary composing controls and save buttons stay outside advanced disclosures',()=>{
@@ -25,11 +25,12 @@ test('primary composing controls and save buttons stay outside advanced disclosu
 });
 test('each main destination is reachable on small screens without the duplicate six-tab strip',()=>{
  const mobile=html.match(/<nav class="mobile-nav"[^>]*>(.*?)<\/nav>/s)[1];
- for(const view of ['home','calendar','drafts','ideas','connections'])assert.ok(mobile.includes(`data-view="${view}"`));
+ for(const view of ['home','calendar','queue','backlog'])assert.ok(mobile.includes(`data-view="${view}"`));
  const more=html.match(/<dialog id="more-dialog".*?<\/dialog>/s)[0];
- for(const view of ['queue','list','archive'])assert.ok(more.includes(`data-view="${view}"`));
+ for(const view of ['drafts','ideas','media','connections','archive','insights'])assert.ok(more.includes(`data-view="${view}"`));
+ assert.doesNotMatch(more,/data-view="(?:home|calendar|queue|backlog)"/);
  const tabs=html.match(/<nav class="view-tabs".*?<\/nav>/s)[0];assert.deepEqual([...tabs.matchAll(/data-view="([^"]+)"/g)].map(match=>match[1]),['calendar','list']);
- assert.match(mobile,/data-action="settings"/);assert.match(more,/data-action="close-more"/);
+ assert.match(mobile,/data-action="open-more".*aria-haspopup="dialog"/);assert.match(more,/data-action="close-more"/);assert.match(more,/data-action="settings"/);
  assert.match(html,/id="page-title" tabindex="-1"/);
 });
 test('selecting a More destination dismisses only that menu and focuses the new title',()=>{

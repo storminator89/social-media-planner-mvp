@@ -1,5 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
 import {journalRows,readMetaHistory,readMetaSchedule,renderPublicationJournal,renderQueueModes} from '../../public/publication-journal.js';
 
 const past = '2026-07-07T10:00:00.000Z';
@@ -53,12 +55,34 @@ test('journal reveals original, historical version and pending outcome with safe
   assert.match(result,/Ausgang offen/);
   assert.match(result,/Prüfe den Beitrag auf der Plattform, bevor du erneut sendest/);
   assert.doesNotMatch(result,/Versandtermine, fällige Übergaben|>Versandverlauf<\/h2>/);
-  assert.match(result,/<h2>Kampagne<\/h2>/);
+  assert.match(result,/<h2><button type="button" class="queue-post-title" data-post-id="a" aria-label="Kampagne bearbeiten"><span>Kampagne<\/span>/);
+  assert.match(result,/<h2>&lt;b&gt;Kanal&lt;\/b&gt;<\/h2>/);
   assert.match(result,/class="button primary" data-journal-handoff="a" data-journal-channel="mastodon"><svg[^>]*aria-hidden="true"[^>]*><use href="\.\/takt-icons\.svg#send"><\/use><\/svg>Übergabe öffnen/);
   assert.match(result,/href="https:\/\/example\.com\/post"/);
   assert.match(result,/\/meta\.html#receipt=[a-f0-9]{64}/);
   assert.doesNotMatch(result,/<b>Kanal<\/b>/);
   assert.doesNotMatch(renderPublicationJournal(plan,{phase:'ready',now,manual:[{...manual,url:'javascript:alert(1)'}]}),/javascript:/);
+});
+
+test('all journal entries prioritize open work while keeping other receipts in their recorded order', () => {
+  const recent = new Date(now - 1000).toISOString();
+  const confirmed = {...manual,confirmedAt:recent};
+  const flagged = {...meta,state:'unconfirmed'};
+  const result = renderPublicationJournal(plan,{phase:'ready',now,manual:[confirmed],meta:[flagged]});
+  assert.ok(result.includes('journal-state-waiting') && result.includes('journal-state-unconfirmed') && result.includes('journal-state-published'));
+  assert.ok(result.indexOf('journal-state-waiting') < result.indexOf('journal-state-unconfirmed'));
+  assert.ok(result.indexOf('journal-state-unconfirmed') < result.indexOf('journal-state-published'));
+  const filtered = renderPublicationJournal(plan,{phase:'ready',now,filter:'published',manual:[manual,{...confirmed,id:'receipt-b',postId:'b'}]});
+  assert.ok(filtered.indexOf('data-post-id="b"') < filtered.indexOf('data-post-id="a"'));
+  assert.doesNotMatch(filtered,/journal-state-waiting|journal-state-unconfirmed/);
+});
+
+test('archived and removed journal posts stay readable without an edit control', () => {
+  const archived = {...plan,posts:[{...plan.posts[0],status:'archived'}]};
+  const result = renderPublicationJournal(archived,{phase:'ready',now,manual:[manual,{...manual,id:'receipt-b',postId:'missing'}]});
+  assert.match(result,/<h2>Kampagne<\/h2>/);
+  assert.match(result,/<h2>Entfernter Planungsbeitrag<\/h2>/);
+  assert.doesNotMatch(result,/data-post-id|data-journal-handoff/);
 });
 
 test('partial failures do not produce false overdue work and keep healthy receipts visible', () => {
@@ -71,6 +95,51 @@ test('partial failures do not produce false overdue work and keep healthy receip
   assert.match(clipped,/<option value="waiting" selected>Zur Übergabe<\/option>/);
   assert.doesNotMatch(clipped,/journal-empty|Übergabe offen/);
   assert.match(renderQueueModes('journal'),/data-queue-mode="journal" aria-pressed="true"/);
+});
+
+test('refresh keeps confirmed rows in view without stale actions or counts', () => {
+  const result=renderPublicationJournal(plan,{
+    phase:'loading',now,manual:[manual],meta:[meta],schedule:schedule([job]),modeControls:renderQueueModes('journal')
+  });
+  assert.match(result,/aria-busy="true"/);
+  assert.match(result,/Wird aktualisiert/);
+  assert.match(result,/journal-state-published/);
+  assert.match(result,/data-journal-refresh[^>]*aria-disabled="true"/);
+  assert.doesNotMatch(result,/journal-state-(?:scheduled|waiting|processing)|data-post-id|data-journal-handoff|>Original<| · \d+<\/option>/);
+});
+
+test('only the current Journal refresh can replace receipts and errors', async () => {
+  const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
+  const source=app.slice(app.indexOf('async function refreshJournal('),app.indexOf('\nfunction openEditorialHandoff('));
+  const requests=[];
+  const ctx=vm.createContext({
+    state:plan,journalRequest:0,journal:{phase:'ready',plannerState:plan,manual:[manual],errors:[]},
+    config:{enableHostedProviderCallbacks:false},manualPublications:{list:()=>new Promise((resolve,reject)=>requests.push({resolve,reject}))},
+    renderJournalChange(){}
+  });
+  vm.runInContext(source,ctx);
+
+  const first=ctx.refreshJournal({keepKnown:true});
+  assert.equal(ctx.journal.phase,'loading');
+  assert.equal(ctx.journal.manual[0],manual);
+  ctx.state={...plan};
+  const latest=ctx.refreshJournal({keepKnown:true});
+  assert.equal(ctx.journal.plannerState,ctx.state);
+  assert.equal(ctx.journal.manual,undefined);
+  requests[1].resolve([{...manual,id:'newer'}]);
+  await latest;
+  assert.equal(ctx.journal.manual[0].id,'newer');
+  requests[0].resolve([manual]);
+  await first;
+  assert.equal(ctx.journal.manual[0].id,'newer');
+
+  const failed=ctx.refreshJournal({keepKnown:true});
+  assert.equal(ctx.journal.manual[0].id,'newer');
+  requests[2].reject(Error('timeout'));
+  await failed;
+  assert.equal(ctx.journal.phase,'ready');
+  assert.equal(ctx.journal.manual.length,0);
+  assert.equal(ctx.journal.errors[0],'Manuelle Veröffentlichungen');
 });
 
 test('reads strictly linked scheduled Meta jobs, checks dates and time zones, and reserves published state for a receipt', () => {

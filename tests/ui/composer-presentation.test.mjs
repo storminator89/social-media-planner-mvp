@@ -27,7 +27,11 @@ test('preview navigation and safe initial focus preserve current editor data',()
  assert.match(html,/id="composer-preview"[^>]*tabindex="-1"/);
  assert.match(app,/composerGeneration!==openedGeneration/);
  assert.match(app,/scrollTop=0;\$\('#post-text'\)\.focus\(\{preventScroll:true\}\)/);
- for(const id of ['show-composer-preview','back-to-composer'])assert.match(app,new RegExp(id));
+ assert.match(html,/id="show-composer-preview" aria-controls="composer-preview"/);
+ assert.match(html,/id="edit-composer-schedule"[^>]*aria-controls="composer-appointment"/);
+ assert.match(app,/atPreview\?'#post-text':'#composer-preview'/);
+ assert.match(app,/addEventListener\('close',\(\)=>updateComposerPreviewShortcut\(false\)\)/);
+ assert.equal((html.match(/aria-controls="composer-preview"/g)||[]).length,1);
  assert.match(css,/max-height:500px/);assert.match(css,/\.preview-pane\{display:block/);
  assert.match(app, /refreshMastodonPlanningStatus/);
 });

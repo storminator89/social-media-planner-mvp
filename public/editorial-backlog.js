@@ -2,6 +2,7 @@ import {calendarTime, planningStatus} from './calendar-model.js';
 import {displayTitle, filterPosts} from './model.js';
 import {actionIcon} from './takt-icons.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
+import {editorialMatchContext, editorialSearchWords, foldSearchText} from './editorial-search-context.js';
 
 export const backlogStages = Object.freeze({
   all: 'Aktiv', idea: 'Ideen', draft: 'Entwürfe', scheduled: 'Eingeplant', archived: 'Archiv'
@@ -17,11 +18,12 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 })[char]);
 
 export function backlogRecords(state, {channel = 'all', tag = '', query = '', stage = 'all'} = {}) {
-  const tokens = query.trim().toLocaleLowerCase('de-DE').split(/\s+/).filter(Boolean);
+  const tokens = editorialSearchWords(query);
   const channelNames = new Map(state.channels.map(item => [item.id, item.name]));
   const matches = filterPosts(state.posts, {channel, tag}).filter(post => {
-    const text = [post.title, post.text, ...post.tags, ...Object.values(post.variantTexts ?? {}),
-      ...post.channels.map(id => channelNames.get(id) ?? id)].join(' ').toLocaleLowerCase('de-DE');
+    if (!tokens.length) return true;
+    const text = foldSearchText([post.title, post.text, ...post.tags, ...Object.values(post.variantTexts ?? {}),
+      ...post.channels.map(id => channelNames.get(id) ?? id)].join(' '));
     return tokens.every(token => text.includes(token));
   });
   const counts = Object.fromEntries(Object.keys(backlogStages).map(key => [
@@ -38,6 +40,7 @@ export function renderBacklog(state, {
 } = {}) {
   if (!available) return '<p class="archive-empty" role="status">Die Inhaltsübersicht konnte nicht geladen werden.</p>';
   const {posts, counts} = backlogRecords(state, {channel, tag, query, stage});
+  const words = editorialSearchWords(query);
   const day = new Intl.DateTimeFormat('de-DE', {
     timeZone: state.settings.timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
   });
@@ -56,6 +59,11 @@ export function renderBacklog(state, {
     const title = explicitTitle || displayTitle(post);
     const firstLine = text.split('\n', 1)[0];
     const preview = !explicitTitle || firstLine.trim() === title ? text.slice(firstLine.length).trim() : text;
+    const channelLabels = post.channels.map(id => channelNames.get(id) ?? id);
+    const match = words.length ? editorialMatchContext(words, [title, ...post.tags, ...channelLabels], [
+      {label: 'Beitragstext', text},
+      ...Object.entries(post.variantTexts ?? {}).map(([id, text]) => ({label: channelNames.get(id) ?? id, text})),
+    ]) : null;
     const archive = post.status === 'archived';
     const open = post.status === 'idea' ? `data-idea-id="${esc(post.id)}"` : `data-post-id="${esc(post.id)}"`;
     const openLabel = post.status === 'draft' ? 'Weiterbearbeiten' : 'Öffnen';
@@ -69,7 +77,7 @@ export function renderBacklog(state, {
       ${picture ? `<div class="backlog-preview">${picture}</div>` : ''}
       <div class="backlog-copy">
         <h2>${archive ? esc(title) : `<button type="button" class="backlog-open" ${open} aria-label="${esc(openLabel + ': ' + title)}">${esc(title)}</button>`}</h2>
-        ${preview ? `<p>${esc(preview)}</p>` : ''}
+        ${match ? `<p class="editorial-match"><strong>${esc(match.label)}</strong> · ${esc(match.text)}</p>` : preview ? `<p>${esc(preview)}</p>` : ''}
         <div class="backlog-context">
           <span class="backlog-state backlog-state-${status.kind}">${esc(status.label)}</span>
           ${timing ? `<time datetime="${esc(timing.instant)}">${esc(day.format(new Date(timing.instant)))}</time>` : ''}

@@ -5,6 +5,7 @@ import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 import {withCivilTimeCache} from './workflows/workflows.mjs';
 import {savedImageCatalog} from './saved-images.js';
 import {actionIcon} from './takt-icons.js';
+import {editorialMatchContext, editorialSearchWords, foldSearchText} from './editorial-search-context.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -37,17 +38,24 @@ export function editorialMedia(state, {available = true} = {}) {
 export function renderMediaLibrary(state, {available = true, query = '', kind = 'all'} = {}) {
   if (!available) return '<p class="archive-empty" role="status">Die Medienbibliothek konnte nicht geladen werden.</p>';
   const items = editorialMedia(state);
-  const words = query.trim().toLocaleLowerCase('de-DE').split(/\s+/).filter(Boolean);
+  const words = editorialSearchWords(query);
   const filtered = items.filter(item => {
-    const searchable = [item.media.name, item.media.alt, ...item.sourceTitles].join(' ').toLocaleLowerCase('de-DE');
-    return (kind === 'all' || kind === item.kind) && words.every(word => searchable.includes(word));
+    if (kind !== 'all' && kind !== item.kind) return false;
+    if (!words.length) return true;
+    const searchable = foldSearchText([item.media.name, item.media.alt, ...item.sourceTitles].join(' '));
+    return words.every(word => searchable.includes(word));
   });
   const kinds = {
     all: {label: 'Alle Medien', icon: 'folder'},
     image: {label: 'Bilder', icon: 'image'},
     video: {label: 'Videos', icon: 'video'},
   };
-  const cards = filtered.map(({id, media, kind, usageCount, sourceTitles}) => `<article class="library-media-card">
+  const cards = filtered.map(({id, media, kind, usageCount, sourceTitles}) => {
+    const match = words.length ? editorialMatchContext(words, [media.name], [
+      {label: 'Beschreibung', text: media.alt},
+      ...sourceTitles.map(text => ({label: 'Beitrag', text})),
+    ]) : null;
+    return `<article class="library-media-card">
     <button type="button" class="library-media-preview${kind === 'video' ? ' library-media-video' : ''}" data-library-preview="${escape(id)}" aria-label="${escape(media.name)} ansehen">
       ${kind === 'image' ? `<img src="${escape(media.url)}" alt="" loading="lazy" decoding="async">` : actionIcon('play')}
     </button>
@@ -56,9 +64,11 @@ export function renderMediaLibrary(state, {available = true, query = '', kind = 
         <h2>${escape(media.name)}</h2>
         <small title="${escape(sourceTitles.join(' · '))}">${usageCount} ${usageCount === 1 ? 'Beitrag' : 'Beiträge'}</small>
       </div>
+      ${match ? `<p class="editorial-match"><strong>${escape(match.label)}</strong> · ${escape(match.text)}</p>` : ''}
       ${kind === 'image' ? `<button type="button" class="button subtle" data-library-copy="${escape(id)}">${actionIcon('plus')}Beitrag mit diesem Bild</button>` : ''}
     </div>
-  </article>`);
+  </article>`;
+  });
   return `<div class="library-media-toolbar">
     <div class="segmented" role="group" aria-label="Medientyp">
       ${Object.entries(kinds).map(([key, item]) => `<button type="button" data-library-kind="${key}" aria-pressed="${kind === key}" class="button${kind === key ? ' selected' : ''}">${actionIcon(item.icon)}${item.label}</button>`).join('')}
