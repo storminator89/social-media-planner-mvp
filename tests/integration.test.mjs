@@ -28,6 +28,23 @@ test('empty local profile is truthful and has no seeded social accounts or demo 
   assert.equal(state.capabilities.automaticPublishing, false);
 });
 
+test('local Mastodon readiness reports disabled setup and exposes no start or publish action', async t => {
+  const s = await setup(t), root = '/api/providers/mastodon';
+  for (const kind of ['oauth', 'publishing']) {
+    const path = `${root}/${kind}/readiness`;
+    const response = await s.request(request(path));
+    assert.equal(response.status, 200);
+    const status = await response.json();
+    assert.equal(status.phase, 'not_configured');
+    assert.equal(status.canStart, false);
+    assert.equal(status.canPublish, false);
+    assert.equal((await s.request(request(path, { method: 'POST' }))).status, 405);
+  }
+  for (const path of ['oauth/start', 'publishing/submit']) {
+    assert.equal((await s.request(request(root + '/' + path, { method: 'POST' }))).status, 404);
+  }
+});
+
 test('UI adapter persists UTC + IANA and survives actual database reopening', async t => {
   const s = await setup(t), ui = store(s.client), initial = await ui.load();
   const saved = await ui.save({ ...initial, posts: [post()] });

@@ -4,6 +4,19 @@ import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 
 export const QUEUE_STATUSES=Object.freeze({planned:'Kommend',review:'Termin prüfen',past:'Vergangen',all:'Alle Termine'});
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const headings={
+  planned:'Deine nächsten Beiträge',
+  review:'Termine zur Prüfung',
+  past:'Vergangene Planung',
+  all:'Deine gesamte Planung'
+};
+const emptyMessages={
+  planned:'Noch keine kommenden Beiträge.',
+  review:'Keine Termine zur Prüfung.',
+  past:'Keine vergangenen Termine.',
+  all:'Noch keine eingeplanten Beiträge.'
+};
+const postCount=count=>`${count} ${count===1?'Beitrag':'Beiträge'}`;
 
 // A civil display day, not a source-zone timestamp or a new posting time.
 export function queueCalendarDay(value){
@@ -27,14 +40,54 @@ export function channelQueue(state,{channel='all',query='',tag='',status='planne
   };
 }
 
+function renderStatusFilters(status,counts){
+  return `<fieldset class="queue-status-filters">
+    <legend>Planungsstatus</legend>
+    <div class="queue-status-tiles">
+      ${Object.entries(QUEUE_STATUSES).map(([key,label])=>{
+        const selected=status===key;
+        // The active input also anchors focus after a dialog or calendar jump.
+        return `<label class="queue-status-tile">
+          <input type="radio" name="queue-status" id="${selected?'queue-status':'queue-status-'+key}" value="${key}"${selected?' checked':''} aria-label="${label}, ${postCount(counts[key])}">
+          <span class="queue-status-label" aria-hidden="true">${label}
+            <span class="queue-status-count">${counts[key]}</span>
+          </span>
+        </label>`;
+      }).join('')}
+    </div>
+  </fieldset>`;
+}
+
 export function renderChannelQueue(state,{channel='all',query='',tag='',status='planned',now=new Date(),available=true,renderAgenda,actionsExpanded=false}={}){
-  if(!available)return '<section class="queue-unavailable" role="status"><h2>Planung nicht verfügbar</h2><p>Die gespeicherte Planung konnte nicht geladen werden. Deshalb zeigen wir keine leere Queue oder bestätigten Zahlen.</p><p>Lade die Seite erneut, sobald die Verbindung wieder verfügbar ist.</p></section>';
-  const model=channelQueue(state,{channel,query,tag,status,now});
+  if(!available)return '<section class="queue-unavailable" role="status"><h2>Planung nicht verfügbar</h2><p>Lade die Seite erneut, sobald die Verbindung wieder verfügbar ist.</p></section>';
+  const {channelName,zone,rows,counts,draftCount}=channelQueue(state,{channel,query,tag,status,now});
   const filtered=!!query||!!tag;
   const suggestionsPaused=channel!=='all'&&state.channels.some(item=>item.id===channel&&item.postingSchedule?.paused===true);
-  const heading={planned:'Deine nächsten Beiträge',review:'Termine zur Prüfung',past:'Vergangene Planung',all:'Deine gesamte Planung'}[status];
-  const empty=filtered?'Keine passenden Beiträge.':status==='planned'?'Noch keine kommenden Beiträge.':status==='past'?'Keine vergangenen Termine.':status==='review'?'Keine Termine zur Prüfung.':'Noch keine eingeplanten Beiträge.';
-  return `<section class="channel-queue" aria-label="Kanal-Queue"><header class="channel-queue-head"><div><span class="calendar-caption">${esc(model.channelName)} · Queue</span><h2>${heading}</h2>${suggestionsPaused?'<span class="queue-paused" role="status"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M2 1h2v8H2zm4 0h2v8H6z"/></svg> Vorschläge pausiert</span>':''}<p>Alle Zeiträume · ${esc(model.zone)}</p></div><details class="ui-disclosure channel-queue-actions" data-ui-actions="queue" ${actionsExpanded?'open':''}><summary>Queue-Aktionen</summary><div class="ui-disclosure-body">${channel!=='all'&&model.rows.filter(post=>queueSwapEligible(state,post,channel,now)).length>=2?'<button type="button" class="button subtle" data-action="queue-swap">Termine tauschen</button>':''}${model.rows.length?'<button type="button" class="button subtle" data-action="return-drafts">Als Entwürfe speichern</button>':''}${queueReflowAvailable(state,channel,now)?'<button type="button" class="button subtle" data-action="queue-reflow" aria-label="Gesamte Kanal-Queue neu einplanen">Neu einplanen</button>':''}<button type="button" class="button subtle" data-action="queue-drafts">Entwürfe ansehen (${model.draftCount})</button><button type="button" class="button subtle" data-action="queue-times">Posting-Zeiten</button></div></details></header><div class="queue-filter-row"><label for="queue-status">Planungsstatus</label><select id="queue-status">${Object.entries(QUEUE_STATUSES).map(([key,label])=>`<option value="${key}" ${status===key?'selected':''}>${label} (${model.counts[key]})</option>`).join('')}</select><p role="status">${model.rows.length} ${model.rows.length===1?'Beitrag':'Beiträge'}${filtered?' für deine Suche und Labels':''}</p>${filtered?'<button type="button" class="button subtle" data-action="queue-clear">Suche &amp; Labels zurücksetzen</button>':''}</div>${model.rows.length?renderAgenda(model.rows):`<p class="queue-empty">${empty}</p>`}</section>`;
+  const canSwap=channel!=='all'&&rows.filter(post=>queueSwapEligible(state,post,channel,now)).length>=2;
+  return `<section class="channel-queue" aria-labelledby="queue-heading">
+    <header class="channel-queue-head">
+      <div>
+        <p>${esc(channelName)} · ${esc(zone)}</p>
+        <h2 id="queue-heading">${headings[status]}</h2>
+        ${suggestionsPaused?'<span class="queue-paused" role="status"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M2 1h2v8H2zm4 0h2v8H6z"/></svg> Vorschläge pausiert</span>':''}
+      </div>
+      <div class="channel-queue-tools">
+        <button type="button" class="button subtle queue-draft-shortcut" data-action="queue-drafts">Entwürfe ansehen (${draftCount})</button>
+        <details class="ui-disclosure channel-queue-actions" data-ui-actions="queue" ${actionsExpanded?'open':''}><summary>Queue-Aktionen</summary><div class="ui-disclosure-body">
+          ${canSwap?'<button type="button" class="button subtle" data-action="queue-swap">Termine tauschen</button>':''}
+          ${rows.length?'<button type="button" class="button subtle" data-action="return-drafts">Als Entwürfe speichern</button>':''}
+          ${queueReflowAvailable(state,channel,now)?'<button type="button" class="button subtle" data-action="queue-reflow" aria-label="Gesamte Kanal-Queue neu einplanen">Neu einplanen</button>':''}
+          <button type="button" class="button subtle" data-action="queue-times">Posting-Zeiten</button>
+        </div></details>
+      </div>
+    </header>
+    ${renderStatusFilters(status,counts)}
+    ${filtered?`<div class="queue-results-meta">
+      <p role="status">${postCount(rows.length)} nach Suche oder Label-Filter</p>
+      <button type="button" class="button subtle" data-action="queue-clear">Suche &amp; Labels zurücksetzen</button>
+    </div>`:''}
+    ${rows.length?renderAgenda(rows):`<p class="queue-empty">${filtered?'Keine passenden Beiträge.':emptyMessages[status]}</p>`}
+  </section>`;
 }
 
 // Availability only. The canonical adapter validates the complete affected prefix.

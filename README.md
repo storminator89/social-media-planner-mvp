@@ -14,6 +14,18 @@ npm run build
 
 Der lokale Server ist ausschließlich für Entwicklung auf Loopback gedacht. Er verwendet einen gemeinsamen Testarbeitsbereich ohne Anmeldung. Keine echten Kundendaten eingeben oder den Entwicklungsserver öffentlich betreiben.
 
+## Redaktioneller Ablauf
+
+- **Kalender** mit Tag, Woche und Monat, Zeitraster und Kanalauswahl. Ein Klick auf eine freie Wochenzeit übernimmt den Termin und die zugehörige Kanalregel in den Editor. Ein Zug auf eine Uhrzeit im Tagesraster öffnet den Beitrag zur Prüfung. Speichern bestätigt die Änderung.
+- **Schnellsuche** mit Strg+K oder ⌘K. Sie findet Ansichten und Beiträge einschließlich eigener Kanaltexte und Labels. Im Kalender springen D, W und M zur Tag-, Wochen- oder Monatsansicht. T springt zu heute, die Pfeiltasten wechseln den Zeitraum.
+- **Werkzeuge → Entwurfsordner öffnen** bereitet einen Beitrag aus einem ausgewählten lokalen Ordner vor. `post.md` oder `caption.txt` liefert den Beitragstext. Takt sortiert bis zu zehn JPG-, PNG- oder WebP-Dateien nach Namen. Bei einem MP4- oder WebM-Video übernimmt Takt das Video. `alt_text.txt` enthält bei mehreren Bildern einen Alternativtext pro Zeile in der gleichen Reihenfolge. Prüfe den Inhalt im Editor und speichere ihn als Entwurf.
+- **Medienbibliothek** für referenzierte Bilder und Videos mit Vorschau und Suche nach Dateiname, Beschreibung und Ursprungsbeitrag. Gespeicherte Bilder lassen sich direkt in einen neuen Beitrag übernehmen.
+- **Planungsstatistik** für die nächsten 7, 30 oder 90 Tage. Sie zählt geplante Termine, belegte Tage und Kanäle. Ein Klick auf einen ausgewerteten Tag öffnet seinen Kalender.
+- **Inhaltsübersicht** mit Listen- und Kartenansicht, Statuszählern sowie Suche und Filtern. Öffne Beiträge direkt, wähle einen Termin für einen Entwurf oder kopiere Kanaltext und Mediendateien über die manuelle Übergabe.
+- **Queue** mit sichtbaren Statusfiltern und Trefferzahlen. Entwürfe erreichst du direkt aus der Warteschlange.
+- **Belegung der Posting-Zeiten** zeigt je Kanal die angebotenen, belegten, freien und durch Mindestabstände blockierten Zeiten. Freie Termine führen zum entsprechenden Kalendertag.
+- **Eigene Vorlagen** unter **Textwerkzeuge → Vorlagen**. Im lokalen Prototyp speichert derselbe Browser deine Textbausteine und Hashtag-Sammlungen. Du kannst sie bearbeiten, sortieren und in einen Beitrag einfügen.
+
 ## Enthalten
 
 - Kalender, Entwürfe, Ideen, Labels und Posting-Zeiten

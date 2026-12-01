@@ -9,12 +9,14 @@ export function rescheduleDay(value){
   return value;
 }
 // Proposal only. The adapter/server, never a drag payload, resolves the saved instant.
-export function proposeCalendarReschedule(post,day,zone){
+export function proposeCalendarReschedule(post,day,zone,{time}={}){
   rescheduleDay(day);
   const from=calendarTime(post,zone);
   if(!from)throw Error('Geplanten Beitrag wählen.');
-  if(from.local.slice(0,10)===day)return {unchanged:true,from:from.local,to:from.local,calendarZone:zone};
-  const to=day+'T'+from.local.slice(11,16);
+  const hour=time??from.local.slice(11,16);
+  if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(hour))throw Error('Gültige Uhrzeit wählen.');
+  const to=day+'T'+hour;
+  if(from.local===to)return {unchanged:true,from:from.local,to:from.local,calendarZone:zone};
   let instant,local;
   try{
     instant=zonedInstant(to,zone).toISOString();

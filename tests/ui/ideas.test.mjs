@@ -20,6 +20,19 @@ test('idea cannot hide media, channel variants, covers or a schedule',()=>{for(c
 test('metadata limits are validated without silently dropping values',()=>{for(const patch of [{title:'x'.repeat(201)},{tags:[12]},{tags:Array.from({length:21},(_,i)=>String(i))}])assert.throws(()=>normalizeEditorialMetadata(patch));});
 test('label edit roundtrip preserves commas and quotes',()=>{const labels=['Thema, eins','Sie sagt "ja"'];assert.deepEqual(parseIdeaTags(formatIdeaTags(labels)),labels);});
 test('display title falls back to note but never changes original',()=>{const p={...idea(),title:'',text:'Erste Zeile\nZweite'};assert.equal(ideaTitle(p),'Erste Zeile');assert.equal(p.text,'Erste Zeile\nZweite');});
+test('opening an idea focuses the title immediately so the first edit cannot be redirected',()=>{
+  const calls=[],opener={};
+  const c=context({document:{activeElement:opener},ideaReturnFocus:null,formatIdeaTags});
+  c.fields['#composer']={open:false};
+  c.fields['#idea-dialog']={open:false,showModal(){this.open=true;calls.push('open');}};
+  c.fields['#idea-dialog-title']={};
+  c.fields['#delete-idea']={};
+  c.fields['#idea-title'].focus=()=>calls.push('title');
+  vm.runInContext(functionSource('openIdea'),c);
+  c.openIdea();
+  assert.deepEqual(calls,['open','title']);
+  assert.equal(c.ideaReturnFocus,opener);
+});
 test('repeated idea save makes only one write and failure keeps content',async()=>{let finish,writes=0;const c=context({persist:()=>{writes++;return new Promise(r=>finish=r)}});vm.runInContext(functionSource('saveIdea'),c);const pending=c.saveIdea();await c.saveIdea();assert.equal(writes,1);finish(false);await pending;assert.equal(c.closed,0);assert.equal(c.fields['#idea-text'].value,'Notiz');assert.equal(c.saving,false);});
 test('prepare after save waits for persistence and keeps the same idea ID',async()=>{let finish,payload;const c=context({persist:next=>{payload=next;return new Promise(r=>finish=r)}});vm.runInContext(functionSource('saveIdea'),c);const pending=c.saveIdea(true);assert.equal(c.prepared,0);assert.equal(payload.posts[0].status,'idea');assert.equal(payload.posts[0].id,'i1');finish(true);await pending;assert.equal(c.prepared,1);assert.equal(c.closed,1);});
 test('late idea edits are never closed or converted after earlier save',async()=>{let finish;const c=context({persist:()=>new Promise(r=>finish=r)});vm.runInContext(functionSource('saveIdea'),c);const pending=c.saveIdea(true);c.fields['#idea-text'].value='Neuere Notiz';finish(true);await pending;assert.equal(c.closed,0);assert.equal(c.prepared,0);assert.equal(c.fields['#idea-text'].value,'Neuere Notiz');});

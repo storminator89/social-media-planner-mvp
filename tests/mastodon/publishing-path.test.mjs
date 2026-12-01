@@ -9,7 +9,7 @@ import {createPublishingSession} from '../../modules/mastodon/publishing-session
 import {createMastodonPublishingFlow} from '../../modules/mastodon/publishing-oauth.mjs';
 const fields={text:'An exact reviewed text',visibility:'private',sensitive:false};
 async function fixture(t,{fail=false}={}){
- const sql=new DatabaseSync(':memory:');sql.exec(await readFile(new URL('../../docs/mastodon/publishing-schema.sql',import.meta.url),'utf8'));t.after(()=>sql.close());
+ const sql=new DatabaseSync(':memory:');sql.exec(await readFile(new URL('../../server/0013_mastodon_publishing.sql',import.meta.url),'utf8'));t.after(()=>sql.close());
  const db={prepare(q){return{bind(...a){return{first:async()=>sql.prepare(q).get(...a),run:async()=>({meta:{changes:Number(sql.prepare(q).run(...a).changes)}})};}};}};
  const context={siteId:'site',ownerId:'owner',purpose:'publishing',scope:'profile write:statuses'};
  const cipher=await createMastodonCipher(JSON.stringify({activeKeyId:'fixture',keys:{fixture:Buffer.alloc(32,5).toString('base64')}}));

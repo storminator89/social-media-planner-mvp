@@ -9,7 +9,7 @@ const source={siteId:'fixture-site',siteOrigin:'https://planner.example',instanc
 const keyring=JSON.stringify({activeKeyId:'test',keys:{test:Buffer.alloc(32,7).toString('base64')}});
 const binding='b'.repeat(43),now=1794052800000;
 async function setup(t,{deny=false,mutate=(path,b)=>b,transportFailure=false}={}){
- const sql=new DatabaseSync(':memory:');sql.exec(await readFile(new URL('../../docs/mastodon/publishing-schema.sql',import.meta.url),'utf8'));t.after(()=>sql.close());
+ const sql=new DatabaseSync(':memory:');sql.exec(await readFile(new URL('../../server/0013_mastodon_publishing.sql',import.meta.url),'utf8'));t.after(()=>sql.close());
  const db={prepare(q){return{bind(...args){return{first:async()=>sql.prepare(q).get(...args),run:async()=>({meta:{changes:Number(sql.prepare(q).run(...args).changes)}})};}};}};
  const config=configuration(source),cipher=await createMastodonCipher(keyring),context={provider:'mastodon',siteId:source.siteId,ownerId:'owner',instance:INSTANCE,callback:config.callback,scope:'profile write:statuses',purpose:'publishing'},store=new MastodonPublishingGrantStore(db,cipher,context),calls=[],actions=[];
  let time=now;

@@ -4,6 +4,7 @@ import {EditorWorkspaceRepository} from '../modules/workspaces/workspace-reposit
 import {createEditorWorkspaceApi} from '../modules/workspaces/workspace-api.mjs';
 import {handleYouTube} from '../modules/youtube/http-router.mjs';
 import {handleLinkedInOAuth} from '../modules/oauth/http-router.mjs';
+import {handleMastodonOAuth} from '../modules/mastodon/http-router.mjs';
 import {handleProviderStatus} from '../modules/providers/status-api.mjs';
 import { readFile, realpath } from 'node:fs/promises';
 import { resolve, sep, extname, join } from 'node:path';
@@ -16,10 +17,28 @@ const LOCAL_OWNER = 'local-preview-workspace';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 const SECURITY = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" };
 const errorResponse = (status, message) => new Response(JSON.stringify({ error: { code: 'LOCAL_PREVIEW_ONLY', message } }), { status, headers: { ...SECURITY, 'Content-Type': 'application/json' } });
+const MASTODON_PROFILE_STATUS = '/api/providers/mastodon/oauth/readiness';
+const MASTODON_PUBLISHING_STATUS = '/api/providers/mastodon/publishing/readiness';
 
-export function createLocalHandler({ directory = join(ROOT, '.local'), publicDirectory = join(ROOT, 'public'), siteOrigin = 'http://localhost:3000' } = {}) {
+export function createLocalHandler({ directory = join(ROOT, '.local'), publicDirectory = join(ROOT, 'public'), siteOrigin = 'http://localhost:3000', allowLocalAliases = false } = {}) {
+  const origins = new Set([siteOrigin]);
+  if (allowLocalAliases) {
+    const url = new URL(siteOrigin);
+    if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(url.hostname) || url.origin !== siteOrigin) {
+      throw new Error('Loopback aliases require an explicit local HTTP origin.');
+    }
+    const port = url.port ? ':' + url.port : '';
+    origins.add('http://localhost' + port);
+    origins.add('http://127.0.0.1' + port);
+  }
   const DB = new LocalDatabase(directory), BUCKET = new LocalBucket(join(directory, 'media'));
-  const workspace = createEditorWorkspaceApi({repository:new EditorWorkspaceRepository(DB,{siteId:'local-preview-site'}),siteOrigin,allowLoopbackHttp:true,authenticateRequest:()=>LOCAL_OWNER});
+  const workspaceRepository = new EditorWorkspaceRepository(DB, { siteId: 'local-preview-site' });
+  const workspaceApis = new Map(Array.from(origins, origin => [origin, createEditorWorkspaceApi({
+    repository: workspaceRepository,
+    siteOrigin: origin,
+    allowLoopbackHttp: true,
+    authenticateRequest: () => LOCAL_OWNER
+  })]));
   return {
     close: () => DB.close(),
     async fetch(request) {
@@ -32,6 +51,14 @@ export function createLocalHandler({ directory = join(ROOT, '.local'), publicDir
       if (url.pathname.startsWith('/api/')) {
         const headers = new Headers(request.headers); headers.set('oai-authenticated-user-id', LOCAL_OWNER);
         const internal = new Request(request, { headers });
+        if ([MASTODON_PROFILE_STATUS, MASTODON_PUBLISHING_STATUS].includes(url.pathname)) {
+          if (request.method !== 'GET') return errorResponse(405, 'Methode nicht erlaubt.');
+          if (url.search) return errorResponse(400, 'Ungültige Statusabfrage.');
+          if (url.pathname === MASTODON_PROFILE_STATUS) return handleMastodonOAuth(internal);
+          return Response.json({ phase: 'not_configured', canStart: false, canPublish: false }, { headers: SECURITY });
+        }
+        // The default workspace handler still checks its own exact origin.
+        const workspace = workspaceApis.get(url.origin) ?? workspaceApis.get(siteOrigin);
         const response = await handleXOAuth(internal) ?? await handleInstagramOAuth(internal) ?? await handleYouTube(internal, {DB, BUCKET}) ?? await handleLinkedInOAuth(internal, {DB, BUCKET}) ?? await handleProviderStatus(internal, { DB, BUCKET }) ?? await workspace(internal) ?? await handlePlannerRequest(internal, { DB, BUCKET });
         if (!response) return errorResponse(404, 'Endpunkt nicht vorhanden.');
         // Keep capability labels truthful: this is disk-backed emulation, not deployed D1/R2.

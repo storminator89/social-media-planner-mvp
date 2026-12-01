@@ -65,6 +65,19 @@ test('real local handler routes the transferred request body, persists after reo
  assert.equal((await app.fetch(new Request(localOrigin+prefix,{headers:{'oai-authenticated-user-id':'alice'}}))).status,400);
  assert.equal((await app.fetch(new Request('http://localhost:4173'+prefix))).status,400);
 });
+test('development aliases share working copies while keeping writes same-origin',async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'takt-workspace-alias-'));
+ const primary='http://127.0.0.1:4173',alias='http://localhost:4173';
+ const app=createLocalHandler({directory,siteOrigin:primary,allowLocalAliases:true});
+ t.after(async()=>{app.close();await rm(directory,{recursive:true,force:true});});
+ const client=createWorkspaceClient({fetcher:(path,options={})=>app.fetch(new Request(alias+path,{...options,headers:{...options.headers,Origin:alias}}))});
+ const saved=await client.save(input());
+ assert.equal((await client.read(saved.workspaceId)).revision,1);
+ const response=await app.fetch(new Request(primary+prefix));
+ assert.equal((await response.json()).workspaces[0].workspaceId,saved.workspaceId);
+ assert.equal((await app.fetch(new Request(alias+prefix,{headers:{Origin:primary}}))).status,403);
+ assert.equal((await app.fetch(new Request('http://localhost:4174'+prefix))).status,400);
+});
 test('actual generated Worker executes workspace save/CAS/reconciliation in WebAPI-only context',async()=>{
  const source=await readFile(new URL('../dist/server/index.js',import.meta.url),'utf8');const sandbox={Request,Response,Headers,URL,URLSearchParams,TextEncoder,TextDecoder,Uint8Array,ArrayBuffer,crypto,structuredClone,setTimeout,clearTimeout,performance,AbortController,Blob,ReadableStream};
  const context=vm.createContext(sandbox,{codeGeneration:{strings:false,wasm:false}});new vm.Script(source.replace('export default ','globalThis.app=')).runInContext(context);const e=env(),a=clients(context.app,e);

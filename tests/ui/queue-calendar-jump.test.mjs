@@ -1,7 +1,9 @@
+import {plannerViews} from '../../public/planner-search.js';
 import {videoContext} from './video-context.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import {dateShiftProblem} from '../../public/date-shift-ui.js';
 import {readFileSync} from 'node:fs';
 import {channelQueue,renderChannelQueue,queueCalendarDay,queuePriorityAvailable,QUEUE_STATUSES} from '../../public/channel-queue.js';
 import {calendarTime,calendarPosts,planningStatus,periodSummary} from '../../public/calendar-model.js';
@@ -45,7 +47,7 @@ function harness(t,{state=fixture(),status='all',channel='all',query='',tag='',s
   const history={blocked:false,replaceState(value,title,url){assert.equal(value,null);calls.push(['replace',url]);entries[index]=url;location.hash=url;},pushState(value,title,url){if(this.blocked)throw Error('History unavailable');assert.equal(value,null);calls.push(['push',url]);entries.splice(index+1);entries.push(url);index++;location.hash=url;},go(delta){const next=index+delta;if(next<0||next>=entries.length)return;index=next;location.hash=entries[index];windowHandlers.get('hashchange')();}};
   const forbidden=name=>()=>assert.fail('Unexpected '+name);
   const c=vm.createContext({...videoContext(),ideaReuseNavigation:0,ideaReuseUI:null,draftGrouping:'none',dateShiftUI:null,draftLabelsUI:null,draftReplaceUI:null,archiveDraftsUI:null,queueSwapUI:null,queuePriorityUI:null,queueReflowUI:null,returnDraftsUI:null,state:freeze(state),view:'queue',range:'month',anchor:new Date('2026-10-15T12:00'),channel,query,postTag:tag,ideaTag:'',calendarStatus:'review',queueStatus:status,queueCalendarReturnDay:null,plannerLoaded:true,saving:false,workspacePlannerReading:false,config:{},Date,Intl,Set,Map,document:doc,window:{addEventListener:(name,fn)=>windowHandlers.set(name,fn)},location,history,$,$$:()=>[],
-    channelQueue,renderChannelQueue,queueCalendarDay,queuePriorityAvailable,QUEUE_STATUSES,calendarTime,calendarPosts,planningStatus,periodSummary,CHANNELS,dateKey,addDays,startOfWeek,zonedNow,filterPosts,displayTitle,effectiveText,variantCount,postLabelOptions,inspectScheduleBinding,renderPlanningHint,
+    channelQueue,renderChannelQueue,queueCalendarDay,queuePriorityAvailable,QUEUE_STATUSES,dateShiftProblem,plannerViews,calendarTime,calendarPosts,planningStatus,periodSummary,CHANNELS,dateKey,addDays,startOfWeek,zonedNow,filterPosts,displayTitle,effectiveText,variantCount,postLabelOptions,inspectScheduleBinding,renderPlanningHint,
     connectionsPanel:{hide(){},show(){}},openComposer:forbidden('composer'),persist:forbidden('persist'),fetch:forbidden('fetch'),store:{save:forbidden('store.save'),uploadMedia:forbidden('upload')},localStorage:{setItem:forbidden('storage')},sessionStorage:{setItem:forbidden('storage')},requestAnimationFrame:forbidden('deferred focus'),
     days:['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'],dateLabel:(d,o={})=>new Date(d).toLocaleDateString('de-DE',o),esc:value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),icon:name=>`<svg aria-hidden="true" data-test-icon="${name}"></svg>`,platform:()=>'',stack:()=>''});
   for(const name of ['currentZone','mediaSource','cover','scheduleNeedsReview','badge','shownTime','calendarContext','renderCalendarSummary','postLabelDescription','postLabels','postCard','relevantPosts','visiblePeriod','periodPosts','emptyState','renderWeek','renderMobileWeek','renderMonth','renderAgenda','renderPostLabelFilter','renderPlanningChannelControls','render','goView','openQueueCalendar']){
@@ -92,6 +94,12 @@ test('Back/Forward preserve filters, source day focus and history length; period
   h.c.anchor=addDays(h.c.anchor,7);h.c.render();h.history.go(-1);assert.equal(h.c.view,'queue');assert.equal(h.doc.activeElement,h.dayButton('2027-01-01'));assert.deepEqual([h.c.channel,h.c.query,h.c.postTag,h.c.queueStatus],filters);
   h.history.go(1);assert.equal(h.c.view,'calendar');assert.equal(h.doc.activeElement,h.$('#period-title'));assert.equal(dateKey(h.c.anchor),'2027-01-08');assert.equal(h.c.calendarStatus,'planned');assert.deepEqual(h.entries,['#queue','#calendar']);
 });
+test('batch date shift is offered for two eligible fixed appointments in the visible period',t=>{
+  const h=harness(t,{state:fixture('UTC',[post('one'),post('two','2027-01-02T09:00:00.000Z')])});
+  h.c.view='calendar';h.c.range='week';h.c.calendarStatus='all';h.c.anchor=new Date('2027-01-01T12:00');
+  h.c.render();assert.match(h.html,/data-action="date-shift"/);
+  h.c.query='one';h.c.render();assert.doesNotMatch(h.html,/data-action="date-shift"/);
+});
 test('Back after a day disappears focuses existing Queue status instead of a detached element',async t=>{const h=harness(t);await h.click(h.dayButton('2027-01-01'));h.c.state=freeze(fixture('Europe/Berlin',[]));h.history.go(-1);assert.equal(h.c.view,'queue');assert.equal(h.doc.activeElement,h.$('#queue-status'));});
 test('Back after failed loading focuses main context and has no invented queue action',async t=>{const h=harness(t);await h.click(h.dayButton('2027-01-01'));h.c.plannerLoaded=false;h.history.go(-1);assert.equal(h.doc.activeElement,h.$('#main'));assert.doesNotMatch(h.html,/queue-calendar/);});
 test('ordinary view changes keep replace semantics and clear only the transient return-focus hint',async t=>{const h=harness(t);await h.click(h.dayButton('2027-01-01'));await h.click({dataset:{view:'list'}});assert.equal(h.c.view,'list');assert.equal(h.c.queueCalendarReturnDay,null);assert.equal(h.entries.length,2);assert.equal(h.location.hash,'#list');assert.doesNotMatch(h.html,/queue-calendar|queue-day-heading/);});
@@ -120,13 +128,13 @@ test('Escape/Enter/Space do not create a post through the global keyboard shortc
 test('hard reload restores only the existing route, not transient jump day or filters',async t=>{
   const h=harness(t,{status:'planned',channel:'instagram',query:'Individual',tag:'Focus'}),saved=structuredClone(h.c.state);
   await h.click(h.dayButton('2027-01-03'));assert.equal(dateKey(h.c.anchor),'2027-01-03');
-  const fresh=vm.createContext({...videoContext(),Date,startOfWeek,addDays,zonedNow,dateKey,calendarPosts,loaded:saved,location:{hash:h.location.hash},config:{}});
+  const fresh=vm.createContext({...videoContext(),Date,startOfWeek,addDays,zonedNow,dateKey,calendarPosts,plannerViews,loaded:saved,location:{hash:h.location.hash},config:{}});
   for(const prefix of ['let state,view=',"let calendarStatus=","let queueStatus=","let queueCalendarReturnDay=",'let editingIdeaId='])vm.runInContext(app.split('\n').find(line=>line.startsWith(prefix)),fresh);
   vm.runInContext(actual('currentZone'),fresh);vm.runInContext('state=loaded;',fresh);
-  const start=app.indexOf("if(['home','calendar','list','queue','drafts','ideas','connections','archive'].includes(location.hash.slice(1)))view=");
+  const start=app.indexOf("if(Object.hasOwn(plannerViews,location.hash.slice(1)))view=");
   const end=app.indexOf("if(config.storageMode===",start);assert.ok(start>=0&&end>start);vm.runInContext(app.slice(start,end),fresh);
   const reset=JSON.parse(vm.runInContext('JSON.stringify({view,range,day:dateKey(anchor),channel,query,postTag,calendarStatus,queueStatus,queueCalendarReturnDay})',fresh));
-  assert.deepEqual(reset,{view:'calendar',range:'week',day:'2026-12-28',channel:'all',query:'',postTag:'',calendarStatus:'all',queueStatus:'planned',queueCalendarReturnDay:null});assert.deepEqual(saved,h.c.state);
+  assert.deepEqual(reset,{view:'calendar',range:'week',day:'2027-01-01',channel:'all',query:'',postTag:'',calendarStatus:'all',queueStatus:'planned',queueCalendarReturnDay:null});assert.deepEqual(saved,h.c.state);
 });
 
 // Optional external baseline comparison uses the same actual render/DOM harness.

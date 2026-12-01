@@ -17,19 +17,52 @@ export function homeOverview(state,now=new Date()){
  return {upcoming,overdue,review,drafts};
 }
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export function renderHomeOverview(state,now=new Date(),{available=true,expanded=new Set()}={}){
- if(!available)return '<section class="home-unavailable" role="status"><h2>Planung nicht verfügbar</h2><p>Beiträge nicht geladen. Kein bestätigter Stand.</p><p>Bei verfügbarer Verbindung neu laden.</p></section>';
+export function renderHomeOverview(state,now=new Date(),{available=true,expanded=new Set(),icon=()=>''}={}){
+ if(!available)return '<section class="home-unavailable" role="status"><h2>Planung nicht verfügbar</h2><p>Lade die Seite erneut, sobald der Speicher erreichbar ist.</p></section>';
  const model=homeOverview(state,now),zone=state.settings.timezone;
  const formatter=new Intl.DateTimeFormat('de-DE',{timeZone:zone,weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+ const today=new Intl.DateTimeFormat('de-DE',{timeZone:zone,dateStyle:'full'}).format(now);
  const channelNames=post=>(post.channels||[]).map(id=>state.channels.find(c=>c.id===id)?.name||id).join(' · ');
  const row=post=>{
   const draft=post.status==='draft',instant=draft?post.updatedAt:post.calendarTime?.instant;
-  const time=instant&&Number.isFinite(Date.parse(instant))?`${draft?'Bearbeitet ':''}${formatter.format(new Date(instant))}`:draft?'Ohne Änderungsdatum':'Zeitangabe prüfen';
-  return `<li><button class="home-post" data-post-id="${esc(post.id)}"><span class="home-post-copy"><strong>${esc(displayTitle(post))}</strong><small>${esc(time)}</small>${channelNames(post)?`<span class="home-channels">${esc(channelNames(post))}</span>`:''}</span><span class="home-post-status ${draft?'draft':post.planningStatus.kind}">${draft?'Weiterbearbeiten':esc(post.planningStatus.label)}</span></button></li>`;
+  const time=instant&&Number.isFinite(Date.parse(instant))
+   ?`<time datetime="${esc(instant)}">${draft?'Bearbeitet ':''}${esc(formatter.format(new Date(instant)))}</time>`
+   :draft?'Ohne Änderungsdatum':'Zeitangabe prüfen';
+  const channels=channelNames(post);
+  return `<li><button type="button" class="home-post" data-post-id="${esc(post.id)}">
+    <span class="home-post-copy"><strong>${esc((draft&&post.title?.trim())||displayTitle(post))}</strong><small>${time}${channels?` · ${esc(channels)}`:''}</small></span>
+    ${draft?icon('chevron-right'):`<span class="home-post-status ${post.planningStatus.kind}">${esc(post.planningStatus.label)}</span>`}
+  </button></li>`;
  };
- const section=(key,title,empty,description)=>{
+ const section=({key,title,symbol,empty,view,link})=>{
   const all=model[key],shown=expanded.has(key)?all:all.slice(0,5);
-  return `<section class="home-section" aria-labelledby="home-${key}"><div class="home-section-head"><h2 id="home-${key}">${title}</h2><span class="home-count">${shown.length<all.length?`${shown.length} von ${all.length}`:all.length}</span></div>${all.length?`<ul class="home-posts">${shown.map(row).join('')}</ul>`:`<p class="home-empty">${empty}</p>`}${all.length>5?`<button class="button subtle home-expand" data-home-expand="${key}" aria-expanded="${expanded.has(key)}">${expanded.has(key)?'Weniger anzeigen':`Alle ${all.length} anzeigen`}</button>`:''}</section>`;
+  return `<section class="home-section home-section-${key}" aria-labelledby="home-${key}">
+    <div class="home-section-head">
+      <span class="home-section-icon">${icon(symbol)}</span>
+      <h2 id="home-${key}">${title}</h2>
+      <span class="home-count">${shown.length<all.length?`${shown.length} von ${all.length}`:all.length}</span>
+    </div>
+    ${all.length?`<ul class="home-posts">${shown.map(row).join('')}</ul>`:`<p class="home-empty">${empty}</p>`}
+    ${all.length>5||view?`<div class="home-section-actions">
+      ${all.length>5?`<button type="button" class="button subtle home-expand" data-home-expand="${key}" aria-expanded="${expanded.has(key)}">${expanded.has(key)?'Weniger anzeigen':`Alle ${all.length} anzeigen`}</button>`:''}
+      ${view?`<button type="button" class="button home-link" data-home-view="${view}">${link}${icon('chevron-right')}</button>`:''}
+    </div>`:''}
+  </section>`;
  };
- return `<div class="home-overview"><div class="home-intro"><span>${esc(zone)}</span></div><div class="home-columns"><div>${section('upcoming','Als Nächstes geplant','Noch keine Termine.','')}${model.review.length?section('review','Termin prüfen','','Termine prüfen, etwa nach geänderten Posting-Zeiten.'):''}</div><div>${model.overdue.length?section('overdue','Überfällige Planung','','Vergangen heißt nicht veröffentlicht. Offene Arbeit prüfen.'):''}${section('drafts','Entwürfe weiterbearbeiten','Noch keine Entwürfe.','')}</div></div><div class="home-footer"><button class="button subtle" data-home-view="calendar">Kalender öffnen</button><button class="button subtle" data-home-view="drafts">Alle Entwürfe öffnen</button><button class="button subtle" data-action="new-idea">Idee festhalten</button></div></div>`;
+ return `<div class="home-overview">
+   <div class="home-toolbar">
+     <p><strong>${esc(today)}</strong><span>${esc(zone)}</span></p>
+     <div class="home-toolbar-actions"><button type="button" class="button subtle" data-view="backlog">Inhaltsübersicht</button><button type="button" class="button subtle" data-action="new-idea">${icon('sparkles')}Idee festhalten</button></div>
+   </div>
+   <div class="home-columns">
+     <div>
+       ${section({key:'upcoming',title:'Als Nächstes geplant',symbol:'calendar',empty:'Noch keine Termine.',view:'calendar',link:'Kalender öffnen'})}
+       ${model.review.length?section({key:'review',title:'Termine prüfen',symbol:'clock'}):''}
+     </div>
+     <div>
+       ${section({key:'drafts',title:'Entwürfe',symbol:'file',empty:'Noch keine Entwürfe.',view:'drafts',link:'Alle Entwürfe öffnen'})}
+       ${model.overdue.length?section({key:'overdue',title:'Vergangene Termine',symbol:'clock'}):''}
+     </div>
+   </div>
+ </div>`;
 }

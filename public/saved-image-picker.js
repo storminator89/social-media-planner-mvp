@@ -82,7 +82,7 @@ export function createSavedImagePicker({getCatalog, canOpen = () => true, onChoo
   ui.details.disabled = !!pending;
   ui.details.setAttribute('aria-pressed', String(showDetails));
   ui.search.disabled = !!pending; ui.selected.disabled = !!pending; ui.reset.disabled = !!pending;
-  ui.apply.textContent = pending ? 'Bild wird übernommen …' : multiple ? `${selected.length} Bilder übernehmen` : 'Bild übernehmen';
+  ui.apply.textContent = pending ? 'Bild wird übernommen …' : selected.length > 1 ? `${selected.length} Bilder übernehmen` : 'Bild übernehmen';
   for (const row of rows) {
    const index = selected.findIndex(item => item.id === row.item.id);
    row.button.disabled = !!pending || (multiple && index < 0 && selected.length >= capacity);

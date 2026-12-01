@@ -1,0 +1,239 @@
+.backlog-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.backlog-stages,
+.backlog-layout {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.backlog-stages button,
+.backlog-layout button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--muted);
+}
+
+.backlog-stages button:hover,
+.backlog-layout button:hover {
+  background: #f7f4fd;
+}
+
+.backlog-stages [aria-pressed="true"],
+.backlog-layout [aria-pressed="true"] {
+  border-color: #dacdf4;
+  color: var(--purple-dark);
+  background: var(--purple-light);
+  font-weight: 650;
+}
+
+.backlog-stages button span {
+  color: var(--purple-dark);
+  background: #f4effe;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.backlog-items,
+.backlog-tags {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.backlog-entry {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(148px, .36fr) minmax(160px, .48fr);
+  gap: 12px 18px;
+  padding: 17px 18px;
+  background: var(--surface);
+}
+
+.backlog-list .backlog-entry + .backlog-entry {
+  border-top: 1px solid var(--line);
+}
+
+.backlog-copy h2,
+.backlog-copy p {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+
+.backlog-copy h2 {
+  font-size: 15px;
+}
+
+.backlog-copy p {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.backlog-tags,
+.backlog-channels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.backlog-channels > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.backlog-actions {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.backlog-tags li {
+  max-width: 100%;
+  border-radius: 5px;
+  padding: 3px 6px;
+  background: var(--purple-light);
+  color: var(--purple-dark);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.backlog-context {
+  display: grid;
+  justify-items: start;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.backlog-state {
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: var(--purple-dark);
+  background: var(--purple-light);
+  font-weight: 650;
+}
+
+.backlog-state-planned {
+  background: #e3f5e9;
+  color: #1d5b3e;
+}
+
+.backlog-state-past,
+.backlog-state-review {
+  background: #fff1d6;
+  color: #814900;
+}
+
+.backlog-entry .button {
+  min-height: 44px;
+  white-space: normal;
+}
+
+.backlog-grid {
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
+  gap: 14px;
+  padding: 18px;
+  background: #faf8fd;
+}
+
+.backlog-grid .backlog-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.backlog-grid .backlog-copy {
+  flex: 1;
+}
+
+.backlog-preview {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  color: var(--purple-dark);
+  background: #f0ebfb;
+  border-radius: 8px;
+}
+
+.backlog-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.backlog-list .backlog-preview {
+  display: none;
+}
+
+#handoff-channel {
+  min-height: 44px;
+  margin-bottom: 14px;
+}
+
+.handoff-text {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  resize: vertical;
+}
+
+.handoff-files {
+  padding: 0;
+  list-style: none;
+}
+
+.handoff-files li + li {
+  margin-top: 8px;
+}
+
+.handoff-files li {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .backlog-toolbar,
+  .backlog-entry,
+  .backlog-grid {
+    padding: 12px;
+  }
+
+  .backlog-list .backlog-entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .backlog-list .backlog-context {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}

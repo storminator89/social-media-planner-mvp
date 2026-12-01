@@ -65,7 +65,7 @@ export const YOUTUBE_SETUP_DATA = freeze({
   limitations: [
     'Nur Vorbereitung. Der bestehende Serverstatus bleibt maßgeblich.',
     'Kein automatisches Erneuern, erneutes Verbinden oder Hintergrundversand. Die tatsächliche Tokenlaufzeit begrenzt den Zugriff; Testing bedeutet nicht sieben Tage nutzbaren Takt-Zugriff.',
-    'Öffentliche Veröffentlichung und YouTube-Planung bleiben gesperrt. Ein späterer privater Testupload benötigt eine separate Freigabe.'
+    'Bestätige die Sichtbarkeit vor jedem Upload. Öffentliche und nicht gelistete Uploads benötigen zusätzlich eine Serverfreigabe. Veröffentlichungstermine legst du in YouTube Studio fest.'
   ]
 });
 

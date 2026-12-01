@@ -19,7 +19,7 @@ export const YOUTUBE_BLOCKERS=Object.freeze({
  CONNECTION_REMOVED:'Der gespeicherte Zugriff wurde aus diesem Planer entfernt.',
  RECONNECT_UNAVAILABLE:'Erneutes Verbinden ist in dieser Version noch nicht verfügbar.',
  TOKEN_REFRESH_UNAVAILABLE:'Der Zugriff wird nicht automatisch erneuert. Uploads sind nur bis zum Ablauf möglich.',
- PUBLISHING_DISABLED:'Öffentliche Veröffentlichung und zeitgesteuerter Versand sind gesperrt.'
+ PUBLISHING_DISABLED:'Die Serverfreigabe für öffentliche und nicht gelistete Uploads fehlt.'
 });
 export function normalizeYouTubeReadiness(value){
  if(!ytExact(value,['schemaVersion','provider','stage','capabilities','targetConfirmed','expectedChannelId','requiredScopes','blockerCodes','authorizationUrl','connection','canDisconnect','uploadPolicy'])||value.schemaVersion!==1||value.provider!=='youtube'||!['not_configured','ready','linked','expired','disconnected','error'].includes(value.stage)||typeof value.targetConfirmed!=='boolean'||!ytScopes(value.requiredScopes)||value.authorizationUrl!==null||typeof value.canDisconnect!=='boolean')throw invalid();

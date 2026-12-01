@@ -71,6 +71,20 @@
       "when": 1794070000001,
       "tag": "0010_mastodon_publishing",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1794070000002,
+      "tag": "0011_youtube_policy_ack",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1794070000003,
+      "tag": "0012_mastodon_publishing_repair",
+      "breakpoints": true
     }
   ]
 }

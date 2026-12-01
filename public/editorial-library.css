@@ -5,9 +5,7 @@ body[data-editorial-view]:not([data-editorial-view=""]) .page-heading h1{font-si
 body[data-editorial-view]:not([data-editorial-view=""]) .page-heading p{color:var(--library-muted);max-width:620px}
 body[data-editorial-view]:not([data-editorial-view=""]) .view-tabs{display:none}
 body[data-editorial-view]:not([data-editorial-view=""]) .overview{display:none}
-body[data-editorial-view]:not([data-editorial-view=""]) .workspace-entry{margin:0 0 20px;padding:0;min-height:0;gap:10px}
 body[data-editorial-view]:not([data-editorial-view=""]) #open-posting-times{display:none}
-body[data-editorial-view]:not([data-editorial-view=""]) .workspace-entry>span{font-size:12px;color:var(--library-muted)}
 body[data-editorial-view]:not([data-editorial-view=""]) .view-toolbar{margin-bottom:20px;display:block}
 body[data-editorial-view]:not([data-editorial-view=""]) .filter-actions{display:flex;width:100%;gap:12px;margin:0;flex-wrap:wrap}
 body[data-editorial-view]:not([data-editorial-view=""]) .search-field{flex:1 1 250px;width:auto;min-height:46px;background:#fff;border-color:var(--library-border)}
@@ -50,10 +48,7 @@ body[data-editorial-view="ideas"] #idea-dialog #idea-text{min-height:180px}
 @media(max-width:760px){
  body[data-editorial-view]:not([data-editorial-view=""]) .page-heading h1{font-size:28px}
  body[data-editorial-view]:not([data-editorial-view=""]) .page-heading{align-items:flex-start}
- body[data-editorial-view]:not([data-editorial-view=""]) .workspace-entry{flex-wrap:wrap;margin-bottom:16px}
- body[data-editorial-view]:not([data-editorial-view=""]) .workspace-entry>span{display:none}
  body[data-editorial-view]:not([data-editorial-view=""]) .filter-actions{gap:10px}
- body[data-editorial-view]:not([data-editorial-view=""]) .search-field{flex-basis:100%;width:100%}
  body[data-editorial-view]:not([data-editorial-view=""]) .select-wrap{flex:1 1 130px;max-width:100%}
  body[data-editorial-view]:not([data-editorial-view=""]) .select-wrap select,body[data-editorial-view]:not([data-editorial-view=""]) .search-field input{font-size:16px}
  body[data-editorial-view]:not([data-editorial-view=""]) .empty-state{min-height:310px;padding:36px 20px}

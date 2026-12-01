@@ -51,7 +51,8 @@
 .composer-dialog #post-tags{min-height:76px;font-size:16px}
 .composer-dialog .schedule-inputs input,.composer-dialog select{font-size:16px}
 .composer-dialog :focus-visible{outline:3px solid var(--composer-focus);outline-offset:3px}
-.composer-view-actions,.preview-back{display:none}
+.composer-head-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+#show-composer-preview,.preview-back{display:none}
 @media(max-width:760px){
  .composer-dialog{width:100%;max-width:100%;height:100dvh;max-height:100dvh;border-radius:0;margin:0}
  .composer-dialog form{height:100dvh;max-height:100dvh}
@@ -61,8 +62,7 @@
  .composer-dialog .workspace-status summary{min-height:30px}
  .composer-dialog .workspace-actions{flex-wrap:wrap}
  .composer-dialog .workspace-actions .button{min-height:36px;padding:5px 8px}
- .composer-view-actions{display:flex;justify-content:flex-end;padding:6px 18px;border-bottom:1px solid var(--composer-line);background:var(--composer-surface)}
- .composer-view-actions .button{min-height:40px;font-size:14px;padding:7px 12px}
+ #show-composer-preview{display:inline-flex;min-height:44px;font-size:13px;padding:7px 10px}
  .composer-dialog .composer-body{display:block}
  .composer-dialog .composer-editor{padding:18px}
  .composer-dialog .variant-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto}
@@ -84,9 +84,9 @@
 .composer-dialog .variant-mode p{line-height:1.35}
 .composer-dialog .channel-picker .field-hint{margin-bottom:6px}
 
-/* v13 retains its existing single-image contract and visible alt-text editor. */
+/* Media controls and inline alt text. */
 .composer-dialog .media-controls{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:16px 0;padding-top:16px;border-top:1px solid var(--composer-line)}
-.composer-dialog .media-controls .button{font-size:14px;min-height:44px;border:1px dashed var(--composer-focus);color:var(--purple-dark);background:var(--composer-soft)}
+.composer-dialog .media-controls .button{font-size:14px;min-height:44px;border:1px solid var(--composer-line);color:var(--purple-dark);background:var(--composer-soft)}
 .composer-dialog .media-controls>span{font-size:14px;color:var(--composer-muted)}
 .composer-dialog .media-editor{align-items:flex-start;gap:12px;flex-wrap:wrap}
 .composer-dialog .media-editor .media-thumbnail{width:100px;height:100px;object-fit:contain}
@@ -112,7 +112,9 @@
 .visual-text-card{border:1px solid var(--composer-line);border-radius:14px;overflow:hidden;background:#fff;margin-top:10px}
 .visual-text-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;background:var(--composer-soft);font-size:13px}
 .composer-dialog .visual-text-card textarea{border:0;border-radius:0;box-shadow:none!important;min-height:190px;padding:18px;line-height:1.65;resize:vertical;background:transparent;font-size:16px;white-space:pre-wrap}
-.visual-text-card:focus-within{outline:2px solid var(--composer-focus);outline-offset:2px}
+.composer-dialog .visual-text-card #post-text{border:0;border-radius:0;outline-offset:-3px}
+#composer-text-tools{border-top:1px solid var(--composer-line);background:var(--composer-soft)}
+#composer-text-tools>summary{border:0;border-radius:0;background:transparent;font-size:13px}
 .visual-text-card[data-mode=text] textarea{font-family:ui-monospace,monospace;font-size:14px}
 .visual-text-card[data-mode=text] .visual-text-head{background:transparent}
 .visual-text-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;border-top:1px solid var(--composer-line)}
@@ -145,3 +147,54 @@
 /* Reordering is relevant only for carousels, not a single image. */
 .composer-dialog .media-reorder{display:flex;gap:4px;align-items:center}
 .composer-dialog .media-reorder .icon-button{min-width:44px;min-height:44px}
+
+
+#edit-composer-schedule {
+  min-height: 44px;
+  padding-inline: 8px;
+  color: var(--purple-dark);
+  font-size: 13px;
+  background: transparent;
+  box-shadow: none;
+}
+
+#edit-composer-schedule:hover {
+  background: var(--purple-light);
+}
+
+#edit-composer-schedule svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 760px) {
+  .composer-dialog .composer-head {
+    gap: 6px;
+  }
+
+  .composer-dialog .composer-head h2 {
+    font-size: clamp(18px, 5vw, 23px);
+  }
+
+  .composer-dialog .composer-head .icon-button {
+    margin-inline-end: -8px;
+  }
+
+  .composer-dialog .workspace-status {
+    padding-block: 4px 8px;
+  }
+
+  .composer-dialog .composer-footer .save-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .composer-dialog .composer-footer {
+    row-gap: 4px;
+  }
+
+  #edit-composer-schedule {
+    min-height: 44px;
+    justify-content: flex-start;
+  }
+}

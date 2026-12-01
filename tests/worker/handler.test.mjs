@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
 import vm from 'node:vm';
 import {createSitesHandler} from '../../worker/handler.mjs';
+import {setupCallbackURL} from '../../public/provider-setup.js';
 import {D1TestAdapter,R2TestAdapter,fixture,png} from '../data/support.mjs';
 
 const origin='https://planner.example';
@@ -53,6 +54,27 @@ test('provider/internal exceptions are generic and never disclose SQL or tokens'
 });
 test('Sites bootstrap supplies all planning channels and truthful server config',async()=>{
   let received;const source=readFileSync(new URL('../../worker/bootstrap.mjs',import.meta.url),'utf8').replace(/^import[^\n]+\n/gm,'').replace("await import('./app.js');",'');const c=vm.createContext({window:{},CHANNELS:[{id:'instagram'}],createTaktStore:config=>{received=config;return {}}});vm.runInContext(source,c);assert.deepEqual(received.channels,[{id:'instagram'}]);assert.equal(c.window.TaktConfig.storageMode,'server');assert.doesNotMatch(c.window.TaktConfig.storageDescription,/gemeinsamer lokaler/);
+});
+test('only the hosted bootstrap supplies a provider callback origin when the app is served over HTTPS',()=>{
+  const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
+  const configInitialization=app.match(/^const config=[^\n]+$/m)?.[0];
+  const panelInitialization=app.match(/^const connectionsPanel=createConnectionsPanel\([\s\S]*?^\}\);/m)?.[0];
+  assert.ok(configInitialization && panelInitialization);
+  for(const [directory,expectedOrigin] of [['public',null],['worker',origin]]){
+    const bootstrap=readFileSync(new URL(`../../${directory}/bootstrap.mjs`,import.meta.url),'utf8')
+      .replace(/^import[^\n]+\n/gm,'').replace("await import('./app.js');",'');
+    let panelOrigin;
+    const context=vm.createContext({
+      window:{location:{origin}},document:{querySelector:()=>({})},CHANNELS:[],
+      createTaktStore:()=>({}),createConnectionsPanel:options=>{panelOrigin=options.siteOrigin;}
+    });
+    vm.runInContext(`${bootstrap}\n${configInitialization}\n${panelInitialization}`,context);
+    assert.equal(panelOrigin,expectedOrigin,directory);
+    for(const provider of ['linkedin','youtube']){
+      const expectedCallback=expectedOrigin && `${expectedOrigin}/api/providers/${provider}/oauth/callback`;
+      assert.equal(setupCallbackURL(provider,panelOrigin),expectedCallback);
+    }
+  }
 });
 test('generated ESM artifact is deterministic, self-contained and uses the same authenticated API',async t=>{
   const root=new URL('../../',import.meta.url),script=new URL('../../scripts/build-worker.mjs',import.meta.url),directory=mkdtempSync(join(tmpdir(),'takt-worker-build-'));t.after(()=>rmSync(directory,{recursive:true,force:true}));const args=[script.pathname,'--output-directory',directory];assert.equal(spawnSync(process.execPath,args,{cwd:root}).status,0);const first=readFileSync(join(directory,'index.js'));assert.equal(spawnSync(process.execPath,args,{cwd:root}).status,0);assert.ok(readFileSync(join(directory,'index.js')).equals(first),'Repeated Worker builds must be byte-identical');assert.ok(readFileSync(new URL('../../dist/server/index.js',import.meta.url)).equals(first),'Generated artifact must match current sources byte-for-byte');

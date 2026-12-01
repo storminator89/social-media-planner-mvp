@@ -22,6 +22,7 @@ const app=readFileSync(base?`${base}/public/app.js`:new URL('../../public/app.js
 function actual(name){const start=app.search(new RegExp(`(?:async )?function ${name}\\(`));assert.ok(start>=0,name);const next=app.slice(start+1).search(/\n(?:async )?function /);return app.slice(start,next<0?undefined:start+next+1);}
 const clone=structuredClone;
 async function harness(t,{local='2026-12-01T10:00',postZone='Europe/Berlin',calendarZone='Europe/Berlin',range='month',view='calendar',mode='normal',opted=true,completion=true}={}){
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-25T12:00:00Z')});
  const env={DB:new D1TestAdapter(),BUCKET:new R2TestAdapter()};t.after(()=>env.DB.sql.close());
  const requests=[],repo=new PlannerRepository(env.DB);let fault=false,resolveWrite,started;
  const ready=new Promise(resolve=>{started=resolve}),gate=new Promise(resolve=>{resolveWrite=resolve});t.after(()=>resolveWrite());

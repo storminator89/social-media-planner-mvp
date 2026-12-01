@@ -1,0 +1,194 @@
+import {addDays, dateKey, displayTitle, zonedNow} from './model.js';
+import {calendarSlots} from './calendar-appointments.js';
+import {calendarPosts, periodSummary} from './calendar-model.js';
+import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
+import {withCivilTimeCache} from './workflows/workflows.mjs';
+import {savedImageCatalog} from './saved-images.js';
+
+const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[char]);
+
+export function editorialMedia(state, {available = true} = {}) {
+  const images = savedImageCatalog(state, {available});
+  if (!available) return [];
+  const videos = new Map();
+  for (const post of state.posts) {
+    for (const media of post.mediaItems) {
+      if (!['video/mp4', 'video/webm'].includes(media.type) || !/^[A-Za-z0-9_-]{1,100}$/.test(media.id ?? '') ||
+          media.url !== '/api/planner/media/' + media.id || Object.hasOwn(media, 'dataUrl')) continue;
+      const title = post.title?.trim() || displayTitle(post);
+      const entry = videos.get(media.id);
+      if (entry) {
+        entry.postIds.add(post.id);
+        entry.sourceTitles.add(title);
+      } else {
+        videos.set(media.id, {id: media.id, kind: 'video', media, postIds: new Set([post.id]), sourceTitles: new Set([title])});
+      }
+    }
+  }
+  return [
+    ...images.items.map(item => ({...item, kind: 'image'})),
+    ...[...videos.values()].map(item => ({...item, usageCount: item.postIds.size, sourceTitles: [...item.sourceTitles]}))
+  ].sort((a, b) => a.media.name.localeCompare(b.media.name, 'de') || a.id.localeCompare(b.id));
+}
+
+export function renderMediaLibrary(state, {available = true, query = '', kind = 'all'} = {}) {
+  if (!available) return '<p class="archive-empty" role="status">Die Medienbibliothek konnte nicht geladen werden.</p>';
+  const items = editorialMedia(state);
+  const words = query.trim().toLocaleLowerCase('de-DE').split(/\s+/).filter(Boolean);
+  const filtered = items.filter(item => {
+    const searchable = [item.media.name, item.media.alt, ...item.sourceTitles].join(' ').toLocaleLowerCase('de-DE');
+    return (kind === 'all' || kind === item.kind) && words.every(word => searchable.includes(word));
+  });
+  const kinds = {all: 'Alle Medien', image: 'Bilder', video: 'Videos'};
+  const cards = filtered.map(({id, media, kind, usageCount, sourceTitles}) => `<article class="library-media-card">
+    <button type="button" class="library-media-preview${kind === 'video' ? ' library-media-video' : ''}" data-library-preview="${escape(id)}" aria-label="${escape(media.name)} ansehen">
+      ${kind === 'image' ? `<img src="${escape(media.url)}" alt="" loading="lazy" decoding="async">` : '<span aria-hidden="true">▶</span><span>Video ansehen</span>'}
+    </button>
+    <div class="library-media-meta">
+      <h2>${escape(media.name)}</h2>
+      <p>${escape(media.alt)}</p>
+      <small title="${escape(sourceTitles.join(' · '))}">In ${usageCount} ${usageCount === 1 ? 'Beitrag' : 'Beiträgen'}</small>
+      ${kind === 'image' ? `<button type="button" class="button subtle" data-library-copy="${escape(id)}">Beitrag mit diesem Bild</button>` : ''}
+    </div>
+  </article>`);
+  return `<div class="library-media-toolbar">
+    <div class="segmented" aria-label="Medientyp">
+      ${Object.entries(kinds).map(([key, title]) => `<button type="button" data-library-kind="${key}" aria-pressed="${kind === key}" class="${kind === key ? 'selected' : ''}">${title}</button>`).join('')}
+    </div>
+    <p role="status">${filtered.length} ${filtered.length === 1 ? 'Datei' : 'Dateien'}</p>
+  </div>${cards.length ? `<div class="library-media-grid">${cards.join('')}</div>` :
+    `<div class="empty-state"><h2>${items.length ? 'Keine passenden Medien' : 'Noch keine gespeicherten Medien'}</h2>
+      <p>${items.length ? 'Ändere den Medientyp oder den Suchbegriff.' : 'Bilder und Videos aus gespeicherten Beiträgen erscheinen hier.'}</p>
+      <button type="button" class="button subtle" data-action="${items.length ? 'library-reset' : 'new-post'}">${items.length ? 'Filter zurücksetzen' : 'Beitrag erstellen'}</button>
+    </div>`}`;
+}
+
+export const insightPeriods = [7, 30, 90];
+
+function postingTimeCoverage(state, scheduled, period, now) {
+  const rows = new Map(state.channels.map(channel => {
+    const schedule = channel.postingSchedule;
+    const status = !channel.enabled ? 'disabled' : schedule?.paused ? 'paused' : !schedule?.slots?.length ? 'empty' : 'active';
+    return [channel.id, {name: channel.name, status, offered: 0, covered: 0, free: 0, blocked: 0, next: []}];
+  }));
+  const slotKey = (channel, instant) => `${channel}:${Date.parse(instant)}`;
+  const planned = new Set(scheduled.flatMap(post => post.calendarTime
+    ? post.channels.map(channel => slotKey(channel, post.calendarTime.instant))
+    : []));
+
+  // Both projections use the same gap rules, DST policy and display date as the calendar.
+  const options = {now};
+  const [offered, free] = withCivilTimeCache(() => {
+    const offered = calendarSlots({...state, posts: []}, period, options);
+    return [offered, planned.size ? calendarSlots(state, period, options) : offered];
+  });
+  const available = new Set(free.map(({target, candidate}) => slotKey(target.id, candidate.instant)));
+  for (const {target, candidate} of offered) {
+    const row = rows.get(target.id);
+    const key = slotKey(target.id, candidate.instant);
+    row.offered++;
+    if (planned.has(key)) {
+      row.covered++;
+    } else if (available.has(key)) {
+      row.free++;
+      if (row.next.length < 3) row.next.push({instant: candidate.instant, day: candidate.local.slice(0, 10)});
+    } else {
+      row.blocked++;
+    }
+  }
+  return [...rows.values()];
+}
+
+export function planningInsights(state, days, now = new Date()) {
+  const zone = state.settings.timezone;
+  const today = zonedNow(zone, now);
+  const lastDay = addDays(today, days - 1);
+  const start = dateKey(today), end = dateKey(lastDay);
+  const scheduled = calendarPosts(state.posts.filter(post => post.status === 'scheduled'), zone);
+  const rows = scheduled.filter(post => {
+    const day = post.calendarTime?.local.slice(0, 10);
+    return day >= start && day <= end && Date.parse(post.calendarTime.instant) > now.getTime();
+  });
+  const summary = periodSummary(rows, start, end);
+  const review = rows.filter(post => inspectScheduleBinding(post,state.channels).state === 'needs_review').length;
+  return {
+    ...summary, review, zone,
+    drafts: state.posts.filter(post => post.status === 'draft').length,
+    coverage: postingTimeCoverage(state, scheduled, {start: today, end: lastDay}, now),
+    channels: state.channels.map(channel => ({
+      name: channel.name, count: rows.filter(post => post.channels.includes(channel.id)).length
+    })),
+    busiest: Array.from({length: days}, (_, offset) => {
+      const date = addDays(today, offset), key = dateKey(date);
+      return {day: key, date, count: rows.filter(post => post.calendarTime.local.startsWith(key)).length};
+    }).filter(row => row.count).sort((a, b) => b.count - a.count || a.day.localeCompare(b.day)).slice(0, 5)
+  };
+}
+
+function renderPostingTimeCoverage({coverage, zone}) {
+  const formatTime = new Intl.DateTimeFormat('de-DE', {
+    timeZone: zone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+  });
+  const statusLabels = {
+    disabled: 'Kanal deaktiviert',
+    paused: 'Posting-Zeiten pausiert',
+    empty: 'Keine Wochenzeiten eingerichtet',
+    active: 'Keine zukünftigen Posting-Zeiten im Zeitraum'
+  };
+  return `<section class="insights-coverage" aria-labelledby="insights-coverage-title">
+    <h2 id="insights-coverage-title">Belegung der Posting-Zeiten</h2>
+    <p>Ein Termin belegt seine exakte Posting-Zeit. Nahegelegene Termine können weitere Zeiten durch den Mindestabstand blockieren.</p>
+    <ul class="insights-coverage-channels">
+      ${coverage.map(row => `<li>
+        <h3>${escape(row.name)}</h3>
+        ${row.offered ? `<dl>
+          <div><dt>Zeiten</dt><dd>${row.offered}</dd></div>
+          <div><dt>Belegt</dt><dd>${row.covered}</dd></div>
+          <div><dt>Frei</dt><dd>${row.free}</dd></div>
+          <div><dt>Blockiert</dt><dd>${row.blocked}</dd></div>
+        </dl>
+        ${row.next.length ? `<h4>Nächste freie Zeiten</h4>
+          <ul class="insights-days">
+            ${row.next.map(slot => {
+              const label = escape(formatTime.format(new Date(slot.instant)));
+              return `<li><button type="button" data-insight-day="${slot.day}" aria-label="${label} für ${escape(row.name)} im Kalender öffnen"><time datetime="${slot.instant}">${label}</time></button></li>`;
+            }).join('')}
+          </ul>` : ''}` : `<p>${statusLabels[row.status]}</p>`}
+      </li>`).join('')}
+    </ul>
+  </section>`;
+}
+
+export function renderPlanningInsights(state, {days = 30, available = true, now = new Date()} = {}) {
+  if (!available) return '<p class="archive-empty" role="status">Die Planungsstatistik konnte nicht geladen werden.</p>';
+  const model = planningInsights(state, days, now);
+  const headline = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+  const formatDay = new Intl.DateTimeFormat('de-DE', {weekday: 'short', day: 'numeric', month: 'short'});
+  return `<div class="planning-insights">
+    <div class="insights-toolbar">
+      <label for="insights-period">Zeitraum</label>
+      <select id="insights-period">${insightPeriods.map(period => `<option value="${period}" ${period === days ? 'selected' : ''}>Nächste ${period} Tage</option>`).join('')}</select>
+      <span>${escape(model.zone)}</span>
+    </div>
+    <dl class="insights-summary">
+      ${headline('Termine im Zeitraum', model.count)}
+      ${headline('Tage mit Terminen', model.days + ' / ' + days)}
+      ${headline('Termine zur Prüfung', model.review)}
+      ${headline('Offene Entwürfe gesamt', model.drafts)}
+    </dl>
+    <div class="insights-columns">
+      <section><h2>Planung je Kanal</h2><ul class="insights-channels">${model.channels.map(item => `<li>
+        <span>${escape(item.name)}</span><strong>${item.count}</strong>
+        <meter min="0" max="${Math.max(1, model.count)}" value="${item.count}" aria-label="${escape(item.name)}, ${item.count} Termine"></meter>
+      </li>`).join('')}</ul></section>
+      <section><h2>Tage mit den meisten Terminen</h2>
+        ${model.busiest.length ? `<ul class="insights-days">${model.busiest.map(day => `<li><button type="button" data-insight-day="${day.day}">
+          <span>${escape(formatDay.format(day.date))}</span><strong>${day.count} ${day.count === 1 ? 'Termin' : 'Termine'}</strong>
+        </button></li>`).join('')}</ul>` : '<p class="archive-empty">Keine zukünftigen Termine im Zeitraum.</p>'}
+      </section>
+    </div>
+    ${renderPostingTimeCoverage(model)}
+  </div>`;
+}

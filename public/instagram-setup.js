@@ -5,23 +5,23 @@ function freeze(value){if(value&&typeof value==='object'){for(const child of Obj
 export const INSTAGRAM_SETUP=freeze({
   provider:'instagram',
   title:'Instagram vorbereiten',
-  summary:'Bereite dein professionelles Konto und die Meta-App vor. Verbinden und Veröffentlichen sind hier noch nicht freigeschaltet.',
+  summary:'Instagram steht als Planungsziel bereit. Die technische Kontoverbindung und der Versand befinden sich in Vorbereitung.',
   steps:[
     {id:'professional-account',title:'Professionelles Konto wählen',
       description:'Wähle das Instagram-Business- oder Creator-Konto, das du später mit Takt verbinden möchtest.',
       details:['Diese Vorbereitung nutzt Instagram Login. Ein persönliches Standardkonto ist dafür nicht vorgesehen.','Ein Profilname oder Demo-Kanal im Kalender bestätigt keine Kontoverbindung. Die Identität muss später direkt bei Instagram geprüft werden.'],
       links:[{label:'Instagram Login bei Meta',url:'https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/business-login'}]},
     {id:'meta-app',title:'Meta-App und Einrichtung prüfen',
-      description:'Prüfe, welche Meta-App du verwenden möchtest. App-Einrichtung und sichere Speicherung erfolgen erst nach der nötigen Freigabe.',
-      details:['Benötigt werden die Instagram-App-ID sowie die Berechtigungen instagram_business_basic und instagram_business_content_publish. App-ID und App-Secret aus anderen Login-Verfahren dürfen nicht verwechselt werden.','Für eigene oder verwaltete Testkonten und weitere Nutzer gelten unterschiedliche Access-Level. Der tatsächliche App- und Reviewstatus muss geprüft werden.','Die Instagram-Rücksprungroute ist noch nicht eingebaut. Deshalb zeigt Takt hier keine registrierbare Callback-Adresse. Passwörter, App-Secrets und Tokens gehören nicht in diese Oberfläche oder in den Chat.'],
+      description:'Prüfe in Meta, ob deine App für Instagram Login und die erforderlichen Berechtigungen eingerichtet ist.',
+      details:['Für die künftige Verbindung sind die Instagram-App-ID und die Berechtigungen instagram_business_basic und instagram_business_content_publish vorgesehen. Verwende die zur Instagram-App gehörenden Zugangsdaten.','Für eigene oder verwaltete Testkonten und weitere Nutzer gelten unterschiedliche Access-Level. Prüfe den App- und Reviewstatus in Meta.','Die Rücksprungadresse wird mit der technischen Verbindung bereitgestellt. App-Secrets und Tokens gehören in den serverseitigen Geheimnisspeicher.'],
       links:[{label:'App- und Login-Anforderungen',url:'https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/business-login'}]},
     {id:'authorize-and-verify',title:'Konto später bewusst freigeben',
-      description:'Sobald die sichere Verbindung eingerichtet und freigegeben ist, autorisierst du das gewählte Konto bei Instagram. Versand wird danach separat geprüft.',
-      details:['Noch wird kein Anmeldevorgang gestartet und kein dauerhafter Zugriff erteilt. Technische Vorbereitung allein macht ein Konto nicht verbunden.','Der vorbereitete Publishing-Kern unterstützt Einzelbilder und Reels. Stories und Carousels sind hier noch nicht umgesetzt.','Private Bilder im Planer werden nicht automatisch für Meta erreichbar. Medienübergabe und ein konkreter Testpost brauchen einen geeigneten, freigegebenen Weg.','Ein veröffentlichter Post kann trotz Medien-ID eine fehlende Caption melden. Solche Fälle werden als Veröffentlichung mit Warnung behandelt, nicht erneut gesendet.'],
+      description:'Autorisiere das gewählte Konto bei Instagram, sobald die technische Verbindung bereitsteht.',
+      details:['In Takt kannst du bereits kanalbezogene Texte, Medien und Termine für Instagram vorbereiten.','Ein Versand über die Instagram-API benötigt eine bestätigte Kontoautorisierung, die entsprechende Berechtigung und eine für Meta geeignete Medienübergabe.'],
       links:[{label:'Offizieller Publishing-Ablauf',url:'https://developers.facebook.com/documentation/instagram-platform/content-publishing'}]}
   ],
   callbackPath:null,
-  limitations:['Diese Anleitung ändert keinen Kontostatus und speichert keine Zugangsdaten.','Ein Termin im Kalender löst weiterhin keinen automatischen Instagram-Versand aus.']
+  limitations:['Kalendertermine für Instagram dienen der Planung. Eine Live-Verbindung und Veröffentlichung über Takt sind aktuell nicht verfügbar.']
 });
 
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
