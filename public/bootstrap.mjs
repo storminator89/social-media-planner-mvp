@@ -8,7 +8,7 @@ window.TaktConfig = {
   storageLabel: 'Lokal in dieser Entwicklungsumgebung gespeichert.',
   storageDescription: 'Die Planung und Bilder werden auf dem Datenträger dieser Entwicklungsumgebung gespeichert. Dies ist ein gemeinsamer lokaler Testarbeitsbereich ohne Anmeldung. Keine vertraulichen Daten eingeben. Die Daten überstehen einen Serverneustart, sind aber nicht gesichert oder geräteübergreifend verfügbar.',
   storageTitle: 'Lokaler Entwicklungsspeicher',
-  environmentLabel: 'Lokaler Prototyp',
+  environmentLabel: 'Vorschau',
   scheduleButtonLabel: 'Im Prototyp einplanen'
 };
 window.TaktStore = createTaktStore({

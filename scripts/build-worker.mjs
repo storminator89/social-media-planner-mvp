@@ -3,9 +3,24 @@ import {resolve,dirname,relative,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'};
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webp':'image/webp'};
 const assets={};
-async function walk(directory){for(const name of (await readdir(directory)).sort()){const path=resolve(directory,name),stat=await lstat(path);if(stat.isSymbolicLink())throw new Error('Symlink not allowed in public inventory');if(stat.isDirectory())await walk(path);else{const type=types[extname(path)];if(!type)throw new Error('Unsupported public asset');const key='/'+relative(resolve(root,'public'),path).split(sep).join('/');assets[key]={type,body:await readFile(path,'utf8')};}}}
+async function walk(directory) {
+  for (const name of (await readdir(directory)).sort()) {
+    const path=resolve(directory,name), stat=await lstat(path);
+    if (stat.isSymbolicLink()) throw new Error('Symlink not allowed in public inventory');
+    if (stat.isDirectory()) {
+      await walk(path);
+      continue;
+    }
+    const extension=extname(path), type=types[extension];
+    if (!type) throw new Error('Unsupported public asset');
+    const key='/'+relative(resolve(root,'public'),path).split(sep).join('/');
+    assets[key] = extension==='.webp'
+      ? {type,encoding:'base64',body:await readFile(path,'base64')}
+      : {type,body:await readFile(path,'utf8')};
+  }
+}
 // Restricted named-ESM bundler for this dependency-free source graph. Unsupported
 // syntax fails the build rather than silently altering arbitrary package code.
 async function createBundle(entryFile,exportEntry){

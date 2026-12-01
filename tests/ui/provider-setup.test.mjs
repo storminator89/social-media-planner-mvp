@@ -4,7 +4,7 @@ import {renderProviderSetup,setupCallbackURL} from '../../public/provider-setup.
 import {LINKEDIN_SETUP_DATA} from '../../public/linkedin-setup.js';
 const origin='https://planner.example';
 test('common setup renders three short steps and collapsed technical details',()=>{
- const html=renderProviderSetup(LINKEDIN_SETUP_DATA);assert.equal((html.match(/class="setup-step-heading"/g)||[]).length,3);assert.equal((html.match(/<h4>/g)||[]).length,3);assert.doesNotMatch(html,/<details[^>]*\bopen\b/);assert.match(html,/Anleitung, keine Freigabe/);assert.doesNotMatch(html,/data-provider-setup-copy|<input/);
+ const html=renderProviderSetup(LINKEDIN_SETUP_DATA);assert.equal((html.match(/<summary class="setup-step-heading"/g)||[]).length,3);assert.doesNotMatch(html,/<details[^>]*\bopen\b|Details zu Schritt|data-provider-setup-copy|<input/);
 });
 test('only implemented callbacks are displayed on a canonical public HTTPS origin',()=>{
  assert.equal(setupCallbackURL('linkedin',origin),origin+'/api/providers/linkedin/oauth/callback');assert.equal(setupCallbackURL('youtube',origin),origin+'/api/providers/youtube/oauth/callback');assert.equal(setupCallbackURL('x',origin),null);assert.equal(setupCallbackURL('instagram',origin),null);assert.throws(()=>setupCallbackURL('other',origin));

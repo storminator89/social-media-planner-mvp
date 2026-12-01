@@ -7,6 +7,7 @@ import {join} from 'node:path';
 const {chromium} = await import(process.env.META_QA_PLAYWRIGHT || '/opt/codex/cua_node/lib/node_modules/playwright/index.mjs');
 const publicFiles = new Map([
   ['meta.html','text/html'],['meta.js','text/javascript'],['meta.css','text/css'],
+  ['takt-art.css','text/css'],['art/connections.webp','image/webp'],
   ['mastodon-request.js','text/javascript'],['saved-images.js','text/javascript'],['meta-handoff.js','text/javascript']
 ]);
 const staticServer = createServer(async (req,res) => {
@@ -114,7 +115,7 @@ try {
     const click = id => at(id).click();
     const sends = () => writes.filter(([path]) => /\/(submit|advance)$/.test(path));
     await page.goto(base+'/meta.html?meta=linked');
-    await text('connection-status','keine Meta-Verbindung eingerichtet');
+    await text('connection-status','Meta-Einrichtung fehlt');
     assert.equal(new URL(page.url()).search,'');
     assert.equal(await at('editor').isHidden(),true);
     assert.equal(writes.length,0);
@@ -128,7 +129,7 @@ try {
     assert.equal(writes.length,0);
     await click('ask-connect');
     await click('start');
-    await text('connection-status','Weiterleitung zu Facebook wurde nicht bestätigt');
+    await text('connection-status','Weiterleitung fehlgeschlagen');
     assert.deepEqual(writes.at(-1),['/api/providers/meta/oauth/start',{}]);
     assert.deepEqual(external,[]);
 
@@ -151,7 +152,7 @@ try {
     assert.equal(await at('platform').locator('option[value="instagram"]').isEnabled(),true);
     assert.deepEqual(await at('image').locator('option').allTextContents(),['Kein Bild','Pressefoto.jpg','Plakat.png']);
     await page.goto(base+'/meta.html?qa=handoff#planner=saved-post&channel=facebook&revision=12');
-    await text('publish-status','Gespeicherte Kanalvariante übernommen');
+    await text('publish-status','Kanalvariante übernommen');
     assert.equal(await at('text').inputValue(),'  Text aus dem Planer\n');
     assert.equal(await at('image').inputValue(),'png');
     assert.equal(writes.length,1);
@@ -188,7 +189,7 @@ try {
     await at('platform').selectOption('instagram');
     assert.deepEqual(await at('image').locator('option').allTextContents(),['JPG-Bild auswählen','Pressefoto.jpg']);
     await click('prepare');
-    await text('publish-error','gespeichertes JPG-Bild erforderlich');
+    await text('publish-error','gespeichertes JPG-Bild');
     await at('image').selectOption('jpeg');
     await at('text').fill('Instagram-Bildtext');
     await click('prepare');
@@ -214,7 +215,7 @@ try {
       await page.goto(base+'/meta.html');
       await page.goto(plannedURL);
       await page.reload();
-      await text('publish-status','Gespeicherte Kanalvariante übernommen');
+      await text('publish-status','Kanalvariante übernommen');
     };
     await visitPlan();
     await click('prepare');
@@ -243,17 +244,17 @@ try {
     if (screenshots) await at('review').screenshot({path:join(screenshots,`schedule-review-${width}.png`)});
     staleSchedule = true;
     await click('schedule');
-    await text('publish-error','Beitrag oder Kalendertermin wurden geändert');
+    await text('publish-error','Beitrag oder Termin geändert');
     assert.equal(await at('receipt').isHidden(),true);
     staleSchedule = false;
     await visitPlan();
     await click('prepare');
     await click('schedule');
-    await text('receipt-detail','Freigabe für den automatischen Versand ist gespeichert');
+    await text('receipt-detail','Versand freigegeben');
     const scheduledId = new URL(page.url()).hash.slice('#receipt='.length);
     assert.equal(await at('receipt-time').getAttribute('datetime'),plan.scheduledAt);
     await page.reload();
-    await text('receipt-detail','Freigabe für den automatischen Versand ist gespeichert');
+    await text('receipt-detail','Versand freigegeben');
     await click('ask-cancel-schedule');
     assert.equal(await at('keep-schedule').evaluate(el=>el===document.activeElement),true);
     await page.keyboard.press('Escape');
@@ -261,11 +262,11 @@ try {
     assert.equal(writes.filter(([path])=>path.endsWith('/cancel')).length,0);
     published.set(scheduledId,{...published.get(scheduledId),state:'processing'});
     await click('check-status');
-    await text('receipt-detail','für den automatischen Versand');
+    await text('receipt-detail','Automatischer Versand läuft');
     assert.equal(await at('advance').isHidden(),true);
     await click('ask-cancel-schedule');
     await click('cancel-schedule');
-    await text('receipt-detail','Der automatische Versand wurde abgebrochen');
+    await text('receipt-detail','Versand abgebrochen');
     assert.equal(await at('ask-cancel-schedule').isHidden(),true);
     assert.equal(sends().length,3);
     assert.equal(writes.filter(([path])=>path.endsWith('/schedule')).length,2);
@@ -279,17 +280,17 @@ try {
     const lastId = [...previews.keys()].at(-1);
     rejectPublish = true;
     await click('send');
-    await text('publish-error','Versandstatus konnte nicht bestätigt');
+    await text('publish-error','Versandstatus unklar');
     assert.equal(sends().length,4);
     assert.equal(new URL(page.url()).hash,'#receipt='+lastId);
     await page.reload();
-    await text('receipt-detail','Versand ist noch nicht bestätigt');
+    await text('receipt-detail','Versand noch offen');
     assert.equal(await at('send').isHidden(),true);
     assert.equal(await at('advance').isHidden(),true);
     assert.equal(sends().length,4);
     await click('ask-disconnect');
     await click('disconnect');
-    await text('connection-status','Facebook-Seite kann jetzt verbunden werden');
+    await text('connection-status','Bereit zum Verbinden');
     assert.deepEqual(writes.at(-1),['/api/providers/meta/oauth/disconnect',{connectionId:connection.id,revision:4}]);
     assert.deepEqual(errors,[]);
     assert.deepEqual(external,[]);

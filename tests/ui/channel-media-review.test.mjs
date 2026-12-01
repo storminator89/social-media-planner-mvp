@@ -54,3 +54,10 @@ test('review follows explicit channel media, renders no edit buttons for locked 
   assert.match(safe,/data-attachment-review-index="0"/);
   assert.doesNotMatch(safe,/<target>/);
 });
+
+test('empty composing stays quiet, while a text-only Instagram variant gets its existing handoff hint',()=>{
+  const post={channels:['instagram'],mediaItems:[],text:'',variantTexts:{}};
+  assert.equal(renderChannelMediaReview(post,channels),'');
+  assert.match(renderChannelMediaReview({...post,text:'Ein Beitrag'},channels),/gespeichertes JPG/);
+  assert.equal(renderChannelMediaReview({...post,text:'Ein Beitrag',variantTexts:{instagram:''}},channels),'');
+});

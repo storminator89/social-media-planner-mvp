@@ -45,7 +45,7 @@ test('filter summary reports hidden criteria and leaves search directly visible'
 test('queue actions disclose without changing conditional availability or data',()=>{
  const state={settings:{timezone:'UTC'},channels:[],posts:[]};const before=structuredClone(state);
  const closed=renderChannelQueue(state,{renderAgenda:()=>'',actionsExpanded:false}),open=renderChannelQueue(state,{renderAgenda:()=>'',actionsExpanded:true});
- assert.match(closed,/<details class="ui-disclosure channel-queue-actions" data-ui-actions="queue" ><summary>Queue-Aktionen/);
+ assert.match(closed,/<details class="ui-disclosure channel-queue-actions" data-ui-actions="queue" ><summary>Aktionen/);
  assert.match(open,/data-ui-actions="queue" open/);assert.match(closed,/data-action="queue-times"/);assert.match(closed,/data-action="queue-drafts"/);assert.doesNotMatch(closed,/data-action="queue-reflow"/);assert.deepEqual(state,before);
 });
 test('start shows real overdue and review work, without an empty overdue card',()=>{

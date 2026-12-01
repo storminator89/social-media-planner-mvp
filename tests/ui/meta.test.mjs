@@ -18,7 +18,8 @@ test('Connections displays the Meta area only on the hosted site without reusing
   for (const local of [null,'http://127.0.0.1:3000','https://localhost','https://preview.localhost']) assert.doesNotMatch(render(local),/href="\/meta\.html"/);
   const hosted = render(origin);
   assert.match(hosted,/href="\/meta\.html"/);
-  assert.match(hosted,/Meta-Verbindung separat prüfen/);
+  const card = hosted.match(/<article[^>]*aria-labelledby="connection-instagram"[^>]*>[\s\S]*?<\/article>/)?.[0] ?? '';
+  assert.match(card,/class="connection-status neutral"/);
   assert.doesNotMatch(hosted,/Legacy demo|Instagram-Versand nicht verfügbar/);
 });
 

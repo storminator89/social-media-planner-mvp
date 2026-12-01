@@ -16,10 +16,9 @@ test('replacement details are optional, removal and case sensitivity remain expl
 test('rescheduling retains explicit queue consequences and direction',()=>{
  assert.ok(html.includes('Beim Speichern wird der Beitrag aus der Queue gelöst.'));
  assert.ok(reschedule.includes("confirm.textContent='Im Editor prüfen'"));
- assert.ok(html.includes('2–50 feste Termine · Uhrzeit bleibt gleich · Queue unverändert'));
  assert.ok(html.includes('aria-describedby="date-shift-direction"'));
  assert.ok(html.includes('+ später · − früher'));
- assert.ok(html.includes('Keine automatische Veröffentlichung.'));
+ assert.match(html,/id="schedule-post"[^>]*><span data-icon="calendar"><\/span>Lokal einplanen/);
 });
 test('short recovery text still states missing files, non-overwrite and discard consequences',()=>{
  for(const text of ['Das Original wird nicht überschrieben.','Lokale Mediendateien fehlen. Wiederaufnahme gesperrt','Keine vollständige Wiederaufnahme möglich.','Danach nicht mehr wiederaufnehmbar. Daten und belegter Gesamtplatz bleiben erhalten.','Aktuelle Mediendaten übernehmen'])assert.ok(workspace.includes(text),text);

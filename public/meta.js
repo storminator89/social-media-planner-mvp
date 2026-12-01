@@ -114,34 +114,34 @@ export function readMetaReceipt(value, id, {statusRead = false, expectedSchedule
 }
 
 const errors = {
-  ACCOUNT_REQUIRED:'Verbinde die Facebook-Seite erneut und prüfe das gewählte Konto.',
-  CONNECTION_REQUIRED:'Verbinde die Facebook-Seite, bevor du den Beitrag prüfst.',
-  IG_ACCOUNT_REQUIRED:'Für diese Seite wurde kein Instagram-Profikonto bestätigt.',
-  MEDIA_NOT_FOUND:'Das ausgewählte Bild ist nicht mehr verfügbar. Aktualisiere den Status und wähle es erneut.',
-  INVALID_MEDIA:'Dieses Dateiformat kann für das ausgewählte Ziel nicht verwendet werden.',
-  JPEG_REQUIRED:'Für Instagram ist ein gespeichertes JPG-Bild erforderlich.',
+  ACCOUNT_REQUIRED:'Verbinde die Facebook-Seite erneut.',
+  CONNECTION_REQUIRED:'Verbinde die Facebook-Seite.',
+  IG_ACCOUNT_REQUIRED:'Verknüpfe ein Instagram-Profikonto mit dieser Seite.',
+  MEDIA_NOT_FOUND:'Bild nicht verfügbar. Wähle ein anderes.',
+  INVALID_MEDIA:'Das Ziel unterstützt dieses Bildformat nicht.',
+  JPEG_REQUIRED:'Wähle für Instagram ein gespeichertes JPG-Bild.',
   CONTENT_REQUIRED:'Ergänze einen Text oder wähle ein Bild.',
-  TEXT_TOO_LONG:'Der Beitragstext überschreitet die erlaubte Länge.',
-  META_PUBLISHING_DISABLED:'Die Veröffentlichung ist für diese Instanz nicht freigeschaltet.',
-  META_INSTAGRAM_MEDIA_DISABLED:'Der Bildabruf für Instagram ist auf dieser Instanz nicht freigeschaltet.',
-  META_DUPLICATE:'Für genau diesen Text und dieses Bild gibt es bereits einen Versandversuch. Prüfe den bisherigen Versandstatus.',
-  META_CONNECTION_REQUIRED:'Für diese Veröffentlichung fehlt eine gültige Meta-Verbindung. Aktualisiere den Status.',
-  META_CONNECTION_CHANGED:'Die Meta-Verbindung hat sich geändert. Aktualisiere den Status.',
-  META_TARGET_UNAVAILABLE:'Das gewählte Konto ist für diese Meta-Verbindung nicht verfügbar.',
-  META_MEDIA_UNAVAILABLE:'Das gespeicherte Bild kann nicht mehr verwendet werden. Aktualisiere den Status.',
-  META_SOURCE_CHANGED:'Der gespeicherte Planerstand hat sich geändert. Öffne den Beitrag erneut im Planer.',
-  META_SCHEDULING_UNAVAILABLE:'Der automatische Versand steht gerade nicht zur Verfügung.',
-  META_SCHEDULE_SOURCE_CHANGED:'Beitrag oder Kalendertermin wurden geändert. Öffne den Eintrag erneut im Planer.',
-  META_SCHEDULE_CONFLICT:'Für diesen Beitrag liegt bereits ein Versand vor. Prüfe den bisherigen Versandstatus.',
-  META_ALREADY_MANUALLY_PUBLISHED:'Für diese Kanalvariante ist bereits eine manuelle Veröffentlichung bestätigt.',
-  META_SCHEDULE_TOO_SOON:'Der Kalendertermin liegt zu nah am aktuellen Zeitpunkt. Wähle im Planer einen späteren Termin.',
-  META_SCHEDULE_TOO_FAR:'Der Kalendertermin liegt außerhalb des verfügbaren Zeitraums für den automatischen Versand.',
-  META_SCHEDULE_MISSED:'Der Versand konnte nicht innerhalb des verfügbaren Zeitfensters gestartet werden.',
-  META_INSTAGRAM_PROCESSING_TIMEOUT:'Instagram hat das Bild innerhalb des verfügbaren Zeitfensters nicht verarbeitet.',
-  META_REVIEW_EXPIRED:'Die Vorschau ist abgelaufen. Prüfe den Beitrag erneut.',
-  INVALID_POST:'Meta akzeptiert diese Eingaben nicht. Prüfe Text und Bild.',
-  OWNER_REQUIRED:'Dieser Bereich steht dem eingerichteten Inhaber im geschützten Planer zur Verfügung.',
-  SIGN_IN_REQUIRED:'Melde dich im geschützten Planer an, um die Meta-Verbindung zu prüfen.'
+  TEXT_TOO_LONG:'Kürze den Beitragstext.',
+  META_PUBLISHING_DISABLED:'Versand nicht freigeschaltet.',
+  META_INSTAGRAM_MEDIA_DISABLED:'Instagram-Bildabruf nicht freigeschaltet.',
+  META_DUPLICATE:'Diesen Beitrag findest du bereits im Versandverlauf.',
+  META_CONNECTION_REQUIRED:'Verbinde dein Meta-Konto erneut.',
+  META_CONNECTION_CHANGED:'Verbindung geändert. Prüfe den Status.',
+  META_TARGET_UNAVAILABLE:'Das gewählte Konto ist nicht verfügbar.',
+  META_MEDIA_UNAVAILABLE:'Gespeichertes Bild nicht verfügbar.',
+  META_SOURCE_CHANGED:'Beitrag geändert. Öffne ihn erneut im Planer.',
+  META_SCHEDULING_UNAVAILABLE:'Automatischer Versand derzeit nicht verfügbar.',
+  META_SCHEDULE_SOURCE_CHANGED:'Beitrag oder Termin geändert. Öffne den Eintrag erneut im Planer.',
+  META_SCHEDULE_CONFLICT:'Für diesen Beitrag existiert ein Versand. Prüfe den Verlauf.',
+  META_ALREADY_MANUALLY_PUBLISHED:'Für diesen Kanal manuell bestätigt.',
+  META_SCHEDULE_TOO_SOON:'Wähle im Planer einen späteren Termin.',
+  META_SCHEDULE_TOO_FAR:'Wähle einen früheren Termin für den automatischen Versand.',
+  META_SCHEDULE_MISSED:'Das Versandfenster ist abgelaufen.',
+  META_INSTAGRAM_PROCESSING_TIMEOUT:'Zeitlimit für die Bildverarbeitung erreicht.',
+  META_REVIEW_EXPIRED:'Vorschau abgelaufen. Öffne sie erneut.',
+  INVALID_POST:'Prüfe Text und Bild.',
+  OWNER_REQUIRED:'Nur der eingerichtete Inhaber hat Zugriff.',
+  SIGN_IN_REQUIRED:'Melde dich im Planer an.'
 };
 const preClaimErrors = new Set(['META_DUPLICATE','META_REVIEW_EXPIRED','META_CONNECTION_REQUIRED','META_CONNECTION_CHANGED',
   'META_MEDIA_UNAVAILABLE','META_PUBLISHING_DISABLED','META_INSTAGRAM_MEDIA_DISABLED']);
@@ -183,9 +183,9 @@ export function initMetaPage(documentTarget = document, browser = window) {
   let handoff = url.hash.startsWith('#planner=') && !receiptId ? url.hash : null;
   const outcome = url.searchParams.get('meta');
   const outcomeCopy = {
-    linked:'Rückkehr von Facebook. Der aktuelle Zugriff wird unten geprüft.',
-    cancelled:'Die Freigabe wurde bei Facebook abgebrochen.',
-    failed:'Facebook hat die Freigabe nicht bestätigt. Prüfe die Verbindung und die Einrichtung bei Meta.'
+    linked:'Freigabe wird geprüft …',
+    cancelled:'Freigabe abgebrochen.',
+    failed:'Freigabe nicht bestätigt. Prüfe deine Meta-Einrichtung.'
   };
   if (Object.hasOwn(outcomeCopy,outcome)) {
     ui.return.textContent = outcomeCopy[outcome];
@@ -228,8 +228,8 @@ export function initMetaPage(documentTarget = document, browser = window) {
     }));
     if (choices.some(item => item.id === imageId)) ui.image.value = imageId;
     ui['text-hint'].textContent = platform === 'instagram' ? 'Optional · höchstens 2.200 Zeichen' : 'Höchstens 5.000 Zeichen';
-    ui['image-hint'].textContent = !catalogAvailable ? 'Gespeicherte Bilder konnten nicht geladen werden. Aktualisiere den Status.' :
-      platform === 'instagram' ? choices.length ? 'Ein JPG-Bild ist erforderlich.' : 'Speichere zuerst ein JPG-Bild im Planer.' : 'Optional · JPG oder PNG aus dem Planer.';
+    ui['image-hint'].textContent = !catalogAvailable ? 'Bilder nicht verfügbar. Prüfe den Status.' :
+      platform === 'instagram' ? choices.length ? 'Ein JPG-Bild ist erforderlich.' : 'Speichere ein JPG-Bild im Planer.' : 'Optional · JPG oder PNG aus dem Planer.';
     setImage(ui['image-preview'],ui['image-content'],mediaOptions.get(ui.image.value));
     updateButtons();
   }
@@ -240,20 +240,22 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui['ask-disconnect'].hidden = !readiness?.canDisconnect;
     ui.account.hidden = !account;
     ui['page-name'].textContent = account?.pageName ?? '';
-    ui['instagram-name'].textContent = account?.instagramUsername ? '@' + account.instagramUsername : 'Kein Profikonto verbunden';
+    ui['instagram-name'].textContent = account?.instagramUsername ? '@' + account.instagramUsername : 'Kein Profikonto';
     const instagramAvailable = !!account?.instagramAccountId && readiness.instagramPublishingEnabled;
     ui.platform.options[1].disabled = !instagramAvailable;
     ui.platform.options[1].textContent = account?.instagramAccountId && !instagramAvailable ?
-      'Instagram-Profikonto · Bildabruf deaktiviert' : 'Instagram-Profikonto';
+      'Instagram · Bildabruf deaktiviert' : 'Instagram-Profikonto';
     if (!instagramAvailable) ui.platform.value = 'facebook';
     ui.editor.hidden = !readyToPublish() || !!preview || !!receiptId;
     const copy = {
-      not_configured:'Für diese Instanz ist keine Meta-Verbindung eingerichtet.', ready:'Die Facebook-Seite kann jetzt verbunden werden.',
-      linked:'Kontofreigabe bestätigt.', expired:'Die Freigabe ist abgelaufen. Verbinde die Seite erneut.'
+      not_configured:'Meta-Einrichtung fehlt.', ready:'Bereit zum Verbinden.',
+      linked:'Verbunden.', expired:'Freigabe abgelaufen.'
     };
-    ui['connection-status'].textContent = copy[stage] || 'Verbindungsstatus nicht verfügbar.';
-    if (!receiptId) ui['publish-status'].textContent = readyToPublish() ? 'Wähle ein Ziel und prüfe den Beitrag in der Vorschau.' :
-      stage === 'linked' ? errors.META_PUBLISHING_DISABLED : 'Eine bestätigte Kontofreigabe ist erforderlich.';
+    ui['connection-status'].textContent = copy[stage] || 'Status nicht verfügbar.';
+    ui['connection-status'].dataset.stage = stage || '';
+    if (outcome === 'linked' && stage) ui.return.hidden = true;
+    if (!receiptId) ui['publish-status'].textContent = readyToPublish() ? '' :
+      stage === 'linked' ? errors.META_PUBLISHING_DISABLED : 'Verbinde zuerst ein Konto.';
     refreshFields();
   }
   function forgetPreview() {
@@ -283,20 +285,20 @@ export function initMetaPage(documentTarget = document, browser = window) {
     const warnings = {CAPTION_NOT_ATTACHED:'Meta meldet, dass die Bildunterschrift fehlt.',USER_TAGGING_FAILURE:'Meta meldet, dass die Kontomarkierung fehlgeschlagen ist.'};
     const warning = Object.hasOwn(warnings,receipt?.warning) ? ' ' + warnings[receipt.warning] : '';
     const copy = {
-      published:'Die Veröffentlichung wurde bestätigt. Beitrags-ID ' + (receipt?.remoteId || '') + '.' + warning,
-      scheduled:'Die Freigabe für den automatischen Versand ist gespeichert.',
-      processing:receipt?.schedule ? 'Meta verarbeitet den Beitrag für den automatischen Versand.' :
-        'Meta verarbeitet den Beitrag. Wenn er bereit ist, kannst du die Veröffentlichung hier ausdrücklich fortsetzen.',
-      cancelled:'Der automatische Versand wurde abgebrochen.',
-      expired:'Der Termin ist abgelaufen. Der automatische Versand wurde beendet.',
-      blocked:'Der automatische Versand wurde gestoppt.',
-      unconfirmed:'Der Ausgang ist unklar. Prüfe das Zielkonto bei Facebook oder Instagram, bevor du einen weiteren Versuch startest.',
-      rejected:'Der Versand wurde abgelehnt. Prüfe die Verbindung und den Beitrag, bevor du neu beginnst.',
-      review:'Der Versand ist noch nicht bestätigt. Prüfe das Zielkonto und rufe den Status erneut ab.'
+      published:'Veröffentlicht. Beitrags-ID ' + (receipt?.remoteId || '') + '.' + warning,
+      scheduled:'Versand freigegeben.',
+      processing:receipt?.schedule ? 'Automatischer Versand läuft.' :
+        'Meta verarbeitet den Beitrag.',
+      cancelled:'Versand abgebrochen.',
+      expired:'Termin abgelaufen.',
+      blocked:'Versand gestoppt.',
+      unconfirmed:'Versand unklar. Prüfe den Beitrag auf der Plattform.',
+      rejected:'Versand abgelehnt. Prüfe Konto und Beitrag.',
+      review:'Versand noch offen. Prüfe den Status.'
     };
     const reason = Object.hasOwn(errors,receipt?.reason) ? ' ' + errors[receipt.reason] : '';
-    ui['receipt-detail'].textContent = (copy[receipt?.state] || 'Der Ausgang ist derzeit nicht bestätigt. Rufe den Status ab und prüfe das Zielkonto.') + reason;
-    ui['publish-status'].textContent = 'Der Versandstatus wird getrennt von deiner Planung geführt.';
+    ui['receipt-detail'].textContent = (copy[receipt?.state] || 'Versandstatus offen. Rufe ihn erneut ab.') + reason;
+    ui['publish-status'].textContent = '';
     updateButtons();
   }
 
@@ -318,7 +320,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     refreshFields();
     ui.image.value = saved.mediaId ?? '';
     setImage(ui['image-preview'],ui['image-content'],image);
-    ui['publish-status'].textContent = 'Gespeicherte Kanalvariante übernommen. Prüfe den Beitrag in der Vorschau.';
+    ui['publish-status'].textContent = 'Kanalvariante übernommen.';
   }
 
   async function load() {
@@ -326,6 +328,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     pending = true;
     forgetPreview();
     ui['connection-status'].textContent = 'Verbindung wird geprüft …';
+    ui['connection-status'].dataset.stage = '';
     try {
       readiness = readMetaReadiness(await request(OAUTH + 'readiness'));
       if (readiness.stage === 'linked' && readiness.connection.expiresAtMs <= Date.now()) {
@@ -355,7 +358,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
       catalogAvailable = false;
       renderConnection();
       ui['connection-status'].textContent = error.code ? error.message : error.status === 404 ?
-        'Die Meta-Verbindung ist in dieser Umgebung nicht verfügbar.' : 'Verbindungsstatus konnte nicht geprüft werden.';
+        'Meta-Verbindung hier nicht verfügbar.' : 'Verbindung konnte nicht geprüft werden.';
     } finally {
       pending = false;
       if (receiptId) showReceipt();
@@ -389,31 +392,31 @@ export function initMetaPage(documentTarget = document, browser = window) {
     const source = plannerSource && metaPublicationSource(plannerSource.saved,plannerSource.reference,input);
     pending = true;
     updateButtons();
-    ui['publish-status'].textContent = 'Vorschau wird vorbereitet …';
+    ui['publish-status'].textContent = 'Vorschau wird geladen …';
     try {
       preview = readPreview(await request(PUBLISHING + 'preview',source ? {...input,source} : input),input,readiness.connection,Date.now(),source ? plannerSource.schedule : null);
       ui['review-target'].textContent = PLATFORM[provider] + ' · ' + preview.target.label;
       ui['review-filename'].textContent = preview.media?.name || 'Kein Bild';
       setImage(ui['review-image'],ui['review-content'],media);
       ui['review-text'].textContent = preview.text || 'Kein Beitragstext';
-      ui.send.textContent = provider === 'instagram' ? 'An Instagram zur Verarbeitung senden' : 'Jetzt veröffentlichen';
+      ui.send.textContent = provider === 'instagram' ? 'An Instagram senden' : 'Jetzt veröffentlichen';
       const schedule = preview.schedule;
       ui.schedule.hidden = ui['review-time-label'].hidden = ui['review-time-value'].hidden = ui['review-schedule-note'].hidden = !schedule;
       showTime(ui['review-time'],schedule);
       ui.send.classList.toggle('primary',!schedule);
-      ui['review-note'].hidden = !!schedule;
-      ui['review-note'].textContent = provider === 'instagram' ? 'Du sendest das Bild und den Text an Instagram zur Verarbeitung. Die Veröffentlichung bestätigst du anschließend im Versandstatus.' : 'Mit „Jetzt veröffentlichen“ sendest du diesen Beitrag sofort an deine Facebook-Seite.';
+      ui['review-note'].hidden = !!schedule || provider !== 'instagram';
+      ui['review-note'].textContent = provider === 'instagram' ? 'Bestätige die Veröffentlichung nach der Verarbeitung durch Instagram.' : '';
       ui.editor.hidden = true;
       ui.review.hidden = false;
       ui['review-title'].focus();
-      ui['publish-status'].textContent = 'Vorschau bereit.';
+      ui['publish-status'].textContent = '';
       timer = setTimeout(() => {
         publishError(errors.META_REVIEW_EXPIRED);
         updateButtons();
       },Math.min(preview.expiresAtMs - Date.now(),2147483647));
     } catch (error) {
-      publishError(error.code ? error.message : 'Die Vorschau konnte nicht bestätigt werden. Prüfe die Eingaben und den Verbindungsstatus.');
-      ui['publish-status'].textContent = 'Vorschau nicht verfügbar.';
+      publishError(error.code ? error.message : 'Vorschau konnte nicht bestätigt werden. Prüfe Konto und Beitrag.');
+      ui['publish-status'].textContent = '';
     } finally {
       pending = false;
       updateButtons();
@@ -434,7 +437,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     pending = true;
     receipt = null;
     showReceipt();
-    ui['receipt-detail'].textContent = scheduling ? 'Die Versandfreigabe wird gespeichert …' : 'Die Veröffentlichung wird geprüft …';
+    ui['receipt-detail'].textContent = scheduling ? 'Freigabe wird gespeichert …' : 'Versand wird geprüft …';
     ui['receipt-title'].focus();
     try {
       receipt = readMetaReceipt(await request(PUBLISHING + action,{id:receiptId,confirm:true}),receiptId,{expectedSchedule});
@@ -444,7 +447,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
         browser.history.replaceState(null,'',url.pathname);
         renderConnection();
       }
-      publishError(error.code ? error.message : 'Der Versandstatus konnte nicht bestätigt werden. Prüfe das Zielkonto.');
+      publishError(error.code ? error.message : 'Versandstatus unklar. Prüfe den Beitrag auf der Plattform.');
     } finally {
       pending = false;
       showReceipt();
@@ -460,7 +463,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
       receipt = readMetaReceipt(await request(PUBLISHING + 'status?id=' + encodeURIComponent(receiptId)),receiptId,{statusRead:true});
     } catch {
       receipt = null;
-      publishError('Der Status konnte nicht gelesen werden. Prüfe das Zielkonto.');
+      publishError('Versandstatus nicht verfügbar.');
     } finally {
       pending = false;
       showReceipt();
@@ -479,9 +482,9 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui['receipt-title'].focus();
     try {
       receipt = readMetaReceipt(await request(PUBLISHING + 'cancel',{id:receiptId,confirm:true}),receiptId,{expectedSchedule});
-      if (receipt.state !== 'cancelled') publishError('Der Abbruch wurde nicht bestätigt. Prüfe den aktuellen Versandstatus.');
+      if (receipt.state !== 'cancelled') publishError('Abbruch offen. Prüfe den Versandstatus.');
     } catch (error) {
-      publishError(error.code ? error.message : 'Der Abbruch konnte nicht bestätigt werden. Rufe den Versandstatus ab.');
+      publishError(error.code ? error.message : 'Abbruch offen. Rufe den Versandstatus ab.');
     } finally {
       pending = false;
       showReceipt();
@@ -514,7 +517,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     } catch {
       navigating = false;
       ui.consent.close();
-      ui['connection-status'].textContent = 'Die Weiterleitung zu Facebook wurde nicht bestätigt. Aktualisiere den Status.';
+      ui['connection-status'].textContent = 'Weiterleitung fehlgeschlagen. Prüfe den Status.';
     } finally {
       pending = false;
       updateButtons();
@@ -536,7 +539,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
       readiness = null;
       renderConnection();
       ui['disconnect-confirm'].close();
-      ui['connection-status'].textContent = 'Trennung nicht bestätigt. Aktualisiere den Status.';
+      ui['connection-status'].textContent = 'Trennung offen. Prüfe den Status.';
     } finally {
       pending = false;
       updateButtons();
@@ -546,7 +549,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     if (pending) return;
     forgetPreview();
     publishError();
-    ui['publish-status'].textContent = 'Du kannst den Beitrag weiter bearbeiten.';
+    ui['publish-status'].textContent = '';
     ui.text.focus();
   };
   ui.send.onclick = () => void submit('submit');

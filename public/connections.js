@@ -12,10 +12,10 @@ import {createYouTubeConnectionController,renderYouTubeConnection,consumeYouTube
 import {createYouTubeUploadUI} from './youtube-upload.js';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const PROVIDERS=Object.freeze([
-  {id:'instagram',name:'Instagram',mark:'ig',color:'#b54488',summary:'Verwalte für den manuellen Versand eine Facebook-Seite und ihr Instagram-Profikonto.'},
-  {id:'linkedin',name:'LinkedIn',mark:'in',color:'#2866aa',summary:'Profil und Organisationsseite haben unterschiedliche Berechtigungen.',requirement:'Lege zuerst fest, ob für ein persönliches Profil oder eine Organisation veröffentlicht werden soll. Die jeweilige App- und Kontoberechtigung muss geprüft werden.'},
-  {id:'youtube',name:'YouTube',mark:'▶',color:'#c13f47',summary:'Video-Uploads brauchen eine eigene Freigabe und einen geprüften Upload-Ablauf.',requirement:'Ein autorisierter YouTube-Kanal allein reicht nicht für einen Video-Upload. App-Prüfung, Upload-Verarbeitung und Veröffentlichungsstatus müssen separat unterstützt und geprüft werden.'},
-  {id:'x',name:'X',mark:'X',color:'#303238',summary:'X-API-Zugang und mögliche Kosten müssen vor einer Verbindung geprüft und freigegeben werden.',requirement:'Für eine spätere Verbindung müssen der verfügbare X-API-Zugang, die erforderlichen Berechtigungen und mögliche Kosten geprüft und ausdrücklich freigegeben werden. Hier wird kein kostenpflichtiger Zugang aktiviert.'}
+  {id:'instagram',name:'Instagram',mark:'ig',color:'#b54488'},
+  {id:'linkedin',name:'LinkedIn',mark:'in',color:'#2866aa'},
+  {id:'youtube',name:'YouTube',mark:'▶︎',color:'#c13f47'},
+  {id:'x',name:'X',mark:'X',color:'#303238'}
 ]);
 export const BLOCKERS=Object.freeze({
   OAUTH_NOT_CONFIGURED:{title:'Technische Einrichtung fehlt',description:'Die serverseitige Anbieter-Anmeldung ist noch nicht eingerichtet.'},
@@ -53,27 +53,70 @@ export function providerStatusCopy(provider){
   return {label:'Fehler gemeldet',className:'error',description:'Der Server konnte diesen Zustand nicht verlässlich bestätigen. Es wird nichts versendet.'};
 }
 export function renderProviderCard(definition,provider,{loading=false,expanded=false,siteOrigin=null,setupExpanded=[]}={}){
-  const status=loading?{label:'Wird geladen',className:'unknown',description:'Status wird geladen.'}:providerStatusCopy(provider);
-  return `<article class="connection-card" aria-labelledby="connection-${definition.id}"><div class="connection-card-heading"><span class="connection-logo" style="--provider-color:${definition.color}" aria-hidden="true">${definition.mark}</span><div><h2 id="connection-${definition.id}">${definition.name}</h2><span class="connection-status ${status.className}"><i aria-hidden="true"></i>${status.label}</span></div></div><p class="connection-description">${status.description}</p>${!loading&&provider?.accountLabel?`<p class="connection-account"><strong>Konto zur Einrichtung:</strong> ${escape(provider.accountLabel)}<br><small>Dieser Hinweis bestätigt keine aktive Verbindung.</small></p>`:''}<div class="connection-disabled"><span aria-hidden="true">○</span> Versand hier nicht verfügbar</div><details class="connection-details" data-provider="${definition.id}" ${expanded?'open':''}><summary>Einrichtung für ${definition.name} ansehen<span aria-hidden="true">⌄</span></summary><div class="connection-details-body"><p class="connection-purpose">${definition.summary}</p>${renderProviderSetup(SETUP_DATA[definition.id],{siteOrigin,expandedDetails:setupExpanded})}${provider&&!loading&&provider.blockerCodes.length?`<details class="setup-blockers" data-setup-key="setup-${definition.id}-blockers" ${setupExpanded.includes(`setup-${definition.id}-blockers`)?'open':''}><summary>Diagnose</summary><ul class="connection-blockers">${provider.blockerCodes.map(code=>`<li><strong>${BLOCKERS[code].title}</strong><p>${BLOCKERS[code].description}</p></li>`).join('')}</ul></details>`:''}</div></details></article>`;
+  const status=loading?{label:'Wird geladen',className:'unknown'}:providerStatusCopy(provider);
+  const id=definition.id;
+  return `<article class="connection-card" aria-labelledby="connection-${id}">
+    <div class="connection-card-heading"><span class="connection-logo" style="--provider-color:${definition.color}" aria-hidden="true">${definition.mark}</span><div><h2 id="connection-${id}">${definition.name}</h2><span class="connection-status ${status.className}">${status.label}</span></div></div>
+    ${!loading&&provider?.accountLabel?`<p class="connection-account"><strong>Konto zur Einrichtung</strong> ${escape(provider.accountLabel)}<br><small>Dieser Hinweis bestätigt keine aktive Verbindung.</small></p>`:''}
+    <p class="connection-description">Versand hier nicht verfügbar.</p>
+    <details class="connection-details" data-provider="${id}" ${expanded?'open':''}>
+      <summary>Einrichtung</summary>
+      <div class="connection-details-body">${renderProviderSetup(SETUP_DATA[id],{siteOrigin,expandedDetails:setupExpanded})}
+        ${provider&&!loading&&provider.blockerCodes.length?`<details class="setup-blockers" data-setup-key="setup-${id}-blockers" ${setupExpanded.includes(`setup-${id}-blockers`)?'open':''}><summary>Diagnose</summary><ul class="connection-blockers">${provider.blockerCodes.map(code=>`<li><strong>${BLOCKERS[code].title}</strong><p>${BLOCKERS[code].description}</p></li>`).join('')}</ul></details>`:''}
+      </div>
+    </details>
+  </article>`;
 }
 export function renderMastodonPlaceholder({expanded=false,mastodon}={}){
- const [label,tone]=mastodonStatusCopy(mastodon);
- return `<article class="connection-card" aria-labelledby="connection-mastodon"><div class="connection-card-heading"><span class="connection-logo" style="--provider-color:#6364ff" aria-hidden="true">m</span><div><h2 id="connection-mastodon">Mastodon <small>kanoa.de</small></h2><span class="connection-status ${tone}"><i aria-hidden="true"></i>${label}</span></div></div><p class="connection-description">Profilzugriff · Diese Freigabe erlaubt keinen Versand.</p><div class="mastodon-actions"><a class="button primary" href="/mastodon.html">Profilzugriff verwalten <span aria-hidden="true">↗</span></a></div><details class="connection-details" data-provider="mastodon" ${expanded?'open':''}><summary>Zugriff & Status<span aria-hidden="true">⌄</span></summary><div class="connection-details-body"><p>Nur Profilzugriff (profile): keine Beiträge lesen oder versenden. Versandfreigabe nicht bestätigt. Verbindung, Prüfung und Widerruf auf der Profilseite.</p>${mastodon?.phase==='ready'&&mastodon.state?.verifiedAtMs?`<p>Profil zuletzt bestätigt: ${escape(new Date(mastodon.state.verifiedAtMs).toLocaleString('de-DE'))}.</p>`:''}</div></details></article>`;
+  const [label,tone]=mastodonStatusCopy(mastodon);
+  return `<article class="connection-card" aria-labelledby="connection-mastodon">
+    <div class="connection-card-heading"><span class="connection-logo" style="--provider-color:#6364ff" aria-hidden="true">m</span><div><h2 id="connection-mastodon">Mastodon <small>kanoa.de</small></h2><span class="connection-status ${tone}">${label}</span></div></div>
+    <div class="account-actions"><a class="button subtle" href="/mastodon.html">Profilzugriff verwalten</a></div>
+    <details class="connection-details" data-provider="mastodon" ${expanded?'open':''}>
+      <summary>Berechtigungen</summary>
+      <div class="connection-details-body"><p>Diese Freigabe erlaubt nur Profilzugriff. Für Beiträge brauchst du eine eigene Freigabe.</p>
+        ${mastodon?.phase==='ready'&&mastodon.state?.verifiedAtMs?`<p>Profil zuletzt bestätigt ${escape(new Date(mastodon.state.verifiedAtMs).toLocaleString('de-DE'))}.</p>`:''}
+      </div>
+    </details>
+  </article>`;
 }
 export function compactAccountCard(html,id,{open=false}={}){
- // Provider renderers remain authoritative for actions, errors and permissions.
- const start=html.indexOf('><div class="connection-card-heading"')+1;
- const end=html.indexOf('</div></div><p',start)+12;
- if(start<1||end<12)return html;
- return html.slice(0,start)+`<details class="account-row" data-account-row="${id}" ${open?'open':''}><summary>`+html.slice(start,end)+`<span class="account-row-action">Details & Aktionen <span aria-hidden="true">⌄</span></span></summary><div class="account-row-body">`+html.slice(end,html.lastIndexOf('</article>'))+'</div></details></article>';
+  const start=html.indexOf('<div class="connection-card-heading">');
+  const end=html.indexOf('</div></div>',start)+12;
+  if(start<0||end<12)return html;
+  return `${html.slice(0,start)}<details class="account-row" data-account-row="${id}" ${open?'open':''}>
+    <summary>${html.slice(start,end)}</summary>
+    <div class="account-row-body">${html.slice(end,html.lastIndexOf('</article>'))}</div>
+  </details></article>`;
 }
 function renderMetaAccount({expanded=false,siteOrigin,setupExpanded}={}){
-  return `<article class="connection-card" aria-labelledby="connection-instagram"><div class="connection-card-heading"><span class="connection-logo" style="--provider-color:#4936aa" aria-hidden="true">ig</span><div><h2 id="connection-instagram">Facebook &amp; Instagram</h2><span class="connection-status neutral">Meta-Verbindung separat prüfen</span></div></div><p class="connection-description">Prüfe den Zugriff auf die Facebook-Seite und ihr Instagram-Profikonto.</p><div class="mastodon-actions"><a class="button primary" href="/meta.html">Meta-Verbindung verwalten <span aria-hidden="true">↗</span></a></div><details class="connection-details" data-provider="instagram" ${expanded?'open':''}><summary>Einrichtung für Meta ansehen<span aria-hidden="true">⌄</span></summary><div class="connection-details-body">${renderProviderSetup(INSTAGRAM_SETUP,{siteOrigin,expandedDetails:setupExpanded})}</div></details></article>`;
+  return `<article class="connection-card" aria-labelledby="connection-instagram">
+    <div class="connection-card-heading"><span class="connection-logo" style="--provider-color:#4936aa" aria-hidden="true">m</span><div><h2 id="connection-instagram">Facebook &amp; Instagram</h2><span class="connection-status neutral">Status auf der Meta-Seite</span></div></div>
+    <div class="account-actions"><a class="button subtle" href="/meta.html">Meta-Verbindung verwalten</a></div>
+    <details class="connection-details" data-provider="instagram" ${expanded?'open':''}>
+      <summary>Einrichtung</summary>
+      <div class="connection-details-body">${renderProviderSetup(INSTAGRAM_SETUP,{siteOrigin,expandedDetails:setupExpanded})}</div>
+    </details>
+  </article>`;
 }
-export function renderConnections({phase='idle',state=null,checkedAt=null,expanded=[],linkedin,youtube,x,siteOrigin=null,setupExpanded=[],accountExpanded=[],mastodon}={}){
-  const loading=phase==='loading',error=phase==='error',ready=phase==='ready'&&state;
+export function renderConnections({phase='idle',state=null,expanded=[],linkedin,youtube,x,siteOrigin=null,setupExpanded=[],accountExpanded=[],mastodon}={}){
+  const loading=phase==='loading',error=phase==='error';
   const hosted=isProviderSiteOrigin(siteOrigin);
-  return `<div class="connections-intro"><button type="button" class="button subtle" data-connection-refresh aria-disabled="${loading}">${loading?'Wird geladen …':'Status aktualisieren'}</button></div><nav class="connection-shortcuts" aria-label="Direkt zum Anbieter"><a href="#connection-instagram">${hosted?'Facebook &amp; Instagram':'Instagram'}</a><a href="#connection-linkedin">LinkedIn</a><a href="#connection-youtube">YouTube</a><a href="#connection-x">X</a><a href="#connection-mastodon">kanoa.de · Mastodon</a></nav><div class="connection-capability-note"><span class="connection-note-symbol" aria-hidden="true">i</span><div><strong>Kontofreigabe und Versand bleiben getrennt</strong></div></div><div class="connection-feedback ${error?'has-error':''}" role="${error?'alert':'status'}" aria-live="polite">${error?'<strong>Einrichtungsstatus nicht verfügbar.</strong> Bitte später erneut prüfen. Deine Planung bleibt nutzbar.':loading?'Einrichtungsstatus wird geladen.':ready?`Einrichtungsstatus abgerufen${checkedAt?` am ${escape(new Date(checkedAt).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))}`:''}.`:'Status noch nicht abgerufen.'}</div><div class="connection-grid">${PROVIDERS.map(def=>compactAccountCard(hosted&&def.id==='instagram'?renderMetaAccount({expanded:expanded.includes(def.id),siteOrigin,setupExpanded}):def.id==='x'?renderXConnection(x,{expanded:expanded.includes(def.id),siteOrigin,setupExpanded}):def.id==='linkedin'?renderLinkedInConnection(linkedin,{expanded:expanded.includes(def.id),siteOrigin,setupExpanded}):def.id==='youtube'?renderYouTubeConnection(youtube,{expanded:expanded.includes(def.id),siteOrigin,setupExpanded}):renderProviderCard(def,ready?state.providers.find(p=>p.provider===def.id):null,{loading,expanded:expanded.includes(def.id),siteOrigin,setupExpanded}),def.id,{open:accountExpanded.includes(def.id)||[linkedin,youtube,x].some((snapshot,i)=>['linkedin','youtube','x'][i]===def.id&&(snapshot?.message||snapshot?.phase==='error'||snapshot?.operation&&snapshot.operation!=='idle'))})).join('')}${compactAccountCard(renderMastodonPlaceholder({expanded:expanded.includes('mastodon'),mastodon}),'mastodon',{open:accountExpanded.includes('mastodon')})}</div><div class="connections-footer"><button type="button" class="button subtle" data-view="calendar">Zur Planung</button></div>`;
+  const providers={linkedin:[renderLinkedInConnection,linkedin],youtube:[renderYouTubeConnection,youtube],x:[renderXConnection,x]};
+  const cards=PROVIDERS.map(definition=>{
+    const {id}=definition;
+    const options={expanded:expanded.includes(id),siteOrigin,setupExpanded};
+    const [render,snapshot]=providers[id]||[];
+    const body=render?render(snapshot,options):hosted?renderMetaAccount(options):renderProviderCard(definition,phase==='ready'?state?.providers.find(provider=>provider.provider===id):null,{...options,loading});
+    const hasOperation=snapshot?.operation&&snapshot.operation!=='idle';
+    return compactAccountCard(body,id,{open:accountExpanded.includes(id)||Boolean(snapshot?.message||hasOperation)});
+  });
+  cards.push(compactAccountCard(renderMastodonPlaceholder({expanded:expanded.includes('mastodon'),mastodon}),'mastodon',{open:accountExpanded.includes('mastodon')}));
+  return `<div class="connections-intro">
+    ${error?'<p class="connection-feedback has-error" role="alert">Einrichtungsstatus nicht verfügbar. Erneut abrufen.</p>':`<p class="sr-only" role="status">${loading?'Verbindungsstatus wird geladen.':phase==='ready'?'Verbindungsstatus aktualisiert.':''}</p>`}
+    <button type="button" class="button subtle" data-connection-refresh aria-disabled="${loading}">${loading?'Wird geladen …':'Status aktualisieren'}</button>
+  </div>
+  <div class="connection-grid">${cards.join('')}</div>`;
 }
 export function createProviderStatusClient({fetcher=globalThis.fetch.bind(globalThis),timeoutMs=10000}={}){
   return {async load(){
@@ -100,14 +143,13 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   youtube=youtubeController.snapshot;
   const xController=createXConnectionController({returnOutcome:consumeXReturn(windowTarget),client:xClient,navigate,now,siteOrigin,onChange:next=>{x=next;render();}});
   x=xController.snapshot;
-  const focusable=[...['instagram','linkedin','youtube','x','mastodon'].map(id=>`[data-account-row="${id}"] > summary`),...['instagram','linkedin','youtube','x','mastodon'].map(id=>`[href="#connection-${id}"]`),...['start','renew','disconnect'].flatMap(action=>[`[data-x-action="${action}"]`,`[data-x-confirm="${action}"]`]),'[data-x-cancel]','[data-connection-refresh]','[href="/meta.html"]','[data-linkedin-start]','[data-linkedin-disconnect]','[data-linkedin-disconnect-cancel]','[data-linkedin-disconnect-confirm]','[data-youtube-start]','[data-youtube-disconnect]','[data-youtube-disconnect-cancel]','[data-youtube-disconnect-confirm]','[data-youtube-upload]','[data-youtube-history]',...['linkedin','youtube'].map(id=>`[data-provider-setup-copy="${id}"]`),...['instagram','linkedin','youtube','x'].flatMap(id=>[...SETUP_DATA[id].steps.map(step=>step.id),'callback','limits','blockers'].map(key=>`[data-setup-key="setup-${id}-${key}"] > summary`)),...['linkedin','youtube'].map(id=>`#setup-${id}-callback-value`)];
-  container.addEventListener('click',event=>{const link=event.target.closest?.('.connection-shortcuts a');if(!link)return;event.preventDefault();const heading=container.querySelector(link.getAttribute('href'));if(heading){heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});heading.scrollIntoView({block:'start',behavior:'instant'});}});
+  const focusable=[...['instagram','linkedin','youtube','x','mastodon'].flatMap(id=>[`[data-account-row="${id}"] > summary`,`[data-provider="${id}"] > summary`]),...['start','renew','disconnect'].flatMap(action=>[`[data-x-action="${action}"]`,`[data-x-confirm="${action}"]`]),'[data-x-cancel]','[data-connection-refresh]','[href="/meta.html"]','[href="/mastodon.html"]','[data-linkedin-start]','[data-linkedin-disconnect]','[data-linkedin-disconnect-cancel]','[data-linkedin-disconnect-confirm]','[data-youtube-start]','[data-youtube-disconnect]','[data-youtube-disconnect-cancel]','[data-youtube-disconnect-confirm]','[data-youtube-upload]','[data-youtube-history]',...['linkedin','youtube'].map(id=>`[data-provider-setup-copy="${id}"]`),...['instagram','linkedin','youtube','x'].flatMap(id=>[...SETUP_DATA[id].steps.map(step=>step.id),'callback','limits','blockers'].map(key=>`[data-setup-key="setup-${id}-${key}"] > summary`)),...['linkedin','youtube'].map(id=>`#setup-${id}-callback-value`)];
   function focus(selector){const element=container.querySelector?.(selector);if(element&&!element.disabled&&!container.hidden)element.focus();}
   function render(){
     if(disposed)return;
     const active=(container.ownerDocument||globalThis.document)?.activeElement;
     const restore=active&&container.contains(active)?focusable.find(selector=>active.matches?.(selector)):null;
-    container.innerHTML=renderConnections({phase,state,checkedAt,expanded:[...expanded],linkedin,youtube,x,siteOrigin,setupExpanded:[...setupExpanded],accountExpanded:[...accountExpanded],mastodon});
+    container.innerHTML=renderConnections({phase,state,expanded:[...expanded],linkedin,youtube,x,siteOrigin,setupExpanded:[...setupExpanded],accountExpanded:[...accountExpanded],mastodon});
     container.setAttribute('aria-busy',String(phase==='loading'||linkedin.phase==='loading'||youtube.phase==='loading'||x.phase==='loading'));
     if(restore)focus(restore);
   }

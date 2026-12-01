@@ -31,4 +31,11 @@ test('unknown query fields never get past parser into state claim or transport',
 test('callback exception cannot bypass protection on planner or ordinary provider writes',async t=>{const c=await setup(t);for(const path of ['/api/planner/state','/api/providers/status',start,root+'/disconnect']){const response=await c.handler.fetch(request(path,{method:'POST',body:{},headers:{Origin:'https://evil.example','Sec-Fetch-Site':'cross-site'}}),c.env);assert.equal(response.status,403);}const reserved=await c.handler.fetch(request('/callback?state=fixture&code=fixture',{headers:{'Sec-Fetch-Site':'cross-site'}}),c.env);assert.equal(reserved.status,404);assert.equal(c.provider.requests.length,0);});
 test('expired connection exposes no publishing/refresh/reconnect capability but permits local removal',async t=>{const c=await setup(t),attempt=await begin(c);assert.equal(outcome(await complete(c,attempt)),'linked');c.setTime(c.clock()+3600001);const meta=await read(c);assert.equal(meta.stage,'expired');assert.equal(meta.canDisconnect,true);assert.equal(meta.capabilities.initiation,false);assert.equal(meta.capabilities.publishing,false);assert.equal((await c.handler.fetch(request(start,{method:'POST',body:{accountType:'personal'}}),c.env)).status,409);});
 
-test('planner copy does not contradict a later verified connection and still promises no posting',async()=>{const {readFile}=await import('node:fs/promises');for(const name of ['../worker/bootstrap.mjs','../public/index.html']){const text=await readFile(new URL(name,import.meta.url),'utf8');assert.doesNotMatch(text,/Es ist kein Social-Media-Konto verbunden/);if(name.includes('bootstrap'))assert.match(text,/keinen Versand|nicht veröffentlicht|kein Versand/i);else assert.match(text,/Keine automatische Veröffentlichung/);}});
+test('planner save stays separate from the provider publication controls',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const [boot,planner,meta]=await Promise.all(['../worker/bootstrap.mjs','../public/index.html','../public/meta.html'].map(name=>readFile(new URL(name,import.meta.url),'utf8')));
+ for(const source of [boot,planner])assert.doesNotMatch(source,/Es ist kein Social-Media-Konto verbunden/);
+ assert.match(boot,/scheduleButtonLabel:'In Planung speichern'/);
+ assert.match(planner,/id="schedule-post"[^>]*>.*Lokal einplanen/);
+ assert.match(meta,/id="meta-schedule"/);
+});

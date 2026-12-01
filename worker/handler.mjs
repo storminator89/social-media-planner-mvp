@@ -82,7 +82,10 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
         const path=url.pathname==='/'?'/index.html':url.pathname;
         const asset=Object.hasOwn(assets,path)?assets[path]:null;
         if(!asset)return error(404,'NOT_FOUND','Datei nicht vorhanden.');
-        return new Response(request.method==='HEAD'?null:asset.body,{headers:{...SECURITY,'Content-Type':asset.type}});
+        const body=request.method==='HEAD'?null:asset.encoding==='base64'
+          ? Uint8Array.from(atob(asset.body),character=>character.charCodeAt(0))
+          : asset.body;
+        return new Response(body,{headers:{...SECURITY,'Content-Type':asset.type}});
       }catch{return error(503,'SERVICE_UNAVAILABLE','Die Anfrage konnte nicht sicher verarbeitet werden. Bitte später erneut prüfen.');}
     }
   };

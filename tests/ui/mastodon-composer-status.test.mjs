@@ -17,9 +17,9 @@ test('details are initially collapsed; safety limits remain visible outside disc
  const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8');
  const section=html.match(/<section id="mastodon-planning-status"[\s\S]*?<\/section>/)[0];
  assert.match(section,/<p data-mastodon-summary role="status" aria-live="polite"><\/p>/);
- assert.match(section,/Nur Planung · Medien werden nicht mitgesendet<\/p><details/);
+ assert.match(section,/<p>Versand nur als Text\.<\/p>\s*<details/);
  assert.match(section,/<details data-mastodon-details class="ui-disclosure">/);
- assert.match(section,/<summary>Zugriff &amp; Versanddetails<\/summary>/);
+ assert.match(section,/<summary>Mastodon-Versand<\/summary>/);
  for(const url of ['/mastodon.html','/mastodon-publish.html'])assert.ok(section.includes(`href="${url}"`));
 });
 test('refresh updates summary and full text safely; close prevents both stale writes',async()=>{

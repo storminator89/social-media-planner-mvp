@@ -1,3 +1,5 @@
+import {effectiveText} from './variants.js';
+
 const esc=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
 export function loadedImageSize(image,source) {
@@ -45,6 +47,7 @@ export function renderChannelMediaReview(post,channels,{size=()=>null,editable=t
     const channel=channels.find(channel=>channel.id===id);
     if (!channel) return '';
     const items=post.channelMediaItems?.[id]??post.mediaItems;
+    if (!items.length&&!effectiveText(post,id)?.trim()) return '';
     const notes=channelMediaNotes(id,items,{editable,size:(item,index)=>size(id,item,index)});
     if (!notes.length) return '';
     return `<li class="attachment-review-channel"><strong>${esc(channel.name)}</strong><ul>${notes.map(({message,action,index})=>{

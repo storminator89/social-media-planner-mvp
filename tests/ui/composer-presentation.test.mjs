@@ -6,7 +6,8 @@ const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8
 const css=readFileSync(new URL('../../public/composer.css',import.meta.url),'utf8');
 const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
 test('composer retains v13 planning controls and single-image contract',()=>{
- for(const id of ['composer-channels','mastodon-planning-status','variant-tabs','post-text','character-hint','channel-checks','media-file','media-editor','post-tags','post-date','post-time','schedule-binding-status','queue-panel','workspace-status','workspace-missing-media','preview-name','preview-avatar','preview-handle','save-draft','schedule-post'])assert.equal((html.match(new RegExp(`id="${id}"`,'g'))||[]).length,1,id);
+ for(const id of ['composer-channels','mastodon-planning-status','variant-tabs','post-text','character-hint','channel-checks','media-file','media-editor','post-tags','post-date','post-time','schedule-binding-status','queue-panel','workspace-status','workspace-missing-media','preview-name','preview-avatar','save-draft','schedule-post'])assert.equal((html.match(new RegExp(`id="${id}"`,'g'))||[]).length,1,id);
+ assert.doesNotMatch(html,/id="preview-handle"|class="preview-dots"|class="preview-social-icons"/);
  assert.ok(html.indexOf('id="add-media"')<html.indexOf('id="post-tags"'));
  assert.match(html,/accept="image\/jpeg,image\/png,image\/webp"/);
  assert.doesNotMatch(html,/10 Anhänge|20 MiB/);
@@ -17,7 +18,8 @@ test('only confirmed quiet status may collapse, warnings remain visible',()=>{
   const output=renderWorkspaceStatus({phase,message:'Prüfung nötig',canReconcile:true},{available:true});
   assert.doesNotMatch(output,/<details/);assert.match(output,/Prüfung nötig/);assert.match(output,/data-workspace-severity="attention"/);
  }
- assert.match(renderWorkspaceStatus({phase:'saved',message:'Bestätigt'},{available:true}),/<details/);
+ const quiet=renderWorkspaceStatus({phase:'saved',message:'Bestätigt'},{available:true});
+ assert.match(quiet,/<details[^>]*><summary>Arbeitsfassung<\/summary>.*data-workspace-action="copy-local".*data-workspace-action="open".*<\/details>/);
  const missing=renderWorkspaceStatus({phase:'saved',message:'Bestätigt'},{available:true,omitted:true});assert.doesNotMatch(missing,/<details/);assert.match(missing,/Lokale Mediendateien fehlen/);
  assert.doesNotMatch(renderWorkspaceStatus({phase:'saved'},{available:false}),/<details/);
 });

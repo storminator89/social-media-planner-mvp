@@ -56,7 +56,7 @@ test('actual render defaults flat and toggles grouping without any writes or sou
 });
 test('actual grouped render preserves filter scope, distinct count and stable updated order',()=>{
  const h=harness([draft('old'),draft('new',['A','B'],{updatedAt:'2026-02-01T10:00:00.000Z'}),draft('other',['A'],{channels:['linkedin']}),draft('archive',['A'],{status:'archived'})]);h.ctx.channel='bluesky';h.ctx.postTag='B';h.ctx.query='saved';h.toggle('labels');
- assert.match(h.$('#content').innerHTML,/>2 Entwürfe<\/span>/);assert.deepEqual(h.cards.map(c=>c.dataset.postId),['new','old','new','old']);assert.match(h.$('#post-filter-result').textContent,/2 Beiträge passen/);assert.equal(h.writes.length,0);
+ assert.match(h.$('#content').innerHTML,/>2 Entwürfe<\/span>/);assert.deepEqual(h.cards.map(c=>c.dataset.postId),['new','old','new','old']);assert.match(h.$('#post-filter-result').textContent,/2 Treffer/);assert.equal(h.writes.length,0);
 });
 test('empty filters retain grouping control and active marker and do not invent unlabelled group',()=>{
  const h=harness();h.ctx.query='missing';h.toggle('labels');assert.equal(h.cards.length,0);assert.match(h.$('#content').innerHTML,/Keine passenden Entwürfe/);assert.equal(h.$('#draft-grouping-wrap').hidden,false);assert.equal(h.$('#draft-grouping-status').hidden,false);assert.doesNotMatch(h.$('#content').innerHTML,/Ohne Label/);

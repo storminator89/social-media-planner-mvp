@@ -94,6 +94,22 @@ test('media library deduplicates owned images and ignores off-origin assets', ()
   assert.doesNotMatch(renderMediaLibrary(state,{query:'x'}),/data-library-copy=/);
 });
 
+test('the library exposes media actions and distinguishes an empty catalog from a search mismatch', () => {
+  const state = fixture();
+  const full = renderMediaLibrary(state);
+  assert.match(full,/data-library-preview="photo" aria-label="[^"]+ ansehen"/);
+  assert.match(full,/data-library-copy="photo">Beitrag mit diesem Bild/);
+  assert.match(full,/role="status">1 Datei/);
+  const filtered = renderMediaLibrary(state,{kind:'video'});
+  assert.match(filtered,/Keine passenden Medien/);
+  assert.match(filtered,/data-action="library-reset">Filter zurücksetzen/);
+  assert.doesNotMatch(filtered,/takt-art/);
+  const empty = renderMediaLibrary({...state,posts:[]});
+  assert.match(empty,/takt-art takt-art--media" aria-hidden="true"/);
+  assert.match(empty,/data-action="new-post">Beitrag erstellen/);
+  assert.match(renderMediaLibrary(null,{available:false}),/Medienbibliothek konnte nicht geladen werden/);
+});
+
 test('planning statistics use real future dates, weekdays and channel membership', () => {
   const state = fixture();
   state.posts.push(post('past','08:00'), post('draft','12:00',{status:'draft',scheduledAt:null,scheduledInstant:null}));
@@ -153,6 +169,7 @@ test('posting time coverage escapes names and links to the correct calendar day'
   state.channels[0].name = '<Kanal>';
   const html = renderPlanningInsights(state,{days:7,now});
   assert.match(html,/Belegung der Posting-Zeiten/);
+  assert.match(html,/title="Durch den Mindestabstand blockiert">Blockiert/);
   assert.match(html,/data-insight-day="2027-01-11" aria-label="[^"]+ &lt;Kanal&gt; im Kalender öffnen"/);
   assert.match(html,/<time datetime="2027-01-11T14:00:00.000Z">/);
   assert.match(html,/Posting-Zeiten pausiert/);

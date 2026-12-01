@@ -51,6 +51,9 @@ test('journal reveals original, historical version and pending outcome with safe
   assert.match(result,/Frühere Fassung veröffentlicht/);
   assert.match(result,/Manuell bestätigt/);
   assert.match(result,/Ausgang offen/);
+  assert.match(result,/Prüfe den Beitrag auf der Plattform, bevor du erneut sendest/);
+  assert.doesNotMatch(result,/Versandtermine, fällige Übergaben|>Versandverlauf<\/h2>/);
+  assert.match(result,/<h2>Kampagne<\/h2>/);
   assert.match(result,/data-journal-handoff="a" data-journal-channel="mastodon"/);
   assert.match(result,/href="https:\/\/example\.com\/post"/);
   assert.match(result,/\/meta\.html#receipt=[a-f0-9]{64}/);
@@ -64,8 +67,8 @@ test('partial failures do not produce false overdue work and keep healthy receip
   assert.match(result,/Manuell bestätigt/);
   assert.doesNotMatch(result,/Übergabe offen/);
   const clipped=renderPublicationJournal(plan,{phase:'ready',now,meta:[meta],historyPartial:true,filter:'waiting'});
-  assert.match(clipped,/letzten 200 Meta-Versuche/);
-  assert.doesNotMatch(clipped,/Keine passenden|Übergabe offen/);
+  assert.match(clipped,/Verlauf gekürzt. Fällige Übergaben sind ausgeblendet/);
+  assert.doesNotMatch(clipped,/journal-empty|Übergabe offen/);
   assert.match(renderQueueModes('journal'),/data-queue-mode="journal" aria-pressed="true"/);
 });
 
@@ -109,8 +112,8 @@ test('cancelled, expired, and blocked job states leave room for a due manual han
   }
   const blocked = renderPublicationJournal(plan,{phase:'ready',now,channel:'instagram',schedule:schedule([{...job,state:'blocked',reason:'META_SCHEDULE_SOURCE_CHANGED'}])});
   assert.match(blocked,/Versand blockiert/);
-  assert.match(blocked,/Beitrag oder Kalendertermin wurde geändert/);
-  assert.match(blocked,/Manuelle Übergabe/);
+  assert.match(blocked,/Beitrag oder Termin geändert/);
+  assert.match(blocked,/Übergabe öffnen/);
   assert.doesNotMatch(blocked,/journal-state-published/);
 });
 
@@ -120,14 +123,14 @@ test('scheduled filter displays exact target, selected time, safe receipt link a
   assert.match(result,/data-journal-filter="scheduled" aria-pressed="true">Versand geplant <span>2/);
   assert.match(result,new RegExp(`datetime="${past}">[^<]*12:00 · Europe/Berlin`));
   assert.ok(result.indexOf(`datetime="${past}"`) < result.indexOf(`datetime="${future}"`));
-  assert.match(result,/Die Ausführung steht aus/);
-  assert.match(result,/Meta-Zeitdienst fehlt eine aktuelle Rückmeldung/);
-  assert.match(result,/\/meta\.html#receipt=[a-f0-9]{64}[^>]*>Versandtermin öffnen/);
+  assert.match(result,/Fällig, Ausführung ausstehend/);
+  assert.match(result,/Keine aktuelle Rückmeldung vom Meta-Zeitdienst/);
+  assert.match(result,/\/meta\.html#receipt=[a-f0-9]{64}[^>]*>Versandtermin<\/a>/);
   assert.match(result,/&lt;b&gt;Geschütztes Ziel&lt;\/b&gt;/);
   assert.doesNotMatch(result,/<b>Geschütztes Ziel/);
   const unavailable = renderPublicationJournal(plan,{phase:'ready',now,filter:'waiting',schedule:schedule([job],{hasMore:true})});
-  assert.match(unavailable,/jüngsten Meta-Versandtermine/);
-  assert.doesNotMatch(unavailable,/Übergabe offen|Keine passenden/);
+  assert.match(unavailable,/Fällige Übergaben sind ausgeblendet/);
+  assert.doesNotMatch(unavailable,/journal-empty|Übergabe offen/);
   const disabled = renderPublicationJournal(plan,{phase:'ready',now,schedule:schedule([job],{enabled:false,runnerReady:false})});
-  assert.match(disabled,/Zeitgesteuerter Meta-Versand ist deaktiviert/);
+  assert.match(disabled,/Zeitgesteuerter Meta-Versand deaktiviert/);
 });

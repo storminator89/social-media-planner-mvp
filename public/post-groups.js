@@ -18,9 +18,35 @@ export function filterPostGroups(data,{query='',status=''}={}){
  });
  return {...data,posts};
 }
-function time(value,zone){return value?`<time datetime="${escape(value)}">${escape(new Intl.DateTimeFormat('de-DE',{timeZone:zone,dateStyle:'medium',timeStyle:'short'}).format(new Date(value)))}</time><small>${escape(zone)}</small>`:'<span class="muted">Kein Termin</span>';}
+function time(value,zone){return value?`<time datetime="${escape(value)}">${escape(new Intl.DateTimeFormat('de-DE',{timeZone:zone,dateStyle:'medium',timeStyle:'short'}).format(new Date(value)))}</time> <small>${escape(zone)}</small>`:'<span class="muted">Kein Termin</span>';}
+function renderVariant(variant){
+ const {channel,status,format,body,scheduledAt,timezone,statusNote,publishedAt,publishedUrl,media}=variant;
+ return `<details class="variant">
+  <summary>
+    <span class="channel">${escape(channel)}</span>
+    <span class="badge ${escape(status)}">${escape(statuses[status])}</span>
+    <span class="timing">${time(scheduledAt,timezone)}</span>
+    <span class="chevron" aria-hidden="true"></span>
+  </summary>
+  <div class="variant-content">
+    ${format==='post'?'':`<span class="format">${escape(formats[format])}</span>`}
+    <p class="body">${escape(body)||'<span class="muted">Ohne Text</span>'}</p>
+    ${statusNote?`<p class="note">${escape(statusNote)}</p>`:''}
+    ${publishedAt?`<div class="published-time"><span>Veröffentlichungsdatum</span>${time(publishedAt,timezone)}</div>`:''}
+    ${publishedUrl?`<a class="published-link" href="${escape(publishedUrl)}" target="_blank" rel="noopener noreferrer">Gespeicherter Link ↗</a>`:''}
+    ${media.length?`<ul class="media" aria-label="Medien in gespeicherter Reihenfolge">${media.map(item=>`<li>${escape(item.name)}</li>`).join('')}</ul>`:''}
+  </div>
+ </details>`;
+}
 export function renderPostGroups(data,{filtered=false}={}){
- if(!data.posts.length)return `<p class="empty">${filtered?'Keine Treffer.':'Noch keine Kanalbeiträge.'}</p>`;
- return data.posts.map(p=>`<article class="group"><h2>${escape(p.title)}${p.archived?'<span class="readonly">Archiv</span>':''}${p.totalVariants>p.variants.length?`<span class="readonly">${p.variants.length} / ${p.totalVariants} Kanäle</span>`:''}</h2><div class="variants">${p.variants.map(v=>`<details class="variant"><summary><span class="channel"><span class="channel-symbol" aria-hidden="true">${escape(v.channel.slice(0,1).toUpperCase())}</span>${escape(v.channel)}</span><span class="badge ${escape(v.status)}">${escape(statuses[v.status])}</span><span class="timing">${time(v.scheduledAt,v.timezone)}</span><span class="chevron" aria-hidden="true">⌄</span></summary><div class="variant-content"><span class="format">${escape(formats[v.format])}</span><p class="body">${escape(v.body)||'<span class="muted">Ohne Text</span>'}</p>${v.statusNote?`<p class="note">${escape(v.statusNote)}</p>`:''}${v.publishedAt?`<div class="published-time"><span>Veröffentlicht laut Eintrag</span>${time(v.publishedAt,v.timezone)}</div>`:''}${v.publishedUrl?`<a class="published-link" href="${escape(v.publishedUrl)}" target="_blank" rel="noopener noreferrer">Gespeicherter Link ↗</a>`:''}${v.media.length?`<ul class="media" aria-label="Medien in gespeicherter Reihenfolge">${v.media.map(m=>`<li><span aria-hidden="true">▧</span> ${escape(m.name)}</li>`).join('')}</ul>`:''}</div></details>`).join('')}</div></article>`).join('');
+ if(!data.posts.length)return filtered?'<p class="empty">Keine Treffer.</p>':'<div class="empty"><p>Noch keine Kanalbeiträge.</p><span class="takt-art takt-art--flow" aria-hidden="true"></span></div>';
+ return data.posts.map(post=>`<article class="group">
+   <header class="group-head">
+     <h2>${escape(post.title)}</h2>
+     ${post.archived?'<span class="group-label">Archiv</span>':''}
+     ${post.totalVariants>post.variants.length?`<span class="group-label">${post.variants.length} / ${post.totalVariants} Kanäle</span>`:''}
+   </header>
+   ${post.variants.map(renderVariant).join('')}
+ </article>`).join('');
 }
 export function createPostGroupsReader({load,onState}){let generation=0;return {async refresh(){const own=++generation;onState({phase:'loading'});try{const data=readPostGroups(await load());if(own===generation)onState({phase:'ready',data});}catch{if(own===generation)onState({phase:'error'});}},cancel(){generation++;}};}

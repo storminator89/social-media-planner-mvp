@@ -24,8 +24,34 @@ export function setupCallbackURL(provider,siteOrigin){
   return CALLBACKS[provider]&&isProviderSiteOrigin(siteOrigin)?siteOrigin+CALLBACKS[provider]:null;
 }
 export function renderProviderSetup(data,{siteOrigin=null,expandedDetails=[]}={}){
-  validate(data);const callback=setupCallbackURL(data.provider,siteOrigin),open=new Set(expandedDetails),prefix=`setup-${data.provider}`;
-  return `<section class="provider-setup" aria-labelledby="${prefix}-title"><h3 id="${prefix}-title">${escape(data.title)}</h3><p class="setup-summary">${escape(data.summary)}</p><ol class="setup-steps">${data.steps.map((step,index)=>{const key=`${prefix}-${step.id}`;return `<li><div class="setup-step-heading"><span aria-hidden="true">${index+1}</span><h4>${escape(step.title)}</h4></div><p>${escape(step.description)}</p>${step.details.length||step.links.length?`<details data-setup-key="${key}" ${open.has(key)?'open':''}><summary>Details zu Schritt ${index+1}</summary><div>${step.details.map(item=>`<p>${escape(item)}</p>`).join('')}${step.links.length?`<ul class="setup-links">${step.links.map(link=>`<li><a href="${escape(link.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${escape(link.label)} <span class="sr-only">(neuer Tab)</span></a></li>`).join('')}</ul>`:''}</div></details>`:''}</li>`;}).join('')}</ol>${data.callbackPath?`<details data-setup-key="${prefix}-callback" ${open.has(`${prefix}-callback`)?'open':''}><summary>Rückkehradresse für die App</summary><div>${callback?`<label for="${prefix}-callback-value">Exakt registrieren</label><input id="${prefix}-callback-value" readonly value="${escape(callback)}" spellcheck="false" autocomplete="off"><button type="button" class="button subtle" data-provider-setup-copy="${data.provider}">Adresse kopieren</button><p>Diese Adresse allein bestätigt weder App-Registrierung noch sichere Rückkehr.</p>`:'<p>Eine lokale Vorschau hat keine gültige Live-Rückkehradresse. Öffne die ausdrücklich freigegebene private HTTPS-Site.</p>'}<p class="setup-copy-feedback" data-setup-feedback="${data.provider}" role="status" aria-live="polite"></p></div></details>`:''}${data.limitations.length?`<details data-setup-key="${prefix}-limits" ${open.has(`${prefix}-limits`)?'open':''}><summary>Was noch nicht möglich ist</summary><ul>${data.limitations.map(item=>`<li>${escape(item)}</li>`).join('')}</ul></details>`:''}<p class="setup-disclaimer">Anleitung, keine Freigabe. Der bestätigte Serverstatus entscheidet.</p></section>`;
+  validate(data);
+  const callback=setupCallbackURL(data.provider,siteOrigin),open=new Set(expandedDetails),prefix=`setup-${data.provider}`;
+  const steps=data.steps.map(step=>{
+    const key=`${prefix}-${step.id}`;
+    return `<li><details data-setup-key="${key}" ${open.has(key)?'open':''}>
+      <summary class="setup-step-heading">${escape(step.title)}</summary>
+      <div class="setup-step-body">
+        <p>${escape(step.description)}</p>
+        ${step.details.map(item=>`<p>${escape(item)}</p>`).join('')}
+        ${step.links.length?`<ul class="setup-links">${step.links.map(link=>`<li><a href="${escape(link.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${escape(link.label)} <span class="sr-only">(neuer Tab)</span></a></li>`).join('')}</ul>`:''}
+      </div>
+    </details></li>`;
+  });
+  const callbackKey=`${prefix}-callback`, limitsKey=`${prefix}-limits`;
+  return `<section class="provider-setup" aria-label="${escape(data.title)}">
+    <p class="setup-summary">${escape(data.summary)}</p>
+    <ol class="setup-steps">${steps.join('')}</ol>
+    ${data.callbackPath?`<details data-setup-key="${callbackKey}" ${open.has(callbackKey)?'open':''}>
+      <summary>Rückkehradresse</summary>
+      <div class="setup-step-body">
+        ${callback?`<label for="${prefix}-callback-value">Exakt in der Anbieter-App registrieren</label><input id="${prefix}-callback-value" readonly value="${escape(callback)}" spellcheck="false" autocomplete="off"><button type="button" class="button subtle" data-provider-setup-copy="${data.provider}">Adresse kopieren</button><p class="setup-copy-feedback" data-setup-feedback="${data.provider}" role="status" aria-live="polite"></p>`:'<p>Verfügbar auf der eingerichteten HTTPS-Site.</p>'}
+      </div>
+    </details>`:''}
+    ${data.limitations.length?`<details data-setup-key="${limitsKey}" ${open.has(limitsKey)?'open':''}>
+      <summary>Grenzen</summary>
+      <ul class="connection-blockers">${data.limitations.map(item=>`<li>${escape(item)}</li>`).join('')}</ul>
+    </details>`:''}
+  </section>`;
 }
 
 /** Only an explicit click copies the derived public callback. No HTTP or OAuth. */

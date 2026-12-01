@@ -14,3 +14,31 @@
 @media(max-width:600px){.profile-page main{width:calc(100% - 28px);margin-top:16px}.profile-page .page-heading h1{font-size:32px}.profile-page .profile-card,.profile-page .publishing-access{padding:20px 16px}.profile-page .status-panel{flex-wrap:wrap;padding:14px;gap:10px}.profile-page .status-panel>div{flex-basis:calc(100% - 25px)}.profile-page .status-panel .icon-button{margin-left:17px}.profile-page .provider-heading{gap:10px}.profile-page .provider-heading h2{font-size:20px}.profile-page .profile-tag{font-size:12px;padding:5px 8px}.profile-page .primary-actions{max-width:none}.profile-page .consent-actions{flex-direction:column-reverse}.profile-page .consent-actions button{width:100%}}
 
 .profile-page .action-message{border-left:3px solid #7c6ce5;background:#f6f4ff;padding:12px 16px;margin:20px 0 0;font-size:15px;color:#414656;overflow-wrap:anywhere}
+
+.profile-page .topbar, .publish-page .topbar {
+  min-height: 60px;
+  height: auto;
+  padding: 8px clamp(16px, 4vw, 44px);
+}
+.profile-page .brand-icon, .publish-page .brand-icon { background: #4936aa; }
+.topbar .back-link { color: #4936aa; font-size: 14px; font-weight: 650; }
+.topbar .back-link:hover { text-decoration: underline; }
+.profile-page main { width: min(100% - 32px, 720px); margin-top: 24px; }
+.profile-page .page-heading, .publish-page .page-heading { margin: 0 0 20px; }
+.profile-page .page-heading h1, .publish-page .page-heading h1 { margin: 0; font-size: clamp(29px, 5vw, 40px); }
+.profile-page .provider-heading h2 { font-size: 19px; }
+.profile-page .status-panel, .publish-page .status-panel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 12px 14px;
+}
+.profile-page .status-panel #status, .publish-page .status-panel #status { flex: 1 1 8rem; margin: 0; }
+.profile-page .primary-actions { display: flex; flex-wrap: wrap; max-width: none; }
+.profile-page .primary-actions .primary { width: auto; min-height: 44px; }
+.profile-page .publishing-access { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.profile-page .publishing-access h2 { font-size: 19px; margin: 0; }
+.profile-page .publishing-access p { margin: 2px 0 0; }
+.profile-page .access-link { margin: 0; }
+.profile-page .support-list summary { min-height: 48px; }

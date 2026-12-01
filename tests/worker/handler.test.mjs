@@ -79,6 +79,11 @@ test('only the hosted bootstrap supplies a provider callback origin when the app
 test('generated ESM artifact is deterministic, self-contained and uses the same authenticated API',async t=>{
   const root=new URL('../../',import.meta.url),script=new URL('../../scripts/build-worker.mjs',import.meta.url),directory=mkdtempSync(join(tmpdir(),'takt-worker-build-'));t.after(()=>rmSync(directory,{recursive:true,force:true}));const args=[script.pathname,'--output-directory',directory];assert.equal(spawnSync(process.execPath,args,{cwd:root}).status,0);const first=readFileSync(join(directory,'index.js'));assert.equal(spawnSync(process.execPath,args,{cwd:root}).status,0);assert.ok(readFileSync(join(directory,'index.js')).equals(first),'Repeated Worker builds must be byte-identical');assert.ok(readFileSync(new URL('../../dist/server/index.js',import.meta.url)).equals(first),'Generated artifact must match current sources byte-for-byte');
   const handler=(await import('../../dist/server/index.js')).default;assert.equal(typeof handler.fetch,'function');assert.equal((await handler.fetch(req('/api/planner/state',{owner:null}),{})).status,401);const env=environment();const html=await handler.fetch(req('/'),env);assert.equal(html.status,200);assert.match(await html.text(),/bootstrap.mjs/);const boot=await (await handler.fetch(req('/bootstrap.mjs'),env)).text();assert.match(boot,/Server-Speicher/);assert.doesNotMatch(boot,/local-preview-workspace|node:sqlite/);
+  const imagePath='/art/calendar.webp', image=await handler.fetch(req(imagePath),env);
+  assert.equal(image.status,200);
+  assert.equal(image.headers.get('Content-Type'),'image/webp');
+  assert.ok(Buffer.from(await image.arrayBuffer()).equals(readFileSync(new URL('../../public'+imagePath,import.meta.url))));
+  assert.equal((await (await handler.fetch(req(imagePath,{method:'HEAD'}),env)).arrayBuffer()).byteLength,0);
   const saved=await handler.fetch(req('/api/planner/state',{...write,body:fixture()}),env);assert.equal(saved.status,200);assert.equal((await saved.json()).posts.length,1);
 });
 

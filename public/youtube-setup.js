@@ -13,16 +13,14 @@ const freeze = value => {
 export const YOUTUBE_SETUP_DATA = freeze({
   provider: 'youtube',
   title: 'YouTube einrichten',
-  summary: 'Drei Schritte bis zur geprüften Kanalfreigabe. Diese Anleitung verbindet kein Konto und startet keinen Upload.',
+  summary: 'Für einen festgelegten YouTube-Kanal.',
   callbackPath: YOUTUBE_SETUP_CALLBACK_PATH,
   steps: [
     {
       id: 'channel', title: 'Kanal wählen',
       description: 'Lege fest, welcher deiner YouTube-Kanäle zu Takt gehören soll.',
       details: [
-        'Öffne YouTube im gewünschten Kanal. Unter Einstellungen → Erweiterte Einstellungen findest du die Kanal-ID. Laut Google musst du dafür als primärer Inhaber angemeldet sein.',
-        'Benötigt wird die Kanal-ID mit UC am Anfang, nicht der @Name. Sie ist kein Geheimnis. Gib noch keine Passwörter, Tokens oder Schlüssel weiter.',
-        'Der Server prüft später, ob der bei Google freigegebene Kanal genau zu dieser ID gehört. Eine eingegebene ID allein bestätigt keine Verbindung.'
+        'Als primärer Inhaber findest du die Kanal-ID in YouTube unter Einstellungen → Erweiterte Einstellungen. Sie beginnt mit UC. Takt prüft, ob der freigegebene Kanal diese ID hat.'
       ],
       links: [
         {label: 'Kanal-ID bei YouTube ansehen', url: 'https://www.youtube.com/account_advanced'},
@@ -33,12 +31,10 @@ export const YOUTUBE_SETUP_DATA = freeze({
       id: 'google-app', title: 'Google-App einrichten',
       description: 'Ein eigenes Google-Projekt, ein Web-Client und die exakte Rücksprung-Adresse.',
       details: [
-        'Im vorgesehenen Google-Cloud-Projekt die YouTube Data API v3 aktivieren. Falls dafür neue Kosten, weitere Berechtigungen oder unklare Bedingungen verlangt werden: erst klären, nicht einfach fortfahren.',
-        'Unter Google Auth platform → Branding App-Name und Kontakt festlegen. Für ein persönliches Testprojekt Audience auf External und Publishing status auf Testing belassen, dann das eigene Google-Konto als Testnutzer hinzufügen. Internal ist nur für die passende Google-Organisation gedacht.',
-        'Unter Data Access genau diese drei Scopes vorsehen: openid, https://www.googleapis.com/auth/youtube.upload und https://www.googleapis.com/auth/youtube.readonly. Kein Vollzugriff, kein Profil-/E-Mail-Scope und kein Offlinezugriff.',
-        'Unter Clients einen OAuth-Client vom Typ Web application verwenden. Als Authorized redirect URI die unten angezeigte Adresse exakt registrieren, ohne zusätzliche Zeichen oder abschließenden Schrägstrich. Dieser Server-Ablauf braucht keine JavaScript-Origins und keinen API-Key.',
-        'App- und Secret-Erstellung erst bewusst freigeben. Google zeigt ein neu erzeugtes Client-Secret nur beim Erstellen an. Es gehört ausschließlich in die sichere Serverkonfiguration, nie hier, in den Chat oder ins Projektarchiv.',
-        'Testing ist keine Google-Verifizierung. Wenn Google Domainbesitz, eine öffentliche Datenschutzerklärung oder weitere App-Prüfungen verlangt, muss das separat geklärt werden. Eine private Sites-Adresse beweist diese Voraussetzungen nicht; die Site dafür nicht ungefragt öffentlich machen.'
+        'Aktiviere die YouTube Data API v3 und hinterlege App-Name und Kontakt unter Branding. Wähle für ein persönliches Testprojekt „External“ und „Testing“. Füge dein Google-Konto als Testnutzer hinzu.',
+        'Nutze die Scopes openid, https://www.googleapis.com/auth/youtube.upload und https://www.googleapis.com/auth/youtube.readonly.',
+        'Erstelle einen OAuth-Client vom Typ Web application. Registriere die Rückkehradresse exakt. Das Client-Secret speicherst du in der geschützten Serverkonfiguration.',
+        'App- und Domainprüfung durch Google sind separate Schritte. Prüfe dort, welche Anforderungen für dein Projekt gelten.'
       ],
       links: [
         {label: 'Google: Web-Client und API einrichten', url: 'https://developers.google.com/identity/protocols/oauth2/web-server'},
@@ -51,10 +47,9 @@ export const YOUTUBE_SETUP_DATA = freeze({
       id: 'connect', title: 'Sicher verbinden',
       description: 'Erst die Servereinrichtung prüfen, dann die offizielle Google-Freigabe nutzen.',
       details: [
-        'Client-ID und Zielkanal werden serverseitig festgelegt. Client-Secret und Verschlüsselungsschlüssel benötigen einen geschützten Einrichtungsweg mit eigener Freigabe. Diese Seite hat dafür absichtlich keine Eingabefelder.',
-        'Vor Aktivierung müssen die private Site, deine Identität nach der Google-Rückkehr, Cookies, Datenspeicherung und Kanalbindung geprüft sein. Eine abgehakte Anleitung ersetzt diese Prüfung nicht.',
-        'Erst wenn der Server „Bereit zur Kanalfreigabe“ meldet, nutze den vorhandenen Knopf „YouTube-Kanal verknüpfen“. Prüfe bei Google App, Konto und Berechtigungen. Warnungen oder eine unerwartete App nicht überspringen.',
-        'Nach der Rückkehr zählt nur „Kanal verbunden“ aus dem neu geprüften Serverstatus. Bei abgebrochenem oder unklarem Ablauf keine zweite Freigabe erzwingen; zuerst den Status prüfen. Private Uploads bleiben ein eigener, ausdrücklich zu bestätigender Schritt.'
+        'Lege Client-ID, Zielkanal und Verschlüsselungsschlüssel serverseitig fest. Prüfe Site-Sitzung, Rückkehr und Kanalbindung.',
+        'Wähle bei „Bereit zur Kanalfreigabe“ die Aktion „YouTube-Kanal verknüpfen“ und prüfe App, Konto und Berechtigungen bei Google.',
+        'Bei unklarer Rückkehr aktualisiere zuerst den Status. Uploads bestätigst du separat.'
       ],
       links: [
         {label: 'Google: Testmodus und Grenzen', url: 'https://support.google.com/cloud/answer/15549945?hl=de'},
@@ -63,9 +58,9 @@ export const YOUTUBE_SETUP_DATA = freeze({
     }
   ],
   limitations: [
-    'Nur Vorbereitung. Der bestehende Serverstatus bleibt maßgeblich.',
-    'Kein automatisches Erneuern, erneutes Verbinden oder Hintergrundversand. Die tatsächliche Tokenlaufzeit begrenzt den Zugriff; Testing bedeutet nicht sieben Tage nutzbaren Takt-Zugriff.',
-    'Bestätige die Sichtbarkeit vor jedem Upload. Öffentliche und nicht gelistete Uploads benötigen zusätzlich eine Serverfreigabe. Veröffentlichungstermine legst du in YouTube Studio fest.'
+    'Die Tokenlaufzeit begrenzt den Zugriff. Kein automatisches Erneuern, erneutes Verbinden oder Hintergrundversand.',
+    'Bestätige die Sichtbarkeit vor jedem Upload. Öffentliche und nicht gelistete Uploads benötigen zusätzlich eine Serverfreigabe. Veröffentlichungstermine legst du in YouTube Studio fest.',
+    'MP4 oder WebM bis 8 MiB je Datei, bis zu 20 gespeicherte Dateien. Uploads lösen keine Abonnenten-Benachrichtigung aus.'
   ]
 });
 

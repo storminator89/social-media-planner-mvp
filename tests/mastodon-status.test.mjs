@@ -6,7 +6,14 @@ test('Only verified exact profile readiness yields connected label',()=>{
  const state=normalizeMastodonStatus(ready);assert.deepEqual(mastodonStatusCopy({phase:'ready',state}),['Profil verbunden','linked']);
  for(const patch of [{instance:'https://other.example'},{scope:'write'},{canPublish:true},{phase:'invented'},{canStart:true}])assert.throws(()=>normalizeMastodonStatus({...ready,...patch}));
  for(const phase of ['idle','loading','error'])assert.notEqual(mastodonStatusCopy({phase,state})[1],'linked');
- const html=renderConnections({mastodon:{phase:'ready',state}});assert.match(html,/Profil verbunden/);assert.match(html,/data-account-row="mastodon"/);assert.match(html,/Profilzugriff verwalten/);assert.match(html,/Diese Freigabe erlaubt keinen Versand/);
+ const html=renderConnections({mastodon:{phase:'ready',state}});
+ const card=html.match(/<article[^>]*aria-labelledby="connection-mastodon"[^>]*>[\s\S]*?<\/article>/)?.[0]??'';
+ assert.match(card,/class="connection-status linked">Profil verbunden/);
+ assert.match(card,/data-account-row="mastodon"/);
+ assert.match(card,/href="\/mastodon.html">Profilzugriff/);
+ assert.match(card,/nur Profilzugriff/);
+ assert.match(card,/Beiträge[^<]*eigene Freigabe/);
+ assert.doesNotMatch(card,/<(?:button|form|input)\b|mastodon-publish|\/oauth\//);
 });
 test('Readiness is read-only, stale responses after hide cannot restore linked',async()=>{
  let resolve;const seen=[];const reader=createMastodonStatusReader({fetcher:async(url,opts)=>{assert.equal(url,'/api/providers/mastodon/oauth/readiness');assert.equal(opts.method,undefined);assert.equal(opts.cache,'no-store');await new Promise(r=>resolve=r);return Response.json(ready);},onChange:s=>seen.push(s)});

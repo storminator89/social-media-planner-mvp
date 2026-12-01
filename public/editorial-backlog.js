@@ -6,6 +6,11 @@ export const backlogStages = Object.freeze({
   all: 'Aktiv', idea: 'Ideen', draft: 'Entwürfe', scheduled: 'Eingeplant', archived: 'Archiv'
 });
 
+const emptyStages = {
+  all: 'Noch keine Inhalte', idea: 'Noch keine Ideen', draft: 'Noch keine Entwürfe',
+  scheduled: 'Keine geplanten Beiträge', archived: 'Keine archivierten Beiträge'
+};
+
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[char]);
@@ -44,8 +49,11 @@ export function renderBacklog(state, {
   };
   const entry = post => {
     const status = statusOf(post), timing = calendarTime(post, state.settings.timezone);
-    const title = post.title?.trim() || displayTitle(post);
-    const preview = post.text.trim() !== title ? post.text : '';
+    const text = post.text.trim();
+    const explicitTitle = post.title?.trim();
+    const title = explicitTitle || displayTitle(post);
+    const firstLine = text.split('\n', 1)[0];
+    const preview = explicitTitle ? (text !== title ? text : '') : text.slice(firstLine.length).trim();
     const action = post.status === 'archived'
       ? `data-action="copy-archive" data-archive-id="${esc(post.id)}"`
       : post.status === 'idea' ? `data-idea-id="${esc(post.id)}"` : `data-post-id="${esc(post.id)}"`;
@@ -59,7 +67,7 @@ export function renderBacklog(state, {
     return `<li class="backlog-entry">
       ${picture ? `<div class="backlog-preview">${picture}</div>` : ''}
       <div class="backlog-copy"><h2>${esc(title)}</h2>${preview ? `<p>${esc(preview)}</p>` : ''}
-        ${post.tags.length ? `<ul class="backlog-tags" aria-label="Labels">${post.tags.map(tag => `<li>${esc(tag)}</li>`).join('')}</ul>` : ''}
+        ${post.tags.length ? `<ul class="backlog-tags" role="list" aria-label="Labels">${post.tags.map(tag => `<li>${esc(tag)}</li>`).join('')}</ul>` : ''}
       </div>
       <div class="backlog-context">
         <span class="backlog-state backlog-state-${status.kind}">${esc(status.label)}</span>
@@ -67,7 +75,7 @@ export function renderBacklog(state, {
         <div class="backlog-channels">${post.channels.map(id => formatChannel(id, state.channels.find(chan => chan.id === id)?.name ?? id)).join('') || '<span>Ohne Kanal</span>'}</div>
       </div>
       <div class="backlog-actions">
-        <button type="button" class="button subtle" ${action} aria-label="${esc(actionLabel + ': ' + title)}">${actionLabel}</button>
+        <button type="button" class="button subtle backlog-open" ${action} aria-label="${esc(actionLabel + ': ' + title)}">${actionLabel}</button>
         ${canShare && post.status==='draft' ? `<button type="button" class="button subtle" data-backlog-plan="${esc(post.id)}">Termin wählen</button>` : ''}
         ${canShare ? `<button type="button" class="button subtle" data-backlog-handoff="${esc(post.id)}">Übergabe öffnen</button>` : ''}
       </div>
@@ -83,8 +91,10 @@ export function renderBacklog(state, {
       <button type="button" data-backlog-layout="grid" aria-pressed="${layout === 'grid'}">Karten</button>
     </div>
   </div>
-  ${posts.length ? `<ul class="backlog-items backlog-${layout === 'grid' ? 'grid' : 'list'}">${posts.map(entry).join('')}</ul>` :
-    `<div class="empty-state"><h2>${hasFilters ? 'Keine passenden Inhalte' : 'Hier ist noch nichts abgelegt'}</h2>
-      <button type="button" class="button subtle" data-action="${hasFilters ? 'clear-filters' : 'new-idea'}">${hasFilters ? 'Filter zurücksetzen' : 'Idee festhalten'}</button>
+  ${posts.length ? `<ul class="backlog-items backlog-${layout === 'grid' ? 'grid' : 'list'}" role="list">${posts.map(entry).join('')}</ul>` :
+    `<div class="editorial-empty${hasFilters ? ' editorial-empty-filtered' : ''}">
+      ${!hasFilters && stage === 'all' ? '<span class="takt-art takt-art--flow" aria-hidden="true"></span>' : ''}
+      <h2>${hasFilters ? 'Keine passenden Inhalte' : emptyStages[stage] ?? emptyStages.all}</h2>
+      <button type="button" class="button ${hasFilters ? 'subtle' : 'primary'}" data-action="${hasFilters ? 'clear-filters' : 'new-idea'}">${hasFilters ? 'Filter zurücksetzen' : 'Idee festhalten'}</button>
     </div>`}`;
 }

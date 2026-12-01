@@ -78,18 +78,39 @@ export function createXConnectionController({siteOrigin=globalThis.location?.ori
  return {show(){if(disposed)return;visible=true;if(state.phase==='idle')void load();},hide(){visible=false;cancel();state=initial();},refresh:load,ask,cancelAction,confirm,checkExpiry,destroy(){disposed=true;visible=false;cancel();state=initial();},get snapshot(){return structuredClone(state);}};
 }
 const COPY={
- not_configured:['Einrichtung erforderlich','Servereinrichtung, Aktionsfreigabe und API-Kosten müssen zuerst geprüft werden. Verbinden ist noch gesperrt.'],
- not_connected:['Bereit zur Kontofreigabe','Noch kein X-Konto verbunden. Du kannst die offizielle Freigabe bewusst starten; der Server prüft dabei die erforderlichen Berechtigungen.'],
- linked:['Verbunden · Versand gesperrt','Der Server bestätigt einen gespeicherten X-Zugriff. Es werden keine Beiträge veröffentlicht.'],
- expired:['Zugriff abgelaufen','Die bisherige Freigabe ist abgelaufen. Falls freigegeben, kannst du den Zugriff bewusst erneuern.'],
- disconnected:['Zugriff im Planer entfernt','Die lokale Verbindung wurde entfernt. Die Freigabe bei X ist damit nicht widerrufen. Erneutes Verbinden wird noch nicht unterstützt.'],
- outcome_unknown:['Ausgang unklar','Eine Erneuerung ist nicht bestätigt. Nicht erneut versuchen. Du kannst den Status prüfen oder den lokalen Zugriff entfernen.']
+ not_configured:'Einrichtung erforderlich',
+ not_connected:'Bereit zur Kontofreigabe',
+ linked:'Verbunden · Versand gesperrt',
+ expired:'Zugriff abgelaufen',
+ disconnected:'Zugriff im Planer entfernt',
+ outcome_unknown:'Ausgang unklar'
 };
 export function renderXConnection({phase='idle',readiness=null,operation='idle',message=''}={},options={}){
- const known=phase==='ready'&&readiness,stage=known?readiness.stage:null,[label,description]=operation==='renewing'?['Erneuerung läuft · Status unbestätigt','Eine neue Verbindung wird erst nach bestätigtem Serverstatus angezeigt.']:phase==='loading'?['Wird geprüft','Der aktuelle X-Status wird vom Server geladen.']:COPY[stage]||['Status unbekannt','Der X-Status konnte nicht bestätigt werden. Alle Aktionen bleiben gesperrt.'];
- const idle=operation==='idle',busy=['starting','navigating','renewing','disconnecting'].includes(operation),button=(action,text,enabled)=>`<button type="button" class="button ${action==='start'?'primary':'subtle'}" data-x-action="${action}" ${enabled&&idle?'':'disabled'}>${text}</button>`;
+ const known=phase==='ready'&&readiness,stage=known?readiness.stage:null;
+ const label=operation==='renewing'?'Erneuerung läuft':phase==='loading'?'Wird geladen':COPY[stage]||'Status unbekannt';
+ const idle=operation==='idle',busy=['starting','navigating','renewing','disconnecting'].includes(operation);
+ const button=(action,text)=>`<button type="button" class="button ${action==='start'?'primary':'subtle'}" data-x-action="${action}" ${idle?'':'disabled'}>${text}</button>`;
  const action=operation.startsWith('confirm')?operation.slice(7):null;
- const confirmations={start:['X-Konto freigeben?','Du wechselst zur offiziellen X-Anmeldung. Angefordert werden tweet.read, users.read und tweet.write. Schreiben wäre damit bei X erlaubt, bleibt in Takt aber gesperrt. Falls separat eingerichtet, wird zusätzlich offline.access für spätere bewusste Erneuerungen angefordert. API-Abfragen können Kosten verursachen; der Server muss die konkrete Freigabe prüfen.','Weiter zur X-Freigabe'],renew:['X-Zugriff einmal erneuern?','Es wird genau eine Erneuerungsanfrage gesendet. Das ist keine Veröffentlichung und aktiviert keine automatische Erneuerung. Nur mit zuvor genehmigtem API-Zugang und Kostenlimit fortfahren.','Jetzt einmal erneuern'],disconnect:['Zugriff aus Takt entfernen?','Der gespeicherte Zugriff wird lokal entfernt. Bereits gesendete Anfragen können weiterlaufen. Die X-Freigabe wird nicht widerrufen, Beiträge werden nicht gelöscht. Erneutes Verbinden ist noch nicht verfügbar.','Zugriff jetzt entfernen']};
+ const confirmations={start:['X-Konto freigeben?','Bei X werden tweet.read, users.read und tweet.write angefragt. tweet.write erteilt Schreibzugriff bei X. Der Versand in Takt bleibt gesperrt. offline.access braucht eine eigene Freigabe. Auch API-Aufrufe können Kosten verursachen.','Weiter zur X-Freigabe'],renew:['X-Zugriff einmal erneuern?','Takt sendet eine einzige Erneuerungsanfrage. Fahre mit genehmigtem API-Zugang und Kostenlimit fort.','Jetzt einmal erneuern'],disconnect:['Zugriff aus Takt entfernen?','Bereits gesendete Anfragen können weiterlaufen. Die X-Freigabe wird nicht widerrufen und Beiträge bleiben erhalten. Erneutes Verbinden ist noch nicht verfügbar.','Zugriff jetzt entfernen']};
  const c=confirmations[action];
- return `<article class="connection-card x-connection-card" aria-labelledby="connection-x" aria-busy="${phase==='loading'||busy}"><div class="connection-card-heading"><span class="connection-logo" style="--provider-color:#303238" aria-hidden="true">X</span><div><h2 id="connection-x">X</h2><span class="connection-status ${stage==='linked'?'linked':'setup'}"><i aria-hidden="true"></i>${label}</span></div></div><p class="connection-description">${description}</p><div class="connection-disabled">Veröffentlichung gesperrt · kein automatischer Betrieb</div><div class="x-actions">${known&&readiness.canDisconnect?button('disconnect','Zugriff im Planer entfernen',true):button('start',stage==='not_configured'?'Verbinden noch nicht verfügbar':'X-Konto verknüpfen',known&&readiness.canStart)}${known&&readiness.canRefresh?button('renew','Zugriff einmal erneuern',true):''}<p>Keine Passwörter, Zugriffsschlüssel oder Zahlungsdaten hier eingeben. Kostenfreigabe und Kontofreigabe sind getrennte Voraussetzungen.</p>${known&&readiness.connection?.expiresAtMs?`<p>Zuletzt bestätigter Ablauf: ${escape(new Date(readiness.connection.expiresAtMs).toLocaleString('de-DE'))}.</p>`:''}${busy?'<p role="status">Anfrage läuft. Bitte nicht erneut starten.</p>':''}</div>${c?`<div class="x-confirm" role="group" aria-labelledby="x-confirm-title"><h3 id="x-confirm-title">${c[0]}</h3><p>${c[1]}</p><div><button type="button" class="button subtle" data-x-cancel>Abbrechen</button><button type="button" class="button primary" data-x-confirm="${action}">${c[2]}</button></div></div>`:''}<div class="x-feedback ${phase==='error'?'has-error':''}" role="${phase==='error'?'alert':'status'}" aria-live="polite">${escape(message)}</div><details class="connection-details" data-provider="x" ${options.expanded?'open':''}><summary>Einrichtung für X ansehen<span aria-hidden="true">⌄</span></summary><div class="connection-details-body">${renderProviderSetup(X_SETUP_DATA,{...options,expandedDetails:options.setupExpanded||[]})}${known?`<ul class="connection-blockers">${readiness.blockerCodes.map(k=>`<li><p>${BLOCKERS[k]}</p></li>`).join('')}</ul>`:''}</div></details></article>`;
+ const controls=[];
+ if(known&&readiness.canStart)controls.push(button('start','X-Konto verknüpfen'));
+ if(known&&readiness.canRefresh)controls.push(button('renew','Zugriff einmal erneuern'));
+ if(known&&readiness.canDisconnect)controls.push(button('disconnect','Zugriff im Planer entfernen'));
+ const setupExpanded=options.setupExpanded||[];
+ return `<article class="connection-card x-connection-card" aria-labelledby="connection-x" aria-busy="${phase==='loading'||busy}">
+   <div class="connection-card-heading"><span class="connection-logo" style="--provider-color:#303238" aria-hidden="true">X</span><div><h2 id="connection-x">X</h2><span class="connection-status ${stage==='linked'?'linked':stage==='outcome_unknown'?'error':stage?'setup':'unknown'}">${label}</span></div></div>
+   ${stage==='not_configured'?'<p class="connection-description">API-Zugang und Kostenfreigabe erforderlich.</p>':''}
+   ${stage==='outcome_unknown'?'<p class="connection-description">Erneuerung unbestätigt. Prüfe den Status vor weiteren Aktionen.</p>':''}
+   ${known&&readiness.connection?.expiresAtMs?`<p class="connection-description">Bestätigtes Zugriffsende ${escape(new Date(readiness.connection.expiresAtMs).toLocaleString('de-DE'))}</p>`:''}
+   ${controls.length?`<div class="account-actions x-actions">${controls.join('')}</div>`:''}
+   ${c?`<div class="x-confirm" role="group" aria-labelledby="x-confirm-title"><h3 id="x-confirm-title">${c[0]}</h3><p>${c[1]}</p><div><button type="button" class="button subtle" data-x-cancel>Abbrechen</button><button type="button" class="button primary" data-x-confirm="${action}">${c[2]}</button></div></div>`:''}
+   <div class="x-feedback ${phase==='error'?'has-error':''}" role="${phase==='error'?'alert':'status'}" aria-live="polite">${escape(message)}</div>
+   <details class="connection-details" data-provider="x" ${options.expanded?'open':''}>
+     <summary>Einrichtung</summary>
+     <div class="connection-details-body">${renderProviderSetup(X_SETUP_DATA,{...options,expandedDetails:setupExpanded})}
+       ${known&&readiness.blockerCodes.length?`<details class="setup-blockers" data-setup-key="setup-x-blockers" ${setupExpanded.includes('setup-x-blockers')?'open':''}><summary>Diagnose</summary><ul class="connection-blockers">${readiness.blockerCodes.map(k=>`<li>${BLOCKERS[k]}</li>`).join('')}</ul></details>`:''}
+     </div>
+   </details>
+ </article>`;
 }

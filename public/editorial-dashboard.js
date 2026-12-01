@@ -44,24 +44,25 @@ export function renderMediaLibrary(state, {available = true, query = '', kind = 
   const kinds = {all: 'Alle Medien', image: 'Bilder', video: 'Videos'};
   const cards = filtered.map(({id, media, kind, usageCount, sourceTitles}) => `<article class="library-media-card">
     <button type="button" class="library-media-preview${kind === 'video' ? ' library-media-video' : ''}" data-library-preview="${escape(id)}" aria-label="${escape(media.name)} ansehen">
-      ${kind === 'image' ? `<img src="${escape(media.url)}" alt="" loading="lazy" decoding="async">` : '<span aria-hidden="true">▶</span><span>Video ansehen</span>'}
+      ${kind === 'image' ? `<img src="${escape(media.url)}" alt="" loading="lazy" decoding="async">` : '<span class="library-media-play" aria-hidden="true"></span>'}
     </button>
     <div class="library-media-meta">
       <h2>${escape(media.name)}</h2>
-      <p>${escape(media.alt)}</p>
+      ${typeof media.alt === 'string' && media.alt.trim() ? `<p>${escape(media.alt)}</p>` : ''}
       <small title="${escape(sourceTitles.join(' · '))}">In ${usageCount} ${usageCount === 1 ? 'Beitrag' : 'Beiträgen'}</small>
       ${kind === 'image' ? `<button type="button" class="button subtle" data-library-copy="${escape(id)}">Beitrag mit diesem Bild</button>` : ''}
     </div>
   </article>`);
   return `<div class="library-media-toolbar">
-    <div class="segmented" aria-label="Medientyp">
+    <div class="segmented" role="group" aria-label="Medientyp">
       ${Object.entries(kinds).map(([key, title]) => `<button type="button" data-library-kind="${key}" aria-pressed="${kind === key}" class="${kind === key ? 'selected' : ''}">${title}</button>`).join('')}
     </div>
     <p role="status">${filtered.length} ${filtered.length === 1 ? 'Datei' : 'Dateien'}</p>
   </div>${cards.length ? `<div class="library-media-grid">${cards.join('')}</div>` :
-    `<div class="empty-state"><h2>${items.length ? 'Keine passenden Medien' : 'Noch keine gespeicherten Medien'}</h2>
-      <p>${items.length ? 'Ändere den Medientyp oder den Suchbegriff.' : 'Bilder und Videos aus gespeicherten Beiträgen erscheinen hier.'}</p>
-      <button type="button" class="button subtle" data-action="${items.length ? 'library-reset' : 'new-post'}">${items.length ? 'Filter zurücksetzen' : 'Beitrag erstellen'}</button>
+    `<div class="editorial-empty${items.length ? ' editorial-empty-filtered' : ''}">
+      ${items.length ? '' : '<span class="takt-art takt-art--media" aria-hidden="true"></span>'}
+      <h2>${items.length ? 'Keine passenden Medien' : 'Noch keine gespeicherten Medien'}</h2>
+      <button type="button" class="button ${items.length ? 'subtle' : 'primary'}" data-action="${items.length ? 'library-reset' : 'new-post'}">${items.length ? 'Filter zurücksetzen' : 'Beitrag erstellen'}</button>
     </div>`}`;
 }
 
@@ -139,15 +140,14 @@ function renderPostingTimeCoverage({coverage, zone}) {
   };
   return `<section class="insights-coverage" aria-labelledby="insights-coverage-title">
     <h2 id="insights-coverage-title">Belegung der Posting-Zeiten</h2>
-    <p>Ein Termin belegt seine exakte Posting-Zeit. Nahegelegene Termine können weitere Zeiten durch den Mindestabstand blockieren.</p>
-    <ul class="insights-coverage-channels">
+    ${coverage.length ? `<ul class="insights-coverage-channels" role="list">
       ${coverage.map(row => `<li>
         <h3>${escape(row.name)}</h3>
         ${row.offered ? `<dl>
           <div><dt>Zeiten</dt><dd>${row.offered}</dd></div>
           <div><dt>Belegt</dt><dd>${row.covered}</dd></div>
           <div><dt>Frei</dt><dd>${row.free}</dd></div>
-          <div><dt>Blockiert</dt><dd>${row.blocked}</dd></div>
+          <div><dt title="Durch den Mindestabstand blockiert">Blockiert</dt><dd>${row.blocked}</dd></div>
         </dl>
         ${row.next.length ? `<h4>Nächste freie Zeiten</h4>
           <ul class="insights-days">
@@ -157,26 +157,27 @@ function renderPostingTimeCoverage({coverage, zone}) {
             }).join('')}
           </ul>` : ''}` : `<p>${statusLabels[row.status]}</p>`}
       </li>`).join('')}
-    </ul>
+    </ul>` : '<p>Keine Kanäle eingerichtet.</p>'}
   </section>`;
 }
 
 export function renderPlanningInsights(state, {days = 30, available = true, now = new Date()} = {}) {
   if (!available) return '<p class="archive-empty" role="status">Die Planungsstatistik konnte nicht geladen werden.</p>';
   const model = planningInsights(state, days, now);
-  const headline = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+  const headline = (label, value, total = null) => `<div><dt>${label}</dt><dd>${value}${total === null ? '' : `<small> / ${total}</small>`}</dd></div>`;
   const formatDay = new Intl.DateTimeFormat('de-DE', {weekday: 'short', day: 'numeric', month: 'short'});
   return `<div class="planning-insights">
     <div class="insights-toolbar">
-      <label for="insights-period">Zeitraum</label>
-      <select id="insights-period">${insightPeriods.map(period => `<option value="${period}" ${period === days ? 'selected' : ''}>Nächste ${period} Tage</option>`).join('')}</select>
+      <div class="insights-period"><label for="insights-period">Zeitraum</label>
+        <select id="insights-period">${insightPeriods.map(period => `<option value="${period}" ${period === days ? 'selected' : ''}>Nächste ${period} Tage</option>`).join('')}</select>
+      </div>
       <span>${escape(model.zone)}</span>
     </div>
     <dl class="insights-summary">
-      ${headline('Termine im Zeitraum', model.count)}
-      ${headline('Tage mit Terminen', model.days + ' / ' + days)}
+      ${headline('Geplante Termine', model.count)}
+      ${headline('Tage mit Terminen', model.days, days)}
       ${headline('Termine zur Prüfung', model.review)}
-      ${headline('Offene Entwürfe gesamt', model.drafts)}
+      ${headline('Entwürfe gesamt', model.drafts)}
     </dl>
     <div class="insights-columns">
       <section><h2>Planung je Kanal</h2><ul class="insights-channels">${model.channels.map(item => `<li>

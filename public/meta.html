@@ -5,35 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Takt · Facebook und Instagram</title>
   <link rel="stylesheet" href="/meta.css">
+  <link rel="stylesheet" href="/takt-art.css">
   <script type="module" src="/meta.js"></script>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="/" aria-label="Takt Übersicht"><span aria-hidden="true">t.</span>Takt</a>
-    <a href="/#connections">Zu den Konten</a>
+    <a class="back-link" href="/#connections"><span aria-hidden="true">←</span> Konten</a>
   </header>
   <main>
     <div class="page-heading">
       <h1>Facebook &amp; Instagram</h1>
-      <p>Verbinde eine Facebook-Seite und ihr Instagram-Profikonto. Beiträge gehen erst nach deiner Bestätigung live.</p>
+      <span class="takt-art takt-art--connections" aria-hidden="true"></span>
     </div>
     <div class="meta-layout">
       <aside class="card connection" aria-labelledby="meta-connection-title">
-        <h2 id="meta-connection-title">Meta-Verbindung</h2>
+        <h2 id="meta-connection-title">Konten</h2>
         <p id="meta-return" role="status" hidden></p>
         <p id="meta-connection-status" class="status" role="status">Verbindung wird geprüft …</p>
         <dl id="meta-account" hidden>
-          <dt>Facebook-Seite</dt><dd id="meta-page-name"></dd>
-          <dt>Instagram-Profikonto</dt><dd id="meta-instagram-name"></dd>
+          <dt>Facebook</dt><dd id="meta-page-name"></dd>
+          <dt>Instagram</dt><dd id="meta-instagram-name"></dd>
         </dl>
         <div class="actions">
-          <button type="button" class="button primary" id="meta-ask-connect" hidden>Verbindung einrichten</button>
-          <button type="button" class="button" id="meta-refresh">Status aktualisieren</button>
-          <button type="button" class="button" id="meta-ask-disconnect" hidden>Verbindung trennen</button>
+          <button type="button" class="button primary" id="meta-ask-connect" hidden>Verbinden</button>
+          <button type="button" class="button" id="meta-refresh">Status prüfen</button>
+          <button type="button" class="button" id="meta-ask-disconnect" hidden>Trennen</button>
         </div>
         <dialog id="meta-consent" aria-labelledby="meta-consent-title">
           <h2 id="meta-consent-title">Weiter zu Facebook?</h2>
-          <p>Du autorisierst Takt bei Meta für die eingerichtete Facebook-Seite und, falls verbunden, ihr Instagram-Profikonto. Takt speichert den Zugriff serverseitig.</p>
+          <p>Erlaube Takt Zugriff auf deine Facebook-Seite und das verknüpfte Instagram-Konto. Die Freigabe wird auf dem Server gespeichert.</p>
           <div class="actions">
             <button type="button" class="button" id="meta-cancel-connect" autofocus>Abbrechen</button>
             <button type="button" class="button primary" id="meta-start">Weiter zu Facebook</button>
@@ -41,7 +42,7 @@
         </dialog>
         <dialog id="meta-disconnect-confirm" aria-labelledby="meta-disconnect-title">
           <h2 id="meta-disconnect-title">Verbindung in Takt trennen?</h2>
-          <p>Der gespeicherte Zugriff wird in Takt entfernt. Deine Beiträge bleiben auf Facebook und Instagram erhalten. Die App-Berechtigungen bei Meta verwaltest du in deinem Facebook-Konto.</p>
+          <p>Damit entfernst du den gespeicherten Zugriff aus Takt. Die App-Berechtigungen verwaltest du bei Facebook.</p>
           <div class="actions">
             <button type="button" class="button" id="meta-cancel-disconnect" autofocus>Abbrechen</button>
             <button type="button" class="button danger" id="meta-disconnect">Jetzt trennen</button>
@@ -49,8 +50,8 @@
         </dialog>
       </aside>
       <section class="card publication" aria-labelledby="meta-publication-title">
-        <h2 id="meta-publication-title">Beitrag veröffentlichen</h2>
-        <p id="meta-publish-status" class="status" role="status">Die Kontofreigabe wird geprüft.</p>
+        <h2 id="meta-publication-title">Beitrag</h2>
+        <p id="meta-publish-status" class="status" role="status"></p>
         <p id="meta-publish-error" class="field-error" role="alert" hidden></p>
         <form id="meta-editor" novalidate hidden>
           <label for="meta-platform">Ziel</label>
@@ -65,10 +66,10 @@
           <select id="meta-image" aria-describedby="meta-image-hint"><option value="">Kein Bild</option></select>
           <p class="hint" id="meta-image-hint"></p>
           <figure id="meta-image-preview" class="image-preview" hidden><img id="meta-image-content" alt=""></figure>
-          <div class="actions"><button type="submit" class="button primary" id="meta-prepare">Vorschau prüfen</button></div>
+          <div class="actions"><button type="submit" class="button primary" id="meta-prepare">Vorschau öffnen</button></div>
         </form>
         <section id="meta-review" class="review" aria-labelledby="meta-review-title" hidden>
-          <h3 id="meta-review-title" tabindex="-1">Beitrag bestätigen</h3>
+          <h3 id="meta-review-title" tabindex="-1">Vorschau</h3>
           <dl>
             <dt>Ziel</dt><dd id="meta-review-target"></dd>
             <dt>Bild</dt><dd id="meta-review-filename"></dd>
@@ -77,9 +78,9 @@
           <figure id="meta-review-image" class="image-preview" hidden><img id="meta-review-content" alt=""></figure>
           <div id="meta-review-text" class="post-text"></div>
           <p id="meta-review-note"></p>
-          <p id="meta-review-schedule-note" hidden>Mit deiner Freigabe wird der Beitrag ab dem angezeigten Termin automatisch gesendet.</p>
+          <p id="meta-review-schedule-note" hidden>Deine Freigabe startet den automatischen Versand ab diesem Termin.</p>
           <div class="actions">
-            <button type="button" class="button" id="meta-edit">Zurück zum Bearbeiten</button>
+            <button type="button" class="button" id="meta-edit">Bearbeiten</button>
             <button type="button" class="button primary" id="meta-schedule" hidden>Automatischen Versand freigeben</button>
             <button type="button" class="button primary" id="meta-send">Jetzt veröffentlichen</button>
           </div>
@@ -90,20 +91,20 @@
           <dl id="meta-receipt-schedule" hidden><dt>Termin</dt><dd><time id="meta-receipt-time"></time></dd></dl>
           <div class="actions">
             <button type="button" class="button" id="meta-check-status">Status abrufen</button>
-            <button type="button" class="button primary" id="meta-advance" hidden>Veröffentlichung fortsetzen</button>
-            <button type="button" class="button" id="meta-ask-cancel-schedule" hidden>Automatischen Versand abbrechen</button>
-            <button type="button" class="button" id="meta-new-post" hidden>Neuen Beitrag erstellen</button>
+            <button type="button" class="button primary" id="meta-advance" hidden>Jetzt veröffentlichen</button>
+            <button type="button" class="button" id="meta-ask-cancel-schedule" hidden>Versand abbrechen</button>
+            <button type="button" class="button" id="meta-new-post" hidden>Neuer Beitrag</button>
           </div>
           <dialog id="meta-cancel-schedule-dialog" aria-labelledby="meta-cancel-schedule-title">
-            <h3 id="meta-cancel-schedule-title">Automatischen Versand abbrechen?</h3>
-            <p>Der Abbruch ist möglich, solange der Versand noch nicht begonnen hat.</p>
+            <h3 id="meta-cancel-schedule-title">Versand abbrechen?</h3>
+            <p>Der Abbruch greift bis zum Start der Veröffentlichung.</p>
             <div class="actions">
               <button type="button" class="button" id="meta-keep-schedule" autofocus>Versand beibehalten</button>
-              <button type="button" class="button danger" id="meta-cancel-schedule">Versand jetzt abbrechen</button>
+              <button type="button" class="button danger" id="meta-cancel-schedule">Versand abbrechen</button>
             </div>
           </dialog>
         </section>
-        <noscript><p>Für die Verbindungsprüfung und die Beitragsvorschau benötigst du JavaScript.</p></noscript>
+        <noscript><p>Aktiviere JavaScript für Verbindungen und Vorschau.</p></noscript>
       </section>
     </div>
   </main>

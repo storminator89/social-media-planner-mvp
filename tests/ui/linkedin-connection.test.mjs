@@ -142,13 +142,13 @@ test('snapshot mutations cannot grant capabilities or change the internal connec
   const h=controllerHarness({stage:'not_configured'});h.controller.show();await flush();const snapshot=h.controller.snapshot;snapshot.readiness.stage='ready';snapshot.operation='idle';await h.controller.start();assert.deepEqual(h.navigations,[]);assert.equal(h.controller.snapshot.readiness.stage,'not_configured');
 });
 test('linked card replaces legacy LinkedIn status while YouTube and X await their own readiness',()=>{
-  const html=renderConnections({phase:'ready',state:general(),linkedin:readySnapshot('linked')});const card=linkedInCard(html);assert.match(card,/Verbunden · Versand gesperrt/);assert.doesNotMatch(card,/Nicht verbunden|OLD ACCOUNT PII/);assert.equal((html.match(/Nicht verbunden/g)||[]).length,1);assert.match(html,/youtube-connection-card/);assert.equal((html.match(/id="connection-linkedin"/g)||[]).length,1);assert.match(html,/x-connection-card/);assert.match(html,/data-x-action="start" disabled/);assert.equal((html.match(/<article/g)||[]).length,5);
+  const html=renderConnections({phase:'ready',state:general(),linkedin:readySnapshot('linked')});const card=linkedInCard(html);assert.match(card,/Verbunden · Versand gesperrt/);assert.doesNotMatch(card,/Nicht verbunden|OLD ACCOUNT PII/);assert.equal((html.match(/Nicht verbunden/g)||[]).length,1);assert.match(html,/youtube-connection-card/);assert.equal((html.match(/id="connection-linkedin"/g)||[]).length,1);assert.match(html,/x-connection-card/);assert.doesNotMatch(html,/data-x-action="start"/);assert.equal((html.match(/<article/g)||[]).length,5);
 });
 test('unknown LinkedIn remains unknown even when general route claims not connected',()=>{
-  for(const phase of ['idle','error']){const html=renderConnections({phase:'ready',state:general(),linkedin:{phase}});const card=linkedInCard(html);assert.match(card,/Status unbekannt/);assert.doesNotMatch(card,/Nicht verbunden|OLD ACCOUNT PII|Verbunden ·/);assert.match(card,/data-linkedin-start disabled/);}
+  for(const phase of ['idle','error']){const html=renderConnections({phase:'ready',state:general(),linkedin:{phase}});const card=linkedInCard(html);assert.match(card,/Status unbekannt/);assert.doesNotMatch(card,/Nicht verbunden|OLD ACCOUNT PII|Verbunden ·|data-linkedin-start/);}
 });
 test('blocked card offers fixed help links without tokens or enabled starts',()=>{
-  for(const stage of ['not_configured','expired','disconnected','error']){const html=renderLinkedInConnection(readySnapshot(stage));assert.match(html,/persönliches LinkedIn-Konto|Persönliches LinkedIn-Konto/);assert.match(html,/offiziellen LinkedIn-Freigabe/);assert.match(html,/Versand bleibt gesperrt/);assert.doesNotMatch(html,/<(?:input|form)\b|data-publish/);assertSetupHelpLinks(html);if(stage!=='expired')assert.match(html,/data-linkedin-start disabled/);}
+  for(const stage of ['not_configured','expired','disconnected','error']){const html=renderLinkedInConnection(readySnapshot(stage));assert.match(html,/Persönliches Konto wählen/);assert.match(html,/Versand bleibt vorerst gesperrt/);assert.doesNotMatch(html,/<(?:input|form)\b|data-publish|data-linkedin-start/);assertSetupHelpLinks(html);}
   const html=renderLinkedInConnection(readySnapshot('ready'));assert.match(html,/data-linkedin-start >/);assert.doesNotMatch(html,/data-linkedin-start disabled/);
 });
 test('disconnect disclosure does not claim provider revocation and names absent reconnect',()=>{
@@ -158,7 +158,7 @@ test('blocker labels are finite, human-readable, and server status data never en
   const v=readiness();v.blockerCodes=Object.keys(LINKEDIN_BLOCKERS);const html=renderLinkedInConnection({phase:'ready',readiness:normalizeLinkedInReadiness(v)});for(const code of v.blockerCodes)assert.doesNotMatch(html,new RegExp(code));assert.doesNotMatch(renderLinkedInConnection(readySnapshot('linked')),/connection-123|expiresAtMs|revision|accessToken|refreshToken/);
 });
 test('no polling, browser storage, callback-query trust or generated provider authorization link exists',()=>{
-  const source=readFileSync(new URL('../../public/linkedin-connection.js',import.meta.url),'utf8');assert.doesNotMatch(source,/setInterval|localStorage|sessionStorage|document\.cookie|location\.search|new URLSearchParams|\.searchParams\.set/);assert.match(source,/globalThis\.top\.location\.assign/);const css=readFileSync(new URL('../../public/connections.css',import.meta.url),'utf8');assert.match(css,/@media\(max-width:760px\)\{\.linkedin-actions/);assert.match(css,/min-height:44px/);
+  const source=readFileSync(new URL('../../public/linkedin-connection.js',import.meta.url),'utf8');assert.doesNotMatch(source,/setInterval|localStorage|sessionStorage|document\.cookie|location\.search|new URLSearchParams|\.searchParams\.set/);assert.match(source,/globalThis\.top\.location\.assign/);
 });
 
 function panelHarness(linkedinClient,{clock=now}={}){
@@ -242,7 +242,7 @@ function expiryHarness({clock=fakeClock(),deadline=NOW+1000,...options}={}){
 }
 test('a once-loaded link expiring in one second is unknown after ten minutes without polling',async()=>{
   let reads=0;const value=readiness('linked');value.connection.expiresAtMs=NOW+1000;
-  const h=expiryHarness({load:async()=>{reads++;return value;}});h.controller.show();await flush();assert.equal(h.controller.snapshot.readiness.stage,'linked');assert.equal(h.clock.pending,1);h.clock.advance(600000);assert.equal(h.controller.snapshot.phase,'error');assert.equal(h.controller.snapshot.readiness,null);assert.equal(h.clock.pending,0);assert.equal(reads,1);const html=renderLinkedInConnection(h.controller.snapshot);assert.doesNotMatch(html,/Verbunden ·|data-linkedin-disconnect/);assert.match(html,/data-linkedin-start disabled/);assert.match(html,/zuletzt bestätigte LinkedIn-Zugriff ist abgelaufen/);
+  const h=expiryHarness({load:async()=>{reads++;return value;}});h.controller.show();await flush();assert.equal(h.controller.snapshot.readiness.stage,'linked');assert.equal(h.clock.pending,1);h.clock.advance(600000);assert.equal(h.controller.snapshot.phase,'error');assert.equal(h.controller.snapshot.readiness,null);assert.equal(h.clock.pending,0);assert.equal(reads,1);const html=renderLinkedInConnection(h.controller.snapshot);assert.doesNotMatch(html,/Verbunden ·|data-linkedin-disconnect|data-linkedin-start/);assert.match(html,/zuletzt bestätigte LinkedIn-Zugriff ist abgelaufen/);
 });
 test('long expiry deadlines use bounded timer segments, never premature expiration or HTTP polling',async()=>{
   const MAX=2147483647;let reads=0;const value=readiness('linked');value.connection.expiresAtMs=NOW+MAX+1000;

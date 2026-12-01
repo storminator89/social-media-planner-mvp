@@ -44,6 +44,24 @@ test('backlog exposes real edit and plan actions, and escapes media and content'
   assert.doesNotMatch(renderBacklog(state,{available:false}),/data-post-id/);
 });
 
+test('empty backlog distinguishes first use from a filter with no results',()=>{
+  const state={...fixture(),posts:[]};
+  assert.match(renderBacklog(state),/takt-art takt-art--flow" aria-hidden="true"/);
+  assert.match(renderBacklog(state),/data-action="new-idea">Idee festhalten/);
+  assert.match(renderBacklog(state,{stage:'draft'}),/Noch keine Entwürfe/);
+  const filtered=renderBacklog(state,{query:'Redaktion'});
+  assert.match(filtered,/Keine passenden Inhalte/);
+  assert.match(filtered,/data-action="clear-filters">Filter zurücksetzen/);
+  assert.doesNotMatch(filtered,/takt-art/);
+});
+
+test('a generated title does not repeat the opening line as the excerpt',()=>{
+  const state={...fixture(),posts:[make('draft',{title:'',text:'Titel aus dem Text\nDer zweite Satz'})]};
+  const html=renderBacklog(state);
+  assert.match(html,/<h2>Titel aus dem Text<\/h2><p>Der zweite Satz<\/p>/);
+  assert.match(html,/aria-label="Weiterbearbeiten: Titel aus dem Text"/);
+});
+
 test('handoff selects real channel text and owned files and excludes archived data',()=>{
   const state=fixture();
   const post=state.posts[1];

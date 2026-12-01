@@ -5,19 +5,12 @@ import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 
 export const QUEUE_STATUSES=Object.freeze({planned:'Kommend',review:'Termin prüfen',draft:'Entwürfe',past:'Vergangen',all:'Alle Termine'});
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const headings={
-  planned:'Deine nächsten Beiträge',
-  review:'Termine zur Prüfung',
-  draft:'Deine Entwürfe',
-  past:'Vergangene Planung',
-  all:'Deine gesamte Planung'
-};
 const emptyMessages={
-  planned:'Noch keine kommenden Beiträge.',
+  planned:'Keine kommenden Beiträge.',
   review:'Keine Termine zur Prüfung.',
-  draft:'Noch keine Entwürfe.',
+  draft:'Keine Entwürfe.',
   past:'Keine vergangenen Termine.',
-  all:'Noch keine eingeplanten Beiträge.'
+  all:'Keine geplanten Beiträge.'
 };
 const postCount=count=>`${count} ${count===1?'Beitrag':'Beiträge'}`;
 
@@ -50,7 +43,7 @@ export function channelQueue(state,{channel='all',query='',tag='',status='planne
 
 function renderStatusFilters(status,counts){
   return `<fieldset class="queue-status-filters">
-    <legend>Planungsstatus</legend>
+    <legend class="sr-only">Planungsstatus</legend>
     <div class="queue-status-tiles">
       ${Object.entries(QUEUE_STATUSES).map(([key,label])=>{
         const selected=status===key;
@@ -97,37 +90,34 @@ function renderDraftRows(rows,channels,channel){
 }
 
 export function renderChannelQueue(state,{channel='all',query='',tag='',status='planned',now=new Date(),available=true,renderAgenda,actionsExpanded=false}={}){
-  if(!available)return '<section class="queue-unavailable" role="status"><h2>Planung nicht verfügbar</h2><p>Lade die Seite erneut, sobald die Verbindung wieder verfügbar ist.</p></section>';
-  const {channelName,zone,rows,counts,draftCount}=channelQueue(state,{channel,query,tag,status,now});
+  if(!available)return '<p class="queue-unavailable" role="status">Planung nicht verfügbar. Bitte lade die Seite neu.</p>';
+  const {channelName,zone,rows,counts}=channelQueue(state,{channel,query,tag,status,now});
   const filtered=!!query||!!tag;
   const draftView=status==='draft';
   const suggestionsPaused=channel!=='all'&&state.channels.some(item=>item.id===channel&&item.postingSchedule?.paused===true);
   const canSwap=!draftView&&channel!=='all'&&rows.filter(post=>queueSwapEligible(state,post,channel,now)).length>=2;
-  const draftManager=`<button type="button" class="button subtle queue-draft-shortcut" data-action="queue-drafts">Entwürfe verwalten (${draftCount})</button>`;
-  return `<section class="channel-queue${draftView?' channel-queue-drafts':''}" aria-labelledby="queue-heading">
-    <header class="channel-queue-head">
-      <div>
-        <p>${esc(channelName)} · ${esc(zone)}</p>
-        <h2 id="queue-heading">${headings[status]}</h2>
-        ${suggestionsPaused?'<span class="queue-paused" role="status"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M2 1h2v8H2zm4 0h2v8H6z"/></svg> Vorschläge pausiert</span>':''}
-      </div>
-      ${draftView?'':`<div class="channel-queue-tools">
-        ${draftManager}
-        <details class="ui-disclosure channel-queue-actions" data-ui-actions="queue" ${actionsExpanded?'open':''}><summary>Queue-Aktionen</summary><div class="ui-disclosure-body">
+  const draftManager=`<button type="button" class="button subtle queue-draft-shortcut" data-action="queue-drafts">Entwürfe verwalten</button>`;
+  const context=[channel!=='all'?esc(channelName):'',draftView?'':esc(zone)].filter(Boolean).join(' · ');
+  const empty=filtered||(draftView&&channel!=='all')?(draftView?'Keine passenden Entwürfe.':'Keine passenden Beiträge.'):emptyMessages[status];
+  return `<section class="channel-queue${draftView?' channel-queue-drafts':''}" aria-label="Planung">
+    <header class="channel-queue-controls">
+      ${renderStatusFilters(status,counts)}
+      <div class="channel-queue-tools">${draftView?draftManager:`
+        <details class="ui-disclosure channel-queue-actions" data-ui-actions="queue" ${actionsExpanded?'open':''}><summary>Aktionen</summary><div class="ui-disclosure-body">
           ${canSwap?'<button type="button" class="button subtle" data-action="queue-swap">Termine tauschen</button>':''}
           ${rows.length?'<button type="button" class="button subtle" data-action="return-drafts">Als Entwürfe speichern</button>':''}
           ${queueReflowAvailable(state,channel,now)?'<button type="button" class="button subtle" data-action="queue-reflow" aria-label="Gesamte Kanal-Queue neu einplanen">Neu einplanen</button>':''}
           <button type="button" class="button subtle" data-action="queue-times">Posting-Zeiten</button>
-        </div></details>
-      </div>`}
+          ${draftManager}
+        </div></details>`}
+      </div>
     </header>
-    ${renderStatusFilters(status,counts)}
-    ${filtered?`<div class="queue-results-meta">
-      <p role="status">${postCount(rows.length)} nach Suche oder Label-Filter</p>
-      <button type="button" class="button subtle" data-action="queue-clear">Suche &amp; Labels zurücksetzen</button>
+    ${context||suggestionsPaused||filtered?`<div class="queue-context">
+      ${context?`<p>${context}</p>`:''}
+      ${suggestionsPaused?'<span class="queue-paused" role="status"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M2 1h2v8H2zm4 0h2v8H6z"/></svg> Vorschläge pausiert</span>':''}
+      ${filtered?`<span class="sr-only" role="status">${postCount(rows.length)}</span><button type="button" class="button subtle" data-action="queue-clear">Suche &amp; Labels zurücksetzen</button>`:''}
     </div>`:''}
-    ${rows.length?(draftView?renderDraftRows(rows,state.channels,channel):renderAgenda(rows)):`<p class="queue-empty">${filtered||(draftView&&channel!=='all')?(draftView?'Keine passenden Entwürfe.':'Keine passenden Beiträge.'):emptyMessages[status]}</p>`}
-    ${draftView&&draftCount?`<footer class="queue-draft-footer">${draftManager}</footer>`:''}
+    ${rows.length?(draftView?renderDraftRows(rows,state.channels,channel):renderAgenda(rows)):`<div class="queue-empty"><span class="takt-art takt-art--flow" aria-hidden="true"></span><p>${empty}</p></div>`}
   </section>`;
 }
 

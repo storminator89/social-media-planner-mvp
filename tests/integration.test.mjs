@@ -28,6 +28,17 @@ test('empty local profile is truthful and has no seeded social accounts or demo 
   assert.equal(state.capabilities.automaticPublishing, false);
 });
 
+test('local art is served as its exact WebP bytes without a response body on HEAD', async t => {
+  const s = await setup(t), path = '/art/calendar.webp';
+  const image = await s.request(request(path));
+  assert.equal(image.status, 200);
+  assert.equal(image.headers.get('Content-Type'), 'image/webp');
+  assert.deepEqual(Buffer.from(await image.arrayBuffer()),await readFile(new URL('../public'+path,import.meta.url)));
+  const head = await s.request(request(path,{method:'HEAD'}));
+  assert.equal(head.status,200);
+  assert.equal((await head.arrayBuffer()).byteLength,0);
+});
+
 test('local Mastodon readiness reports disabled setup and exposes no start or publish action', async t => {
   const s = await setup(t), root = '/api/providers/mastodon';
   for (const kind of ['oauth', 'publishing']) {

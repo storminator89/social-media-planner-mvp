@@ -5,10 +5,20 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const date=ms=>new Date(ms).toLocaleString('de-DE');
 const stackIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z M3 12l9 5 9-5 M3 16l9 5 9-5"/></svg>';
 const button=(action,label,extra='')=>`<button type="button" class="button subtle" data-workspace-action="${action}" ${extra}>${label}</button>`;
+const repeatedStatus=new Set(['Änderungen noch nicht gesichert.','Arbeitsfassung wird separat gesichert …']);
 export function renderWorkspaceStatus(s,{available,omitted=false}={}){
- const heading={saved:s.workspace?(omitted?'Nur Metadaten gesichert':'Arbeitsfassung gesichert'):'Separate Sicherung',dirty:'Noch nicht gesichert',saving:'Sicherung läuft',uncertain:'Ausgang unklar',checking:'Stand wird geprüft',conflict:'Speicherkonflikt',paused:'Sicherung pausiert',error:'Sicherung nicht bestätigt',invalid:'Eingabe noch nicht sicherbar',closed:'Arbeitsfassung geschlossen',closing:'Arbeitsfassung schließen',local_only:'Neuere Eingabe nicht gesichert'}[s.phase]||'Arbeitsfassung';
+ const heading={saved:s.workspace?(omitted?'Nur Metadaten gesichert':'Arbeitsfassung gesichert'):'Arbeitsfassung',dirty:'Änderungen offen',saving:'Sicherung läuft',uncertain:'Ausgang unklar',checking:'Stand wird geprüft',conflict:'Speicherkonflikt',paused:'Sicherung pausiert',error:'Sicherung nicht bestätigt',invalid:'Eingabe noch nicht sicherbar',closed:'Arbeitsfassung geschlossen',closing:'Arbeitsfassung wird geschlossen',local_only:'Neuere Eingabe nicht gesichert'}[s.phase]||'Arbeitsfassung';
  const quiet=available&&s.phase==='saved'&&!omitted;
- return `<div class="workspace-status-copy" data-workspace-severity="${quiet?'normal':'attention'}">${quiet?'<details class="workspace-status-details"><summary>':'<strong>'}${available?heading:'Arbeitsfassung nicht verfügbar'}${quiet?'</summary>':'</strong>'}<p role="status" aria-live="polite">${esc(available?(omitted&&s.phase==='saved'&&s.workspace?'Text und Medienbeschreibungen sind gesichert. Lokale Dateien fehlen.':s.message):'Der separate Speicher wurde nicht erfolgreich geladen. Deine Eingabe bleibt nur hier im Editor; kein automatisches Ersatzspeichern.')}</p>${omitted?'<p class="workspace-warning">Lokale Mediendateien fehlen in der Sicherung. Arbeitsfassungen können nur Text, Reihenfolge und Bildbeschreibungen enthalten. Vor dem Schließen Bilder als Beitrag speichern oder Dateien separat behalten.</p>':''}${quiet?'</details>':''}</div><div class="workspace-actions">${s.canReconcile?button('reconcile','Unklare Sicherung prüfen'):''}${s.phase==='conflict'?button('read-remote','Serverfassung ansehen'):''}${available&&s.phase==='paused'&&s.activeEditor&&!s.pendingWrite?button('resume','Sicherung fortsetzen'):''}${available&&s.phase==='dirty'?button('save','Jetzt sichern'):''}${button('copy-local','Eingabe kopieren')}${button('open','Arbeitsfassungen')}</div>`;
+ const tools=button('copy-local','Eingabe kopieren')+button('open','Arbeitsfassungen');
+ if(quiet)return `<div class="workspace-status-copy" data-workspace-severity="normal"><details class="workspace-status-details"><summary>${heading}</summary><div class="workspace-actions">${tools}</div></details><span class="sr-only" role="status">${s.workspace?'Arbeitsfassung gesichert.':''}</span></div>`;
+ const title=available?heading:'Arbeitsfassung nicht verfügbar';
+ const status=available?(repeatedStatus.has(s.message)||omitted&&s.phase==='saved'?'':s.message):'Die Eingabe bleibt im Editor.';
+ const warning=omitted?'<p class="workspace-warning">Arbeitsfassungen können nur Text und Medienangaben sichern. Lokale Mediendateien fehlen. Speichere den Beitrag oder behalte die Dateien.</p>':'';
+ const followUp=(s.canReconcile?button('reconcile','Sicherung prüfen'):'')+
+   (s.phase==='conflict'?button('read-remote','Serverfassung ansehen'):'')+
+   (available&&s.phase==='paused'&&s.activeEditor&&!s.pendingWrite?button('resume','Sicherung fortsetzen'):'')+
+   (available&&s.phase==='dirty'?button('save','Jetzt sichern'):'');
+ return `<div class="workspace-status-copy" data-workspace-severity="attention"><div role="status"><strong>${title}</strong>${status?`<p>${esc(status)}</p>`:''}${warning}</div></div><div class="workspace-actions">${followUp}${tools}</div>`;
 }
 export function createWorkspaceUI({statusContainer,dialog,openButton,capture,canRestore,refreshPlanner,applyRestore,onStatusChange=()=>{},client=createWorkspaceClient(),uuid=()=>crypto.randomUUID()}){
  let available=false,list=null,error='',busy=false,chosen=null,decision=null,pendingDiscard=null,focusReturn=null,epoch=0,abort=null,copyValue=null,lastStatus='',discardInFlight=false,discardAbort=null,disposed=false;
@@ -16,7 +26,27 @@ export function createWorkspaceUI({statusContainer,dialog,openButton,capture,can
  const controller=createWorkspaceController({client,uuid,onChange:renderStatus});
  // Capture errors must invalidate protection instead of retaining a stale saved status.
  function captureSafely(){try{return capture();}catch{return null;}}
- function renderStatus(){if(disposed)return;const focus=statusContainer.contains(document.activeElement)?document.activeElement?.dataset.workspaceAction:null;const s=controller.snapshot;const html=renderWorkspaceStatus(s,{available,omitted:workspaceHasOmissions(s.payload)});if(html!==lastStatus){statusContainer.innerHTML=html;lastStatus=html;}if(focus)statusContainer.querySelector(`[data-workspace-action="${focus}"]`)?.focus();openButton.textContent=s.pendingWrite||s.phase==='closed'?'Arbeitsfassungen · Hinweis':'Arbeitsfassungen';const notice=document.querySelector('#workspace-global-notice');if(notice){notice.hidden=s.open||!['closed','uncertain'].includes(s.phase);notice.textContent=s.message;}if(dialog.open)renderDialog();onStatusChange();}
+ function renderStatus(){
+  if(disposed)return;
+  const active=statusContainer.contains(document.activeElement)?document.activeElement:null;
+  const focus=active?.dataset.workspaceAction;
+  const s=controller.snapshot,html=renderWorkspaceStatus(s,{available,omitted:workspaceHasOmissions(s.payload)});
+  if(html!==lastStatus){
+   const previous=statusContainer.querySelector('.workspace-status-details');
+   const expanded=previous?.open||Boolean(focus);
+   const summaryFocused=previous?.querySelector?.('summary')===active;
+   statusContainer.innerHTML=html;lastStatus=html;
+   const details=statusContainer.querySelector('.workspace-status-details');
+   if(details)details.open=expanded;
+   if(focus)(statusContainer.querySelector(`[data-workspace-action="${focus}"]`)||details?.querySelector('summary')||statusContainer.querySelector('[data-workspace-action="open"]'))?.focus();
+   else if(summaryFocused)details?.querySelector('summary')?.focus();
+  }
+  openButton.textContent=s.pendingWrite||s.phase==='closed'?'Arbeitsfassungen · Hinweis':'Arbeitsfassungen';
+  const notice=document.querySelector('#workspace-global-notice');
+  if(notice){notice.hidden=s.open||!['closed','uncertain'].includes(s.phase);notice.textContent=s.message;}
+  if(dialog.open)renderDialog();
+  onStatusChange();
+ }
  function renderDialog(){
   if(disposed)return;
   const focused=dialog.contains(document.activeElement)?{action:document.activeElement?.dataset.workspaceAction,id:document.activeElement?.dataset.workspaceId}:null;

@@ -43,7 +43,7 @@ test('exact length limit is valid and larger overage is accurately named',()=>{
 });
 test('every planning channel is named and every bad reason remains in closed summary',()=>{
  const result=renderChannelTextReview(post({channels:CHANNELS.map(c=>c.id),text:'x'.repeat(501),variantTexts:{linkedin:''}}),CHANNELS);
- assert.match(result.summary,new RegExp(`Kanaltexte prüfen · ${CHANNELS.length}`));assert.match(result.summary,/LinkedIn: Text fehlt/);assert.match(result.summary,/Bluesky: 201 Zeichen zu lang/);assert.match(result.summary,/Mastodon: 1 Zeichen zu lang/);
+ assert.match(result.summary,/<strong>Kanaltexte prüfen<\/strong>/);assert.match(result.summary,/LinkedIn: Text fehlt/);assert.match(result.summary,/Bluesky: 201 Zeichen zu lang/);assert.match(result.summary,/Mastodon: 1 Zeichen zu lang/);
  for(const c of CHANNELS)assert.ok(result.items.includes(c.name));
 });
 test('zero channels is honest and does not invent a preview or action',()=>{
