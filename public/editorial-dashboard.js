@@ -4,6 +4,7 @@ import {calendarPosts, periodSummary} from './calendar-model.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 import {withCivilTimeCache} from './workflows/workflows.mjs';
 import {savedImageCatalog} from './saved-images.js';
+import {actionIcon} from './takt-icons.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -41,28 +42,32 @@ export function renderMediaLibrary(state, {available = true, query = '', kind = 
     const searchable = [item.media.name, item.media.alt, ...item.sourceTitles].join(' ').toLocaleLowerCase('de-DE');
     return (kind === 'all' || kind === item.kind) && words.every(word => searchable.includes(word));
   });
-  const kinds = {all: 'Alle Medien', image: 'Bilder', video: 'Videos'};
+  const kinds = {
+    all: {label: 'Alle Medien', icon: 'folder'},
+    image: {label: 'Bilder', icon: 'image'},
+    video: {label: 'Videos', icon: 'video'},
+  };
   const cards = filtered.map(({id, media, kind, usageCount, sourceTitles}) => `<article class="library-media-card">
     <button type="button" class="library-media-preview${kind === 'video' ? ' library-media-video' : ''}" data-library-preview="${escape(id)}" aria-label="${escape(media.name)} ansehen">
-      ${kind === 'image' ? `<img src="${escape(media.url)}" alt="" loading="lazy" decoding="async">` : '<span class="library-media-play" aria-hidden="true"></span>'}
+      ${kind === 'image' ? `<img src="${escape(media.url)}" alt="" loading="lazy" decoding="async">` : actionIcon('play')}
     </button>
     <div class="library-media-meta">
       <h2>${escape(media.name)}</h2>
       ${typeof media.alt === 'string' && media.alt.trim() ? `<p>${escape(media.alt)}</p>` : ''}
       <small title="${escape(sourceTitles.join(' · '))}">In ${usageCount} ${usageCount === 1 ? 'Beitrag' : 'Beiträgen'}</small>
-      ${kind === 'image' ? `<button type="button" class="button subtle" data-library-copy="${escape(id)}">Beitrag mit diesem Bild</button>` : ''}
+      ${kind === 'image' ? `<button type="button" class="button subtle" data-library-copy="${escape(id)}">${actionIcon('plus')}Beitrag mit diesem Bild</button>` : ''}
     </div>
   </article>`);
   return `<div class="library-media-toolbar">
     <div class="segmented" role="group" aria-label="Medientyp">
-      ${Object.entries(kinds).map(([key, title]) => `<button type="button" data-library-kind="${key}" aria-pressed="${kind === key}" class="${kind === key ? 'selected' : ''}">${title}</button>`).join('')}
+      ${Object.entries(kinds).map(([key, item]) => `<button type="button" data-library-kind="${key}" aria-pressed="${kind === key}" class="button${kind === key ? ' selected' : ''}">${actionIcon(item.icon)}${item.label}</button>`).join('')}
     </div>
     <p role="status">${filtered.length} ${filtered.length === 1 ? 'Datei' : 'Dateien'}</p>
   </div>${cards.length ? `<div class="library-media-grid">${cards.join('')}</div>` :
     `<div class="editorial-empty${items.length ? ' editorial-empty-filtered' : ''}">
       ${items.length ? '' : '<span class="takt-art takt-art--media" aria-hidden="true"></span>'}
       <h2>${items.length ? 'Keine passenden Medien' : 'Noch keine gespeicherten Medien'}</h2>
-      <button type="button" class="button ${items.length ? 'subtle' : 'primary'}" data-action="${items.length ? 'library-reset' : 'new-post'}">${items.length ? 'Filter zurücksetzen' : 'Beitrag erstellen'}</button>
+      <button type="button" class="button ${items.length ? 'subtle' : 'primary'}" data-action="${items.length ? 'library-reset' : 'new-post'}">${actionIcon(items.length ? 'refresh' : 'plus')}${items.length ? 'Filter zurücksetzen' : 'Beitrag erstellen'}</button>
     </div>`}`;
 }
 
@@ -153,7 +158,7 @@ function renderPostingTimeCoverage({coverage, zone}) {
           <ul class="insights-days">
             ${row.next.map(slot => {
               const label = escape(formatTime.format(new Date(slot.instant)));
-              return `<li><button type="button" data-insight-day="${slot.day}" aria-label="${label} für ${escape(row.name)} im Kalender öffnen"><time datetime="${slot.instant}">${label}</time></button></li>`;
+              return `<li><button type="button" class="button subtle" data-insight-day="${slot.day}" aria-label="${label} für ${escape(row.name)} im Kalender öffnen">${actionIcon('calendar')}<time datetime="${slot.instant}">${label}</time></button></li>`;
             }).join('')}
           </ul>` : ''}` : `<p>${statusLabels[row.status]}</p>`}
       </li>`).join('')}
@@ -185,9 +190,13 @@ export function renderPlanningInsights(state, {days = 30, available = true, now 
         <meter min="0" max="${Math.max(1, model.count)}" value="${item.count}" aria-label="${escape(item.name)}, ${item.count} Termine"></meter>
       </li>`).join('')}</ul></section>
       <section><h2>Tage mit den meisten Terminen</h2>
-        ${model.busiest.length ? `<ul class="insights-days">${model.busiest.map(day => `<li><button type="button" data-insight-day="${day.day}">
-          <span>${escape(formatDay.format(day.date))}</span><strong>${day.count} ${day.count === 1 ? 'Termin' : 'Termine'}</strong>
-        </button></li>`).join('')}</ul>` : '<p class="archive-empty">Keine zukünftigen Termine im Zeitraum.</p>'}
+        ${model.busiest.length ? `<ul class="insights-days">${model.busiest.map(day => {
+          const label = escape(formatDay.format(day.date));
+          const count = `${day.count} ${day.count === 1 ? 'Termin' : 'Termine'}`;
+          return `<li><button type="button" class="button subtle" data-insight-day="${day.day}" aria-label="${label} im Kalender öffnen, ${count}">
+            ${actionIcon('calendar')}<span>${label}</span><strong>${count}</strong>
+          </button></li>`;
+        }).join('')}</ul>` : '<p class="archive-empty">Keine zukünftigen Termine im Zeitraum.</p>'}
       </section>
     </div>
     ${renderPostingTimeCoverage(model)}

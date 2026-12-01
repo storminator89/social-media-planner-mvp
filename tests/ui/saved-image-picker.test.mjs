@@ -42,7 +42,13 @@ function harness({catalog = available(item()), onChoose = async () => true, canO
   showModal() { this.open = true; }
   close() { this.open = false; nativeCloseEvents.push(() => this.fire('close')); }
  }
- const doc = {createElement(tag) { const node = new Element(tag); nodes.push(node); return node; }};
+ const doc = {
+  createElement(tag) { const node = new Element(tag); nodes.push(node); return node; },
+  createElementNS(namespace, tag) {
+   assert.equal(namespace, 'http://www.w3.org/2000/svg');
+   return this.createElement(tag);
+  }
+ };
  doc.body = new Element('body');
  const composer = doc.createElement('dialog'); composer.open = true; doc.body.append(composer);
  const opener = doc.createElement('button'); opener.id = 'opener'; composer.append(opener); opener.focus();
@@ -79,6 +85,8 @@ test('native dialog opens lazily and selection alone never adopts or changes com
   assert.equal(h.dialog.tagName, 'DIALOG'); assert.equal(h.dialog.parentElement, h.doc.body);
   assert.equal(h.composer.open, true); assert.equal(h.picker.isOpen, true);
   assert.match(h.dialog.textContent, /Bild aus der Planung wählen/); assert.match(h.dialog.textContent, /geladenen Beiträgen/);
+  assert.equal(h.apply.children[0].getAttribute('aria-hidden'), 'true');
+  assert.equal(h.apply.children[0].children[0].getAttribute('href'), './takt-icons.svg#check');
   assert.equal(h.doc.activeElement.id, 'saved-image-picker-title');
   assert.equal(h.apply.disabled, true);
   await h.confirm(); await h.choose();

@@ -6,7 +6,7 @@ const controls=html.match(/<div class="media-controls">([\s\S]*?)<\/div><p id="c
 test('saved image reuse is a direct composer action, outside the batch disclosure',()=>{
  assert.equal((html.match(/id="choose-saved-image"/g)||[]).length,1);
  assert.ok(controls.indexOf('id="choose-saved-image"')<controls.indexOf('<details'));
- assert.match(controls,/id="choose-saved-image"[^>]*>Gespeicherte Bilder<\/button>/);
+ assert.match(controls,/id="choose-saved-image"[^>]*><span data-icon="folder"><\/span>Gespeicherte Bilder<\/button>/);
 });
 test('compact labels retain accessible action names and guarded IDs',()=>{
  assert.match(controls,/id="add-media"[^>]*aria-label="Bild hinzufügen"/);

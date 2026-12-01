@@ -68,7 +68,7 @@ test('integration has no new save/upload/fetch path and remains a concise text-o
  assert.doesNotMatch(fn('applySavedText'),/\b(?:persist|uploadMedia|savePost|fetch|openComposer)\s*\(/);
  assert.match(fn('applySavedText'),/applyComposerText\(text,origin\)/);assert.match(fn('applyComposerText'),/renderPreview\(\)/);assert.match(fn('renderPreview'),/workspaceUI\?\.captureChanged\(\)/);
  assert.match(fn('openComposer'),/savedTextPicker\?\.close\(\{restoreFocus:false\}\)/);assert.match(fn('closeComposer'),/savedTextPicker\?\.close\(\{restoreFocus:false\}\)/);
- const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8');assert.match(html,/id="choose-saved-text">Text übernehmen<\/button>/);assert.match(html,/saved-text-picker.css/);
+ const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8');assert.match(html,/id="choose-saved-text"><span data-icon="copy"><\/span>Text übernehmen<\/button>/);assert.match(html,/saved-text-picker.css/);
 });
 
 for(const target of ['base','linkedin','mastodon'])test(`native textarea newline normalization inserts into ${target} with correct selected range and untouched source`,()=>{

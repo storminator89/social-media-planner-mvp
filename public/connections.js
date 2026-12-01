@@ -10,12 +10,13 @@ const SETUP_DATA={instagram:INSTAGRAM_SETUP,x:X_SETUP_DATA,linkedin:LINKEDIN_SET
 import {createLinkedInConnectionController,renderLinkedInConnection} from './linkedin-connection.js';
 import {createYouTubeConnectionController,renderYouTubeConnection,consumeYouTubeReturn} from './youtube-connection.js';
 import {createYouTubeUploadUI} from './youtube-upload.js';
+import {actionIcon} from './takt-icons.js';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const PROVIDERS=Object.freeze([
-  {id:'instagram',name:'Instagram',mark:'ig',color:'#b54488'},
-  {id:'linkedin',name:'LinkedIn',mark:'in',color:'#2866aa'},
-  {id:'youtube',name:'YouTube',mark:'▶︎',color:'#c13f47'},
-  {id:'x',name:'X',mark:'X',color:'#303238'}
+  {id:'instagram',name:'Instagram'},
+  {id:'linkedin',name:'LinkedIn'},
+  {id:'youtube',name:'YouTube'},
+  {id:'x',name:'X'}
 ]);
 export const BLOCKERS=Object.freeze({
   OAUTH_NOT_CONFIGURED:{title:'Technische Einrichtung fehlt',description:'Die serverseitige Anbieter-Anmeldung ist noch nicht eingerichtet.'},
@@ -56,11 +57,11 @@ export function renderProviderCard(definition,provider,{loading=false,expanded=f
   const status=loading?{label:'Wird geladen',className:'unknown'}:providerStatusCopy(provider);
   const id=definition.id;
   return `<article class="connection-card" aria-labelledby="connection-${id}">
-    <div class="connection-card-heading"><span class="connection-logo" style="--provider-color:${definition.color}" aria-hidden="true">${definition.mark}</span><div><h2 id="connection-${id}">${definition.name}</h2><span class="connection-status ${status.className}">${status.label}</span></div></div>
+    <div class="connection-card-heading"><span class="connection-logo">${actionIcon(id==='x'?'x-brand':id)}</span><div><h2 id="connection-${id}">${definition.name}</h2><span class="connection-status ${status.className}">${status.label}</span></div></div>
     ${!loading&&provider?.accountLabel?`<p class="connection-account"><strong>Konto zur Einrichtung</strong> ${escape(provider.accountLabel)}<br><small>Dieser Hinweis bestätigt keine aktive Verbindung.</small></p>`:''}
     <p class="connection-description">Versand hier nicht verfügbar.</p>
     <details class="connection-details" data-provider="${id}" ${expanded?'open':''}>
-      <summary>Einrichtung</summary>
+      <summary>${actionIcon('settings')}<span>Einrichtung</span></summary>
       <div class="connection-details-body">${renderProviderSetup(SETUP_DATA[id],{siteOrigin,expandedDetails:setupExpanded})}
         ${provider&&!loading&&provider.blockerCodes.length?`<details class="setup-blockers" data-setup-key="setup-${id}-blockers" ${setupExpanded.includes(`setup-${id}-blockers`)?'open':''}><summary>Diagnose</summary><ul class="connection-blockers">${provider.blockerCodes.map(code=>`<li><strong>${BLOCKERS[code].title}</strong><p>${BLOCKERS[code].description}</p></li>`).join('')}</ul></details>`:''}
       </div>
@@ -70,10 +71,10 @@ export function renderProviderCard(definition,provider,{loading=false,expanded=f
 export function renderMastodonPlaceholder({expanded=false,mastodon}={}){
   const [label,tone]=mastodonStatusCopy(mastodon);
   return `<article class="connection-card" aria-labelledby="connection-mastodon">
-    <div class="connection-card-heading"><span class="connection-logo" style="--provider-color:#6364ff" aria-hidden="true">m</span><div><h2 id="connection-mastodon">Mastodon <small>kanoa.de</small></h2><span class="connection-status ${tone}">${label}</span></div></div>
-    <div class="account-actions"><a class="button subtle" href="/mastodon.html">Profilzugriff verwalten</a></div>
+    <div class="connection-card-heading"><span class="connection-logo">${actionIcon('mastodon')}</span><div><h2 id="connection-mastodon">Mastodon <small>kanoa.de</small></h2><span class="connection-status ${tone}">${label}</span></div></div>
+    <div class="account-actions"><a class="button subtle" href="/mastodon.html">${actionIcon('link')}Profilzugriff verwalten</a></div>
     <details class="connection-details" data-provider="mastodon" ${expanded?'open':''}>
-      <summary>Berechtigungen</summary>
+      <summary>${actionIcon('lock')}<span>Berechtigungen</span></summary>
       <div class="connection-details-body"><p>Diese Freigabe erlaubt nur Profilzugriff. Für Beiträge brauchst du eine eigene Freigabe.</p>
         ${mastodon?.phase==='ready'&&mastodon.state?.verifiedAtMs?`<p>Profil zuletzt bestätigt ${escape(new Date(mastodon.state.verifiedAtMs).toLocaleString('de-DE'))}.</p>`:''}
       </div>
@@ -91,10 +92,10 @@ export function compactAccountCard(html,id,{open=false}={}){
 }
 function renderMetaAccount({expanded=false,siteOrigin,setupExpanded}={}){
   return `<article class="connection-card" aria-labelledby="connection-instagram">
-    <div class="connection-card-heading"><span class="connection-logo" style="--provider-color:#4936aa" aria-hidden="true">m</span><div><h2 id="connection-instagram">Facebook &amp; Instagram</h2><span class="connection-status neutral">Status auf der Meta-Seite</span></div></div>
-    <div class="account-actions"><a class="button subtle" href="/meta.html">Meta-Verbindung verwalten</a></div>
+    <div class="connection-card-heading"><span class="connection-logo">${actionIcon('meta')}</span><div><h2 id="connection-instagram">Facebook &amp; Instagram</h2><span class="connection-status neutral">Status auf der Meta-Seite</span></div></div>
+    <div class="account-actions"><a class="button subtle" href="/meta.html">${actionIcon('link')}Meta-Verbindung verwalten</a></div>
     <details class="connection-details" data-provider="instagram" ${expanded?'open':''}>
-      <summary>Einrichtung</summary>
+      <summary>${actionIcon('settings')}<span>Einrichtung</span></summary>
       <div class="connection-details-body">${renderProviderSetup(INSTAGRAM_SETUP,{siteOrigin,expandedDetails:setupExpanded})}</div>
     </details>
   </article>`;
@@ -114,7 +115,7 @@ export function renderConnections({phase='idle',state=null,expanded=[],linkedin,
   cards.push(compactAccountCard(renderMastodonPlaceholder({expanded:expanded.includes('mastodon'),mastodon}),'mastodon',{open:accountExpanded.includes('mastodon')}));
   return `<div class="connections-intro">
     ${error?'<p class="connection-feedback has-error" role="alert">Einrichtungsstatus nicht verfügbar. Erneut abrufen.</p>':`<p class="sr-only" role="status">${loading?'Verbindungsstatus wird geladen.':phase==='ready'?'Verbindungsstatus aktualisiert.':''}</p>`}
-    <button type="button" class="button subtle" data-connection-refresh aria-disabled="${loading}">${loading?'Wird geladen …':'Status aktualisieren'}</button>
+    <button type="button" class="button subtle" data-connection-refresh aria-disabled="${loading}">${actionIcon('refresh')}${loading?'Wird geladen …':'Status aktualisieren'}</button>
   </div>
   <div class="connection-grid">${cards.join('')}</div>`;
 }

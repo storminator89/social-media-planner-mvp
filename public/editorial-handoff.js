@@ -2,6 +2,7 @@ import {effectiveMediaItems} from './workflows/media-items.mjs';
 import {effectiveText} from './variants.js';
 import {metaHandoffReference} from './meta-handoff.js';
 import {createManualPublicationClient,manualPublicationURL} from './manual-publication.js';
+import {createActionIcon} from './takt-icons.js';
 
 export function editorialHandoff(state, postId, {metaEnabled = false} = {}) {
   const post = state.posts.find(item => item.id === postId);
@@ -26,15 +27,23 @@ export function mountEditorialHandoff(container, choices, {
     if (text) node.textContent = text;
     return node;
   };
+  const control = (tag, label, icon) => {
+    const node = element(tag);
+    node.append(createActionIcon(icon,container.ownerDocument),element('span',label));
+    return node;
+  };
   if (!choices.length) return;
   const channelLabel = element('label', 'Kanal');
   const select = element('select');
   const textLabel = element('label', 'Beitragstext');
   const text = element('textarea');
-  const copy = element('button', 'Text kopieren');
-  const metaLink = element('a', 'Im Meta-Versand prüfen');
-  const filesHeading = element('h3', 'Dateien');
+  const copy = control('button', 'Text kopieren', 'copy');
+  const metaLink = control('a', 'Im Meta-Versand prüfen', 'send');
+  const mainActions = element('div');
+  mainActions.className = 'handoff-confirmation-actions';
+  mainActions.append(copy,metaLink);
   const files = element('ul');
+  files.setAttribute('aria-label','Dateien');
   const hint = element('p');
 
   channelLabel.htmlFor = select.id = 'handoff-channel';
@@ -45,7 +54,7 @@ export function mountEditorialHandoff(container, choices, {
   text.rows = 7;
   copy.type = 'button';
   copy.className = 'button subtle';
-  metaLink.className = 'button subtle';
+  metaLink.className = 'button primary';
   files.className = 'handoff-files';
   hint.setAttribute('role', 'status');
   select.append(...choices.map((choice, index) => {
@@ -64,14 +73,15 @@ export function mountEditorialHandoff(container, choices, {
     else metaLink.removeAttribute('href');
     files.replaceChildren(...current.files.map(file => {
       const row = element('li');
-      const link = element('a', file.name || 'Datei herunterladen');
+      const link = control('a', file.name || 'Datei herunterladen', 'download');
+      link.className = 'button quiet';
       link.href = file.url;
       link.download = file.name;
       row.append(link);
       if (file.alt) row.append(element('p', file.alt));
       return row;
     }));
-    filesHeading.hidden = files.hidden = !current.files.length;
+    files.hidden = !current.files.length;
     hint.textContent = '';
   }
   select.addEventListener('change', render);
@@ -88,33 +98,31 @@ export function mountEditorialHandoff(container, choices, {
       }
     }
   });
-  const instructions = element('p', 'Text und Dateien für den gewählten Kanal.');
-  const manual = manualReference && mountManualConfirmation({container,element,select,choices,manualReference,
+  const manual = manualReference && mountManualConfirmation({container,element,control,select,choices,manualReference,
     manualClient:manualClient ?? createManualPublicationClient(),onManualChanged,timeZone});
-  container.replaceChildren(instructions, channelLabel, select, textLabel, text, copy, metaLink, hint, filesHeading, files, ...(manual ? [manual.section] : []));
+  container.replaceChildren(channelLabel, select, textLabel, text, mainActions, hint, files, ...(manual ? [manual.section] : []));
   render();
   if (manual) void manual.load();
 }
 
-function mountManualConfirmation({container,element,select,choices,manualReference,manualClient,onManualChanged,timeZone}) {
+function mountManualConfirmation({container,element,control,select,choices,manualReference,manualClient,onManualChanged,timeZone}) {
   const {postId,revision} = manualReference;
   if (typeof postId !== 'string' || !Number.isSafeInteger(revision) || revision < 0) return null;
   const section = element('section');
   section.className = 'handoff-confirmation';
-  const title = element('h3','Veröffentlichung dokumentieren');
-  title.id = 'handoff-confirmation-title';
-  section.setAttribute('aria-labelledby',title.id);
+  section.setAttribute('aria-label','Veröffentlichungsbestätigung');
   const status = element('p');
   status.setAttribute('role','status');
-  const original = element('a','Originalbeitrag öffnen');
+  const original = control('a','Originalbeitrag öffnen','link');
+  original.className = 'button quiet';
   original.target = '_blank';
   original.rel = 'noopener noreferrer';
   original.referrerPolicy = 'no-referrer';
   const controls = element('div');
   controls.className = 'handoff-confirmation-actions';
-  const mark = button('Veröffentlichung erfassen');
-  const unmark = button('Bestätigung entfernen');
-  const reload = button('Status neu laden');
+  const mark = button('Veröffentlichung erfassen','check');
+  const unmark = button('Bestätigung entfernen','trash');
+  const reload = button('Status neu laden','refresh');
   controls.append(mark,unmark,reload);
   const form = element('form');
   form.className = 'handoff-confirmation-form';
@@ -135,17 +143,19 @@ function mountManualConfirmation({container,element,select,choices,manualReferen
   error.hidden = true;
   const actions = element('div');
   actions.className = 'handoff-confirmation-actions';
-  const cancel = button('Abbrechen');
-  const save = button('Manuell veröffentlicht bestätigen','submit');
+  const cancel = button('Abbrechen','x');
+  const save = button('Manuell veröffentlicht bestätigen','check','submit');
+  const saveLabel = save.querySelector('span');
+  const saveGlyph = save.querySelector('use');
   actions.append(cancel,save);
   form.append(instructions,label,url,actions);
-  section.append(title,status,original,controls,error,form);
+  section.append(status,original,controls,error,form);
   const formatDate = new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',timeStyle:'short',timeZone});
   const receipts = new Map();
   let phase = 'loading', intent = null, pending = false, stale = false;
 
-  function button(text,type='button') {
-    const node = element('button',text);
+  function button(text,glyph,type='button') {
+    const node = control('button',text,glyph);
     node.type = type;
     node.className = type === 'submit' ? 'button primary' : 'button subtle';
     return node;
@@ -179,7 +189,9 @@ function mountManualConfirmation({container,element,select,choices,manualReferen
     label.hidden = url.hidden = removing;
     instructions.textContent = removing ? 'Die manuelle Bestätigung für ' + channel.name + ' wird aus deinem Planer entfernt.' :
       'Bestätige diesen Schritt, wenn du den Beitrag bereits auf ' + channel.name + ' veröffentlicht hast.';
-    save.textContent = removing ? 'Bestätigung jetzt entfernen' : 'Manuell veröffentlicht bestätigen';
+    saveLabel.textContent = removing ? 'Bestätigung jetzt entfernen' : 'Manuell veröffentlicht bestätigen';
+    saveGlyph.setAttribute('href',`./takt-icons.svg#${removing?'trash':'check'}`);
+    save.className = removing ? 'button danger' : 'button primary';
     for (const control of [mark,unmark,reload,cancel,save,url]) control.disabled = pending;
     select.disabled = pending;
     form.setAttribute('aria-busy',String(pending));

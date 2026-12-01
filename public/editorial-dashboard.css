@@ -122,6 +122,7 @@ body[data-planner-view="media"] .filter-actions .search-field {
 
 .library-media-toolbar .segmented button {
   min-height: 44px;
+  gap: 6px;
   padding: 7px 12px;
   font-size: 13px;
 }
@@ -171,22 +172,9 @@ body[data-planner-view="media"] .filter-actions .search-field {
   color: var(--purple-dark);
 }
 
-.library-media-play {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: var(--surface);
-}
-
-.library-media-play::before {
-  content: '';
-  margin-left: 3px;
-  border: 7px solid transparent;
-  border-right: 0;
-  border-left: 11px solid currentColor;
+.library-media-video > .takt-icon {
+  width: 30px;
+  height: 30px;
 }
 
 .library-media-meta {
@@ -338,8 +326,7 @@ body[data-planner-view="insights"] .planner-panel {
   list-style: none;
 }
 
-.insights-channels li,
-.insights-days button {
+.insights-channels li {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -364,15 +351,24 @@ body[data-planner-view="insights"] .planner-panel {
   background: var(--purple);
 }
 
-.insights-days button {
+.insights-days .button.subtle {
   width: 100%;
   min-height: 44px;
-  padding-inline: 8px;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 8px;
+  border-color: transparent;
   border-radius: 8px;
+  background: transparent;
   text-align: left;
+  font-size: 13px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
-.insights-days button:hover {
+.insights-days .button.subtle strong {margin-inline-start: auto}
+
+.insights-days .button.subtle:hover {
   background: var(--purple-light);
 }
 
@@ -453,6 +449,11 @@ body[data-planner-view="insights"] .planner-panel {
 
 .insights-coverage .insights-days button {
   color: var(--purple-dark);
+}
+
+@media (min-width: 380px) and (max-width: 510px) {
+  .library-media-grid {grid-template-columns: repeat(2, minmax(0, 1fr))}
+  .library-media-meta {padding: 10px}
 }
 
 @media (max-width: 760px) {

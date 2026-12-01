@@ -7,8 +7,8 @@ export const CHANNEL_PRESENTATION=Object.freeze({
  bluesky:{name:'Bluesky',note:'Klartext. Keine Link-, Erwähnungs- oder Hashtag-Facets, kein Fett/Kursiv.',mediaFirst:false},
  mastodon:{name:'Mastodon',note:'Klartext, kein HTML/Markdown. Links, Hashtags und Erwähnungen stellt die Instanz dar.',mediaFirst:false}
 });
-export function installVisualEditor({textarea,card,modeButton}){
- modeButton.addEventListener('click',()=>{if(textarea.disabled||textarea.readOnly)return;const visual=card.dataset.mode!=='visual';card.dataset.mode=visual?'visual':'text';modeButton.textContent=visual?'Textansicht':'Visuell bearbeiten';modeButton.setAttribute('aria-pressed',String(visual));textarea.focus();});
+export function installVisualEditor({textarea,card,modeButton,modeLabel=modeButton}){
+ modeButton.addEventListener('click',()=>{if(textarea.disabled||textarea.readOnly)return;const visual=card.dataset.mode!=='visual';card.dataset.mode=visual?'visual':'text';modeLabel.textContent=visual?'Textansicht':'Visuell bearbeiten';modeButton.setAttribute('aria-pressed',String(visual));textarea.focus();});
  // Native textarea owns all typing, paste, IME and undo. No programmatic text
  // insertion or secondary history: mode changes never write value/selection.
 }

@@ -7,7 +7,16 @@
 .publish-page #composer { margin-top: 14px; padding-top: 2px; }
 .publish-page .profile-card:has(#review:not([hidden])) #composer { display: none; }
 .publish-page .publish-options { margin: 14px 0; }
-.publish-page .publish-options > summary { cursor: pointer; }
+.publish-page .publish-options > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+  list-style: none;
+  cursor: pointer;
+}
+.publish-page .publish-options > summary::-webkit-details-marker { display: none; }
+.publish-page .publish-options[open] > summary .chevron { transform: rotate(180deg); }
 .publish-page #planner-transfer-status:empty { display: none; }
 .publish-page #planner-transfer a { display: inline-flex; align-items: center; min-height: 44px; margin-inline-start: 10px; text-decoration: underline; }
 .publish-page #review dl { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 5px 12px; }

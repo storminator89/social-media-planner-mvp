@@ -9,6 +9,9 @@
 }
 
 .queue-modes button {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
   min-height:48px;
   padding:0 4px;
   border-bottom:2px solid transparent;
@@ -31,6 +34,9 @@
 
 .journal-filters {display:flex;flex:1 1 560px;flex-wrap:wrap;gap:6px;min-width:0}
 .journal-filters button {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
   min-height:44px;
   min-width:44px;
   padding:7px 10px;
@@ -42,10 +48,11 @@
   font-weight:650;
 }
 
+.journal-filters button:hover {border-color:var(--purple);background:var(--bg)}
 .journal-filters button[aria-pressed="true"] {border-color:var(--purple);background:var(--purple-light);color:var(--purple-dark)}
-.journal-filters button:hover {border-color:var(--purple)}
-.journal-filters span {margin-inline-start:4px;color:var(--muted);font-variant-numeric:tabular-nums}
-.journal-filters button[aria-pressed="true"] span {color:inherit}
+.journal-filters .takt-icon, .journal-filter-count {color:var(--muted)}
+.journal-filter-count {font-variant-numeric:tabular-nums}
+.journal-filters button[aria-pressed="true"] :is(.takt-icon,.journal-filter-count) {color:inherit}
 .queue-modes button:focus-visible, .journal-filters button:focus-visible {outline:3px solid var(--purple);outline-offset:2px}
 .journal-controls > button {min-height:44px;margin-inline-start:auto}
 
@@ -73,6 +80,7 @@
   line-height:1.5;
   text-align:center;
 }
+.journal-empty .takt-icon {width:2.5rem;height:2.5rem;color:var(--purple)}
 
 .journal-list {margin:0;padding:0 var(--journal-gutter);list-style:none}
 .journal-row {
@@ -89,12 +97,12 @@
 .journal-copy p {margin:5px 0 0;color:var(--muted);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 .journal-details {display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;color:var(--muted);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
 .journal-details time {font-variant-numeric:tabular-nums}
-.journal-state {padding:3px 7px;border-radius:6px;background:#f4edfc;color:#584379;font-size:12px;font-weight:650;line-height:1.4}
-.journal-state-published {background:#e7f2eb;color:#226246}
-.journal-state-unconfirmed, .journal-state-rejected, .journal-state-expired, .journal-state-blocked {background:#fcf0dc;color:#80530b}
-.journal-state-cancelled {background:var(--bg);color:var(--muted)}
+.journal-state {display:inline-flex;align-items:center;gap:4px;color:var(--purple-dark);font-size:12px;font-weight:650;line-height:1.4}
+.journal-state-published {color:#226246}
+.journal-state-unconfirmed, .journal-state-rejected, .journal-state-expired, .journal-state-blocked {color:#7a4d10}
+.journal-state-cancelled {color:var(--muted)}
 .journal-actions {display:flex;flex-wrap:wrap;justify-content:end;gap:6px}
-.journal-actions .button {min-height:44px;min-width:44px}
+.journal-actions .button {min-height:44px;min-width:44px;text-decoration:none}
 
 @media (max-width:760px) {
   .queue-modes, .publication-journal {--journal-gutter:16px}

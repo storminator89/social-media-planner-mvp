@@ -54,7 +54,7 @@ test('journal reveals original, historical version and pending outcome with safe
   assert.match(result,/Prüfe den Beitrag auf der Plattform, bevor du erneut sendest/);
   assert.doesNotMatch(result,/Versandtermine, fällige Übergaben|>Versandverlauf<\/h2>/);
   assert.match(result,/<h2>Kampagne<\/h2>/);
-  assert.match(result,/data-journal-handoff="a" data-journal-channel="mastodon"/);
+  assert.match(result,/class="button primary" data-journal-handoff="a" data-journal-channel="mastodon"><svg[^>]*aria-hidden="true"[^>]*><use href="\.\/takt-icons\.svg#send"><\/use><\/svg>Übergabe öffnen/);
   assert.match(result,/href="https:\/\/example\.com\/post"/);
   assert.match(result,/\/meta\.html#receipt=[a-f0-9]{64}/);
   assert.doesNotMatch(result,/<b>Kanal<\/b>/);
@@ -120,12 +120,12 @@ test('cancelled, expired, and blocked job states leave room for a due manual han
 test('scheduled filter displays exact target, selected time, safe receipt link and runner status', () => {
   const second = {...job,id:'b'.repeat(64),scheduledAt:future,targetLabel:'<b>Geschütztes Ziel</b>',recordedAt:future};
   const result = renderPublicationJournal(plan,{phase:'ready',filter:'scheduled',now,schedule:schedule([second,job],{runnerReady:false})});
-  assert.match(result,/data-journal-filter="scheduled" aria-pressed="true">Versand geplant <span>2/);
+  assert.match(result,/data-journal-filter="scheduled" aria-pressed="true"><svg[^>]*aria-hidden="true"[^>]*><use href="\.\/takt-icons\.svg#calendar"><\/use><\/svg><span>Versand geplant<\/span> <span class="journal-filter-count">2/);
   assert.match(result,new RegExp(`datetime="${past}">[^<]*12:00 · Europe/Berlin`));
   assert.ok(result.indexOf(`datetime="${past}"`) < result.indexOf(`datetime="${future}"`));
   assert.match(result,/Fällig, Ausführung ausstehend/);
   assert.match(result,/Keine aktuelle Rückmeldung vom Meta-Zeitdienst/);
-  assert.match(result,/\/meta\.html#receipt=[a-f0-9]{64}[^>]*>Versandtermin<\/a>/);
+  assert.match(result,/\/meta\.html#receipt=[a-f0-9]{64}[^>]*><svg[^>]*><use href="\.\/takt-icons\.svg#calendar"><\/use><\/svg>Versandtermin<\/a>/);
   assert.match(result,/&lt;b&gt;Geschütztes Ziel&lt;\/b&gt;/);
   assert.doesNotMatch(result,/<b>Geschütztes Ziel/);
   const unavailable = renderPublicationJournal(plan,{phase:'ready',now,filter:'waiting',schedule:schedule([job],{hasMore:true})});

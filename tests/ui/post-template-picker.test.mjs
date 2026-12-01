@@ -20,7 +20,15 @@ function harness(options={}){
   showModal(){this.open=true;}
   close(){this.open=false;closes.push(()=>this.fire('close'));}
  }
- const doc={createElement(tag){const node=new Element(tag);nodes.push(node);return node;},body:new Element('body')};globalThis.document=doc;
+ const doc={
+  createElement(tag){const node=new Element(tag);nodes.push(node);return node;},
+  createElementNS(namespace, tag){
+   assert.equal(namespace, 'http://www.w3.org/2000/svg');
+   return this.createElement(tag);
+  },
+  body:new Element('body')
+ };
+ globalThis.document=doc;
  const picker=createPostTemplatePicker({canOpen:()=>allowed,onChoose:(text,target)=>{applied.push({text,target});return true},onClose:()=>{},...options});
  return {picker,nodes,applied,closes,open:(target={generation:1})=>picker.open(target),get format(){return nodes.find(n=>n.id==='post-template-format')},get fields(){return nodes.find(n=>n.className==='post-template-fields').children.filter(n=>n.tagName==='TEXTAREA')},get apply(){return nodes.find(n=>n.tagName==='BUTTON'&&n.textContent==='Einfügen')},get dialog(){return nodes.find(n=>n.id==='post-template-picker')},set allowed(value){allowed=value},fill(){for(const field of this.fields){field.value='Exact '+field.id;field.fire('input');}},restore(){picker.close();globalThis.document=previous;}};
 }

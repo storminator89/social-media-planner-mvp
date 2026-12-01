@@ -1,11 +1,12 @@
 import {POST_TEMPLATES, renderPostTemplate} from './post-templates.js';
 import {createLocalPostTemplateStore, POST_TEMPLATE_LIMITS} from './post-template-store.js';
+import {createActionIcon} from './takt-icons.js';
 
 const personalKey = id => 'local:' + id;
 
 export function createPostTemplatePicker({canOpen, onChoose, onClose, enableCustom = false, store}) {
   const personalStore = enableCustom ? store ?? createLocalPostTemplateStore() : null;
-  let dialog, origin, select, destination, body, form, confirm, fields, preview, status, apply, cancel, actions;
+  let dialog, origin, select, destination, body, form, confirm, fields, preview, status, apply, cancel, cancelLabel, actions;
   let titleInput, textInput, editHeading, deleteLabel, save, remove, add, capture, edit, up, down, askDelete;
   let opened = false, drafts = new Map(), activeId = null, personal = [], storageReady = false;
   let mode = 'picker', editingId = null, trigger = null, pending = false, session = 0;
@@ -15,8 +16,9 @@ export function createPostTemplatePicker({canOpen, onChoose, onClose, enableCust
     if (text !== undefined) node.textContent = text;
     return node;
   };
-  const button = (text, action, className = 'button subtle', type = 'button') => {
-    const node = el('button', text);
+  const button = (text, icon, action, className = 'button subtle', type = 'button') => {
+    const node = el('button');
+    node.append(createActionIcon(icon), el('span', text));
     node.type = type;
     node.className = className;
     if (action) node.addEventListener('click', action);
@@ -47,7 +49,7 @@ export function createPostTemplatePicker({canOpen, onChoose, onClose, enableCust
     body.hidden = !picker;
     apply.hidden = !picker;
     select.disabled = !picker || pending;
-    cancel.textContent = picker ? 'Abbrechen' : 'Zurück';
+    cancelLabel.textContent = picker ? 'Abbrechen' : 'Zurück';
 
     if (!personalStore) return;
     form.hidden = mode !== 'edit';
@@ -192,12 +194,12 @@ export function createPostTemplatePicker({canOpen, onChoose, onClose, enableCust
   function addManagement() {
     actions = el('div');
     actions.className = 'post-template-actions';
-    add = button('Eigene Vorlage erstellen', () => showEditor(add));
-    capture = button('Editorinhalt als Vorlage', () => showEditor(capture, null, true));
-    edit = button('Bearbeiten', () => showEditor(edit, ownSelected()));
-    up = button('Nach oben', () => move(-1, up));
-    down = button('Nach unten', () => move(1, down));
-    askDelete = button('Löschen', showDelete);
+    add = button('Eigene Vorlage erstellen', 'plus', () => showEditor(add));
+    capture = button('Editorinhalt als Vorlage', 'copy', () => showEditor(capture, null, true));
+    edit = button('Bearbeiten', 'edit', () => showEditor(edit, ownSelected()));
+    up = button('Nach oben', 'chevron-up', () => move(-1, up));
+    down = button('Nach unten', 'chevron-down', () => move(1, down));
+    askDelete = button('Löschen', 'trash', showDelete);
     actions.append(add, capture, edit, up, down, askDelete);
     body.append(actions);
 
@@ -226,7 +228,7 @@ export function createPostTemplatePicker({canOpen, onChoose, onClose, enableCust
     textInput.required = true;
     textInput.rows = 6;
     textInput.maxLength = POST_TEMPLATE_LIMITS.text;
-    save = button('Vorlage speichern', null, 'button primary', 'submit');
+    save = button('Vorlage speichern', 'check', null, 'button primary', 'submit');
     form.append(editHeading, nameLabel, titleInput, textLabel, textInput, save);
     form.addEventListener('submit', event => {
       event.preventDefault();
@@ -239,7 +241,7 @@ export function createPostTemplatePicker({canOpen, onChoose, onClose, enableCust
     confirm = el('section');
     confirm.className = 'post-template-manager post-template-delete';
     deleteLabel = el('h3');
-    remove = button('Vorlage löschen', () => {
+    remove = button('Vorlage löschen', 'trash', () => {
       if (mode !== 'delete') return;
       const oldIndex = personal.findIndex(item => item.id === editingId);
       void changePersonal(() => personalStore.remove(personal, editingId), next => {
@@ -291,8 +293,9 @@ export function createPostTemplatePicker({canOpen, onChoose, onClose, enableCust
     status.setAttribute('role', 'status');
     const footerActions = el('div');
     footerActions.className = 'saved-text-actions';
-    cancel = button('Abbrechen', back);
-    apply = button('Einfügen', () => {
+    cancel = button('Abbrechen', 'arrow-left', back);
+    cancelLabel = cancel.children[1];
+    apply = button('Einfügen', 'copy', () => {
       if (!opened || apply.disabled || mode !== 'picker') return;
       try {
         if (!allowed()) throw Error('Editor geändert. Vorlage neu öffnen.');

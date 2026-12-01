@@ -1,4 +1,5 @@
 import {isSavedImage, savedImageIdentity} from './saved-images.js';
+import {createActionIcon} from './takt-icons.js';
 
 const FAILED = 'Das Bild konnte nicht übernommen werden. Die bisherige Auswahl bleibt erhalten. Bitte versuche es erneut.';
 const UNAVAILABLE = 'Die gespeicherten Bilder sind gerade nicht verfügbar. Schließe die Auswahl und versuche es später erneut.';
@@ -72,7 +73,7 @@ export function createSavedImagePicker({getCatalog, canOpen = () => true, onChoo
   ui.empty.hidden = count > 0;
   ui.empty.textContent = !catalog?.available ? UNAVAILABLE : !rows.length ? 'Keine wiederverwendbaren Bilder in den geladenen Beiträgen.' : onlySelected && !selected.length ? 'Noch kein Bild ausgewählt.' : 'Keine passenden Bilder.';
   ui.reset.hidden = !terms.length && !onlySelected;
-  ui.selected.textContent = `Auswahl (${selected.length})`;
+  ui.selectedLabel.textContent = `Auswahl (${selected.length})`;
   ui.selected.setAttribute('aria-pressed', String(onlySelected));
  }
 
@@ -82,7 +83,7 @@ export function createSavedImagePicker({getCatalog, canOpen = () => true, onChoo
   ui.details.disabled = !!pending;
   ui.details.setAttribute('aria-pressed', String(showDetails));
   ui.search.disabled = !!pending; ui.selected.disabled = !!pending; ui.reset.disabled = !!pending;
-  ui.apply.textContent = pending ? 'Bild wird übernommen …' : selected.length > 1 ? `${selected.length} Bilder übernehmen` : 'Bild übernehmen';
+  ui.applyLabel.textContent = pending ? 'Bild wird übernommen …' : selected.length > 1 ? `${selected.length} Bilder übernehmen` : 'Bild übernehmen';
   for (const row of rows) {
    const index = selected.findIndex(item => item.id === row.item.id);
    row.button.disabled = !!pending || (multiple && index < 0 && selected.length >= capacity);
@@ -208,13 +209,17 @@ export function createSavedImagePicker({getCatalog, canOpen = () => true, onChoo
   const search = element('input', 'saved-image-search');
   search.type = 'search'; search.id = 'saved-image-search'; search.maxLength = 200;
   search.placeholder = 'Bilder suchen'; search.setAttribute('aria-label', 'Bilder nach Name, Beschreibung oder Beitrag suchen');
-  const selectedFilter = element('button', 'button subtle', 'Auswahl (0)');
+  const selectedFilter = element('button', 'button subtle');
+  const selectedLabel = element('span', '', 'Auswahl (0)');
+  selectedFilter.append(createActionIcon('check-circle'), selectedLabel);
   selectedFilter.type = 'button'; selectedFilter.dataset.savedImageAction = 'selection'; selectedFilter.setAttribute('aria-pressed', 'false');
-  const reset = element('button', 'button subtle', 'Zurücksetzen');
+  const reset = element('button', 'button subtle');
+  reset.append(createActionIcon('refresh'), element('span', '', 'Zurücksetzen'));
   reset.type = 'button'; reset.dataset.savedImageAction = 'reset'; reset.hidden = true;
   const count = element('span', 'saved-image-count'); count.setAttribute('role', 'status'); count.setAttribute('aria-live', 'polite');
   count.setAttribute('aria-label', 'Gefundene Bilder / verfügbare Bilder');
-  const detailsToggle = element('button', 'button subtle', 'Bilddetails');
+  const detailsToggle = element('button', 'button subtle');
+  detailsToggle.append(createActionIcon('list'), element('span', '', 'Bilddetails'));
   detailsToggle.type = 'button'; detailsToggle.dataset.savedImageAction = 'details'; detailsToggle.setAttribute('aria-pressed', 'false');
   toolbar.append(search, selectedFilter, detailsToggle, reset, count);
   header.append(title, intro, toolbar);
@@ -228,13 +233,16 @@ export function createSavedImagePicker({getCatalog, canOpen = () => true, onChoo
   const statusNode = element('p', 'saved-image-status');
   statusNode.setAttribute('role', 'status'); statusNode.setAttribute('aria-live', 'polite'); statusNode.setAttribute('aria-atomic', 'true');
   const actions = element('div', 'saved-image-actions');
-  const cancel = element('button', 'button subtle', 'Abbrechen');
+  const cancel = element('button', 'button subtle');
+  cancel.append(createActionIcon('x'), element('span', '', 'Abbrechen'));
   cancel.type = 'button'; cancel.dataset.savedImageAction = 'cancel';
-  const applyButton = element('button', 'button primary', 'Bild übernehmen');
+  const applyButton = element('button', 'button primary');
+  const applyLabel = element('span', '', 'Bild übernehmen');
+  applyButton.append(createActionIcon('check'), applyLabel);
   applyButton.type = 'button'; applyButton.dataset.savedImageAction = 'apply';
   actions.append(cancel, applyButton); footer.append(statusNode, actions);
   dialog.append(header, body, footer);
-  ui = {title, intro, notice, empty, list, search, details: detailsToggle, selected: selectedFilter, reset, count, status: statusNode, cancel, apply: applyButton};
+  ui = {title, intro, notice, empty, list, search, details: detailsToggle, selected: selectedFilter, selectedLabel, reset, count, status: statusNode, cancel, apply: applyButton, applyLabel};
   detailsToggle.addEventListener('click', () => { if (opened && !pending) { showDetails = !showDetails; renderState(); } });
   search.addEventListener('input', () => { if (opened && !pending) filterRows(); });
   selectedFilter.addEventListener('click', () => { if (opened && !pending) { onlySelected = !onlySelected; filterRows(); } });

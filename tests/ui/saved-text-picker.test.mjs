@@ -24,7 +24,14 @@ function harness({initial=catalog(post('one'),post('two')),onChoose=()=>true}={}
   showModal(){this.open=true;}
   close(){this.open=false;closes.push(()=>this.fire('close'));}
  }
- const doc={createElement(tag){const node=new Element(tag);nodes.push(node);return node;},body:new Element('body')};
+ const doc={
+  createElement(tag){const node=new Element(tag);nodes.push(node);return node;},
+  createElementNS(namespace, tag){
+   assert.equal(namespace, 'http://www.w3.org/2000/svg');
+   return this.createElement(tag);
+  },
+  body:new Element('body')
+ };
  globalThis.document=doc;globalThis.fetch=()=>assert.fail('No network needed for saved text.');
  const picker=createSavedTextPicker({getCatalog:()=>{if(current instanceof Error)throw current;return current},canOpen:()=>!busy,onChoose:(item,target)=>{applied.push([item,target]);return onChoose(item,target)},onClose:(target,options)=>dismissed.push({target,options})});
  const byClass=cls=>nodes.find(node=>node.className===cls);
@@ -58,7 +65,18 @@ test('rejected application preserves the dialog and selected preview with action
  const h=harness({onChoose(){throw Error('Zu lang: Zusammen sind höchstens 20.000 Zeichen möglich.')}});try{h.open();h.select();h.confirm();assert.match(h.status,/20.000/);assert.equal(h.picker.isOpen,true);assert.equal(h.preview.textContent,'  Stored one\n\n😀 ');assert.equal(h.dismissed.length,0);}finally{h.restore()}
 });
 test('saved HTML-looking title and text are only text nodes, including full preview',()=>{
- const text='<img src=x onerror=alert(1)>\n<script>bad()</script>',h=harness({initial:catalog(post('x',{title:'<svg onload=bad()>',text}))});try{h.open();h.select();assert.equal(h.preview.textContent,text);assert.match(h.cards[0].textContent,/<svg onload=bad\(\)>/);assert.ok(h.nodes.every(node=>!['IMG','SVG','SCRIPT'].includes(node.tagName)));h.confirm();assert.equal(h.applied[0][0].text,text);}finally{h.restore()}
+ const text='<img src=x onerror=alert(1)>\n<script>bad()</script>';
+ const h=harness({initial:catalog(post('x',{title:'<svg onload=bad()>',text}))});
+ try{
+  h.open();h.select();
+  assert.equal(h.preview.textContent,text);
+  assert.match(h.cards[0].textContent,/<svg onload=bad\(\)>/);
+  assert.ok(h.nodes.every(node=>!['IMG','SCRIPT'].includes(node.tagName)));
+  const icons=h.nodes.filter(node=>node.tagName==='SVG');
+  assert.deepEqual(icons.map(icon=>icon.children[0].getAttribute('href')),['./takt-icons.svg#x','./takt-icons.svg#copy']);
+  assert.ok(icons.every(icon=>icon.getAttribute('aria-hidden')==='true'&&icon.getAttribute('onload')===undefined));
+  h.confirm();assert.equal(h.applied[0][0].text,text);
+ }finally{h.restore()}
 });
 test('non-focusing teardown during save does not restore stale input focus',()=>{
  const h=harness();try{h.open();h.picker.close({restoreFocus:false});assert.equal(h.dismissed[0].options.restoreFocus,false);assert.equal(h.dialog.open,false);}finally{h.restore()}

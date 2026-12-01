@@ -1,6 +1,7 @@
 import {calendarPosts,planningStatus} from './calendar-model.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 import {displayTitle} from './model.js';
+import {actionIcon} from './takt-icons.js';
 
 // Read-only projection of confirmed planner data. No publication/status API calls.
 export function homeOverview(state,now=new Date()){
@@ -17,7 +18,7 @@ export function homeOverview(state,now=new Date()){
  return {upcoming,overdue,review,drafts};
 }
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export function renderHomeOverview(state,now=new Date(),{available=true,expanded=new Set(),icon=()=>''}={}){
+export function renderHomeOverview(state,now=new Date(),{available=true,expanded=new Set(),icon=actionIcon}={}){
  if(!available)return '<p class="home-unavailable" role="status">Planung nicht verfügbar. Lade die Seite erneut.</p>';
  const model=homeOverview(state,now),zone=state.settings.timezone;
  const formatter=new Intl.DateTimeFormat('de-DE',{timeZone:zone,weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -44,15 +45,15 @@ export function renderHomeOverview(state,now=new Date(),{available=true,expanded
     </div>
     ${all.length?`<ul class="home-posts" id="home-posts-${key}">${shown.map(row).join('')}</ul>`:`<p class="home-empty">${empty}${illustrated?'<span class="takt-art takt-art--flow home-empty-art" aria-hidden="true"></span>':''}</p>`}
     ${all.length>5||view?`<div class="home-section-actions">
-      ${all.length>5?`<button type="button" class="button subtle home-expand" data-home-expand="${key}" aria-controls="home-posts-${key}" aria-expanded="${expanded.has(key)}">${expanded.has(key)?'Weniger anzeigen':`Alle ${all.length} anzeigen`}</button>`:''}
-      ${view?`<button type="button" class="button home-link" data-home-view="${view}">${link}${icon('chevron-right')}</button>`:''}
+      ${all.length>5?`<button type="button" class="button quiet home-expand" data-home-expand="${key}" aria-controls="home-posts-${key}" aria-expanded="${expanded.has(key)}">${expanded.has(key)?'Weniger anzeigen':`Alle ${all.length} anzeigen`}</button>`:''}
+      ${view?`<button type="button" class="button quiet home-link" data-home-view="${view}">${link}${icon('chevron-right')}</button>`:''}
     </div>`:''}
   </section>`;
  };
  return `<div class="home-overview">
    <div class="home-toolbar">
      <p><strong>${esc(today)}</strong><span>${esc(zone)}</span></p>
-     <div class="home-toolbar-actions"><button type="button" class="button subtle" data-view="backlog">Inhaltsübersicht</button><button type="button" class="button subtle" data-action="new-idea">${icon('sparkles')}Neue Idee</button></div>
+     <div class="home-toolbar-actions"><button type="button" class="button quiet" data-view="backlog">Inhaltsübersicht</button><button type="button" class="button subtle" data-action="new-idea">${icon('plus')}Neue Idee</button></div>
    </div>
    <div class="home-columns">
      <div>

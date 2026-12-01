@@ -15,19 +15,29 @@
 .composer-dialog .workspace-status .workspace-warning{padding:6px 9px;margin:6px 0 0;background:var(--composer-warning-bg);color:var(--composer-warning)}
 .composer-dialog .workspace-status-copy[data-workspace-severity=attention]{border-left:3px solid var(--composer-warning);padding-left:12px}
 .composer-dialog .workspace-actions{margin:0;gap:6px;flex-shrink:0}
-.composer-dialog .workspace-actions .button{min-height:40px;padding:7px 10px;font-size:14px}
+.composer-dialog .workspace-actions .button{min-height:44px;padding:7px 10px;font-size:13px}
 .composer-dialog .channel-picker{margin:0 0 16px}
 .composer-dialog .channel-picker legend{font-size:15px;font-weight:600;color:var(--composer-ink);margin-bottom:4px}
 .composer-dialog .channel-picker .field-hint{margin:0 0 10px}
 .composer-dialog #composer-channels{display:flex;flex-wrap:wrap;gap:8px}
-.composer-dialog .channel-choice{font-size:14px;min-height:44px;padding:10px 12px;margin:0}
+.composer-dialog .channel-choice{font-size:14px;min-height:44px;padding:8px 11px;margin:0;gap:7px;color:var(--composer-ink);border-color:var(--composer-line);background:var(--composer-surface)}
+.composer-dialog .channel-choice:hover{border-color:var(--composer-focus)}
+.composer-dialog .channel-choice:has(input:checked){color:var(--purple-dark);border-color:var(--composer-focus);background:var(--purple-light)}
+.composer-dialog .channel-choice:has(input:disabled){cursor:not-allowed;opacity:.76}
+.composer-dialog .channel-choice input,.composer-dialog .channel-choice input:checked{appearance:auto;accent-color:var(--purple);width:14px;height:14px;margin:0 0 0 2px;background:transparent;box-shadow:none}
+.composer-dialog .channel-choice:has(input:focus-visible){outline:3px solid var(--composer-focus);outline-offset:3px}
+.composer-dialog .channel-choice input:focus-visible{outline:0}
+.composer-dialog .platform-icon{color:var(--platform-color,var(--purple-dark));background:transparent;border:0;border-radius:0}
+.composer-dialog .channel-choice .platform-icon svg,.composer-dialog .variant-tab .platform-icon svg{width:16px;height:16px}
 .composer-dialog .variant-tabs{margin-bottom:10px;gap:4px}
 .composer-dialog .variant-tab{font-size:14px;min-height:44px;padding:9px 12px}
 .composer-dialog .variant-mode{min-height:0;margin:0 0 10px;align-items:center}
 .composer-dialog .variant-mode:has(p:empty):has(button[hidden]){display:none}
 .composer-dialog .variant-mode p:empty,.composer-dialog #character-hint:empty,.composer-dialog #schedule-binding-status:empty{display:none}
 .composer-dialog .variant-mode p,.composer-dialog .variant-reset{font-size:14px;line-height:1.4}
-.composer-dialog .variant-reset{max-width:145px}
+.composer-dialog .variant-reset{display:inline-flex;align-items:center;gap:6px;min-height:44px;max-width:200px;background:transparent}
+.composer-dialog .variant-reset[hidden]{display:none}
+.composer-dialog .variant-reset svg{width:15px;height:15px}
 .composer-dialog .editor-label{font-size:14px;margin:0 0 7px;color:var(--composer-ink)}
 .composer-dialog .editor-label>span{font-size:14px}
 .composer-dialog #post-text{font-size:16px;line-height:1.6;min-height:150px;height:170px;padding:16px;border-color:var(--composer-line);color:var(--composer-ink);border-radius:var(--composer-radius)}
@@ -42,19 +52,25 @@
 .composer-dialog .social-preview{border:1px solid var(--composer-line);border-radius:var(--composer-radius);box-shadow:none;overflow:hidden}
 .composer-dialog .social-preview-head{display:flex;align-items:center;gap:10px;min-height:54px;padding:12px 16px;border-bottom:1px solid var(--composer-line)}
 .composer-dialog .social-preview-head strong{font-size:14px}
-.composer-dialog .preview-platform{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:8px;background:var(--purple-light,#f0edfb);color:var(--purple-dark,#5c49ba);font-size:10px;font-weight:750;letter-spacing:.02em}
+.composer-dialog .preview-platform{display:grid;place-items:center;flex:none;width:22px;height:22px;color:var(--purple-dark)}
 .composer-dialog .preview-platform[hidden]{display:none}
+.composer-dialog .preview-platform .platform-icon{width:22px;height:22px}
+.composer-dialog .preview-platform svg{width:19px;height:19px}
 .composer-dialog .preview-text{font-size:15px;line-height:1.65;min-height:88px;padding:16px;color:var(--composer-ink)}
 .composer-dialog .preview-text.placeholder{color:var(--composer-muted)}
 .composer-dialog .composer-footer{padding:16px 26px}
-.composer-dialog .save-actions .button{min-height:46px;font-size:14px}
+.composer-dialog .save-actions .button{min-height:46px;font-size:14px;gap:7px}
+.composer-dialog .save-actions .button svg{display:block;width:16px;height:16px}
+.composer-dialog .button [data-icon],.composer-dialog .button svg{display:inline-flex;align-items:center;flex:none}
+.composer-dialog .button svg{width:16px;height:16px}
+.composer-dialog .button:disabled,.composer-dialog .icon-button:disabled{cursor:not-allowed}
 .composer-dialog .post-label-editor{margin-top:22px}
 .composer-dialog .post-label-editor label,.composer-dialog .post-label-editor label span,.composer-dialog .schedule-card label{font-size:14px}
 .composer-dialog #post-tags{min-height:76px;font-size:16px}
 .composer-dialog .schedule-inputs input,.composer-dialog select{font-size:16px}
 .composer-dialog :focus-visible{outline:3px solid var(--composer-focus);outline-offset:3px}
 .composer-head-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
-#show-composer-preview,.preview-back{display:none}
+.composer-dialog #show-composer-preview,.composer-dialog .preview-back{display:none}
 @media(max-width:760px){
  .composer-dialog{width:100%;max-width:100%;height:100dvh;max-height:100dvh;border-radius:0;margin:0}
  .composer-dialog form{height:100dvh;max-height:100dvh}
@@ -63,8 +79,8 @@
  .composer-dialog .workspace-status{padding:6px 18px;gap:6px;align-items:stretch;flex-direction:column;max-height:26dvh}
  .composer-dialog .workspace-status summary{min-height:30px}
  .composer-dialog .workspace-actions{flex-wrap:wrap}
- .composer-dialog .workspace-actions .button{min-height:36px;padding:5px 8px}
- #show-composer-preview{display:inline-flex;min-height:44px;font-size:13px;padding:7px 10px}
+ .composer-dialog .workspace-actions .button{padding:5px 8px}
+ .composer-dialog #show-composer-preview{display:inline-flex;min-height:44px;font-size:13px;padding:7px 10px}
  .composer-dialog .composer-body{display:block}
  .composer-dialog .composer-editor{padding:18px;border-inline-end:0}
  .composer-dialog .variant-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto}
@@ -88,14 +104,20 @@
 
 /* Media controls and inline alt text. */
 .composer-dialog .media-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:18px 0 6px;padding-top:14px;border-top:1px solid var(--composer-line)}
-.composer-dialog .media-controls .button{font-size:14px;min-height:44px;border:1px solid var(--composer-line);color:var(--composer-ink);background:var(--composer-surface)}
-.composer-dialog .media-controls .button:hover{background:var(--composer-soft);color:var(--purple-dark)}
+.composer-dialog .media-controls .button{font-size:14px;min-height:44px;border:1px solid transparent;color:var(--composer-ink);background:transparent;box-shadow:none;padding-inline:10px}
+.composer-dialog .media-controls #add-media{border-color:var(--composer-line)}
+.composer-dialog .media-controls .button:hover:not(:disabled){background:var(--composer-soft);color:var(--purple-dark)}
 .composer-dialog .media-controls>span{font-size:14px;color:var(--composer-muted)}
-.composer-dialog .media-editor{align-items:flex-start;gap:12px;flex-wrap:wrap}
+.composer-dialog .media-editor{align-items:flex-start;gap:10px;flex-wrap:wrap}
 .composer-dialog .media-editor .media-thumbnail{width:100px;height:100px;object-fit:contain}
-.composer-dialog .media-alt{flex:1;min-width:160px}
+.composer-dialog .media-alt{flex:1 1 180px;min-width:0}
 .composer-dialog .media-alt label{font-size:14px;display:block;margin-bottom:8px}
 .composer-dialog .media-alt input{font-size:16px;width:100%;min-height:44px}
+.composer-dialog .media-editor .icon-button,.composer-dialog .carousel-navigation .icon-button{width:44px;height:44px;min-width:44px;color:var(--composer-muted);background:transparent;border:1px solid transparent;box-shadow:none}
+.composer-dialog .media-editor .icon-button:hover:not(:disabled),.composer-dialog .carousel-navigation .icon-button:hover:not(:disabled){color:var(--purple-dark);background:var(--composer-soft)}
+.composer-dialog .media-editor .icon-button svg,.composer-dialog .carousel-navigation .icon-button svg{width:18px;height:18px}
+.composer-dialog .media-editor .button{min-height:44px}
+.composer-dialog .carousel-navigation span{font-size:13px;font-variant-numeric:tabular-nums;color:var(--composer-muted)}
 .composer-dialog #mastodon-planning-status{line-height:1.5;font-size:13px}
 .composer-dialog #mastodon-planning-status p{margin:6px 0}
 @media(max-width:760px){.composer-dialog .workspace-status{max-height:25dvh}.composer-dialog .media-editor .media-thumbnail{width:72px;height:72px}}
@@ -105,7 +127,7 @@
 @media(max-height:500px){.composer-dialog form{height:100dvh;max-height:100dvh;overflow-y:auto}.composer-dialog .composer-body{flex:0 0 auto;overflow:visible}.composer-dialog .workspace-status{max-height:none;overflow:visible}.composer-dialog .composer-footer{position:sticky;bottom:0}.composer-dialog .composer-head{min-height:52px;padding:10px 18px}.composer-dialog .composer-head h2{font-size:21px}}
 /* Match the short desktop form to the dialog's existing 20px outer margins. */
 @media(min-width:761px) and (max-height:500px){.composer-dialog form{height:calc(100dvh - 42px);max-height:calc(100dvh - 42px)}}
-@media(min-width:761px){.composer-dialog #composer-channels{gap:6px}.composer-dialog .channel-choice{padding:10px 7px;gap:6px}}
+@media(min-width:761px){.composer-dialog #composer-channels{gap:5px}.composer-dialog .channel-choice{padding:10px 6px;gap:5px}}
 @media(min-width:761px) and (max-height:800px){.composer-dialog #post-text{height:140px;min-height:140px}}
 
 .composer-dialog #form-errors{scroll-margin-block:16px 110px;outline-offset:3px;font-size:14px;line-height:1.5}
@@ -148,7 +170,7 @@
 .video-card-label { display:flex; align-items:center; justify-content:center; width:100%; height:100%; padding:1rem; overflow-wrap:anywhere; background:#242424; color:#fff; font-size:.9rem; }
 
 /* Reordering is relevant only for carousels, not a single image. */
-.composer-dialog .media-reorder{display:flex;gap:4px;align-items:center}
+.composer-dialog .media-reorder{display:flex;gap:2px;align-items:center}
 .composer-dialog .media-reorder .icon-button{min-width:44px;min-height:44px}
 
 
@@ -157,6 +179,7 @@
   padding-inline: 8px;
   color: var(--purple-dark);
   font-size: 13px;
+  border-color: transparent;
   background: transparent;
   box-shadow: none;
 }

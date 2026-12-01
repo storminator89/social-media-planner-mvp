@@ -2,8 +2,10 @@ import {calendarPosts,planningStatus} from './calendar-model.js';
 import {filterPosts,dateKey,displayTitle} from './model.js';
 import {effectiveText} from './variants.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
+import {actionIcon} from './takt-icons.js';
 
 export const QUEUE_STATUSES=Object.freeze({planned:'Kommend',review:'Termin prüfen',draft:'Entwürfe',past:'Vergangen',all:'Alle Termine'});
+const statusIcons={planned:'calendar',review:'alert',draft:'file',past:'clock',all:'list'};
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const emptyMessages={
   planned:'Keine kommenden Beiträge.',
@@ -50,7 +52,8 @@ function renderStatusFilters(status,counts){
         // The active input also anchors focus after a dialog or calendar jump.
         return `<label class="queue-status-tile">
           <input type="radio" name="queue-status" id="${selected?'queue-status':'queue-status-'+key}" value="${key}"${selected?' checked':''} aria-label="${label}, ${postCount(counts[key])}">
-          <span class="queue-status-label" aria-hidden="true">${label}
+          <span class="queue-status-label" aria-hidden="true">
+            <span class="queue-status-title">${actionIcon(statusIcons[key])}<span>${label}</span></span>
             <span class="queue-status-count">${counts[key]}</span>
           </span>
         </label>`;
@@ -82,8 +85,8 @@ function renderDraftRows(rows,channels,channel){
         </div>
       </div>
       <div class="queue-draft-actions">
-        <button type="button" class="button subtle" data-post-id="${esc(post.id)}" aria-label="${esc(`Entwurf bearbeiten: ${title}`)}">Bearbeiten</button>
-        <button type="button" class="button subtle queue-draft-plan" data-queue-plan-draft="${esc(post.id)}" aria-label="${esc(`Termin wählen: ${title}`)}">Termin wählen</button>
+        <button type="button" class="button quiet" data-post-id="${esc(post.id)}" aria-label="${esc(`Entwurf bearbeiten: ${title}`)}">${actionIcon('edit')}Bearbeiten</button>
+        <button type="button" class="button primary queue-draft-plan" data-queue-plan-draft="${esc(post.id)}" aria-label="${esc(`Termin wählen: ${title}`)}">${actionIcon('calendar')}Termin wählen</button>
       </div>
     </li>`;
   }).join('')}</ul>`;
@@ -96,28 +99,28 @@ export function renderChannelQueue(state,{channel='all',query='',tag='',status='
   const draftView=status==='draft';
   const suggestionsPaused=channel!=='all'&&state.channels.some(item=>item.id===channel&&item.postingSchedule?.paused===true);
   const canSwap=!draftView&&channel!=='all'&&rows.filter(post=>queueSwapEligible(state,post,channel,now)).length>=2;
-  const draftManager=`<button type="button" class="button subtle queue-draft-shortcut" data-action="queue-drafts">Entwürfe verwalten</button>`;
+  const draftManager=`<button type="button" class="button subtle queue-draft-shortcut" data-action="queue-drafts">${actionIcon('file')}Entwürfe verwalten</button>`;
   const context=[channel!=='all'?esc(channelName):'',draftView?'':esc(zone)].filter(Boolean).join(' · ');
   const empty=filtered||(draftView&&channel!=='all')?(draftView?'Keine passenden Entwürfe.':'Keine passenden Beiträge.'):emptyMessages[status];
   return `<section class="channel-queue${draftView?' channel-queue-drafts':''}" aria-label="Planung">
     <header class="channel-queue-controls">
       ${renderStatusFilters(status,counts)}
       <div class="channel-queue-tools">${draftView?draftManager:`
-        <details class="ui-disclosure channel-queue-actions" data-ui-actions="queue" ${actionsExpanded?'open':''}><summary>Aktionen</summary><div class="ui-disclosure-body">
-          ${canSwap?'<button type="button" class="button subtle" data-action="queue-swap">Termine tauschen</button>':''}
-          ${rows.length?'<button type="button" class="button subtle" data-action="return-drafts">Als Entwürfe speichern</button>':''}
-          ${queueReflowAvailable(state,channel,now)?'<button type="button" class="button subtle" data-action="queue-reflow" aria-label="Gesamte Kanal-Queue neu einplanen">Neu einplanen</button>':''}
-          <button type="button" class="button subtle" data-action="queue-times">Posting-Zeiten</button>
+        <details class="ui-disclosure channel-queue-actions" data-ui-actions="queue" ${actionsExpanded?'open':''}><summary>${actionIcon('more')}Aktionen${actionIcon('chevron-down')}</summary><div class="ui-disclosure-body">
+          ${canSwap?`<button type="button" class="button subtle" data-action="queue-swap">${actionIcon('refresh')}Termine tauschen</button>`:''}
+          ${rows.length?`<button type="button" class="button subtle" data-action="return-drafts">${actionIcon('undo')}Als Entwürfe speichern</button>`:''}
+          ${queueReflowAvailable(state,channel,now)?`<button type="button" class="button subtle" data-action="queue-reflow" aria-label="Gesamte Kanal-Queue neu einplanen">${actionIcon('calendar')}Neu einplanen</button>`:''}
+          <button type="button" class="button subtle" data-action="queue-times">${actionIcon('clock')}Posting-Zeiten</button>
           ${draftManager}
         </div></details>`}
       </div>
     </header>
     ${context||suggestionsPaused||filtered?`<div class="queue-context">
       ${context?`<p>${context}</p>`:''}
-      ${suggestionsPaused?'<span class="queue-paused" role="status"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M2 1h2v8H2zm4 0h2v8H6z"/></svg> Vorschläge pausiert</span>':''}
-      ${filtered?`<span class="sr-only" role="status">${postCount(rows.length)}</span><button type="button" class="button subtle" data-action="queue-clear">Suche &amp; Labels zurücksetzen</button>`:''}
+      ${suggestionsPaused?`<span class="queue-paused" role="status">${actionIcon('pause')}Vorschläge pausiert</span>`:''}
+      ${filtered?`<span class="sr-only" role="status">${postCount(rows.length)}</span><button type="button" class="button quiet" data-action="queue-clear">${actionIcon('x')}Suche &amp; Labels zurücksetzen</button>`:''}
     </div>`:''}
-    ${rows.length?(draftView?renderDraftRows(rows,state.channels,channel):renderAgenda(rows)):`<div class="queue-empty"><span class="takt-art takt-art--flow" aria-hidden="true"></span><p>${empty}</p></div>`}
+    ${rows.length?(draftView?renderDraftRows(rows,state.channels,channel):renderAgenda(rows)):`<div class="queue-empty">${actionIcon(draftView?'file':'calendar')}<p>${empty}</p></div>`}
   </section>`;
 }
 

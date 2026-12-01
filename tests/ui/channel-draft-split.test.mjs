@@ -39,7 +39,7 @@ test('preview stale checks include full state, source, revision, editor, generat
 test('actual dialog is concise, confirmation defaults to cancel, opening never writes',()=>{
  const c=harness();c.openDraftSplit();assert.equal(c.writes.length,0);assert.equal(c.fields['#channel-split-dialog'].open,true);assert.equal(c.fields['#channel-split-cancel'].focused,true);assert.equal(c.fields['#channel-split-count'].textContent,'3 einzelne Entwürfe');assert.equal(c.fields['#channel-split-channels'].textContent,'LinkedIn · Instagram · Bluesky');
  assert.match(html,/id="channel-split-dialog"[^>]*aria-labelledby="channel-split-title"[^>]*aria-describedby="channel-split-count channel-split-channels"/);
- assert.match(html,/id="split-draft"[^>]*hidden>Nach Kanälen aufteilen/);
+ assert.match(html,/id="split-draft"[^>]*hidden><span data-icon="layers"><\/span>Nach Kanälen aufteilen/);
 });
 test('actual context excludes missing store operation, workspace/restored/local media/studio/read conditions',()=>{
  for(const extra of [{workspacePlannerReading:true},{workspaceRestoring:true},{composerRestoredWorkspace:true},{mediaLoading:true},{composerMissingMedia:true},{composerMedia:{dataUrl:'data:image/jpeg;base64,x'}},{imageStudio:{hasPendingWork:true}},{workspaceUI:{hasUnsavedLocalInput:true}},{workspaceUI:{controller:{snapshot:{workspace:{}}}}},{workspaceUI:{controller:{snapshot:{phase:'checking'}}}},{document:{querySelector:()=>({})}},{store:{plannerRevision:7}}]){const c=harness(extra);c.openDraftSplit();assert.equal(c.splitPreview,null,JSON.stringify(extra));assert.equal(c.fields['#channel-split-dialog'].open,false);}

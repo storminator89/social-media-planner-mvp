@@ -7,7 +7,7 @@ test('Mastodon is visible in accounts, links to profile setup without claiming a
  assert.match(card,/kanoa\.de/);assert.match(card,/Status nicht verfügbar/);
  assert.match(card,/nur Profilzugriff/);
  assert.match(card,/Beiträge[^<]*eigene Freigabe/);
- assert.deepEqual([...card.matchAll(/href="([^"]+)"/g)].map(([,href])=>href),['/mastodon.html']);
+ assert.deepEqual([...card.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map(([,href])=>href),['/mastodon.html']);
  assert.doesNotMatch(card,/<(?:button|form|input)\b|oauth/);
  assert.match(renderConnections(),/id="connection-mastodon"/);
  assert.match(renderConnections({expanded:['mastodon']}),/data-provider="mastodon" open/);

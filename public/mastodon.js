@@ -20,7 +20,7 @@ async function load(){
   status.textContent=labels[v.phase]+(v.phase==='linked'&&Number.isSafeInteger(v.verifiedAtMs)?' Zuletzt geprüft: '+new Date(v.verifiedAtMs).toLocaleString('de-DE')+'.':'');start.disabled=!v.canStart;
   $('revoke').hidden=!['linked','verification_pending','revocation_pending'].includes(v.phase);$('revoke').disabled=false;
   $('recover').hidden=['not_connected','not_configured','revoked','recovered'].includes(v.phase)||!Number.isSafeInteger(v.recoveryVersion)||v.recoveryVersion<1;$('recover').disabled=false;
-  $('recover').textContent=v.phase==='recovery_pending'?'Manuellen Widerruf bestätigen und lokal zurücksetzen':'Versuch zuerst lokal sperren';
+  ($('recover').querySelector?.('.takt-button-label')??$('recover')).textContent=v.phase==='recovery_pending'?'Manuellen Widerruf bestätigen und lokal zurücksetzen':'Versuch zuerst lokal sperren';
  }catch{if(current===generation)status.textContent='Profilstatus nicht verfügbar. Eine bestehende Verbindung kann gerade nicht beurteilt werden.';}
  finally{if(current===generation)pending=null;}
 }

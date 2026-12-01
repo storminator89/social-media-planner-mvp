@@ -98,15 +98,17 @@ test('the library exposes media actions and distinguishes an empty catalog from 
   const state = fixture();
   const full = renderMediaLibrary(state);
   assert.match(full,/data-library-preview="photo" aria-label="[^"]+ ansehen"/);
-  assert.match(full,/data-library-copy="photo">Beitrag mit diesem Bild/);
+  assert.match(full,/data-library-copy="photo"><svg[^>]*aria-hidden="true"[^>]*>[^\n]*<\/svg>Beitrag mit diesem Bild/);
+  assert.match(full,/data-library-kind="all" aria-pressed="true" class="button selected"><svg/);
+  assert.match(full,/data-library-kind="image" aria-pressed="false" class="button"><svg/);
   assert.match(full,/role="status">1 Datei/);
   const filtered = renderMediaLibrary(state,{kind:'video'});
   assert.match(filtered,/Keine passenden Medien/);
-  assert.match(filtered,/data-action="library-reset">Filter zurücksetzen/);
+  assert.match(filtered,/data-action="library-reset"><svg[^>]*aria-hidden="true"[^>]*>[^\n]*<\/svg>Filter zurücksetzen/);
   assert.doesNotMatch(filtered,/takt-art/);
   const empty = renderMediaLibrary({...state,posts:[]});
   assert.match(empty,/takt-art takt-art--media" aria-hidden="true"/);
-  assert.match(empty,/data-action="new-post">Beitrag erstellen/);
+  assert.match(empty,/data-action="new-post"><svg[^>]*aria-hidden="true"[^>]*>[^\n]*<\/svg>Beitrag erstellen/);
   assert.match(renderMediaLibrary(null,{available:false}),/Medienbibliothek konnte nicht geladen werden/);
 });
 
@@ -171,6 +173,7 @@ test('posting time coverage escapes names and links to the correct calendar day'
   assert.match(html,/Belegung der Posting-Zeiten/);
   assert.match(html,/title="Durch den Mindestabstand blockiert">Blockiert/);
   assert.match(html,/data-insight-day="2027-01-11" aria-label="[^"]+ &lt;Kanal&gt; im Kalender öffnen"/);
+  assert.match(html,/Kalender öffnen"><svg[^>]*aria-hidden="true"[^>]*>/);
   assert.match(html,/<time datetime="2027-01-11T14:00:00.000Z">/);
   assert.match(html,/Posting-Zeiten pausiert/);
   assert.doesNotMatch(html,/<Kanal>/);

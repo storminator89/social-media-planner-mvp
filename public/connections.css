@@ -81,6 +81,7 @@
   color: var(--muted);
   transform: rotate(45deg);
 }
+.connection-details > summary::after {margin-left: auto;}
 
 .account-row[open] > summary::after,
 .connection-details[open] > summary::after {transform: rotate(225deg); margin-bottom: -2px;}
@@ -107,14 +108,11 @@
 .connection-logo {
   display: grid;
   place-items: center;
-  flex: 0 0 36px;
-  height: 36px;
-  border-radius: 9px;
-  color: var(--provider-color);
-  background: #f2eef9;
-  font-size: 1.125rem;
-  font-weight: 700;
+  flex: 0 0 22px;
+  height: 22px;
+  color: var(--purple-dark, #4a339f);
 }
+.connection-logo > .takt-icon {width: 22px; height: 22px;}
 
 .connection-card h2 {
   margin: 0;
@@ -134,19 +132,16 @@
 
 .connection-status {
   max-width: 100%;
-  padding: 4px 9px;
-  border-radius: 6px;
-  color: #5a4f6b;
-  background: #f4f1f8;
+  color: var(--muted, #5a4f6b);
   font-size: .8125rem;
   font-weight: 550;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
-.connection-status.linked {color: #35604c; background: #edf5f0;}
-.connection-status.approval {color: #543b91; background: #f0ebfb;}
-.connection-status.error {color: #963d3a; background: #fbefed;}
+.connection-status.linked {color: #35604c;}
+.connection-status.approval {color: #543b91;}
+.connection-status.error {color: #963d3a;}
 
 .account-row-body {display: flow-root;}
 .connection-description,
@@ -186,12 +181,18 @@
 .connection-details {border-top: 1px solid var(--line);}
 
 .connection-details > summary {
-  justify-content: space-between;
+  gap: 8px;
   min-height: 44px;
   padding: 9px var(--account-gutter);
   font-size: .875rem;
   font-weight: 600;
   color: var(--purple-dark);
+}
+
+.connection-details > summary > svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
 }
 
 .connection-details-body {padding: 0 var(--account-gutter) 14px;}

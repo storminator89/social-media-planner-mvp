@@ -1,5 +1,6 @@
 import {renderProviderSetup} from './provider-setup.js';
 import {YOUTUBE_SETUP_DATA} from './youtube-setup.js';
+import {actionIcon} from './takt-icons.js';
 /** YouTube connection. Server-issued evidence only; no credential storage. */
 import {YOUTUBE_SCOPES,ytExact,ytInteger,ytScopes,validateYouTubeAuthorization,youtubeUIError} from './youtube-auth.js';
 export {validateYouTubeAuthorization};
@@ -182,20 +183,20 @@ export function renderYouTubeConnection({phase='idle',readiness=null,operation='
  const showStart=known&&readiness?.stage==='ready';
  const showDisconnect=known&&readiness?.canDisconnect&&['linked','expired'].includes(readiness.stage);
  const confirm=operation==='confirmDisconnect';
- const actions=showDisconnect?`<button type="button" class="button subtle" data-youtube-disconnect ${canDisconnect(state)?'':'disabled'}>Zugriff im Planer entfernen</button>`:
-   showStart?`<button type="button" class="button primary" data-youtube-start ${canStart(state)?'':'disabled'}>${busy?'Freigabe wird vorbereitet …':'YouTube-Kanal verknüpfen'}</button>`:'';
+ const actions=showDisconnect?`<button type="button" class="button subtle" data-youtube-disconnect ${canDisconnect(state)?'':'disabled'}>${actionIcon('logout')}Zugriff im Planer entfernen</button>`:
+   showStart?`<button type="button" class="button primary" data-youtube-start ${canStart(state)?'':'disabled'}>${actionIcon('link')}${busy?'Freigabe wird vorbereitet …':'YouTube-Kanal verknüpfen'}</button>`:'';
  return `<article class="connection-card youtube-connection-card" aria-labelledby="connection-youtube" aria-busy="${phase==='loading'||busy}">
-   <div class="connection-card-heading"><span class="connection-logo" style="--provider-color:#c13f47" aria-hidden="true">▶︎</span><div><h2 id="connection-youtube">YouTube</h2><span class="connection-status ${status.className}">${status.label}</span></div></div>
+   <div class="connection-card-heading"><span class="connection-logo">${actionIcon('youtube')}</span><div><h2 id="connection-youtube">YouTube</h2><span class="connection-status ${status.className}">${status.label}</span></div></div>
    ${known&&readiness.expectedChannelId?`<p class="youtube-target"><strong>Zielkanal</strong> ${escape(readiness.expectedChannelId)}${linked?` · Zugriff bis ${escape(new Date(readiness.connection.expiresAtMs).toLocaleString('de-DE'))}`:''}</p>`:''}
    <div class="account-actions youtube-actions">
-     ${showUpload?`<button type="button" class="button primary" data-youtube-upload ${operation==='idle'?'':'disabled'}>Video vorbereiten</button>`:''}
-     <button type="button" class="button subtle" data-youtube-history>Uploadverlauf</button>${actions}
+     ${showUpload?`<button type="button" class="button primary" data-youtube-upload ${operation==='idle'?'':'disabled'}>${actionIcon('video')}Video vorbereiten</button>`:''}
+     <button type="button" class="button subtle" data-youtube-history>${actionIcon('clock')}Uploadverlauf</button>${actions}
    </div>
    ${showStart?'<p class="connection-description">Die Google-Freigabe startet keinen Upload. Zugriff läuft ab und wird nicht automatisch erneuert.</p>':linked&&!showUpload?'<p class="connection-description">Uploads sind noch nicht freigegeben.</p>':''}
-   ${confirm?'<div class="youtube-confirm" role="group" aria-labelledby="youtube-disconnect-title"><h3 id="youtube-disconnect-title">Zugriff aus diesem Planer entfernen?</h3><p>Bereits gesendete Anfragen können bei Google weiterlaufen. Videos bleiben erhalten. Die Freigabe widerrufst du bei Google. Erneutes Verbinden ist noch nicht verfügbar.</p><div><button type="button" class="button subtle" data-youtube-disconnect-cancel>Zugriff behalten</button><button type="button" class="button primary" data-youtube-disconnect-confirm>Zugriff jetzt entfernen</button></div></div>':''}
+   ${confirm?`<div class="youtube-confirm" role="group" aria-labelledby="youtube-disconnect-title"><h3 id="youtube-disconnect-title">Zugriff aus diesem Planer entfernen?</h3><p>Bereits gesendete Anfragen können bei Google weiterlaufen. Videos bleiben erhalten. Die Freigabe widerrufst du bei Google. Erneutes Verbinden ist noch nicht verfügbar.</p><div><button type="button" class="button subtle" data-youtube-disconnect-cancel>Zugriff behalten</button><button type="button" class="button danger" data-youtube-disconnect-confirm>${actionIcon('logout')}Zugriff jetzt entfernen</button></div></div>`:''}
    <div class="youtube-feedback ${phase==='error'?'has-error':''}" role="${phase==='error'?'alert':'status'}" aria-live="polite">${escape(message)}</div>
    <details class="connection-details" data-provider="youtube" ${expanded?'open':''}>
-     <summary>Einrichtung</summary>
+     <summary>${actionIcon('settings')}<span>Einrichtung</span></summary>
      <div class="connection-details-body">${renderProviderSetup(YOUTUBE_SETUP_DATA,{siteOrigin,expandedDetails:setupExpanded})}
        ${blockers.length?`<details class="setup-blockers" data-setup-key="setup-youtube-blockers" ${setupExpanded.includes('setup-youtube-blockers')?'open':''}><summary>Diagnose</summary><ul class="connection-blockers">${blockers.map(code=>`<li>${YOUTUBE_BLOCKERS[code]}</li>`).join('')}</ul></details>`:''}
      </div>

@@ -37,10 +37,6 @@ body[data-planner-view="home"] .planner-panel {
   min-height: 44px;
 }
 
-.home-toolbar .button svg {
-  color: var(--purple);
-}
-
 .home-columns {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
@@ -81,22 +77,19 @@ body[data-planner-view="home"] .planner-panel {
 .home-section-icon {
   display: grid;
   place-items: center;
-  flex: 0 0 28px;
-  height: 28px;
-  border-radius: 8px;
+  flex: 0 0 22px;
+  height: 22px;
   color: var(--purple-dark);
-  background: var(--purple-light);
 }
 
 .home-section-icon svg {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
 }
 
 .home-section-review .home-section-icon,
 .home-section-overdue .home-section-icon {
   color: #764610;
-  background: #fff2df;
 }
 
 .home-count {
@@ -211,13 +204,6 @@ body[data-planner-view="home"] .planner-panel {
 
 .home-section-actions .home-link {
   margin-inline-start: auto;
-  color: var(--purple-dark);
-  font-size: 13px;
-  box-shadow: none;
-}
-
-.home-link:hover {
-  background: var(--purple-light);
 }
 
 .home-link svg {

@@ -70,7 +70,7 @@ test('focus uses exact occurrence before canonical ID and never builds a user-de
 });
 test('group controls are advanced, named, transient and active mode remains in the closed summary',()=>{
  const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8'),filter=html.match(/<details id="planning-filters".*?<\/details>/s)[0];
- assert.match(filter,/<summary>Filter.*id="draft-grouping-status" hidden>Nach Labels<\/span><\/summary>/);
+ assert.match(filter,/<summary>.*?Filter.*id="draft-grouping-status" hidden>Nach Labels<\/span><\/summary>/);
  assert.match(filter,/<label id="draft-grouping-wrap" for="draft-grouping" hidden>Gruppierung/);assert.match(filter,/<option value="none">Nicht gruppiert<\/option><option value="labels">Nach Labels<\/option>/);
  assert.match(source,/let draftGrouping='none'/);assert.doesNotMatch(readFileSync(new URL('../../public/draft-groups.js',import.meta.url),'utf8'),/fetch\(|localStorage|sessionStorage|\.save\(|persist\(|normalize\(/);
 });

@@ -48,5 +48,6 @@ test('filters remain read-only, disabled on error/loading, and clear count befor
  assert.match(page,/query.value='';state.value='';render\(\);query.focus\(\)/);
  assert.match(html,/fieldset id="filters" class="filters" disabled/);
  assert.match(html,/aria-label="Status filtern"/);assert.match(html,/id="count"[^>]*aria-live="polite"/);
+ assert.match(html,/href="\.\/takt-controls\.css"/);assert.match(html,/id="reset" class="icon-button"[^>]+aria-label="Filter zurücksetzen"/);
  assert.doesNotMatch(page,/localStorage|sessionStorage|PUT|POST|\.save\(/);
 });

@@ -1,0 +1,145 @@
+/* Shared controls and same-origin line icons. Labels do the communicating. */
+:root {
+  --control-ink: var(--ink, #252334);
+  --control-muted: var(--muted, #615b70);
+  --control-surface: var(--surface, #fff);
+  --control-accent: var(--purple, #5e4b85);
+  --control-accent-hover: var(--purple-dark, #493967);
+  --control-tint: var(--purple-light, #eeebf7);
+  --control-border: #d7d1e0;
+  --control-danger: #9b3043;
+  --control-danger-border: #ebc7cf;
+  --control-radius: .55rem;
+}
+
+.takt-icon {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: inherit;
+  background: transparent;
+  vertical-align: middle;
+  pointer-events: none;
+}
+
+.button, .icon-button {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 44px;
+  min-width: 44px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  background: var(--control-surface);
+  color: var(--control-ink);
+  font-size: .875rem;
+  font-weight: 650;
+  line-height: 1.25;
+  text-decoration: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.button { padding: .6rem .85rem; }
+.icon-button { padding: .55rem; background: transparent; border-color: transparent; color: var(--control-muted); }
+
+.button:where(:hover):not(:disabled, [aria-disabled="true"]),
+.icon-button:where(:hover):not(:disabled, [aria-disabled="true"]) {
+  background: var(--control-tint);
+  color: var(--control-accent-hover);
+  border-color: #b7a9cd;
+}
+
+.button.primary {
+  color: #fff;
+  background: var(--control-accent);
+  border-color: var(--control-accent);
+  box-shadow: none;
+}
+
+.button.primary:where(:hover):not(:disabled, [aria-disabled="true"]) {
+  color: #fff;
+  background: var(--control-accent-hover);
+  border-color: var(--control-accent-hover);
+}
+
+.button.quiet { color: var(--control-accent-hover); background: transparent; border-color: transparent; }
+.button.quiet:where(:hover):not(:disabled, [aria-disabled="true"]) {
+  color: var(--control-accent-hover);
+  background: var(--control-tint);
+}
+.button.danger, .icon-button.danger { color: var(--control-danger); border-color: var(--control-danger-border); background: var(--control-surface); }
+.button.danger:where(:hover):not(:disabled, [aria-disabled="true"]),
+.icon-button.danger:where(:hover):not(:disabled, [aria-disabled="true"]) {
+  color: var(--control-danger);
+  border-color: #cc8292;
+  background: #faeef0;
+}
+
+.button[aria-pressed="true"]:not(.primary), .icon-button[aria-pressed="true"] {
+  border-color: #a998c4;
+  color: var(--control-accent-hover);
+  background: var(--control-tint);
+}
+
+.button:disabled, .icon-button:disabled,
+.button[aria-disabled="true"], .icon-button[aria-disabled="true"] { cursor: not-allowed; opacity: .56; }
+
+.button:focus-visible, .icon-button:focus-visible {
+  outline: 2px solid var(--control-accent);
+  outline-offset: 3px;
+}
+
+.button > [data-icon], .icon-button > [data-icon], .nav-item > [data-icon], .mobile-nav button > [data-icon] {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+:is(.button, .icon-button, .nav-item, .mobile-nav button) .takt-icon { width: 1.125rem; height: 1.125rem; }
+
+.platform-icon, .sidebar .channel-row .platform-icon {
+  background: transparent;
+  color: var(--platform-color, var(--control-accent));
+  box-shadow: none;
+}
+
+.platform-icon .takt-icon { color: inherit; stroke: currentColor; }
+
+#workspace-tools > summary, #planning-filters > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.segmented button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+}
+
+.segmented button .takt-icon { width: .875rem; height: .875rem; }
+
+:is(#workspace-tools, #planning-filters) > summary > [data-icon] {
+  display: inline-flex;
+  color: var(--control-accent);
+}
+
+body .more-navigation button {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-height: 44px;
+  border-radius: var(--control-radius);
+}
+
+#toast { pointer-events: none; }
+#toast button { pointer-events: auto; }
+
+@media (forced-colors: active) {
+  .button:focus-visible, .icon-button:focus-visible { outline-color: Highlight; }
+}

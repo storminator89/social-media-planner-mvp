@@ -6,8 +6,7 @@ import {join} from 'node:path';
 
 const {chromium} = await import(process.env.META_QA_PLAYWRIGHT || '/opt/codex/cua_node/lib/node_modules/playwright/index.mjs');
 const publicFiles = new Map([
-  ['meta.html','text/html'],['meta.js','text/javascript'],['meta.css','text/css'],
-  ['takt-art.css','text/css'],['art/connections.webp','image/webp'],
+  ['meta.html','text/html'],['meta.js','text/javascript'],['meta.css','text/css'],['takt-controls.css','text/css'],['takt-icons.svg','image/svg+xml'],
   ['mastodon-request.js','text/javascript'],['saved-images.js','text/javascript'],['meta-handoff.js','text/javascript']
 ]);
 const staticServer = createServer(async (req,res) => {
@@ -24,7 +23,7 @@ const browser = await chromium.launch({headless:true,executablePath:process.env.
 const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=','base64');
 const results = [];
 try {
-  for (const width of [1440,390]) {
+  for (const width of [1440,390,320]) {
     const context = await browser.newContext({viewport:{width,height:950},locale:'de-DE'});
     const page = await context.newPage();
     const errors = [], external = [], writes = [], published = new Map(), previews = new Map();
@@ -116,6 +115,10 @@ try {
     const sends = () => writes.filter(([path]) => /\/(submit|advance)$/.test(path));
     await page.goto(base+'/meta.html?meta=linked');
     await text('connection-status','Meta-Einrichtung fehlt');
+    const refreshControl = page.getByRole('button',{name:'Status prüfen',exact:true});
+    assert.equal(await refreshControl.count(),1);
+    assert.equal(await refreshControl.locator('svg').getAttribute('aria-hidden'),'true');
+    await page.waitForFunction(() => document.querySelector('#meta-refresh use').getBBox().width > 0);
     assert.equal(new URL(page.url()).search,'');
     assert.equal(await at('editor').isHidden(),true);
     assert.equal(writes.length,0);
@@ -194,6 +197,8 @@ try {
     await at('text').fill('Instagram-Bildtext');
     await click('prepare');
     await text('review-target','Instagram · @studio.nord');
+    const instagramSend = page.getByRole('button',{name:'An Instagram senden',exact:true});
+    assert.equal(await instagramSend.locator('svg use').getAttribute('href'),'./takt-icons.svg#send');
     await text('review-filename','Pressefoto.jpg');
     assert.equal(sends().length,1);
     if (screenshots) await page.screenshot({path:join(screenshots,`instagram-review-${width}.png`)});

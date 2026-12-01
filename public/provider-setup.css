@@ -26,6 +26,13 @@
   border-radius: 3px;
 }
 
+.provider-setup summary > svg {
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
+  vertical-align: -.125em;
+}
+
 .setup-step-body {padding: 0 0 13px; font-size: .875rem; line-height: 1.55; overflow-wrap: anywhere;}
 .setup-step-body p {margin: 0 0 8px;}
 .setup-step-body p:last-child {margin-bottom: 0;}

@@ -10,7 +10,7 @@ test('Only verified exact profile readiness yields connected label',()=>{
  const card=html.match(/<article[^>]*aria-labelledby="connection-mastodon"[^>]*>[\s\S]*?<\/article>/)?.[0]??'';
  assert.match(card,/class="connection-status linked">Profil verbunden/);
  assert.match(card,/data-account-row="mastodon"/);
- assert.match(card,/href="\/mastodon.html">Profilzugriff/);
+ assert.match(card,/href="\/mastodon.html">[^\n]*?Profilzugriff/);
  assert.match(card,/nur Profilzugriff/);
  assert.match(card,/Beiträge[^<]*eigene Freigabe/);
  assert.doesNotMatch(card,/<(?:button|form|input)\b|mastodon-publish|\/oauth\//);

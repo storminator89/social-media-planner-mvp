@@ -1,4 +1,5 @@
 /** Shared informational rendering. Existing readiness controllers remain authoritative. */
+import {actionIcon} from './takt-icons.js';
 const PROVIDERS=new Set(['instagram','linkedin','youtube','x']);
 const CALLBACKS=Object.freeze({linkedin:'/api/providers/linkedin/oauth/callback',youtube:'/api/providers/youtube/oauth/callback'});
 const HELP_HOSTS=new Set(['learn.microsoft.com','developers.google.com','support.google.com','developers.facebook.com','developers.meta.com','docs.x.com','developer.x.com','www.youtube.com','console.developers.google.com']);
@@ -42,9 +43,9 @@ export function renderProviderSetup(data,{siteOrigin=null,expandedDetails=[]}={}
     <p class="setup-summary">${escape(data.summary)}</p>
     <ol class="setup-steps">${steps.join('')}</ol>
     ${data.callbackPath?`<details data-setup-key="${callbackKey}" ${open.has(callbackKey)?'open':''}>
-      <summary>Rückkehradresse</summary>
+      <summary>${actionIcon('link')}Rückkehradresse</summary>
       <div class="setup-step-body">
-        ${callback?`<label for="${prefix}-callback-value">Exakt in der Anbieter-App registrieren</label><input id="${prefix}-callback-value" readonly value="${escape(callback)}" spellcheck="false" autocomplete="off"><button type="button" class="button subtle" data-provider-setup-copy="${data.provider}">Adresse kopieren</button><p class="setup-copy-feedback" data-setup-feedback="${data.provider}" role="status" aria-live="polite"></p>`:'<p>Verfügbar auf der eingerichteten HTTPS-Site.</p>'}
+        ${callback?`<label for="${prefix}-callback-value">Exakt in der Anbieter-App registrieren</label><input id="${prefix}-callback-value" readonly value="${escape(callback)}" spellcheck="false" autocomplete="off"><button type="button" class="button subtle" data-provider-setup-copy="${data.provider}">${actionIcon('copy')}Adresse kopieren</button><p class="setup-copy-feedback" data-setup-feedback="${data.provider}" role="status" aria-live="polite"></p>`:'<p>Verfügbar auf der eingerichteten HTTPS-Site.</p>'}
       </div>
     </details>`:''}
     ${data.limitations.length?`<details data-setup-key="${limitsKey}" ${open.has(limitsKey)?'open':''}>

@@ -33,7 +33,7 @@ function renderVariant(variant){
     <p class="body">${escape(body)||'<span class="muted">Ohne Text</span>'}</p>
     ${statusNote?`<p class="note">${escape(statusNote)}</p>`:''}
     ${publishedAt?`<div class="published-time"><span>Veröffentlichungsdatum</span>${time(publishedAt,timezone)}</div>`:''}
-    ${publishedUrl?`<a class="published-link" href="${escape(publishedUrl)}" target="_blank" rel="noopener noreferrer">Gespeicherter Link ↗</a>`:''}
+    ${publishedUrl?`<a class="published-link" href="${escape(publishedUrl)}" target="_blank" rel="noopener noreferrer">Gespeicherter Link <span aria-hidden="true">↗</span></a>`:''}
     ${media.length?`<ul class="media" aria-label="Medien in gespeicherter Reihenfolge">${media.map(item=>`<li>${escape(item.name)}</li>`).join('')}</ul>`:''}
   </div>
  </details>`;

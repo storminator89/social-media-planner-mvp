@@ -1,4 +1,5 @@
 import {filterSavedTexts, savedTextIdentity} from './saved-texts.js';
+import {createActionIcon} from './takt-icons.js';
 
 /** Synchronous, local text choice. A selection is not an application. */
 export function createSavedTextPicker({getCatalog, canOpen, onChoose, onClose}) {
@@ -87,8 +88,10 @@ export function createSavedTextPicker({getCatalog, canOpen, onChoose, onClose}) 
   const footer = element('footer', 'saved-text-footer');
   const status = element('div', 'saved-text-status'); status.setAttribute('role', 'alert'); status.setAttribute('aria-atomic', 'true');
   const actions = element('div', 'saved-text-actions');
-  const cancel = element('button', 'button subtle', 'Abbrechen'); cancel.type = 'button'; cancel.dataset.savedTextAction = 'cancel';
-  const applyButton = element('button', 'button primary', 'Text einfügen'); applyButton.type = 'button'; applyButton.dataset.savedTextAction = 'apply';
+  const cancel = element('button', 'button subtle'); cancel.type = 'button'; cancel.dataset.savedTextAction = 'cancel';
+  cancel.append(createActionIcon('x'), element('span', '', 'Abbrechen'));
+  const applyButton = element('button', 'button primary'); applyButton.type = 'button'; applyButton.dataset.savedTextAction = 'apply';
+  applyButton.append(createActionIcon('copy'), element('span', '', 'Text einfügen'));
   actions.append(cancel, applyButton); footer.append(status, actions); dialog.append(head, body, footer);
   ui = {search, count, empty, list, destination, preview, previewTitle, previewText, status, apply:applyButton};
   search.addEventListener('input', () => { ui.status.textContent = ''; render(); });

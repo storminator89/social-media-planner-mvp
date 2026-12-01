@@ -22,7 +22,7 @@ test('render is a pure read: no fetch, timers, storage, writes or media operatio
 test('unavailable state never claims an empty queue or confirmed count and does not inspect state',()=>{const out=renderChannelQueue(null,{available:false,renderAgenda:()=>assert.fail()});assert.match(out,/Planung nicht verfügbar/);assert.doesNotMatch(out,/queue-status|queue-drafts|0 Beiträge|Noch keine/);});
 test('render escapes channel metadata and uses the visible timezone',()=>{const s=state();s.channels[0].name='<img onerror="bad">';const out=renderChannelQueue(s,{now,channel:'instagram',renderAgenda});assert.match(out,/&lt;img onerror=&quot;bad&quot;&gt;/);assert.doesNotMatch(out,/<img/);assert.match(out,/Europe\/Berlin/);});
 test('one visible filter group gives accurate counts and renders only the selected rows',()=>{for(const [status,expected] of [['planned','[later]'],['past','[past]'],['review','[review]'],['draft','data-post-id="draft"'],['all','[past][review][later]']]){const out=renderChannelQueue(state(),{now,status,renderAgenda});assert.ok(out.includes(expected));assert.match(out,/<legend class="sr-only">Planungsstatus/);assert.doesNotMatch(out,/<h2/);assert.match(out,new RegExp('id="queue-status" value="'+status+'" checked'));assert.equal((out.match(/name="queue-status"/g)||[]).length,5);assert.equal((out.match(/ checked aria-label=/g)||[]).length,1);}});
-test('filter reset applies to search and labels while the full draft manager remains accessible',()=>{const clean=renderChannelQueue(state(),{now,renderAgenda});assert.doesNotMatch(clean,/data-action="queue-clear"/);const filtered=renderChannelQueue(state(),{now,query:'not here',renderAgenda});assert.match(filtered,/data-action="queue-clear"/);assert.match(filtered,/<details[^>]+data-ui-actions="queue"[\s\S]+data-action="queue-drafts"/);assert.equal((filtered.match(/name="queue-status"/g)||[]).length,5);assert.equal((filtered.match(/class="queue-status-count">0<\/span>/g)||[]).length,5);assert.match(filtered,/class="sr-only" role="status">0 Beiträge/);assert.match(filtered,/class="takt-art takt-art--flow" aria-hidden="true"/);assert.match(filtered,/Keine passenden Beiträge/);});
+test('filter reset applies to search and labels while the full draft manager remains accessible',()=>{const clean=renderChannelQueue(state(),{now,renderAgenda});assert.doesNotMatch(clean,/data-action="queue-clear"/);const filtered=renderChannelQueue(state(),{now,query:'not here',renderAgenda});assert.match(filtered,/data-action="queue-clear"/);assert.match(filtered,/<details[^>]+data-ui-actions="queue"[\s\S]+data-action="queue-drafts"/);assert.equal((filtered.match(/name="queue-status"/g)||[]).length,5);assert.equal((filtered.match(/class="queue-status-count">0<\/span>/g)||[]).length,5);assert.match(filtered,/class="sr-only" role="status">0 Beiträge/);assert.match(filtered,/class="queue-empty"><svg[^>]*aria-hidden="true"[^>]*><use href="\.\/takt-icons\.svg#calendar"/);assert.match(filtered,/Keine passenden Beiträge/);});
 
 test('draft queue applies channel, search and label to unique drafts and orders by last edit',()=>{
  const s=state();
@@ -46,14 +46,14 @@ test('draft rows render edit and date controls, safe media previews, labels and 
  draft.channelMediaItems={linkedin:[{id:'bad',url:'https://external.example/bad',type:'image/png'}]};
  const options={now,status:'draft',renderAgenda:()=>assert.fail('Drafts use their own rows')};
  const out=renderChannelQueue(s,options);
- assert.match(out,/data-post-id="draft"[^>]+>Bearbeiten<\/button>/);
- assert.match(out,/data-queue-plan-draft="draft"[^>]+>Termin wählen<\/button>/);
+ assert.match(out,/data-post-id="draft"[^>]+><svg[^>]*aria-hidden="true"[^>]*><use href="\.\/takt-icons\.svg#edit"><\/use><\/svg>Bearbeiten<\/button>/);
+ assert.match(out,/class="button primary queue-draft-plan" data-queue-plan-draft="draft"[^>]+><svg[^>]*aria-hidden="true"[^>]*><use href="\.\/takt-icons\.svg#calendar"><\/use><\/svg>Termin wählen<\/button>/);
  assert.match(out,/&lt;Entwurf&gt;/);
  assert.doesNotMatch(out,/<Entwurf>/);
  assert.match(out,/Instagram · LinkedIn/);
  assert.match(out,/aria-label="Labels"><li>Tipps/);
  assert.match(out,/src="\/api\/planner\/media\/safe"/);
- assert.match(out,/data-action="queue-drafts">Entwürfe verwalten/);
+ assert.match(out,/data-action="queue-drafts"><svg[^>]*><use href="\.\/takt-icons\.svg#file"><\/use><\/svg>Entwürfe verwalten/);
  assert.doesNotMatch(out,/<details|data-queue-day|data-queue-priority|data-action="(?:queue-swap|queue-reflow|return-drafts)"/);
  const linkedin=renderChannelQueue(s,{...options,channel:'linkedin',query:'Individueller'});
  assert.match(linkedin,/Individueller Kanaltext/);

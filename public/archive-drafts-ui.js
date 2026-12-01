@@ -15,7 +15,7 @@ export function createArchiveDraftsUI({dialog,getState,getContext,canOpen,prepar
     for(const input of list.querySelectorAll('input'))input.disabled=busy||locked||input.dataset.blocked==='true';
     close.disabled=busy;next.disabled=busy||locked||!selected.size;confirm.disabled=busy||locked||!preview;back.disabled=busy||locked;
     next.hidden=!!preview||busy;confirm.hidden=!preview&&!busy;back.hidden=!preview&&!busy;
-    if(preview)confirm.textContent=`${preview.entries.length} ${noun(preview.entries.length)} archivieren`;
+    if(preview)(confirm.querySelector?.('[data-control-label]')??confirm).textContent=`${preview.entries.length} ${noun(preview.entries.length)} archivieren`;
     dialog.setAttribute('aria-busy',String(busy));
   }
   function clearPreview(){if(preview)cancel?.(preview);preview=null;}

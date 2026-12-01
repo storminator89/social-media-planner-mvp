@@ -169,6 +169,7 @@
 
 .backlog-entry .button {
   min-height: 44px;
+  font-size: .8125rem;
   white-space: normal;
 }
 
@@ -296,7 +297,7 @@
 }
 
 @media (min-width: 1180px) {
-  .backlog-list .backlog-entry {--backlog-action-column: minmax(390px, .6fr)}
+  .backlog-list .backlog-entry {--backlog-action-column: minmax(466px, .6fr)}
 }
 
 @media (min-width: 761px) and (max-width: 900px) {

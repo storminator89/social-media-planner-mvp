@@ -87,7 +87,7 @@ test('draft library keeps batch actions and removes the redundant new-draft entr
  const weight=selector=>(selector.match(/\.[\w-]+|\[[^\]]+\]/g)||[]).length;
  assert.ok(weight(visibleSelector)>weight(hiddenSelector));
  assert.doesNotMatch(feature,/\.draft-section-head\s+\.button\s*\{[^}]*display:/);
- assert.match(source,/class="button subtle" data-action="batch-drafts">Entwürfe einplanen<\/button>/);
+ assert.match(source,/class="button subtle" data-action="batch-drafts">[^<]*Entwürfe einplanen<\/button>/);
  assert.doesNotMatch(source,/data-action="new-draft">\$\{icon\('plus'\)\}Neuer Entwurf/);assert.match(source,/<summary>Mehrere bearbeiten<\/summary>/);
 });
 test('batch readiness inspects every carousel image, not just the cover',()=>{

@@ -37,7 +37,9 @@ test('backlog exposes real edit and plan actions, and escapes media and content'
   state.posts[1].title='<script>redaktion</script>';
   const grid=renderBacklog(state,{stage:'draft',layout:'grid'});
   assert.match(grid,/data-post-id="draft"/);
-  assert.match(grid,/data-backlog-plan="draft"/);
+  assert.match(grid,/data-backlog-plan="draft"><svg[^>]*aria-hidden="true"[^>]*>[^\n]*<\/svg>Termin wählen/);
+  assert.match(grid,/data-backlog-layout="grid" aria-pressed="true"><svg[^>]*aria-hidden="true"[^>]*>[^\n]*<\/svg>Karten/);
+  assert.match(grid,/data-backlog-layout="list" aria-pressed="false"/);
   assert.match(grid,/href=|src="\/api\/planner\/media\/media-a"/);
   assert.doesNotMatch(grid,/<script>/);
   assert.match(renderBacklog(state,{stage:'archived'}),/data-action="copy-archive"/);
@@ -47,11 +49,11 @@ test('backlog exposes real edit and plan actions, and escapes media and content'
 test('empty backlog distinguishes first use from a filter with no results',()=>{
   const state={...fixture(),posts:[]};
   assert.match(renderBacklog(state),/takt-art takt-art--flow" aria-hidden="true"/);
-  assert.match(renderBacklog(state),/data-action="new-idea">Idee festhalten/);
+  assert.match(renderBacklog(state),/data-action="new-idea"><svg[^>]*aria-hidden="true"[^>]*>[^\n]*<\/svg>Idee festhalten/);
   assert.match(renderBacklog(state,{stage:'draft'}),/Noch keine Entwürfe/);
   const filtered=renderBacklog(state,{query:'Redaktion'});
   assert.match(filtered,/Keine passenden Inhalte/);
-  assert.match(filtered,/data-action="clear-filters">Filter zurücksetzen/);
+  assert.match(filtered,/data-action="clear-filters"><svg[^>]*aria-hidden="true"[^>]*>[^\n]*<\/svg>Filter zurücksetzen/);
   assert.doesNotMatch(filtered,/takt-art/);
 });
 

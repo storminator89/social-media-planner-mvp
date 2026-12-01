@@ -399,7 +399,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
       ui['review-filename'].textContent = preview.media?.name || 'Kein Bild';
       setImage(ui['review-image'],ui['review-content'],media);
       ui['review-text'].textContent = preview.text || 'Kein Beitragstext';
-      ui.send.textContent = provider === 'instagram' ? 'An Instagram senden' : 'Jetzt veröffentlichen';
+      ui['send-label'].textContent = provider === 'instagram' ? 'An Instagram senden' : 'Jetzt veröffentlichen';
       const schedule = preview.schedule;
       ui.schedule.hidden = ui['review-time-label'].hidden = ui['review-time-value'].hidden = ui['review-schedule-note'].hidden = !schedule;
       showTime(ui['review-time'],schedule);

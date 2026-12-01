@@ -10,17 +10,19 @@ if(process.argv.length!==4||process.argv[2]!=='--output-directory')throw Error('
 const destination=resolve(process.argv[3]);
 const temporary=await mkdtemp(join(tmpdir(),'takt-archive-fallback-'));
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+function removeActionButton(source,action){
+ const pattern=new RegExp(`<button\\b[^>]*\\sdata-action="${action}"(?=[\\s>])[^>]*>[\\s\\S]*?<\\/button>`,'g');
+ if([...source.matchAll(pattern)].length!==1)throw Error(`Missing or ambiguous action button: ${action}`);
+ return source.replace(pattern,'');
+}
 try{
  for(const directory of ['modules','worker','scripts','public'])await cp(join(root,directory),join(temporary,directory),{recursive:true});
  await writeFile(join(temporary,'package.json'),JSON.stringify({type:'module'}));
  const htmlPath=join(temporary,'public/index.html'),html=await readFile(htmlPath,'utf8');
- const archiveButton='<button type="button" class="button subtle" data-action="archive-post">Archivieren</button>';
- if(!html.includes(archiveButton))throw Error('Archive button boundary changed');const channelMediaButton='<button type="button" id="edit-channel-media" class="button subtle" data-action="edit-channel-media" hidden>Bilder je Kanal</button>';
- await writeFile(htmlPath,html.replace(archiveButton,'').replace(channelMediaButton,''));
+ await writeFile(htmlPath,removeActionButton(removeActionButton(html,'archive-post'),'edit-channel-media'));
  const appPath=join(temporary,'public/app.js');let app=await readFile(appPath,'utf8');
  const copyButton='class="button subtle" data-action="copy-archive"';if(!app.includes(copyButton))throw Error('Archive copy boundary changed');
- const batchButton='<button type="button" class="button subtle" data-action="archive-drafts">Entwürfe archivieren</button>';
- if(!app.includes(batchButton))throw Error('Batch archive boundary changed');app=app.replace(batchButton,'');
+ app=removeActionButton(app,'archive-drafts');
  app=app.replace(copyButton,'class="button subtle" disabled data-action="archive-copy-paused"');
  const reuseButton='data-reuse-idea="${esc(idea.id)}"';if(!app.includes(reuseButton))throw Error('Idea reuse boundary changed');
  app=app.replace(reuseButton,'disabled data-idea-reuse-paused="${esc(idea.id)}"');

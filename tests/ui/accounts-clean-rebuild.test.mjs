@@ -15,6 +15,8 @@ test('Mastodon shows visibility directly and confirms immediate publishing in th
  assert.match(composer,/<button[^>]*id="preview"[^>]*type="submit"/);
  assert.doesNotMatch(composer,/id="publish"/);
  for(const field of ['account','visibility','text'])assert.ok(review.includes(`id="review-${field}"`));
- assert.match(review,/<button[^>]*id="publish"[^>]*type="button"[^>]*>Jetzt veröffentlichen<\/button>/);
+ const publish=review.match(/<button[^>]*id="publish"[^>]*type="button"[^>]*>([\s\S]*?)<\/button>/)?.[1]??'';
+ assert.match(publish,/Jetzt veröffentlichen/);
+ assert.match(publish,/<svg[^>]*aria-hidden="true"/);
 });
 test('youtube tags are optional but audience and plan remain directly available',()=>{const s=read('youtube-upload.js');const options=s.split('<details class="youtube-options">')[1].split('</details>')[0];assert.ok(options.includes('name="tagsText"'));assert.ok(!options.includes('name="privacyStatus"'));for(const label of ['1. Video','2. Angaben','3. Prüfen und bestätigen'])assert.ok(s.includes(label));});

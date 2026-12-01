@@ -4,8 +4,10 @@ import {effectiveText} from './variants.js';
 import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
 import {manualPublicationURL} from './manual-publication.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
+import {actionIcon} from './takt-icons.js';
 
 export const JOURNAL_FILTERS = Object.freeze({all:'Alle',scheduled:'Versand geplant',waiting:'Zur Übergabe',processing:'In Verarbeitung',published:'Veröffentlicht',attention:'Zu prüfen'});
+const filterIcons = {all:'list',scheduled:'calendar',waiting:'send',processing:'clock',published:'circle-check',attention:'alert'};
 const metaStates = ['processing','published','rejected','unconfirmed'];
 const scheduleStates = ['scheduled',...metaStates,'cancelled','expired','blocked'];
 const attentionStates = ['rejected','unconfirmed','expired','blocked'];
@@ -127,14 +129,18 @@ export function journalRows(state,{manual = [],meta = [],schedule = null,dueAvai
 
 export function renderQueueModes(mode) {
   return `<div class="queue-modes" role="group" aria-label="Queue-Ansicht">
-    <button type="button" data-queue-mode="plan" aria-pressed="${mode === 'plan'}">Planung</button>
-    <button type="button" data-queue-mode="journal" aria-pressed="${mode === 'journal'}">Versandverlauf</button>
+    <button type="button" data-queue-mode="plan" aria-pressed="${mode === 'plan'}">${actionIcon('calendar')}Planung</button>
+    <button type="button" data-queue-mode="journal" aria-pressed="${mode === 'journal'}">${actionIcon('list')}Versandverlauf</button>
   </div>`;
 }
 
 const statusLabels = {
   waiting:'Übergabe offen',scheduled:'Versand geplant',processing:'In Verarbeitung',published:'Veröffentlicht',
   unconfirmed:'Ausgang offen',rejected:'Versand abgelehnt',cancelled:'Versand storniert',expired:'Versandfrist abgelaufen',blocked:'Versand blockiert'
+};
+const statusIcons = {
+  waiting:'send',scheduled:'calendar',processing:'clock',published:'circle-check',
+  unconfirmed:'eye',rejected:'x',cancelled:'x',expired:'clock',blocked:'alert'
 };
 const emptyLabels = {
   all:'Keine Versandeinträge.',scheduled:'Keine geplanten Sendungen.',waiting:'Keine offenen Übergaben.',
@@ -166,7 +172,8 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
     return formats.get(timeZone).format(Date.parse(timestamp));
   };
   const rowMarkup = row => {
-    const handoff = row.source === 'planner' || row.source === 'manual' && ['draft','scheduled'].includes(row.post?.status) && row.post?.channels.includes(row.channelId);
+    const waiting = row.source === 'planner';
+    const handoff = waiting || row.source === 'manual' && ['draft','scheduled'].includes(row.post?.status) && row.post?.channels.includes(row.channelId);
     let original = null;
     if (row.source === 'manual' && row.url) {
       try { original = manualPublicationURL(row.url); } catch { /* The raw value is never rendered. */ }
@@ -181,13 +188,13 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
       (row.state === 'unconfirmed' ? 'Prüfe den Beitrag auf der Plattform, bevor du erneut sendest.' :
         scheduled && row.state === 'scheduled' && Date.parse(timestamp) <= now ? 'Fällig, Ausführung ausstehend.' : '');
     const actions = [
-      handoff ? `<button type="button" class="button subtle" data-journal-handoff="${esc(row.postId)}" data-journal-channel="${esc(row.channelId)}">${row.source === 'planner' ? 'Übergabe öffnen' : 'Bestätigung'}</button>` : '',
-      scheduled || row.source === 'meta' ? `<a class="button subtle" href="/meta.html#receipt=${esc(row.id)}">${scheduled ? 'Versandtermin' : 'Meta-Beleg'}</a>` : '',
-      original ? `<a class="button subtle" href="${esc(original)}" target="_blank" rel="noopener noreferrer">Original</a>` : ''
+      handoff ? `<button type="button" class="button ${waiting ? 'primary' : 'quiet'}" data-journal-handoff="${esc(row.postId)}" data-journal-channel="${esc(row.channelId)}">${actionIcon(waiting ? 'send' : 'circle-check')}${waiting ? 'Übergabe öffnen' : 'Bestätigung'}</button>` : '',
+      scheduled || row.source === 'meta' ? `<a class="button subtle" href="/meta.html#receipt=${esc(row.id)}">${actionIcon(scheduled ? 'calendar' : 'file')}${scheduled ? 'Versandtermin' : 'Meta-Beleg'}</a>` : '',
+      original ? `<a class="button subtle" href="${esc(original)}" target="_blank" rel="noopener noreferrer">${actionIcon('link')}Original</a>` : ''
     ].join('');
     return `<li class="journal-row">
       <div class="journal-copy">
-        <div class="journal-row-head"><h2>${esc(row.title)}</h2><span class="journal-state journal-state-${row.state}">${esc(label)}</span></div>
+        <div class="journal-row-head"><h2>${esc(row.title)}</h2><span class="journal-state journal-state-${row.state}">${actionIcon(statusIcons[row.state])}${esc(label)}</span></div>
         <div class="journal-details"><span>${esc(row.channelName)}</span>${target ? `<span>${esc(target)}</span>` : ''}
           ${isInstant(timestamp) ? `<time datetime="${esc(timestamp)}">${esc(formatted(timestamp,timeZone))}${scheduled ? ` · ${esc(timeZone)}` : ''}</time>` : ''}
           ${row.source === 'manual' ? '<span>Manuell bestätigt</span>' : ''}${previous && row.state !== 'published' ? '<span>Frühere Fassung</span>' : ''}
@@ -207,11 +214,11 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
   return `<section class="publication-journal" aria-label="Versandverlauf" aria-busy="${loading}">
     <header class="journal-controls">
       <div class="journal-filters" role="group" aria-label="Versandstatus">
-        ${Object.entries(JOURNAL_FILTERS).map(([key,label]) => `<button type="button" data-journal-filter="${key}" aria-pressed="${key === filter}">${label}${loading || key === 'waiting' && !dueAvailable || key === 'scheduled' && !scheduleCountAvailable ? '' : ` <span>${counts[key]}</span>`}</button>`).join('')}
+        ${Object.entries(JOURNAL_FILTERS).map(([key,label]) => `<button type="button" data-journal-filter="${key}" aria-pressed="${key === filter}">${actionIcon(filterIcons[key])}<span>${label}</span>${loading || key === 'waiting' && !dueAvailable || key === 'scheduled' && !scheduleCountAvailable ? '' : ` <span class="journal-filter-count">${counts[key]}</span>`}</button>`).join('')}
       </div>
-      <button type="button" class="button subtle" data-journal-refresh ${loading ? 'disabled' : ''}>Aktualisieren</button>
+      <button type="button" class="button subtle" data-journal-refresh ${loading ? 'disabled' : ''}>${actionIcon('refresh')}Aktualisieren</button>
     </header>
     <div class="journal-feedback" role="status">${feedback.map(note => `<p>${esc(note)}</p>`).join('')}</div>
-    ${rows.length ? `<ul class="journal-list" role="list">${rows.map(rowMarkup).join('')}</ul>` : !loading && !errors.length && !partial ? `<div class="journal-empty"><span class="takt-art takt-art--flow" aria-hidden="true"></span><p>${emptyLabels[filter] ?? emptyLabels.all}</p></div>` : ''}
+    ${rows.length ? `<ul class="journal-list" role="list">${rows.map(rowMarkup).join('')}</ul>` : !loading && !errors.length && !partial ? `<div class="journal-empty">${actionIcon('inbox')}<p>${emptyLabels[filter] ?? emptyLabels.all}</p></div>` : ''}
   </section>`;
 }

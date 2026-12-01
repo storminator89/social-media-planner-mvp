@@ -37,8 +37,8 @@ export function createQueueSwapUI({dialog,getState,getContext,canOpen,prepare,sa
     if(restore&&target?.isConnected&&!target.disabled)target.focus();
     return true;
   }
-  for(const button of closes){button.textContent='Abbrechen';button.onclick=dismiss;}
-  confirm.textContent='Termine übernehmen';
+  for(const button of closes){(button.querySelector?.('[data-control-label]')??button).textContent='Abbrechen';button.onclick=dismiss;}
+  (confirm.querySelector?.('[data-control-label]')??confirm).textContent='Termine übernehmen';
   dialog.addEventListener('cancel',event=>{event.preventDefault();dismiss();});
   dialog.addEventListener('close',()=>{
     if(expectedCloses){expectedCloses--;return;}

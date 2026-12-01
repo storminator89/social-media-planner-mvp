@@ -11,7 +11,7 @@ function ancestors(markup,id){const stack=[];for(const match of markup.matchAll(
 const inDetails=id=>ancestors(html,id).filter(e=>e.name==='details').map(e=>e.id);
 test('global tools remain discoverable without enclosing recovery warnings',()=>{
  for(const id of ['open-posting-times','open-workspaces'])assert.deepEqual(inDetails(id),['workspace-tools']);
- assert.deepEqual(inDetails('workspace-global-notice'),[]);assert.match(html,/<summary>Werkzeuge<\/summary>/);
+ assert.deepEqual(inDetails('workspace-global-notice'),[]);assert.match(html,/<summary>(?:<span[^>]*aria-hidden="true"[^>]*><\/span>)?Werkzeuge<\/summary>/);
  for(const id of ['planning-clock-notice','workspace-status','workspace-missing-media','form-errors','composer-file-drop-error','schedule-binding-status','media-editor'])assert.deepEqual(inDetails(id),[],id);
 });
 test('primary composing controls and save buttons stay outside advanced disclosures',()=>{
@@ -45,7 +45,7 @@ test('filter summary reports hidden criteria and leaves search directly visible'
 test('queue actions disclose without changing conditional availability or data',()=>{
  const state={settings:{timezone:'UTC'},channels:[],posts:[]};const before=structuredClone(state);
  const closed=renderChannelQueue(state,{renderAgenda:()=>'',actionsExpanded:false}),open=renderChannelQueue(state,{renderAgenda:()=>'',actionsExpanded:true});
- assert.match(closed,/<details class="ui-disclosure channel-queue-actions" data-ui-actions="queue" ><summary>Aktionen/);
+ assert.match(closed,/<details class="ui-disclosure channel-queue-actions" data-ui-actions="queue" ><summary><svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg>Aktionen/);
  assert.match(open,/data-ui-actions="queue" open/);assert.match(closed,/data-action="queue-times"/);assert.match(closed,/data-action="queue-drafts"/);assert.doesNotMatch(closed,/data-action="queue-reflow"/);assert.deepEqual(state,before);
 });
 test('start shows real overdue and review work, without an empty overdue card',()=>{

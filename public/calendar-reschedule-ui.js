@@ -37,7 +37,7 @@ export function createCalendarRescheduler({container,dialog,getContext,getPost,i
     if(time)time.value=hour??original.local.slice(11,16);
     find('[data-reschedule-original]').textContent=original.local.replace('T',' · ')+' · '+source.zone;
     find('[data-reschedule-binding]').hidden=!post.scheduleBinding;
-    confirm.textContent='Im Editor prüfen';
+    (confirm.querySelector?.('[data-control-label]')??confirm).textContent='Im Editor prüfen';
     error.hidden=true;error.textContent='';if(!dialog.open)dialog.showModal();date.focus();
   }
   function apply(source,day,{releaseBinding=false,hour}={}){

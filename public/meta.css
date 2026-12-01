@@ -1,12 +1,15 @@
 :root {
   color-scheme: light;
   font: 16px/1.5 system-ui, sans-serif;
-  color: #242135;
+  color: var(--ink);
+  --ink: #242135;
   background: #f7f6fb;
   --muted: #605b71;
   --border: #dfdbea;
   --accent: #4936aa;
-  --accent-light: #eeebfc;
+  --purple: var(--accent);
+  --purple-dark: #3a288e;
+  --purple-light: #eeebfc;
   --surface: #fff;
 }
 * { box-sizing: border-box; }
@@ -45,14 +48,8 @@ p { margin: 0 0 .65rem; }
 #meta-connection-status[data-stage="expired"] { color: #8c203c; }
 .field-error { color: #8c203c; background: #fff3f6; padding: .6rem .8rem; border-radius: .6rem; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .8rem; }
-.button, select, textarea { font: inherit; }
-.button { min-height: 2.75rem; max-width: 100%; border: 1px solid var(--border); border-radius: .625rem; padding: .45rem .75rem; color: #302857; font-size: .925rem; font-weight: 650; background: white; cursor: pointer; }
-.button:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-light); }
-.button.primary { background: var(--accent); color: white; border-color: var(--accent); }
-.button.primary:hover:not(:disabled) { background: #3a288e; }
-.button.danger { background: #8c203c; border-color: #8c203c; color: white; }
-.button.danger:hover:not(:disabled) { background: #711c30; border-color: #711c30; }
-.button:disabled { opacity: .6; cursor: default; }
+select, textarea { font: inherit; }
+.button { max-width: 100%; }
 :focus-visible { outline: 3px solid #6c49d8; outline-offset: 3px; }
 dialog { width: min(28rem, calc(100% - 2rem)); }
 dialog::backdrop { background: rgb(26 17 51 / 53%); }

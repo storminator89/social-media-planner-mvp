@@ -15,7 +15,7 @@ test('replacement details are optional, removal and case sensitivity remain expl
 });
 test('rescheduling retains explicit queue consequences and direction',()=>{
  assert.ok(html.includes('Beim Speichern wird der Beitrag aus der Queue gelöst.'));
- assert.ok(reschedule.includes("confirm.textContent='Im Editor prüfen'"));
+ assert.ok(reschedule.includes(".textContent='Im Editor prüfen'") && reschedule.includes("[data-control-label]"));
  assert.ok(html.includes('aria-describedby="date-shift-direction"'));
  assert.ok(html.includes('+ später · − früher'));
  assert.match(html,/id="schedule-post"[^>]*><span data-icon="calendar"><\/span>Lokal einplanen/);

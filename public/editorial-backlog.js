@@ -1,5 +1,6 @@
 import {calendarTime, planningStatus} from './calendar-model.js';
 import {displayTitle, filterPosts} from './model.js';
+import {actionIcon} from './takt-icons.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 
 export const backlogStages = Object.freeze({
@@ -58,6 +59,7 @@ export function renderBacklog(state, {
       ? `data-action="copy-archive" data-archive-id="${esc(post.id)}"`
       : post.status === 'idea' ? `data-idea-id="${esc(post.id)}"` : `data-post-id="${esc(post.id)}"`;
     const actionLabel = post.status === 'archived' ? 'Als Entwurf übernehmen' : post.status === 'draft' ? 'Weiterbearbeiten' : 'Öffnen';
+    const actionGlyph = post.status === 'archived' ? 'copy' : post.status === 'scheduled' ? 'file' : 'edit';
     const media = [...post.mediaItems, ...Object.values(post.channelMediaItems ?? {}).flat()]
       .find(item => /^[A-Za-z0-9_-]+$/.test(item.id ?? '') && item.url === '/api/planner/media/' + item.id);
     const picture = media?.type.startsWith('image/')
@@ -75,26 +77,26 @@ export function renderBacklog(state, {
         <div class="backlog-channels">${post.channels.map(id => formatChannel(id, state.channels.find(chan => chan.id === id)?.name ?? id)).join('') || '<span>Ohne Kanal</span>'}</div>
       </div>
       <div class="backlog-actions">
-        <button type="button" class="button subtle backlog-open" ${action} aria-label="${esc(actionLabel + ': ' + title)}">${actionLabel}</button>
-        ${canShare && post.status==='draft' ? `<button type="button" class="button subtle" data-backlog-plan="${esc(post.id)}">Termin wählen</button>` : ''}
-        ${canShare ? `<button type="button" class="button subtle" data-backlog-handoff="${esc(post.id)}">Übergabe öffnen</button>` : ''}
+        <button type="button" class="button subtle backlog-open" ${action} aria-label="${esc(actionLabel + ': ' + title)}">${actionIcon(actionGlyph)}${actionLabel}</button>
+        ${canShare && post.status==='draft' ? `<button type="button" class="button subtle" data-backlog-plan="${esc(post.id)}">${actionIcon('calendar')}Termin wählen</button>` : ''}
+        ${canShare ? `<button type="button" class="button subtle" data-backlog-handoff="${esc(post.id)}">${actionIcon('send')}Übergabe öffnen</button>` : ''}
       </div>
     </li>`;
   };
   const hasFilters = !!(query.trim() || channel !== 'all' || tag);
   return `<div class="backlog-toolbar">
     <div class="backlog-stages" role="group" aria-label="Inhaltsstatus">
-      ${Object.entries(backlogStages).map(([key, title]) => `<button type="button" data-backlog-stage="${key}" aria-pressed="${key === stage}">${title}<span>${counts[key]}</span></button>`).join('')}
+      ${Object.entries(backlogStages).map(([key, title]) => `<button type="button" class="button" data-backlog-stage="${key}" aria-pressed="${key === stage}">${title}<span>${counts[key]}</span></button>`).join('')}
     </div>
     <div class="backlog-layout" role="group" aria-label="Darstellung">
-      <button type="button" data-backlog-layout="list" aria-pressed="${layout === 'list'}">Liste</button>
-      <button type="button" data-backlog-layout="grid" aria-pressed="${layout === 'grid'}">Karten</button>
+      <button type="button" class="button" data-backlog-layout="list" aria-pressed="${layout === 'list'}">${actionIcon('list')}Liste</button>
+      <button type="button" class="button" data-backlog-layout="grid" aria-pressed="${layout === 'grid'}">${actionIcon('grid')}Karten</button>
     </div>
   </div>
   ${posts.length ? `<ul class="backlog-items backlog-${layout === 'grid' ? 'grid' : 'list'}" role="list">${posts.map(entry).join('')}</ul>` :
     `<div class="editorial-empty${hasFilters ? ' editorial-empty-filtered' : ''}">
       ${!hasFilters && stage === 'all' ? '<span class="takt-art takt-art--flow" aria-hidden="true"></span>' : ''}
       <h2>${hasFilters ? 'Keine passenden Inhalte' : emptyStages[stage] ?? emptyStages.all}</h2>
-      <button type="button" class="button ${hasFilters ? 'subtle' : 'primary'}" data-action="${hasFilters ? 'clear-filters' : 'new-idea'}">${hasFilters ? 'Filter zurücksetzen' : 'Idee festhalten'}</button>
+      <button type="button" class="button ${hasFilters ? 'subtle' : 'primary'}" data-action="${hasFilters ? 'clear-filters' : 'new-idea'}">${actionIcon(hasFilters ? 'refresh' : 'plus')}${hasFilters ? 'Filter zurücksetzen' : 'Idee festhalten'}</button>
     </div>`}`;
 }

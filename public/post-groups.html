@@ -6,6 +6,7 @@
   <title>Takt · Kanalstatus</title>
   <link rel="icon" href="./favicon.svg">
   <link rel="stylesheet" href="./takt-art.css">
+  <link rel="stylesheet" href="./takt-controls.css">
   <link rel="stylesheet" href="./post-groups.css">
   <script type="module" src="./post-groups-page.js"></script>
 </head>
@@ -13,11 +14,11 @@
   <main>
     <header class="page-header">
       <div>
-        <a class="back" href="/#home">← Zur Übersicht</a>
+        <a class="back" href="/#home"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chevron-left"></use></svg>Zur Übersicht</a>
         <h1>Kanalstatus</h1>
         <p class="source-note">Gespeicherter Planungsstand</p>
       </div>
-      <button id="refresh" type="button" aria-label="Kanalstatus neu laden"><span aria-hidden="true">↻</span> Neu laden</button>
+      <button id="refresh" class="button subtle" type="button" aria-label="Kanalstatus neu laden"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#refresh"></use></svg>Neu laden</button>
     </header>
     <fieldset id="filters" class="filters" disabled>
       <legend class="sr-only">Kanalbeiträge filtern</legend>
@@ -30,7 +31,7 @@
         <option value="failed">Fehlgeschlagen</option>
         <option value="published">Als veröffentlicht markiert</option>
       </select>
-      <button id="reset" type="button" hidden aria-label="Filter zurücksetzen">✕</button>
+      <button id="reset" class="icon-button" type="button" hidden aria-label="Filter zurücksetzen"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#x"></use></svg></button>
     </fieldset>
     <p id="count" class="result-count" role="status" aria-live="polite"></p>
     <p id="status" role="status" aria-live="polite">Wird geladen …</p>

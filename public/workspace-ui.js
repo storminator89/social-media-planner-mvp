@@ -1,10 +1,16 @@
 import {createWorkspaceClient,workspaceReceiptMatches,closedDiscardMatches} from './workspace-client.js';
 import {createWorkspaceController} from './workspace-controller.js';
 import {restoredWorkspacePayload,workspaceHasOmissions} from './workspace-restore.js';
+import {actionIcon} from './takt-icons.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=ms=>new Date(ms).toLocaleString('de-DE');
 const stackIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z M3 12l9 5 9-5 M3 16l9 5 9-5"/></svg>';
-const button=(action,label,extra='')=>`<button type="button" class="button subtle" data-workspace-action="${action}" ${extra}>${label}</button>`;
+const workspaceIcons={
+ 'ask-discard':'trash',back:'arrow-left',close:'x','copy-local':'copy','copy-server':'copy',
+ 'discard-confirm':'trash',open:'layers','read-remote':'eye',reconcile:'refresh','reconcile-discard':'refresh',
+ refresh:'refresh','restore-copy':'copy','restore-source':'undo',resume:'play',save:'check',select:'eye'
+};
+const button=(action,label,extra='')=>`<button type="button" class="button ${action==='discard-confirm'?'danger':'subtle'}" data-workspace-action="${action}" ${extra}>${actionIcon(workspaceIcons[action])}${label}</button>`;
 const repeatedStatus=new Set(['Änderungen noch nicht gesichert.','Arbeitsfassung wird separat gesichert …']);
 export function renderWorkspaceStatus(s,{available,omitted=false}={}){
  const heading={saved:s.workspace?(omitted?'Nur Metadaten gesichert':'Arbeitsfassung gesichert'):'Arbeitsfassung',dirty:'Änderungen offen',saving:'Sicherung läuft',uncertain:'Ausgang unklar',checking:'Stand wird geprüft',conflict:'Speicherkonflikt',paused:'Sicherung pausiert',error:'Sicherung nicht bestätigt',invalid:'Eingabe noch nicht sicherbar',closed:'Arbeitsfassung geschlossen',closing:'Arbeitsfassung wird geschlossen',local_only:'Neuere Eingabe nicht gesichert'}[s.phase]||'Arbeitsfassung';

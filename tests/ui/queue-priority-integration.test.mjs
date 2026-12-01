@@ -36,6 +36,6 @@ test('integration allows its own dialog, rejects other dialogs/dirty activities,
 });
 test('minimal queue markup wires sibling action and labelled preview, not publishing or a new route',()=>{
  assert.match(app,/view==='queue'&&queuePriorityAvailable\(state,p,channel\)/);assert.match(app,/data-queue-priority=.*?Priorisieren<\/button>/);assert.match(html,/href="\.\/queue-priority.css"/);
- const dialog=html.match(/<dialog id="queue-priority-dialog"[\s\S]*?<\/dialog>/)[0];assert.match(dialog,/aria-labelledby="queue-priority-title"/);assert.match(dialog,/data-priority-confirm disabled>Termine übernehmen/);assert.match(dialog,/data-priority-close>Abbrechen/);assert.match(dialog,/aria-label="Bisherige und neue Termine"/);assert.doesNotMatch(dialog,/veröffentlichen|Versand|API|\bhref=/i);
+ const dialog=html.match(/<dialog id="queue-priority-dialog"[\s\S]*?<\/dialog>/)[0];assert.match(dialog,/aria-labelledby="queue-priority-title"/);assert.match(dialog,/data-priority-confirm disabled><span[^>]*aria-hidden="true"[^>]*><\/span><span data-control-label>Termine übernehmen<\/span>/);assert.match(dialog,/data-priority-close><span[^>]*aria-hidden="true"[^>]*><\/span><span data-control-label>Abbrechen<\/span>/);assert.match(dialog,/aria-label="Bisherige und neue Termine"/);assert.doesNotMatch(dialog,/veröffentlichen|Versand|API|\bhref=/i);
  assert.match(app,/\|\|\$\('#queue-priority-dialog'\)\.open\|\|\['INPUT'/);
 });
