@@ -1,0 +1,215 @@
+import {timezone as validateTimezone} from '../data/domain.mjs';
+import {metaPublicationState} from './publication-history.mjs';
+
+const minLeadMs = 60 * 1000;
+const maxLeadMs = 30 * 24 * 60 * 60 * 1000;
+const graceMs = 2 * 60 * 60 * 1000;
+const heartbeatAgeMs = 5 * 60 * 1000;
+const listLimit = 200;
+const dueLimit = 5;
+const reasonPattern = /^[A-Z][A-Z0-9_]{0,63}$/;
+const milliseconds = value => Number.isSafeInteger(value) && value >= 0;
+const iso = value => milliseconds(value) ? new Date(value).toJSON() : null;
+const stmt = (db, sql, ...values) => db.prepare(sql).bind(...values);
+
+// Every scheduling decision uses the saved variant, parent and channel that were
+// approved, together with the text and media snapshot held in the existing review.
+function savedVariantJoin(review) {
+  return `JOIN planner_variants AS v ON v.owner_id=${review}.owner_id AND v.id=${review}.source_variant_id
+    AND v.post_id=${review}.source_post_id AND v.channel_id=${review}.source_channel_id
+    JOIN planner_posts AS p ON p.owner_id=v.owner_id AND p.id=v.post_id
+    JOIN planner_channels AS c ON c.owner_id=v.owner_id AND c.id=v.channel_id`;
+}
+
+function matchesReview(review) {
+  return `p.stage='planned' AND v.status='planned' AND v.format='post' AND c.platform=${review}.provider
+    AND (CASE WHEN v.inherits_body=1 THEN p.body ELSE v.body END)=${review}.post_text
+    AND v.media_ids_json=(CASE WHEN ${review}.media_id IS NULL THEN '[]' ELSE json_array(${review}.media_id) END)`;
+}
+
+function noManualReceipt(review) {
+  return `NOT EXISTS (SELECT 1 FROM planner_manual_publications AS receipt WHERE receipt.owner_id=${review}.owner_id
+    AND receipt.post_id=${review}.source_post_id AND receipt.variant_id=${review}.source_variant_id
+    AND receipt.channel_id=${review}.source_channel_id)`;
+}
+
+function confirmedMetaReceiptExists(review) {
+  return `EXISTS (SELECT 1 FROM meta_publications AS confirmed WHERE confirmed.id<>${review}.id
+    AND confirmed.owner_id=${review}.owner_id AND confirmed.site_origin=${review}.site_origin
+    AND confirmed.source_variant_id=${review}.source_variant_id AND confirmed.provider=${review}.provider
+    AND confirmed.target_id=${review}.target_id AND confirmed.fingerprint=${review}.fingerprint
+    AND confirmed.status='published' AND confirmed.remote_id IS NOT NULL)`;
+}
+
+const reviewedSource = `FROM meta_publications AS r ${savedVariantJoin('r')}
+  JOIN planner_profiles AS profile ON profile.owner_id=r.owner_id AND profile.revision=r.source_revision
+  WHERE r.id=? AND r.site_origin=? AND r.owner_id=? AND r.status='review' AND r.expires_at_ms>?
+  AND ${matchesReview('r')} AND ${noManualReceipt('r')} AND NOT ${confirmedMetaReceiptExists('r')}`;
+
+export async function scheduleAvailability(db, siteOrigin, now) {
+  if (!milliseconds(now)) return false;
+  try {
+    const row = await stmt(db, 'SELECT last_seen_at_ms FROM meta_schedule_heartbeats WHERE site_origin=?', siteOrigin).first();
+    return milliseconds(row?.last_seen_at_ms) && row.last_seen_at_ms >= now - heartbeatAgeMs && row.last_seen_at_ms <= now;
+  } catch {
+    return false;
+  }
+}
+
+export async function markScheduleHeartbeat(db, siteOrigin, now) {
+  if (!milliseconds(now)) throw new Error('Invalid schedule heartbeat time');
+  await stmt(db, `INSERT INTO meta_schedule_heartbeats (site_origin,last_seen_at_ms) VALUES (?,?)
+    ON CONFLICT(site_origin) DO UPDATE SET last_seen_at_ms=MAX(last_seen_at_ms,excluded.last_seen_at_ms)`, siteOrigin, now).run();
+}
+
+export function readScheduleJob(db, siteOrigin, owner, id) {
+  return stmt(db, 'SELECT * FROM meta_scheduled_publications WHERE site_origin=? AND owner_id=? AND id=?', siteOrigin, owner, id).first();
+}
+
+export async function hasManualScheduleReceipt(db, row) {
+  if (!row?.source_variant_id) return false;
+  return Boolean(await stmt(db, `SELECT 1 FROM planner_manual_publications
+    WHERE owner_id=? AND post_id=? AND variant_id=? AND channel_id=?`,
+    row.owner_id,row.source_post_id,row.source_variant_id,row.source_channel_id).first());
+}
+
+export async function hasConfirmedScheduleReceipt(db, row) {
+  if (!row?.source_variant_id) return false;
+  return Boolean(await stmt(db, `SELECT 1 FROM meta_publications AS r
+    WHERE r.id=? AND r.site_origin=? AND r.owner_id=? AND ${confirmedMetaReceiptExists('r')}`,
+    row.id,row.site_origin,row.owner_id).first());
+}
+
+export function scheduleReceipt(job, publication) {
+  const active = job.state === 'active';
+  const state = active ? publication.status === 'review' ? 'scheduled' : metaPublicationState(publication.status) : job.state;
+  const recordedAt = Math.max(job.updated_at_ms, active ? publication.recorded_at_ms ?? 0 : 0);
+  return {
+    id: job.id,
+    provider: publication.provider,
+    state,
+    scheduled: true,
+    scheduledAt: job.scheduled_at,
+    timezone: job.timezone,
+    postId: publication.source_post_id,
+    variantId: publication.source_variant_id,
+    channelId: publication.source_channel_id,
+    targetLabel: publication.target_label,
+    recordedAt: iso(recordedAt),
+    ...(job.reason ? {reason: job.reason} : {}),
+    ...(state === 'published' && publication.remote_id ? {remoteId: publication.remote_id} : {}),
+    ...(state === 'published' && publication.warning ? {warning: publication.warning} : {}),
+  };
+}
+
+export async function listScheduleJobs(db, siteOrigin, owner) {
+  const {results} = await stmt(db, `SELECT job.*,r.provider,r.status,r.source_post_id,r.source_variant_id,
+      r.source_channel_id,r.target_label,r.recorded_at_ms,r.remote_id,r.warning
+    FROM meta_scheduled_publications AS job
+    JOIN meta_publications AS r ON r.id=job.id AND r.site_origin=job.site_origin AND r.owner_id=job.owner_id
+    WHERE job.site_origin=? AND job.owner_id=?
+    ORDER BY CASE WHEN job.state='active' AND r.status IN ('review','processing') THEN job.scheduled_at_ms END ASC NULLS LAST,
+      MAX(job.updated_at_ms,COALESCE(r.recorded_at_ms,0)) DESC, job.id
+    LIMIT ?`, siteOrigin, owner, listLimit + 1).all();
+  return {jobs: results.slice(0,listLimit).map(row => scheduleReceipt(row,row)), hasMore: results.length > listLimit};
+}
+
+export async function scheduleCandidate(db, row, now) {
+  if (!row?.source_variant_id || !milliseconds(now)) return null;
+  const source = await stmt(db, `SELECT v.scheduled_at,v.timezone ${reviewedSource}`,
+    row.id, row.site_origin, row.owner_id, now).first();
+  if (!source) return null;
+  const due = Date.parse(source.scheduled_at);
+  if (iso(due) !== source.scheduled_at || !milliseconds(due) || due < now + minLeadMs || due > now + maxLeadMs) return null;
+  try {
+    validateTimezone(source.timezone);
+  } catch {
+    return null;
+  }
+  return {scheduledAt: source.scheduled_at, timezone: source.timezone};
+}
+
+export async function armScheduleJob(db, {row, connection, now}) {
+  if (!row || !connection || connection.siteOrigin !== row.site_origin || connection.connectionId !== row.connection_id ||
+      connection.revision !== row.connection_revision) return null;
+  const candidate = await scheduleCandidate(db,row,now);
+  if (!candidate) return null;
+  const due = Date.parse(candidate.scheduledAt);
+  const result = await stmt(db, `INSERT INTO meta_scheduled_publications
+    (id,site_origin,owner_id,scheduled_at,scheduled_at_ms,deadline_at_ms,timezone,state,created_at_ms,updated_at_ms)
+    SELECT r.id,r.site_origin,r.owner_id,v.scheduled_at,?,?,v.timezone,'active',?,? ${reviewedSource}
+    AND v.scheduled_at=? AND v.timezone=? AND r.connection_id=? AND r.connection_revision=?
+    AND EXISTS (SELECT 1 FROM planner_meta_credentials AS credential WHERE credential.site_id=?
+      AND credential.owner_id=r.owner_id AND credential.connection_id=r.connection_id AND credential.revision=r.connection_revision
+      AND credential.expires_at_ms>? AND r.target_id=(CASE WHEN r.provider='facebook' THEN credential.page_id ELSE credential.instagram_account_id END))
+    AND NOT EXISTS (SELECT 1 FROM meta_scheduled_publications AS job
+      JOIN meta_publications AS existing ON existing.id=job.id AND existing.site_origin=job.site_origin AND existing.owner_id=job.owner_id
+      WHERE job.site_origin=r.site_origin AND job.owner_id=r.owner_id AND existing.source_variant_id=r.source_variant_id
+      AND job.state='active' AND existing.status IN ('review','preparing','processing','sending'))
+    ON CONFLICT(id) DO NOTHING`, due, due + graceMs, now, now, row.id,row.site_origin,row.owner_id,now,
+    candidate.scheduledAt,candidate.timezone,connection.connectionId,connection.revision,connection.siteId,due).run();
+  if (result?.success === false || ![0,1].includes(result?.meta?.changes)) throw new Error('Unconfirmed schedule creation');
+  const current = await readScheduleJob(db, row.site_origin, row.owner_id, row.id);
+  if (current?.state === 'active' && current.scheduled_at_ms === due) return current;
+  return null;
+}
+
+export async function listDueScheduleJobs(db, siteOrigin, now) {
+  if (!milliseconds(now)) return [];
+  const {results} = await stmt(db, `SELECT job.* FROM meta_scheduled_publications AS job
+    JOIN meta_publications AS r ON r.id=job.id AND r.site_origin=job.site_origin AND r.owner_id=job.owner_id
+    WHERE job.site_origin=? AND job.state='active' AND job.scheduled_at_ms<=? AND r.status IN ('review','processing')
+    AND (r.status='review' OR MAX(job.updated_at_ms,r.recorded_at_ms)<=? OR job.deadline_at_ms<=?)
+    ORDER BY CASE WHEN job.deadline_at_ms<=? THEN 0 ELSE 1 END,
+      MAX(job.scheduled_at_ms,job.updated_at_ms),job.id LIMIT ?`, siteOrigin, now, now - minLeadMs, now, now, dueLimit).all();
+  return results;
+}
+
+export async function reserveSchedulePoll(db, job, now) {
+  if (!milliseconds(now)) return false;
+  const readySince = now - minLeadMs;
+  const result = await stmt(db, `UPDATE meta_scheduled_publications SET updated_at_ms=?
+    WHERE site_origin=? AND owner_id=? AND id=? AND state='active' AND updated_at_ms<=?
+      AND scheduled_at_ms<=? AND deadline_at_ms>?
+      AND EXISTS (SELECT 1 FROM meta_publications AS r WHERE r.id=meta_scheduled_publications.id
+        AND r.site_origin=meta_scheduled_publications.site_origin AND r.owner_id=meta_scheduled_publications.owner_id
+        AND r.status='processing' AND r.recorded_at_ms<=?)`, now,job.site_origin,job.owner_id,job.id,readySince,now,now,readySince).run();
+  return result?.meta?.changes === 1;
+}
+
+// The Meta ledger owns publication phases. Cancellation and terminal scheduler
+// decisions win only before the ledger reserves a mutating provider request.
+const untouchedLedger = `EXISTS (SELECT 1 FROM meta_publications AS r WHERE r.id=meta_scheduled_publications.id
+  AND r.site_origin=meta_scheduled_publications.site_origin AND r.owner_id=meta_scheduled_publications.owner_id
+  AND r.status IN ('review','processing'))`;
+
+export async function cancelScheduleJob(db, {siteOrigin, owner, id, now}) {
+  if (!milliseconds(now)) return false;
+  const result = await stmt(db, `UPDATE meta_scheduled_publications SET state='cancelled',reason='CANCELLED_BY_USER',updated_at_ms=MAX(updated_at_ms,?)
+    WHERE site_origin=? AND owner_id=? AND id=? AND state='active' AND ${untouchedLedger}`, now,siteOrigin,owner,id).run();
+  return result?.meta?.changes === 1;
+}
+
+export async function finishScheduleJob(db, job, {state, reason, now}) {
+  if (!['expired','blocked'].includes(state) || typeof reason !== 'string' || !reasonPattern.test(reason) || !milliseconds(now)) return false;
+  const timing = state === 'expired' ? 'deadline_at_ms<=?' : 'scheduled_at_ms<=? AND deadline_at_ms>?';
+  const times = state === 'expired' ? [now] : [now,now];
+  const result = await stmt(db, `UPDATE meta_scheduled_publications SET state=?,reason=?,updated_at_ms=MAX(updated_at_ms,?)
+    WHERE site_origin=? AND owner_id=? AND id=? AND state='active' AND ${timing} AND ${untouchedLedger}`,
+    state,reason,now,job.site_origin,job.owner_id,job.id,...times).run();
+  return result?.meta?.changes === 1;
+}
+
+// Append to an UPDATE of the authoritative Meta ledger. The caller separately
+// fences the expected ledger phase and the live credential revision.
+export function scheduleClaimGuard(job, now) {
+  return {
+    sql: ` AND EXISTS (SELECT 1 FROM meta_scheduled_publications AS job ${savedVariantJoin('meta_publications')}
+      WHERE job.id=meta_publications.id AND job.site_origin=meta_publications.site_origin AND job.owner_id=meta_publications.owner_id
+      AND job.id=? AND job.site_origin=? AND job.owner_id=? AND job.state='active'
+      AND job.scheduled_at_ms<=? AND job.deadline_at_ms>? AND ${matchesReview('meta_publications')}
+      AND ${noManualReceipt('meta_publications')} AND NOT ${confirmedMetaReceiptExists('meta_publications')}
+      AND v.scheduled_at=job.scheduled_at AND v.timezone=job.timezone)`,
+    values: [job.id,job.site_origin,job.owner_id,now,now],
+  };
+}

@@ -57,6 +57,16 @@ Der Versandverlauf übernimmt die von Meta gespeicherten Zustände. Wenn Text un
 
 [Publit.si-Referenz zur Queue](https://publit.si/de/docs/guide/calendar#queue-title) · [Publit.si-Referenz zu Veröffentlichungsbelegen](https://publit.si/de/docs/guide/backlog#publication-json-title)
 
+## Meta-Versand zum Kalendertermin
+
+Öffne in der Queue für einen künftigen Facebook- oder Instagram-Beitrag **Versand prüfen**, wähle den Kanal und öffne die Meta-Vorschau. **Zum Termin veröffentlichen** gibt genau die gespeicherte Kanalvariante und Uhrzeit frei. Der Termin muss 1 Minute bis 30 Tage in der Zukunft liegen. Im **Versandverlauf** siehst du die Freigabe und das spätere Ergebnis. Bis zum Start der Veröffentlichung kannst du den Auftrag stoppen, bei Instagram auch während der Medienverarbeitung. Änderungen an Termin, wirksamem Kanaltext, Medien oder Kontofreigabe blockieren den Auftrag. Ein Start mit mehr als zwei Stunden Verspätung verfällt.
+
+1. Wende im gehosteten Betrieb `0017_meta_scheduled_publications` an. Aktiviere `TAKT_META_SCHEDULING_ENABLED=true` für den geschützten Planer und für den Scheduler zusätzlich zu den bisherigen Meta-Flags.
+2. `npm run build` erzeugt `dist/scheduler/index.js` für einen separaten Cloudflare Worker. Richte dessen Cron Trigger auf `* * * * *` ein. Der Scheduler exportiert ausschließlich das native `scheduled`-Ereignis. Binde dieselbe D1-Datenbank (`DB`), bei Bildbeiträgen denselben R2-Bucket (`BUCKET`) sowie dieselbe Meta-Konfiguration und dieselben Worker-Secrets wie im geschützten Planer.
+3. Sobald der Scheduler einen aktuellen Datenbank-Heartbeat geschrieben hat, erscheint die Terminfreigabe. Cloudflare-Previews erhalten keine Cron-Ereignisse. Installationen ohne native Cron-Ereignisse benötigen den separaten Scheduler mit Zugriff auf die genannten Bindungen. Für Instagram gelten weiterhin der öffentliche Medienpfad und `TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED=true` auf beiden Workern.
+
+Facebook sendet der Scheduler zur fälligen UTC-Zeit direkt an die Pages API. Für Instagram erstellt er zunächst den Mediencontainer und prüft beim nächsten Lauf, ob Meta ihn zur Veröffentlichung freigegeben hat. Der Versandverlauf zeigt unklare Provider-Antworten zur Prüfung. [Cloudflare Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/) · [Instagram Content Publishing](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
+
 ## Tests und Snapshot-Grenzen
 
 Dieser bereinigte Quell-Snapshot enthält zwei zuvor freigegebene synthetische Video-Fixtures. 60 weitere Binärfixtures und interne Dokumentation wurden bis zur gesonderten Prüfung ausgeschlossen. Deshalb ist die vollständige Testsuite aus diesem Quell-Snapshot noch nicht reproduzierbar. Nicht als vollständiges Backup bezeichnen.

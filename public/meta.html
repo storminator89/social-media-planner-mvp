@@ -69,23 +69,39 @@
         </form>
         <section id="meta-review" class="review" aria-labelledby="meta-review-title" hidden>
           <h3 id="meta-review-title" tabindex="-1">Beitrag bestätigen</h3>
-          <dl><dt>Ziel</dt><dd id="meta-review-target"></dd><dt>Bild</dt><dd id="meta-review-filename"></dd></dl>
+          <dl>
+            <dt>Ziel</dt><dd id="meta-review-target"></dd>
+            <dt>Bild</dt><dd id="meta-review-filename"></dd>
+            <dt id="meta-review-time-label" hidden>Termin</dt><dd id="meta-review-time-value" hidden><time id="meta-review-time"></time></dd>
+          </dl>
           <figure id="meta-review-image" class="image-preview" hidden><img id="meta-review-content" alt=""></figure>
           <div id="meta-review-text" class="post-text"></div>
           <p id="meta-review-note"></p>
+          <p id="meta-review-schedule-note" hidden>Mit deiner Freigabe wird der Beitrag ab dem angezeigten Termin automatisch gesendet.</p>
           <div class="actions">
             <button type="button" class="button" id="meta-edit">Zurück zum Bearbeiten</button>
+            <button type="button" class="button primary" id="meta-schedule" hidden>Automatischen Versand freigeben</button>
             <button type="button" class="button primary" id="meta-send">Jetzt veröffentlichen</button>
           </div>
         </section>
         <section id="meta-receipt" class="review" aria-labelledby="meta-receipt-title" hidden>
           <h3 id="meta-receipt-title" tabindex="-1">Versandstatus</h3>
-          <p id="meta-receipt-detail"></p>
+          <p id="meta-receipt-detail" role="status"></p>
+          <dl id="meta-receipt-schedule" hidden><dt>Termin</dt><dd><time id="meta-receipt-time"></time></dd></dl>
           <div class="actions">
             <button type="button" class="button" id="meta-check-status">Status abrufen</button>
             <button type="button" class="button primary" id="meta-advance" hidden>Veröffentlichung fortsetzen</button>
+            <button type="button" class="button" id="meta-ask-cancel-schedule" hidden>Automatischen Versand abbrechen</button>
             <button type="button" class="button" id="meta-new-post" hidden>Neuen Beitrag erstellen</button>
           </div>
+          <dialog id="meta-cancel-schedule-dialog" aria-labelledby="meta-cancel-schedule-title">
+            <h3 id="meta-cancel-schedule-title">Automatischen Versand abbrechen?</h3>
+            <p>Der Abbruch ist möglich, solange der Versand noch nicht begonnen hat.</p>
+            <div class="actions">
+              <button type="button" class="button" id="meta-keep-schedule" autofocus>Versand beibehalten</button>
+              <button type="button" class="button danger" id="meta-cancel-schedule">Versand jetzt abbrechen</button>
+            </div>
+          </dialog>
         </section>
         <noscript><p>Für die Verbindungsprüfung und die Beitragsvorschau benötigst du JavaScript.</p></noscript>
       </section>

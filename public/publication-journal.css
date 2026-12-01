@@ -53,11 +53,12 @@
 .journal-row + .journal-row { border-top: 1px solid var(--line); }
 .journal-copy h3 { font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
 .journal-copy p { margin-top: 5px; }
-.journal-details { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.journal-details { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .journal-details time { font-variant-numeric: tabular-nums; }
 .journal-state { justify-self: start; padding: 5px 8px; border-radius: 7px; color: #584379; background: #f4edfc; font-size: 12px; font-weight: 650; }
 .journal-state-published { color: #226246; background: #e7f2eb; }
-.journal-state-unconfirmed, .journal-state-rejected { color: #80530b; background: #fcf0dc; }
+.journal-state-unconfirmed, .journal-state-rejected, .journal-state-expired, .journal-state-blocked { color: #80530b; background: #fcf0dc; }
+.journal-state-cancelled { color: var(--muted); background: #efedf4; }
 .journal-actions { display: flex; flex-wrap: wrap; align-items: start; justify-content: end; gap: 6px; }
 
 @media (max-width: 760px) {

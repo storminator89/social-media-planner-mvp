@@ -1,6 +1,7 @@
 import {handleHostedPublishing} from '../modules/mastodon/publishing-hosted.mjs';
 import {handleMetaOAuth,META_OAUTH_CALLBACK_PATH} from '../modules/meta/oauth-http.mjs';
 import {handleMetaPublication,handleMetaMedia,META_MEDIA_PREFIX} from '../modules/meta/publication-http.mjs';
+import {runScheduledMetaPublications} from '../modules/meta/schedule-runner.mjs';
 import {handleHostedMastodon} from '../modules/mastodon/hosted.mjs';
 import {handleXOAuth,X_CALLBACK_PATH} from '../modules/oauth/x/http-router.mjs';
 import {handleInstagramOAuth} from '../modules/instagram/http-router.mjs';
@@ -25,8 +26,11 @@ function validIdentity(request){const owner=request.headers.get('oai-authenticat
 function secure(response){const headers=new Headers(response.headers);for(const [key,value] of Object.entries(SECURITY)){if(!headers.has(key))headers.set(key,value);}return new Response(response.body,{status:response.status,headers});}
 
 /** Hosted-only entry: trust identity solely behind Sites Dispatch, never expose directly. */
-export function createSitesHandler({assets={},providerStatus=handleProviderStatus,oauthTransport,xAuthorizeAction,clock=Date.now}={}){
+export function createSitesHandler({assets={},providerStatus=handleProviderStatus,oauthTransport,xAuthorizeAction,clock=Date.now,runMetaSchedule=runScheduledMetaPublications}={}){
   return {
+    async scheduled(_controller,env){
+      await runMetaSchedule(env,{transport:oauthTransport,clock});
+    },
     async fetch(request,env={}){
       const url=new URL(request.url);
       // Dispatch owns these endpoints; this Worker must not implement another login flow.

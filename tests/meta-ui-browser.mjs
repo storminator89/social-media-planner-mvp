@@ -33,6 +33,8 @@ try {
     const mediaItems = [media('jpeg','image/jpeg','Pressefoto.jpg'),media('png','image/png','Plakat.png'),
       media('webp','image/webp','WebP.webp'),{...media('external','image/jpeg','Fremdbild.jpg'),url:'https://remote.invalid/photo.jpg'}];
     let stage = 'not_configured', wrongTarget = false, rejectPublish = false, noInstagram = false, publishingEnabled = false, instagramPublishingEnabled = false;
+    const plan = {scheduledAt:new Date(Date.now()+3600000).toISOString(),timezone:'Europe/Berlin'};
+    let schedulingAvailable = false, wrongSchedule = false, staleSchedule = false;
     page.on('pageerror',error => errors.push(error.message));
     await context.route('**/*',route => {
       const request = route.request(), url = new URL(request.url());
@@ -42,7 +44,8 @@ try {
       assert.equal(request.headers()['x-planner-request'],url.pathname.includes('/planner/media/') ? undefined : '1');
       const json = (body,status=200) => route.fulfill({json:body,status});
       if (url.pathname === '/api/planner/state') return json({media:mediaItems,revision:12,channels:[{id:'facebook',platform:'facebook'}],
-        posts:[{id:'saved-post',stage:'draft',variants:[{channelId:'facebook',body:'  Text aus dem Planer\n',format:'post',mediaIds:['png']}]}]});
+        posts:[{id:'saved-post',stage:'draft',variants:[{channelId:'facebook',body:'  Text aus dem Planer\n',format:'post',mediaIds:['png']}]},
+          {id:'planned-post',stage:'planned',...plan,variants:[{channelId:'facebook',body:'Kalenderbeitrag',format:'post',mediaIds:['png'],status:'planned',...plan}]}]});
       if (url.pathname === '/api/planner/media/jpeg' || url.pathname === '/api/planner/media/png') return route.fulfill({body:image,contentType:'image/png'});
       if (url.pathname.endsWith('/oauth/readiness')) return json({schemaVersion:1,provider:'meta',stage,publishingEnabled,
         instagramPublishingEnabled:publishingEnabled&&instagramPublishingEnabled&&!noInstagram,
@@ -58,8 +61,29 @@ try {
         if (wrongTarget) target.id = '900';
         const preview = {id,provider:body.provider,text:body.text,media:item ? {id:item.id,name:item.filename} : null,
           target,expiresAtMs:Date.now()+60000,state:'review'};
+        if (schedulingAvailable && body.source?.postId === 'planned-post') {
+          preview.schedule = wrongSchedule ? {...plan,timezone:'America/Toronto'} : plan;
+        }
         previews.set(id,preview);
         return json(preview);
+      }
+      if (url.pathname.endsWith('/publishing/schedule')) {
+        const body = request.postDataJSON();
+        const preview = previews.get(body.id);
+        assert.equal(body.confirm,true);
+        assert.deepEqual(preview.schedule,plan);
+        if (staleSchedule) return json({error:{code:'META_SCHEDULE_SOURCE_CHANGED'}},409);
+        const receipt = {id:body.id,provider:preview.provider,state:'scheduled',scheduled:true,...plan};
+        published.set(body.id,receipt);
+        return json(receipt);
+      }
+      if (url.pathname.endsWith('/publishing/cancel')) {
+        const body = request.postDataJSON();
+        assert.equal(body.confirm,true);
+        assert.ok(['scheduled','processing'].includes(published.get(body.id).state));
+        const receipt = {...published.get(body.id),state:'cancelled'};
+        published.set(body.id,receipt);
+        return json(receipt);
       }
       if (url.pathname.endsWith('/publishing/submit')) {
         const body = request.postDataJSON();
@@ -184,6 +208,69 @@ try {
     await click('advance');
     await text('receipt-detail','Bildunterschrift fehlt');
     assert.equal(sends().length,3);
+
+    const plannedURL = base+'/meta.html#planner=planned-post&channel=facebook&revision=12';
+    const visitPlan = async () => {
+      await page.goto(base+'/meta.html');
+      await page.goto(plannedURL);
+      await page.reload();
+      await text('publish-status','Gespeicherte Kanalvariante übernommen');
+    };
+    await visitPlan();
+    await click('prepare');
+    await at('review').waitFor();
+    assert.equal(await at('schedule').isHidden(),true);
+    await click('edit');
+    schedulingAvailable = true;
+    wrongSchedule = true;
+    await click('prepare');
+    await at('review').waitFor();
+    assert.equal(await at('schedule').isHidden(),true);
+    await click('edit');
+    wrongSchedule = false;
+    await at('text').fill('Geänderte Fassung');
+    await click('prepare');
+    await at('review').waitFor();
+    assert.equal(await at('schedule').isHidden(),true);
+    await click('edit');
+    await at('text').fill('Kalenderbeitrag');
+    await click('prepare');
+    await at('schedule').waitFor();
+    assert.equal(await at('review-time').getAttribute('datetime'),plan.scheduledAt);
+    assert.match(await at('review-time').textContent(),/Europe\/Berlin/);
+    assert.equal(writes.filter(([path])=>path.endsWith('/schedule')).length,0);
+    assert.equal(sends().length,3);
+    if (screenshots) await at('review').screenshot({path:join(screenshots,`schedule-review-${width}.png`)});
+    staleSchedule = true;
+    await click('schedule');
+    await text('publish-error','Beitrag oder Kalendertermin wurden geändert');
+    assert.equal(await at('receipt').isHidden(),true);
+    staleSchedule = false;
+    await visitPlan();
+    await click('prepare');
+    await click('schedule');
+    await text('receipt-detail','Freigabe für den automatischen Versand ist gespeichert');
+    const scheduledId = new URL(page.url()).hash.slice('#receipt='.length);
+    assert.equal(await at('receipt-time').getAttribute('datetime'),plan.scheduledAt);
+    await page.reload();
+    await text('receipt-detail','Freigabe für den automatischen Versand ist gespeichert');
+    await click('ask-cancel-schedule');
+    assert.equal(await at('keep-schedule').evaluate(el=>el===document.activeElement),true);
+    await page.keyboard.press('Escape');
+    assert.equal(await at('ask-cancel-schedule').evaluate(el=>el===document.activeElement),true);
+    assert.equal(writes.filter(([path])=>path.endsWith('/cancel')).length,0);
+    published.set(scheduledId,{...published.get(scheduledId),state:'processing'});
+    await click('check-status');
+    await text('receipt-detail','für den automatischen Versand');
+    assert.equal(await at('advance').isHidden(),true);
+    await click('ask-cancel-schedule');
+    await click('cancel-schedule');
+    await text('receipt-detail','Der automatische Versand wurde abgebrochen');
+    assert.equal(await at('ask-cancel-schedule').isHidden(),true);
+    assert.equal(sends().length,3);
+    assert.equal(writes.filter(([path])=>path.endsWith('/schedule')).length,2);
+    assert.equal(writes.filter(([path])=>path.endsWith('/cancel')).length,1);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
 
     await click('new-post');
     await at('platform').selectOption('facebook');

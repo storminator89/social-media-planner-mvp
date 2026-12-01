@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {readMetaReadiness,metaAuthorizationURL,metaSavedImages} from '../../public/meta.js';
+import {readMetaReadiness,metaAuthorizationURL,metaSavedImages,readMetaSchedule,readMetaReceipt} from '../../public/meta.js';
 import {renderConnections} from '../../public/connections.js';
 import {metaHandoffReference,metaPublicationSource,readMetaHandoff,savedMetaPost} from '../../public/meta-handoff.js';
 
@@ -85,4 +85,24 @@ test('saved media selection rejects external and duplicated references, inline d
     {...media('oversized'),size:2 * 1024 * 1024 + 1}];
   const result = metaSavedImages(records);
   assert.deepEqual([...result.values()],[{id:'valid',name:'valid.jpg',type:'image/jpeg',alt:'Vorschaubild',url:'/api/planner/media/valid'}]);
+});
+
+
+test('scheduled receipts retain exact calendar time and distinguish automatic processing from manual', () => {
+  const id = 'a'.repeat(64);
+  const planned = {scheduledAt:'2026-12-22T09:00:00.000Z',timezone:'Europe/Berlin'};
+  const receipt = {id,provider:'facebook',scheduled:true,state:'scheduled',...planned};
+  assert.deepEqual(readMetaSchedule(planned),planned);
+  for (const state of ['scheduled','processing','unconfirmed','rejected','cancelled','expired','blocked','published']) {
+    const result = readMetaReceipt({...receipt,state,...state==='published'&&{remoteId:'202_205'}},id,{expectedSchedule:{...planned,provider:'facebook'}});
+    assert.equal(result.state,state);
+    assert.deepEqual(result.schedule,{...planned,provider:'facebook'});
+  }
+  assert.equal(readMetaReceipt({id,state:'processing'},id).schedule,null);
+  assert.throws(() => readMetaReceipt({...receipt,scheduled:false},id));
+  assert.throws(() => readMetaReceipt({...receipt,provider:'instagram'},id,{expectedSchedule:{...planned,provider:'facebook'}}));
+  assert.throws(() => readMetaReceipt({...receipt,timezone:'America/Toronto'},id,{expectedSchedule:{...planned,provider:'facebook'}}));
+  assert.throws(() => readMetaReceipt({...receipt,reason:'raw server content'},id));
+  for (const patch of [{scheduledAt:'2026-02-31T12:15:00.000Z'},{scheduledAt:'2026-12-22T09:00:00+01:00'},
+    {timezone:'invalid-zone'},{timezone:'+01:00'},{timezone:undefined}]) assert.throws(() => readMetaSchedule({...planned,...patch}));
 });

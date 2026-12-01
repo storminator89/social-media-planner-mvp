@@ -9,7 +9,7 @@ const origin = 'https://planner.example';
 const base = origin + '/api/providers/meta/publishing/';
 const jpeg = Uint8Array.of(255,216,255,1,2,3);
 const now = 1796000000000;
-const migrations = ['0013_meta_oauth','0014_meta_publications','0016_meta_publication_history'];
+const migrations = ['0013_meta_oauth','0014_meta_publications','0015_manual_publications','0016_meta_publication_history','0017_meta_scheduled_publications'];
 
 function graphResponse(request, value, status = 200) {
   const response = Response.json(value, {status});

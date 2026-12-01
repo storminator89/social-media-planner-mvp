@@ -9,6 +9,8 @@ const PLATFORM = {facebook:'Facebook', instagram:'Instagram'};
 const ID = /^[A-Za-z0-9_-]{1,100}$/;
 const ACCOUNT_ID = /^\d{1,40}$/;
 const RECEIPT_ID = /^[a-f0-9]{64}$/;
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const REASON = /^[A-Z0-9_]{1,80}$/;
 const REMOTE_ID = /^\d{1,40}(?:_\d{1,40})?$/;
 const USERNAME = /^[A-Za-z0-9._]{1,30}$/;
 const CONFIG = /^\d{1,40}$/;
@@ -72,21 +74,43 @@ function imageSupported(image, provider) {
   return image?.type === 'image/jpeg' || provider === 'facebook' && image?.type === 'image/png';
 }
 
-function readPreview(value, input, account, now) {
+export function readMetaSchedule(value) {
+  if (!object(value) || !string(value.scheduledAt,INSTANT) || !Number.isFinite(Date.parse(value.scheduledAt)) ||
+    new Date(value.scheduledAt).toISOString() !== value.scheduledAt || !label(value.timezone) || value.timezone.length > 100 || /^[+-]/.test(value.timezone)) throw invalid();
+  try { new Intl.DateTimeFormat('de-DE',{timeZone:value.timezone}); } catch { throw invalid(); }
+  return {scheduledAt:value.scheduledAt,timezone:value.timezone};
+}
+
+function readPreview(value, input, account, now, planned) {
   const targetId = input.provider === 'facebook' ? account.pageId : account.instagramAccountId;
   if (!object(value) || !string(value.id,RECEIPT_ID) || value.state !== 'review' || value.provider !== input.provider || value.text !== input.text ||
     !timestamp(value.expiresAtMs) || value.expiresAtMs <= now || !object(value.target) || !targetId || value.target.id !== targetId || !label(value.target.label) ||
     !(input.mediaId === null && value.media === null || object(value.media) && value.media.id === input.mediaId && label(value.media.name))) throw invalid();
+  const candidate = Object.hasOwn(value,'schedule') ? readMetaSchedule(value.schedule) : null;
+  const schedule = candidate && planned && candidate.scheduledAt === planned.scheduledAt && candidate.timezone === planned.timezone ? candidate : null;
   return {id:value.id,provider:value.provider,text:value.text,media:value.media ? {id:value.media.id,name:value.media.name} : null,
-    target:{id:value.target.id,label:value.target.label},expiresAtMs:value.expiresAtMs};
+    target:{id:value.target.id,label:value.target.label},expiresAtMs:value.expiresAtMs,schedule};
 }
 
-function readReceipt(value, id, {statusRead = false} = {}) {
+export function readMetaReceipt(value, id, {statusRead = false, expectedSchedule = null} = {}) {
   const states = ['published','processing','unconfirmed','rejected'];
-  if (statusRead) states.push('review');
+  const scheduled = value?.scheduled === true;
+  if (scheduled) states.push('scheduled','cancelled','expired','blocked');
+  else if (statusRead) states.push('review');
   if (!object(value) || value.id !== id || !states.includes(value.state) ||
     (value.remoteId != null && !string(value.remoteId,REMOTE_ID)) || value.state === 'published' && !string(value.remoteId,REMOTE_ID)) throw invalid();
-  return {id,state:value.state,remoteId:value.remoteId ?? null,warning:value.warning};
+  const {state,remoteId,warning} = value;
+  if (!scheduled) {
+    if (expectedSchedule) throw invalid();
+    return {id,state,remoteId:remoteId ?? null,warning,schedule:null};
+  }
+  const {provider,reason} = value;
+  const schedule = readMetaSchedule(value);
+  const remotePattern = provider === 'facebook' ? /^\d{1,40}_\d{1,40}$/ : ACCOUNT_ID;
+  if (!Object.hasOwn(PLATFORM,provider) || state === 'published' && !string(remoteId,remotePattern) ||
+    state !== 'published' && remoteId != null || reason != null && !string(reason,REASON) || expectedSchedule &&
+    (provider !== expectedSchedule.provider || schedule.scheduledAt !== expectedSchedule.scheduledAt || schedule.timezone !== expectedSchedule.timezone)) throw invalid();
+  return {id,state,remoteId:remoteId ?? null,warning,schedule:{...schedule,provider},reason:reason ?? null};
 }
 
 const errors = {
@@ -100,12 +124,20 @@ const errors = {
   TEXT_TOO_LONG:'Der Beitragstext überschreitet die erlaubte Länge.',
   META_PUBLISHING_DISABLED:'Die Veröffentlichung ist für diese Instanz nicht freigeschaltet.',
   META_INSTAGRAM_MEDIA_DISABLED:'Der Bildabruf für Instagram ist auf dieser Instanz nicht freigeschaltet.',
-  META_DUPLICATE:'Ein Beitrag mit genau diesem Text und Bild wird bereits verarbeitet oder wurde kürzlich veröffentlicht. Prüfe den bisherigen Versandstatus.',
+  META_DUPLICATE:'Für genau diesen Text und dieses Bild gibt es bereits einen Versandversuch. Prüfe den bisherigen Versandstatus.',
   META_CONNECTION_REQUIRED:'Für diese Veröffentlichung fehlt eine gültige Meta-Verbindung. Aktualisiere den Status.',
   META_CONNECTION_CHANGED:'Die Meta-Verbindung hat sich geändert. Aktualisiere den Status.',
   META_TARGET_UNAVAILABLE:'Das gewählte Konto ist für diese Meta-Verbindung nicht verfügbar.',
   META_MEDIA_UNAVAILABLE:'Das gespeicherte Bild kann nicht mehr verwendet werden. Aktualisiere den Status.',
   META_SOURCE_CHANGED:'Der gespeicherte Planerstand hat sich geändert. Öffne den Beitrag erneut im Planer.',
+  META_SCHEDULING_UNAVAILABLE:'Der automatische Versand steht gerade nicht zur Verfügung.',
+  META_SCHEDULE_SOURCE_CHANGED:'Beitrag oder Kalendertermin wurden geändert. Öffne den Eintrag erneut im Planer.',
+  META_SCHEDULE_CONFLICT:'Für diesen Beitrag liegt bereits ein Versand vor. Prüfe den bisherigen Versandstatus.',
+  META_ALREADY_MANUALLY_PUBLISHED:'Für diese Kanalvariante ist bereits eine manuelle Veröffentlichung bestätigt.',
+  META_SCHEDULE_TOO_SOON:'Der Kalendertermin liegt zu nah am aktuellen Zeitpunkt. Wähle im Planer einen späteren Termin.',
+  META_SCHEDULE_TOO_FAR:'Der Kalendertermin liegt außerhalb des verfügbaren Zeitraums für den automatischen Versand.',
+  META_SCHEDULE_MISSED:'Der Versand konnte nicht innerhalb des verfügbaren Zeitfensters gestartet werden.',
+  META_INSTAGRAM_PROCESSING_TIMEOUT:'Instagram hat das Bild innerhalb des verfügbaren Zeitfensters nicht verarbeitet.',
   META_REVIEW_EXPIRED:'Die Vorschau ist abgelaufen. Prüfe den Beitrag erneut.',
   INVALID_POST:'Meta akzeptiert diese Eingaben nicht. Prüfe Text und Bild.',
   OWNER_REQUIRED:'Dieser Bereich steht dem eingerichteten Inhaber im geschützten Planer zur Verfügung.',
@@ -113,6 +145,9 @@ const errors = {
 };
 const preClaimErrors = new Set(['META_DUPLICATE','META_REVIEW_EXPIRED','META_CONNECTION_REQUIRED','META_CONNECTION_CHANGED',
   'META_MEDIA_UNAVAILABLE','META_PUBLISHING_DISABLED','META_INSTAGRAM_MEDIA_DISABLED']);
+const preScheduleErrors = new Set([...preClaimErrors,'META_SCHEDULING_UNAVAILABLE','META_SCHEDULE_SOURCE_CHANGED',
+  'META_SCHEDULE_CONFLICT','META_SCHEDULE_TOO_SOON','META_SCHEDULE_TOO_FAR','META_ALREADY_MANUALLY_PUBLISHED']);
+const terminalStates = new Set(['published','rejected','cancelled','expired','blocked']);
 
 async function request(path, data, {empty = false} = {}) {
   const headers = {Accept:'application/json','X-Planner-Request':'1'};
@@ -164,11 +199,12 @@ export function initMetaPage(documentTarget = document, browser = window) {
   }
   function updateButtons() {
     const locked = pending || navigating;
-    for (const name of ['ask-connect','refresh','ask-disconnect','start','disconnect','platform','text','image','prepare','send','edit','check-status','advance','new-post']) ui[name].disabled = locked;
+    for (const name of ['ask-connect','refresh','ask-disconnect','start','disconnect','platform','text','image','prepare','send','edit','check-status','advance','new-post','schedule','ask-cancel-schedule','keep-schedule','cancel-schedule']) ui[name].disabled = locked;
     ui['cancel-connect'].disabled = locked;
     ui['cancel-disconnect'].disabled = locked;
     ui.image.disabled = locked || ui.image.options.length < 2;
     ui.send.disabled = locked || !preview || preview.expiresAtMs <= Date.now();
+    ui.schedule.disabled = ui.send.disabled || !preview.schedule || Date.parse(preview.schedule.scheduledAt) <= Date.now();
     ui['new-post'].disabled = locked || !readyToPublish();
   }
   function setImage(figure, image, media) {
@@ -228,22 +264,38 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui.editor.hidden = !readyToPublish() || !!receiptId;
     updateButtons();
   }
+  function showTime(node, schedule) {
+    node.dateTime = schedule?.scheduledAt || '';
+    node.textContent = schedule ? new Intl.DateTimeFormat('de-DE',{
+      timeZone:schedule.timezone,dateStyle:'medium',timeStyle:'short'
+    }).format(Date.parse(schedule.scheduledAt)) + ' · ' + schedule.timezone : '';
+  }
+  function canCancelSchedule() { return !!receipt?.schedule && ['scheduled','processing'].includes(receipt.state); }
   function showReceipt() {
     ui.receipt.hidden = !receiptId;
     if (!receiptId) return;
     ui.editor.hidden = true;
-    ui.advance.hidden = !readyToPublish() || receipt?.state !== 'processing';
-    ui['new-post'].hidden = !['published','rejected'].includes(receipt?.state);
+    ui.advance.hidden = !readyToPublish() || receipt?.state !== 'processing' || !!receipt.schedule;
+    ui['new-post'].hidden = !terminalStates.has(receipt?.state);
+    ui['ask-cancel-schedule'].hidden = !canCancelSchedule();
+    ui['receipt-schedule'].hidden = !receipt?.schedule;
+    showTime(ui['receipt-time'],receipt?.schedule);
     const warnings = {CAPTION_NOT_ATTACHED:'Meta meldet, dass die Bildunterschrift fehlt.',USER_TAGGING_FAILURE:'Meta meldet, dass die Kontomarkierung fehlgeschlagen ist.'};
     const warning = Object.hasOwn(warnings,receipt?.warning) ? ' ' + warnings[receipt.warning] : '';
     const copy = {
       published:'Die Veröffentlichung wurde bestätigt. Beitrags-ID ' + (receipt?.remoteId || '') + '.' + warning,
-      processing:'Meta verarbeitet den Beitrag. Wenn er bereit ist, kannst du die Veröffentlichung hier ausdrücklich fortsetzen.',
+      scheduled:'Die Freigabe für den automatischen Versand ist gespeichert.',
+      processing:receipt?.schedule ? 'Meta verarbeitet den Beitrag für den automatischen Versand.' :
+        'Meta verarbeitet den Beitrag. Wenn er bereit ist, kannst du die Veröffentlichung hier ausdrücklich fortsetzen.',
+      cancelled:'Der automatische Versand wurde abgebrochen.',
+      expired:'Der Termin ist abgelaufen. Der automatische Versand wurde beendet.',
+      blocked:'Der automatische Versand wurde gestoppt.',
       unconfirmed:'Der Ausgang ist unklar. Prüfe das Zielkonto bei Facebook oder Instagram, bevor du einen weiteren Versuch startest.',
       rejected:'Der Versand wurde abgelehnt. Prüfe die Verbindung und den Beitrag, bevor du neu beginnst.',
       review:'Der Versand ist noch nicht bestätigt. Prüfe das Zielkonto und rufe den Status erneut ab.'
     };
-    ui['receipt-detail'].textContent = copy[receipt?.state] || 'Der Ausgang ist derzeit nicht bestätigt. Rufe den Status ab und prüfe das Zielkonto.';
+    const reason = Object.hasOwn(errors,receipt?.reason) ? ' ' + errors[receipt.reason] : '';
+    ui['receipt-detail'].textContent = (copy[receipt?.state] || 'Der Ausgang ist derzeit nicht bestätigt. Rufe den Status ab und prüfe das Zielkonto.') + reason;
     ui['publish-status'].textContent = 'Der Versandstatus wird getrennt von deiner Planung geführt.';
     updateButtons();
   }
@@ -258,7 +310,11 @@ export function initMetaPage(documentTarget = document, browser = window) {
     if (saved.mediaId && !imageSupported(image,saved.provider)) throw Error(errors.META_MEDIA_UNAVAILABLE);
     ui.platform.value = saved.provider;
     ui.text.value = saved.text;
-    plannerSource = {saved,reference};
+    const post = state.posts.find(item => item.id === reference.id);
+    const variant = post.variants.find(item => item.channelId === reference.channelId);
+    const schedule = post.stage === 'planned' && variant.status === 'planned'
+      ? {scheduledAt:variant.scheduledAt,timezone:variant.timezone} : null;
+    plannerSource = {saved,reference,schedule};
     refreshFields();
     ui.image.value = saved.mediaId ?? '';
     setImage(ui['image-preview'],ui['image-content'],image);
@@ -335,12 +391,17 @@ export function initMetaPage(documentTarget = document, browser = window) {
     updateButtons();
     ui['publish-status'].textContent = 'Vorschau wird vorbereitet …';
     try {
-      preview = readPreview(await request(PUBLISHING + 'preview',source ? {...input,source} : input),input,readiness.connection,Date.now());
+      preview = readPreview(await request(PUBLISHING + 'preview',source ? {...input,source} : input),input,readiness.connection,Date.now(),source ? plannerSource.schedule : null);
       ui['review-target'].textContent = PLATFORM[provider] + ' · ' + preview.target.label;
       ui['review-filename'].textContent = preview.media?.name || 'Kein Bild';
       setImage(ui['review-image'],ui['review-content'],media);
       ui['review-text'].textContent = preview.text || 'Kein Beitragstext';
       ui.send.textContent = provider === 'instagram' ? 'An Instagram zur Verarbeitung senden' : 'Jetzt veröffentlichen';
+      const schedule = preview.schedule;
+      ui.schedule.hidden = ui['review-time-label'].hidden = ui['review-time-value'].hidden = ui['review-schedule-note'].hidden = !schedule;
+      showTime(ui['review-time'],schedule);
+      ui.send.classList.toggle('primary',!schedule);
+      ui['review-note'].hidden = !!schedule;
       ui['review-note'].textContent = provider === 'instagram' ? 'Du sendest das Bild und den Text an Instagram zur Verarbeitung. Die Veröffentlichung bestätigst du anschließend im Versandstatus.' : 'Mit „Jetzt veröffentlichen“ sendest du diesen Beitrag sofort an deine Facebook-Seite.';
       ui.editor.hidden = true;
       ui.review.hidden = false;
@@ -359,10 +420,13 @@ export function initMetaPage(documentTarget = document, browser = window) {
     }
   }
   async function submit(action) {
-    if (pending || !readyToPublish() || (action === 'submit' && (!preview || preview.expiresAtMs <= Date.now())) ||
-      (action === 'advance' && receipt?.state !== 'processing')) return;
+    const start = action === 'submit' || action === 'schedule';
+    const scheduling = action === 'schedule';
+    if (pending || !readyToPublish() || start && (!preview || preview.expiresAtMs <= Date.now()) ||
+      scheduling && ui.schedule.disabled || action === 'advance' && (receipt?.state !== 'processing' || receipt.schedule)) return;
+    const expectedSchedule = scheduling ? {...preview.schedule,provider:preview.provider} : null;
     publishError();
-    if (action === 'submit') {
+    if (start) {
       receiptId = preview.id;
       browser.history.replaceState(null,'',url.pathname + '#receipt=' + receiptId);
       forgetPreview();
@@ -370,12 +434,12 @@ export function initMetaPage(documentTarget = document, browser = window) {
     pending = true;
     receipt = null;
     showReceipt();
-    ui['receipt-detail'].textContent = 'Die Veröffentlichung wird geprüft …';
+    ui['receipt-detail'].textContent = scheduling ? 'Die Versandfreigabe wird gespeichert …' : 'Die Veröffentlichung wird geprüft …';
     ui['receipt-title'].focus();
     try {
-      receipt = readReceipt(await request(PUBLISHING + action,{id:receiptId,confirm:true}),receiptId);
+      receipt = readMetaReceipt(await request(PUBLISHING + action,{id:receiptId,confirm:true}),receiptId,{expectedSchedule});
     } catch (error) {
-      if (action === 'submit' && preClaimErrors.has(error.code)) {
+      if (start && (scheduling ? preScheduleErrors : preClaimErrors).has(error.code)) {
         receiptId = null;
         browser.history.replaceState(null,'',url.pathname);
         renderConnection();
@@ -393,10 +457,31 @@ export function initMetaPage(documentTarget = document, browser = window) {
     showReceipt();
     ui['receipt-detail'].textContent = 'Status wird abgerufen …';
     try {
-      receipt = readReceipt(await request(PUBLISHING + 'status?id=' + encodeURIComponent(receiptId)),receiptId,{statusRead:true});
+      receipt = readMetaReceipt(await request(PUBLISHING + 'status?id=' + encodeURIComponent(receiptId)),receiptId,{statusRead:true});
     } catch {
       receipt = null;
       publishError('Der Status konnte nicht gelesen werden. Prüfe das Zielkonto.');
+    } finally {
+      pending = false;
+      showReceipt();
+    }
+  }
+
+  async function cancelScheduled() {
+    if (pending || !canCancelSchedule() || !ui['cancel-schedule-dialog'].open) return;
+    const expectedSchedule = receipt.schedule;
+    pending = true;
+    receipt = null;
+    publishError();
+    ui['cancel-schedule-dialog'].close();
+    showReceipt();
+    ui['receipt-detail'].textContent = 'Abbruch wird geprüft …';
+    ui['receipt-title'].focus();
+    try {
+      receipt = readMetaReceipt(await request(PUBLISHING + 'cancel',{id:receiptId,confirm:true}),receiptId,{expectedSchedule});
+      if (receipt.state !== 'cancelled') publishError('Der Abbruch wurde nicht bestätigt. Prüfe den aktuellen Versandstatus.');
+    } catch (error) {
+      publishError(error.code ? error.message : 'Der Abbruch konnte nicht bestätigt werden. Rufe den Versandstatus ab.');
     } finally {
       pending = false;
       showReceipt();
@@ -465,13 +550,17 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui.text.focus();
   };
   ui.send.onclick = () => void submit('submit');
+  ui.schedule.onclick = () => void submit('schedule');
+  ui['ask-cancel-schedule'].onclick = () => { if (!pending && canCancelSchedule()) ui['cancel-schedule-dialog'].showModal(); };
+  ui['keep-schedule'].onclick = () => ui['cancel-schedule-dialog'].close();
+  ui['cancel-schedule'].onclick = () => void cancelScheduled();
   ui.advance.onclick = () => void submit('advance');
   ui['check-status'].onclick = () => void checkReceipt();
   ui['new-post'].onclick = () => {
-    if (pending || !['published','rejected'].includes(receipt?.state)) return;
+    if (pending || !terminalStates.has(receipt?.state)) return;
     receiptId = null;
     plannerSource = null;
-    if (receipt.state === 'published') {
+    if (receipt.state === 'published' || receipt.schedule) {
       ui.text.value = '';
       ui.image.value = '';
     }
