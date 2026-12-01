@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {renderProviderSetup,setupCallbackURL} from '../../public/provider-setup.js';
 import {LINKEDIN_SETUP_DATA} from '../../public/linkedin-setup.js';
 const origin='https://planner.example';
-test('common setup renders three short steps and collapsed technical details',()=>{
- const html=renderProviderSetup(LINKEDIN_SETUP_DATA);assert.equal((html.match(/<summary class="setup-step-heading"/g)||[]).length,3);assert.doesNotMatch(html,/<details[^>]*\bopen\b|Details zu Schritt|data-provider-setup-copy|<input/);
+test('common setup renders three readable steps and one collapsed technical section',()=>{
+ const html=renderProviderSetup(LINKEDIN_SETUP_DATA);assert.equal((html.match(/<strong class="setup-step-heading"/g)||[]).length,3);assert.equal((html.match(/<details\b/g)||[]).length,1);assert.doesNotMatch(html,/<details[^>]*\bopen\b|Details zu Schritt|data-provider-setup-copy|<input/);
 });
 test('only implemented callbacks are displayed on a canonical public HTTPS origin',()=>{
  assert.equal(setupCallbackURL('linkedin',origin),origin+'/api/providers/linkedin/oauth/callback');assert.equal(setupCallbackURL('youtube',origin),origin+'/api/providers/youtube/oauth/callback');assert.equal(setupCallbackURL('x',origin),null);assert.equal(setupCallbackURL('instagram',origin),null);assert.throws(()=>setupCallbackURL('other',origin));
@@ -20,7 +20,7 @@ test('text is HTML-escaped and titles cannot introduce active markup',()=>{
  const data=structuredClone(LINKEDIN_SETUP_DATA);data.title='<img src=x onerror=alert(1)>';data.steps[0].description='<script>bad()</script>';const html=renderProviderSetup(data);assert.doesNotMatch(html,/<img|<script/);assert.match(html,/&lt;img/);assert.match(html,/&lt;script/);
 });
 test('detail state uses provider-specific keys and ignores arbitrary keys',()=>{
- const html=renderProviderSetup(LINKEDIN_SETUP_DATA,{siteOrigin:origin,expandedDetails:['setup-linkedin-app','setup-linkedin-callback','bad" onclick="evil']});assert.equal((html.match(/<details[^>]* open>/g)||[]).length,2);assert.doesNotMatch(html,/onclick/);
+ const html=renderProviderSetup(LINKEDIN_SETUP_DATA,{siteOrigin:origin,expandedDetails:['setup-linkedin-technical','setup-youtube-technical','bad" onclick="evil']});assert.equal((html.match(/<details[^>]* open>/g)||[]).length,1);assert.doesNotMatch(html,/onclick/);
 });
 test('unknown schema fields, duplicate IDs and accessor records fail closed',()=>{
  const extra=structuredClone(LINKEDIN_SETUP_DATA);extra.enabled=true;assert.throws(()=>renderProviderSetup(extra));

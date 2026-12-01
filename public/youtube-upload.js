@@ -134,7 +134,14 @@ export function createYouTubeUploadUI({documentTarget=globalThis.document,client
  const dialog=documentTarget.createElement('dialog');dialog.className='youtube-upload-dialog';dialog.setAttribute('aria-labelledby','youtube-upload-title');documentTarget.body.append(dialog);
  let returnFocus=null,focusAction=null;const controller=createYouTubeUploadController({client,now,onChange:render});
  function render(state){if(!state.open)return;const focused=dialog.contains(documentTarget.activeElement)?documentTarget.activeElement:null;const consent=focused?.dataset?.ytConsent;const action=focused?.dataset?.yt||focusAction;if(focused?.dataset?.yt)focusAction=focused.dataset.yt;dialog.innerHTML=renderYouTubeUpload(state);dialog.setAttribute('aria-busy',String(!!state.busy));if(consent)dialog.querySelector(`[data-yt-consent="${consent}"]`)?.focus();if(action){const e=dialog.querySelector(`[data-yt="${action}"]`);if(e&&!e.disabled){e.focus();focusAction=null;}}}
- function close(){focusAction=null;controller.hide();dialog.close();if(returnFocus?.isConnected!==false)returnFocus?.focus?.();else documentTarget.querySelector('[data-youtube-history]')?.focus();}
+ function close(){
+  focusAction=null;controller.hide();dialog.close();
+  if(returnFocus?.isConnected&&!returnFocus.disabled&&!returnFocus.closest?.('[hidden]')){returnFocus.focus();return;}
+  const action=returnFocus?.matches?.('[data-youtube-upload]')?'[data-youtube-upload]':'[data-youtube-history]';
+  const replacement=documentTarget.querySelector(action);
+  if(replacement&&!replacement.disabled&&!replacement.closest?.('[hidden]'))replacement.focus();
+  else documentTarget.querySelector('[data-account-toggle="youtube"]')?.focus();
+ }
  function capture(event){const e=event.target;if(e.dataset.ytConsent){controller.setUploadConsent({[e.dataset.ytConsent]:e.type==='checkbox'?e.checked:e.value});return;}if(e.name&&e.type!=='radio'||e.type==='radio'&&e.checked){controller.patch({[e.name]:e.value});const summary=dialog.querySelector('.youtube-operation');if(summary)summary.hidden=true;}}
  dialog.addEventListener('input',capture);dialog.addEventListener('change',e=>{capture(e);if(e.target.id==='youtube-file'&&e.target.files?.[0])controller.selectFile(e.target.files[0]);});
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});

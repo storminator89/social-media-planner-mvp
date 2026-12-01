@@ -6,22 +6,80 @@
   <title>Takt · Facebook und Instagram</title>
   <link rel="stylesheet" href="/meta.css">
   <link rel="stylesheet" href="./takt-controls.css">
+  <link rel="stylesheet" href="./takt-scenes.css">
   <script type="module" src="/meta.js"></script>
 </head>
-<body>
+<body class="takt-scene--connections">
   <header class="topbar">
     <a class="brand" href="/" aria-label="Takt Übersicht"><span aria-hidden="true">t.</span>Takt</a>
     <a class="back-link" href="/#connections"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chevron-left"></use></svg>Konten</a>
   </header>
   <main>
-    <div class="page-heading">
-      <h1>Facebook &amp; Instagram</h1>
-    </div>
-    <div class="meta-layout">
-      <aside class="card connection" aria-labelledby="meta-connection-title">
-        <h2 id="meta-connection-title">Konten</h2>
+    <div class="page-heading takt-scene-banner"><h1>Facebook &amp; Instagram</h1></div>
+    <section class="card publication" id="meta-publication" aria-label="Beitrag" hidden>
+      <p id="meta-publish-status" class="status" role="status"></p>
+      <p id="meta-publish-error" class="field-error" role="alert" hidden></p>
+      <form id="meta-editor" aria-labelledby="meta-editor-title" novalidate hidden>
+        <h2 id="meta-editor-title">Beitrag</h2>
+        <label for="meta-platform">Ziel</label>
+        <select id="meta-platform">
+          <option value="facebook">Facebook-Seite</option>
+          <option value="instagram">Instagram-Profikonto</option>
+        </select>
+        <label for="meta-text">Beitragstext</label>
+        <textarea id="meta-text" rows="6" aria-describedby="meta-text-hint"></textarea>
+        <p class="hint" id="meta-text-hint"></p>
+        <label for="meta-image">Gespeichertes Bild</label>
+        <select id="meta-image" aria-describedby="meta-image-hint"><option value="">Kein Bild</option></select>
+        <p class="hint" id="meta-image-hint"></p>
+        <figure id="meta-image-preview" class="image-preview" hidden><img id="meta-image-content" alt=""></figure>
+        <div class="actions"><button type="submit" class="button primary" id="meta-prepare"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#eye"></use></svg>Vorschau öffnen</button></div>
+      </form>
+      <section id="meta-review" class="review" aria-labelledby="meta-review-title" hidden>
+        <h2 id="meta-review-title" tabindex="-1">Vorschau</h2>
+        <dl>
+          <dt>Ziel</dt><dd id="meta-review-target"></dd>
+          <dt>Bild</dt><dd id="meta-review-filename"></dd>
+          <dt id="meta-review-time-label" hidden>Termin</dt><dd id="meta-review-time-value" hidden><time id="meta-review-time"></time></dd>
+        </dl>
+        <figure id="meta-review-image" class="image-preview" hidden><img id="meta-review-content" alt=""></figure>
+        <div id="meta-review-text" class="post-text"></div>
+        <p id="meta-review-note"></p>
+        <p id="meta-review-schedule-note" hidden>Deine Freigabe startet den automatischen Versand ab diesem Termin.</p>
+        <div class="actions">
+          <button type="button" class="button subtle" id="meta-edit"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#edit"></use></svg>Bearbeiten</button>
+          <button type="button" class="button primary" id="meta-schedule" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#calendar"></use></svg>Automatischen Versand freigeben</button>
+          <button type="button" class="button primary" id="meta-send"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#send"></use></svg><span id="meta-send-label">Jetzt veröffentlichen</span></button>
+        </div>
+      </section>
+      <section id="meta-receipt" class="review" aria-labelledby="meta-receipt-title" hidden>
+        <h2 id="meta-receipt-title" tabindex="-1">Versandstatus</h2>
+        <p id="meta-receipt-detail" role="status"></p>
+        <dl id="meta-receipt-schedule" hidden><dt>Termin</dt><dd><time id="meta-receipt-time"></time></dd></dl>
+        <div class="actions">
+          <button type="button" class="button subtle" id="meta-check-status"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#refresh"></use></svg>Status abrufen</button>
+          <button type="button" class="button primary" id="meta-advance" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#send"></use></svg>Jetzt veröffentlichen</button>
+          <button type="button" class="button subtle" id="meta-ask-cancel-schedule" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#x"></use></svg>Versand abbrechen</button>
+          <button type="button" class="button subtle" id="meta-new-post" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#plus"></use></svg>Neuer Beitrag</button>
+        </div>
+        <dialog id="meta-cancel-schedule-dialog" aria-labelledby="meta-cancel-schedule-title">
+          <h3 id="meta-cancel-schedule-title">Versand abbrechen?</h3>
+          <p>Der Abbruch greift bis zum Start der Veröffentlichung.</p>
+          <div class="actions">
+            <button type="button" class="button subtle" id="meta-keep-schedule" autofocus><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#check"></use></svg>Versand beibehalten</button>
+            <button type="button" class="button danger" id="meta-cancel-schedule"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#x"></use></svg>Versand abbrechen</button>
+          </div>
+        </dialog>
+      </section>
+    </section>
+    <details class="connection" id="meta-accounts" open>
+      <summary>
+        <span>Konten</span>
+        <span id="meta-connection-status" class="status" role="status">Verbindung wird geprüft …</span>
+        <svg class="takt-icon chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chevron-down"></use></svg>
+      </summary>
+      <div class="account-settings">
         <p id="meta-return" role="status" hidden></p>
-        <p id="meta-connection-status" class="status" role="status">Verbindung wird geprüft …</p>
         <dl id="meta-account" hidden>
           <dt>Facebook</dt><dd id="meta-page-name"></dd>
           <dt>Instagram</dt><dd id="meta-instagram-name"></dd>
@@ -31,81 +89,25 @@
           <button type="button" class="button subtle" id="meta-refresh"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#refresh"></use></svg>Status prüfen</button>
           <button type="button" class="button danger" id="meta-ask-disconnect" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#logout"></use></svg>Trennen</button>
         </div>
-        <dialog id="meta-consent" aria-labelledby="meta-consent-title">
-          <h2 id="meta-consent-title">Weiter zu Facebook?</h2>
-          <p>Erlaube Takt Zugriff auf deine Facebook-Seite und das verknüpfte Instagram-Konto. Die Freigabe wird auf dem Server gespeichert.</p>
-          <div class="actions">
-            <button type="button" class="button subtle" id="meta-cancel-connect" autofocus><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#x"></use></svg>Abbrechen</button>
-            <button type="button" class="button primary" id="meta-start"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chevron-right"></use></svg>Weiter zu Facebook</button>
-          </div>
-        </dialog>
-        <dialog id="meta-disconnect-confirm" aria-labelledby="meta-disconnect-title">
-          <h2 id="meta-disconnect-title">Verbindung in Takt trennen?</h2>
-          <p>Damit entfernst du den gespeicherten Zugriff aus Takt. Die App-Berechtigungen verwaltest du bei Facebook.</p>
-          <div class="actions">
-            <button type="button" class="button subtle" id="meta-cancel-disconnect" autofocus><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#x"></use></svg>Abbrechen</button>
-            <button type="button" class="button danger" id="meta-disconnect"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#logout"></use></svg>Jetzt trennen</button>
-          </div>
-        </dialog>
-      </aside>
-      <section class="card publication" aria-labelledby="meta-publication-title">
-        <h2 id="meta-publication-title">Beitrag</h2>
-        <p id="meta-publish-status" class="status" role="status"></p>
-        <p id="meta-publish-error" class="field-error" role="alert" hidden></p>
-        <form id="meta-editor" novalidate hidden>
-          <label for="meta-platform">Ziel</label>
-          <select id="meta-platform">
-            <option value="facebook">Facebook-Seite</option>
-            <option value="instagram">Instagram-Profikonto</option>
-          </select>
-          <label for="meta-text">Beitragstext</label>
-          <textarea id="meta-text" rows="6" aria-describedby="meta-text-hint"></textarea>
-          <p class="hint" id="meta-text-hint"></p>
-          <label for="meta-image">Gespeichertes Bild</label>
-          <select id="meta-image" aria-describedby="meta-image-hint"><option value="">Kein Bild</option></select>
-          <p class="hint" id="meta-image-hint"></p>
-          <figure id="meta-image-preview" class="image-preview" hidden><img id="meta-image-content" alt=""></figure>
-          <div class="actions"><button type="submit" class="button primary" id="meta-prepare"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#eye"></use></svg>Vorschau öffnen</button></div>
-        </form>
-        <section id="meta-review" class="review" aria-labelledby="meta-review-title" hidden>
-          <h3 id="meta-review-title" tabindex="-1">Vorschau</h3>
-          <dl>
-            <dt>Ziel</dt><dd id="meta-review-target"></dd>
-            <dt>Bild</dt><dd id="meta-review-filename"></dd>
-            <dt id="meta-review-time-label" hidden>Termin</dt><dd id="meta-review-time-value" hidden><time id="meta-review-time"></time></dd>
-          </dl>
-          <figure id="meta-review-image" class="image-preview" hidden><img id="meta-review-content" alt=""></figure>
-          <div id="meta-review-text" class="post-text"></div>
-          <p id="meta-review-note"></p>
-          <p id="meta-review-schedule-note" hidden>Deine Freigabe startet den automatischen Versand ab diesem Termin.</p>
-          <div class="actions">
-            <button type="button" class="button subtle" id="meta-edit"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#edit"></use></svg>Bearbeiten</button>
-            <button type="button" class="button primary" id="meta-schedule" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#calendar"></use></svg>Automatischen Versand freigeben</button>
-            <button type="button" class="button primary" id="meta-send"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#send"></use></svg><span id="meta-send-label">Jetzt veröffentlichen</span></button>
-          </div>
-        </section>
-        <section id="meta-receipt" class="review" aria-labelledby="meta-receipt-title" hidden>
-          <h3 id="meta-receipt-title" tabindex="-1">Versandstatus</h3>
-          <p id="meta-receipt-detail" role="status"></p>
-          <dl id="meta-receipt-schedule" hidden><dt>Termin</dt><dd><time id="meta-receipt-time"></time></dd></dl>
-          <div class="actions">
-            <button type="button" class="button subtle" id="meta-check-status"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#refresh"></use></svg>Status abrufen</button>
-            <button type="button" class="button primary" id="meta-advance" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#send"></use></svg>Jetzt veröffentlichen</button>
-            <button type="button" class="button subtle" id="meta-ask-cancel-schedule" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#x"></use></svg>Versand abbrechen</button>
-            <button type="button" class="button subtle" id="meta-new-post" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#plus"></use></svg>Neuer Beitrag</button>
-          </div>
-          <dialog id="meta-cancel-schedule-dialog" aria-labelledby="meta-cancel-schedule-title">
-            <h3 id="meta-cancel-schedule-title">Versand abbrechen?</h3>
-            <p>Der Abbruch greift bis zum Start der Veröffentlichung.</p>
-            <div class="actions">
-              <button type="button" class="button subtle" id="meta-keep-schedule" autofocus><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#check"></use></svg>Versand beibehalten</button>
-              <button type="button" class="button danger" id="meta-cancel-schedule"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#x"></use></svg>Versand abbrechen</button>
-            </div>
-          </dialog>
-        </section>
-        <noscript><p>Aktiviere JavaScript für Verbindungen und Vorschau.</p></noscript>
-      </section>
-    </div>
+      </div>
+      <dialog id="meta-consent" aria-labelledby="meta-consent-title">
+        <h2 id="meta-consent-title">Weiter zu Facebook?</h2>
+        <p>Erlaube Takt Zugriff auf deine Facebook-Seite und das verknüpfte Instagram-Konto. Die Freigabe wird auf dem Server gespeichert.</p>
+        <div class="actions">
+          <button type="button" class="button subtle" id="meta-cancel-connect" autofocus><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#x"></use></svg>Abbrechen</button>
+          <button type="button" class="button primary" id="meta-start"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chevron-right"></use></svg>Weiter zu Facebook</button>
+        </div>
+      </dialog>
+      <dialog id="meta-disconnect-confirm" aria-labelledby="meta-disconnect-title">
+        <h2 id="meta-disconnect-title">Verbindung in Takt trennen?</h2>
+        <p>Damit entfernst du den gespeicherten Zugriff aus Takt. Die App-Berechtigungen verwaltest du bei Facebook.</p>
+        <div class="actions">
+          <button type="button" class="button subtle" id="meta-cancel-disconnect" autofocus><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#x"></use></svg>Abbrechen</button>
+          <button type="button" class="button danger" id="meta-disconnect"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#logout"></use></svg>Jetzt trennen</button>
+        </div>
+      </dialog>
+    </details>
+    <noscript><p>Aktiviere JavaScript für Verbindungen und Vorschau.</p></noscript>
   </main>
 </body>
 </html>

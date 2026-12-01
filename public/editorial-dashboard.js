@@ -52,9 +52,10 @@ export function renderMediaLibrary(state, {available = true, query = '', kind = 
       ${kind === 'image' ? `<img src="${escape(media.url)}" alt="" loading="lazy" decoding="async">` : actionIcon('play')}
     </button>
     <div class="library-media-meta">
-      <h2>${escape(media.name)}</h2>
-      ${typeof media.alt === 'string' && media.alt.trim() ? `<p>${escape(media.alt)}</p>` : ''}
-      <small title="${escape(sourceTitles.join(' · '))}">In ${usageCount} ${usageCount === 1 ? 'Beitrag' : 'Beiträgen'}</small>
+      <div class="library-media-title">
+        <h2>${escape(media.name)}</h2>
+        <small title="${escape(sourceTitles.join(' · '))}">${usageCount} ${usageCount === 1 ? 'Beitrag' : 'Beiträge'}</small>
+      </div>
       ${kind === 'image' ? `<button type="button" class="button subtle" data-library-copy="${escape(id)}">${actionIcon('plus')}Beitrag mit diesem Bild</button>` : ''}
     </div>
   </article>`);
@@ -62,10 +63,9 @@ export function renderMediaLibrary(state, {available = true, query = '', kind = 
     <div class="segmented" role="group" aria-label="Medientyp">
       ${Object.entries(kinds).map(([key, item]) => `<button type="button" data-library-kind="${key}" aria-pressed="${kind === key}" class="button${kind === key ? ' selected' : ''}">${actionIcon(item.icon)}${item.label}</button>`).join('')}
     </div>
-    <p role="status">${filtered.length} ${filtered.length === 1 ? 'Datei' : 'Dateien'}</p>
+    <p role="status"${filtered.length ? '' : ' class="sr-only"'}>${filtered.length} ${filtered.length === 1 ? 'Datei' : 'Dateien'}</p>
   </div>${cards.length ? `<div class="library-media-grid">${cards.join('')}</div>` :
-    `<div class="editorial-empty${items.length ? ' editorial-empty-filtered' : ''}">
-      ${items.length ? '' : '<span class="takt-art takt-art--media" aria-hidden="true"></span>'}
+    `<div class="editorial-empty editorial-empty--media${items.length ? ' editorial-empty-filtered' : ''}">
       <h2>${items.length ? 'Keine passenden Medien' : 'Noch keine gespeicherten Medien'}</h2>
       <button type="button" class="button ${items.length ? 'subtle' : 'primary'}" data-action="${items.length ? 'library-reset' : 'new-post'}">${actionIcon(items.length ? 'refresh' : 'plus')}${items.length ? 'Filter zurücksetzen' : 'Beitrag erstellen'}</button>
     </div>`}`;
@@ -143,8 +143,8 @@ function renderPostingTimeCoverage({coverage, zone}) {
     empty: 'Keine Wochenzeiten eingerichtet',
     active: 'Keine zukünftigen Posting-Zeiten im Zeitraum'
   };
-  return `<section class="insights-coverage" aria-labelledby="insights-coverage-title">
-    <h2 id="insights-coverage-title">Belegung der Posting-Zeiten</h2>
+  return `<details class="insights-coverage" ${coverage.some(row => row.offered) ? 'open' : ''}>
+    <summary><span>Belegung der Posting-Zeiten</span>${actionIcon('chevron-down')}</summary>
     ${coverage.length ? `<ul class="insights-coverage-channels" role="list">
       ${coverage.map(row => `<li>
         <h3>${escape(row.name)}</h3>
@@ -154,8 +154,7 @@ function renderPostingTimeCoverage({coverage, zone}) {
           <div><dt>Frei</dt><dd>${row.free}</dd></div>
           <div><dt title="Durch den Mindestabstand blockiert">Blockiert</dt><dd>${row.blocked}</dd></div>
         </dl>
-        ${row.next.length ? `<h4>Nächste freie Zeiten</h4>
-          <ul class="insights-days">
+        ${row.next.length ? `<ul class="insights-days" role="list" aria-label="Nächste freie Zeiten">
             ${row.next.map(slot => {
               const label = escape(formatTime.format(new Date(slot.instant)));
               return `<li><button type="button" class="button subtle" data-insight-day="${slot.day}" aria-label="${label} für ${escape(row.name)} im Kalender öffnen">${actionIcon('calendar')}<time datetime="${slot.instant}">${label}</time></button></li>`;
@@ -163,7 +162,7 @@ function renderPostingTimeCoverage({coverage, zone}) {
           </ul>` : ''}` : `<p>${statusLabels[row.status]}</p>`}
       </li>`).join('')}
     </ul>` : '<p>Keine Kanäle eingerichtet.</p>'}
-  </section>`;
+  </details>`;
 }
 
 export function renderPlanningInsights(state, {days = 30, available = true, now = new Date()} = {}) {
@@ -185,18 +184,18 @@ export function renderPlanningInsights(state, {days = 30, available = true, now 
       ${headline('Entwürfe gesamt', model.drafts)}
     </dl>
     <div class="insights-columns">
-      <section><h2>Planung je Kanal</h2><ul class="insights-channels">${model.channels.map(item => `<li>
+      <section><h2>Kanäle</h2><ul class="insights-channels" role="list">${model.channels.map(item => `<li>
         <span>${escape(item.name)}</span><strong>${item.count}</strong>
         <meter min="0" max="${Math.max(1, model.count)}" value="${item.count}" aria-label="${escape(item.name)}, ${item.count} Termine"></meter>
       </li>`).join('')}</ul></section>
-      <section><h2>Tage mit den meisten Terminen</h2>
-        ${model.busiest.length ? `<ul class="insights-days">${model.busiest.map(day => {
+      <section><h2>Meiste Termine</h2>
+        ${model.busiest.length ? `<ul class="insights-days" role="list">${model.busiest.map(day => {
           const label = escape(formatDay.format(day.date));
           const count = `${day.count} ${day.count === 1 ? 'Termin' : 'Termine'}`;
           return `<li><button type="button" class="button subtle" data-insight-day="${day.day}" aria-label="${label} im Kalender öffnen, ${count}">
             ${actionIcon('calendar')}<span>${label}</span><strong>${count}</strong>
           </button></li>`;
-        }).join('')}</ul>` : '<p class="archive-empty">Keine zukünftigen Termine im Zeitraum.</p>'}
+        }).join('')}</ul>` : '<p class="archive-empty">Keine Termine im Zeitraum.</p>'}
       </section>
     </div>
     ${renderPostingTimeCoverage(model)}

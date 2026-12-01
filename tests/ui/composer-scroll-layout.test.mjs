@@ -22,7 +22,7 @@ test('secondary composer actions scroll with the editor, never expand the fixed 
   assert.equal(withinClass(id,'composer-footer'),false,id);
  }
  for(const id of ['save-draft','schedule-post','mastodon-handoff'])assert.equal(withinClass(id,'composer-footer'),true,id);
- assert.ok(html.indexOf('id="queue-panel"')<html.indexOf('id="composer-actions"'));
+ assert.equal(withinClass('queue-panel','composer-options'),true);
  assert.ok(html.indexOf('id="composer-actions"')<html.indexOf('id="form-errors"'));
  assert.equal((html.match(/id="composer-actions"/g)||[]).length,1);
  assert.match(interfaceCss,/\.composer-dialog \.composer-actions\{min-width:0;margin:18px 0 0\}/);
@@ -41,7 +41,7 @@ test('recovery and validation messages are not moved into the secondary disclosu
   assert.equal(pathTo(id).some(node=>node.name==='details'),false,id);
  }
  const actions=html.match(/<details id="composer-actions"[\s\S]*?<\/details>/)[0];
- assert.match(actions,/<summary>Weitere Aktionen<\/summary>/);
+ assert.match(actions,/<summary>Weitere Optionen<\/summary>/);
  for(const id of ['continue-composer','edit-actions','edit-channel-media','split-draft'])assert.ok(actions.includes(`id="${id}"`),id);
 });
 

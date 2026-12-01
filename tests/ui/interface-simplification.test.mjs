@@ -16,19 +16,19 @@ test('global tools remain discoverable without enclosing recovery warnings',()=>
 });
 test('primary composing controls and save buttons stay outside advanced disclosures',()=>{
  for(const id of ['composer-channels','post-text','character-hint','add-media','add-video','choose-saved-image','post-date','post-time','save-draft','schedule-post','mastodon-handoff'])assert.deepEqual(inDetails(id),[],id);
- assert.deepEqual(inDetails('post-tags'),['composer-labels']);
- assert.deepEqual(inDetails('add-media-batch'),['media-options']);
+ assert.deepEqual(inDetails('post-tags'),['composer-actions']);
+ assert.deepEqual(inDetails('add-media-batch'),['composer-actions']);
  assert.deepEqual(inDetails('continue-composer'),['composer-actions']);
- assert.match(app,/\$\('#composer-labels'\)\.open=!!post\?\.tags\?\.length/);
- assert.match(app,/\$\('#composer-labels'\)\.open=!!payload.rawTags/);
- assert.match(app,/catch\(error\)\{\$\('#composer-labels'\)\.open=true/);
+ assert.match(app,/\$\('#post-tags'\)\.value=formatIdeaTags\(post\?\.tags\|\|\[\]\)/);
+ assert.match(app,/\$\('#post-tags'\)\.value=payload.rawTags/);
+ assert.match(app,/catch\(error\)\{\$\('#composer-actions'\)\.open=true/);
 });
 test('each main destination is reachable on small screens without the duplicate six-tab strip',()=>{
  const mobile=html.match(/<nav class="mobile-nav"[^>]*>(.*?)<\/nav>/s)[1];
  for(const view of ['home','calendar','drafts','ideas','connections'])assert.ok(mobile.includes(`data-view="${view}"`));
  const more=html.match(/<dialog id="more-dialog".*?<\/dialog>/s)[0];
  for(const view of ['queue','list','archive'])assert.ok(more.includes(`data-view="${view}"`));
- const tabs=html.match(/<nav class="view-tabs".*?<\/nav>/s)[0];assert.equal((tabs.match(/data-view=/g)||[]).length,3);
+ const tabs=html.match(/<nav class="view-tabs".*?<\/nav>/s)[0];assert.deepEqual([...tabs.matchAll(/data-view="([^"]+)"/g)].map(match=>match[1]),['calendar','list']);
  assert.match(mobile,/data-action="settings"/);assert.match(more,/data-action="close-more"/);
  assert.match(html,/id="page-title" tabindex="-1"/);
 });
@@ -45,7 +45,7 @@ test('filter summary reports hidden criteria and leaves search directly visible'
 test('queue actions disclose without changing conditional availability or data',()=>{
  const state={settings:{timezone:'UTC'},channels:[],posts:[]};const before=structuredClone(state);
  const closed=renderChannelQueue(state,{renderAgenda:()=>'',actionsExpanded:false}),open=renderChannelQueue(state,{renderAgenda:()=>'',actionsExpanded:true});
- assert.match(closed,/<details class="ui-disclosure channel-queue-actions" data-ui-actions="queue" ><summary><svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg>Aktionen/);
+ assert.match(closed,/<details class="ui-disclosure channel-queue-actions" data-ui-actions="queue" ><summary>Aktionen<svg[^>]*aria-hidden="true"/);
  assert.match(open,/data-ui-actions="queue" open/);assert.match(closed,/data-action="queue-times"/);assert.match(closed,/data-action="queue-drafts"/);assert.doesNotMatch(closed,/data-action="queue-reflow"/);assert.deepEqual(state,before);
 });
 test('start shows real overdue and review work, without an empty overdue card',()=>{

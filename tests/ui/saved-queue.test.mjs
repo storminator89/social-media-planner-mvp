@@ -188,7 +188,7 @@ test('busy state blocks search and selection; invalidation removes stale candida
 test('reset and destroy cannot apply stale suggestions or emit after disposal', t => {
   const h = harness(t); h.controller.search(); h.controller.reset();
   assert.equal(h.controller.snapshot.proposal, null); assert.equal(h.controller.snapshot.pending, null);
-  assert.equal(h.controller.choose(0), false); assert.match(h.controller.snapshot.message, /gespeicherten Kanalzeiten/);
+  assert.equal(h.controller.choose(0), false); assert.equal(h.controller.snapshot.message, '');
   h.controller.search(); const changes = h.changes.length; h.controller.destroy(); h.controller.destroy();
   h.controller.search(); h.controller.reset(); h.controller.invalidate();
   assert.equal(h.controller.choose(0), false); assert.equal(h.changes.length, changes); assert.deepEqual(h.applied, []);

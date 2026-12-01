@@ -1,6 +1,7 @@
 import {renderProviderSetup} from './provider-setup.js';
 import {X_SETUP_DATA} from './x-setup.js';
 import {actionIcon} from './takt-icons.js';
+import {renderConnectionCard} from './connection-card.js';
 const invalid=()=>new Error('X-Status konnte nicht sicher geprüft werden.');
 const integer=v=>Number.isSafeInteger(v)&&v>=0;
 const connectionId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
@@ -95,24 +96,18 @@ export function renderXConnection({phase='idle',readiness=null,operation='idle',
  const action=operation.startsWith('confirm')?operation.slice(7):null;
  const confirmations={start:['X-Konto freigeben?','Bei X werden tweet.read, users.read und tweet.write angefragt. tweet.write erteilt Schreibzugriff bei X. Der Versand in Takt bleibt gesperrt. offline.access braucht eine eigene Freigabe. Auch API-Aufrufe können Kosten verursachen.','Weiter zur X-Freigabe'],renew:['X-Zugriff einmal erneuern?','Takt sendet eine einzige Erneuerungsanfrage. Fahre mit genehmigtem API-Zugang und Kostenlimit fort.','Jetzt einmal erneuern'],disconnect:['Zugriff aus Takt entfernen?','Bereits gesendete Anfragen können weiterlaufen. Die X-Freigabe wird nicht widerrufen und Beiträge bleiben erhalten. Erneutes Verbinden ist noch nicht verfügbar.','Zugriff jetzt entfernen']};
  const c=confirmations[action];
+ const primary=known&&readiness.canStart?button('start','Konto verknüpfen'):'';
  const controls=[];
- if(known&&readiness.canStart)controls.push(button('start','X-Konto verknüpfen'));
  if(known&&readiness.canRefresh)controls.push(button('renew','Zugriff einmal erneuern'));
  if(known&&readiness.canDisconnect)controls.push(button('disconnect','Zugriff im Planer entfernen'));
  const setupExpanded=options.setupExpanded||[];
- return `<article class="connection-card x-connection-card" aria-labelledby="connection-x" aria-busy="${phase==='loading'||busy}">
-   <div class="connection-card-heading"><span class="connection-logo">${actionIcon('x-brand')}</span><div><h2 id="connection-x">X</h2><span class="connection-status ${stage==='linked'?'linked':stage==='outcome_unknown'?'error':stage?'setup':'unknown'}">${label}</span></div></div>
-   ${stage==='not_configured'?'<p class="connection-description">API-Zugang und Kostenfreigabe erforderlich.</p>':''}
-   ${stage==='outcome_unknown'?'<p class="connection-description">Erneuerung unbestätigt. Prüfe den Status vor weiteren Aktionen.</p>':''}
+ const contents=`
    ${known&&readiness.connection?.expiresAtMs?`<p class="connection-description">Bestätigtes Zugriffsende ${escape(new Date(readiness.connection.expiresAtMs).toLocaleString('de-DE'))}</p>`:''}
    ${controls.length?`<div class="account-actions x-actions">${controls.join('')}</div>`:''}
+   ${renderProviderSetup(X_SETUP_DATA,{siteOrigin:options.siteOrigin,expandedDetails:setupExpanded,showSteps:!stage||stage==='not_configured',diagnostics:known?readiness.blockerCodes.map(code=>BLOCKERS[code]):[]})}`;
+ const notice=`${stage==='outcome_unknown'?'<p class="connection-description">Prüfe den Status vor weiteren Aktionen.</p>':''}
    ${c?`<div class="x-confirm" role="group" aria-labelledby="x-confirm-title"><h3 id="x-confirm-title">${c[0]}</h3><p>${c[1]}</p><div><button type="button" class="button subtle" data-x-cancel>Abbrechen</button><button type="button" class="button ${action==='disconnect'?'danger':'primary'}" data-x-confirm="${action}">${actionIcon(actionIcons[action])}${c[2]}</button></div></div>`:''}
-   <div class="x-feedback ${phase==='error'?'has-error':''}" role="${phase==='error'?'alert':'status'}" aria-live="polite">${escape(message)}</div>
-   <details class="connection-details" data-provider="x" ${options.expanded?'open':''}>
-     <summary>${actionIcon('settings')}<span>Einrichtung</span></summary>
-     <div class="connection-details-body">${renderProviderSetup(X_SETUP_DATA,{...options,expandedDetails:setupExpanded})}
-       ${known&&readiness.blockerCodes.length?`<details class="setup-blockers" data-setup-key="setup-x-blockers" ${setupExpanded.includes('setup-x-blockers')?'open':''}><summary>Diagnose</summary><ul class="connection-blockers">${readiness.blockerCodes.map(k=>`<li>${BLOCKERS[k]}</li>`).join('')}</ul></details>`:''}
-     </div>
-   </details>
- </article>`;
+   <div class="x-feedback ${phase==='error'?'has-error':''}" role="${phase==='error'?'alert':'status'}" aria-live="polite">${escape(message)}</div>`;
+ const tone=stage==='linked'?'linked':stage==='outcome_unknown'?'error':stage?'setup':'unknown';
+ return renderConnectionCard({id:'x',name:'X',icon:'x-brand',tone,label,busy:phase==='loading'||busy,className:'x-connection-card',primary,notice,options:contents,open:options.expanded,optionsLabel:controls.length?'Zugriff verwalten':primary?'Optionen':'Einrichtung'});
 }

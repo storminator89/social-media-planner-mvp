@@ -175,7 +175,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
   const ui = Object.fromEntries([...documentTarget.querySelectorAll('[id^="meta-"]')].map(element => [element.id.slice(5),element]));
   let readiness = null, mediaOptions = new Map(), catalogAvailable = false;
   let pending = false, navigating = false, preview = null, receiptId = null, receipt = null, plannerSource = null;
-  let timer;
+  let timer, accountStage;
   const readyToPublish = () => readiness?.stage === 'linked' && readiness.publishingEnabled;
   const url = new URL(browser.location.href);
   const fragment = /^#receipt=([a-f0-9]{64})$/.exec(url.hash);
@@ -236,6 +236,14 @@ export function initMetaPage(documentTarget = document, browser = window) {
   function renderConnection() {
     const stage = readiness?.stage;
     const account = readiness?.connection;
+    if (stage !== accountStage) {
+      const open = stage !== 'linked' && !receiptId;
+      const restoreFocus = !open && ui.accounts.open && ui.accounts.contains(documentTarget.activeElement);
+      ui.accounts.open = open;
+      if (restoreFocus) ui.accounts.querySelector('summary').focus();
+      accountStage = stage;
+    }
+    ui.publication.hidden = stage !== 'linked' && !receiptId;
     ui['ask-connect'].hidden = !readiness?.canStart;
     ui['ask-disconnect'].hidden = !readiness?.canDisconnect;
     ui.account.hidden = !account;
@@ -276,6 +284,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
   function showReceipt() {
     ui.receipt.hidden = !receiptId;
     if (!receiptId) return;
+    ui.publication.hidden = false;
     ui.editor.hidden = true;
     ui.advance.hidden = !readyToPublish() || receipt?.state !== 'processing' || !!receipt.schedule;
     ui['new-post'].hidden = !terminalStates.has(receipt?.state);

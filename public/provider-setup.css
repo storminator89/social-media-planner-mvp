@@ -1,45 +1,35 @@
-.provider-setup {min-width: 0; color: var(--muted, #625d70);}
-.provider-setup .setup-summary {margin: 0 0 7px; padding-top: 5px; font-size: .875rem; line-height: 1.55;}
+.provider-setup {min-width: 0; color: var(--muted, #625d70); font-size: .875rem; line-height: 1.55; overflow-wrap: anywhere;}
+.setup-summary {margin: 0 0 8px;}
 .setup-steps {margin: 0; padding-left: 23px;}
-.setup-steps > li::marker {color: var(--purple-dark, #4a339f); font-size: .8125rem; font-weight: 600;}
+.setup-steps > li::marker {color: var(--purple-dark, #4a339f); font-weight: 650;}
+.setup-steps > li + li {margin-top: 8px;}
+.setup-step-heading {color: var(--ink); font-weight: 650;}
+.setup-steps p {margin: 2px 0 0;}
+.setup-steps + .setup-technical {margin-top: 16px; border-top: 1px solid var(--line);}
 
-.provider-setup details,
-.setup-blockers {border-top: 1px solid #eeeaf3;}
-
-.provider-setup summary,
-.setup-blockers > summary {
+.setup-technical > summary {
   min-height: 44px;
-  padding: 12px 0;
+  padding: 11px 0;
   color: var(--purple-dark, #4a339f);
-  font-weight: 600;
-  font-size: .875rem;
-  line-height: 1.4;
+  font-weight: 650;
   cursor: pointer;
-  overflow-wrap: anywhere;
 }
 
-.provider-setup summary:focus-visible,
-.provider-setup a:focus-visible,
-.setup-blockers > summary:focus-visible {
+.setup-technical > summary:focus-visible,
+.setup-links a:focus-visible {
   outline: 2px solid var(--purple, #5c43c4);
   outline-offset: 3px;
   border-radius: 3px;
 }
 
-.provider-setup summary > svg {
-  width: 14px;
-  height: 14px;
-  margin-right: 5px;
-  vertical-align: -.125em;
-}
-
-.setup-step-body {padding: 0 0 13px; font-size: .875rem; line-height: 1.55; overflow-wrap: anywhere;}
-.setup-step-body p {margin: 0 0 8px;}
-.setup-step-body p:last-child {margin-bottom: 0;}
+.setup-technical-group + .setup-technical-group {margin-top: 14px;}
+.setup-technical-group h3 {margin: 0 0 6px; color: var(--ink); font-size: .875rem;}
+.setup-technical-group p {margin: 0 0 8px;}
+.setup-technical-group p:last-child {margin-bottom: 0;}
 .setup-links {margin: 8px 0 0; padding-left: 19px;}
 .setup-links li + li {margin-top: 6px;}
 .setup-links a {color: var(--purple-dark, #4a339f); text-underline-offset: 2px;}
-.provider-setup label {color: var(--ink); font-size: .875rem;}
+.provider-setup label {color: var(--ink);}
 
 .provider-setup input {
   display: block;
@@ -49,10 +39,9 @@
   margin: 7px 0 8px;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface, #fff);
   font: .875rem ui-monospace, monospace;
 }
 
 .provider-setup .button {min-height: 44px;}
 .setup-copy-feedback:not(:empty) {margin: 8px 0 0;}
-.setup-blockers {margin: 0;}

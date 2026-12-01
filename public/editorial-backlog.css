@@ -64,22 +64,17 @@
 }
 
 .backlog-entry {
-  --backlog-action-column: minmax(208px, .59fr);
   display: grid;
-  align-items: center;
-  grid-template-columns: minmax(0, 1fr) minmax(132px, .36fr) var(--backlog-action-column);
-  grid-template-areas: "copy context actions";
-  gap: 12px 16px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
   padding: 14px 18px;
   background: var(--surface);
 }
 
 .backlog-list .backlog-entry:has(> .backlog-preview) {
-  grid-template-columns: 58px minmax(0, 1fr) minmax(132px, .36fr) var(--backlog-action-column);
-  grid-template-areas: "preview copy context actions";
+  grid-template-columns: 58px minmax(0, 1fr);
 }
-
-.backlog-list .backlog-entry:hover {background: var(--bg)}
 
 .backlog-list .backlog-entry + .backlog-entry {
   border-top: 1px solid var(--line);
@@ -87,19 +82,39 @@
 
 .backlog-copy h2,
 .backlog-copy p {
-  margin: 0 0 6px;
+  margin: 0;
   overflow-wrap: anywhere;
 }
 
 .backlog-copy h2 {
-  font-size: 15px;
+  font-size: 16px;
+  line-height: 1.35;
 }
 
-.backlog-copy {grid-area: copy; min-width: 0}
+.backlog-copy {min-width: 0; position: relative}
+.backlog-copy:has(.backlog-disclosure) {padding-inline-end: 48px}
+
+.backlog-open {
+  display: block;
+  min-height: 44px;
+  width: 100%;
+  padding: 4px 0;
+  border-radius: 6px;
+  color: var(--ink);
+  font-weight: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.backlog-open:hover {
+  color: var(--purple-dark);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
 
 .backlog-copy p {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
   color: var(--muted);
@@ -110,7 +125,8 @@
 
 .backlog-tags,
 .backlog-channels {
-  display: flex;
+  display: inline-flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 6px;
 }
@@ -121,29 +137,40 @@
   gap: 5px;
 }
 
-.backlog-actions {
-  grid-area: actions;
+.backlog-actions .backlog-action-menu {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
   gap: 6px;
+  margin-top: 8px;
 }
+
+.backlog-archive-action {margin-top: 8px}
+
+.backlog-disclosure > summary {
+  position: absolute;
+  inset: 0 0 auto auto;
+  list-style: none;
+}
+
+.backlog-disclosure > summary::-webkit-details-marker {display: none}
+.backlog-disclosure[open] > summary {background: var(--purple-light); color: var(--purple-dark)}
 
 .backlog-tags li {
   max-width: 100%;
   border-radius: 5px;
   padding: 3px 6px;
-  background: var(--purple-light);
-  color: var(--purple-dark);
+  background: var(--bg);
+  color: var(--muted);
   font-size: 11px;
   overflow-wrap: anywhere;
 }
 
 .backlog-context {
-  grid-area: context;
-  display: grid;
-  justify-items: start;
-  gap: 7px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  margin-top: 4px;
   color: var(--muted);
   font-size: 12px;
 }
@@ -173,18 +200,12 @@
   white-space: normal;
 }
 
-.backlog-entry .backlog-open {
-  color: var(--purple-dark);
-  background: var(--purple-light);
-}
-
 .backlog-grid {
   display: grid;
   align-items: stretch;
   grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
   gap: 14px;
   padding: 18px;
-  background: #faf8fd;
 }
 
 .backlog-grid .backlog-entry {
@@ -200,7 +221,6 @@
 }
 
 .backlog-preview {
-  grid-area: preview;
   display: grid;
   place-items: center;
   aspect-ratio: 16 / 9;
@@ -296,22 +316,6 @@
   color: var(--danger, #8b2440);
 }
 
-@media (min-width: 1180px) {
-  .backlog-list .backlog-entry {--backlog-action-column: minmax(466px, .6fr)}
-}
-
-@media (min-width: 761px) and (max-width: 900px) {
-  .backlog-list .backlog-entry {
-    grid-template-columns: minmax(0, 1fr) minmax(132px, .42fr);
-    grid-template-areas: "copy context" "actions actions";
-  }
-
-  .backlog-list .backlog-entry:has(> .backlog-preview) {
-    grid-template-columns: 58px minmax(0, 1fr) minmax(132px, .42fr);
-    grid-template-areas: "preview copy context" ". actions actions";
-  }
-}
-
 @media (max-width: 760px) {
   .backlog-toolbar,
   .backlog-entry,
@@ -319,20 +323,8 @@
     padding: 12px;
   }
 
-  .backlog-list .backlog-entry {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "copy" "context" "actions";
-    gap: 10px 12px;
-  }
-
   .backlog-list .backlog-entry:has(> .backlog-preview) {
-    grid-template-columns: 52px minmax(0, 1fr);
-    grid-template-areas: "preview copy" "context context" "actions actions";
-  }
-
-  .backlog-list .backlog-context {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    grid-template-columns: 46px minmax(0, 1fr);
+    gap: 9px;
   }
 }

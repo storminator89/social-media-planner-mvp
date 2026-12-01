@@ -82,11 +82,23 @@
 
 .day-heading {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  min-height: 82px;
-  padding: 14px 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 74px;
+  padding: 8px;
+  gap: 0;
+}
+
+.day-date { display: grid; align-content: center; gap: .06rem; padding-inline-start: .25rem; min-width: 0; }
+.day-heading .day-name { text-transform: none; letter-spacing: 0; }
+.day-heading .day-number { justify-self: start; padding: 0; }
+.day-heading .day-create { align-self: center; flex: none; color: var(--purple-dark); }
+.day-column.is-today .day-heading { box-shadow: inset 0 3px 0 var(--purple); }
+.day-column.is-today .day-number { background: var(--purple); color: #fff; padding-inline: .35rem; }
+
+@media (min-width: 761px) and (max-width: 1080px) {
+  .day-heading { flex-wrap: wrap; padding-inline: 5px; }
+  .day-heading .day-number { font-size: 1.2rem; min-width: 28px; }
 }
 
 .day-name {
@@ -117,30 +129,6 @@
   flex: 1 1 auto;
   min-height: 285px;
   padding: 8px;
-}
-
-.day-cards .add-day {
-  width: 100%;
-  min-height: 44px;
-  color: var(--purple-dark);
-}
-
-.day-cards .add-day.empty-day {
-  min-height: 76px;
-  border: 1px dashed #cfc5ec;
-  border-radius: 9px;
-  background: #faf8ff;
-  color: var(--purple-dark);
-}
-
-.day-cards .add-day:hover {
-  background: var(--purple-light);
-  border-color: var(--purple);
-}
-
-.day-cards .add-day.empty-day span {
-  font-size: 12px;
-  line-height: 1.3;
 }
 
 .day-cards .post-card-text {

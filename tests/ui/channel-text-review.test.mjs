@@ -41,25 +41,26 @@ test('exact length limit is valid and larger overage is accurately named',()=>{
  assert.equal(channelTextReview(post({variantTexts:{bluesky:'a'.repeat(300)}}),CHANNELS).items[1].valid,true);
  assert.equal(channelTextReview(post({variantTexts:{bluesky:'a'.repeat(1000)}}),CHANNELS).items[1].reason,'700 Zeichen zu lang');
 });
-test('every planning channel is named and every bad reason remains in closed summary',()=>{
+test('every planning channel is named and a warning exposes each problematic variant',()=>{
  const result=renderChannelTextReview(post({channels:CHANNELS.map(c=>c.id),text:'x'.repeat(501),variantTexts:{linkedin:''}}),CHANNELS);
- assert.match(result.summary,/<strong>Kanaltexte prüfen<\/strong>/);assert.match(result.summary,/LinkedIn: Text fehlt/);assert.match(result.summary,/Bluesky: 201 Zeichen zu lang/);assert.match(result.summary,/Mastodon: 1 Zeichen zu lang/);
+ assert.match(result.warning,/LinkedIn: Text fehlt/);assert.match(result.warning,/Bluesky: 201 Zeichen zu lang/);assert.match(result.warning,/Mastodon: 1 Zeichen zu lang/);
  for(const c of CHANNELS)assert.ok(result.items.includes(c.name));
 });
 test('zero channels is honest and does not invent a preview or action',()=>{
- const result=renderChannelTextReview(post({channels:[]}),CHANNELS);assert.match(result.summary,/Keine Kanäle ausgewählt/);assert.match(result.items,/Wähle oben/);assert.doesNotMatch(result.items,/<button|LinkedIn|Instagram/);
+ const result=renderChannelTextReview(post({channels:[]}),CHANNELS);assert.equal(result.warning,'');assert.match(result.items,/Wähle oben/);assert.doesNotMatch(result.items,/<button|LinkedIn|Instagram/);
 });
 test('unknown channel fails visibly without an edit action',()=>{
- const result=renderChannelTextReview(post({channels:['unknown']}),CHANNELS);assert.match(result.summary,/Kanal nicht erkannt/);assert.doesNotMatch(result.items,/<button|undefined|NaN/);
+ const result=renderChannelTextReview(post({channels:['unknown']}),CHANNELS);assert.match(result.warning,/Kanal nicht erkannt/);assert.doesNotMatch(result.items,/<button|undefined|NaN/);
 });
 test('HTML and attribute payloads render only as escaped text',()=>{
  const id='x" onfocus="alert(1)',definitions=[{id,name:'<img src=x onerror=alert(1)>',limit:300}];
  const result=renderChannelTextReview(post({channels:[id],text:'</div><script>alert(1)</script> & "quote"'}),definitions);
- assert.doesNotMatch(result.summary+result.items,/<script|<img| onfocus="/);assert.match(result.items,/&lt;script&gt;/);assert.match(result.items,/data-text-target="x&quot; onfocus=&quot;alert\(1\)"/);
+ assert.doesNotMatch(result.items,/<script|<img| onfocus="/);assert.match(result.items,/&lt;script&gt;/);assert.match(result.items,/data-text-target="x&quot; onfocus=&quot;alert\(1\)"/);
+ assert.match(fn('updateVariantSummary'),/warning\.textContent=review\.warning/);
 });
 test('unrelated private metadata is never rendered',()=>{
  const p=post({owner:'private-owner',media:{url:'/secret-media',alt:'private-alt'},scheduledInstant:'private-instant',variantTexts:{secret:'private-orphan'}});
- const result=renderChannelTextReview(p,CHANNELS);assert.doesNotMatch(result.summary+result.items,/private-|secret-media/);
+ const result=renderChannelTextReview(p,CHANNELS);assert.doesNotMatch(result.warning+result.items,/private-|secret-media/);
 });
 test('frozen posts and definitions remain unchanged through repeated renders',()=>{
  const p=freeze(post({variantTexts:{bluesky:'Eigener Text'}})),defs=freeze(structuredClone(CHANNELS)),before=JSON.stringify(p);
@@ -70,12 +71,13 @@ test('paragraphs, tabs, CRLF and full long text are preserved in projection',()=
  assert.equal(result.items[0].text,text);assert.ok(renderChannelTextReview(post({text}),CHANNELS).items.includes(text));
 });
 test('only text limit success is claimed, never publishing readiness',()=>{
- const result=renderChannelTextReview(post(),CHANNELS);assert.match(result.items,/Textlänge passt/);assert.doesNotMatch(result.summary+result.items,/bereit|veröffentlicht|gepostet|gespeichert/i);
+ const result=renderChannelTextReview(post(),CHANNELS);assert.match(result.items,/Textlänge passt/);assert.doesNotMatch(result.warning+result.items,/bereit|veröffentlicht|gepostet|gespeichert/i);
  assert.match(html,/Kanaltexte prüfen/);assert.doesNotMatch(html,/class="channel-review-note"/);
 });
-test('static native details and summary remain a single stable keyboard target',()=>{
- assert.equal((html.match(/id="channel-checks"/g)||[]).length,1);assert.match(html,/<details id="channel-checks" class="channel-text-review"><summary id="channel-review-summary">/);
- assert.match(html,/id="channel-review-items"/);assert.doesNotMatch(html,/<details id="channel-checks"[^>]*\bopen\b/);
+test('one native disclosure holds full comparison while a live warning remains outside',()=>{
+ assert.equal((html.match(/id="channel-checks"/g)||[]).length,1);assert.match(html,/<p id="channel-review-summary"[^>]*role="status" hidden>/);
+ const actions=html.match(/<details id="composer-actions"[\s\S]*?<\/details>/)[0];
+ assert.match(actions,/id="channel-review-items"/);assert.doesNotMatch(actions,/id="channel-review-summary"|<details[^>]*\bopen\b/);
  assert.doesNotMatch(html,/<(?:summary|details)[^>]*aria-live/);
 });
 test('full text scroll region is keyboard reachable and each edit action is explicit',()=>{
@@ -88,14 +90,14 @@ test('narrow layouts wrap long text and expose 44px editing controls',()=>{
  assert.match(css,/white-space:pre-wrap;overflow-wrap:anywhere/);assert.match(css,/max-height:12em;overflow:auto/);assert.match(css,/min-height:44px/);assert.match(css,/@media\(max-width:760px\)/);assert.match(css,/width:100%/);
  assert.doesNotMatch(css,/url\(|display:none|visibility:hidden/);
 });
-test('summary refresh preserves details open state, editor focus and inputs',()=>{
- const elements=Object.fromEntries(['.editor-label label','#variant-mode-hint','#reset-variant','#channel-review-summary','#channel-review-items','#channel-checks'].map(id=>[id,{innerHTML:'',open:true}]));
+test('warning refresh preserves disclosure state, editor focus and inputs',()=>{
+ const elements=Object.fromEntries(['.editor-label label','#variant-mode-hint','#reset-variant','#channel-review-summary','#channel-review-items','#composer-actions'].map(id=>[id,{innerHTML:'',textContent:'',open:true}]));
  let current=freeze(post({variantTexts:{bluesky:''}}));const before=JSON.stringify(current);
  const context={CHANNELS,activeTextTarget:'base',editorPost:()=>current,hasTextVariant,inheritedChannels,variantCount,renderChannelTextReview,$:id=>{assert.ok(elements[id],id);return elements[id]},$$:()=>[]};
  vm.runInNewContext(fn('updateVariantSummary')+';this.update=updateVariantSummary;',context);context.update();
- assert.equal(elements['#channel-checks'].open,true);assert.match(elements['#channel-review-summary'].innerHTML,/Text fehlt/);assert.equal(JSON.stringify(current),before);
- current=freeze(post({variantTexts:{bluesky:'Kurz'}}));context.activeTextTarget='bluesky';context.update();assert.equal(elements['#channel-checks'].open,true);assert.doesNotMatch(elements['#channel-review-summary'].innerHTML,/Text fehlt/);
- current=freeze(post({channels:[]}));context.activeTextTarget='base';context.update();assert.match(elements['#channel-review-summary'].innerHTML,/Keine Kanäle/);assert.equal(elements['#channel-checks'].open,true);
+ assert.equal(elements['#composer-actions'].open,true);assert.match(elements['#channel-review-summary'].textContent,/Text fehlt/);assert.equal(JSON.stringify(current),before);
+ current=freeze(post({variantTexts:{bluesky:'Kurz'}}));context.activeTextTarget='bluesky';context.update();assert.equal(elements['#composer-actions'].open,true);assert.equal(elements['#channel-review-summary'].hidden,true);
+ current=freeze(post({channels:[]}));context.activeTextTarget='base';context.update();assert.equal(elements['#channel-review-summary'].hidden,true);assert.match(elements['#channel-review-items'].innerHTML,/Wähle oben/);
 });
 test('real delegated edit handler selects channel and focuses existing editor only',async()=>{
  const source=app.slice(app.indexOf("document.addEventListener('click',async event=>{const button"),app.indexOf("\n$('#composer-form').addEventListener"));let handler;const calls=[];
@@ -110,9 +112,9 @@ test('real switch preserves inherited and empty variants without creating or sav
  context.switchTarget('bluesky',true);assert.equal(input.value,'');assert.equal(input.focused,true);assert.equal(context.activeTextTarget,'bluesky');assert.equal(JSON.stringify(p),before);
  context.switchTarget('linkedin',true);assert.equal(input.value,p.text);assert.equal(JSON.stringify(p),before);assert.deepEqual(calls,['tabs','bluesky','tabs','linkedin']);
 });
-test('opening another composer resets comparison but typing and preview changes do not',()=>{
- assert.match(fn('openComposer'),/\$\('#channel-checks'\)\.open=false/);
- for(const name of ['updateVariantSummary','handleTextInput','renderPreview','switchTextTarget'])assert.doesNotMatch(fn(name),/\$\('#channel-checks'\)\.(?:open|innerHTML)\s*=/);
+test('opening another composer initializes extras while text and preview changes leave them alone',()=>{
+ assert.match(fn('openComposer'),/\$\('#composer-actions'\)\.open=\$\('#continue-composer'\)\.checked/);
+ for(const name of ['updateVariantSummary','handleTextInput','renderPreview','switchTextTarget'])assert.doesNotMatch(fn(name),/\$\('#composer-actions'\)\.(?:open|innerHTML)\s*=/);
 });
 test('no network, timer or persisted field is introduced by the renderer',()=>{
  const source=readFileSync(new URL('../../public/channel-text-review.js',import.meta.url),'utf8');assert.doesNotMatch(source,/fetch\(|XMLHttpRequest|localStorage|sessionStorage|setTimeout|setInterval|\.save\(|\.publish\(/);

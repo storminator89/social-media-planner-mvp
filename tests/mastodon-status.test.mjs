@@ -13,7 +13,7 @@ test('Only verified exact profile readiness yields connected label',()=>{
  assert.match(card,/href="\/mastodon.html">[^\n]*?Profilzugriff/);
  assert.match(card,/nur Profilzugriff/);
  assert.match(card,/Beiträge[^<]*eigene Freigabe/);
- assert.doesNotMatch(card,/<(?:button|form|input)\b|mastodon-publish|\/oauth\//);
+ assert.doesNotMatch(card,/<(?:form|input)\b|data.*(?:start|confirm)|mastodon-publish|\/oauth\//);
 });
 test('Readiness is read-only, stale responses after hide cannot restore linked',async()=>{
  let resolve;const seen=[];const reader=createMastodonStatusReader({fetcher:async(url,opts)=>{assert.equal(url,'/api/providers/mastodon/oauth/readiness');assert.equal(opts.method,undefined);assert.equal(opts.cache,'no-store');await new Promise(r=>resolve=r);return Response.json(ready);},onChange:s=>seen.push(s)});

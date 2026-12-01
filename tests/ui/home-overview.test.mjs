@@ -17,16 +17,26 @@ test('invalidated schedule binding is review, not duplicated as overdue or immin
  const p=scheduled('review','2026-11-07T13:00:00.000Z');p.scheduleBinding={schemaVersion:1,mode:'queue',instant:p.scheduledInstant,selectedAt:now.toISOString(),sourceRevision:1,refs:[{channelId:'mastodon',slotId:'monday',local:'2026-11-07T13:00',timezone:'UTC',overlapChoice:'reject',minimumGapMinutes:0}]};const out=homeOverview(state([p]),now);assert.equal(out.review.length,1);assert.equal(out.overdue.length,0);assert.equal(out.upcoming.length,0);assert.equal(out.review[0].scheduledInstant,p.scheduledInstant);
 });
 test('missing confirmed load is explicitly unavailable, never asserted empty analytics',()=>{
- const html=renderHomeOverview(state([]),now,{available:false});assert.match(html,/role="status">Planung nicht verfügbar/);assert.doesNotMatch(html,/home-count|Keine Termine geplant|Keine Entwürfe|takt-art/);
+ const html=renderHomeOverview(state([]),now,{available:false});assert.match(html,/role="status">Planung nicht verfügbar/);assert.doesNotMatch(html,/home-feature|home-count|Kein Termin geplant/);
 });
 test('confirmed empty state has useful next steps and no fabricated analytics or account status',()=>{
- const html=renderHomeOverview(state([]),now);assert.match(html,/Keine Termine geplant/);assert.match(html,/Keine Entwürfe/);assert.match(html,/takt-art--flow home-empty-art" aria-hidden="true"/);assert.doesNotMatch(html,/id="home-overdue"|home-count|Planung ist kein Versandnachweis/);assert.match(html,/data-action="new-idea"/);assert.doesNotMatch(html,/Reichweite|Follower|verbunden|erfolgreich veröffentlicht/);
+ const html=renderHomeOverview(state([]),now);assert.match(html,/Kein Termin geplant/);assert.match(html,/home-feature-clock" aria-hidden="true"/);assert.match(html,/data-home-view="calendar">Kalender öffnen/);assert.doesNotMatch(html,/home-sections|home-count|data-post-id|Planung ist kein Versandnachweis/);assert.match(html,/data-action="new-idea"/);assert.doesNotMatch(html,/Reichweite|Follower|verbunden|erfolgreich veröffentlicht/);
 });
 test('all user-controlled values are escaped and displayed dates use the current planning zone',()=>{
- const p=scheduled('id" onclick="bad','2026-11-08T13:00:00Z');p.text='<img src=x onerror=bad>';const data=state([p]);data.channels[0].name='<script>bad</script>';const html=renderHomeOverview(data,now);assert.match(html,/&lt;img/);assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/<img|<script|data-post-id="id"/);assert.match(html,/14:00/);assert.match(html,/Europe\/Berlin/);
+ const p=scheduled('id" onclick="bad','2026-11-08T13:00:00Z');p.title='<img src=x onerror=bad>';const data=state([p]);data.channels[0].name='<script>bad</script>';const html=renderHomeOverview(data,now);assert.match(html,/&lt;img/);assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/<img|<script|data-post-id="id"/);assert.match(html,/14:00/);assert.match(html,/Europe\/Berlin/);
+});
+test('only the next real upcoming post becomes the primary opening action',()=>{
+ const first={...scheduled('first','2026-11-08T13:00:00Z'),title:'Der echte nächste Beitrag'};
+ const html=renderHomeOverview(state([scheduled('last','2026-11-08T14:00:00Z'),first,scheduled('past','2026-11-07T12:00:00Z')]),now);
+ assert.match(html,/id="home-next-post">Der echte nächste Beitrag/);
+ assert.match(html,/<time datetime="2026-11-08T13:00:00Z"><strong>14:00/);
+ assert.match(html,/button primary" data-post-id="first">Beitrag öffnen/);
+ assert.equal((html.match(/data-post-id="first"/g)||[]).length,1);
+ assert.match(html,/id="home-upcoming">Weitere Termine/);
+ assert.doesNotMatch(html,/id="home-drafts"/);
 });
 test('preview counts are honest and expanding reveals all existing records',()=>{
- const data=state(Array.from({length:8},(_,i)=>scheduled('p'+i,`2026-11-${10+i}T13:00:00Z`)));const preview=renderHomeOverview(data,now),all=renderHomeOverview(data,now,{expanded:new Set(['upcoming'])});assert.match(preview,/5 von 8/);assert.equal((preview.match(/data-post-id=/g)||[]).length,5);assert.equal((all.match(/data-post-id=/g)||[]).length,8);assert.match(preview,/aria-controls="home-posts-upcoming" aria-expanded="false"/);assert.match(all,/aria-controls="home-posts-upcoming" aria-expanded="true">Weniger anzeigen/);assert.doesNotMatch(preview,/takt-art--flow/);
+ const data=state(Array.from({length:8},(_,i)=>scheduled('p'+i,`2026-11-${10+i}T13:00:00Z`)));const preview=renderHomeOverview(data,now),all=renderHomeOverview(data,now,{expanded:new Set(['upcoming'])});assert.match(preview,/3 von 7/);assert.equal((preview.match(/data-post-id=/g)||[]).length,4);assert.equal((all.match(/data-post-id=/g)||[]).length,8);assert.match(preview,/aria-controls="home-posts-upcoming" aria-expanded="false"/);assert.match(all,/aria-controls="home-posts-upcoming" aria-expanded="true">Weniger anzeigen/);
 });
 test('home is reachable without removing any existing desktop or mobile route',()=>{
  const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8');const mobile=html.match(/<nav class="mobile-nav"[^>]*>(.*?)<\/nav>/s)[1];for(const view of ['home','calendar','drafts','ideas','connections'])assert.ok(mobile.includes(`data-view="${view}"`));assert.match(mobile,/data-action="settings"/);const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');assert.match(app,/view='home'/);assert.match(app,/plannerLoaded=true/);assert.match(app,/available:plannerLoaded/);assert.match(app,/Object.hasOwn\(plannerViews,location.hash.slice\(1\)\)/);assert.match(app,/renderPlanningChannelControls\(\)/);

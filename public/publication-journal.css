@@ -1,60 +1,57 @@
-.queue-modes, .publication-journal { --journal-gutter:24px; }
+.publication-journal {--journal-gutter:24px}
 
-.queue-modes {
+.queue-toolbar {
   display:flex;
   flex-wrap:wrap;
-  gap:4px 16px;
-  padding-inline:var(--journal-gutter);
+  align-items:center;
+  justify-content:space-between;
+  gap:8px 18px;
+  padding:10px var(--queue-inline-padding,var(--journal-gutter,24px));
   border-bottom:1px solid var(--line);
 }
 
+.queue-toolbar-actions {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:end;
+  gap:6px 10px;
+  min-width:0;
+  max-width:100%;
+  margin-inline-start:auto;
+}
+
+.queue-modes {display:flex;flex-wrap:wrap;gap:3px}
 .queue-modes button {
   display:inline-flex;
   align-items:center;
   gap:6px;
-  min-height:48px;
-  padding:0 4px;
-  border-bottom:2px solid transparent;
+  min-height:44px;
+  padding:6px 9px;
+  border:1px solid transparent;
+  border-radius:var(--control-radius,.55rem);
   color:var(--muted);
   font-size:14px;
   font-weight:650;
 }
 
-.queue-modes button[aria-pressed="true"] {border-color:var(--purple);color:var(--purple-dark)}
+.queue-modes button[aria-pressed="true"] {border-color:var(--line);background:var(--purple-light);color:var(--purple-dark)}
 .queue-modes button:hover {color:var(--purple-dark)}
-
-.journal-controls {
-  display:flex;
-  flex-wrap:wrap;
-  align-items:start;
-  gap:8px 14px;
-  padding:14px var(--journal-gutter);
-  border-bottom:1px solid var(--line);
-}
-
-.journal-filters {display:flex;flex:1 1 560px;flex-wrap:wrap;gap:6px;min-width:0}
-.journal-filters button {
-  display:inline-flex;
-  align-items:center;
-  gap:6px;
+.queue-modes button:focus-visible, .queue-filter-select:focus-visible {outline:2px solid var(--purple);outline-offset:2px}
+.queue-filter-select {
+  box-sizing:border-box;
+  max-width:100%;
   min-height:44px;
-  min-width:44px;
+  min-width:0;
   padding:7px 10px;
-  border:1px solid var(--line);
-  border-radius:9px;
+  border:1px solid var(--control-border,var(--line));
+  border-radius:var(--control-radius,.55rem);
   background:var(--surface);
   color:var(--ink);
-  font-size:13px;
+  font:inherit;
   font-weight:650;
 }
-
-.journal-filters button:hover {border-color:var(--purple);background:var(--bg)}
-.journal-filters button[aria-pressed="true"] {border-color:var(--purple);background:var(--purple-light);color:var(--purple-dark)}
-.journal-filters .takt-icon, .journal-filter-count {color:var(--muted)}
-.journal-filter-count {font-variant-numeric:tabular-nums}
-.journal-filters button[aria-pressed="true"] :is(.takt-icon,.journal-filter-count) {color:inherit}
-.queue-modes button:focus-visible, .journal-filters button:focus-visible {outline:3px solid var(--purple);outline-offset:2px}
-.journal-controls > button {min-height:44px;margin-inline-start:auto}
+.queue-filter-select:hover {border-color:var(--purple)}
 
 .journal-feedback {
   margin:12px var(--journal-gutter) 0;
@@ -105,7 +102,12 @@
 .journal-actions .button {min-height:44px;min-width:44px;text-decoration:none}
 
 @media (max-width:760px) {
-  .queue-modes, .publication-journal {--journal-gutter:16px}
+  .publication-journal {--journal-gutter:16px}
+  .queue-filter-select {font-size:16px}
   .journal-row {grid-template-columns:minmax(0,1fr)}
   .journal-actions {justify-content:start}
+}
+
+@media (max-width:520px) {
+  .queue-toolbar-actions {flex-basis:100%;justify-content:space-between;margin-inline-start:0}
 }

@@ -40,13 +40,22 @@
 .composer-dialog .variant-reset svg{width:15px;height:15px}
 .composer-dialog .editor-label{font-size:14px;margin:0 0 7px;color:var(--composer-ink)}
 .composer-dialog .editor-label>span{font-size:14px}
-.composer-dialog #post-text{font-size:16px;line-height:1.6;min-height:150px;height:170px;padding:16px;border-color:var(--composer-line);color:var(--composer-ink);border-radius:var(--composer-radius)}
+.composer-dialog #post-text{font-size:16px;line-height:1.65;min-height:180px;height:clamp(180px,30dvh,310px);padding:16px;border-color:var(--composer-line);color:var(--composer-ink);border-radius:var(--composer-radius)}
 .composer-dialog textarea::placeholder{color:var(--composer-muted)}
 .composer-dialog .field-hint,.composer-dialog #schedule-timezone{font-size:14px;line-height:1.45;color:var(--composer-muted)}
 .composer-dialog .variant-workspace .field-hint{min-height:0;margin:8px 0}
-.composer-dialog .channel-checks{margin-top:8px;gap:6px}
 .composer-dialog .channel-check{font-size:14px;min-height:36px;padding:6px 8px}
-.composer-dialog .preview-pane{position:sticky;top:0;padding:24px 26px;min-width:0;background:transparent;border:0;align-self:start}
+.composer-dialog .composer-channel-warning{margin:8px 0 0;color:var(--composer-warning);font-size:13px;overflow-wrap:anywhere}
+.composer-dialog .composer-rail{position:sticky;top:0;align-self:start;display:grid;gap:18px;padding:24px 26px;min-width:0}
+.composer-dialog .preview-pane{padding:0;min-width:0;background:transparent;border:0}
+.composer-dialog .schedule-card{margin:0;padding:15px 16px;background:var(--composer-surface);border:1px solid var(--composer-line);border-radius:var(--composer-radius)}
+.composer-dialog .schedule-heading h3{margin:0;color:var(--composer-ink);font-size:15px}
+.composer-dialog .schedule-inputs{margin-top:12px;gap:10px}
+.composer-dialog .schedule-card label{display:block;margin-bottom:5px;color:var(--composer-muted);font-size:13px}
+.composer-dialog .schedule-inputs input,.composer-dialog .composer-zone select{min-height:44px;width:100%;min-width:0;padding:7px 8px;color:var(--composer-ink);border:1px solid var(--composer-line);border-radius:7px;background:var(--composer-surface)}
+.composer-dialog .composer-zone{margin-top:10px}
+.composer-dialog .schedule-card:has(.planning-guidance [data-action="find-posting-time"]) .composer-find-time{display:none}
+.composer-dialog .composer-find-time{margin:5px 0 -7px;padding-inline:0;color:var(--purple-dark);border:0;box-shadow:none}
 .composer-dialog .preview-title{display:flex;align-items:center;gap:12px;min-height:42px;font-size:15px;margin:0 0 10px;color:var(--composer-ink)}
 .composer-dialog .preview-title select{font-size:14px;min-height:44px;max-width:65%;color:var(--composer-ink)}
 .composer-dialog .social-preview{border:1px solid var(--composer-line);border-radius:var(--composer-radius);box-shadow:none;overflow:hidden}
@@ -64,8 +73,7 @@
 .composer-dialog .button [data-icon],.composer-dialog .button svg{display:inline-flex;align-items:center;flex:none}
 .composer-dialog .button svg{width:16px;height:16px}
 .composer-dialog .button:disabled,.composer-dialog .icon-button:disabled{cursor:not-allowed}
-.composer-dialog .post-label-editor{margin-top:22px}
-.composer-dialog .post-label-editor label,.composer-dialog .post-label-editor label span,.composer-dialog .schedule-card label{font-size:14px}
+.composer-dialog .post-label-editor label{font-size:14px}
 .composer-dialog #post-tags{min-height:76px;font-size:16px}
 .composer-dialog .schedule-inputs input,.composer-dialog select{font-size:16px}
 .composer-dialog :focus-visible{outline:3px solid var(--composer-focus);outline-offset:3px}
@@ -86,8 +94,9 @@
  .composer-dialog .variant-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto}
  .composer-dialog .variant-tab{flex:0 0 auto;width:auto}
  .composer-dialog .variant-mode{display:flex;flex-wrap:wrap;margin-bottom:10px}
- .composer-dialog #post-text{height:150px;min-height:150px}
- .composer-dialog .preview-pane{display:block;position:static;border-top:1px solid var(--composer-line);padding:20px 18px}
+ .composer-dialog #post-text{height:clamp(170px,30dvh,245px);min-height:170px}
+ .composer-dialog .composer-rail{position:static;padding:18px;border-top:1px solid var(--composer-line)}
+ .composer-dialog .preview-pane{display:block}
  .composer-dialog .preview-back{display:flex;margin:0 0 16px;font-size:14px;min-height:44px}
  .composer-dialog .preview-title{margin-top:0}
  .composer-dialog .composer-footer{padding:10px 12px calc(10px + env(safe-area-inset-bottom));gap:8px;flex-wrap:wrap}
@@ -97,13 +106,23 @@
 }
 /* Keep the primary writing and media tasks above secondary diagnostics. */
 .composer-dialog .composer-head{padding-top:16px;padding-bottom:16px;min-height:68px}
-.composer-dialog .composer-text-details{border-top:1px solid var(--composer-line);margin:12px 0 20px;font-size:14px;color:var(--composer-muted)}
-.composer-dialog .composer-text-details>summary{min-height:44px;align-content:center;cursor:pointer}
+.composer-dialog .composer-editor .composer-actions{margin-top:14px}
+.composer-dialog .composer-editor .composer-actions>summary{min-height:44px;padding-inline:9px;color:var(--purple-dark);background:transparent;border-color:transparent}
+.composer-dialog .composer-options{display:grid;gap:14px;margin-top:8px;padding:14px;border:1px solid var(--composer-line);border-radius:12px}
+.composer-dialog .composer-options .composer-option-group{min-width:0;margin:0;padding:0 0 14px;border:0;border-bottom:1px solid var(--composer-line);background:transparent}
+.composer-dialog .composer-options .composer-option-group:last-child{padding-bottom:0;border-bottom:0}
+.composer-dialog .composer-option-group h3{margin:0 0 8px;font-size:14px}
+.composer-dialog .composer-option-group .post-label-editor{margin:0}
+.composer-dialog .composer-option-buttons,.composer-dialog .composer-options .edit-actions:not([hidden]){display:flex;flex-wrap:wrap;gap:8px}
+.composer-dialog .composer-options .edit-actions:not([hidden]),.composer-dialog .composer-options .continue-composer-option{margin-top:9px}
+.composer-dialog .composer-options #channel-checks{margin:10px 0 0;border:0;background:none}
+.composer-dialog .composer-options #channel-review-items{padding:0}
+.composer-dialog .composer-options .queue-status:empty{display:none}
 .composer-dialog .variant-mode p{line-height:1.35}
 .composer-dialog .channel-picker .field-hint{margin-bottom:6px}
 
 /* Media controls and inline alt text. */
-.composer-dialog .media-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:18px 0 6px;padding-top:14px;border-top:1px solid var(--composer-line)}
+.composer-dialog .media-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0 4px;padding-top:0;border-top:0}
 .composer-dialog .media-controls .button{font-size:14px;min-height:44px;border:1px solid transparent;color:var(--composer-ink);background:transparent;box-shadow:none;padding-inline:10px}
 .composer-dialog .media-controls #add-media{border-color:var(--composer-line)}
 .composer-dialog .media-controls .button:hover:not(:disabled){background:var(--composer-soft);color:var(--purple-dark)}
@@ -135,20 +154,14 @@
 
 /* Direct visual plaintext editing: native input, honest provider presentation. */
 .visual-text-card{border:1px solid var(--composer-line);border-radius:14px;overflow:hidden;background:#fff;margin-top:10px}
-.visual-text-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;background:var(--composer-soft);font-size:13px}
 .composer-dialog .visual-text-card textarea{border:0;border-radius:0;box-shadow:none!important;min-height:165px;padding:16px;line-height:1.65;resize:vertical;background:transparent;font-size:16px;white-space:pre-wrap}
 .composer-dialog .visual-text-card #post-text{border:0;border-radius:0;outline-offset:-3px}
-#composer-text-tools{border-top:1px solid var(--composer-line);background:var(--composer-soft)}
-#composer-text-tools>summary{border:0;border-radius:0;background:transparent;font-size:13px}
 .visual-text-card[data-mode=text] textarea{font-family:ui-monospace,monospace;font-size:14px}
-.visual-text-card[data-mode=text] .visual-text-head{background:transparent}
-.visual-text-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;border-top:1px solid var(--composer-line)}
-.visual-text-tools span{font-size:12px;color:var(--composer-muted)}
 .social-preview{display:flex;flex-direction:column;overflow-wrap:anywhere}
 .social-preview .social-preview-head{order:0}.social-preview #preview-text{order:1;white-space:pre-wrap}.social-preview #preview-cover{order:2}
 .social-preview[data-media-first=true] #preview-cover{order:1}.social-preview[data-media-first=true] #preview-text{order:2}
 .social-preview[data-platform=linkedin]{border-radius:8px}.social-preview[data-platform=mastodon]{border-radius:6px}.social-preview[data-platform=bluesky]{border-radius:12px}
-@media(max-width:600px){.visual-text-head{align-items:flex-start;flex-wrap:wrap}.composer-dialog .visual-text-card textarea{min-height:150px}}
+@media(max-width:600px){.composer-dialog .visual-text-card textarea{min-height:170px}}
 
 /* Long German split action wraps without narrowing the save controls. */
 .composer-dialog .composer-footer{flex-wrap:wrap}
@@ -191,6 +204,10 @@
 #edit-composer-schedule svg {
   width: 16px;
   height: 16px;
+}
+
+@media (min-width: 761px) and (min-height: 501px) {
+  .composer-dialog #edit-composer-schedule { display: none; }
 }
 
 @media (max-width: 760px) {

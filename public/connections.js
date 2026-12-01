@@ -11,6 +11,7 @@ import {createLinkedInConnectionController,renderLinkedInConnection} from './lin
 import {createYouTubeConnectionController,renderYouTubeConnection,consumeYouTubeReturn} from './youtube-connection.js';
 import {createYouTubeUploadUI} from './youtube-upload.js';
 import {actionIcon} from './takt-icons.js';
+import {renderConnectionCard} from './connection-card.js';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const PROVIDERS=Object.freeze([
   {id:'instagram',name:'Instagram'},
@@ -18,6 +19,7 @@ export const PROVIDERS=Object.freeze([
   {id:'youtube',name:'YouTube'},
   {id:'x',name:'X'}
 ]);
+const accountIds=[...PROVIDERS.map(provider=>provider.id),'mastodon'];
 export const BLOCKERS=Object.freeze({
   OAUTH_NOT_CONFIGURED:{title:'Technische Einrichtung fehlt',description:'Die serverseitige Anbieter-Anmeldung ist noch nicht eingerichtet.'},
   COST_APPROVAL_REQUIRED:{title:'API-Zugang und Kostenfreigabe fehlen',description:'API-Zugang und mögliche Nutzungskosten müssen vor Aktivierung geprüft und ausdrücklich freigegeben werden. Hier wird nichts kostenpflichtig aktiviert.'},
@@ -56,51 +58,24 @@ export function providerStatusCopy(provider){
 export function renderProviderCard(definition,provider,{loading=false,expanded=false,siteOrigin=null,setupExpanded=[]}={}){
   const status=loading?{label:'Wird geladen',className:'unknown'}:providerStatusCopy(provider);
   const id=definition.id;
-  return `<article class="connection-card" aria-labelledby="connection-${id}">
-    <div class="connection-card-heading"><span class="connection-logo">${actionIcon(id==='x'?'x-brand':id)}</span><div><h2 id="connection-${id}">${definition.name}</h2><span class="connection-status ${status.className}">${status.label}</span></div></div>
-    ${!loading&&provider?.accountLabel?`<p class="connection-account"><strong>Konto zur Einrichtung</strong> ${escape(provider.accountLabel)}<br><small>Dieser Hinweis bestätigt keine aktive Verbindung.</small></p>`:''}
+  const diagnostics=provider&&!loading?provider.blockerCodes.map(code=>BLOCKERS[code].description):[];
+  const options=`${!loading&&provider?.accountLabel?`<p class="connection-account"><strong>Konto zur Einrichtung</strong> ${escape(provider.accountLabel)}<br><small>Dieser Hinweis bestätigt keine aktive Verbindung.</small></p>`:''}
     <p class="connection-description">Versand hier nicht verfügbar.</p>
-    <details class="connection-details" data-provider="${id}" ${expanded?'open':''}>
-      <summary>${actionIcon('settings')}<span>Einrichtung</span></summary>
-      <div class="connection-details-body">${renderProviderSetup(SETUP_DATA[id],{siteOrigin,expandedDetails:setupExpanded})}
-        ${provider&&!loading&&provider.blockerCodes.length?`<details class="setup-blockers" data-setup-key="setup-${id}-blockers" ${setupExpanded.includes(`setup-${id}-blockers`)?'open':''}><summary>Diagnose</summary><ul class="connection-blockers">${provider.blockerCodes.map(code=>`<li><strong>${BLOCKERS[code].title}</strong><p>${BLOCKERS[code].description}</p></li>`).join('')}</ul></details>`:''}
-      </div>
-    </details>
-  </article>`;
+    ${renderProviderSetup(SETUP_DATA[id],{siteOrigin,expandedDetails:setupExpanded,diagnostics})}`;
+  return renderConnectionCard({id,name:definition.name,icon:id==='x'?'x-brand':id,tone:status.className,label:status.label,options,open:expanded,busy:loading});
 }
 export function renderMastodonPlaceholder({expanded=false,mastodon}={}){
   const [label,tone]=mastodonStatusCopy(mastodon);
-  return `<article class="connection-card" aria-labelledby="connection-mastodon">
-    <div class="connection-card-heading"><span class="connection-logo">${actionIcon('mastodon')}</span><div><h2 id="connection-mastodon">Mastodon <small>kanoa.de</small></h2><span class="connection-status ${tone}">${label}</span></div></div>
-    <div class="account-actions"><a class="button subtle" href="/mastodon.html">${actionIcon('link')}Profilzugriff verwalten</a></div>
-    <details class="connection-details" data-provider="mastodon" ${expanded?'open':''}>
-      <summary>${actionIcon('lock')}<span>Berechtigungen</span></summary>
-      <div class="connection-details-body"><p>Diese Freigabe erlaubt nur Profilzugriff. Für Beiträge brauchst du eine eigene Freigabe.</p>
-        ${mastodon?.phase==='ready'&&mastodon.state?.verifiedAtMs?`<p>Profil zuletzt bestätigt ${escape(new Date(mastodon.state.verifiedAtMs).toLocaleString('de-DE'))}.</p>`:''}
-      </div>
-    </details>
-  </article>`;
+  const options=`<p class="connection-description">Diese Freigabe erlaubt nur Profilzugriff. Für Beiträge brauchst du eine eigene Freigabe.</p>
+    ${mastodon?.phase==='ready'&&mastodon.state?.verifiedAtMs?`<p class="connection-description">Profil zuletzt bestätigt ${escape(new Date(mastodon.state.verifiedAtMs).toLocaleString('de-DE'))}.</p>`:''}`;
+  const primary=`<a class="button subtle" href="/mastodon.html">${actionIcon('link')}Profilzugriff verwalten</a>`;
+  return renderConnectionCard({id:'mastodon',name:'Mastodon',siteLabel:'kanoa.de',tone,label,primary,options,optionsLabel:'Berechtigungen',open:expanded});
 }
-export function compactAccountCard(html,id,{open=false}={}){
-  const start=html.indexOf('<div class="connection-card-heading">');
-  const end=html.indexOf('</div></div>',start)+12;
-  if(start<0||end<12)return html;
-  return `${html.slice(0,start)}<details class="account-row" data-account-row="${id}" ${open?'open':''}>
-    <summary>${html.slice(start,end)}</summary>
-    <div class="account-row-body">${html.slice(end,html.lastIndexOf('</article>'))}</div>
-  </details></article>`;
+function renderMetaAccount(){
+  const primary=`<a class="button subtle" href="/meta.html">${actionIcon('link')}Meta öffnen</a>`;
+  return renderConnectionCard({id:'instagram',name:'Facebook & Instagram',icon:'meta',tone:'neutral',label:'Status auf der Meta-Seite',primary});
 }
-function renderMetaAccount({expanded=false,siteOrigin,setupExpanded}={}){
-  return `<article class="connection-card" aria-labelledby="connection-instagram">
-    <div class="connection-card-heading"><span class="connection-logo">${actionIcon('meta')}</span><div><h2 id="connection-instagram">Facebook &amp; Instagram</h2><span class="connection-status neutral">Status auf der Meta-Seite</span></div></div>
-    <div class="account-actions"><a class="button subtle" href="/meta.html">${actionIcon('link')}Meta-Verbindung verwalten</a></div>
-    <details class="connection-details" data-provider="instagram" ${expanded?'open':''}>
-      <summary>${actionIcon('settings')}<span>Einrichtung</span></summary>
-      <div class="connection-details-body">${renderProviderSetup(INSTAGRAM_SETUP,{siteOrigin,expandedDetails:setupExpanded})}</div>
-    </details>
-  </article>`;
-}
-export function renderConnections({phase='idle',state=null,expanded=[],linkedin,youtube,x,siteOrigin=null,setupExpanded=[],accountExpanded=[],mastodon}={}){
+export function renderConnections({phase='idle',state=null,expanded=[],linkedin,youtube,x,siteOrigin=null,setupExpanded=[],mastodon}={}){
   const loading=phase==='loading',error=phase==='error';
   const hosted=isProviderSiteOrigin(siteOrigin);
   const providers={linkedin:[renderLinkedInConnection,linkedin],youtube:[renderYouTubeConnection,youtube],x:[renderXConnection,x]};
@@ -108,11 +83,9 @@ export function renderConnections({phase='idle',state=null,expanded=[],linkedin,
     const {id}=definition;
     const options={expanded:expanded.includes(id),siteOrigin,setupExpanded};
     const [render,snapshot]=providers[id]||[];
-    const body=render?render(snapshot,options):hosted?renderMetaAccount(options):renderProviderCard(definition,phase==='ready'?state?.providers.find(provider=>provider.provider===id):null,{...options,loading});
-    const hasOperation=snapshot?.operation&&snapshot.operation!=='idle';
-    return compactAccountCard(body,id,{open:accountExpanded.includes(id)||Boolean(snapshot?.message||hasOperation)});
+    return render?render(snapshot,options):hosted?renderMetaAccount():renderProviderCard(definition,phase==='ready'?state?.providers.find(provider=>provider.provider===id):null,{...options,loading});
   });
-  cards.push(compactAccountCard(renderMastodonPlaceholder({expanded:expanded.includes('mastodon'),mastodon}),'mastodon',{open:accountExpanded.includes('mastodon')}));
+  cards.push(renderMastodonPlaceholder({expanded:expanded.includes('mastodon'),mastodon}));
   return `<div class="connections-intro">
     ${error?'<p class="connection-feedback has-error" role="alert">Einrichtungsstatus nicht verfügbar. Erneut abrufen.</p>':`<p class="sr-only" role="status">${loading?'Verbindungsstatus wird geladen.':phase==='ready'?'Verbindungsstatus aktualisiert.':''}</p>`}
     <button type="button" class="button subtle" data-connection-refresh aria-disabled="${loading}">${actionIcon('refresh')}${loading?'Wird geladen …':'Status aktualisieren'}</button>
@@ -132,7 +105,7 @@ export function createProviderStatusClient({fetcher=globalThis.fetch.bind(global
 }
 export function createConnectionsPanel({container,client=createProviderStatusClient(),linkedinClient,youtubeClient,xClient,youtubeUploadClient,mastodonFetcher,navigate,now=()=>Date.now(),siteOrigin=globalThis.location?.origin,windowTarget=globalThis.window}={}){
   let phase='idle',state=null,checkedAt=null,visible=false,generation=0,disposed=false,linkedin,youtube,x,uploadUI=null,restoreAfterPageShow=false;
-  const expanded=new Set(),setupExpanded=new Set(),accountExpanded=new Set();
+  const expanded=new Set(),setupExpanded=new Set();
   let mastodon;
   const mastodonReader=createMastodonStatusReader({fetcher:mastodonFetcher,onChange:next=>{mastodon=next;render();}});
   mastodon=mastodonReader.snapshot;
@@ -144,15 +117,17 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   youtube=youtubeController.snapshot;
   const xController=createXConnectionController({returnOutcome:consumeXReturn(windowTarget),client:xClient,navigate,now,siteOrigin,onChange:next=>{x=next;render();}});
   x=xController.snapshot;
-  const focusable=[...['instagram','linkedin','youtube','x','mastodon'].flatMap(id=>[`[data-account-row="${id}"] > summary`,`[data-provider="${id}"] > summary`]),...['start','renew','disconnect'].flatMap(action=>[`[data-x-action="${action}"]`,`[data-x-confirm="${action}"]`]),'[data-x-cancel]','[data-connection-refresh]','[href="/meta.html"]','[href="/mastodon.html"]','[data-linkedin-start]','[data-linkedin-disconnect]','[data-linkedin-disconnect-cancel]','[data-linkedin-disconnect-confirm]','[data-youtube-start]','[data-youtube-disconnect]','[data-youtube-disconnect-cancel]','[data-youtube-disconnect-confirm]','[data-youtube-upload]','[data-youtube-history]',...['linkedin','youtube'].map(id=>`[data-provider-setup-copy="${id}"]`),...['instagram','linkedin','youtube','x'].flatMap(id=>[...SETUP_DATA[id].steps.map(step=>step.id),'callback','limits','blockers'].map(key=>`[data-setup-key="setup-${id}-${key}"] > summary`)),...['linkedin','youtube'].map(id=>`#setup-${id}-callback-value`)];
-  function focus(selector){const element=container.querySelector?.(selector);if(element&&!element.disabled&&!container.hidden)element.focus();}
+  const toggleSelector=id=>`[data-account-toggle="${id}"]`;
+  const focusable=[...accountIds.map(toggleSelector),...['start','renew','disconnect'].flatMap(action=>[`[data-x-action="${action}"]`,`[data-x-confirm="${action}"]`]),'[data-x-cancel]','[data-connection-refresh]','[href="/meta.html"]','[href="/mastodon.html"]','[data-linkedin-start]','[data-linkedin-disconnect]','[data-linkedin-disconnect-cancel]','[data-linkedin-disconnect-confirm]','[data-youtube-start]','[data-youtube-disconnect]','[data-youtube-disconnect-cancel]','[data-youtube-disconnect-confirm]','[data-youtube-upload]','[data-youtube-history]',...['linkedin','youtube'].map(id=>`[data-provider-setup-copy="${id}"]`),...PROVIDERS.map(({id})=>`[data-setup-key="setup-${id}-technical"] > summary`),...['linkedin','youtube'].map(id=>`#setup-${id}-callback-value`)];
+  function focus(selector){const element=container.querySelector?.(selector);if(!element||element.disabled||container.hidden||element.closest?.('[hidden]'))return false;element.focus();return true;}
   function render(){
     if(disposed)return;
     const active=(container.ownerDocument||globalThis.document)?.activeElement;
     const restore=active&&container.contains(active)?focusable.find(selector=>active.matches?.(selector)):null;
-    container.innerHTML=renderConnections({phase,state,expanded:[...expanded],linkedin,youtube,x,siteOrigin,setupExpanded:[...setupExpanded],accountExpanded:[...accountExpanded],mastodon});
+    const activeAccount=active?.closest?.('.connection-card')?.querySelector?.('[data-account-toggle]')?.dataset?.accountToggle;
+    container.innerHTML=renderConnections({phase,state,expanded:[...expanded],linkedin,youtube,x,siteOrigin,setupExpanded:[...setupExpanded],mastodon});
     container.setAttribute('aria-busy',String(phase==='loading'||linkedin.phase==='loading'||youtube.phase==='loading'||x.phase==='loading'));
-    if(restore)focus(restore);
+    if(restore&&!focus(restore)&&accountIds.includes(activeAccount))focus(toggleSelector(activeAccount));
   }
   async function refresh(){
     if(disposed||!visible)return;
@@ -169,7 +144,13 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   function click(event){
     if(!visible||disposed)return;
     const target=event.target;
-    if(target.closest?.('[data-connection-refresh]'))void refresh();
+    const account=target.closest?.('[data-account-toggle]')?.dataset?.accountToggle;
+    if(accountIds.includes(account)){
+      if(expanded.has(account))expanded.delete(account);else expanded.add(account);
+      render();
+      focus(toggleSelector(account));
+    }
+    else if(target.closest?.('[data-connection-refresh]'))void refresh();
     else if(target.closest?.('[data-x-action]')){xController.ask(target.closest('[data-x-action]').dataset.xAction);focus('[data-x-cancel]');}
     else if(target.closest?.('[data-x-cancel]')){const action=x.operation.slice(7);xController.cancelAction();focus(`[data-x-action="${action}"]`);}
     else if(target.closest?.('[data-x-confirm]'))void xController.confirm(target.closest('[data-x-confirm]').dataset.xConfirm);
@@ -190,7 +171,7 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
     }
   }
   function keydown(event){if(event.key==='Escape'&&x.operation.startsWith('confirm')){event.preventDefault();const action=x.operation.slice(7);xController.cancelAction();focus(`[data-x-action="${action}"]`);}else if(event.key==='Escape'&&youtube.operation==='confirmDisconnect'){event.preventDefault();youtubeController.cancelDisconnect();focus('[data-youtube-disconnect]');}else if(event.key==='Escape'&&linkedin.operation==='confirmDisconnect'){event.preventDefault();linkedinController.cancelDisconnect();focus('[data-linkedin-disconnect]');}}
-  function toggle(event){const details=event.target;if(disposed||!visible||!container.contains(details))return;if(details.matches?.('details[data-account-row]')){if(details.open)accountExpanded.add(details.dataset.accountRow);else accountExpanded.delete(details.dataset.accountRow);return;}if(details.matches?.('details[data-setup-key]')){if(details.open)setupExpanded.add(details.dataset.setupKey);else setupExpanded.delete(details.dataset.setupKey);return;}if(!details.matches?.('details[data-provider]'))return;if(details.open)expanded.add(details.dataset.provider);else expanded.delete(details.dataset.provider);}
+  function toggle(event){const details=event.target;if(disposed||!visible||!container.contains(details)||!details.matches?.('details[data-setup-key]'))return;if(details.open)setupExpanded.add(details.dataset.setupKey);else setupExpanded.delete(details.dataset.setupKey);}
   function hide(){mastodonReader.hide();mastodon=mastodonReader.snapshot;visible=false;generation++;setupActions.invalidate();phase='idle';state=null;checkedAt=null;linkedinController.hide();linkedin=linkedinController.snapshot;youtubeController.hide();youtube=youtubeController.snapshot;xController.hide();x=xController.snapshot;uploadUI?.hide();container.hidden=true;}
   function show(){if(disposed)return;visible=true;container.hidden=false;linkedinController.show();youtubeController.show();xController.show();if(phase==='idle'||(phase!=='loading'&&checkedAt&&now()-Date.parse(checkedAt)>60000))void refresh();else render();}
   function pagehide(){restoreAfterPageShow=visible;hide();}

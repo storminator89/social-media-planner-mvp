@@ -7,6 +7,7 @@ import {join} from 'node:path';
 const {chromium} = await import(process.env.META_QA_PLAYWRIGHT || '/opt/codex/cua_node/lib/node_modules/playwright/index.mjs');
 const publicFiles = new Map([
   ['meta.html','text/html'],['meta.js','text/javascript'],['meta.css','text/css'],['takt-controls.css','text/css'],['takt-icons.svg','image/svg+xml'],
+  ['takt-scenes.css','text/css'],['art/scene-connections.webp','image/webp'],
   ['mastodon-request.js','text/javascript'],['saved-images.js','text/javascript'],['meta-handoff.js','text/javascript']
 ]);
 const staticServer = createServer(async (req,res) => {
@@ -111,7 +112,12 @@ try {
     });
     const at = id => page.locator('#meta-'+id);
     const text = (id,message) => page.locator('#meta-'+id).filter({hasText:message}).waitFor();
-    const click = id => at(id).click();
+    const click = async id => {
+      if (['refresh','ask-disconnect'].includes(id) && !await at('accounts').evaluate(details => details.open)) {
+        await at('accounts').locator('summary').click();
+      }
+      await at(id).click();
+    };
     const sends = () => writes.filter(([path]) => /\/(submit|advance)$/.test(path));
     await page.goto(base+'/meta.html?meta=linked');
     await text('connection-status','Meta-Einrichtung fehlt');
@@ -120,6 +126,7 @@ try {
     assert.equal(await refreshControl.locator('svg').getAttribute('aria-hidden'),'true');
     await page.waitForFunction(() => document.querySelector('#meta-refresh use').getBBox().width > 0);
     assert.equal(new URL(page.url()).search,'');
+    assert.equal(await at('publication').isHidden(),true);
     assert.equal(await at('editor').isHidden(),true);
     assert.equal(writes.length,0);
 
@@ -139,6 +146,7 @@ try {
     stage = 'linked';
     await click('refresh');
     await text('publish-status','nicht freigeschaltet');
+    assert.equal(await at('accounts').evaluate(details => details.open),false);
     assert.equal(await at('editor').isHidden(),true);
     publishingEnabled = true;
     noInstagram = true;

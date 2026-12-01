@@ -1,6 +1,7 @@
 import {renderProviderSetup} from './provider-setup.js';
 import {LINKEDIN_SETUP_DATA} from './linkedin-setup.js';
 import {actionIcon} from './takt-icons.js';
+import {renderConnectionCard} from './connection-card.js';
 /** Personal LinkedIn connection controls. No credentials, account PII or publishing. */
 const SCOPES=Object.freeze(['openid','profile','w_member_social']);
 const STAGES=new Set(['not_configured','ready','linked','expired','disconnected','error']);
@@ -189,24 +190,14 @@ export function createLinkedInConnectionController({siteOrigin=globalThis.locati
 export function renderLinkedInConnection({phase='idle',readiness=null,operation='idle',message=''}={}, {expanded=false,siteOrigin=null,setupExpanded=[]}={}){
   const status=linkedInStatusCopy({phase,readiness}),state={phase,readiness,operation};
   const error=phase==='error',busy=['starting','disconnecting','navigating'].includes(operation),confirm=operation==='confirmDisconnect';
-  const blockers=phase==='ready'?readiness?.blockerCodes||[]:[];
+  const stage=phase==='ready'?readiness?.stage:null;
   const showDisconnect=phase==='ready'&&readiness?.canDisconnect===true&&['linked','expired'].includes(readiness.stage);
-  const showStart=phase==='ready'&&readiness?.stage==='ready';
-  const actions=showDisconnect?`<button type="button" class="button subtle" data-linkedin-disconnect ${canDisconnect(state)?'':'disabled'}>${actionIcon('logout')}${operation==='disconnecting'?'Zugriff wird entfernt …':'Zugriff im Planer entfernen'}</button>`:
-    showStart?`<button type="button" class="button primary" data-linkedin-start ${canStart(state)?'':'disabled'}>${actionIcon('link')}${busy?'Weiterleitung wird vorbereitet …':'Persönliches Konto verknüpfen'}</button>`:'';
-  const reconnectUnavailable=['expired','disconnected'].includes(readiness?.stage);
-  return `<article class="connection-card linkedin-connection-card" aria-labelledby="connection-linkedin" aria-busy="${phase==='loading'||busy}">
-    <div class="connection-card-heading"><span class="connection-logo">${actionIcon('linkedin')}</span><div><h2 id="connection-linkedin">LinkedIn</h2><span class="connection-status ${status.className}">${status.label}</span></div></div>
-    ${actions?`<div class="account-actions linkedin-actions">${actions}</div>`:''}
-    ${reconnectUnavailable&&!confirm?'<p class="connection-description">Erneutes Verbinden ist noch nicht verfügbar.</p>':''}
+  const primary=stage==='ready'?`<button type="button" class="button primary" data-linkedin-start ${canStart(state)?'':'disabled'}>${actionIcon('link')}${busy?'Weiterleitung wird vorbereitet …':'Konto verknüpfen'}</button>`:'';
+  const options=`${showDisconnect?`<div class="account-actions"><button type="button" class="button subtle" data-linkedin-disconnect ${canDisconnect(state)?'':'disabled'}>${actionIcon('logout')}${operation==='disconnecting'?'Zugriff wird entfernt …':'Zugriff im Planer entfernen'}</button></div>`:''}
+    ${renderProviderSetup(LINKEDIN_SETUP_DATA,{siteOrigin,expandedDetails:setupExpanded,showSteps:!stage||stage==='not_configured',diagnostics:stage?(readiness.blockerCodes||[]).map(code=>LINKEDIN_BLOCKERS[code]):[]})}`;
+  const notice=`${['expired','disconnected'].includes(stage)&&!confirm?'<p class="connection-description">Erneutes Verbinden ist noch nicht verfügbar.</p>':''}
     ${confirm?`<div class="linkedin-confirm" role="group" aria-labelledby="linkedin-disconnect-title"><h3 id="linkedin-disconnect-title">Gespeicherten Zugriff entfernen?</h3><p>Der Zugriff wird aus Takt entfernt. Ein Widerruf der Freigabe bei LinkedIn ist damit nicht bestätigt. Erneutes Verbinden ist noch nicht verfügbar.</p><div><button type="button" class="button subtle" data-linkedin-disconnect-cancel>Zugriff behalten</button><button type="button" class="button danger" data-linkedin-disconnect-confirm>${actionIcon('logout')}Zugriff jetzt entfernen</button></div></div>`:''}
-    <div class="linkedin-feedback ${error?'has-error':''}" role="${error?'alert':'status'}" aria-live="polite">${escape(message)}</div>
-    <details class="connection-details" data-provider="linkedin" ${expanded?'open':''}>
-      <summary>${actionIcon('settings')}<span>Einrichtung</span></summary>
-      <div class="connection-details-body">${renderProviderSetup(LINKEDIN_SETUP_DATA,{siteOrigin,expandedDetails:setupExpanded})}
-        ${blockers.length?`<details class="setup-blockers" data-setup-key="setup-linkedin-blockers" ${setupExpanded.includes('setup-linkedin-blockers')?'open':''}><summary>Diagnose</summary><ul class="connection-blockers">${blockers.map(code=>`<li>${LINKEDIN_BLOCKERS[code]}</li>`).join('')}</ul></details>`:''}
-      </div>
-    </details>
-  </article>`;
+    <div class="linkedin-feedback ${error?'has-error':''}" role="${error?'alert':'status'}" aria-live="polite">${escape(message)}</div>`;
+  return renderConnectionCard({id:'linkedin',name:'LinkedIn',tone:status.className,label:status.label,busy:phase==='loading'||busy,className:'linkedin-connection-card',primary,notice,options,open:expanded,optionsLabel:showDisconnect?'Zugriff verwalten':primary?'Optionen':'Einrichtung'});
 }
 function escape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}

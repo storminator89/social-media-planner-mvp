@@ -13,14 +13,16 @@ test('compact status never implies automatic publishing and preserves blocked ca
  assert.match(detail(profile,publishing),/Konto: @fixture/);
  assert.match(detail(profile,publishing),/Versand prüft eigene Grenzen; keine automatische Medienübernahme/);
 });
-test('details are initially collapsed; safety limits remain visible outside disclosure',()=>{
+test('Mastodon safety limits remain visible even with options closed',()=>{
  const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8');
  const section=html.match(/<section id="mastodon-planning-status"[\s\S]*?<\/section>/)[0];
  assert.match(section,/<p data-mastodon-summary role="status" aria-live="polite"><\/p>/);
- assert.match(section,/<p>Versand nur als Text\.<\/p>\s*<details/);
- assert.match(section,/<details data-mastodon-details class="ui-disclosure">/);
- assert.match(section,/<summary>Mastodon-Versand<\/summary>/);
- for(const url of ['/mastodon.html','/mastodon-publish.html'])assert.ok(section.includes(`href="${url}"`));
+ assert.match(section,/<p>Versand nur als Text\.<\/p>/);
+ assert.doesNotMatch(section,/<details/);
+ const options=html.match(/<details id="composer-actions"[\s\S]*?<\/details>/)[0];
+ assert.match(options,/id="composer-mastodon-details"/);
+ assert.match(options,/<p data-mastodon-status><\/p>/);
+ for(const url of ['/mastodon.html','/mastodon-publish.html'])assert.ok(options.includes(`href="${url}"`));
 });
 test('refresh updates summary and full text safely; close prevents both stale writes',async()=>{
  const root=harness(),requests=[];

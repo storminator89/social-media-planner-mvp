@@ -68,6 +68,7 @@ test('partial failures do not produce false overdue work and keep healthy receip
   assert.doesNotMatch(result,/Übergabe offen/);
   const clipped=renderPublicationJournal(plan,{phase:'ready',now,meta:[meta],historyPartial:true,filter:'waiting'});
   assert.match(clipped,/Verlauf gekürzt. Fällige Übergaben sind ausgeblendet/);
+  assert.match(clipped,/<option value="waiting" selected>Zur Übergabe<\/option>/);
   assert.doesNotMatch(clipped,/journal-empty|Übergabe offen/);
   assert.match(renderQueueModes('journal'),/data-queue-mode="journal" aria-pressed="true"/);
 });
@@ -119,8 +120,10 @@ test('cancelled, expired, and blocked job states leave room for a due manual han
 
 test('scheduled filter displays exact target, selected time, safe receipt link and runner status', () => {
   const second = {...job,id:'b'.repeat(64),scheduledAt:future,targetLabel:'<b>Geschütztes Ziel</b>',recordedAt:future};
-  const result = renderPublicationJournal(plan,{phase:'ready',filter:'scheduled',now,schedule:schedule([second,job],{runnerReady:false})});
-  assert.match(result,/data-journal-filter="scheduled" aria-pressed="true"><svg[^>]*aria-hidden="true"[^>]*><use href="\.\/takt-icons\.svg#calendar"><\/use><\/svg><span>Versand geplant<\/span> <span class="journal-filter-count">2/);
+  const result = renderPublicationJournal(plan,{phase:'ready',filter:'scheduled',now,schedule:schedule([second,job],{runnerReady:false}),modeControls:renderQueueModes('journal')});
+  assert.match(result,/<header class="queue-toolbar journal-controls">[\s\S]*?data-queue-mode="journal"[\s\S]*?id="journal-filter" data-journal-filter="scheduled" aria-label="Versandstatus"/);
+  assert.match(result,/<option value="scheduled" selected>Geplant · 2<\/option>/);
+  assert.match(result,/data-journal-refresh aria-label="Versandverlauf aktualisieren"/);
   assert.match(result,new RegExp(`datetime="${past}">[^<]*12:00 · Europe/Berlin`));
   assert.ok(result.indexOf(`datetime="${past}"`) < result.indexOf(`datetime="${future}"`));
   assert.match(result,/Fällig, Ausführung ausstehend/);

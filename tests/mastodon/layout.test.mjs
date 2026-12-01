@@ -14,11 +14,13 @@ test('Mastodon keeps informed consent and secondary tools in accessible disclosu
  assert.match(html,/verschlüsselt auf dem Server gespeichert/);
  assert.match(html,/gilt bis zum Widerruf/);
  assert.match(html,/Der Zugriff „profile“/);
- assert.match(html,/<details>\s*<summary>[\s\S]+id="diagnose"[\s\S]+<\/details>/);
- assert.match(html,/<details id="access-help">[\s\S]+id="recover"[\s\S]+<\/details>/);
+ const tools=html.match(/<details id="access-help">([\s\S]+?)<\/details>/)?.[1]??'';
+ assert.match(tools,/<summary>/);
+ assert.match(tools,/id="diagnose"/);
+ assert.match(tools,/id="recover"/);
  assert.doesNotMatch(html,/https?:\/\/[^<\s]+\.(?:js|css)/);
 });
 test('profile and publishing access remain explicitly separate without inventing publishing state',()=>{
  assert.match(html,/<h1>Mastodon<\/h1>/);assert.match(html,/Profilzugriff/);assert.match(html,/Schreibzugriff/);assert.match(html,/Separate Freigabe für Beiträge/);assert.match(html,/href="\/mastodon-publish.html"/);assert.match(html,/>Status prüfen<\/button>/);
 });
-test('profile-only visual rules do not restyle publishing consent',()=>{const css=readFileSync(new URL('../../public/mastodon.css',import.meta.url),'utf8');assert.match(html,/<body class="profile-page">/);const publish=readFileSync(new URL('../../public/mastodon-publish.html',import.meta.url),'utf8');assert.doesNotMatch(publish,/<body class="profile-page">/);assert.match(css,/\.profile-page \.status-panel/);});
+test('profile-only visual rules do not restyle publishing consent',()=>{const css=readFileSync(new URL('../../public/mastodon.css',import.meta.url),'utf8');assert.match(html,/<body class="profile-page(?:\s[^"]*)?">/);const publish=readFileSync(new URL('../../public/mastodon-publish.html',import.meta.url),'utf8');assert.doesNotMatch(publish,/<body class="profile-page(?:\s[^"]*)?">/);assert.match(css,/\.profile-page \.status-panel/);});

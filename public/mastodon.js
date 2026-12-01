@@ -16,10 +16,11 @@ async function load(){
   const {response:r,value:v}=await boundedMastodonRequest('/api/providers/mastodon/oauth/readiness',{...requestOptions,signal:pending.signal});
   if(current!==generation)return;
   if(!r.ok||v.provider!=='mastodon'||v.canPublish!==false||!Object.hasOwn(labels,v.phase)||v.scope!=='profile'||v.instance!=='https://kanoa.de'||typeof v.canStart!=='boolean'||v.canStart!==(['not_connected','revoked','recovered'].includes(v.phase)))throw Error();
-  ready=v;setProfileLinked(v.phase==='linked');start.hidden=v.phase==='linked';$('instance').textContent=new URL(v.instance).hostname;
+  ready=v;setProfileLinked(v.phase==='linked');start.hidden=['linked','not_configured'].includes(v.phase);$('instance').textContent=new URL(v.instance).hostname;
   status.textContent=labels[v.phase]+(v.phase==='linked'&&Number.isSafeInteger(v.verifiedAtMs)?' Zuletzt geprüft: '+new Date(v.verifiedAtMs).toLocaleString('de-DE')+'.':'');start.disabled=!v.canStart;
   $('revoke').hidden=!['linked','verification_pending','revocation_pending'].includes(v.phase);$('revoke').disabled=false;
   $('recover').hidden=['not_connected','not_configured','revoked','recovered'].includes(v.phase)||!Number.isSafeInteger(v.recoveryVersion)||v.recoveryVersion<1;$('recover').disabled=false;
+  if (!$('recover').hidden && ['recovery_pending','registration_outcome_unknown','authorization_outcome_unknown','exchange_outcome_unknown'].includes(v.phase) && $('access-help')) $('access-help').open=true;
   ($('recover').querySelector?.('.takt-button-label')??$('recover')).textContent=v.phase==='recovery_pending'?'Manuellen Widerruf bestätigen und lokal zurücksetzen':'Versuch zuerst lokal sperren';
  }catch{if(current===generation)status.textContent='Profilstatus nicht verfügbar. Eine bestehende Verbindung kann gerade nicht beurteilt werden.';}
  finally{if(current===generation)pending=null;}

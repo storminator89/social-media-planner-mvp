@@ -6,8 +6,7 @@ import {manualPublicationURL} from './manual-publication.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 import {actionIcon} from './takt-icons.js';
 
-export const JOURNAL_FILTERS = Object.freeze({all:'Alle',scheduled:'Versand geplant',waiting:'Zur Übergabe',processing:'In Verarbeitung',published:'Veröffentlicht',attention:'Zu prüfen'});
-const filterIcons = {all:'list',scheduled:'calendar',waiting:'send',processing:'clock',published:'circle-check',attention:'alert'};
+export const JOURNAL_FILTERS = Object.freeze({all:'Alle',scheduled:'Geplant',waiting:'Zur Übergabe',processing:'In Verarbeitung',published:'Veröffentlicht',attention:'Zu prüfen'});
 const metaStates = ['processing','published','rejected','unconfirmed'];
 const scheduleStates = ['scheduled',...metaStates,'cancelled','expired','blocked'];
 const attentionStates = ['rejected','unconfirmed','expired','blocked'];
@@ -160,7 +159,7 @@ const jobWarnings = {
   USER_TAGGING_FAILURE:'Kontomarkierung fehlgeschlagen.'
 };
 
-export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',manual = [],meta = [],schedule = null,errors = [],historyPartial = false,now = Date.now(),...options} = {}) {
+export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',manual = [],meta = [],schedule = null,errors = [],historyPartial = false,now = Date.now(),modeControls = '',...options} = {}) {
   const partial = historyPartial || schedule?.hasMore;
   const dueAvailable = phase === 'ready' && !errors.length && !partial;
   const {visible,counts,matches} = journalRows(state,{...options,manual,meta,schedule,dueAvailable,now});
@@ -210,13 +209,16 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
     errors.length ? `${errors.join(' · ')} ${errors.length === 1 ? 'konnte' : 'konnten'} nicht geladen werden.` : '',
     partial ? 'Verlauf gekürzt. Fällige Übergaben sind ausgeblendet.' : '', timerNote
   ].filter(Boolean);
-  const scheduleCountAvailable = !schedule?.hasMore && (schedule || !errors.length);
+  const countsAvailable = !loading && !partial && !errors.length;
   return `<section class="publication-journal" aria-label="Versandverlauf" aria-busy="${loading}">
-    <header class="journal-controls">
-      <div class="journal-filters" role="group" aria-label="Versandstatus">
-        ${Object.entries(JOURNAL_FILTERS).map(([key,label]) => `<button type="button" data-journal-filter="${key}" aria-pressed="${key === filter}">${actionIcon(filterIcons[key])}<span>${label}</span>${loading || key === 'waiting' && !dueAvailable || key === 'scheduled' && !scheduleCountAvailable ? '' : ` <span class="journal-filter-count">${counts[key]}</span>`}</button>`).join('')}
+    <header class="queue-toolbar journal-controls">
+      ${modeControls}
+      <div class="queue-toolbar-actions">
+        <select class="queue-filter-select" name="journal-filter" id="journal-filter" data-journal-filter="${esc(filter)}" aria-label="Versandstatus">
+          ${Object.entries(JOURNAL_FILTERS).map(([key,label]) => `<option value="${key}"${key === filter ? ' selected' : ''}>${label}${countsAvailable ? ` · ${counts[key]}` : ''}</option>`).join('')}
+        </select>
+        <button type="button" class="icon-button" data-journal-refresh aria-label="Versandverlauf aktualisieren" title="Aktualisieren" ${loading ? 'disabled' : ''}>${actionIcon('refresh')}</button>
       </div>
-      <button type="button" class="button subtle" data-journal-refresh ${loading ? 'disabled' : ''}>${actionIcon('refresh')}Aktualisieren</button>
     </header>
     <div class="journal-feedback" role="status">${feedback.map(note => `<p>${esc(note)}</p>`).join('')}</div>
     ${rows.length ? `<ul class="journal-list" role="list">${rows.map(rowMarkup).join('')}</ul>` : !loading && !errors.length && !partial ? `<div class="journal-empty">${actionIcon('inbox')}<p>${emptyLabels[filter] ?? emptyLabels.all}</p></div>` : ''}

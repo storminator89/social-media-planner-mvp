@@ -102,12 +102,14 @@ test('the library exposes media actions and distinguishes an empty catalog from 
   assert.match(full,/data-library-kind="all" aria-pressed="true" class="button selected"><svg/);
   assert.match(full,/data-library-kind="image" aria-pressed="false" class="button"><svg/);
   assert.match(full,/role="status">1 Datei/);
+  assert.doesNotMatch(full,/Beleuchtetes Fenster/);
   const filtered = renderMediaLibrary(state,{kind:'video'});
   assert.match(filtered,/Keine passenden Medien/);
   assert.match(filtered,/data-action="library-reset"><svg[^>]*aria-hidden="true"[^>]*>[^\n]*<\/svg>Filter zurücksetzen/);
-  assert.doesNotMatch(filtered,/takt-art/);
+  assert.match(filtered,/editorial-empty-filtered/);
+  assert.match(filtered,/role="status" class="sr-only">0 Dateien/);
   const empty = renderMediaLibrary({...state,posts:[]});
-  assert.match(empty,/takt-art takt-art--media" aria-hidden="true"/);
+  assert.match(empty,/class="editorial-empty editorial-empty--media">/);
   assert.match(empty,/data-action="new-post"><svg[^>]*aria-hidden="true"[^>]*>[^\n]*<\/svg>Beitrag erstellen/);
   assert.match(renderMediaLibrary(null,{available:false}),/Medienbibliothek konnte nicht geladen werden/);
 });
@@ -170,13 +172,15 @@ test('posting time coverage escapes names and links to the correct calendar day'
   const state = fixture();
   state.channels[0].name = '<Kanal>';
   const html = renderPlanningInsights(state,{days:7,now});
-  assert.match(html,/Belegung der Posting-Zeiten/);
+  assert.match(html,/<details class="insights-coverage" open>\s*<summary><span>Belegung der Posting-Zeiten/);
   assert.match(html,/title="Durch den Mindestabstand blockiert">Blockiert/);
   assert.match(html,/data-insight-day="2027-01-11" aria-label="[^"]+ &lt;Kanal&gt; im Kalender öffnen"/);
   assert.match(html,/Kalender öffnen"><svg[^>]*aria-hidden="true"[^>]*>/);
   assert.match(html,/<time datetime="2027-01-11T14:00:00.000Z">/);
   assert.match(html,/Posting-Zeiten pausiert/);
   assert.doesNotMatch(html,/<Kanal>/);
+  const noSchedules = {...state,channels:state.channels.map(channel => ({...channel,postingSchedule:null}))};
+  assert.match(renderPlanningInsights(noSchedules,{days:7,now}),/<details class="insights-coverage" >/);
 });
 
 function folderFile(name, content, type = 'text/plain', folder = 'Serie') {

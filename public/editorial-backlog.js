@@ -34,13 +34,14 @@ export function backlogRecords(state, {channel = 'all', tag = '', query = '', st
 
 export function renderBacklog(state, {
   channel = 'all', tag = '', query = '', stage = 'all', layout = 'list', available = true,
-  formatChannel = (_, name) => esc(name)
+  formatChannel = (_, name) => `<span>${esc(name)}</span>`
 } = {}) {
   if (!available) return '<p class="archive-empty" role="status">Die Inhaltsübersicht konnte nicht geladen werden.</p>';
   const {posts, counts} = backlogRecords(state, {channel, tag, query, stage});
   const day = new Intl.DateTimeFormat('de-DE', {
     timeZone: state.settings.timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
   });
+  const channelNames = new Map(state.channels.map(item => [item.id, item.name]));
   const now = new Date();
   const statusOf = post => {
     if (post.status === 'scheduled') {
@@ -54,32 +55,35 @@ export function renderBacklog(state, {
     const explicitTitle = post.title?.trim();
     const title = explicitTitle || displayTitle(post);
     const firstLine = text.split('\n', 1)[0];
-    const preview = explicitTitle ? (text !== title ? text : '') : text.slice(firstLine.length).trim();
-    const action = post.status === 'archived'
-      ? `data-action="copy-archive" data-archive-id="${esc(post.id)}"`
-      : post.status === 'idea' ? `data-idea-id="${esc(post.id)}"` : `data-post-id="${esc(post.id)}"`;
-    const actionLabel = post.status === 'archived' ? 'Als Entwurf übernehmen' : post.status === 'draft' ? 'Weiterbearbeiten' : 'Öffnen';
-    const actionGlyph = post.status === 'archived' ? 'copy' : post.status === 'scheduled' ? 'file' : 'edit';
+    const preview = !explicitTitle || firstLine.trim() === title ? text.slice(firstLine.length).trim() : text;
+    const archive = post.status === 'archived';
+    const open = post.status === 'idea' ? `data-idea-id="${esc(post.id)}"` : `data-post-id="${esc(post.id)}"`;
+    const openLabel = post.status === 'draft' ? 'Weiterbearbeiten' : 'Öffnen';
     const media = [...post.mediaItems, ...Object.values(post.channelMediaItems ?? {}).flat()]
       .find(item => /^[A-Za-z0-9_-]+$/.test(item.id ?? '') && item.url === '/api/planner/media/' + item.id);
     const picture = media?.type.startsWith('image/')
       ? `<img src="${esc(media.url)}" alt="" loading="lazy" decoding="async">`
-      : media ? '<span>Video</span>' : '';
+      : media ? `${actionIcon('video')}<span class="sr-only">Video</span>` : '';
     const canShare = post.channels.length && ['scheduled', 'draft'].includes(post.status);
     return `<li class="backlog-entry">
       ${picture ? `<div class="backlog-preview">${picture}</div>` : ''}
-      <div class="backlog-copy"><h2>${esc(title)}</h2>${preview ? `<p>${esc(preview)}</p>` : ''}
-        ${post.tags.length ? `<ul class="backlog-tags" role="list" aria-label="Labels">${post.tags.map(tag => `<li>${esc(tag)}</li>`).join('')}</ul>` : ''}
-      </div>
-      <div class="backlog-context">
-        <span class="backlog-state backlog-state-${status.kind}">${esc(status.label)}</span>
-        ${timing ? `<time datetime="${esc(timing.instant)}">${esc(day.format(new Date(timing.instant)))}</time>` : ''}
-        <div class="backlog-channels">${post.channels.map(id => formatChannel(id, state.channels.find(chan => chan.id === id)?.name ?? id)).join('') || '<span>Ohne Kanal</span>'}</div>
-      </div>
-      <div class="backlog-actions">
-        <button type="button" class="button subtle backlog-open" ${action} aria-label="${esc(actionLabel + ': ' + title)}">${actionIcon(actionGlyph)}${actionLabel}</button>
-        ${canShare && post.status==='draft' ? `<button type="button" class="button subtle" data-backlog-plan="${esc(post.id)}">${actionIcon('calendar')}Termin wählen</button>` : ''}
-        ${canShare ? `<button type="button" class="button subtle" data-backlog-handoff="${esc(post.id)}">${actionIcon('send')}Übergabe öffnen</button>` : ''}
+      <div class="backlog-copy">
+        <h2>${archive ? esc(title) : `<button type="button" class="backlog-open" ${open} aria-label="${esc(openLabel + ': ' + title)}">${esc(title)}</button>`}</h2>
+        ${preview ? `<p>${esc(preview)}</p>` : ''}
+        <div class="backlog-context">
+          <span class="backlog-state backlog-state-${status.kind}">${esc(status.label)}</span>
+          ${timing ? `<time datetime="${esc(timing.instant)}">${esc(day.format(new Date(timing.instant)))}</time>` : ''}
+          ${post.channels.length ? `<span class="backlog-channels">${post.channels.map(id => formatChannel(id, channelNames.get(id) ?? id)).join('')}</span>` : post.status === 'draft' ? '<span>Ohne Kanal</span>' : ''}
+          ${post.tags.length ? `<ul class="backlog-tags" role="list" aria-label="Labels">${post.tags.map(tag => `<li>${esc(tag)}</li>`).join('')}</ul>` : ''}
+        </div>
+        ${archive ? `<div class="backlog-actions backlog-archive-action"><button type="button" class="button subtle" data-action="copy-archive" data-archive-id="${esc(post.id)}" aria-label="${esc('Als Entwurf übernehmen: ' + title)}">${actionIcon('copy')}Als Entwurf übernehmen</button></div>` : ''}
+        ${canShare ? `<details class="backlog-actions backlog-disclosure">
+          <summary class="icon-button" aria-label="${esc('Weitere Aktionen: ' + title)}" title="Weitere Aktionen">${actionIcon('more')}</summary>
+          <div class="backlog-action-menu">
+            ${post.status === 'draft' ? `<button type="button" class="button subtle" data-backlog-plan="${esc(post.id)}">${actionIcon('calendar')}Termin wählen</button>` : ''}
+            <button type="button" class="button subtle" data-backlog-handoff="${esc(post.id)}">${actionIcon('send')}Übergabe öffnen</button>
+          </div>
+        </details>` : ''}
       </div>
     </li>`;
   };
@@ -94,8 +98,7 @@ export function renderBacklog(state, {
     </div>
   </div>
   ${posts.length ? `<ul class="backlog-items backlog-${layout === 'grid' ? 'grid' : 'list'}" role="list">${posts.map(entry).join('')}</ul>` :
-    `<div class="editorial-empty${hasFilters ? ' editorial-empty-filtered' : ''}">
-      ${!hasFilters && stage === 'all' ? '<span class="takt-art takt-art--flow" aria-hidden="true"></span>' : ''}
+    `<div class="editorial-empty editorial-empty--backlog${hasFilters ? ' editorial-empty-filtered' : ''}">
       <h2>${hasFilters ? 'Keine passenden Inhalte' : emptyStages[stage] ?? emptyStages.all}</h2>
       <button type="button" class="button ${hasFilters ? 'subtle' : 'primary'}" data-action="${hasFilters ? 'clear-filters' : 'new-idea'}">${actionIcon(hasFilters ? 'refresh' : 'plus')}${hasFilters ? 'Filter zurücksetzen' : 'Idee festhalten'}</button>
     </div>`}`;

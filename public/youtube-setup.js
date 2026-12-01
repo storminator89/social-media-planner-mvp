@@ -48,7 +48,7 @@ export const YOUTUBE_SETUP_DATA = freeze({
       description: 'Erst die Servereinrichtung prüfen, dann die offizielle Google-Freigabe nutzen.',
       details: [
         'Lege Client-ID, Zielkanal und Verschlüsselungsschlüssel serverseitig fest. Prüfe Site-Sitzung, Rückkehr und Kanalbindung.',
-        'Wähle bei „Bereit zur Kanalfreigabe“ die Aktion „YouTube-Kanal verknüpfen“ und prüfe App, Konto und Berechtigungen bei Google.',
+        'Wähle bei „Bereit zur Kanalfreigabe“ die Aktion „Kanal verknüpfen“ und prüfe App, Konto und Berechtigungen bei Google.',
         'Bei unklarer Rückkehr aktualisiere zuerst den Status. Uploads bestätigst du separat.'
       ],
       links: [

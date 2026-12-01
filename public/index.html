@@ -43,6 +43,7 @@
   <link rel="stylesheet" href="./editorial-backlog.css">
   <link rel="stylesheet" href="./takt-art.css">
   <link rel="stylesheet" href="./takt-controls.css">
+  <link rel="stylesheet" href="./takt-scenes.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -53,13 +54,16 @@
         <button data-view="home" class="nav-item"><span data-icon="list"></span>Übersicht</button>
         <button data-view="calendar" class="nav-item active"><span data-icon="calendar" aria-hidden="true"></span>Planung</button>
         <button data-view="queue" class="nav-item"><span data-icon="layers"></span>Queue</button>
-        <button data-view="backlog" class="nav-item"><span data-icon="copy" aria-hidden="true"></span>Inhaltsübersicht</button>
-        <button data-view="ideas" class="nav-item"><span data-icon="edit" aria-hidden="true"></span>Ideen<span id="idea-count" class="nav-count">0</span></button>
-        <button data-view="drafts" class="nav-item"><span data-icon="file"></span>Entwürfe<span id="draft-count" class="nav-count">0</span><span id="draft-tab-count" hidden>0</span></button>
-        <button data-view="media" class="nav-item"><span data-icon="image" aria-hidden="true"></span>Medienbibliothek</button>
-        <button data-view="archive" class="nav-item"><span data-icon="archive"></span>Archiv</button>
-        <button data-view="insights" class="nav-item"><span data-icon="chart" aria-hidden="true"></span>Planungsstatistik</button>
+        <button data-view="backlog" class="nav-item"><span data-icon="copy" aria-hidden="true"></span>Inhalte</button>
+        <button data-view="media" class="nav-item"><span data-icon="image" aria-hidden="true"></span>Medien</button>
         <button data-view="connections" class="nav-item"><span data-icon="link" aria-hidden="true"></span>Verbindungen</button>
+        <details class="nav-library" id="nav-library">
+          <summary><span data-icon="more"></span>Mehr<span data-icon="chevron-down"></span></summary>
+          <button data-view="ideas" class="nav-item"><span data-icon="edit" aria-hidden="true"></span>Ideen<span id="idea-count" class="nav-count">0</span></button>
+          <button data-view="drafts" class="nav-item"><span data-icon="file"></span>Entwürfe<span id="draft-count" class="nav-count">0</span><span id="draft-tab-count" hidden>0</span></button>
+          <button data-view="archive" class="nav-item"><span data-icon="archive"></span>Archiv</button>
+          <button data-view="insights" class="nav-item"><span data-icon="chart" aria-hidden="true"></span>Statistik</button>
+        </details>
       </nav>
       <details class="sidebar-channel-filter">
         <summary id="planning-goals-title" aria-label="Kanäle · Planungsziele">Kanäle</summary>
@@ -69,10 +73,10 @@
       <button class="profile" data-action="settings"><span data-icon="settings"></span><strong>Einstellungen</strong></button></div>
     </aside>
     <div class="main-shell">
-      <header class="topbar"><a class="mobile-brand" href="#home" aria-label="Takt, zur Übersicht"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>takt.</strong></a><div class="topbar-right"><button type="button" class="button subtle" id="open-planner-search" aria-label="Schnellsuche öffnen"><span data-icon="search"></span><span class="planner-search-label">Suchen</span><kbd aria-hidden="true">⌘/Strg K</kbd></button><span class="demo-chip" hidden></span><button class="icon-button" data-action="help" aria-label="Tastenkürzel"><span data-icon="help"></span></button></div></header>
+      <header class="topbar"><a class="mobile-brand" href="#home" aria-label="Takt, zur Übersicht"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>takt.</strong></a><div class="topbar-right"><button type="button" class="icon-button" id="open-planner-search" aria-label="Schnellsuche öffnen" title="Schnellsuche"><span data-icon="search"></span></button><span class="demo-chip" hidden></span><button class="icon-button" data-action="help" aria-label="Tastenkürzel"><span data-icon="help"></span></button></div></header>
       <main id="main" tabindex="-1">
-        <section class="page-heading">
-          <div class="page-identity"><h1 id="page-title" tabindex="-1">Übersicht</h1><span class="takt-art takt-art--flow" aria-hidden="true"></span></div>
+        <section class="page-heading takt-scene-banner">
+          <div class="page-identity"><h1 id="page-title" tabindex="-1">Übersicht</h1></div>
           <div class="page-actions">
             <details class="ui-disclosure workspace-tools" id="workspace-tools"><summary><span data-icon="settings" aria-hidden="true"></span>Werkzeuge</summary>
               <div class="ui-disclosure-body">
@@ -90,7 +94,7 @@
         </section>
         <p id="workspace-global-notice" class="workspace-warning" role="status" hidden></p>
         <section class="overview" hidden aria-label="Überblick"><span id="planned-stat">0</span><span id="draft-stat">0</span><span id="planning-channel-count">–</span></section>
-        <div class="view-toolbar"><nav class="view-tabs" aria-label="Planungsansicht"><button data-view="calendar" class="view-tab active"><span data-icon="calendar"></span>Kalender</button><button data-view="list" class="view-tab"><span data-icon="list"></span>Liste</button><button data-view="queue" class="view-tab"><span data-icon="layers"></span>Queue</button></nav><div class="filter-actions"><div class="search-field"><span data-icon="search"></span><input id="search" type="search" placeholder="Beiträge suchen" aria-label="Beiträge durchsuchen" autocomplete="off"></div><details id="planning-filters" class="ui-disclosure planning-filters"><summary><span data-icon="filter" aria-hidden="true"></span>Filter<span id="active-filter-count" hidden></span><span id="draft-grouping-status" hidden>Nach Labels</span></summary><div class="ui-disclosure-body"><div id="idea-label-filter-wrap" class="select-wrap" hidden></div><div id="channel-filter-wrap" class="select-wrap"><span data-icon="filter"></span><select id="channel-filter" aria-label="Nach Kanal filtern"><option value="all">Alle Kanäle</option></select><span data-icon="chevron-down"></span></div><div id="post-label-filter-wrap" class="select-wrap post-label-filter-wrap"><label for="post-label-filter" class="sr-only">Beiträge nach Label filtern</label><select id="post-label-filter"><option value="">Alle Labels</option></select><span data-icon="chevron-down"></span></div><label id="calendar-status-wrap" class="select-wrap" hidden><select id="calendar-status" aria-label="Planungsstatus filtern"><option value="all">Alle Termine</option><option value="planned">Eingeplant</option><option value="review">Termin prüfen</option><option value="past">Termin vergangen</option></select><span data-icon="chevron-down"></span></label><label id="draft-grouping-wrap" for="draft-grouping" hidden>Gruppierung<span class="select-wrap"><select id="draft-grouping"><option value="none">Nicht gruppiert</option><option value="labels">Nach Labels</option></select><span data-icon="chevron-down"></span></span></label><button type="button" id="reset-view-filters" class="button subtle" data-action="clear-filters" hidden><span data-icon="x" aria-hidden="true"></span>Filter zurücksetzen</button></div></details></div></div>
+        <div class="view-toolbar"><nav class="view-tabs" aria-label="Planungsansicht"><button data-view="calendar" class="view-tab active"><span data-icon="calendar"></span>Kalender</button><button data-view="list" class="view-tab"><span data-icon="list"></span>Liste</button></nav><div class="filter-actions"><div class="search-field"><span data-icon="search"></span><input id="search" type="search" placeholder="Beiträge suchen" aria-label="Beiträge durchsuchen" autocomplete="off"></div><details id="planning-filters" class="ui-disclosure planning-filters"><summary><span data-icon="filter" aria-hidden="true"></span>Filter<span id="active-filter-count" hidden></span><span id="draft-grouping-status" hidden>Nach Labels</span></summary><div class="ui-disclosure-body"><div id="idea-label-filter-wrap" class="select-wrap" hidden></div><div id="channel-filter-wrap" class="select-wrap"><span data-icon="filter"></span><select id="channel-filter" aria-label="Nach Kanal filtern"><option value="all">Alle Kanäle</option></select><span data-icon="chevron-down"></span></div><div id="post-label-filter-wrap" class="select-wrap post-label-filter-wrap"><label for="post-label-filter" class="sr-only">Beiträge nach Label filtern</label><select id="post-label-filter"><option value="">Alle Labels</option></select><span data-icon="chevron-down"></span></div><label id="calendar-status-wrap" class="select-wrap" hidden><select id="calendar-status" aria-label="Planungsstatus filtern"><option value="all">Alle Termine</option><option value="planned">Eingeplant</option><option value="review">Termin prüfen</option><option value="past">Termin vergangen</option></select><span data-icon="chevron-down"></span></label><label id="draft-grouping-wrap" for="draft-grouping" hidden>Gruppierung<span class="select-wrap"><select id="draft-grouping"><option value="none">Nicht gruppiert</option><option value="labels">Nach Labels</option></select><span data-icon="chevron-down"></span></span></label><button type="button" id="reset-view-filters" class="button subtle" data-action="clear-filters" hidden><span data-icon="x" aria-hidden="true"></span>Filter zurücksetzen</button></div></details></div></div>
         <section class="planner-panel" aria-label="Content-Planung"><div id="calendar-toolbar" class="calendar-toolbar"><div class="calendar-period"><h2 id="period-title" tabindex="-1"></h2><button id="today" class="button subtle"><span data-icon="calendar" aria-hidden="true"></span>Heute</button><div class="period-arrows"><button id="previous" class="icon-button" aria-label="Vorheriger Zeitraum"><span data-icon="chevron-left"></span></button><button id="next" class="icon-button" aria-label="Nächster Zeitraum"><span data-icon="chevron-right"></span></button></div></div><div class="calendar-options"><label class="calendar-jump"><span class="sr-only">Zu Datum springen</span><input id="jump-date" type="date" aria-label="Zu Datum springen"></label><span id="timezone" class="timezone-label"></span><div class="segmented" aria-label="Kalenderzeitraum"><button data-range="week" class="selected" aria-pressed="true"><span data-icon="calendar" aria-hidden="true"></span>Woche</button><button data-range="month" aria-pressed="false"><span data-icon="grid" aria-hidden="true"></span>Monat</button><button data-range="day" aria-pressed="false"><span data-icon="clock" aria-hidden="true"></span>Tag</button></div></div></div><div id="post-filter-summary" class="post-filter-summary" hidden><p id="post-filter-result" role="status" aria-live="polite"></p><button type="button" class="button subtle" data-action="clear-filters"><span data-icon="x" aria-hidden="true"></span>Filter zurücksetzen</button></div><aside id="planning-clock-notice" class="planning-clock-notice" hidden aria-label="Aktualität der Zeithinweise"><div><p id="planning-clock-message" role="status" aria-live="polite"></p></div><button type="button" id="refresh-planning-clock" class="button subtle" aria-describedby="planning-clock-message" disabled><span data-icon="refresh" aria-hidden="true"></span>Anzeige aktualisieren</button></aside><div id="content" aria-live="polite"></div></section>
         <section id="connections-panel" class="connections-view" aria-label="Kontoverbindungen" hidden></section>
         <p class="overview-note storage-note" role="status" hidden></p>
@@ -106,7 +110,145 @@
     <ul id="planner-search-results" role="listbox" aria-label="Suchergebnisse"></ul>
     <p class="sr-only" role="status"></p>
   </dialog>
-  <dialog id="composer" class="composer-dialog" aria-labelledby="composer-title"><form id="composer-form" novalidate><div class="composer-head"><div><h2 id="composer-title">Beitrag erstellen</h2></div><div class="composer-head-actions"><button type="button" class="button quiet" id="show-composer-preview"><span data-icon="eye"></span>Vorschau</button><button type="button" class="icon-button" data-action="close-composer" aria-label="Editor schließen"><span data-icon="x"></span></button></div></div><section id="workspace-status" class="workspace-status" aria-label="Arbeitsfassung"></section><div class="composer-body"><div class="composer-editor"><div id="workspace-missing-media" class="workspace-warning" hidden><p>Mediendatei fehlt.</p><button type="button" id="workspace-without-image" class="button subtle"><span data-icon="chevron-right"></span>Ohne diese Datei fortfahren</button></div><div id="idea-origin" class="idea-origin" hidden></div><fieldset class="channel-picker"><legend>Kanäle</legend><div id="composer-channels"></div></fieldset><section class="variant-workspace" aria-label="Kanaltexte"><div id="variant-tabs" class="variant-tabs" role="tablist" aria-label="Textvarianten"></div><div id="variant-mode" class="variant-mode"><p id="variant-mode-hint"></p><button type="button" id="reset-variant" class="variant-reset" hidden><span data-icon="undo"></span>Basistext verwenden</button></div><div id="variant-panel" role="tabpanel" tabindex="0" aria-labelledby="text-tab-base"><div class="editor-label"><label for="post-text">Beitragstext</label><span id="character-counter">0 Zeichen</span></div><div class="visual-text-card" id="visual-text-card" data-mode="visual"><textarea id="post-text" placeholder="Beitrag schreiben …" rows="5" maxlength="20000" aria-describedby="variant-mode-hint character-hint"></textarea><details id="composer-text-tools" class="ui-disclosure"><summary>Textwerkzeuge</summary><div class="visual-text-head"><button type="button" class="button subtle" id="choose-post-template"><span data-icon="file"></span>Vorlagen</button><button type="button" class="button subtle" id="choose-saved-text"><span data-icon="copy"></span>Text übernehmen</button><button type="button" class="button subtle" id="visual-mode" aria-pressed="true"><span data-icon="file"></span><span id="visual-mode-label">Textansicht</span></button></div></details></div><div id="character-hint" class="field-hint"></div></div><details id="channel-checks" class="channel-text-review"><summary id="channel-review-summary">Kanaltexte prüfen</summary><div id="channel-review-items"></div></details><div id="variant-announcement" class="sr-only" role="status" aria-live="polite"></div></section><div class="media-controls"><button type="button" id="add-media" class="button subtle" aria-label="Bild hinzufügen"><span data-icon="image"></span>Bild</button><button type="button" id="add-video" class="button subtle" aria-label="Video hinzufügen"><span data-icon="video"></span>Video</button><button type="button" id="choose-saved-image" class="button subtle"><span data-icon="folder"></span>Gespeicherte Bilder</button><input type="file" id="video-file" accept="video/mp4,video/webm" hidden><details class="ui-disclosure media-options" id="media-options"><summary>Mehrere Bilder</summary><div class="ui-disclosure-body"><button type="button" id="add-media-batch" class="button subtle"><span data-icon="layers"></span>Mehrere Bilder hinzufügen</button><input type="file" id="media-files" accept="image/jpeg,image/png,image/webp" multiple hidden><input type="file" id="media-file" accept="image/jpeg,image/png,image/webp" hidden></div></details></div><p id="channel-media-lock" role="status" hidden>Eigene Kanalbilder · unter „Weitere Aktionen“ bearbeiten.</p><p id="composer-file-drop" class="composer-file-drop">Bilder ablegen · JPG, PNG, WebP · je 2 MB</p><p id="composer-file-drop-error" class="form-errors" role="alert" aria-live="assertive" aria-atomic="true" hidden></p><p id="media-total" class="field-hint" role="status" hidden></p><div id="media-strip" class="media-strip" aria-label="Bilderreihenfolge"></div><div id="media-editor" hidden></div><section id="attachment-review" class="attachment-review" aria-labelledby="attachment-review-heading" hidden><h3 id="attachment-review-heading">Medien je Kanal prüfen</h3><ul id="attachment-review-notes" class="attachment-review-notes"></ul></section><section id="mastodon-planning-status" class="field-hint" hidden aria-label="Mastodon Planungsziel"><p data-mastodon-summary role="status" aria-live="polite"></p><p>Versand nur als Text.</p><details data-mastodon-details class="ui-disclosure"><summary>Mastodon-Versand</summary><p data-mastodon-status></p><a href="/mastodon.html" target="_blank" rel="noopener">Profilzugriff ↗</a> · <a href="/mastodon-publish.html" target="_blank" rel="noopener">Versand prüfen ↗</a></details></section><details id="composer-labels" class="ui-disclosure composer-labels"><summary>Labels</summary><div class="post-label-editor"><label for="post-tags">Labels</label><textarea id="post-tags" rows="2" maxlength="2500" placeholder="z. B. Tipps, Produkte"></textarea></div></details><div class="schedule-card"><div class="schedule-heading"><span data-icon="clock"></span><strong>Termin</strong></div><p id="calendar-reschedule-summary" class="calendar-reschedule-summary" role="status" hidden></p><div class="schedule-inputs"><div><label for="post-date">Datum</label><input id="post-date" type="date"></div><div><label for="post-time">Uhrzeit</label><input id="post-time" type="time" value="10:00"></div></div><p id="schedule-timezone"></p><div id="schedule-binding-status" class="schedule-binding-status" role="status"></div></div><details id="queue-panel" class="queue-panel"></details><details id="composer-actions" class="ui-disclosure composer-actions"><summary>Weitere Aktionen</summary><div class="ui-disclosure-body"><label class="continue-composer-option"><input type="checkbox" id="continue-composer" aria-describedby="continue-composer-hint">Danach weiteren Beitrag erstellen <span id="continue-composer-hint">Nach dem Einplanen · neuer Termin</span></label><div id="edit-actions" class="edit-actions"><button type="button" class="button subtle" data-action="archive-post"><span data-icon="archive"></span>Archivieren</button><button type="button" class="icon-button danger" data-action="delete-post" aria-label="Beitrag löschen"><span data-icon="trash"></span></button><button type="button" class="icon-button" data-action="duplicate-post" aria-label="Beitrag duplizieren"><span data-icon="copy"></span></button></div><button type="button" id="edit-channel-media" class="button subtle" data-action="edit-channel-media" hidden><span data-icon="image"></span>Bilder je Kanal</button><button type="button" id="split-draft" class="button subtle" data-action="split-draft" hidden><span data-icon="layers"></span>Nach Kanälen aufteilen</button></div></details><div id="form-errors" class="form-errors" role="alert" aria-label="Hinweis zum Beitrag" tabindex="-1" hidden></div></div><aside id="composer-preview" class="preview-pane" aria-label="Beitragsvorschau" tabindex="-1"><button type="button" class="button quiet preview-back" id="back-to-composer"><span data-icon="arrow-left"></span>Zurück zum Text</button><div class="preview-title"><strong>Planungsvorschau</strong><select id="preview-channel" aria-label="Vorschaukanal"></select></div><div class="social-preview"><div class="social-preview-head"><span id="preview-avatar" class="preview-platform" aria-hidden="true"></span><strong id="preview-name"></strong></div><div id="preview-cover"></div><div id="preview-text" class="preview-text"></div></div></aside></div><div class="composer-footer"><button type="button" id="edit-composer-schedule" class="button"><span data-icon="clock"></span><span id="composer-schedule-label">Termin wählen</span></button><button type="button" id="mastodon-handoff" class="button subtle" data-action="mastodon-handoff" hidden><span data-icon="send"></span>Mastodon-Versand prüfen</button><div class="save-actions"><button type="button" id="save-draft" class="button subtle"><span data-icon="file"></span>Als Entwurf speichern</button><button type="submit" id="schedule-post" class="button primary"><span data-icon="calendar"></span>Lokal einplanen</button></div></div></form></dialog>
+  <dialog id="composer" class="composer-dialog" aria-labelledby="composer-title">
+    <form id="composer-form" novalidate>
+      <header class="composer-head">
+        <h2 id="composer-title">Beitrag erstellen</h2>
+        <div class="composer-head-actions">
+          <button type="button" class="button quiet" id="show-composer-preview"><span data-icon="eye"></span>Vorschau</button>
+          <button type="button" class="icon-button" data-action="close-composer" aria-label="Editor schließen"><span data-icon="x"></span></button>
+        </div>
+      </header>
+      <section id="workspace-status" class="workspace-status" aria-label="Arbeitsfassung"></section>
+      <div class="composer-body">
+        <div class="composer-editor">
+          <div id="workspace-missing-media" class="workspace-warning" hidden>
+            <p>Mediendatei fehlt.</p>
+            <button type="button" id="workspace-without-image" class="button subtle"><span data-icon="chevron-right"></span>Ohne diese Datei fortfahren</button>
+          </div>
+          <div id="idea-origin" class="idea-origin" hidden></div>
+          <fieldset class="channel-picker">
+            <legend>Kanäle</legend>
+            <div id="composer-channels"></div>
+          </fieldset>
+          <section class="variant-workspace" aria-label="Kanaltexte">
+            <div id="variant-tabs" class="variant-tabs" role="tablist" aria-label="Textvarianten"></div>
+            <div id="variant-mode" class="variant-mode">
+              <p id="variant-mode-hint"></p>
+              <button type="button" id="reset-variant" class="variant-reset" hidden><span data-icon="undo"></span>Basistext verwenden</button>
+            </div>
+            <div id="variant-panel" role="tabpanel" tabindex="0" aria-labelledby="text-tab-base">
+              <div class="editor-label">
+                <label for="post-text">Beitragstext</label>
+                <span id="character-counter">0 Zeichen</span>
+              </div>
+              <div class="visual-text-card" id="visual-text-card" data-mode="visual">
+                <textarea id="post-text" placeholder="Beitrag schreiben …" rows="7" maxlength="20000" aria-describedby="variant-mode-hint character-hint"></textarea>
+              </div>
+              <p id="character-hint" class="field-hint"></p>
+            </div>
+            <p id="channel-review-summary" class="composer-channel-warning" role="status" hidden></p>
+            <div id="variant-announcement" class="sr-only" role="status" aria-live="polite"></div>
+          </section>
+          <div class="media-controls">
+            <button type="button" id="add-media" class="button subtle" aria-label="Bild hinzufügen"><span data-icon="image"></span>Bild</button>
+            <button type="button" id="add-video" class="button subtle" aria-label="Video hinzufügen"><span data-icon="video"></span>Video</button>
+            <button type="button" id="choose-saved-image" class="button subtle"><span data-icon="folder"></span>Gespeicherte Bilder</button>
+            <input type="file" id="video-file" accept="video/mp4,video/webm" hidden>
+            <input type="file" id="media-files" accept="image/jpeg,image/png,image/webp" multiple hidden>
+            <input type="file" id="media-file" accept="image/jpeg,image/png,image/webp" hidden>
+          </div>
+          <p id="channel-media-lock" role="status" hidden>Eigene Kanalbilder · unter „Weitere Optionen“ bearbeiten.</p>
+          <p id="composer-file-drop" class="composer-file-drop">Bilder ablegen · JPG, PNG, WebP · je 2 MB</p>
+          <p id="composer-file-drop-error" class="form-errors" role="alert" aria-live="assertive" aria-atomic="true" hidden></p>
+          <p id="media-total" class="field-hint" role="status" hidden></p>
+          <div id="media-strip" class="media-strip" aria-label="Bilderreihenfolge"></div>
+          <div id="media-editor" hidden></div>
+          <section id="attachment-review" class="attachment-review" aria-labelledby="attachment-review-heading" hidden>
+            <h3 id="attachment-review-heading">Medien je Kanal prüfen</h3>
+            <ul id="attachment-review-notes" class="attachment-review-notes"></ul>
+          </section>
+          <section id="mastodon-planning-status" class="field-hint" hidden aria-label="Mastodon Planungsziel">
+            <p data-mastodon-summary role="status" aria-live="polite"></p>
+            <p>Versand nur als Text.</p>
+          </section>
+          <details id="composer-actions" class="ui-disclosure composer-actions">
+            <summary>Weitere Optionen</summary>
+            <div class="composer-options">
+              <section id="composer-text-tools" class="composer-option-group" aria-labelledby="composer-text-tools-title">
+                <h3 id="composer-text-tools-title">Text</h3>
+                <div class="composer-option-buttons">
+                  <button type="button" class="button subtle" id="choose-post-template"><span data-icon="file"></span>Vorlagen</button>
+                  <button type="button" class="button subtle" id="choose-saved-text"><span data-icon="copy"></span>Text übernehmen</button>
+                  <button type="button" class="button subtle" id="visual-mode" aria-pressed="true"><span data-icon="file"></span><span id="visual-mode-label">Textansicht</span></button>
+                </div>
+                <div id="channel-checks" class="channel-text-review" role="region" aria-label="Kanaltexte prüfen"><div id="channel-review-items"></div></div>
+              </section>
+              <section class="composer-labels composer-option-group" id="composer-labels">
+                <div class="post-label-editor">
+                  <label for="post-tags">Labels</label>
+                  <textarea id="post-tags" rows="2" maxlength="2500" placeholder="z. B. Tipps, Produkte"></textarea>
+                </div>
+              </section>
+              <section id="queue-panel" class="queue-panel composer-option-group" aria-labelledby="queue-panel-title"></section>
+              <section id="composer-mastodon-details" class="composer-option-group" aria-labelledby="composer-mastodon-title" hidden>
+                <h3 id="composer-mastodon-title">Mastodon-Versand</h3>
+                <p data-mastodon-status></p>
+                <div class="composer-option-buttons">
+                  <a class="button subtle" href="/mastodon.html" target="_blank" rel="noopener">Profilzugriff ↗</a>
+                  <a class="button subtle" href="/mastodon-publish.html" target="_blank" rel="noopener">Versand prüfen ↗</a>
+                </div>
+              </section>
+              <section id="media-options" class="composer-option-group" aria-label="Beitragsaktionen">
+                <div class="composer-option-buttons">
+                  <button type="button" id="add-media-batch" class="button subtle"><span data-icon="layers"></span>Mehrere Bilder hinzufügen</button>
+                  <button type="button" id="edit-channel-media" class="button subtle" data-action="edit-channel-media" hidden><span data-icon="image"></span>Bilder je Kanal</button>
+                  <button type="button" id="split-draft" class="button subtle" data-action="split-draft" hidden><span data-icon="layers"></span>Nach Kanälen aufteilen</button>
+                </div>
+                <div id="edit-actions" class="edit-actions">
+                  <button type="button" class="button subtle" data-action="archive-post"><span data-icon="archive"></span>Archivieren</button>
+                  <button type="button" class="icon-button" data-action="duplicate-post" aria-label="Beitrag duplizieren"><span data-icon="copy"></span></button>
+                  <button type="button" class="icon-button danger" data-action="delete-post" aria-label="Beitrag löschen"><span data-icon="trash"></span></button>
+                </div>
+                <label class="continue-composer-option"><input type="checkbox" id="continue-composer" aria-describedby="continue-composer-hint">Danach weiteren Beitrag erstellen <span id="continue-composer-hint">Nach dem Einplanen · neuer Termin</span></label>
+              </section>
+            </div>
+          </details>
+          <div id="form-errors" class="form-errors" role="alert" aria-label="Hinweis zum Beitrag" tabindex="-1" hidden></div>
+        </div>
+        <aside class="composer-rail">
+          <section class="schedule-card" aria-labelledby="composer-schedule-title">
+            <div class="schedule-heading"><span data-icon="clock"></span><h3 id="composer-schedule-title">Termin</h3></div>
+            <p id="calendar-reschedule-summary" class="calendar-reschedule-summary" role="status" hidden></p>
+            <div class="schedule-inputs">
+              <div><label for="post-date">Datum</label><input id="post-date" type="date"></div>
+              <div><label for="post-time">Uhrzeit</label><input id="post-time" type="time" value="10:00"></div>
+            </div>
+            <div id="schedule-timezone" class="composer-zone"><label for="post-zone">Zeitzone</label><select id="post-zone"></select></div>
+            <div id="schedule-binding-status" class="schedule-binding-status" role="status"></div>
+            <button type="button" class="button quiet composer-find-time" data-action="find-posting-time"><span data-icon="search"></span>Freie Zeiten</button>
+          </section>
+          <section id="composer-preview" class="preview-pane" aria-label="Beitragsvorschau" tabindex="-1">
+            <button type="button" class="button quiet preview-back" id="back-to-composer"><span data-icon="arrow-left"></span>Zurück zum Text</button>
+            <div class="preview-title"><strong>Planungsvorschau</strong><select id="preview-channel" aria-label="Vorschaukanal"></select></div>
+            <div class="social-preview">
+              <div class="social-preview-head"><span id="preview-avatar" class="preview-platform" aria-hidden="true"></span><strong id="preview-name"></strong></div>
+              <div id="preview-cover"></div>
+              <div id="preview-text" class="preview-text"></div>
+            </div>
+          </section>
+        </aside>
+      </div>
+      <footer class="composer-footer">
+        <button type="button" id="edit-composer-schedule" class="button"><span data-icon="clock"></span><span id="composer-schedule-label">Termin wählen</span></button>
+        <button type="button" id="mastodon-handoff" class="button subtle" data-action="mastodon-handoff" hidden><span data-icon="send"></span>Mastodon-Versand prüfen</button>
+        <div class="save-actions">
+          <button type="button" id="save-draft" class="button subtle"><span data-icon="file"></span>Als Entwurf speichern</button>
+          <button type="submit" id="schedule-post" class="button primary"><span data-icon="calendar"></span>Lokal einplanen</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
   <dialog id="idea-dialog" class="idea-dialog" aria-labelledby="idea-dialog-title"><form id="idea-form" novalidate>
     <div class="composer-head"><div><h2 id="idea-dialog-title">Idee festhalten</h2></div><button type="button" class="icon-button" data-action="close-idea" aria-label="Idee schließen"><span data-icon="x"></span></button></div>
     <div class="idea-editor">

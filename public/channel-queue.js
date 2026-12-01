@@ -5,7 +5,6 @@ import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 import {actionIcon} from './takt-icons.js';
 
 export const QUEUE_STATUSES=Object.freeze({planned:'Kommend',review:'Termin prüfen',draft:'Entwürfe',past:'Vergangen',all:'Alle Termine'});
-const statusIcons={planned:'calendar',review:'alert',draft:'file',past:'clock',all:'list'};
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const emptyMessages={
   planned:'Keine kommenden Beiträge.',
@@ -44,22 +43,9 @@ export function channelQueue(state,{channel='all',query='',tag='',status='planne
 }
 
 function renderStatusFilters(status,counts){
-  return `<fieldset class="queue-status-filters">
-    <legend class="sr-only">Planungsstatus</legend>
-    <div class="queue-status-tiles">
-      ${Object.entries(QUEUE_STATUSES).map(([key,label])=>{
-        const selected=status===key;
-        // The active input also anchors focus after a dialog or calendar jump.
-        return `<label class="queue-status-tile">
-          <input type="radio" name="queue-status" id="${selected?'queue-status':'queue-status-'+key}" value="${key}"${selected?' checked':''} aria-label="${label}, ${postCount(counts[key])}">
-          <span class="queue-status-label" aria-hidden="true">
-            <span class="queue-status-title">${actionIcon(statusIcons[key])}<span>${label}</span></span>
-            <span class="queue-status-count">${counts[key]}</span>
-          </span>
-        </label>`;
-      }).join('')}
-    </div>
-  </fieldset>`;
+  return `<select class="queue-filter-select" name="queue-status" id="queue-status" aria-label="Planungsstatus">
+    ${Object.entries(QUEUE_STATUSES).map(([key,label])=>`<option value="${key}"${status===key?' selected':''}>${label} · ${counts[key]}</option>`).join('')}
+  </select>`;
 }
 
 function renderDraftRows(rows,channels,channel){
@@ -92,34 +78,34 @@ function renderDraftRows(rows,channels,channel){
   }).join('')}</ul>`;
 }
 
-export function renderChannelQueue(state,{channel='all',query='',tag='',status='planned',now=new Date(),available=true,renderAgenda,actionsExpanded=false}={}){
+export function renderChannelQueue(state,{channel='all',query='',tag='',status='planned',now=new Date(),available=true,renderAgenda,actionsExpanded=false,modeControls=''}={}){
   if(!available)return '<p class="queue-unavailable" role="status">Planung nicht verfügbar. Bitte lade die Seite neu.</p>';
   const {channelName,zone,rows,counts}=channelQueue(state,{channel,query,tag,status,now});
   const filtered=!!query||!!tag;
   const draftView=status==='draft';
   const suggestionsPaused=channel!=='all'&&state.channels.some(item=>item.id===channel&&item.postingSchedule?.paused===true);
   const canSwap=!draftView&&channel!=='all'&&rows.filter(post=>queueSwapEligible(state,post,channel,now)).length>=2;
-  const draftManager=`<button type="button" class="button subtle queue-draft-shortcut" data-action="queue-drafts">${actionIcon('file')}Entwürfe verwalten</button>`;
+  const draftManager=`<button type="button" class="button subtle" data-action="queue-drafts">${actionIcon('file')}Entwürfe verwalten</button>`;
   const context=[channel!=='all'?esc(channelName):'',draftView?'':esc(zone)].filter(Boolean).join(' · ');
   const empty=filtered||(draftView&&channel!=='all')?(draftView?'Keine passenden Entwürfe.':'Keine passenden Beiträge.'):emptyMessages[status];
   return `<section class="channel-queue${draftView?' channel-queue-drafts':''}" aria-label="Planung">
-    <header class="channel-queue-controls">
-      ${renderStatusFilters(status,counts)}
-      <div class="channel-queue-tools">${draftView?draftManager:`
-        <details class="ui-disclosure channel-queue-actions" data-ui-actions="queue" ${actionsExpanded?'open':''}><summary>${actionIcon('more')}Aktionen${actionIcon('chevron-down')}</summary><div class="ui-disclosure-body">
+    <header class="queue-toolbar channel-queue-controls">
+      ${modeControls}
+      <div class="queue-toolbar-actions">
+        ${context?`<span class="queue-context">${context}</span>`:''}
+        ${renderStatusFilters(status,counts)}
+        <details class="ui-disclosure channel-queue-actions" data-ui-actions="queue" ${actionsExpanded?'open':''}><summary>Aktionen${actionIcon('chevron-down')}</summary><div class="ui-disclosure-body">
           ${canSwap?`<button type="button" class="button subtle" data-action="queue-swap">${actionIcon('refresh')}Termine tauschen</button>`:''}
-          ${rows.length?`<button type="button" class="button subtle" data-action="return-drafts">${actionIcon('undo')}Als Entwürfe speichern</button>`:''}
-          ${queueReflowAvailable(state,channel,now)?`<button type="button" class="button subtle" data-action="queue-reflow" aria-label="Gesamte Kanal-Queue neu einplanen">${actionIcon('calendar')}Neu einplanen</button>`:''}
-          <button type="button" class="button subtle" data-action="queue-times">${actionIcon('clock')}Posting-Zeiten</button>
+          ${!draftView&&rows.length?`<button type="button" class="button subtle" data-action="return-drafts">${actionIcon('undo')}Als Entwürfe speichern</button>`:''}
+          ${!draftView&&queueReflowAvailable(state,channel,now)?`<button type="button" class="button subtle" data-action="queue-reflow" aria-label="Gesamte Kanal-Queue neu einplanen">${actionIcon('calendar')}Neu einplanen</button>`:''}
+          ${!draftView?`<button type="button" class="button subtle" data-action="queue-times">${actionIcon('clock')}Posting-Zeiten</button>`:''}
           ${draftManager}
-        </div></details>`}
+          ${filtered?`<button type="button" class="button subtle" data-action="queue-clear">${actionIcon('x')}Suche &amp; Labels zurücksetzen</button>`:''}
+        </div></details>
       </div>
     </header>
-    ${context||suggestionsPaused||filtered?`<div class="queue-context">
-      ${context?`<p>${context}</p>`:''}
-      ${suggestionsPaused?`<span class="queue-paused" role="status">${actionIcon('pause')}Vorschläge pausiert</span>`:''}
-      ${filtered?`<span class="sr-only" role="status">${postCount(rows.length)}</span><button type="button" class="button quiet" data-action="queue-clear">${actionIcon('x')}Suche &amp; Labels zurücksetzen</button>`:''}
-    </div>`:''}
+    ${suggestionsPaused?`<p class="queue-paused" role="status">${actionIcon('pause')}Vorschläge pausiert</p>`:''}
+    ${filtered?`<span class="sr-only" role="status">${postCount(rows.length)}</span>`:''}
     ${rows.length?(draftView?renderDraftRows(rows,state.channels,channel):renderAgenda(rows)):`<div class="queue-empty">${actionIcon(draftView?'file':'calendar')}<p>${empty}</p></div>`}
   </section>`;
 }

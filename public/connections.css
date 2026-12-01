@@ -12,15 +12,6 @@
   margin: 0 0 12px;
 }
 
-.connections-intro .button,
-.account-actions .button,
-.account-row-body :is(.linkedin-confirm, .youtube-confirm, .x-confirm) .button {
-  min-height: 44px;
-  max-width: 100%;
-  white-space: normal;
-  text-align: center;
-}
-
 [data-connection-refresh][aria-disabled="true"] {opacity: .65; cursor: wait;}
 
 .connection-feedback {
@@ -33,75 +24,35 @@
 
 .connection-grid {
   overflow: hidden;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid var(--line);
   border-radius: 14px;
 }
 
 .connection-card + .connection-card {border-top: 1px solid var(--line);}
 
-.account-row > summary,
-.connection-details > summary {
-  display: flex;
+.account-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(13.5rem, 26%, 17rem);
   align-items: center;
-  gap: 12px;
-  list-style: none;
-  cursor: pointer;
-}
-
-.account-row > summary::-webkit-details-marker,
-.connection-details > summary::-webkit-details-marker {display: none;}
-
-.account-row > summary {
   min-height: 70px;
   padding: 12px var(--account-gutter);
-  justify-content: space-between;
+  gap: 12px;
 }
-
-.account-row > summary:hover,
-.connection-details > summary:hover {background: #f8f6fc;}
-
-.account-row > summary:focus-visible,
-.connection-details > summary:focus-visible {
-  outline: 2px solid var(--purple, #5c43c4);
-  outline-offset: -3px;
-  border-radius: 4px;
-}
-
-.account-row > summary::after,
-.connection-details > summary::after {
-  content: '';
-  display: block;
-  flex: 0 0 7px;
-  width: 7px;
-  height: 7px;
-  margin: 0 4px 3px 4px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  color: var(--muted);
-  transform: rotate(45deg);
-}
-.connection-details > summary::after {margin-left: auto;}
-
-.account-row[open] > summary::after,
-.connection-details[open] > summary::after {transform: rotate(225deg); margin-bottom: -2px;}
-.account-row[open] > summary {background: #faf8fd;}
 
 .connection-card-heading {
   display: flex;
   align-items: center;
-  flex: 1;
   gap: 12px;
   min-width: 0;
 }
 
 .connection-card-heading > div {
-  display: flex;
+  display: grid;
   flex: 1;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px 12px;
+  gap: 4px 12px;
   min-width: 0;
 }
 
@@ -143,63 +94,62 @@
 .connection-status.approval {color: #543b91;}
 .connection-status.error {color: #963d3a;}
 
-.account-row-body {display: flow-root;}
+.account-controls,
+.account-actions,
+.connection-card :is(.linkedin-confirm, .youtube-confirm, .x-confirm) > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.account-controls {justify-content: flex-end;}
+.account-controls > .account-toggle.icon-button {color: var(--muted);}
+.account-toggle.button[aria-expanded="true"] > svg {transform: rotate(180deg);}
+
+.account-controls .button,
+.account-actions .button,
+.connection-card :is(.linkedin-confirm, .youtube-confirm, .x-confirm) .button {
+  min-height: 44px;
+  max-width: 100%;
+  text-align: center;
+  white-space: normal;
+}
+
+.account-row-body {
+  padding: 12px var(--account-gutter) 16px calc(var(--account-gutter) + 34px);
+  border-top: 1px solid var(--line);
+}
+
 .connection-description,
 .connection-account,
-.account-row-body .youtube-target,
-.account-row-body :is(.linkedin-feedback, .youtube-feedback, .x-feedback) {
-  margin: 12px var(--account-gutter);
+.connection-card .youtube-target,
+.connection-card :is(.linkedin-feedback, .youtube-feedback, .x-feedback) {
+  margin: 0 var(--account-gutter) 12px calc(var(--account-gutter) + 34px);
   color: var(--muted);
   font-size: .875rem;
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
 
-.account-row-body :is(.linkedin-feedback, .youtube-feedback, .x-feedback):empty {display: none;}
-.account-row-body :is(.linkedin-feedback, .youtube-feedback, .x-feedback).has-error {color: #963d3a;}
+.account-row-body > :is(.connection-description, .connection-account, .youtube-target, .account-actions) {margin: 0 0 12px;}
+.account-row-body > :last-child {margin-bottom: 0;}
+.connection-card :is(.linkedin-feedback, .youtube-feedback, .x-feedback):empty {display: none;}
+.connection-card :is(.linkedin-feedback, .youtube-feedback, .x-feedback).has-error {color: #963d3a;}
 .connection-account small {font-size: .8125rem;}
 
-.account-row-body .account-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 12px var(--account-gutter);
-}
-
-.account-row-body :is(.linkedin-confirm, .youtube-confirm, .x-confirm) {
-  margin: 12px var(--account-gutter);
+.connection-card :is(.linkedin-confirm, .youtube-confirm, .x-confirm) {
+  margin: 0 var(--account-gutter) 12px;
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #faf8fd;
 }
 
-.account-row-body :is(.linkedin-confirm, .youtube-confirm, .x-confirm) h3 {margin: 0; font-size: .9375rem;}
-.account-row-body :is(.linkedin-confirm, .youtube-confirm, .x-confirm) p {font-size: .875rem; line-height: 1.55;}
-.account-row-body :is(.linkedin-confirm, .youtube-confirm, .x-confirm) > div {display: flex; flex-wrap: wrap; gap: 8px;}
-
-.connection-details {border-top: 1px solid var(--line);}
-
-.connection-details > summary {
-  gap: 8px;
-  min-height: 44px;
-  padding: 9px var(--account-gutter);
-  font-size: .875rem;
-  font-weight: 600;
-  color: var(--purple-dark);
-}
-
-.connection-details > summary > svg {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 16px;
-}
-
-.connection-details-body {padding: 0 var(--account-gutter) 14px;}
-.connection-details-body > p {color: var(--muted); font-size: .875rem; line-height: 1.55;}
+.connection-card :is(.linkedin-confirm, .youtube-confirm, .x-confirm) h3 {margin: 0; font-size: .9375rem;}
+.connection-card :is(.linkedin-confirm, .youtube-confirm, .x-confirm) p {font-size: .875rem; line-height: 1.55;}
 .connection-blockers {margin: 0; padding: 0 0 8px 18px; color: var(--muted); font-size: .875rem; line-height: 1.55;}
 .connection-blockers li {margin: 0 0 6px; overflow-wrap: anywhere;}
-.connection-blockers p {margin: 2px 0 0;}
 
 .planning-accounts-link {
   display: flex;
@@ -216,11 +166,18 @@
 
 @media (max-width: 760px) {
   .connections-view {--account-gutter: 14px; padding-bottom: 72px;}
+  .account-row {grid-template-columns: minmax(0, 1fr) max-content;}
   .mobile-nav {display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));}
   .mobile-nav button {min-width: 0; min-height: 52px;}
 }
 
-@media (max-width: 520px) {
-  .connection-card-heading > div {display: grid; justify-items: start;}
-  .account-row-body .account-actions > .button {flex: 1 1 12rem;}
+@media (max-width: 600px) {
+  .connection-card-heading > div {grid-template-columns: minmax(0, 1fr);}
+  .account-row-body {padding-inline: var(--account-gutter);}
+}
+
+@media (max-width: 440px) {
+  .account-row:has(.account-toggle.icon-button) {grid-template-columns: minmax(0, 1fr); gap: 8px;}
+  .account-row:has(.account-toggle.icon-button) .account-controls {justify-content: flex-start; margin-inline-start: 34px;}
+  .account-actions > .button {flex: 1 1 12rem;}
 }

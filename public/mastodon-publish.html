@@ -7,19 +7,20 @@
   <link rel="stylesheet" href="mastodon.css">
   <link rel="stylesheet" href="mastodon-publish.css">
   <link rel="stylesheet" href="./takt-controls.css">
+  <link rel="stylesheet" href="./takt-scenes.css">
   <script type="module" src="mastodon-publish.js"></script>
 </head>
-<body class="publish-page">
+<body class="publish-page takt-scene--connections">
   <header class="topbar">
     <a class="brand" href="/"><span class="brand-icon" aria-hidden="true">t.</span>Takt</a>
     <a class="back-link" href="/mastodon.html"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chevron-left"></use></svg>Mastodon</a>
   </header>
   <main>
-    <div class="page-heading"><h1>Beitrag auf kanoa.de</h1></div>
+    <div class="page-heading takt-scene-banner"><h1>Beitrag auf kanoa.de</h1></div>
     <article class="profile-card" aria-label="Mastodon-Versand">
       <div class="status-panel">
         <p id="status" role="status" aria-live="polite">Status wird geprüft …</p>
-        <button class="button subtle" id="refresh" type="button"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#refresh"></use></svg>Status prüfen</button>
+        <button class="button quiet" id="refresh" type="button"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#refresh"></use></svg>Status prüfen</button>
       </div>
       <section id="connect" hidden>
         <button id="start" class="button primary" type="button"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#link"></use></svg>Schreibzugriff einrichten</button>
@@ -32,11 +33,9 @@
           </div>
         </section>
       </section>
-      <section id="planner-transfer" class="consent-panel" hidden aria-labelledby="transfer-title">
-        <h2 id="transfer-title">Gespeicherten Text übernehmen</h2>
+      <section id="planner-transfer" class="transfer-panel" hidden aria-label="Gespeicherten Text übernehmen">
+        <button class="button subtle" id="planner-transfer-load" type="button"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#download"></use></svg>Gespeicherten Text laden</button>
         <p id="planner-transfer-status" role="status"></p>
-        <button class="button subtle" id="planner-transfer-load" type="button"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#download"></use></svg>Text laden</button>
-        <a href="/"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chevron-left"></use></svg>Zum Planer</a>
       </section>
       <form id="composer" hidden>
         <label for="text">Beitragstext</label>
@@ -56,7 +55,7 @@
         </details>
         <button id="preview" class="button primary" type="submit"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#eye"></use></svg>Vorschau öffnen</button>
       </form>
-      <section id="review" class="consent-panel" hidden aria-labelledby="review-title">
+      <section id="review" class="review-panel" hidden aria-labelledby="review-title">
         <h2 id="review-title" tabindex="-1">Vorschau</h2>
         <dl>
           <dt>Konto</dt><dd id="review-account"></dd>
@@ -70,8 +69,8 @@
           <button id="publish" class="button primary" type="button"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#send"></use></svg>Jetzt veröffentlichen</button>
         </div>
       </section>
-      <section id="access" class="profile-panel" hidden aria-labelledby="access-title">
-        <h2 id="access-title">Schreibzugriff</h2>
+      <details id="access" class="profile-panel" hidden>
+        <summary>Schreibzugriff<svg class="takt-icon chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chevron-down"></use></svg></summary>
         <button id="revoke" class="button danger" type="button" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#logout"></use></svg>Zugriff widerrufen</button>
         <section id="revoke-confirmation" class="consent-panel" hidden>
           <h2>Schreibzugriff widerrufen?</h2>
@@ -88,7 +87,7 @@
           <label id="manual-label" class="check-label" hidden><input id="manual-revocation" type="checkbox">Ich habe geprüft, dass keine dieser Apps mehr autorisiert ist.</label>
           <button class="button subtle" id="recover" type="button"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#lock"></use></svg><span class="takt-button-label">Versuch lokal sperren</span></button>
         </section>
-      </section>
+      </details>
     </article>
   </main>
 </body>

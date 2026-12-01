@@ -8,83 +8,143 @@ body[data-planner-view="home"] .planner-panel {
 
 .home-overview {
   display: grid;
-  gap: 20px;
+  gap: clamp(14px, 2.5vw, 24px);
 }
 
-.home-toolbar {
+.home-feature {
+  display: grid;
+  grid-template-areas: "content clock" "actions clock";
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  align-items: end;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.home-feature-content {
+  grid-area: content;
+  min-width: 0;
+  padding: clamp(22px, 4vw, 44px) clamp(18px, 3.75vw, 42px) 0;
+}
+
+.home-feature-label {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
+  gap: 7px;
+  margin: 0 0 10px;
+  color: var(--purple-dark);
+  font-size: 13px;
+  font-weight: 650;
 }
 
-.home-toolbar p {
+.home-feature h2 {
+  margin: 0;
+  font-size: clamp(24px, 3.5vw, 42px);
+  font-weight: 720;
+  line-height: 1.12;
+  letter-spacing: -.035em;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.home-feature-channels {
+  margin: 9px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.home-feature-clock {
+  grid-area: clock;
+  align-self: stretch;
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  padding: clamp(18px, 3.5vw, 40px);
+  border-inline-start: 1px solid var(--line);
+  background:
+    linear-gradient(105deg, #f6f1fd 20%, #f6f1fdd9 100%),
+    var(--takt-scene, url('./art/calendar.webp')) center / cover no-repeat,
+    #f6f1fd;
+}
+
+.home-feature-clock time {
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 610;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.home-feature-clock strong {
+  color: #37225f;
+  font-size: clamp(46px, 5.2vw, 72px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -.06em;
+}
+
+.home-feature-zone {
+  margin-top: 5px;
+  color: #514561;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.home-feature-actions {
+  grid-area: actions;
+  align-self: start;
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px 12px;
-  margin: 0;
-  font-size: 15px;
+  gap: 6px;
+  padding: 18px clamp(18px, 3.75vw, 42px) clamp(22px, 4vw, 40px);
 }
 
-.home-toolbar p span {
-  color: var(--muted);
-  font-size: 13px;
+.home-feature-empty .home-feature-clock {
+  background:
+    linear-gradient(90deg, #f6f1fd 10%, #f6f1fd73 100%),
+    var(--takt-scene, url('./art/calendar.webp')) center / cover no-repeat,
+    #f6f1fd;
 }
 
-.home-toolbar .button {
-  min-height: 44px;
-}
-
-.home-columns {
+.home-sections {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
   align-items: start;
-}
-
-.home-columns > div {
-  display: grid;
-  gap: 20px;
-  min-width: 0;
+  gap: 14px;
 }
 
 .home-section {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  box-shadow: var(--shadow);
   min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
 }
 
 .home-section-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--line);
+  gap: 8px;
+  padding: 13px 15px;
 }
 
-.home-section h2 {
+.home-section-head h2 {
+  min-width: 0;
   margin: 0;
-  font-size: 18px;
-  line-height: 1.35;
-  letter-spacing: -.3px;
+  font-size: 16px;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
 .home-section-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 22px;
-  height: 22px;
+  display: inline-flex;
   color: var(--purple-dark);
-}
-
-.home-section-icon svg {
-  width: 18px;
-  height: 18px;
 }
 
 .home-section-review .home-section-icon,
@@ -93,170 +153,123 @@ body[data-planner-view="home"] .planner-panel {
 }
 
 .home-count {
-  margin-left: auto;
   flex-shrink: 0;
-  font-size: 13px;
-  font-weight: 650;
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
-  color: var(--muted);
-}
-
-.home-empty {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 94px;
-  margin: 0;
-  padding: 16px 20px;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.home-empty-art {
-  flex: 0 0 min(30%, 104px);
-  height: 58px;
 }
 
 .home-posts {
-  list-style: none;
   margin: 0;
   padding: 0;
+  list-style: none;
 }
 
-.home-posts li + li {
-  border-top: 1px solid var(--line);
-}
+.home-posts li { border-top: 1px solid var(--line); }
 
 .home-post {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
+  min-height: 52px;
   min-width: 0;
   width: 100%;
-  padding: 16px 22px;
+  padding: 9px 15px;
   text-align: left;
 }
 
-.home-post:hover {
-  background: var(--purple-light);
-}
-
-.home-post:focus-visible {
-  outline-offset: -3px;
-}
+.home-post:hover { background: var(--purple-light); }
+.home-post:focus-visible { outline-offset: -3px; }
 
 .home-post-copy {
   display: grid;
-  gap: 5px;
+  gap: 3px;
   min-width: 0;
 }
 
 .home-post strong {
   display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   overflow: hidden;
   overflow-wrap: anywhere;
-  font-size: 15px;
-  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 14px;
+  line-height: 1.35;
 }
 
 .home-post small {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px 12px;
+  gap: 2px 9px;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: 12px;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
-.home-post-status {
-  flex-shrink: 0;
-  max-width: 116px;
-  border-radius: 7px;
-  padding: 5px 8px;
-  background: #e8f4ec;
-  color: #246244;
-  font-size: 12px;
-  font-weight: 650;
-  text-align: center;
+.home-post > .takt-icon {
+  color: var(--muted);
 }
 
-.home-post-status.past,
-.home-post-status.review {
-  background: #fff2df;
+.home-post-status {
+  flex: 0 0 auto;
+  max-width: 94px;
   color: #764610;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.home-section-actions, .home-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
 }
 
 .home-section-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
+  padding: 2px 7px;
   border-top: 1px solid var(--line);
 }
 
-.home-section-actions .home-link {
-  margin-inline-start: auto;
-}
-
-.home-link svg {
-  width: 16px;
-  height: 16px;
-}
-
 .home-unavailable {
-  border: 1px solid #e4cd9d;
-  border-radius: 12px;
   margin: 0;
   padding: 16px 20px;
+  border: 1px solid #e4cd9d;
+  border-radius: 12px;
   background: #fff5e5;
   line-height: 1.5;
 }
 
-@media (max-width: 980px) {
-  .home-columns {
+@media (max-width: 640px) {
+  .home-feature {
+    grid-template-areas: "content" "clock" "actions";
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .home-feature-content { padding-bottom: 16px; }
+  .home-feature h2 { font-size: clamp(21px, 6.7vw, 32px); }
+  .home-feature-actions { padding-top: 12px; }
+
+  .home-feature-clock {
+    padding: 14px 18px;
+    border-block-start: 1px solid var(--line);
+    border-inline-start: 0;
+  }
+
+  .home-feature-clock strong { font-size: 42px; }
+  .home-feature-empty .home-feature-content { padding-bottom: 0; }
+  .home-feature-empty .home-feature-clock { display: none; }
 }
 
 @media (max-width: 760px) {
-  .home-toolbar p {
-    display: grid;
-    gap: 4px;
-    font-size: 14px;
-  }
-
-  .home-section-head {
-    padding: 14px 16px;
-  }
-
-  .home-post {
-    flex-wrap: wrap;
-    padding: 14px 16px;
-    gap: 8px;
-  }
-
-  .home-post-copy {
-    flex: 1 1 155px;
-  }
-
-  .home-empty {
-    padding: 12px 16px;
-    min-height: 78px;
-  }
-
   .mobile-nav:has([data-view="home"]){grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:1fr}
 }
 
-.home-toolbar-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+@media (forced-colors: active) {
+  .home-feature-clock, .home-feature-empty .home-feature-clock { background: Canvas; }
+  .home-feature-clock strong, .home-feature-zone { color: CanvasText; }
 }

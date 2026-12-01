@@ -20,9 +20,7 @@ export function channelTextReview(post,definitions){
 
 export function renderChannelTextReview(post,definitions){
   const review=channelTextReview(post,definitions);
-  const showSummary=!review.items.length||review.items.some(item=>item.imageOnly)||
-    review.problemCount&&review.items.some(item=>!item.empty||item.custom);
-  const summary=`<strong>Kanaltexte prüfen</strong>${showSummary?`<span class="channel-review-summary ${review.problemCount?'warning':''}">${esc(review.summary)}</span>`:''}`;
+  const warning=review.problemCount&&review.items.some(item=>!item.empty||item.custom)?review.summary:'';
   const items=review.items.map(item=>`<section class="channel-review-card ${item.valid?'valid':'warning'}" aria-label="${esc(item.name)}: Textprüfung"><div class="channel-review-heading"><h3>${esc(item.name)}</h3><span>${esc(item.source)}</span></div><p class="channel-review-result">${esc(item.reason)}${item.unknown?'':` · ${number(item.count)} / ${number(item.limit)} Zeichen`}</p><div class="channel-review-text" tabindex="0" role="region" aria-label="${esc(item.name)}: ${esc(item.source)}">${item.empty?'Kein sichtbarer Text.':esc(item.text)}</div>${item.unknown?'':`<button type="button" class="button subtle channel-check" data-text-target="${esc(item.channelId)}" aria-label="${esc(item.name)}-Text bearbeiten">${esc(item.name)}-Text bearbeiten</button>`}</section>`).join('');
-  return {summary,items:items||'<p class="channel-review-empty">Wähle oben mindestens einen Kanal aus.</p>'};
+  return {warning,items:items||'<p class="channel-review-empty">Wähle oben mindestens einen Kanal aus.</p>'};
 }

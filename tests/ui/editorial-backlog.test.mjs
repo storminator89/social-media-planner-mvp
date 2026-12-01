@@ -36,8 +36,10 @@ test('backlog exposes real edit and plan actions, and escapes media and content'
   const state = fixture();
   state.posts[1].title='<script>redaktion</script>';
   const grid=renderBacklog(state,{stage:'draft',layout:'grid'});
-  assert.match(grid,/data-post-id="draft"/);
+  assert.match(grid,/<h2><button[^>]+data-post-id="draft"[^>]+>[^<]+<\/button><\/h2>/);
+  assert.match(grid,/<details class="backlog-actions backlog-disclosure">\s*<summary[^>]+aria-label="Weitere Aktionen: &lt;script&gt;redaktion&lt;\/script&gt;"/);
   assert.match(grid,/data-backlog-plan="draft"><svg[^>]*aria-hidden="true"[^>]*>[^\n]*<\/svg>Termin wählen/);
+  assert.match(grid,/data-backlog-handoff="draft"/);
   assert.match(grid,/data-backlog-layout="grid" aria-pressed="true"><svg[^>]*aria-hidden="true"[^>]*>[^\n]*<\/svg>Karten/);
   assert.match(grid,/data-backlog-layout="list" aria-pressed="false"/);
   assert.match(grid,/href=|src="\/api\/planner\/media\/media-a"/);
@@ -48,20 +50,19 @@ test('backlog exposes real edit and plan actions, and escapes media and content'
 
 test('empty backlog distinguishes first use from a filter with no results',()=>{
   const state={...fixture(),posts:[]};
-  assert.match(renderBacklog(state),/takt-art takt-art--flow" aria-hidden="true"/);
+  assert.match(renderBacklog(state),/class="editorial-empty editorial-empty--backlog">/);
   assert.match(renderBacklog(state),/data-action="new-idea"><svg[^>]*aria-hidden="true"[^>]*>[^\n]*<\/svg>Idee festhalten/);
   assert.match(renderBacklog(state,{stage:'draft'}),/Noch keine Entwürfe/);
   const filtered=renderBacklog(state,{query:'Redaktion'});
   assert.match(filtered,/Keine passenden Inhalte/);
   assert.match(filtered,/data-action="clear-filters"><svg[^>]*aria-hidden="true"[^>]*>[^\n]*<\/svg>Filter zurücksetzen/);
-  assert.doesNotMatch(filtered,/takt-art/);
+  assert.match(filtered,/editorial-empty-filtered/);
 });
 
 test('a generated title does not repeat the opening line as the excerpt',()=>{
   const state={...fixture(),posts:[make('draft',{title:'',text:'Titel aus dem Text\nDer zweite Satz'})]};
   const html=renderBacklog(state);
-  assert.match(html,/<h2>Titel aus dem Text<\/h2><p>Der zweite Satz<\/p>/);
-  assert.match(html,/aria-label="Weiterbearbeiten: Titel aus dem Text"/);
+  assert.match(html,/<h2><button[^>]+aria-label="Weiterbearbeiten: Titel aus dem Text">Titel aus dem Text<\/button><\/h2>\s*<p>Der zweite Satz<\/p>/);
 });
 
 test('handoff selects real channel text and owned files and excludes archived data',()=>{
