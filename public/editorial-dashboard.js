@@ -192,6 +192,7 @@ export function renderPlanningInsights(state, {days = 30, available = true, now 
       </div>
       <div class="insights-tools">
         <span>${escape(model.zone)}</span>
+        <a href="/performance.html" class="button subtle">${actionIcon('chart')}Beitragsleistung</a>
         <a href="/studio.html#analysis" class="button subtle" data-studio-analysis="${escape(analysisContext)}">${actionIcon('sparkles')}KI-Analyse</a>
       </div>
     </div>

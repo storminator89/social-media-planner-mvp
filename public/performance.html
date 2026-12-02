@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Takt · Beitragsleistung</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/takt-controls.css">
+  <link rel="stylesheet" href="/takt-scenes.css">
+  <link rel="stylesheet" href="/performance.css">
+  <script type="module" src="/performance.js"></script>
+</head>
+<body class="takt-scene--insights">
+  <header class="performance-topbar">
+    <a class="performance-brand" href="/" aria-label="Takt Übersicht"><span aria-hidden="true">t.</span>Takt</a>
+    <a class="button quiet" href="/#insights"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#chevron-left"></use></svg>Statistik</a>
+  </header>
+  <main>
+    <div class="performance-heading takt-scene-banner">
+      <h1>Beitragsleistung</h1>
+      <a class="button subtle" href="/studio.html#analysis" id="performance-analysis" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#sparkles"></use></svg>KI-Analyse</a>
+    </div>
+    <div class="performance-toolbar">
+      <label>Kanal<select id="performance-provider"><option value="instagram">Instagram</option><option value="facebook">Facebook</option></select></label>
+      <label>Zeitraum<select id="performance-period"><option value="7">Letzte 7 Tage</option><option value="30" selected>Letzte 30 Tage</option><option value="90">Letzte 90 Tage</option></select></label>
+      <button type="button" class="icon-button" id="performance-refresh" title="Aktualisieren" aria-label="Aktualisieren"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#refresh"></use></svg></button>
+    </div>
+    <p id="performance-status" role="status">Beiträge werden geladen …</p>
+    <a class="button subtle" id="performance-connect" href="/meta.html" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#link"></use></svg>Konto verbinden</a>
+    <ol class="performance-posts" id="performance-posts" aria-label="Veröffentlichte Beiträge" role="list"></ol>
+  </main>
+  <template id="performance-post">
+    <li class="performance-post">
+      <div class="performance-post-title"><time></time><h2></h2></div>
+      <dl>
+        <div><dt data-reaction-label><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#heart"></use></svg><span></span></dt><dd data-metric="reactions"></dd></div>
+        <div><dt><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#message"></use></svg>Kommentare</dt><dd data-metric="comments"></dd></div>
+        <div data-shares><dt><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#send"></use></svg>Geteilt</dt><dd data-metric="shares"></dd></div>
+      </dl>
+      <a class="icon-button" hidden aria-label="Originalbeitrag öffnen" title="Original öffnen" target="_blank" rel="noopener noreferrer"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#link"></use></svg></a>
+    </li>
+  </template>
+</body>
+</html>

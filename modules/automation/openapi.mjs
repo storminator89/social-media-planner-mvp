@@ -210,7 +210,7 @@ export const automationOpenAPI = {
             maxItems: LIMITS.mediaPerVariant,
             uniqueItems: true,
             items: id,
-            description: 'Owned media IDs in display order. Meta publication accepts at most one supported image of up to 2 MiB. Instagram requires JPEG, Facebook accepts JPEG or PNG.',
+            description: 'Owned media IDs in display order. Facebook accepts one JPEG or PNG up to 2 MiB. Instagram uses one JPEG up to 2 MiB or one MP4 Reel up to 8 MiB.',
           },
         },
       },

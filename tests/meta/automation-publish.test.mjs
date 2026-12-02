@@ -43,6 +43,7 @@ function fixture(t,{upgrade = true,graph} = {}) {
     DB.sql.exec(migration(tag));
   }
   if (upgrade) DB.sql.exec(migration('0019_meta_immediate_jobs'));
+  if (upgrade) DB.sql.exec(migration('0020_meta_reels'));
   const connection = {
     siteId:'automation-fixture',siteOrigin,connectionId:'test-connection',revision:1,apiVersion:'v26.0',
     pageId:'123',pageName:'Takt Test',instagramAccountId:'456',instagramUsername:'takt_test',pageAccessToken:'test-token',
@@ -252,6 +253,58 @@ test('authenticated HTTP creation, media relay and cron share one durable cross-
   assert.equal(replay.status,200);
   assert.deepEqual(await replay.json(),receipt);
   assert.equal(h.requests.length,4);
+});
+
+test('authenticated API schedules a Reel and cron publishes only after video processing', async t => {
+  let polls = 0;
+  const h = fixture(t,{graph(request) {
+    switch(new URL(request.url).pathname) {
+      case '/v26.0/456/media': return {id:'789'};
+      case '/v26.0/789': return {id:'789',status_code:++polls === 1 ? 'IN_PROGRESS' : 'FINISHED'};
+      case '/v26.0/456/media_publish': return {id:'135'};
+      default: assert.fail('Unexpected Graph path');
+    }
+  }});
+  h.DB.sql.exec(migration('0018_automation_requests'));
+  const apiOrigin = 'https://automation.example';
+  const token = 'aa'.repeat(32);
+  Object.assign(h.env,{
+    TAKT_AUTOMATION_OWNER_ID:owner,TAKT_AUTOMATION_SITE_ORIGIN:siteOrigin,
+    TAKT_AUTOMATION_TOKEN_SHA256:createHash('sha256').update(token).digest('hex'),
+    TAKT_AUTOMATION_API_ORIGIN:apiOrigin,TAKT_AUTOMATION_PUBLISH_ENABLED:'true',
+  });
+  const worker = createAutomationHandler({clock:h.clock,createPublisher:() => h.adapter});
+  const authorization = {Authorization:`Bearer ${token}`};
+  const request = (path,options) => worker.fetch(new Request(apiOrigin + path,options),h.env);
+  const bytes = Uint8Array.of(0,0,0,16,102,116,121,112,105,115,111,109,0,0,0,0);
+  const upload = await request('/api/v1/media',{method:'POST',
+    headers:{...authorization,'Content-Type':'video/mp4','X-Planner-Alt-Text':'Takt-Reel'},body:bytes});
+  assert.equal(upload.status,201);
+  const media = await upload.json();
+  await h.tick();
+  const created = await request('/api/v1/posts',{method:'POST',
+    headers:{...authorization,'Content-Type':'application/json','Idempotency-Key':'job-reel-test'},
+    body:JSON.stringify({mode:'schedule',text:'Ein kurzes Reel',scheduledAt:iso(plannedFor),timezone:'UTC',
+      channels:[{id:'instagram',mediaIds:[media.id]}]}),
+  });
+  assert.equal(created.status,202);
+  const location = created.headers.get('Location');
+  await h.tick(plannedFor);
+  const container = await h.requests[0].formData();
+  assert.equal(container.get('media_type'),'REELS');
+  assert.equal(container.get('image_url'),null);
+  const range = await worker.fetch(new Request(container.get('video_url'),{headers:{Range:'bytes=4-7'}}),h.env);
+  assert.equal(range.status,206);
+  assert.equal(await range.text(),'ftyp');
+  await h.tick(plannedFor + minute);
+  assert.equal((await (await request(location,{headers:authorization})).json()).state,'processing');
+  assert.equal(h.requests.length,2);
+  await h.tick(plannedFor + 2 * minute);
+  const receipt = await (await request(location,{headers:authorization})).json();
+  assert.equal(receipt.state,'published');
+  assert.equal(receipt.publications[0].remoteId,'135');
+  await h.tick(plannedFor + 3 * minute);
+  assert.deepEqual(h.requests.map(item => item.method),['POST','GET','GET','POST']);
 });
 
 test('due-now authorization is mode-specific and never arms a stale or future source', async t => {

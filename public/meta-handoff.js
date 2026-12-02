@@ -1,5 +1,14 @@
+import {metaMediaSupported} from './data-client/planner-targets.mjs';
+
 const idPattern = /^[A-Za-z0-9_-]{1,100}$/;
 const supported = ['facebook','instagram'];
+
+export function canSendMetaMedia(provider,media) {
+  if(!supported.includes(provider)) return false;
+  if(!media.length) return provider === 'facebook';
+  return media.length === 1 && metaMediaSupported(provider,media[0].type) &&
+    /^[A-Za-z0-9_-]{1,100}$/.test(media[0].id ?? '') && media[0].url === '/api/planner/media/' + media[0].id;
+}
 
 export function metaHandoffReference(postId,channelId,revision) {
   if (typeof postId !== 'string' || typeof channelId !== 'string' ||

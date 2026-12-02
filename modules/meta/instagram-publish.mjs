@@ -4,7 +4,7 @@ import {META_GRAPH_ORIGIN, isMetaId, metaAppSecretProof} from './oauth-contract.
 
 const graphVersion = /^v(?:25|26|27)\.0$/;
 const validAppSecret = value => typeof value === 'string' && /^[A-Za-z0-9._~-]{16,128}$/.test(value);
-const imagePathPattern = /^\/api\/providers\/meta\/media\/[a-f0-9]{64}$/;
+const mediaPathPattern = /^\/api\/providers\/meta\/media\/[a-f0-9]{64}$/;
 const publicHostname = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/;
 const statuses = new Set(['EXPIRED', 'ERROR', 'FINISHED', 'IN_PROGRESS', 'PUBLISHED']);
 const warnings = new Set(['CAPTION_NOT_ATTACHED', 'USER_TAGGING_FAILURE']);
@@ -87,15 +87,19 @@ export function createInstagramPublisher({enabled, mediaOrigin, fetchImpl, apiVe
   }
 
   return Object.freeze({
-    async createContainer({accountId, pageAccessToken, caption, imagePath} = {}) {
+    async createContainer({accountId, pageAccessToken, caption, imagePath, videoPath} = {}) {
       const stage = 'create';
-      if (!isMetaId(accountId) || !validToken(pageAccessToken) || typeof imagePath !== 'string' ||
-          !imagePathPattern.test(imagePath) || typeof caption !== 'string' || caption.length > 4400 ||
+      const reel = videoPath !== undefined;
+      const path = reel ? videoPath : imagePath;
+      if (!isMetaId(accountId) || !validToken(pageAccessToken) || reel && imagePath !== undefined ||
+          typeof path !== 'string' || !mediaPathPattern.test(path) || typeof caption !== 'string' || caption.length > 4400 ||
           !caption.isWellFormed() || [...caption].length > 2200 || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(caption)) {
         throw new InstagramPublishError('INSTAGRAM_PUBLISH_INPUT_INVALID', stage);
       }
-      const data = await exchange(stage, `/${accountId}/media`, pageAccessToken,
-        new URLSearchParams({image_url: mediaOrigin + imagePath, caption}));
+      const media = mediaOrigin + path;
+      const data = await exchange(stage, `/${accountId}/media`, pageAccessToken,new URLSearchParams(reel
+        ? {media_type:'REELS',video_url:media,caption}
+        : {image_url:media,caption}));
       if (!isMetaId(data.id)) throw new InstagramPublishError('INSTAGRAM_OUTCOME_UNCONFIRMED', stage, true);
       return {containerId: data.id};
     },

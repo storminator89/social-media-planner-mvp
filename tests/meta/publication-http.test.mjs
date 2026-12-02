@@ -9,7 +9,7 @@ const origin = 'https://planner.example';
 const base = origin + '/api/providers/meta/publishing/';
 const jpeg = Uint8Array.of(255,216,255,1,2,3);
 const now = 1796000000000;
-const migrations = ['0013_meta_oauth','0014_meta_publications','0015_manual_publications','0016_meta_publication_history','0017_meta_scheduled_publications','0019_meta_immediate_jobs'];
+const migrations = ['0013_meta_oauth','0014_meta_publications','0015_manual_publications','0016_meta_publication_history','0017_meta_scheduled_publications','0019_meta_immediate_jobs','0020_meta_reels'];
 
 function graphResponse(request, value, status = 200) {
   const response = Response.json(value, {status});
@@ -45,7 +45,7 @@ function harness({fetch: transport = () => assert.fail('Unexpected Meta request'
   async function image(id, bytes, mimeType, owner = 'alice') {
     const key = owner + '/' + id;
     await env.BUCKET.put(key, bytes);
-    await new PlannerRepository(DB).addMedia(owner, {id,key,filename:mimeType === 'image/png' ? 'cover.png' : 'cover.jpg',
+    await new PlannerRepository(DB).addMedia(owner, {id,key,filename:mimeType === 'video/mp4' ? 'clip.mp4' : mimeType === 'image/png' ? 'cover.png' : 'cover.jpg',
       mimeType,size:bytes.length,altText:'Titelbild'});
   }
   return {env, connection, send, image, clock, move: value => {time += value;}};
@@ -62,6 +62,56 @@ async function preview(h, provider, text, mediaId = null) {
 }
 
 const confirm = id => ({id,confirm:true});
+
+test('reviewed Instagram MP4 becomes a Reel with a signed, ranged, owner-bound media link', async () => {
+  const clip = Uint8Array.of(0,0,0,16,102,116,121,112,105,115,111,109,0,0,0,0);
+  const apiOrigin = 'https://automation.example';
+  let link;
+  const calls = [];
+  const h = harness({fetch: async request => {
+    calls.push(request.method);
+    switch(new URL(request.url).pathname){
+      case '/v26.0/456/media': {
+        const form=await request.formData();
+        assert.equal(form.get('media_type'),'REELS');
+        assert.equal(form.has('image_url'),false);
+        assert.equal(form.get('caption'),'Neues Reel');
+        link=form.get('video_url');
+        return graphResponse(request,{id:'789'});
+      }
+      case '/v26.0/789': return graphResponse(request,{id:'789',status_code:'FINISHED'});
+      case '/v26.0/456/media_publish': return graphResponse(request,{id:'2031'});
+      default: assert.fail('Unexpected Meta route');
+    }
+  }});
+  h.env.TAKT_AUTOMATION_API_ORIGIN=apiOrigin;
+  await h.image('video',clip,'video/mp4');
+  assert.equal((await h.send('preview',{provider:'facebook',text:'Falscher Kanal',mediaId:'video'})).status,400);
+  const review = await preview(h,'instagram','Neues Reel','video');
+  assert.deepEqual(review.media,{id:'video',name:'clip.mp4',kind:'reel'});
+  assert.equal(calls.length,0);
+  assert.equal((await h.send('submit',confirm(review.id))).data.state,'processing');
+  assert.equal(new URL(link).origin,apiOrigin);
+  const relay=(method,headers,owner='alice')=>handleMetaMedia(new Request(link,{method,headers}),h.env,{
+    clock:h.clock,siteOrigin:origin,automationOwner:owner
+  });
+  assert.equal((await relay('GET',{},'bob')).status,404);
+  const head = await relay('HEAD');
+  assert.equal(head.status,200);
+  assert.equal(head.headers.get('Content-Type'),'video/mp4');
+  assert.equal(head.headers.get('Content-Length'),String(clip.length));
+  assert.equal((await head.arrayBuffer()).byteLength,0);
+  const range = await relay('GET',{Range:'bytes=4-7'});
+  assert.equal(range.status,206);
+  assert.equal(range.headers.get('Content-Range'),'bytes 4-7/16');
+  assert.deepEqual(new Uint8Array(await range.arrayBuffer()),clip.slice(4,8));
+  assert.equal((await relay('GET',{Range:'bytes=20-'})).status,416);
+  assert.equal((await h.send('advance',confirm(review.id))).data.remoteId,'2031');
+  assert.equal((await h.send('advance',confirm(review.id))).data.state,'published');
+  assert.deepEqual(calls,['POST','GET','POST']);
+  await h.env.BUCKET.put('alice/video',Uint8Array.from(clip,(_,i)=>i));
+  assert.equal((await relay('GET')).status,404);
+});
 
 test('Meta history links only the exact owned saved variant and reports when its content changes', async () => {
   let graphWrites = 0;

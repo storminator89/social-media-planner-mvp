@@ -1,5 +1,7 @@
 import {actionIcon as icon} from './takt-icons.js';
 import {imageOnlyPlanningAllowed} from './image-only-planning.js';
+import {effectiveMediaItems} from './workflows/media-items.mjs';
+import {canSendMetaMedia} from './meta-handoff.js';
 import {preparePlanningExport} from './planning-export.js';
 import {createCalendarFile} from './calendar-export.js';
 import {renderDraftGroups,restoreDraftCardFocus} from './draft-groups.js';
@@ -1154,7 +1156,8 @@ function openEditorialHandoff(postId,initialChannelId) {
 
 function renderQueueMetaAction(post) {
   if (config.enableHostedProviderCallbacks!==true||post.planningStatus?.kind!=='planned') return '';
-  const provider=post.channels.find(id=>(channel==='all'||channel===id)&&['facebook','instagram'].includes(id));
+  const provider=post.channels.find(id=>(channel==='all'||channel===id)&&['facebook','instagram'].includes(id)&&
+    canSendMetaMedia(id,effectiveMediaItems(post,id)));
   if (!provider) return '';
   return `<button type="button" class="button subtle queue-priority-action" data-queue-meta-post="${esc(post.id)}" data-queue-meta-channel="${esc(provider)}" aria-label="${esc(displayTitle(post))}: Meta-Versand prüfen">${icon("send")}Versand prüfen</button>`;
 }

@@ -1,0 +1,31 @@
+:root { color-scheme: light; font-family: system-ui, sans-serif; color: #252334; background: #f9f8fb; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+.performance-topbar, main { width: min(100% - 2rem, 58rem); margin-inline: auto; }
+.performance-topbar { display: flex; align-items: center; justify-content: space-between; min-height: 4.25rem; }
+.performance-brand { display: inline-flex; gap: .55rem; align-items: center; font-weight: 720; text-decoration: none; color: inherit; }
+.performance-brand span { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: .55rem; background: #ece6f6; color: #604b86; }
+main { padding-block: .75rem 3rem; }
+.performance-heading { display: flex; align-items: end; flex-wrap: wrap; justify-content: space-between; gap: .7rem; min-height: 8rem; padding: 1.15rem; }
+h1 { margin: 0; font-size: clamp(1.55rem, 5vw, 2.25rem); letter-spacing: -.035em; }
+.performance-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: .55rem; margin-block: 1.15rem .8rem; }
+.performance-toolbar label { min-width: 7rem; display: grid; gap: .3rem; color: #615b70; font-size: .78rem; font-weight: 650; }
+.performance-toolbar select { min-height: 44px; padding: .5rem; border: 1px solid #d7d1e0; border-radius: .55rem; background: white; color: #252334; font: inherit; font-size: .88rem; }
+#performance-status { margin-block: .65rem; color: #615b70; font-size: .88rem; }
+.performance-posts { display: grid; gap: .55rem; list-style: none; margin: 0; padding: 0; }
+.performance-post { display: grid; grid-template-columns: minmax(0,1fr) minmax(16rem,26rem) auto; align-items: center; gap: .85rem; padding: .8rem; border: 1px solid #dfdae8; border-radius: .65rem; background: white; }
+.performance-post-title { min-width: 0; }
+.performance-post time { color: #615b70; font-size: .78rem; }
+.performance-post h2 { margin: .25rem 0 0; overflow-wrap: anywhere; font-size: 1rem; line-height: 1.35; }
+.performance-post dl { display: flex; flex-wrap: wrap; gap: .6rem 1rem; margin: 0; }
+.performance-post dl > div { flex: 1 1 4.5rem; }
+.performance-post dt { display: flex; gap: .25rem; align-items: center; color: #615b70; font-size: .72rem; white-space: nowrap; }
+.performance-post dt .takt-icon { width: .9rem; height: .9rem; }
+.performance-post dd { margin: .2rem 0 0; font-size: 1.15rem; font-variant-numeric: tabular-nums; font-weight: 700; }
+.performance-post dd[data-unavailable] { color: #615b70; }
+@media (max-width: 620px) {
+  .performance-post { grid-template-columns: minmax(0,1fr) auto; gap: .65rem; }
+  .performance-post dl { grid-column: 1 / -1; grid-row: 2; }
+  .performance-post > a { grid-column: 2; grid-row: 1; }
+}

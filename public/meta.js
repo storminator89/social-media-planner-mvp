@@ -1,5 +1,6 @@
 import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
 import {isSavedImage} from './saved-images.js';
+import {metaMediaLimit,metaMediaSupported} from './data-client/planner-targets.mjs';
 import {metaPublicationSource,readMetaHandoff,savedMetaPost} from './meta-handoff.js';
 
 const OAUTH = '/api/providers/meta/oauth/';
@@ -55,23 +56,21 @@ export function metaAuthorizationURL(value, origin, now = Date.now()) {
   return url.href;
 }
 
-export function metaSavedImages(records) {
+export function metaSavedMedia(records) {
   if (!Array.isArray(records)) throw invalid();
   const result = new Map(), blocked = new Set();
   for (const record of records) {
     if (!object(record) || !string(record.id,ID)) continue;
     if (result.has(record.id)) blocked.add(record.id);
     const media = {id:record.id,url:record.url,name:record.filename,type:record.mimeType,alt:record.altText};
-    if (Object.hasOwn(record,'dataUrl') || !isSavedImage(media) || !label(media.name) ||
-      !Number.isSafeInteger(record.size) || record.size < 1 || record.size > 2 * 1024 * 1024) blocked.add(record.id);
+    const reel = media.type === 'video/mp4' && media.url === '/api/planner/media/' + media.id &&
+      typeof media.alt === 'string' && media.alt.length <= 2000;
+    if (Object.hasOwn(record,'dataUrl') || !(reel || isSavedImage(media)) || !label(media.name) ||
+      !Number.isSafeInteger(record.size) || record.size < 1 || record.size > metaMediaLimit(media.type)) blocked.add(record.id);
     else result.set(media.id,media);
   }
   for (const id of blocked) result.delete(id);
   return result;
-}
-
-function imageSupported(image, provider) {
-  return image?.type === 'image/jpeg' || provider === 'facebook' && image?.type === 'image/png';
 }
 
 export function readMetaSchedule(value) {
@@ -81,11 +80,13 @@ export function readMetaSchedule(value) {
   return {scheduledAt:value.scheduledAt,timezone:value.timezone};
 }
 
-function readPreview(value, input, account, now, planned) {
+function readPreview(value, input, account, now, planned, media) {
   const targetId = input.provider === 'facebook' ? account.pageId : account.instagramAccountId;
+  const expectedKind = media?.type === 'video/mp4' ? 'reel' : undefined;
   if (!object(value) || !string(value.id,RECEIPT_ID) || value.state !== 'review' || value.provider !== input.provider || value.text !== input.text ||
     !timestamp(value.expiresAtMs) || value.expiresAtMs <= now || !object(value.target) || !targetId || value.target.id !== targetId || !label(value.target.label) ||
-    !(input.mediaId === null && value.media === null || object(value.media) && value.media.id === input.mediaId && label(value.media.name))) throw invalid();
+    !(input.mediaId === null && value.media === null || object(value.media) && value.media.id === input.mediaId &&
+      value.media.kind === expectedKind && label(value.media.name))) throw invalid();
   const candidate = Object.hasOwn(value,'schedule') ? readMetaSchedule(value.schedule) : null;
   const schedule = candidate && planned && candidate.scheduledAt === planned.scheduledAt && candidate.timezone === planned.timezone ? candidate : null;
   return {id:value.id,provider:value.provider,text:value.text,media:value.media ? {id:value.media.id,name:value.media.name} : null,
@@ -117,18 +118,18 @@ const errors = {
   ACCOUNT_REQUIRED:'Verbinde die Facebook-Seite erneut.',
   CONNECTION_REQUIRED:'Verbinde die Facebook-Seite.',
   IG_ACCOUNT_REQUIRED:'Verknüpfe ein Instagram-Profikonto mit dieser Seite.',
-  MEDIA_NOT_FOUND:'Bild nicht verfügbar. Wähle ein anderes.',
-  INVALID_MEDIA:'Das Ziel unterstützt dieses Bildformat nicht.',
-  JPEG_REQUIRED:'Wähle für Instagram ein gespeichertes JPG-Bild.',
-  CONTENT_REQUIRED:'Ergänze einen Text oder wähle ein Bild.',
+  MEDIA_NOT_FOUND:'Medium nicht verfügbar. Wähle ein anderes.',
+  INVALID_MEDIA:'Dieses Dateiformat ist für das Ziel nicht verfügbar.',
+  INSTAGRAM_MEDIA_REQUIRED:'Wähle für Instagram ein JPG oder ein MP4-Reel.',
+  CONTENT_REQUIRED:'Ergänze einen Text oder wähle ein Medium.',
   TEXT_TOO_LONG:'Kürze den Beitragstext.',
   META_PUBLISHING_DISABLED:'Versand nicht freigeschaltet.',
-  META_INSTAGRAM_MEDIA_DISABLED:'Instagram-Bildabruf nicht freigeschaltet.',
+  META_INSTAGRAM_MEDIA_DISABLED:'Instagram-Medienabruf nicht freigeschaltet.',
   META_DUPLICATE:'Diesen Beitrag findest du bereits im Versandverlauf.',
   META_CONNECTION_REQUIRED:'Verbinde dein Meta-Konto erneut.',
   META_CONNECTION_CHANGED:'Verbindung geändert. Prüfe den Status.',
   META_TARGET_UNAVAILABLE:'Das gewählte Konto ist nicht verfügbar.',
-  META_MEDIA_UNAVAILABLE:'Gespeichertes Bild nicht verfügbar.',
+  META_MEDIA_UNAVAILABLE:'Gespeichertes Medium nicht verfügbar.',
   META_SOURCE_CHANGED:'Beitrag geändert. Öffne ihn erneut im Planer.',
   META_SCHEDULING_UNAVAILABLE:'Automatischer Versand derzeit nicht verfügbar.',
   META_SCHEDULE_SOURCE_CHANGED:'Beitrag oder Termin geändert. Öffne den Eintrag erneut im Planer.',
@@ -137,9 +138,9 @@ const errors = {
   META_SCHEDULE_TOO_SOON:'Wähle im Planer einen späteren Termin.',
   META_SCHEDULE_TOO_FAR:'Wähle einen früheren Termin für den automatischen Versand.',
   META_SCHEDULE_MISSED:'Das Versandfenster ist abgelaufen.',
-  META_INSTAGRAM_PROCESSING_TIMEOUT:'Zeitlimit für die Bildverarbeitung erreicht.',
+  META_INSTAGRAM_PROCESSING_TIMEOUT:'Zeitlimit für die Medienverarbeitung erreicht.',
   META_REVIEW_EXPIRED:'Vorschau abgelaufen. Öffne sie erneut.',
-  INVALID_POST:'Prüfe Text und Bild.',
+  INVALID_POST:'Prüfe Text und Medium.',
   OWNER_REQUIRED:'Nur der eingerichtete Inhaber hat Zugriff.',
   SIGN_IN_REQUIRED:'Melde dich im Planer an.'
 };
@@ -207,30 +208,41 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui.schedule.disabled = ui.send.disabled || !preview.schedule || Date.parse(preview.schedule.scheduledAt) <= Date.now();
     ui['new-post'].disabled = locked || !readyToPublish();
   }
-  function setImage(figure, image, media) {
+  function setMedia(figure, image, video, media) {
     figure.hidden = !media;
-    image.alt = media?.alt || '';
-    if (media) image.src = media.url;
-    else image.removeAttribute('src');
+    const reel = media?.type === 'video/mp4';
+    image.hidden = !media || reel;
+    image.alt = !media || reel ? '' : media.alt || '';
+    if (image.hidden) image.removeAttribute('src');
+    else if (image.getAttribute('src') !== media.url) image.src = media.url;
+    video.hidden = !reel;
+    if (reel) {
+      video.setAttribute('aria-label',media.alt || media.name);
+      if (video.getAttribute('src') !== media.url) video.src = media.url;
+    } else if (video.hasAttribute('src')) {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    }
   }
   function refreshFields() {
     const platform = ui.platform.value;
     const imageId = ui.image.value;
     const placeholder = documentTarget.createElement('option');
     placeholder.value = '';
-    placeholder.textContent = platform === 'instagram' ? 'JPG-Bild auswählen' : 'Kein Bild';
-    const choices = [...mediaOptions.values()].filter(item => imageSupported(item,platform));
+    placeholder.textContent = platform === 'instagram' ? 'Bild oder Reel auswählen' : 'Kein Bild';
+    const choices = [...mediaOptions.values()].filter(item => metaMediaSupported(platform,item.type));
     ui.image.replaceChildren(placeholder,...choices.map(item => {
       const option = documentTarget.createElement('option');
       option.value = item.id;
-      option.textContent = item.name;
+      option.textContent = item.type === 'video/mp4' ? item.name + ' · Reel' : item.name;
       return option;
     }));
     if (choices.some(item => item.id === imageId)) ui.image.value = imageId;
     ui['text-hint'].textContent = platform === 'instagram' ? 'Optional · höchstens 2.200 Zeichen' : 'Höchstens 5.000 Zeichen';
-    ui['image-hint'].textContent = !catalogAvailable ? 'Bilder nicht verfügbar. Prüfe den Status.' :
-      platform === 'instagram' ? choices.length ? 'Ein JPG-Bild ist erforderlich.' : 'Speichere ein JPG-Bild im Planer.' : 'Optional · JPG oder PNG aus dem Planer.';
-    setImage(ui['image-preview'],ui['image-content'],mediaOptions.get(ui.image.value));
+    ui['image-hint'].textContent = !catalogAvailable ? 'Medien nicht verfügbar. Prüfe den Status.' :
+      platform === 'instagram' ? 'JPG bis 2 MiB oder MP4-Reel bis 8 MiB' : 'Optional · JPG oder PNG bis 2 MiB';
+    setMedia(ui['image-preview'],ui['image-content'],ui['image-video'],mediaOptions.get(ui.image.value));
     updateButtons();
   }
   function renderConnection() {
@@ -252,7 +264,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     const instagramAvailable = !!account?.instagramAccountId && readiness.instagramPublishingEnabled;
     ui.platform.options[1].disabled = !instagramAvailable;
     ui.platform.options[1].textContent = account?.instagramAccountId && !instagramAvailable ?
-      'Instagram · Bildabruf deaktiviert' : 'Instagram-Profikonto';
+      'Instagram · Medienabruf deaktiviert' : 'Instagram-Profikonto';
     if (!instagramAvailable) ui.platform.value = 'facebook';
     ui.editor.hidden = !readyToPublish() || !!preview || !!receiptId;
     const copy = {
@@ -270,7 +282,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     clearTimeout(timer);
     preview = null;
     ui.review.hidden = true;
-    setImage(ui['review-image'],ui['review-content'],null);
+    setMedia(ui['review-image'],ui['review-content'],ui['review-video'],null);
     ui.editor.hidden = !readyToPublish() || !!receiptId;
     updateButtons();
   }
@@ -317,8 +329,8 @@ export function initMetaPage(documentTarget = document, browser = window) {
     const reference = readMetaHandoff(url.hash);
     const saved = savedMetaPost(state,reference);
     if (saved.provider === 'instagram' && !readiness.instagramPublishingEnabled) throw Error(errors.META_INSTAGRAM_MEDIA_DISABLED);
-    const image = mediaOptions.get(saved.mediaId);
-    if (saved.mediaId && !imageSupported(image,saved.provider)) throw Error(errors.META_MEDIA_UNAVAILABLE);
+    const media = mediaOptions.get(saved.mediaId);
+    if (saved.mediaId && !metaMediaSupported(saved.provider,media?.type)) throw Error(errors.META_MEDIA_UNAVAILABLE);
     ui.platform.value = saved.provider;
     ui.text.value = saved.text;
     const post = state.posts.find(item => item.id === reference.id);
@@ -328,7 +340,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     plannerSource = {saved,reference,schedule};
     refreshFields();
     ui.image.value = saved.mediaId ?? '';
-    setImage(ui['image-preview'],ui['image-content'],image);
+    setMedia(ui['image-preview'],ui['image-content'],ui['image-video'],media);
     ui['publish-status'].textContent = 'Kanalvariante übernommen.';
   }
 
@@ -347,7 +359,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
       if (readyToPublish()) {
         try {
           state = await request('/api/planner/state');
-          mediaOptions = metaSavedImages(state?.media);
+          mediaOptions = metaSavedMedia(state?.media);
           catalogAvailable = true;
         } catch {
           mediaOptions = new Map();
@@ -387,12 +399,12 @@ export function initMetaPage(documentTarget = document, browser = window) {
       ui.text.focus();
       return;
     }
-    if (provider === 'instagram' && (!readiness.instagramPublishingEnabled || !imageSupported(media,provider))) {
-      publishError(!readiness.instagramPublishingEnabled ? errors.META_INSTAGRAM_MEDIA_DISABLED : errors.JPEG_REQUIRED);
+    if (provider === 'instagram' && (!readiness.instagramPublishingEnabled || !metaMediaSupported(provider,media?.type))) {
+      publishError(!readiness.instagramPublishingEnabled ? errors.META_INSTAGRAM_MEDIA_DISABLED : errors.INSTAGRAM_MEDIA_REQUIRED);
       (ui.image.disabled ? ui.platform : ui.image).focus();
       return;
     }
-    if (ui.image.value && !imageSupported(media,provider) || !text.trim() && !media) {
+    if (ui.image.value && !metaMediaSupported(provider,media?.type) || !text.trim() && !media) {
       publishError(ui.image.value ? errors.INVALID_MEDIA : errors.CONTENT_REQUIRED);
       ui.text.focus();
       return;
@@ -403,10 +415,10 @@ export function initMetaPage(documentTarget = document, browser = window) {
     updateButtons();
     ui['publish-status'].textContent = 'Vorschau wird geladen …';
     try {
-      preview = readPreview(await request(PUBLISHING + 'preview',source ? {...input,source} : input),input,readiness.connection,Date.now(),source ? plannerSource.schedule : null);
-      ui['review-target'].textContent = PLATFORM[provider] + ' · ' + preview.target.label;
-      ui['review-filename'].textContent = preview.media?.name || 'Kein Bild';
-      setImage(ui['review-image'],ui['review-content'],media);
+      preview = readPreview(await request(PUBLISHING + 'preview',source ? {...input,source} : input),input,readiness.connection,Date.now(),source ? plannerSource.schedule : null,media);
+      ui['review-target'].textContent = PLATFORM[provider] + ' · ' + preview.target.label + (media?.type === 'video/mp4' ? ' · Reel' : '');
+      ui['review-filename'].textContent = preview.media?.name || 'Kein Medium';
+      setMedia(ui['review-image'],ui['review-content'],ui['review-video'],media);
       ui['review-text'].textContent = preview.text || 'Kein Beitragstext';
       ui['send-label'].textContent = provider === 'instagram' ? 'An Instagram senden' : 'Jetzt veröffentlichen';
       const schedule = preview.schedule;
@@ -415,6 +427,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
       ui.send.classList.toggle('primary',!schedule);
       ui['review-note'].hidden = !!schedule || provider !== 'instagram';
       ui['review-note'].textContent = provider === 'instagram' ? 'Bestätige die Veröffentlichung nach der Verarbeitung durch Instagram.' : '';
+      ui['image-video'].pause();
       ui.editor.hidden = true;
       ui.review.hidden = false;
       ui['review-title'].focus();
@@ -504,7 +517,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
   ui.platform.addEventListener('change',() => { publishError(); refreshFields(); });
   ui.image.addEventListener('change',() => {
     publishError();
-    setImage(ui['image-preview'],ui['image-content'],mediaOptions.get(ui.image.value));
+    setMedia(ui['image-preview'],ui['image-content'],ui['image-video'],mediaOptions.get(ui.image.value));
   });
   ui.text.addEventListener('input',() => publishError());
   ui.refresh.onclick = () => void load();

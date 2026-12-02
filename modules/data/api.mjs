@@ -31,7 +31,7 @@ function validMediaSignature(bytes,mime){
 }
 // Only single ranges are served. Unsupported units/multipart ranges are ignored
 // (full 200); malformed or unsatisfiable single byte ranges return 416.
-function mediaRange(value,size){
+export function mediaRange(value,size){
   if(!value||!value.startsWith('bytes=')||value.includes(','))return null;
   const match=/^bytes=(\d*)-(\d*)$/.exec(value);
   if(!match||(!match[1]&&!match[2]))return false;

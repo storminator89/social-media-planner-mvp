@@ -1,5 +1,6 @@
 import {handlePlannerRequest} from '../data/api.mjs';
 import {LIMITS,PlannerError} from '../data/domain.mjs';
+import {metaMediaLimit} from '../data/planner-targets.mjs';
 import {boundedJSON,OAuthHttpError} from '../oauth/http-primitives.mjs';
 import {createMetaAutomationPublisher,validateMetaAutomationPayload} from '../meta/automation-publish.mjs';
 import {handleMetaMedia,META_MEDIA_PREFIX,metaAutomationMediaOrigin} from '../meta/publication-http.mjs';
@@ -123,8 +124,8 @@ async function checkPublishing(config,publisher,clock,{input,targets,scheduledAt
     const valid = validateMetaAutomationPayload({
       provider:target.id,text:target.text ?? input.text,mediaIds:target.mediaIds,mediaType:asset?.mimeType
     });
-    requireCondition(valid && (!asset || asset.size > 0 && asset.size <= 2*1024*1024),
-      422,'INVALID_META_POST','Facebook unterstützt Text und bis zu ein JPG oder PNG. Instagram braucht genau ein JPG. Maximal 2 MiB pro Bild.');
+    requireCondition(valid && (!asset || asset.size > 0 && asset.size <= metaMediaLimit(asset.mimeType)),
+      422,'INVALID_META_POST','Facebook akzeptiert Text und bis zu ein JPG oder PNG. Instagram akzeptiert ein JPG oder MP4-Reel. Bilder bis 2 MiB, Reels bis 8 MiB.');
   }
 }
 

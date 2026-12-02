@@ -29,20 +29,20 @@
         <label for="meta-text">Beitragstext</label>
         <textarea id="meta-text" rows="6" aria-describedby="meta-text-hint"></textarea>
         <p class="hint" id="meta-text-hint"></p>
-        <label for="meta-image">Gespeichertes Bild</label>
-        <select id="meta-image" aria-describedby="meta-image-hint"><option value="">Kein Bild</option></select>
+        <label for="meta-image">Medium</label>
+        <select id="meta-image" aria-describedby="meta-image-hint"><option value="">Kein Medium</option></select>
         <p class="hint" id="meta-image-hint"></p>
-        <figure id="meta-image-preview" class="image-preview" hidden><img id="meta-image-content" alt=""></figure>
+        <figure id="meta-image-preview" class="image-preview" hidden><img id="meta-image-content" alt="" hidden><video id="meta-image-video" controls playsinline preload="metadata" hidden></video></figure>
         <div class="actions"><button type="submit" class="button primary" id="meta-prepare"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#eye"></use></svg>Vorschau öffnen</button></div>
       </form>
       <section id="meta-review" class="review" aria-labelledby="meta-review-title" hidden>
         <h2 id="meta-review-title" tabindex="-1">Vorschau</h2>
         <dl>
           <dt>Ziel</dt><dd id="meta-review-target"></dd>
-          <dt>Bild</dt><dd id="meta-review-filename"></dd>
+          <dt>Medium</dt><dd id="meta-review-filename"></dd>
           <dt id="meta-review-time-label" hidden>Termin</dt><dd id="meta-review-time-value" hidden><time id="meta-review-time"></time></dd>
         </dl>
-        <figure id="meta-review-image" class="image-preview" hidden><img id="meta-review-content" alt=""></figure>
+        <figure id="meta-review-image" class="image-preview" hidden><img id="meta-review-content" alt="" hidden><video id="meta-review-video" controls playsinline preload="metadata" hidden></video></figure>
         <div id="meta-review-text" class="post-text"></div>
         <p id="meta-review-note"></p>
         <p id="meta-review-schedule-note" hidden>Deine Freigabe startet den automatischen Versand ab diesem Termin.</p>

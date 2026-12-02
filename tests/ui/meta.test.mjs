@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {readMetaReadiness,metaAuthorizationURL,metaSavedImages,readMetaSchedule,readMetaReceipt} from '../../public/meta.js';
+import {readMetaReadiness,metaAuthorizationURL,metaSavedMedia,readMetaSchedule,readMetaReceipt} from '../../public/meta.js';
 import {renderConnections} from '../../public/connections.js';
 import {metaHandoffReference,metaPublicationSource,readMetaHandoff,savedMetaPost} from '../../public/meta-handoff.js';
 
@@ -77,15 +77,18 @@ test('only the exact unexpired Facebook OAuth redirect for the same site is usab
   }
 });
 
-test('saved media selection rejects external and duplicated references, inline data, videos and oversized files',() => {
+test('saved media selection rejects external and duplicated references, inline data, WebM and oversized files',() => {
   const records = [media('valid'),media('dupe'),{...media('dupe'),filename:'changed.jpg'},
     {...media('data'),dataUrl:'data:image/jpeg;base64,AAAA'},
     {...media('external'),url:'https://remote.example/photo.jpg'},
     {...media('escaped'),url:'/api/planner/media/elsewhere'},
-    {...media('video'),mimeType:'video/mp4'},
+    {...media('video'),filename:'reel.mp4',mimeType:'video/mp4'},
+    {...media('webm'),mimeType:'video/webm'},
+    {...media('big-reel'),mimeType:'video/mp4',size:8 * 1024 * 1024 + 1},
     {...media('oversized'),size:2 * 1024 * 1024 + 1}];
-  const result = metaSavedImages(records);
-  assert.deepEqual([...result.values()],[{id:'valid',name:'valid.jpg',type:'image/jpeg',alt:'Vorschaubild',url:'/api/planner/media/valid'}]);
+  const result = metaSavedMedia(records);
+  assert.deepEqual([...result.values()],[{id:'valid',name:'valid.jpg',type:'image/jpeg',alt:'Vorschaubild',url:'/api/planner/media/valid'},
+    {id:'video',name:'reel.mp4',type:'video/mp4',alt:'Vorschaubild',url:'/api/planner/media/video'}]);
 });
 
 

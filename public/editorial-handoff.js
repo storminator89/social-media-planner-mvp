@@ -1,6 +1,6 @@
 import {effectiveMediaItems} from './workflows/media-items.mjs';
 import {effectiveText} from './variants.js';
-import {metaHandoffReference} from './meta-handoff.js';
+import {canSendMetaMedia,metaHandoffReference} from './meta-handoff.js';
 import {createManualPublicationClient,manualPublicationURL} from './manual-publication.js';
 import {createActionIcon} from './takt-icons.js';
 
@@ -8,15 +8,18 @@ export function editorialHandoff(state, postId, {metaEnabled = false} = {}) {
   const post = state.posts.find(item => item.id === postId);
   if (!post || !['scheduled', 'draft'].includes(post.status)) return [];
   const channels = new Map(state.channels.map(item => [item.id, item]));
-  return post.channels.filter(id => channels.has(id)).map(id => ({
-    id,
-    name: channels.get(id).name,
-    ...(metaEnabled && ['facebook','instagram'].includes(channels.get(id).platform ?? id) ?
-      {metaHref:metaHandoffReference(postId,id,state.revision)} : {}),
-    text: effectiveText(post, id),
-    files: effectiveMediaItems(post, id).filter(media =>
-      /^[A-Za-z0-9_-]{1,100}$/.test(media.id ?? '') && media.url === '/api/planner/media/' + media.id)
-  }));
+  return post.channels.filter(id => channels.has(id)).map(id => {
+    const items = effectiveMediaItems(post,id);
+    return {
+      id,
+      name: channels.get(id).name,
+      ...(metaEnabled && canSendMetaMedia(channels.get(id).platform ?? id,items) ?
+        {metaHref:metaHandoffReference(postId,id,state.revision)} : {}),
+      text: effectiveText(post,id),
+      files: items.filter(media=>/^[A-Za-z0-9_-]{1,100}$/.test(media.id ?? '') &&
+        media.url === '/api/planner/media/' + media.id)
+    };
+  });
 }
 
 export function mountEditorialHandoff(container, choices, {

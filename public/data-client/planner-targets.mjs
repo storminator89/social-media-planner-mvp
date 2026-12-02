@@ -6,8 +6,16 @@ export const CHANNELS = [
   { id: 'mastodon', name: 'Mastodon', handle: 'kanoa.de · Planungsziel', limit: 500, color: '#6364ff', abbreviation: 'm' }
 ];
 
-export function metaImageOnlyMedia(channelId,items) {
+export function metaMediaSupported(channelId,type) {
+  return type === 'image/jpeg' || channelId === 'facebook' && type === 'image/png' ||
+    channelId === 'instagram' && type === 'video/mp4';
+}
+
+export function metaMediaLimit(type) {
+  return (type === 'video/mp4' ? 8 : 2) * 1024 * 1024;
+}
+
+export function metaCaptionOptionalMedia(channelId,items) {
   if(items.length !== 1 || !items[0].alt.trim()) return false;
-  return channelId === 'instagram' ? items[0].type === 'image/jpeg'
-    : channelId === 'facebook' && ['image/jpeg','image/png'].includes(items[0].type);
+  return ['facebook','instagram'].includes(channelId) && metaMediaSupported(channelId,items[0].type);
 }

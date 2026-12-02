@@ -2,6 +2,8 @@
 
 Der Quellstand basiert auf v92. Zugangsdaten, Nutzerdaten und Hosting-Konfiguration werden separat eingerichtet. Provider-Verbindungen und Veröffentlichungen sind standardmäßig deaktiviert.
 
+Der [Funktionsabgleich mit Publit.si](docs/funktionsabgleich-publit.md) dokumentiert vorhandene Abläufe und offene Funktionen.
+
 ## Lokal starten
 
 Node.js ab 22.13, ohne Paketinstallation:
@@ -41,7 +43,7 @@ OAuth-Vorbereitung ist kein Nachweis einer funktionsfähigen Live-Verbindung. Au
 
 Im **Studio** kannst du ein Thema und Markenvorgaben eingeben oder eine gespeicherte Idee als Briefing öffnen. Danach bearbeitest du die Szenen und prüfst die Captions je Kanal. Die Vorschau kombiniert Text, eigene Bilder oder Videoclips und eine optionale Tonspur. Das Studio rendert Hochkantvideos mit 720 × 1280 Pixeln und bis zu 60 Sekunden im geöffneten Browser. Es lädt je nach Browser MP4 oder WebM herunter und speichert das Ergebnis auf Wunsch als normalen Entwurf. Die Weiterbearbeitung und Freigabe erfolgen in Takt. Für YouTube Shorts kannst du die heruntergeladene Datei im bestehenden YouTube-Upload verwenden.
 
-Mit **KI** im Beitragseditor erstellst oder überarbeitest du Texte, ergänzt Hashtags und kopierst Vorschläge für erste Kommentare oder Antworten. Unter **Statistik → KI-Analyse** kann das Studio die ausgewählten Planungszahlen übernehmen. Du kannst auch eigene Kennzahlen einfügen. Die Analyse nutzt die Zahlen, die du zur Prüfung eingibst.
+Mit **KI** im Beitragseditor erstellst oder überarbeitest du Texte, ergänzt Hashtags und kopierst Vorschläge für erste Kommentare oder Antworten. Unter **Statistik → KI-Analyse** kann das Studio die ausgewählten Planungszahlen übernehmen. Unter **Statistik → Beitragsleistung → KI-Analyse** übergibst du die von Meta gelieferten Kennzahlen. Du kannst auch eigene Kennzahlen einfügen.
 
 ### Eigenes KI-Modell
 
@@ -69,15 +71,21 @@ Die Werkzeuge übergeben Entwürfe zur Prüfung. Den Veröffentlichungstermin un
 
 ## Facebook und Instagram einrichten
 
-Facebook ist als Kanal im Planer auswählbar. Im gehosteten Planer führt **Verbindungen → Facebook & Instagram** zur gemeinsamen Meta-Einrichtung. Die **Manuelle Übergabe** in der Inhaltsübersicht übernimmt auf Wunsch eine gespeicherte Kanalvariante in die Versandansicht. Die Vorschau und beide Versandfreigaben erfolgen dort. Facebook unterstützt Seitenbeiträge mit Text und optional einem JPG oder PNG. Instagram unterstützt einen Feed-Beitrag mit einem JPG und optionaler Bildunterschrift. Takt erlaubt jeweils ein Bild aus der eigenen Medienbibliothek bis 2 MiB. Bei Instagram gelten zusätzlich Metas Bildvorgaben. Beiträge im Kalender haben weiterhin einen eigenen Planungsstatus.
+Facebook ist als Kanal im Planer auswählbar. Im gehosteten Planer führt **Verbindungen → Facebook & Instagram** zur gemeinsamen Meta-Einrichtung. Die **Manuelle Übergabe** in der Inhaltsübersicht übernimmt auf Wunsch eine gespeicherte Kanalvariante in die Versandansicht. Die Vorschau und beide Versandfreigaben erfolgen dort. Facebook unterstützt Seitenbeiträge mit Text und optional einem JPG oder PNG. Instagram unterstützt einen Feed-Beitrag mit einem JPG oder ein Reel mit einem MP4. Takt erlaubt ein Bild bis 2 MiB oder ein Reel bis 8 MiB aus der eigenen Medienbibliothek. Verwende für ein Reel vorzugsweise ein vertikales MP4 mit H.264. Meta prüft bei der Medienverarbeitung seine Bild- und Videovorgaben. Beiträge im Kalender haben weiterhin einen eigenen Planungsstatus.
 
-1. Wende die gehosteten Datenbankmigrationen an, einschließlich `0013_meta_oauth` und `0014_meta_publications`. Der Worker braucht seine bestehende `DB`-Bindung und für Bilder die `BUCKET`-Bindung.
+1. Wende die gehosteten Datenbankmigrationen an, einschließlich `0013_meta_oauth`, `0014_meta_publications` und `0020_meta_reels`. Der Worker braucht seine bestehende `DB`-Bindung und für Medien die `BUCKET`-Bindung.
 2. Erstelle in Meta eine **Facebook Login for Business**-Konfiguration für User Access Tokens. Hinterlege die genaue HTTPS-Rückrufadresse `https://<planer-domain>/api/providers/meta/oauth/callback`. Das verbindende Konto braucht das Recht `CREATE_CONTENT` für die eingerichtete Facebook-Seite. Für Instagram braucht diese Seite ein verknüpftes Profikonto.
 3. Lege serverseitig `TAKT_META_ENABLED=true` und `TAKT_META_CONFIGURATION` als JSON-Objekt mit `siteId`, `siteOrigin`, `appId`, `loginConfigId`, `appConfigVersion`, `apiVersion`, `redirectUri`, `pageId` und `instagramAccountId` an. `siteOrigin` ist der genaue HTTPS-Origin ohne abschließenden Schrägstrich. Graph API v25.0, v26.0 und v27.0 werden unterstützt. Verwende `null` für `instagramAccountId` bei einer reinen Facebook-Konfiguration.
 4. Hinterlege `TAKT_META_APP_SECRET` und `TAKT_META_KEYRING_JSON` als Worker-Secrets. Für den Schlüsselbund erfordert Takt `{"activeKeyId":"current","keys":{"current":"<Base64-kodierter AES-256-Schlüssel>"}}`. Die App benötigt `pages_show_list`, `pages_read_engagement` und `pages_manage_posts`. Für Instagram kommen `instagram_basic` und `instagram_content_publish` hinzu. In Meta gelten App Review und Advanced Access entsprechend den Konten, die Takt verbinden sollen.
-5. Aktiviere den manuellen Versand mit `TAKT_META_PUBLISHING_ENABLED=true`. Für Instagram muss Meta das geprüfte JPG über eine befristete HTTPS-URL unter `/api/providers/meta/media/` ohne Anmeldung abrufen können. Prüfe, dass das Hosting diesen Abruf bis zum Worker durchlässt, und setze erst dann `TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED=true`. Jede Freigabe gilt für ein bestimmtes geprüftes Bild und verfällt nach 30 Minuten. Bei privaten Sites schützt der vorgeschaltete Login auch diese Route. Facebook lädt Bilder direkt zur Graph API hoch.
+5. Aktiviere den manuellen Versand mit `TAKT_META_PUBLISHING_ENABLED=true`. Instagram bezieht JPGs und MP4s über einen befristeten HTTPS-Link unter `/api/providers/meta/media/`. Jede Freigabe gilt 30 Minuten lang für genau eine geprüfte Datei. Bei privaten Sites kannst du Reels über den öffentlichen Medienpfad des API-Workers ausliefern. Setze dazu `TAKT_AUTOMATION_API_ORIGIN` auf Planer, Scheduler und API-Worker. Die dort eingerichtete Arbeitsbereichs-ID und der Planer-Origin müssen dem Reel-Auftrag entsprechen. Manuell freigegebene JPGs verwenden die Planer-Domain. Prüfe, dass Meta das Medium ohne Anmeldung abrufen kann, und setze anschließend `TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED=true` für die beteiligten Worker.
 
 [Facebook Login for Business](https://developers.facebook.com/documentation/facebook-login/facebook-login-for-business/) · [Pages API](https://developers.facebook.com/documentation/pages-api/posts) · [Instagram Content Publishing](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
+
+## Beitragsleistung
+
+Unter **Statistik → Beitragsleistung** zeigt Takt die aktuellen Reaktionen und Kommentare von Facebook und Instagram sowie die von Facebook gelieferten Teilungszahlen. Wähle die Plattform und einen Zeitraum von 7, 30 oder 90 Tagen. Der Zeitraum grenzt nach dem Bestätigungsdatum ein und zeigt bis zu 20 Beiträge des verbundenen Kontos. Ein Gedankenstrich steht für einen von Meta nicht gelieferten Wert. **KI-Analyse** übernimmt die Zahlen zur Prüfung ins Studio.
+
+Die Auswertung verwendet die bestehende Meta-Verbindung und serverseitig bestätigte Veröffentlichungsbelege ab `0016_meta_publication_history`. Dafür werden keine neuen Veröffentlichungen ausgelöst. [Meta Graph API für Seitenbeiträge](https://developers.facebook.com/docs/graph-api/reference/page-post/) · [Instagram Media](https://developers.facebook.com/docs/instagram-platform/reference/instagram-media/)
 
 ## Übergaben und Versandbelege
 
@@ -92,7 +100,7 @@ Der Versandverlauf übernimmt die von Meta gespeicherten Zustände. Wenn Text un
 Öffne in der Queue für einen künftigen Facebook- oder Instagram-Beitrag **Versand prüfen**, wähle den Kanal und öffne die Meta-Vorschau. **Zum Termin veröffentlichen** gibt genau die gespeicherte Kanalvariante und Uhrzeit frei. Der Termin muss 1 Minute bis 30 Tage in der Zukunft liegen. Im **Versandverlauf** siehst du die Freigabe und das spätere Ergebnis. Bis zum Start der Veröffentlichung kannst du den Auftrag stoppen, bei Instagram auch während der Medienverarbeitung. Änderungen an Termin, wirksamem Kanaltext, Medien oder Kontofreigabe blockieren den Auftrag. Ein Start mit mehr als zwei Stunden Verspätung verfällt.
 
 1. Wende im gehosteten Betrieb `0017_meta_scheduled_publications` an. Aktiviere `TAKT_META_SCHEDULING_ENABLED=true` für den geschützten Planer und für den Scheduler zusätzlich zu den bisherigen Meta-Flags.
-2. `npm run build` erzeugt `dist/scheduler/index.js` für einen separaten Cloudflare Worker. Richte dessen Cron Trigger auf `* * * * *` ein. Der Scheduler exportiert ausschließlich das native `scheduled`-Ereignis. Binde dieselbe D1-Datenbank (`DB`), bei Bildbeiträgen denselben R2-Bucket (`BUCKET`) sowie dieselbe Meta-Konfiguration und dieselben Worker-Secrets wie im geschützten Planer.
+2. `npm run build` erzeugt `dist/scheduler/index.js` für einen separaten Cloudflare Worker. Richte dessen Cron Trigger auf `* * * * *` ein. Der Scheduler exportiert ausschließlich das native `scheduled`-Ereignis. Binde dieselbe D1-Datenbank (`DB`), bei Medienbeiträgen denselben R2-Bucket (`BUCKET`) sowie dieselbe Meta-Konfiguration und dieselben Worker-Secrets wie im geschützten Planer.
 3. Sobald der Scheduler einen aktuellen Datenbank-Heartbeat geschrieben hat, erscheint die Terminfreigabe. Cloudflare-Previews erhalten keine Cron-Ereignisse. Installationen ohne native Cron-Ereignisse benötigen den separaten Scheduler mit Zugriff auf die genannten Bindungen. Für Instagram gelten weiterhin der öffentliche Medienpfad und `TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED=true` auf beiden Workern.
 
 Facebook sendet der Scheduler zur fälligen UTC-Zeit direkt an die Pages API. Für Instagram erstellt er zunächst den Mediencontainer und prüft beim nächsten Lauf, ob Meta ihn zur Veröffentlichung freigegeben hat. Der Versandverlauf zeigt unklare Provider-Antworten zur Prüfung. [Cloudflare Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/) · [Instagram Content Publishing](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
@@ -110,7 +118,7 @@ Die Automations-API verwendet denselben Arbeitsbereich wie Takt. API-Beiträge e
 
 ### Einrichtung
 
-1. Wende `drizzle/0018_automation_requests.sql` und `drizzle/0019_meta_immediate_jobs.sql` nach den bisherigen Migrationen an. `npm run build` erzeugt `dist/automation/index.js`. Veröffentliche dieses Artefakt als eigenen Worker auf einer HTTPS-Domain und binde dieselbe Datenbank `DB` sowie für Medien denselben Bucket `BUCKET`. Der Planer-Worker verwendet Sites Dispatch.
+1. Wende die Migrationen `0018_automation_requests`, `0019_meta_immediate_jobs` und `0020_meta_reels` nach den bisherigen Migrationen an. `npm run build` erzeugt `dist/automation/index.js`. Veröffentliche dieses Artefakt als eigenen Worker auf einer HTTPS-Domain und binde dieselbe Datenbank `DB` sowie für Medien denselben Bucket `BUCKET`. Der Planer-Worker verwendet Sites Dispatch.
 2. Öffne in Takt **Einstellungen → API**. Übernimm die angezeigte Arbeitsbereichs-ID als `TAKT_AUTOMATION_OWNER_ID` und den Planer-Origin als `TAKT_AUTOMATION_SITE_ORIGIN`.
 3. Erzeuge einen Schlüssel und hinterlege den ausgegebenen SHA-256-Wert als `TAKT_AUTOMATION_TOKEN_SHA256`. Verwende den ursprünglichen Schlüssel im `Authorization`-Header deiner Automation.
 
@@ -120,7 +128,7 @@ Die Automations-API verwendet denselben Arbeitsbereich wie Takt. API-Beiträge e
    ```
 
 4. Für `publish` und `schedule` setze `TAKT_AUTOMATION_PUBLISH_ENABLED=true`. Der API-Worker braucht dieselbe Meta-Konfiguration und dieselben Meta-Secrets wie der Planer. Richte den [Meta-Scheduler](#meta-versand-zum-kalendertermin) ein und prüfe seine Verbindung.
-5. Für Instagram muss Meta das JPEG über einen befristeten HTTPS-Link abrufen können. Bei privaten Planern setze `TAKT_AUTOMATION_API_ORIGIN` auf die exakte HTTPS-Adresse des API-Workers, ohne abschließenden Schrägstrich. Hinterlege denselben Wert auf dem API-Worker und dem Scheduler. So bedient der API-Worker die befristeten Bildlinks seiner API-Aufträge. Aktiviere nach Prüfung des Abrufs `TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED=true` auf beiden Workern.
+5. Für Instagram muss Meta das JPEG oder MP4 über einen befristeten HTTPS-Link abrufen können. Bei privaten Planern setze `TAKT_AUTOMATION_API_ORIGIN` auf die exakte HTTPS-Adresse des API-Workers ohne abschließenden Schrägstrich. Hinterlege denselben Wert auf dem API-Worker und dem Scheduler. Der API-Worker liefert die befristeten Medienlinks seiner API-Aufträge aus. Aktiviere nach Prüfung des Abrufs `TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED=true` auf beiden Workern.
 
 Lokal kannst du `draft`, `plan` und den Upload unter `http://127.0.0.1:3000` testen. Starte dazu `npm run dev` mit `TAKT_AUTOMATION_TOKEN_SHA256` aus Schritt 3.
 
@@ -162,7 +170,7 @@ curl -fsS "$TAKT_API_URL/api/v1/media" \
   --data-binary @studio.jpg
 ```
 
-Die Upload-Antwort liefert die Medien-ID für `mediaIds`. Gib beim Upload einen URL-kodierten Dateinamen und Alt-Text an. Facebook erlaubt Text, ein JPEG oder PNG bis 2 MiB oder beides. Instagram erfordert ein JPEG bis 2 MiB und akzeptiert eine optionale Bildunterschrift.
+Die Upload-Antwort liefert die Medien-ID für `mediaIds`. Gib beim Upload einen URL-kodierten Dateinamen und Alt-Text an. Facebook erlaubt Text, ein JPEG oder PNG bis 2 MiB oder beides. Instagram akzeptiert ein JPEG bis 2 MiB für den Feed oder ein `video/mp4` bis 8 MiB als Reel. Hänge die Medien-ID im jeweiligen Instagram-Kanaleintrag an. Die Caption ist optional.
 
 Ein angenommener Auftrag liefert die Beitrags-ID `id`, seinen Status je Kanal und den Abrufpfad im Header `Location`. Frage das Ergebnis dort ab und beachte dabei `Retry-After`, falls gesetzt. Bei `unavailable` ist der Versandstatus vorübergehend nicht abrufbar. Wenn ein Kanal `not_armed` meldet und `planner.sourceMatches` wahr ist, kannst du den ursprünglichen POST mit demselben `Idempotency-Key` und denselben Eingaben wiederholen. Abweichende Eingaben mit demselben Schlüssel führen zu HTTP 409. Bei `unconfirmed` prüfe den Versandverlauf, bevor du einen neuen Auftrag erstellst.
 

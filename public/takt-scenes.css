@@ -3,7 +3,7 @@ body[data-planner-view] { --takt-scene: url('./art/scene-flow.webp'); }
 body[data-planner-view="calendar"], body[data-planner-view="list"] {
   --takt-scene: url('./art/scene-calendar.webp');
 }
-body[data-planner-view="media"], body[data-planner-view="insights"] {
+body[data-planner-view="media"], body[data-planner-view="insights"], .takt-scene--insights {
   --takt-scene: url('./art/scene-media.webp');
 }
 body[data-planner-view="connections"], .takt-scene--connections {

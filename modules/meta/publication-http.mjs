@@ -1,4 +1,6 @@
 import {PlannerRepository} from '../data/repository.mjs';
+import {mediaRange} from '../data/api.mjs';
+import {metaMediaLimit,metaMediaSupported} from '../data/planner-targets.mjs';
 import {boundedJSON, OAUTH_HTTP_HEADERS, trustedRequestOwner} from '../oauth/http-primitives.mjs';
 import {createDeadline} from '../oauth/x/http.mjs';
 import {isMetaOwner} from './oauth-contract.mjs';
@@ -12,10 +14,10 @@ const route = '/api/providers/meta/publishing/';
 export const META_MEDIA_PREFIX = '/api/providers/meta/media/';
 const keyPattern = /^[a-f0-9]{64}$/;
 const mediaIdPattern = /^[A-Za-z0-9_-]{1,100}$/;
-const maxMediaBytes = 2 * 1024 * 1024;
 const reviewWindow = 5 * 60 * 1000;
 const mediaWindow = 30 * 60 * 1000;
 const instagramProcessingWindow = 5 * 60 * 1000;
+const reelProcessingWindow = 25 * 60 * 1000;
 const word = value => String(value ?? '');
 
 function json(value, status = 200) {
@@ -55,7 +57,7 @@ function responseFor(row, {job = null, schedule = null} = {}) {
   if (status === 'review') {
     return json({
       id, provider, state: 'review', text: row.post_text, expiresAtMs: expires_at_ms,
-      media: row.media_id ? {id: row.media_id, name: row.media_name} : null,
+      media: row.media_id ? {id: row.media_id, name: row.media_name, ...(row.media_kind === 'reel' ? {kind:'reel'} : {})} : null,
       target: {id: row.target_id, label: row.target_label}, ...(schedule ? {schedule} : {})
     });
   }
@@ -74,16 +76,16 @@ export function validateCompose(body) {
   return true;
 }
 
-export function metaMediaSupported(provider,mimeType) {
-  return mimeType === 'image/jpeg' || (provider === 'facebook' && mimeType === 'image/png');
+function mediaKind(asset) {
+  return asset?.mime_type === 'video/mp4' ? 'reel' : 'image';
 }
 
-async function loadAsset(env, owner, id, type, filename = null) {
+async function loadAsset(env, owner, id, type, filename = null, kind = null) {
   if (!env.BUCKET?.get) return null;
   const row = await new PlannerRepository(env.DB).getMedia(owner, id);
   if (!row || !metaMediaSupported(type,row.mime_type) || !Number.isSafeInteger(row.byte_size) ||
-      row.byte_size < 1 || row.byte_size > maxMediaBytes ||
-      (filename !== null && row.filename !== filename)) return null;
+      row.byte_size < 1 || row.byte_size > metaMediaLimit(row.mime_type) ||
+      (filename !== null && row.filename !== filename) || (kind !== null && mediaKind(row) !== kind)) return null;
   return row;
 }
 
@@ -107,6 +109,9 @@ async function assetBytes(env, asset) {
       offset += value.length;
     }
     if (offset !== bytes.length) return null;
+    if (asset.mime_type === 'video/mp4') {
+      return bytes.length >= 12 && [102,116,121,112].every((byte,index) => bytes[4+index] === byte) ? bytes : null;
+    }
     const signature = asset.mime_type === 'image/jpeg' ? [255,216,255] : [137,80,78,71,13,10,26,10];
     return signature.every((byte,index) => bytes[index] === byte) ? bytes : null;
   } finally {
@@ -156,31 +161,41 @@ export function metaAutomationMediaOrigin(env) {
   return exactMediaOrigin(origin) ? origin : null;
 }
 
-// Exact GET-only ticket. The owner and immutable asset reference come from the
-// reviewed row, never from the image URL or from a visitor header.
+// The signed ticket records its owner, media kind and immutable asset reference.
 export async function handleMetaMedia(request, env, {clock = Date.now,siteOrigin,automationOwner} = {}) {
   const url = new URL(request.url);
   const token = url.pathname.slice(META_MEDIA_PREFIX.length);
-  if (!url.pathname.startsWith(META_MEDIA_PREFIX) || request.method !== 'GET' || url.search || !keyPattern.test(token) ||
+  if (!url.pathname.startsWith(META_MEDIA_PREFIX) || !['GET','HEAD'].includes(request.method) || url.search || !keyPattern.test(token) ||
       env.TAKT_META_ENABLED !== 'true' || env.TAKT_META_PUBLISHING_ENABLED !== 'true' ||
       env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED !== 'true') return fail(404, 'MEDIA_NOT_FOUND');
   const automationOnly=automationOwner!==undefined;
   if (automationOnly && (url.origin!==metaAutomationMediaOrigin(env) || !exactMediaOrigin(siteOrigin) || !isMetaOwner(automationOwner))) {
     return fail(404,'MEDIA_NOT_FOUND');
   }
-  const reviewScope = automationOnly ? ' AND automation_review=1 AND owner_id=?' : '';
+  const reviewScope = automationOnly ? ' AND owner_id=?' : '';
   try {
     const row = await env.DB.prepare(
-      "SELECT owner_id,media_id,media_name,media_hash FROM meta_publications WHERE site_origin=? AND media_ticket_hash=? AND media_ticket_expires_at_ms>? AND provider='instagram' AND status IN ('preparing','processing','sending','published','unconfirmed') " +
+      "SELECT * FROM meta_publications WHERE site_origin=? AND media_ticket_hash=? AND media_ticket_expires_at_ms>? AND provider='instagram' AND status IN ('preparing','processing','sending','published','unconfirmed') " +
       "AND NOT EXISTS (SELECT 1 FROM meta_scheduled_publications AS job WHERE job.id=meta_publications.id AND job.state<>'active')" + reviewScope
     ).bind(automationOnly ? siteOrigin : url.origin, await hash(token), clock(),...(automationOnly ? [automationOwner] : [])).first();
     if (!row) return fail(404, 'MEDIA_NOT_FOUND');
-    const asset = await loadAsset(env,row.owner_id,row.media_id,'instagram',row.media_name);
+    const reel = row.media_kind === 'reel';
+    if ((!reel && request.method !== 'GET') || (automationOnly && row.automation_review !== 1 && !reel)) {
+      return fail(404, 'MEDIA_NOT_FOUND');
+    }
+    const asset = await loadAsset(env,row.owner_id,row.media_id,'instagram',row.media_name,reel?'reel':'image');
     const bytes = asset && await assetBytes(env,asset);
     if (!bytes || await hash(bytes) !== row.media_hash) return fail(404, 'MEDIA_NOT_FOUND');
-    return new Response(bytes, {headers: {
-      ...OAUTH_HTTP_HEADERS, 'Content-Type': 'image/jpeg', 'Content-Length': String(bytes.length)
-    }});
+    const headers = {...OAUTH_HTTP_HEADERS,'Content-Type':asset.mime_type,'Content-Length':String(bytes.length)};
+    if(!reel) return new Response(bytes,{headers});
+    headers['Accept-Ranges'] = 'bytes';
+    if(request.method === 'HEAD') return new Response(null,{headers});
+    const range = request.headers.has('If-Range') ? null : mediaRange(request.headers.get('Range'),bytes.length);
+    if(range === false) return new Response(null,{status:416,headers:{...headers,'Content-Length':'0','Content-Range':`bytes */${bytes.length}`}});
+    if(!range) return new Response(bytes,{headers});
+    const {offset,length} = range;
+    return new Response(bytes.subarray(offset,offset+length),{status:206,headers:{...headers,
+      'Content-Length':String(length),'Content-Range':`bytes ${offset}-${offset+length-1}/${bytes.length}`}});
   } catch {
     return fail(404, 'MEDIA_NOT_FOUND');
   }
@@ -207,11 +222,12 @@ async function executePublication(env,row,connection,{action,transport,clock,job
     return {};
   }
 
-  const mediaOrigin=row.automation_review===1 ? metaAutomationMediaOrigin(env) ?? connection.siteOrigin : connection.siteOrigin;
+  const reel = row.media_kind === 'reel';
+  const mediaOrigin=row.automation_review===1 || reel ? metaAutomationMediaOrigin(env) ?? connection.siteOrigin : connection.siteOrigin;
   const instagram = createInstagramPublisher({enabled:true,mediaOrigin,fetchImpl:transport,
     apiVersion:connection.apiVersion,appSecret:env.TAKT_META_APP_SECRET});
   if (action === 'submit') {
-    const asset = await loadAsset(env,owner,row.media_id,'instagram',row.media_name);
+    const asset = await loadAsset(env,owner,row.media_id,'instagram',row.media_name,reel?'reel':'image');
     const bytes = asset && await assetBytes(env,asset);
     if (!bytes || await hash(bytes) !== row.media_hash) return {status:400,code:'META_MEDIA_UNAVAILABLE'};
     const ticket = randomKey();
@@ -220,7 +236,7 @@ async function executePublication(env,row,connection,{action,transport,clock,job
     if (!await transition(env,row,'review','preparing',{ticketHash,ticketExpiry:now+mediaWindow,now,connection,job})) return {claimFailed:true};
     try {
       const {containerId} = await instagram.createContainer({accountId:row.target_id,pageAccessToken:connection.pageAccessToken,
-        caption:row.post_text,imagePath:META_MEDIA_PREFIX + ticket});
+        caption:row.post_text,[reel?'videoPath':'imagePath']:META_MEDIA_PREFIX + ticket});
       await transition(env,row,'preparing','processing',{containerId,now:clock()});
     } catch (error) {
       await transition(env,row,'preparing',error instanceof InstagramPublishError && !error.outcomeUnknown ? 'rejected' : 'unconfirmed',{now:clock()});
@@ -254,7 +270,8 @@ export async function runScheduledPublicationAttempt(env,job,{transport,clock=Da
   if (row.provider==='instagram' && env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED!=='true') {
     await block('META_INSTAGRAM_MEDIA_DISABLED'); return;
   }
-  if (row.status==='processing' && row.recorded_at_ms+instagramProcessingWindow<=now) {
+  const processingWindow = row.media_kind === 'reel' ? reelProcessingWindow : instagramProcessingWindow;
+  if (row.status==='processing' && row.recorded_at_ms+processingWindow<=now) {
     await block('META_INSTAGRAM_PROCESSING_TIMEOUT'); return;
   }
   const connection=await loadConnection(env,{owner:job.owner_id,siteOrigin:job.site_origin,clock});
@@ -294,7 +311,7 @@ async function refreshAutomationReview(env,row,body,{siteOrigin,owner,clock,load
   if (failure) return failure;
   const source=await resolveMetaPublicationSource(env.DB,owner,body);
   if (!source || source.variantId!==row.source_variant_id) return fail(409,'META_SOURCE_CHANGED');
-  const asset=row.media_id ? await loadAsset(env,owner,row.media_id,row.provider,row.media_name) : null;
+  const asset=row.media_id ? await loadAsset(env,owner,row.media_id,row.provider,row.media_name,row.media_kind ?? 'image') : null;
   const bytes=asset && await assetBytes(env,asset);
   if (row.media_id && !bytes) return fail(400,'META_MEDIA_UNAVAILABLE');
   const mediaHash=bytes && await hash(bytes);
@@ -360,9 +377,10 @@ export async function prepareMetaPublicationReview(env,{siteOrigin,owner,body,cl
   const sourceGuard = source ? 'WHERE EXISTS (SELECT 1 FROM planner_profiles WHERE owner_id=? AND revision=?)' : '';
   const automationColumn = publicationId === null ? '' : ',automation_review';
   const automationValue = publicationId === null ? '' : ',1';
+  const reel = mediaKind(asset) === 'reel';
   const inserted = await env.DB.prepare(
-    'INSERT INTO meta_publications(id,owner_id,site_origin,provider,connection_id,connection_revision,target_id,target_label,post_text,media_id,media_name,media_hash,fingerprint,expires_at_ms,status,source_post_id,source_variant_id,source_channel_id,source_revision' + automationColumn + ') ' +
-    "SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,'review',?,?,?,?" + automationValue + ' ' + sourceGuard +
+    'INSERT INTO meta_publications(id,owner_id,site_origin,provider,connection_id,connection_revision,target_id,target_label,post_text,media_id,media_name,media_hash,fingerprint,expires_at_ms,status,source_post_id,source_variant_id,source_channel_id,source_revision' + automationColumn + (reel ? ',media_kind)' : ')') + ' ' +
+    "SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,'review',?,?,?,?" + automationValue + (reel ? ",'reel' " : ' ') + sourceGuard +
     (publicationId === null ? '' : ' ON CONFLICT(id) DO NOTHING')
   ).bind(id,owner,siteOrigin,body.provider,connection.connectionId,connection.revision,target.id,target.label,
     body.text,body.mediaId,asset?.filename ?? null,mediaHash,fingerprint,expiresAt,
