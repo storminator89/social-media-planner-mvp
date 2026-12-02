@@ -118,6 +118,24 @@ function harness(t,{targets=config,graphResponse,routed=false}={}){
 
 const location=response=>response.headers.get('Location');
 
+test('Meta comment access requires an expanded grant and the Page moderation task',async t=>{
+  let hasScopes = false, canModerate = false;
+  const h = harness(t,{graphResponse(path,response) {
+    if(path==='/debug_token' && response.data.type==='USER' && hasScopes) {
+      response.data.scopes = [...scopes,'pages_read_user_content','pages_manage_engagement','instagram_manage_comments'];
+    }
+    if(path==='/me/accounts' && canModerate) response.data.find(page=>page.id===config.pageId).tasks.push('MODERATE');
+    return response;
+  }});
+  h.env.TAKT_META_COMMENTS_ENABLED = 'true';
+  assert.equal(location(await h.complete(await h.start())),origin+'/meta.html?meta=failed');
+  hasScopes = true;
+  assert.equal(location(await h.complete(await h.start())),origin+'/meta.html?meta=failed');
+  canModerate = true;
+  assert.equal(location(await h.complete(await h.start())),origin+'/meta.html?meta=linked');
+  assert.equal((await h.ready()).stage,'linked');
+});
+
 test('Meta OAuth routes require trusted identity, exact configuration and protected POST',async t=>{
   const h=harness(t);
   assert.equal(await h.handle('/api/other'),null);

@@ -2,6 +2,7 @@ import {handleHostedPublishing} from '../modules/mastodon/publishing-hosted.mjs'
 import {handleMetaOAuth,META_OAUTH_CALLBACK_PATH} from '../modules/meta/oauth-http.mjs';
 import {handleMetaPublication,handleMetaMedia,META_MEDIA_PREFIX} from '../modules/meta/publication-http.mjs';
 import {handleMetaPerformance} from '../modules/meta/performance-http.mjs';
+import {handleMetaComments} from '../modules/meta/comments-http.mjs';
 import {runScheduledMetaPublications} from '../modules/meta/schedule-runner.mjs';
 import {handleHostedMastodon} from '../modules/mastodon/hosted.mjs';
 import {handleXOAuth,X_CALLBACK_PATH} from '../modules/oauth/x/http-router.mjs';
@@ -79,6 +80,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
         const mastodon=await handleHostedMastodon(request,env,{clock});if(mastodon)return secure(mastodon);
         const meta=await handleMetaOAuth(request,env,{transport:oauthTransport,clock});if(meta)return secure(meta);
         const performance=await handleMetaPerformance(request,env,{transport:oauthTransport,clock});if(performance)return secure(performance);
+        const metaComments=await handleMetaComments(request,env,{transport:oauthTransport,clock});if(metaComments)return secure(metaComments);
         const metaPublication=await handleMetaPublication(request,env,{transport:oauthTransport,clock});if(metaPublication)return secure(metaPublication);
         const instagram=await handleInstagramOAuth(request);if(instagram)return secure(instagram);
         const x=await handleXOAuth(request,env,{transport:oauthTransport,authorizeAction:xAuthorizeAction,clock});if(x)return secure(x);

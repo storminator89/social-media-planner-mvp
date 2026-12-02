@@ -1,0 +1,20 @@
+#inbox-status, .inbox-status { margin-block: .65rem; color: #615b70; font-size: .88rem; }
+.inbox-post { margin-block: .85rem; padding: 1rem; border: 1px solid #dfdae8; border-radius: .75rem; background: white; }
+.inbox-post h2, #inbox-dialog h2 { margin: 0 0 .45rem; overflow-wrap: anywhere; font-size: 1.1rem; }
+.inbox-list { margin: 0; padding: 0; list-style: none; }
+.inbox-comment { padding: .65rem 0 .2rem; border-block-start: 1px solid #efecf3; }
+.inbox-byline { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .6rem; font-size: .8rem; }
+.inbox-byline strong { overflow-wrap: anywhere; }
+.inbox-byline time { color: #615b70; }
+.inbox-message, #inbox-source { margin-block: .35rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.inbox-actions { display: flex; align-items: start; flex-wrap: wrap; gap: .2rem; }
+.inbox-actions details[open] { flex: 1 1 100%; }
+.inbox-actions summary::-webkit-details-marker { display: none; }
+.inbox-actions details[open] summary .takt-icon { transform: rotate(180deg); }
+.inbox-thread { padding-inline-start: .65rem; border-inline-start: 2px solid #e8e1ee; }
+.inbox-thread li + li { margin-block-start: .65rem; }
+#inbox-dialog { width: min(31rem, calc(100% - 1rem)); max-height: calc(100% - 1rem); border: 1px solid #dfdae8; border-radius: .75rem; padding: 1rem; color: inherit; }
+#inbox-dialog::backdrop { background: rgb(26 17 51 / 53%); }
+#inbox-source { max-height: 9rem; overflow: auto; margin-inline: 0; padding: .6rem; background: #f7f4fb; border-radius: .4rem; }
+#inbox-dialog label { display: block; margin-block: .8rem .35rem; color: #615b70; font-size: .8rem; font-weight: 650; }
+#inbox-draft { width: 100%; min-height: 6rem; padding: .65rem; border: 1px solid #d7d1e0; border-radius: .55rem; resize: vertical; font: inherit; }

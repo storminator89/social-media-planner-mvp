@@ -62,13 +62,17 @@ export async function resolveMetaOAuthRuntime(env,siteOrigin){
        config.redirectUri!==siteOrigin+META_OAUTH_CALLBACK_PATH||!isMetaId(config.appId)||!isMetaId(config.loginConfigId)||
        !isVersionLabel(config.appConfigVersion)||!isMetaVersion(config.apiVersion)||!isMetaId(config.pageId)||
        (config.instagramAccountId!==null&&!isMetaId(config.instagramAccountId)))return null;
-    const scopes=Object.freeze(config.instagramAccountId?[...facebookScopes,...instagramScopes]:[...facebookScopes]);
+    const commentsEnabled=env.TAKT_META_COMMENTS_ENABLED==='true';
+    const scopes=Object.freeze([
+      ...facebookScopes,...(commentsEnabled?['pages_read_user_content','pages_manage_engagement']:[]),
+      ...(config.instagramAccountId?[...instagramScopes,...(commentsEnabled?['instagram_manage_comments']:[])]:[])
+    ]);
     const [contextFingerprint,configFingerprint,cipher]=await Promise.all([
       fingerprint(['takt-meta-facebook-login',1,config.siteId,config.siteOrigin,config.redirectUri,config.pageId,config.instagramAccountId]),
       fingerprint(['takt-meta-facebook-login',1,...keys.map(key=>config[key]),scopes]),
       createTokenCipherFromRuntime({TAKT_TOKEN_KEYRING_JSON:keyringSource},{provider:'meta'})
     ]);
-    const runtime={config:Object.freeze({...config,scopes,contextFingerprint,configFingerprint}),db,cipher};
+    const runtime={config:Object.freeze({...config,scopes,commentsEnabled,contextFingerprint,configFingerprint}),db,cipher};
     Object.defineProperty(runtime,'appSecret',{value:appSecret});
     return Object.freeze(runtime);
   }catch{return null;}

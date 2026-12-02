@@ -48,7 +48,7 @@ function createGraphReader(transport,appSecret,apiVersion,deadline){
   };
 }
 
-async function findPage(read,token,pageId){
+async function findPage(read,token,{pageId,commentsEnabled}){
   let after;
   const cursors=new Set();
   for(let page=0;page<10;page++){
@@ -57,7 +57,8 @@ async function findPage(read,token,pageId){
     const matches=result.data.filter(item=>item?.id===pageId);
     if(matches.length>1)failMetaOAuth('META_INVALID_PROVIDER_RESPONSE');
     if(matches.length===1){
-      if(!Array.isArray(matches[0].tasks)||!matches[0].tasks.includes('CREATE_CONTENT'))failMetaOAuth('META_PAGE_TASK_MISSING');
+      const tasks=matches[0].tasks;
+      if(!Array.isArray(tasks)||!tasks.includes('CREATE_CONTENT')||commentsEnabled&&!tasks.includes('MODERATE'))failMetaOAuth('META_PAGE_TASK_MISSING');
       return;
     }
     // Read only the opaque cursor. Never follow a service-provided URL.
@@ -89,7 +90,7 @@ export async function exchangeMetaCode({config,appSecret,transport,clock,code}){
     const userId=graphId(userGrant.user_id);
     if(!isMetaId(userId))failMetaOAuth('META_TOKEN_MISMATCH');
     checkGrants(userGrant,config);
-    await findPage(read,userAccessToken,config.pageId);
+    await findPage(read,userAccessToken,config);
     const fields=config.instagramAccountId?'id,name,access_token,instagram_business_account{id,username}':'id,name,access_token';
     const page=await read(`/${config.pageId}`,{fields},{token:userAccessToken});
     if(page.id!==config.pageId||!isMetaPageName(page.name))failMetaOAuth('META_TARGET_MISMATCH');

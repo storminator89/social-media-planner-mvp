@@ -2,6 +2,7 @@ import {OAUTH_HTTP_HEADERS, trustedRequestOwner} from '../oauth/http-primitives.
 import {createDeadline, createHTTP} from '../oauth/x/http.mjs';
 import {isMetaId, isMetaOwner, META_GRAPH_ORIGIN, metaAppSecretProof} from './oauth-contract.mjs';
 import {getMetaConnection} from './oauth-store.mjs';
+import {confirmedMetaPosts,isMetaPostId,metaPostTitle} from './confirmed-posts.mjs';
 
 const path = '/api/providers/meta/performance';
 const fields = {
@@ -23,9 +24,7 @@ function originalLink(provider,targetId,remoteId,permalink) {
 
 async function readPerformance(request,deadline,connection,{provider,targetId,proof,row}) {
   const remoteId = row.remote_id;
-  const text = row.post_text.replace(/\s+/g,' ').trim();
-  const title = text.length > 96 ? text.slice(0,95).toWellFormed() + '…' : text;
-  const base = {id:remoteId,date:new Date(row.recorded_at_ms).toISOString(),title};
+  const base = {id:remoteId,date:new Date(row.recorded_at_ms).toISOString(),title:metaPostTitle(row.post_text)};
   let data;
   try {
     const url = new URL(`${META_GRAPH_ORIGIN}/${connection.apiVersion}/${remoteId}`);
@@ -64,16 +63,10 @@ export async function handleMetaPerformance(request,env,{clock=Date.now,transpor
     return failure(409,'META_CONNECTION_REQUIRED');
   }
   const now = clock();
-  const {results} = await env.DB.prepare(`SELECT remote_id,post_text,recorded_at_ms
-    FROM meta_publications WHERE site_origin=? AND owner_id=? AND provider=? AND target_id=?
-    AND status='published' AND remote_id IS NOT NULL AND recorded_at_ms BETWEEN ? AND ?
-    ORDER BY recorded_at_ms DESC,id DESC LIMIT ?`).bind(url.origin,owner,provider,targetId,now - Number(days) * dayMs,now,maximumPosts+1).all();
-  const ownsId = provider === 'facebook' ? id => {
-    const parts = id.split('_');
-    return parts.length === 2 && parts[0] === targetId && isMetaId(parts[1]);
-  } : isMetaId;
+  const {results} = await confirmedMetaPosts(env.DB,{...scope,provider,targetId,
+    earliest:now - Number(days) * dayMs,latest:now,limit:maximumPosts+1});
   const posts = [];
-  const rows = [...new Map(results.slice(0,maximumPosts).filter(row => ownsId(row.remote_id))
+  const rows = [...new Map(results.slice(0,maximumPosts).filter(row => isMetaPostId(provider,targetId,row.remote_id))
     .map(row => [row.remote_id,row])).values()];
   if (rows.length) {
     const deadline = createDeadline(12000);

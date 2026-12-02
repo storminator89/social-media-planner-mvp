@@ -87,6 +87,12 @@ Unter **Statistik → Beitragsleistung** zeigt Takt die aktuellen Reaktionen und
 
 Die Auswertung verwendet die bestehende Meta-Verbindung und serverseitig bestätigte Veröffentlichungsbelege ab `0016_meta_publication_history`. Dafür werden keine neuen Veröffentlichungen ausgelöst. [Meta Graph API für Seitenbeiträge](https://developers.facebook.com/docs/graph-api/reference/page-post/) · [Instagram Media](https://developers.facebook.com/docs/instagram-platform/reference/instagram-media/)
 
+## Kommentar-Postfach
+
+Unter **Statistik → Kommentare** liest du Facebook- und Instagram-Kommentare zu den bis zu zwölf neuesten bestätigten Beiträgen der letzten 90 Tage. Öffne **Verlauf**, um Antworten auf einen Kommentar zu lesen. **KI-Entwurf** übernimmt den Kommentartext und den Beitragsauszug erst beim Klick an das eingerichtete KI-Modell. Prüfe den Vorschlag im Textfeld und sende ihn mit **Antwort senden** öffentlich an Meta. Bei unklarem Versand zeigt das Postfach einen Prüfhinweis. Die Antwort mit demselben Text an denselben Kommentar erhält denselben Versandbeleg.
+
+Wende `0021_meta_comment_replies` an und aktiviere `TAKT_META_COMMENTS_ENABLED=true` auf allen Workern, die dieselbe Meta-Verbindung verwenden. Ergänze in Facebook Login for Business `pages_read_user_content` und `pages_manage_engagement`, für Instagram zusätzlich `instagram_manage_comments`. Das Facebook-Konto benötigt die Seitenaufgabe `MODERATE`. Metas Plattformvorgaben sehen je nach Art der Instagram-Seitenzuweisung zusätzliche Berechtigungen vor. Autorisiere das Konto mit diesen Rechten erneut. Vorherige Terminfreigaben verweisen auf die bisherige Verbindung. Prüfe nach der erneuten Autorisierung die noch fälligen Aufträge im Versandverlauf. Der Antwortversand verwendet `TAKT_META_PUBLISHING_ENABLED=true`. [Facebook-Kommentare](https://developers.facebook.com/docs/graph-api/reference/object/comments/) · [Instagram-Kommentare](https://developers.facebook.com/documentation/instagram-platform/comment-moderation)
+
 ## Übergaben und Versandbelege
 
 Öffne eine Kanalvariante in der **Manuellen Übergabe**, kopiere den Text oder lade die Mediendateien herunter. Nach dem Posten auf der Plattform kannst du die Veröffentlichung für genau diesen Kanal bestätigen und einen optionalen HTTPS-Originallink hinterlegen. Eine versehentliche Bestätigung kannst du in Takt entfernen.
