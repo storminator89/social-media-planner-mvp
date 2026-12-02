@@ -7,7 +7,9 @@ const portArg = args.indexOf('--port');
 const port = Number(portArg >= 0 ? args[portArg + 1] : process.env.PORT || 3000);
 if(!Number.isInteger(port)||port<1||port>65535)throw new Error('Invalid local preview port');
 const siteOrigin = new URL(`http://127.0.0.1:${port}`).origin;
-const app = createLocalHandler({siteOrigin,allowLocalAliases:true,automationTokenHash:process.env.TAKT_AUTOMATION_TOKEN_SHA256});
+const {TAKT_AI_BASE_URL,TAKT_AI_MODEL,TAKT_AI_API_KEY,TAKT_AI_IMAGE_MODEL} = process.env;
+const app = createLocalHandler({siteOrigin,allowLocalAliases:true,automationTokenHash:process.env.TAKT_AUTOMATION_TOKEN_SHA256,
+  aiConfig:{TAKT_AI_BASE_URL,TAKT_AI_MODEL,TAKT_AI_API_KEY,TAKT_AI_IMAGE_MODEL}});
 const server = createServer(async (req, res) => {
   try {
     const request = new Request(`http://${req.headers.host || `localhost:${port}`}${req.url}`, { method: req.method, headers: req.headers, ...(['GET', 'HEAD'].includes(req.method) ? {} : { body: Readable.toWeb(req), duplex: 'half' }) });

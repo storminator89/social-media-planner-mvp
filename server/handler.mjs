@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { handlePlannerRequest } from '../modules/data/api.mjs';
 import { MANUAL_PUBLICATION_PATH } from '../modules/data/manual-publication.mjs';
 import { createAutomationHandler } from '../modules/automation/http.mjs';
+import { handleAIRequest } from '../modules/ai/http.mjs';
 import { LocalDatabase, LocalBucket } from './storage.mjs';
 
 export const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -22,7 +23,7 @@ const errorResponse = (status, message) => new Response(JSON.stringify({ error: 
 const MASTODON_PROFILE_STATUS = '/api/providers/mastodon/oauth/readiness';
 const MASTODON_PUBLISHING_STATUS = '/api/providers/mastodon/publishing/readiness';
 
-export function createLocalHandler({ directory = join(ROOT, '.local'), publicDirectory = join(ROOT, 'public'), siteOrigin = 'http://localhost:3000', allowLocalAliases = false, clock = Date.now, automationTokenHash } = {}) {
+export function createLocalHandler({ directory = join(ROOT, '.local'), publicDirectory = join(ROOT, 'public'), siteOrigin = 'http://localhost:3000', allowLocalAliases = false, clock = Date.now, automationTokenHash, aiConfig, aiTransport } = {}) {
   const origins = new Set([siteOrigin]);
   if (allowLocalAliases) {
     const url = new URL(siteOrigin);
@@ -62,6 +63,11 @@ export function createLocalHandler({ directory = join(ROOT, '.local'), publicDir
       if (url.pathname.startsWith('/api/')) {
         const headers = new Headers(request.headers); headers.set('oai-authenticated-user-id', LOCAL_OWNER);
         const internal = new Request(request, { headers });
+        if(url.pathname.startsWith('/api/ai/')){
+          if(!origins.has(url.origin))return errorResponse(421,'Diese lokale Planer-Adresse ist nicht konfiguriert.');
+          return await handleAIRequest(internal,aiConfig,{allowLoopbackHttp:true,transport:aiTransport}) ??
+            errorResponse(404,'Endpunkt nicht vorhanden.');
+        }
         if ([MASTODON_PROFILE_STATUS, MASTODON_PUBLISHING_STATUS].includes(url.pathname)) {
           if (request.method !== 'GET') return errorResponse(405, 'Methode nicht erlaubt.');
           if (url.search) return errorResponse(400, 'Ungültige Statusabfrage.');

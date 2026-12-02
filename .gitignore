@@ -1,4 +1,5 @@
 .local/
+.takt-studio/
 *.log
 node_modules/
 qa/

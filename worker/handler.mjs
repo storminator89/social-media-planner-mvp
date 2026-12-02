@@ -12,6 +12,7 @@ import {handleLinkedInOAuth} from '../modules/oauth/http-router.mjs';
 import {LINKEDIN_CALLBACK_PATH} from '../modules/oauth/linkedin-contract.mjs';
 import {handleProviderStatus} from '../modules/providers/status-api.mjs';
 import { handlePlannerRequest } from '../modules/data/api.mjs';
+import {handleAIRequest} from '../modules/ai/http.mjs';
 
 const SECURITY = Object.freeze({
   'Cache-Control':'private, no-store',
@@ -26,7 +27,7 @@ function validIdentity(request){const owner=request.headers.get('oai-authenticat
 function secure(response){const headers=new Headers(response.headers);for(const [key,value] of Object.entries(SECURITY)){if(!headers.has(key))headers.set(key,value);}return new Response(response.body,{status:response.status,headers});}
 
 /** Hosted-only entry: trust identity solely behind Sites Dispatch, never expose directly. */
-export function createSitesHandler({assets={},providerStatus=handleProviderStatus,oauthTransport,xAuthorizeAction,clock=Date.now,runMetaSchedule=runScheduledMetaPublications}={}){
+export function createSitesHandler({assets={},providerStatus=handleProviderStatus,oauthTransport,xAuthorizeAction,aiTransport,clock=Date.now,runMetaSchedule=runScheduledMetaPublications}={}){
   return {
     async scheduled(_controller,env){
       await runMetaSchedule(env,{transport:oauthTransport,clock});
@@ -72,6 +73,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
           if(url.search)return error(400,'INVALID_REQUEST','Dieser Endpunkt erwartet keine URL-Parameter.');
           return secure(Response.json({ownerId:request.headers.get('oai-authenticated-user-id'),siteOrigin:url.origin}));
         }
+        const ai=await handleAIRequest(request,env,{transport:aiTransport});if(ai)return secure(ai);
         const publishing=await handleHostedPublishing(request,env,{clock});if(publishing)return secure(publishing);
         const mastodon=await handleHostedMastodon(request,env,{clock});if(mastodon)return secure(mastodon);
         const meta=await handleMetaOAuth(request,env,{transport:oauthTransport,clock});if(meta)return secure(meta);

@@ -103,8 +103,15 @@ body[data-planner-view="media"] .filter-actions .search-field {
   border-bottom: 1px solid var(--line);
 }
 
+.insights-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
 .library-media-toolbar p,
-.insights-toolbar > span {
+.insights-tools > span {
   color: var(--muted);
   margin: 0;
   font-size: 13px;

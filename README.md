@@ -37,6 +37,36 @@ Der lokale Server ist ausschließlich für Entwicklung auf Loopback gedacht. Er 
 
 OAuth-Vorbereitung ist kein Nachweis einer funktionsfähigen Live-Verbindung. Automatischer Versand, Analytics und Teamfunktionen sind nicht als vollständig verfügbar zugesichert.
 
+## KI-Studio und Shorts
+
+Im **Studio** kannst du ein Thema und Markenvorgaben eingeben oder eine gespeicherte Idee als Briefing öffnen. Danach bearbeitest du die Szenen und prüfst die Captions je Kanal. Die Vorschau kombiniert Text, eigene Bilder oder Videoclips und eine optionale Tonspur. Das Studio rendert Hochkantvideos mit 720 × 1280 Pixeln und bis zu 60 Sekunden im geöffneten Browser. Es lädt je nach Browser MP4 oder WebM herunter und speichert das Ergebnis auf Wunsch als normalen Entwurf. Die Weiterbearbeitung und Freigabe erfolgen in Takt. Für YouTube Shorts kannst du die heruntergeladene Datei im bestehenden YouTube-Upload verwenden.
+
+Mit **KI** im Beitragseditor erstellst oder überarbeitest du Texte, ergänzt Hashtags und kopierst Vorschläge für erste Kommentare oder Antworten. Unter **Statistik → KI-Analyse** kann das Studio die ausgewählten Planungszahlen übernehmen. Du kannst auch eigene Kennzahlen einfügen. Die Analyse nutzt die Zahlen, die du zur Prüfung eingibst.
+
+### Eigenes KI-Modell
+
+Hinterlege die Konfiguration auf dem gehosteten Planer-Worker oder in der Umgebung von `npm run dev`. Bei deaktivierter KI kannst du Szenen und Captions manuell erstellen und rendern.
+
+| Variable | Wert |
+| --- | --- |
+| `TAKT_AI_BASE_URL` | Serveradresse einer OpenAI-kompatiblen API, etwa `https://api.openai.com/v1` |
+| `TAKT_AI_MODEL` | Modell für Chat Completions und strukturierte Entwürfe |
+| `TAKT_AI_API_KEY` | API-Schlüssel des Modellanbieters als Server-Secret |
+| `TAKT_AI_IMAGE_MODEL` | Optionales Bildmodell mit `/images/generations` für PNG-Szenenbilder |
+
+Der lokale Entwicklungsserver unterstützt auch `http://127.0.0.1:11434/v1` für Ollama mit dem dort installierten Modell. Bei einem schlüssellosen lokalen Modell kann `TAKT_AI_API_KEY` leer bleiben. Das Studio sendet Briefings und Texte erst beim Auslösen einer KI-Anfrage. Eigene Bild-, Video- und Audiodateien rendert der Browser lokal.
+
+### Coding-Agenten und wiederkehrende Shorts
+
+Richte die [Automations-API](#automations-api) ein und übergib `TAKT_API_URL`, `TAKT_API_TOKEN` und `TAKT_STUDIO_ROOT` an deinen lokalen Prozess. Das Projektverzeichnis begrenzt, welche Dateien übergeben werden können.
+
+- Starte `node scripts/studio-mcp.mjs` als lokalen MCP-Server in deinem Coding-Agenten. `list_channels` zeigt zulässige Ziele, `deliver_short` übergibt gerenderte Videos, Bildreihen oder Text als Entwurf, und `get_post_status` liest den Beleg. Der Agent kann seine eigenen Render-Skripte im Projekt verwenden.
+- Mit **Rezept exportieren** übernimmst du Thema, Markenvorgaben, Dauer und Kanäle in eine JSON-Datei. Passe bei Bedarf `days` (`mon` bis `sun`), `time`, `timezone` und `count` (1 bis 10) an. `images` und `audio` können lokale Projektdateien für das Rendering vorgeben.
+- Für wiederkehrende Entwürfe führe `node scripts/studio-recipes.mjs rezept.json` regelmäßig über deinen lokalen Aufgabenplaner aus. Der Lauf verwendet FFmpeg mit `drawtext` und `libx264` sowie die KI-Konfiguration für Text. `--now` führt das Tagesrezept sofort aus. Storyboards, MP4s und Belege unter `.takt-studio/` werden beim Wiederholen desselben Tages wiederverwendet.
+- Nach einem Prozessabsturz enthält `.run.lock` im betroffenen Tagesordner die Prozess-ID. Sobald dieser Prozess beendet ist, kannst du die Sperrdatei entfernen und den Lauf fortsetzen.
+
+Die Werkzeuge übergeben Entwürfe zur Prüfung. Den Veröffentlichungstermin und den Versand entscheidest du anschließend in Takt. [Publit.si Studio-Referenz](https://publit.si/docs/guide/studio) · [MCP-Transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
+
 ## Facebook und Instagram einrichten
 
 Facebook ist als Kanal im Planer auswählbar. Im gehosteten Planer führt **Verbindungen → Facebook & Instagram** zur gemeinsamen Meta-Einrichtung. Die **Manuelle Übergabe** in der Inhaltsübersicht übernimmt auf Wunsch eine gespeicherte Kanalvariante in die Versandansicht. Die Vorschau und beide Versandfreigaben erfolgen dort. Facebook unterstützt Seitenbeiträge mit Text und optional einem JPG oder PNG. Instagram unterstützt einen Feed-Beitrag mit einem JPG und optionaler Bildunterschrift. Takt erlaubt jeweils ein Bild aus der eigenen Medienbibliothek bis 2 MiB. Bei Instagram gelten zusätzlich Metas Bildvorgaben. Beiträge im Kalender haben weiterhin einen eigenen Planungsstatus.

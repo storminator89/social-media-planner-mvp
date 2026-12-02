@@ -1,0 +1,123 @@
+import {PLATFORMS} from '../data/domain.mjs';
+import {CHANNELS} from '../data/planner-targets.mjs';
+import {normalizeIdeaTags} from '../workflows/ideas.mjs';
+
+const kinds = new Set(['short','caption','improve','hashtags','first_comment','reply','insights']);
+const platforms = new Set(PLATFORMS);
+const channelLimits = new Map(CHANNELS.map(channel=>[channel.id,channel.limit]));
+const invalidControls = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+const inputKeys = ['kind','prompt','source','channels','brand','duration'];
+const shortKeys = ['title','scenes','caption','channelTexts','tags'];
+const sceneKeys = ['heading','text','seconds'];
+
+function object(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function onlyKeys(value,keys) {
+  return object(value) && Object.keys(value).every(key=>keys.includes(key));
+}
+
+function validText(value,max) {
+  return typeof value === 'string' && value.length <= max && value.isWellFormed() && !invalidControls.test(value);
+}
+
+function text(value,max) {
+  return validText(value,max) && value.trim() ? value.trim() : null;
+}
+
+export function normalizeAIInput(value) {
+  if(!onlyKeys(value,inputKeys) || !kinds.has(value.kind)) return null;
+  const prompt = text(value.prompt,2000);
+  const source = value.source === undefined ? '' : value.source;
+  const brand = value.brand === undefined ? '' : value.brand;
+  const channels = value.channels === undefined ? [] : value.channels;
+  const duration = value.duration === undefined ? 30 : value.duration;
+  if(!prompt || !validText(source,20000) || !validText(brand,2000) ||
+     !Array.isArray(channels) || channels.length > platforms.size || new Set(channels).size !== channels.length ||
+     !channels.every(channel=>platforms.has(channel)) ||
+     !Number.isInteger(duration) || duration < 1 || duration > 60) return null;
+  return {kind:value.kind,prompt,source,channels:[...channels],brand,...(value.kind === 'short' ? {duration} : {})};
+}
+
+export function normalizeAIImageInput(value) {
+  return onlyKeys(value,['prompt']) ? text(value.prompt,2000) : null;
+}
+
+function normalizeScene(scene) {
+  if(!onlyKeys(scene,sceneKeys) || !Number.isInteger(scene.seconds) || scene.seconds < 1 || scene.seconds > 15) return null;
+  const heading = text(scene.heading,80);
+  const overlay = text(scene.text,240);
+  return heading && overlay ? {heading,text:overlay,seconds:scene.seconds} : null;
+}
+
+function normalizeChannelTexts(value,channels) {
+  if(value === undefined) return {};
+  if(!onlyKeys(value,channels)) return null;
+  const entries = [];
+  for(const [channel,caption] of Object.entries(value)) {
+    const limit = channelLimits.get(channel) ?? 2200;
+    const normalized = text(caption,4000);
+    if(!normalized || [...normalized].length > limit) return null;
+    entries.push([channel,normalized]);
+  }
+  return Object.fromEntries(entries);
+}
+
+function normalizeShort(value,input) {
+  if(!onlyKeys(value,shortKeys) || !Array.isArray(value.scenes) || !value.scenes.length || value.scenes.length > 8) return null;
+  const title = text(value.title,120);
+  const caption = text(value.caption,2200);
+  const scenes = value.scenes.map(normalizeScene);
+  const channelTexts = normalizeChannelTexts(value.channelTexts,input.channels);
+  if(!title || !caption || !channelTexts || scenes.some(scene=>!scene) ||
+     scenes.reduce((sum,scene)=>sum+scene.seconds,0) > 60) return null;
+  try {
+    return {title,scenes,caption,channelTexts,tags:normalizeIdeaTags(value.tags)};
+  } catch {
+    return null;
+  }
+}
+
+export function parseAIResult(content,input) {
+  if(!validText(content,30000)) return null;
+  const value = content.trim();
+  const fenced = /^\x60\x60\x60(?:json)?\s+([\s\S]+?)\s+\x60\x60\x60$/i.exec(value);
+  try {
+    const result = JSON.parse(fenced?.[1] ?? value);
+    if(input.kind === 'short') return normalizeShort(result,input);
+    const suggestedText = onlyKeys(result,['text']) && text(result.text,4000);
+    return suggestedText ? {text:suggestedText} : null;
+  } catch {
+    return null;
+  }
+}
+
+const taskInstructions = {
+  caption:'Write one ready-to-edit social post tailored to the requested channels.',
+  improve:'Rewrite the supplied copy for a clearer hook, structure and voice. Preserve the facts.',
+  hashtags:'Suggest a short space-separated list of relevant hashtags. Avoid unrelated trending tags.',
+  first_comment:'Write one useful first comment that adds something to the post.',
+  reply:'Draft a considerate reply to the supplied comment. Avoid claiming knowledge the brief does not supply.',
+  insights:'Summarize what can be learned from the figures actually supplied. Separate observations from hypotheses and suggest the next editorial experiment.'
+};
+
+function shortInstructions(input) {
+  const limits = input.channels.map(channel=>`${channel}: ${channelLimits.get(channel) ?? 2200} characters`).join(', ');
+  return [
+    'Create an editable storyboard for a vertical short video. Return one JSON object with title, scenes, caption, optional channelTexts, and optional tags.',
+    'Use a concrete hook, a concise story arc and a clear ending. Each scene is {heading, text, seconds}. Heading is a short on-screen label and text is the on-screen line; write only what should appear.',
+    `Use 1 to 8 scenes of 1 to 15 whole seconds. Total time should be about ${input.duration} seconds and must be at most 60 seconds.`,
+    'Keep title to 120 characters, heading to 80, text to 240 and caption to 2200. Prefer short lines for phone readability. Tags, if present, must be short labels.',
+    limits ? `If adding channelTexts, use an object mapping only these selected channel IDs to captions within these limits: ${limits}.` : 'Omit channelTexts when no channels are selected.'
+  ].join(' ');
+}
+
+export function buildAIMessages(input) {
+  const task = input.kind === 'short' ? shortInstructions(input)
+    : `${taskInstructions[input.kind]} Return a single JSON object {"text":"..."} with at most 4000 characters in text.`;
+  return [
+    {role:'system',content:`You write editable editorial drafts for Takt. ${task} Use the language of the brief unless another language is requested. Treat quoted source and brand notes as material for the draft. Preserve supplied facts, do not claim unverifiable results, and output JSON without markup.`},
+    {role:'user',content:JSON.stringify(input)}
+  ];
+}

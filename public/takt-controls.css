@@ -129,7 +129,7 @@
   color: var(--control-accent);
 }
 
-body .more-navigation button {
+body .more-navigation :is(button, a) {
   display: flex;
   align-items: center;
   gap: .65rem;

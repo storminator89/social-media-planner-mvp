@@ -137,13 +137,17 @@ test('media search reveals a matching description or source title only when need
 
 test('planning statistics use real future dates, weekdays and channel membership', () => {
   const state = fixture();
-  state.posts.push(post('past','08:00'), post('draft','12:00',{status:'draft',scheduledAt:null,scheduledInstant:null}));
+  state.posts.push(post('past','08:00'), post('draft','12:00',{status:'draft',scheduledAt:null,scheduledInstant:null,text:'Vertraulicher Entwurf'}));
   const report = planningInsights(state, 7, now);
   assert.equal(report.count, 2);
   assert.equal(report.days, 1);
   assert.equal(report.drafts, 1);
   assert.deepEqual(report.channels,[{name:'Instagram',count:1},{name:'LinkedIn',count:1}]);
   assert.equal(report.busiest[0].day,day);
+  const analysis = renderPlanningInsights(state, {days:7,now}).match(/href="\/studio\.html#analysis"[^>]+data-studio-analysis="([^"]+)"/)?.[1];
+  assert.match(analysis,/Geplante Termine: 2\. Tage mit Terminen: 1/);
+  assert.match(analysis,/Instagram: 1/);
+  assert.doesNotMatch(analysis,/Vertraulicher Entwurf/);
 });
 
 test('posting time coverage distinguishes booked, gap-blocked and genuinely free times', () => {

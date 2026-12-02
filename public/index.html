@@ -44,6 +44,7 @@
   <link rel="stylesheet" href="./takt-art.css">
   <link rel="stylesheet" href="./takt-controls.css">
   <link rel="stylesheet" href="./takt-scenes.css">
+  <link rel="stylesheet" href="./composer-ai.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -55,6 +56,7 @@
         <button data-view="calendar" class="nav-item active"><span data-icon="calendar" aria-hidden="true"></span>Planung</button>
         <button data-view="queue" class="nav-item"><span data-icon="layers"></span>Queue</button>
         <button data-view="backlog" class="nav-item"><span data-icon="copy" aria-hidden="true"></span>Inhalte</button>
+        <a href="./studio.html" class="nav-item"><span data-icon="sparkles"></span>Studio</a>
         <button data-view="media" class="nav-item"><span data-icon="image" aria-hidden="true"></span>Medien</button>
         <button data-view="connections" class="nav-item"><span data-icon="link" aria-hidden="true"></span>Verbindungen</button>
         <details class="nav-library" id="nav-library">
@@ -129,6 +131,7 @@
   <dialog id="more-dialog" class="info-dialog" aria-labelledby="more-title">
     <div class="info-head"><h2 id="more-title">Mehr</h2><button type="button" class="icon-button" data-action="close-more" aria-label="Mehr schließen"><span data-icon="x"></span></button></div>
     <nav class="more-navigation" aria-label="Weitere Ansichten">
+      <a href="./studio.html"><span data-icon="sparkles"></span>Studio</a>
       <button type="button" data-view="drafts"><span data-icon="file"></span>Entwürfe</button>
       <button type="button" data-view="ideas"><span data-icon="edit"></span>Ideen</button>
       <button type="button" data-view="media"><span data-icon="image"></span>Medien</button>
@@ -175,7 +178,10 @@
             <div id="variant-panel" role="tabpanel" tabindex="0" aria-labelledby="text-tab-base">
               <div class="editor-label">
                 <label for="post-text">Beitragstext</label>
-                <span id="character-counter">0 Zeichen</span>
+                <div class="composer-text-meta">
+                  <span id="character-counter">0 Zeichen</span>
+                  <button type="button" class="button subtle composer-ai-launch" id="open-composer-ai" aria-label="KI-Texthilfe" aria-haspopup="dialog" aria-controls="composer-ai-dialog"><span data-icon="sparkles"></span>KI</button>
+                </div>
               </div>
               <div class="visual-text-card" id="visual-text-card" data-mode="visual">
                 <textarea id="post-text" placeholder="Beitrag schreiben …" rows="7" maxlength="20000" aria-describedby="variant-mode-hint character-hint"></textarea>
@@ -279,6 +285,42 @@
         <div class="save-actions">
           <button type="button" id="save-draft" class="button subtle"><span data-icon="file"></span>Als Entwurf speichern</button>
           <button type="submit" id="schedule-post" class="button primary"><span data-icon="calendar"></span>Lokal einplanen</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+  <dialog id="composer-ai-dialog" class="saved-text-picker composer-ai-dialog" aria-labelledby="composer-ai-title">
+    <form novalidate>
+      <header class="saved-text-head composer-ai-head">
+        <div><h2 id="composer-ai-title">KI-Texthilfe</h2><p data-ai-destination></p></div>
+        <button type="button" class="icon-button" data-ai-close aria-label="Texthilfe schließen"><span data-icon="x"></span></button>
+      </header>
+      <div class="saved-text-body composer-ai-body">
+        <div class="composer-ai-field">
+          <label for="composer-ai-kind">Aufgabe</label>
+          <select id="composer-ai-kind">
+            <option value="caption">Beitrag schreiben</option>
+            <option value="improve">Text verbessern</option>
+            <option value="hashtags">Hashtags vorschlagen</option>
+            <option value="first_comment">Ersten Kommentar schreiben</option>
+            <option value="reply">Antwort schreiben</option>
+          </select>
+        </div>
+        <div class="composer-ai-field">
+          <label for="composer-ai-prompt">Thema oder Vorgabe</label>
+          <textarea id="composer-ai-prompt" rows="2" maxlength="2000"></textarea>
+        </div>
+        <button type="submit" class="button primary composer-ai-generate" disabled><span data-icon="sparkles"></span>Vorschlag erstellen</button>
+        <div class="composer-ai-field" data-ai-preview hidden>
+          <label for="composer-ai-result">Vorschlag</label>
+          <textarea id="composer-ai-result" rows="5" maxlength="4000"></textarea>
+        </div>
+      </div>
+      <footer class="saved-text-footer">
+        <p class="saved-text-status" data-ai-status role="status"></p>
+        <div class="saved-text-actions" data-ai-actions hidden>
+          <button type="button" class="button subtle" data-ai-copy disabled><span data-icon="copy"></span>Kopieren</button>
+          <button type="button" class="button primary" data-ai-apply disabled><span data-icon="check"></span><span>Text übernehmen</span></button>
         </div>
       </footer>
     </form>

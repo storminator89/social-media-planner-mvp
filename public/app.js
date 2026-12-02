@@ -25,7 +25,7 @@ import {createArchiveDraftsUI} from './archive-drafts-ui.js';
 import {createDateShiftUI, dateShiftProblem} from './date-shift-ui.js';
 import {calendarSlots, selectCalendarSlot, renderDayPlan, renderCalendarEntries, loadCalendarRange, rememberCalendarRange} from './calendar-appointments.js';
 import {createPlannerSearch, plannerViews} from './planner-search.js';
-import {editorialMedia, renderMediaLibrary, insightPeriods, renderPlanningInsights} from './editorial-dashboard.js';
+import {editorialMedia, renderMediaLibrary, insightPeriods, renderPlanningInsights, stageStudioAnalysis} from './editorial-dashboard.js';
 import {readFolderDraft} from './folder-draft.js';
 import {backlogStages, renderBacklog} from './editorial-backlog.js';
 import {editorialHandoff, mountEditorialHandoff} from './editorial-handoff.js';
@@ -49,6 +49,7 @@ import {renderHomeOverview} from './home-overview.js';
 import {createPlannerImportUI} from './planner-import-ui.js';
 import {handoffReference,savedMastodonText} from './mastodon-handoff.js';
 import {focusComposerErrors} from './composer-feedback.js';
+import {installComposerAI} from './composer-ai.js';
 import { calendarPosts, calendarTime, planningStatus, periodSummary } from './calendar-model.js';
 import {refreshMastodonPlanningStatus,clearMastodonPlanningStatus} from './mastodon-planning.js';
 import {createWorkspaceUI} from './workspace-ui.js';
@@ -266,7 +267,7 @@ function renderIdeas(){
   const ideas=filterIdeas(all,{query,tag:ideaTag});
   const toolbar=`<label class="idea-label-filter"><span class="sr-only">Ideen nach Label filtern</span><select id="idea-label-filter"><option value="">Alle Labels</option>${labels.map(tag=>`<option value="${esc(JSON.stringify(tag))}" ${tag===ideaTag?'selected':''}>${esc(tag)}</option>`).join('')}</select></label>`;
   if(!ideas.length)return toolbar+emptyState(query||ideaTag!==''?'Keine passenden Ideen':'Noch keine Ideen.',query||ideaTag!==''?'clear-idea-filters':'new-idea',query||ideaTag!==''?'Filter zurücksetzen':'Erste Idee festhalten');
-  return toolbar+`<div class="ideas-grid">${ideas.map(idea=>`<article class="idea-card"><button class="idea-card-main" data-idea-id="${esc(idea.id)}" aria-label="Idee bearbeiten: ${esc(ideaTitle(idea))}"><span class="idea-card-meta">${dateLabel(new Date(idea.updatedAt),{day:'numeric',month:'short'})}</span><h3>${esc(ideaTitle(idea))}</h3>${idea.text?`<p>${esc(idea.text)}</p>`:''}</button>${idea.tags.length?`<div class="idea-labels" aria-label="Labels">${idea.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}<div class="idea-card-footer"><button class="button subtle" data-prepare-idea="${esc(idea.id)}">${icon('file')}Als Beitrag vorbereiten</button><button type="button" class="button subtle" data-reuse-idea="${esc(idea.id)}" ${ideaReuseUI?.available()?'':'disabled'}${state.posts.length>=100?' title="Limit von 100 Beiträgen erreicht. Auch archivierte Beiträge zählen."':''}>Als neuen Entwurf verwenden</button></div></article>`).join('')}</div>`;
+  return toolbar+`<div class="ideas-grid">${ideas.map(idea=>`<article class="idea-card"><button class="idea-card-main" data-idea-id="${esc(idea.id)}" aria-label="Idee bearbeiten: ${esc(ideaTitle(idea))}"><span class="idea-card-meta">${dateLabel(new Date(idea.updatedAt),{day:'numeric',month:'short'})}</span><h3>${esc(ideaTitle(idea))}</h3>${idea.text?`<p>${esc(idea.text)}</p>`:''}</button>${idea.tags.length?`<div class="idea-labels" aria-label="Labels">${idea.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}<div class="idea-card-footer"><button class="button subtle" data-prepare-idea="${esc(idea.id)}">${icon('file')}Als Beitrag vorbereiten</button><button type="button" class="button subtle" data-reuse-idea="${esc(idea.id)}" ${ideaReuseUI?.available()?'':'disabled'}${state.posts.length>=100?' title="Limit von 100 Beiträgen erreicht. Auch archivierte Beiträge zählen."':''}>Als neuen Entwurf verwenden</button><a class="icon-button" href="./studio.html?idea=${esc(encodeURIComponent(idea.id))}" aria-label="Short aus dieser Idee erstellen" title="Short aus Idee">${icon("sparkles")}</a></div></article>`).join('')}</div>`;
 }
 
 function renderPostLabelFilter(){
@@ -1255,7 +1256,9 @@ async function importDraftFolder(files){
 }
 
 function choosePlannerSearch(item){
-  if(item.kind==='view'||item.kind==='filter'){
+  if(item.kind==='studio'){
+    location.assign('./studio.html');
+  }else if(item.kind==='view'||item.kind==='filter'){
     goView(item.view);
     if(item.kind==='filter'){
       if(view!=='media'){channel='all';postTag='';}
@@ -1302,6 +1305,8 @@ queuePanel=createSavedQueuePanel({
 for(const selector of ['#post-date','#post-time'])$(selector).addEventListener('input',composerTimeChanged);
 
 try{state=await loadInitialState(store);plannerLoaded=true}catch(error){state=normalizeState({schemaVersion:2,revision:0,channels:CHANNELS.map(({id,name,handle,color})=>({id,platform:id,name,handle,color,enabled:true,connectionStatus:'manual',postingSchedule:null})),settings:{timezone:config.timezone||defaultTimeZone()},posts:[]});if(store!==browserStore){showInfo('Planung konnte nicht geladen werden',`<p><a href="/post-groups.html">Kanalstatus ansehen</a></p><p>${esc(error?.message||'Der Speicher ist gerade nicht erreichbar.')}</p><p>Damit keine vorhandenen Daten überschrieben werden, ist das Speichern vorerst gesperrt. Lade die Seite erneut, sobald die Verbindung wieder verfügbar ist.</p>`);store.save=async()=>{throw new Error('Bitte lade die Seite neu, bevor du Änderungen speicherst.')};}else{localFallback=true;showInfo('Speicheradapter fehlt',`<p>${esc(error?.message||'Der serverseitige Speicheradapter ist nicht verfügbar.')}</p><p>Speichern bleibt gesperrt. Starte den vollständigen lokalen Planer mit seinem Serveradapter.</p>`);store.save=async()=>{throw new Error('Der serverseitige Speicheradapter fehlt. Speichern ist gesperrt.')}}}
+const studioDraftLink=/^#drafts\?post=(studio-[A-Za-z0-9_-]{1,93})$/.exec(location.hash)?.[1];
+if(studioDraftLink)view='drafts';
 if(Object.hasOwn(plannerViews,location.hash.slice(1)))view=location.hash.slice(1);
 anchor=zonedNow(currentZone());
 const upcoming=calendarPosts(state.posts.filter(p=>p.status==='scheduled'),currentZone()).find(p=>p.calendarTime.local.slice(0,10)>=dateKey(zonedNow(currentZone())));if(upcoming)anchor=new Date(`${upcoming.calendarTime.local.slice(0,10)}T12:00`);
@@ -1364,6 +1369,11 @@ $('#content').addEventListener('change',event=>{
   const days=Number(event.target.value);
   if(view!=='insights'||event.target.id!=='insights-period'||!insightPeriods.includes(days))return;
   insightsDays=days;render();$('#insights-period').focus();
+});
+$('#content').addEventListener('click',event=>{
+  const analysis=event.target.closest('a[data-studio-analysis]');
+  if(view!=='insights'||!analysis)return;
+  stageStudioAnalysis(analysis.dataset.studioAnalysis);
 });
 
 $('#variant-tabs').addEventListener('keydown',event=>{const tabs=$$('#variant-tabs [role="tab"]'),current=tabs.indexOf(document.activeElement);if(current<0)return;let index=current;if(event.key==='ArrowRight')index=(current+1)%tabs.length;else if(event.key==='ArrowLeft')index=(current-1+tabs.length)%tabs.length;else if(event.key==='Home')index=0;else if(event.key==='End')index=tabs.length-1;else return;event.preventDefault();switchTextTarget(tabs[index].dataset.textTarget)});
@@ -1447,6 +1457,24 @@ savedTextPicker=createSavedTextPicker({getCatalog:()=>savedTextCatalog(state,CHA
 $('#choose-saved-text').addEventListener('click',()=>openSavedTexts());
 postTemplatePicker=createPostTemplatePicker({enableCustom:config.enableLocalPostTemplates===true,canOpen:canChooseSavedText,onChoose:applyComposerText,onClose:closeSavedTexts});
 $('#choose-post-template').addEventListener('click',()=>openSavedTexts('template'));
+installComposerAI({
+  dialog:$('#composer-ai-dialog'),launcher:$('#open-composer-ai'),composer:$('#composer'),
+  getContext:()=>{
+    const input=$('#post-text');
+    if(saving||mediaLoading||workspacePlannerReading||workspaceRestoring||splitPending||!$('#composer').open||
+      input.disabled||input.readOnly||document.querySelector('dialog[open]:not(#composer):not(#composer-ai-dialog)'))return null;
+    const channel=CHANNELS.find(item=>item.id===activeTextTarget);
+    return {generation:composerGeneration,target:activeTextTarget,source:input.value,
+      channels:channel?[channel.id]:inheritedChannels(editorPost()),label:channel?`Text für ${channel.name}`:'Basistext'};
+  },
+  onApply:text=>{
+    const input=$('#post-text'),previous=input.value;
+    const base=composerBaseText,variants={...composerVariantTexts};
+    input.value=text;
+    try{handleTextInput();}
+    catch(error){composerBaseText=base;composerVariantTexts=variants;input.value=previous;try{renderPreview();}catch{}throw error;}
+  }
+});
 $('#composer').addEventListener('close',()=>{if(!$('#composer').open){savedTextPicker.close({restoreFocus:false});postTemplatePicker.close({restoreFocus:false});}});
 $('#choose-saved-image').addEventListener('click',()=>openSavedImages());
 $('#composer').addEventListener('close',()=>savedImagePicker.close({force:true}));
@@ -1569,3 +1597,11 @@ dateShiftUI=createDateShiftUI({
   onSaved:saved=>{state=normalizeState(saved);render();queuePanel?.invalidate();},fallbackFocus:()=>$('#content [data-action="date-shift"]')||$('#main')
 });
 window.addEventListener('beforeunload',e=>{if(dateShiftUI?.pending){e.preventDefault();e.returnValue='';}});
+
+if(studioDraftLink&&plannerLoaded&&!document.querySelector('dialog[open]')){
+  const draft=state.posts.find(post=>post.id===studioDraftLink&&post.status==='draft');
+  if(draft){
+    ($('#content [data-post-id="'+draft.id+'"]')||$('#page-title')).focus();
+    openComposer(draft.id);
+  }else notify('Der Studio-Entwurf ist nicht mehr verfügbar.');
+}

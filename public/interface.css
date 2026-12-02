@@ -21,7 +21,7 @@ body[data-editorial-view="drafts"] .draft-section-head .ui-disclosure .button{di
   gap: 8px;
   margin: 0 0 16px;
 }
-.more-navigation button {
+.more-navigation :is(button, a) {
   min-width: 0;
   padding: 10px 12px;
   border: 1px solid var(--line);
@@ -31,9 +31,10 @@ body[data-editorial-view="drafts"] .draft-section-head .ui-disclosure .button{di
   font-weight: 650;
   line-height: 1.25;
   text-align: left;
+  text-decoration: none;
   overflow-wrap: anywhere;
 }
-.more-navigation button:is(:hover, [aria-current="page"]) { background: var(--purple-light); color: var(--purple-dark); }
+.more-navigation :is(button, a):is(:hover, [aria-current="page"]) { background: var(--purple-light); color: var(--purple-dark); }
 .more-navigation button[aria-current="page"] { border-color: var(--purple); }
 .composer-dialog .media-controls{gap:8px}.composer-dialog .media-options{flex-basis:100%}
 .composer-dialog .media-options>summary{width:max-content;max-width:100%;font-size:13px;border:0;padding:10px 0;background:transparent;color:var(--purple-dark)}
@@ -106,6 +107,7 @@ body[data-editorial-view="drafts"] .draft-section-head .ui-disclosure .button{di
 }
 
 .sidebar .nav-item, .sidebar .channel-row { border-radius: .55rem; }
+.sidebar a.nav-item { text-decoration: none; }
 .sidebar .nav-item:hover, .sidebar .channel-row:hover, .sidebar .profile:hover, .sidebar-channel-filter > summary:hover {
   background: #eae6f2;
 }
@@ -504,7 +506,7 @@ body .storage-note[hidden] { display: none; }
   }
 
   .mobile-nav button.active svg { fill: none; stroke: currentColor; }
-  :is(.mobile-nav, .more-navigation) button:focus-visible { outline: 2px solid var(--purple); outline-offset: -2px; }
+  :is(.mobile-nav, .more-navigation) :is(button, a):focus-visible { outline: 2px solid var(--purple); outline-offset: -2px; }
 
   #more-dialog {
     width: 100%;

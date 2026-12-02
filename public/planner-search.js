@@ -49,7 +49,8 @@ export function searchPlanner(state, query, {available = true} = {}) {
   const views = Object.entries(plannerViews).map(([view, title]) => ({
     kind: 'view', view, title, detail: 'Ansicht', keywords: viewKeywords[view] || ''
   }));
-  const actions = (available ? commands : []).concat(views);
+  const studio = {kind: 'studio', title: 'Studio', detail: 'Ansicht', keywords: 'Shorts Video KI Storyboard'};
+  const actions = [...(available ? commands : []), studio, ...views];
   if (!phrase) return actions;
   const rankedActions = actions.map(item => ({item, rank: matchRank(item.title,item.keywords)}))
     .filter(result => result.rank >= 0);

@@ -178,6 +178,11 @@ function renderPostingTimeCoverage({coverage, zone}) {
 export function renderPlanningInsights(state, {days = 30, available = true, now = new Date()} = {}) {
   if (!available) return '<p class="archive-empty" role="status">Die Planungsstatistik konnte nicht geladen werden.</p>';
   const model = planningInsights(state, days, now);
+  const analysisContext = [
+    `Planungszahlen für die nächsten ${days} Tage (${model.zone})`,
+    `Geplante Termine: ${model.count}. Tage mit Terminen: ${model.days}. Zur Prüfung: ${model.review}. Entwürfe gesamt: ${model.drafts}.`,
+    ...model.channels.map(item => `${item.name}: ${item.count}`)
+  ].join('\n').slice(0, 2000).toWellFormed();
   const headline = (label, value, total = null) => `<div><dt>${label}</dt><dd>${value}${total === null ? '' : `<small> / ${total}</small>`}</dd></div>`;
   const formatDay = new Intl.DateTimeFormat('de-DE', {weekday: 'short', day: 'numeric', month: 'short'});
   return `<div class="planning-insights">
@@ -185,7 +190,10 @@ export function renderPlanningInsights(state, {days = 30, available = true, now 
       <div class="insights-period"><label for="insights-period">Zeitraum</label>
         <select id="insights-period">${insightPeriods.map(period => `<option value="${period}" ${period === days ? 'selected' : ''}>Nächste ${period} Tage</option>`).join('')}</select>
       </div>
-      <span>${escape(model.zone)}</span>
+      <div class="insights-tools">
+        <span>${escape(model.zone)}</span>
+        <a href="/studio.html#analysis" class="button subtle" data-studio-analysis="${escape(analysisContext)}">${actionIcon('sparkles')}KI-Analyse</a>
+      </div>
     </div>
     <dl class="insights-summary">
       ${headline('Geplante Termine', model.count)}
@@ -210,4 +218,8 @@ export function renderPlanningInsights(state, {days = 30, available = true, now 
     </div>
     ${renderPostingTimeCoverage(model)}
   </div>`;
+}
+export function stageStudioAnalysis(source) {
+  try { sessionStorage.setItem('takt.studio.analysis.v1', source); }
+  catch { /* The Studio also accepts pasted figures. */ }
 }

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Takt · KI-Studio</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/takt-controls.css">
+  <link rel="stylesheet" href="/takt-scenes.css">
+  <link rel="stylesheet" href="/studio.css">
+  <script type="module" src="/studio.js"></script>
+</head>
+<body class="takt-scene--flow">
+  <header class="studio-topbar">
+    <a class="studio-brand" href="/" aria-label="Takt Übersicht"><span aria-hidden="true">t.</span>Takt</a>
+    <a class="button quiet" href="/" data-icon="chevron-left">Planer</a>
+  </header>
+  <main class="studio">
+    <header class="studio-heading takt-scene-banner">
+      <h1>KI-Studio</h1>
+      <span class="studio-service" id="studio-service" role="status">KI wird geprüft</span>
+    </header>
+    <nav class="studio-tabs" role="tablist" aria-label="Werkzeuge">
+      <button class="button quiet" id="studio-tab-short" role="tab" aria-selected="true" aria-controls="studio-short" type="button" data-icon="video">Shorts</button>
+      <button class="button quiet" id="studio-tab-text" role="tab" aria-selected="false" aria-controls="studio-write" tabindex="-1" type="button" data-icon="sparkles">Schreibhilfe</button>
+    </nav>
+
+    <section id="studio-short" role="tabpanel" aria-labelledby="studio-tab-short">
+      <div class="studio-layout">
+        <div class="studio-work">
+          <form id="studio-brief" class="studio-card">
+            <label class="studio-heading-label" for="studio-prompt">Deine Idee</label>
+            <textarea id="studio-prompt" rows="3" maxlength="2000" placeholder="Thema, Zielgruppe und eine Sache, die hängen bleiben soll"></textarea>
+            <fieldset class="studio-platforms">
+              <legend>Kanäle</legend>
+              <div id="studio-channels" class="studio-channel-list" role="group" aria-label="Kanäle"></div>
+            </fieldset>
+            <div class="studio-brief-foot">
+              <label class="studio-inline" for="studio-duration">Länge
+                <select id="studio-duration"><option value="15">15 Sek.</option><option value="30" selected>30 Sek.</option><option value="45">45 Sek.</option><option value="60">60 Sek.</option></select>
+              </label>
+              <div class="studio-actions">
+                <button class="button quiet" type="button" id="studio-manual" data-icon="plus">Manuell starten</button>
+                <button class="button primary" type="submit" id="studio-generate" data-icon="sparkles" disabled>Storyboard erstellen</button>
+                <button class="button quiet" type="button" id="studio-generate-cancel" data-icon="x" hidden>Abbrechen</button>
+              </div>
+            </div>
+          </form>
+
+          <section class="studio-card" id="studio-storyboard" aria-labelledby="studio-storyboard-title" hidden>
+            <div class="studio-row">
+              <h2 id="studio-storyboard-title">Storyboard</h2>
+              <span class="studio-length" id="studio-length"></span>
+            </div>
+            <label class="studio-field" for="studio-title">Titel<input id="studio-title" type="text" maxlength="120"></label>
+            <div class="studio-scenes">
+              <div id="studio-scene-list" class="studio-scene-list" role="group" aria-label="Szenen"></div>
+              <button class="button quiet" type="button" id="studio-scene-add" data-icon="plus">Szene</button>
+            </div>
+            <div class="studio-scene-editor">
+              <div>
+                <label class="studio-field" for="studio-scene-heading">Einblendung<input id="studio-scene-heading" type="text" maxlength="80"></label>
+                <label class="studio-field" for="studio-scene-text">Text im Bild<textarea id="studio-scene-text" rows="3" maxlength="240"></textarea></label>
+              </div>
+              <div class="studio-scene-tools">
+                <label class="studio-field" for="studio-scene-seconds">Sekunden<input id="studio-scene-seconds" type="number" min="1" max="15" step="1"></label>
+                <div class="studio-icon-row" role="group" aria-label="Szenenreihenfolge">
+                  <button class="icon-button" type="button" id="studio-scene-earlier" title="Szene nach vorn" aria-label="Szene nach vorn" data-icon="arrow-left"></button>
+                  <button class="icon-button" type="button" id="studio-scene-later" title="Szene nach hinten" aria-label="Szene nach hinten" data-icon="arrow-right"></button>
+                  <button class="icon-button danger" type="button" id="studio-scene-delete" title="Szene entfernen" aria-label="Szene entfernen" data-icon="trash"></button>
+                </div>
+              </div>
+            </div>
+            <a class="button quiet studio-mobile-preview" href="#studio-preview" data-icon="chevron-down">Zur Vorschau</a>
+          </section>
+
+          <details class="studio-card studio-details" id="studio-assets">
+            <summary data-icon="image">Marke und Medien<span data-trailing-icon="chevron-down"></span></summary>
+            <div class="studio-details-body">
+              <label class="studio-field" for="studio-brand-notes">Markennotizen<textarea id="studio-brand-notes" maxlength="2000" rows="2" placeholder="Sprache, Ton, Begriffe"></textarea></label>
+              <label class="studio-inline" for="studio-color">Akzentfarbe <input id="studio-color" type="color" value="#9d79ec"></label>
+              <div class="studio-asset">
+                <label class="studio-picker">
+                  <input id="studio-image" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" class="sr-only">
+                  <span class="button quiet" data-icon="image-plus">Bild oder Clip</span>
+                </label>
+                <span id="studio-image-name" class="studio-filename"></span>
+                <button class="icon-button" type="button" id="studio-image-clear" aria-label="Szenenmedium entfernen" title="Szenenmedium entfernen" data-icon="x" hidden></button>
+              </div>
+              <button class="button quiet" type="button" id="studio-image-generate" data-icon="sparkles" hidden>KI-Bild erstellen</button>
+              <button class="button quiet" type="button" id="studio-image-cancel" data-icon="x" hidden>Bildgenerierung abbrechen</button>
+              <div class="studio-asset">
+                <label class="studio-picker">
+                  <input id="studio-audio" type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/wav,audio/webm,audio/x-wav,.mp3,.m4a,.aac,.ogg,.wav,.webm" class="sr-only">
+                  <span class="button quiet" data-icon="video">Tonspur</span>
+                </label>
+                <span id="studio-audio-name" class="studio-filename"></span>
+                <button class="icon-button" type="button" id="studio-audio-clear" aria-label="Tonspur entfernen" title="Tonspur entfernen" data-icon="x" hidden></button>
+              </div>
+              <button class="button quiet" type="button" id="studio-recipe" data-icon="download" disabled>Serienrezept exportieren</button>
+            </div>
+          </details>
+
+          <section class="studio-card studio-post" aria-labelledby="studio-post-title">
+            <h2 id="studio-post-title">Beitrag</h2>
+            <label class="studio-field" for="studio-caption">Caption<textarea id="studio-caption" rows="3" maxlength="4000"></textarea></label>
+            <details class="studio-details studio-post-details" id="studio-channel-details" hidden>
+              <summary data-icon="file">Eigene Kanaltexte<span data-trailing-icon="chevron-down"></span></summary>
+              <div class="studio-details-body studio-channel-texts" id="studio-channel-texts"></div>
+            </details>
+            <label class="studio-field" for="studio-tags">Labels<input type="text" id="studio-tags" maxlength="500" placeholder="Mit Komma trennen"></label>
+          </section>
+        </div>
+
+        <aside class="studio-card studio-preview" id="studio-preview" aria-labelledby="studio-preview-title">
+          <div class="studio-row">
+            <h2 id="studio-preview-title">Vorschau</h2>
+            <span class="studio-aspect">9:16</span>
+          </div>
+          <div class="studio-preview-frame">
+            <img class="studio-cover" src="/art/scene-flow.webp" alt="" id="studio-cover">
+            <canvas id="studio-canvas" width="720" height="1280" role="img" aria-label="Vorschau der ausgewählten Szene" hidden></canvas>
+            <video id="studio-video" controls playsinline preload="metadata" aria-label="Gerendertes Kurzvideo" hidden></video>
+          </div>
+          <div class="studio-progress" id="studio-progress-box" hidden>
+            <progress id="studio-progress" max="100" value="0" aria-label="Video wird gerendert"></progress>
+            <button type="button" class="button quiet" id="studio-render-cancel" data-icon="x">Abbrechen</button>
+          </div>
+          <div class="studio-preview-actions">
+            <button type="button" class="button primary" id="studio-render" data-icon="play" disabled>Short rendern</button>
+            <a class="button quiet" id="studio-download" data-icon="download" download hidden>Video laden</a>
+          </div>
+          <div class="studio-save-options" id="studio-save-options" hidden>
+            <label class="studio-field" for="studio-alt">Videobeschreibung<textarea id="studio-alt" rows="2" maxlength="2000"></textarea></label>
+            <div class="studio-actions">
+              <button type="button" class="button subtle" id="studio-save" data-icon="archive">Als Entwurf speichern</button>
+              <a class="button primary" id="studio-open-draft" data-icon="arrow-right" href="/#drafts" hidden>Entwurf öffnen</a>
+            </div>
+            <p class="studio-note" id="studio-save-guidance"></p>
+          </div>
+          <p class="studio-note" id="studio-render-note" role="status"></p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="studio-writing" id="studio-write" role="tabpanel" aria-labelledby="studio-tab-text" hidden>
+      <form class="studio-card" id="studio-text-form">
+        <h2>Schreibhilfe</h2>
+        <label class="studio-field" for="studio-text-mode">Aufgabe
+          <select id="studio-text-mode">
+            <option value="caption">Caption schreiben</option>
+            <option value="improve">Text verbessern</option>
+            <option value="hashtags">Hashtags vorschlagen</option>
+            <option value="first_comment">Ersten Kommentar schreiben</option>
+            <option value="reply">Antwort entwerfen</option>
+            <option value="insights">Kennzahlen auswerten</option>
+          </select>
+        </label>
+        <label class="studio-field" for="studio-text-source"><span id="studio-text-source-label">Thema und Stichpunkte</span><textarea id="studio-text-source" rows="6" maxlength="20000" required></textarea></label>
+        <label class="studio-field" for="studio-text-prompt">Zusatzauftrag<input id="studio-text-prompt" type="text" maxlength="2000" placeholder="Optional"></label>
+        <div class="studio-actions">
+          <button class="button primary" id="studio-text-generate" type="submit" data-icon="sparkles" disabled>Vorschlag erstellen</button>
+          <button class="button quiet" type="button" id="studio-text-cancel" data-icon="x" hidden>Abbrechen</button>
+        </div>
+      </form>
+      <section class="studio-card studio-writing-output" aria-labelledby="studio-result-title">
+        <h2 id="studio-result-title">Vorschlag</h2>
+        <label class="sr-only" for="studio-text-result">Textvorschlag bearbeiten</label>
+        <textarea id="studio-text-result" rows="10" maxlength="4000" placeholder="Hier erscheint der Textvorschlag"></textarea>
+        <div class="studio-actions">
+          <button type="button" class="button quiet" id="studio-copy" data-icon="copy" disabled>Kopieren</button>
+          <button type="button" class="button subtle" id="studio-accept" data-icon="check" disabled>Als Caption übernehmen</button>
+        </div>
+      </section>
+    </section>
+    <p class="studio-notice" id="studio-notice" role="status" hidden></p>
+  </main>
+</body>
+</html>
