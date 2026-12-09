@@ -25,6 +25,8 @@ Der lokale Server ist ausschließlich für Entwicklung auf Loopback gedacht. Er 
 - **Planungsstatistik** für die nächsten 7, 30 oder 90 Tage. Sie zählt geplante Termine, belegte Tage und Kanäle. Ein Klick auf einen ausgewerteten Tag öffnet seinen Kalender.
 - **Inhaltsübersicht** mit Listen- und Kartenansicht, Statuszählern sowie Suche und Filtern. Öffne Beiträge direkt, wähle einen Termin für einen Entwurf oder kopiere Kanaltext und Mediendateien über die manuelle Übergabe.
 - **Queue** mit Statusfiltern und Trefferzahlen. Unter **Planung → Entwürfe** kannst du Entwürfe öffnen oder einen Termin wählen. Der **Versandverlauf** zeigt fällige Kanalübergaben, manuell bestätigte Beiträge und gespeicherte Meta-Ergebnisse. Er kennzeichnet unklare Versuche und veröffentlicht selbstständig keine Beiträge.
+- **Freie Termine füllen** öffnet die Sammelplanung aus Queue oder Kalender. Wähle die sichtbaren Entwürfe aus, bestimme ihre Reihenfolge und prüfe die vorgeschlagenen Zeiten. Takt speichert die ausgewählten, zuweisbaren Termine in einem Schritt. Entwürfe ohne passenden Termin bleiben zur Bearbeitung verfügbar.
+- **Schnellsuche** mit `Strg+K` oder `⌘K` öffnet Beiträge, gespeicherte Medien und Werkzeuge. Ein Kanaltreffer öffnet seine Queue.
 - **Belegung der Posting-Zeiten** zeigt je Kanal die angebotenen, belegten, freien und durch Mindestabstände blockierten Zeiten. Freie Termine führen zum entsprechenden Kalendertag.
 - **Eigene Vorlagen** unter **Textwerkzeuge → Vorlagen**. Im lokalen Prototyp speichert derselbe Browser deine Textbausteine und Hashtag-Sammlungen. Du kannst sie bearbeiten, sortieren und in einen Beitrag einfügen.
 
@@ -92,6 +94,12 @@ Die Auswertung verwendet die bestehende Meta-Verbindung und serverseitig bestät
 Unter **Statistik → Kommentare** liest du Facebook- und Instagram-Kommentare zu den bis zu zwölf neuesten bestätigten Beiträgen der letzten 90 Tage. Öffne **Verlauf**, um Antworten auf einen Kommentar zu lesen. **KI-Entwurf** übernimmt den Kommentartext und den Beitragsauszug erst beim Klick an das eingerichtete KI-Modell. Prüfe den Vorschlag im Textfeld und sende ihn mit **Antwort senden** öffentlich an Meta. Bei unklarem Versand zeigt das Postfach einen Prüfhinweis. Die Antwort mit demselben Text an denselben Kommentar erhält denselben Versandbeleg.
 
 Wende `0021_meta_comment_replies` an und aktiviere `TAKT_META_COMMENTS_ENABLED=true` auf allen Workern, die dieselbe Meta-Verbindung verwenden. Ergänze in Facebook Login for Business `pages_read_user_content` und `pages_manage_engagement`, für Instagram zusätzlich `instagram_manage_comments`. Das Facebook-Konto benötigt die Seitenaufgabe `MODERATE`. Metas Plattformvorgaben sehen je nach Art der Instagram-Seitenzuweisung zusätzliche Berechtigungen vor. Autorisiere das Konto mit diesen Rechten erneut. Vorherige Terminfreigaben verweisen auf die bisherige Verbindung. Prüfe nach der erneuten Autorisierung die noch fälligen Aufträge im Versandverlauf. Der Antwortversand verwendet `TAKT_META_PUBLISHING_ENABLED=true`. [Facebook-Kommentare](https://developers.facebook.com/docs/graph-api/reference/object/comments/) · [Instagram-Kommentare](https://developers.facebook.com/documentation/instagram-platform/comment-moderation)
+
+## Bluesky und weitere Kanäle
+
+Öffne **Verbindungen → Bluesky**, um einen Textbeitrag nach Vorschau zu veröffentlichen. Gespeicherte Bluesky-Kanalvarianten lassen sich aus der Übergabe übernehmen. Der Versandverlauf zeigt den Beleg und verlinkt auf den bestätigten Beitrag. [Bluesky einrichten](docs/bluesky.md)
+
+Für **Threads, TikTok, Pinterest und Reddit** kannst du planen und die Kanalvariante zur manuellen Veröffentlichung übergeben. Takt stellt Texte, Medien und je nach Kanal einen Titel bereit. Nach dem Posten kannst du die Veröffentlichung je Kanal bestätigen. [Manuelle Kanalübergabe](docs/manuelle-kanaluebergabe.md)
 
 ## Übergaben und Versandbelege
 

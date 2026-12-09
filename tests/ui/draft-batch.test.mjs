@@ -22,7 +22,7 @@ function harness(t,{prepare,save,onSaved,canOpen}={}){
   showModal(){this.open=true;}
   close(){this.open=false;this.fire('close');}
  }
- const nodes={};for(const key of ['list','status','close','preview','confirm','back'])nodes[key]=new El(key==='list'?'ol':'button');
+ const nodes={};for(const key of ['list','status','close','preview','confirm','back','options','order','select-all'])nodes[key]=new El(key==='list'?'ol':'button');
  const dialog=new El('dialog');dialog.querySelector=selector=>nodes[selector.match(/data-batch-(.*)\]/)[1]];
  const opener=new El('button'),fallback=new El('main');globalThis.document={activeElement:opener,createElement:tag=>new El(tag)};t.after(()=>globalThis.document=previous);
  const preview=(ui,{postIds})=>({token:'token-'+(preparations.length+1),revision:ui.revision,entries:postIds.map((id,i)=>({postId:id,channelId:'bluesky',text:ui.posts.find(p=>p.id===id).variantTexts.bluesky,title:'<b> & '+id,instant:`2099-11-0${i+1}T09:00:00.000Z`,local:`2099-11-0${i+1}T10:00`,timezone:'Europe/Berlin'}))});
@@ -45,6 +45,22 @@ test('selection uses visible row order, preview shows each actual time/zone and 
 });
 test('changing selection clears old preview; unselected drafts never enter the confirmed plan',async t=>{
  const h=harness(t);h.open();h.select(0);h.preview();h.nodes.back.onclick();assert.equal(h.nodes.confirm.hidden,true);h.select(0,false);h.select(1);h.preview();assert.deepEqual(h.preparations,[['one'],['two']]);await h.confirm();assert.equal(h.writes,1);
+});
+test('select all omits blocked drafts and age ordering defines slot allocation priority',t=>{
+ const h=harness(t);h.state.posts[0].createdAt='2026-03-01T10:00:00.000Z';h.state.posts[1].createdAt='2026-02-01T10:00:00.000Z';h.open();
+ h.nodes['select-all'].onclick();assert.deepEqual(h.nodes.list.querySelectorAll('input').map(input=>input.checked),[true,true,false,false]);
+ h.nodes.order.value='oldest';h.nodes.order.onchange();h.preview();assert.deepEqual(h.preparations,[['two','one']]);
+ assert.equal(h.nodes.options.hidden,true);assert.equal(h.writes,0);
+ h.nodes.back.onclick();h.nodes['select-all'].onclick();assert.equal(h.nodes.preview.disabled,true);
+});
+test('preview explains unassigned drafts and only the scheduled subset can be confirmed',async t=>{
+ const candidate={entries:[],skipped:[{postId:'one',reason:'Kein gemeinsamer Termin'}]};
+ const h=harness(t,{prepare:()=>candidate});h.open(['one']);h.select(0);h.preview();
+ assert.match(h.nodes.status.textContent,/kein Termin frei/);assert.match(h.nodes.list.textContent,/Kein gemeinsamer Termin/);
+ assert.equal(h.nodes.list.querySelectorAll('time').length,0);assert.equal(h.nodes.confirm.hidden,true);await h.confirm();assert.equal(h.writes,0);
+ h.cancel();h.open(['one','two']);h.select(0);h.select(1);
+ candidate.entries.push({postId:'two',channelId:'bluesky',text:'Exact two',title:'Titel two',instant:'2099-11-02T09:00:00.000Z',local:'2099-11-02T10:00',timezone:'Europe/Berlin'});
+ h.preview();assert.match(h.nodes.status.textContent,/1 Termin · 1 ohne Termin/);assert.equal(h.nodes.list.querySelectorAll('time').length,1);await h.confirm();assert.equal(h.writes,1);
 });
 test('selection and preview cancellation do not persist, Escape returns focus and reopen starts unchecked',t=>{
  const h=harness(t);h.open();h.select(0);h.preview();const event=h.dialog.fire('cancel');assert.equal(event.prevented,true);assert.equal(h.dialog.open,false);assert.equal(h.writes,0);assert.equal(document.activeElement,h.opener);h.open();assert.ok(h.nodes.list.querySelectorAll('input').every(i=>!i.checked));assert.equal(h.nodes.confirm.hidden,true);h.dialog.fire('close');assert.equal(h.nodes.preview.disabled,true);

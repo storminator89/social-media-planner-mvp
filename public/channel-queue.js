@@ -86,6 +86,7 @@ export function renderChannelQueue(state,{channel='all',query='',tag='',status='
   const suggestionsPaused=channel!=='all'&&state.channels.some(item=>item.id===channel&&item.postingSchedule?.paused===true);
   const canSwap=!draftView&&channel!=='all'&&rows.filter(post=>queueSwapEligible(state,post,channel,now)).length>=2;
   const draftManager=`<button type="button" class="button subtle" data-action="queue-drafts">${actionIcon('file')}Entwürfe verwalten</button>`;
+  const fillSlots=counts.draft?`<button type="button" class="button subtle" data-action="fill-draft-slots">${actionIcon('calendar')}Freie Termine füllen</button>`:'';
   const clearFilters=filtered?`<button type="button" class="button ${rows.length?'subtle':'primary'}" data-action="queue-clear">${actionIcon('x')}Suche &amp; Labels zurücksetzen</button>`:'';
   const context=[channel!=='all'?esc(channelName):'',draftView?'':esc(zone)].filter(Boolean).join(' · ');
   const empty=filtered||(draftView&&channel!=='all')?(draftView?'Keine passenden Entwürfe.':'Keine passenden Beiträge.'):emptyMessages[status];
@@ -95,6 +96,7 @@ export function renderChannelQueue(state,{channel='all',query='',tag='',status='
       <div class="queue-toolbar-actions">
         ${context?`<span class="queue-context">${context}</span>`:''}
         ${renderStatusFilters(status,counts)}
+        ${rows.length?fillSlots:''}
         <details class="ui-disclosure channel-queue-actions" data-ui-actions="queue" ${actionsExpanded?'open':''}><summary>Aktionen${actionIcon('chevron-down')}</summary><div class="ui-disclosure-body">
           ${canSwap?`<button type="button" class="button subtle" data-action="queue-swap">${actionIcon('refresh')}Termine tauschen</button>`:''}
           ${!draftView&&rows.length?`<button type="button" class="button subtle" data-action="return-drafts">${actionIcon('undo')}Als Entwürfe speichern</button>`:''}
@@ -107,7 +109,7 @@ export function renderChannelQueue(state,{channel='all',query='',tag='',status='
     </header>
     ${suggestionsPaused?`<p class="queue-paused" role="status">${actionIcon('pause')}Vorschläge pausiert</p>`:''}
     ${filtered?`<span class="sr-only" role="status">${postCount(rows.length)}</span>`:''}
-    ${rows.length?(draftView?renderDraftRows(rows,state.channels,channel):renderAgenda(rows)):`<div class="queue-empty">${actionIcon(draftView?'file':'calendar')}<p>${empty}</p>${clearFilters}</div>`}
+    ${rows.length?(draftView?renderDraftRows(rows,state.channels,channel):renderAgenda(rows)):`<div class="queue-empty">${actionIcon(draftView?'file':'calendar')}<p>${empty}</p>${fillSlots}${clearFilters}</div>`}
   </section>`;
 }
 

@@ -10,7 +10,6 @@ const setValue = (id, value) => { byId(id).value = value; };
 const maxScenes = 8;
 const maxMediaSize = 20 * 1024 * 1024;
 const sceneAssetTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm']);
-const platformIcons = new Set(['instagram', 'facebook', 'threads', 'linkedin', 'mastodon', 'bluesky', 'youtube']);
 const tasks = {
   caption: ['Thema und Stichpunkte', 'Schreibe eine Caption aus den Stichpunkten.'],
   improve: ['Ausgangstext', 'Verbessere den Text. Erhalte Bedeutung und Fakten.'],
@@ -167,7 +166,7 @@ function channelList(list) {
     checkbox.dataset.inactive = String(!channel.enabled);
     checkbox.disabled = !channel.enabled;
     checkbox.checked = channel.enabled && selected.has(channel.id);
-    const icon = createActionIcon(platformIcons.has(channel.id) ? channel.id : 'file');
+    const icon = createActionIcon(channel.id);
     label.append(checkbox, icon, document.createTextNode(channel.name));
     return label;
   });

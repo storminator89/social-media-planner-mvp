@@ -1,5 +1,6 @@
 import {displayTitle} from './model.js';
 import {foldSearchText} from './editorial-search-context.js';
+import {editorialMedia} from './editorial-dashboard.js';
 
 export const plannerViews = Object.freeze({
   home: 'Übersicht',
@@ -30,11 +31,21 @@ const commands = [
   {kind: 'new-idea', title: 'Idee festhalten', keywords: 'neu notiz'}
 ];
 
+const pages = Object.freeze({
+  automation: {href:'/automation.html',title:'Beiträge per API',keywords:'Automation Integration OpenAPI'},
+  performance: {href:'/performance.html',title:'Beitragsleistung',keywords:'Statistik Meta Likes Reichweite Analytics'},
+  comments: {href:'/comments.html',title:'Kommentare',keywords:'Postfach Antworten Meta'},
+  meta: {href:'/meta.html',title:'Facebook & Instagram',keywords:'Meta Konto verbinden Reels veröffentlichen'},
+  bluesky: {href:'/bluesky-publish.html',title:'Bluesky veröffentlichen',keywords:'Bluesky Konto verbinden Beitrag senden'},
+});
+
+export const plannerSearchPage = id => Object.hasOwn(pages,id) ? pages[id].href : null;
+
 function normalizedPhrase(value) {
   return foldSearchText(value).trim().replace(/\s+/g, ' ');
 }
 
-export function searchPlanner(state, query, {available = true} = {}) {
+export function searchPlanner(state, query, {available = true, hosted = false} = {}) {
   const phrase = normalizedPhrase(query);
   const tokens = phrase.split(' ');
   const matchRank = (title, context) => {
@@ -50,13 +61,19 @@ export function searchPlanner(state, query, {available = true} = {}) {
     kind: 'view', view, title, detail: 'Ansicht', keywords: viewKeywords[view] || ''
   }));
   const studio = {kind: 'studio', title: 'Studio', detail: 'Ansicht', keywords: 'Shorts Video KI Storyboard'};
-  const actions = [...(available ? commands : []), studio, ...views];
+  const tools = Object.entries(pages).filter(([id]) => hosted || id === 'automation').map(([page, {title,keywords}]) =>
+    ({kind:'page',page,title,keywords,detail:'Werkzeug'}));
+  const actions = [...(available ? commands : []), studio, ...views, ...tools];
   if (!phrase) return actions;
   const rankedActions = actions.map(item => ({item, rank: matchRank(item.title,item.keywords)}))
     .filter(result => result.rank >= 0);
-  const rankedPosts = [];
+  const rankedPosts = [], rankedMedia = [], rankedChannels = [];
   if (available) {
     const channelNames = new Map(state.channels.map(channel => [channel.id,channel.name]));
+    for (const channel of state.channels) {
+      const rank = matchRank(channel.name,channel.platform ?? '');
+      if (rank >= 0) rankedChannels.push({item:{kind:'channel',id:channel.id,title:channel.name,detail:'Kanal · Queue'},rank});
+    }
     for (const post of state.posts ?? []) {
       if (!['idea', 'draft', 'scheduled'].includes(post.status)) continue;
       const title = post.title?.trim() || displayTitle(post);
@@ -67,19 +84,25 @@ export function searchPlanner(state, query, {available = true} = {}) {
       const item = {kind: post.status === 'idea' ? 'idea' : 'post', id: post.id, title, detail: channels ? stage + ' · ' + channels : stage};
       rankedPosts.push({item, rank});
     }
+    for (const asset of editorialMedia(state)) {
+      const {id,kind,media,sourceTitles} = asset;
+      const rank = matchRank(media.name,[media.alt,...sourceTitles].join(' '));
+      if (rank >= 0) rankedMedia.push({item:{kind:'media',id,title:media.name,detail:kind==='video'?'Video':'Bild'},rank});
+    }
   }
   const byRank = (left,right) => right.rank - left.rank;
-  const direct = [...rankedActions.sort(byRank).slice(0,6), ...rankedPosts.sort(byRank).slice(0,8)]
+  const direct = [...rankedActions.sort(byRank).slice(0,6), ...rankedPosts.sort(byRank).slice(0,8),
+    ...rankedMedia.sort(byRank).slice(0,4), ...rankedChannels.sort(byRank).slice(0,3)]
     .sort(byRank).map(result => result.item);
   return [
     ...direct,
     ...['backlog', 'queue', 'media'].map(view => ({
-      kind: 'filter', view, query: query.trim(), title: '„' + query.trim() + '“ suchen', detail: plannerViews[view]
+      kind:'filter',view,query:query.trim(),title:plannerViews[view] + ' durchsuchen',detail:'Suche'
     }))
   ];
 }
 
-export function createPlannerSearch({dialog, launcher, getState, isAvailable, onChoose}) {
+export function createPlannerSearch({dialog, launcher, getState, isAvailable, isHosted = () => false, onChoose}) {
   const input = dialog.querySelector('input');
   const menu = dialog.querySelector('[role="listbox"]');
   const status = dialog.querySelector('[role="status"]');
@@ -98,7 +121,7 @@ export function createPlannerSearch({dialog, launcher, getState, isAvailable, on
   }
 
   function render() {
-    results = searchPlanner(getState(), input.value, {available: isAvailable()});
+    results = searchPlanner(getState(), input.value, {available:isAvailable(),hosted:isHosted()});
     const options = results.map((item, index) => {
       const row = document.createElement('li');
       const title = document.createElement('span');
@@ -107,8 +130,11 @@ export function createPlannerSearch({dialog, launcher, getState, isAvailable, on
       row.setAttribute('role', 'option');
       row.dataset.resultIndex = String(index);
       title.textContent = item.title;
-      detail.textContent = item.detail ?? 'Aktion';
-      row.append(title, detail);
+      row.append(title);
+      if (item.detail) {
+        detail.textContent = item.detail;
+        row.append(detail);
+      }
       return row;
     });
     input.removeAttribute('aria-activedescendant');

@@ -16,9 +16,11 @@ export function editorialMedia(state, {available = true} = {}) {
   if (!available) return [];
   const videos = new Map();
   for (const post of state.posts) {
-    for (const media of post.mediaItems) {
-      if (!['video/mp4', 'video/webm'].includes(media.type) || !/^[A-Za-z0-9_-]{1,100}$/.test(media.id ?? '') ||
-          media.url !== '/api/planner/media/' + media.id || Object.hasOwn(media, 'dataUrl')) continue;
+    const attached = [...(post.mediaItems ?? []), ...Object.values(post.channelMediaItems ?? {}).flat()];
+    for (const media of attached) {
+      if (!media || !['video/mp4', 'video/webm'].includes(media.type) || !/^[A-Za-z0-9_-]{1,100}$/.test(media.id ?? '') ||
+          media.url !== '/api/planner/media/' + media.id || Object.hasOwn(media, 'dataUrl') ||
+          typeof media.name !== 'string' || typeof media.alt !== 'string') continue;
       const title = post.title?.trim() || displayTitle(post);
       const entry = videos.get(media.id);
       if (entry) {

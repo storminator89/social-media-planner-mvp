@@ -95,3 +95,39 @@ test('handoff selects real channel text and owned files and excludes archived da
   assert.deepEqual(editorialHandoff(state,'archive'),[]);
   assert.deepEqual(editorialHandoff(state,'unknown'),[]);
 });
+
+test('manual channel handoff keeps the copy separate from trusted public destinations',()=>{
+  const state = fixture();
+  const post = state.posts[1];
+  post.channels = ['threads','tiktok','pinterest','reddit'];
+  state.channels = post.channels.map(id=>({id,platform:id,name:id}));
+  post.title = '';
+  post.variantTexts = {reddit:'Erste Zeile <redaktion>\r\nZweite Zeile',pinterest:'🌿'.repeat(101)};
+  const handoff = editorialHandoff(state,post.id,{metaEnabled:true});
+  assert.deepEqual(handoff.map(channel=>channel.external.url),[
+    'https://www.threads.com/intent/post',
+    'https://www.tiktok.com/tiktokstudio/upload',
+    'https://help.pinterest.com/de/article/create-a-pin-from-an-image-or-video',
+    'https://www.reddit.com/submit',
+  ]);
+  assert.ok(handoff.every(channel=>!channel.metaHref));
+  assert.equal(handoff[2].title,'🌿'.repeat(100));
+  assert.equal(handoff[3].title,'Erste Zeile <redaktion>');
+  assert.equal(handoff[3].text,post.variantTexts.reddit);
+});
+
+test('Bluesky handoff keeps the saved revision and requires text without attachments',()=>{
+  const state = {...fixture(),revision:8,channels:[{id:'bluesky',name:'Bluesky'}]};
+  const post = state.posts[1];
+  post.channels = ['bluesky'];
+  delete post.cover;
+  post.mediaItems = [];
+  const handoff = () => editorialHandoff(state,post.id,{blueskyEnabled:true})[0];
+  assert.equal(editorialHandoff(state,post.id)[0].blueskyHref,undefined);
+  assert.equal(handoff().blueskyHref,`/bluesky-publish.html#planner=${post.id}&channel=bluesky&revision=8`);
+  post.cover = 'studio';
+  assert.equal(handoff().blueskyHref,undefined);
+  delete post.cover;
+  post.mediaItems = [image];
+  assert.equal(handoff().blueskyHref,undefined);
+});

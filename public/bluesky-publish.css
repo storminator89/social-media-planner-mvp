@@ -1,0 +1,6 @@
+.bluesky-heading .takt-icon { width: .9em; height: .9em; margin-inline-end: .48rem; color: #0759ad; }
+#bluesky-message:not(:empty) { margin-bottom: .65rem; }
+.bluesky-receipts { margin-block-start: .8rem; }
+.bluesky-receipts summary { display: flex; align-items: center; gap: .55rem; font-weight: 650; cursor: pointer; min-height: 44px; }
+.bluesky-history-list { list-style: none; padding: 0; margin: .55rem 0 0; }
+.bluesky-history-list li { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .3rem .6rem; padding: .58rem 0; border-top: 1px solid var(--border); }

@@ -4,9 +4,9 @@ const names = new Set([
   'clock','copy','crop','download','edit','eye','facebook',
   'file','filter','flip','folder','grid','heart','help','image',
   'image-plus','inbox','instagram','layers','link','linkedin','list',
-  'lock','logout','mastodon','message','meta','more','pause','play',
-  'plus','redo','refresh','scissors','search','send','settings','shield',
-  'sparkles','stop','tag','trash','undo','video','x','x-brand','youtube'
+  'lock','logout','mastodon','message','meta','more','pause','pinterest','play',
+  'plus','reddit','redo','refresh','scissors','search','send','settings','shield',
+  'sparkles','stop','tag','threads','tiktok','trash','undo','video','x','x-brand','youtube'
 ]);
 
 const spriteReference = name => `./takt-icons.svg#${names.has(name) ? name : 'file'}`;

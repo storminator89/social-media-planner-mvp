@@ -38,6 +38,29 @@ test('pure planning reserves sequential slots at one revision, respects gaps and
  assert.equal(Date.parse(entries[1].instant)-Date.parse(entries[0].instant),3600000);assert.equal(entries[0].instant,entries[2].instant);
  assert.ok(entries.every(e=>e.timezone==='Asia/Tokyo'));assert.ok(next.posts.every(p=>p.scheduleBinding.sourceRevision===7));assert.equal(next.revision,7);assert.equal(validateScheduleChanges(next,source,now),true);
 });
+test('reviewing a partial batch preserves unassigned drafts and confirms the scheduled subset in one write',async t=>{
+ const s=await setup(t,browserStore,{multi:true});
+ const data=await s.client.load();
+ data.channels.find(channel=>channel.id==='linkedin').postingSchedule.slots=
+   Array.from({length:7},(_,weekday)=>({id:`late-${weekday}`,weekday,time:'23:00'}));
+ await s.client.save(data);
+ const ui=normalizeState(await s.store.load());
+ const before=await s.client.load();s.calls.length=0;
+ const options={allowPartial:true};
+ const empty=s.store.previewDraftBatch(ui,{...options,postIds:['one']});
+ assert.deepEqual(empty.entries,[]);assert.equal(empty.skipped[0].postId,'one');
+ await assert.rejects(s.store.scheduleDraftBatch(ui,empty),{code:'BATCH_NO_SLOT'});
+ assert.deepEqual(s.calls,[]);
+ const reviewed=s.store.previewDraftBatch(ui,{...options,postIds:['one','two']});
+ assert.deepEqual(reviewed.skipped,[{postId:'one',reason:'Kein gemeinsamer Termin in den nächsten 60 Tagen.'}]);
+ assert.deepEqual(reviewed.entries.map(entry=>entry.postId),['two']);assert.deepEqual(s.calls,[]);
+ await s.store.scheduleDraftBatch(ui,reviewed);
+ assert.deepEqual(s.calls,[['PUT','/api/planner/state']]);
+ const after=await s.client.load();
+ assert.deepEqual(stable(after.posts.find(post=>post.id==='one')),stable(before.posts.find(post=>post.id==='one')));
+ assert.equal(after.posts.find(post=>post.id==='two').scheduledAt,reviewed.entries[0].instant);
+ assert.equal(after.revision,before.revision+1);
+});
 test('occupied fixed slot is never moved and minimum-gap collisions are skipped only as slot candidates',()=>{
  const source=fixture();source.revision=3;const fixed=draft('fixed');fixed.stage='planned';fixed.scheduledAt='2099-10-01T08:30:00.000Z';Object.assign(fixed.variants[0],{status:'planned',scheduledAt:fixed.scheduledAt});source.posts.push(fixed);
  const {next,entries}=prepareDraftBatch(source,{postIds:['one','two'],now});assert.equal(entries[0].instant,'2099-10-02T08:00:00.000Z');assert.deepEqual(next.posts.at(-1),fixed);

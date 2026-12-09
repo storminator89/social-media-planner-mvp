@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
+import {filterPosts} from '../../public/model.js';
 const source=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
 const renderer=source.slice(source.indexOf('function render(){'),source.indexOf('\nfunction notify('));
 function harness(view){
  const fields=new Map();
  const $=selector=>{if(!fields.has(selector))fields.set(selector,{hidden:false,dataset:{},classList:{toggle(){}},setAttribute(name,value){this[name]=value;},replaceChildren(child){this.child=child;}});return fields.get(selector);};
- const context=vm.createContext({draftGrouping:'none',dateShiftUI:null,draftLabelsUI:null,draftReplaceUI:null,archiveDraftsUI:null,queueSwapUI:null,queuePriorityUI:null,queueReflowUI:null,returnDraftsUI:null,view,$,$$:()=>[],document:{body:{dataset:{}}},history:{replaceState(){}},renderPostLabelFilter(){},renderPlanningChannelControls(){},connectionsPanel:{show(){},hide(){}},state:{posts:[],channels:[]},CHANNELS:[],channel:'all',query:'',ideaTag:'',postTag:'',calendarStatus:'all',range:'week',anchor:new Date('2026-11-09'),currentZone:()=> 'Europe/Berlin',visiblePeriod:()=>({start:new Date('2026-11-09'),end:new Date('2026-11-15')}),dateLabel:()=> '15. November',dateKey:()=> '2026-11-09',relevantPosts:()=>[],periodPosts:posts=>posts,renderIdeas:()=>'<label>Test filter</label>',emptyState:(title,action,label)=>JSON.stringify({title,action,label}),renderHomeOverview:()=>'<div>Overview</div>'});
+ const context=vm.createContext({draftGrouping:'none',dateShiftUI:null,draftLabelsUI:null,draftReplaceUI:null,archiveDraftsUI:null,queueSwapUI:null,queuePriorityUI:null,queueReflowUI:null,returnDraftsUI:null,view,$,$$:()=>[],document:{body:{dataset:{}}},history:{replaceState(){}},renderPostLabelFilter(){},renderPlanningChannelControls(){},connectionsPanel:{show(){},hide(){}},state:{posts:[],channels:[]},CHANNELS:[],channel:'all',query:'',ideaTag:'',postTag:'',calendarStatus:'all',range:'week',anchor:new Date('2026-11-09'),currentZone:()=> 'Europe/Berlin',visiblePeriod:()=>({start:new Date('2026-11-09'),end:new Date('2026-11-15')}),dateLabel:()=> '15. November',dateKey:()=> '2026-11-09',filterPosts,relevantPosts:()=>[],periodPosts:posts=>posts,renderIdeas:()=>'<label>Test filter</label>',emptyState:(title,action,label)=>JSON.stringify({title,action,label}),renderHomeOverview:()=>'<div>Overview</div>'});
  vm.runInContext(renderer,context);context.render();return {context,$};
 }
 test('ideas library keeps label filtering, focused heading and existing creation action',()=>{
@@ -42,6 +43,7 @@ test('v11 Mastodon planning lifecycle and dynamic channel controls remain presen
 test('leaving libraries restores calendar and list controls without losing planning context',()=>{
  const {context,$}=harness('ideas');
  context.plannerLoaded=true;
+ context.state.posts.push({id:'draft',status:'draft',channels:['bluesky']});
  context.renderCalendarSummary=()=>'<div>Safe planning summary</div>';
  context.renderWeek=()=>'<div>Week</div>';context.renderMonth=()=>'<div>Month</div>';context.renderAgenda=()=>'<div>Agenda</div>';
  context.view='calendar';context.render();
@@ -49,11 +51,13 @@ test('leaving libraries restores calendar and list controls without losing plann
  assert.equal(context.document.body.dataset.plannerView,'calendar');
  assert.equal($('#page-title').textContent,'Planung');
  assert.equal($('#calendar-toolbar').hidden,false);
+ assert.equal($('#fill-calendar-slots').hidden,false);
  assert.equal($('#idea-label-filter-wrap').hidden,true);
  assert.equal($('#timezone').textContent,'Europe/Berlin');
  assert.equal($('.create-post').dataset.action,'new-post');
  assert.match($('#content').innerHTML,/Safe planning summary.*Week/);
- context.view='list';context.render();
+ context.view='list';context.channel='facebook';context.render();
  assert.equal($('#page-title').textContent,'Beitragsliste');
+ assert.equal($('#fill-calendar-slots').hidden,true);
  assert.match($('#content').innerHTML,/Safe planning summary.*Agenda/);
 });

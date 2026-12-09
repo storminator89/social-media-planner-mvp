@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {searchPlanner} from '../../public/planner-search.js';
+import {plannerSearchPage,searchPlanner} from '../../public/planner-search.js';
 
 const post = (id, title, fields = {}) => ({
   id, title, status:'draft', text:'Redaktionsnotiz', tags:[], channels:['studio'], ...fields
@@ -39,4 +39,18 @@ test('exact post titles outrank command aliases while named views still open dir
     ['filter','backlog','Kalender'],['filter','queue','Kalender'],['filter','media','Kalender']
   ]);
   assert.ok(searchPlanner(data,'Inhalte',{available:false}).every(item => !Object.hasOwn(item,'id')));
+});
+
+test('quick search finds a saved channel-only video, a channel filter and hosted tools', () => {
+  const data = state([post('clip','Making-of',{
+    mediaItems:[],channelMediaItems:{studio:[{id:'trailer',url:'/api/planner/media/trailer',
+      type:'video/mp4',name:'Trailer.mp4',alt:'Hinter den Kulissen'}]},
+  })]);
+  assert.deepEqual(searchPlanner(data,'Trailer')[0],{kind:'media',id:'trailer',title:'Trailer.mp4',detail:'Video'});
+  assert.equal(searchPlanner(data,'Kulissen')[0].id,'trailer');
+  assert.deepEqual(searchPlanner(data,'Facebook Studio')[0],{kind:'channel',id:'studio',title:'Facebook Studio',detail:'Kanal · Queue'});
+  const comments = searchPlanner(data,'Kommentar',{hosted:true}).find(item=>item.kind==='page');
+  assert.equal(plannerSearchPage(comments.page),'/comments.html');
+  assert.equal(searchPlanner(data,'Kommentare').some(item=>item.page==='comments'),false);
+  assert.equal(plannerSearchPage('//external.test'),null);
 });

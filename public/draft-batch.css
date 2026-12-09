@@ -9,6 +9,10 @@ body[data-editorial-view="drafts"] .draft-section-head .button[data-action="batc
 .draft-batch-list span,.draft-batch-list time{font-size:13px;color:var(--text-muted,#656274)}
 .draft-batch-list p{white-space:pre-wrap;font-size:14px;margin:4px 0;max-height:140px;overflow:auto}
 .draft-batch-dialog [data-batch-status]{margin:12px 0;overflow-wrap:anywhere}
+.draft-batch-options:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.draft-batch-options label{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;font-weight:650}
+.draft-batch-options select{min-height:44px;padding:8px;border:1px solid var(--border,#e5e3eb);border-radius:8px;background:var(--surface,#fff);color:var(--ink,#252334);font:inherit}
+.draft-batch-list .draft-batch-skipped{border-style:dashed;background:var(--bg,#f7f7fa)}
 .draft-batch-dialog .settings-actions,.draft-section-head>div{display:flex;gap:8px;flex-wrap:wrap}
 .draft-batch-dialog button{min-height:44px;white-space:normal}
 @media(max-width:600px){.draft-section-head{align-items:flex-start;gap:12px;flex-wrap:wrap}.draft-batch-dialog{padding:18px}.draft-batch-dialog .settings-actions>button{flex:1 1 120px}}

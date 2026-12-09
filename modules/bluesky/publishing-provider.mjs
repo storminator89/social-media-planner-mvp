@@ -1,0 +1,89 @@
+import {createDeadline,createHTTP} from '../oauth/x/http.mjs';
+
+const collection = 'app.bsky.feed.post';
+const pdsPattern = /^https:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.host\.bsky\.network$/;
+const didPattern = /^did:plc:[2-7a-z]{24}$/;
+const handlePattern = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const tokenPattern = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+const segmenter = new Intl.Segmenter('und',{granularity:'grapheme'});
+const bytes = new TextEncoder();
+const timeAlphabet = '234567abcdefghijklmnopqrstuvwxyz';
+
+export function blueskyConfiguration(env,owner,origin) {
+  const {TAKT_BLUESKY_SITE_ORIGIN: site, TAKT_BLUESKY_OWNER_ID: boundOwner, TAKT_BLUESKY_DID: did,
+    TAKT_BLUESKY_PDS_ORIGIN: pds, TAKT_BLUESKY_HANDLE: handle, TAKT_BLUESKY_APP_PASSWORD: password} = env;
+  if (env.TAKT_BLUESKY_ENABLED !== 'true' || owner !== boundOwner || site !== origin || !site?.startsWith('https://') ||
+      typeof did !== 'string' || !didPattern.test(did) || typeof pds !== 'string' || pds.length > 200 || !pdsPattern.test(pds) ||
+      typeof handle !== 'string' || handle.length > 253 || !handlePattern.test(handle) ||
+      typeof password !== 'string' || !/^[a-z0-9]{4}(?:-[a-z0-9]{4}){3}$/.test(password)) return null;
+  return {did,pds,handle,password};
+}
+
+export function validBlueskyPost(text) {
+  return typeof text === 'string' && text.length <= 3000 && text.isWellFormed() && !!text.trim() &&
+    !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text) && bytes.encode(text).length <= 3000 &&
+    [...segmenter.segment(text)].length <= 300;
+}
+
+export function blueskyRecordKey(now) {
+  const clockId = BigInt(crypto.getRandomValues(new Uint16Array(1))[0] % 1024);
+  const offsetUs = BigInt(crypto.getRandomValues(new Uint32Array(1))[0] % 1000);
+  let timeId = ((BigInt(now)*1000n + offsetUs) << 10n) | clockId;
+  let result = '';
+  for (let index=0; index<13; index++) {
+    result = timeAlphabet[Number(timeId&31n)] + result;
+    timeId >>= 5n;
+  }
+  return result;
+}
+
+export function blueskyRecordLink(did,recordKey) {
+  if (!didPattern.test(did) || !/^[234567a-z]{13}$/.test(recordKey)) return null;
+  return `https://bsky.app/profile/${did}/post/${recordKey}`;
+}
+
+function recordURI(did,recordKey) {
+  return `at://${did}/${collection}/${recordKey}`;
+}
+
+export function createBlueskyPublisher(transport,config) {
+  const request = createHTTP(transport,{requestCache:false,requestRedirect:'manual'});
+  async function rpc(method,endpoint,{token,body,query}={}) {
+    const deadline = createDeadline(8000);
+    try {
+      const url = new URL(config.pds + '/xrpc/' + endpoint);
+      if (query) url.search = new URLSearchParams(query);
+      return await request(url.href,{
+        method,headers:{'Accept':'application/json','Cache-Control':'no-store',
+          ...(body ? {'Content-Type':'application/json'} : {}),...(token ? {Authorization:`Bearer ${token}`} : {})},
+        body:body ? JSON.stringify(body) : undefined
+      },deadline);
+    } finally { deadline.close(); }
+  }
+
+  return {
+    async signIn() {
+      const {status,body} = await rpc('POST','com.atproto.server.createSession',{body:{identifier:config.did,password:config.password}});
+      if (status !== 200 || body.did !== config.did || body.handle !== config.handle || body.active === false ||
+          typeof body.accessJwt !== 'string' || body.accessJwt.length > 4096 || !tokenPattern.test(body.accessJwt)) return null;
+      return body.accessJwt;
+    },
+    async publish(token,row) {
+      const {status,body} = await rpc('POST','com.atproto.repo.createRecord',{
+        token,body:{repo:config.did,collection,rkey:row.record_key,validate:true,record:{
+          $type:collection,text:row.post_text,createdAt:new Date(row.sent_at_ms).toISOString()
+        }}
+      });
+      return status === 200 && body.uri === recordURI(config.did,row.record_key) &&
+        typeof body.cid === 'string' && /^b[a-z2-7]{30,120}$/.test(body.cid) &&
+        (body.validationStatus === undefined || body.validationStatus === 'valid');
+    },
+    async verify(row) {
+      const {status,body} = await rpc('GET','com.atproto.repo.getRecord',{
+        query:{repo:config.did,collection,rkey:row.record_key}
+      });
+      return status === 200 && body.uri === recordURI(config.did,row.record_key) && body.value?.$type === collection &&
+        body.value.text === row.post_text && body.value.createdAt === new Date(row.sent_at_ms).toISOString();
+    }
+  };
+}

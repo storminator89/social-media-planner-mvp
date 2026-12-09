@@ -75,6 +75,10 @@ function renderMetaAccount(){
   const primary=`<a class="button subtle" href="/meta.html">${actionIcon('link')}Meta öffnen</a>`;
   return renderConnectionCard({id:'instagram',name:'Facebook & Instagram',icon:'meta',tone:'neutral',label:'Status auf der Meta-Seite',primary});
 }
+function renderBlueskyAccount(){
+  const primary=`<a class="button subtle" href="/bluesky-publish.html">${actionIcon('send')}Versand öffnen</a>`;
+  return renderConnectionCard({id:'bluesky',name:'Bluesky',tone:'neutral',label:'Textbeiträge',primary});
+}
 export function renderConnections({phase='idle',state=null,expanded=[],linkedin,youtube,x,siteOrigin=null,setupExpanded=[],mastodon}={}){
   const loading=phase==='loading',error=phase==='error';
   const hosted=isProviderSiteOrigin(siteOrigin);
@@ -86,6 +90,7 @@ export function renderConnections({phase='idle',state=null,expanded=[],linkedin,
     return render?render(snapshot,options):hosted?renderMetaAccount():renderProviderCard(definition,phase==='ready'?state?.providers.find(provider=>provider.provider===id):null,{...options,loading});
   });
   cards.push(renderMastodonPlaceholder({expanded:expanded.includes('mastodon'),mastodon}));
+  if(hosted)cards.push(renderBlueskyAccount());
   return `<div class="connections-intro">
     ${error?'<p class="connection-feedback has-error" role="alert">Einrichtungsstatus nicht verfügbar. Erneut abrufen.</p>':`<p class="sr-only" role="status">${loading?'Verbindungsstatus wird geladen.':phase==='ready'?'Verbindungsstatus aktualisiert.':''}</p>`}
     <button type="button" class="button subtle" data-connection-refresh aria-disabled="${loading}">${actionIcon('refresh')}${loading?'Wird geladen …':'Status aktualisieren'}</button>
@@ -118,7 +123,7 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   const xController=createXConnectionController({returnOutcome:consumeXReturn(windowTarget),client:xClient,navigate,now,siteOrigin,onChange:next=>{x=next;render();}});
   x=xController.snapshot;
   const toggleSelector=id=>`[data-account-toggle="${id}"]`;
-  const focusable=[...accountIds.map(toggleSelector),...['start','renew','disconnect'].flatMap(action=>[`[data-x-action="${action}"]`,`[data-x-confirm="${action}"]`]),'[data-x-cancel]','[data-connection-refresh]','[href="/meta.html"]','[href="/mastodon.html"]','[data-linkedin-start]','[data-linkedin-disconnect]','[data-linkedin-disconnect-cancel]','[data-linkedin-disconnect-confirm]','[data-youtube-start]','[data-youtube-disconnect]','[data-youtube-disconnect-cancel]','[data-youtube-disconnect-confirm]','[data-youtube-upload]','[data-youtube-history]',...['linkedin','youtube'].map(id=>`[data-provider-setup-copy="${id}"]`),...PROVIDERS.map(({id})=>`[data-setup-key="setup-${id}-technical"] > summary`),...['linkedin','youtube'].map(id=>`#setup-${id}-callback-value`)];
+  const focusable=[...accountIds.map(toggleSelector),...['start','renew','disconnect'].flatMap(action=>[`[data-x-action="${action}"]`,`[data-x-confirm="${action}"]`]),'[data-x-cancel]','[data-connection-refresh]','[href="/meta.html"]','[href="/mastodon.html"]','[href="/bluesky-publish.html"]','[data-linkedin-start]','[data-linkedin-disconnect]','[data-linkedin-disconnect-cancel]','[data-linkedin-disconnect-confirm]','[data-youtube-start]','[data-youtube-disconnect]','[data-youtube-disconnect-cancel]','[data-youtube-disconnect-confirm]','[data-youtube-upload]','[data-youtube-history]',...['linkedin','youtube'].map(id=>`[data-provider-setup-copy="${id}"]`),...PROVIDERS.map(({id})=>`[data-setup-key="setup-${id}-technical"] > summary`),...['linkedin','youtube'].map(id=>`#setup-${id}-callback-value`)];
   function focus(selector){const element=container.querySelector?.(selector);if(!element||element.disabled||container.hidden||element.closest?.('[hidden]'))return false;element.focus();return true;}
   function render(){
     if(disposed)return;

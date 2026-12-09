@@ -71,6 +71,52 @@ test('fresh planner gets the editor channels and the API post opens in the canon
   assert.equal(current.post.title,'Titel aus Redaktion');
 });
 
+test('new manual channels extend an existing workspace and accept draft and plan API requests',async t=>{
+  const {env} = await setup(t);
+  const repository = new PlannerRepository(env.DB);
+  const newIds = ['threads','tiktok','pinterest','reddit'];
+  const client = {load:()=>repository.load(owner),save:state=>repository.save(owner,state)};
+  const legacy = createTaktStore({client,timezone:'UTC',channels:CHANNELS.filter(({id})=>!newIds.includes(id))});
+  const old = await legacy.load();
+  old.channels.find(channel=>channel.id==='instagram').enabled = false;
+  await legacy.save(old);
+  const before = await repository.load(owner);
+  const choices = await listAutomationChannels(env,{owner});
+  assert.deepEqual(choices.filter(channel=>newIds.includes(channel.id)).map(channel=>channel.id),newIds);
+  assert.deepEqual(await repository.load(owner),before);
+
+  const channels = newIds.map(id=>({id,text:`Eigene Fassung für ${id}`}));
+  const draft = await create(env,{mode:'draft',text:'Redaktion',channels},{idempotencyKey:'new-manual-draft'});
+  const planned = await create(env,{...plan,channels},{idempotencyKey:'new-manual-plan'});
+  const after = await ui(env).load();
+  assert.equal(after.channels.find(channel=>channel.id==='instagram').enabled,false);
+  for (const [created,status] of [[draft,'draft'],[planned,'scheduled']]) {
+    const saved = after.posts.find(post=>post.id===created.postId);
+    assert.equal(saved.status,status);
+    assert.deepEqual(new Set(saved.channels),new Set(newIds));
+    assert.deepEqual(saved.variantTexts,Object.fromEntries(channels.map(channel=>[channel.id,channel.text])));
+  }
+  const overLimit = {...plan,channels:[{id:'threads',text:'x'.repeat(501)}]};
+  await assert.rejects(create(env,overLimit,{idempotencyKey:'over-limit-threads'}),{code:'CHANNEL_TEXT_LIMIT'});
+});
+
+test('adding built-in targets leaves a workspace at its channel limit writable',async t=>{
+  const {env} = await setup(t);
+  const repository = new PlannerRepository(env.DB);
+  const channels = Array.from({length:20},(_,i)=>({id:`project-${String(i).padStart(2,'0')}`,platform:'other',name:`Projekt ${i}`,postingSchedule:null}));
+  const state = {schemaVersion:3,revision:0,settings:{timezone:'UTC'},channels,posts:[]};
+  await repository.save(owner,state);
+  const editor = createTaktStore({channels:[...channels,...CHANNELS],timezone:'UTC',client:{
+    load:()=>repository.load(owner),save:data=>repository.save(owner,data),
+  }});
+  const loaded = await editor.load();
+  assert.deepEqual(new Set(loaded.channels.map(channel=>channel.id)),new Set(channels.map(channel=>channel.id)));
+  loaded.settings.timezone = 'Europe/Berlin';
+  const saved = await editor.save(loaded);
+  assert.equal(saved.settings.timezone,'Europe/Berlin');
+  assert.equal(saved.channels.length,20);
+});
+
 test('same request survives restart and clock changes; edits/deletes never create another post',async t=>{
   const {env,directory} = await setup(t);
   let checks = 0;

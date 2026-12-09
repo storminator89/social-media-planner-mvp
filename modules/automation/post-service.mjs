@@ -1,6 +1,6 @@
 import {PlannerRepository} from '../data/repository.mjs';
 import {PlannerError,LIMITS,instant,timezone,validId,validateState} from '../data/domain.mjs';
-import {CHANNELS,metaCaptionOptionalMedia} from '../data/planner-targets.mjs';
+import {ADDITIONAL_BUILT_IN_CHANNELS,CHANNELS,metaCaptionOptionalMedia} from '../data/planner-targets.mjs';
 import {normalizeIdeaTags} from '../workflows/ideas.mjs';
 import {normalizeMediaItems} from '../workflows/media-items.mjs';
 
@@ -61,7 +61,8 @@ export function normalizeAutomationPostInput(input) {
 function plannerChannels(snapshot) {
   const present = new Set(snapshot.channels.map(channel => channel.id));
   const additional = CHANNELS
-    .filter(channel => !present.has(channel.id) && (!snapshot.channels.length || ['facebook','mastodon'].includes(channel.id)))
+    .filter(channel => !present.has(channel.id) && (!snapshot.channels.length || ADDITIONAL_BUILT_IN_CHANNELS.includes(channel.id)))
+    .slice(0, Math.max(0, LIMITS.channels - snapshot.channels.length))
     .map(({id,name,color}) => ({id,platform:id,name,handle:'',color,enabled:true,connectionStatus:'manual',postingSchedule:null}));
   return {channels:[...snapshot.channels,...additional],additional};
 }

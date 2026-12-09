@@ -21,6 +21,9 @@ const isInstant = value => typeof value === 'string' && datePattern.test(value) 
 const isRemoteId = (provider,value) => typeof value === 'string' && (provider === 'facebook' ? /^\d{1,40}_\d{1,40}$/ : /^\d{1,40}$/).test(value);
 const isCode = value => value == null || typeof value === 'string' && /^[A-Z][A-Z_0-9]{0,79}$/.test(value);
 const metaPath = '/api/providers/meta/publishing/';
+const blueskyPath = '/api/providers/bluesky/publishing/';
+const blueskyId = /^[A-Za-z0-9_-]{43}$/;
+const blueskyURL = /^https:\/\/bsky\.app\/profile\/did:plc:[2-7a-z]{24}\/post\/[234567a-z]{13}$/;
 const requestOptions = {credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json','X-Planner-Request':'1'}};
 
 export function readMetaHistory(input) {
@@ -47,6 +50,32 @@ export async function loadMetaHistory() {
   return readMetaHistory(value);
 }
 
+export function readBlueskyHistory(input) {
+  if (!Array.isArray(input?.receipts) || input.receipts.length > 200 || typeof input.hasMore !== 'boolean') {
+    throw Error('Ungültiger Bluesky-Verlauf.');
+  }
+  const ids = new Set();
+  const receipts = input.receipts.map(row => {
+    const {id,provider,state,postId,channelId,targetLabel,recordedAt,remoteUrl,sourceMatches} = row ?? {};
+    if (typeof id !== 'string' || !blueskyId.test(id) || ids.has(id) || provider !== 'bluesky' ||
+      !['published','unconfirmed'].includes(state) || !isInstant(recordedAt) || typeof targetLabel !== 'string' ||
+      !targetLabel.startsWith('@') || targetLabel.length > 254 ||
+      (postId === null ? channelId !== null || sourceMatches !== null : !isId(postId) || !isId(channelId) || typeof sourceMatches !== 'boolean') ||
+      (state === 'published' ? typeof remoteUrl !== 'string' || !blueskyURL.test(remoteUrl) : remoteUrl !== null)) {
+      throw Error('Ungültiger Bluesky-Beleg.');
+    }
+    ids.add(id);
+    return {id,provider,state,postId,channelId,targetLabel,recordedAt,remoteUrl,sourceMatches};
+  });
+  return {receipts,hasMore:input.hasMore};
+}
+
+export async function loadBlueskyHistory() {
+  const {response,value} = await boundedRequest(blueskyPath + 'history',requestOptions);
+  if (!response.ok) throw Error('Der Bluesky-Verlauf konnte nicht geladen werden.');
+  return readBlueskyHistory(value);
+}
+
 export function readMetaSchedule(input) {
   if (!Array.isArray(input?.jobs) || input.jobs.length > 200 ||
     ['enabled','runnerReady','hasMore'].some(key => typeof input[key] !== 'boolean')) throw Error('Ungültige Meta-Versandtermine.');
@@ -70,7 +99,7 @@ export async function loadMetaSchedule() {
   return readMetaSchedule(value);
 }
 
-export function journalRows(state,{manual = [],meta = [],schedule = null,dueAvailable = true,channel = 'all',tag = '',query = '',now = Date.now()} = {}) {
+export function journalRows(state,{manual = [],meta = [],bluesky = [],schedule = null,dueAvailable = true,channel = 'all',tag = '',query = '',now = Date.now()} = {}) {
   const posts = new Map(state.posts.map(post => [post.id,post]));
   const channels = new Map(state.channels.map(item => [item.id,item]));
   const rows = [];
@@ -78,6 +107,10 @@ export function journalRows(state,{manual = [],meta = [],schedule = null,dueAvai
   for (const receipt of manual) {
     tracked.add(variantKey(receipt.postId,receipt.channelId));
     rows.push({...receipt,source:'manual',state:'published',recordedAt:receipt.confirmedAt});
+  }
+  for (const receipt of bluesky) {
+    if (receipt.postId && receipt.sourceMatches) tracked.add(variantKey(receipt.postId,receipt.channelId));
+    rows.push({...receipt,source:'bluesky'});
   }
   const jobs = schedule?.jobs ?? [];
   const jobIds = new Set(jobs.map(job => job.id));
@@ -181,6 +214,7 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
     if (row.source === 'manual' && row.url) {
       try { original = manualPublicationURL(row.url); } catch { /* The raw value is never rendered. */ }
     }
+    if (row.source === 'bluesky' && typeof row.remoteUrl === 'string' && blueskyURL.test(row.remoteUrl)) original = row.remoteUrl;
     const previous = row.sourceMatches === false;
     const scheduled = row.source === 'schedule';
     const timestamp = scheduled ? row.scheduledAt : row.recordedAt;
@@ -196,6 +230,8 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
     const actions = loading ? '' : [
       handoff ? `<button type="button" class="button ${waiting ? 'primary' : 'quiet'}" data-journal-handoff="${esc(row.postId)}" data-journal-channel="${esc(row.channelId)}">${actionIcon(waiting ? 'send' : 'circle-check')}${waiting ? 'Übergabe öffnen' : 'Bestätigung'}</button>` : '',
       scheduled || row.source === 'meta' ? `<a class="button subtle" href="/meta.html#receipt=${esc(row.id)}">${actionIcon(scheduled ? 'calendar' : 'file')}${scheduled ? 'Versandtermin' : 'Meta-Beleg'}</a>` : '',
+      row.source === 'bluesky' && typeof row.id === 'string' && blueskyId.test(row.id)
+        ? `<a class="button subtle" href="/bluesky-publish.html#receipt=${esc(row.id)}">${actionIcon('file')}Bluesky-Beleg</a>` : '',
       original ? `<a class="button subtle" href="${esc(original)}" target="_blank" rel="noopener noreferrer">${actionIcon('link')}Original</a>` : ''
     ].join('');
     return `<li class="journal-row">

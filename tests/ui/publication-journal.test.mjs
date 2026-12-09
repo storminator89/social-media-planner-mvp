@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {journalRows,readMetaHistory,readMetaSchedule,renderPublicationJournal,renderQueueModes} from '../../public/publication-journal.js';
+import {journalRows,readBlueskyHistory,readMetaHistory,readMetaSchedule,renderPublicationJournal,renderQueueModes} from '../../public/publication-journal.js';
 
 const past = '2026-07-07T10:00:00.000Z';
 const future = '2026-07-09T10:00:00.000Z';
@@ -17,6 +17,20 @@ const plan = {
 const manual = {id:'receipt-a',postId:'a',variantId:'a-facebook',channelId:'facebook',confirmedAt:past,url:'https://example.com/post'};
 const meta = {id:'a'.repeat(64),state:'processing',provider:'instagram',postId:'a',variantId:'a-instagram',channelId:'instagram',
   recordedAt:past,targetLabel:'@studio',remoteId:null,sourceMatches:true};
+
+test('Bluesky receipts show the original and restore a due handoff when the saved variant changes', () => {
+  const state={...plan,channels:[{id:'bluesky',name:'Bluesky'}],posts:[{...plan.posts[0],channels:['bluesky']}]};
+  const remoteUrl=`https://bsky.app/profile/did:plc:${'a'.repeat(24)}/post/${'b'.repeat(13)}`;
+  const receipt={id:'a'.repeat(43),provider:'bluesky',state:'published',postId:'a',channelId:'bluesky',recordedAt:past,
+    targetLabel:'@studio.bsky.social',remoteUrl,sourceMatches:true};
+  const {receipts:bluesky}=readBlueskyHistory({receipts:[receipt],hasMore:false});
+  assert.equal(journalRows(state,{bluesky,now}).counts.waiting,0);
+  assert.match(renderPublicationJournal(state,{phase:'ready',bluesky,now}),new RegExp(remoteUrl.replaceAll('.','\\.')));
+  const updated=[{...receipt,sourceMatches:false}];
+  assert.equal(journalRows(state,{bluesky:updated,now}).counts.waiting,1);
+  assert.match(renderPublicationJournal(state,{phase:'ready',bluesky:updated,now}),/Frühere Fassung veröffentlicht/);
+  assert.throws(()=>readBlueskyHistory({receipts:[{...receipt,remoteUrl:'https://example.test/'}],hasMore:false}));
+});
 const published = {...meta,state:'published',remoteId:'987654'};
 const job = {id:meta.id,state:'scheduled',provider:'instagram',postId:'a',variantId:'a-instagram',channelId:'instagram',
   scheduled:true,scheduledAt:past,timezone:'Europe/Berlin',recordedAt:past,targetLabel:'@studio'};

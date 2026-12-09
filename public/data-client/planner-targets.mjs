@@ -3,8 +3,14 @@ export const CHANNELS = [
   { id: 'facebook', name: 'Facebook', handle: 'Studio Nord', limit: 20000, color: '#1763d8', abbreviation: 'fb' },
   { id: 'linkedin', name: 'LinkedIn', handle: 'Studio Nord', limit: 3000, color: '#2866aa', abbreviation: 'in' },
   { id: 'bluesky', name: 'Bluesky', handle: '@studionord.example', limit: 300, color: '#1680d9', abbreviation: 'bs' },
-  { id: 'mastodon', name: 'Mastodon', handle: 'kanoa.de · Planungsziel', limit: 500, color: '#6364ff', abbreviation: 'm' }
+  { id: 'mastodon', name: 'Mastodon', handle: 'kanoa.de · Planungsziel', limit: 500, color: '#6364ff', abbreviation: 'm' },
+  { id: 'threads', name: 'Threads', handle: '', limit: 500, color: '#24242a', abbreviation: 'th' },
+  { id: 'tiktok', name: 'TikTok', handle: '', limit: 2200, color: '#24464c', abbreviation: 'tt' },
+  { id: 'pinterest', name: 'Pinterest', handle: '', limit: 500, color: '#bd1533', abbreviation: 'pi' },
+  { id: 'reddit', name: 'Reddit', handle: '', limit: 20000, color: '#ba380e', abbreviation: 'rd' }
 ];
+
+export const ADDITIONAL_BUILT_IN_CHANNELS = Object.freeze(['facebook','mastodon','threads','tiktok','pinterest','reddit']);
 
 export function metaMediaSupported(channelId,type) {
   return type === 'image/jpeg' || channelId === 'facebook' && type === 'image/png' ||

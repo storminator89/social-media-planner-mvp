@@ -15,6 +15,7 @@ import {LINKEDIN_CALLBACK_PATH} from '../modules/oauth/linkedin-contract.mjs';
 import {handleProviderStatus} from '../modules/providers/status-api.mjs';
 import { handlePlannerRequest } from '../modules/data/api.mjs';
 import {handleAIRequest} from '../modules/ai/http.mjs';
+import {handleBlueskyPublishing} from '../modules/bluesky/publishing-http.mjs';
 
 const SECURITY = Object.freeze({
   'Cache-Control':'private, no-store',
@@ -76,6 +77,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
           return secure(Response.json({ownerId:request.headers.get('oai-authenticated-user-id'),siteOrigin:url.origin}));
         }
         const ai=await handleAIRequest(request,env,{transport:aiTransport});if(ai)return secure(ai);
+        const bluesky=await handleBlueskyPublishing(request,env,{transport:oauthTransport,clock});if(bluesky)return secure(bluesky);
         const publishing=await handleHostedPublishing(request,env,{clock});if(publishing)return secure(publishing);
         const mastodon=await handleHostedMastodon(request,env,{clock});if(mastodon)return secure(mastodon);
         const meta=await handleMetaOAuth(request,env,{transport:oauthTransport,clock});if(meta)return secure(meta);

@@ -1,21 +1,38 @@
 import {effectiveMediaItems} from './workflows/media-items.mjs';
 import {effectiveText} from './variants.js';
 import {canSendMetaMedia,metaHandoffReference} from './meta-handoff.js';
+import {blueskyHandoffReference} from './bluesky-handoff.js';
 import {createManualPublicationClient,manualPublicationURL} from './manual-publication.js';
 import {createActionIcon} from './takt-icons.js';
 
-export function editorialHandoff(state, postId, {metaEnabled = false} = {}) {
+const manualDestinations = new Map([
+  ['threads', {url:'https://www.threads.com/intent/post', label:'Threads öffnen'}],
+  ['tiktok', {url:'https://www.tiktok.com/tiktokstudio/upload', label:'TikTok Studio öffnen'}],
+  ['pinterest', {url:'https://help.pinterest.com/de/article/create-a-pin-from-an-image-or-video', label:'Pin erstellen – Anleitung', titleLimit:100}],
+  ['reddit', {url:'https://www.reddit.com/submit', label:'Reddit öffnen', titleLimit:300}],
+]);
+
+export function editorialHandoff(state, postId, {metaEnabled = false, blueskyEnabled = false} = {}) {
   const post = state.posts.find(item => item.id === postId);
   if (!post || !['scheduled', 'draft'].includes(post.status)) return [];
   const channels = new Map(state.channels.map(item => [item.id, item]));
   return post.channels.filter(id => channels.has(id)).map(id => {
+    const channel = channels.get(id);
+    const provider = channel.platform ?? id;
     const items = effectiveMediaItems(post,id);
+    const text = effectiveText(post,id);
+    const destination = manualDestinations.get(provider);
+    const title = destination?.titleLimit ? (post.title?.trim() || text.trim()).split(/\r?\n|\r/,1)[0].trim() : '';
     return {
       id,
-      name: channels.get(id).name,
-      ...(metaEnabled && canSendMetaMedia(channels.get(id).platform ?? id,items) ?
+      name: channel.name,
+      ...(destination ? {external:{url:destination.url,label:destination.label}} : {}),
+      ...(title ? {title:[...title].slice(0,destination.titleLimit).join('')} : {}),
+      ...(metaEnabled && canSendMetaMedia(provider,items) ?
         {metaHref:metaHandoffReference(postId,id,state.revision)} : {}),
-      text: effectiveText(post,id),
+      ...(blueskyEnabled && provider === 'bluesky' && text.trim() && !post.cover && !items.length ?
+        {blueskyHref:blueskyHandoffReference(postId,id,state.revision)} : {}),
+      text,
       files: items.filter(media=>/^[A-Za-z0-9_-]{1,100}$/.test(media.id ?? '') &&
         media.url === '/api/planner/media/' + media.id)
     };
@@ -41,10 +58,17 @@ export function mountEditorialHandoff(container, choices, {
   const textLabel = element('label', 'Beitragstext');
   const text = element('textarea');
   const copy = control('button', 'Text kopieren', 'copy');
-  const metaLink = control('a', 'Im Meta-Versand prüfen', 'send');
+  const titleField = element('div');
+  const titleLabel = element('label','Titelvorschlag');
+  const title = element('input');
+  const copyTitle = control('button','Titel kopieren','copy');
+  const externalLink = control('a','Plattform öffnen','link');
+  const externalLabel = externalLink.querySelector('span');
+  const nativeLink = control('a','Im Meta-Versand prüfen','send');
+  const nativeLabel = nativeLink.querySelector('span');
   const mainActions = element('div');
   mainActions.className = 'handoff-confirmation-actions';
-  mainActions.append(copy,metaLink);
+  mainActions.append(copy,copyTitle,externalLink,nativeLink);
   const files = element('ul');
   files.setAttribute('aria-label','Dateien');
   const hint = element('p');
@@ -55,9 +79,19 @@ export function mountEditorialHandoff(container, choices, {
   text.className = 'handoff-text';
   text.readOnly = true;
   text.rows = 7;
-  copy.type = 'button';
-  copy.className = 'button subtle';
-  metaLink.className = 'button primary';
+  titleLabel.htmlFor = title.id = 'handoff-title';
+  title.className = 'handoff-text';
+  title.type = 'text';
+  title.readOnly = true;
+  titleField.append(titleLabel,title);
+  for (const button of [copy,copyTitle]) {
+    button.type = 'button';
+    button.className = 'button subtle';
+  }
+  externalLink.className = 'button subtle';
+  externalLink.target = '_blank';
+  externalLink.rel = 'noopener noreferrer';
+  nativeLink.className = 'button primary';
   files.className = 'handoff-files';
   hint.setAttribute('role', 'status');
   select.append(...choices.map((choice, index) => {
@@ -71,9 +105,19 @@ export function mountEditorialHandoff(container, choices, {
     const current = choices[Number(select.value)];
     text.value = current.text;
     copy.disabled = !current.text;
-    metaLink.hidden = !current.metaHref;
-    if (current.metaHref) metaLink.href = current.metaHref;
-    else metaLink.removeAttribute('href');
+    title.value = current.title ?? '';
+    titleField.hidden = copyTitle.hidden = !title.value;
+    externalLink.hidden = !current.external;
+    if (current.external) {
+      externalLink.href = current.external.url;
+      externalLabel.textContent = current.external.label;
+    } else externalLink.removeAttribute('href');
+    const nativeURL = current.blueskyHref ?? current.metaHref;
+    nativeLink.hidden = !nativeURL;
+    if (nativeURL) {
+      nativeLink.href = nativeURL;
+      nativeLabel.textContent = current.blueskyHref ? 'Bluesky-Versand prüfen' : 'Im Meta-Versand prüfen';
+    } else nativeLink.removeAttribute('href');
     files.replaceChildren(...current.files.map(file => {
       const row = element('li');
       const link = control('a', file.name || 'Datei herunterladen', 'download');
@@ -88,22 +132,25 @@ export function mountEditorialHandoff(container, choices, {
     hint.textContent = '';
   }
   select.addEventListener('change', render);
-  copy.addEventListener('click', async () => {
-    const index = select.value, value = text.value;
+  async function copyField(field, confirmed) {
+    const index = select.value, value = field.value;
     try {
       if (!clipboard) throw Error();
       await clipboard.writeText(value);
-      if (text.isConnected && select.value === index) hint.textContent = 'Beitragstext kopiert.';
+      if (field.isConnected && select.value === index) hint.textContent = confirmed;
     } catch {
-      if (text.isConnected && select.value === index) {
-        text.select();
+      if (field.isConnected && select.value === index) {
+        field.focus();
+        field.select();
         hint.textContent = 'Text markiert. Du kannst ihn jetzt über das Kontextmenü kopieren.';
       }
     }
-  });
+  }
+  copy.addEventListener('click', () => void copyField(text,'Beitragstext kopiert.'));
+  copyTitle.addEventListener('click', () => void copyField(title,'Titel kopiert.'));
   const manual = manualReference && mountManualConfirmation({container,element,control,select,choices,manualReference,
     manualClient:manualClient ?? createManualPublicationClient(),onManualChanged,timeZone});
-  container.replaceChildren(channelLabel, select, textLabel, text, mainActions, hint, files, ...(manual ? [manual.section] : []));
+  container.replaceChildren(channelLabel, select, titleField, textLabel, text, mainActions, hint, files, ...(manual ? [manual.section] : []));
   render();
   if (manual) void manual.load();
 }

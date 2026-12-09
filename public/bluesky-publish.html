@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Takt · Bluesky</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/meta.css">
+  <link rel="stylesheet" href="/takt-controls.css">
+  <link rel="stylesheet" href="/takt-scenes.css">
+  <link rel="stylesheet" href="/bluesky-publish.css">
+  <script type="module" src="/bluesky-publish.js"></script>
+</head>
+<body class="takt-scene--connections">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Takt Übersicht"><span aria-hidden="true">t.</span>Takt</a>
+    <a class="back-link" href="/#connections"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#chevron-left"></use></svg>Konten</a>
+  </header>
+  <main>
+    <div class="page-heading takt-scene-banner bluesky-heading">
+      <h1><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#bluesky"></use></svg>Bluesky</h1>
+    </div>
+    <article class="card publication" aria-label="Bluesky-Versand">
+      <p class="status" id="bluesky-message" role="status">Konto wird geprüft …</p>
+      <a class="button subtle" id="bluesky-setup" href="https://github.com/storminator89/social-media-planner-mvp/blob/main/docs/bluesky.md" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#settings"></use></svg>Einrichtung</a>
+      <form id="bluesky-editor" hidden>
+        <label for="bluesky-text">Beitragstext</label>
+        <textarea id="bluesky-text" required rows="6" maxlength="3000" aria-describedby="bluesky-limit"></textarea>
+        <p class="hint" id="bluesky-limit">0 / 300 Zeichen</p>
+        <div class="actions">
+          <button type="submit" class="button primary" id="bluesky-preview"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#eye"></use></svg>Vorschau</button>
+        </div>
+      </form>
+      <section id="bluesky-review" hidden aria-labelledby="bluesky-review-heading">
+        <h2 id="bluesky-review-heading" tabindex="-1">Vorschau</h2>
+        <p class="hint" id="bluesky-target"></p>
+        <p class="post-text" id="bluesky-review-text"></p>
+        <div class="actions">
+          <button type="button" class="button subtle" id="bluesky-edit"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#edit"></use></svg>Bearbeiten</button>
+          <button type="button" class="button primary" id="bluesky-send"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#send"></use></svg>Öffentlich posten</button>
+        </div>
+      </section>
+      <section id="bluesky-outcome" hidden aria-labelledby="bluesky-outcome-heading">
+        <h2 id="bluesky-outcome-heading" tabindex="-1">Versandbeleg</h2>
+        <div class="actions">
+          <a class="button subtle" id="bluesky-remote" target="_blank" rel="noopener noreferrer" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#link"></use></svg>Auf Bluesky öffnen</a>
+          <button type="button" class="button subtle" id="bluesky-check"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#refresh"></use></svg>Status prüfen</button>
+          <button type="button" class="button subtle" id="bluesky-new"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#plus"></use></svg>Neuer Beitrag</button>
+        </div>
+      </section>
+    </article>
+    <details class="card bluesky-receipts" id="bluesky-history" hidden>
+      <summary><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#clock"></use></svg>Versandverlauf</summary>
+      <ul class="bluesky-history-list" id="bluesky-history-list"></ul>
+      <p class="status" id="bluesky-history-status" role="status"></p>
+    </details>
+  </main>
+</body>
+</html>

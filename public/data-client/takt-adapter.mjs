@@ -4,12 +4,13 @@ import {prepareDraftReplace} from '../workflows/draft-replace.mjs';
 import {prepareDraftLabels} from '../workflows/draft-labels.mjs';
 import {prepareReturnDrafts} from '../workflows/return-drafts.mjs';
 import {prepareQueueReflow} from '../workflows/queue-reflow.mjs';
-import {validateState} from './domain.mjs';
+import {LIMITS,validateState} from './domain.mjs';
 import {prepareQueueSwap} from '../workflows/queue-swap.mjs';
 import {prepareQueuePriority} from '../workflows/queue-priority.mjs';
 import {prepareDraftBatch} from '../workflows/draft-batch.mjs';
 import {normalizePostingSchedule,normalizeScheduleBinding,validatePostScheduleBinding,scheduleRestoreDigest,validateScheduleChanges} from '../workflows/posting-schedules.mjs';
 import {createPlannerClient,PlannerClientError} from './client.mjs';
+import {ADDITIONAL_BUILT_IN_CHANNELS} from './planner-targets.mjs';
 const DATA_SCHEMA_VERSION=3;
 // Only known application rejections prove that this save did not commit.
 // Transient/proxy statuses and unfamiliar responses retain a bounded candidate,
@@ -101,8 +102,10 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
     // Add new built-in targets to older workspaces without changing saved channels.
     // The ordinary revision-checked save will persist the resulting selection.
     const existingChannelIds=new Set(state.channels.map(channel=>channel.id));
-    const newTargets=definitions.filter(channel=>['mastodon','facebook'].includes(channel.id)&&!existingChannelIds.has(channel.id));
-    const loadedChannels=state.channels.length?[...state.channels,...newTargets]:definitions;
+    const newTargets=definitions.filter(channel=>ADDITIONAL_BUILT_IN_CHANNELS.includes(channel.id)&&!existingChannelIds.has(channel.id));
+    const loadedChannels=state.channels.length
+      ? [...state.channels,...newTargets.slice(0,Math.max(0,LIMITS.channels-state.channels.length))]
+      : definitions.slice(0,LIMITS.channels);
     const uiChannels=loadedChannels.map(c=>{if(!Object.hasOwn(c,'postingSchedule'))error('Posting-Zeiten fehlen.','STATE_SCHEMA_CHANGED');return{...structuredClone(c),postingSchedule:scheduling(()=>normalizePostingSchedule(c.postingSchedule))};});
     return{schemaVersion:3,revision:state.revision,channels:uiChannels,settings:{timezone:currentZone},posts};
   }
@@ -326,14 +329,14 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       }finally{busy=false;}
     },
     /** Keep the intended canonical write private; UI receives only its exact preview. */
-    previewDraftBatch(ui,{postIds}={}){
+    previewDraftBatch(ui,{postIds,allowPartial=false}={}){
       if(busy)error('Speicherung läuft noch.','BUSY');
       if(replaceNeedsReload||shiftNeedsReload||labelsNeedsReload||swapNeedsReload||returnNeedsReload||batchNeedsReload||splitNeedsReload||importNeedsReload||priorityNeedsReload||reflowNeedsReload)error('Bitte neu laden und die Planung prüfen.','RELOAD_REQUIRED');
       batchPreview=null;
       if(!snapshot)error('Planer zuerst laden.','NOT_LOADED');
       if(ui?.revision!==snapshot.revision)error('Die Planung wurde inzwischen geändert. Bitte neu laden.','REVISION_CONFLICT',409);
       if(!sameData(ui,toUI(snapshot)))error('Speichere deine Änderungen vor der Stapelplanung.','BATCH_STATE_CHANGED');
-      const {next,entries}=scheduling(()=>prepareDraftBatch(snapshot,{postIds}));
+      const {next,entries,skipped}=scheduling(()=>prepareDraftBatch(snapshot,{postIds,allowPartial}));
       for(const entry of entries){
         const source=next.posts.find(post=>post.id===entry.postId);
         for(const variant of source.variants){
@@ -344,7 +347,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       }
       const intended={schemaVersion:DATA_SCHEMA_VERSION,revision:next.revision,settings:next.settings,channels:next.channels,posts:next.posts};
       if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>1024*1024)error('Die Stapelplanung überschreitet die Speichergrenze.','BATCH_LIMIT',413);
-      const preview={token:crypto.randomUUID(),revision:snapshot.revision,entries};
+      const preview={token:crypto.randomUUID(),revision:snapshot.revision,entries,...(skipped?{skipped}:{})};
       batchPreview={preview:structuredClone(preview),intended,source:structuredClone(snapshot)};
       return preview;
     },
@@ -353,6 +356,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       if(replaceNeedsReload||shiftNeedsReload||labelsNeedsReload||swapNeedsReload||returnNeedsReload||batchNeedsReload||splitNeedsReload||importNeedsReload||priorityNeedsReload||reflowNeedsReload)error('Bitte neu laden und die Planung prüfen.','RELOAD_REQUIRED');
       const pending=batchPreview;batchPreview=null;
       if(!pending||!sameData(preview,pending.preview))error('Prüfe die Termine erneut.','BATCH_PREVIEW_CHANGED');
+      if(!pending.preview.entries.length)error('Für die Auswahl ist kein Termin frei.','BATCH_NO_SLOT');
       if(!snapshot||ui?.revision!==snapshot.revision||!sameData(snapshot,pending.source)||!sameData(ui,toUI(snapshot)))error('Die Planung wurde inzwischen geändert. Prüfe die Termine erneut.','BATCH_STATE_CHANGED');
       const intended=pending.intended;
       scheduling(()=>validateScheduleChanges(intended,snapshot));

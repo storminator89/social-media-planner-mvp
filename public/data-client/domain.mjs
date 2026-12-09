@@ -2,7 +2,7 @@ import {normalizePostingSchedule,normalizeScheduleBinding,validatePostScheduleBi
 /** Pure validation and date handling; no credentials, network, or browser storage. */
 export const DATA_SCHEMA_VERSION = 3;
 export const LIMITS = Object.freeze({channels:20,posts:100,variants:300,body:20000,jsonBytes:1024*1024,mediaPerVariant:10,uploadBytes:20*1024*1024,mediaCount:100,mediaTotalBytes:200*1024*1024});
-export const PLATFORMS = Object.freeze(['instagram','facebook','linkedin','tiktok','youtube','threads','bluesky','mastodon','pinterest','x','other']);
+export const PLATFORMS = Object.freeze(['instagram','facebook','linkedin','tiktok','youtube','threads','bluesky','mastodon','pinterest','reddit','x','other']);
 export class PlannerError extends Error {
   constructor(status, code, message, details) { super(message); this.status=status; this.code=code; this.details=details; }
 }

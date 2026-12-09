@@ -9,11 +9,11 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 | Kalender, Queue und Inhaltsübersicht | Vorhanden | Tages-, Wochen- und Monatsansicht, Suche, Filter, Queue, Entwürfe, Archiv, Varianten und Terminwahl. |
 | Import und Backlog | Teilweise | Ausgewählte Ordner und Dateien importieren, Ideen weiterverwenden, CSV und JSON verarbeiten. Automatische Ordnerüberwachung, fortlaufende Übernahme und Publit.si-Ordnerstatus fehlen. |
 | Medienbibliothek und Vorschau | Teilweise | Bilder und Videos suchen, prüfen, wiederverwenden und je Kanal auswählen. Kanalspezifische Funktionen wie Story- und Karussellvorschauen für die jeweiligen nativen Formate fehlen teilweise. |
-| Posting-Zeiten und Ziele | Teilweise | Kanalzeiten, freie Slots, Mindestabstände und Auslastung sind sichtbar. Automatisches Befüllen freier Termine aus dem Backlog, Tagesziele und Empfehlungen nach Wochentag und Uhrzeit fehlen. |
+| Posting-Zeiten und Ziele | Teilweise | Kanalzeiten, freie Slots, Mindestabstände und Auslastung sind sichtbar. Freie Termine lassen sich aus ausgewählten Entwürfen nach Vorschau füllen. Tagesziele und Empfehlungen nach Wochentag und Uhrzeit fehlen. |
 | Tastenkürzel | Teilweise | Barrierefreie Tastaturnavigation und native Bedienelemente. Eine vollständige globale Kürzelübersicht und eigene Kürzel fehlen. |
 | Projekte, Konten und Team | Teilweise | Gehostete Planungsdaten sind je angemeldetem Arbeitsbereich isoliert. Eine Meta-Einrichtung verwaltet eine Seite mit einem zugeordneten Instagram-Konto. Projekte mit jeweils mehreren aktiven Konten desselben Netzwerks und gemeinsamer Rechteverwaltung fehlen im Planer. |
 | Vorlagen | Teilweise | Eigene Textbausteine, Hashtags und übertragbare Studio-Rezepte. Projektübergreifend synchronisierte Vorlagen und weitere Aufgabenprofile fehlen. |
-| Veröffentlichungsbelege und Fehlerstatus | Vorhanden | Versandverlauf für bestätigte Meta-Veröffentlichungen, fällige Aufträge und manuelle Belege. Unklare Anbieterantworten bleiben zur Prüfung markiert. |
+| Veröffentlichungsbelege und Fehlerstatus | Vorhanden | Versandverlauf für bestätigte Meta- und Bluesky-Veröffentlichungen, fällige Aufträge und manuelle Belege. Unklare Anbieterantworten bleiben zur Prüfung markiert. |
 | Benachrichtigungen und Protokolle | Teilweise | Status, Belege und Fehler erscheinen im Planer. Ein Benachrichtigungszentrum und ein kanalübergreifendes Verbindungs- und Laufzeitprotokoll fehlen. |
 | Export, Sicherung und Wiederherstellung | Teilweise | Planungsdaten lassen sich exportieren und importieren, Kalendertermine per ICS exportieren. Eine vollständige, wiederherstellbare Sicherung mit Medien, Projektkonfiguration und Belegen fehlt. |
 | Installation und Wartung | Teilweise | Lokale Entwicklung und gehostete Worker sind dokumentiert, das KI-Modell ist austauschbar. Publit.si-spezifische lokale Hintergrunddienste, Start nach Anmeldung, Aufwecken des Rechners und ein Einrichtungsassistent für alle Kanäle fehlen. |
@@ -40,10 +40,11 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 | YouTube | Gehosteter, bestätigter Video-Upload über die YouTube-Verbindungsseite. Studio-Shorts können als Datei dorthin übernommen werden. | Terminierter Upload direkt aus der Queue und Leistungsdaten im Planer. |
 | Mastodon | Freigabepflichtiger Textversand in entsprechend konfigurierten Installationen. | Medien veröffentlichen und Terminversand. |
 | LinkedIn und X | Kontoverbindung je nach Installation und manuelle Übergabe. | Nativer Versand, Versandplanung und Kennzahlen. |
-| Bluesky | Planung und manuelle Übergabe. | Native Kontoverbindung und Veröffentlichung. |
-| Threads | Offenes natives Ziel. | Verbindung, Versand, Kommentar-Postfach und Kennzahlen. |
-| TikTok | Offenes natives Ziel. | Übergabe an TikTok Studio, optionale Browserhilfe und Kennzahlen. |
-| Reddit | Offenes Recherche- und Übergabeziel. | Recherche, Übergabehilfe für eigene Posts und Community-Regeln. |
+| Bluesky | Direkter Textversand mit Vorschau und Beleg für ein konfiguriertes Konto. | Medien, Terminversand und weitere Konten. |
+| Threads | Planung und manuelle Übergabe zum offiziellen Dienst. | Verbindung, nativer Versand, Kommentar-Postfach und Kennzahlen. |
+| TikTok | Planung und manuelle Übergabe an TikTok Studio. | Nativer Versand, Browserhilfe und Kennzahlen. |
+| Reddit | Planung, Titel und Text kopieren und den offiziellen Editor öffnen. | Recherche und Community-Regeln. |
+| Pinterest | Planung und manuelle Übergabe mit optionalem Titel und Hinweisen zur Pin-Erstellung. | Nativer Versand und Kennzahlen. |
 | Blog | Offenes Veröffentlichungsziel. | Markdown-Entwürfe auf eigenen GitHub-Branches übergeben und Google-Search-Console-Zahlen abrufen. |
 
 ## Technische Prüfung
