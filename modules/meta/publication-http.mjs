@@ -168,21 +168,19 @@ export async function handleMetaMedia(request, env, {clock = Date.now,siteOrigin
   if (!url.pathname.startsWith(META_MEDIA_PREFIX) || !['GET','HEAD'].includes(request.method) || url.search || !keyPattern.test(token) ||
       env.TAKT_META_ENABLED !== 'true' || env.TAKT_META_PUBLISHING_ENABLED !== 'true' ||
       env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED !== 'true') return fail(404, 'MEDIA_NOT_FOUND');
-  const automationOnly=automationOwner!==undefined;
-  if (automationOnly && (url.origin!==metaAutomationMediaOrigin(env) || !exactMediaOrigin(siteOrigin) || !isMetaOwner(automationOwner))) {
+  const viaRelay=automationOwner!==undefined;
+  if (viaRelay && (url.origin!==metaAutomationMediaOrigin(env) || !exactMediaOrigin(siteOrigin) || !isMetaOwner(automationOwner))) {
     return fail(404,'MEDIA_NOT_FOUND');
   }
-  const reviewScope = automationOnly ? ' AND owner_id=?' : '';
+  const reviewScope = viaRelay ? ' AND owner_id=?' : '';
   try {
     const row = await env.DB.prepare(
       "SELECT * FROM meta_publications WHERE site_origin=? AND media_ticket_hash=? AND media_ticket_expires_at_ms>? AND provider='instagram' AND status IN ('preparing','processing','sending','published','unconfirmed') " +
       "AND NOT EXISTS (SELECT 1 FROM meta_scheduled_publications AS job WHERE job.id=meta_publications.id AND job.state<>'active')" + reviewScope
-    ).bind(automationOnly ? siteOrigin : url.origin, await hash(token), clock(),...(automationOnly ? [automationOwner] : [])).first();
+    ).bind(viaRelay ? siteOrigin : url.origin, await hash(token), clock(),...(viaRelay ? [automationOwner] : [])).first();
     if (!row) return fail(404, 'MEDIA_NOT_FOUND');
     const reel = row.media_kind === 'reel';
-    if ((!reel && request.method !== 'GET') || (automationOnly && row.automation_review !== 1 && !reel)) {
-      return fail(404, 'MEDIA_NOT_FOUND');
-    }
+    if (!reel && request.method !== 'GET') return fail(404, 'MEDIA_NOT_FOUND');
     const asset = await loadAsset(env,row.owner_id,row.media_id,'instagram',row.media_name,reel?'reel':'image');
     const bytes = asset && await assetBytes(env,asset);
     if (!bytes || await hash(bytes) !== row.media_hash) return fail(404, 'MEDIA_NOT_FOUND');
@@ -223,7 +221,9 @@ async function executePublication(env,row,connection,{action,transport,clock,job
   }
 
   const reel = row.media_kind === 'reel';
-  const mediaOrigin=row.automation_review===1 || reel ? metaAutomationMediaOrigin(env) ?? connection.siteOrigin : connection.siteOrigin;
+  const relayOwner = env.TAKT_AUTOMATION_OWNER_ID;
+  const relayOrigin = !relayOwner || relayOwner === owner ? metaAutomationMediaOrigin(env) : null;
+  const mediaOrigin = relayOrigin ?? connection.siteOrigin;
   const instagram = createInstagramPublisher({enabled:true,mediaOrigin,fetchImpl:transport,
     apiVersion:connection.apiVersion,appSecret:env.TAKT_META_APP_SECRET});
   if (action === 'submit') {

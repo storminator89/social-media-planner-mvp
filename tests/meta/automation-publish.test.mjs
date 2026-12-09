@@ -193,9 +193,19 @@ test('one API request schedules Instagram and cron completes its container witho
   const manual = await h.native('preview',{provider:'instagram',text:'Manueller Beitrag',mediaId:'cover'});
   assert.equal((await h.native('submit',{id:manual.body.id,confirm:true})).body.state,'processing');
   const manualTicket = (await h.requests[3].formData()).get('image_url');
-  assert.equal(new URL(manualTicket).origin,siteOrigin);
-  assert.equal((await handleMetaMedia(new Request(manualTicket),h.env,{clock:h.clock})).status,200);
-  assert.equal((await relay(manualTicket.replace(siteOrigin,apiOrigin))).status,404);
+  assert.equal(new URL(manualTicket).origin,apiOrigin);
+  const manualImage = await relay(manualTicket);
+  assert.equal(manualImage.status,200);
+  assert.deepEqual(new Uint8Array(await manualImage.arrayBuffer()),jpeg);
+  assert.equal((await relay(manualTicket,{automationOwner:'bob'})).status,404);
+
+  h.env.TAKT_AUTOMATION_OWNER_ID = 'bob';
+  const unmatched = await h.native('preview',{provider:'instagram',text:'Ohne Relay für diesen Arbeitsbereich',mediaId:'cover'});
+  assert.equal((await h.native('submit',{id:unmatched.body.id,confirm:true})).body.state,'processing');
+  const unmatchedTicket = (await h.requests[4].formData()).get('image_url');
+  assert.equal(new URL(unmatchedTicket).origin,siteOrigin);
+  assert.equal((await handleMetaMedia(new Request(unmatchedTicket),h.env,{clock:h.clock})).status,200);
+  assert.equal((await relay(unmatchedTicket.replace(siteOrigin,apiOrigin),{automationOwner:'bob'})).status,404);
 });
 
 test('authenticated HTTP creation, media relay and cron share one durable cross-platform receipt', async t => {
