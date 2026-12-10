@@ -116,7 +116,7 @@ test('manual channel handoff keeps the copy separate from trusted public destina
   assert.equal(handoff[3].text,post.variantTexts.reddit);
 });
 
-test('Bluesky handoff keeps the saved revision and requires text without attachments',()=>{
+test('Bluesky handoff keeps the saved revision for native text and approved image formats',()=>{
   const state = {...fixture(),revision:8,channels:[{id:'bluesky',name:'Bluesky'}]};
   const post = state.posts[1];
   post.channels = ['bluesky'];
@@ -129,5 +129,9 @@ test('Bluesky handoff keeps the saved revision and requires text without attachm
   assert.equal(handoff().blueskyHref,undefined);
   delete post.cover;
   post.mediaItems = [image];
+  assert.equal(handoff().blueskyHref,`/bluesky-publish.html#planner=${post.id}&channel=bluesky&revision=8`);
+  post.mediaItems = [{...image,alt:''}];
+  assert.equal(handoff().blueskyHref,undefined);
+  post.mediaItems = [{...image,type:'video/mp4'}];
   assert.equal(handoff().blueskyHref,undefined);
 });

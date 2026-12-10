@@ -77,7 +77,7 @@ function renderMetaAccount(){
 }
 function renderBlueskyAccount(){
   const primary=`<a class="button subtle" href="/bluesky-publish.html">${actionIcon('send')}Versand öffnen</a>`;
-  return renderConnectionCard({id:'bluesky',name:'Bluesky',tone:'neutral',label:'Textbeiträge',primary});
+  return renderConnectionCard({id:'bluesky',name:'Bluesky',tone:'neutral',label:'Text und Bilder',primary});
 }
 export function renderConnections({phase='idle',state=null,expanded=[],linkedin,youtube,x,siteOrigin=null,setupExpanded=[],mastodon}={}){
   const loading=phase==='loading',error=phase==='error';

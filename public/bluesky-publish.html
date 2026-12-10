@@ -22,11 +22,17 @@
     </div>
     <article class="card publication" aria-label="Bluesky-Versand">
       <p class="status" id="bluesky-message" role="status">Konto wird geprüft …</p>
-      <a class="button subtle" id="bluesky-setup" href="https://github.com/storminator89/social-media-planner-mvp/blob/main/docs/bluesky.md" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#settings"></use></svg>Einrichtung</a>
+      <a class="button subtle" id="bluesky-setup" href="https://github.com/storminator89/social-media-planner-mvp/blob/codex/takt-workflow/docs/bluesky.md" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#settings"></use></svg>Einrichtung</a>
       <form id="bluesky-editor" hidden>
         <label for="bluesky-text">Beitragstext</label>
-        <textarea id="bluesky-text" required rows="6" maxlength="3000" aria-describedby="bluesky-limit"></textarea>
+        <textarea id="bluesky-text" rows="6" maxlength="3000" aria-describedby="bluesky-limit"></textarea>
         <p class="hint" id="bluesky-limit">0 / 300 Zeichen</p>
+        <ul class="bluesky-images" id="bluesky-selection" aria-label="Ausgewählte Bilder" hidden></ul>
+        <details id="bluesky-chooser">
+          <summary class="button subtle"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#image-plus"></use></svg>Bilder auswählen</summary>
+          <p class="hint" id="bluesky-image-status" role="status">Bis zu 4 Bilder · je 2 MB</p>
+          <div class="bluesky-catalog" id="bluesky-catalog" role="group" aria-label="Medienbibliothek"></div>
+        </details>
         <div class="actions">
           <button type="submit" class="button primary" id="bluesky-preview"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#eye"></use></svg>Vorschau</button>
         </div>
@@ -35,6 +41,7 @@
         <h2 id="bluesky-review-heading" tabindex="-1">Vorschau</h2>
         <p class="hint" id="bluesky-target"></p>
         <p class="post-text" id="bluesky-review-text"></p>
+        <ul class="bluesky-images" id="bluesky-review-images" aria-label="Bilder und Alternativtexte" hidden></ul>
         <div class="actions">
           <button type="button" class="button subtle" id="bluesky-edit"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#edit"></use></svg>Bearbeiten</button>
           <button type="button" class="button primary" id="bluesky-send"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#send"></use></svg>Öffentlich posten</button>

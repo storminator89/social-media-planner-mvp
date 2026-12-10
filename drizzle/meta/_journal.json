@@ -155,6 +155,13 @@
       "when": 1794070000013,
       "tag": "0022_bluesky_publications",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1794070000014,
+      "tag": "0023_bluesky_images",
+      "breakpoints": true
     }
   ]
 }

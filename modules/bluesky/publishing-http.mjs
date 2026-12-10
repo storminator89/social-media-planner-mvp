@@ -1,5 +1,6 @@
 import {boundedJSON,OAUTH_HTTP_HEADERS,OAuthHttpError,randomBrowserBinding,trustedRequestOwner} from '../oauth/http-primitives.mjs';
 import {blueskyConfiguration,blueskyRecordKey,blueskyRecordLink,createBlueskyPublisher,validBlueskyPost} from './publishing-provider.mjs';
+import {blueskyImagesDigest,readBlueskyImages,validBlueskyImageIds} from './publishing-images.mjs';
 
 const prefix = '/api/providers/bluesky/publishing/';
 const actions = {readiness:'GET',history:'GET',status:'GET',preview:'POST',publish:'POST'};
@@ -20,13 +21,13 @@ function sourceValid(source) {
 }
 
 function storedVariant(db,owner,source) {
-  return db.prepare(`SELECT CASE WHEN v.inherits_body=1 THEN p.body ELSE v.body END AS text
+  return db.prepare(`SELECT CASE WHEN v.inherits_body=1 THEN p.body ELSE v.body END AS text,v.media_ids_json
     FROM planner_variants AS v
     JOIN planner_profiles AS a ON a.owner_id=v.owner_id
     JOIN planner_posts AS p ON p.owner_id=v.owner_id AND p.id=v.post_id
     JOIN planner_channels AS c ON c.owner_id=v.owner_id AND c.id=v.channel_id
     WHERE v.owner_id=? AND p.id=? AND c.id=? AND a.revision=? AND c.platform='bluesky'
-      AND p.stage IN ('draft','planned') AND p.cover IS NULL AND v.format='post' AND v.media_ids_json='[]'`)
+      AND p.stage IN ('draft','planned') AND p.cover IS NULL AND v.format='post'`)
     .bind(owner,source.postId,source.channelId,source.revision).first();
 }
 
@@ -37,7 +38,7 @@ function getReceipt(db,scope,id) {
 
 function receipt(row) {
   if (row.status === 'review') return {id:row.id,state:'review',text:row.post_text,targetLabel:'@'+row.target_handle,
-    expiresAtMs:row.expires_at_ms};
+    expiresAtMs:row.expires_at_ms,images:JSON.parse(row.images_json).map(({id,name,alt,type,size}) => ({id,name,alt,type,size}))};
   return {id:row.id,provider:'bluesky',state:row.status === 'sending' ? 'unconfirmed' : row.status,
     postId:row.source_post_id,channelId:row.source_channel_id,targetLabel:'@'+row.target_handle,
     recordedAt:new Date(row.sent_at_ms).toISOString(),
@@ -45,26 +46,35 @@ function receipt(row) {
     remoteUrl:row.status === 'published' ? blueskyRecordLink(row.target_did,row.record_key) : null};
 }
 
-async function preview(db,scope,config,body,now) {
-  const keys = Object.keys(body).join(',');
-  if (keys !== 'source' && keys !== 'text' || keys === 'source' && !sourceValid(body.source)) {
+async function preview(env,scope,config,body,now) {
+  const keys = Object.keys(body).sort().join(',');
+  if (!['source','text','mediaIds,text'].includes(keys) || keys === 'source' && !sourceValid(body.source)) {
     return fail(400,'INVALID_REQUEST');
   }
+  const db = env.DB;
   const source = body.source ?? null;
-  const text = source ? (await storedVariant(db,scope.owner,source))?.text : body.text;
-  if (text === undefined && source) return fail(409,'BLUESKY_SOURCE_CHANGED');
-  if (!validBlueskyPost(text)) return fail(400,'BLUESKY_TEXT_INVALID');
+  const saved = source ? await storedVariant(db,scope.owner,source) : null;
+  if (source && !saved) return fail(409,'BLUESKY_SOURCE_CHANGED');
+  const text = saved ? saved.text : body.text;
+  const ids = saved ? JSON.parse(saved.media_ids_json) : Object.hasOwn(body,'mediaIds') ? body.mediaIds : [];
+  if (!validBlueskyImageIds(ids)) return fail(400,'BLUESKY_MEDIA_INVALID');
+  if (!validBlueskyPost(text,ids.length > 0)) return fail(400,'BLUESKY_TEXT_INVALID');
+  const photos = await readBlueskyImages(env,scope.owner,ids);
+  if (!photos) return fail(409,'BLUESKY_MEDIA_UNAVAILABLE');
+  const images = photos.map(photo => photo.image);
+  const imagesJson = JSON.stringify(images);
+  const imagesDigest = await blueskyImagesDigest(images);
   await db.prepare(`DELETE FROM bluesky_publications WHERE id IN (SELECT id FROM bluesky_publications
     WHERE site_origin=? AND owner_id=? AND status='review' AND expires_at_ms<=? LIMIT 200)`)
     .bind(scope.site,scope.owner,now).run();
   const id = randomBrowserBinding();
-  const row = {id,post_text:text,target_handle:config.handle,status:'review',expires_at_ms:now+reviewWindow};
+  const row = {id,post_text:text,target_handle:config.handle,status:'review',expires_at_ms:now+reviewWindow,images_json:imagesJson};
   const result = await db.prepare(`INSERT INTO bluesky_publications (id,site_origin,owner_id,target_did,target_handle,pds_origin,
-      record_key,post_text,source_post_id,source_channel_id,source_revision,status,reviewed_at_ms,expires_at_ms)
-    SELECT ?,?,?,?,?,?,?,?,?,?,?,'review',?,? WHERE (SELECT COUNT(*) FROM bluesky_publications
+      record_key,post_text,source_post_id,source_channel_id,source_revision,status,reviewed_at_ms,expires_at_ms,images_json,images_digest)
+    SELECT ?,?,?,?,?,?,?,?,?,?,?,'review',?,?,?,? WHERE (SELECT COUNT(*) FROM bluesky_publications
       WHERE site_origin=? AND owner_id=? AND status='review' AND expires_at_ms>?)<30`)
     .bind(id,scope.site,scope.owner,config.did,config.handle,config.pds,blueskyRecordKey(now),text,
-      source?.postId??null,source?.channelId??null,source?.revision??null,now,row.expires_at_ms,scope.site,scope.owner,now).run();
+      source?.postId??null,source?.channelId??null,source?.revision??null,now,row.expires_at_ms,imagesJson,imagesDigest,scope.site,scope.owner,now).run();
   return result?.meta?.changes === 1 ? reply(receipt(row)) : fail(429,'BLUESKY_REVIEW_LIMIT');
 }
 
@@ -80,36 +90,47 @@ function markPublished(db,scope,id) {
 
 function alreadySent(db,scope,row,now) {
   return db.prepare(`SELECT id FROM bluesky_publications
-    WHERE site_origin=? AND owner_id=? AND target_did=? AND post_text=? AND id<>? AND (
+    WHERE site_origin=? AND owner_id=? AND target_did=? AND post_text=? AND images_digest=? AND id<>? AND (
       status IN ('sending','unconfirmed') OR status='published' AND (
         sent_at_ms>? OR (source_post_id=? AND source_channel_id=?))) LIMIT 1`)
-    .bind(scope.site,scope.owner,row.target_did,row.post_text,row.id,now-reviewWindow,row.source_post_id,row.source_channel_id).first();
+    .bind(scope.site,scope.owner,row.target_did,row.post_text,row.images_digest,row.id,now-reviewWindow,row.source_post_id,row.source_channel_id).first();
 }
 
-async function publish(db,scope,config,body,clock,publisher) {
+async function publish(env,scope,config,body,clock,publisher) {
   if (Object.keys(body).sort().join(',') !== 'confirm,id' || typeof body.id !== 'string' ||
       !receiptPattern.test(body.id) || body.confirm !== true) return fail(400,'INVALID_REQUEST');
+  const db = env.DB;
   const row = await getReceipt(db,scope,body.id);
   if (!row) return fail(404,'BLUESKY_REVIEW_MISSING');
   if (row.status !== 'review') return reply(receipt(row));
   if (row.expires_at_ms <= clock() || !sameTarget(row,config)) return fail(409,'BLUESKY_REVIEW_EXPIRED');
   if (await alreadySent(db,scope,row,clock())) return fail(409,'BLUESKY_DUPLICATE');
+  const images = JSON.parse(row.images_json);
+  const ids = images.map(image => image.id);
   if (row.source_post_id !== null) {
     const source = await storedVariant(db,scope.owner,{postId:row.source_post_id,channelId:row.source_channel_id,revision:row.source_revision});
-    if (source?.text !== row.post_text) return fail(409,'BLUESKY_SOURCE_CHANGED');
+    if (source?.text !== row.post_text || source.media_ids_json !== JSON.stringify(ids)) return fail(409,'BLUESKY_SOURCE_CHANGED');
   }
+  const photos = await readBlueskyImages(env,scope.owner,ids);
+  if (!photos || JSON.stringify(photos.map(photo => photo.image)) !== row.images_json) return fail(409,'BLUESKY_MEDIA_UNAVAILABLE');
   let token;
   try { token = await publisher.signIn(); } catch { return fail(502,'BLUESKY_LOGIN_FAILED'); }
   if (!token) return fail(502,'BLUESKY_LOGIN_FAILED');
+  if (row.expires_at_ms <= clock()) return fail(409,'BLUESKY_REVIEW_EXPIRED');
+  // uploadBlob stages content-addressed blobs. Creating a public record is a
+  // separate step. A failed upload leaves the review available for another try.
+  const uploads = await Promise.allSettled(photos.map(photo => publisher.uploadImage(token,photo)));
+  if (uploads.some(upload => upload.status !== 'fulfilled' || upload.value !== true)) return fail(502,'BLUESKY_UPLOAD_FAILED');
   const now = clock();
   const claimed = await db.prepare(`UPDATE bluesky_publications SET status='sending',sent_at_ms=?
     WHERE id=? AND site_origin=? AND owner_id=? AND status='review' AND expires_at_ms>?
       AND (source_revision IS NULL OR source_revision=(SELECT revision FROM planner_profiles WHERE owner_id=?))
       AND NOT EXISTS (SELECT 1 FROM bluesky_publications AS existing
-        WHERE existing.site_origin=? AND existing.owner_id=? AND existing.target_did=? AND existing.post_text=? AND existing.id<>?
+        WHERE existing.site_origin=? AND existing.owner_id=? AND existing.target_did=? AND existing.post_text=?
+          AND existing.images_digest=? AND existing.id<>?
           AND (existing.status IN ('sending','unconfirmed') OR existing.status='published' AND (
             existing.sent_at_ms>? OR (existing.source_post_id=? AND existing.source_channel_id=?))))`)
-    .bind(now,row.id,scope.site,scope.owner,now,scope.owner,scope.site,scope.owner,row.target_did,row.post_text,row.id,
+    .bind(now,row.id,scope.site,scope.owner,now,scope.owner,scope.site,scope.owner,row.target_did,row.post_text,row.images_digest,row.id,
       now-reviewWindow,row.source_post_id,row.source_channel_id).run();
   if (claimed?.meta?.changes !== 1) {
     const current = await getReceipt(db,scope,row.id);
@@ -121,7 +142,7 @@ async function publish(db,scope,config,body,clock,publisher) {
 
   const sending = {...row,status:'sending',sent_at_ms:now};
   let published = false;
-  try { published = await publisher.publish(token,sending); } catch { /* The write may already have reached the provider. */ }
+  try { published = await publisher.publish(token,sending,images); } catch { /* The write may already have reached the provider. */ }
   if (published) {
     await markPublished(db,scope,row.id);
   } else {
@@ -148,7 +169,7 @@ async function history(db,scope) {
   const {results} = await db.prepare(`SELECT r.*,
       CASE WHEN r.source_post_id IS NULL THEN NULL
         WHEN p.id IS NOT NULL AND p.stage IN ('draft','planned') AND p.cover IS NULL AND c.platform='bluesky'
-          AND v.format='post' AND v.media_ids_json='[]'
+          AND v.format='post' AND v.media_ids_json=(SELECT json_group_array(json_extract(value,'$.id')) FROM json_each(r.images_json))
           AND CASE WHEN v.inherits_body=1 THEN p.body ELSE v.body END=r.post_text THEN 1
         ELSE 0 END AS source_matches
     FROM bluesky_publications AS r
@@ -189,8 +210,8 @@ export async function handleBlueskyPublishing(request,env,{transport,clock=Date.
       return fail(415,'JSON_REQUIRED');
     }
     const body = await boundedJSON(request,25000);
-    return action === 'preview' ? await preview(env.DB,scope,config,body,clock()) :
-      await publish(env.DB,scope,config,body,clock,publisher);
+    return action === 'preview' ? await preview(env,scope,config,body,clock()) :
+      await publish(env,scope,config,body,clock,publisher);
   } catch (error) {
     return error instanceof OAuthHttpError ? fail(error.status,error.code) : fail(503,'BLUESKY_UNAVAILABLE');
   }

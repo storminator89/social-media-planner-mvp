@@ -97,7 +97,7 @@ Wende `0021_meta_comment_replies` an und aktiviere `TAKT_META_COMMENTS_ENABLED=t
 
 ## Bluesky und weitere Kanäle
 
-Öffne **Verbindungen → Bluesky**, um einen Textbeitrag nach Vorschau zu veröffentlichen. Gespeicherte Bluesky-Kanalvarianten lassen sich aus der Übergabe übernehmen. Der Versandverlauf zeigt den Beleg und verlinkt auf den bestätigten Beitrag. [Bluesky einrichten](docs/bluesky.md)
+Öffne **Verbindungen → Bluesky**, um einen Beitrag mit bis zu vier Bildern vorzubereiten. Aus der Queue führt **Versand prüfen** direkt zur Vorschau der gespeicherten Bluesky-Variante. Bilder erscheinen mit ihren Alternativtexten. URLs im Begleittext werden anklickbar. Der Versandverlauf verlinkt auf den bestätigten Beitrag. [Bluesky einrichten](docs/bluesky.md)
 
 Für **Threads, TikTok, Pinterest und Reddit** kannst du planen und die Kanalvariante zur manuellen Veröffentlichung übergeben. Takt stellt Texte, Medien und je nach Kanal einen Titel bereit. Nach dem Posten kannst du die Veröffentlichung je Kanal bestätigen. [Manuelle Kanalübergabe](docs/manuelle-kanaluebergabe.md)
 

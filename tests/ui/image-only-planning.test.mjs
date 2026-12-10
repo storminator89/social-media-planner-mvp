@@ -8,7 +8,22 @@ const now=new Date('2030-01-01T00:00:00Z');
 const image=(id='one',extra={})=>({id,url:'/api/planner/media/'+id,name:'image.png',type:'image/png',alt:'Blue square',...extra});
 const post=(patch={})=>({...createDemoState(now).posts[0],id:'image-plan',channels:['mastodon'],text:'',variantTexts:{},status:'scheduled',scheduledAt:'2030-04-06T09:00',scheduledInstant:null,scheduleBinding:null,timeZone:'Europe/Berlin',cover:null,mediaItems:[image()],...patch});
 test('Mastodon image-only editorial plan accepted without claiming publishing',()=>{const p=post();assert.deepEqual(validatePost(p,now),[]);assert.equal(imageOnlyPlanningAllowed(p,'mastodon'),true);assert.match(channelTextReview(p,CHANNELS).items[0].reason,/nur Planung/);assert.equal(channelTextReview(p,CHANNELS).problemCount,0);assert.throws(()=>savedMastodonText({revision:1,posts:[p]},{id:p.id,revision:1}),/nur Text/);});
-for(const channel of ['linkedin','instagram','bluesky','unknown'])test(`${channel} has no new capability assumption`,()=>{const p=post({channels:[channel]});assert.equal(imageOnlyPlanningAllowed(p,channel),false);assert.ok(validatePost(p,now).length);});
+test('Bluesky plans up to four described images without a caption',()=>{
+  const mediaItems = Array.from({length:4},(_,index) => image(`photo-${index}`));
+  const draft = post({channels:['bluesky'],mediaItems});
+  assert.equal(imageOnlyPlanningAllowed(draft,'bluesky'),true);
+  assert.deepEqual(validatePost(draft,now),[]);
+  assert.equal(channelTextReview(draft,CHANNELS).items[0].reason,'Bildbeitrag ohne Text');
+
+  draft.mediaItems.push(image('fifth'));
+  assert.equal(imageOnlyPlanningAllowed(draft,'bluesky'),false);
+  assert.ok(validatePost(draft,now).length);
+
+  draft.mediaItems = [image('undescribed',{alt:''})];
+  assert.equal(imageOnlyPlanningAllowed(draft,'bluesky'),false);
+  assert.ok(validatePost(draft,now).length);
+});
+for(const channel of ['linkedin','instagram','unknown'])test(`${channel} has no new capability assumption`,()=>{const p=post({channels:[channel]});assert.equal(imageOnlyPlanningAllowed(p,channel),false);assert.ok(validatePost(p,now).length);});
 for(const mediaItems of [[],[image('one',{alt:''})],[image('one',{type:'video/mp4'})],[{...image(),url:'https://example.com/image.png'}]])test('missing, undescribed, video or external media cannot replace text '+JSON.stringify(mediaItems),()=>{assert.equal(imageOnlyPlanningAllowed(post({mediaItems}),'mastodon'),false);assert.ok(validatePost(post({mediaItems}),now).length);});
 test('mixed channels use effective text/media, never another channel image',()=>{const p=post({channels:['mastodon','linkedin'],variantTexts:{linkedin:'LinkedIn caption'},channelMediaItems:{mastodon:[image()],linkedin:[]}});assert.deepEqual(validatePost(p,now),[]);p.variantTexts.linkedin='';assert.match(validatePost(p,now).join(' '),/LinkedIn: Ergänze/);assert.doesNotMatch(validatePost(p,now).join(' '),/Mastodon: Ergänze/);p.mediaItems=[];p.channelMediaItems={mastodon:[],linkedin:[image()]};assert.match(validatePost(p,now).join(' '),/Mastodon: Ergänze/);});
 test('removing last image invalidates next save even if previously planned',()=>{const p=post();assert.deepEqual(validatePost(p,now),[]);p.mediaItems=[];assert.match(validatePost(p,now).join(' '),/Mastodon: Ergänze/);});

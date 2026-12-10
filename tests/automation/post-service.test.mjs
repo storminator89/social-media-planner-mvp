@@ -117,6 +117,18 @@ test('adding built-in targets leaves a workspace at its channel limit writable',
   assert.equal(saved.channels.length,20);
 });
 
+test('a captionless Bluesky image can be planned by API and opens as a valid calendar entry',async t=>{
+  const {env} = await setup(t);
+  const repo = new PlannerRepository(env.DB);
+  await repo.addMedia(owner,{id:'photo',key:'test/photo',filename:'studio.png',mimeType:'image/png',size:73,altText:'Studio bei Tageslicht'});
+  const created = await create(env,{...plan,text:'',channels:[{id:'bluesky',mediaIds:['photo']}]});
+  const view = await ui(env).load();
+  const post = view.posts.find(item=>item.id===created.postId);
+  assert.equal(post.text,'');
+  assert.deepEqual(post.mediaItems.map(item=>item.id),['photo']);
+  assert.deepEqual(validatePost(post,new Date(clock())),[]);
+});
+
 test('same request survives restart and clock changes; edits/deletes never create another post',async t=>{
   const {env,directory} = await setup(t);
   let checks = 0;

@@ -1,7 +1,7 @@
 import {effectiveMediaItems} from './workflows/media-items.mjs';
 import {effectiveText} from './variants.js';
 import {canSendMetaMedia,metaHandoffReference} from './meta-handoff.js';
-import {blueskyHandoffReference} from './bluesky-handoff.js';
+import {blueskyHandoffReference,canSendBluesky} from './bluesky-handoff.js';
 import {createManualPublicationClient,manualPublicationURL} from './manual-publication.js';
 import {createActionIcon} from './takt-icons.js';
 
@@ -30,7 +30,7 @@ export function editorialHandoff(state, postId, {metaEnabled = false, blueskyEna
       ...(title ? {title:[...title].slice(0,destination.titleLimit).join('')} : {}),
       ...(metaEnabled && canSendMetaMedia(provider,items) ?
         {metaHref:metaHandoffReference(postId,id,state.revision)} : {}),
-      ...(blueskyEnabled && provider === 'bluesky' && text.trim() && !post.cover && !items.length ?
+      ...(blueskyEnabled && provider === 'bluesky' && canSendBluesky(post,text,items) ?
         {blueskyHref:blueskyHandoffReference(postId,id,state.revision)} : {}),
       text,
       files: items.filter(media=>/^[A-Za-z0-9_-]{1,100}$/.test(media.id ?? '') &&

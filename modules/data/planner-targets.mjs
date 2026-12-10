@@ -12,6 +12,15 @@ export const CHANNELS = [
 
 export const ADDITIONAL_BUILT_IN_CHANNELS = Object.freeze(['facebook','mastodon','threads','tiktok','pinterest','reddit']);
 
+export const BLUESKY_MAX_IMAGES = 4;
+export const BLUESKY_MAX_IMAGE_BYTES = 2_000_000;
+export const blueskyImageType = type => ['image/jpeg','image/png','image/webp'].includes(type);
+
+export function blueskyCaptionOptionalMedia(items) {
+  return items.length > 0 && items.length <= BLUESKY_MAX_IMAGES &&
+    items.every(item => blueskyImageType(item.type) && typeof item.alt === 'string' && item.alt.trim());
+}
+
 export function metaMediaSupported(channelId,type) {
   return type === 'image/jpeg' || channelId === 'facebook' && type === 'image/png' ||
     channelId === 'instagram' && type === 'video/mp4';

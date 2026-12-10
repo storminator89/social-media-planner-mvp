@@ -1,4 +1,11 @@
+import {blueskyCaptionOptionalMedia} from './data-client/planner-targets.mjs';
+import {isSavedImage} from './saved-images.js';
+
 const idPattern = /^[A-Za-z0-9_-]{1,100}$/;
+
+export function canSendBluesky(post,text,items) {
+  return !post.cover && (items.length ? items.every(isSavedImage) && blueskyCaptionOptionalMedia(items) : !!text.trim());
+}
 
 export function blueskyHandoffReference(postId,channelId,revision) {
   if (typeof postId !== 'string' || typeof channelId !== 'string' || !idPattern.test(postId) || !idPattern.test(channelId) ||

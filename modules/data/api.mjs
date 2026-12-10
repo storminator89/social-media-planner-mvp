@@ -25,7 +25,7 @@ async function bytes(request,max){
 }
 async function bodyJSON(request,max=LIMITS.jsonBytes){if(request.headers.get('content-type')?.split(';')[0]!=='application/json')throw new PlannerError(415,'JSON_REQUIRED','JSON erwartet.');try{return JSON.parse(new TextDecoder().decode(await bytes(request,max)));}catch(e){if(e instanceof PlannerError)throw e;throw new PlannerError(400,'INVALID_JSON','Ungültiges JSON.');}}
 function namedHeader(request,key,max,fallback=''){let value=request.headers.get(key);if(value==null)return fallback;try{value=decodeURIComponent(value);}catch{throw new PlannerError(400,'INVALID_HEADER','Ungültige Dateiinformation.');}if(value.length>max||/[\u0000-\u001f\u007f]/.test(value))throw new PlannerError(400,'INVALID_HEADER','Ungültige Dateiinformation.');return value;}
-function validMediaSignature(bytes,mime){
+export function validMediaSignature(bytes,mime){
   const at=(arr,index=0)=>arr.every((b,i)=>bytes[index+i]===b);const ascii=(text,index=0)=>at([...text].map(c=>c.charCodeAt(0)),index);
   return (mime==='image/png'&&at([137,80,78,71,13,10,26,10]))||(mime==='image/jpeg'&&at([255,216,255]))||(mime==='image/gif'&&(ascii('GIF87a')||ascii('GIF89a')))||(mime==='image/webp'&&ascii('RIFF')&&ascii('WEBP',8))||(mime==='video/mp4'&&ascii('ftyp',4))||(mime==='video/webm'&&at([0x1a,0x45,0xdf,0xa3]));
 }

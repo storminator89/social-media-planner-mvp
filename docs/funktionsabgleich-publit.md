@@ -40,7 +40,7 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 | YouTube | Gehosteter, bestätigter Video-Upload über die YouTube-Verbindungsseite. Studio-Shorts können als Datei dorthin übernommen werden. | Terminierter Upload direkt aus der Queue und Leistungsdaten im Planer. |
 | Mastodon | Freigabepflichtiger Textversand in entsprechend konfigurierten Installationen. | Medien veröffentlichen und Terminversand. |
 | LinkedIn und X | Kontoverbindung je nach Installation und manuelle Übergabe. | Nativer Versand, Versandplanung und Kennzahlen. |
-| Bluesky | Direkter Textversand mit Vorschau und Beleg für ein konfiguriertes Konto. | Medien, Terminversand und weitere Konten. |
+| Bluesky | Direkter Versand von Text, anklickbaren URLs und bis zu vier Bildern mit Vorschau, Alternativtext und Beleg. | Videos, Terminversand und weitere Konten. |
 | Threads | Planung und manuelle Übergabe zum offiziellen Dienst. | Verbindung, nativer Versand, Kommentar-Postfach und Kennzahlen. |
 | TikTok | Planung und manuelle Übergabe an TikTok Studio. | Nativer Versand, Browserhilfe und Kennzahlen. |
 | Reddit | Planung, Titel und Text kopieren und den offiziellen Editor öffnen. | Recherche und Community-Regeln. |

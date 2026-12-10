@@ -1,15 +1,24 @@
 import {readBlueskyHandoff} from './bluesky-handoff.js';
+import {BLUESKY_MAX_IMAGES,BLUESKY_MAX_IMAGE_BYTES,blueskyImageType} from './data-client/planner-targets.mjs';
+import {createPlannerClient} from './data-client/client.mjs';
+import {createActionIcon} from './takt-icons.js';
 
 const prefix = '/api/providers/bluesky/publishing/';
 const idPattern = /^[A-Za-z0-9_-]{43}$/;
+const mediaId = /^[A-Za-z0-9_-]{1,100}$/;
 const linkPattern = /^https:\/\/bsky\.app\/profile\/did:plc:[2-7a-z]{24}\/post\/[234567a-z]{13}$/;
 const segmenter = new Intl.Segmenter('und',{granularity:'grapheme'});
+const encoder = new TextEncoder();
+const planner = createPlannerClient({fetcher:(url,options) => fetch(url,{...options,redirect:'error',signal:AbortSignal.timeout(10000)})});
 const labels = {
   BLUESKY_DISABLED:'Bluesky-Versand ist für diesen Arbeitsbereich noch nicht eingerichtet.',
-  BLUESKY_SOURCE_CHANGED:'Der gespeicherte Beitrag hat sich geändert oder enthält Medien. Öffne ihn erneut im Planer.',
-  BLUESKY_TEXT_INVALID:'Ein Bluesky-Text braucht 1 bis 300 Zeichen und darf maximal 3.000 UTF-8-Bytes belegen.',
+  BLUESKY_SOURCE_CHANGED:'Der gespeicherte Beitrag hat sich geändert. Öffne ihn erneut im Planer.',
+  BLUESKY_TEXT_INVALID:'Schreibe einen Text oder wähle Bilder. Der Text darf höchstens 300 Zeichen und 3.000 UTF-8-Bytes belegen.',
+  BLUESKY_MEDIA_INVALID:'Wähle bis zu vier unterschiedliche Bilder.',
+  BLUESKY_MEDIA_UNAVAILABLE:'Bluesky braucht gespeicherte JPG-, PNG- oder WebP-Bilder bis 2 MB mit Alternativtext. Prüfe die Bilder im Planer.',
+  BLUESKY_UPLOAD_FAILED:'Bluesky hat den Bildupload abgelehnt. Du kannst es aus der Vorschau erneut versuchen.',
   BLUESKY_REVIEW_EXPIRED:'Die Vorschau ist abgelaufen. Öffne eine neue Vorschau.',
-  BLUESKY_DUPLICATE:'Derselbe Text wurde bereits freigegeben. Prüfe den Versandverlauf.',
+  BLUESKY_DUPLICATE:'Dieser Beitrag wurde bereits freigegeben. Prüfe den Versandverlauf.',
   BLUESKY_LOGIN_FAILED:'Bluesky konnte das konfigurierte Konto nicht bestätigen.',
   BLUESKY_REVIEW_LIMIT:'Zu viele offene Vorschauen. Versuche es in fünf Minuten erneut.',
   BLUESKY_REVIEW_MISSING:'Der Versandbeleg ist nicht verfügbar.',
@@ -17,10 +26,12 @@ const labels = {
 };
 const element = id => document.getElementById('bluesky-' + id);
 const fields = Object.fromEntries(['message','editor','text','limit','preview','review','review-heading','target','review-text',
-  'edit','send','outcome','outcome-heading','remote','check','new','history','history-list','history-status','setup'].map(id => [id,element(id)]));
+  'selection','chooser','catalog','image-status','review-images','edit','send','outcome','outcome-heading','remote','check','new',
+  'history','history-list','history-status','setup'].map(id => [id,element(id)]));
 let review = null;
 let source = readBlueskyHandoff(location.hash);
-let sourceText = null;
+let savedInput = null;
+let selection = [], catalog = null, loadingImages = false;
 let busy = false;
 let canSend = false;
 let activeReceipt = /^#receipt=([A-Za-z0-9_-]{43})$/.exec(location.hash)?.[1] ?? null;
@@ -32,21 +43,111 @@ function display(section) {
 function message(value) { fields.message.textContent = value; }
 
 function updateCounter() {
-  const length = [...segmenter.segment(fields.text.value)].length;
-  fields.limit.textContent = `${length} / 300 Zeichen`;
-  fields.preview.disabled = busy || length > 300 || !fields.text.value.trim();
+  const text = fields.text.value;
+  const length = [...segmenter.segment(text)].length;
+  const tooManyBytes = encoder.encode(text).length > 3000;
+  fields.limit.textContent = tooManyBytes ? '3.000 UTF-8-Bytes überschritten' : `${length} / 300 Zeichen`;
+  fields.preview.disabled = busy || length > 300 || tooManyBytes || !(text.trim() || selection.length);
 }
 
 function setBusy(next) {
   busy = next;
   for (const id of ['edit','send','check','new']) fields[id].disabled = next;
+  fields.text.disabled = next;
+  fields.chooser.inert = fields.selection.inert = next;
   updateCounter();
+}
+
+function imageMetadata(value) {
+  const {id,name,alt,type,size} = value ?? {};
+  return typeof id === 'string' && mediaId.test(id) && typeof name === 'string' && name.length <= 255 &&
+    typeof alt === 'string' && alt.trim() && alt.length <= 2000 && blueskyImageType(type) &&
+    Number.isSafeInteger(size) && size > 0 && size <= BLUESKY_MAX_IMAGE_BYTES ? {id,name,alt,type,size} : null;
+}
+
+function thumbnail(photo,alt = photo.alt) {
+  const image = document.createElement('img');
+  image.src = '/api/planner/media/' + photo.id;
+  image.alt = alt;
+  image.loading = 'lazy';
+  return image;
+}
+
+function renderImages(list,photos,{editable = false} = {}) {
+  list.hidden = !photos.length;
+  list.replaceChildren(...photos.map(photo => {
+    const item = document.createElement('li');
+    const figure = document.createElement('figure');
+    const caption = document.createElement('figcaption');
+    caption.textContent = editable ? photo.name || 'Bild' : photo.alt;
+    figure.append(thumbnail(photo),caption);
+    item.append(figure);
+    if (editable) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'icon-button';
+      remove.setAttribute('aria-label',(photo.name || 'Bild') + ' entfernen');
+      remove.append(createActionIcon('x'));
+      remove.addEventListener('click',() => {
+        setSelection(selection.filter(item => item.id !== photo.id));
+        fields.chooser.querySelector('summary').focus();
+      });
+      item.append(remove);
+    }
+    return item;
+  }));
+}
+
+function setSelection(images) {
+  selection = images;
+  renderImages(fields.selection,images,{editable:true});
+  if (catalog) {
+    for (const button of fields.catalog.querySelectorAll('button')) {
+      const chosen = images.some(image => image.id === button.dataset.image);
+      button.setAttribute('aria-pressed',String(chosen));
+      button.disabled = !chosen && images.length >= BLUESKY_MAX_IMAGES;
+    }
+    fields['image-status'].textContent = catalog.length
+      ? `${images.length} / ${BLUESKY_MAX_IMAGES} ausgewählt · je bis 2 MB`
+      : 'Keine Bilder bis 2 MB mit Alternativtext in der Bibliothek.';
+  }
+  updateCounter();
+}
+
+async function loadImages() {
+  if (catalog || loadingImages) return;
+  loadingImages = true;
+  fields['image-status'].textContent = 'Bilder werden geladen …';
+  try {
+    const {media} = await planner.load();
+    if (!Array.isArray(media) || media.length > 100) throw Error();
+    catalog = media.map(asset => imageMetadata({id:asset?.id,name:asset?.filename,alt:asset?.altText,
+      type:asset?.mimeType,size:asset?.size})).filter(Boolean);
+    fields.catalog.replaceChildren(...catalog.map(photo => {
+      const button = document.createElement('button');
+      const name = document.createElement('span');
+      button.type = 'button';
+      button.className = 'button subtle';
+      button.dataset.image = photo.id;
+      name.textContent = photo.name || 'Bild';
+      button.append(thumbnail(photo,''),name);
+      button.addEventListener('click',() => {
+        if (busy) return;
+        const chosen = selection.some(image => image.id === photo.id);
+        if (chosen) setSelection(selection.filter(image => image.id !== photo.id));
+        else if (selection.length < BLUESKY_MAX_IMAGES) setSelection([...selection,photo]);
+      });
+      return button;
+    }));
+    setSelection(selection);
+  } catch { fields['image-status'].textContent = 'Medienbibliothek gerade nicht verfügbar.'; }
+  finally { loadingImages = false; }
 }
 
 async function request(action,body) {
   try {
     const response = await fetch(prefix+action,{
-      method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(21000),
+      method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(35000),
       headers:body?{'Content-Type':'application/json','X-Planner-Request':'1'}:{},body:body?JSON.stringify(body):undefined
     });
     const value = await response.json();
@@ -61,15 +162,23 @@ async function request(action,body) {
 async function openReview(input) {
   const candidate = await request('preview',input);
   showReview(candidate);
-  if (input.source) sourceText = candidate.text;
+  if (input.source) savedInput = JSON.stringify([candidate.text,selection.map(image => image.id)]);
 }
 
 function showReview(candidate) {
+  const images = Array.isArray(candidate.images) ? candidate.images.map(imageMetadata) : null;
   if (candidate.state !== 'review' || !idPattern.test(candidate.id ?? '') || typeof candidate.text !== 'string' ||
-      typeof candidate.targetLabel !== 'string' || !Number.isFinite(candidate.expiresAtMs)) throw Error(labels.BLUESKY_UNAVAILABLE);
+      typeof candidate.targetLabel !== 'string' || !Number.isFinite(candidate.expiresAtMs) || !images ||
+      images.length > BLUESKY_MAX_IMAGES || images.some(image => !image) || new Set(images.map(image => image.id)).size !== images.length) {
+    throw Error(labels.BLUESKY_UNAVAILABLE);
+  }
   review = candidate;
   fields.text.value = candidate.text;
   fields['review-text'].textContent = candidate.text;
+  fields['review-text'].hidden = !candidate.text.trim();
+  fields.chooser.open = false;
+  setSelection(images);
+  renderImages(fields['review-images'],images);
   fields.target.textContent = candidate.targetLabel + ' · Öffentlich';
   message('');
   display('review');
@@ -133,6 +242,7 @@ async function refreshReceipt() {
 }
 
 fields.history.addEventListener('toggle',() => { if (fields.history.open) void loadHistory(); });
+fields.chooser.addEventListener('toggle',() => { if (fields.chooser.open) void loadImages(); });
 fields.text.addEventListener('input',updateCounter);
 fields.editor.addEventListener('submit',async event => {
   event.preventDefault();
@@ -140,7 +250,8 @@ fields.editor.addEventListener('submit',async event => {
   setBusy(true);
   try {
     const text = fields.text.value;
-    await openReview(source && sourceText === text ? {source}:{text});
+    const mediaIds = selection.map(item => item.id);
+    await openReview(source && savedInput === JSON.stringify([text,mediaIds]) ? {source} : {text,...(mediaIds.length ? {mediaIds} : {})});
   } catch (error) { message(error.message); }
   finally { setBusy(false); }
 });
@@ -175,9 +286,11 @@ fields.send.addEventListener('click',async () => {
 fields.check.addEventListener('click',() => void refreshReceipt());
 fields.new.addEventListener('click',() => {
   if (busy) return;
-  review = source = sourceText = activeReceipt = null;
+  review = source = savedInput = activeReceipt = null;
   history.replaceState(null,'',location.pathname);
   fields.text.value = '';
+  fields.chooser.open = false;
+  setSelection([]);
   fields.remote.hidden = true;
   message('');
   display('editor');
