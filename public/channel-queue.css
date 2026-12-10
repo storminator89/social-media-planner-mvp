@@ -122,6 +122,82 @@ body[data-planner-view="queue"] .view-tabs {max-width:100%;overflow-x:auto}
 .channel-queue .agenda-time {font-variant-numeric:tabular-nums}
 .channel-queue .agenda-post > .status {font-size:11px}
 
+.queue-planned-card {
+  margin-bottom:8px;
+  min-width:0;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--surface);
+}
+.queue-planned-card > .agenda-post {
+  padding:12px;
+  border-bottom:0;
+  border-radius:11px 11px 0 0;
+}
+.queue-planned-actions {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px;
+  padding:8px 12px;
+  border-top:1px solid var(--line);
+}
+.queue-planned-actions > .queue-delivery-actions {flex:1 1 200px}
+.queue-draft-row > .queue-delivery-actions {flex-basis:100%}
+.queue-delivery-actions {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));
+  gap:6px;
+  min-width:0;
+}
+.queue-delivery-actions:has(> :only-child) {grid-template-columns:minmax(0,240px)}
+.queue-delivery-pair {display:inline-flex;min-width:0;max-width:100%}
+.queue-delivery-action {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  min-width:0;
+  max-width:100%;
+  min-height:44px;
+  padding:5px 8px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:var(--surface);
+  color:var(--ink);
+  font:inherit;
+  font-size:12px;
+  line-height:1.35;
+  text-align:start;
+  text-decoration:none;
+  overflow-wrap:anywhere;
+  cursor:pointer;
+}
+.queue-delivery-pair .queue-delivery-action {flex:1; border-start-end-radius:0;border-end-end-radius:0}
+.queue-delivery-manual {
+  display:grid;
+  place-items:center;
+  flex:none;
+  min-width:44px;
+  min-height:44px;
+  padding:0;
+  border:1px solid var(--line);
+  border-inline-start:0;
+  border-start-end-radius:8px;
+  border-end-end-radius:8px;
+  background:var(--surface);
+  color:var(--purple-dark);
+  cursor:pointer;
+}
+.queue-delivery-manual > .takt-icon {width:15px;height:15px}
+.queue-delivery-action:hover,.queue-delivery-manual:hover {border-color:var(--purple);background:var(--purple-light)}
+.queue-delivery-action:focus-visible,.queue-delivery-manual:focus-visible {outline:2px solid var(--purple);outline-offset:2px;z-index:1}
+.queue-delivery-action > .takt-icon {width:15px;height:15px;flex:none;color:var(--purple-dark)}
+.queue-delivery-action > .takt-icon:last-child {width:13px;height:13px;margin-inline-start:auto;color:var(--muted)}
+.queue-delivery-action > span {min-width:0}
+.queue-delivery-action small {display:block;color:#686879;font-size:11px}
+.queue-delivery-published small,.queue-delivery-published > .takt-icon:last-child {color:#287059}
+.queue-delivery-unconfirmed small,.queue-delivery-blocked small,.queue-delivery-rejected small {color:#825006}
+
 @media(max-width:760px) {
   .channel-queue {--queue-inline-padding:16px}
   .queue-unavailable {padding:20px 16px}
@@ -150,10 +226,13 @@ body[data-planner-view="queue"] .view-tabs {max-width:100%;overflow-x:auto}
 .channel-queue .queue-day-heading{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;padding:16px 0 8px}
 .channel-queue .queue-day-heading .agenda-day{padding:0;flex:1 1 200px;line-height:1.6}
 .channel-queue .queue-calendar-jump{flex:none;min-height:44px;padding:8px 10px;font-size:12px;white-space:nowrap}
-.channel-queue .queue-priority-action{justify-self:end;min-height:44px;margin:0 0 10px auto;font-size:12px}
+.channel-queue .queue-priority-action{min-height:44px;margin-inline-start:auto;font-size:12px}
 
 .queue-paused {display:flex;align-items:center;gap:5px;margin:10px var(--queue-inline-padding) 0;color:#674800;font-size:12px;font-weight:650;line-height:1.5;overflow-wrap:anywhere}
 
 @media (max-width:520px) {
   .channel-queue-controls .queue-context {flex-basis:100%;order:1}
+  .queue-delivery-actions {grid-template-columns:repeat(auto-fill,minmax(min(132px,100%),1fr))}
+  .queue-delivery-pair .queue-delivery-action {gap:4px;padding-inline:5px}
+  .queue-delivery-pair .queue-delivery-action > .takt-icon:last-child {display:none}
 }

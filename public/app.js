@@ -1,8 +1,7 @@
 import {actionIcon as icon} from './takt-icons.js';
 import {imageOnlyPlanningAllowed} from './image-only-planning.js';
 import {effectiveMediaItems} from './workflows/media-items.mjs';
-import {canSendMetaMedia} from './meta-handoff.js';
-import {blueskyHandoffReference,canSendBluesky} from './bluesky-handoff.js';
+import {queueDeliveryRenderer} from './queue-delivery.js';
 import {preparePlanningExport} from './planning-export.js';
 import {createCalendarFile} from './calendar-export.js';
 import {renderDraftGroups,restoreDraftCardFocus} from './draft-groups.js';
@@ -45,7 +44,7 @@ import {installPlanningClock,planningClockKey} from './planning-clock.js';
 import {renderChannelTextReview} from './channel-text-review.js';
 import {loadedImageSize,renderChannelMediaReview} from './channel-media-review.js';
 import {renderPlanningGuidance,renderPlanningHint} from './planning-guidance.js';
-import {renderChannelQueue,channelQueue,queueCalendarDay,queuePriorityAvailable,QUEUE_STATUSES} from './channel-queue.js';
+import {renderChannelQueue,renderQueueDeliveryGroup,channelQueue,queueCalendarDay,queuePriorityAvailable,QUEUE_STATUSES} from './channel-queue.js';
 import {createImageStudio} from './image-studio.js';
 import {installVisualEditor,updateVisualPresentation} from './visual-editor.js';
 import {renderHomeOverview} from './home-overview.js';
@@ -202,7 +201,44 @@ function renderMobileWeek(posts,start,slots=[]){
   }).join('');
 }
 function renderMonth(posts){const monthStart=new Date(anchor.getFullYear(),anchor.getMonth(),1),start=startOfWeek(monthStart);const monthEnd=new Date(anchor.getFullYear(),anchor.getMonth()+1,0);const cells=Math.ceil((((monthStart.getDay()+6)%7)+monthEnd.getDate())/7)*7;const today=dateKey(zonedNow(currentZone()));return `<div class="desktop-month"><div class="month-grid" aria-label="Monatsübersicht">${days.map(d=>`<div class="month-weekday">${d.slice(0,2)}</div>`).join('')}${Array.from({length:cells},(_,i)=>{const day=addDays(start,i),key=dateKey(day),entries=posts.filter(p=>p.calendarTime?.local.startsWith(key));return `<section class="month-cell ${day.getMonth()!==anchor.getMonth()?'muted':''} ${key===today?'is-today':''}" aria-label="${dateLabel(day,{day:'numeric',month:'long'})}" data-calendar-day="${key}"><span class="month-day-number">${day.getDate()}</span><button class="icon-button month-add" data-new-date="${key}" aria-label="Beitrag für ${dateLabel(day,{day:'numeric',month:'long'})} erstellen">${icon('plus')}</button>${entries.map(p=>`<div class="calendar-post-wrap month-post-wrap"><button class="month-post" draggable="true" data-calendar-post="${esc(p.id)}" data-post-id="${esc(p.id)}" aria-label="${esc(displayTitle(p))}, ${esc(p.calendarTime.local.slice(11,16))} Uhr ${esc(currentZone())}, ${planningStatus(p,{needsReview:scheduleNeedsReview(p)}).label}${esc(postLabelDescription(p))}" title="${esc(displayTitle(p))} · ${planningStatus(p,{needsReview:scheduleNeedsReview(p)}).label}">${scheduleNeedsReview(p)?'<span class="schedule-review-badge" aria-label="Termin prüfen">!</span>':''}${platform(p.channels[0],'tiny')}<span>${esc(p.calendarTime.local.slice(11,16))} ${esc(displayTitle(p))}</span></button><button type="button" class="calendar-reschedule" data-reschedule-post="${esc(p.id)}" aria-label="${esc(displayTitle(p))} verschieben">Verschieben</button></div>`).join('')}</section>`}).join('')}</div></div><div class="mobile-month">${renderAgenda(periodPosts(posts))}</div>`}
-function renderAgenda(posts){if(!posts.length)return emptyState(query||channel!=='all'||postTag!==''||((view==='calendar'||view==='list')&&calendarStatus!=='all')?'Keine passenden Beiträge':'Keine geplanten Beiträge',query||channel!=='all'||postTag!==''||((view==='calendar'||view==='list')&&calendarStatus!=='all')?'clear-filters':'new-post',query||channel!=='all'||postTag!==''||((view==='calendar'||view==='list')&&calendarStatus!=='all')?'Filter zurücksetzen':'Beitrag erstellen');const grouped=new Map();posts.forEach(p=>{const key=p.calendarTime.local.slice(0,10);grouped.has(key)?grouped.get(key).push(p):grouped.set(key,[p])});return `<div class="agenda-list">${[...grouped].map(([key,entries])=>`${view==='queue'?'<div class="queue-day-heading">':''}<h3 class="agenda-day">${dateLabel(new Date(`${key}T12:00`),{weekday:'long',day:'numeric',month:'long',...(view==='queue'?{year:'numeric'}:{})})}<span>${entries.length} ${entries.length===1?'Beitrag':'Beiträge'}</span></h3>${view==='queue'?`${queueCalendarDay(key)?`<button type="button" class="button subtle queue-calendar-jump" data-action="queue-calendar" data-queue-day="${esc(key)}" aria-label="${esc(dateLabel(new Date(`${key}T12:00`),{day:'numeric',month:'long',year:'numeric'}))} im Kalender öffnen">${icon('calendar')}Im Kalender</button>`:''}</div>`:''}${entries.map(p=>`${view==='calendar'?'<div class="calendar-post-wrap">':''}<button class="agenda-post" data-post-id="${esc(p.id)}" ${view==='queue'?`aria-describedby="${esc('planning-hint-'+p.id)}"`: ''} aria-label="${esc(displayTitle(p))}, ${esc(p.calendarTime.local.slice(11,16))} Uhr, ${esc(currentZone())}${esc(postLabelDescription(p))}"><span class="agenda-time">${esc(p.calendarTime.local.slice(11,16))}</span>${cover(p,'agenda-cover')}<div class="agenda-body"><strong>${esc(displayTitle(p))}</strong><p>${esc(p.channels.map(id=>CHANNELS.find(c=>c.id===id)?.name).join(' · '))} · ${esc(currentZone())}</p>${calendarContext(p)}${postLabels(p)}${view==='queue'?renderPlanningHint(p,state.channels):''}</div>${stack(p.channels)}${badge(p)}${icon('chevron-right')}</button>${view==='queue'&&queuePriorityAvailable(state,p,channel)?`<button type="button" class="button subtle queue-priority-action" data-queue-priority="${esc(p.id)}" aria-label="${esc(displayTitle(p))} priorisieren">Priorisieren</button>`:''}${view==='queue'&&typeof renderQueuePublishAction==='function'?renderQueuePublishAction(p):''}${view==='calendar'?`<button type="button" class="calendar-reschedule" data-reschedule-post="${esc(p.id)}" aria-label="${esc(displayTitle(p))} verschieben">Verschieben</button></div>`:''}`).join('')}`).join('')}</div>`}
+function renderAgenda(posts,{renderDelivery=()=>''}={}){
+  const isQueue=view==='queue';
+  const isCalendar=view==='calendar';
+  if(!posts.length){
+    const filtered=query||channel!=='all'||postTag!==''||((isCalendar||view==='list')&&calendarStatus!=='all');
+    return emptyState(filtered?'Keine passenden Beiträge':'Keine geplanten Beiträge',
+      filtered?'clear-filters':'new-post',filtered?'Filter zurücksetzen':'Beitrag erstellen');
+  }
+  const grouped=new Map();
+  for(const post of posts){
+    const day=post.calendarTime.local.slice(0,10);
+    if(!grouped.has(day))grouped.set(day,[]);
+    grouped.get(day).push(post);
+  }
+  return `<div class="agenda-list">${[...grouped].map(([key,entries])=>{
+    const date=new Date(`${key}T12:00`);
+    const heading=`<h3 class="agenda-day">${dateLabel(date,{weekday:'long',day:'numeric',month:'long',...(isQueue?{year:'numeric'}:{})})}<span>${entries.length} ${entries.length===1?'Beitrag':'Beiträge'}</span></h3>`;
+    const jump=isQueue&&queueCalendarDay(key)?`<button type="button" class="button subtle queue-calendar-jump" data-action="queue-calendar" data-queue-day="${esc(key)}" aria-label="${esc(dateLabel(date,{day:'numeric',month:'long',year:'numeric'}))} im Kalender öffnen">${icon('calendar')}Im Kalender</button>`:'';
+    const rows=entries.map(post=>{
+      const delivery=isQueue?renderDelivery(post):'';
+      const names=delivery?'':post.channels.map(id=>CHANNELS.find(c=>c.id===id)?.name).filter(Boolean).join(' · ');
+      const context=isQueue?names:[names,currentZone()].filter(Boolean).join(' · ');
+      const descriptionId=esc('planning-hint-'+post.id);
+      const time=post.calendarTime.local.slice(11,16);
+      const title=(isQueue&&post.title?.trim())||displayTitle(post);
+      const editor=`<button class="agenda-post" data-post-id="${esc(post.id)}" ${isQueue?`aria-describedby="${descriptionId}"`:''} aria-label="${esc(title)}, ${esc(time)} Uhr, ${esc(currentZone())}${esc(postLabelDescription(post))}"><span class="agenda-time">${esc(time)}</span>${cover(post,'agenda-cover')}<div class="agenda-body"><strong>${esc(title)}</strong>${context?`<p>${esc(context)}</p>`:''}${calendarContext(post)}${postLabels(post)}${isQueue?renderPlanningHint(post,state.channels,{compact:true}):''}</div>${delivery?'':stack(post.channels)}${badge(post)}${icon('chevron-right')}</button>`;
+      if(isQueue){
+        const priority=queuePriorityAvailable(state,post,channel)?`<button type="button" class="button subtle queue-priority-action" data-queue-priority="${esc(post.id)}" aria-label="${esc(title)} priorisieren">Priorisieren</button>`:'';
+        if(!delivery&&!priority)return editor;
+        const actions=delivery?renderQueueDeliveryGroup(post,delivery):'';
+        return `<article class="queue-planned-card">${editor}<div class="queue-planned-actions">${actions}${priority}</div></article>`;
+      }
+      if(!isCalendar)return editor;
+      return `<div class="calendar-post-wrap">${editor}<button type="button" class="calendar-reschedule" data-reschedule-post="${esc(post.id)}" aria-label="${esc(title)} verschieben">Verschieben</button></div>`;
+    }).join('');
+    return (isQueue?`<div class="queue-day-heading">${heading}${jump}</div>`:heading)+rows;
+  }).join('')}</div>`;
+}
 function ideaEditorSnapshot(){return JSON.stringify({title:$('#idea-title').value,text:$('#idea-text').value,tags:$('#idea-tags').value})}
 function setIdeaBusy(busy){$('#idea-form').setAttribute('aria-busy',String(busy));for(const control of $$('#idea-form button, #idea-form input, #idea-form textarea'))control.disabled=busy;}
 function openIdea(id=null){
@@ -366,12 +402,14 @@ function render(){
     const modeControls=plannerLoaded?renderQueueModes(queueMode):'';
     const queue=queueMode==='journal'&&plannerLoaded
       ?renderPublicationJournal(state,{
-        ...(journal.phase==='loading'&&journal.plannerState!==state?{phase:'loading'}:journal),
+        ...(journal.plannerState===state?journal:{phase:'loading'}),
         channel,query,tag:postTag,filter:journalFilter,modeControls
       })
-      :renderChannelQueue(state,{channel,query,tag:postTag,status:queueStatus,available:plannerLoaded,renderAgenda,actionsExpanded:expandedActions.has('queue'),modeControls});
+      :renderChannelQueue(state,{channel,query,tag:postTag,status:queueStatus,available:plannerLoaded,renderAgenda,
+        renderDelivery:plannerLoaded?currentQueueDeliveryRenderer():undefined,actionsExpanded:expandedActions.has('queue'),modeControls});
     $('#content').innerHTML=queue;
     $('#content').dataset.planningRenderedAt=planningRenderedAt;
+    if(plannerLoaded&&journal.plannerState!==state)void refreshJournal();
     return;
   }
   $('#page-title').textContent=view==='ideas'?'Ideen':view==='drafts'?'Entwürfe':view==='calendar'?'Planung':'Beitragsliste';
@@ -1108,8 +1146,37 @@ function dismissFilterMenu(){
 
 function goView(next){ideaReuseNavigation++;const fromMore=$('#more-dialog').open;if(fromMore)$('#more-dialog').close();queueCalendarReturnDay=null;const changed=view!==next;view=next;render();if(changed||fromMore)$('#page-title').focus();}
 
+function currentQueueDeliveryRenderer() {
+  return queueDeliveryRenderer(state,{channel,hosted:config.enableHostedProviderCallbacks===true,
+    journal:journal.plannerState===state?journal:undefined});
+}
+
+function renderQueueDeliveryChange() {
+  if(journal.phase!=='ready'||journal.plannerState!==state)return;
+  const active=document.activeElement;
+  const posts=new Map(state.posts.map(post=>[post.id,post]));
+  const renderDelivery=currentQueueDeliveryRenderer();
+  for(const group of $$('[data-queue-delivery-post]')){
+    const post=posts.get(group.dataset.queueDeliveryPost);
+    if(!post)continue;
+    const html=renderDelivery(post);
+    if(group.innerHTML===html)continue;
+    const focusChannel=group.contains(active)?active.dataset.queueDeliveryChannel:null;
+    const manual=focusChannel&&active.hasAttribute('data-queue-manual');
+    group.innerHTML=html;
+    if(focusChannel){
+      const choices=[...group.querySelectorAll('[data-queue-delivery-channel]')].filter(item=>item.dataset.queueDeliveryChannel===focusChannel);
+      (choices.find(item=>item.hasAttribute('data-queue-manual')===manual)??choices[0])?.focus();
+    }
+  }
+}
+
 function renderJournalChange() {
-  if (view!=='queue'||queueMode!=='journal') return;
+  if (view!=='queue') return;
+  if (queueMode!=='journal') {
+    renderQueueDeliveryChange();
+    return;
+  }
   const active=document.activeElement;
   const {queueMode:mode,journalFilter:filter}=active?.dataset??{};
   render();
@@ -1132,7 +1199,13 @@ async function refreshJournal({keepKnown=false}={}) {
   if (generation!==journalRequest) return;
   journal={phase:'ready',plannerState,manual:manualResult.value??[],meta:metaResult.value?.receipts??[],
     bluesky:blueskyResult.value?.receipts??[],schedule:scheduleResult.value??null,
-    historyPartial:metaResult.value?.hasMore===true||blueskyResult.value?.hasMore===true,errors:[]};
+    historyPartial:metaResult.value?.hasMore===true||blueskyResult.value?.hasMore===true,
+    historyCoverage:{
+      manual:manualResult.status==='fulfilled',
+      meta:metaResult.status==='fulfilled'&&!metaResult.value?.hasMore,
+      bluesky:blueskyResult.status==='fulfilled'&&!blueskyResult.value?.hasMore,
+      schedule:scheduleResult.status==='fulfilled'&&!scheduleResult.value?.hasMore
+    },errors:[]};
   if (manualResult.status==='rejected') journal.errors.push('Manuelle Veröffentlichungen');
   if (metaResult.status==='rejected') journal.errors.push('Meta-Verlauf');
   if (scheduleResult.status==='rejected') journal.errors.push('Geplanter Meta-Versand');
@@ -1143,15 +1216,15 @@ async function refreshJournal({keepKnown=false}={}) {
 function openEditorialHandoff(postId,initialChannelId) {
   if (!plannerLoaded||saving||document.querySelector('dialog[open]')) return;
   const hosted=config.enableHostedProviderCallbacks===true;
-  const choices=editorialHandoff(state,postId,{metaEnabled:hosted,blueskyEnabled:hosted});
+  const choices=editorialHandoff(state,postId,{metaEnabled:hosted,blueskyEnabled:hosted,mastodonEnabled:hosted});
   if (!choices.length) return;
   const revision=store.plannerRevision??state.revision;
   let changed=false;
-  showInfo('Manuelle Übergabe','');
+  showInfo('Übergabe','');
   $('#info-dialog').addEventListener('close',()=>{
     if (!changed||journal.phase==='idle') return;
     if (view==='queue'&&queueMode==='journal') $('[data-queue-mode="journal"]')?.focus();
-    void refreshJournal();
+    void refreshJournal({keepKnown:true});
   },{once:true});
   mountEditorialHandoff($('#info-content'),choices,{
     initialChannelId,manualClient:manualPublications,timeZone:currentZone(),
@@ -1161,26 +1234,14 @@ function openEditorialHandoff(postId,initialChannelId) {
   $('#handoff-channel').focus();
 }
 
-function renderQueuePublishAction(post) {
-  const status=post.planningStatus?.kind;
-  if (config.enableHostedProviderCallbacks!==true||!['planned','past'].includes(status)) return '';
-  const provider=status==='planned'&&post.channels.find(id=>(channel==='all'||channel===id)&&['facebook','instagram'].includes(id)&&
-    canSendMetaMedia(id,effectiveMediaItems(post,id)));
-  if (provider) return `<button type="button" class="button subtle queue-priority-action" data-queue-meta-post="${esc(post.id)}" data-queue-meta-channel="${esc(provider)}" aria-label="${esc(displayTitle(post))}: Meta-Versand prüfen">${icon("send")}Versand prüfen</button>`;
-  const bluesky=post.channels.find(id=>(channel==='all'||channel===id)&&id==='bluesky'&&
-    canSendBluesky(post,effectiveText(post,id),effectiveMediaItems(post,id)));
-  const href=bluesky&&blueskyHandoffReference(post.id,bluesky,state.revision);
-  return href?`<a class="button subtle queue-priority-action" href="${esc(href)}" aria-label="${esc(displayTitle(post))}: Bluesky-Versand prüfen">${icon('send')}Versand prüfen</a>`:'';
-}
-
 $('#content').addEventListener('click',event=>{
   const button=event.target.closest('button');
   if (!button||view!=='queue'||!plannerLoaded) return;
-  const {queueMode:mode,journalFilter:filter,journalHandoff,journalChannel,queuePlanDraft,queueMetaPost,queueMetaChannel}=button.dataset;
+  const {queueMode:mode,journalFilter:filter,journalHandoff,journalChannel,queuePlanDraft,queueHandoff,queueDeliveryChannel}=button.dataset;
   if (mode==='plan'||mode==='journal') {
     if (queueMode===mode) return;
     queueMode=mode;
-    if (mode==='journal') void refreshJournal({keepKnown:true});
+    if (mode==='journal'&&(journal.phase!=='loading'||journal.plannerState!==state)) void refreshJournal({keepKnown:true});
     else render();
     $(`[data-queue-mode="${mode}"]`)?.focus();
   } else if (queueMode==='journal') {
@@ -1190,8 +1251,8 @@ $('#content').addEventListener('click',event=>{
     } else if (Object.hasOwn(button.dataset,'journalRefresh')) {
       if (journal.phase!=='loading') void refreshJournal({keepKnown:true});
     } else if (journalHandoff) openEditorialHandoff(journalHandoff,journalChannel);
-  } else if (queueMetaPost&&['facebook','instagram'].includes(queueMetaChannel)) {
-    openEditorialHandoff(queueMetaPost,queueMetaChannel);
+  } else if (queueHandoff&&queueDeliveryChannel) {
+    openEditorialHandoff(queueHandoff,queueDeliveryChannel);
   } else if (queueStatus==='draft'&&queuePlanDraft&&!saving&&!workspacePlannerReading&&!document.querySelector('dialog[open]')&&
     state.posts.some(post=>post.id===queuePlanDraft&&post.status==='draft')) {
     openComposer(queuePlanDraft);
@@ -1200,7 +1261,7 @@ $('#content').addEventListener('click',event=>{
 });
 
 window.addEventListener('pageshow',event=>{
-  if(event.persisted&&view==='queue'&&queueMode==='journal'&&plannerLoaded)void refreshJournal();
+  if(event.persisted&&view==='queue'&&plannerLoaded)void refreshJournal({keepKnown:true});
 });
 
 function backlogAction(button){

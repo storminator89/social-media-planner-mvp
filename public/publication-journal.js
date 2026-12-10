@@ -15,7 +15,7 @@ const idPattern = /^[A-Za-z0-9_-]{1,100}$/;
 const receiptPattern = /^[a-f0-9]{64}$/;
 const datePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
-const variantKey = (postId,channelId) => `${postId}/${channelId}`;
+export const publicationVariantKey = (postId,channelId) => `${postId}/${channelId}`;
 const isId = value => typeof value === 'string' && idPattern.test(value);
 const isInstant = value => typeof value === 'string' && datePattern.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
 const isRemoteId = (provider,value) => typeof value === 'string' && (provider === 'facebook' ? /^\d{1,40}_\d{1,40}$/ : /^\d{1,40}$/).test(value);
@@ -99,43 +99,58 @@ export async function loadMetaSchedule() {
   return readMetaSchedule(value);
 }
 
-export function journalRows(state,{manual = [],meta = [],bluesky = [],schedule = null,dueAvailable = true,channel = 'all',tag = '',query = '',now = Date.now()} = {}) {
-  const posts = new Map(state.posts.map(post => [post.id,post]));
-  const channels = new Map(state.channels.map(item => [item.id,item]));
-  const rows = [];
-  const tracked = new Set();
-  for (const receipt of manual) {
-    tracked.add(variantKey(receipt.postId,receipt.channelId));
-    rows.push({...receipt,source:'manual',state:'published',recordedAt:receipt.confirmedAt});
-  }
-  for (const receipt of bluesky) {
-    if (receipt.postId && receipt.sourceMatches) tracked.add(variantKey(receipt.postId,receipt.channelId));
-    rows.push({...receipt,source:'bluesky'});
-  }
+export function publicationRecords({manual = [],meta = [],bluesky = [],schedule = null} = {}) {
   const jobs = schedule?.jobs ?? [];
   const jobIds = new Set(jobs.map(job => job.id));
   const receiptsById = new Map(meta.map(receipt => [receipt.id,receipt]));
-  for (const receipt of meta) {
-    if (jobIds.has(receipt.id)) continue;
-    if (receipt.postId) tracked.add(variantKey(receipt.postId,receipt.channelId));
-    rows.push({...receipt,source:'meta'});
+  return [
+    ...manual.map(receipt => ({...receipt,source:'manual',state:'published',recordedAt:receipt.confirmedAt})),
+    ...bluesky.map(receipt => ({...receipt,source:'bluesky'})),
+    ...meta.filter(receipt => !jobIds.has(receipt.id)).map(receipt => ({...receipt,source:'meta'})),
+    ...jobs.map(job => {
+      const receipt = receiptsById.get(job.id);
+      const result = receipt?.state === 'published' && job.state !== 'published' ? {
+        state:receipt.state,remoteId:receipt.remoteId,recordedAt:receipt.recordedAt
+      } : {};
+      return {...job,...result,source:'schedule',sourceMatches:receipt?.sourceMatches};
+    })
+  ];
+}
+
+export function publicationRecordHref(row) {
+  if ((row.source === 'meta' || row.source === 'schedule') && typeof row.id === 'string' && receiptPattern.test(row.id)) {
+    return `/meta.html#receipt=${row.id}`;
   }
-  for (const job of jobs) {
-    const receipt = receiptsById.get(job.id);
-    const result = receipt?.state === 'published' && job.state !== 'published' ? {
-      state:receipt.state,remoteId:receipt.remoteId,recordedAt:receipt.recordedAt
-    } : {};
-    const row = {...job,...result,source:'schedule',sourceMatches:receipt?.sourceMatches};
-    if (row.state === 'scheduled' || metaStates.includes(row.state)) tracked.add(variantKey(row.postId,row.channelId));
-    rows.push(row);
+  if (row.source === 'bluesky' && typeof row.id === 'string' && blueskyId.test(row.id)) {
+    return `/bluesky-publish.html#receipt=${row.id}`;
   }
-  if (dueAvailable && !schedule?.hasMore) {
+  return null;
+}
+
+function canCheckDue(provider,coverage) {
+  if (!coverage.manual) return false;
+  if (['instagram','facebook'].includes(provider)) return coverage.meta && coverage.schedule;
+  if (provider === 'bluesky') return coverage.bluesky;
+  return true;
+}
+
+export function journalRows(state,{manual = [],meta = [],bluesky = [],schedule = null,dueAvailable = true,
+  historyCoverage = null,channel = 'all',tag = '',query = '',now = Date.now()} = {}) {
+  const posts = new Map(state.posts.map(post => [post.id,post]));
+  const channels = new Map(state.channels.map(item => [item.id,item]));
+  const rows = publicationRecords({manual,meta,bluesky,schedule});
+  const tracked = new Set(rows.filter(row => row.postId && (
+    row.state === 'scheduled' || metaStates.includes(row.state) && (row.state !== 'published' || row.sourceMatches !== false)
+  )).map(row => publicationVariantKey(row.postId,row.channelId)));
+  if (dueAvailable && (historyCoverage || !schedule?.hasMore)) {
     for (const post of state.posts) {
       if (post.status !== 'scheduled' || post.scheduleBinding && inspectScheduleBinding(post,state.channels).state === 'needs_review') continue;
       const timing = calendarTime(post,state.settings.timezone);
       if (!timing || Date.parse(timing.instant) > now) continue;
       for (const channelId of post.channels) {
-        if (!tracked.has(variantKey(post.id,channelId))) rows.push({
+        const provider = channels.get(channelId)?.platform ?? channelId;
+        if (historyCoverage && !canCheckDue(provider,historyCoverage)) continue;
+        if (!tracked.has(publicationVariantKey(post.id,channelId))) rows.push({
           postId:post.id,channelId,source:'planner',state:'waiting',recordedAt:timing.instant
         });
       }
@@ -193,11 +208,12 @@ const jobWarnings = {
   USER_TAGGING_FAILURE:'Kontomarkierung fehlgeschlagen.'
 };
 
-export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',manual = [],meta = [],schedule = null,errors = [],historyPartial = false,now = Date.now(),modeControls = '',...options} = {}) {
+export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',manual = [],meta = [],schedule = null,
+  errors = [],historyPartial = false,historyCoverage = null,now = Date.now(),modeControls = '',...options} = {}) {
   const loading = phase === 'loading' || phase === 'idle';
   const partial = historyPartial || schedule?.hasMore;
-  const dueAvailable = phase === 'ready' && !errors.length && !partial;
-  const {visible,counts,matches} = journalRows(state,{...options,manual,meta,schedule,dueAvailable,now});
+  const dueAvailable = phase === 'ready' && (historyCoverage !== null || !errors.length && !partial);
+  const {visible,counts,matches} = journalRows(state,{...options,manual,meta,schedule,dueAvailable,historyCoverage,now});
   const rows = visible.filter(row => (!loading || row.state === 'published') && matches(filter,row));
   if (filter === 'all') rows.sort((a,b) => journalPriority(a) - journalPriority(b));
   if (filter === 'scheduled') rows.sort((a,b) => a.scheduledAt.localeCompare(b.scheduledAt));
@@ -227,11 +243,11 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
     const title = editable
       ? `<button type="button" class="queue-post-title" data-post-id="${esc(row.post.id)}" aria-label="${esc(`${row.title} bearbeiten`)}"><span>${esc(row.title)}</span>${actionIcon('edit')}</button>`
       : esc(row.title);
+    const receiptHref = publicationRecordHref(row);
+    const receiptLabel = scheduled ? 'Versandtermin' : row.source === 'bluesky' ? 'Bluesky-Beleg' : 'Meta-Beleg';
     const actions = loading ? '' : [
       handoff ? `<button type="button" class="button ${waiting ? 'primary' : 'quiet'}" data-journal-handoff="${esc(row.postId)}" data-journal-channel="${esc(row.channelId)}">${actionIcon(waiting ? 'send' : 'circle-check')}${waiting ? 'Übergabe öffnen' : 'Bestätigung'}</button>` : '',
-      scheduled || row.source === 'meta' ? `<a class="button subtle" href="/meta.html#receipt=${esc(row.id)}">${actionIcon(scheduled ? 'calendar' : 'file')}${scheduled ? 'Versandtermin' : 'Meta-Beleg'}</a>` : '',
-      row.source === 'bluesky' && typeof row.id === 'string' && blueskyId.test(row.id)
-        ? `<a class="button subtle" href="/bluesky-publish.html#receipt=${esc(row.id)}">${actionIcon('file')}Bluesky-Beleg</a>` : '',
+      receiptHref ? `<a class="button subtle" href="${esc(receiptHref)}">${actionIcon(scheduled ? 'calendar' : 'file')}${receiptLabel}</a>` : '',
       original ? `<a class="button subtle" href="${esc(original)}" target="_blank" rel="noopener noreferrer">${actionIcon('link')}Original</a>` : ''
     ].join('');
     return `<li class="journal-row">
@@ -249,7 +265,7 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
     schedule && !schedule.enabled && schedule.jobs.length ? 'Zeitgesteuerter Meta-Versand deaktiviert.' : '';
   const feedback = loading ? [rows.length ? 'Wird aktualisiert …' : 'Wird geladen …'] : [
     errors.length ? `${errors.join(' · ')} ${errors.length === 1 ? 'konnte' : 'konnten'} nicht geladen werden.` : '',
-    partial ? 'Verlauf gekürzt. Fällige Übergaben sind ausgeblendet.' : '', timerNote
+    partial ? (historyCoverage ? 'Verlauf für einzelne Kanäle gekürzt.' : 'Verlauf gekürzt. Fällige Übergaben sind ausgeblendet.') : '', timerNote
   ].filter(Boolean);
   const countsAvailable = !loading && !partial && !errors.length;
   return `<section class="publication-journal" aria-label="Versandverlauf" aria-busy="${loading}">

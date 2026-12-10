@@ -43,6 +43,15 @@ test('due work is per channel and skips future and already tracked channels', ()
   assert.deepEqual(journalRows(plan,{manual:[manual],meta:[meta],now,dueAvailable:false}).counts,{all:2,scheduled:0,waiting:0,processing:1,published:1,attention:0});
 });
 
+test('confirmed historical revisions leave a new due handoff, unfinished attempts stay open for review', () => {
+  const previous = {...published,sourceMatches:false};
+  assert.equal(journalRows(plan,{meta:[previous],now,channel:'instagram'}).counts.waiting,1);
+  assert.equal(journalRows(plan,{meta:[{...previous,state:'unconfirmed'}],now,channel:'instagram'}).counts.waiting,0);
+  const state={...plan,channels:[{id:'bluesky',name:'Bluesky'}],posts:[{...plan.posts[0],channels:['bluesky']}]};
+  const bluesky = [{id:'b'.repeat(43),provider:'bluesky',postId:'a',channelId:'bluesky',state:'unconfirmed',sourceMatches:false,recordedAt:past}];
+  assert.equal(journalRows(state,{bluesky,now}).counts.waiting,0);
+});
+
 test('channel, whole term search and label filters act on the matching channel content', () => {
   const values = {manual:[manual],meta:[meta],now};
   assert.deepEqual(journalRows(plan,{...values,query:'Sommer Urlaub',tag:'Sommer'}).visible.map(row=>row.source),['manual']);
@@ -109,6 +118,22 @@ test('partial failures do not produce false overdue work and keep healthy receip
   assert.match(clipped,/<option value="waiting" selected>Zur Übergabe<\/option>/);
   assert.doesNotMatch(clipped,/journal-empty|Übergabe offen/);
   assert.match(renderQueueModes('journal'),/data-queue-mode="journal" aria-pressed="true"/);
+});
+
+test('partial provider history leaves independent due channels available without false waiting entries', () => {
+  const state={...plan,channels:[...plan.channels,{id:'bluesky',name:'Bluesky'}],
+    posts:[{...plan.posts[0],channels:[...plan.posts[0].channels,'bluesky']}]};
+  const historyCoverage={manual:true,meta:false,schedule:true,bluesky:true};
+  const {visible}=journalRows(state,{now,manual:[manual],historyCoverage});
+  assert.deepEqual(visible.filter(row=>row.state==='waiting').map(row=>row.channelId).sort(),['bluesky','mastodon']);
+  const output=renderPublicationJournal(state,{phase:'ready',now,manual:[manual],historyCoverage,errors:['Meta-Verlauf'],filter:'waiting'});
+  assert.match(output,/Meta-Verlauf konnte nicht geladen werden/);
+  assert.match(output,/data-journal-channel="bluesky"/);
+  assert.doesNotMatch(output,/data-journal-channel="instagram"/);
+  const missingManual={...historyCoverage,manual:false,meta:true};
+  assert.equal(journalRows(state,{now,historyCoverage:missingManual}).counts.waiting,0);
+  const clippedMeta={...historyCoverage,meta:true,schedule:false};
+  assert.equal(journalRows(state,{now,historyCoverage:clippedMeta,channel:'mastodon',schedule:schedule([],{hasMore:true})}).counts.waiting,1);
 });
 
 test('refresh keeps confirmed rows in view without stale actions or counts', () => {

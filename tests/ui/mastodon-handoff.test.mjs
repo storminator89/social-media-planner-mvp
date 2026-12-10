@@ -7,5 +7,17 @@ const state=()=>({revision:4,posts:[{id:'saved-1',mediaItems:[],status:'draft',c
 test('URL includes only saved reference and revision; no content',()=>{assert.deepEqual(parseHandoff(handoffReference(ref.id,ref.revision)),ref);assert.equal(parseHandoff(''),null);for(const hash of ['#planner=x&revision=1&text=secret','#planner=x&revision=1&revision=2','#planner=../x&revision=1','#planner=x&revision=-1'])assert.throws(()=>parseHandoff(hash));});
 test('saved channel override or inherited text only, explicit empty override is rejected',()=>{assert.equal(savedMastodonText(state(),ref),'Eigener Kanaltext');const s=state();s.posts[0].variantTexts={};assert.equal(savedMastodonText(s,ref),'Basis');s.posts[0].variantTexts={mastodon:''};assert.throws(()=>savedMastodonText(s,ref));});
 test('stale revision, absent channel, deleted record, idea, media and long text fail closed',()=>{for(const edit of [s=>s.revision++,s=>s.posts=[],s=>s.posts[0].channels=[],s=>s.posts[0].status='idea',s=>s.posts[0].mediaItems=[{id:'image'}],s=>s.posts[0].cover='demo',s=>s.posts[0].attachments=[{id:'video'}],s=>s.posts[0].attachments={id:'unknown'},s=>s.posts[0].variantTexts.mastodon='x'.repeat(501)]){const s=state();edit(s);assert.throws(()=>savedMastodonText(s,ref));}});
+test('a different channel can keep its own image while Mastodon hands off its text',()=>{
+ const image={id:'photo',url:'/api/planner/media/photo',name:'foto.png',type:'image/png',alt:'Foto'};
+ const s=state(),post=s.posts[0];
+ post.channels=['facebook','mastodon'];
+ post.mediaItems=[image];
+ post.channelMediaItems={facebook:[image],mastodon:[]};
+ assert.equal(savedMastodonText(s,ref),'Eigener Kanaltext');
+ post.channelMediaItems.mastodon=[image];
+ assert.throws(()=>savedMastodonText(s,ref),/Anhänge/);
+ post.channelMediaItems={facebook:[],mastodon:[]};
+ assert.throws(()=>savedMastodonText(s,ref),/Anhänge/);
+});
 test('deadline wins ignored abort and late success cannot return content',async()=>{let resolve;const promise=boundedPlannerRead(()=>new Promise(r=>resolve=r),5);await assert.rejects(promise,/rechtzeitig/);resolve(state());await new Promise(r=>setTimeout(r,5));});
 test('handoff does not save planner or auto preview/submit',()=>{const source=readFileSync(new URL('../../public/mastodon-publish.js',import.meta.url),'utf8');const handoff=source.slice(source.indexOf('let transferReference='));assert.doesNotMatch(handoff,/api\(|\.save\(|localStorage|sessionStorage/);assert.match(handoff,/visibility'\).value='private'/);assert.match(handoff,/epoch!==transferEpoch/);assert.match(source,/locked=true;busy=true;plan=null/);assert.match(source,/explicitAction:'publish_now'/);});

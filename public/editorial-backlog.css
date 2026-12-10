@@ -265,12 +265,36 @@
 }
 
 .handoff-files li + li {
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 .handoff-files li {
+  display:flex;
+  align-items:start;
+  gap:10px;
+  padding:8px;
+  border:1px solid var(--line);
+  border-radius:8px;
   overflow-wrap: anywhere;
 }
+
+.handoff-files img {width:52px;height:52px;flex:none;border-radius:6px;object-fit:cover;background:var(--bg)}
+.handoff-file-body {flex:1;min-width:0}
+.handoff-file-body .button {min-height:44px;max-width:100%;white-space:normal;text-align:start}
+.handoff-file-body .button > span {min-width:0;overflow-wrap:anywhere}
+.handoff-file-alt {
+  display:block;
+  width:100%;
+  padding:6px 8px;
+  border:1px solid var(--line);
+  border-radius:6px;
+  background:var(--bg);
+  color:var(--ink);
+  font:inherit;
+  font-size:13px;
+  resize:vertical;
+}
+#info-content > [role="status"]:empty,.handoff-confirmation > [role="status"]:empty {display:none}
 
 .handoff-confirmation {
   padding-top: 16px;

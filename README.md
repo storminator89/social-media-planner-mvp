@@ -24,7 +24,7 @@ Der lokale Server ist ausschließlich für Entwicklung auf Loopback gedacht. Er 
 - **Medienbibliothek** für referenzierte Bilder und Videos mit Vorschau und Suche nach Dateiname, Beschreibung und Ursprungsbeitrag. Gespeicherte Bilder lassen sich direkt in einen neuen Beitrag übernehmen.
 - **Planungsstatistik** für die nächsten 7, 30 oder 90 Tage. Sie zählt geplante Termine, belegte Tage und Kanäle. Ein Klick auf einen ausgewerteten Tag öffnet seinen Kalender.
 - **Inhaltsübersicht** mit Listen- und Kartenansicht, Statuszählern sowie Suche und Filtern. Öffne Beiträge direkt, wähle einen Termin für einen Entwurf oder kopiere Kanaltext und Mediendateien über die manuelle Übergabe.
-- **Queue** mit Statusfiltern und Trefferzahlen. Unter **Planung → Entwürfe** kannst du Entwürfe öffnen oder einen Termin wählen. Der **Versandverlauf** zeigt fällige Kanalübergaben, manuell bestätigte Beiträge und gespeicherte Meta-Ergebnisse. Er kennzeichnet unklare Versuche und veröffentlicht selbstständig keine Beiträge.
+- **Queue** mit Statusfiltern und Aktionen je Kanal. Öffne aus einem Termin oder Entwurf die Versandansicht, die manuelle Übergabe oder einen vorhandenen Beleg. Der **Versandverlauf** zeigt fällige Übergaben, manuelle Bestätigungen sowie Meta- und Bluesky-Ergebnisse.
 - **Freie Termine füllen** öffnet die Sammelplanung aus Queue oder Kalender. Wähle die sichtbaren Entwürfe aus, bestimme ihre Reihenfolge und prüfe die vorgeschlagenen Zeiten. Takt speichert die ausgewählten, zuweisbaren Termine in einem Schritt. Entwürfe ohne passenden Termin bleiben zur Bearbeitung verfügbar.
 - **Schnellsuche** mit `Strg+K` oder `⌘K` öffnet Beiträge, gespeicherte Medien und Werkzeuge. Ein Kanaltreffer öffnet seine Queue.
 - **Belegung der Posting-Zeiten** zeigt je Kanal die angebotenen, belegten, freien und durch Mindestabstände blockierten Zeiten. Freie Termine führen zum entsprechenden Kalendertag.
@@ -103,7 +103,7 @@ Für **Threads, TikTok, Pinterest und Reddit** kannst du planen und die Kanalvar
 
 ## Übergaben und Versandbelege
 
-Öffne eine Kanalvariante in der **Manuellen Übergabe**, kopiere den Text oder lade die Mediendateien herunter. Nach dem Posten auf der Plattform kannst du die Veröffentlichung für genau diesen Kanal bestätigen und einen optionalen HTTPS-Originallink hinterlegen. Eine versehentliche Bestätigung kannst du in Takt entfernen.
+Öffne den Kanal in der **Queue** oder in der **Übergabe** der Inhaltsübersicht. Dort kannst du Beitragstext und Alternativtexte kopieren, Bilder prüfen und Mediendateien herunterladen. Nach dem Posten auf der Plattform kannst du die Veröffentlichung für diesen Kanal bestätigen und den Originalbeitrag verlinken. Eine versehentliche Bestätigung kannst du in Takt entfernen.
 
 Der Versandverlauf übernimmt die von Meta gespeicherten Zustände. Wenn Text und Medien beim Versand mit einer gespeicherten Kanalvariante übereinstimmen, erscheint der Beleg beim entsprechenden Planungsbeitrag. Änderungen an einer Variante können den Beleg als frühere Fassung ausweisen. Bei älteren Meta-Belegen kann das Bestätigungsdatum fehlen. Im gehosteten Betrieb braucht der Verlauf die Datenbankmigrationen `0015_manual_publications` und `0016_meta_publication_history`.
 
@@ -111,7 +111,7 @@ Der Versandverlauf übernimmt die von Meta gespeicherten Zustände. Wenn Text un
 
 ## Meta-Versand zum Kalendertermin
 
-Öffne in der Queue für einen künftigen Facebook- oder Instagram-Beitrag **Versand prüfen**, wähle den Kanal und öffne die Meta-Vorschau. **Zum Termin veröffentlichen** gibt genau die gespeicherte Kanalvariante und Uhrzeit frei. Der Termin muss 1 Minute bis 30 Tage in der Zukunft liegen. Im **Versandverlauf** siehst du die Freigabe und das spätere Ergebnis. Bis zum Start der Veröffentlichung kannst du den Auftrag stoppen, bei Instagram auch während der Medienverarbeitung. Änderungen an Termin, wirksamem Kanaltext, Medien oder Kontofreigabe blockieren den Auftrag. Ein Start mit mehr als zwei Stunden Verspätung verfällt.
+Wähle in der Queue **Facebook** oder **Instagram** mit der Aktion **Versand prüfen**. **Zum Termin veröffentlichen** gibt die gespeicherte Kanalvariante und Uhrzeit frei. Der Termin muss 1 Minute bis 30 Tage in der Zukunft liegen. In der Queue und im **Versandverlauf** siehst du die Freigabe und das spätere Ergebnis. Bis zum Start der Veröffentlichung kannst du den Auftrag stoppen, bei Instagram auch während der Medienverarbeitung. Änderungen an Termin, wirksamem Kanaltext, Medien oder Kontofreigabe blockieren den Auftrag. Ein Start mit mehr als zwei Stunden Verspätung verfällt.
 
 1. Wende im gehosteten Betrieb `0017_meta_scheduled_publications` an. Aktiviere `TAKT_META_SCHEDULING_ENABLED=true` für den geschützten Planer und für den Scheduler zusätzlich zu den bisherigen Meta-Flags.
 2. `npm run build` erzeugt `dist/scheduler/index.js` für einen separaten Cloudflare Worker. Richte dessen Cron Trigger auf `* * * * *` ein. Der Scheduler exportiert ausschließlich das native `scheduled`-Ereignis. Binde dieselbe D1-Datenbank (`DB`), bei Medienbeiträgen denselben R2-Bucket (`BUCKET`) sowie dieselbe Meta-Konfiguration und dieselben Worker-Secrets wie im geschützten Planer.

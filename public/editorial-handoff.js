@@ -2,41 +2,67 @@ import {effectiveMediaItems} from './workflows/media-items.mjs';
 import {effectiveText} from './variants.js';
 import {canSendMetaMedia,metaHandoffReference} from './meta-handoff.js';
 import {blueskyHandoffReference,canSendBluesky} from './bluesky-handoff.js';
+import {mastodonHandoffURL} from './mastodon-handoff.js';
+import {CHANNELS} from './data-client/planner-targets.mjs';
 import {createManualPublicationClient,manualPublicationURL} from './manual-publication.js';
 import {createActionIcon} from './takt-icons.js';
 
 const manualDestinations = new Map([
+  ['facebook', {url:'https://www.facebook.com/', label:'Facebook öffnen'}],
+  ['instagram', {url:'https://www.instagram.com/', label:'Instagram öffnen'}],
+  ['linkedin', {url:'https://www.linkedin.com/feed/', label:'LinkedIn öffnen'}],
+  ['bluesky', {url:'https://bsky.app/', label:'Bluesky öffnen'}],
+  ['mastodon', {url:'https://kanoa.de/', label:'Mastodon öffnen'}],
   ['threads', {url:'https://www.threads.com/intent/post', label:'Threads öffnen'}],
   ['tiktok', {url:'https://www.tiktok.com/tiktokstudio/upload', label:'TikTok Studio öffnen'}],
   ['pinterest', {url:'https://help.pinterest.com/de/article/create-a-pin-from-an-image-or-video', label:'Pin erstellen – Anleitung', titleLimit:100}],
   ['reddit', {url:'https://www.reddit.com/submit', label:'Reddit öffnen', titleLimit:300}],
 ]);
 
-export function editorialHandoff(state, postId, {metaEnabled = false, blueskyEnabled = false} = {}) {
+export function editorialHandoff(state, postId, options) {
   const post = state.posts.find(item => item.id === postId);
+  return postHandoff(post,state.channels,state.revision,options);
+}
+
+export function postHandoff(post, channels, revision, {
+  metaEnabled = false, blueskyEnabled = false, mastodonEnabled = false, channelId = 'all'
+} = {}) {
   if (!post || !['scheduled', 'draft'].includes(post.status)) return [];
-  const channels = new Map(state.channels.map(item => [item.id, item]));
-  return post.channels.filter(id => channels.has(id)).map(id => {
-    const channel = channels.get(id);
+  const targets = new Map(channels.map(item => [item.id, item]));
+  return post.channels.filter(id => targets.has(id) && (channelId === 'all' || id === channelId)).map(id => {
+    const channel = targets.get(id);
     const provider = channel.platform ?? id;
     const items = effectiveMediaItems(post,id);
     const text = effectiveText(post,id);
     const destination = manualDestinations.get(provider);
     const title = destination?.titleLimit ? (post.title?.trim() || text.trim()).split(/\r?\n|\r/,1)[0].trim() : '';
+    const length = Array.from(text).length;
+    const limit = CHANNELS.find(item => item.id === provider)?.limit;
+    const validText = length <= limit && (items.length > 0 || !!text.trim());
+    const mastodonHref = mastodonEnabled && id === 'mastodon' && provider === 'mastodon' && mastodonHandoffURL(post,revision);
     return {
       id,
+      provider,
       name: channel.name,
       ...(destination ? {external:{url:destination.url,label:destination.label}} : {}),
       ...(title ? {title:[...title].slice(0,destination.titleLimit).join('')} : {}),
-      ...(metaEnabled && canSendMetaMedia(provider,items) ?
-        {metaHref:metaHandoffReference(postId,id,state.revision)} : {}),
+      ...(metaEnabled && validText && !post.cover && canSendMetaMedia(provider,items) ?
+        {metaHref:metaHandoffReference(post.id,id,revision)} : {}),
       ...(blueskyEnabled && provider === 'bluesky' && canSendBluesky(post,text,items) ?
-        {blueskyHref:blueskyHandoffReference(postId,id,state.revision)} : {}),
+        {blueskyHref:blueskyHandoffReference(post.id,id,revision)} : {}),
+      ...(mastodonHref ? {mastodonHref} : {}),
       text,
       files: items.filter(media=>/^[A-Za-z0-9_-]{1,100}$/.test(media.id ?? '') &&
         media.url === '/api/planner/media/' + media.id)
     };
   });
+}
+
+export function nativePublicationHandoff(choice) {
+  if (choice.metaHref) return {href:choice.metaHref,label:'Versand in Meta prüfen'};
+  if (choice.blueskyHref) return {href:choice.blueskyHref,label:'Bluesky-Versand prüfen'};
+  if (choice.mastodonHref) return {href:choice.mastodonHref,label:'Mastodon-Versand prüfen'};
+  return null;
 }
 
 export function mountEditorialHandoff(container, choices, {
@@ -64,7 +90,7 @@ export function mountEditorialHandoff(container, choices, {
   const copyTitle = control('button','Titel kopieren','copy');
   const externalLink = control('a','Plattform öffnen','link');
   const externalLabel = externalLink.querySelector('span');
-  const nativeLink = control('a','Im Meta-Versand prüfen','send');
+  const nativeLink = control('a','Versand prüfen','send');
   const nativeLabel = nativeLink.querySelector('span');
   const mainActions = element('div');
   mainActions.className = 'handoff-confirmation-actions';
@@ -78,7 +104,7 @@ export function mountEditorialHandoff(container, choices, {
   textLabel.htmlFor = text.id = 'handoff-text';
   text.className = 'handoff-text';
   text.readOnly = true;
-  text.rows = 7;
+  text.rows = 4;
   titleLabel.htmlFor = title.id = 'handoff-title';
   title.className = 'handoff-text';
   title.type = 'text';
@@ -91,6 +117,7 @@ export function mountEditorialHandoff(container, choices, {
   externalLink.className = 'button subtle';
   externalLink.target = '_blank';
   externalLink.rel = 'noopener noreferrer';
+  externalLink.referrerPolicy = 'no-referrer';
   nativeLink.className = 'button primary';
   files.className = 'handoff-files';
   hint.setAttribute('role', 'status');
@@ -112,20 +139,44 @@ export function mountEditorialHandoff(container, choices, {
       externalLink.href = current.external.url;
       externalLabel.textContent = current.external.label;
     } else externalLink.removeAttribute('href');
-    const nativeURL = current.blueskyHref ?? current.metaHref;
-    nativeLink.hidden = !nativeURL;
-    if (nativeURL) {
-      nativeLink.href = nativeURL;
-      nativeLabel.textContent = current.blueskyHref ? 'Bluesky-Versand prüfen' : 'Im Meta-Versand prüfen';
+    const native = nativePublicationHandoff(current);
+    nativeLink.hidden = !native;
+    if (native) {
+      nativeLink.href = native.href;
+      nativeLabel.textContent = native.label;
     } else nativeLink.removeAttribute('href');
     files.replaceChildren(...current.files.map(file => {
       const row = element('li');
+      const body = element('div');
+      body.className = 'handoff-file-body';
+      if (file.type.startsWith('image/')) {
+        const image = element('img');
+        image.src = file.url;
+        image.alt = '';
+        image.loading = 'lazy';
+        image.decoding = 'async';
+        row.append(image);
+      }
       const link = control('a', file.name || 'Datei herunterladen', 'download');
       link.className = 'button quiet';
       link.href = file.url;
       link.download = file.name;
-      row.append(link);
-      if (file.alt) row.append(element('p', file.alt));
+      body.append(link);
+      if (file.alt) {
+        const alt = element('textarea');
+        alt.className = 'handoff-file-alt';
+        alt.readOnly = true;
+        alt.rows = 2;
+        alt.value = file.alt;
+        alt.setAttribute('aria-label',`Alternativtext für ${file.name}`);
+        const copyAlt = control('button','Alt-Text kopieren','copy');
+        copyAlt.type = 'button';
+        copyAlt.className = 'button quiet';
+        copyAlt.setAttribute('aria-label',`Alternativtext für ${file.name} kopieren`);
+        copyAlt.addEventListener('click',() => void copyField(alt,'Alternativtext kopiert.'));
+        body.append(alt,copyAlt);
+      }
+      row.append(body);
       return row;
     }));
     files.hidden = !current.files.length;
@@ -226,7 +277,7 @@ function mountManualConfirmation({container,element,control,select,choices,manua
     const showForm = !!intent && hasConfirmedState;
     status.textContent = phase === 'loading' ? 'Bestätigung wird geprüft …' : phase === 'error' ?
       'Die Bestätigung konnte nicht geprüft werden.' : receipt ?
-        `Manuell bestätigt am ${formatDate.format(new Date(receipt.confirmedAt))}.` : 'Für diesen Kanal liegt noch keine manuelle Bestätigung vor.';
+        `Manuell bestätigt am ${formatDate.format(new Date(receipt.confirmedAt))}.` : '';
     original.hidden = !hasConfirmedState || !receipt?.url || showForm;
     if (original.hidden) original.removeAttribute('href');
     else original.href = receipt.url;

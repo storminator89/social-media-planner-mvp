@@ -1,4 +1,5 @@
 import {effectiveText} from './variants.js';
+import {effectiveMediaItems} from './workflows/media-items.mjs';
 // The URL carries only an opaque record reference, never draft text or account data.
 export function handoffReference(id,revision){
  if(typeof id!=='string'||!id||id.length>100||!/^[A-Za-z0-9_-]+$/.test(id)||!Number.isSafeInteger(revision)||revision<0)throw Error('Ungültiger gespeicherter Stand.');
@@ -12,12 +13,22 @@ export function parseHandoff(hash){
 }
 export function savedMastodonText(state,reference){
  if(!state||state.revision!==reference.revision)throw Error('Der gespeicherte Planerstand hat sich geändert. Bitte den Beitrag im Planer erneut öffnen.');
- const p=state.posts?.find(p=>p.id===reference.id);
- if(!p||!['draft','scheduled'].includes(p.status)||!p.channels?.includes('mastodon'))throw Error('Kein gespeicherter Mastodon-Beitrag gefunden.');
- if((Object.hasOwn(p,'channelMediaItems')&&(!p.channelMediaItems||typeof p.channelMediaItems!=='object'||Array.isArray(p.channelMediaItems)||Object.values(p.channelMediaItems).some(items=>!Array.isArray(items)||items.length)))||!Array.isArray(p.mediaItems)||p.mediaItems.length||Object.hasOwn(p,'media')||p.cover||(p.attachments!=null&&(!Array.isArray(p.attachments)||p.attachments.length>0)))throw Error('Dieser Beitrag enthält ein Bild oder weitere Anhänge. Der Versanddialog unterstützt nur Text; es wird nichts stillschweigend weggelassen.');
- const text=effectiveText(p,'mastodon');
+ return mastodonText(state.posts?.find(post=>post.id===reference.id));
+}
+function mastodonText(post){
+ if(!post||!['draft','scheduled'].includes(post.status)||!post.channels?.includes('mastodon'))throw Error('Kein gespeicherter Mastodon-Beitrag gefunden.');
+ let media;
+ try{media=effectiveMediaItems(post,'mastodon');}catch{throw Error('Anhänge der Mastodon-Variante prüfen. Der Versanddialog unterstützt nur Text.');}
+ if(media.length||Object.hasOwn(post,'media')||post.cover||(post.attachments!=null&&(!Array.isArray(post.attachments)||post.attachments.length>0)))throw Error('Die Mastodon-Variante enthält Anhänge. Der Versanddialog unterstützt nur Text.');
+ const text=effectiveText(post,'mastodon');
  if(typeof text!=='string'||!text.trim()||Array.from(text).length>500)throw Error('Der gespeicherte Mastodon-Text muss 1 bis 500 Zeichen enthalten.');
  return text;
+}
+export function mastodonHandoffURL(post,revision){
+ try{
+  mastodonText(post);
+  return '/mastodon-publish.html'+handoffReference(post.id,revision);
+ }catch{return null;}
 }
 // A deadline also wins if the transport ignores AbortSignal.
 export async function boundedPlannerRead(load,timeoutMs=8000){

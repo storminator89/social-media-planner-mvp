@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {CHANNELS} from '../../public/model.js';
+import {queueDeliveryRenderer} from '../../public/queue-delivery.js';
+import {editorialHandoff,nativePublicationHandoff} from '../../public/editorial-handoff.js';
+
+const photo = {id:'photo',url:'/api/planner/media/photo',name:'Morning.jpg',type:'image/jpeg',alt:'Ein heller Morgen'};
+const channels = ['facebook','instagram','bluesky','mastodon','linkedin','tiktok','threads','pinterest','reddit'];
+const plan = {
+  revision:17,
+  channels:CHANNELS,
+  posts:[{id:'beitrag',title:'Morgen <Plan>',text:'Redaktioneller Mustertext',status:'scheduled',channels,
+    variantTexts:{instagram:'Eigener Instagram-Text',pinterest:'Eigener Pin-Text'},mediaItems:[photo],
+    channelMediaItems:{facebook:[photo],instagram:[photo],bluesky:[photo],mastodon:[],linkedin:[photo],tiktok:[],threads:[],pinterest:[photo],reddit:[]}}]
+};
+const timestamp = '2026-12-10T08:00:00.000Z';
+const metaId = 'a'.repeat(64);
+const bskyId = 'b'.repeat(43);
+const instagram = {id:metaId,postId:'beitrag',channelId:'instagram',provider:'instagram',state:'published',sourceMatches:true,recordedAt:timestamp};
+
+test('one multi-channel post links each eligible platform directly and preserves manual entry points', () => {
+  const post = plan.posts[0];
+  const html = queueDeliveryRenderer(plan,{hosted:true})(post);
+  assert.match(html,/href="\/meta\.html#planner=beitrag&amp;channel=facebook&amp;revision=17"/);
+  assert.match(html,/href="\/meta\.html#planner=beitrag&amp;channel=instagram&amp;revision=17"/);
+  assert.match(html,/href="\/bluesky-publish\.html#planner=beitrag&amp;channel=bluesky&amp;revision=17"/);
+  assert.match(html,/href="\/mastodon-publish\.html#planner=beitrag&amp;revision=17"/);
+  for (const id of channels) assert.ok(html.includes(`data-queue-delivery-channel="${id}"`));
+  assert.equal((html.match(/data-queue-handoff="beitrag"/g)??[]).length,channels.length);
+  assert.doesNotMatch(html,/Redaktioneller Mustertext|Morgen <Plan>|data-action="publish"/);
+
+  const local = queueDeliveryRenderer(plan,{channel:'instagram'})(post);
+  assert.match(local,/data-queue-delivery-channel="instagram"[^>]*data-queue-handoff="beitrag"/);
+  assert.doesNotMatch(local,/href="\/meta\.html|data-queue-delivery-channel="facebook"/);
+  assert.equal(queueDeliveryRenderer(plan,{hosted:true})({...post,planningStatus:{kind:'review'}}),'');
+  assert.equal(queueDeliveryRenderer(plan,{hosted:true})({...post,status:'archived'}),'');
+});
+
+test('hosted and manual paths use the same channel-specific saved copy and media', () => {
+  const choices = editorialHandoff(plan,'beitrag',{metaEnabled:true,blueskyEnabled:true,mastodonEnabled:true});
+  assert.equal(choices.length,channels.length);
+  assert.ok(choices.every(choice=>choice.external?.url.startsWith('https://')));
+  const instagramChoice = choices.find(choice=>choice.id==='instagram');
+  assert.equal(instagramChoice.text,'Eigener Instagram-Text');
+  assert.deepEqual(instagramChoice.files,[photo]);
+  const mastodonChoice = choices.find(choice=>choice.id==='mastodon');
+  assert.deepEqual(mastodonChoice.files,[]);
+  assert.match(nativePublicationHandoff(mastodonChoice).href,/^\/mastodon-publish\.html#/);
+  assert.equal(nativePublicationHandoff(choices.find(choice=>choice.id==='threads')),null);
+});
+
+test('actual channel receipts replace preparation without treating a different variant as published', () => {
+  const journal = {
+    manual:[{id:'manual',postId:'beitrag',channelId:'linkedin',confirmedAt:timestamp}],
+    meta:[instagram],
+    schedule:{jobs:[{...instagram,state:'scheduled',scheduledAt:timestamp}]},
+    bluesky:[{id:bskyId,postId:'beitrag',channelId:'bluesky',state:'published',sourceMatches:false,recordedAt:timestamp}],
+  };
+  const html = queueDeliveryRenderer(plan,{hosted:true,journal})(plan.posts[0]);
+  assert.match(html,new RegExp(`queue-delivery-published[^>]*data-queue-delivery-channel="instagram"[^>]*href="/meta.html#receipt=${metaId}"`));
+  assert.match(html,/queue-delivery-published[^>]*data-queue-delivery-channel="linkedin"[^>]*Manuell bestätigt/);
+  assert.match(html,/data-queue-delivery-channel="bluesky"[^>]*Frühere Fassung veröffentlicht[^>]*href="\/bluesky-publish\.html#planner=/);
+  assert.doesNotMatch(html,/channel=instagram|Versand geplant/);
+  const pending = {meta:[instagram,{...instagram,id:'c'.repeat(64),state:'unconfirmed',sourceMatches:false,recordedAt:timestamp}]};
+  const attention = queueDeliveryRenderer(plan,{hosted:true,journal:pending,channel:'instagram'})(plan.posts[0]);
+  assert.match(attention,/queue-delivery-unconfirmed[^>]+Ausgang offen[^>]+#receipt=/);
+  assert.doesNotMatch(attention,/data-queue-handoff|data-queue-manual/);
+});
+
+test('unbound receipts are never assigned to a matching platform by name', () => {
+  const journal = {meta:[{...instagram,postId:null,channelId:null}]};
+  const html = queueDeliveryRenderer(plan,{hosted:true,journal,channel:'instagram'})(plan.posts[0]);
+  assert.doesNotMatch(html,/Veröffentlicht|#receipt=/);
+  assert.match(html,/channel=instagram/);
+});
