@@ -5,7 +5,7 @@ export const savedImageIdentity=media=>JSON.stringify([media.id,media.url,media.
 export function isSavedImage(media){
  return !!media&&typeof media==='object'&&!Array.isArray(media)&&!Object.hasOwn(media,'dataUrl')&&typeof media?.id==='string'&&ID.test(media.id)&&media.url===`/api/planner/media/${media.id}`&&TYPES.has(media.type)&&typeof media.alt==='string'&&media.alt.length<=2000&&typeof media.name==='string'&&media.name.length<=255;
 }
-/** Only images referenced by loaded posts, not an inventory of all retained storage. */
+/** Include standalone gallery images, deduplicating references by storage ID. */
 export function savedImageCatalog(state,{available=true}={}){
  if(!available)return {available:false,items:[],hasUnavailableImages:false};
  const entries=new Map(),blocked=new Set();let hasUnavailableImages=false;
@@ -28,6 +28,10 @@ export function savedImageCatalog(state,{available=true}={}){
   else entries.set(media.id,{id:media.id,media:copy(media),sourceTitles:[label],usageCount:1});
   used.add(media.id);
  }
+ }
+ for(const media of state.galleryImages??[]){
+  if(isSavedImage(media)&&media.alt.trim()&&!entries.has(media.id))
+    entries.set(media.id,{id:media.id,media:copy(media),sourceTitles:[],usageCount:0,gallery:true});
  }
  return {available:true,items:[...entries.values()].filter(item=>!blocked.has(item.id)),hasUnavailableImages};
 }

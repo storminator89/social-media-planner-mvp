@@ -29,3 +29,21 @@ test('full media quota rejects copy save without replacing either post or origin
 test('stale revision rejects post changes without retry; uploaded unreferenced copy remains accounted for',async t=>{
  const h=await setup(t),next=await stage(h),newer=await h.client.load();newer.posts[1].body='Other tab';await h.client.save(newer);const before=await h.client.load();h.calls.length=0;await assert.rejects(h.store.save(next));const after=await h.client.load();assert.deepEqual(after.posts,before.posts);assert.equal(after.revision,before.revision);assert.deepEqual(after.media.find(m=>m.id==='image'),before.media[0]);assert.equal(after.media.length,2);assert.equal(h.calls.filter(([method,path])=>method==='POST'&&path==='/api/planner/media').length,1);assert.equal(h.calls.filter(([method,path])=>method==='PUT'&&path==='/api/planner/state').length,1);
 });
+
+test('gallery metadata edits are owner scoped, reject stale writes and stop after attachment',async t=>{
+  const h=await setup(t);
+  const image=await h.client.uploadMedia(new File([png],'Takt-KI-test.png',{type:'image/png'}));
+  const update=(owner,previous,alt)=>handlePlannerRequest(new Request('https://planner.example'+image.url+'/description',{
+    method:'PUT',body:JSON.stringify({previous,alt}),
+    headers:{'oai-authenticated-user-id':owner,'Content-Type':'application/json','X-Planner-Request':'1'}
+  }),h.env);
+  assert.equal((await update('bob','','Fremd')).status,409);
+  assert.equal((await update('alice','','Beschreibung')).status,200);
+  assert.equal((await update('alice','','Überschrieben')).status,409);
+  const state=await h.client.load();
+  state.posts[0].variants[0].mediaIds=[image.id];
+  await h.client.save(state);
+  assert.equal((await update('alice','Beschreibung','Geändert')).status,409);
+  await h.store.load();
+  assert.equal(h.store.galleryImages.find(m=>m.id===image.id).alt,'Beschreibung');
+});

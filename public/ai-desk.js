@@ -1,3 +1,4 @@
+import {saveImage,describeImage,startPost} from './ai-gallery.js';
 import {showModels, modelHeader} from './ai-model.js';
 import {actionIcon as icon} from './takt-icons.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -51,6 +52,8 @@ function resetMedia(){
   find('audio')?.pause();
   if(objectURL)URL.revokeObjectURL(objectURL);
   objectURL=null;asset=null;resultMode=null;
+  if(ctx)ctx.media=null;
+  if(field('caption'))field('caption').parentElement.hidden=true;
 }
 function close(){
   if(writing)return;
@@ -108,6 +111,14 @@ function settings(){
   }
 }
 function setMode(next){
+  if(next==='image'&&mode==='text'&&field('answer')&&resultMode==='text'){
+    const text=field('answer').value.trim();
+    if(text&&field('motif').value===motif(ctx.source)){
+      field('motif').value=motif(text);
+      field('caption').value=text;
+      field('caption').parentElement.hidden=false;
+    }
+  }
   if(field('credential'))field('credential').value='';
   if(next!=='voice')find('audio')?.pause();
   mode=next;panel.scrollTop=0;
@@ -182,6 +193,7 @@ function inputBlock(){
           <label>Auftrag<textarea name="prompt" rows="2" maxlength="2000"></textarea></label>
         </section>
         <section data-panel="image">
+          <label hidden>Beitragstext<textarea name="caption" rows="4" maxlength="20000" placeholder="Optional"></textarea></label>
           <label>Bildidee<textarea name="motif" maxlength="2000" rows="6" placeholder="Motiv, Farben, Stimmung …"></textarea></label>
           <div class="aid-row">${select('size','Format',[['1024x1024','Quadrat · 1:1'],['1024x1536','Hoch · 2:3'],['1536x1024','Quer · 3:2']])}
           ${select('quality','Qualität',[['medium','Standard'],['low','Entwurf'],['high','Hoch']])}</div>
@@ -217,13 +229,20 @@ function result(value){
     objectURL=URL.createObjectURL(value);
     asset=new File([value],image?'Takt-Motiv.png':value.type==='audio/wav'?'Takt-Stimme.wav':'Takt-Stimme.mp3',{type:value.type});
     out.innerHTML=(image?`<img alt="Erstelltes Motiv">
+      <div class="aid-gallery"><span role="status">Speichert in Mediathek …</span>
+      ${button('store-alt','Speichern','check')}</div>
+
       <label>Alternativtext<textarea name="alt" maxlength="500" rows="2" placeholder="Was zeigt das Bild?"></textarea></label>
       <select hidden class="ai-picker" id="alt-model" aria-label="Modell für Alternativtext"></select>
       ${account?.selected?.text?button('describe','Alt-Text vorschlagen','sparkles'):''}`:
       '<strong>KI-Stimme</strong><audio controls preload="metadata"></audio>')+
       `<div class="aid-row"><a download="${esc(asset.name)}">${icon('download')}Download</a>
-      ${(image?ctx.attach:ctx.audio)?button('use',image?ctx.imageLabel||'Bild hinzufügen':'Als Tonspur','check','solid'):''}</div>`;
+      ${(image||ctx.audio)?button('use',image?ctx.imageLabel||'Beitrag planen':'Als Tonspur','check','solid'):''}</div>`;
     if(image){
+      field('caption').parentElement.hidden=false;
+      field('caption').value=ctx.caption??ctx.source??'';
+      cmd('store-alt').hidden=true;
+      field('alt').oninput=()=>{cmd('store-alt').hidden=!field('alt').value.trim()||field('alt').value.trim()===ctx.media?.alt};
       const altModel=find('#alt-model');
       showModels(altModel,account,'text',ctx.picks.alt||ctx.picks.text);
       altModel.onchange=()=>{ctx.picks.alt=altModel.value};
@@ -233,11 +252,20 @@ function result(value){
   }else{
     out.innerHTML=`<label>${mode==='text'?'Vorschlag':'Transkript'}<textarea rows="9" name="answer"></textarea></label>
       <div class="aid-tools">${button('copy','Kopieren','copy')}${button('read','Vorlesen','mic')}${button('illustrate','Als Bild','image')}</div>
-      ${ctx.target?`<div class="aid-row">${ctx.source?button('append','Anhängen','plus'):''}${button('insert',ctx.source?'Text ersetzen':'Übernehmen','check','solid')}</div>`:ctx.draft?button('draft','Im Editor öffnen','edit','solid'):''}`;
+      ${ctx.target?`<div class="aid-row">${ctx.source?button('append','Anhängen','plus'):''}${button('insert',ctx.source?'Text ersetzen':'Übernehmen','check','solid')}</div>`:''}
+      ${ctx.inEditor?'':button('draft','Beitrag planen','calendar','solid')}`;
     field('answer').value=value.result.text;
   }
   if(matchMedia('(max-width:740px)').matches)out.scrollIntoView({block:'start'});
   else out.scrollIntoView({block:'nearest'});
+}
+async function saveDescription(){
+  if(!ctx.media)throw Error('Bitte die Mediathek prüfen.');
+  const alt=field('alt').value.trim();
+  if(alt===ctx.media.alt)return;
+  ctx.media=await describeImage(ctx.media,alt);
+  cmd('store-alt').hidden=true;
+  find('.aid-gallery span').textContent='✓ Mit Alt-Text gespeichert';
 }
 function generate(){
   let path,data;
@@ -259,7 +287,22 @@ function generate(){
   }
   void work('Wird erstellt …',async(signal,active)=>{
     const reply=await request(path,data,signal,find('.aid-model'));
-    if(active())result(reply);
+    if(!active())return;
+    if(path!=='image')return result(reply);
+    if(!field('caption').parentElement.hidden)ctx.caption=field('caption').value;
+    result(reply);
+    writing=true;
+    cmd('close').disabled=true;
+    cmd('stop').hidden=true;
+    message('Speichert in Mediathek …');
+    try{
+      ctx.media=await saveImage(asset);
+      find('.aid-gallery span').textContent='✓ In Mediathek gespeichert';
+      message('');
+    }catch(error){
+      find('.aid-gallery span').textContent='Speicherung unbestätigt';
+      throw error;
+    }
   });
 }
 function motif(text){return text?'Erstelle ein ausdrucksstarkes Social-Media-Motiv ohne Schrift zum Thema:\n'+text.slice(0,1900).toWellFormed():''}
@@ -313,28 +356,49 @@ panel.addEventListener('click',async event=>{
   if(action==='describe')return work('Alt-Text wird erstellt …',async(signal,active)=>{
     const image=await new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=fail;reader.readAsDataURL(asset)});
     const answer=await request('describe',{image},signal,find('#alt-model'));
-    if(active())field('alt').value=answer.result.text.slice(0,500);
+    if(active()){
+      field('alt').value=answer.result.text.slice(0,500);
+      field('alt').oninput();
+      if(ctx.media){
+        writing=true;
+        cmd('close').disabled=true;
+        cmd('stop').hidden=true;
+        await saveDescription();
+      }
+    }
   });
+  if(action==='store-alt')return work('Speichert …',saveDescription,true);
   if(action==='use'){
     const use=mode==='image'?ctx.attach:ctx.audio;
-    if(!use||!asset)return;
+    if(!asset||(!use&&mode!=='image'))return;
     const file=asset,alt=field('alt')?.value.trim();
+    if(mode==='image'&&!alt){
+      field('alt').focus();
+      return message('Ergänze einen Alternativtext oder lass ihn vorschlagen.',true);
+    }
     await work('Wird übernommen …',async()=>{
-      await use(file,alt);
+      if(mode==='image'){
+        if(!ctx.media)throw Error('Bitte Bild herunterladen und die Mediathek prüfen.');
+
+        await saveDescription();
+        const caption=field('caption').value;
+        if(use)await use(ctx.media,caption);
+        else startPost(caption,ctx.media);
+      }else await use(file);
       writing=false;close();
     },true);return;
   }
   const answer=field('answer')?.value.trim();
   if(!answer)return;
   if(action==='read'){field('script').value=answer.slice(0,2400);setMode('voice');return}
-  if(action==='illustrate'){field('motif').value=motif(answer);setMode('image');return}
+  if(action==='illustrate'){ctx.caption=answer;field('caption').value=answer;field('caption').parentElement.hidden=false;field('motif').value=motif(answer);setMode('image');return}
   if(action==='copy'){
     try{await navigator.clipboard.writeText(answer);if(panel.open)message('Kopiert.')}
     catch{field('answer')?.select();if(panel.open)message('Text markiert. Bitte kopieren.')}
     return;
   }
   if(action==='draft'){
-    try{ctx.draft(answer);close()}catch(e){message(e.message,true)}
+    try{(ctx.draft||startPost)(answer);close()}catch(e){message(e.message,true)}
     return;
   }
   if(action==='insert'||action==='append'){
@@ -368,6 +432,7 @@ export function installAIDesk(){
     }
   });
   document.addEventListener('click',e=>{
+    if(e.target.closest('[data-new-ai-image]'))return openPlannerAI();
     const trigger=e.target.closest('[data-ai-settings]');
     if(trigger)openAIDesk({mode:'settings',source:'',target:null});
   });

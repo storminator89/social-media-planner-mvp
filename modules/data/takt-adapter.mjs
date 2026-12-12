@@ -132,6 +132,16 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
     get timezone(){return currentZone;},
     get mutationRequiresReload(){return requiresReload();},
     get plannerRevision(){return snapshot?.revision??null;},
+    get galleryImages(){
+      return (snapshot?.media??[]).filter(m=>m.mimeType==='image/png'&&/^Takt-KI-.*\.png$/.test(m.filename))
+        .map(m=>({id:m.id,url:m.url,name:m.filename,alt:m.altText,type:m.mimeType}));
+    },
+    rememberGalleryImage(media){
+      if(!snapshot||busy)error('Mediathek bitte neu laden.','BUSY');
+      const index=snapshot.media.findIndex(m=>m.id===media.id);
+      if(index===-1)snapshot.media.unshift(structuredClone(media));
+      else snapshot.media[index]=structuredClone(media);
+    },
     getStoredMediaSize(id){return snapshot?.media.find(item=>item.id===id)?.size??null;},
     async load(){if(busy)error('Speicherung läuft noch.','BUSY');busy=true;try{pruneDeleted();const loaded=await client.load();if(requiresReload()){const verified=scheduling(()=>validateState(loaded));if(!Number.isSafeInteger(loaded.revision)||loaded.revision<0||!snapshotBookkeepingValid(loaded)||!sameData(splitReceipt(loaded),splitReceipt({...verified,media:loaded.media})))error('Ladeantwort nicht bestätigt.','INVALID_RESPONSE');}currentZone=loaded.revision===0?timezone:loaded.settings.timezone;const state=toUI(loaded);
       const restoreCandidates=await Promise.all([...deletedPosts.values()].filter(item=>item.post.scheduleBinding&&item.expiresAt>Date.now()).map(async item=>({post:item.post,digest:await scheduleRestoreDigest(item.post),expiresAt:item.expiresAt})));

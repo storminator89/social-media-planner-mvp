@@ -61,7 +61,7 @@ test('double apply produces one decode and no automatic save/upload path',async(
  const body=actual('applySavedImage');assert.doesNotMatch(body,/\b(?:persist|uploadMedia|savePost|fetch|openComposer)\s*\(/);
 });
 test('installer uses full loaded planning and closes picker when parent composer closes',()=>{
- assert.match(source,/getCatalog:\(\)=>savedImageCatalog\(state,\{available:plannerLoaded&&!localFallback\}\)/);assert.match(source,/\$\('#composer'\)\.addEventListener\('close',\(\)=>savedImagePicker\.close\(\{force:true\}\)\)/);assert.match(source,/dialog\[open\]:not\(#composer\):not\(#saved-image-picker\)/);
+ assert.match(source,/getCatalog:\(\)=>savedImageCatalog\(galleryState\(\),\{available:plannerLoaded&&!localFallback\}\)/);assert.match(source,/\$\('#composer'\)\.addEventListener\('close',\(\)=>savedImagePicker\.close\(\{force:true\}\)\)/);assert.match(source,/dialog\[open\]:not\(#composer\):not\(#saved-image-picker\)/);
 });
 
 

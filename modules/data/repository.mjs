@@ -89,5 +89,16 @@ export class PlannerRepository {
     if(result.meta.changes===0)throw new PlannerError(413,'MEDIA_LIMIT','Das Medienlimit dieses Planers ist erreicht.');
     return mediaDTO(await this.getMedia(owner,id));
   }
+  async describeGalleryImage(owner,id,previous,alt){
+    // Published and draft references keep immutable metadata, including across tabs.
+    const row=await this.stmt(`UPDATE planner_media SET alt_text=?
+      WHERE owner_id=? AND id=? AND alt_text=? AND mime_type='image/png'
+        AND filename GLOB 'Takt-KI-*.png'
+        AND NOT EXISTS (SELECT 1 FROM planner_variants v, json_each(v.media_ids_json) item
+          WHERE v.owner_id=planner_media.owner_id AND item.value=planner_media.id)
+      RETURNING *`,alt,owner,id,previous).first();
+    if(!row)throw new PlannerError(409,'MEDIA_CHANGED','Das Bild wurde inzwischen geändert oder verwendet. Bitte die Mediathek neu laden.');
+    return mediaDTO(row);
+  }
   async getMedia(owner,id){return this.stmt('SELECT * FROM planner_media WHERE owner_id=? AND id=?',owner,id).first();}
 }

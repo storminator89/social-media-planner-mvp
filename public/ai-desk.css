@@ -134,3 +134,20 @@ dialog.ai-desk [name=prompt] {min-height:66px}
 @media(max-width:480px){
   dialog.ai-desk .aid-submit > :is(select.ai-picker,button.solid) {width:100%;flex-basis:100%}
 }
+.ai-desk .aid-gallery {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:4px;color:#17694e;font-size:.86rem;font-weight:600;
+}
+.ai-desk .aid-gallery button {background:white;color:var(--aid-accent)}
+.ai-desk .aid-result [name=caption] {min-height:84px}
+.ai-desk .aid-result .aid-row .solid {flex:1}
+dialog.ai-desk .aid-create.has-result .aid-in {align-self:start}
+dialog.ai-desk .aid-create.has-result .aid-submit {margin-top:5px}
+#gallery-alt {width:100%;margin-block:8px;padding:12px;border:1px solid #dcd9ef;border-radius:12px}
+dialog.ai-desk[data-mode=image] .aid-result img {max-height:27dvh}
+dialog.ai-desk[data-mode=image] .aid-result>.aid-row {
+  position:sticky;bottom:0;background:#f5f5fa;padding-block:6px;z-index:1;
+}
+dialog.ai-desk[data-mode=image] .has-result [name=motif] {height:118px}
+dialog.ai-desk[data-mode=image] .aid-result {gap:10px}
+dialog.ai-desk[data-mode=image] .aid-result [data-cmd=describe] {margin-top:0}
