@@ -1,3 +1,4 @@
+import {handleMcp} from './mcp.mjs';
 import {createSocialAutomation,isSocialProvider} from './social-publish.mjs';
 import {validPinBookmark} from '../social/pinterest.mjs';
 import {handlePlannerRequest} from '../data/api.mjs';
@@ -212,7 +213,7 @@ export function createAutomationHandler({clock=Date.now,createPublisher=createMe
       }
       const postPath = /^\/api\/v1\/posts\/([a-zA-Z0-9_-]{1,100})$/.exec(url.pathname);
       const method = url.pathname===prefix+'/channels' || url.pathname===prefix+'/openapi.json' || url.pathname===boardsPath || postPath ? 'GET' :
-        [prefix+'/posts',prefix+'/media'].includes(url.pathname) ? 'POST' : null;
+        [prefix+'/posts',prefix+'/media','/mcp'].includes(url.pathname) ? 'POST' : null;
       if(!method) return fail(404,'NOT_FOUND','API-Endpunkt nicht gefunden.');
       if(!isAllowedProtocol(url,allowLoopbackHttp)) return fail(400,'HTTPS_REQUIRED','Verwende HTTPS für die API.');
       if(url.search && url.pathname!==boardsPath) return fail(400,'INVALID_REQUEST','Dieser Endpunkt erwartet keine URL-Parameter.');
@@ -227,6 +228,7 @@ export function createAutomationHandler({clock=Date.now,createPublisher=createMe
         if(!await authenticated(request,config.tokenHash)) {
           return fail(401,'UNAUTHORIZED','Ein gültiger Bearer-Schlüssel ist erforderlich.',{'WWW-Authenticate':'Bearer realm="takt"'});
         }
+        if(url.pathname==='/mcp')return await handleMcp(request,env,{owner:config.owner,clock});
         if(request.method !== method) return fail(405,'METHOD_NOT_ALLOWED','Methode nicht erlaubt.',{Allow:method});
         if(url.pathname === prefix+'/media') return await uploadMedia(request,env,config);
         config.social = createSocialAutomation(env,config,clock,pinterestTransport);

@@ -61,7 +61,7 @@ function channelShortcuts(channel,platform,aliases,phrase,hosted) {
 }
 
 const pages = Object.freeze({
-  automation: {href:'/automation.html',title:'Beiträge per API',keywords:'Automation Integration OpenAPI'},
+  automation: {href:'/automation.html',title:'MCP & API',keywords:'Automation Integration OpenAPI Beiträge per API Shorts ChatGPT Codex'},
   performance: {href:'/performance.html',title:'Beitragsleistung',keywords:'Statistik Meta Likes Reichweite Analytics'},
   comments: {href:'/comments.html',title:'Kommentare',keywords:'Postfach Antworten Meta'},
   meta: {href:'/meta.html',title:'Facebook & Instagram',keywords:'Meta Konto verbinden Reels veröffentlichen'},

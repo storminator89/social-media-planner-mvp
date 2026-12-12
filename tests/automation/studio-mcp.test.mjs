@@ -150,6 +150,10 @@ test('MCP executable uses newline-delimited JSON-RPC and drives the real API ove
     {id:3,method:'tools/call',params:{name:'list_channels',arguments:{}}},
     {id:4,method:'tools/call',params:{name:'deliver_short',arguments:{...payload,assets:[]}}},
     {id:5,method:'tools/call',params:{name:'publish',arguments:{}}},
+    {id:6,method:'tools/call',params:{name:'upload_media',arguments:payload.assets[0]}},
+    {id:7,method:'tools/call',params:{name:'list_media',arguments:{}}},
+    {id:8,method:'tools/call',params:{name:'create_post',arguments:{channels:['x'],text:'Geplant',scheduledAt:'2040-01-01T10:00:00Z'}}},
+    {id:9,method:'tools/call',params:{name:'import_posts',arguments:{posts:[{channels:['facebook'],text:'Sammelimport'}]}}},
   ];
   const completed = once(child,'close');
   let stdout = '', stderr = '';
@@ -161,10 +165,13 @@ test('MCP executable uses newline-delimited JSON-RPC and drives the real API ove
   assert.equal(stderr,'');
   assert.ok(!stdout.includes(token));
   const output = stdout.trim().split('\n').map(line=>JSON.parse(line));
-  assert.deepEqual(output.map(message=>message.id),[1,2,3,4,5]);
+  assert.deepEqual(output.map(message=>message.id),[1,2,3,4,5,6,7,8,9]);
   assert.equal(output[0].result.protocolVersion,'2025-11-25');
-  assert.deepEqual(output[1].result.tools.map(tool=>tool.name),['list_channels','deliver_short','get_post_status']);
+  assert.deepEqual(output[1].result.tools.map(tool=>tool.name),['list_channels','deliver_short','get_post_status','list_media','create_post','import_posts','upload_media']);
   assert.ok(output[2].result.structuredContent.channels.some(channel=>channel.id === 'facebook'));
   assert.equal(output[3].result.structuredContent.state,'draft');
   assert.equal(output[4].error.code,-32602);
+  assert.equal(output[5].result.structuredContent.id,output[6].result.structuredContent.media[0].id);
+  assert.equal(output[7].result.structuredContent.stage,'planned');
+  assert.equal(output[8].result.structuredContent.results[0].stage,'draft');
 });

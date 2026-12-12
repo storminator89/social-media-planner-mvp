@@ -14,7 +14,7 @@ const idPattern = /^[A-Za-z0-9_-]{1,100}$/;
 const loopback = new Set(['localhost','127.0.0.1','[::1]']);
 const fields = new Set(['caption','channels','assets','title','tags','channelTexts']);
 const controlCharacters = /[\u0000-\u001f\u007f]/;
-const maxResponse = 64 * 1024;
+const maxResponse = 256 * 1024;
 const readFlags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
 
 function hash(value) {
@@ -252,17 +252,36 @@ export async function createStudioDelivery(env=process.env,{fetchImpl=fetch,stat
     return recordMedia(path,result.id);
   }
 
+  async function prepare(assets) {
+    const unique = new Set();
+    for(const asset of assets) {
+      asset.digest = hash(await readAsset(root,asset.path,asset.type));
+      asset.key = hash(JSON.stringify([asset.digest,asset.name,asset.type,asset.alt]));
+      if(unique.has(asset.key)) throw Error('Das gleiche Medium darf nur einmal im Beitrag vorkommen.');
+      unique.add(asset.key);
+    }
+  }
+
   return {
     listChannels,
+    async uploadFile(input) {
+      const {assets}=normalizeDelivery({caption:'Upload',channels:['media'],assets:[input]});
+      await prepare(assets);
+      await mkdir(receipts,{recursive:true,mode:0o700});
+      const id=await upload(assets[0]);
+      return {id,filename:assets[0].name,mimeType:assets[0].type};
+    },
+    async mcpTool(name,args){
+      if(!['list_media','create_post','import_posts'].includes(name)) throw Error('Unbekanntes Werkzeug.');
+      const id=randomUUID();
+      const rpc=await request('/mcp',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json, text/event-stream'},
+        body:JSON.stringify({jsonrpc:'2.0',id,method:'tools/call',params:{name,arguments:args}})});
+      if(rpc.id!==id || rpc.jsonrpc!=='2.0'||!Array.isArray(rpc.result?.content)) throw Error('Ungültige MCP-Antwort.');
+      return rpc.result;
+    },
     async deliverShort(payload) {
       const {post,assets} = normalizeDelivery(payload);
-      const unique = new Set();
-      for(const asset of assets) {
-        asset.digest = hash(await readAsset(root,asset.path,asset.type));
-        asset.key = hash(JSON.stringify([asset.digest,asset.name,asset.type,asset.alt]));
-        if(unique.has(asset.key)) throw Error('Das gleiche Medium darf nur einmal im Beitrag vorkommen.');
-        unique.add(asset.key);
-      }
+      await prepare(assets);
       if(post.channels.length) {
         const {channels} = await listChannels();
         const available = new Set(channels.map(channel=>channel.id));

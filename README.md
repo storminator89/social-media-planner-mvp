@@ -67,6 +67,10 @@ Hinterlege die Konfiguration auf dem gehosteten Planer-Worker oder in der Umgebu
 
 Der lokale Entwicklungsserver unterstützt auch `http://127.0.0.1:11434/v1` für Ollama mit dem dort installierten Modell. Bei einem schlüssellosen lokalen Modell kann `TAKT_AI_API_KEY` leer bleiben. Das Studio sendet Briefings und Texte erst beim Auslösen einer KI-Anfrage. Eigene Bild-, Video- und Audiodateien rendert der Browser lokal.
 
+### MCP für Beiträge und Shorts
+
+[Anmeldung, Werkzeuge und Beispiele](docs/mcp.md) · Der private Sites-Server bietet unter `/mcp` kanalübergreifende Entwürfe, Kalendertermine, Medien und Sammelimporte. In Takt findest du Adresse und Datei-Upload unter **Einstellungen → MCP & API**. Die Freigabe bleibt im Planer.
+
 ### Coding-Agenten und wiederkehrende Shorts
 
 Richte die [Automations-API](#automations-api) ein und übergib `TAKT_API_URL`, `TAKT_API_TOKEN` und `TAKT_STUDIO_ROOT` an deinen lokalen Prozess. Das Projektverzeichnis begrenzt, welche Dateien übergeben werden können.
@@ -76,7 +80,7 @@ Richte die [Automations-API](#automations-api) ein und übergib `TAKT_API_URL`, 
 - Für wiederkehrende Entwürfe führe `node scripts/studio-recipes.mjs rezept.json` regelmäßig über deinen lokalen Aufgabenplaner aus. Der Lauf verwendet FFmpeg mit `drawtext` und `libx264` sowie die KI-Konfiguration für Text. `--now` führt das Tagesrezept sofort aus. Storyboards, MP4s und Belege unter `.takt-studio/` werden beim Wiederholen desselben Tages wiederverwendet.
 - Nach einem Prozessabsturz enthält `.run.lock` im betroffenen Tagesordner die Prozess-ID. Sobald dieser Prozess beendet ist, kannst du die Sperrdatei entfernen und den Lauf fortsetzen.
 
-Die Werkzeuge übergeben Entwürfe zur Prüfung. Den Veröffentlichungstermin und den Versand entscheidest du anschließend in Takt. [Publit.si Studio-Referenz](https://publit.si/docs/guide/studio) · [MCP-Transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
+Die Werkzeuge übergeben Entwürfe zur Prüfung. Über MCP kannst du auch Kalendertermine ohne automatischen Versand reservieren. [Publit.si Studio-Referenz](https://publit.si/docs/guide/studio) · [MCP-Transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 
 ## Konten verbinden
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Takt · API</title>
+  <title>Takt · MCP &amp; API</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/takt-controls.css">
   <link rel="stylesheet" href="/takt-scenes.css">
@@ -17,9 +17,31 @@
   </header>
   <main>
     <div class="page-heading takt-scene-banner">
-      <h1>Beiträge per API</h1>
+      <h1>MCP &amp; API</h1>
       <a class="button subtle" href="https://github.com/storminator89/social-media-planner-mvp/blob/codex/takt-workflow/README.md#automations-api" referrerpolicy="no-referrer"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#settings"></use></svg>Einrichtung</a>
     </div>
+    <section class="api-card" id="mcp" aria-labelledby="mcp-title">
+      <header>
+        <h2 id="mcp-title">Takt MCP</h2>
+        <a class="button quiet" href="https://github.com/storminator89/social-media-planner-mvp/blob/codex/takt-workflow/docs/mcp.md">Anleitung</a>
+      </header>
+      <div class="mcp-address">
+        <code id="mcp-url"></code>
+        <button type="button" class="icon-button" data-copy="mcp-url" aria-label="MCP-Adresse kopieren" hidden></button>
+      </div>
+      <p class="api-hint">ChatGPT &amp; Codex · Takt im Plugin-Menü verbinden</p>
+      <form id="mcp-upload">
+        <label class="mcp-picker"><span id="mcp-name">Bild oder Video wählen</span><input id="mcp-file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" aria-label="Bild oder Video wählen" required></label>
+        <input id="mcp-alt" type="text" placeholder="Medienbeschreibung" aria-label="Medienbeschreibung" required maxlength="2000">
+        <button class="button primary" type="submit"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./takt-icons.svg#image-plus"></use></svg>Hochladen</button>
+      </form>
+      <p role="status" class="api-hint" id="mcp-result">JPG, PNG, WebP, MP4 oder WebM · bis 20 MiB</p>
+      <div id="mcp-ready" hidden class="mcp-address">
+        <code id="mcp-prompt"></code>
+        <button type="button" class="button quiet" data-copy="mcp-prompt" aria-label="Auftrag kopieren" hidden></button>
+      </div>
+    </section>
+    <script type="module" src="/mcp-upload.js"></script>
     <p class="api-context">Setze in deiner Automation <code>TAKT_API_URL</code> auf deinen HTTPS-API-Host und <code>TAKT_API_TOKEN</code> auf den API-Schlüssel.</p>
     <details class="api-card api-workspace" id="api-workspace" hidden>
       <summary><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#settings"></use></svg>Workspace-Daten zur Einrichtung<svg class="takt-icon api-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chevron-down"></use></svg></summary>

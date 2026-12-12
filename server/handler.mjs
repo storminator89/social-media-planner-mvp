@@ -55,7 +55,7 @@ export function createLocalHandler({ directory = join(ROOT, '.local'), publicDir
       if (url.pathname === '/api/automation/setup' && request.method === 'GET' && !url.search && origins.has(url.origin)) {
         return Response.json({ownerId:LOCAL_OWNER,siteOrigin:url.origin},{headers:SECURITY});
       }
-      if (url.pathname.startsWith('/api/v1/') && origins.has(url.origin)) {
+      if ((url.pathname.startsWith('/api/v1/') || url.pathname === '/mcp') && origins.has(url.origin)) {
         return automation.fetch(request,{DB,BUCKET,TAKT_AUTOMATION_OWNER_ID:LOCAL_OWNER,
           TAKT_AUTOMATION_SITE_ORIGIN:url.origin,TAKT_AUTOMATION_TOKEN_SHA256:automationTokenHash});
       }

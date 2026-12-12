@@ -1,3 +1,4 @@
+import {handleMcp} from '../modules/automation/mcp.mjs';
 import {handlePrivateLinkedIn} from '../modules/oauth/linkedin-private.mjs';
 import {handleHostedPublishing} from '../modules/mastodon/publishing-hosted.mjs';
 import {handleMetaOAuth,META_OAUTH_CALLBACK_PATH} from '../modules/meta/oauth-http.mjs';
@@ -102,6 +103,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
           if(!providerStatus)return error(503,'PROVIDER_STATUS_UNAVAILABLE','Der Verbindungsstatus ist noch nicht verfügbar.');
           return secure(await providerStatus(request,env));
         }
+        if(url.pathname==='/mcp')return secure(await handleMcp(request,env,{owner:request.headers.get('oai-authenticated-user-id'),clock}));
         if(url.pathname==='/api/automation/setup'){
           if(request.method!=='GET')return error(405,'METHOD_NOT_ALLOWED','Nur lesender Zugriff ist verfügbar.');
           if(url.search)return error(400,'INVALID_REQUEST','Dieser Endpunkt erwartet keine URL-Parameter.');

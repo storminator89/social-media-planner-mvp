@@ -1,3 +1,4 @@
+import {mcpTools} from '../modules/automation/mcp.mjs';
 import {once} from 'node:events';
 import {resolve} from 'node:path';
 import {createInterface} from 'node:readline';
@@ -45,6 +46,13 @@ const tools = [
   },
 ];
 
+const proxyTools=mcpTools.filter(tool=>['list_media','create_post','import_posts'].includes(tool.name));
+tools.push(...proxyTools,{
+  name:'upload_media',description:'Upload a local image or video (up to 20 MiB) from TAKT_STUDIO_ROOT. Pass its id to create_post or import_posts.',
+  inputSchema:tools[1].inputSchema.properties.assets.items,
+  annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true,openWorldHint:true}
+});
+
 function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -54,6 +62,8 @@ export async function runStudioMcp(delivery,{input=process.stdin,output=process.
   let ready = false;
   const lines = createInterface({input,crlfDelay:Infinity});
   const handlers = new Map([
+    ['upload_media',payload=>delivery.uploadFile(payload)],
+    ...proxyTools.map(({name})=>[name,args=>delivery.mcpTool(name,args)]),
     ['list_channels',() => delivery.listChannels()],
     ['deliver_short',payload => delivery.deliverShort(payload)],
     ['get_post_status',({id}) => delivery.getPostStatus(id)],
@@ -126,6 +136,10 @@ export async function runStudioMcp(delivery,{input=process.stdin,output=process.
     }
     try {
       const data = await call(args);
+      if(proxyTools.some(tool=>tool.name===params.name)){
+        await reply(id,data);
+        continue;
+      }
       const content = [{type:'text',text:JSON.stringify(data)}];
       const structuredContent = version >= '2025-06-18' ? {structuredContent:data} : {};
       await reply(id,{content,...structuredContent});

@@ -164,3 +164,14 @@ h2 { margin: 0; font-size: 1.125rem; line-height: 1.25; }
   #api-modes input:checked + span { border-color: Highlight; }
   #api-modes input:focus-visible + span { outline-color: Highlight; }
 }
+
+.mcp-address {display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.4rem .8rem;background:#f6f4fa;border-radius:.75rem}
+.mcp-address code {overflow-wrap:anywhere;min-width:0;font-size:.86rem}
+.mcp-address button {flex:none}
+#mcp-upload {display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-top:1rem}
+#mcp-upload input {flex:1 1 14rem;min-width:0;max-width:100%;font:inherit;font-size:.9rem}
+#mcp-upload input[type=text] {border:1px solid var(--line);border-radius:.6rem;padding:.7rem}
+.mcp-picker {position:relative;flex:1 1 13rem;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.9rem;font-weight:600;color:var(--purple-dark);background:var(--purple-light);padding:.75rem;border-radius:.6rem;text-align:center}
+.mcp-picker:focus-within {outline:2px solid var(--purple)}
+#mcp-file {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#mcp-ready {margin-top:.7rem}
