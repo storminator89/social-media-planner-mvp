@@ -26,22 +26,28 @@ export function connectDraftShelf(root,{context,open}){
   let drag,hover;
   const clear=()=>{hover?.classList.remove('calendar-drop-target');hover=null};
   const reset=()=>{clear();drag=null};
+  const draftId=source=>source.dataset.planDraft||source.dataset.fitDraft;
   const current=source=>{
     if(!source?.isConnected||!root.contains(source))return null;
     const ctx=context();
-    if(!ctx||!ctx.posts.some(p=>p.id===source.dataset.planDraft&&p.status==='draft'))return null;
+    if(!ctx||!ctx.posts.some(p=>p.id===draftId(source)&&p.status==='draft'))return null;
     return ctx;
   };
   function edit(source,ctx,day,hour){
     const today=zonedNow(ctx.zone);
-    if(!day||day<dateKey(today))return open(source.dataset.planDraft);
+    if(!day||day<dateKey(today))return open(draftId(source));
     const time=hour||(day===dateKey(today)&&today.getHours()>=10?
       today.getHours()===23?'':String(today.getHours()+1).padStart(2,'0')+':00':'10:00');
-    open(source.dataset.planDraft,day,false,{timeZone:ctx.zone,appointment:{local:day+'T'+time}});
+    open(draftId(source),day,false,{timeZone:ctx.zone,appointment:{local:day+'T'+time}});
   }
   root.addEventListener('click',event=>{
-    const source=event.target.closest('[data-plan-draft]'),ctx=current(source);
-    if(ctx)edit(source,ctx,ctx.range==='day'?ctx.day:null);
+    const source=event.target.closest('[data-plan-draft],[data-fit-draft]'),ctx=current(source);
+    if(!ctx)return;
+    if(ctx.range==='home'){
+      if(source.dataset.fitDraft&&ctx.slot)edit(source,ctx,ctx.slot.day,ctx.slot.clock);
+      return;
+    }
+    edit(source,ctx,ctx.range==='day'?ctx.day:null);
   });
   root.addEventListener('dragstart',event=>{
     reset();
@@ -77,7 +83,7 @@ export function connectDraftShelf(root,{context,open}){
     reset();
     if(!dest||event.dataTransfer.getData(type)!==active.token)return;
     event.preventDefault();
-    edit(active.source,dest.ctx,dest.day,dest.hour);
+    edit(active.source,dest.ctx,dest.day,dest.hour||dest.ctx.slot?.clock);
   });
   root.addEventListener('dragend',reset);
 }

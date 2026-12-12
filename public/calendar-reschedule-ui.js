@@ -78,7 +78,7 @@ export function createCalendarRescheduler({container,dialog,getContext,getPost,i
     const {calendarDay,calendarTime:hour}=el.dataset;
     try{apply(active.source,calendarDay,{hour});}catch(e){try{show(active.source,calendarDay,hour);}catch{}fail(e.message);}
   };
-  const end=()=>{drag=null;clearHover();suppressUntil=now()+300;};
+  const end=()=>{if(drag)suppressUntil=now()+300;drag=null;clearHover()};
   const submit=event=>{event.preventDefault();if(!dialog.open||!pending)return;try{apply(pending,date.value,{releaseBinding:true,hour:time?.value});}catch(e){fail(e.message);}};
   const cancel=event=>{event.preventDefault();close();};
   const dismiss=event=>{if(event.target.closest('[data-reschedule-close]'))close();};

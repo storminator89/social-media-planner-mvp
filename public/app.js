@@ -52,6 +52,7 @@ import {createQueueSwapUI} from './queue-swap-ui.js';
 import {createQueuePriorityUI} from './queue-priority-ui.js';
 import {createQueueReflowUI} from './queue-reflow-ui.js';
 import {splitDraftEligible,prepareDraftSplit,draftSplitMatches} from './channel-draft-split.js';
+import {installLaunchpad} from './launchpad.js';
 import {draftShelf,connectDraftShelf} from './calendar-drafts.js';
 import {createCalendarRescheduler} from './calendar-reschedule-ui.js';
 import {savedImageCatalog,resolveSavedImage,decodeSavedImage} from './saved-images.js';
@@ -63,7 +64,8 @@ import {renderPlanningGuidance,renderPlanningHint} from './planning-guidance.js'
 import {renderChannelQueue,renderQueueDeliveryGroup,channelQueue,queueCalendarDay,queuePriorityAvailable,QUEUE_STATUSES} from './channel-queue.js';
 import {createImageStudio} from './image-studio.js';
 import {installVisualEditor,updateVisualPresentation} from './visual-editor.js';
-import {renderHomeOverview} from './home-overview.js';
+import {installDraftViewer} from './draft-viewer.js';
+import {homeOverview,renderHomeOverview} from './home-overview.js';
 import {createHomeActions} from './home-actions.js';
 import {createPlannerImportUI} from './planner-import-ui.js';
 import {focusComposerErrors} from './composer-feedback.js';
@@ -430,10 +432,6 @@ function render(){
   const draftFocus=view==='drafts'&&document.activeElement?.dataset?.draftOccurrence?document.activeElement:null;
   const planningRenderedAt=String(Date.now());
   const expandedActions=new Set($$('details[data-ui-actions][open]').map(el=>el.dataset.uiActions));
-  if(document.body.dataset.plannerView!==view&&['ideas','archive','insights'].includes(view)){
-    const navigation=$('#nav-library');
-    if(navigation)navigation.open=true;
-  }
   if(document.body.dataset.plannerView==='home'&&view!=='home')homeActions.hide();
   document.body.dataset.plannerView=view;
   document.body.dataset.editorialView=['ideas','drafts'].includes(view)?view:'';
@@ -576,7 +574,7 @@ function renderComposerChannels(channels){
     <span class="composer-channel-label"><span>${c.name}</span><small hidden id="account-hint-${c.id}" data-composer-account="${c.id}"></small></span>
     <input type="checkbox" name="channels" value="${c.id}" ${channels.includes(c.id)?'checked':''} aria-label="${c.name} auswählen" aria-describedby="account-hint-${c.id}"></label>`).join('');
 }
-function openComposer(id=null,date=null,draft=false,continuation=null){if(!state||saving||workspacePlannerReading)return;videoWorkspaceVersion=2;cancelSavedAlt(false);savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});closeDraftSplit();composerSavedRevision=state.revision;queuePanel?.reset();composerGeneration++;mediaGeneration++;mediaLoading=false;returnFocus=document.activeElement;editingId=id;const post=id?state.posts.find(p=>p.id===id):null;if(id&&(!post||post.status==='archived'))return;composerChannelMedia=post?.channelMediaItems?structuredClone(post.channelMediaItems):null;channelPreviewIndex={};composerRestoredWorkspace=false;$('#calendar-reschedule-summary').hidden=true;composerTiming.open(post,{appointment:!!date||!!continuation?.appointment});composerIdeaFingerprint=post?.status==='idea'?prepareIdeaDraft(post).sourceFingerprint:null;$('#composer-title').textContent=post?.status==='idea'?'Aus Idee wird Beitrag':post?'Beitrag bearbeiten':draft?'Entwurf erstellen':'Beitrag erstellen';$('#idea-origin').hidden=post?.status!=='idea';$('#idea-origin').textContent=post?.status==='idea'?`Idee: ${ideaTitle(post)} · Erst Speichern wandelt sie in einen Beitrag um.`:'';$('#variant-announcement').textContent='';composerBaseText=post?.text||'';composerVariantTexts=structuredClone(post?.variantTexts||{});activeTextTarget='base';$('#post-text').value=composerBaseText;$('#post-tags').value=formatIdeaTags(post?.tags||[]);$('#composer-actions').open=$('#continue-composer').checked;composerLabelState={title:post?.title||'',tags:[...(post?.tags||[])],raw:formatIdeaTags(post?.tags||[]),rendered:$('#post-tags').value,baseline:formatIdeaTags(post?.tags||[])};composerMissingMedia=false;$('#workspace-missing-media').hidden=true;composerImages.reset(post?.mediaItems||[]);composerMedia=composerImages.selected;composerCover=post?.cover||null;const channels=continuation?.channels||post?.channels||(channel==='all'?(draft?[]:['instagram']):[channel]);renderComposerChannels(channels);const tomorrow=addDays(zonedNow(post?.timeZone||currentZone()),1);setComposerDate(date||post?.scheduledAt?.slice(0,10)||dateKey(tomorrow));if(post?.scheduledAt)$('#post-time').value=post.scheduledAt.slice(11,16);populateZoneSelect($('#post-zone'),continuation?.timeZone||post?.timeZone||currentZone());if(continuation?.appointment){
+function openComposer(id=null,date=null,draft=false,continuation=null){if(!state||saving||workspacePlannerReading)return;videoWorkspaceVersion=2;cancelSavedAlt(false);savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});closeDraftSplit();composerSavedRevision=state.revision;queuePanel?.reset();composerGeneration++;mediaGeneration++;mediaLoading=false;returnFocus=document.activeElement;editingId=id;const post=id?state.posts.find(p=>p.id===id):null;if(id&&(!post||post.status==='archived'))return;composerChannelMedia=post?.channelMediaItems?structuredClone(post.channelMediaItems):null;channelPreviewIndex={};composerRestoredWorkspace=false;$('#calendar-reschedule-summary').hidden=true;composerTiming.open(post,{appointment:!!date||!!continuation?.appointment});composerIdeaFingerprint=post?.status==='idea'?prepareIdeaDraft(post).sourceFingerprint:null;$('#composer-title').textContent=post?.status==='idea'?'Aus Idee wird Beitrag':post?'Beitrag bearbeiten':draft?'Entwurf erstellen':'Beitrag erstellen';$('#idea-origin').hidden=post?.status!=='idea';$('#idea-origin').textContent=post?.status==='idea'?`Idee: ${ideaTitle(post)} · Erst Speichern wandelt sie in einen Beitrag um.`:'';$('#variant-announcement').textContent='';composerBaseText=post?.text??continuation?.seed?.text??'';composerVariantTexts=structuredClone(post?.variantTexts??continuation?.seed?.variantTexts??{});activeTextTarget='base';$('#post-text').value=composerBaseText;$('#post-tags').value=formatIdeaTags(post?.tags||[]);$('#composer-actions').open=$('#continue-composer').checked;composerLabelState={title:post?.title||'',tags:[...(post?.tags||[])],raw:formatIdeaTags(post?.tags||[]),rendered:$('#post-tags').value,baseline:formatIdeaTags(post?.tags||[])};composerMissingMedia=false;$('#workspace-missing-media').hidden=true;composerImages.reset(post?.mediaItems||[]);composerMedia=composerImages.selected;composerCover=post?.cover||null;const channels=continuation?.channels||post?.channels||(channel==='all'?(draft?[]:['instagram']):[channel]);renderComposerChannels(channels);const tomorrow=addDays(zonedNow(post?.timeZone||currentZone()),1);setComposerDate(date||post?.scheduledAt?.slice(0,10)||dateKey(tomorrow));if(post?.scheduledAt)$('#post-time').value=post.scheduledAt.slice(11,16);populateZoneSelect($('#post-zone'),continuation?.timeZone||post?.timeZone||currentZone());if(continuation?.appointment){
   const appointment=continuation.appointment;
   $('#post-date').value=appointment.local.slice(0,10);
   $('#post-time').value=appointment.local.slice(11);
@@ -803,6 +801,7 @@ async function savePost(status,{delivery=false,review=null,variantMedia=null}={}
   finally { saving=false;setComposerBusy(false); }
   if(!success)focusComposerErrors($('#form-errors'));
   if(success){
+    if(typeof padSession!=='undefined'&&padSession?.generation===composerGeneration)homePad.saved(padSession.token);
     composerRestoredWorkspace=false;
     if(advancing&&(composerGeneration!==submittedGeneration||blocked()||!continueSavedPostMatches(post))){
       if(composerGeneration===submittedGeneration){editingId=post.id;initialEditor=submittedEditor;workspaceUI?.retainNewerInput?.();}
@@ -2277,7 +2276,10 @@ if(queuePostLink && plannerLoaded && (!batchReturn||batchReturn.active)){
   } else notify('Der Beitrag ist nicht mehr in der Queue.');
 }
 
-const pageDisclosures=[$('#workspace-tools'),$('#planning-filters')];
+const pageDisclosures=[$('#workspace-tools'),$('#planning-filters'),$('#nav-library')];
+$('#nav-library').addEventListener('click',event=>{
+  if(event.target.closest('button,a'))$('#nav-library').open=false;
+});
 document.addEventListener('click',event=>{
   if(document.querySelector('dialog[open]'))return;
   for(const disclosure of pageDisclosures){
@@ -2433,8 +2435,36 @@ $('#composer').addEventListener('close',()=>{if(!$('#composer').open){savedTextP
 $('#choose-saved-image').addEventListener('click',()=>openSavedImages());
 $('#composer').addEventListener('close',()=>savedImagePicker.close({force:true}));
 
+let padSession=null;
+const homePad=installLaunchpad($('#content'),currentZone,seed=>{
+  if(view!=='home'||calendarRescheduleBusy())return false;
+  const {day,clock,channels,zone,action}=seed;
+  openComposer(null,day,false,{channels,timeZone:zone,appointment:{local:day+'T'+clock},seed});
+  if(!$('#composer').open)return false;
+  padSession={generation:composerGeneration,token:seed.token};
+  if(action==='draft')void savePost('draft');
+  if(action==='files'){
+    if(isVideoMedia(seed.files[0]))void readVideo(seed.files[0]);
+    else void readMediaBatch(seed.files);
+  }
+  if(action==='video')$('#add-video').click();
+  if(action==='image')$('#add-media').click();
+  if(action==='ai')$('#open-composer-ai').click();
+  return true;
+});
+installDraftViewer($('#content'),{
+  drafts:()=>view==='home'&&plannerLoaded?homeOverview(state).drafts:[],
+  edit:(id,plan,target)=>{
+    if(calendarRescheduleBusy())return;
+    const {day,clock}=homePad.slot;
+    if(plan)openComposer(id,day,false,{timeZone:currentZone(),appointment:{local:day+'T'+clock}});
+    else openComposer(id);
+    if(target&&$('#composer').open)switchTextTarget(target,true);
+  }
+});
 connectDraftShelf($('#content'),{
-  context:()=>view==='calendar'&&!calendarRescheduleBusy()?{posts:state.posts,range,day:dateKey(anchor),zone:currentZone()}:null,
+  context:()=>['calendar','home'].includes(view)&&!calendarRescheduleBusy()?
+    {posts:state.posts,range:view==='home'?'home':range,day:dateKey(anchor),zone:currentZone(),slot:view==='home'?homePad.slot:null}:null,
   open:openComposer
 });
 createCalendarRescheduler({container:$('#content'),dialog:$('#calendar-reschedule-dialog'),getContext:()=>({view,range,anchor:dateKey(anchor),channel,query,postTag,calendarStatus,zone:currentZone(),revision:state.revision,storeRevision:store.plannerRevision}),getPost:id=>state.posts.find(p=>p.id===id),isBusy:calendarRescheduleBusy,onApply:applyCalendarReschedule,onError:message=>notify(message),fallbackFocus:()=>$('#main')});

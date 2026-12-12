@@ -49,6 +49,7 @@
   <link rel="stylesheet" href="./queue-batch.css">
   <link rel="stylesheet" href="./queue-batch-connections.css">
   <link rel="stylesheet" href="./takt-design.css">
+  <link rel="stylesheet" href="./horizon.css">
   <script type="module" src="./poster.js"></script>
   <script type="module" src="./comment-alerts.js"></script>
 </head>
@@ -65,22 +66,24 @@
         <button data-view="queue" class="nav-item"><span data-icon="layers"></span>Queue</button>
         <button data-view="backlog" class="nav-item"><span data-icon="copy" aria-hidden="true"></span>Inhalte</button>
         <a href="./studio.html" class="nav-item"><span data-icon="sparkles"></span>Studio</a>
+        <details class="nav-library" id="nav-library">
+          <summary><span data-icon="more"></span>Mehr<span data-icon="chevron-down"></span></summary>
+          <div class="orbit-menu">
         <button data-view="media" class="nav-item"><span data-icon="image" aria-hidden="true"></span>Medien</button>
         <a href="./comments.html?provider=facebook" class="nav-item"><span data-icon="inbox"></span>Kommentare</a>
         <button data-view="connections" class="nav-item"><span data-icon="link" aria-hidden="true"></span>Verbindungen</button>
-        <details class="nav-library" id="nav-library">
-          <summary><span data-icon="more"></span>Mehr<span data-icon="chevron-down"></span></summary>
           <button data-view="ideas" class="nav-item"><span data-icon="edit" aria-hidden="true"></span>Ideen<span id="idea-count" class="nav-count">0</span></button>
           <button data-view="archive" class="nav-item"><span data-icon="archive"></span>Archiv</button>
           <button data-view="insights" class="nav-item"><span data-icon="chart" aria-hidden="true"></span>Statistik</button>
-        </details>
-      </nav>
       <details class="sidebar-channel-filter">
         <summary id="planning-goals-title" aria-label="Kanäle · Planungsziele">Kanäle</summary>
         <div id="sidebar-channels" class="sidebar-channels" role="group" aria-labelledby="planning-goals-title"></div>
       </details>
+          </div>
+        </details>
+      </nav>
       <div class="sidebar-bottom">
-      <button class="profile" data-action="settings"><span data-icon="settings"></span><strong>Einstellungen</strong></button></div>
+      <button class="profile" data-action="settings" title="Einstellungen" aria-label="Einstellungen"><span data-icon="settings"></span><strong>Einstellungen</strong></button></div>
     </aside>
     <div class="main-shell">
       <header class="topbar"><a class="mobile-brand" href="#home" aria-label="Takt, zur Übersicht"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>takt.</strong></a><div class="topbar-right"><button type="button" class="icon-button" id="open-planner-search" aria-label="Schnellsuche öffnen" title="Schnellsuche"><span data-icon="search"></span><span class="launcher-text">Suchen …</span><kbd>Strg K</kbd></button><span class="demo-chip" hidden></span><button class="icon-button" data-action="help" aria-label="Tastenkürzel"><span data-icon="help"></span></button></div></header>
@@ -88,7 +91,7 @@
         <section class="page-heading takt-scene-banner">
           <div class="page-identity"><h1 id="page-title" tabindex="-1">Übersicht</h1></div>
           <div class="page-actions">
-            <details class="ui-disclosure workspace-tools" id="workspace-tools"><summary aria-label="Werkzeuge" title="Werkzeuge"><span data-icon="settings"></span><span class="workspace-tools-label">Werkzeuge</span></summary>
+            <details class="ui-disclosure workspace-tools" id="workspace-tools"><summary aria-label="Werkzeuge" title="Werkzeuge"><span data-icon="filter"></span><span class="workspace-tools-label">Werkzeuge</span></summary>
               <div class="ui-disclosure-body">
                 <a href="/post-groups.html" class="button subtle"><span data-icon="layers" aria-hidden="true"></span>Kanalstatus</a>
                 <button type="button" id="open-posting-times" class="button subtle"><span data-icon="clock" aria-hidden="true"></span>Posting-Zeiten</button>
