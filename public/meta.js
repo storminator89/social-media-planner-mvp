@@ -47,7 +47,7 @@ export function readMetaSchedule(value) {
   if (!object(value) || !string(value.scheduledAt,INSTANT) || !Number.isFinite(Date.parse(value.scheduledAt)) ||
     new Date(value.scheduledAt).toISOString() !== value.scheduledAt || !label(value.timezone) || value.timezone.length > 100 || /^[+-]/.test(value.timezone)) throw invalid();
   try { new Intl.DateTimeFormat('de-DE',{timeZone:value.timezone}); } catch { throw invalid(); }
-  return {scheduledAt:value.scheduledAt,timezone:value.timezone};
+  return {scheduledAt:value.scheduledAt,timezone:value.timezone,...(value.nativeFacebook===true ? {nativeFacebook:true} : {})};
 }
 
 // Only an exact server confirmation can authorize the stored planner time.
@@ -95,6 +95,7 @@ export function readMetaReceipt(value, id, {statusRead = false, expectedSchedule
 }
 
 const scheduleErrors = {
+  META_FACEBOOK_TOO_SOON:scheduleIssueMessage('facebook_too_soon'),
   META_SCHEDULING_UNAVAILABLE:scheduleIssueMessage('unavailable'),
   META_SCHEDULE_TOO_SOON:scheduleIssueMessage('too_soon'),
   META_SCHEDULE_TOO_FAR:scheduleIssueMessage('too_late'),
@@ -267,7 +268,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui['cancel-disconnect'].disabled = locked;
     ui.image.disabled = locked || ui.image.options.length < 2;
     ui.send.disabled = locked || !preview || preview.expiresAtMs <= Date.now();
-    ui.schedule.disabled = ui.send.disabled || !preview.schedule || scheduleTooSoon(preview.schedule.scheduledAt);
+    ui.schedule.disabled = ui.send.disabled || !preview.schedule || scheduleTooSoon(preview.schedule.scheduledAt,Date.now(),preview.schedule.nativeFacebook);
     ui['new-post'].disabled = locked || !readyToPublish();
   }
   function setMedia(figure, image, video, media) {
@@ -426,6 +427,9 @@ export function initMetaPage(documentTarget = document, browser = window) {
     const {planned,schedule,scheduleMessage} = preview;
     ui['review-time-label'].hidden = ui['review-time-value'].hidden = !planned;
     showTime(ui['review-time'],planned);
+    ui['review-schedule-note'].textContent = schedule?.nativeFacebook
+      ? 'Facebook übernimmt den Termin. Änderungen und Stornierung danach in der Meta Business Suite.'
+      : 'Deine Freigabe startet den automatischen Versand ab diesem Termin.';
     ui.schedule.hidden = ui['review-schedule-note'].hidden = !schedule;
     ui['schedule-issue-text'].textContent = scheduleMessage;
     ui['schedule-issue'].hidden = ui['schedule-queue'].hidden = !scheduleMessage;
@@ -436,13 +440,13 @@ export function initMetaPage(documentTarget = document, browser = window) {
   function expireSchedule() {
     if (!preview?.schedule) return;
     const focused = documentTarget.activeElement === ui.schedule;
+    preview.scheduleMessage = scheduleIssueMessage(preview.schedule.nativeFacebook ? 'facebook_too_soon' : 'too_soon');
     preview.schedule = null;
-    preview.scheduleMessage = scheduleIssueMessage('too_soon');
     showReviewSchedule();
     updateButtons();
     if (focused) ui['schedule-queue'].focus();
   }
-  function canCancelSchedule() { return !!receipt?.schedule && ['scheduled','processing'].includes(receipt.state); }
+  function canCancelSchedule() { return !!receipt?.schedule && !receipt.schedule.nativeFacebook && ['scheduled','processing'].includes(receipt.state); }
   let viewVersion = 0;
   const publishedMedia = [ui['published-media'],ui['published-image'],ui['published-video']];
   function mediaError() {
@@ -723,6 +727,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui.editor.hidden = true;
     ui.advance.hidden = !readyToPublish() || receipt?.state !== 'processing' || !!receipt.schedule;
     ui['new-post'].hidden = !terminalStates.has(receipt?.state);
+    ui['facebook-calendar'].hidden = !receipt?.schedule?.nativeFacebook;
     ui['ask-cancel-schedule'].hidden = !canCancelSchedule();
     ui['receipt-schedule'].hidden = !receipt?.schedule;
     showTime(ui['receipt-time'],receipt?.schedule);
@@ -730,7 +735,9 @@ export function initMetaPage(documentTarget = document, browser = window) {
     const warning = Object.hasOwn(warnings,receipt?.warning) ? ' ' + warnings[receipt.warning] : '';
     const copy = {
       published:(facebookPostUrl(receipt?.remoteId) ? 'Veröffentlicht.' : 'Veröffentlicht. Beitrags-ID ' + receipt?.remoteId + '.') + warning,
-      scheduled:'Versand freigegeben.',
+      scheduled:receipt?.schedule?.nativeFacebook
+        ? (Date.parse(receipt.schedule.scheduledAt)<=Date.now() ? 'Veröffentlichung noch nicht bestätigt. Bitte bei Facebook prüfen.' : 'Termin von Facebook bestätigt.')
+        : 'Versand freigegeben.',
       processing:receipt?.schedule ? 'Automatischer Versand läuft.' :
         'Meta verarbeitet den Beitrag.',
       cancelled:'Versand abgebrochen.',
@@ -920,7 +927,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
       ui['review-text'].textContent = preview.text || 'Kein Beitragstext';
       ui['send-label'].textContent = provider === 'instagram' ? (preview.planned ? 'Jetzt an Instagram senden' : 'An Instagram senden') : 'Jetzt veröffentlichen';
       showReviewSchedule();
-      if (preview.schedule) stopDeadline = watchScheduleDeadline(preview.schedule.scheduledAt,expireSchedule);
+      if (preview.schedule) stopDeadline = watchScheduleDeadline(preview.schedule.scheduledAt,expireSchedule,{nativeFacebook:preview.schedule.nativeFacebook});
       ui['review-note'].hidden = !!preview.planned || provider !== 'instagram';
       ui['review-note'].textContent = provider === 'instagram' ? 'Bestätige die Veröffentlichung nach der Verarbeitung durch Instagram.' : '';
       ui['image-video'].pause();
@@ -943,7 +950,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
   async function submit(action) {
     const start = action === 'submit' || action === 'schedule';
     const scheduling = action === 'schedule';
-    if (scheduling && preview?.schedule && scheduleTooSoon(preview.schedule.scheduledAt)) return expireSchedule();
+    if (scheduling && preview?.schedule && scheduleTooSoon(preview.schedule.scheduledAt,Date.now(),preview.schedule.nativeFacebook)) return expireSchedule();
     if (pending || !readyToPublish() || start && (!preview || preview.expiresAtMs <= Date.now()) ||
       scheduling && ui.schedule.disabled || action === 'advance' && (receipt?.state !== 'processing' || receipt.schedule)) return;
     if (action === 'submit' && preview.planned) {

@@ -31,13 +31,18 @@ function draftEligible(post) {
     (post.attachments==null || Array.isArray(post.attachments) && !post.attachments.length);
 }
 
+function supportsMetaSchedule(schedule,provider) {
+  return provider==='facebook' && schedule?.nativeFacebook===true ||
+    schedule?.enabled===true && schedule.runnerReady===true;
+}
+
 function connected(journal,provider,immediate=false) {
   if (journal.accountIssues?.[provider] || journal.renewableProviders?.some(item=>item.provider===provider) ||
       canCheckDue(provider,journal.historyCoverage)!==true) return false;
   if (meta.includes(provider)) {
     const {schedule}=journal;
     return journal.loginRoutes?.[provider]==='linked' && Array.isArray(journal.meta) &&
-      (immediate || schedule?.enabled===true && schedule.runnerReady===true) &&
+      (immediate || supportsMetaSchedule(schedule,provider)) &&
       schedule?.hasMore===false && Array.isArray(schedule.jobs);
   }
   return social.includes(provider) && Array.isArray(journal.social) && Array.isArray(journal.readyProviders) &&
@@ -114,8 +119,7 @@ function jointSelection(state,journal,post) {
       (!Array.isArray(readyProviders) || new Set(readyProviders).size!==readyProviders.length)) return false;
   const targets=selection.filter(id=>meta.includes(id));
   if (!targets.length) return true;
-  // Facebook and Instagram share a scheduler, even before either grant exists.
-  if (schedule?.enabled!==true || schedule.runnerReady!==true || schedule.hasMore!==false ||
+  if (!targets.every(id=>supportsMetaSchedule(schedule,id)) || schedule.hasMore!==false ||
       !targets.every(id=>Object.hasOwn(loginRoutes??{},id))) return false;
   if (targets.length===2) {
     // A shared login requires an unlinked Page. An upgrade requires a linked one.

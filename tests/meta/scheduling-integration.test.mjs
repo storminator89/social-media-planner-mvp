@@ -615,3 +615,51 @@ test('a Facebook send approved during Instagram consent keeps its grant and comp
   assert.equal(added.instagramPublishingEnabled,true);
   assert.equal((await h.status(review.id)).data.state,'published');
 });
+
+test('Facebook accepts an explicit native schedule without a worker, never retries or cancels locally',async t=>{
+  let published=false;
+  const h=await harness(t,req=>graphResponse(req,{id:facebookPostId,is_published:published}));
+  delete h.env.TAKT_META_SCHEDULING_ENABLED;
+  h.env.TAKT_FACEBOOK_NATIVE_SCHEDULING_ENABLED='true';
+  const saved=await h.save(initialState([plannedPost('native','Später'),plannedPost('early','Früh',{scheduledAt:today+9*minute})]));
+  const early=await preview(h,previewInput(saved,'early'));
+  assert.equal(early.scheduleIssue,'facebook_too_soon');
+  assert.equal((await h.post('schedule',confirm(early.id))).status,409);
+  const review=await preview(h,previewInput(saved,'native'));
+  assert.equal(review.schedule.nativeFacebook,true);
+  assert.equal(h.calls.length,0);
+  assert.equal((await arm(h,review)).nativeFacebook,true);
+  await arm(h,review);
+  assert.equal((await h.post('cancel',confirm(review.id))).status,409);
+  assert.equal(h.calls.length,1);
+  const request=h.calls[0];
+  assert.ok(request.url.endsWith('/'+pageId+'/feed'));
+  const form=await request.formData();
+  assert.equal(form.get('published'),'false');
+  assert.equal(form.get('scheduled_publish_time'),String(due/1000));
+  assert.equal(form.get('appsecret_proof'),proof);
+  h.env.TAKT_META_SCHEDULING_ENABLED='true';
+  await h.tick(due);
+  assert.equal(h.calls.length,1);
+  assert.equal((await h.status(review.id)).data.state,'scheduled');
+  published=true;
+  assert.equal((await h.schedule()).data.jobs[0].state,'published');
+  assert.equal((await h.status(review.id)).data.remoteId,facebookPostId);
+  assert.deepEqual(h.calls.map(r=>r.method),['POST','GET','GET']);
+});
+
+test('native scheduled photos stay unpublished and an ambiguous feed response is never retried',async t=>{
+  const h=await harness(t,(req,index)=>index===1?graphResponse(req,{id:'123456789'}):graphResponse(req,{},500));
+  delete h.env.TAKT_META_SCHEDULING_ENABLED;
+  h.env.TAKT_FACEBOOK_NATIVE_SCHEDULING_ENABLED='true';
+  const picture=await h.json('/api/planner/media',{method:'POST',body:jpeg,headers:{'Content-Type':'image/jpeg','X-Planner-File-Name':'garten.jpg'}});
+  const saved=await h.save(initialState([plannedPost('picture','Garten',{mediaId:picture.data.id})]));
+  const review=await preview(h,previewInput(saved,'picture'));
+  for(let i=0;i<2;i++)assert.equal((await h.post('schedule',confirm(review.id))).data.state,'unconfirmed');
+  assert.equal(h.calls.length,2);
+  const upload=await h.calls[0].formData(),feed=await h.calls[1].formData();
+  assert.equal(upload.get('published'),'false');
+  assert.equal(feed.get('published'),'false');
+  assert.equal(feed.get('attached_media[0]'),'{"media_fbid":"123456789"}');
+  assert.equal(feed.get('message'),'Garten');
+});

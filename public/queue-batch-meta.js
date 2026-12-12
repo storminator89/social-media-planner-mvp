@@ -110,7 +110,7 @@ function readPreview(value,expected,account,time) {
   let issue;
   if (hasSlot) {
     if (hasIssue || value.schedule?.scheduledAt !== scheduledAt || value.schedule.timezone !== timezone ||
-        Object.keys(value.schedule).length !== 2) throw Error(invalid);
+        Object.keys(value.schedule).length !== (facebook && value.schedule.nativeFacebook===true ? 3 : 2)) throw Error(invalid);
     issue = windowIssue(scheduledAt,time);
     if (!issue && Date.parse(scheduledAt) >= account.expiresAtMs) issue = scheduleIssueMessage('access_expires');
   } else {
@@ -157,7 +157,7 @@ async function schedule(review,{body,scheduledAt,timezone},fetcher) {
     if (value?.id !== review.id || value.provider !== body.provider || value.state !== 'scheduled' || value.scheduled !== true ||
         value.scheduledAt !== scheduledAt || value.timezone !== timezone || value.targetLabel !== review.targetLabel ||
         value.postId !== body.source.postId || value.channelId !== body.source.channelId || !id(value.variantId) ||
-        !instant(value.recordedAt) || Object.keys(value).length !== 11) return unknown();
+        !instant(value.recordedAt) || Object.keys(value).length !== (body.provider==='facebook' && value.nativeFacebook===true ? 12 : 11)) return unknown();
     return {state:'scheduled'};
   } catch {
     return unknown();

@@ -1,6 +1,7 @@
 const reasons=Object.freeze({
   disabled:'Automatischer Versand ist für diesen Kanal deaktiviert.',
   offline:'Der Zeitdienst antwortet gerade nicht. Prüfe den Termin später erneut.',
+  facebook_too_soon:'Wähle für Facebook einen Termin mit mindestens 11 Minuten Vorlauf.',
   too_soon:'Wähle einen Termin mit mindestens einer Minute Vorlauf.',
   too_late:'Wähle einen Termin innerhalb der nächsten 30 Tage.',
   access_expires:'Die Kontofreigabe läuft vor dem Versand ab. Wähle einen früheren Termin oder erneuere die Freigabe.',
@@ -13,20 +14,20 @@ export function scheduleIssueMessage(code) {
   return reasons[code];
 }
 
-function deadline(scheduledAt) {
+function deadline(scheduledAt,nativeFacebook) {
   const ms=typeof scheduledAt==='string'?Date.parse(scheduledAt):NaN;
-  return Number.isFinite(ms)&&new Date(ms).toISOString()===scheduledAt?ms-60000:NaN;
+  return Number.isFinite(ms)&&new Date(ms).toISOString()===scheduledAt?ms-(nativeFacebook?11:1)*60000:NaN;
 }
 
-export function scheduleTooSoon(scheduledAt,now=Date.now()) {
-  const end=deadline(scheduledAt);
+export function scheduleTooSoon(scheduledAt,now=Date.now(),nativeFacebook=false) {
+  const end=deadline(scheduledAt,nativeFacebook);
   return !Number.isSafeInteger(now)||!Number.isFinite(end)||now>end;
 }
 
 // A review might remain open until after the last possible confirmation.
 // Keep the boundary inclusive to match the server and avoid overflowing setTimeout.
-export function watchScheduleDeadline(scheduledAt,onExpired,{now=Date.now,setTimer=setTimeout,clearTimer=clearTimeout}={}) {
-  const end=deadline(scheduledAt);
+export function watchScheduleDeadline(scheduledAt,onExpired,{nativeFacebook=false,now=Date.now,setTimer=setTimeout,clearTimer=clearTimeout}={}) {
+  const end=deadline(scheduledAt,nativeFacebook);
   let timer=null,closed=false;
   function check() {
     if(closed)return;

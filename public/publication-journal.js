@@ -244,7 +244,7 @@ export function readMetaSchedule(input) {
     ids.add(id);
     return {id,provider,state,scheduled,scheduledAt,timezone,reason,remoteId,warning,postId,channelId,targetLabel,recordedAt,variantId};
   });
-  return {enabled:input.enabled,runnerReady:input.runnerReady,hasMore:input.hasMore,jobs};
+  return {...(input.nativeFacebook===true ? {nativeFacebook:true} : {}),enabled:input.enabled,runnerReady:input.runnerReady,hasMore:input.hasMore,jobs};
 }
 
 export async function loadMetaSchedule() {
@@ -456,7 +456,7 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
     </li>`;
   };
   const timerNote = schedule?.enabled && !schedule.runnerReady ? 'Keine aktuelle Rückmeldung vom Meta-Zeitdienst.' :
-    schedule && !schedule.enabled && schedule.jobs.length ? 'Zeitgesteuerter Meta-Versand deaktiviert.' : '';
+    schedule && !schedule.enabled && !schedule.nativeFacebook && schedule.jobs.length ? 'Zeitgesteuerter Meta-Versand deaktiviert.' : '';
   const feedback = loading ? [rows.length ? 'Wird aktualisiert …' : 'Wird geladen …'] : [
     errors.length ? `${errors.join(' · ')} ${errors.length === 1 ? 'konnte' : 'konnten'} nicht geladen werden.` : '',
     partial ? (historyCoverage ? 'Verlauf für einzelne Kanäle gekürzt.' : 'Verlauf gekürzt. Fällige Übergaben sind ausgeblendet.') : '', timerNote
