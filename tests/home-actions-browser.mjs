@@ -60,19 +60,22 @@ async function check(context,DB,width){
   const fixtures=await seed(DB);
   const env={DB,TAKT_SITE_ID:'fixture-site',TAKT_SITE_ORIGIN:siteOrigin};
   const errors=[],reads=[];
+  let allowSave=false,writes=0;
   const page=await context.newPage();
   page.setDefaultTimeout(7500);
   page.on('pageerror',error=>errors.push(error.message));
   await context.route('**/*',async route=>{
     const request=route.request(),url=new URL(request.url());
-    if(url.origin!==siteOrigin||request.method()!=='GET'){
+    const save=allowSave&&request.method()==='PUT'&&url.pathname==='/api/planner/state';
+    if(url.origin!==siteOrigin||(!save&&request.method()!=='GET')){
       errors.push(request.method()+' '+url.href);
       return route.abort();
     }
     const path=url.pathname+url.search;
     if(path.startsWith(api))reads.push(path);
     if(fixtures.has(path))return route.fulfill({json:fixtures.get(path)});
-    const response=await worker.fetch(new Request(url,{headers:{
+    if(save)writes++;
+    const response=await worker.fetch(new Request(url,{...(save?{method:'PUT',body:request.postDataBuffer()}:{}),headers:{
       ...await request.allHeaders(),'oai-authenticated-user-id':'alice'}}),env);
     return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
   });
@@ -171,7 +174,30 @@ async function check(context,DB,width){
   assert.equal(await page.locator('#publish').isVisible(),false);
   assert.deepEqual(reads.slice(before),[receiptStatus],'Receipt navigation reads only the selected operation');
   assert.deepEqual(errors,[]);
-  console.log(width,'px home actions, scoped refresh, exact queue and login focus, unconfirmed receipt, zero writes');
+  assert.equal(writes,0);
+  await page.goto(siteOrigin+'/#home');
+  const open=actions.locator('[data-home-delete="atelier"]');
+  const past=page.locator('.home-posts [data-home-delete="atelier"]');
+  await open.waitFor();
+  allowSave=true;
+  page.once('dialog',dialog=>dialog.dismiss());
+  await past.click();
+  assert.equal(writes,0);
+  page.once('dialog',dialog=>dialog.accept());
+  await open.click();
+  await past.waitFor({state:'detached'});
+  await page.locator('#toast-undo').click();
+  await open.waitFor();
+  await past.waitFor();
+  page.once('dialog',dialog=>dialog.accept());
+  await past.click();
+  await past.waitFor({state:'detached'});
+  await page.reload();
+  await task('attention').waitFor();
+  assert.equal(await open.count()+await past.count(),0);
+  assert.equal(writes,3);
+  assert.deepEqual(errors,[]);
+  console.log(width,'px home navigation, cancel, delete, undo and reload');
 }
 
 const nativeFetch=globalThis.fetch;

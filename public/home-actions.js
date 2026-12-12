@@ -1,3 +1,4 @@
+import {homeDeleteButton} from './home-overview.js';
 import {CHANNELS} from './data-client/planner-targets.mjs';
 import {actionIcon,channelIconName} from './takt-icons.js';
 import {homeDeliveries} from './home-delivery.js';
@@ -45,7 +46,7 @@ function taskMarkup(task,index,formatter){
     <span class="home-task-logo">${actionIcon(channelIconName(provider))}</span>
     <span class="home-task-copy"><strong>${escape(title)}</strong><small>${escape(details)}</small></span>
     <span class="home-task-action"><span>${action}</span>${actionIcon('chevron-right')}</span>
-  </${element}></li>`;
+  </${element}>${kind==='waiting'&&task.postId?homeDeleteButton(task.postId,title):''}</li>`;
 }
 
 function renderPanel({tasks,filter,limit,loading,incomplete,timeZone}){

@@ -399,3 +399,19 @@ body[data-planner-view="home"] .planner-panel {
     white-space: nowrap;
   }
 }
+
+.home-posts li:has(.home-delete), #home-task-list li:has(.home-delete) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.home-delete.icon-button {
+  margin-inline-end: 8px;
+  width: 42px;
+  height: 42px;
+  color: #716880;
+}
+.home-delete.icon-button:is(:hover, :focus-visible) {
+  color: #a42543;
+  background: #ffedf1;
+}

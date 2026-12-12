@@ -18,6 +18,11 @@ export function homeOverview(state,now=new Date()){
  return {upcoming,overdue,review,drafts};
 }
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export function homeDeleteButton(id,title){
+ const label=esc('„'+title+'“ aus Takt löschen');
+ return `<button type="button" class="icon-button home-delete" data-home-delete="${esc(id)}" aria-label="${label}" title="Aus Takt löschen">${actionIcon('trash')}</button>`;
+}
+
 export function renderHomeOverview(state,now=new Date(),{available=true,expanded=new Set(),icon=actionIcon}={}){
  if(!available)return '<p class="home-unavailable" role="status">Planung nicht verfügbar. Lade die Seite erneut.</p>';
  const model=homeOverview(state,now),zone=state.settings.timezone;
@@ -35,7 +40,7 @@ export function renderHomeOverview(state,now=new Date(),{available=true,expanded
   return `<li><button type="button" class="home-post" data-post-id="${esc(post.id)}">
     <span class="home-post-copy"><strong>${esc(postTitle(post))}</strong><small>${time}${targets?` <span>${esc(targets)}</span>`:''}</small></span>
     ${['past','review'].includes(status?.kind)?`<span class="home-post-status">${esc(status.label)}</span>`:icon('chevron-right')}
-  </button></li>`;
+  </button>${status?.kind==='past'?homeDeleteButton(post.id,postTitle(post)):''}</li>`;
  };
  const section=({key,title,symbol,posts,view,link})=>{
   if(!posts.length)return '';

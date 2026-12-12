@@ -857,6 +857,22 @@ async function archivePostAction(action,id=editingId){
  }catch(error){notify(committed?'Gespeichert. Ansicht neu laden.':error.message||'Archivaktion nicht bestätigt. Neu laden.');}
  finally{saving=false;if(inComposer)setComposerBusy(false);for(const button of $$('[data-action="copy-archive"]'))button.disabled=false;}
 }
+async function deleteHomePost(id){
+  if(saving||view!=='home'||!plannerLoaded||document.querySelector('dialog[open]'))return;
+  const post=state.posts.find(item=>item.id===id&&item.status==='scheduled');
+  if(!post)return;
+  const title=post.title?.trim()||displayTitle(post);
+  const scope=post.channels.length>1?' für alle '+post.channels.length+' Kanäle':'';
+  if(!window.confirm(`„${title}“${scope} aus Takt löschen?\n\nBereits veröffentlichte Beiträge und direkt bei Plattformen geplante Termine bleiben bestehen.`))return;
+  saving=true;
+  try{
+    if(await persist({...state,posts:state.posts.filter(item=>item.id!==id)})){
+      notify('Beitrag aus Takt gelöscht.',()=>restoreDeletedPost(post));
+      $('#toast-undo').focus({preventScroll:true});
+    }
+  }finally{saving=false;}
+}
+
 async function deletePost(){
   if(saving)return;const post=state.posts.find(p=>p.id===editingId);if(!post)return;
   const deletingEditor=editorSnapshot();workspaceUI?.beforePostSave();saving=true;setComposerBusy(true);let success=false;
@@ -1959,6 +1975,8 @@ $('#post-title').addEventListener('keydown',event=>{
 });
 $('#content').addEventListener('click',activateYoutubePlanner);
 $('#content').addEventListener('click',event=>{
+  const remove=event.target.closest('button[data-home-delete]');
+  if(remove)return void deleteHomePost(remove.dataset.homeDelete);
   if(view==='home'&&plannerLoaded)homeActions.click(event,state);
 });
 $('#info-content').addEventListener('click',activateYoutubePlanner);
