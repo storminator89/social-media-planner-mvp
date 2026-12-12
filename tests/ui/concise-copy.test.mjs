@@ -3,9 +3,22 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
-test('reviewed Mastodon receipt page keeps approvals separate from receipts',()=>assert.equal(createHash('sha256').update(read('public/mastodon-publish.html')).digest('hex'),'bca5d141bcc2a06aa8c852b06f38c1ccfe764494d0e66884c95e3fc7ab2303a6'));
-test('reviewed Mastodon return preserves explicit preview and publication',()=>assert.equal(createHash('sha256').update(read('public/mastodon-publish.js')).digest('hex'),'13e6f0e9a9befeae6192f97d81a6ca4c84d02dcc83ae142e76f320570c968bbf'));
-test('concise copy preserves public/mastodon.js',()=>assert.equal(createHash('sha256').update(read('public/mastodon.js')).digest('hex'),'49256d22c7dce516138f65fa6e4faf9d207dc896e029f1f26de023c627e372bf'));
+test('reviewed Mastodon receipt page keeps approvals separate from receipts',()=>assert.equal(createHash('sha256').update(read('public/mastodon-publish.html')).digest('hex'),'94d9928f1aa63f0a04c6976c411bbd9305b8068d2d8e6002cd2c1127761da225'));
+test('reviewed Mastodon return preserves explicit preview and publication',()=>assert.equal(createHash('sha256').update(read('public/mastodon-publish.js')).digest('hex'),'0e29d6e6253c4bc8d101e0b9ce9897cb01f0c918393aec0343dd274f71fd377f'));
+test('reviewed Mastodon profile offers a separate write grant after verification',()=>assert.equal(createHash('sha256').update(read('public/mastodon.js')).digest('hex'),'75fe8f2d8d4a25243541a5f61a8d24b740f7d152e27096ad12bd655f33bc1933'));
+test('the profile page discloses the writing grant before consent and leaves publication to a separate review',()=>{
+ const profile=read('public/mastodon.html');
+ const consent=profile.split('<p id="mastodon-publishing-consent"')[1].split('</p>')[0];
+ for(const term of ['publishing-account','separate App bei kanoa.de','verschlüsselt auf dem Server',
+   'profile write:statuses','Erstellen, Ändern und Löschen','bis zum Widerruf'])assert.ok(consent.includes(term),term);
+ assert.match(profile,/<button id="publishing-start"[^>]+aria-describedby="mastodon-publishing-consent"[^>]*hidden disabled/);
+ assert.doesNotMatch(profile,/id="(?:preview|publish)"/);
+ const page=read('public/mastodon-publish.html');
+ const receipt=page.split('<article id="receipt"')[1].split('</article>')[0];
+ assert.doesNotMatch(receipt,/id="(?:preview|publish|start)"/);
+ assert.match(page,/<button id="preview"[^>]+type="submit".*Vorschau öffnen/);
+ assert.match(page,/<section id="review"[^>]*hidden[^>]*>[\s\S]*?<button id="publish"[^>]+type="button".*Jetzt veröffentlichen/);
+});
 test('archive-rejecting carousel import pins public/planner-import.js',()=>assert.equal(createHash('sha256').update(read('public/planner-import.js')).digest('hex'),'a8256b6e6467104ec8debe452b18cf5419c82c596254d4704c3169a66c20d52f'));
 test('reviewed CSV time, saved-image, encoding and row-error import UI remains pinned',()=>assert.equal(createHash('sha256').update(read('public/planner-import-ui.js')).digest('hex'),'02c6deb1caafe7e2c352d5f7bd23c9ac08a983c801745ba43beb3c448c41d163'));
 test('reviewed channel-specific Mastodon handoff pins public/mastodon-handoff.js',()=>assert.equal(createHash('sha256').update(read('public/mastodon-handoff.js')).digest('hex'),'be75ba8af9e6e2ba8aadcd38499598c7d3c40f3a28e40c2935af0765d5e6e717'));
