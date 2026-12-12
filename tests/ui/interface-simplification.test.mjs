@@ -36,7 +36,7 @@ test('each main destination is reachable on small screens without the duplicate 
 test('selecting a More destination dismisses only that menu and focuses the new title',()=>{
  const fields=new Map(),events=[],$=id=>{if(!fields.has(id))fields.set(id,{open:id==='#more-dialog',close(){this.open=false;events.push('close')},focus(){events.push('focus')}});return fields.get(id);};
  const c=vm.createContext({$,ideaReuseNavigation:0,queueCalendarReturnDay:'old',view:'home',render(){events.push('render')},history:{replaceState(){}}});
- vm.runInContext(app.match(/function goView\(next\)\{[^\n]+/)[0],c);c.goView('archive');assert.equal(c.view,'archive');assert.equal($('#more-dialog').open,false);assert.deepEqual(events,['close','render','focus']);
+ vm.runInContext(app.match(/function goView\([^)]*\)\{[^\n]+/)[0],c);c.goView('archive');assert.equal(c.view,'archive');assert.equal(c.queueCalendarReturnDay,null);assert.equal($('#more-dialog').open,false);assert.deepEqual(events,['close','render','focus']);
 });
 test('filter summary reports hidden criteria and leaves search directly visible',()=>{
  assert.deepEqual(inDetails('search'),[]);assert.deepEqual(inDetails('channel-filter'),['planning-filters']);assert.deepEqual(inDetails('post-label-filter'),['planning-filters']);

@@ -14,7 +14,7 @@ export function validSocialPost(provider,text) {
 
 // The provider only calls beforeSend after validating its request and loading the credential.
 // No request is made unless that callback owns the single durable claim.
-export async function dispatch(db,row,target,clock,env) {
+export async function dispatch(db,row,target,clock,env,submission=null) {
   const planned=row.state==='scheduled';
   let claimed=false;
   async function beforeSend() {
@@ -25,9 +25,10 @@ export async function dispatch(db,row,target,clock,env) {
   }
   let outcome;
   const pin=row.provider==='pinterest';
-  if (sameGrant(row,target) && (pin || validSocialPost(row.provider,row.post_text))) {
+  const reddit=row.provider==='reddit' && !planned && !!submission?.post;
+  if (sameGrant(row,target) && (reddit || pin || validSocialPost(row.provider,row.post_text))) {
     try {
-      const request=pin?await pinRequest(env,row):{text:row.post_text};
+      const request=reddit?submission:pin?await pinRequest(env,row):{text:row.post_text};
       outcome=await target.send({...request,beforeSend});
     } catch (error) {
       // Only a failed preflight is safe to surface as a correctable error.

@@ -2,7 +2,7 @@ import {directInstagramEnabled} from '../instagram/direct-config.mjs';
 import {INSTAGRAM_API_VERSION} from '../instagram/contract.mjs';
 import {boundedJSON,hashOAuthState,OAuthHttpError,OAUTH_HTTP_HEADERS,randomBrowserBinding,trustedRequestOwner} from './http-primitives.mjs';
 import {createTokenCipherFromRuntime,textId} from '../providers/token-cipher.mjs';
-import {SOCIAL_PROVIDERS,THREADS_WRITE_SCOPE,PINTEREST_WRITE_SCOPE,exchangeSocialCode,refreshSocialGrant,socialAuthorizationURL,validateRedditUserAgent} from './social-providers.mjs';
+import {SOCIAL_PROVIDERS,THREADS_WRITE_SCOPE,PINTEREST_WRITE_SCOPE,REDDIT_WRITE_SCOPE,exchangeSocialCode,refreshSocialGrant,socialAuthorizationURL,validateRedditUserAgent} from './social-providers.mjs';
 
 const READY='/api/providers/social/readiness';
 const TTL=300000;
@@ -51,6 +51,7 @@ function parseCallback(url,request,provider){
 function writeScope(env,provider){
   if(provider==='threads'&&env?.TAKT_THREADS_PUBLISHING_ENABLED==='true')return THREADS_WRITE_SCOPE;
   if(provider==='pinterest'&&env?.TAKT_PINTEREST_PUBLISHING_ENABLED==='true')return PINTEREST_WRITE_SCOPE;
+  if(provider==='reddit'&&env?.TAKT_REDDIT_PUBLISHING_ENABLED==='true')return REDDIT_WRITE_SCOPE;
   return null;
 }
 
@@ -67,7 +68,8 @@ async function runtime(env,url,provider,owner,transport,clock){
   const redirectUri=url.origin+route(provider,'callback');
   // Keep the existing profile-only fingerprint. A write grant needs a new, independently verified login.
   const publishingScope=writeScope(env,provider);
-  const permissions={threadsPublishing:publishingScope===THREADS_WRITE_SCOPE,pinterestPublishing:publishingScope===PINTEREST_WRITE_SCOPE};
+  const permissions={threadsPublishing:publishingScope===THREADS_WRITE_SCOPE,pinterestPublishing:publishingScope===PINTEREST_WRITE_SCOPE,
+    redditPublishing:publishingScope===REDDIT_WRITE_SCOPE};
   const configFingerprint=await digest(['takt-social',1,provider,siteId,redirectUri,clientId,...(publishingScope?[publishingScope]:[])]);
   let cipher;
   try{cipher=await createTokenCipherFromRuntime({TAKT_TOKEN_KEYRING_JSON:env.TAKT_SOCIAL_KEYRING_JSON},{provider});}
@@ -122,6 +124,7 @@ async function runtime(env,url,provider,owner,transport,clock){
         subject:row.subject,label:row.label,expiresAtMs:row.expires_at_ms,
         async readAccess(){
           if(env.TAKT_SITE_ID!==siteId||env.TAKT_SITE_ORIGIN!==url.origin||env[prefix+'_CLIENT_ID']!==clientId||
+             (provider==='reddit'&&env.TAKT_REDDIT_USER_AGENT!==redditUserAgent)||
              writeScope(env,provider)!==publishingScope)return null;
           const live=await current();
           if(!live||live.connection_id!==row.connection_id||live.revision!==row.revision||
@@ -224,8 +227,21 @@ async function getPublishingGrant(provider,env,{owner,siteOrigin,clock=Date.now}
 
 export const threadsPublishingReady=(env,siteOrigin)=>publishingReady('threads',env,siteOrigin);
 export const pinterestPublishingReady=(env,siteOrigin)=>publishingReady('pinterest',env,siteOrigin);
+export const redditPublishingReady=(env,siteOrigin)=>publishingReady('reddit',env,siteOrigin);
 export const getThreadsPublishingGrant=(env,options)=>getPublishingGrant('threads',env,options);
 export const getPinterestPublishingGrant=(env,options)=>getPublishingGrant('pinterest',env,options);
+export const getRedditPublishingGrant=(env,options)=>getPublishingGrant('reddit',env,options);
+
+// A read can advertise a renewal action, but must never spend a rotating refresh token.
+export async function renewablePublisher(provider,env,{owner,siteOrigin,clock=Date.now,transport}){
+  if(!['pinterest','reddit'].includes(provider)||!writeScope(env,provider)||typeof transport!=='function'||
+     !textId(owner)||!siteOrigin||siteOrigin!==env.TAKT_SITE_ORIGIN||
+     (provider==='pinterest'&&!env.BUCKET?.get))return null;
+  const service=await runtime(env,new URL(siteOrigin),provider,owner,transport,clock);
+  const status=await service?.status();
+  if(status?.stage!=='expired'||!status.connection?.canRefresh)return null;
+  return {provider,connectionId:status.connection.id,revision:status.connection.revision};
+}
 
 export async function directInstagramReady(env,siteOrigin){
   if(!directInstagramEnabled(env)||!siteOrigin||siteOrigin!==env.TAKT_SITE_ORIGIN)return false;
@@ -275,7 +291,7 @@ export async function handleSocialOAuth(request,env,{transport,clock=Date.now}={
     const body=await boundedJSON(request);
     if(action==='start')return Object.keys(body).length?fail('INVALID_REQUEST',400):await service.start();
     if(Object.keys(body).length!==2||!uuid(body.connectionId)||!Number.isSafeInteger(body.revision)||body.revision<1)return fail('INVALID_REQUEST',400);
-    if(action==='refresh'&&!['tiktok','pinterest'].includes(provider))return fail('INVALID_REQUEST',400);
+    if(action==='refresh'&&!['tiktok','pinterest'].includes(provider)&&writeScope(env,provider)!==REDDIT_WRITE_SCOPE)return fail('INVALID_REQUEST',400);
     return await service[action](body);
   }catch(error){
     if(error instanceof OAuthHttpError)return fail(error.code,error.status);

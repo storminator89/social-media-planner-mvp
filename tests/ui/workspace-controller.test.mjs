@@ -127,6 +127,49 @@ test('debounce has one pending timer, restoring original input cancels it, closi
   assert.equal(h.controller.snapshot.open, false); assert.equal(h.clock.size, 0);
 });
 
+test('tab navigation during an autosave or exact receipt recovery never starts another save', async t => {
+  for (const lost of [false,true]) {
+    const gate = deferred();
+    const h = harness(t,{save:()=>gate.promise});
+    const original = payload({activeTextTarget:'base',localMediaOmitted:false});
+    h.open(original);
+    const edit = {...original,activeTextTarget:'linkedin',text:'New text'};
+    h.controller.changed(edit);
+    const save = h.controller.save();
+    const [submitted] = h.calls.save;
+    h.controller.changed({...edit,activeTextTarget:'instagram'});
+    assert.equal(submitted.request.payload.activeTextTarget,'linkedin');
+    assert.equal(h.controller.canCloseSafely,false);
+    if (lost) {
+      gate.reject(Error('Lost response'));
+      await save;
+      assert.equal(h.controller.snapshot.phase,'uncertain');
+      h.behavior.read=()=>saved(submitted.request);
+      await h.controller.reconcile();
+    } else {
+      gate.resolve(saved(submitted.request));
+      await save;
+    }
+    assert.equal(h.controller.snapshot.payload.activeTextTarget,'instagram');
+    assert.equal(h.controller.snapshot.confirmedPayload.activeTextTarget,'linkedin');
+    assert.equal(h.controller.snapshot.dirty,false);
+    assert.equal(h.controller.canCloseSafely,true);
+    assert.equal(h.calls.save.length,1);assert.equal(h.clock.size,0);
+  }
+});
+
+test('tab changes never weaken receipt matching or hide a real content change',async t=>{
+  const h=harness(t,{save:request=>saved(request,{payload:{...request.payload,activeTextTarget:'base'}})});
+  const original=payload({localMediaOmitted:false});
+  h.open(original);
+  h.controller.changed({...original,text:'Edited'});
+  h.controller.changed({...original,activeTextTarget:'base'});
+  assert.equal(h.clock.size,0);assert.equal(h.controller.snapshot.dirty,false);
+  h.controller.changed({...original,text:'New content'});
+  await h.controller.save();
+  assert.equal(h.controller.snapshot.phase,'uncertain');assert.equal(h.controller.canCloseSafely,false);
+});
+
 test('new save uses CAS revision zero, later intent uses confirmed revision and a fresh write ID', async t => {
   const h = harness(t); h.open();
   const knownId = h.controller.snapshot.workspaceId;

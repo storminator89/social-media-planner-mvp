@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {CHANNELS} from '../../public/model.js';
-import {queueDeliveryRenderer,openQueuedX} from '../../public/queue-delivery.js';
+import {queueDeliveryRenderer,openQueuedX,queuedRenewal} from '../../public/queue-delivery.js';
 import {editorialHandoff,nativePublicationHandoff,openXComposer} from '../../public/editorial-handoff.js';
+import {readSocialRoute} from '../../public/social-publish.js';
+import {validSocialText} from '../../public/social-text.js';
 import {createTaktStore} from '../../public/data-client/takt-adapter.mjs';
 
 const photo = {id:'photo',url:'/api/planner/media/photo',name:'Morning.jpg',type:'image/jpeg',alt:'Ein heller Morgen'};
@@ -18,6 +20,31 @@ const timestamp = '2026-12-10T08:00:00.000Z';
 const metaId = 'a'.repeat(64);
 const bskyId = 'b'.repeat(43);
 const instagram = {id:metaId,postId:'beitrag',channelId:'instagram',provider:'instagram',state:'published',sourceMatches:true,recordedAt:timestamp};
+
+for (const provider of ['pinterest','reddit']) test(provider+' can renew and inspect the same saved variant without opening a stale submission',()=>{
+  const grant={provider,connectionId:'34da1302-adf9-412e-8888-e965a4d288c1',revision:2};
+  const journal={readyProviders:[],renewableProviders:[grant]};
+  const getStoredMediaSize=()=>1000;
+  const render=options=>queueDeliveryRenderer(plan,{hosted:true,channel:provider,journal,getStoredMediaSize,...options})(plan.posts[0]);
+  const html=render();
+  assert.match(html,/data-queue-renew="beitrag"/);
+  assert.match(html,/Erneuern &amp; prüfen/);
+  assert.match(html,/data-queue-manual/);
+  assert.doesNotMatch(html,/publish\.html|34da1302/);
+  assert.doesNotMatch(render({hosted:false}),/data-queue-renew/);
+  const button={dataset:{queueRenew:'beitrag',queueDeliveryChannel:provider,revision:'17'}};
+  assert.deepEqual(queuedRenewal(plan,journal,button,getStoredMediaSize),
+    {grant,href:'/'+provider+'-publish.html#planner=beitrag&channel='+provider+'&revision=17'});
+  assert.equal(queuedRenewal({...plan,revision:18},journal,button,getStoredMediaSize),null);
+  assert.equal(queuedRenewal(plan,{...journal,readyProviders:[provider]},button,getStoredMediaSize),null);
+  const receipt={...instagram,provider,channelId:provider,id:bskyId,state:'unconfirmed'};
+  const locked={...journal,social:[receipt]};
+  assert.doesNotMatch(render({journal:locked}),/data-queue-renew/);
+  assert.equal(queuedRenewal(plan,locked,button,getStoredMediaSize),null);
+  const changed=structuredClone(plan);
+  changed.posts[0].channelMediaItems[provider]=provider==='reddit'?[photo]:[];
+  assert.equal(queuedRenewal(changed,journal,button,getStoredMediaSize),null);
+});
 
 function intentFixture() {
   const opened=[];
@@ -278,4 +305,65 @@ test('Pinterest active and confirmed deliveries link to their receipt and suppre
   for(const state of ['published','cancelled','blocked','expired','rejected']){
     assert.match(render({...row,state,sourceMatches:false}),/pinterest-publish\.html#planner=/);
   }
+});
+
+test('Reddit sends only a saved reference to its dedicated review and keeps the manual submit flow',()=>{
+  const readyProviders=['reddit'],channel='reddit';
+  const post={...plan.posts[0],variantTexts:{reddit:'Eigene Fassung\t🌿\r\nZweite Zeile'}};
+  const state={...plan,posts:[post]};
+  const render=(options={},value=post)=>queueDeliveryRenderer(state,{hosted:true,journal:{readyProviders},channel,...options})(value);
+  const [choice]=editorialHandoff(state,post.id,{channelId:channel,readyProviders});
+  assert.equal(choice.title,post.title);
+  assert.equal(choice.text,post.variantTexts.reddit);
+  assert.equal(choice.external.url,'https://www.reddit.com/submit');
+  assert.deepEqual(nativePublicationHandoff(choice),{
+    label:'Reddit-Versand prüfen',href:'/reddit-publish.html#planner=beitrag&channel=reddit&revision=17'
+  });
+  assert.match(render(),/href="\/reddit-publish\.html#planner=beitrag&amp;channel=reddit&amp;revision=17"/);
+  assert.match(render(),/data-queue-manual/);
+  assert.doesNotMatch(render(),/Eigene Fassung|Redaktioneller Mustertext|social-publish/);
+  assert.equal(validSocialText('reddit',post.text),false);
+  assert.equal(readSocialRoute('?provider=reddit','#planner=beitrag&channel=reddit&revision=17'),null);
+  const draft={id:'entwurf',channels:[channel],status:'draft',text:'',title:'Nur Titel',mediaItems:[]};
+  assert.match(render({},draft),/reddit-publish\.html#planner=entwurf/);
+  assert.match(render({},{...draft,title:'',text:'🌿'.repeat(10000)}),/reddit-publish/);
+  for(const options of [{hosted:false},{journal:undefined},{journal:{readyProviders:[]}},{journal:{readyProviders:['threads']}}]){
+    assert.doesNotMatch(render(options),/reddit-publish/);
+    assert.match(render(options),/data-queue-handoff="beitrag"/);
+  }
+  for(const patch of [{mediaItems:[photo]},{title:' '},{text:'\0'},{text:'\ud800'},{text:'\u007f'},
+    {text:'🌿'.repeat(10000)+'x'},{cover:'nature'},{scheduleBinding:{schemaVersion:0}},{id:'invalid&post'}]){
+    const html=render({},{...draft,...patch});
+    assert.doesNotMatch(html,/reddit-publish/);
+    assert.match(html,/data-queue-handoff=/);
+  }
+  for(const patch of [{revision:-1},{revision:undefined},{channels:[{id:channel,enabled:false}]}]){
+    const [manual]=editorialHandoff({...state,...patch},post.id,{channelId:channel,readyProviders});
+    assert.equal(nativePublicationHandoff(manual),null);
+    assert.equal(manual.external.url,'https://www.reddit.com/submit');
+  }
+  for(const status of ['archived','idea'])assert.equal(render({},{...draft,status}),'');
+});
+
+test('Reddit queue keeps the community visible, blocks duplicate reviews and allows deliberate retry',()=>{
+  const readyProviders=['reddit'],channel='reddit';
+  const row={provider:channel,channelId:channel,id:'r'.repeat(43),postId:'beitrag',sourceMatches:true,recordedAt:timestamp,community:'Design_Nord'};
+  const render=attempt=>queueDeliveryRenderer(plan,{hosted:true,channel,journal:{readyProviders,social:[attempt]}})(plan.posts[0]);
+  for(const state of ['unconfirmed','published']){
+    const attempt={...row,state};
+    const html=render(attempt);
+    assert.ok(html.includes('/reddit-publish.html#receipt='+row.id));
+    assert.match(html,/r\/Design_Nord<\/small>/);
+    assert.doesNotMatch(html,/planner=|social-publish|data-queue-manual/);
+    const [choice]=editorialHandoff(plan,'beitrag',{readyProviders,channelId:channel,social:[attempt]});
+    assert.equal(nativePublicationHandoff(choice),null);
+    assert.equal(choice.external.label,'Reddit öffnen');
+  }
+  assert.match(render({...row,state:'unconfirmed',sourceMatches:false}),/reddit-publish\.html#receipt=/);
+  assert.match(render({...row,state:'published',sourceMatches:false}),/reddit-publish\.html#planner=/);
+  const failed=render({...row,state:'rejected'});
+  assert.match(failed,/reddit-publish\.html#planner=/);
+  assert.match(failed,/Versand abgelehnt/);
+  assert.match(failed,/r\/Design_Nord/);
+  assert.match(failed,/data-queue-manual/);
 });

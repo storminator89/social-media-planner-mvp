@@ -1,7 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createDemoState,validatePost,CHANNELS} from '../../public/model.js';
+import {createDemoState,displayTitle,validatePost,zonedInstant,CHANNELS} from '../../public/model.js';
+import {createTaktStore} from '../../public/data-client/takt-adapter.mjs';
 import {imageOnlyPlanningAllowed} from '../../public/image-only-planning.js';
-import {channelTextReview} from '../../public/channel-text-review.js';
+import {channelTextReview,renderChannelTextReview} from '../../public/channel-text-review.js';
 import {savedMastodonText} from '../../public/mastodon-handoff.js';
 import {batchDraftProblem} from '../../public/draft-batch-ui.js';
 const now=new Date('2030-01-01T00:00:00Z');
@@ -26,6 +27,51 @@ test('a titled YouTube video can be planned without a public description',()=>{
   assert.deepEqual(validatePost({...plan,text:'Ein kurzer Text'},now),[]);
   assert.deepEqual(validatePost({...plan,text:'B'.repeat(5000)},now),[]);
   assert.match(validatePost({...plan,text:'B'.repeat(5001)},now).join(' '),/maximal 5\.000/);
+});
+test('Reddit accepts a title-only saved variant without changing other channels or using another target’s media',()=>{
+  const planned=post({channels:['reddit'],title:'Frage <heute>',mediaItems:[]});
+  const draft={...planned,status:'draft',scheduledAt:null};
+  for(const entry of [planned,draft]){
+    assert.deepEqual(validatePost(entry,now),[]);
+    assert.equal(displayTitle(entry),entry.title);
+    const review=channelTextReview(entry,CHANNELS);
+    assert.equal(review.problemCount,0);
+    assert.equal(review.summary,'Nur Titel');
+    assert.equal(review.items[0].imageOnly,false);
+    assert.match(renderChannelTextReview(entry,CHANNELS).items,/Frage &lt;heute&gt;/);
+    for(const patch of [{title:' '},{title:'x'.repeat(201)},{title:'x\0y'},{title:'x\ny'},{title:'\ud800'},
+      {title:'\u202eabc'},{cover:'nature'},{channels:['linkedin']},{channels:['reddit','threads']}]){
+      assert.ok(validatePost({...entry,...patch},now).length);
+    }
+  }
+  assert.ok(validatePost({...planned,mediaItems:[image()]},now).length);
+  const mixed={...planned,channels:['linkedin','reddit'],text:'Basis',variantTexts:{reddit:''},
+    mediaItems:[image()],channelMediaItems:{linkedin:[image()],reddit:[]}};
+  assert.deepEqual(validatePost(mixed,now),[]);
+  assert.ok(validatePost({...mixed,channelMediaItems:{linkedin:[image()],reddit:[image()]}},now).length);
+  const channels=createDemoState(now).channels.map(c=>({...c,postingSchedule:{slots:[{}],paused:false}}));
+  assert.equal(batchDraftProblem(draft,channels),'Titelbeitrag einzeln planen');
+});
+test('a Reddit title-only draft survives saving, scheduling and reloading with an empty body',async()=>{
+  let data={schemaVersion:3,revision:0,settings:{timezone:'UTC'},channels:[],posts:[],media:[]};
+  const store=createTaktStore({timezone:'UTC',channels:CHANNELS,client:{
+    load:async()=>structuredClone(data),
+    resolveTime:async(local,zone)=>({scheduledAt:zonedInstant(local,zone).toISOString()}),
+    save:async payload=>(data={...structuredClone(payload),revision:data.revision+1,media:[]})
+  }});
+  const planned=post({channels:['reddit'],title:'Wie wächst euer Garten?',mediaItems:[]});
+  const draft={...planned,status:'draft',scheduledAt:null};
+  const saved=await store.save({...await store.load(),posts:[draft]});
+  assert.equal(saved.posts[0].title,planned.title);
+  assert.equal(saved.posts[0].text,'');
+  await store.save({...saved,posts:[planned]});
+  const [reloaded]=(await store.load()).posts;
+  assert.deepEqual(validatePost(reloaded,now),[]);
+  assert.equal(reloaded.status,'scheduled');
+  assert.equal(reloaded.title,planned.title);
+  assert.equal(reloaded.text,'');
+  assert.deepEqual(reloaded.mediaItems,[]);
+  assert.equal(data.posts[0].variants[0].body,'');
 });
 test('Pinterest accepts a single described JPEG or PNG and counts up to 800 description code points',()=>{
   const pin=post({channels:['pinterest']});

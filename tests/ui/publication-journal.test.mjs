@@ -271,6 +271,16 @@ const threads={...linkedin,id:'t'.repeat(43),provider:'threads',channelId:'threa
 const socialPlan={...plan,channels:[{id:'threads',name:'Threads'},{id:'linkedin',name:'LinkedIn'},{id:'mastodon',name:'Mastodon'}],
   posts:[{...plan.posts[0],channels:['threads','linkedin','mastodon']}]};
 
+test('only an unambiguous renewable publisher can offer the queue a refresh',()=>{
+  const row={provider:'reddit',connectionId:'34da1302-adf9-412e-8888-e965a4d288c1',revision:2};
+  const data={readyProviders:[],receipts:[],hasMore:false,renewableProviders:[row]};
+  assert.deepEqual(readSocialHistory({...data,renewableProviders:[{...row,redirect:'https://example.test/'}]}),data);
+  for (const renewableProviders of [null,{},[row,row],[null],[{...row,provider:'threads'}],[{...row,revision:-1}],[{...row,connectionId:'id'}]]) {
+    assert.throws(()=>readSocialHistory({...data,renewableProviders}));
+  }
+  assert.throws(()=>readSocialHistory({...data,readyProviders:['reddit']}));
+});
+
 test('social history uses only the signed-in endpoint and strictly validates provider, slot and original URL',async t=>{
   const data={readyProviders:['threads','linkedin'],receipts:[linkedin,threads],hasMore:false};
   const fetch=t.mock.method(globalThis,'fetch',async()=>Response.json(data));
@@ -281,7 +291,7 @@ test('social history uses only the signed-in endpoint and strictly validates pro
   assert.equal(options.redirect,'error');
   assert.equal(options.cache,'no-store');
   assert.equal(options.headers['X-Planner-Request'],'1');
-  for(const readyProviders of [null,['linkedin','linkedin'],['reddit'],'threads'])assert.throws(()=>readSocialHistory({...data,readyProviders}));
+  for(const readyProviders of [null,['linkedin','linkedin'],['unknown'],'threads'])assert.throws(()=>readSocialHistory({...data,readyProviders}));
   assert.throws(()=>readSocialHistory({...data,receipts:[linkedin,linkedin]}));
   for (const patch of [
     {id:'abc'},{state:'review'},{state:'scheduled'},{provider:'unknown'},{provider:'threads'},{state:'unconfirmed'},
@@ -344,6 +354,42 @@ test('Pinterest history keeps the board searchable and links only to a validated
   ])assert.throws(()=>readSocialHistory({...data,receipts:[{...pin,...patch}]}));
 });
 
+test('Reddit history validates community and immediate outcomes and links only to canonical receipts and originals',()=>{
+  const row={...linkedin,id:'r'.repeat(43),provider:'reddit',channelId:'reddit',targetLabel:'u/studio',
+    community:'Design_Nord',remoteUrl:'https://www.reddit.com/comments/a13k9t/'};
+  const state={...plan,channels:[{id:'reddit',name:'Reddit'}],posts:[{...plan.posts[0],channels:['reddit']}]};
+  const data={readyProviders:['linkedin','pinterest','threads','reddit'],receipts:[linkedin,row,threads],hasMore:false};
+  const {receipts:social}=readSocialHistory(data);
+  assert.deepEqual(social,data.receipts);
+  const html=renderPublicationJournal(state,{phase:'ready',social,now,query:'r/design_nord studio'});
+  assert.ok(html.includes('href="/reddit-publish.html#receipt='+row.id+'"'));
+  assert.ok(html.includes('href="'+row.remoteUrl+'" target="_blank" rel="noopener noreferrer"'));
+  assert.match(html,/<span>r\/Design_Nord<\/span>/);
+  assert.doesNotMatch(html,/social-publish|data-journal-channel|Versandtermin/);
+  assert.equal(journalRows(state,{social,now,query:'design_nord',channel:'reddit'}).counts.published,1);
+  assert.equal(journalRows(state,{social:[],now,historyCoverage:{manual:true,social:false}}).counts.waiting,0);
+  assert.equal(journalRows(state,{social:[],now,historyCoverage:{manual:true,social:true}}).counts.waiting,1);
+  const history=patch=>readSocialHistory({...data,readyProviders:[],receipts:[{...row,...patch}]});
+  for(const name of ['aa','9x','A'+'_'.repeat(20)])assert.equal(history({community:name}).receipts[0].community,name);
+  for(const stateCode of ['unconfirmed','rejected']){
+    const {receipts}=history({state:stateCode,remoteUrl:null});
+    const attention=renderPublicationJournal(state,{phase:'ready',social:receipts,now,filter:'attention'});
+    assert.match(attention,/r\/Design_Nord/);
+    assert.doesNotMatch(attention,/Original|Versandtermin/);
+  }
+  const direct={postId:null,channelId:null,sourceMatches:null};
+  assert.deepEqual(history(direct).receipts,[{...row,...direct}]);
+  assert.equal(history({sourceMatches:false}).receipts[0].sourceMatches,false);
+  for(const patch of [
+    ...[null,undefined,'','a','_ab','r/design',' design','bad-name','a'.repeat(22),'<abc>','a\nb',{}].map(community=>({community})),
+    ...['blocked','scheduled','cancelled','expired','processing'].map(state=>({state,remoteUrl:null})),
+    {state:'unconfirmed'},{state:'rejected'},{scheduledAt:past,timezone:'UTC'},{timezone:'UTC'},{scheduledAt:undefined},
+    ...[null,undefined,linkedin.remoteUrl,row.remoteUrl+'?code=secret',row.remoteUrl+'#x',row.remoteUrl.slice(0,-1),
+      row.remoteUrl.replace('reddit.com','reddit.com.invalid'),row.remoteUrl.replace('a13k9t','A13k9t'),
+      row.remoteUrl.replace('a13k9t','a'.repeat(21))].map(remoteUrl=>({remoteUrl}))
+  ])assert.throws(()=>history(patch));
+});
+
 test('social history failures remove stale readiness and suppress false due notices only for the affected providers',async()=>{
   const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
   const source=app.slice(app.indexOf('async function refreshJournal('),app.indexOf('\nfunction openEditorialHandoff('));
@@ -357,7 +403,7 @@ test('social history failures remove stale readiness and suppress false due noti
   assert.equal(ctx.journal.readyProviders.length,0);
   assert.equal(ctx.journal.historyCoverage.social,false);
   const html=renderPublicationJournal(socialPlan,{...ctx.journal,now,filter:'waiting'});
-  assert.match(html,/Verlauf für LinkedIn, Threads und Pinterest konnte nicht geladen werden/);
+  assert.match(html,/Verlauf für LinkedIn, Threads, Pinterest und Reddit konnte nicht geladen werden/);
   assert.match(html,/data-journal-channel="mastodon"/);
   assert.doesNotMatch(html,/data-journal-channel="(?:linkedin|threads)"/);
   ctx.loadSocialHistory=async()=>({readyProviders:['threads'],receipts:[linkedin],hasMore:true});

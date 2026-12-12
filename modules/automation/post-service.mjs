@@ -1,6 +1,7 @@
 import {PlannerRepository} from '../data/repository.mjs';
 import {PlannerError,LIMITS,instant,timezone,validId,validateState} from '../data/domain.mjs';
 import {ADDITIONAL_BUILT_IN_CHANNELS,CHANNELS,blueskyCaptionOptionalMedia,metaCaptionOptionalMedia,pinterestCaptionOptionalMedia,youtubeCaptionOptionalMedia} from '../data/planner-targets.mjs';
+import {redditTitleOnlyAllowed} from '../data/reddit-rules.mjs';
 import {normalizeIdeaTags} from '../workflows/ideas.mjs';
 import {normalizeMediaItems} from '../workflows/media-items.mjs';
 
@@ -124,13 +125,14 @@ function canonicalPost(id,input,snapshot,channels,at) {
   const byId = new Map(channels.map(channel => [channel.id,channel]));
   const lists = canonicalMedia(input,snapshot);
   const maySend = input.mode === 'schedule' || input.mode === 'publish';
-  const mediaOnly = (channel,items) => maySend && metaCaptionOptionalMedia(channel.id,items) ||
+  const captionOptional = (channel,items) => maySend && metaCaptionOptionalMedia(channel.id,items) ||
     channel.id === 'bluesky' && blueskyCaptionOptionalMedia(items) ||
     channel.id === 'pinterest' && pinterestCaptionOptionalMedia(items) ||
+    channel.id === 'reddit' && redditTitleOnlyAllowed(items,input.title) ||
     channel.id === 'youtube' && youtubeCaptionOptionalMedia(items,input.title) ||
     channel.id === 'mastodon' && items.length > 0 && items.every(item => item.type.startsWith('image/'));
   if(!input.text.trim() && !input.channels.some(channel => channel.text?.trim()) &&
-     !(lists.length && lists.every((items,index) => mediaOnly(input.channels[index],items) ||
+     !(lists.length && lists.every((items,index) => captionOptional(input.channels[index],items) ||
        !planned && items.length > 0 && items.every(item => item.type.startsWith('image/'))))) {
     error(400,'POST_TEXT_REQUIRED','Ergänze einen Beitragstext.');
   }
@@ -139,7 +141,7 @@ function canonicalPost(id,input,snapshot,channels,at) {
     if(!target || target.platform !== channel.id) error(400,'INVALID_CHANNELS','Ein Zielkanal ist für diesen Planer nicht verfügbar.');
     if(planned && !target.enabled) error(409,'CHANNEL_DISABLED',`${target.name} ist als Planungsziel deaktiviert.`);
     const body = channel.text ?? input.text;
-    if(planned && !body.trim() && !mediaOnly(channel,lists[index])) error(400,'CHANNEL_TEXT_REQUIRED',`${target.name} braucht einen Beitragstext.`);
+    if(planned && !body.trim() && !captionOptional(channel,lists[index])) error(400,'CHANNEL_TEXT_REQUIRED',`${target.name} braucht einen Beitragstext.`);
     const limit = supportedChannels.get(channel.id).limit;
     if(planned && Array.from(body).length > limit) error(400,'CHANNEL_TEXT_LIMIT',`${target.name} erlaubt höchstens ${limit} Zeichen.`);
     // Repository reads sort by variant ID. Keep the eleventh target after the tenth so

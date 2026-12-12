@@ -90,6 +90,23 @@ for(const status of Object.keys(QUEUE_STATUSES).filter(status=>status!=='draft')
   await h.click(h.dayButton(day));assert.equal(h.c.calendarStatus,status);assert.equal(h.$('#calendar-status').value,status);assert.equal(h.c.channel,'instagram');assert.equal(h.c.postTag,'Focus');assert.equal(h.c.query,status==='review'?'review':status==='past'?'past':'Individual');assert.equal(h.c.queueStatus,status);
   assert.deepEqual(h.c.periodPosts(h.c.relevantPosts()).filter(p=>p.calendarTime.local.startsWith(day)).map(p=>p.id),rowsBefore);assert.deepEqual(h.c.state,before);
 });
+test('community-filtered Queue picks up late receipts and keeps the selected day visible in the calendar',async t=>{
+  const rows=['keep','other'].map(id=>post(id,undefined,'UTC',{channels:['reddit'],variantTexts:{}}));
+  const h=harness(t,{state:fixture('UTC',rows),channel:'reddit',query:'r/nord',tag:'Focus'});
+  const day='2027-01-01';
+  assert.equal(h.dayButton(day),undefined);
+  h.c.journal={phase:'ready',plannerState:h.c.state,social:[{
+    provider:'reddit',postId:'keep',channelId:'reddit',state:'published',sourceMatches:true,community:'Nord'
+  }]};
+  vm.runInContext(actual('renderQueueDeliveryChange'),h.c);
+  h.c.renderQueueDeliveryChange();
+  assert.ok(h.dayButton(day));
+  await h.click(h.dayButton(day));
+  assert.equal(h.c.view,'calendar');assert.equal(h.c.query,'r/nord');
+  assert.match(h.html,/data-post-id="keep"/);assert.doesNotMatch(h.html,/data-post-id="other"/);
+  h.history.go(-1);
+  assert.equal(h.c.view,'queue');assert.equal(h.doc.activeElement,h.dayButton(day));
+});
 test('Back/Forward preserve filters, source day focus and history length; period change does not lose return day',async t=>{
   const h=harness(t,{status:'planned',channel:'instagram',query:'Individual',tag:'Focus'}),filters=[h.c.channel,h.c.query,h.c.postTag,h.c.queueStatus];await h.click(h.dayButton('2027-01-01'));
   h.c.anchor=addDays(h.c.anchor,7);h.c.render();h.history.go(-1);assert.equal(h.c.view,'queue');assert.equal(h.doc.activeElement,h.dayButton('2027-01-01'));assert.deepEqual([h.c.channel,h.c.query,h.c.postTag,h.c.queueStatus],filters);

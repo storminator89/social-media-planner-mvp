@@ -1,4 +1,5 @@
 import {socialPublishPaths,validSocialURL} from './social-text.js';
+import {redditName} from './data-client/reddit-rules.mjs';
 import {calendarTime} from './calendar-model.js';
 import {CHANNELS,displayTitle,isTimeZone} from './model.js';
 import {effectiveText} from './variants.js';
@@ -30,6 +31,16 @@ const isBoardName = value => typeof value === 'string' && value.trim() && value 
   Array.from(value).length <= 200 && !/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069\ud800-\udfff]/u.test(value);
 const socialStates = ['scheduled','published','rejected','blocked','unconfirmed','cancelled','expired'];
 const isSocialOriginal = row => row.state === 'published' && validSocialURL(row.provider,row.remoteUrl);
+function validRedditReceipt({community,state,scheduledAt,timezone,remoteUrl}) {
+  return !!community && redditName(community) === community &&
+    scheduledAt === null && timezone === null && ['published','rejected','unconfirmed'].includes(state) &&
+    (state === 'published' ? validSocialURL('reddit',remoteUrl) : remoteUrl === null);
+}
+export function publicationDestination(row) {
+  if (row.provider === 'reddit' && row.community) return 'r/' + row.community;
+  if (row.provider === 'pinterest') return row.boardName;
+  return null;
+}
 const requestOptions = {credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json','X-Planner-Request':'1'}};
 
 export function readMetaHistory(input) {
@@ -83,31 +94,43 @@ export async function loadBlueskyHistory() {
 }
 
 export function readSocialHistory(input) {
-  const {readyProviders,receipts,hasMore} = input ?? {};
+  const {readyProviders,renewableProviders = [],receipts,hasMore} = input ?? {};
   if (!Array.isArray(readyProviders) || readyProviders.length > socialProviders.length ||
       readyProviders.some(provider => !socialProviders.includes(provider)) || new Set(readyProviders).size !== readyProviders.length ||
       !Array.isArray(receipts) || receipts.length > 200 || typeof hasMore !== 'boolean') throw Error('Ungültiger Versandverlauf.');
+  const known=new Set(readyProviders);
+  if (!Array.isArray(renewableProviders) || renewableProviders.length>2) throw Error('Ungültiger Kontostatus.');
+  const renewals=renewableProviders.map(item=>{
+    const {provider,connectionId,revision}=item??{};
+    if (!['pinterest','reddit'].includes(provider) || known.has(provider) || typeof connectionId!=='string' ||
+        !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(connectionId) ||
+        !Number.isSafeInteger(revision) || revision<1) throw Error('Ungültiger Kontostatus.');
+    known.add(provider);
+    return {provider,connectionId,revision};
+  });
   const ids = new Set();
   const history = receipts.map(row => {
     const {id,provider,state,postId,channelId,sourceMatches,recordedAt,targetLabel,remoteUrl,scheduledAt,timezone,boardName} = row ?? {};
     if (typeof id !== 'string' || !opaqueReceiptId.test(id) || ids.has(id) || !socialProviders.includes(provider) ||
         !socialStates.includes(state) || !isInstant(recordedAt) || typeof targetLabel !== 'string' ||
         !targetLabel.trim() || targetLabel.length > 255 || /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(targetLabel) ||
-        (provider === 'pinterest' && !isBoardName(boardName)) || (remoteUrl !== null && !isSocialOriginal(row)) ||
+        (provider === 'pinterest' && !isBoardName(boardName)) ||
+        (provider === 'reddit' ? !validRedditReceipt(row) : remoteUrl !== null && !isSocialOriginal(row)) ||
         (postId === null ? channelId !== null || sourceMatches !== null : !isId(postId) || !isId(channelId) || typeof sourceMatches !== 'boolean') ||
         (scheduledAt === null ? timezone !== null || ['scheduled','cancelled','expired'].includes(state) :
           !isInstant(scheduledAt) || !isTimeZone(timezone) || postId === null)) throw Error('Ungültiger Versandbeleg.');
     ids.add(id);
     return {id,provider,state,postId,channelId,sourceMatches,recordedAt,targetLabel,remoteUrl,scheduledAt,timezone,
-      ...(provider === 'pinterest' ? {boardName} : {})};
+      ...(provider === 'pinterest' ? {boardName} : {}),
+      ...(provider === 'reddit' ? {community:row.community} : {})};
   });
-  return {readyProviders:[...readyProviders],receipts:history,hasMore};
+  return {readyProviders:[...readyProviders],receipts:history,hasMore,...(renewals.length?{renewableProviders:renewals}:{})};
 }
 
 export async function loadSocialHistory() {
   const {response,value} = await boundedRequest('/api/providers/social/publishing/history',requestOptions);
   if (!response.ok || response.redirected || !/^application\/json(?:\s*;|$)/i.test(response.headers.get('Content-Type') ?? '')) {
-    throw Error('Der Verlauf für LinkedIn, Threads und Pinterest konnte nicht geladen werden.');
+    throw Error('Der Verlauf für LinkedIn, Threads, Pinterest und Reddit konnte nicht geladen werden.');
   }
   return readSocialHistory(value);
 }
@@ -208,7 +231,7 @@ export function journalRows(state,{manual = [],meta = [],bluesky = [],social = [
     return {...row,post,channelId,channelName:name,title};
   }).filter(row => {
     if (channel !== 'all' && channel !== row.channelId || tag && !row.post?.tags.includes(tag)) return false;
-    const haystack = [row.title,row.channelName,row.targetLabel,row.boardName,row.remoteId,...(row.post?.tags ?? []),row.post && effectiveText(row.post,row.channelId)]
+    const haystack = [row.title,row.channelName,row.targetLabel,publicationDestination(row),row.remoteId,...(row.post?.tags ?? []),row.post && effectiveText(row.post,row.channelId)]
       .join(' ').toLocaleLowerCase('de-DE');
     return terms.every(term => haystack.includes(term));
   }).sort((a,b) => (b.recordedAt ?? '').localeCompare(a.recordedAt ?? '') || a.title.localeCompare(b.title,'de-DE'));
@@ -280,6 +303,7 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
     const timeZone = scheduled ? row.timezone : state.settings.timezone;
     const label = row.state === 'published' && previous ? 'Frühere Fassung veröffentlicht' : statusLabels[row.state];
     const target = row.targetLabel && row.targetLabel !== row.title && row.targetLabel !== row.channelName ? row.targetLabel : null;
+    const destination = publicationDestination(row);
     const detail = jobNotes[row.reason] || jobWarnings[row.warning] ||
       (row.state === 'unconfirmed' ? 'Prüfe den Beitrag auf der Plattform, bevor du erneut sendest.' :
         scheduled && row.state === 'scheduled' && Date.parse(timestamp) <= now ? 'Fällig, Ausführung ausstehend.' : '');
@@ -300,7 +324,7 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
       <div class="journal-copy">
         <div class="journal-row-head"><h2>${title}</h2><span class="journal-state journal-state-${row.state}">${actionIcon(statusIcons[row.state])}${esc(label)}</span></div>
         <div class="journal-details"><span>${channelIcon}${esc(row.channelName)}</span>${target ? `<span>${esc(target)}</span>` : ''}
-          ${row.provider === 'pinterest' && row.boardName ? `<span>${esc(row.boardName)}</span>` : ''}
+          ${destination ? `<span>${esc(destination)}</span>` : ''}
           ${isInstant(timestamp) ? `<time datetime="${esc(timestamp)}">${esc(formatted(timestamp,timeZone))}${scheduled ? ` · ${esc(timeZone)}` : ''}</time>` : ''}
           ${row.source === 'manual' ? '<span>Manuell bestätigt</span>' : ''}${previous && row.state !== 'published' ? '<span>Frühere Fassung</span>' : ''}
         </div>${detail ? `<p>${esc(detail)}</p>` : ''}

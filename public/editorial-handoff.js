@@ -4,6 +4,7 @@ import {canSendMetaMedia,metaHandoffReference} from './meta-handoff.js';
 import {blueskyHandoffReference,canSendBluesky} from './bluesky-handoff.js';
 import {mastodonHandoffURL} from './mastodon-handoff.js';
 import {socialPublishPaths,validSocialText} from './social-text.js';
+import {redditTitleOnlyAllowed} from './data-client/reddit-rules.mjs';
 import {isSavedImage} from './saved-images.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 import {CHANNELS,PINTEREST_MAX_IMAGE_BYTES,pinterestImageType} from './data-client/planner-targets.mjs';
@@ -86,6 +87,8 @@ function socialHandoff(provider,readyProviders,post,channel,revision,items,text,
         /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]/u.test(text)) return null;
     const bytes = getStoredMediaSize?.(items[0].id);
     if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > PINTEREST_MAX_IMAGE_BYTES) return null;
+  } else if (provider === 'reddit') {
+    if (items.length || text.length > 20000 || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]/u.test(text)) return null;
   } else if (items.length || !validSocialText(provider,text)) return null;
   const hash = new URLSearchParams({planner:post.id,channel,revision:String(revision)});
   return socialPublishPaths[provider] + '#' + hash;
@@ -107,7 +110,8 @@ export function postHandoff(post, channels, revision, {
     const title = destination?.titleLimit ? (post.title?.trim() || text.trim() || videoTitle).split(/\r?\n|\r/,1)[0].trim() : '';
     const length = Array.from(text).length;
     const limit = CHANNELS.find(item => item.id === provider)?.limit;
-    const validText = length <= limit && (items.length > 0 || !!text.trim());
+    const validText = length <= limit && (items.length > 0 || !!text.trim() ||
+      provider === 'reddit' && redditTitleOnlyAllowed(items,post.title));
     const mastodonHref = mastodonEnabled && id === 'mastodon' && provider === 'mastodon' && mastodonHandoffURL(post,revision);
     const socialHref = channel.enabled !== false && validText && socialHandoff(provider,readyProviders,post,id,revision,items,text,channels,getStoredMediaSize);
     const youtubeHref = youtubeEnabled && provider === 'youtube' && channel.enabled !== false &&

@@ -16,6 +16,7 @@ export function batchDraftProblem(post,channels){
     if(check?.valid)continue;
     if(!check?.empty)return 'Kanaltext prüfen';
     if(!imageOnlyPlanningAllowed(post,check.channelId))return 'Kanaltext fehlt';
+    if(check.channelId==='reddit')return 'Titelbeitrag einzeln planen';
     return check.channelId==='youtube'?'Video einzeln planen':'Bildbeitrag einzeln planen';
   }
   if(!Array.isArray(post.mediaItems)||Object.hasOwn(post,'media'))return 'Bilder prüfen';

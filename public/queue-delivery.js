@@ -1,5 +1,5 @@
 import {postHandoff,nativePublicationHandoff,openXComposer} from './editorial-handoff.js';
-import {publicationRecords,publicationRecordHref,publicationVariantKey} from './publication-journal.js';
+import {publicationDestination,publicationRecords,publicationRecordHref,publicationVariantKey} from './publication-journal.js';
 import {displayTitle} from './model.js';
 import {actionIcon,channelIconName} from './takt-icons.js';
 
@@ -38,6 +38,18 @@ function latestDeliveries(journal) {
   return records;
 }
 
+// Use the very same receipt as the visible button, never a superseded destination.
+export function queueDestinationMatch(journal,channel,query) {
+  const needle = query.trim().toLocaleLowerCase('de');
+  if (!needle || !journal?.social?.length) return null;
+  const matches = new Set();
+  for (const [key,{row}] of latestDeliveries(journal)) {
+    if (channel !== 'all' && channel !== row.channelId) continue;
+    if (publicationDestination(row)?.toLocaleLowerCase('de').includes(needle)) matches.add(key);
+  }
+  return post => post.channels.some(id => matches.has(publicationVariantKey(post.id,id)));
+}
+
 // Re-read the selected variant on activation. A stale button can't transfer a newer draft.
 export function openQueuedX(state,button) {
   const {queueX,queueDeliveryChannel,revision} = button?.dataset ?? {};
@@ -48,10 +60,31 @@ export function openQueuedX(state,button) {
   return openXComposer(button.ownerDocument,choice);
 }
 
+// Recalculate the local destination from the saved variant. Never trust a URL or
+// credential reference from the DOM or treat an expired account as ready to post.
+export function queuedRenewal(state,journal,button,getStoredMediaSize) {
+  const {queueRenew,queueDeliveryChannel:channelId,revision}=button?.dataset??{};
+  if (!queueRenew || !channelId || revision!==String(state.revision)) return null;
+  const post=state.posts.find(item=>item.id===queueRenew);
+  if (!post || post.planningStatus?.kind==='review') return null;
+  const [choice]=postHandoff(post,state.channels,state.revision,{channelId,readyProviders:['pinterest','reddit'],getStoredMediaSize});
+  if (!choice?.socialHref || choice.id!==channelId) return null;
+  const grant=journal?.renewableProviders?.find(item=>item.provider===choice.provider);
+  if (!grant || journal.readyProviders?.includes(choice.provider)) return null;
+  const row=latestDeliveries(journal).get(publicationVariantKey(queueRenew,channelId))?.row;
+  if (row && !allowsReview(row)) return null;
+  return {grant,href:choice.socialHref};
+}
+
+function allowsReview(row) {
+  return earlierPublication(row) || row.source==='social' && ['cancelled','expired','rejected','blocked'].includes(row.state);
+}
+
 export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,youtubeEnabled = hosted,journal,getStoredMediaSize} = {}) {
   const records = latestDeliveries(journal);
+  const renewable=hosted?(journal?.renewableProviders??[]).map(item=>item.provider):[];
   const options = {channelId:channel,metaEnabled:hosted,blueskyEnabled:hosted,mastodonEnabled:hosted,
-    youtubeEnabled:hosted && youtubeEnabled,readyProviders:hosted ? journal?.readyProviders : [],getStoredMediaSize};
+    youtubeEnabled:hosted && youtubeEnabled,readyProviders:hosted ? [...(journal?.readyProviders??[]),...renewable] : [],getStoredMediaSize};
   return post => {
     if (post.planningStatus?.kind === 'review') return '';
     const title = post.title?.trim() || displayTitle(post);
@@ -59,24 +92,25 @@ export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,yout
       const current = records.get(publicationVariantKey(post.id,choice.id))?.row;
       const earlier = current && earlierPublication(current);
       // Closed attempts remain in the journal. Keep the variant available for a new explicit review.
-      const closed = current?.source === 'social' && ['cancelled','expired','rejected','blocked'].includes(current.state);
-      const result = current && !earlier && !closed ? states[current.state] : null;
+      const closed = current && !earlier && allowsReview(current);
+      const result = current && !allowsReview(current) ? states[current.state] : null;
       const native = nativePublicationHandoff(choice);
       const href = result ? publicationRecordHref(current) : native?.href;
       const xQuick = !result && choice.xQuick;
-      const prepare = xQuick ? 'Text in X öffnen' : choice.youtubeHref ? 'Upload prüfen' : native ? 'Versand prüfen' : 'Übergabe';
+      const renew = !result && choice.socialHref && renewable.includes(choice.provider);
+      const prepare = renew ? 'Erneuern & prüfen' : xQuick ? 'Text in X öffnen' : choice.youtubeHref ? 'Upload prüfen' : native ? 'Versand prüfen' : 'Übergabe';
       const label = current?.source === 'manual' ? 'Manuell bestätigt' : result?.label ?? prepare;
       const reason = closed ? states[current.state].label : null;
-      const board = result && current.provider === 'pinterest' ? current.boardName : null;
-      const accessibleLabel = [title,choice.name,label,board,earlier ? 'Frühere Fassung veröffentlicht' : reason].filter(Boolean).join(' · ');
+      const destination = current && publicationDestination(current);
+      const accessibleLabel = [title,choice.name,label,destination,earlier ? 'Frühere Fassung veröffentlicht' : reason].filter(Boolean).join(' · ');
       const style = result ? ` queue-delivery-${current.state}` : '';
       const attributes = `class="queue-delivery-action${style}" data-queue-delivery-channel="${esc(choice.id)}" aria-label="${esc(accessibleLabel)}"`;
-      const note = earlier ? 'Frühere Fassung · ' + label : reason ? reason + ' · ' + label : board ? label + ' · ' + board : label;
-      const icon = result?.icon ?? (xQuick ? 'link' : native ? 'send' : 'chevron-right');
+      const note = [earlier ? 'Frühere Fassung' : reason,label,destination].filter(Boolean).join(' · ');
+      const icon = result?.icon ?? (renew ? 'refresh' : xQuick ? 'link' : native ? 'send' : 'chevron-right');
       const content = `${actionIcon(channelIconName(choice.provider))}<span><strong>${esc(choice.name)}</strong><small>${esc(note)}</small></span>${actionIcon(icon)}`;
       if(!href && !xQuick)return `<button type="button" ${attributes} data-queue-handoff="${esc(post.id)}">${content}</button>`;
-      const link = xQuick
-        ? `<button type="button" ${attributes} data-queue-x="${esc(post.id)}" data-revision="${state.revision}">${content}</button>`
+      const link = xQuick || renew
+        ? `<button type="button" ${attributes} ${renew?'data-queue-renew':'data-queue-x'}="${esc(post.id)}" data-revision="${state.revision}">${content}</button>`
         : `<a ${attributes} href="${esc(href)}"${!result && choice.youtubeHref ? ' data-youtube-planner' : ''}>${content}</a>`;
       if(result)return link;
       const manualLabel = `${title} · ${choice.name} · Manuelle Übergabe`;

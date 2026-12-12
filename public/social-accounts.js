@@ -10,7 +10,8 @@ const providers = {
   pinterest:{name:'Pinterest',authorize:'https://www.pinterest.com/oauth/',scope:'user_accounts:read',dashboard:'https://developers.pinterest.com/apps/',
     publishingScope:'user_accounts:read,boards:read,boards:write,pins:read,pins:write',publisher:'/pinterest-publish.html',
     publishingLabel:'Profil und Pins',profileLabel:'Nur Profilzugriff'},
-  reddit:{name:'Reddit',authorize:'https://www.reddit.com/api/v1/authorize',scope:'identity',dashboard:'https://www.reddit.com/prefs/apps/'}
+  reddit:{name:'Reddit',authorize:'https://www.reddit.com/api/v1/authorize',scope:'identity',dashboard:'https://www.reddit.com/prefs/apps/',
+    publishingScope:'identity read submit flair',publisher:'/reddit-publish.html',publishingLabel:'Profil und Textbeiträge'}
 };
 export const socialIds = Object.freeze(Object.keys(providers));
 const directProviders = {
@@ -22,6 +23,7 @@ const directIds = Object.keys(directProviders);
 // Instagram returns to its composer. Leave the planner URL untouched for that provider.
 const returnIds = [...socialIds,'bluesky'];
 const path = id => '/api/providers/' + id + '/oauth/';
+const socialReadiness = '/api/providers/social/readiness';
 const callback = (id,origin) => origin + path(id) + 'callback';
 const selector = (id,action) => `[data-social-action="${id}-${action}"]`;
 export const socialFocusSelectors = Object.freeze([...socialIds,...directIds].flatMap(id => {
@@ -34,6 +36,8 @@ export const socialFocusSelectors = Object.freeze([...socialIds,...directIds].fl
 const invalid = () => Error('Kontostatus nicht bestätigt.');
 const escape = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const positive = value => Number.isSafeInteger(value) && value > 0;
+const renewable = (id,publishingEnabled) => ['tiktok','pinterest'].includes(id) || id === 'reddit' && publishingEnabled === true;
+const renewablePublisher = id => id === 'pinterest' || id === 'reddit';
 const blueskyHandle = /^@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -61,10 +65,46 @@ function readAccounts(data,ids) {
     if (provider === 'bluesky' && (label.length > 254 || !blueskyHandle.test(label))) throw invalid();
     if (provider === 'instagram' && (!/^@[A-Za-z0-9._]{1,30}$/.test(label) ||
         typeof connection.subject !== 'string' || !/^[1-9][0-9]{0,30}$/.test(connection.subject))) throw invalid();
-    if (canRefresh && !['tiktok','pinterest'].includes(provider)) throw invalid();
+    if (canRefresh && (!renewable(provider,publishingEnabled) || publishingEnabled && stage !== 'expired')) throw invalid();
     accounts[provider] = {stage,connection:{id,label,revision,expiresAtMs,canRefresh},...posting};
   }
   return accounts;
+}
+
+export const readSocialAccounts = payload => readAccounts(payload,socialIds);
+
+async function request(fetcher,path,signal,body,empty=false) {
+  const headers = {Accept:'application/json','X-Planner-Request':'1'};
+  if (body) headers['Content-Type'] = 'application/json';
+  const deadline = AbortSignal.any([signal,AbortSignal.timeout(body?20000:10000)]);
+  deadline.throwIfAborted();
+  const response = await fetcher(path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,
+    credentials:'same-origin',cache:'no-store',redirect:'error',signal:deadline});
+  if (deadline.aborted || !response.ok || response.redirected) throw invalid();
+  if (empty && response.status === 204) return;
+  if (empty || !/^application\/json(?:\s*;|$)/i.test(response.headers.get('Content-Type') || '')) throw invalid();
+  const value = await response.json();
+  if (deadline.aborted) throw invalid();
+  return value;
+}
+
+// Only an explicit user action can consume a refresh token. Reconcile a lost
+// response with one read, but never retry it or navigate on that evidence alone.
+export async function renewSocialPublisher(provider,{connectionId,revision},
+    {fetcher = globalThis.fetch.bind(globalThis),signal = new AbortController().signal,now = Date.now} = {}) {
+  if (!renewablePublisher(provider) || typeof connectionId !== 'string' || !uuid.test(connectionId) ||
+      !positive(revision) || !positive(revision+1)) throw invalid();
+  let confirmed = false;
+  try {
+    await request(fetcher,path(provider)+'refresh',signal,{connectionId,revision},true);
+    confirmed = true;
+  } catch { signal.throwIfAborted(); }
+  const accounts = readSocialAccounts(await request(fetcher,socialReadiness,signal));
+  const account = accounts[provider], time = now();
+  const publisher = confirmed && account.stage === 'linked' && account.publishingEnabled === true &&
+    account.connection.id === connectionId && account.connection.revision === revision+1 &&
+    Number.isSafeInteger(time) && time >= 0 && account.connection.expiresAtMs > time ? providers[provider].publisher : null;
+  return {accounts,publisher};
 }
 
 function authorizationURL(id,payload,siteOrigin,now,publishingEnabled=false) {
@@ -85,7 +125,7 @@ function authorizationURL(id,payload,siteOrigin,now,publishingEnabled=false) {
   }
   const expected = {scope,redirect_uri:callback(id,siteOrigin),response_type:'code'};
   if (publishingEnabled && publishingScope) expected.scope = publishingScope;
-  if (id === 'reddit') expected.duration = 'temporary';
+  if (id === 'reddit') expected.duration = publishingEnabled ? 'permanent' : 'temporary';
   if (id === 'instagram') expected.enable_fb_login = 'false';
   const client = params.get(id === 'tiktok' ? 'client_key' : 'client_id');
   const clientPattern = id === 'instagram' ? /^[1-9][0-9]{0,30}$/ : /^[A-Za-z0-9_-]{1,256}$/;
@@ -135,7 +175,7 @@ function renderAccount(id,{phase,accounts,operation,feedback},{expanded = [],sit
   const card = direct?.card ?? id;
   const account = phase === 'ready' ? accounts?.[id] : null;
   const posting = publisher && account?.publishingEnabled === true;
-  const manual = ['tiktok','reddit'].includes(id);
+  const manual = ['tiktok','reddit'].includes(id) && (!posting || account?.stage === 'not_configured');
   if (direct && !['ready','linked','expired'].includes(account?.stage)) return '';
   const action = operation?.id === id ? operation.kind : null;
   const busy = phase === 'loading' || ['start','disconnect','refresh'].includes(action);
@@ -152,7 +192,8 @@ function renderAccount(id,{phase,accounts,operation,feedback},{expanded = [],sit
       posting ? publishingLabel : profileLabel ?? 'Profilzugriff · Manueller Versand';
     tone = expired ? 'setup' : 'approval';
     primary = expired && account.connection.canRefresh ?
-      button(id,'refresh','refresh',action === 'refresh' ? 'Wird erneuert …' : 'Zugriff erneuern','primary',!!operation) :
+      button(id,'refresh','refresh',action === 'refresh' ? 'Wird erneuert …' :
+        posting && renewablePublisher(id) ? 'Erneuern &amp; öffnen' : 'Zugriff erneuern','primary',!!operation) :
       button(id,'start','link',action === 'start' ? 'Weiterleitung …' : expired ? 'Erneut verbinden' : 'Mit '+name+' verbinden','primary',!!operation);
   }
   if (account?.connection) {
@@ -218,7 +259,7 @@ function createGroup(ids,readinessPath,returned,{siteOrigin,windowTarget,fetcher
       if (account.stage !== 'linked') continue;
       if (account.connection.expiresAtMs <= currentTime) {
         account.stage = 'expired';
-        if (!account.connection.canRefresh && ['tiktok','pinterest'].includes(provider)) reload = true;
+        if (!account.connection.canRefresh && renewable(provider,account.publishingEnabled)) reload = true;
         changed = true;
       } else next = Math.min(next,account.connection.expiresAtMs);
     }
@@ -231,19 +272,6 @@ function createGroup(ids,readinessPath,returned,{siteOrigin,windowTarget,fetcher
     else if (changed) emit();
     return changed;
   }
-  async function request(path,signal,body,empty=false) {
-    const headers = {Accept:'application/json','X-Planner-Request':'1'};
-    if (body) headers['Content-Type'] = 'application/json';
-    const deadline = AbortSignal.any([signal,AbortSignal.timeout(body?20000:10000)]);
-    const response = await fetcher(path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,
-      credentials:'same-origin',cache:'no-store',redirect:'error',signal:deadline});
-    if (deadline.aborted || !response.ok || response.redirected) throw invalid();
-    if (empty && response.status === 204) return;
-    if (empty || !/^application\/json(?:\s*;|$)/i.test(response.headers.get('Content-Type') || '')) throw invalid();
-    const value = await response.json();
-    if (deadline.aborted) throw invalid();
-    return value;
-  }
   async function refresh(after = null) {
     if (!isProviderSiteOrigin(siteOrigin) || phase === 'loading' || operation) return;
     hide();
@@ -252,7 +280,7 @@ function createGroup(ids,readinessPath,returned,{siteOrigin,windowTarget,fetcher
     phase = 'loading';
     emit();
     try {
-      const data = await request(readinessPath,signal);
+      const data = await request(fetcher,readinessPath,signal);
       if (signal.aborted) return;
       accounts = readAccounts(data,ids);
       phase = 'ready';
@@ -284,7 +312,7 @@ function createGroup(ids,readinessPath,returned,{siteOrigin,windowTarget,fetcher
     feedback = null;
     emit();
     try {
-      const data = await request(path(id)+'start',signal,{});
+      const data = await request(fetcher,path(id)+'start',signal,{});
       if (signal.aborted) return;
       navigate(id === 'instagram' ? validateInstagramAuthorization(data,siteOrigin,now()) :
         authorizationURL(id,data,siteOrigin,now(),accounts[id].publishingEnabled));
@@ -304,14 +332,51 @@ function createGroup(ids,readinessPath,returned,{siteOrigin,windowTarget,fetcher
     focus(selector(id,'disconnect'));
     return true;
   }
+  async function renewPublisher(id,previous,signal) {
+    const doc = windowTarget?.document;
+    let left = false, publisher;
+    const visibility = () => { if (doc?.visibilityState === 'hidden') left = true; };
+    doc?.addEventListener?.('visibilitychange',visibility);
+    try {
+      const result = await renewSocialPublisher(id,previous,{fetcher,signal,now});
+      if (signal.aborted) return;
+      accounts = result.accounts;
+      publisher = result.publisher;
+      if (accounts[id].stage === 'expired') {
+        accounts[id].connection.canRefresh = false;
+        feedback = {id,text:'Bitte melde dich erneut an.',error:true};
+      } else if (!publisher) feedback = {id,text:'Erneuerung nicht bestätigt. Prüfe das Konto.',error:true};
+    } catch {
+      if (signal.aborted) return;
+      accounts = {};
+      phase = 'error';
+      feedback = {id,text:'Kontostatus nicht verfügbar. Bitte aktualisieren.',error:true};
+    } finally {
+      doc?.removeEventListener?.('visibilitychange',visibility);
+    }
+    operation = null;
+    if (!checkExpiry(false)) emit();
+    if (signal.aborted || left || doc?.visibilityState === 'hidden' || operation) return;
+    const account = accounts[id];
+    if (!account) return focus('[data-connection-refresh]');
+    if (account.stage === 'linked' && account.publishingEnabled) {
+      focus('[href="'+providers[id].publisher+'"]');
+      if (publisher && !signal.aborted && account.connection.expiresAtMs > now()) {
+        try { navigate(publisher); } catch { /* The same editor remains available as a link. */ }
+      }
+    } else focus(selector(id,account.stage === 'linked'?'disconnect':'start'));
+  }
   async function updateConnection(id,kind) {
     const {signal} = active;
     const {id:connectionId,revision} = accounts[id].connection;
+    const openEditor = kind === 'refresh' && renewablePublisher(id) && accounts[id].publishingEnabled;
+    if (openEditor && windowTarget?.document?.visibilityState === 'hidden') return;
     operation = {id,kind};
     feedback = null;
     emit();
+    if (openEditor) return renewPublisher(id,{connectionId,revision},signal);
     try {
-      await request(path(id)+kind,signal,{connectionId,revision},true);
+      await request(fetcher,path(id)+kind,signal,{connectionId,revision},true);
     } catch { /* Reconcile with a read only. The server may have completed the action. */ }
     if (signal.aborted) return;
     operation = null;
@@ -320,7 +385,7 @@ function createGroup(ids,readinessPath,returned,{siteOrigin,windowTarget,fetcher
     const account = accounts[id];
     if (kind === 'refresh' && account.stage === 'linked' && account.publishingEnabled) {
       focus('[href="'+providers[id].publisher+'"]');
-    } else if (account.stage === 'linked' && ['reddit','tiktok'].includes(id)) {
+    } else if (account.stage === 'linked' && !account.publishingEnabled && ['reddit','tiktok'].includes(id)) {
       focus('[data-account-plan="'+id+'"]');
     } else focus(selector(id,account.stage === 'linked'?'disconnect':'start'));
   }
@@ -368,7 +433,7 @@ export function createSocialAccounts({siteOrigin = globalThis.location?.origin,w
   fetcher = globalThis.fetch.bind(globalThis),now = Date.now,navigate = url => { windowTarget.top.location.href = url; },onChange = () => {}} = {}) {
   const returned = consumeReturn(windowTarget,siteOrigin);
   const options = {siteOrigin,windowTarget,fetcher,now,navigate,onChange:()=>onChange(snapshot())};
-  const social = createGroup(socialIds,'/api/providers/social/readiness',socialIds.includes(returned?.id)?returned:null,options);
+  const social = createGroup(socialIds,socialReadiness,socialIds.includes(returned?.id)?returned:null,options);
   const bluesky = createGroup(['bluesky'],path('bluesky')+'readiness',returned?.id==='bluesky'?returned:null,options);
   const instagram = createGroup(['instagram'],path('instagram')+'readiness',null,options);
   const groups = [social,bluesky,instagram];

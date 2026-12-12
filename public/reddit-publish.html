@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Takt · Reddit</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/meta.css">
+  <link rel="stylesheet" href="/takt-controls.css">
+  <link rel="stylesheet" href="/takt-scenes.css">
+  <link rel="stylesheet" href="/social-publish.css">
+  <link rel="stylesheet" href="/reddit-publish.css">
+  <script type="module" src="/reddit-publish.js"></script>
+</head>
+<body class="takt-scene--connections">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Takt Übersicht"><span aria-hidden="true"><i></i><i></i><i></i></span>takt.</a>
+    <a class="back-link" href="/#connections" data-icon="chevron-left">Konten</a>
+  </header>
+  <main>
+    <div class="page-heading takt-scene-banner"><h1 id="heading" data-icon="reddit">Reddit</h1></div>
+    <article class="card" aria-labelledby="heading">
+      <div id="account" hidden>
+        <span id="avatar" aria-hidden="true"></span>
+        <div><strong id="target" dir="auto"></strong><p id="destination" class="hint"></p></div>
+      </div>
+      <p class="status" id="progress" role="status">Konto wird geprüft …</p>
+      <p id="error" class="field-error" role="alert" hidden></p>
+      <div id="recovery" class="actions" hidden>
+        <a id="connect" class="button primary" href="/#connections" data-icon="link" hidden>Konto verbinden</a>
+        <button id="retry" type="button" class="button" data-icon="refresh" hidden>Erneut prüfen</button>
+      </div>
+      <div class="workspace">
+        <form id="editor" autocomplete="off" novalidate hidden>
+          <div class="fields">
+            <div>
+              <label for="community">Community</label>
+              <div class="picker">
+                <input id="community" type="text" placeholder="r/name" spellcheck="false" autocapitalize="none" aria-describedby="community-hint" required>
+                <button type="button" id="lookup" class="button" data-icon="search" disabled>Prüfen</button>
+                <button type="button" id="change" class="icon-button" data-icon="edit" aria-label="Community ändern" hidden></button>
+              </div>
+              <p id="community-hint" class="hint" hidden>Name oder r/name eingeben.</p>
+            </div>
+            <div id="flair-field" hidden>
+              <label for="flair">Flair <span id="flair-optional" class="optional">optional</span></label>
+              <select id="flair"></select>
+            </div>
+          </div>
+          <label for="title">Titel <span class="count" id="title-count"></span></label>
+          <input id="title" type="text" dir="auto" aria-describedby="title-count title-hint" required>
+          <p id="title-hint" class="hint" hidden></p>
+          <label for="text">Text <span id="saved" data-icon="lock" hidden>Planer</span><span id="text-optional" class="optional">optional</span><span class="count" id="text-count"></span></label>
+          <textarea id="text" rows="5" dir="auto" aria-describedby="text-count text-hint"></textarea>
+          <p id="text-hint" class="hint" hidden></p>
+          <div class="actions">
+            <label><input id="nsfw" type="checkbox"> NSFW <span id="automatic" hidden>automatisch</span></label>
+            <label><input id="spoiler" type="checkbox"> Spoiler</label>
+            <button type="submit" class="button primary" id="preview" data-icon="eye" disabled>Vorschau</button>
+          </div>
+        </form>
+        <section id="review" aria-label="Vorschau" hidden>
+          <div class="post">
+            <div class="tags">
+              <span id="post-flair" dir="auto" hidden></span>
+              <span id="post-nsfw" hidden>NSFW</span>
+              <span id="post-spoiler" hidden>Spoiler</span>
+            </div>
+            <h2 tabindex="-1" id="post-title" dir="auto"></h2>
+            <p id="post-text" dir="auto"></p>
+          </div>
+          <div class="actions">
+            <button type="button" class="button" id="edit" data-icon="edit">Bearbeiten</button>
+            <button type="button" class="button primary" id="publish" data-icon="send" disabled>Auf Reddit veröffentlichen</button>
+          </div>
+        </section>
+        <details id="policy" hidden>
+          <summary data-icon="shield">Community-Regeln<span data-icon="chevron-down"></span></summary>
+          <div class="policy-body">
+            <ul id="requirements" hidden></ul>
+            <ol id="rules"></ol>
+            <p id="no-rules" class="hint" hidden>Keine Regeln hinterlegt.</p>
+          </div>
+        </details>
+      </div>
+      <section id="outcome" hidden aria-labelledby="result">
+        <h2 tabindex="-1" id="result"></h2>
+        <p id="when" class="time" data-icon="clock" hidden><time></time></p>
+        <p id="warning" class="hint" hidden>Prüfe den Beitrag auf Reddit, bevor du erneut veröffentlichst.</p>
+        <div class="actions">
+          <a id="remote" class="button primary" target="_blank" rel="noopener noreferrer" data-icon="link" hidden>Beitrag öffnen</a>
+          <button type="button" class="button" id="check" data-icon="refresh" hidden>Status prüfen</button>
+          <a id="new" href="/reddit-publish.html" class="button" data-icon="plus" hidden>Neuer Beitrag</a>
+        </div>
+      </section>
+    </article>
+    <nav aria-label="Weitere Optionen">
+      <a class="back-link" id="queue" href="/#queue" data-icon="arrow-left">Zur Queue</a>
+      <a class="back-link" id="manual" href="https://www.reddit.com/submit" target="_blank" rel="noopener noreferrer" data-icon="edit">Reddit-Editor</a>
+    </nav>
+  </main>
+</body>
+</html>

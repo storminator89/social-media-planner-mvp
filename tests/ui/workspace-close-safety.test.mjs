@@ -1,5 +1,7 @@
 import {imageOnlyPlanningAllowed} from '../../public/image-only-planning.js';
 import {createComposerMedia} from '../../public/composer-media.js';
+import {CHANNELS} from '../../public/model.js';
+import {effectiveText,hasTextVariant} from '../../public/variants.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -22,7 +24,7 @@ const clickCode=app.slice(app.indexOf("document.addEventListener('click',async e
 const getterCode=ui.slice(ui.indexOf('get hasUnsavedLocalInput()'),ui.indexOf(',destroy(){',ui.indexOf('get hasUnsavedLocalInput()')));
 const owned={id:'image-1',url:'/api/planner/media/image-1',alt:'Original alt',name:'My image.png',type:'image/png'};
 const clone=value=>structuredClone(value);
-async function harness(t,{kind='none',available=true}={}){
+async function harness(t,{kind='none',available=true,channel='instagram'}={}){
  const storage=storageSetup();t.after(()=>storage.db.sql.close());
  const handler=createEditorWorkspaceApi({repository:storage.repo,siteOrigin:'https://planner.example',authenticateRequest:()=> 'alice'});
  const behavior={mode:'normal'},requests=[],gate=deferred(),ready=deferred();t.after(()=>gate.resolve());
@@ -36,18 +38,18 @@ async function harness(t,{kind='none',available=true}={}){
  }});
  const fields=new Map();
  const $=selector=>{if(!fields.has(selector))fields.set(selector,{dataset:{},value:'',hidden:false,open:false,innerHTML:'',textContent:'',classList:{toggle(){}},focus(){},setAttribute(){}});return fields.get(selector)};
- $('#composer').open=true;$('#preview-channel').value='instagram';$('#post-zone').value='Europe/Berlin';$('#post-date').value='2027-01-12';$('#post-time').value='10:00';
+ $('#composer').open=true;$('#preview-channel').value=channel;$('#post-zone').value='Europe/Berlin';$('#post-date').value='2027-01-12';$('#post-time').value='10:00';
  let click,unload,closed=0,warnings=0,uuid=0,captures=0;
  const observers=new Set(),clock=timers(),controller=createWorkspaceController({client,onChange:s=>{for(const observer of [...observers])observer(s)},uuid:()=>`close-review-${String(++uuid).padStart(16,'0')}`,setTimer:clock.setTimer,clearTimer:clock.clearTimer});t.after(()=>controller.destroy());
  const getterContext=vm.createContext({imageOnlyPlanningAllowed,isVideoMedia:m=>['video/mp4','video/webm'].includes(m?.type),videoWorkspaceVersion:2,videoSelectionController:null,videoPreviewURLs:{clear(){}},savedAltEdit:null,cancelSavedAlt(){},composerFileDrop:{reset(){}},splitPending:false,closeDraftSplit(){},updateDraftSplitAvailability(){},controller,workspaceHasOmissions,disposed:false,available,carouselMode:false,carouselPreparing:false,carouselEditorOpen:false});
  const workspaceUI=vm.runInContext(`({${getterCode}})`,getterContext);
  const composerImages=createComposerMedia();composerImages.reset(kind==='owned'?[clone(owned)]:kind==='local'?[{dataUrl:'data:image/png;base64,T0xE',alt:'Local',name:'local.png',type:'image/png'}]:[]);
- const c=vm.createContext({platform:()=>'',imageOnlyPlanningAllowed,isVideoMedia:m=>['video/mp4','video/webm'].includes(m?.type),videoWorkspaceVersion:2,videoSelectionController:null,videoPreviewURLs:{clear(){}},composerImages,savedAltEdit:null,cancelSavedAlt(){},composerFileDrop:{reset(){}},splitPending:false,closeDraftSplit(){},updateDraftSplitAvailability(){},structuredClone,composerMedia:kind==='owned'?clone(owned):kind==='local'?{dataUrl:'data:image/png;base64,T0xE',alt:'Local',name:'local.png',type:'image/png'}:null,composerCover:kind==='cover'?'forms':null,composerMissingMedia:false,composerTiming:createEditorTiming(),composerBaseText:'Initial body',composerVariantTexts:{},composerLabelState:{title:'',tags:[],baseline:''},activeTextTarget:'base',workspaceRestoring:false,saving:false,mediaLoading:false,mediaGeneration:0,mediaBatchGeneration:null,queuePanel:null,state:{channels:[]},imageStudio:{hasPendingWork:false},postingTimesUI:null,initialIdeaEditor:'',ideaEditorSnapshot:()=>'',CHANNELS:[{id:'instagram',name:'Instagram',limit:2200,handle:''}],$: $, $$:()=>[{value:'instagram',checked:true}],
+ const c=vm.createContext({platform:()=>'',imageOnlyPlanningAllowed,isVideoMedia:m=>['video/mp4','video/webm'].includes(m?.type),videoWorkspaceVersion:2,videoSelectionController:null,videoPreviewURLs:{clear(){}},composerImages,savedAltEdit:null,cancelSavedAlt(){},composerFileDrop:{reset(){}},splitPending:false,closeDraftSplit(){},updateDraftSplitAvailability(){},structuredClone,composerMedia:kind==='owned'?clone(owned):kind==='local'?{dataUrl:'data:image/png;base64,T0xE',alt:'Local',name:'local.png',type:'image/png'}:null,composerCover:kind==='cover'?'forms':null,composerMissingMedia:false,composerTiming:createEditorTiming(),composerBaseText:'Initial body',composerVariantTexts:{},composerLabelState:{title:'',tags:[],baseline:''},activeTextTarget:'base',workspaceRestoring:false,saving:false,mediaLoading:false,mediaGeneration:0,mediaBatchGeneration:null,queuePanel:null,state:{channels:[]},imageStudio:{hasPendingWork:false},postingTimesUI:null,initialIdeaEditor:'',ideaEditorSnapshot:()=>'',CHANNELS,icon:()=>'',esc:String,$: $, $$:()=>[{value:channel,checked:true}],
   document:{querySelectorAll:()=>[],addEventListener(type,handler){assert.equal(type,'click');click=handler}},window:{addEventListener(type,handler){assert.equal(type,'beforeunload');unload=handler}},
-  updateSaveAvailability(){},hasTextVariant:()=>false,effectiveText:post=>post.text,cover:()=>'',updateVisualPresentation(){},characterCount:v=>v.length,inheritedChannels:()=>['instagram'],updateVariantSummary(){},renderTimingStatus(){},
+  updateSaveAvailability(){},hasTextVariant,effectiveText,cover:()=>'',updateVisualPresentation(){},characterCount:v=>v.length,inheritedChannels:()=>[channel],updateVariantSummary(){},renderTimingStatus(){},
   closeComposer(){closed++;$('#composer').open=false;controller.close()},showInfo(){warnings++},workspaceUI});
  workspaceUI.captureChanged=()=>{captures++;controller.changed(clone(c.captureWorkspacePayload()))};
- for(const name of ['editorPost','editorSnapshot','currentComposerRawTags','captureWorkspacePayload','renderPreview','renderMediaEditor','refreshMediaFocus','invalidatePendingImageBatch','handleTextInput','askDiscard'])vm.runInContext(actual(name),c);
+ for(const name of ['editorPost','editorSnapshot','currentComposerRawTags','captureWorkspacePayload','renderPreview','renderVariantTabs','switchTextTarget','renderMediaEditor','refreshMediaFocus','invalidatePendingImageBatch','handleTextInput','askDiscard'])vm.runInContext(actual(name),c);
  vm.runInContext(clickCode,c);
  const unloadCode=app.match(/window\.addEventListener\('beforeunload',e=>\{.*?\}\);/);assert.ok(unloadCode);vm.runInContext(unloadCode[0],c);
  c.initialEditor=c.editorSnapshot();
@@ -95,6 +97,45 @@ for(const mode of ['reject','lost'])test(`uncertain ${mode} save keeps close/unl
  assert.equal(h.workspaceUI.hasUnsavedLocalInput,true);assert.equal(h.warnUnload(),true);h.c.askDiscard();assert.equal(h.closed,0);assert.equal(h.clock.size,0);assert.equal(h.puts,2);
  h.behavior.mode='normal';await h.controller.reconcile();assert.equal(h.puts,2);assert.equal(h.workspaceUI.hasUnsavedLocalInput,mode==='reject');
  assert.equal((await h.read()).payload.mediaItems.length===0,mode==='lost');assert.equal(h.canonicalState(),h.baselineCanonical);
+});
+
+for(const available of [true,false])test(`switching to Reddit is navigation only and closes without a write or prompt (workspace available=${available})`,async t=>{
+ const h=await harness(t,{available,channel:'reddit'});
+ if(!available)h.controller.pause();
+ h.c.switchTextTarget('reddit');
+ assert.equal(h.c.$('#post-text').value,h.c.composerBaseText);
+ assert.equal(h.c.editorSnapshot(),h.c.initialEditor);
+ assert.equal(h.controller.snapshot.payload.activeTextTarget,'reddit');
+ assert.equal(h.controller.snapshot.dirty,false);
+ assert.equal(h.workspaceUI.hasUnsavedLocalInput,false);
+ assert.equal(h.warnUnload(),false);assert.equal(h.clock.size,0);
+ h.c.askDiscard();assert.equal(h.closed,1);assert.equal(h.warnings,0);assert.equal(h.puts,0);
+});
+
+test('composer preview uses the same cover constraint as a title-only Reddit save',async t=>{
+ const h=await harness(t,{channel:'reddit',kind:'cover'});
+ h.c.composerLabelState.title='Wie wächst euer Garten?';
+ h.c.composerVariantTexts.reddit='';
+ h.c.switchTextTarget('reddit');
+ assert.equal(h.c.$('#preview-text').textContent,'Noch kein Text');
+ await h.remove();
+ assert.equal(h.c.$('#preview-text').textContent,h.c.composerLabelState.title);
+});
+
+test('real variant edits still warn, save to the correct tab, and keep later navigation clean',async t=>{
+ const h=await harness(t,{channel:'reddit'});
+ h.c.switchTextTarget('reddit');
+ h.c.$('#post-text').value='In der Community';h.c.handleTextInput();
+ assert.equal(h.workspaceUI.hasUnsavedLocalInput,true);assert.equal(h.warnUnload(),true);
+ h.c.askDiscard();assert.equal(h.closed,0);assert.equal(h.warnings,1);
+ await h.autoSave();
+ const {payload}=await h.read();
+ assert.equal(payload.variantTexts.reddit,'In der Community');
+ assert.equal(payload.activeTextTarget,'reddit');
+ h.c.switchTextTarget('base');
+ assert.equal(h.clock.size,0);assert.equal(h.workspaceUI.hasUnsavedLocalInput,false);
+ assert.equal(h.warnUnload(),true,'The planner itself still has an uncommitted text edit.');
+ h.c.askDiscard();assert.equal(h.closed,1);assert.equal(h.warnings,1);assert.equal(h.puts,1);
 });
 
 for(const available of [true,false])test(`unchanged initial editor still closes without extra prompt (workspace available=${available})`,async t=>{

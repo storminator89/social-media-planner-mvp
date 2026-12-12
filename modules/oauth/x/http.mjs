@@ -46,7 +46,7 @@ function cancelBody(body) {
 // JSON.parse alone silently overwrites duplicate members. This bounded parser
 // rejects duplicates after escape decoding at EVERY nesting level, invalid UTF-8
 // (handled before this call), unpaired surrogates and pathological nesting.
-function parseUniqueJSON(text,stringIds) {
+function parseUniqueJSON(text,stringIds,allowArray) {
   let at = 0, nodes = 0;
   const bad = () => fail('RESPONSE_MALFORMED');
   function space() { while (at < text.length && /[\x20\t\r\n]/.test(text[at])) at++; }
@@ -108,11 +108,11 @@ function parseUniqueJSON(text,stringIds) {
     return Number(number[0]);
   }
   const result = value(0); space();
-  if (at !== text.length || !result || Array.isArray(result) || typeof result !== 'object') bad();
+  if (at !== text.length || !result || (!allowArray && Array.isArray(result)) || typeof result !== 'object') bad();
   return result;
 }
 
-async function readJSON(response, url, limit, deadline, allowEmpty, stringIds) {
+async function readJSON(response, url, limit, deadline, allowEmpty, stringIds, allowArray) {
   let reader;
   try {
     if (!(response instanceof Response) || response.url !== url || response.redirected !== false ||
@@ -149,7 +149,7 @@ async function readJSON(response, url, limit, deadline, allowEmpty, stringIds) {
     try { text = new TextDecoder('utf-8', {fatal: true, ignoreBOM: true}).decode(bytes); }
     catch { fail('RESPONSE_MALFORMED'); }
     deadline.check();
-    return parseUniqueJSON(text,stringIds);
+    return parseUniqueJSON(text,stringIds,allowArray);
   } catch (error) {
     if (reader) { try { Promise.resolve(reader.cancel()).catch(() => {}); } catch {} }
     else cancelBody(response?.body);
@@ -163,7 +163,7 @@ async function readJSON(response, url, limit, deadline, allowEmpty, stringIds) {
 /** Explicit server-owned native transport only. No global fetch fallback. */
 export function createHTTP(transport,{requestCache=true,requestRedirect='error',stringIds=[]}={}){
   if(typeof transport!=='function')fail('TRANSPORT_REQUIRED');
-  return async function request(url,init,deadline,{allowEmpty=false}={}){
+  return async function request(url,init,deadline,{allowEmpty=false,redditFlairList=false}={}){
     deadline.check();
     let request;
     try{request=providerRequest(url,{...init,redirect:requestRedirect,credentials:'omit',...(requestCache?{cache:'no-store'}:{}),referrerPolicy:'no-referrer',signal:deadline.signal});}
@@ -176,6 +176,9 @@ export function createHTTP(transport,{requestCache=true,requestRedirect='error',
     }catch(error){if(error instanceof XOAuthError)throw error;fail('TRANSPORT_OUTCOME_UNKNOWN');}
     // RFC 7009 allows an empty revocation response, but still verify origin,
     // headers, streamed length and the shared deadline before accepting it.
-    return {status: response.status, body: await readJSON(response,url,65536,deadline,allowEmpty,stringIds)};
+    // Reddit's link flair endpoint alone returns a JSON array at the root.
+    const allowArray = redditFlairList === true && request.method === 'GET' &&
+      /^https:\/\/oauth\.reddit\.com\/r\/[A-Za-z0-9][A-Za-z0-9_]{1,20}\/api\/link_flair_v2\?raw_json=1$/.test(url);
+    return {status: response.status, body: await readJSON(response,url,65536,deadline,allowEmpty,stringIds,allowArray)};
   };
 }

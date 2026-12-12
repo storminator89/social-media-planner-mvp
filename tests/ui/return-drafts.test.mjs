@@ -66,7 +66,7 @@ test('disconnected opener falls back to a stable focus target',t=>{
 });
 test('real Queue action captures exactly filtered visible IDs and opens unchecked selection',async()=>{
  const vm=await import('node:vm'),app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');let handler,opened,options;
- const context=vm.createContext({document:{addEventListener:(name,fn)=>handler=fn},state:{},channel:'bluesky',query:'campaign',postTag:'label',queueStatus:'past',channelQueue:(state,filters)=>{options=filters;return{rows:[{id:'past-selected'},{id:'visible-fixed'}]};},returnDraftsUI:{open:ids=>opened=ids}});
+ const context=vm.createContext({document:{addEventListener:(name,fn)=>handler=fn},state:{},channel:'bluesky',journal:undefined,query:'campaign',postTag:'label',queueStatus:'past',channelQueue:(state,filters)=>{options=filters;return{rows:[{id:'past-selected'},{id:'visible-fixed'}]};},returnDraftsUI:{open:ids=>opened=ids}});
  vm.runInContext(app.split('\n').find(line=>line.startsWith("document.addEventListener('click',async")),context);await handler({target:{closest:()=>({dataset:{action:'return-drafts'}})}});
  assert.deepEqual(JSON.parse(JSON.stringify(opened)),['past-selected','visible-fixed']);assert.deepEqual(JSON.parse(JSON.stringify(options)),{channel:'bluesky',query:'campaign',tag:'label',status:'past'});
  assert.match(app,/beforeunload[^\n]*returnDraftsUI\?\.pending/);assert.match(app,/keydown[^\n]*return-drafts-dialog/);assert.match(app,/returnDraftsUI\?\.checkState\(\)/);assert.match(app,/store\.cancelReturnDrafts\(preview\)/);

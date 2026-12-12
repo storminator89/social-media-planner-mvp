@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {createSitesHandler} from '../../worker/handler.mjs';
+import {getRedditPublishingGrant,redditPublishingReady} from '../../modules/oauth/social-http.mjs';
 import {D1TestAdapter} from '../data/support.mjs';
 import {followLanding,landingAssets,landingHeaders} from '../worker/oauth-landing-support.mjs';
 
@@ -14,6 +15,7 @@ const token='fixture-user-credential';
 const refreshToken='fixture-refresh-credential';
 const newToken='rotated-access-credential';
 const newRefreshToken='rotated-refresh-credential';
+const redditScope='identity read submit flair';
 const key=Buffer.alloc(32,27).toString('base64');
 const providers={
   threads:{login:'https://threads.com/oauth/authorize',label:'@studio',scope:'threads_basic'},
@@ -64,14 +66,18 @@ function harness(t,{rejectProfile=false,switchSubject=false}={}) {
     }
     assert.ok(Object.hasOwn(replies,endpoint),'unexpected provider request');
     let body=replies[endpoint];
+    const reddit=endpoint==='POST https://www.reddit.com/api/v1/access_token';
+    if(reddit&&env.TAKT_REDDIT_PUBLISHING_ENABLED==='true'){
+      body={...body,scope:'flair submit read identity',refresh_token:refreshToken};
+    }
     if(request.method==='POST'&&body.refresh_token){
       const params=new URLSearchParams(await request.text());
       if(params.get('grant_type')==='refresh_token'){
         assert.equal(params.get('refresh_token'),refreshToken);
-        body={...body,access_token:newToken,refresh_token:newRefreshToken};
+        body={...body,access_token:newToken,refresh_token:reddit?undefined:newRefreshToken};
       }
     }
-    if(switchSubject&&request.headers.get('Authorization')==='Bearer '+newToken)body={id:'999',username:'foreign'};
+    if(switchSubject&&request.headers.get('Authorization')==='Bearer '+newToken)body={id:'999',username:'foreign',name:'foreign'};
     const invalid=rejectProfile&&url.pathname.endsWith('/me');
     const result=invalid?Response.json({error:secret},{status:403}):Response.json(body);
     Object.defineProperty(result,'url',{value:request.url});
@@ -96,7 +102,7 @@ function harness(t,{rejectProfile=false,switchSubject=false}={}) {
     assert.deepEqual(data.providers.map(entry=>entry.provider).sort(),Object.keys(providers).sort());
     return data.providers.find(entry=>entry.provider===provider);
   }
-  async function begin(provider='reddit') {
+  async function begin(provider='reddit',scope=providers[provider].scope) {
     const response=await post(path(provider,'start'));
     assert.equal(response.status,200);
     const data=await response.json();
@@ -105,7 +111,8 @@ function harness(t,{rejectProfile=false,switchSubject=false}={}) {
     const state=url.searchParams.get('state');
     assert.match(state,/^[a-zA-Z0-9_-]{43}$/);
     assert.equal(url.origin+url.pathname,providers[provider].login);
-    assert.equal(url.searchParams.get('scope'),providers[provider].scope);
+    assert.equal(url.searchParams.get('scope'),scope);
+    if(provider==='reddit')assert.equal(url.searchParams.get('duration'),scope===redditScope?'permanent':'temporary');
     assert.equal(url.searchParams.get('redirect_uri'),origin+path(provider,'callback'));
     assert.ok(data.expiresAtMs>now);
     const header=response.headers.get('Set-Cookie');
@@ -118,7 +125,7 @@ function harness(t,{rejectProfile=false,switchSubject=false}={}) {
     return request(route,{owner,headers:{...landingHeaders,Cookie:cookie,...headers}});
   }
   const stored=provider=>DB.sql.prepare('SELECT * FROM planner_social_credentials WHERE provider=? AND owner_id=?').get(provider,'alice');
-  return {request,post,begin,callback,status,send,calls,stored,env,setTime:time=>now=time,onNextCall:fn=>nextCall=fn};
+  return {request,post,begin,callback,status,send,calls,stored,env,clock:()=>now,setTime:time=>now=time,onNextCall:fn=>nextCall=fn};
 }
 
 async function outcome(response,provider='reddit') {
@@ -179,6 +186,82 @@ for(const [provider,{label}] of Object.entries(providers)){
     assert.equal(h.calls.length,provider==='threads'?3:2);
   });
 }
+
+test('Reddit publishing requires fresh consent, owner-bound encrypted credentials and a live readAccess guard',async t=>{
+  const h=harness(t);
+  const grant=(owner='alice')=>getRedditPublishingGrant(h.env,{owner,siteOrigin:origin,clock:h.clock});
+  const profile=await h.begin();
+  h.env.TAKT_REDDIT_PUBLISHING_ENABLED='true';
+  assert.equal(await outcome(await h.callback(profile)),'failed');
+  assert.deepEqual(h.calls,[]);
+  h.env.TAKT_REDDIT_PUBLISHING_ENABLED='false';
+  assert.equal(await outcome(await h.callback(profile)),'linked');
+  const old=h.stored('reddit');
+  const body={connectionId:old.connection_id,revision:old.revision};
+  assert.equal((await h.post(path('reddit','refresh'),body)).status,400);
+  assert.equal(await grant(),null);
+  h.env.TAKT_REDDIT_PUBLISHING_ENABLED='true';
+  assert.equal(await redditPublishingReady(h.env,origin),true);
+  assert.deepEqual(await h.status('reddit'),{provider:'reddit',publishingEnabled:true,stage:'ready',connection:null});
+  assert.equal(await grant(),null);
+  assert.equal(await outcome(await h.callback(await h.begin('reddit',redditScope))),'linked');
+  const current=h.stored('reddit');
+  assert.notEqual(current.config_fingerprint,old.config_fingerprint);
+  assert.notEqual(current.connection_id,old.connection_id);
+  assert.equal(JSON.parse(current.refresh_envelope).algorithm,'A256GCM');
+  assert.equal(JSON.parse(current.access_envelope).algorithm,'A256GCM');
+  noSecrets(current);
+  assert.equal(await grant('bob'),null);
+  const live=await grant();
+  noSecrets(live);
+  assert.equal(live.subject,'abc123');
+  assert.equal(live.label,'u/studio');
+  assert.equal(await live.readAccess(),token);
+  h.env.TAKT_REDDIT_PUBLISHING_ENABLED='false';
+  assert.equal(await live.readAccess(),null);
+  assert.equal(await grant(),null);
+  assert.deepEqual(await h.status('reddit'),{provider:'reddit',stage:'ready',connection:null});
+  h.env.TAKT_REDDIT_PUBLISHING_ENABLED='true';
+  const disconnect=path('reddit','disconnect');
+  assert.equal((await h.post(disconnect,body)).status,409);
+  assert.equal((await h.post(disconnect,{connectionId:live.connectionId,revision:live.revision})).status,204);
+  assert.equal(await live.readAccess(),null);
+  assert.equal(h.stored('reddit').refresh_envelope,null);
+});
+
+test('Reddit keeps an unrotated permanent refresh token encrypted over repeated renewals and rejects account changes',async t=>{
+  for(const switchSubject of [false,true]){
+    const h=harness(t,{switchSubject});
+    h.env.TAKT_REDDIT_PUBLISHING_ENABLED='true';
+    assert.equal(await outcome(await h.callback(await h.begin('reddit',redditScope))),'linked');
+    const grant=()=>getRedditPublishingGrant(h.env,{owner:'alice',siteOrigin:origin,clock:h.clock});
+    const original=await grant();
+    const route=path('reddit','refresh');
+    for(let i=0;i<2;i++){
+      const live=await grant();
+      const body={connectionId:live.connectionId,revision:live.revision};
+      const previous=h.stored('reddit').refresh_envelope;
+      h.setTime(live.expiresAtMs+400*86400000);
+      assert.equal(await live.readAccess(),null);
+      assert.equal((await h.status('reddit')).connection.canRefresh,true);
+      assert.equal((await h.post(route,body,{owner:'bob'})).status,409);
+      const responses=await Promise.all([h.post(route,body),h.post(route,body)]);
+      assert.deepEqual(responses.map(r=>r.status).sort(),switchSubject?[409,409]:[204,409]);
+      assert.equal(h.calls.length,4+i*2);
+      if(switchSubject){
+        assert.equal(await grant(),null);
+        assert.equal((await h.status('reddit')).connection.canRefresh,undefined);
+        break;
+      }
+      const renewed=await grant();
+      assert.equal(renewed.connectionId,original.connectionId);
+      assert.equal(renewed.revision,live.revision+1);
+      assert.equal(await renewed.readAccess(),newToken);
+      assert.notEqual(h.stored('reddit').refresh_envelope,previous);
+      noSecrets(h.stored('reddit'));
+    }
+  }
+});
 
 test('social routes require a trusted owner and same-origin JSON mutations, with no arbitrary login parameters',async t=>{
   const h=harness(t);

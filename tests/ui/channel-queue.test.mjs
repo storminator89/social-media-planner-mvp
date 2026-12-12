@@ -11,6 +11,26 @@ const post=(id,extra={})=>({id,text:'Basis '+id,title:'Titel',tags:['Tipps'],var
 const state=()=>({schemaVersion:2,revision:7,settings:{timezone:'Europe/Berlin'},channels:[{id:'instagram',name:'Instagram',postingSchedule:null},{id:'linkedin',name:'LinkedIn',postingSchedule:null}],posts:[post('later'),post('past',{scheduledAt:'2026-01-02T13:00',scheduledInstant:'2026-01-02T12:00:00.000Z'}),post('review',{scheduledAt:'2026-12-05T13:00',scheduledInstant:'2026-12-05T12:00:00.000Z',scheduleBinding:{bad:'not a valid binding'}}),post('draft',{status:'draft',scheduledAt:null,scheduledInstant:null,channels:['instagram','linkedin'],media:{id:'media1',url:'/api/planner/media/media1',alt:'Original alt',name:'original.png',type:'image/png'},variantTexts:{linkedin:'Individueller Kanaltext'}})]});
 const freeze=value=>{if(value&&typeof value==='object'){Object.freeze(value);Object.values(value).forEach(freeze);}return value;};
 const renderAgenda=rows=>rows.map(p=>`[${p.id}]`).join('');
+test('community search covers drafts and appointments with the current destination, channel and label only',()=>{
+ const s=state();
+ s.channels.push({id:'reddit',name:'Reddit'});
+ s.posts=[post('a',{channels:['reddit','instagram']}),post('b',{channels:['reddit'],status:'draft',scheduledAt:null,scheduledInstant:null}),
+   post('c',{channels:['reddit']}),post('removed',{channels:['instagram']})];
+ const receipt={provider:'reddit',postId:'a',channelId:'reddit',state:'published',sourceMatches:true,community:'Design_Nord'};
+ const journal={plannerState:s,social:[receipt,{...receipt,state:'rejected',community:'Old_Target'},
+   {...receipt,postId:'b',state:'unconfirmed'},{...receipt,postId:'removed'},{...receipt,postId:null,channelId:null}]};
+ const options={now,query:' R/desIGN_Nord ',tag:'Tipps',journal};
+ const before=structuredClone(s);
+ assert.deepEqual(channelQueue(s,options).counts,{draft:1,planned:1,review:0,past:0,all:1});
+ assert.equal(channelQueue(s,{...options,status:'draft'}).rows[0].id,'b');
+ assert.match(renderChannelQueue(s,{...options,channel:'reddit',renderAgenda}),/\[a\]/);
+ for(const patch of [{channel:'instagram'},{tag:'other'},{query:'old_target'},{journal:null},{journal:{...journal,plannerState:before}}]){
+   const result=channelQueue(s,{...options,...patch});
+   assert.deepEqual(result.rows,[]);
+   assert.equal(result.counts.draft,0);
+ }
+ assert.deepEqual(s,before);
+});
 test('all appointments excludes drafts and counts upcoming, review, past and drafts separately without mutation',()=>{const s=freeze(state()),before=structuredClone(s),m=channelQueue(s,{now,status:'all'});assert.deepEqual(m.rows.map(p=>p.id),['past','review','later']);assert.deepEqual(m.counts,{planned:1,review:1,draft:1,past:1,all:3});assert.equal(m.draftCount,1);assert.deepEqual(s,before);});
 test('default shows only upcoming and exact now is past, never published',()=>{const s=state();s.posts.push(post('at-now',{scheduledAt:'2026-11-09T08:00',scheduledInstant:now.toISOString()}));assert.deepEqual(channelQueue(s,{now}).rows.map(p=>p.id),['later']);assert.deepEqual(channelQueue(s,{now,status:'past'}).rows.map(p=>p.id),['past','at-now']);for(const row of channelQueue(s,{now,status:'all'}).rows)assert.ok(['planned','review','past'].includes(row.planningStatus.kind));});
 test('one multi-channel planning record appears once in all and once in each target, with content intact',()=>{const s=state(),p=s.posts.at(-1);Object.assign(p,{status:'scheduled',scheduledAt:'2027-04-01T13:00',scheduledInstant:'2027-04-01T11:00:00.000Z'});const before=structuredClone(p);for(const channel of ['all','instagram','linkedin']){const rows=channelQueue(s,{now,channel,query:'Individueller',tag:'Tipps'}).rows;assert.equal(rows.length,1);assert.equal(rows[0].id,p.id);assert.deepEqual(rows[0].media,p.media);assert.deepEqual(rows[0].variantTexts,p.variantTexts);assert.deepEqual(rows[0].channels,p.channels);}assert.deepEqual(p,before);});

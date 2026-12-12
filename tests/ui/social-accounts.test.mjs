@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createSocialAccounts,renderSocialAccounts,renderBlueskyOAuth,renderInstagramOAuth,validateInstagramAuthorization,socialIds,socialFocusSelectors} from '../../public/social-accounts.js';
+import {createSocialAccounts,renderSocialAccounts,renderBlueskyOAuth,renderInstagramOAuth,validateInstagramAuthorization,socialIds,socialFocusSelectors,readSocialAccounts,renewSocialPublisher} from '../../public/social-accounts.js';
 
 const siteOrigin = 'https://planner.example';
 const now = 1796000000000;
@@ -27,7 +27,7 @@ function harness({response=readiness(),post,bluesky,instagram,href=siteOrigin+'/
   const windowTarget = {
     location:{href},
     history:{replaceState:(_state,_title,href)=>history.push(href)},
-    document:{querySelector:name=>({focus:()=>focus.push(name)})},
+    document:Object.assign(new EventTarget(),{visibilityState:'visible',querySelector:name=>({focus:()=>focus.push(name)})}),
     navigator:{clipboard:{writeText:async text=>writes.push(text)}}
   };
   let clock = now;
@@ -43,6 +43,10 @@ function harness({response=readiness(),post,bluesky,instagram,href=siteOrigin+'/
     }});
   const click = value => controller.click({closest:sel=>sel === '[data-social-action]' ? {dataset:{socialAction:value}} : null});
   return {controller,click,calls,writes,navigations,history,focus,events,advance:ms=>clock+=ms,
+    visibility:state=>{
+      windowTarget.document.visibilityState=state;
+      windowTarget.document.dispatchEvent(new Event('visibilitychange'));
+    },
     bluesky:()=>renderBlueskyOAuth(controller.snapshot,{siteOrigin:origin}),
     instagram:(expanded=[])=>renderInstagramOAuth(controller.snapshot,{siteOrigin:origin,expanded}),
     html:()=>renderSocialAccounts(controller.snapshot,{siteOrigin:origin}),posts:()=>calls.filter(c=>c.method==='POST')};
@@ -138,7 +142,9 @@ test('readiness rejects duplicate identities, invalid revisions and malformed st
     readiness({tiktok:{stage:'linked'}}),
     readiness({threads:{stage:'linked',connection:{...connection,revision:0}}}),
     readiness({pinterest:{stage:'linked',connection:{...connection,canRefresh:'yes'}}}),
-    readiness({reddit:{stage:'ready',connection}})
+    readiness({pinterest:{stage:'linked',publishingEnabled:true,connection:{...connection,canRefresh:true}}}),
+    readiness({reddit:{stage:'ready',connection}}),
+    readiness({reddit:{stage:'expired',connection:{...connection,canRefresh:true}}})
   ]) {
     const h = harness({response});
     await h.controller.refresh();
@@ -402,27 +408,31 @@ test('direct Instagram shows the dedicated composer only when enabled and discon
   h.controller.hide();
 });
 
-for (const [id,scope,label,extra] of [
+for (const [id,scope,label,extra,separator=','] of [
   ['threads','threads_basic,threads_content_publish','Profil und Beiträge','threads_manage_replies'],
-  ['pinterest','user_accounts:read,boards:read,boards:write,pins:read,pins:write','Profil und Pins','ads:read']
+  ['pinterest','user_accounts:read,boards:read,boards:write,pins:read,pins:write','Profil und Pins','ads:read'],
+  ['reddit','identity read submit flair','Profil und Textbeiträge','edit',' ']
 ]) test(id+' requests exactly the operator-approved scope when posting is enabled, including reconnect',async()=>{
   const profile=approved[id][1];
-  for(const [enabled,requested,accept] of [
+  const scopes=scope.split(separator);
+  for(const [enabled,requested,accept,duration=enabled?'permanent':'temporary'] of [
     [true,scope,true],[true,profile,false],[false,scope,false],[false,profile,true],
-    [true,scope+','+extra,false],[true,scope.split(',').reverse().join(','),false],
-    ...scope.split(',').map((_,i,all)=>[true,all.toSpliced(i,1).join(','),false])
+    [true,scope+separator+extra,false],[true,scopes.toReversed().join(separator),false],
+    ...scopes.map((_,i)=>[true,scopes.toSpliced(i,1).join(separator),false]),
+    ...id==='reddit'?[[true,scope,false,'temporary'],[false,profile,false,'permanent']]:[]
   ]){
     for(const expired of [false,true]){
       const payload=authorize(id);
       const url=new URL(payload.authorizationUrl);
       url.searchParams.set('scope',requested);
+      if(id==='reddit')url.searchParams.set('duration',duration);
       const h=harness({
         response:readiness({[id]:{publishingEnabled:enabled,...expired&&{stage:'expired',connection}}}),
         post:()=>Response.json({...payload,authorizationUrl:url.href})
       });
       await h.controller.refresh();
       if(enabled&&!expired)assert.ok(h.html().includes(label));
-      assert.doesNotMatch(h.html(),/(?:social|pinterest)-publish\.html/);
+      assert.doesNotMatch(h.html(),/(?:social|pinterest|reddit)-publish\.html/);
       h.click(id+'-start');
       await flush();
       assert.equal(h.posts().length,1);
@@ -431,6 +441,64 @@ for (const [id,scope,label,extra] of [
       h.controller.hide();
     }
   }
+});
+
+test('Reddit uses manual planning until a writable account is confirmed, even after a linked return',async()=>{
+  const linked={...connection,label:'u/studio'};
+  for(const [status,manual] of [
+    [{stage:'not_configured'},true],
+    [{stage:'not_configured',publishingEnabled:true},true],
+    [{stage:'ready',publishingEnabled:true},false],
+    [{stage:'linked',connection:linked},true],
+    [{stage:'linked',connection:{...linked,expiresAtMs:now},publishingEnabled:true},false],
+    [{stage:'expired',connection:linked,publishingEnabled:true},false]
+  ]){
+    const h=harness({href:siteOrigin+'/?reddit=linked#connections',response:readiness({reddit:status})});
+    await h.controller.refresh();
+    assert.doesNotMatch(h.html(),/reddit-publish/);
+    assert.equal(h.html().includes('data-account-plan="reddit"'),manual);
+    if(manual)assert.match(h.html(),/Beitrag planen/);
+    assert.deepEqual(h.posts(),[]);
+    h.controller.hide();
+  }
+});
+
+test('Reddit expiry hides publishing, then offers one verified renewal and keeps disconnect accessible',async t=>{
+  const linked={...connection,label:'u/studio'};
+  const response=readiness({reddit:{stage:'linked',connection:linked,publishingEnabled:true}});
+  const account=response.providers.find(p=>p.provider==='reddit');
+  const h=harness({response,post:()=>{
+    Object.assign(account,{stage:'linked',connection:{...linked,revision:5,expiresAtMs:now+120000}});
+    return new Response(null,{status:204});
+  }});
+  t.after(()=>h.controller.hide());
+  await h.controller.refresh();
+  const link='[href="/reddit-publish.html"]';
+  assert.ok(socialFocusSelectors.includes(link));
+  assert.match(h.html(),/href="\/reddit-publish\.html".*Versand öffnen/);
+  assert.doesNotMatch(h.html(),/data-account-plan="reddit"/);
+  h.advance(61000);
+  Object.assign(account,{stage:'expired',connection:{...linked,canRefresh:true}});
+  assert.equal(h.controller.checkExpiry(),true);
+  assert.doesNotMatch(h.html(),/reddit-publish/);
+  await flush();
+  assert.equal(h.posts().length,0);
+  assert.match(h.html(),/reddit-refresh/);
+  assert.match(h.html(),/Erneuern &amp; öffnen/);
+  h.click('reddit-refresh');
+  h.click('reddit-refresh');
+  await flush();
+  assert.equal(h.posts().length,1);
+  assert.equal(h.posts()[0].url,endpoint('reddit')+'refresh');
+  assert.deepEqual(JSON.parse(h.posts()[0].body),{connectionId:linked.id,revision:4});
+  assert.deepEqual(h.navigations,['/reddit-publish.html']);
+  assert.equal(h.focus.at(-1),link);
+  assert.match(h.html(),/reddit-publish/);
+  h.click('reddit-disconnect');
+  assert.doesNotMatch(h.html(),/reddit-publish/);
+  assert.match(h.html(),/reddit-confirm/);
+  h.click('reddit-cancel');
+  assert.match(h.html(),/reddit-publish/);
 });
 
 const pinterestLink='[href="/pinterest-publish.html"]';
@@ -472,7 +540,7 @@ test('Pinterest refresh checks current access again before exposing the publishe
     assert.equal(h.controller.checkExpiry(),true);
     assert.doesNotMatch(pinterestCard(h),/Versand|pinterest-publish/);
     await flush();
-    assert.match(pinterestCard(h),/Zugriff erneuern/);
+    assert.match(pinterestCard(h),/Erneuern &amp; öffnen/);
     h.click('pinterest-start');
     h.click('pinterest-refresh');
     h.click('pinterest-refresh');
@@ -481,11 +549,134 @@ test('Pinterest refresh checks current access again before exposing the publishe
     assert.equal(h.posts().length,1);
     assert.equal(h.posts()[0].url,endpoint('pinterest')+'refresh');
     assert.deepEqual(JSON.parse(h.posts()[0].body),{connectionId:connection.id,revision:4});
+    assert.deepEqual(h.navigations,enabled?['/pinterest-publish.html']:[]);
     assert.equal(pinterestCard(h).includes('href="/pinterest-publish.html"'),enabled);
     assert.equal(h.focus.at(-1),enabled?pinterestLink:'[data-social-action="pinterest-disconnect"]');
     if(!enabled)assert.doesNotMatch(pinterestCard(h),/Versand/);
     h.controller.hide();
   }
+});
+
+const expiredWriter = {stage:'expired',publishingEnabled:true,connection:{...connection,expiresAtMs:now-1,canRefresh:true}};
+const renewedWriter = {stage:'linked',publishingEnabled:true,connection:{...connection,revision:5}};
+const previous = {connectionId:connection.id,revision:connection.revision};
+
+test('renewal requires a confirmed write and exactly the next active revision for the original account',async()=>{
+  const result = post => async (_url,options) => options.method === 'POST' ? post() :
+    Response.json(readiness({pinterest:{...renewedWriter,publisher:'https://example.net/'}}));
+  for (const status of [204,200,409,503,null]) {
+    const fetcher = result(()=>{
+      if (!status) throw Error('lost response');
+      return new Response(null,{status});
+    });
+    const {accounts,publisher} = await renewSocialPublisher('pinterest',previous,{fetcher,now:()=>now});
+    assert.equal(publisher,status===204?'/pinterest-publish.html':null);
+    assert.deepEqual(accounts,readSocialAccounts(readiness({pinterest:renewedWriter})));
+  }
+  for (const patch of [
+    {revision:4},{revision:6},{id:'a7224fc9-5140-4b79-a46e-da18cb800e02'},{expiresAtMs:now}
+  ]) {
+    const response=readiness({reddit:expiredWriter});
+    const h=harness({response,post:()=>{
+      response.providers=readiness({reddit:{...renewedWriter,connection:{...renewedWriter.connection,...patch}}}).providers;
+      return new Response(null,{status:204});
+    }});
+    await h.controller.refresh();
+    h.click('reddit-refresh');
+    await flush();
+    assert.equal(h.posts().length,1);
+    assert.deepEqual(h.navigations,[]);
+    assert.match(h.html(),/Erneuerung nicht bestätigt/);
+    h.controller.hide();
+  }
+});
+
+test('the shared renewal action accepts only valid writable targets and sends no other fields',async()=>{
+  const calls=[];
+  const fetcher=async (url,options)=>{
+    calls.push({url,...options});
+    return options.method === 'POST' ? new Response(null,{status:204}) : Response.json(readiness({reddit:renewedWriter}));
+  };
+  for (const [id,input] of [['threads',previous],['tiktok',previous],['../reddit',previous],['reddit',{...previous,revision:0}],
+    ['reddit',{...previous,connectionId:'bad'}],['reddit',{...previous,revision:Number.MAX_SAFE_INTEGER}]]) {
+    await assert.rejects(renewSocialPublisher(id,input,{fetcher}));
+  }
+  await assert.rejects(renewSocialPublisher('reddit',previous,{fetcher,signal:AbortSignal.abort()}));
+  assert.deepEqual(calls,[]);
+  const {publisher}=await renewSocialPublisher('reddit',{...previous,other:'omit'},{fetcher,now:()=>now});
+  assert.equal(publisher,'/reddit-publish.html');
+  assert.deepEqual(calls.map(c=>[c.method,c.url]),[['POST',endpoint('reddit')+'refresh'],['GET','/api/providers/social/readiness']]);
+  assert.deepEqual(JSON.parse(calls[0].body),previous);
+  assert.equal(calls[0].headers['X-Planner-Request'],'1');
+  assert.equal(calls[0].redirect,'error');
+  assert.equal(calls[1].cache,'no-store');
+});
+
+test('a late renewal after leaving the view or changing tabs cannot open an editor',async()=>{
+  for (const mode of ['post','readiness','tab']) {
+    let finish,reads=0;
+    const hold=()=>new Promise(resolve=>finish=resolve);
+    const ready=()=>Response.json(readiness({pinterest:renewedWriter}));
+    const h=harness({response:()=>{
+      if (++reads===1) return Response.json(readiness({pinterest:expiredWriter}));
+      return reads===2 && mode==='readiness' ? hold() : ready();
+    },post:()=>mode==='readiness'?new Response(null,{status:204}):hold()});
+    await h.controller.refresh();
+    h.visibility('hidden');
+    h.click('pinterest-refresh');
+    h.visibility('visible');
+    assert.deepEqual(h.posts(),[]);
+    h.click('pinterest-refresh');
+    await flush();
+    if (mode==='tab') {
+      h.visibility('hidden');
+      h.visibility('visible');
+    } else {
+      h.controller.hide();
+      assert.equal(h.posts()[0].signal.aborted,true);
+    }
+    finish(mode==='readiness'?ready():new Response(null,{status:204}));
+    await flush();
+    assert.equal(h.posts().length,1);
+    assert.deepEqual(h.navigations,[]);
+    assert.equal(h.controller.snapshot.phase,mode==='tab'?'ready':'idle');
+    assert.equal(reads,mode==='post'?1:2);
+    h.controller.hide();
+  }
+});
+
+test('failed reconciliation reveals no private error and a read-only retry never navigates',async t=>{
+  let reads=0;
+  const h=harness({response:()=>{
+    if (++reads===2) throw Error('PRIVATE');
+    return Response.json(readiness({reddit:reads===1?expiredWriter:renewedWriter}));
+  },post:()=>new Response(null,{status:204})});
+  t.after(()=>h.controller.hide());
+  await h.controller.refresh();
+  h.click('reddit-refresh');
+  await flush();
+  assert.equal(h.controller.snapshot.phase,'error');
+  assert.match(h.html(),/Kontostatus nicht verfügbar/);
+  assert.doesNotMatch(h.html(),/reddit-publish|PRIVATE/);
+  await h.controller.refresh();
+  assert.match(h.html(),/reddit-publish/);
+  assert.equal(h.posts().length,1);
+  assert.deepEqual(h.navigations,[]);
+});
+
+test('Pinterest profile-only refresh stays on the account even if publishing becomes available later',async t=>{
+  const response=readiness({pinterest:{...expiredWriter,publishingEnabled:false}});
+  const h=harness({response,post:()=>{
+    response.providers=readiness({pinterest:renewedWriter}).providers;
+    return new Response(null,{status:204});
+  }});
+  t.after(()=>h.controller.hide());
+  await h.controller.refresh();
+  assert.match(pinterestCard(h),/Zugriff erneuern/);
+  h.click('pinterest-refresh');
+  await flush();
+  assert.equal(h.posts().length,1);
+  assert.deepEqual(h.navigations,[]);
 });
 
 test('Pinterest writable return opens its own publisher and disconnect needs explicit confirmation',async t=>{
@@ -550,12 +741,12 @@ test('Threads review is linked only to the active writable account, with access 
 });
 
 test('a malformed or misplaced posting flag cannot create a publisher link or request broader access',async()=>{
-  for(const [id,publishingEnabled] of [['threads','true'],['reddit',true],['pinterest','true'],['tiktok',true]]){
+  for(const [id,publishingEnabled] of [['threads','true'],['reddit','true'],['pinterest','true'],['tiktok',true]]){
     const h=harness({response:readiness({[id]:{publishingEnabled}})});
     await h.controller.refresh();
     h.click('threads-start');
     assert.equal(h.controller.snapshot.phase,'error');
-    assert.doesNotMatch(h.html(),/(?:social|pinterest)-publish\.html/);
+    assert.doesNotMatch(h.html(),/(?:social|pinterest|reddit)-publish\.html/);
     assert.equal(h.posts().length,0);
     h.controller.hide();
   }

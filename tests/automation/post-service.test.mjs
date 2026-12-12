@@ -162,6 +162,25 @@ test('adding built-in targets leaves a workspace at its channel limit writable',
   assert.equal(saved.channels.length,20);
 });
 
+test('Reddit accepts title-only drafts and calendar entries but never an automated submission',async t=>{
+  const {env}=await setup(t);
+  const channels=[{id:'reddit'}],title='Was baut ihr gerade?';
+  for (const input of [{mode:'draft',text:'',title,channels},{...plan,text:'',title,channels}]) {
+    for (const invalid of [' ','Mehrere\nZeilen','\u202eTitel']) {
+      await assert.rejects(create(env,{...input,title:invalid}),{code:'POST_TEXT_REQUIRED'});
+    }
+    const {postId}=await create(env,input,{idempotencyKey:'reddit-'+input.mode});
+    const post=(await ui(env).load()).posts.find(p=>p.id===postId);
+    assert.equal(post.title,title);
+    assert.equal(post.text,'');
+    assert.deepEqual(validatePost(post,new Date(clock())),[]);
+  }
+  await assert.rejects(create(env,{...plan,text:'',title,channels:[...channels,{id:'x'}]}),{code:'POST_TEXT_REQUIRED'});
+  for (const input of [{mode:'publish',text:'Text',title,channels},{...plan,mode:'schedule',channels}]) {
+    await assert.rejects(create(env,input),{code:'PUBLISH_CHANNEL_UNSUPPORTED'});
+  }
+});
+
 test('YouTube video drafts and plans retain the title, media and optional description',async t=>{
   const {env} = await setup(t);
   const repository = new PlannerRepository(env.DB);

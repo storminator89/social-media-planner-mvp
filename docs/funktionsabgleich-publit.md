@@ -13,7 +13,7 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 | Tastenkürzel | Teilweise | Barrierefreie Tastaturnavigation und native Bedienelemente. Eine vollständige globale Kürzelübersicht und eigene Kürzel fehlen. |
 | Projekte, Konten und Team | Teilweise | Gehostete Planungsdaten sind je angemeldetem Arbeitsbereich isoliert. [Anmeldewege für elf Dienste](../README.md#konten-verbinden). Facebook erkennt die freigegebenen Seiten, Instagram-Profikonten lassen sich auch direkt anmelden. Projekte mit jeweils mehreren aktiven Konten desselben Netzwerks und gemeinsamer Rechteverwaltung fehlen im Planer. |
 | Vorlagen | Teilweise | Eigene Textbausteine, Hashtags und übertragbare Studio-Rezepte. Projektübergreifend synchronisierte Vorlagen und weitere Aufgabenprofile fehlen. |
-| Veröffentlichungsbelege und Fehlerstatus | Vorhanden | Versandverlauf für bestätigte Veröffentlichungen bei Meta, Bluesky, LinkedIn, Threads und Pinterest, fällige Aufträge und manuelle Belege. Unklare Anbieterantworten bleiben zur Prüfung markiert. |
+| Veröffentlichungsbelege und Fehlerstatus | Vorhanden | Versandverlauf für bestätigte Veröffentlichungen bei Meta, Bluesky, LinkedIn, Threads, Reddit und Pinterest, fällige Aufträge und manuelle Belege. Unklare Anbieterantworten bleiben zur Prüfung markiert. |
 | Benachrichtigungen und Protokolle | Teilweise | Status, Belege und Fehler erscheinen im Planer. Ein Benachrichtigungszentrum und ein kanalübergreifendes Verbindungs- und Laufzeitprotokoll fehlen. |
 | Export, Sicherung und Wiederherstellung | Teilweise | Planungsdaten lassen sich exportieren und importieren, Kalendertermine per ICS exportieren. Eine vollständige, wiederherstellbare Sicherung mit Medien, Projektkonfiguration und Belegen fehlt. |
 | Installation und Wartung | Teilweise | Lokale Entwicklung und gehostete Worker sind dokumentiert, das KI-Modell ist austauschbar. Publit.si-spezifische lokale Hintergrunddienste, Start nach Anmeldung, Aufwecken des Rechners und ein Einrichtungsassistent für alle Kanäle fehlen. |
@@ -29,7 +29,7 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 | MCP für lokale Werkzeuge | Teilweise | Kanalliste, Medien und Text als Shorts-Entwurf übergeben, Beitragsstatus abfragen. Werkzeuge für Recherche, Kommentar-Postfach und weitergehende Auswertungen fehlen. |
 | Analyse und Wochenlernen | Teilweise | Planungsstatistik, aktuelle Beitragsleistung für bestätigte Facebook- und Instagram-Beiträge und KI-Übergabe. Reichweite, Aufrufe, Follower-Entwicklung, historische Zeitreihen und automatisches Wochenlernen fehlen. |
 | Kommentare | Teilweise | Facebook- und Instagram-Postfach für bestätigte Takt-Beiträge, Antworten im Verlauf, optionale KI-Entwürfe und bestätigter Versand. Threads, YouTube und automatischer Eingang per Webhook sind offen. |
-| Recherche, Wettbewerber und Reddit | Offen | Beobachtungslisten, YouTube-Wettbewerberanalyse, Reddit-Recherche mit Community-Regeln und die Übernahme der Funde in Ideen fehlen. |
+| Recherche, Wettbewerber und Reddit | Offen | Beobachtungslisten, YouTube-Wettbewerberanalyse, Reddit-Recherche und die Übernahme der Funde in Ideen fehlen. |
 
 ## Kanäle und native Formate
 
@@ -44,7 +44,7 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 | Bluesky | [Anmeldung bei Bluesky](bluesky-login.md) für dort gehostete Konten. Direkter Versand von Text, anklickbaren URLs und bis zu vier Bildern mit Vorschau, Alternativtext und Beleg. | Videos, Terminversand und weitere Konten. |
 | Threads | Profil verbinden und Text sofort, zum Termin oder per API veröffentlichen. | Medien, Kommentar-Postfach und Kennzahlen. |
 | TikTok | Profil verbinden, planen und manuell an TikTok Studio übergeben. | Nativer Versand, Browserhilfe und Kennzahlen. |
-| Reddit | Profil verbinden, planen, Titel und Text kopieren und den offiziellen Editor öffnen. | Nativer Versand, Recherche und Community-Regeln. |
+| Reddit | [Textbeiträge](reddit-login.md) mit Titel, Community-Regeln, Flair und Vorschau. Beleg mit Link zum Original. | Medien, Recherche und zeitgesteuerter Versand. |
 | Pinterest | [Bild-Pins](pinterest-login.md) auf eigene öffentliche Pinnwände, sofort oder geplant. Vorschau mit Titel, Beschreibung, Link und Alternativtext. Beleg mit Link zum Pin. | Video-Pins, API-Versand und Kennzahlen. |
 | Blog | Offenes Veröffentlichungsziel. | Markdown-Entwürfe auf eigenen GitHub-Branches übergeben und Google-Search-Console-Zahlen abrufen. |
 

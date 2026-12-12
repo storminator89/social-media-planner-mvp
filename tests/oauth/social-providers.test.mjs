@@ -137,6 +137,48 @@ test('Reddit uses the configured developer User-Agent on both requests and only 
   verified(calls[1],'https://oauth.reddit.com/api/v1/me','GET','Bearer '+access);
 });
 
+test('Reddit permanent consent and renewal verify the same four scopes and re-read the account',async()=>{
+  const consent = {...setup('reddit'),redditPublishing:true};
+  const url = new URL(socialAuthorizationURL(consent));
+  assert.equal(url.searchParams.get('scope'),'identity read submit flair');
+  assert.equal(url.searchParams.get('duration'),'permanent');
+  for (const [renew,scope,issued] of [
+    [false,'read identity submit flair',refresh],
+    [true,'submit flair identity read',undefined],
+    [true,'flair,identity,read,submit','rotated-token']
+  ]) {
+    const {input,calls} = mock('reddit',[{...reddit,scope,refresh_token:issued},{id:'z123ab',name:'Studio_Nord'}]);
+    const flow = renew ? refreshSocialGrant : exchangeSocialCode;
+    const result = await flow({...input,redditPublishing:true,...renew&&{refreshToken:refresh}});
+    assert.equal(result.refreshToken,issued ?? refresh);
+    assert.equal(result.accessToken,access);
+    assert.deepEqual(JSON.parse(JSON.stringify(result)),{subject:'z123ab',label:'u/Studio_Nord',
+      expiresAtMs:now+3600000,refreshExpiresAtMs:Number.MAX_SAFE_INTEGER});
+    assert.equal(calls.length,2);
+    for (const request of calls) assert.equal(request.headers.get('User-Agent'),userAgent);
+    verified(calls[0],'https://www.reddit.com/api/v1/access_token','POST',basic);
+    assert.deepEqual(Object.fromEntries(await calls[0].formData()),renew ?
+      {grant_type:'refresh_token',refresh_token:refresh} : {grant_type:'authorization_code',code,redirect_uri:input.redirectUri});
+    verified(calls[1],'https://oauth.reddit.com/api/v1/me','GET','Bearer '+access);
+  }
+});
+
+test('Reddit refuses incomplete, duplicate, excess and invalid grants at exchange and renewal',async()=>{
+  const scope = 'identity read submit flair';
+  const scopes = scope.split(' ');
+  const invalid = [undefined,null,'*','identity',scope+' edit','identity identity read submit',scope+' submit',
+    ...scopes.map((_,i)=>scopes.toSpliced(i,1).join(' '))];
+  for (const flow of [exchangeSocialCode,refreshSocialGrant]) {
+    for (const patch of [
+      ...invalid.map(scope=>({scope})),{refresh_token:null},{refresh_token:''},{refresh_token:access},
+      ...flow===exchangeSocialCode?[{refresh_token:undefined}]:[]
+    ]) {
+      const {input} = mock('reddit',[{...reddit,scope,refresh_token:refresh,...patch},{id:'abc',name:'tester'}]);
+      await assert.rejects(flow({...input,redditPublishing:true,refreshToken:refresh}),/Kontoverbindung/);
+    }
+  }
+});
+
 test('invalid inputs never reach a provider, unsupported refresh has no network fallback',async()=>{
   const {input,calls} = mock('reddit',[]);
   for (const redditUserAgent of ['web:takt:v1','web:takt:v1 (by /u/test)\n','default',undefined]) {

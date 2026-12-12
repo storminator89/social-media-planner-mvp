@@ -86,9 +86,10 @@ Die Werkzeuge übergeben Entwürfe zur Prüfung. Den Veröffentlichungstermin un
 | [Threads](docs/social-providers.md#threads-direkt-veröffentlichen) | Profil mit optionaler Schreibfreigabe | Text, sofort oder geplant |
 | [X](docs/x-login.md) | Im X-Editor anmelden. Optionale Profilprüfung per API nach Kostenfreigabe | Text vorausfüllen und bei X bestätigen |
 | [Pinterest](docs/pinterest-login.md) | Profil mit optionaler Freigabe für Pinnwände und Pins | Bild auf eigener öffentlicher Pinnwand, sofort oder geplant |
-| [TikTok und Reddit](docs/social-providers.md) | Profilzugriff | Manuell im jeweiligen Editor |
+| [Reddit](docs/reddit-login.md) | Profil oder zusätzlich Schreibzugriff | Titel und optionaler Text mit Regeln und Flair, nach Bestätigung |
+| [TikTok](docs/social-providers.md) | Profilzugriff | Manuell in TikTok Studio |
 
-**Einmalig für den Betreiber** müssen die gehosteten Datenbankmigrationen bis einschließlich `0029_pinterest_publications` in Reihenfolge angewendet werden. Für jeden gewünschten Dienst müssen die verlinkten Einstellungen, Schlüssel und Anbieterfreigaben vorliegen. Kontoverbindungen laufen über den authentifizierten Planer-Worker. Richte auf dem Scheduler und dem API-Worker nur die für ihre Aufgaben benötigten Zugriffe ein. Der lokale Entwicklungsserver unterstützt diese Anmeldungen nicht.
+**Einmalig für den Betreiber** müssen die gehosteten Datenbankmigrationen bis einschließlich `0030_reddit_publications` in Reihenfolge angewendet werden. Für jeden gewünschten Dienst müssen die verlinkten Einstellungen, Schlüssel und Anbieterfreigaben vorliegen. Kontoverbindungen laufen über den authentifizierten Planer-Worker. Richte auf dem Scheduler und dem API-Worker nur die für ihre Aufgaben benötigten Zugriffe ein. Der lokale Entwicklungsserver unterstützt diese Anmeldungen nicht.
 
 ## Facebook und Instagram einrichten
 
@@ -126,7 +127,9 @@ Für **[Pinterest](docs/pinterest-login.md)** öffnest du den Versand über **Ve
 
 Bei **[X](docs/x-login.md)** öffnet **Text in X öffnen** die gespeicherte Textvariante im offiziellen Editor. Das geht ohne API-Schlüssel. Bei **[YouTube](docs/youtube-login.md)** führt **Upload prüfen** direkt zum Video, einschließlich Titel und Beschreibung. Die Queue zeigt die vom Planer gespeicherten Termine an. Der Upload startet erst nach deiner Freigabe.
 
-Für **TikTok und Reddit** kannst du [dein Profil verbinden](docs/social-providers.md), planen und die Kanalvariante zur manuellen Veröffentlichung übergeben. Takt stellt Texte, Medien und je nach Kanal einen Titel bereit. Nach dem Posten kannst du die Veröffentlichung je Kanal bestätigen. [Manuelle Kanalübergabe](docs/manuelle-kanaluebergabe.md)
+Für **[Reddit](docs/reddit-login.md)** öffnet **Versand prüfen** den gespeicherten Titel und den Kanaltext. Wähle die Community, beachte ihre Regeln und prüfe den Beitrag vor dem Senden. Für Reddit und Pinterest erneuert **Erneuern & prüfen** eine abgelaufene Schreibfreigabe und öffnet direkt die gespeicherte Variante, solange das Erneuerungstoken gültig ist.
+
+Bei **[TikTok](docs/social-providers.md)** und für manuell übergebene Varianten anderer Dienste kannst du den Kanaltext kopieren, die Dateien herunterladen und nach dem Posten den Link zum Original erfassen. [Manuelle Kanalübergabe](docs/manuelle-kanaluebergabe.md)
 
 Ohne eingerichtete Anbieter-App startet **Verbindungen → Beitrag planen** bei X, TikTok und Reddit den Editor mit diesem Kanal. Nach dem Speichern zeigt die Queue die passende Übergabe. Für YouTube, Pinterest und Reddit erscheint im Editor ein gemeinsames Titelfeld.
 
@@ -170,7 +173,7 @@ Die Automations-API verwendet denselben Arbeitsbereich wie Takt. API-Beiträge e
 
 ### Einrichtung
 
-1. Wende die Datenbankmigrationen in Reihenfolge bis einschließlich `0029_pinterest_publications` an. `npm run build` erzeugt `dist/automation/index.js`. Veröffentliche dieses Artefakt als eigenen Worker auf einer HTTPS-Domain und binde dieselbe Datenbank `DB` sowie für Medien denselben Bucket `BUCKET`. Der Planer-Worker verwendet Sites Dispatch.
+1. Wende die Datenbankmigrationen in Reihenfolge bis einschließlich `0030_reddit_publications` an. `npm run build` erzeugt `dist/automation/index.js`. Veröffentliche dieses Artefakt als eigenen Worker auf einer HTTPS-Domain und binde dieselbe Datenbank `DB` sowie für Medien denselben Bucket `BUCKET`. Der Planer-Worker verwendet Sites Dispatch.
 2. Öffne in Takt **Einstellungen → API**. Übernimm die angezeigte Arbeitsbereichs-ID als `TAKT_AUTOMATION_OWNER_ID` und den Planer-Origin als `TAKT_AUTOMATION_SITE_ORIGIN`.
 3. Erzeuge einen Schlüssel und hinterlege den ausgegebenen SHA-256-Wert als `TAKT_AUTOMATION_TOKEN_SHA256`. Verwende den ursprünglichen Schlüssel im `Authorization`-Header deiner Automation.
 

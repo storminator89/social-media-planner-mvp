@@ -108,12 +108,11 @@ async function check(width) {
     await fits();
     offset=61000;
     await page.reload();
-    await card.getByText('Zugriff erneuern').waitFor();
+    await card.getByRole('button',{name:'Erneuern & öffnen'}).waitFor();
     assert.equal(await publisher.count(),0);
-    await card.getByText('Zugriff erneuern').click();
-    await publisher.waitFor();
-    assert.equal(await publisher.evaluate(e=>document.activeElement===e),true);
-    await publisher.click();
+    await card.getByRole('button',{name:'Erneuern & öffnen'}).click();
+    await page.waitForURL(origin+'/pinterest-publish.html');
+    assert.equal(writes.filter(path=>path===oauth+'refresh').length,1);
     await page.locator('#editor').waitFor();
     assert.equal(await page.locator('#target').textContent(),'@studio');
     assert.equal(await page.locator('#preview').isDisabled(),true);

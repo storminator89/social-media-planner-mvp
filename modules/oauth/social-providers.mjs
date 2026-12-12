@@ -34,6 +34,7 @@ export const SOCIAL_PROVIDERS = Object.freeze(Object.keys(providers));
 export const THREADS_WRITE_SCOPE = 'threads_basic,threads_content_publish';
 // Pinterest v5 lists all four board/pin scopes on pins/create. Profile verification also needs user_accounts:read.
 export const PINTEREST_WRITE_SCOPE = 'user_accounts:read,boards:read,boards:write,pins:read,pins:write';
+export const REDDIT_WRITE_SCOPE = 'identity read submit flair';
 // Instagram has its own publishing-aware login route. It is not a profile-only card.
 const instagram = {
   authorize:'https://www.instagram.com/oauth/authorize',
@@ -50,7 +51,7 @@ function reject() { throw Error('Die Kontoverbindung konnte nicht bestätigt wer
 const matches = (value,pattern) => typeof value === 'string' && pattern.test(value);
 const decimalId = value => matches(value,/^[1-9][0-9]{0,39}$/);
 
-function client(provider,clientId,redirectUri,{threadsPublishing,pinterestPublishing}) {
+function client(provider,clientId,redirectUri,{threadsPublishing,pinterestPublishing,redditPublishing}) {
   if (provider === 'instagram') {
     if (!matches(clientId,/^[1-9][0-9]{0,30}$/)) reject();
   } else if (!SOCIAL_PROVIDERS.includes(provider) || !matches(clientId,/^[A-Za-z0-9_-]{1,256}$/)) reject();
@@ -59,6 +60,7 @@ function client(provider,clientId,redirectUri,{threadsPublishing,pinterestPublis
   if (uri.protocol !== 'https:' || redirectUri !== uri.origin+'/api/providers/'+provider+'/oauth/callback') reject();
   if (provider === 'threads' && threadsPublishing === true) return {...providers.threads,scope:THREADS_WRITE_SCOPE};
   if (provider === 'pinterest' && pinterestPublishing === true) return {...providers.pinterest,scope:PINTEREST_WRITE_SCOPE};
+  if (provider === 'reddit' && redditPublishing === true) return {...providers.reddit,scope:REDDIT_WRITE_SCOPE};
   return provider === 'instagram' ? instagram : providers[provider];
 }
 
@@ -71,7 +73,7 @@ export function socialAuthorizationURL(input) {
     [provider === 'tiktok' ? 'client_key' : 'client_id']:clientId,
     response_type:'code',redirect_uri:redirectUri,scope,state
   });
-  if (provider === 'reddit') url.searchParams.set('duration','temporary');
+  if (provider === 'reddit') url.searchParams.set('duration',scope === REDDIT_WRITE_SCOPE ? 'permanent' : 'temporary');
   if (provider === 'instagram') url.searchParams.set('enable_fb_login','false');
   return url.href;
 }
@@ -144,10 +146,10 @@ function identity(provider,profile,accountId) {
 
 function grantedScopes(actual,expected) {
   if (actual === expected) return true;
-  if (expected !== PINTEREST_WRITE_SCOPE || typeof actual !== 'string' || actual.length > 256) return false;
-  // Pinterest accepts spaces or commas, and may return scopes in a different order.
+  if (![PINTEREST_WRITE_SCOPE,REDDIT_WRITE_SCOPE].includes(expected) || typeof actual !== 'string' || actual.length > 256) return false;
+  // Both providers accept spaces or commas and may reorder scopes in the token response.
   const scopes = actual.split(/, ?| /);
-  const required = expected.split(',');
+  const required = expected.split(/,| /);
   return scopes.length === required.length && required.every(scope=>scopes.includes(scope));
 }
 
@@ -193,7 +195,8 @@ async function verify(input,refresh) {
   try {
     const {provider,clientId,clientSecret,redirectUri,code,refreshToken,redditUserAgent,transport,clock=Date.now} = input;
     const config = client(provider,clientId,redirectUri,input);
-    const renewable = provider === 'tiktok' || provider === 'pinterest';
+    const permanentReddit = provider === 'reddit' && config.scope === REDDIT_WRITE_SCOPE;
+    const renewable = provider === 'tiktok' || provider === 'pinterest' || permanentReddit;
     if (!matches(clientSecret,/^[\x21-\x7e]{1,4096}$/)) reject();
     if (refresh ? !renewable : !matches(code,/^[\x21-\x7e]{1,4096}$/)) reject();
     const headers = {Accept:'application/json','Cache-Control':'no-store'};
@@ -225,10 +228,13 @@ async function verify(input,refresh) {
     const result = {...account,expiresAtMs};
     Object.defineProperty(result,'accessToken',{value:accessToken});
     if (renewable) {
-      const nextRefreshToken = validateAccessToken(grant.refresh_token);
+      // Reddit may omit the unchanged refresh token on renewal. Initial consent must supply it.
+      const keepRefresh = permanentReddit && refresh && !Object.hasOwn(grant,'refresh_token');
+      const nextRefreshToken = validateAccessToken(keepRefresh ? refreshToken : grant.refresh_token);
       if (nextRefreshToken === accessToken) reject();
       const seconds = provider === 'tiktok' ? grant.refresh_expires_in : grant.refresh_token_expires_in;
-      result.refreshExpiresAtMs = expiry(start,seconds);
+      // Permanent Reddit refresh tokens last until revocation. D1 requires an integer in the encrypted binding.
+      result.refreshExpiresAtMs = permanentReddit && seconds === undefined ? Number.MAX_SAFE_INTEGER : expiry(start,seconds);
       if (provider === 'pinterest' && grant.refresh_token_expires_at !== undefined) {
         const absolute = grant.refresh_token_expires_at;
         if (!Number.isSafeInteger(absolute) || !Number.isSafeInteger(absolute*1000)) reject();

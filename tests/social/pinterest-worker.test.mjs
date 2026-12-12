@@ -198,6 +198,23 @@ test('Pinterest OAuth requires fresh publishing permission and only lists the ow
   assert.deepEqual(h.writes,[]);
 });
 
+test('expired Pinterest permissions allow explicit queue renewal only with storage and publishing enabled',async t=>{
+  const h=await harness(t);
+  const grant=await h.link();
+  h.setTime(grant.expiresAtMs);
+  const calls=h.network.mock.callCount();
+  const expired=await h.read(history);
+  assert.deepEqual(expired.readyProviders,[]);
+  assert.deepEqual(expired.renewableProviders,[{provider:'pinterest',connectionId:grant.id,revision:grant.revision}]);
+  const bucket=h.env.BUCKET;
+  delete h.env.BUCKET;
+  assert.equal((await h.read(history)).renewableProviders,undefined);
+  h.env.BUCKET=bucket;
+  h.env.TAKT_PINTEREST_PUBLISHING_ENABLED='false';
+  assert.equal((await h.read(history)).renewableProviders,undefined);
+  assert.equal(h.network.mock.callCount(),calls);
+});
+
 test('direct pin approval sends the exact image and metadata once and keeps its receipt after disconnect',async t=>{
   const h=await harness(t);
   const grant=await h.link();

@@ -43,7 +43,7 @@ Unterstützt werden reine Textbeiträge mit bis zu 3.000 Zeichen. Für Medienbei
 
 ## Versand freischalten
 
-1. Die gehosteten Migrationen bis einschließlich `0029_pinterest_publications` einspielen. Zusätzlich zur Anmeldekonfiguration `TAKT_LINKEDIN_PUBLISHING_ENABLED=true` setzen. Die App muss für das Produkt **Share on LinkedIn** und `w_member_social` zugelassen sein.
+1. Die gehosteten Migrationen bis einschließlich `0030_reddit_publications` einspielen. Zusätzlich zur Anmeldekonfiguration `TAKT_LINKEDIN_PUBLISHING_ENABLED=true` setzen. Die App muss für das Produkt **Share on LinkedIn** und `w_member_social` zugelassen sein.
 2. Für Terminversand die LinkedIn-Einstellungen und Secrets auch auf dem Scheduler hinterlegen. Planer und Scheduler müssen dieselbe Datenbank und Site verwenden. Auf beiden Workern `TAKT_SOCIAL_SCHEDULING_ENABLED=true` setzen und den regelmäßig ausgeführten Scheduler prüfen. Die Terminoption erscheint erst nach einem aktuellen Scheduler-Signal.
 3. Die Vorschau liest den Namen über `GET https://api.linkedin.com/v2/userinfo` und vergleicht die Profil-ID mit dem angemeldeten Konto. Die Kontenübersicht selbst erzeugt keine LinkedIn-Anfrage.
 

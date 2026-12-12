@@ -10,19 +10,21 @@ export function channelTextReview(post,definitions){
   const items=channelTextChecks(post,definitions).map(check=>{
     const text=effectiveText(post,check.channelId)||'';
     const excess=check.overLimit?check.count-check.limit:0;
-    const imageOnly=check.empty&&!check.overLimit&&imageOnlyPlanningAllowed(post,check.channelId);
-    const mediaReason=check.channelId==='youtube'?'Video ohne Beschreibung':
+    const bodyOptional=check.empty&&!check.overLimit&&imageOnlyPlanningAllowed(post,check.channelId);
+    const titleOnly=bodyOptional&&check.channelId==='reddit';
+    const mediaReason=titleOnly?'Nur Titel':check.channelId==='youtube'?'Video ohne Beschreibung':
       check.channelId==='mastodon'?'Bildbeitrag · nur Planung':'Bildbeitrag ohne Text';
-    const reason=imageOnly?mediaReason:check.unknown?'Kanal nicht erkannt':excess?`${number(excess)} Zeichen zu lang`:check.empty?'Text fehlt':'Textlänge passt';
-    return {...check,valid:check.valid||imageOnly,imageOnly,text,source:check.custom?'Eigener Text':'Basistext',reason};
+    const reason=bodyOptional?mediaReason:check.unknown?'Kanal nicht erkannt':excess?`${number(excess)} Zeichen zu lang`:check.empty?'Text fehlt':'Textlänge passt';
+    return {...check,valid:check.valid||bodyOptional,imageOnly:bodyOptional&&!titleOnly,titleOnly,text,
+      source:titleOnly?'Titel':check.custom?'Eigener Text':'Basistext',reason};
   });
   const problems=items.filter(item=>!item.valid);
-  return {items,problemCount:problems.length,summary:!items.length?'Keine Kanäle ausgewählt.':problems.length?problems.map(item=>`${item.name}: ${item.reason}`).join(' · '):items.find(item=>item.imageOnly)?.reason??'Keine leeren oder zu langen Kanaltexte.'};
+  return {items,problemCount:problems.length,summary:!items.length?'Keine Kanäle ausgewählt.':problems.length?problems.map(item=>`${item.name}: ${item.reason}`).join(' · '):items.find(item=>item.imageOnly||item.titleOnly)?.reason??'Keine leeren oder zu langen Kanaltexte.'};
 }
 
 export function renderChannelTextReview(post,definitions){
   const review=channelTextReview(post,definitions);
   const warning=review.problemCount&&review.items.some(item=>!item.empty||item.custom)?review.summary:'';
-  const items=review.items.map(item=>`<section class="channel-review-card ${item.valid?'valid':'warning'}" aria-label="${esc(item.name)}: Textprüfung"><div class="channel-review-heading"><h3>${esc(item.name)}</h3><span>${esc(item.source)}</span></div><p class="channel-review-result">${esc(item.reason)}${item.unknown?'':` · ${number(item.count)} / ${number(item.limit)} Zeichen`}</p><div class="channel-review-text" tabindex="0" role="region" aria-label="${esc(item.name)}: ${esc(item.source)}">${item.empty?'Kein sichtbarer Text.':esc(item.text)}</div>${item.unknown?'':`<button type="button" class="button subtle channel-check" data-text-target="${esc(item.channelId)}" aria-label="${esc(item.name)}-Text bearbeiten">${esc(item.name)}-Text bearbeiten</button>`}</section>`).join('');
+  const items=review.items.map(item=>`<section class="channel-review-card ${item.valid?'valid':'warning'}" aria-label="${esc(item.name)}: Textprüfung"><div class="channel-review-heading"><h3>${esc(item.name)}</h3><span>${esc(item.source)}</span></div><p class="channel-review-result">${esc(item.reason)}${item.unknown?'':` · ${number(item.count)} / ${number(item.limit)} Zeichen`}</p><div class="channel-review-text" tabindex="0" role="region" aria-label="${esc(item.name)}: ${esc(item.source)}">${item.titleOnly?esc(post.title.trim()):item.empty?'Kein sichtbarer Text.':esc(item.text)}</div>${item.unknown?'':`<button type="button" class="button subtle channel-check" data-text-target="${esc(item.channelId)}" aria-label="${esc(item.name)}-Text bearbeiten">${esc(item.name)}-Text bearbeiten</button>`}</section>`).join('');
   return {warning,items:items||'<p class="channel-review-empty">Wähle oben mindestens einen Kanal aus.</p>'};
 }

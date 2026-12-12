@@ -13,7 +13,8 @@ const changed = result => {
 };
 
 // SQL identifiers are fixed here. Never derive them from a caller-supplied path.
-export const publicationTable=provider=>provider==='pinterest'?'pinterest_publications':'social_publications';
+export const publicationTable=provider=>provider==='pinterest'?'pinterest_publications':
+  provider==='reddit'?'reddit_publications':'social_publications';
 export const heartbeatTable=provider=>provider==='pinterest'?'pinterest_schedule_heartbeats':'social_schedule_heartbeats';
 
 export function getPublication(db,{owner,siteOrigin,provider,siteId},id) {
@@ -43,6 +44,7 @@ export function savedVariant(db,{owner,provider},source) {
 const matchesContent = provider => `${variantJoin} WHERE v.owner_id=r.owner_id AND v.id=r.source_variant_id
   AND v.post_id=r.source_post_id AND v.channel_id=r.source_channel_id AND c.platform=r.provider
   AND ${eligible} AND ${variantText}=r.post_text AND ${eligibleMedia(provider)}
+  ${provider==='reddit'?'AND p.title=r.source_title':''}
   ${provider==='pinterest'?"AND p.title=r.source_title AND v.media_ids_json=json_array(r.media_id)":''}`;
 const matchesImage = `EXISTS (SELECT 1 FROM planner_media AS img
   WHERE img.owner_id=r.owner_id AND img.id=r.media_id AND img.mime_type=r.media_type
@@ -51,7 +53,7 @@ const matchesSlot = `p.stage='planned' AND v.status='planned' AND v.scheduled_at
 const noManual = `NOT EXISTS (SELECT 1 FROM planner_manual_publications AS m
   WHERE m.owner_id=r.owner_id AND m.post_id=r.source_post_id AND m.channel_id=r.source_channel_id)`;
 const samePost = provider => provider==='pinterest' ? `other.board_id=r.board_id AND other.media_digest=r.media_digest`
-  : 'other.post_text=r.post_text';
+  : provider==='reddit' ? 'other.post_digest=r.post_digest' : 'other.post_text=r.post_text';
 const duplicate = provider => `EXISTS (SELECT 1 FROM ${publicationTable(provider)} AS other
   WHERE other.site_origin=r.site_origin AND other.site_id=r.site_id AND other.owner_id=r.owner_id AND other.provider=r.provider AND other.id<>r.id
   AND ((other.state IN ('scheduled','sending','unconfirmed') AND
@@ -77,14 +79,19 @@ function slot(variant) {
   try { return {time,zone:timezone(variant.timezone)}; } catch { return null; }
 }
 
-export async function insertReview(db,scope,target,label,text,source,variant,now,pin=null) {
+export async function insertReview(db,scope,target,label,text,source,variant,now,detail=null) {
   const {provider,siteOrigin,owner}=scope;
   const id=randomBrowserBinding();
-  const due=slot(variant);
+  const pin=provider==='pinterest'?detail:null;
+  const reddit=provider==='reddit'?detail:null;
+  const due=reddit?null:slot(variant);
   const table=publicationTable(provider);
-  const columns=pin?',board_id,board_name,pin_title,pin_link,pin_alt,media_id,media_type,media_size,media_digest,source_alt,source_title':'';
+  const columns=pin?',board_id,board_name,pin_title,pin_link,pin_alt,media_id,media_type,media_size,media_digest,source_alt,source_title':
+    reddit?',post_title,community,flair_id,flair_text,nsfw,spoiler,policy_id,post_digest,source_title':'';
   const fields=pin?[pin.boardId,pin.boardName,pin.title,pin.link,pin.alt,pin.image.id,pin.image.type,pin.image.size,
-    pin.digest,pin.image.alt,variant?.title??null]:[];
+    pin.digest,pin.image.alt,variant?.title??null]:
+    reddit?[reddit.title,reddit.community,reddit.flairId,reddit.flairText,Number(reddit.nsfw),Number(reddit.spoiler),
+      reddit.policyId,reddit.postDigest,variant?.title??null]:[];
   await statement(db,`DELETE FROM ${table} WHERE site_origin=? AND owner_id=? AND site_id=? AND state='review' AND review_until_ms<=?`,
     siteOrigin,owner,target.siteId,now).run();
   const inserted=await statement(db,`INSERT INTO ${table}
@@ -117,6 +124,7 @@ export async function claim(db,row,target,now,action) {
   const arm = action==='schedule';
   const immediate = !arm && !scheduled;
   if (!sameGrant(row,target) || (arm && scheduled) || !['review','scheduled'].includes(row.state)) return false;
+  if (row.provider==='reddit' && (!immediate || action!=='publish')) return false;
   const grant = row.provider==='linkedin' ? "planner_provider_credentials AS g WHERE g.lifecycle='active'" :
     'planner_social_credentials AS g WHERE g.connection_id IS NOT NULL';
   const timing=scheduled?'r.due_at_ms<=? AND r.due_at_ms>?':`r.review_until_ms>?
@@ -125,6 +133,7 @@ export async function claim(db,row,target,now,action) {
     `EXISTS (SELECT 1 ${matchesContent(row.provider)} AND ${matchesSlot})`;
   const result=await statement(db,`UPDATE ${publicationTable(row.provider)} AS r SET state=?,recorded_at_ms=?
     ${immediate?',scheduled_at=NULL,due_at_ms=NULL,timezone=NULL':''}
+    ${row.provider==='reddit'?",post_title='',flair_id=NULL,flair_text=NULL,post_text=CASE WHEN source_variant_id IS NULL THEN '' ELSE post_text END":''}
     WHERE r.id=? AND r.site_origin=? AND r.owner_id=? AND r.state=? AND ${timing}
     AND ${source} ${row.provider==='pinterest'?'AND '+matchesImage:''} AND ${noManual} AND NOT ${duplicate(row.provider)}
     AND EXISTS (SELECT 1 FROM ${grant} AND g.site_id=r.site_id AND g.owner_id=r.owner_id AND g.provider=r.provider
@@ -142,13 +151,17 @@ export async function finish(db,row,from,state,now,remoteId=null) {
 
 export function receipt(row) {
   const pin=row.provider==='pinterest';
-  const url=pin && row.state==='published' && /^[1-9][0-9]{0,31}$/.test(row.remote_id)
+  const reddit=row.provider==='reddit';
+  const url=reddit && row.state==='published' && typeof row.remote_id==='string' && /^[a-z0-9]{1,20}$/.test(row.remote_id)
+    ? 'https://www.reddit.com/comments/'+row.remote_id+'/' :
+    pin && row.state==='published' && /^[1-9][0-9]{0,31}$/.test(row.remote_id)
     ? 'https://www.pinterest.com/pin/'+row.remote_id+'/' :
     row.provider==='linkedin' && row.state==='published' && /^urn:li:(?:share|ugcPost):[1-9][0-9]{0,19}$/.test(row.remote_id)
     ? 'https://www.linkedin.com/feed/update/'+row.remote_id+'/' : null;
   return {id:row.id,provider:row.provider,state:row.state==='sending'?'unconfirmed':row.state,
     recordedAt:iso(row.recorded_at_ms),targetLabel:row.target_label,postId:row.source_post_id,channelId:row.source_channel_id,
     scheduledAt:row.scheduled_at,timezone:row.timezone,remoteUrl:url,...(pin?{boardName:row.board_name}:{}),
+    ...(reddit?{community:row.community}:{}),
     ...(Object.hasOwn(row,'source_matches')?{sourceMatches:row.source_matches===null?null:row.source_matches===1}:{})};
 }
 
@@ -156,13 +169,15 @@ export async function history(db,{siteOrigin,owner,sites}) {
   const part=(table,match,filter)=>`SELECT r.id,r.provider,r.state,r.recorded_at_ms,r.remote_id,r.due_at_ms,
     r.target_label,r.source_post_id,r.source_channel_id,r.scheduled_at,r.timezone,
     ${table==='pinterest_publications'?'r.board_name':'NULL'} AS board_name,
+    ${table==='reddit_publications'?'r.community':'NULL'} AS community,
     CASE WHEN r.source_variant_id IS NULL THEN NULL WHEN ${match} THEN 1 ELSE 0 END AS source_matches
     FROM ${table} AS r WHERE r.site_origin=? AND r.owner_id=? AND r.state<>'review' AND ${filter}`;
   const texts=part('social_publications',`EXISTS (SELECT 1 ${matchesContent('text')})`,
     "((r.provider='linkedin' AND r.site_id=?) OR (r.provider='threads' AND r.site_id=?))");
   const pins=part('pinterest_publications',`EXISTS (SELECT 1 ${matchesContent('pinterest')}) AND ${matchesImage}`, 'r.site_id=?');
-  const {results}=await statement(db,`SELECT * FROM (${texts} UNION ALL ${pins})
+  const reddit=part('reddit_publications',`EXISTS (SELECT 1 ${matchesContent('reddit')})`,'r.site_id=?');
+  const {results}=await statement(db,`SELECT * FROM (${texts} UNION ALL ${pins} UNION ALL ${reddit})
     ORDER BY CASE WHEN state='scheduled' THEN due_at_ms END ASC NULLS LAST,recorded_at_ms DESC,id LIMIT 201`,
-    siteOrigin,owner,sites.linkedin,sites.threads,siteOrigin,owner,sites.pinterest).all();
+    siteOrigin,owner,sites.linkedin,sites.threads,siteOrigin,owner,sites.pinterest,siteOrigin,owner,sites.reddit).all();
   return {receipts:results.slice(0,200).map(receipt),hasMore:results.length>200};
 }

@@ -15,7 +15,7 @@ Für einen Termin öffnest du die gespeicherte Pinterest-Variante aus der Queue.
 
 1. Registriere eine [Pinterest-App](https://developers.pinterest.com/apps/) mit einem Geschäftskonto. Prüfe, welche Nutzer und Aktionen die genehmigte Zugriffsstufe zulässt. Takt nutzt die produktive API v5.
 2. Kopiere in Takt unter **Verbindungen → Pinterest** die Rückkehradresse. Hinterlege sie exakt als Redirect URI in der Pinterest-App, etwa `https://planer.example.org/api/providers/pinterest/oauth/callback`.
-3. Wende die Datenbankmigrationen bis einschließlich `0029_pinterest_publications` an. Der gehostete Planer benötigt die vertrauenswürdige Benutzerkennung von Sites, `DB` und für Bild-Pins den privaten Medienspeicher `BUCKET`.
+3. Wende die Datenbankmigrationen bis einschließlich `0030_reddit_publications` an. Der gehostete Planer benötigt die vertrauenswürdige Benutzerkennung von Sites, `DB` und für Bild-Pins den privaten Medienspeicher `BUCKET`.
 4. Konfiguriere die folgenden Werte im Worker. Hinterlege Secrets ausschließlich serverseitig.
 
 | Einstellung | Wert |
@@ -34,7 +34,7 @@ Für geplante Pins benötigt der regelmäßig laufende Scheduler dieselben Bindi
 
 Bei reinem Profilzugriff fordert Takt `user_accounts:read` an. Für den Direktversand kommen die vier von Pinterest für `POST /v5/pins` angegebenen Rechte `boards:read`, `boards:write`, `pins:read` und `pins:write` hinzu. Takt liest bestehende Pinnwände und erstellt Pins. Beim Wechsel zum Direktversand ist eine neue Anmeldung erforderlich.
 
-Takt prüft die erteilten Rechte beim Verbinden und Erneuern. Access- und Refresh-Token werden verschlüsselt gespeichert. Bei abgelaufener Freigabe wählst du **Zugriff erneuern**, solange das Refresh-Token gültig ist. Ist auch das Refresh-Token abgelaufen, melde dich erneut bei Pinterest an. **Trennen** entfernt den gespeicherten Zugriff aus Takt. Die App-Berechtigung kannst du zusätzlich in den Pinterest-Kontoeinstellungen widerrufen.
+Takt prüft die erteilten Rechte beim Verbinden und Erneuern. Access- und Refresh-Token werden verschlüsselt gespeichert. Bei abgelaufener Schreibfreigabe öffnet **Erneuern & prüfen** in der Queue direkt die gespeicherte Variante. Unter **Verbindungen** öffnet **Erneuern & öffnen** den Pin-Editor. Bei reinem Profilzugriff wählst du **Zugriff erneuern**. Ist auch das Refresh-Token abgelaufen, melde dich erneut bei Pinterest an. **Trennen** entfernt den gespeicherten Zugriff aus Takt. Die App-Berechtigung kannst du zusätzlich in den Pinterest-Kontoeinstellungen widerrufen.
 
 Vor dem Versand prüft Takt die Freigabe, den Bildinhalt und die Pinnwand erneut. Wurde sie umbenannt oder ist sie inzwischen privat, erstelle eine neue Vorschau mit einem passenden Ziel. Bei einer unklaren Antwort wird der Versand nicht automatisch wiederholt. Prüfe die Pinnwand direkt bei Pinterest, bevor du den Pin erneut erstellst.
 

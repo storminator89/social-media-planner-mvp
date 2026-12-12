@@ -3,9 +3,14 @@ import {canSchedule,claim,conflicts,finish,getPublication,history,insertReview,r
 import {dispatch,socialSite,publishingTargets,validSocialPost} from './publishing.mjs';
 import {pinSource,preparePin,reviewedPin,pinRequest} from './pin-data.mjs';
 import {validPinBookmark} from './pinterest.mjs';
+import {redditTarget} from './reddit.mjs';
+import {renewablePublisher} from '../oauth/social-http.mjs';
+import {redditPolicy,prepareReddit,reviewedReddit,redditRequest} from './reddit-data.mjs';
 
+// Reddit submissions require interactive review and never belong to the scheduler's target list.
+const directTargets=Object.freeze({...publishingTargets,reddit:redditTarget});
 const historyPath='/api/providers/social/publishing/history';
-const path=/^\/api\/providers\/(linkedin|threads|pinterest)\/publishing\/(readiness|status|preview|publish|schedule|cancel|boards|source)$/;
+const path=/^\/api\/providers\/(linkedin|threads|pinterest|reddit)\/publishing\/(readiness|status|preview|publish|schedule|cancel|boards|source|community)$/;
 const isReceipt=id=>typeof id==='string' && /^[A-Za-z0-9_-]{43}$/.test(id);
 const isId=id=>typeof id==='string' && /^[A-Za-z0-9_-]{1,100}$/.test(id);
 const keys=value=>Object.keys(value).sort().join(',');
@@ -19,6 +24,8 @@ const missing=()=>fail('SOCIAL_REVIEW_MISSING',404);
 async function review(env,row,target,clock) {
   const now=clock();
   if (!sameGrant(row,target) || row.review_until_ms<=now) return expired();
+  if (row.provider==='reddit') return reply({id:row.id,state:'review',provider:row.provider,targetLabel:row.target_label,
+    expiresAtMs:row.review_until_ms,post:reviewedReddit(row),policyId:row.policy_id});
   const available=env.TAKT_SOCIAL_SCHEDULING_ENABLED==='true' && await canSchedule(env.DB,row,now,target.expiresAtMs);
   const content=row.provider==='pinterest'?{pin:reviewedPin(row)}:{text:row.post_text};
   return reply({id:row.id,state:'review',provider:row.provider,...content,targetLabel:row.target_label,
@@ -28,7 +35,9 @@ async function review(env,row,target,clock) {
 async function preview(env,scope,target,body,action) {
   if (!target) return disabled();
   const pinterest=scope.provider==='pinterest';
-  const schemas=action==='source'?['source']:pinterest?
+  const isReddit=scope.provider==='reddit';
+  const schemas=action==='source'?['source']:isReddit?
+    ['community,flairId,nsfw,policyId,source,spoiler,title','community,flairId,nsfw,policyId,spoiler,text,title']:pinterest?
     ['alt,boardId,link,source,title','alt,boardId,description,link,mediaId,title']:['source','text'];
   if (!schemas.includes(keys(body))) return invalid();
   const source=body.source;
@@ -36,14 +45,15 @@ async function preview(env,scope,target,body,action) {
       !isId(source.postId) || !isId(source.channelId) || !Number.isSafeInteger(source.revision) || source.revision<0)) return invalid();
   const variant=source?await savedVariant(env.DB,scope,source):null;
   if (source && !variant) return fail('SOCIAL_SOURCE_CHANGED');
-  if (action==='source') return reply(await pinSource(env,scope.owner,variant));
+  if (action==='source') return reply(isReddit?{title:variant.title,text:variant.text}:await pinSource(env,scope.owner,variant));
   const pin=pinterest?await preparePin(env,scope.owner,target,body,variant):null;
-  const text=pin?pin.description:variant?variant.text:body.text;
-  if (!pin && !validSocialPost(scope.provider,text)) return fail('SOCIAL_TEXT_INVALID',400);
+  const reddit=isReddit?await prepareReddit(target,body,variant):null;
+  const text=pin?pin.description:reddit?reddit.text:variant?variant.text:body.text;
+  if (!pin && !reddit && !validSocialPost(scope.provider,text)) return fail('SOCIAL_TEXT_INVALID',400);
   const label=target.verifyLabel?await target.verifyLabel():target.label;
   const now=scope.clock();
   if (target.expiresAtMs<=now) return disabled();
-  const row=await insertReview(env.DB,scope,target,label,text,source,variant,now,pin);
+  const row=await insertReview(env.DB,scope,target,label,text,source,variant,now,pin??reddit);
   if (!row) return fail('SOCIAL_REVIEW_LIMIT',429);
   return review(env,row,target,scope.clock);
 }
@@ -51,7 +61,7 @@ async function preview(env,scope,target,body,action) {
 async function handleAction(env,scope,action,body) {
   const {provider,clock}=scope;
   const db=env.DB;
-  const load=()=>publishingTargets[provider](env,scope);
+  const load=()=>directTargets[provider](env,scope);
   if (action==='readiness') {
     const target=await load();
     return reply({ready:!!target,targetLabel:target?.label??null});
@@ -59,6 +69,11 @@ async function handleAction(env,scope,action,body) {
   if (action==='boards') {
     const target=await load();
     return target?reply(await target.boards(body.bookmark)):disabled();
+  }
+  if (action==='community') {
+    if (keys(body)!=='community') return invalid();
+    const target=await load();
+    return target?reply(await redditPolicy(target,body.community)):disabled();
   }
   if (action==='preview' || action==='source') return preview(env,scope,await load(),body,action);
   if (!isReceipt(body.id) || action!=='status' && (keys(body)!=='confirm,id' || body.confirm!==true)) return invalid();
@@ -90,7 +105,8 @@ async function handleAction(env,scope,action,body) {
     }
     await claim(db,row,target,clock(),'schedule');
   } else {
-    await dispatch(db,row,target,clock,env);
+    const submission=provider==='reddit'?await redditRequest(row,target):null;
+    await dispatch(db,row,target,clock,env,submission);
   }
   const current=await getPublication(db,scope,row.id);
   if (!current) return missing();
@@ -105,7 +121,9 @@ export async function handleSocialPublishing(request,env,{transport,clock=Date.n
   const match=path.exec(url.pathname);
   if (!match && !journal) return null;
   const [,provider,action]=match??[null,null,'history'];
-  if (provider!=='pinterest' && ['boards','source'].includes(action)) return null;
+  if (action==='boards' && provider!=='pinterest' || action==='community' && provider!=='reddit' ||
+      action==='source' && !['pinterest','reddit'].includes(provider)) return null;
+  if (provider==='reddit' && ['schedule','cancel'].includes(action)) return invalid();
   const write=!['readiness','status','history','boards'].includes(action);
   if (request.method!==(write?'POST':'GET')) return fail('METHOD_NOT_ALLOWED',405);
   const origin=request.headers.get('Origin');
@@ -117,7 +135,7 @@ export async function handleSocialPublishing(request,env,{transport,clock=Date.n
   if (write && !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get('Content-Type')??'')) return fail('JSON_REQUIRED',415);
   try {
     const owner=trustedRequestOwner(request);
-    const providers=Object.keys(publishingTargets);
+    const providers=Object.keys(directTargets);
     const sites={};
     for (const id of providers) {
       const site=socialSite(env,id);
@@ -126,13 +144,20 @@ export async function handleSocialPublishing(request,env,{transport,clock=Date.n
     const scope={provider,owner,siteOrigin:url.origin,siteId:sites[provider],transport,clock};
     if (journal) {
       const result=await history(env.DB,{...scope,sites});
-      const accounts=await Promise.allSettled(providers.map(id=>publishingTargets[id](env,{...scope,provider:id})));
-      return reply({...result,readyProviders:providers.filter((_,i)=>!!accounts[i].value)});
+      const accounts=await Promise.allSettled(providers.map(id=>directTargets[id](env,{...scope,provider:id})));
+      const readyProviders=providers.filter((_,i)=>!!accounts[i].value);
+      const renewals=await Promise.allSettled(providers.filter((_,i)=>accounts[i].value===null)
+        .map(id=>renewablePublisher(id,env,scope)));
+      const renewableProviders=renewals.map(item=>item.value).filter(Boolean);
+      return reply({...result,readyProviders,...(renewableProviders.length?{renewableProviders}:{})});
     }
-    const body=write?await boundedJSON(request,25000):{id:url.searchParams.get('id'),bookmark};
+    const limit=provider==='reddit' && action==='preview'?128000:25000;
+    const body=write?await boundedJSON(request,limit):{id:url.searchParams.get('id'),bookmark};
     return await handleAction(env,scope,action,body);
   } catch (error) {
     if (error instanceof OAuthHttpError) return fail(error.code,error.status);
+    if (error?.message==='REDDIT_COMMUNITY_UNAVAILABLE') return fail('REDDIT_COMMUNITY_UNAVAILABLE');
+    if (error?.message==='REDDIT_RATE_LIMIT') return fail('REDDIT_RATE_LIMIT',429);
     if (error?.message==='PINTEREST_BOARD_UNAVAILABLE' || error?.code==='PIN_BOARD_INVALID') return fail('PIN_BOARD_INVALID');
     return fail('SOCIAL_UNAVAILABLE',503);
   }
