@@ -22,7 +22,7 @@ const esc=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;'
 
 export function accountGuideButton(origin) {
   if(!guideOrigin(origin))return '';
-  return `<button type="button" class="button subtle" data-account-guide aria-haspopup="dialog" aria-controls="account-guide" aria-label="Konten einrichten" title="Konten einrichten">${actionIcon('settings')}<span>Einrichtung</span></button>`;
+  return `<button type="button" class="button subtle" data-account-guide aria-haspopup="dialog" aria-controls="account-guide" aria-label="Konten einrichten" title="Konten einrichten">${actionIcon('help')}<span>Anleitung</span></button>`;
 }
 
 function badge(state) {

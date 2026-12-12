@@ -108,7 +108,8 @@ export function renderConnections({phase='idle',state=null,expanded=[],linkedin,
     const [render,snapshot,offersLogin]=providers[id]||[];
     if(render)return {
       html:render(snapshot,options),
-      group:connectionGroup(snapshot?.phase,snapshot?.readiness?.stage,offersLogin(snapshot?.readiness)),
+      group:id==='x'&&snapshot?.phase==='ready'&&snapshot.readiness?.stage==='not_configured'&&!snapshot.readiness.canStart?
+        'manual':connectionGroup(snapshot?.phase,snapshot?.readiness?.stage,offersLogin(snapshot?.readiness)),
       alsoAttention:snapshot?.readiness?.mediaUnavailable===true
     };
     if(hosted){
@@ -134,6 +135,13 @@ export function renderConnections({phase='idle',state=null,expanded=[],linkedin,
         primary:pending?'':'<a class="button subtle" href="/meta.html?channel=instagram">'+(setup?actionIcon('settings')+'Einrichtung':actionIcon('refresh')+'Status prüfen')+'</a>'
       })});
     }
+    else if(meta?.phase==='ready'&&meta.readiness?.stage==='linked'&&!meta.readiness.connection?.instagramAccountId&&
+        !meta.readiness.instagramUpgradeEnabled&&!meta.readiness.instagramUpgradePending&&social?.instagram?.phase!=='loading'){
+      cards.push({group:'manual',html:renderConnectionCard({
+        id:'instagram-manual',icon:'instagram',name:'Instagram',tone:'neutral',label:'Manuelle Übergabe',
+        primary:accountPlanButton('instagram',{manual:true})
+      })});
+    }
     cards.push({html:renderHostedMastodon({...profile,...mastodonLogin}),group:mastodonGroup(mastodon,mastodonLogin),
       alsoLogin:!mastodonLogin?.error&&canStartMastodonPublishing(mastodon,mastodonLogin?.publishing)});
     const oauth=renderBlueskyOAuth(social,options);
@@ -142,7 +150,9 @@ export function renderConnections({phase='idle',state=null,expanded=[],linkedin,
     const pinned=skyGroup==='setup'?bluesky:{phase:skyGroup==='loading'?'loading':'error'};
     cards.push({html:oauth||renderBlueskyAccount(pinned),group:oauth?skyGroup:
       connectionGroup(pinned?.phase,pinned?.handle?'linked':'not_configured')});
-    for(const id of socialIds)cards.push({html:renderSocialAccount(id,social,options),group:socialGroup(social,id),
+    for(const id of socialIds)cards.push({html:renderSocialAccount(id,social,options),group:
+      social?.phase==='ready'&&social.accounts?.[id]?.stage==='not_configured'&&['reddit','tiktok'].includes(id)?
+        'manual':socialGroup(social,id),
       alsoAttention:social?.accounts?.[id]?.mediaUnavailable===true});
   }else cards.push({html:renderMastodonPlaceholder(profile)});
   const list=connectionList(cards,filter,hosted,loading);
@@ -238,7 +248,7 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   x=xController.snapshot;
   const toggleSelector=id=>`[data-account-toggle="${id}"]`;
   const focusable=[...['facebook',...accountIds].map(id=>'[data-account-plan="'+id+'"]'),...socialFocusSelectors,'[href="/social-publish.html?provider=linkedin"]','[data-mastodon-start]',...accountIds.map(toggleSelector),...['start','renew','disconnect'].flatMap(action=>[`[data-x-action="${action}"]`,`[data-x-confirm="${action}"]`]),'[data-x-cancel]','[data-connection-refresh]','[data-meta-start]','[href="/mastodon-publish.html"]','[href="/meta.html"]','[href="/mastodon.html"]','[href="/bluesky-publish.html"]','[data-linkedin-start]','[data-linkedin-disconnect]','[data-linkedin-disconnect-cancel]','[data-linkedin-disconnect-confirm]','[data-youtube-start]','[data-youtube-disconnect]','[data-youtube-disconnect-cancel]','[data-youtube-disconnect-confirm]','[data-youtube-upload]','[data-youtube-history]',...['linkedin','youtube'].map(id=>`[data-provider-setup-copy="${id}"]`),...PROVIDERS.map(({id})=>`[data-setup-key="setup-${id}-technical"] > summary`),...['linkedin','youtube'].map(id=>`#setup-${id}-callback-value`)];
-  focusable.push('[href="/linkedin.html"]',...filterIds.map(filterSelector),'[data-connection-reset]','[data-mastodon-publishing-start]','[data-meta-instagram-start]','[data-meta-instagram-upgrade]');
+  focusable.push('[href="/comments.html?provider=facebook"]','[href="/linkedin.html"]',...filterIds.map(filterSelector),'[data-connection-reset]','[data-mastodon-publishing-start]','[data-meta-instagram-start]','[data-meta-instagram-upgrade]');
   focusable.push('[data-account-guide]','#queue-login-return',...socialIds.map(id=>'[data-connection-recheck="'+id+'"]'));
   function focus(selector){const element=container.querySelector?.(selector);if(!element||element.disabled||container.hidden||element.closest?.('[hidden]'))return false;element.focus();return true;}
   function cancelAccountFocus(){

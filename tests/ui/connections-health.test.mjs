@@ -202,3 +202,17 @@ test('connected cards come first and company setup remains a separate shortcut',
   assert.ok(ids(render('setup',data)).includes('youtube'));
   assert.ok(!ids(render('setup',data)).includes('linkedin'));
 });
+
+test('manual Instagram planning is independent of page publishing and never duplicates an Instagram login',()=>{
+  const data={meta:{phase:'ready',readiness:facebook},x:stage('not_configured',{canStart:false,blockerCodes:[]}),
+    social:{phase:'ready',accounts:{threads:{stage:'not_configured'},reddit:{stage:'not_configured'},tiktok:{stage:'not_configured'}}}};
+  const manual=render('manual',data);
+  assert.deepEqual(ids(manual),['x','instagram-manual','tiktok','reddit']);
+  assert.match(manual,/data-account-plan="instagram"/);
+  assert.doesNotMatch(manual,/Versand öffnen|data-meta-start/);
+  assert.deepEqual(ids(render('setup',data)),['threads']);
+  assert.deepEqual(ids(render('linked',data)),['instagram']);
+  for(const readiness of [upgrade,{...facebook,directInstagram:true},{...facebook,connection:{...facebook.connection,instagramAccountId:'42',instagramUsername:'atelier'}}]){
+    assert.doesNotMatch(render('all',{...data,meta:{phase:'ready',readiness}}),/instagram-manual/);
+  }
+});

@@ -76,35 +76,55 @@
 
 .connections-view {container: accounts / inline-size;}
 .connection-grid {display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
-.connection-active,.connection-catalog {
+.connection-active,.connection-directory {
   display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:12px;
-  align-items:start;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:16px;align-items:start;
 }
-.connection-active {grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.connection-card,.connection-empty {
+.connection-directory {grid-template-columns:repeat(2,minmax(0,1fr))}
+.connection-directory > :only-child {grid-column:1/-1}
+.connection-active .connection-card,.connection-catalog,.connection-manual,.connection-empty {
   background:var(--surface,#fff);
-  border:1px solid var(--line);
-  border-radius:16px;
-  min-width:0;
+  border:1px solid var(--line);border-radius:16px;min-width:0;
 }
-.connection-card:focus-within {border-color:#b9abd5}
-.connection-card:has(.account-row-body:not([hidden]),.youtube-confirm,.linkedin-confirm,.x-confirm) {grid-column:1/-1}
+:is(.connection-catalog,.connection-manual) .connection-card + .connection-card {border-top:1px solid var(--line)}
+.connection-directory > :has(.account-row-body:not([hidden]),.youtube-confirm,.x-confirm),
+.connection-active .connection-card:has(.account-row-body:not([hidden]),.youtube-confirm,.linkedin-confirm,.x-confirm) {grid-column:1/-1}
 .connection-active .connection-card {
-  background:linear-gradient(115deg,#fff 52%,#f9f7fe);
-  box-shadow:0 4px 14px #2c165507;
-  border-color:#ded9eb;
+  box-shadow:0 3px 12px #2c165506;
+  container: active-card / inline-size;
 }
-.connection-active .account-row {grid-template-columns:minmax(0,1fr);gap:20px;padding:20px}
-.connection-active .account-controls {justify-content:start}
-.connection-active .account-controls > .button:first-child {flex:1 1 124px}
+.connection-active .account-row {
+  grid-template-columns:minmax(0,1fr);gap:18px;padding:20px 20px 10px;
+  border-radius:inherit;
+  background:radial-gradient(ellipse at top left,color-mix(in srgb,var(--brand,#604a89) 6%,transparent),transparent 75%);
+}
+.connection-active .account-controls {
+  justify-content:start;border-top:1px solid #eae8f0;padding-top:9px;
+}
 .connection-active .account-controls > a.button:first-child {
-  background:var(--purple-dark);color:white;border-color:transparent;
+  background:var(--purple-light);color:var(--purple-dark);border-color:transparent;
 }
-.connection-active .account-controls > a.button:first-child:hover {background:#382854}
-.connection-active .account-controls > .icon-button {border:1px solid var(--line);background:#fff}
-.connection-active .account-controls > .icon-button:hover {color:var(--purple-dark);background:var(--purple-light)}
+.connection-active .account-controls > a.button:first-child:hover {background:#e2daef}
+.account-controls .plan-caption {display:none}
+.connection-active .account-controls .account-plan.icon-button:has(.plan-caption) {
+  display:inline-flex;gap:6px;align-items:center;width:auto;
+  padding:0 10px;font-weight:600;font-size:.83rem;
+  background:transparent;color:var(--purple-dark);
+}
+.connection-active .account-controls .account-plan.icon-button:hover {background:var(--purple-light)}
+.connection-active .account-controls .plan-caption {display:inline}
+.connection-active .account-controls .account-toggle.icon-button {margin-left:auto}
+.connection-active .account-controls .account-plan .takt-icon {width:16px;height:16px}
+.connection-active .connection-card-heading h2 {font-size:1.08rem}
+.connection-active .connection-card-heading .connection-status {font-size:.875rem}
+@container active-card (width < 355px) {
+  .connection-active .account-controls .plan-caption,.connection-active .company-link span {display:none}
+  .connection-active .connection-card-heading .connection-status {font-size:.8rem}
+  .connection-active .account-controls .account-plan.icon-button:has(.plan-caption) {justify-content:center}
+  .connection-active .connection-card-heading {min-height:56px}
+  .connection-active .account-controls > a.button:first-child {flex:0 1 136px}
+}
 .connection-active .connection-logo {position:relative;flex-basis:46px;height:46px}
 .connection-active .connection-logo::after {
   content:""; position:absolute; right:-2px; bottom:-2px;
@@ -113,22 +133,26 @@
 .company-link {
   display:inline-flex;align-items:center;gap:5px;padding:5px 9px;
   font-size:.8rem;font-weight:600;color:var(--purple-dark);
-  background:var(--purple-light);border-radius:8px;text-decoration:none;
+  background:transparent;border-radius:8px;text-decoration:none;
   grid-column:2;grid-row:1/3;min-height:36px;
 }
 .company-link:hover {background:#e2daef}
 .company-link .takt-icon {width:15px;height:15px}
 .connection-card-heading:has(.company-link) > div {grid-template-columns:minmax(0,1fr) auto}
-.connection-catalog .account-controls > .button {min-width:132px}
-.connection-catalog .account-controls > .button:not(.primary) {background:#f7f6fb;border-color:transparent}
-.connection-catalog .account-controls > .button:not(.primary):hover {background:#ebe7f5}
+:is(.connection-catalog,.connection-manual) .account-controls > .button {min-width:132px}
+:is(.connection-catalog,.connection-manual) .account-controls > .button:not(.primary) {background:#f7f6fb;border-color:transparent}
+:is(.connection-catalog,.connection-manual) .account-controls > .button:not(.primary):hover {background:#ebe7f5}
 .connection-card .account-toggle.icon-button[aria-expanded=true] {background:var(--purple-light)}
 .connection-card .account-toggle.icon-button {width:36px;min-height:40px}
 .connection-card .account-controls {gap:6px}
+.connection-directory .account-row {min-height:84px}
+.connection-directory .connection-status {font-size:.85rem}
+.connection-directory .account-row-body {padding:16px}
+.connection-directory .connection-card:has(.account-row-body:not([hidden])) {background:#faf9fd;border-radius:14px}
 .connection-card .account-controls .button {font-size:.83rem;padding-inline:12px}
 .connection-card .account-controls .button,.connection-card .account-controls .icon-button {min-height:42px}
 .connection-card [data-account-row=instagram] {--brand:#1764d7}
-.connection-card [data-account-row=instagram-direct] {--brand:#b82969}
+.connection-card :is([data-account-row=instagram-direct],[data-account-row=instagram-manual]) {--brand:#b82969}
 .connection-card [data-account-row=linkedin] {--brand:#0a66ad}
 .connection-card [data-account-row=youtube] {--brand:#cb2435}
 .connection-card [data-account-row=mastodon] {--brand:#5844cb}
@@ -298,9 +322,10 @@
   .connection-filters ~ [data-connection-refresh] .takt-icon {width:18px;height:18px}
 }
 @container accounts (width < 920px) {
-  .connection-active,.connection-catalog {grid-template-columns:minmax(0,1fr);gap:8px}
+  .connection-active,.connection-directory {grid-template-columns:minmax(0,1fr);gap:12px}
   .connection-active .account-row {grid-template-columns:minmax(0,1fr) fit-content(50%)}
-  .connection-active .account-controls {justify-content:end}
+  .connection-active .account-controls {justify-content:end;border:0;padding:0}
+  .connection-active .account-row {gap:6px}
   .connection-filters {gap:2px}
   .connection-filters button {padding-inline:7px}
 }
@@ -312,17 +337,45 @@
   .connections-view [data-account-guide] span {display:inline}
   .connection-filters button {flex:1 0 auto}
   .connection-active .account-row {grid-template-columns:minmax(0,1fr);gap:14px}
+  .connection-active .account-controls {justify-content:start;padding-top:8px;border-top:1px solid var(--line)}
   .connection-card .account-row-body {padding-inline:14px}
-  .connection-catalog .account-row {padding:12px;gap:6px}
+  :is(.connection-catalog,.connection-manual) .account-row {padding:12px;gap:6px}
   .connection-card .account-controls .button {min-width:0;padding-inline:10px}
   .account-actions > .button {flex:1 1 12rem}
 }
 @container accounts (width < 450px) {
   .connection-card-heading {gap:9px}
   .connection-catalog .account-row:has(.account-toggle.icon-button,.button.primary,.account-plan,[data-meta-start]) {grid-template-columns:minmax(0,1fr);gap:10px}
-  .connection-catalog .account-controls .button {flex:1 1 auto}
+  :is(.connection-catalog,.connection-manual) .account-controls .button {flex:1 1 auto}
   .connection-filters button {gap:5px;font-size:.75rem}
   .connection-filters button > .takt-icon {display:none}
-  .connection-catalog .account-controls .button .takt-icon {display:none}
-  .connection-catalog .account-controls .button {font-size:.78rem}
+  :is(.connection-catalog,.connection-manual) .account-controls .button .takt-icon {display:none}
+  :is(.connection-catalog,.connection-manual) .account-controls .button {font-size:.78rem}
+}
+
+/* Preserve a trailing menu track even where the provider has no menu. */
+.account-plan .plan-short {display:none}
+.connection-manual .account-row {
+  grid-template-columns:minmax(0,1fr) max-content;
+}
+.connection-manual .account-controls {
+  display:grid;grid-template-columns:148px 44px;gap:8px;
+}
+.connection-manual .account-controls .account-plan {grid-column:1;width:100%;min-width:0}
+.connection-manual .account-controls .account-toggle.icon-button {grid-column:2;width:44px}
+@container accounts (width < 490px) {
+  .connection-manual .account-controls {grid-template-columns:5rem 42px;gap:4px}
+  .connection-manual .account-controls .account-toggle.icon-button {width:42px;min-width:0}
+  .connection-manual .account-plan :is(.plan-full,.takt-icon) {display:none}
+  .connection-manual .account-plan .plan-short {display:inline}
+  .connection-manual .connection-card-heading {gap:7px}
+  .connection-manual .connection-status {font-size:.8rem}
+  .connection-manual .connection-logo {flex-basis:34px;height:34px}
+  .connection-manual .connection-card h2 {font-size:.93rem}
+}
+@container accounts (width < 370px) {
+  .connection-manual .account-controls {grid-template-columns:4.65rem 40px;gap:2px}
+  .connection-manual .account-controls .account-toggle.icon-button {width:40px}
+  .connection-manual .account-row {padding-inline:9px}
+  .connection-filters button {flex-basis:44%}
 }

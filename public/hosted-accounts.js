@@ -73,6 +73,8 @@ export function renderMetaAccount({phase,readiness,upgradeError} = {}) {
   }
   const pageOnly=readiness?.directInstagram||readiness?.stage==='linked'&&!account.instagramAccountId;
   return renderConnectionCard({id:'instagram',name:pageOnly?'Facebook':'Facebook & Instagram',
+    shortcut:pageOnly&&phase==='ready'&&readiness?.stage==='linked'&&readiness.publishingEnabled?
+      '<a class="company-link" href="/comments.html?provider=facebook" aria-label="Facebook-Kommentare" title="Kommentare">'+actionIcon('message')+'<span>Kommentare</span></a>':'',
     icon:pageOnly?'facebook':'meta',tone,label,primary,busy,notice});
 }
 

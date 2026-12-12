@@ -7,7 +7,8 @@ const filters=[
   ['all','Alle','layers'],
   ['linked','Verbunden','check-circle'],
   ['login','Anmelden','link'],
-  ['setup','Weitere','grid'],
+  ['setup','Einrichten','settings'],
+  ['manual','Manuell','edit'],
   ['attention','Prüfen','alert']
 ];
 
@@ -52,14 +53,17 @@ export function connectionList(cards,filter,hosted,loading){
   }).join(''):'';
   const pending=loading||rows.some(row=>row.group==='loading');
   const message=pending?'Konten werden geprüft …':
-    ({setup:'Keine weiteren Kanäle.',attention:'Keine offenen Prüfungen.',linked:'Noch kein Konto verbunden.',login:'Keine neue Anmeldung verfügbar.'})[selected];
+    ({setup:'Keine Einrichtung offen.',manual:'Keine manuellen Kanäle.',attention:'Keine offenen Prüfungen.',linked:'Noch kein Konto verbunden.',login:'Keine neue Anmeldung verfügbar.'})[selected];
   const empty=`<div class="connection-empty"><span role="status">${message}</span>
     <button type="button" class="button subtle" data-connection-reset>${actionIcon('layers')}Alle anzeigen</button></div>`;
   const section=(items,kind,title)=>items.length?
     `<div class="connection-${kind}" role="group" aria-label="${title}">${items.map(row=>row.html).join('')}</div>`:'';
+  const catalog=current.filter(row=>row.group!=='linked'&&row.group!=='manual');
+  const manual=current.filter(row=>row.group==='manual');
+  const groups=section(catalog,'catalog','Weitere Kanäle')+section(manual,'manual','Manuelle Übergabe');
   const content=hosted?
     section(current.filter(row=>row.group==='linked'),'active','Verbundene Konten')+
-    section(current.filter(row=>row.group!=='linked'),'catalog','Weitere Kanäle'):
+    (groups?'<div class="connection-directory">'+groups+'</div>':''):
     section(current,'catalog','Kanäle');
   return {
     filters:hosted?`<div class="connection-filters" role="group" aria-label="Verbindungen filtern">${buttons}</div>`:'',

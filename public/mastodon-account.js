@@ -65,6 +65,7 @@ export function renderHostedMastodon({mastodon,publishing,expanded=false,busy=fa
     primary = '';
   }
   return renderConnectionCard({id:'mastodon',name:'Mastodon',siteLabel:'kanoa.de',
+    shortcut:phase==='linked'&&!error&&!busy?'<a class="company-link" href="/mastodon.html">'+actionIcon('settings')+'Profil</a>':'',
     label:error?'Prüfung erforderlich':label,tone:error?'error':tone,busy:busy || mastodon?.phase === 'loading',
     primary,notice,options,optionsLabel:'Profil verwalten',open:expanded});
 }
