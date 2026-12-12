@@ -33,7 +33,7 @@ function sameOriginPost(request,url){
 }
 
 // A one-use UI hint, never a provider message or an authorization decision.
-const issues=new Set(['code','exchange','verify','page','save','expiry','expired','permissions','tasks','target','changed','timeout']);
+const issues=new Set(['code','exchange','verify','page','save','expired','permissions','tasks','target','changed','timeout']);
 function loginIssue(request){
   const part=request.headers.get('Cookie')?.split(';').map(s=>s.trim()).find(s=>s.startsWith(cookieName('issue')+'='));
   const value=part?.split('=')[1];
@@ -155,7 +155,7 @@ export async function handleMetaOAuth(request,env,{transport,clock=Date.now}={})
       }
       const outcome=runtime.config.discoverPages&&error instanceof MetaOAuthError&&
         (error.code==='META_NO_TARGETS'?'no_targets':error.code==='META_SCOPES_MISSING'?'permissions':null);
-      const reasons={META_EXPIRY_MISSING:'expiry',META_TOKEN_EXPIRED:'expired',META_SCOPES_MISSING:'permissions',
+      const reasons={META_TOKEN_EXPIRED:'expired',META_SCOPES_MISSING:'permissions',
         META_PAGE_TASK_MISSING:'tasks',META_TARGET_MISMATCH:'target',META_STATE_UNAVAILABLE:'changed',DEADLINE_EXCEEDED:'timeout'};
       const issue=Object.hasOwn(reasons,error?.code)?reasons[error.code]:step;
       return callbackRedirect(runtime.config,outcome||'failed',claim?.stateHash,null,!outcome&&claim?issue:null);

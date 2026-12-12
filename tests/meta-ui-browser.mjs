@@ -198,9 +198,9 @@ try {
     assert.equal(writes.length,0);
 
     stage = 'ready';
-    loginIssue = 'expiry';
+    loginIssue = 'expired';
     await page.goto(base+'/meta.html?meta=failed');
-    await text('return','keine überprüfbare Laufzeit');
+    await text('return','bereits abgelaufen');
     loginIssue = null;
     await click('refresh');
     await text('ask-connect','Mit Facebook verbinden');

@@ -225,7 +225,6 @@ export function initMetaPage(documentTarget = document, browser = window) {
     verify:'Takt konnte den Facebook-Zugang für diese Meta-App nicht verifizieren.',
     page:'Die Abfrage der Facebook-Seite ist fehlgeschlagen. Prüfe die Seitenfreigabe bei Meta.',
     save:'Takt konnte die geprüfte Verbindung nicht speichern. Versuche es erneut.',
-    expiry:'Meta hat keine überprüfbare Laufzeit für den Zugang geliefert.',
     expired:'Der Facebook-Zugang ist bereits abgelaufen. Melde dich erneut an.',
     permissions:errors.META_SCOPES_MISSING,
     tasks:'Dein Facebook-Konto braucht die Berechtigung, Beiträge für die Seite zu erstellen.',

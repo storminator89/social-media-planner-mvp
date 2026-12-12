@@ -2,6 +2,7 @@ import {createDeadline,createHTTP} from '../oauth/x/http.mjs';
 import {validateAccessToken} from '../providers/token-cipher.mjs';
 import {META_GRAPH_ORIGIN,META_TARGET_LIMIT,failMetaOAuth,isMetaId,isMetaPageName,isMetaUsername,metaAppSecretProof,metaInstagramScopes,metaNow} from './oauth-contract.mjs';
 
+const localGrantLimitMs=30*24*60*60*1000;
 const codeResults=new WeakSet();
 const discoveredSelections=new WeakSet();
 export const isMetaCodeResult=value=>codeResults.has(value);
@@ -126,11 +127,12 @@ async function verifyUserToken(read,appToken,config,userAccessToken,expiryLimit,
   const userExpiry=checkToken(grant,config,'USER');
   const userId=graphId(grant.user_id);
   if(!isMetaId(userId))failMetaOAuth('META_TOKEN_MISMATCH');
-  // Some repeat exchanges omit expires_in. Only an independently verified
-  // token expiry can replace it. A data-access deadline alone is insufficient.
-  if(expiryLimit===null && !(grant.expires_at>0))failMetaOAuth('META_EXPIRY_MISSING');
-  const expiresAtMs=Math.min(expiryLimit ?? Infinity,...userExpiry);
-  if(expiresAtMs<=metaNow(clock))failMetaOAuth('META_TOKEN_EXPIRED');
+  // A verified token may have no fixed expiry. Bound local use without
+  // treating the data access deadline as proof of the token's lifetime.
+  const now=metaNow(clock);
+  const localLimit=expiryLimit===null && !grant.expires_at ? now+localGrantLimitMs : Infinity;
+  const expiresAtMs=Math.min(expiryLimit ?? Infinity,localLimit,...userExpiry);
+  if(!Number.isSafeInteger(expiresAtMs)||expiresAtMs<=now)failMetaOAuth('META_TOKEN_EXPIRED');
   return {grant,userId,expiresAtMs,userAccessToken};
 }
 
@@ -178,7 +180,9 @@ export async function exchangeMetaCode({config,appSecret,transport,clock,code,re
     if(long.token_type?.toLowerCase?.()!=='bearer')failMetaOAuth('META_INVALID_PROVIDER_RESPONSE');
     const userAccessToken=validateAccessToken(long.access_token);
     const exchangeTime=metaNow(clock);
-    const exchangeExpiry=long.expires_in===undefined?null:expiryMs(long.expires_in);
+    // If the exchange returned the same token, retain its original deadline.
+    const lifetime=long.expires_in===undefined && userAccessToken===shortToken ? short.expires_in : long.expires_in;
+    const exchangeExpiry=lifetime===undefined?null:expiryMs(lifetime);
     if(exchangeExpiry===0||!Number.isSafeInteger(exchangeTime+exchangeExpiry))failMetaOAuth('META_INVALID_PROVIDER_RESPONSE');
     const expiryLimit=exchangeExpiry===null?null:exchangeTime+exchangeExpiry;
     onStep('verify');

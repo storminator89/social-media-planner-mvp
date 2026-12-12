@@ -936,19 +936,72 @@ test('already long-lived login still verifies user, Page, permissions and the ea
   assert.equal((await h.ready()).connection.expiresAtMs,today+3600000);
 });
 
-test('unknown expiry fails closed with a short-lived diagnostic and no provider fields',async t=>{
+test('expired data access fails closed with a short-lived diagnostic and no provider fields',async t=>{
   const h=harness(t,{routed:true,graphResponse(path,response){
     if(path==='/oauth/access_token')delete response.expires_in;
-    if(path==='/debug_token'){response.data.expires_at=0;response.data.data_access_expires_at=today/1000+86400;}
+    if(path==='/debug_token'){response.data.expires_at=0;response.data.data_access_expires_at=today/1000-1;}
     return response;
   }});
   const result=await h.complete(await h.start());
   assert.equal(location(result),origin+'/meta.html?meta=failed');
-  assert.match(result.headers.get('Set-Cookie'),/__Host-takt-meta-issue=expiry; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=90/);
-  const read=await h.handle(prefix+'/readiness',{headers:{Cookie:'__Host-takt-meta-issue=expiry'}});
-  assert.equal(read.headers.get('X-Takt-Login-Issue'),'expiry');
+  assert.match(result.headers.get('Set-Cookie'),/__Host-takt-meta-issue=expired; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=90/);
+  const read=await h.handle(prefix+'/readiness',{headers:{Cookie:'__Host-takt-meta-issue=expired'}});
+  assert.equal(read.headers.get('X-Takt-Login-Issue'),'expired');
   assert.match(read.headers.get('Set-Cookie'),/Max-Age=0/);
   assert.equal((await read.json()).connection,null);
   const fake=await h.handle(prefix+'/readiness',{headers:{Cookie:'__Host-takt-meta-issue=private-message'}});
   assert.equal(fake.headers.has('X-Takt-Login-Issue'),false);
+});
+
+for(const expiry of [0,undefined])test('reconnect with receipt comments enabled and verified user without a fixed expiry: '+expiry,async t=>{
+  let repeat=false;
+  const h=discovery(t,{pages:[{...page,instagram_business_account:null}],granted:scopes.filter(s=>s.startsWith('pages_')),
+    transform(path,response){
+      if(!repeat)return response;
+      if(path==='/oauth/access_token')delete response.expires_in;
+      if(path==='/debug_token'&&response.data.type==='USER')response.data.expires_at=expiry;
+      return response;
+    }});
+  h.env.TAKT_META_RECEIPT_COMMENTS_ENABLED='true';
+  assert.equal(location(await h.complete(await h.start())),origin+'/meta.html?meta=linked');
+  const first=(await h.ready()).connection;
+  assert.equal((await h.post('/disconnect',{connectionId:first.id,revision:first.revision})).status,204);
+  repeat=true;
+  assert.equal(location(await h.complete(await h.start())),origin+'/meta.html?meta=linked');
+  const result=await h.ready();
+  assert.equal(result.connection.pageId,first.pageId);
+  assert.equal(result.connection.revision,3);
+  assert.equal(result.connection.expiresAtMs,today+30*86400000);
+  assert.equal(result.publishingEnabled,true);
+  const read=()=>getMetaConnection(h.env,{owner:'alice',siteOrigin:origin,clock:h.clock});
+  assert.equal((await read()).pageAccessToken,pageToken);
+  h.advance(30*86400000);
+  assert.equal(await read(),null);
+});
+
+test('the earliest Page or data deadline wins even after a delayed Page choice',async t=>{
+  const h=discovery(t,{transform(path,response){
+    if(path==='/oauth/access_token')delete response.expires_in;
+    if(path==='/debug_token'){
+      response.data.expires_at=0;
+      response.data.data_access_expires_at=today/1000+(response.data.type==='USER'?7200:1800);
+    }
+    return response;
+  }});
+  const cookie=await h.beginChoice();
+  h.advance(15000);
+  assert.equal((await h.choose(cookie)).status,204);
+  assert.equal((await h.ready()).connection.expiresAtMs,today+1800000);
+});
+
+test('missing expiry never substitutes for valid user, app, Page and permission checks',async t=>{
+  for(const override of [{is_valid:false},{app_id:'77'},{scopes:[]},{expires_at:-1},{expires_at:'0'},{expires_at:today/1000-1}]){
+    const h=harness(t,{graphResponse(path,response){
+      if(path==='/oauth/access_token')delete response.expires_in;
+      if(path==='/debug_token'&&response.data.type==='USER')Object.assign(response.data,{expires_at:0},override);
+      return response;
+    }});
+    assert.equal(location(await h.complete(await h.start())),origin+'/meta.html?meta=failed');
+    assert.equal((await h.ready()).connection,null);
+  }
 });
