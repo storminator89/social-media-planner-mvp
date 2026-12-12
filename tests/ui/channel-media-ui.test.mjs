@@ -13,7 +13,7 @@ function harness(options={}){
  const content={html:'',buttons:[],setAttribute(){},addEventListener(type,fn){listeners[type]=fn;},get innerHTML(){return this.html;},set innerHTML(value){if(this.buttons.includes(globalThis.document.activeElement))globalThis.document.activeElement=globalThis.document.body;this.html=value;this.buttons=[...value.matchAll(/<button\b([^>]+)>/g)].map(([,attrs])=>{const dataset={};for(const [,key,val] of attrs.matchAll(/data-([a-z-]+)="([^"]*)"/g))dataset[key.replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=val;return {dataset,disabled:/\bdisabled\b/.test(attrs),focus(){this.focused=true;globalThis.document.activeElement=this;}};});for(const [,id] of value.matchAll(/id="([^"]+)"/g))fields['#'+id]={id,value:'',disabled:new RegExp('<[^>]+id="'+id+'"[^>]*\\bdisabled\\b').test(value),focus(){this.focused=true;globalThis.document.activeElement=this;},select(){this.selected=true;}};},querySelectorAll(){return this.buttons;},querySelector(id){return fields[id];}};
  const dialog={open:false,addEventListener(type,fn){listeners['dialog-'+type]=fn;},querySelector(){return content;},showModal(){this.open=true;},close(){this.open=false;}};
  const previous=globalThis.document;globalThis.document={body:{tagName:'BODY'},activeElement:{isConnected:true,focus(){}}};
- const ui=createChannelMediaUI({dialog,getContext:()=>ctx,channels:[{id:'instagram',name:'Instagram'},{id:'linkedin',name:'LinkedIn'}],save:async(state,request)=>{calls.push(structuredClone({state,request}));return options.save?options.save(state,request):{...state,revision:8};},onSaved:(value,preview)=>results.push({value,preview}),onFailure:e=>failures.push(e),decode:options.decode||(async()=>{}),decodeVideo:options.decodeVideo||(async()=>{})});
+ const ui=createChannelMediaUI({dialog,getContext:()=>ctx,channels:[{id:'instagram',name:'Instagram'},{id:'linkedin',name:'LinkedIn'}],save:async(state,request)=>{calls.push(structuredClone({state,request}));return options.save?options.save(state,request):{...state,revision:8};},onSaved:(value,preview,target)=>results.push({value,preview,target}),onFailure:e=>failures.push(e),decode:options.decode||(async()=>{}),decodeVideo:options.decodeVideo||(async()=>{})});
  const click=(action,index)=>{const button=content.buttons.find(b=>b.dataset.channelMediaAction===action&&(index===undefined||b.dataset.index===String(index)));assert.ok(button,action);if(!button.disabled)button.focus();listeners.click({target:{closest:()=>button}});};
  return {ui,ctx,content,dialog,fields,calls,results,failures,click,change(id){listeners.change({target:{id:'channel-media-target',value:id}});},escape(){let prevented=false;listeners['dialog-cancel']({preventDefault(){prevented=true;}});assert.equal(prevented,true);},cleanup(){globalThis.document=previous;}};
 }
@@ -204,4 +204,99 @@ test('a saved video needs a decodable frame, and the media element is released o
   for (const invalid of [image('photo'),{...video(),url:'https://example.invalid/video'}, {type:'video/mp4',name:'x',alt:'',dataUrl:'data:video/mp4;base64,QUJD'}]) {
     assert.throws(()=>decodeChannelVideo(invalid,{doc}));
   }
+});
+
+const selectedChannel=h=>h.content.html.match(/<option value="([^"]+)" selected>/)?.[1];
+
+test('a channel shortcut focuses the requested saved variant with its own preview and edits only that list',async t=>{
+  const h=harness();
+  t.after(h.cleanup);
+  const clip=video();
+  h.ctx.state.posts[0].channelMediaItems={instagram:post().mediaItems,linkedin:[clip]};
+  assert.equal(h.ui.open('linkedin'),true);
+  assert.equal(selectedChannel(h),'linkedin');
+  assert.equal(document.activeElement,h.fields['#channel-media-target']);
+  assert.match(h.content.html,/aria-label="Medien für LinkedIn"/);
+  assert.match(h.content.html,/<video src="\/api\/planner\/media\/clip"/);
+  assert.doesNotMatch(h.content.html,/<img /);
+  assert.equal(h.ui.hasUnsavedInput,false);
+  h.click('remove',0);
+  assert.equal(document.activeElement,h.fields['#channel-media-image']);
+  assert.equal(h.calls.length,0);
+  h.click('save');
+  await settle();
+  assert.deepEqual(h.calls[0].request,{postId:'p',channelMediaItems:{instagram:post().mediaItems,linkedin:[]}});
+  assert.equal(h.results[0].target,'linkedin');
+  assert.equal(h.dialog.open,false);
+});
+
+test('missing or stale shortcuts never fall through to another channel or move focus',t=>{
+  const h=harness();
+  t.after(h.cleanup);
+  const trigger=document.activeElement;
+  for (const id of [null,'','base','Instagram',' linkedin','youtube',['linkedin'],{}]) {
+    assert.equal(h.ui.open(id),false);
+  }
+  h.ctx.savedRevision--;
+  assert.equal(h.ui.open('linkedin'),false);
+  h.ctx.savedRevision++;
+  h.ctx.state.posts[0].channels=['instagram','youtube'];
+  assert.equal(h.ui.open('linkedin'),false);
+  assert.equal(document.activeElement,trigger);
+  assert.equal(h.content.html,'');
+  assert.equal(h.dialog.open,false);
+  assert.equal(h.ui.hasUnsavedInput,false);
+  assert.equal(h.ui.open(),true);
+  assert.equal(selectedChannel(h),'instagram');
+  assert.equal(document.activeElement,h.fields['#channel-media-target']);
+  assert.equal(h.calls.length,0);
+});
+
+test('saving restores the target at confirmation, preserving the original editor snapshot across a late reply',async t=>{
+  const held=deferred(),h=harness({save:()=>held.promise});
+  t.after(h.cleanup);
+  assert.equal(h.ui.open('linkedin'),true);
+  h.change('instagram');
+  assert.equal(document.activeElement,h.fields['#channel-media-target']);
+  h.click('remove',0);
+  h.click('save');
+  h.change('linkedin');
+  assert.equal(selectedChannel(h),'instagram');
+  assert.equal(h.ui.open('linkedin'),false);
+  assert.equal(h.ui.close(),false);
+  assert.equal(h.results.length,0);
+  h.ctx.generation++;
+  h.ctx.editor='newer';
+  held.resolve({...h.ctx.state,revision:8});
+  await settle();
+  assert.equal(h.calls.length,1);
+  assert.equal(h.results.length,1);
+  const {preview,target}=h.results[0];
+  assert.equal(preview.generation,2);
+  assert.equal(preview.editor,'clean');
+  assert.equal(target,'instagram');
+});
+
+test('a late decode after cancellation cannot change the active shortcut, its preview or its focus',async t=>{
+  const held=deferred(),h=harness({decode:()=>held.promise});
+  t.after(h.cleanup);
+  const trigger={isConnected:true,focus(){document.activeElement=this;}};
+  document.activeElement=trigger;
+  h.ctx.state.posts[0]={...post(),mediaItems:[video()],channelMediaItems:{instagram:[video()],linkedin:[]}};
+  assert.equal(h.ui.open('linkedin'),true);
+  h.fields['#channel-media-image'].value='c';
+  h.click('add');
+  h.escape();
+  assert.equal(document.activeElement,trigger);
+  assert.ok(h.ui.open('instagram'));
+  const focused=document.activeElement;
+  const before=h.content.html;
+  held.resolve();
+  await settle();
+  assert.equal(document.activeElement,focused);
+  assert.equal(h.content.html,before);
+  assert.equal(selectedChannel(h),'instagram');
+  assert.match(before,/<video /);
+  assert.equal(h.ui.hasUnsavedInput,false);
+  assert.equal(h.calls.length,0);
 });

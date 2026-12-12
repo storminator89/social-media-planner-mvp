@@ -46,7 +46,7 @@ async function readMastodon({fetcher,signal}){
 
 // Read in parallel. The editor remains usable during a failed or slow status check.
 // Never re-render the input fields or copy account information into the post.
-export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onSelect,onStatusChange,
+export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,lockedSelection,onSelect,onStatusChange,
     fetcher=globalThis.fetch,now=Date.now,timeoutMs=10000}){
   if(!isProviderSiteOrigin(siteOrigin))return null;
   let controller,expiryTimer,deadline,previewChannel,loading,generation=0;
@@ -64,8 +64,16 @@ export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onS
     const selection=Object.freeze([...ids]),wanted=new Set(selection);
     if(wanted.size!==selection.length||!selection.every(id=>channels.has(id)&&allowed(id)))return null;
     const selected=inputs().filter(input=>input.checked);
-    if(selected.length!==selection.length||selected.some(input=>input.disabled||!wanted.delete(input.value)))return null;
-    return selection;
+    if(selected.length!==selection.length||selected.some(input=>!wanted.delete(input.value)))return null;
+    // Per-channel media and fixed slots can lock the entire saved selection.
+    // A disabled checkbox alone is never evidence of that lock.
+    try{
+      const locked=lockedSelection?.();
+      if(locked==null)return selected.some(input=>input.disabled)?null:selection;
+      if(!Array.isArray(locked)||locked.length!==selection.length||
+         !selected.every(input=>input.disabled===true&&locked.includes(input.value)))return null;
+      return selection;
+    }catch{return null;}
   }
   // With multiple variants only the explicitly selected text tab may offer
   // a connection. Keep the whole selection for the saved-post comparison.
@@ -104,12 +112,9 @@ export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onS
     return id==='mastodon'?mastodonReviewBinding(summary):bindings.get(summary);
   }
   function captureReview(ids){
-    if(!controller||!Array.isArray(ids)||!ids.length||ids.length>batch.length||new Set(ids).size!==ids.length||
-       ids.some(id=>id==='x'||ids.length>1&&!batch.includes(id)))return null;
-    const selected=inputs().filter(input=>input.checked);
-    if(selected.length!==ids.length||selected.some(input=>input.disabled)||
-       !ids.every(id=>allowed(id)&&selected.some(input=>input.value===id)))return null;
-    return captureVerified(ids,false);
+    const selected=activeSelection(ids);
+    if(!selected||selected.some(id=>id==='x'||selected.length>1&&!batch.includes(id)))return null;
+    return captureVerified(selected,false);
   }
   function captureMastodonSetup(ids,activeTab){
     const target=loginTarget(ids,activeTab);

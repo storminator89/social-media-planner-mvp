@@ -68,7 +68,7 @@ function providerTransport(linkedin,submissions,uncertain){
   };
 }
 
-async function setup(DB,providers,editor,submissions,errors,uncertain){
+async function setup(DB,providers,editor,submissions,errors,uncertain,pending=null){
   for(const {tag} of migrations) DB.sql.exec(readFileSync(new URL('../drizzle/'+tag+'.sql',import.meta.url),'utf8'));
   const linkedin=await createProviderFixture();
   linkedin.options.userinfo.name=labels.linkedin;
@@ -92,6 +92,7 @@ async function setup(DB,providers,editor,submissions,errors,uncertain){
   const send=(path,body,headers={})=>worker.fetch(new Request(origin+path,{method:body?'POST':'GET',body,
     headers:{'oai-authenticated-user-id':owner,...(body?{Origin:origin,'Content-Type':'application/json','X-Planner-Request':'1'}:{}),...headers}}),env);
   for(const id of providers){
+    if(id===pending) continue;
     const oauth=api+id+'/oauth/';
     const start=await send(oauth+'start',JSON.stringify(id==='linkedin'?{accountType:'personal'}:{}));
     assert.equal(start.status,200);
@@ -117,7 +118,7 @@ async function setup(DB,providers,editor,submissions,errors,uncertain){
       variants:providers.map(channelId=>({id:'atelier-'+channelId,channelId,body:text[channelId],
         inheritsBody:false,format:'post',status:'draft',scheduledAt:null,timezone,
         mediaIds:channelId==='pinterest'?[media.id]:[]}))}]});
-  return {env,repo,revision};
+  return {env,repo,revision,media};
 }
 
 async function check(browser,width,scenario){
@@ -342,6 +343,143 @@ async function check(browser,width,scenario){
   }
 }
 
+// Existing per-channel media locks channel membership. It must not lock
+// review, account setup, or the explicit login for a text-only variant.
+async function checkLocked(browser,width,scenario){
+  const pending=scenario!=='immediate',planned=scenario==='planned';
+  const providers=['pinterest','linkedin','threads'];
+  const start=api+'threads/oauth/start',callback=api+'threads/oauth/callback';
+  const DB=new D1TestAdapter(),errors=[],submissions=[],writes=[];
+  const context=await browser.newContext({locale:'de-DE',timezoneId:timezone,viewport:{width,height:900},serviceWorkers:'block'});
+  const page=await context.newPage();
+  page.setDefaultTimeout(9500);
+  page.on('pageerror',error=>errors.push(error.message));
+  let saves=0;
+  try{
+    const {env,repo,revision,media}=await setup(DB,providers,false,submissions,errors,false,pending?'threads':null);
+    if(planned){
+      env.TAKT_SOCIAL_SCHEDULING_ENABLED='true';
+      await worker.scheduled({scheduledTime:Date.now()},env);
+    }
+    const version=revision+1,source=channelId=>({postId:'atelier',channelId,revision:version});
+    const preview=id=>api+id+'/publishing/preview';
+    const allowed=planned?[]:pending?[start,preview('threads')]:[preview('linkedin'),preview('threads'),
+      api+'pinterest/publishing/source',preview('pinterest')];
+    await context.route('**/*',async route=>{
+      const request=route.request(),url=new URL(request.url()),path=url.pathname,method=request.method();
+      if(scenario==='login'&&url.origin+path==='https://threads.com/oauth/authorize'){
+        const state=url.searchParams.get('state');
+        assert.match(state,/^[a-zA-Z0-9_-]{43}$/);
+        assert.equal(url.searchParams.get('redirect_uri'),origin+callback);
+        assert.equal(url.searchParams.get('scope'),'threads_basic,threads_content_publish');
+        return route.fulfill({contentType:'text/html',body:'<a id="allow" href="'+origin+callback+'?state='+state+'&code=fixture-code">Allow</a>'});
+      }
+      if(url.origin!==origin){errors.push(url.origin);return route.abort();}
+      if(method!=='GET'&&path.startsWith(api)){
+        if(method!=='POST'||!allowed.includes(path)||saves!==1){errors.push(method+' '+path);return route.abort();}
+        writes.push(path);
+        const payload=request.postDataJSON();
+        if(path===start) assert.deepEqual(payload,{});
+        else assert.deepEqual(payload.source,source(path.split('/')[3]));
+      }
+      const result=await worker.fetch(new Request(url,{method,headers:{...await request.allHeaders(),
+        'oai-authenticated-user-id':owner},body:request.postDataBuffer()}),env);
+      if(method==='PUT'&&path===planner){
+        assert.equal(result.status,200);
+        saves++;
+      }
+      if(result.status===303){
+        assert.equal(path,callback);
+        const location=result.headers.get('Location');
+        assert.equal(location,origin+'/?threads=linked#connections');
+        return route.fulfill({contentType:'text/html',headers:{'Set-Cookie':result.headers.get('Set-Cookie')},
+          body:'<script>location.replace("'+location+'")</script>'});
+      }
+      return route.fulfill({status:result.status,headers:Object.fromEntries(result.headers),body:Buffer.from(await result.arrayBuffer())});
+    });
+
+    await page.goto(origin+'/#drafts');
+    await page.locator('[data-post-id=atelier]:visible').first().click();
+    const editor=page.locator('#composer[open]'),login=editor.locator('#composer-login');
+    const review=editor.locator('#review-delivery');
+    for(const id of providers){
+      const status=pending&&id==='threads'?'login':'ready';
+      await editor.locator('[data-composer-account='+id+'][data-account-state='+status+']').waitFor({state:'attached'});
+    }
+    assert.equal(await editor.locator('#composer-channels input:checked:disabled').count(),providers.length);
+    assert.equal(await editor.locator('#composer-channels input:enabled').count(),0);
+    assert.ok(await login.isHidden());
+    await editor.locator('#text-tab-pinterest').click();
+    assert.equal(await editor.locator('#preview-cover img').getAttribute('alt'),alt);
+    assert.ok(await login.isHidden());
+    await editor.locator('#text-tab-threads').click();
+    assert.equal(await editor.locator('#preview-cover img').count(),0);
+    const copy={...text,threads:text.threads+' Blau oder Rot?'};
+    await editor.locator('#post-text').fill(copy.threads);
+    let instant=null;
+    if(planned){
+      const date=new Date(Date.now()+4*86400000).toISOString().slice(0,10);
+      await editor.locator('#post-date').fill(date);
+      await editor.locator('#post-time').fill('10:30');
+      instant=await page.evaluate(day=>new Date(day+'T10:30').toISOString(),date);
+    }
+    if(pending){
+      await login.waitFor();
+      assert.equal(await editor.locator('#composer-login-label').innerText(),(planned?'Planen':'Speichern')+' & mit Threads verbinden');
+    }else assert.ok(await login.isHidden());
+    assert.deepEqual([saves,writes,submissions],[0,[],[]]);
+    if(scenario==='login'){
+      await login.click();
+      await page.locator('#allow').waitFor();
+      assert.deepEqual(writes,[start]);
+      await page.locator('#allow').click();
+      await page.locator('#review').waitFor();
+      assert.equal(page.url(),origin+'/social-publish.html?provider=threads#planner=atelier&channel=threads&revision='+version);
+      assert.equal(await page.locator('#body').textContent(),copy.threads);
+      assert.equal(await page.locator('#target').textContent(),labels.threads);
+    }else{
+      assert.equal(await editor.locator('#review-delivery-label').innerText(),planned?'Planen & prüfen':'Zum Versand');
+      await review.click();
+      await page.waitForURL(origin+'/#queue');
+      if(planned){
+        const dialog=page.locator('#batch-connections[open]');
+        await dialog.waitFor();
+        assert.equal(await dialog.locator('#batch-connections-count').innerText(),'2 von 3 verbunden');
+        assert.equal(await dialog.locator('time').getAttribute('datetime'),instant);
+        assert.equal(await dialog.locator('[data-batch-connect]').count(),1);
+        assert.ok(await dialog.locator('[data-batch-connect=threads]').isEnabled());
+      }else{
+        const dialog=page.locator('#batch-schedule[open]');
+        await dialog.waitFor();
+        assert.equal(await dialog.locator('#batch-title').innerText(),'Sofortversand');
+        await dialog.locator('#batch-pin-board').selectOption(boards[1].id);
+        for(const id of providers){
+          const row=dialog.locator('[data-batch-row='+id+'][data-state=ready]');
+          assert.equal(await row.locator('.batch-copy').innerText(),copy[id]);
+          assert.equal(await row.locator('[data-target]').innerText(),labels[id]);
+        }
+        assert.ok(await dialog.locator('#batch-approve').isEnabled());
+        await dialog.locator('#batch-close').click();
+      }
+    }
+    const saved=await repo.load(owner),stage=planned?'planned':'draft';
+    assert.deepEqual([saves,saved.revision,saved.posts.length],[1,version,1]);
+    const [post]=saved.posts;
+    assert.deepEqual([post.id,post.title,post.stage,post.scheduledAt,post.variants.length],['atelier',title,stage,instant,providers.length]);
+    for(const id of providers){
+      const item=post.variants.find(variant=>variant.channelId===id);
+      assert.deepEqual([item.body,item.mediaIds,item.status,item.scheduledAt,item.timezone],
+        [copy[id],id==='pinterest'?[media.id]:[],stage,instant,timezone]);
+    }
+    assert.deepEqual(writes.sort(),allowed.sort());
+    assert.deepEqual([submissions,errors],[[],[]]);
+    console.log(width,'px locked channel media',scenario,'passed, no send');
+  }catch(error){
+    console.error(width,scenario,new URL(page.url()).pathname,{saves,writes,errors});
+    throw error;
+  }finally{await context.close();DB.sql.close();}
+}
+
 const nativeFetch=globalThis.fetch;
 let transport=async()=>{throw Error('offline');};
 globalThis.fetch=request=>transport(request);
@@ -353,6 +491,9 @@ try{
   await check(browser,390,'editor');
   await check(browser,1440,'pin');
   for(const scenario of ['stale','uncertain','lost']) await check(browser,390,scenario);
+  await checkLocked(browser,390,'immediate');
+  await checkLocked(browser,320,'login');
+  await checkLocked(browser,1440,'planned');
 }finally{
   globalThis.fetch=nativeFetch;
   await browser.close();

@@ -16,6 +16,12 @@ Bei **Mastodon** öffnet der Editor nach dem Speichern die passende Einwilligung
 
 Wähle bei einem Textentwurf ohne Termin mit **X** als einzigem Ziel **Speichern & Text in X öffnen**. Dabei erhält X den Text als Teil der URL. Die Veröffentlichung bestätigst du dort selbst. Dauert die Speicherung zu lange oder blockiert der Browser den neuen Tab, wähle in der Queue **Text in X öffnen**. [Details zum X-Editor](x-login.md)
 
+## Medien im Kanalreiter bearbeiten
+
+Wähle in einem Entwurf mit mehreren Kanälen den Reiter des gewünschten Dienstes. **Speichern & Medien je Kanal** sichert die Eingabe und öffnet die Medienauswahl bei diesem Dienst. Ist der Entwurf unverändert, öffnet **Medien je Kanal** direkt die Auswahl. Wähle ein gespeichertes Bild oder Video und bestätige mit **Medien speichern**. Takt zeigt wieder den zuletzt bearbeiteten Kanal.
+
+Bei unterschiedlichen Medien bleiben die Kanäle fest ausgewählt. Du kannst im jeweiligen Reiter weiterhin das Konto verbinden oder die Versandvorschau öffnen. [Medienformate und Auswahl](../README.md#medien-je-kanal)
+
 ## Versand für verbundene Konten prüfen
 
 **Zum Versand** speichert einen Entwurf. Die vorgeschlagene Uhrzeit allein löst keine Planung aus. Wählst du ein Datum, eine Uhrzeit oder einen freien Termin, speichert **Planen & prüfen** den Beitrag mit diesem Termin. Bei einem bereits geplanten Beitrag behält diese Aktion die Planung einschließlich deiner Änderungen bei. **Als Entwurf speichern** bleibt separat verfügbar. Wenn Takt einen Konflikt meldet, bleibt der Editor mit deiner Eingabe offen. Bei einer erfolgreichen Speicherung prüft Takt den Versandverlauf, die aktuelle Kontofreigabe und den Versionsstand des Beitrags.

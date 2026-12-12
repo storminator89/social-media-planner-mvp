@@ -62,6 +62,8 @@
 .channel-media-add > .takt-icon {justify-self:center;color:var(--muted)}
 /* Show the explicit add or replace action only after the user picks a file. */
 .channel-media-add:has(option[value=""]:checked) .button {display:none}
+/* Once a file is selected, keep only the pickers with further choices. */
+.channel-media-list:not(:empty) ~ .channel-media-add:has(select option:only-child) {display:none}
 .channel-media-add:has(option[value=""]:checked) select {grid-column:2 / -1}
 .channel-media-footer {
   display:flex;

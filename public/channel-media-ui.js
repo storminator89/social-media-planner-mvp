@@ -110,17 +110,23 @@ export function createChannelMediaUI({dialog,getContext,channels,save,onSaved,on
     }
     preview=null;
     selection=null;
+    target=null;
     dialog.close();
     content.innerHTML='';
     if (returnFocus?.isConnected) returnFocus.focus();
     return true;
   }
 
-  function open() {
+  function open(channelId) {
     if (dialog.open||pending) return false;
-    try { preview=prepareChannelMedia(getContext()); } catch { return false; }
+    let next;
+    try { next=prepareChannelMedia(getContext()); } catch { return false; }
+    // Only the generic entry point may default to the first saved channel.
+    const channel=channelId===undefined?next.post.channels[0]:channelId;
+    if (!next.post.channels.includes(channel)) return false;
+    preview=next;
     selection=structuredClone(preview.channelMediaItems);
-    target=preview.post.channels[0];
+    target=channel;
     fenced=false;
     error='';
     discard=false;
@@ -175,7 +181,7 @@ export function createChannelMediaUI({dialog,getContext,channels,save,onSaved,on
     error='';
     render();
     let saved;
-    const submitted=preview;
+    const submitted=preview,submittedTarget=target;
     try { saved=await save(context.state,{postId:submitted.postId,channelMediaItems:map}); }
     catch (e) {
       pending=false;
@@ -186,7 +192,7 @@ export function createChannelMediaUI({dialog,getContext,channels,save,onSaved,on
     }
     pending=false;
     close({force:true});
-    onSaved(saved,submitted);
+    onSaved(saved,submitted,submittedTarget);
   }
 
   content.addEventListener('change',event=>{

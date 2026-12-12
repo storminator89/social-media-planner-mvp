@@ -153,3 +153,33 @@ test('multi-channel carousel continues through actual repository channel sorting
  h.c.composerImages.reset([h.c.composerImages.items[0],{dataUrl:'data:image/png;base64,'+Buffer.from(png).toString('base64'),type:'image/png',name:'second.png',alt:'Second'}]);h.c.composerMedia=h.c.composerImages.selected;await h.c.savePost('scheduled');
  assert.equal(h.opens.length,1);assert.equal(h.closes,1);const saved=(await h.store.load()).posts[0];assert.deepEqual([...saved.channels].sort(),['instagram','mastodon']);assert.deepEqual(saved.mediaItems.map(item=>item.alt),['Original alt','Second']);assert.deepEqual(saved.variantTexts,{instagram:'IG text',mastodon:'Mastodon text'});
 });
+
+for(const fault of ['none','generation','selection','moved','network','workspace','changed']){
+  test('the active channel media picker opens only on the confirmed draft · '+fault,async t=>{
+    const h=await harness(t,{mode:fault==='network'?'reject':'delay',completion:fault!=='workspace'});
+    const visited=[];
+    Object.assign(h.c,{
+      activeTextTarget:'mastodon',
+      $$:()=>[{value:'mastodon'},{value:'instagram'}],
+      deliveryBlocked:()=>false,openSavedDelivery:()=>assert.fail('wrong workflow'),
+      switchTextTarget:id=>visited.push('tab:'+id),
+      channelMediaUI:{open:id=>{visited.push('media:'+id);return true;}}
+    });
+    let current=true;
+    const pending=h.c.savePost('draft',{delivery:true,variantMedia:{target:'mastodon',current:()=>current}});
+    if(fault!=='network'){
+      await h.ready;
+      if(fault==='generation')h.c.composerGeneration++;
+      if(fault==='selection')h.c.activeTextTarget='instagram';
+      if(fault==='moved')current=false;
+      if(fault==='changed')h.c.composerBaseText='Neuere Eingabe';
+      h.resolveWrite();
+    }
+    await pending;
+    assert.deepEqual(visited,fault==='none'?['tab:mastodon','media:mastodon']:[]);
+    assert.equal(h.closes,fault==='none'?1:0);
+    assert.deepEqual(h.opens,fault==='none'?[['keep-post']]:[]);
+    if(fault==='changed')assert.equal(h.c.composerBaseText,'Neuere Eingabe');
+    assert.equal(h.requests.filter(request=>request.method==='PUT').length,1);
+  });
+}

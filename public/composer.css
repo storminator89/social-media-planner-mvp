@@ -373,3 +373,17 @@
   font-size:12px;
   line-height:1.45;
 }
+
+.composer-dialog .media-controls #variant-media {
+  color:var(--purple-dark);
+  background:var(--composer-soft);
+  border-color:var(--composer-line);
+  max-width:100%;
+  white-space:normal;
+}
+.composer-dialog .media-controls #variant-media:hover:not(:disabled) {border-color:currentColor}
+.composer-dialog .media-controls #variant-media svg {flex:none;width:16px;height:16px}
+.composer-dialog .media-controls:has(#variant-media[data-individual]:not([hidden])) > button:is(#add-media,#add-video,#choose-saved-image):disabled {display:none}
+@media(max-width:520px) {
+  .composer-dialog .media-controls #variant-media {width:100%}
+}

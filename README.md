@@ -42,7 +42,7 @@ Der lokale Server ist ausschließlich für Entwicklung auf Loopback gedacht. Er 
 
 ### Medien je Kanal
 
-Speichere einen Entwurf mit mindestens zwei Kanälen. Öffne ihn erneut und wähle **Weitere Optionen → Medien je Kanal**. Du kannst zum Beispiel für LinkedIn nur den Text behalten, bei YouTube ein Video und bei Bluesky ein Bild verwenden. Wähle den Kanal, prüfe die Vorschau und klicke auf **Medien speichern**. Über den Kanalwechsel siehst du die jeweilige Fassung.
+Wähle mindestens zwei Kanäle im Editor und öffne den gewünschten Kanalreiter. **Speichern & Medien je Kanal** sichert den Entwurf und öffnet direkt die Medienauswahl für diesen Kanal. Bei einem unveränderten Entwurf reicht **Medien je Kanal**. Die Auswahl ist auch unter **Weitere Optionen** erreichbar. Du kannst zum Beispiel für LinkedIn nur den Text behalten, bei YouTube ein Video und bei Bluesky ein Bild verwenden. Wähle den Kanal, prüfe die Vorschau und klicke auf **Medien speichern**. Über den Kanalwechsel siehst du die jeweilige Fassung.
 
 Zur Auswahl stehen bereits in Beiträgen gespeicherte Dateien mit Beschreibung. Jede Variante kann ein MP4- oder WebM-Video, bis zu zehn Bilder oder keine Anhänge enthalten. Die Hinweise im Editor zeigen, welche Formate der gewählte Dienst direkt unterstützt. Arbeitsfassungen mit unterschiedlichen Videos verwenden Version 5. Aktualisiere Backend und Oberfläche gemeinsam. Dafür ist keine zusätzliche Datenbankmigration nötig.
 

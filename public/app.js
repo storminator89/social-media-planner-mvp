@@ -167,6 +167,17 @@ const composerAccounts=createComposerAccounts({
   root:$('#composer-channels'),bulk:$('#add-ready-channels'),preview:$('#preview-account-label'),
   siteOrigin:config.enableHostedProviderCallbacks===true?location.origin:null,
   allowed:id=>plannerLoaded&&state.channels.some(channel=>channel.id===id&&channel.enabled!==false),
+  lockedSelection(){
+    const timing=composerTiming.snapshot;
+    if(!composerChannelMedia&&!timing.scheduleBinding)return null;
+    // Only the saved, intentionally locked set is eligible for a review.
+    if(saving||timing.needsReplan||composerRestoredWorkspace||composerSavedRevision!==state.revision||
+       store.mutationRequiresReload||channelMediaFenced)return [];
+    const post=state.posts.find(item=>item.id===editingId);
+    if(!post||JSON.stringify(post.channelMediaItems??null)!==JSON.stringify(composerChannelMedia)||
+       JSON.stringify(post.scheduleBinding??null)!==JSON.stringify(timing.scheduleBinding??null))return [];
+    return post.channels;
+  },
   onStatusChange(){if($('#composer').open&&!saving)updateDeliveryAction(editorPost().channels);},
   onSelect:inputs=>{
     const timing=composerTiming.snapshot;
@@ -189,6 +200,7 @@ function updateSaveAvailability(){
     if(button)button.disabled=saving||mediaLoading||!!savedAltEdit;
   }
   if(typeof composerAccounts!=='undefined')composerAccounts?.updateSelection();
+  if(typeof updateVariantMedia==='function')updateVariantMedia();
 }
 function setComposerBusy(busy){if(busy){savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});}if($('#workspace-status'))$('#workspace-status').inert=busy;const form=$('#composer-form');form.setAttribute('aria-busy',String(busy));if(busy){for(const control of $$('#composer-form button, #composer-form input, #composer-form textarea, #composer-form select')){disabledDuringCommit.set(control,control.disabled);control.disabled=true;}}else{for(const [control,disabled] of disabledDuringCommit)control.disabled=disabled;disabledDuringCommit.clear();updateSaveAvailability();}}
 function currentZone(){return state?.settings?.timezone||config.timezone||defaultTimeZone()}
@@ -730,6 +742,7 @@ function composerTimeChanged(event){
     {userInput:event?.type==='input'&&!saving&&!workspaceRestoring});
   queuePanel?.invalidate();
   renderTimingStatus();
+  if(typeof updateVariantMedia==='function')updateVariantMedia();
   updateDeliveryAction(editorPost().channels);
   if(!saving&&!workspaceRestoring)workspaceUI?.captureChanged();
 }
@@ -745,7 +758,7 @@ function continueSavedPostMatches(post){
   const sameVariants=(a={},b={})=>a!==null&&b!==null&&!Array.isArray(a)&&!Array.isArray(b)&&typeof a==='object'&&typeof b==='object'&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(id=>Object.hasOwn(b,id)&&typeof a[id]==='string'&&a[id]===b[id]);
   return !!saved&&JSON.stringify(saved.channelMediaItems??null)===JSON.stringify(post.channelMediaItems??null)&&sameChannels(saved.channels,post.channels)&&sameVariants(saved.variantTexts,post.variantTexts)&&saved.mediaItems?.length===post.mediaItems.length&&post.mediaItems.every((item,index)=>{const actual=saved.mediaItems[index];return actual.alt===item.alt&&(!item.id||actual.id===item.id);})&&(!post.scheduledInstant||saved.scheduledInstant===post.scheduledInstant)&&['scheduleBinding','title','tags','text','status','scheduledAt','timeZone','cover'].every(key=>JSON.stringify(saved[key]??null)===JSON.stringify(post[key]??null));
 }
-async function savePost(status,{delivery=false,review=null}={}){
+async function savePost(status,{delivery=false,review=null,variantMedia=null}={}){
   if(typeof channelMediaUI!=='undefined'&&channelMediaUI?.isOpen)return;
   if(saving||mediaLoading||savedAltEdit)return;
   try{const check=originalPreservationController().status(state,state.posts.find(p=>p.id===editingId));if(check.kind==='blocked'){notify(check.message);return;}}catch{/* Ordinary Save remains available when tab storage is disabled and preservation could not start. */}
@@ -786,6 +799,20 @@ async function savePost(status,{delivery=false,review=null}={}){
       if(blocked()||!continueSavedPostMatches(post)){
         editingId=post.id;initialEditor=submittedEditor;
         notify('Prüfe den gespeicherten Beitrag vor dem Versand.');return;
+      }
+      if(variantMedia){
+        if(status!=='draft'||activeTextTarget!==variantMedia.target||!post.channels.includes(variantMedia.target)||
+            !variantMedia.current()){
+          editingId=post.id;initialEditor=submittedEditor;
+          return notify('Entwurf gespeichert. Öffne die Medien im gewünschten Kanal.');
+        }
+        closeComposer();
+        render();
+        openComposer(post.id);
+        if(editingId!==post.id||!$('#composer').open)return;
+        switchTextTarget(variantMedia.target);
+        if(!channelMediaUI.open(variantMedia.target))notify('Entwurf gespeichert. Prüfe die Kanalmedien erneut.');
+        return;
       }
       closeComposer();
       return openSavedDelivery(post.id,review);
@@ -1383,7 +1410,7 @@ async function reviewDelivery() {
   finally{review?.cancel();}
 }
 
-async function saveForReview(status,review) {
+async function saveForReview(status,review,variantMedia=null) {
   if(workspaceUI?.controller.snapshot.phase==='saving'){
     const generation=composerGeneration,editor=editorSnapshot();
     saving=true;
@@ -1396,7 +1423,8 @@ async function saveForReview(status,review) {
   }
   if(workspaceUI?.controller.snapshot.pendingWrite)return notify('Prüfe zuerst die Sicherung der Arbeitsfassung.');
   if(status!==deliveryStatus())return notify('Prüfe den Termin erneut.');
-  return savePost(status,{delivery:true,review});
+  if(variantMedia&&(!variantMedia.current()||variantMedia.target!==activeTextTarget))return;
+  return savePost(status,{delivery:true,review,variantMedia});
 }
 
 function queueStatusForPost(id) {
@@ -2254,7 +2282,7 @@ $('#content').addEventListener('click',event=>{
 
 $('#variant-tabs').addEventListener('keydown',event=>{const tabs=$$('#variant-tabs [role="tab"]'),current=tabs.indexOf(document.activeElement);if(current<0)return;let index=current;if(event.key==='ArrowRight')index=(current+1)%tabs.length;else if(event.key==='ArrowLeft')index=(current-1+tabs.length)%tabs.length;else if(event.key==='Home')index=0;else if(event.key==='End')index=tabs.length-1;else return;event.preventDefault();switchTextTarget(tabs[index].dataset.textTarget)});
 
-workspaceUI=createWorkspaceUI({statusContainer:$('#workspace-status'),dialog:$('#workspace-dialog'),openButton:$('#open-workspaces'),capture:captureWorkspacePayload,canRestore:canRestoreWorkspace,refreshPlanner:refreshWorkspacePlanner,applyRestore:applyWorkspaceRestore,onStatusChange:()=>{if($('#composer').open)updateDraftSplitAvailability();}});
+workspaceUI=createWorkspaceUI({statusContainer:$('#workspace-status'),dialog:$('#workspace-dialog'),openButton:$('#open-workspaces'),capture:captureWorkspacePayload,canRestore:canRestoreWorkspace,refreshPlanner:refreshWorkspacePlanner,applyRestore:applyWorkspaceRestore,onStatusChange:()=>{if($('#composer').open){updateDraftSplitAvailability();updateChannelMediaAvailability();}}});
 void workspaceUI.init();
 for(const type of ['input','change'])$('#composer-form').addEventListener(type,()=>{if(!saving&&!workspaceRestoring)workspaceUI.captureChanged();});
 $('#workspace-without-image').addEventListener('click',()=>{if(saving)return;composerMissingMedia=false;$('#workspace-missing-media').hidden=true;workspaceUI.captureChanged();});
@@ -2369,11 +2397,73 @@ function channelMediaContext(){
  const w=workspaceUI?.controller?.snapshot;
  return {state,postId:editingId,revision:store.plannerRevision,savedRevision:composerSavedRevision,generation:composerGeneration,editor:editorSnapshot(),initialEditor,open:$('#composer').open,restored:composerRestoredWorkspace,busy:!plannerLoaded||channelMediaFenced||saving||mediaLoading||workspacePlannerReading||workspaceRestoring||splitPending||splitNeedsReload||!!savedAltEdit||composerMissingMedia||imageStudio.hasPendingWork||!!w?.pendingWrite||!!w?.workspace||['saving','checking','closing','uncertain','conflict'].includes(w?.phase)||!!document.querySelector('dialog[open]:not(#composer):not(#channel-media-dialog)')||typeof store.changeChannelMedia!=='function'};
 }
-function updateChannelMediaAvailability(){const button=$('#edit-channel-media');if(!button)return;const post=state.posts.find(p=>p.id===editingId);button.hidden=!post||post.status!=='draft'||post.channels.length<2;button.disabled=!channelMediaEligible(channelMediaContext());button.title=button.disabled?'Gespeicherten Entwurf ohne offene Änderungen verwenden.':'';const continuation=$('#continue-composer');if(continuation&&!saving){continuation.disabled=!!composerChannelMedia;if(composerChannelMedia)continuation.checked=false;}}
+function variantMediaOffer(){
+  if(!plannerLoaded||!$('#composer').open||deliveryStatus()!=='draft'||activeTextTarget==='base'||
+      store.mutationRequiresReload||channelMediaFenced||typeof store.changeChannelMedia!=='function')return null;
+  const ids=editorPost().channels;
+  if(ids.length<2||!ids.includes(activeTextTarget)||composerTiming.snapshot.needsReplan||
+      composerTiming.snapshot.scheduleBinding||composerIdeaFingerprint)return null;
+  const context=channelMediaContext();
+  const unchanged=!context.restored&&context.editor===initialEditor&&
+    state.posts.some(post=>post.id===editingId&&post.status==='draft');
+  return {target:activeTextTarget,save:!unchanged,blocked:unchanged&&!channelMediaEligible(context)};
+}
+
+function updateVariantMedia(){
+  const button=$('#variant-media');
+  if(!button)return;
+  const offer=variantMediaOffer();
+  button.hidden=!offer;
+  button.toggleAttribute('data-individual',!!composerChannelMedia);
+  if(offer){
+    const label=offer.save?'Speichern & Medien je Kanal':'Medien je Kanal';
+    const name=CHANNELS.find(channel=>channel.id===offer.target)?.name;
+    if($('#variant-media-label').textContent!==label)$('#variant-media-label').textContent=label;
+    button.setAttribute('aria-label',name?label+' · '+name:label);
+    button.disabled=offer.blocked||saving||mediaLoading||!!savedAltEdit||composerMissingMedia||workspaceRestoring||workspacePlannerReading;
+  }
+  if(composerChannelMedia)$('#channel-media-lock').hidden=!!offer;
+}
+
+async function editVariantMedia(){
+  const offer=variantMediaOffer();
+  if(!offer||offer.blocked||saving||mediaLoading||savedAltEdit||composerMissingMedia||deliveryBlocked()||document.hidden)return;
+  if(!offer.save)return channelMediaUI.open(offer.target);
+  // Persist through the normal guarded draft save. A later interaction can
+  // cancel the jump to the picker without discarding the user's draft.
+  const controller=new AbortController(),{signal}=controller;
+  const cancel=()=>controller.abort();
+  for(const name of ['pagehide','popstate','hashchange','pointerdown','keydown','input','wheel','touchstart'])
+    window.addEventListener(name,cancel,{capture:true,passive:true,signal});
+  document.addEventListener('visibilitychange',cancel,{signal});
+  const generation=composerGeneration;
+  try{
+    await saveForReview('draft',null,{target:offer.target,
+      current:()=>!signal.aborted&&!document.hidden&&generation===composerGeneration});
+  }finally{cancel();}
+}
+
+$('#variant-media').addEventListener('click',editVariantMedia);
+$('#composer-form').addEventListener('input',updateVariantMedia);
+$('#composer-form').addEventListener('change',updateVariantMedia);
+
+function updateChannelMediaAvailability(){updateVariantMedia();const button=$('#edit-channel-media');if(!button)return;const post=state.posts.find(p=>p.id===editingId);button.hidden=!post||post.status!=='draft'||post.channels.length<2;button.disabled=!channelMediaEligible(channelMediaContext());button.title=button.disabled?'Gespeicherten Entwurf ohne offene Änderungen verwenden.':'';const continuation=$('#continue-composer');if(continuation&&!saving){continuation.disabled=!!composerChannelMedia;if(composerChannelMedia)continuation.checked=false;}}
 channelMediaUI=createChannelMediaUI({dialog:$('#channel-media-dialog'),getContext:channelMediaContext,channels:CHANNELS,
  save:async(ui,options)=>{if(saving)throw Error('Speicherung läuft.');saving=true;setComposerBusy(true);try{return await store.changeChannelMedia(ui,options);}finally{saving=false;setComposerBusy(false);}},
  onFailure:()=>{channelMediaFenced=true;updateChannelMediaAvailability();},
- onSaved:(saved,preview)=>{state=normalizeState(saved);render();if(composerGeneration===preview.generation&&editingId===preview.postId&&editorSnapshot()===preview.editor){closeComposer();openComposer(preview.postId);}else{composerSavedRevision=null;notify('Kanalmedien gespeichert. Neuere Eingaben vor dem Neuladen kopieren.');}notify('Kanalmedien gespeichert.');}
+ onSaved:(saved,preview,target)=>{
+   state=normalizeState(saved);
+   render();
+   if(composerGeneration!==preview.generation||editingId!==preview.postId||editorSnapshot()!==preview.editor){
+     composerSavedRevision=null;
+     return notify('Kanalmedien gespeichert. Neuere Eingaben vor dem Neuladen kopieren.');
+   }
+   const restore=activeTextTarget!=='base'&&target;
+   closeComposer();
+   openComposer(preview.postId);
+   if(restore&&editingId===preview.postId)switchTextTarget(restore);
+   notify('Kanalmedien gespeichert.');
+ }
 });
 window.addEventListener('beforeunload',event=>{if(channelMediaUI?.hasUnsavedInput){event.preventDefault();event.returnValue='';}});
 
