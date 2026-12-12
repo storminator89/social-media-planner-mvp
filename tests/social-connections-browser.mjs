@@ -29,12 +29,29 @@ function connectedCards(direct) {
         instagramUsername:direct?null:'studio.nord'}}],
     [base+'instagram/oauth/readiness',direct?linked('instagram','@studio.direkt',{subject:account}):
       {provider:'instagram',stage:'not_configured',publishingEnabled:false,connection:null}],
-    [base+'social/readiness',{providers:[linked('pinterest','@atelier'),linked('reddit','u/atelier'),
-      {provider:'threads',stage:'ready',connection:null},{provider:'tiktok',stage:'not_configured',connection:null}]}]
+    [base+'social/readiness',{providers:[linked('pinterest','@atelier'),{...linked('reddit','u/atelier'),publishingEnabled:false},
+      direct?{...linked('threads','@studio',{expiresAtMs:Date.now()-1000}),stage:'expired'}:{provider:'threads',stage:'ready',connection:null},
+      {provider:'tiktok',stage:'not_configured',connection:null}]}]
   ]);
 }
 
-async function checkPlanning(page,id,{manual=false}={}) {
+async function checkHints(editor,hints){
+  for(const [id,state,accountLabel] of hints){
+    const hint=editor.locator('#composer-channels label [data-composer-account="'+id+'"][data-account-state="'+state+'"]');
+    await hint.waitFor();
+    const text=await hint.textContent();
+    assert.ok(text.trim(),id+' needs a visible account hint');
+    if(accountLabel)assert.ok((state==='profile'?await hint.getAttribute('aria-label'):text)?.includes(accountLabel),id+' account label');
+    if(state==='ready'&&accountLabel&&id!=='facebook'){
+      assert.equal(await hint.evaluate(node=>node.scrollWidth<=node.clientWidth),true,id+' handle should fit without truncation');
+    }
+    assert.equal(await hint.evaluate(node=>node.closest('label').querySelector('input').value),id);
+  }
+  assert.equal(await editor.locator('.composer-body,#composer-channels,.channel-choice').evaluateAll(nodes=>
+    nodes.every(node=>node.scrollWidth<=node.clientWidth)),true,'Account hints should fit within the channel picker');
+}
+
+async function checkPlanning(page,id,{manual=false,hints=[]}={}) {
   const plan=page.locator('#connections-panel button[data-account-plan="'+id+'"]');
   await plan.waitFor();
   assert.equal(await plan.count(),1);
@@ -50,12 +67,50 @@ async function checkPlanning(page,id,{manual=false}={}) {
   await plan.click();
   const editor=page.locator('#composer[open]');
   await editor.waitFor();
+  await checkHints(editor,hints);
+  const previewLabel=hints.find(([channel])=>channel===id)?.[2];
+  if(previewLabel)assert.ok((await editor.locator('#preview-account-label').textContent()).includes(previewLabel));
   assert.deepEqual(await editor.locator('#composer-channels input:checked').evaluateAll(fields=>fields.map(field=>field.value)),[id]);
   assert.equal(await editor.locator('#post-text').inputValue(),'');
   assert.equal(await editor.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await editor.locator('[data-action=close-composer]').click();
   await editor.waitFor({state:'hidden'});
+  assert.equal(await page.locator('#preview-account-label').textContent(),'');
+  assert.equal(page.url(),siteOrigin+'/#connections');
+  assert.equal(page.context().pages().length,1);
+}
+
+// A response that arrives while typing must not reset the text or the selected channels.
+async function checkDelayedHints(page,cards){
+  const path=base+'social/readiness',gate=Promise.withResolvers(),response=cards.get(path);
+  cards.set(path,gate.promise);
+  const editor=page.locator('#composer[open]'),text='Im Atelier entsteht heute ein neuer Linoldruck.';
+  const addReady=editor.locator('#add-ready-channels');
+  const selected=()=>editor.locator('#composer-channels input:checked').evaluateAll(fields=>fields.map(field=>field.value).sort());
+  const variant='Ein Blick hinter die Kulissen unseres Ateliers.';
+  try{
+    await Promise.all([page.waitForRequest(siteOrigin+path),page.locator('#connections-panel [data-account-plan="instagram"]').click()]);
+    await editor.locator('#composer-channels input[value=x]').check();
+    await editor.locator('#post-text').fill(text);
+    await editor.locator('#text-tab-instagram').click();
+    await editor.locator('#post-text').fill(variant);
+    assert.equal(await addReady.isVisible(),false);
+  }finally{gate.resolve(response);}
+  await checkHints(editor,[['instagram','ready','studio.direkt'],['facebook','ready'],['pinterest','ready','@atelier'],
+    ['reddit','profile'],['threads','renew'],['linkedin','login'],['youtube','setup'],['x','manual']]);
+  assert.deepEqual(await selected(),['instagram','x']);
+  assert.equal(await editor.locator('#post-text').inputValue(),variant);
+  await addReady.waitFor();
+  assert.equal(await addReady.locator('[data-ready-count]').textContent(),'2');
+  await addReady.click();
+  assert.deepEqual(await selected(),['facebook','instagram','pinterest','x']);
+  assert.equal(await addReady.isVisible(),false);
+  await editor.locator('#text-tab-base').click();
+  assert.equal(await editor.locator('#post-text').inputValue(),text);
+  await editor.locator('#text-tab-instagram').click();
+  assert.equal(await editor.locator('#post-text').inputValue(),variant);
+  assert.equal(await editor.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
   assert.equal(page.url(),siteOrigin+'/#connections');
   assert.equal(page.context().pages().length,1);
 }
@@ -73,7 +128,7 @@ try{
       reviewedNonceContract:true,approvedPersonalAccount:true}),
    TAKT_SOCIAL_KEYRING_JSON:keyring,TAKT_THREADS_CLIENT_ID:'92817365',TAKT_THREADS_CLIENT_SECRET:'fixture-social-app-secret',
    TAKT_THREADS_PUBLISHING_ENABLED:'true'};
-  const calls=[],writes=[],errors=[],external=[],posts=[];
+  const calls=[],writes=[],errors=[],external=[],posts=[],consents=[];
   let cards=new Map();
   globalThis.fetch=async req=>{
     const url=new URL(req.url);
@@ -108,6 +163,7 @@ try{
   await ctx.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url());
     if(['https://www.linkedin.com','https://threads.com'].includes(url.origin)){
+      consents.push(url.origin);
       const isThreads=url.origin==='https://threads.com';
       assert.equal(url.searchParams.get('scope'),isThreads?scopes.join(','):'openid profile w_member_social');
       assert.equal(url.searchParams.get('redirect_uri'),siteOrigin+base+(isThreads?'threads':'linkedin')+'/oauth/callback');
@@ -117,7 +173,7 @@ try{
     }
     if(url.origin!==siteOrigin){external.push(url.href);return route.abort();}
     if(req.method()!=='GET')writes.push(url.pathname);
-    else if(cards.has(url.pathname))return route.fulfill({json:cards.get(url.pathname)});
+    else if(cards.has(url.pathname))return route.fulfill({json:await cards.get(url.pathname)});
     const r=await app.fetch(new Request(url,{method:req.method(),headers:{...await req.allHeaders(),'oai-authenticated-user-id':'alice'},body:req.postDataBuffer()}),env);
     if(r.status===303){
       const location=new URL(r.headers.get('Location'));
@@ -141,7 +197,7 @@ try{
       assert.equal(await card.evaluate(node=>node.scrollWidth<=node.clientWidth),true);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
       const beforePlan=[writes.length,calls.length,posts.length];
-      await checkPlanning(page,id);
+      await checkPlanning(page,id,{hints:[[id,'ready',id==='threads'?'@studio':null]]});
       assert.deepEqual([writes.length,calls.length,posts.length],beforePlan);
       const text='Testbeitrag für '+name+' · Äpfel & Birnen 🥝';
       const before=posts.length;
@@ -176,23 +232,32 @@ try{
     }
     cards=connectedCards(false);
     await page.reload();
-    for(const id of ['facebook','instagram','pinterest','reddit'])await checkPlanning(page,id);
+    await checkPlanning(page,'facebook',{hints:[
+      ['facebook','ready','Atelier für Druck und Illustration'],['instagram','ready','studio.nord'],
+      ['pinterest','ready','@atelier'],['reddit','profile','u/atelier'],['threads','login'],['youtube','setup'],['x','manual']
+    ]});
+    for(const id of ['instagram','pinterest','reddit'])await checkPlanning(page,id);
     await checkPlanning(page,'tiktok',{manual:true});
     cards=connectedCards(true);
     await page.reload();
     await page.locator('[data-account-row="instagram-direct"] [data-account-plan="instagram"]').waitFor();
-    await checkPlanning(page,'instagram');
+    await checkPlanning(page,'instagram',{hints:[['instagram','ready','studio.direkt'],['facebook','ready','Atelier für Druck und Illustration']]});
     await checkPlanning(page,'facebook');
-    assert.deepEqual(errors,[]);
-    assert.deepEqual(external,[]);
     assert.deepEqual(writes,['threads','linkedin'].flatMap(id=>[
       base+id+'/oauth/start',base+id+'/publishing/preview',base+id+'/publishing/publish',
       base+id+(id==='threads'?'/oauth/disconnect':'/disconnect')
     ]));
+    const beforeDraft=writes.length;
+    await checkDelayedHints(page,cards);
+    assert.ok(writes.slice(beforeDraft).every(path=>path.startsWith('/api/planner/workspaces/')));
+    assert.deepEqual(consents,['https://threads.com','https://www.linkedin.com']);
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(external,[]);
     assert.equal(li.requests.length,4);
     assert.equal(calls.length,10);
     console.log(width,'LinkedIn and Threads login, preview, mock publication, receipt reload, focus and disconnect passed');
     console.log(width,'Connected account planning, both Instagram logins and manual TikTok opened only the selected channel');
+    console.log(width,'Composer hints reflected grants and kept edits during delayed readiness checks');
   }finally{await ctx.close(); DB.sql.close();}
  }
 }finally{globalThis.fetch=nativeFetch; await browser.close();}

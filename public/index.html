@@ -166,8 +166,8 @@
             <button type="button" id="workspace-without-image" class="button subtle"><span data-icon="chevron-right"></span>Ohne diese Datei fortfahren</button>
           </div>
           <div id="idea-origin" class="idea-origin" hidden></div>
-          <fieldset class="channel-picker">
-            <legend>Kanäle</legend>
+          <fieldset class="channel-picker" aria-label="Kanäle">
+            <legend><span>Kanäle</span><button type="button" class="button quiet" id="add-ready-channels" hidden title="Alle weiteren Kanäle mit Versand- oder Uploadfreigabe auswählen"><span data-icon="plus"></span>Verbundene hinzufügen <span data-ready-count></span></button></legend>
             <div id="composer-channels"></div>
           </fieldset>
           <div class="composer-title-field" id="post-title-field" hidden>
@@ -277,7 +277,7 @@
           <section id="composer-preview" class="preview-pane" aria-label="Beitragsvorschau" tabindex="-1">
             <div class="preview-title"><strong>Planungsvorschau</strong><select id="preview-channel" aria-label="Vorschaukanal"></select></div>
             <div class="social-preview">
-              <div class="social-preview-head"><span id="preview-avatar" class="preview-platform" aria-hidden="true"></span><strong id="preview-name"></strong></div>
+              <div class="social-preview-head"><span id="preview-avatar" class="preview-platform" aria-hidden="true"></span><strong id="preview-name"></strong><bdi id="preview-account-label" hidden></bdi></div>
               <div id="preview-cover"></div>
               <div id="preview-text" class="preview-text"></div>
             </div>

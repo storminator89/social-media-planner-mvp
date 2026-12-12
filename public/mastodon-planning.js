@@ -1,24 +1,46 @@
 // Read-only planning context. Never create grants, reviews, posts or credentials.
 let generation=0;
 export function clearMastodonPlanningStatus(){generation++;}
+const loginPhases=new Set(['not_connected','revoked','recovered']);
+const phases=new Set([...loginPhases,'linked','not_configured','pending','declined','recovery_pending',
+ 'verification_pending','revocation_pending','registration_outcome_unknown','authorization_outcome_unknown','exchange_outcome_unknown']);
+const optionalFlag=value=>value===undefined||typeof value==='boolean';
+const isHandle=value=>typeof value==='string'&&/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/.test(value);
 function planningStatus(profile,publishing){
- const validProfile=profile?.provider==='mastodon'&&profile.instance==='https://kanoa.de'&&profile.scope==='profile'&&profile.canPublish===false&&typeof profile.phase==='string';
+ const validProfile=profile?.provider==='mastodon'&&profile.instance==='https://kanoa.de'&&profile.scope==='profile'&&
+  profile.canPublish===false&&phases.has(profile.phase)&&optionalFlag(profile.canStart)&&
+  (!profile.canStart||loginPhases.has(profile.phase));
  const linked=validProfile&&profile.phase==='linked';
  const profileText=!validProfile?'Profilstatus nicht verfügbar.':linked?'Profilzugriff bestätigt.':profile.phase==='not_configured'?'Profilzugriff nicht eingerichtet.':'Profilzugriff unbestätigt.';
- const validPublishing=publishing&&typeof publishing.phase==='string'&&typeof publishing.canPublish==='boolean'&&typeof publishing.canStart==='boolean';
- const account=linked&&typeof profile.account==='string'&&profile.account.length<=200?profile.account:null;
- const ready=linked&&validPublishing&&publishing.phase==='linked'&&publishing.canPublish&&!publishing.canStart&&!publishing.accountMismatch&&!publishing.expired&&account&&publishing.account===account;
+ const validPublishing=phases.has(publishing?.phase)&&typeof publishing.canPublish==='boolean'&&typeof publishing.canStart==='boolean'&&
+  optionalFlag(publishing.expired)&&optionalFlag(publishing.accountMismatch)&&optionalFlag(publishing.profileRequired);
+ const account=linked&&isHandle(profile.account)?profile.account:null;
+ const matches=account&&validPublishing&&publishing.phase==='linked'&&!publishing.accountMismatch&&publishing.account===account;
+ const ready=matches&&publishing.canPublish&&!publishing.canStart&&!publishing.expired&&!publishing.profileRequired;
  const publishingText=ready?'Versandzugriff bestätigt. Versand separat bestätigen.':!validPublishing?'Veröffentlichungsstatus nicht verfügbar.':publishing.expired?'Versandzugriff abgelaufen.':publishing.accountMismatch?'Profil und Veröffentlichungszugriff gehören nicht zum selben Konto.':'Veröffentlichungszugriff nicht bestätigt.';
  const summary=ready?'Versandzugriff bestätigt · separat senden':!validProfile||!validPublishing?'Status nicht verfügbar':publishing.expired?'Versandzugriff abgelaufen':publishing.accountMismatch?'Konten stimmen nicht überein':linked?'Profil verbunden · Versand nicht bestätigt':'Profil nicht bestätigt · kein Versand';
- return {summary,detail:`${profileText}${account?' Konto: @'+account+'.':''} ${publishingText} Nur Planung. Versand prüft eigene Grenzen; keine automatische Medienübernahme.`};
+ // The owner check can disable publishing reads entirely on an unconfigured site.
+ let composer={state:'unknown'};
+ if(validProfile&&profile.phase==='not_configured')composer={state:'setup'};
+ else if(validProfile&&validPublishing&&!(publishing.canStart&&publishing.canPublish)&&
+         (!linked||publishing.phase!=='linked'||isHandle(publishing.account))){
+  if(ready)composer={state:'ready',label:'@'+account};
+  else if(matches&&publishing.expired)composer={state:'renew'};
+  else if(account)composer={state:'profile',label:'@'+account};
+  else if(!linked&&publishing.phase==='not_configured')composer={state:'setup'};
+  else if(!linked&&profile.canStart===true)composer={state:'login'};
+  else if(!linked&&profile.canStart===false)composer={state:'manual'};
+ }
+ return {composer,summary,detail:`${profileText}${account?' Konto: @'+account+'.':''} ${publishingText} Nur Planung. Versand prüft eigene Grenzen; keine automatische Medienübernahme.`};
 }
+export function mastodonComposerAccount(profile,publishing){return planningStatus(profile,publishing).composer;}
 export function describeMastodonPlanningStatus(profile,publishing){return planningStatus(profile,publishing).detail;}
 export function summarizeMastodonPlanningStatus(profile,publishing){return planningStatus(profile,publishing).summary;}
-export async function refreshMastodonPlanningStatus(root,{fetchImpl=globalThis.fetch,timeoutMs=8000}={}){
+export async function refreshMastodonPlanningStatus(root,{fetchImpl=globalThis.fetch,timeoutMs=8000,keepDisclosure=false}={}){
  const current=++generation,output=root.querySelector('[data-mastodon-status]');
  const summary=root.querySelector('[data-mastodon-summary]');
  const details=root.querySelector('[data-mastodon-details]');
- if(details)details.open=false;
+ if(details&&!keepDisclosure)details.open=false;
  if(summary)summary.textContent='Status wird geprüft …';
  output.textContent='Profil- und Veröffentlichungsstatus werden geprüft …';
  const read=async path=>{
@@ -30,7 +52,9 @@ export async function refreshMastodonPlanningStatus(root,{fetchImpl=globalThis.f
  };
  const [profile,publishing]=await Promise.all([read('oauth'),read('publishing')]);
  if(current===generation){
-  if(summary)summary.textContent=summarizeMastodonPlanningStatus(profile,publishing);
-  output.textContent=describeMastodonPlanningStatus(profile,publishing);
+  const status=planningStatus(profile,publishing);
+  if(summary)summary.textContent=status.summary;
+  output.textContent=status.detail;
+  return status.composer;
  }
 }

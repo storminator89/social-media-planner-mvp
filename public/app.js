@@ -1,3 +1,4 @@
+import {createComposerAccounts} from './composer-accounts.js';
 import {actionIcon as icon,channelIconName} from './takt-icons.js';
 import {imageOnlyPlanningAllowed} from './image-only-planning.js';
 import {effectiveMediaItems} from './workflows/media-items.mjs';
@@ -131,6 +132,22 @@ const connectionsPanel=createConnectionsPanel({
   container:document.querySelector('#connections-panel'),
   siteOrigin:config.enableHostedProviderCallbacks===true?window.location.origin:null
 });
+const composerAccounts=createComposerAccounts({
+  root:$('#composer-channels'),bulk:$('#add-ready-channels'),preview:$('#preview-account-label'),
+  siteOrigin:config.enableHostedProviderCallbacks===true?location.origin:null,
+  allowed:id=>plannerLoaded&&state.channels.some(channel=>channel.id===id&&channel.enabled!==false),
+  onSelect:inputs=>{
+    const timing=composerTiming.snapshot;
+    if(!$('#composer').open||saving||workspaceRestoring||workspacePlannerReading||mediaLoading||
+       composerChannelMedia||timing.scheduleBinding||timing.needsReplan||
+       document.querySelector('dialog[open]:not(#composer)'))return;
+    for(const input of inputs)input.checked=true;
+    renderVariantTabs();
+    renderPreview();
+    inputs[0].focus({preventScroll:true});
+    $('#variant-announcement').textContent=inputs.length===1?'Ein Kanal hinzugefügt.':inputs.length+' Kanäle hinzugefügt.';
+  }
+});
 let ideaReuseUI=null,ideaReuseNavigation=0;
 let editingIdeaId=null,initialIdeaEditor='',ideaReturnFocus=null,ideaTag='',postTag='',composerIdeaFingerprint=null;
 const disabledDuringCommit=new Map();
@@ -139,6 +156,7 @@ function updateSaveAvailability(){
     const button=$(selector);
     if(button)button.disabled=saving||mediaLoading||!!savedAltEdit;
   }
+  if(typeof composerAccounts!=='undefined')composerAccounts?.updateSelection();
 }
 function setComposerBusy(busy){if(busy){savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});}if($('#workspace-status'))$('#workspace-status').inert=busy;const form=$('#composer-form');form.setAttribute('aria-busy',String(busy));if(busy){for(const control of $$('#composer-form button, #composer-form input, #composer-form textarea, #composer-form select')){disabledDuringCommit.set(control,control.disabled);control.disabled=true;}}else{for(const [control,disabled] of disabledDuringCommit)control.disabled=disabled;disabledDuringCommit.clear();updateSaveAvailability();}}
 function currentZone(){return state?.settings?.timezone||config.timezone||defaultTimeZone()}
@@ -473,7 +491,13 @@ async function persist(next,{requireReceipt=false}={}){try{const result=await st
 function editorSnapshot(){return JSON.stringify({title:typeof composerLabelState==='undefined'?'':composerLabelState?.title??'',savedAlt:typeof savedAltEdit!=='undefined'&&savedAltEdit&&$('#media-alt')?.value!==composerMedia?.alt?$('#media-alt')?.value:null,planning:composerTiming.snapshot,tags:$('#post-tags').value,text:composerBaseText,variantTexts:composerVariantTexts,channels:$$('#composer-channels input:checked').map(i=>i.value),date:$('#post-date').value,time:$('#post-time').value,zone:$('#post-zone').value,mediaItems:composerImages.items,...(typeof composerChannelMedia!=='undefined'&&composerChannelMedia?{channelMediaItems:composerChannelMedia}:{}),cover:composerCover})}
 function setComposerDate(date){$('#post-date').value=date;$('#post-time').value='10:00'}
 function populateZoneSelect(el,selected){const common=[defaultTimeZone(),'Europe/Berlin','Europe/Vienna','Europe/Zurich','Europe/London','America/New_York','America/Los_Angeles','Asia/Tokyo','Australia/Sydney','UTC',selected];const zones=[...new Set(common)].filter(isTimeZone);el.innerHTML=zones.map(zone=>`<option value="${esc(zone)}" ${zone===selected?'selected':''}>${esc(zone)}</option>`).join('')}
-function renderComposerChannels(channels){if(!Array.isArray(channels)||new Set(channels).size!==channels.length||channels.some(id=>!CHANNELS.some(c=>c.id===id)))throw Error('Kanalreihenfolge kann nicht verlustfrei übernommen werden.');$('#composer-channels').innerHTML=[...channels.map(id=>CHANNELS.find(c=>c.id===id)),...CHANNELS.filter(c=>!channels.includes(c.id))].map(c=>`<label class="channel-choice">${platform(c.id)}<span>${c.name}</span><input type="checkbox" name="channels" value="${c.id}" ${channels.includes(c.id)?'checked':''} aria-label="${c.name} auswählen"></label>`).join('');}
+function renderComposerChannels(channels){
+  if(!Array.isArray(channels)||new Set(channels).size!==channels.length||channels.some(id=>!CHANNELS.some(c=>c.id===id)))throw Error('Kanalreihenfolge kann nicht verlustfrei übernommen werden.');
+  const choices=[...channels.map(id=>CHANNELS.find(c=>c.id===id)),...CHANNELS.filter(c=>!channels.includes(c.id))];
+  $('#composer-channels').innerHTML=choices.map(c=>`<label class="channel-choice">${platform(c.id)}
+    <span class="composer-channel-label"><span>${c.name}</span><small hidden id="account-hint-${c.id}" data-composer-account="${c.id}"></small></span>
+    <input type="checkbox" name="channels" value="${c.id}" ${channels.includes(c.id)?'checked':''} aria-label="${c.name} auswählen" aria-describedby="account-hint-${c.id}"></label>`).join('');
+}
 function openComposer(id=null,date=null,draft=false,continuation=null){if(saving||workspacePlannerReading)return;videoWorkspaceVersion=2;cancelSavedAlt(false);savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});closeDraftSplit();composerSavedRevision=state.revision;queuePanel?.reset();composerGeneration++;mediaGeneration++;mediaLoading=false;returnFocus=document.activeElement;editingId=id;const post=id?state.posts.find(p=>p.id===id):null;if(id&&(!post||post.status==='archived'))return;composerChannelMedia=post?.channelMediaItems?structuredClone(post.channelMediaItems):null;channelPreviewIndex={};composerRestoredWorkspace=false;$('#calendar-reschedule-summary').hidden=true;composerTiming.open(post);composerIdeaFingerprint=post?.status==='idea'?prepareIdeaDraft(post).sourceFingerprint:null;$('#composer-title').textContent=post?.status==='idea'?'Aus Idee wird Beitrag':post?'Beitrag bearbeiten':draft?'Entwurf erstellen':'Beitrag erstellen';$('#idea-origin').hidden=post?.status!=='idea';$('#idea-origin').textContent=post?.status==='idea'?`Idee: ${ideaTitle(post)} · Erst Speichern wandelt sie in einen Beitrag um.`:'';$('#variant-announcement').textContent='';composerBaseText=post?.text||'';composerVariantTexts=structuredClone(post?.variantTexts||{});activeTextTarget='base';$('#post-text').value=composerBaseText;$('#post-tags').value=formatIdeaTags(post?.tags||[]);$('#composer-actions').open=$('#continue-composer').checked;composerLabelState={title:post?.title||'',tags:[...(post?.tags||[])],raw:formatIdeaTags(post?.tags||[]),rendered:$('#post-tags').value,baseline:formatIdeaTags(post?.tags||[])};composerMissingMedia=false;$('#workspace-missing-media').hidden=true;composerImages.reset(post?.mediaItems||[]);composerMedia=composerImages.selected;composerCover=post?.cover||null;const channels=continuation?.channels||post?.channels||(channel==='all'?(draft?[]:['instagram']):[channel]);renderComposerChannels(channels);const tomorrow=addDays(zonedNow(post?.timeZone||currentZone()),1);setComposerDate(date||post?.scheduledAt?.slice(0,10)||dateKey(tomorrow));if(post?.scheduledAt)$('#post-time').value=post.scheduledAt.slice(11,16);populateZoneSelect($('#post-zone'),continuation?.timeZone||post?.timeZone||currentZone());if(continuation?.appointment){
   const appointment=continuation.appointment;
   $('#post-date').value=appointment.local.slice(0,10);
@@ -482,7 +506,7 @@ function openComposer(id=null,date=null,draft=false,continuation=null){if(saving
     scheduledInstant:appointment.scheduledAt,
     scheduleBinding:appointment.scheduleBinding
   });
-}else if(continuation){$('#post-date').value='';$('#post-time').value='';$('#media-file').value='';}$('#edit-actions').hidden=!post||post.status==='idea';$('#mastodon-handoff').hidden=!post||post.status==='idea'||!post.channels.includes('mastodon');$('#form-errors').hidden=true;$('#schedule-post').disabled=false;$('#save-draft').disabled=false;$('#post-date').min=dateKey(zonedNow($('#post-zone').value));renderMediaEditor();renderVariantTabs();renderPreview();initialEditor=editorSnapshot();$('#composer').showModal();void refreshMastodonPlanningStatus($('#composer'));if(!workspaceRestoring)workspaceUI?.editorOpened({sourcePostId:post?.id||null,basePlannerRevision:Number.isSafeInteger(store.plannerRevision)?store.plannerRevision:null});if(typeof updateChannelMediaAvailability==='function')updateChannelMediaAvailability();updateDraftSplitAvailability();const openedGeneration=composerGeneration,focusAtOpen=document.activeElement;requestAnimationFrame(()=>{if(composerGeneration!==openedGeneration||!$('#composer').open)return;if($('#calendar-reschedule-summary').hidden){if(document.activeElement!==focusAtOpen)return;$('#composer .composer-body').scrollTop=0;$('#post-text').focus({preventScroll:true});}else{$('#post-date').scrollIntoView({block:'center'});$('#post-date').focus({preventScroll:true});}})}
+}else if(continuation){$('#post-date').value='';$('#post-time').value='';$('#media-file').value='';}$('#edit-actions').hidden=!post||post.status==='idea';$('#mastodon-handoff').hidden=!post||post.status==='idea'||!post.channels.includes('mastodon');$('#form-errors').hidden=true;$('#schedule-post').disabled=false;$('#save-draft').disabled=false;$('#post-date').min=dateKey(zonedNow($('#post-zone').value));renderMediaEditor();renderVariantTabs();renderPreview();initialEditor=editorSnapshot();$('#composer').showModal();const mastodon=refreshMastodonPlanningStatus($('#composer'));if(typeof composerAccounts!=='undefined')void composerAccounts?.open(mastodon);if(!workspaceRestoring)workspaceUI?.editorOpened({sourcePostId:post?.id||null,basePlannerRevision:Number.isSafeInteger(store.plannerRevision)?store.plannerRevision:null});if(typeof updateChannelMediaAvailability==='function')updateChannelMediaAvailability();updateDraftSplitAvailability();const openedGeneration=composerGeneration,focusAtOpen=document.activeElement;requestAnimationFrame(()=>{if(composerGeneration!==openedGeneration||!$('#composer').open)return;if($('#calendar-reschedule-summary').hidden){if(document.activeElement!==focusAtOpen)return;$('#composer .composer-body').scrollTop=0;$('#post-text').focus({preventScroll:true});}else{$('#post-date').scrollIntoView({block:'center'});$('#post-date').focus({preventScroll:true});}})}
 function applyCalendarReschedule(post,proposal){
   if(calendarRescheduleBusy()||proposal.unchanged)return false;
   openComposer(post.id);
@@ -493,7 +517,7 @@ function applyCalendarReschedule(post,proposal){
 }
 function calendarRescheduleBusy(){return !plannerLoaded||saving||mediaLoading||workspacePlannerReading||workspaceRestoring||!!document.querySelector('dialog[open]:not(#calendar-reschedule-dialog)');}
 function askDiscard(){if(saving)return;if(editorSnapshot()===initialEditor&&!workspaceUI?.hasUnsavedLocalInput||workspaceUI?.canCloseSafely&&!savedAltEdit&&!composerImages.items.some(item=>item.dataUrl)&&!composerMissingMedia){closeComposer();return}showInfo('Änderungen verwerfen?',`<p>Nicht bestätigte Änderungen und lokale Mediendateien gehen beim Schließen verloren. Bereits gesicherte Arbeitsfassungen bleiben zur Wiederaufnahme erhalten. Möchtest du den Editor trotzdem schließen?</p><div class="settings-actions"><button class="button subtle" data-action="close-info">Weiter bearbeiten</button><button class="button primary" data-action="discard-composer">Änderungen verwerfen</button></div>`)}
-function closeComposer(){videoTailEditor.close();videoTailTarget=null;videoSelectionController?.abort();videoSelectionController=null;for(const v of $$('#composer video'))v.pause();videoPreviewURLs.clear();clearMastodonPlanningStatus();composerFileDrop.reset();if(typeof channelMediaUI!=='undefined'&&channelMediaUI?.isOpen&&!channelMediaUI.close())return;composerChannelMedia=null;channelPreviewIndex={};cancelSavedAlt(false);savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});closeDraftSplit();imageStudio.close({force:true});composerTiming.open();workspaceUI?.editorClosed();queuePanel?.reset();composerGeneration++;mediaGeneration++;mediaLoading=false;if($('#info-dialog').open)$('#info-dialog').close();$('#composer').close();editingId=null;composerIdeaFingerprint=null;composerRestoredWorkspace=false;composerImages.reset();composerMedia=null;composerCover=null;returnFocus?.isConnected?returnFocus.focus():(view==='drafts'&&returnFocus?.dataset?.draftOccurrence&&restoreDraftCardFocus(returnFocus,$('#content')))||$('#main').focus()}
+function closeComposer(){videoTailEditor.close();videoTailTarget=null;videoSelectionController?.abort();videoSelectionController=null;for(const v of $$('#composer video'))v.pause();videoPreviewURLs.clear();clearMastodonPlanningStatus();composerFileDrop.reset();if(typeof channelMediaUI!=='undefined'&&channelMediaUI?.isOpen&&!channelMediaUI.close())return;if(typeof composerAccounts!=='undefined')composerAccounts?.close();composerChannelMedia=null;channelPreviewIndex={};cancelSavedAlt(false);savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});closeDraftSplit();imageStudio.close({force:true});composerTiming.open();workspaceUI?.editorClosed();queuePanel?.reset();composerGeneration++;mediaGeneration++;mediaLoading=false;if($('#info-dialog').open)$('#info-dialog').close();$('#composer').close();editingId=null;composerIdeaFingerprint=null;composerRestoredWorkspace=false;composerImages.reset();composerMedia=null;composerCover=null;returnFocus?.isConnected?returnFocus.focus():(view==='drafts'&&returnFocus?.dataset?.draftOccurrence&&restoreDraftCardFocus(returnFocus,$('#content')))||$('#main').focus()}
 function renderImageReorderControls(count,index){
  if(count<2)return '';
  return `<div class="media-reorder" role="group" aria-label="Bildreihenfolge"><button type="button" class="icon-button" data-action="move-media-left" aria-label="Bild nach links verschieben" title="Bild nach links verschieben" ${index===0?'disabled':''}>${icon('chevron-left')}</button><button type="button" class="icon-button" data-action="move-media-right" aria-label="Bild nach rechts verschieben" title="Bild nach rechts verschieben" ${index===count-1?'disabled':''}>${icon('chevron-right')}</button></div>`;
@@ -562,6 +586,7 @@ function renderPreview(preferredChannel=null){
   const titleOnly=active.id==='reddit'&&bodyOptional;
   const placeholder=!text&&!bodyOptional;
   $('#preview-name').textContent=active.name;
+  if(typeof composerAccounts!=='undefined')composerAccounts?.updateSelection(active.id);
   const platformMark=$('#preview-avatar');
   if(platformMark.dataset.channel!==active.id){
     platformMark.dataset.channel=active.id;
@@ -638,6 +663,7 @@ function renderTimingStatus(){
   const timing=composerTiming.snapshot,bound=!!timing.scheduleBinding,locked=bound||timing.needsReplan;
   $('#post-date').readOnly=locked;$('#post-time').readOnly=locked;if(!saving)$('#post-zone').disabled=locked;
   for(const field of $$('#composer-channels input'))if(!saving)field.disabled=locked||(typeof composerChannelMedia!=='undefined'&&!!composerChannelMedia);
+  if(typeof composerAccounts!=='undefined')composerAccounts?.updateSelection();
   const post={...editorPost(),status:'scheduled',scheduledAt:$('#post-date').value&&$('#post-time').value?`${$('#post-date').value}T${$('#post-time').value}`:null,timeZone:$('#post-zone').value,...timing};
   const summary=$('#composer-schedule-label');
   if(summary){
@@ -1508,6 +1534,17 @@ function activateYoutubePlanner(event) {
   void openYoutubePlanner(link.hash);
 }
 $('#review-delivery').addEventListener('click',reviewDelivery);
+// A provider can be connected or revoked in another tab while this editor is open.
+document.addEventListener('visibilitychange',()=>{
+  if(!composerAccounts||!$('#composer').open)return;
+  if(document.hidden){
+    composerAccounts.close();
+    clearMastodonPlanningStatus();
+  }else{
+    const mastodon=refreshMastodonPlanningStatus($('#composer'),{keepDisclosure:true});
+    void composerAccounts.open(mastodon);
+  }
+});
 $('#post-title').addEventListener('input',event=>{
   if (saving || !composerLabelState) return;
   composerLabelState.title=event.target.value;

@@ -1,5 +1,9 @@
 # Beiträge an einen Kanal übergeben
 
+Im gehosteten Editor zeigt jeder Kanal seinen Kontostatus. **Verbundene hinzufügen** ergänzt nur auswählbare Kanäle mit aktiver Versand- oder Uploadfreigabe. Dazu gehören auch ein privater YouTube-Upload und die Übergabe ins TikTok-Postfach. Ein reiner Profilzugriff wie bei X reicht dafür nicht aus. Bei fehlender Verbindung kannst du den Kanal von Hand zum Planen auswählen.
+
+Die Auswahl erhält Textvarianten und Termine. Ist die Kanalwahl durch einen festen Sendeplatz oder eigene Medien je Kanal gesperrt, lässt sie sich auch über die Sammelauswahl nicht ändern. Vor dem Versand prüft Takt die Freigabe erneut.
+
 **Zum Versand** im Editor speichert den Beitrag und springt in die Queue direkt zu seinen Kanälen. Ein neuer Beitrag bleibt dabei ein Entwurf. Ein bestehender Kalendertermin behält seine Planung einschließlich deiner Änderungen. Wenn Takt einen Konflikt meldet, bleibt der Editor mit deiner Eingabe offen. Bis zur Auswahl eines Kanals startet weder eine Anmeldung noch eine Übertragung an einen Anbieter.
 
 Wähle die Kanäle im Editor und speichere den Entwurf oder einen Kalendertermin. Öffne anschließend den gewünschten Kanal in der **Queue** oder wähle **Übergabe** in der Inhaltsübersicht. Dort stehen der gespeicherte Kanaltext, die Bildvorschauen, die kopierbaren Alternativtexte und die Dateidownloads bereit. Für Reddit und Pinterest gibt es zusätzlich einen Titel aus dem gespeicherten Titel oder der ersten Textzeile.

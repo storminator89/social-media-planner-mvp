@@ -79,6 +79,8 @@ Die Werkzeuge übergeben Entwürfe zur Prüfung. Den Veröffentlichungstermin un
 
 ## Konten verbinden
 
+Im gehosteten **Editor** siehst du die Freigabe und, sofern verfügbar, den Kontonamen direkt am Kanal. Mit **Verbundene hinzufügen** ergänzt du alle weiteren Kanäle mit aktiver Versand- oder Uploadfreigabe. Deine bisherige Auswahl und deine Textvarianten bleiben erhalten.
+
 Im **Editor** wählst du die Kanäle, schreibst den Beitrag und klickst auf **Zum Versand**. Takt speichert einen Entwurf und zeigt dir in der Queue direkt die Aktionen für diesen Beitrag. Bei einem bereits geplanten Beitrag speichert Takt auch den im Editor gewählten Termin. Du gibst jeden Kanal separat frei.
 
 Für ein bereits verbundenes Konto kannst du unter **Verbindungen** mit dem Stift oder **Beitrag erstellen** beginnen. Bei einer gemeinsamen Facebook- und Instagram-Verbindung wählst du das jeweilige Netzwerksymbol. Der Kanal ist im Editor bereits ausgewählt.
