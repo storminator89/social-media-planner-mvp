@@ -1,4 +1,5 @@
 import {boundedJSON,OAUTH_HTTP_HEADERS,OAuthHttpError,randomBrowserBinding,trustedRequestOwner} from '../oauth/http-primitives.mjs';
+import {blueskyOAuthPublishing} from './oauth-http.mjs';
 import {blueskyConfiguration,blueskyRecordKey,blueskyRecordLink,createBlueskyPublisher,validBlueskyPost} from './publishing-provider.mjs';
 import {blueskyImagesDigest,readBlueskyImages,validBlueskyImageIds} from './publishing-images.mjs';
 
@@ -69,12 +70,14 @@ async function preview(env,scope,config,body,now) {
     .bind(scope.site,scope.owner,now).run();
   const id = randomBrowserBinding();
   const row = {id,post_text:text,target_handle:config.handle,status:'review',expires_at_ms:now+reviewWindow,images_json:imagesJson};
+  const connection = config.oauthConnectionId;
   const result = await db.prepare(`INSERT INTO bluesky_publications (id,site_origin,owner_id,target_did,target_handle,pds_origin,
-      record_key,post_text,source_post_id,source_channel_id,source_revision,status,reviewed_at_ms,expires_at_ms,images_json,images_digest)
-    SELECT ?,?,?,?,?,?,?,?,?,?,?,'review',?,?,?,? WHERE (SELECT COUNT(*) FROM bluesky_publications
+      record_key,post_text,source_post_id,source_channel_id,source_revision,status,reviewed_at_ms,expires_at_ms,images_json,images_digest${connection?',oauth_connection_id':''})
+    SELECT ?,?,?,?,?,?,?,?,?,?,?,'review',?,?,?,?${connection?',?':''} WHERE (SELECT COUNT(*) FROM bluesky_publications
       WHERE site_origin=? AND owner_id=? AND status='review' AND expires_at_ms>?)<30`)
     .bind(id,scope.site,scope.owner,config.did,config.handle,config.pds,blueskyRecordKey(now),text,
-      source?.postId??null,source?.channelId??null,source?.revision??null,now,row.expires_at_ms,imagesJson,imagesDigest,scope.site,scope.owner,now).run();
+      source?.postId??null,source?.channelId??null,source?.revision??null,now,row.expires_at_ms,imagesJson,imagesDigest,
+      ...(connection?[connection]:[]),scope.site,scope.owner,now).run();
   return result?.meta?.changes === 1 ? reply(receipt(row)) : fail(429,'BLUESKY_REVIEW_LIMIT');
 }
 
@@ -103,7 +106,8 @@ async function publish(env,scope,config,body,clock,publisher) {
   const row = await getReceipt(db,scope,body.id);
   if (!row) return fail(404,'BLUESKY_REVIEW_MISSING');
   if (row.status !== 'review') return reply(receipt(row));
-  if (row.expires_at_ms <= clock() || !sameTarget(row,config)) return fail(409,'BLUESKY_REVIEW_EXPIRED');
+  if (row.expires_at_ms <= clock() || !sameTarget(row,config) ||
+      (row.oauth_connection_id ?? null) !== (config.oauthConnectionId ?? null)) return fail(409,'BLUESKY_REVIEW_EXPIRED');
   if (await alreadySent(db,scope,row,clock())) return fail(409,'BLUESKY_DUPLICATE');
   const images = JSON.parse(row.images_json);
   const ids = images.map(image => image.id);
@@ -122,15 +126,19 @@ async function publish(env,scope,config,body,clock,publisher) {
   const uploads = await Promise.allSettled(photos.map(photo => publisher.uploadImage(token,photo)));
   if (uploads.some(upload => upload.status !== 'fulfilled' || upload.value !== true)) return fail(502,'BLUESKY_UPLOAD_FAILED');
   const now = clock();
+  const activeGrant = config.oauthConnectionId ? `AND EXISTS (SELECT 1 FROM bluesky_oauth_credentials AS g
+    WHERE g.site_origin=bluesky_publications.site_origin AND g.owner_id=bluesky_publications.owner_id
+      AND g.connection_id=bluesky_publications.oauth_connection_id AND g.expires_at_ms>?)` : '';
   const claimed = await db.prepare(`UPDATE bluesky_publications SET status='sending',sent_at_ms=?
     WHERE id=? AND site_origin=? AND owner_id=? AND status='review' AND expires_at_ms>?
+      ${activeGrant}
       AND (source_revision IS NULL OR source_revision=(SELECT revision FROM planner_profiles WHERE owner_id=?))
       AND NOT EXISTS (SELECT 1 FROM bluesky_publications AS existing
         WHERE existing.site_origin=? AND existing.owner_id=? AND existing.target_did=? AND existing.post_text=?
           AND existing.images_digest=? AND existing.id<>?
           AND (existing.status IN ('sending','unconfirmed') OR existing.status='published' AND (
             existing.sent_at_ms>? OR (existing.source_post_id=? AND existing.source_channel_id=?))))`)
-    .bind(now,row.id,scope.site,scope.owner,now,scope.owner,scope.site,scope.owner,row.target_did,row.post_text,row.images_digest,row.id,
+    .bind(now,row.id,scope.site,scope.owner,now,...(config.oauthConnectionId?[now]:[]),scope.owner,scope.site,scope.owner,row.target_did,row.post_text,row.images_digest,row.id,
       now-reviewWindow,row.source_post_id,row.source_channel_id).run();
   if (claimed?.meta?.changes !== 1) {
     const current = await getReceipt(db,scope,row.id);
@@ -191,12 +199,14 @@ export async function handleBlueskyPublishing(request,env,{transport,clock=Date.
       request.headers.has('Origin') && request.headers.get('Origin') !== url.origin) return fail(403,'CROSS_ORIGIN_REQUEST');
   try {
     const owner = trustedRequestOwner(request);
-    const config = blueskyConfiguration(env,owner,url.origin);
     if (action !== 'status' && url.search) return fail(400,'INVALID_REQUEST');
-    if (action === 'readiness') return reply(config && transport ? {ready:true,handle:config.handle} : {ready:false});
     const scope = {site:url.origin,owner};
     if (action === 'history') return await history(env.DB,scope);
-    const publisher = config && transport ? createBlueskyPublisher(transport,config) : null;
+    const legacy = blueskyConfiguration(env,owner,url.origin);
+    const oauth = legacy ? null : await blueskyOAuthPublishing(env,{...scope,transport,clock});
+    const config = legacy ?? oauth?.config;
+    if (action === 'readiness') return reply(config && transport ? {ready:true,handle:config.handle,...(oauth?{oauth:true}:{})} : {ready:false});
+    const publisher = config && transport ? createBlueskyPublisher(transport,config,oauth) : null;
     if (action === 'status') {
       const id = url.searchParams.get('id');
       if (url.searchParams.size !== 1 || typeof id !== 'string' || !receiptPattern.test(id)) return fail(400,'INVALID_REQUEST');

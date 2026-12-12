@@ -74,7 +74,7 @@ export function renderBacklog(state, {
       : media ? `${actionIcon('video')}<span class="sr-only">Video</span>` : '';
     const canShare = post.channels.length && ['scheduled', 'draft'].includes(post.status);
     return `<li class="backlog-entry">
-      ${picture ? `<div class="backlog-preview">${picture}</div>` : ''}
+      ${picture ? `<div class="backlog-preview"${media.type.startsWith('video/')?` data-poster-src="${esc(media.url)}"`:''}>${picture}</div>` : ''}
       <div class="backlog-copy">
         <h2>${archive ? esc(title) : `<button type="button" class="backlog-open" ${open} aria-label="${esc(openLabel + ': ' + title)}">${esc(title)}</button>`}</h2>
         ${match ? `<p class="editorial-match"><strong>${esc(match.label)}</strong> · ${esc(match.text)}</p>` : preview ? `<p>${esc(preview)}</p>` : ''}

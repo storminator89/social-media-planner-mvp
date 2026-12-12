@@ -69,7 +69,7 @@ test('deadline cancels stalled upload reader and never dispatches after abort',a
 test('native Worker without cache or error redirect support probes with cache-control hints',async t=>{
  const NativeRequest=globalThis.Request;let constructed=0,dispatched=0;
  t.mock.method(globalThis,'Request',class extends NativeRequest{
-  constructor(url,init){if(Object.hasOwn(init||{},'cache')||init?.redirect==='error')throw Error('Worker Request option unsupported PRIVATE');super(url,init);this.cf=init?.cf;constructed++;}
+  constructor(url,init){if(Object.hasOwn(init||{},'cache')||init?.redirect==='error'||init?.method==='TRACE')throw Error('Worker Request option unsupported PRIVATE');super(url,init);this.cf=init?.cf;constructed++;}
  });
  const result=await probeKanoaSitesMetadata({fetchImpl:async r=>{
   dispatched++;assert.equal(r.redirect,'manual');assert.equal(r.credentials,'omit');
@@ -79,5 +79,17 @@ test('native Worker without cache or error redirect support probes with cache-co
  }});
  assert.equal(result.status,200);assert.equal(constructed,2);assert.equal(dispatched,1);
  const d=createDeadline(1000);
- try{await assert.rejects(createHTTP(()=>{throw Error('must not fetch');})(base+metadata,{method:'GET'},d),e=>e.code==='REQUEST_CONSTRUCTION_FAILED'&&!e.message.includes('PRIVATE'));}finally{d.close();}
+ try{
+  // The shared OAuth client now handles these Worker options as well as the Sites adapter.
+  const http=createHTTP(request=>{
+   dispatched++;
+   assert.equal(request.redirect,'manual');
+   assert.equal(request.headers.get('Cache-Control'),'no-store, no-cache');
+   assert.deepEqual(request.cf,{cacheTtlByStatus:{'100-599':-1}});
+   return response(request,JSON.stringify(capabilities));
+  });
+  assert.equal((await http(base+metadata,{method:'GET'},d)).status,200);
+  await assert.rejects(http(base+metadata,{method:'TRACE'},d),e=>e.code==='REQUEST_CONSTRUCTION_FAILED'&&!e.message.includes('PRIVATE'));
+  assert.equal(dispatched,2);
+ }finally{d.close();}
 });

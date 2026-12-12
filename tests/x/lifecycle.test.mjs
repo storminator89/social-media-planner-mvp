@@ -29,7 +29,31 @@ for(const [label,make]of [['duplicate JSON',url=>rawResponse(url,'{"access_token
 test('concurrent callbacks yield only one token exchange',async()=>{const h=await harness(),a=await h.flow.begin({ownerId:OWNER,browserBinding:BROWSER});const results=await Promise.all([h.flow.completeCallback(cb(a)),h.flow.completeCallback(cb(a))]);assert.equal(results.filter(r=>r.state==='credentials_committed').length,1);assert.equal(h.calls.filter(r=>r.url===X_ENDPOINTS.token).length,1);});
 test('commit failure or uncertain persistence never reports connected or retries',async()=>{const s=fixtureStore();s.commitNewGrant=async()=>{throw new Error('fixture-access-token');};const h=await harness({store:s}),done=await h.connect();assert.equal(done.result.code,'STORE_OUTCOME_UNKNOWN');assert.equal(done.result.connected,false);assert.equal(h.calls.length,2);noSecrets(done.result);});
 test('uncooperative transport timeout prevents late identity and commit',async()=>{let release;const calls=[],h=await harness({timeoutMs:20,transport:req=>{calls.push(req);return new Promise(resolve=>release=()=>resolve(response(req.url,grantBody())));}}),done=await h.connect();assert.equal(done.result.code,'DEADLINE_EXCEEDED');release();await new Promise(r=>setTimeout(r,15));assert.equal(calls.length,1);assert.equal(h.store.connections.size,0);});
-test('uncooperative store timeout prevents late provider exchange',async()=>{const s=fixtureStore();const claim=s.claimAttempt;let release;s.claimAttempt=(v,signal)=>new Promise(resolve=>release=async()=>resolve(await claim(v,signal)));const h=await harness({store:s,timeoutMs:20}),a=await h.flow.begin({ownerId:OWNER,browserBinding:BROWSER}),r=await h.flow.completeCallback(cb(a));assert.equal(r.code,'DEADLINE_EXCEEDED');await release();await new Promise(r=>setTimeout(r,10));assert.equal(h.calls.length,0);});
+test('uncooperative store timeout prevents late provider exchange',async t=>{
+  const store=fixtureStore(),claim=store.claimAttempt;
+  const entered=Promise.withResolvers(),release=Promise.withResolvers();
+  store.claimAttempt=async (value,signal)=>{
+    entered.resolve(signal);
+    await release.promise;
+    return claim(value,signal);
+  };
+  const timeoutMs=10000;
+  const h=await harness({store,timeoutMs});
+  const attempt=await h.flow.begin({ownerId:OWNER,browserBinding:BROWSER});
+  // Advance the clock only after the actual callback has reached the store.
+  // Busy CI workers may spend more than 20 ms preparing the OAuth challenge.
+  t.mock.timers.enable({apis:['setTimeout']});
+  const result=h.flow.completeCallback(cb(attempt));
+  const signal=await Promise.race([entered.promise,result.then(()=>null)]);
+  assert.ok(signal,'Callback did not wait for storage');
+  assert.equal(signal.aborted,false);
+  t.mock.timers.tick(timeoutMs);
+  assert.equal((await result).code,'DEADLINE_EXCEEDED');
+  assert.equal(signal.aborted,true);
+  release.resolve();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(h.calls.length,0);
+});
 test('refresh verifies same subject, rotates token if present, increments receipt revision',async()=>{let refresh=false;const calls=[],h=await harness({transport:async req=>{calls.push(req);if(req.url===X_ENDPOINTS.identity)return response(req.url,{data:{id:SUBJECT}});return response(req.url,grantBody(refresh?{access_token:'new-access',refresh_token:'new-refresh'}:{}));}}),done=await h.connect();refresh=true;const r=await h.flow.refreshOnce(ref(done.result));assert.equal(r.state,'credentials_committed');assert.equal(r.revision,2);const form=new URLSearchParams(await calls[2].text());assert.equal(form.get('grant_type'),'refresh_token');assert.equal(form.get('refresh_token'),'fixture-refresh-token');assert.equal([...h.store.connections.values()][0].grant.refreshToken,'new-refresh');noSecrets(r);});
 test('refresh without replacement refresh token retains prior value per RFC 6749',async()=>{let refresh=false;const h=await harness({transport:async req=>{if(req.url===X_ENDPOINTS.identity)return response(req.url,{data:{id:SUBJECT}});const b=grantBody();if(refresh)delete b.refresh_token;return response(req.url,b);}}),done=await h.connect();refresh=true;assert.equal((await h.flow.refreshOnce(ref(done.result))).state,'credentials_committed');assert.equal([...h.store.connections.values()][0].grant.refreshToken,'fixture-refresh-token');});
 test('refresh subject switch is rejected and old claim cannot retry',async()=>{let changed=false,calls=0;const h=await harness({transport:async req=>{calls++;return req.url===X_ENDPOINTS.identity?response(req.url,{data:{id:changed?'999':SUBJECT}}):response(req.url,grantBody());}}),done=await h.connect();changed=true;const r=await h.flow.refreshOnce(ref(done.result));assert.equal(r.code,'SUBJECT_CHANGED');assert.equal([...h.store.connections.values()][0].state,'refresh_in_flight');assert.equal((await h.flow.refreshOnce(ref(done.result))).code,'ATTEMPT_INVALID');assert.equal(calls,4);});

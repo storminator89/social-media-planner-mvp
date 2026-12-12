@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
+import {actionIcon as icon} from '../../public/takt-icons.js';
 import {videoContext} from './video-context.mjs';
 import {createComposerMedia} from '../../public/composer-media.js';
 import {CHANNELS,characterCount} from '../../public/model.js';
@@ -15,12 +16,16 @@ function harness(){
  const fields=new Map();let video=null,replacements=0;
  const $=id=>{if(id==='#preview-cover video')return video;if(!fields.has(id))fields.set(id,{value:'',dataset:{},classList:{toggle(){}},set innerHTML(value){this.html=value;if(id==='#preview-channel')this.value=/value="([^"]*)"/.exec(value)?.[1]||'';if(id==='#preview-cover'){replacements++;video=value.includes('<video ')?{currentTime:0,attributes:{},setAttribute(name,value){this.attributes[name]=value;}}:null;}},get innerHTML(){return this.html;}});return fields.get(id);};
  const post={channels:['instagram'],text:'Draft',variantTexts:{}};
- const context={platform:()=>'',...videoContext(),composerImages:createComposerMedia(),updateDraftSplitAvailability(){},CHANNELS,characterCount,editorPost:()=>post,$,hasTextVariant,effectiveText,inheritedChannels,updateVisualPresentation,queuePanel:null,activeTextTarget:'base',composerBaseText:post.text,composerMedia:{...media},composerCover:null,esc,renderTimingStatus(){},updateVariantSummary(){},workspaceRestoring:false,saving:false,workspaceUI:null};
+ const context={icon,platform:()=>'',...videoContext(),composerImages:createComposerMedia(),updateDraftSplitAvailability(){},CHANNELS,characterCount,editorPost:()=>post,$,hasTextVariant,effectiveText,inheritedChannels,updateVisualPresentation,queuePanel:null,activeTextTarget:'base',composerBaseText:post.text,composerMedia:{...media},composerCover:null,esc,renderTimingStatus(){},updateVariantSummary(){},workspaceRestoring:false,saving:false,workspaceUI:null};
  vm.createContext(context);vm.runInContext(app.split('\n').find(line=>line.startsWith('const mediaSource=')),context);vm.runInContext(actual('cover')+'\n'+actual('renderPreview'),context);
  return {context,$,get video(){return video;},get replacements(){return replacements;}};
 }
 test('actual cover is noninteractive in card/agenda and playable only when explicitly requested',()=>{
  const {context}=harness();for(const extra of ['', 'agenda-cover']){const html=context.cover({mediaItems:[media]},extra);assert.doesNotMatch(html,/<(?:video|button|a)\b|\bcontrols\b/);assert.match(html,/role="img"/);assert.match(html,/Video · Original &lt;clip&gt;\.mp4/);assert.match(html,/aria-label="A &amp; B"/);}
+ const compact=context.cover({mediaItems:[media]},'agenda-cover');
+ assert.match(compact,/agenda-video/);
+ assert.match(compact,/class="takt-icon/);
+ assert.doesNotMatch(compact,/class="video-card-label"/);
  const playable=context.cover({mediaItems:[media]},'',true);assert.match(playable,/<video[^>]+controls playsinline/);assert.match(playable,/src="\/api\/planner\/media\/video"/);
  // The two clickable list renderers must not opt into the playable branch.
  assert.doesNotMatch(actual('postCard'),/cover\([^)]*,[^)]*,\s*true\)/);assert.doesNotMatch(actual('renderAgenda'),/cover\([^)]*,[^)]*,\s*true\)/);

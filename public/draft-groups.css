@@ -13,3 +13,64 @@
  .draft-group-heading{margin:20px 15px 0;font-size:14px}
  .draft-group .draft-grid{grid-template-columns:minmax(0,1fr)}
 }
+
+/* A single create action in the empty library; once there are cards, it stays
+   in the page heading. Keep it available for filtered-out drafts. */
+body[data-planner-view="drafts"]:has(.empty-state [data-action="new-draft"]) .page-heading .create-post { display: none; }
+body[data-planner-view="drafts"] .planner-panel { min-height: 0; }
+body[data-planner-view="drafts"] .planner-panel .empty-state { min-height: 268px; padding: 36px 16px; }
+body[data-planner-view="drafts"] .planner-panel .empty-state-label { margin: 4px 0 16px; color: var(--ink); font-size: 16px; }
+body[data-planner-view="drafts"] .draft-section-head {
+  align-items: center;
+  padding: 10px clamp(14px, 2vw, 22px);
+  gap: 8px;
+  color: var(--ink);
+  font-weight: 650;
+}
+body[data-planner-view="drafts"] .draft-section-head > span { padding: 0; }
+body[data-planner-view="drafts"] .draft-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  align-items: stretch;
+  padding: clamp(12px, 2vw, 22px);
+  gap: 14px;
+}
+body[data-planner-view="drafts"] .draft-grid .post-card { display: flex; flex-direction: column; align-items: stretch; }
+body[data-planner-view="drafts"] .post-card-head { padding: 14px 16px; }
+body[data-planner-view="drafts"] .post-time { gap: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+body[data-planner-view="drafts"] .post-time svg { width: 14px; height: 14px; }
+body[data-planner-view="drafts"] .post-card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  margin: 2px 16px 10px;
+  font-size: 16px;
+  line-height: 1.35;
+  letter-spacing: -.01em;
+  color: var(--ink);
+}
+body[data-planner-view="drafts"] .draft-grid .cover { margin: 0 16px 14px; height: 150px; }
+body[data-planner-view="drafts"] .draft-grid .post-card .post-card-text {
+  margin: 0 16px 16px;
+  min-height: 0;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-line-clamp: 4;
+}
+body[data-planner-view="drafts"] .post-card:has(.post-card-title) .post-card-text { color: var(--muted); }
+body[data-planner-view="drafts"] .post-card-footer {
+  margin-block-start: auto;
+  padding: 10px 16px;
+}
+body[data-planner-view="drafts"] .post-card-footer .draft-continue {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 650;
+  letter-spacing: normal;
+  color: var(--purple-dark);
+}
+body[data-planner-view="drafts"] .post-card:focus-visible { outline-offset: -2px; }

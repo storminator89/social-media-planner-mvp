@@ -9,16 +9,18 @@
   <link rel="stylesheet" href="/takt-scenes.css">
   <link rel="stylesheet" href="/studio.css">
   <script type="module" src="/studio.js"></script>
+  <link rel="stylesheet" href="./panorama.css">
+  <script type="module" src="./panorama.js"></script>
 </head>
 <body class="takt-scene--flow">
   <header class="studio-topbar">
-    <a class="studio-brand" href="/" aria-label="Takt Übersicht"><span aria-hidden="true">t.</span>Takt</a>
+    <a class="brand" href="/" aria-label="Takt Übersicht"><span aria-hidden="true"><i></i><i></i><i></i></span>takt.</a>
     <a class="button quiet" href="/" data-icon="chevron-left">Planer</a>
   </header>
   <main class="studio">
     <header class="studio-heading takt-scene-banner">
       <h1>KI-Studio</h1>
-      <span class="studio-service" id="studio-service" role="status">KI wird geprüft</span>
+      <button type="button" class="studio-service" id="studio-service" data-ai-settings aria-haspopup="dialog">KI wird geprüft</button>
     </header>
     <nav class="studio-tabs" role="tablist" aria-label="Werkzeuge">
       <button class="button quiet" id="studio-tab-short" role="tab" aria-selected="true" aria-controls="studio-short" type="button" data-icon="video">Shorts</button>
@@ -94,6 +96,7 @@
                   <input id="studio-audio" type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/wav,audio/webm,audio/x-wav,.mp3,.m4a,.aac,.ogg,.wav,.webm" class="sr-only">
                   <span class="button quiet" data-icon="video">Tonspur</span>
                 </label>
+                <button type="button" class="button subtle" id="studio-voice" data-icon="sparkles" aria-haspopup="dialog">KI-Stimme</button>
                 <span id="studio-audio-name" class="studio-filename"></span>
                 <button class="icon-button" type="button" id="studio-audio-clear" aria-label="Tonspur entfernen" title="Tonspur entfernen" data-icon="x" hidden></button>
               </div>
@@ -118,7 +121,7 @@
             <span class="studio-aspect">9:16</span>
           </div>
           <div class="studio-preview-frame">
-            <img class="studio-cover" src="/art/scene-flow.webp" alt="" id="studio-cover">
+            <div class="studio-cover" id="studio-cover" aria-hidden="true"></div>
             <canvas id="studio-canvas" width="720" height="1280" role="img" aria-label="Vorschau der ausgewählten Szene" hidden></canvas>
             <video id="studio-video" controls playsinline preload="metadata" aria-label="Gerendertes Kurzvideo" hidden></video>
           </div>
@@ -135,6 +138,7 @@
             <div class="studio-actions">
               <button type="button" class="button subtle" id="studio-save" data-icon="archive">Als Entwurf speichern</button>
               <a class="button primary" id="studio-open-draft" data-icon="arrow-right" href="/#drafts" hidden>Entwurf öffnen</a>
+              <a class="button subtle" id="studio-tiktok-upload" data-icon="tiktok" hidden>TikTok-Upload prüfen</a>
             </div>
             <p class="studio-note" id="studio-save-guidance"></p>
           </div>

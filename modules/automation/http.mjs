@@ -1,13 +1,18 @@
+import {handleMcp} from './mcp.mjs';
+import {createSocialAutomation,isSocialProvider} from './social-publish.mjs';
+import {validPinBookmark} from '../social/pinterest.mjs';
 import {handlePlannerRequest} from '../data/api.mjs';
 import {LIMITS,PlannerError} from '../data/domain.mjs';
 import {metaMediaLimit} from '../data/planner-targets.mjs';
 import {boundedJSON,OAuthHttpError} from '../oauth/http-primitives.mjs';
 import {createMetaAutomationPublisher,validateMetaAutomationPayload} from '../meta/automation-publish.mjs';
+import {BLUESKY_METADATA_PATH,serveBlueskyMetadata} from '../bluesky/client-metadata.mjs';
 import {handleMetaMedia,META_MEDIA_PREFIX,metaAutomationMediaOrigin} from '../meta/publication-http.mjs';
 import {createAutomationPost,getAutomationPost,listAutomationChannels} from './post-service.mjs';
 import {automationOpenAPI} from './openapi.mjs';
 
 const prefix = '/api/v1';
+const boardsPath = prefix+'/pinterest/boards';
 const hexKey = /^[a-f0-9]{64}$/i;
 const loopback = new Set(['localhost','127.0.0.1','[::1]']);
 const publishingModes = new Set(['schedule','publish']);
@@ -34,6 +39,15 @@ function fail(status,code,message,headers={}) {
 
 function requireCondition(condition,status,code,message) {
   if(!condition) throw new PlannerError(status,code,message);
+}
+
+function readBookmark(url){
+  if(!url.search)return null;
+  const bookmark=url.searchParams.get('bookmark');
+  requireCondition(url.search.startsWith('?bookmark=') && !url.search.includes('&') &&
+    !/%(?![A-Fa-f0-9]{2})/.test(url.search) && validPinBookmark(bookmark),400,'PIN_BOOKMARK_INVALID',
+    'Verwende nur die Seitenmarke aus der letzten Pinnwandliste.');
+  return bookmark;
 }
 
 function isAllowedProtocol(url,allowLoopbackHttp) {
@@ -103,21 +117,24 @@ async function publishingReadiness(config,publisher) {
   return publisher.preflight({siteOrigin:config.siteOrigin,owner:config.owner});
 }
 
-async function checkPublishing(config,publisher,clock,{input,targets,scheduledAt,media}) {
+async function checkPublishing(config,publisher,clock,{input,targets,scheduledAt,media,post}) {
   if(!publishingModes.has(input.mode)) return;
-  requireCondition(targets.every(target=>metaProviders.has(target.provider)),422,'PUBLISH_CHANNEL_UNSUPPORTED',
-    'Automatischer Versand über diese API ist für Facebook und Instagram verfügbar.');
+  requireCondition(targets.every(target=>metaProviders.has(target.provider)||isSocialProvider(target.provider)),422,'PUBLISH_CHANNEL_UNSUPPORTED',
+    'Automatischer Versand über diese API ist für Facebook, Instagram, LinkedIn, Threads und Pinterest verfügbar.');
   requireCondition(config.publishEnabled,503,'AUTOMATION_PUBLISH_DISABLED','Automatischer API-Versand ist nicht aktiviert.');
   if(input.mode === 'schedule') {
     const delay = Date.parse(scheduledAt) - clock();
     requireCondition(delay >= 60000 && delay <= 30*86400000,400,'INVALID_SCHEDULE',
       'Der Versandtermin muss 1 Minute bis 30 Tage in der Zukunft liegen.');
   }
+  const jobs = await config.social.prepare(post,input,media);
+  if (!targets.some(target=>metaProviders.has(target.provider))) return jobs;
   const readiness = await publishingReadiness(config,publisher);
   requireCondition(readiness.enabled && readiness.runnerReady,503,'META_SCHEDULING_UNAVAILABLE',
     'Der Meta-Versand oder Termin-Worker ist noch nicht verfügbar.');
   const assets = new Map(media.map(asset=>[asset.id,asset]));
   for(const target of input.channels) {
+    if (isSocialProvider(target.id)) continue;
     requireCondition(readiness.providers[target.id],409,'META_TARGET_UNAVAILABLE',
       'Das gewählte Meta-Ziel ist nicht versandbereit.');
     const asset = assets.get(target.mediaIds[0]);
@@ -125,8 +142,9 @@ async function checkPublishing(config,publisher,clock,{input,targets,scheduledAt
       provider:target.id,text:target.text ?? input.text,mediaIds:target.mediaIds,mediaType:asset?.mimeType
     });
     requireCondition(valid && (!asset || asset.size > 0 && asset.size <= metaMediaLimit(asset.mimeType)),
-      422,'INVALID_META_POST','Facebook akzeptiert Text und bis zu ein JPG oder PNG. Instagram akzeptiert ein JPG oder MP4-Reel. Bilder bis 2 MiB, Reels bis 8 MiB.');
+      422,'INVALID_META_POST','Facebook akzeptiert Text und bis zu ein JPG oder PNG. Instagram akzeptiert ein JPG oder MP4-Reel. Bilder bis 8 MiB, Reels bis 8 MiB.');
   }
+  return jobs;
 }
 
 function projectedPublication(result,target,id) {
@@ -163,7 +181,7 @@ async function describePost(config,publisher,operation,submit) {
   const deliver = publishingModes.has(operation.mode);
   const stage = operation.post?.stage ?? 'deleted';
   const publications = deliver ? await Promise.all(operation.targets.map(target=>
-    publicationFor(config,publisher,operation,target,submit)
+    isSocialProvider(target.provider)?config.social.status(operation,target):publicationFor(config,publisher,operation,target,submit)
   )) : [];
   const states = publications.map(target=>target.state);
   let state = stage;
@@ -180,10 +198,12 @@ function retryHeaders(post) {
 }
 
 /** Untrusted internet entry. Never mount the Sites identity router here. */
-export function createAutomationHandler({clock=Date.now,createPublisher=createMetaAutomationPublisher,allowLoopbackHttp=false}={}) {
+export function createAutomationHandler({clock=Date.now,createPublisher=createMetaAutomationPublisher,allowLoopbackHttp=false,
+    pinterestTransport=request=>globalThis.fetch(request)}={}) {
   return {
     async fetch(request,env={}) {
       const url = new URL(request.url);
+      if(url.pathname===BLUESKY_METADATA_PATH&&request.method==='GET')return serveBlueskyMetadata(request,env);
       if(url.pathname.startsWith(META_MEDIA_PREFIX)) {
         const config = configFor(env,false);
         if(config && url.origin === metaAutomationMediaOrigin(env)) {
@@ -192,11 +212,11 @@ export function createAutomationHandler({clock=Date.now,createPublisher=createMe
         return fail(404,'MEDIA_NOT_FOUND','Datei nicht gefunden.');
       }
       const postPath = /^\/api\/v1\/posts\/([a-zA-Z0-9_-]{1,100})$/.exec(url.pathname);
-      const method = url.pathname===prefix+'/channels' || url.pathname===prefix+'/openapi.json' || postPath ? 'GET' :
-        [prefix+'/posts',prefix+'/media'].includes(url.pathname) ? 'POST' : null;
+      const method = url.pathname===prefix+'/channels' || url.pathname===prefix+'/openapi.json' || url.pathname===boardsPath || postPath ? 'GET' :
+        [prefix+'/posts',prefix+'/media','/mcp'].includes(url.pathname) ? 'POST' : null;
       if(!method) return fail(404,'NOT_FOUND','API-Endpunkt nicht gefunden.');
       if(!isAllowedProtocol(url,allowLoopbackHttp)) return fail(400,'HTTPS_REQUIRED','Verwende HTTPS für die API.');
-      if(url.search) return fail(400,'INVALID_REQUEST','Dieser Endpunkt erwartet keine URL-Parameter.');
+      if(url.search && url.pathname!==boardsPath) return fail(400,'INVALID_REQUEST','Dieser Endpunkt erwartet keine URL-Parameter.');
       if(url.pathname === prefix+'/openapi.json') {
         return request.method === method ? json(automationOpenAPI) :
           fail(405,'METHOD_NOT_ALLOWED','Methode nicht erlaubt.',{Allow:method});
@@ -208,16 +228,23 @@ export function createAutomationHandler({clock=Date.now,createPublisher=createMe
         if(!await authenticated(request,config.tokenHash)) {
           return fail(401,'UNAUTHORIZED','Ein gültiger Bearer-Schlüssel ist erforderlich.',{'WWW-Authenticate':'Bearer realm="takt"'});
         }
+        if(url.pathname==='/mcp')return await handleMcp(request,env,{owner:config.owner,clock});
         if(request.method !== method) return fail(405,'METHOD_NOT_ALLOWED','Methode nicht erlaubt.',{Allow:method});
         if(url.pathname === prefix+'/media') return await uploadMedia(request,env,config);
+        config.social = createSocialAutomation(env,config,clock,pinterestTransport);
+        if(url.pathname===boardsPath) {
+          const bookmark=readBookmark(url);
+          return json(await config.social.boards(bookmark));
+        }
         const publisher = createPublisher(env,{clock});
         if(url.pathname === prefix+'/channels') {
-          const [channels,readiness] = await Promise.all([
-            listAutomationChannels(env,{owner:config.owner}),publishingReadiness(config,publisher)
+          const [channels,readiness,social] = await Promise.all([
+            listAutomationChannels(env,{owner:config.owner}),publishingReadiness(config,publisher),config.social.channels()
           ]);
           return json({channels:channels.map(channel=>({...channel,canPublish:Boolean(channel.enabled &&
-            readiness.enabled && readiness.runnerReady && readiness.providers[channel.provider])})),
-          publication:{enabled:readiness.enabled,runnerReady:readiness.runnerReady}});
+            (isSocialProvider(channel.provider)?social[channel.provider]:metaProviders.has(channel.provider) &&
+              readiness.enabled && readiness.runnerReady && readiness.providers[channel.provider]))})),
+          publication:{enabled:readiness.enabled||config.social.enabled,runnerReady:readiness.runnerReady||Object.values(social).some(Boolean)}});
         }
         if(postPath) {
           const operation = await getAutomationPost(env,{owner:config.owner,id:postPath[1]});

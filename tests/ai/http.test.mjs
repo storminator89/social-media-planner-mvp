@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs';
+import {D1TestAdapter} from '../data/support.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {crc32,deflateSync} from 'node:zlib';
@@ -258,5 +260,227 @@ test('image URL responses are never fetched and unreadable or oversized PNG payl
     assert.equal(result.status,502);
     assert.equal((await result.json()).error.code,'AI_IMAGE_INVALID');
     assert.equal(calls,1);
+  }
+});
+
+const accountPath='/api/ai/openai';
+const mockKey='sk-proj-'+crypto.randomUUID();
+const defaultModels=['gpt-6-luna','gpt-image-2.6-flare','gpt-4o-mini-tts','gpt-transcribe'];
+function accountTest(models=defaultModels,expectedRedirect='error') {
+  const DB=new D1TestAdapter();
+  DB.sql.exec(readFileSync(new URL('../../drizzle/0037_openai_profiles.sql',import.meta.url),'utf8'));
+  const config={DB,TAKT_AI_VAULT_KEY:Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')};
+  const get=async(owner='alice')=>(await handleAIRequest(request(accountPath,{method:'GET',owner}),config)).json();
+  const post=async(body,transport=blockedTransport)=>handleAIRequest(request(accountPath,{body}),config,{transport});
+  const connect=async()=>{
+    const {version}=await get();
+    const res=await post({version,action:'connect',key:mockKey},req=>{
+      assert.equal(req.method,'GET');
+      assert.equal(req.url,'https://api.openai.com/v1/models');
+      assert.equal(req.redirect,expectedRedirect);
+      assert.equal(req.headers.get('authorization'),'Bearer '+mockKey);
+      return Response.json({data:models.map(id=>({id}))});
+    });
+    assert.equal(res.status,200);
+    assert.ok(res.headers.get('cache-control').includes('no-store'));
+    return res.json();
+  };
+  return {config,get,post,connect};
+}
+
+test('personal OpenAI credentials require verified identity, origin, CSRF header, vault and model access',async()=>{
+  const {config,get,post}=accountTest();
+  const {version}=await get();
+  const body={action:'connect',key:mockKey,version};
+  for(const [options,status] of [[{owner:null},401],[{headers:{Origin:'https://other.example'}},403],[{headers:{'X-Planner-Request':'0'}},403]]){
+    assert.equal((await handleAIRequest(request(accountPath,{...options,body}),config)).status,status);
+  }
+  assert.equal((await handleAIRequest(request(accountPath,{body}),{})).status,503);
+  assert.equal((await post({...body,url:'https://other.example'})).status,400);
+  for(const response of [new Response(mockKey,{status:401}),Response.redirect('https://other.example'),Response.json({data:[{id:'unknown'}]})]){
+    const res=await post(body,()=>response);
+    assert.equal(res.status,403);
+    assert.ok(!(await res.text()).includes(mockKey));
+    assert.equal((await get()).connected,false);
+  }
+});
+
+test('personal AI settings isolate owners, prevent stale writes and forget encrypted credentials',async()=>{
+  const {config,connect,get,post}=accountTest([...defaultModels,'other']);
+  const before=await get();
+  const state=await connect();
+  assert.ok(state.connected);
+  assert.deepEqual(state.choices.text,['gpt-6-luna']);
+  assert.ok(!JSON.stringify(state).includes(mockKey));
+  assert.deepEqual(await get(),state);
+  assert.equal((await get('bob')).connected,false);
+  assert.equal((await post({action:'remove',version:before.version})).status,409);
+  const brand='Markenstil für unsere Redaktion';
+  const save={action:'preferences',version:state.version,selected:state.selected,brand};
+  assert.equal((await post({...save,selected:{...state.selected,image:'other'}})).status,400);
+  const results=await Promise.all([post(save),post(save)]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+  const next=await get();
+  assert.equal(next.brand,brand);
+  const row=()=>config.DB.sql.prepare('SELECT * FROM openai_profiles WHERE owner_id=?').get('alice');
+  assert.ok(row().sealed&&!row().sealed.includes(mockKey)&&!row().sealed.includes(brand));
+  config.DB.sql.exec("INSERT INTO openai_profiles SELECT 'bob',version,sealed FROM openai_profiles WHERE owner_id='alice'");
+  assert.equal((await handleAIRequest(request(accountPath,{method:'GET',owner:'bob'}),config)).status,503);
+  assert.equal((await post({action:'remove',version:next.version})).status,200);
+  assert.equal(row().sealed,null);
+  assert.equal((await get()).connected,false);
+  assert.equal((await post(save)).status,409);
+});
+
+test('personal text and vision use Responses, honor brand and reject incomplete or sensitive results',async()=>{
+  const {config,connect,post}=accountTest();
+  const {version,selected}=await connect();
+  await post({action:'preferences',version,selected,brand:'Markenstil'});
+  const data='data:image/png;base64,'+png(4,4).toString('base64');
+  for(const visual of [true,false]){
+    const req=visual?request('/api/ai/describe',{body:{image:data}}):request();
+    const result=visual?{text:'Dunkle Fläche'}:short;
+    const res=await handleAIRequest(req,config,{async transport(out){
+      assert.equal(out.url,'https://api.openai.com/v1/responses');
+      assert.equal(out.headers.get('authorization'),'Bearer '+mockKey);
+      const body=await out.json();
+      assert.equal(body.store,false);
+      assert.equal(body.model,selected.text);
+      if(visual)assert.equal(body.input[0].content[1].image_url,data);
+      else assert.equal(JSON.parse(body.input).brand,'Markenstil');
+      return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(result)}]}]});
+    }});
+    assert.equal(res.status,200);
+    assert.deepEqual((await res.json()).result,result);
+  }
+  for(const status of ['completed','incomplete']){
+    const res=await handleAIRequest(request('/api/ai/generate',{body:{kind:'caption',prompt:'Hallo'}}),config,{transport:()=>Response.json({
+      status,output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({text:status==='completed'?mockKey:'Hallo'})}]}]
+    })});
+    assert.equal(res.status,502);
+    assert.ok(!(await res.text()).includes(mockKey));
+  }
+  assert.equal((await handleAIRequest(request('/api/ai/describe',{body:{image:'https://other.example'}}),config)).status,400);
+});
+
+test('post images support square, portrait and landscape with exact size checks and no arbitrary provider options',async()=>{
+  const {config,connect}=accountTest();
+  await connect();
+  const make=body=>imageRequest({body:{prompt:'Werkbank',...body}});
+  for(const size of ['1024x1024','1024x1536','1536x1024']){
+    const image=png(...size.split('x').map(Number));
+    const res=await handleAIRequest(make({size,quality:'low'}),config,{async transport(out){
+      assert.equal(out.url,'https://api.openai.com/v1/images/generations');
+      const body=await out.json();
+      assert.deepEqual(body,{prompt:'Werkbank',model:'gpt-image-2.6-flare',quality:'low',size,n:1,output_format:'png'});
+      return Response.json({data:[{b64_json:image.toString('base64')}]});
+    }});
+    assert.equal(res.headers.get('content-type'),'image/png');
+    assert.deepEqual(Buffer.from(await res.arrayBuffer()),image);
+  }
+  for(const body of [{n:4},{size:'4000x4000'},{quality:'test'}]){
+    assert.equal((await handleAIRequest(make(body),config,{transport:blockedTransport})).status,400);
+  }
+});
+
+const speechRequest=()=>request('/api/ai/speech',{body:{text:'Willkommen',voice:'marin',style:'calm'}});
+test('personal audio generates a preview, transcribes only allowed audio and uses fixed model and filename',async()=>{
+  const {config,connect}=accountTest();
+  await connect();
+  const sound=await handleAIRequest(speechRequest(),config,{async transport(req){
+    assert.equal(req.url,'https://api.openai.com/v1/audio/speech');
+    assert.equal((await req.json()).input,'Willkommen');
+    return new Response('sample',{headers:{'content-type':'audio/mpeg'}});
+  }});
+  assert.equal(sound.headers.get('content-type'),'audio/mpeg');
+  const upload=mime=>new Request(origin+'/api/ai/transcribe',{method:'POST',headers:{Origin:origin,
+    'X-Planner-Request':'1','oai-authenticated-user-id':'alice','Content-Type':mime},body:'sample'});
+  assert.equal((await handleAIRequest(upload('text/plain'),config)).status,415);
+  const transcript=await handleAIRequest(upload('audio/mpeg'),config,{async transport(req){
+    assert.equal(req.url,'https://api.openai.com/v1/audio/transcriptions');
+    const form=await req.formData();
+    assert.equal(form.get('model'),'gpt-transcribe');
+    assert.equal(form.get('file').name,'ton.mp3');
+    assert.equal(await form.get('file').text(),'sample');
+    return Response.json({text:'Willkommen'});
+  }});
+  assert.deepEqual(await transcript.json(),{result:{text:'Willkommen'}});
+});
+
+test('Realtime voice receives bounded PCM and returns a playable 24 kHz mono WAV, closing the socket',async()=>{
+  const {config,connect}=accountTest(['gpt-realtime-2.1-mini']);
+  await connect();
+  const socket=new EventTarget();
+  let closed=false;
+  const emit=event=>socket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify(event)}));
+  socket.accept=()=>queueMicrotask(()=>emit({type:'session.created'}));
+  socket.close=()=>{closed=true};
+  socket.send=value=>{
+    const {response}=JSON.parse(value);
+    assert.equal(response.audio.output.voice,'marin');
+    assert.equal(response.input[0].content[0].text,'Willkommen');
+    emit({type:'response.output_audio.delta',delta:'AAAAAA=='});
+    emit({type:'response.done',response:{status:'completed'}});
+  };
+  const res=await handleAIRequest(speechRequest(),config,{timeoutMs:1000,transport(req){
+    assert.equal(req.headers.get('Upgrade'),'websocket');
+    assert.equal(req.url,'https://api.openai.com/v1/realtime?model=gpt-realtime-2.1-mini');
+    return {status:101,webSocket:socket};
+  }});
+  assert.equal(res.headers.get('content-type'),'audio/wav');
+  const wav=Buffer.from(await res.arrayBuffer());
+  assert.equal(wav.toString('ascii',0,4),'RIFF');
+  assert.equal(wav.readUInt32LE(24),24000);
+  assert.equal(wav.length,48);
+  assert.ok(closed);
+});
+
+test('Workers without redirect:error verify credentials and generate without following redirects or retrying',async t=>{
+  const NativeRequest=globalThis.Request;
+  t.after(()=>{globalThis.Request=NativeRequest});
+  globalThis.Request=class extends NativeRequest {
+    constructor(url,init){
+      if(init?.redirect==='error')throw new TypeError('Invalid redirect value');
+      super(url,init);
+    }
+  };
+  const {config,connect,get,post}=accountTest(defaultModels,'manual');
+  const account=await connect();
+  assert.ok(account.connected);
+  const routes=[];
+  const redirect=req=>{
+    assert.equal(req.redirect,'manual');
+    assert.match(req.headers.get('Cache-Control'),/no-store/);
+    assert.equal(req.headers.get('authorization'),'Bearer '+mockKey);
+    routes.push(req.url);
+    return Response.redirect('https://other.example');
+  };
+  const replacement=await post({version:account.version,action:'connect',key:mockKey},redirect);
+  assert.equal(replacement.status,403);
+  assert.deepEqual(await get(),account);
+  const audio=new Request(origin+'/api/ai/transcribe',{method:'POST',headers:{Origin:origin,
+    'X-Planner-Request':'1','oai-authenticated-user-id':'alice','Content-Type':'audio/mpeg'},body:'sample'});
+  for(const req of [request(),imageRequest(),speechRequest(),audio]){
+    const res=await handleAIRequest(req,config,{transport:redirect});
+    assert.equal(res.status,502);
+  }
+  assert.deepEqual(routes,['models','responses','images/generations','audio/speech','audio/transcriptions']
+    .map(path=>'https://api.openai.com/v1/'+path));
+});
+
+test('OpenAI model checks distinguish failures without exposing errors or changing existing credentials',async()=>{
+  const {connect,get,post}=accountTest();
+  const account=await connect();
+  const data={version:account.version,action:'connect',key:mockKey};
+  for(const [status,code] of [[401,'AI_KEY_REJECTED'],[403,'AI_ACCESS_DENIED'],[429,'AI_PROVIDER_LIMIT'],
+    [503,'AI_VERIFY_SERVICE'],[200,'AI_VERIFY_RESPONSE'],[0,'AI_VERIFY_NETWORK'],[-1,'AI_VERIFY_TIMEOUT']]){
+    const response=await post(data,()=>{
+      if(status<1)throw Object.assign(Error(mockKey),{code:status<0?'DEADLINE_EXCEEDED':'NETWORK'});
+      return new Response(mockKey,{status});
+    });
+    const error=(await response.json()).error;
+    assert.equal(error.code,code);
+    assert.ok(!error.message.includes(mockKey));
+    assert.deepEqual(await get(),account);
   }
 });

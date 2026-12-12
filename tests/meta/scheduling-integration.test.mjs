@@ -72,7 +72,7 @@ function graphResponse(request, body, status = 200) {
   return response;
 }
 
-async function harness(t, mockResponse = request => graphResponse(request, {id: facebookPostId})) {
+async function harness(t, mockResponse = request => graphResponse(request, {id: facebookPostId}),{discover=false}={}) {
   t.mock.method(globalThis, 'fetch', () => assert.fail('Scheduling tests run offline'));
   const DB = migratedDb();
   t.after(() => DB.sql.close());
@@ -86,7 +86,10 @@ async function harness(t, mockResponse = request => graphResponse(request, {id: 
     }),
     TAKT_META_KEYRING_JSON: JSON.stringify({activeKeyId: 'fixture', keys: {fixture: Buffer.alloc(32, 27).toString('base64')}}),
   };
-  await seedCredentials(env);
+  if(discover) {
+    const {pageId,instagramAccountId,...config}=JSON.parse(env.TAKT_META_CONFIGURATION);
+    env.TAKT_META_CONFIGURATION=JSON.stringify(config);
+  } else await seedCredentials(env);
   let time = today;
   const clock = () => time;
   const calls = [];
@@ -198,8 +201,17 @@ test('only an explicitly armed, exact saved variant produces an owned receipt at
 
   const coldPreview = await preview(h, candidate);
   assert.equal(coldPreview.schedule, undefined);
+  assert.equal(coldPreview.scheduleIssue, 'offline');
   const unavailable = await h.post('schedule', confirm(coldPreview.id));
   assert.deepEqual(unavailable, {status: 503, data: {error: {code: 'META_SCHEDULING_UNAVAILABLE'}}});
+  h.env.TAKT_META_SCHEDULING_ENABLED = 'false';
+  assert.equal((await preview(h, candidate)).scheduleIssue, 'disabled');
+  for (const input of [previewInput(saved, 'no-appointment'), {provider:'facebook',text:'Frei',mediaId:null}]) {
+    const unscheduled = await preview(h, input);
+    assert.equal('schedule' in unscheduled, false);
+    assert.equal('scheduleIssue' in unscheduled, false);
+  }
+  h.env.TAKT_META_SCHEDULING_ENABLED = 'true';
   await h.tick();
   assert.equal((await h.schedule()).data.runnerReady, true);
 
@@ -213,12 +225,16 @@ test('only an explicitly armed, exact saved variant produces an owned receipt at
   }
   const review = await preview(h, candidate);
   assert.deepEqual(review.schedule, {scheduledAt: iso(due), timezone});
+  assert.equal('scheduleIssue' in review, false);
   const reviewOnly = await preview(h, previewInput(saved, 'review-only'));
   assert.equal((await preview(h, previewInput(saved, 'no-appointment'))).schedule, undefined);
   assert.deepEqual((await h.schedule()).data.jobs, []);
   assert.equal((await h.post('schedule', {id: review.id, confirm: false})).status, 400);
 
   const armed = await arm(h, review);
+  const duplicate = await preview(h, candidate);
+  assert.equal(duplicate.scheduleIssue, 'unavailable');
+  assert.equal('schedule' in duplicate, false);
   assert.deepEqual(await h.post('schedule', confirm(review.id)), {status: 200, data: armed});
   assert.deepEqual(await h.post('submit', confirm(review.id)), {status: 200, data: armed});
   assert.equal((await h.status(review.id, {principal: 'bob'})).status, 404);
@@ -248,6 +264,72 @@ test('only an explicitly armed, exact saved variant produces an owned receipt at
   assert.deepEqual((await h.json(plannerState)).data, saved);
   await h.tick(due + minute);
   assert.equal(h.calls.length, 1);
+});
+
+test('scheduled reviews and confirmations use the saved variant lead time and the exact grant expiry', async t => {
+  const h = await harness(t);
+  await h.tick();
+  const day = 24 * 60 * minute;
+  const cases = [
+    ['past', -minute, 'too_soon', 'META_SCHEDULE_TOO_SOON'],
+    ['short', minute - 1, 'too_soon', 'META_SCHEDULE_TOO_SOON'],
+    ['far', 30 * day + 1, 'too_late', 'META_SCHEDULE_TOO_FAR'],
+    ['limit', 30 * day, 'access_expires', 'META_SCHEDULE_ACCESS_EXPIRES'],
+    ['expiry', day, 'access_expires', 'META_SCHEDULE_ACCESS_EXPIRES'],
+  ];
+  const saved = await h.save(initialState([
+    ...cases.map(([id, offset]) => plannedPost(id, id, {scheduledAt: today + offset})),
+    plannedPost('latest', 'Kurz vor Ablauf', {scheduledAt: today + day - 1}),
+    plannedPost('earliest', 'Genau eine Minute', {scheduledAt: today + minute}),
+  ]));
+  for (const [id,,issue,code] of cases) {
+    const review = await preview(h, previewInput(saved, id));
+    assert.equal(review.scheduleIssue, issue, id);
+    assert.deepEqual(Object.keys(review).sort(), ['expiresAtMs','id','media','provider','scheduleIssue','state','target','text']);
+    assert.deepEqual(await h.post('schedule', confirm(review.id)), {status:409,data:{error:{code}}});
+  }
+  const earliest = await preview(h, previewInput(saved, 'earliest'));
+  assert.equal(earliest.schedule.scheduledAt, iso(today + minute));
+  await h.tick(today + 1);
+  assert.deepEqual(await h.post('schedule', confirm(earliest.id)), {status:409,data:{error:{code:'META_SCHEDULE_TOO_SOON'}}});
+  assert.deepEqual((await h.schedule()).data.jobs, []);
+  const latest = await preview(h, previewInput(saved, 'latest'));
+  assert.equal(latest.schedule.scheduledAt, iso(today + day - 1));
+  await arm(h, latest);
+  assert.equal(h.calls.length, 0);
+});
+
+test('an Instagram review cannot outlive the grant, even when it changes at the atomic insert', async t => {
+  const h = await harness(t);
+  const picture = await h.json('/api/planner/media', {
+    method:'POST', body:jpeg, headers:{'Content-Type':'image/jpeg','X-Planner-File-Name':'garten.jpg'},
+  });
+  const instagram = {provider:'instagram',mediaId:picture.data.id};
+  const saved = await h.save(initialState([
+    plannedPost('late', 'Später', {...instagram,scheduledAt:today + 24 * 60 * minute}),
+    plannedPost('race', 'Geplant', instagram),
+  ]));
+  await h.tick();
+  const late = await preview(h, previewInput(saved, 'late'));
+  assert.equal(late.scheduleIssue, 'access_expires');
+  assert.equal('schedule' in late, false);
+  const review = await preview(h, previewInput(saved, 'race'));
+  assert.equal(review.schedule.scheduledAt, iso(due));
+  const prepare = h.DB.prepare.bind(h.DB);
+  let raced = false;
+  h.DB.prepare = sql => {
+    if (sql.startsWith('INSERT INTO meta_scheduled_publications')) {
+      h.DB.sql.prepare('UPDATE planner_meta_credentials SET expires_at_ms=? WHERE owner_id=?').run(due,owner);
+      raced = true;
+    }
+    return prepare(sql);
+  };
+  assert.deepEqual(await h.post('schedule', confirm(review.id)), {
+    status:409, data:{error:{code:'META_SCHEDULE_ACCESS_EXPIRES'}},
+  });
+  assert.equal(raced, true);
+  assert.deepEqual((await h.schedule()).data.jobs, []);
+  assert.equal(h.calls.length, 0);
 });
 
 test('overlapping native triggers that both read the due job acquire at most one Graph write', {timeout: 5000}, async t => {
@@ -346,7 +428,9 @@ test('a manual publication receipt recorded after arming blocks the scheduled Gr
   });
   assert.equal(confirmation.status, 201);
   assert.equal(confirmation.data.receipt.variantId, `${postId}-facebook`);
-  assert.equal((await preview(h, input)).schedule, undefined);
+  const conflict = await preview(h, input);
+  assert.equal(conflict.schedule, undefined);
+  assert.equal(conflict.scheduleIssue, 'unavailable');
 
   await h.tick(due);
   const {data: receipt} = await h.status(review.id);
@@ -438,4 +522,144 @@ test('cancelling Instagram processing revokes the media ticket and prevents late
   assert.deepEqual((await h.post('advance', confirm(review.id))).data, cancelled);
   assert.deepEqual((await h.status(review.id)).data, cancelled);
   assert.equal(h.calls.length, 1);
+});
+
+test('a Facebook send approved during Instagram consent keeps its grant and completes exactly once',async t=>{
+  const oauth='/api/providers/meta/oauth/';
+  const profile={id:pageId,name:'Stadtgarten',tasks:['CREATE_CONTENT']};
+  const userToken='mock-scheduler-user-token';
+  let onVerify=async()=>{};
+  const h=await harness(t,async request=>{
+    const url=new URL(request.url);
+    const path=url.pathname.slice(apiVersion.length+1);
+    const reply=body=>graphResponse(request,body);
+    assert.equal(url.origin,'https://graph.facebook.com');
+    if (path==='/oauth/access_token')return reply({token_type:'bearer',expires_in:3600,
+      access_token:url.searchParams.has('code')?'mock-scheduler-short-token':userToken});
+    if (path==='/debug_token')return reply({data:{is_valid:true,app_id:'213456',expires_at:today/1000+3600,
+      ...(url.searchParams.get('input_token')===userToken?{type:'USER',user_id:'87654321',
+        scopes:['pages_show_list','pages_read_engagement','pages_manage_posts','instagram_basic','instagram_content_publish']}:
+        {type:'PAGE',profile_id:pageId})}});
+    if (path==='/me/accounts')return reply({data:[profile]});
+    if (path==='/'+pageId)return reply({...profile,access_token:pageToken});
+    if (path==='/me'){
+      await onVerify();
+      return reply({id:pageId});
+    }
+    assert.equal(path,'/'+pageId+'/feed');
+    assert.equal(request.method,'POST');
+    assert.equal(request.headers.get('Authorization'),'Bearer '+pageToken);
+    return reply({id:facebookPostId});
+  },{discover:true});
+  async function begin(body){
+    const res=await h.fetch(oauth+'start',{method:'POST',body});
+    assert.equal(res.status,200);
+    const cookie=res.headers.get('set-cookie').split(';')[0];
+    const state=new URL((await res.json()).authorizationUrl).searchParams.get('state');
+    return async()=>{
+      const result=await h.fetch(oauth+'callback?state='+state+'&code=mock-scheduler-code',{
+        headers:{Cookie:cookie,'Sec-Fetch-Site':'cross-site','Sec-Fetch-Mode':'navigate','Sec-Fetch-Dest':'document'}
+      });
+      assert.equal(result.status,303);
+      return new URL(result.headers.get('location')).searchParams.get('meta');
+    };
+  }
+  const login=async body=>(await begin(body))();
+  const readiness=async()=> (await h.json(oauth+'readiness')).data;
+  assert.equal(await login({}),'linked');
+  const existing=await readiness();
+  assert.equal(existing.instagramUpgradeEnabled,true);
+  assert.equal(existing.connection.instagramAccountId,null);
+  const upgrade={target:'instagram',connectionId:existing.connection.id,revision:existing.connection.revision};
+
+  await h.tick();
+  const saved=await h.save(initialState([plannedPost('race','Freigegebener Beitrag'),plannedPost('earlier','Entwurf')]));
+  // If the job was approved before the redirect arrives, do not even exchange the code.
+  const complete=await begin(upgrade);
+  const first=await preview(h,previewInput(saved,'earlier'));
+  await arm(h,first);
+  const calls=h.calls.length;
+  assert.equal(await complete(),'failed');
+  assert.equal((await h.post('cancel',confirm(first.id))).data.state,'cancelled');
+  assert.equal((await readiness()).instagramUpgradeEnabled,true);
+  assert.equal(await complete(),'failed');
+  assert.equal(h.calls.length,calls);
+  // A new approval can also arrive after code exchange but before saving the grant.
+  const review=await preview(h,previewInput(saved,'race'));
+  assert.equal((await readiness()).instagramUpgradeEnabled,true);
+  profile.instagram_business_account={id:instagramId,username:'stadtgarten'};
+  onVerify=async()=>{
+    onVerify=async()=>{};
+    await arm(h,review);
+  };
+  assert.equal(await login(upgrade),'failed');
+  assert.equal((await h.status(review.id)).data.state,'scheduled');
+  const pending=await readiness();
+  assert.deepEqual(pending.connection,existing.connection);
+  assert.equal(pending.instagramUpgradeEnabled,undefined);
+  assert.equal(pending.instagramUpgradePending,true);
+  const start=await h.json(oauth+'start',{method:'POST',body:upgrade});
+  assert.equal(start.status,409);
+  assert.equal(start.data.error.code,'META_PUBLICATION_PENDING');
+
+  await h.tick(due);
+  await h.tick(due+minute);
+  assert.equal((await h.status(review.id)).data.state,'published');
+  assert.equal(h.calls.filter(r=>r.method==='POST').length,1);
+  assert.equal((await readiness()).instagramUpgradeEnabled,true);
+  assert.equal(await login(upgrade),'linked');
+  const added=await readiness();
+  assert.equal(added.connection.pageId,existing.connection.pageId);
+  assert.equal(added.connection.instagramAccountId,instagramId);
+  assert.equal(added.connection.revision,existing.connection.revision+1);
+  assert.equal(added.instagramPublishingEnabled,true);
+  assert.equal((await h.status(review.id)).data.state,'published');
+});
+
+test('Facebook accepts an explicit native schedule without a worker, never retries or cancels locally',async t=>{
+  let published=false;
+  const h=await harness(t,req=>graphResponse(req,{id:facebookPostId,is_published:published}));
+  delete h.env.TAKT_META_SCHEDULING_ENABLED;
+  h.env.TAKT_FACEBOOK_NATIVE_SCHEDULING_ENABLED='true';
+  const saved=await h.save(initialState([plannedPost('native','Später'),plannedPost('early','Früh',{scheduledAt:today+9*minute})]));
+  const early=await preview(h,previewInput(saved,'early'));
+  assert.equal(early.scheduleIssue,'facebook_too_soon');
+  assert.equal((await h.post('schedule',confirm(early.id))).status,409);
+  const review=await preview(h,previewInput(saved,'native'));
+  assert.equal(review.schedule.nativeFacebook,true);
+  assert.equal(h.calls.length,0);
+  assert.equal((await arm(h,review)).nativeFacebook,true);
+  await arm(h,review);
+  assert.equal((await h.post('cancel',confirm(review.id))).status,409);
+  assert.equal(h.calls.length,1);
+  const request=h.calls[0];
+  assert.ok(request.url.endsWith('/'+pageId+'/feed'));
+  const form=await request.formData();
+  assert.equal(form.get('published'),'false');
+  assert.equal(form.get('scheduled_publish_time'),String(due/1000));
+  assert.equal(form.get('appsecret_proof'),proof);
+  h.env.TAKT_META_SCHEDULING_ENABLED='true';
+  await h.tick(due);
+  assert.equal(h.calls.length,1);
+  assert.equal((await h.status(review.id)).data.state,'scheduled');
+  published=true;
+  assert.equal((await h.schedule()).data.jobs[0].state,'published');
+  assert.equal((await h.status(review.id)).data.remoteId,facebookPostId);
+  assert.deepEqual(h.calls.map(r=>r.method),['POST','GET','GET']);
+});
+
+test('native scheduled photos stay unpublished and an ambiguous feed response is never retried',async t=>{
+  const h=await harness(t,(req,index)=>index===1?graphResponse(req,{id:'123456789'}):graphResponse(req,{},500));
+  delete h.env.TAKT_META_SCHEDULING_ENABLED;
+  h.env.TAKT_FACEBOOK_NATIVE_SCHEDULING_ENABLED='true';
+  const picture=await h.json('/api/planner/media',{method:'POST',body:jpeg,headers:{'Content-Type':'image/jpeg','X-Planner-File-Name':'garten.jpg'}});
+  const saved=await h.save(initialState([plannedPost('picture','Garten',{mediaId:picture.data.id})]));
+  const review=await preview(h,previewInput(saved,'picture'));
+  for(let i=0;i<2;i++)assert.equal((await h.post('schedule',confirm(review.id))).data.state,'unconfirmed');
+  assert.equal(h.calls.length,2);
+  const upload=await h.calls[0].formData(),feed=await h.calls[1].formData();
+  assert.equal(upload.get('published'),'false');
+  assert.equal(feed.get('published'),'false');
+  assert.equal(feed.get('attached_media[0]'),'{"media_fbid":"123456789"}');
+  assert.equal(feed.get('message'),'Garten');
 });

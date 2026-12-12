@@ -190,3 +190,43 @@ test('an idea bound to a slot that has elapsed is not accepted as a future plan'
   assert.throws(() => commitIdeaDraft([original], draft, { sourceFingerprint: prepared.sourceFingerprint, now: draft.scheduledInstant }), error => error.code === 'PAST_TIME');
   assert.equal(original.status, 'idea'); assert.equal(original.scheduledInstant, null);
 });
+
+test('delivery only schedules a new post after a calendar choice, selected slot or deliberate input',()=>{
+  const timing=createEditorTiming();
+  for(const source of [null,{status:'draft'},{status:'idea'}]){
+    timing.open(source);
+    assert.equal(timing.deliveryStatus,'draft');
+    timing.changed('2027-10-31T08:30','Europe/London');
+    assert.equal(timing.deliveryStatus,'draft');
+    timing.changed('2027-10-31T08:30','Europe/London',{userInput:true});
+    assert.equal(timing.deliveryStatus,'scheduled');
+    assert.deepEqual(timing.forSave({status:'draft'}),empty);
+    timing.changed('2027-10-31T','Europe/London',{userInput:true});
+    assert.equal(timing.deliveryStatus,'scheduled','partial entry still requires validation');
+    timing.changed('T','Europe/London',{userInput:true});
+    assert.equal(timing.deliveryStatus,'draft');
+    timing.open(source,{appointment:true});
+    assert.equal(timing.deliveryStatus,'scheduled');
+    timing.open(source);
+    timing.select(bound());
+    assert.equal(timing.deliveryStatus,'scheduled');
+    assert.deepEqual(timing.forSave(saveArgs()),{scheduleBinding:binding(),scheduledInstant:binding().instant});
+  }
+});
+
+test('existing appointments cannot silently become drafts and recovery copies need a fresh choice',()=>{
+  const timing=createEditorTiming(),post=fixed();
+  timing.open(post);
+  timing.changed('T',post.timeZone,{userInput:true});
+  assert.equal(timing.deliveryStatus,'scheduled');
+  timing.restore({},recovery(post),{source:post});
+  assert.equal(timing.deliveryStatus,'scheduled');
+  timing.restore({},recovery(post),{asCopy:true});
+  assert.equal(timing.deliveryStatus,'draft');
+  assert.equal(timing.snapshot.needsReplan,true);
+  timing.manual();
+  timing.changed('2027-11-02T11:00','UTC',{userInput:true});
+  assert.equal(timing.deliveryStatus,'scheduled');
+  timing.open();
+  assert.equal(timing.deliveryStatus,'draft');
+});

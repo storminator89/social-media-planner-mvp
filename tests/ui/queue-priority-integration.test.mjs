@@ -20,7 +20,7 @@ test('priority action availability uses the complete channel, never all-channel 
 test('opener validates specific queue context, connected owned visible row and controller scope',()=>{
  const fn=app.slice(app.indexOf('function openQueuePriority(button){'),app.indexOf("document.addEventListener('click',async event=>")),opened=[];
  const button={dataset:{queuePriority:'two'},isConnected:true},state={posts:[{id:'two'}]},content={contains:b=>b===button};
- const c=vm.createContext({view:'queue',plannerLoaded:true,localFallback:false,saving:false,workspacePlannerReading:false,mediaLoading:false,channel:'bluesky',query:'needle',postTag:'tag',queueStatus:'planned',state,$:()=>content,document:{querySelector:()=>null},queuePriorityAvailable:()=>true,channelQueue:(s,o)=>{assert.equal(o.query,'needle');assert.equal(o.tag,'tag');return{rows:[{id:'two'}]};},queuePriorityUI:{open:(...args)=>opened.push(args)}});vm.runInContext(fn,c);c.openQueuePriority(button);assert.deepEqual(opened,[['two','bluesky']]);
+ const c=vm.createContext({view:'queue',plannerLoaded:true,localFallback:false,saving:false,workspacePlannerReading:false,mediaLoading:false,channel:'bluesky',journal:undefined,query:'needle',postTag:'tag',queueStatus:'planned',state,$:()=>content,document:{querySelector:()=>null},queuePriorityAvailable:()=>true,channelQueue:(s,o)=>{assert.equal(o.query,'needle');assert.equal(o.tag,'tag');return{rows:[{id:'two'}]};},queuePriorityUI:{open:(...args)=>opened.push(args)}});vm.runInContext(fn,c);c.openQueuePriority(button);assert.deepEqual(opened,[['two','bluesky']]);
  for(const key of ['saving','workspacePlannerReading','mediaLoading','localFallback']){c[key]=true;c.openQueuePriority(button);c[key]=false;}
  c.channel='all';c.openQueuePriority(button);c.channel='bluesky';button.isConnected=false;c.openQueuePriority(button);button.isConnected=true;c.view='calendar';c.openQueuePriority(button);c.view='queue';c.channelQueue=()=>({rows:[]});c.openQueuePriority(button);assert.equal(opened.length,1);
 });
@@ -35,7 +35,7 @@ test('integration allows its own dialog, rejects other dialogs/dirty activities,
  assert.match(code,/beforeunload.*queuePriorityUI\?\.pending/);assert.match(app,/function render\(\)\{\s*queuePriorityUI\?\.checkState\(\)/);
 });
 test('minimal queue markup wires sibling action and labelled preview, not publishing or a new route',()=>{
- assert.match(app,/view==='queue'&&queuePriorityAvailable\(state,p,channel\)/);assert.match(app,/data-queue-priority=.*?Priorisieren<\/button>/);assert.match(html,/href="\.\/queue-priority.css"/);
+ assert.match(app,/if\(isQueue\)\{\s+const priority=queuePriorityAvailable\(state,post,channel\)/);assert.match(app,/data-queue-priority=.*?Priorisieren<\/button>/);assert.match(html,/href="\.\/queue-priority.css"/);
  const dialog=html.match(/<dialog id="queue-priority-dialog"[\s\S]*?<\/dialog>/)[0];assert.match(dialog,/aria-labelledby="queue-priority-title"/);assert.match(dialog,/data-priority-confirm disabled><span[^>]*aria-hidden="true"[^>]*><\/span><span data-control-label>Termine übernehmen<\/span>/);assert.match(dialog,/data-priority-close><span[^>]*aria-hidden="true"[^>]*><\/span><span data-control-label>Abbrechen<\/span>/);assert.match(dialog,/aria-label="Bisherige und neue Termine"/);assert.doesNotMatch(dialog,/veröffentlichen|Versand|API|\bhref=/i);
  assert.match(app,/\|\|\$\('#queue-priority-dialog'\)\.open\|\|\['INPUT'/);
 });

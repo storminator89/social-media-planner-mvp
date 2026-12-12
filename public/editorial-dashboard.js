@@ -58,7 +58,7 @@ export function renderMediaLibrary(state, {available = true, query = '', kind = 
       ...sourceTitles.map(text => ({label: 'Beitrag', text})),
     ]) : null;
     return `<article class="library-media-card">
-    <button type="button" class="library-media-preview${kind === 'video' ? ' library-media-video' : ''}" data-library-preview="${escape(id)}" aria-label="${escape(media.name)} ansehen">
+    <button type="button" class="library-media-preview${kind === 'video' ? ' library-media-video' : ''}" ${kind==='video'?`data-poster-src="${escape(media.url)}"`:''} data-library-preview="${escape(id)}" aria-label="${escape(media.name)} ansehen">
       ${kind === 'image' ? `<img src="${escape(media.url)}" alt="" loading="lazy" decoding="async">` : actionIcon('play')}
     </button>
     <div class="library-media-meta">

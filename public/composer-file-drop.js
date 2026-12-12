@@ -6,7 +6,7 @@ export function isFileDrag(transfer){
 }
 // Read synchronously during drop: the browser clears its protected data store afterwards.
 // Never traverse entries, fetch URLs, or silently keep only a supported subset.
-export function snapshotDroppedImages(transfer,count){
+function snapshotFiles(transfer){
  const files=Array.from(transfer?.files||[]),items=Array.from(transfer?.items||[]);
  if(!files.length||items.length!==files.length||Array.from(transfer.types||[]).some(type=>type!=='Files'))throw invalid();
  for(let i=0;i<items.length;i++){
@@ -18,6 +18,16 @@ export function snapshotDroppedImages(transfer,count){
   if(!(file instanceof File)||!(files[i] instanceof File)||file.webkitRelativePath||files[i].webkitRelativePath)throw invalid();
   if(file.name!==files[i].name||file.size!==files[i].size||file.type!==files[i].type||file.lastModified!==files[i].lastModified)throw invalid();
  }
+ return files;
+}
+export function snapshotLaunchFiles(transfer){
+ const files=snapshotFiles(transfer);
+ if(files.length===1&&['video/mp4','video/webm'].includes(files[0].type))return files;
+ validateImageBatch(files,0);
+ return files;
+}
+export function snapshotDroppedImages(transfer,count){
+ const files=snapshotFiles(transfer);
  validateImageBatch(files,count);
  return files;
 }

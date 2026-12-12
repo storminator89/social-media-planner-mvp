@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createYouTubeOfflineConfiguration, parseYouTubeCallback, youTubeAuthorizationURL, YOUTUBE_REQUIRED_SCOPES,
+import {createYouTubeOfflineConfiguration, createYouTubeDiscoveryConfiguration, pinYouTubeConfiguration, YOUTUBE_DISCOVERY_TARGET, parseYouTubeCallback, youTubeAuthorizationURL, YOUTUBE_REQUIRED_SCOPES,
   GOOGLE_ISSUER, GOOGLE_AUTHORIZATION_ENDPOINT, youtubeRandomOpaque, youtubeCodeChallenge} from '../../modules/oauth/youtube-contract.mjs';
 const CHANNEL = 'UC1234567890123456789012';
 const input = () => ({siteId:'fixture-site', siteOrigin:'https://planner.example', clientId:'123456789012-fixture.apps.googleusercontent.com',
@@ -57,4 +57,19 @@ test('callback requires issuer, fixed route and no raw controls',async()=>{
 test('explicit OAuth refusal is redacted and not mixed with success',async()=>{
   const {config,state}=await setup(); const url=config.redirectUri+'?'+new URLSearchParams({state,iss:GOOGLE_ISSUER,error:'access_denied',error_description:'private provider text'});
   assert.deepEqual(parseYouTubeCallback(config,url),{kind:'denied',state});
+});
+
+test('first consent has a separate fingerprint and resolves to the same canonical pinned channel',async()=>{
+  const {expectedChannelId,...common}=input();
+  const discovery=await createYouTubeDiscoveryConfiguration(common);
+  const before=await createYouTubeOfflineConfiguration(input());
+  assert.equal(discovery.expectedChannelId,YOUTUBE_DISCOVERY_TARGET);
+  assert.notEqual(discovery.configFingerprint,before.configFingerprint);
+  assert.notEqual(discovery.contextFingerprint,before.contextFingerprint);
+  assert.deepEqual(await pinYouTubeConfiguration(discovery,expectedChannelId),before);
+  await assert.rejects(createYouTubeDiscoveryConfiguration(input()));
+  await assert.rejects(createYouTubeOfflineConfiguration({...input(),expectedChannelId:YOUTUBE_DISCOVERY_TARGET}));
+  await assert.rejects(pinYouTubeConfiguration({...discovery},expectedChannelId));
+  await assert.rejects(pinYouTubeConfiguration(before,expectedChannelId));
+  await assert.rejects(pinYouTubeConfiguration(discovery,YOUTUBE_DISCOVERY_TARGET));
 });

@@ -1,0 +1,64 @@
+body { --platform: #ce410e; --platform-bg: #fff0e8; }
+main { max-width: 59rem; }
+.page-heading.takt-scene-banner { min-height: 6rem; padding-block: 1rem; }
+#account > div, .workspace > *, .fields > *, nav a { min-width: 0; overflow-wrap: anywhere; }
+#avatar { font-weight: 750; color: #983610; }
+#recovery { margin-block-end: 1rem; }
+.workspace, .fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.workspace:has(#policy:not([hidden])) { grid-template-columns: minmax(0, 1.8fr) minmax(15rem, 1fr); gap: 1.4rem; }
+.fields:has(#flair-field:not([hidden])) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fields label { margin-top: 0; }
+input[type="text"] { font: inherit; width: 100%; min-width: 0; padding: .6rem .65rem; border: 1px solid var(--border); border-radius: .625rem; color: inherit; background: #fdfcff; }
+input[type="text"]:not(:focus) { text-overflow: ellipsis; }
+textarea:read-only, #community:read-only { color: var(--muted); background: #f7f6fb; }
+textarea:read-only { field-sizing: content; min-height: 7rem; max-height: 20rem; }
+label, #saved, .picker, .tags { display: flex; align-items: center; gap: .45rem; }
+label { font-size: .9rem; flex-wrap: wrap; }
+.count, .optional, #saved, #automatic { color: var(--muted); font-size: .78rem; font-weight: 500; }
+.count { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+#editor .hint, .count[data-invalid="true"] { color: #8c203c; }
+#saved { gap: .2rem; }
+#saved .takt-icon { width: .9rem; height: .9rem; }
+#community:read-only { font-weight: 650; color: var(--purple-dark); }
+#editor .actions { justify-content: flex-start; gap: .4rem 1rem; }
+.actions label { margin: 0; cursor: pointer; min-height: 44px; }
+.actions input { accent-color: var(--accent); margin: 0; width: 1.1rem; height: 1.1rem; }
+.actions label:has(input:disabled) { cursor: default; }
+#preview { margin-inline-start: auto; min-width: 9rem; }
+#policy { align-self: start; border-radius: .85rem; background: #f7f6fb; font-size: .875rem; }
+summary { cursor: pointer; }
+#policy > summary { display: flex; align-items: center; gap: .45rem; list-style: none; padding: .85rem; font-weight: 650; color: var(--purple-dark); }
+#policy > summary::-webkit-details-marker { display: none; }
+#policy > summary span { margin-inline-start: auto; }
+#policy[open] > summary span { transform: rotate(180deg); }
+.policy-body { padding: 0 1rem .7rem; max-height: 22rem; overflow: auto; }
+#requirements, #rules { padding-inline-start: 1.2rem; margin-block: 0; }
+#requirements { padding-block-end: .6rem; margin-bottom: .35rem; border-bottom: 1px solid var(--border); color: var(--muted); }
+#rules li { padding: .45rem 0 .45rem .15rem; }
+#rules li::marker { font-weight: 650; color: var(--accent); }
+#rules summary { display: flex; justify-content: space-between; gap: .5rem; list-style: none; }
+#rules summary::-webkit-details-marker { display: none; }
+#rules summary::after { content: '+'; color: var(--accent); font-weight: 700; }
+#rules details[open] summary::after { content: '−'; }
+#rules p { white-space: pre-wrap; color: var(--muted); margin: .35rem 0 0; }
+.post { border: 1px solid var(--border); border-radius: .85rem; padding: 1.1rem; }
+#post-title { margin: 0; line-height: 1.35; white-space: pre-wrap; }
+#post-text { white-space: pre-wrap; margin: .7rem 0 0; }
+.tags { flex-wrap: wrap; gap: .35rem; }
+.tags span { max-width: 100%; margin-bottom: .65rem; padding: .15rem .55rem; background: #f1f0f5; color: var(--muted); border-radius: .8rem; font-size: .8rem; font-weight: 650; }
+#post-flair { color: var(--purple-dark); background: var(--purple-light); }
+#post-nsfw { color: #983610; background: var(--platform-bg); }
+nav { display: flex; gap: .35rem; align-items: center; flex-wrap: wrap; justify-content: space-between; margin-block-start: .5rem; }
+#queue { margin: 0; }
+@media (max-width: 44rem) {
+  .workspace:has(#policy:not([hidden])) { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+  #policy { order: -1; }
+  #preview, #review .actions > .button { width: 100%; }
+}
+@media (max-width: 32rem) {
+  .fields:has(#flair-field:not([hidden])) { grid-template-columns: minmax(0, 1fr); gap: .8rem; }
+  .page-heading.takt-scene-banner { min-height: 5rem; margin-block-end: .75rem; }
+  #editor .actions { gap: .25rem .75rem; }
+  #policy > summary { padding-inline: .65rem; }
+  #lookup { padding-inline: .65rem; }
+}

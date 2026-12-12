@@ -1,3 +1,4 @@
+import {calendarActivity,renderActivity,activitySummary} from '../../public/calendar-activity.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -8,7 +9,7 @@ const renderer=source.slice(source.indexOf('function render(){'),source.indexOf(
 function harness(view){
  const fields=new Map();
  const $=selector=>{if(!fields.has(selector))fields.set(selector,{hidden:false,dataset:{},classList:{toggle(){}},setAttribute(name,value){this[name]=value;},replaceChildren(child){this.child=child;}});return fields.get(selector);};
- const context=vm.createContext({draftGrouping:'none',dateShiftUI:null,draftLabelsUI:null,draftReplaceUI:null,archiveDraftsUI:null,queueSwapUI:null,queuePriorityUI:null,queueReflowUI:null,returnDraftsUI:null,view,$,$$:()=>[],document:{body:{dataset:{}}},history:{replaceState(){}},renderPostLabelFilter(){},renderPlanningChannelControls(){},connectionsPanel:{show(){},hide(){}},state:{posts:[],channels:[]},CHANNELS:[],channel:'all',query:'',ideaTag:'',postTag:'',calendarStatus:'all',range:'week',anchor:new Date('2026-11-09'),currentZone:()=> 'Europe/Berlin',visiblePeriod:()=>({start:new Date('2026-11-09'),end:new Date('2026-11-15')}),dateLabel:()=> '15. November',dateKey:()=> '2026-11-09',filterPosts,relevantPosts:()=>[],periodPosts:posts=>posts,renderIdeas:()=>'<label>Test filter</label>',emptyState:(title,action,label)=>JSON.stringify({title,action,label}),renderHomeOverview:()=>'<div>Overview</div>'});
+ const context=vm.createContext({cover:()=>'',draftShelf:()=>'',calendarActivity,renderActivity,activitySummary,activitySnapshot:null,activityRequest:null,refreshCalendarActivity(){},draftGrouping:'none',dateShiftUI:null,draftLabelsUI:null,draftReplaceUI:null,archiveDraftsUI:null,queueSwapUI:null,queuePriorityUI:null,queueReflowUI:null,returnDraftsUI:null,view,$,$$:()=>[],document:{body:{dataset:{}}},history:{replaceState(){}},renderPostLabelFilter(){},renderPlanningChannelControls(){},connectionsPanel:{show(){},hide(){}},state:{posts:[],channels:[]},CHANNELS:[],channel:'all',query:'',ideaTag:'',postTag:'',calendarStatus:'all',range:'week',anchor:new Date('2026-11-09'),currentZone:()=> 'Europe/Berlin',visiblePeriod:()=>({start:new Date('2026-11-09'),end:new Date('2026-11-15')}),dateLabel:()=> '15. November',dateKey:()=> '2026-11-09',filterPosts,relevantPosts:()=>[],periodPosts:posts=>posts,renderIdeas:()=>'<label>Test filter</label>',emptyState:(title,action,label)=>JSON.stringify({title,action,label}),renderHomeOverview:()=>'<div>Overview</div>'});
  vm.runInContext(renderer,context);context.render();return {context,$};
 }
 test('ideas library keeps label filtering, focused heading and existing creation action',()=>{
@@ -19,14 +20,24 @@ test('draft creation uses draft mode and preserves channel/label search controls
  context.query='missing';context.render();const empty=JSON.parse($('#content').innerHTML);assert.equal(empty.title,'Keine passenden Entwürfe');assert.equal(empty.action,'clear-filters');
 });
 test('navigating out clears the library CSS scope and ideas filter visibility',()=>{
- const {context,$}=harness('ideas');context.view='connections';context.render();assert.equal(context.document.body.dataset.editorialView,'');assert.equal($('.create-post').hidden,true);
+ const {context,$}=harness('ideas');
+ context.journal={phase:'ready',readyProviders:['linkedin']};
+ context.journalRequest=3;
+ context.view='connections';
+ context.render();
+ assert.equal(context.journal.phase,'idle');
+ assert.equal(context.journal.readyProviders,undefined);
+ assert.equal(context.journalRequest,4);
+ context.render();
+ assert.equal(context.journalRequest,4);
+ assert.equal(context.document.body.dataset.editorialView,'');assert.equal($('.create-post').hidden,true);
 });
 test('library additions are bundled by normal stylesheet entry and do not invent sort controls',()=>{
  const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8');assert.match(html,/href="\.\/editorial-library\.css"/);assert.doesNotMatch(html,/class="bottom-note"|id="page-description"/);assert.equal((html.match(/id="idea-label-filter-wrap"/g)||[]).length,1);const css=readFileSync(new URL('../../public/editorial-library.css',import.meta.url),'utf8');assert.match(css,/@media\(max-width:760px\)/);assert.match(css,/\.view-tabs\{display:grid/);assert.doesNotMatch(html,/id="draft-sort"|id="draft-view-toggle"/);
 });
 test('zero matching drafts expose only the empty-state reset, while matching results keep their summary',()=>{
  const {context,$}=harness('drafts');context.query='missing';context.render();assert.equal($('#post-filter-summary').hidden,true);assert.equal(JSON.parse($('#content').innerHTML).action,'clear-filters');
- context.relevantPosts=()=>[{id:'draft',updatedAt:'2026-11-09T10:00:00Z'}];context.postCard=()=>'<button>Existing draft</button>';context.icon=()=>'';context.render();assert.equal($('#post-filter-summary').hidden,false);assert.match($('#content').innerHTML,/Existing draft/);assert.doesNotMatch($('#content').innerHTML,/clear-filters/);
+ context.relevantPosts=()=>[{id:'draft',updatedAt:'2026-11-09T10:00:00Z'}];context.esc=String;context.displayTitle=()=> 'Test';context.postCard=()=>'<button>Existing draft</button>';context.icon=()=>'';context.render();assert.equal($('#post-filter-summary').hidden,false);assert.match($('#content').innerHTML,/Existing draft/);assert.match($('#content').innerHTML,/data-watch="draft"/);assert.doesNotMatch($('#content').innerHTML,/clear-filters/);
 });
 test('mobile high-zoom library creation action stays in flow and content clears bottom navigation',()=>{
  const css=readFileSync(new URL('../../public/editorial-library.css',import.meta.url),'utf8');const fix=css.slice(css.indexOf('/* Review fix:'));

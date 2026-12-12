@@ -5,6 +5,12 @@ const fail=()=>{throw youtubeUIError();};
 const id=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(v),hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const text=v=>typeof v==='string'&&v.isWellFormed(),channel=v=>typeof v==='string'&&/^UC[A-Za-z0-9_-]{22}$/.test(v);
 const iso=v=>typeof v==='string'&&Number.isSafeInteger(Date.parse(v))&&new Date(v).toISOString()===v;
+export function normalizeYouTubePlannerSource(value){
+ if(!ytExact(value,['postId','channelId','revision']))fail();
+ const {postId,channelId,revision}=value;
+ if(!id(postId)||!id(channelId)||!ytInteger(revision))fail();
+ return Object.freeze({postId,channelId,revision});
+}
 export function validateYouTubeFile(file){if(!(file instanceof Blob)||!['video/mp4','video/webm'].includes(file.type)||!ytInteger(file.size)||file.size<1||file.size>YT_MAX_BYTES||!text(file.name)||file.name.length<1||file.name.length>255||/[\u0000-\u001f\u007f]/.test(file.name))throw new Error('Bitte eine MP4- oder WebM-Datei mit 1 Byte bis 8 MiB und gültigem Dateinamen wählen.');return file;}
 export function normalizeYouTubeMedia(v){if(!ytExact(v,['mediaId','filename','byteSize','mimeType','sha256','createdAtMs'])||!id(v.mediaId)||!text(v.filename)||v.filename.length<1||v.filename.length>255||/[\u0000-\u001f\u007f]/.test(v.filename)||!ytInteger(v.byteSize)||v.byteSize<1||v.byteSize>YT_MAX_BYTES||!['video/mp4','video/webm'].includes(v.mimeType)||!hash(v.sha256)||!ytInteger(v.createdAtMs))fail();return {...v};}
 export function normalizeYouTubeMetadata(v){
@@ -50,7 +56,12 @@ export function createYouTubeUploadClient({fetcher=globalThis.fetch.bind(globalT
   async saveMedia(file,{signal}={}){validateYouTubeFile(file);const v=await request('/api/providers/youtube/media',{method:'POST',body:file,headers:{'Content-Type':file.type,'X-Planner-File-Name':encodeURIComponent(file.name)},signal});if(!ytExact(v,['schemaVersion','media'])||v.schemaVersion!==1)fail();const m=normalizeYouTubeMedia(v.media);if(m.filename!==file.name||m.byteSize!==file.size||m.mimeType!==file.type)fail();return m;},
   async list({signal}={}){const v=await request('/api/providers/youtube/uploads',{signal});if(!ytExact(v,['schemaVersion','uploads'])||v.schemaVersion!==1||!Array.isArray(v.uploads)||v.uploads.length>100)fail();const list=v.uploads.map(normalizeYouTubeUpload);if(new Set(list.map(u=>u.operationId)).size!==list.length)fail();return list;},
   async read(id,{signal}={}){return one(await request(path(id),{signal}));},
-  async prepare({mediaId,metadata},{signal}={}){if(!id(mediaId))fail();return one(await post('/api/providers/youtube/uploads/prepare',{mediaId,metadata:normalizeYouTubeMetadata(metadata)},signal));},
+  async prepare({mediaId,metadata,source},{signal}={}){
+   if(!id(mediaId))fail();
+   const body={mediaId,metadata:normalizeYouTubeMetadata(metadata)};
+   if(source!==undefined)body.source=normalizeYouTubePlannerSource(source);
+   return one(await post('/api/providers/youtube/uploads/prepare',body,signal));
+  },
   async step(id,action,body={}, {signal}={}){if(!['start','chunk','probe','cancel'].includes(action))fail();if(action==='start'){if(!ytExact(body,['expectedRevision','fingerprint','intent','privacyStatus','communityGuidelines'])||!ytInteger(body.expectedRevision)||!hash(body.fingerprint)||body.intent!=='upload_'+body.privacyStatus||!['private','public','unlisted'].includes(body.privacyStatus)||body.communityGuidelines!=='youtube-guidelines-v1')fail();}else if(action==='cancel'){if(!ytExact(body,['expectedRevision'])||!ytInteger(body.expectedRevision))fail();}else if(!ytExact(body,[]))fail();return one(await post(path(id)+'/'+action,body,signal));},
   async inspect(id,{signal}={}){const v=await post(path(id)+'/inspect',{},signal);if(!ytExact(v,['schemaVersion','upload','observation'])||v.schemaVersion!==1)fail();const upload=normalizeYouTubeUpload(v.upload),observation=normalizeYouTubeObservation(v.observation);if(observation.videoId&&(observation.videoId!==upload.videoId||observation.privacyStatus!==upload.operation.metadata.status.privacyStatus))fail();return {upload,observation};}
  };

@@ -1,8 +1,9 @@
-import {createActionIcon} from './takt-icons.js';
+import {openAIDesk} from './ai-desk.js';
+import {channelIconName,createActionIcon} from './takt-icons.js';
 import {CHANNELS} from './model.js';
 import {createTaktStore} from './data-client/takt-adapter.mjs';
 import {drawShortPreview, renderShort, shortRenderCapability} from './short-renderer.js';
-import {loadStudioChannels, newStudioDraftId, saveStudioDraft} from './studio-drafts.js';
+import {loadStudioChannels, newStudioDraftId, saveStudioDraft, studioTikTokHandoff, studioVideoCaptionOptional} from './studio-drafts.js';
 
 const byId = id => document.getElementById(id);
 const value = id => byId(id).value;
@@ -31,6 +32,7 @@ let channels = [];
 let writingTask = null;
 let draftId = null;
 let savedId = null;
+let reviewVersion = 0;
 let automaticAlt = '';
 let saveWasUncertain = false;
 let noticeTimer;
@@ -73,7 +75,8 @@ function totalSeconds() {
 
 function updateControls() {
   const busy = Boolean(activeOperation);
-  const captionReady = value('studio-caption').trim() || [...selected].some(channel => channelTexts.get(channel)?.trim());
+  const captionReady = value('studio-caption').trim() || [...selected].some(channel => channelTexts.get(channel)?.trim()) ||
+    studioVideoCaptionOptional([...selected],value('studio-title'));
   const altReady = value('studio-alt').trim();
   const draftReady = rendered && !savedId && selected.size && altReady && captionReady;
   byId('studio-generate').disabled = busy || !aiEnabled || !value('studio-prompt').trim();
@@ -93,6 +96,7 @@ function updateControls() {
   byId('studio-scene-earlier').disabled = busy || sceneIndex === 0;
   byId('studio-scene-later').disabled = busy || sceneIndex >= scenes.length - 1;
   byId('studio-image').disabled = busy || !scenes.length;
+  byId('studio-voice').disabled = busy || !scenes.length;
   const scene = scenes[sceneIndex];
   byId('studio-image-generate').hidden = !imageEnabled;
   byId('studio-image-generate').disabled = busy || !scene || !(scene.heading.trim() || scene.text.trim());
@@ -166,7 +170,7 @@ function channelList(list) {
     checkbox.dataset.inactive = String(!channel.enabled);
     checkbox.disabled = !channel.enabled;
     checkbox.checked = channel.enabled && selected.has(channel.id);
-    const icon = createActionIcon(channel.id);
+    const icon = createActionIcon(channelIconName(channel.platform ?? channel.id));
     label.append(checkbox, icon, document.createTextNode(channel.name));
     return label;
   });
@@ -217,11 +221,25 @@ function showChannelTexts() {
   if (controls.some(label => label.querySelector('textarea').value.trim())) byId('studio-channel-details').open = true;
 }
 
+async function refreshTikTokReview() {
+  const version = ++reviewVersion;
+  const link = byId('studio-tiktok-upload');
+  link.hidden = true;
+  link.removeAttribute('href');
+  const id = savedId;
+  if (!id || document.hidden || !rendered || !selected.has('tiktok')) return;
+  const href = await studioTikTokHandoff(id);
+  if (!href || version !== reviewVersion || savedId !== id || draftId !== id) return;
+  link.href = href;
+  link.hidden = false;
+}
+
 function invalidateSave() {
   if (savedId || draftId && !saveWasUncertain && activeOperation?.name !== 'save') {
     savedId = null;
     draftId = null;
     byId('studio-open-draft').hidden = true;
+    void refreshTikTokReview();
     byId('studio-render-note').textContent = '';
   }
   updateControls();
@@ -588,6 +606,7 @@ async function saveDraft() {
     link.hidden = false;
     byId('studio-render-note').textContent = 'Im Planer als Entwurf gespeichert.';
     link.focus();
+    void refreshTikTokReview();
   } catch (error) {
     saveWasUncertain ||= ['STUDIO_SAVE_UNCONFIRMED', 'STUDIO_UPLOAD_UNCONFIRMED'].includes(error.code);
     if (saveWasUncertain) {
@@ -669,6 +688,18 @@ for (const id of ['studio-title', 'studio-color']) byId(id).addEventListener('in
 });
 byId('studio-image').addEventListener('change', event => setAsset(event.target, 'scene'));
 byId('studio-image-generate').addEventListener('click', createSceneImage);
+document.addEventListener('takt-ai-changed',()=>void probeAI());
+byId('studio-voice').addEventListener('click',()=>{
+  if(activeOperation||!scenes.length)return;
+  const origin=scenes;
+  const script=scenes.map(item=>item.text||item.heading).join('\n').trim()||value('studio-prompt');
+  openAIDesk({mode:'voice',target:null,source:script,script,audio:async file=>{
+    if(origin!==scenes||activeOperation)throw Error('Storyboard prüfen.');
+    if(!shortRenderCapability({audio:true}).supported)throw Error('Dieser Browser unterstützt keinen Export mit Ton. Nutze den Download.');
+    if(audio&&!confirm('Bisherige Tonspur ersetzen?'))throw Error('Bisherige Tonspur bleibt erhalten.');
+    setAsset({files:[file]},'audio');
+  }});
+});
 byId('studio-audio').addEventListener('change', event => setAsset(event.target, 'audio'));
 byId('studio-image-clear').addEventListener('click', () => {
   clearRendered();
@@ -711,6 +742,8 @@ byId('studio-accept').addEventListener('click', () => {
   chooseTab('short');
   byId('studio-caption').focus();
 });
+// A return from TikTok review may already have an upload in progress.
+document.addEventListener('visibilitychange', refreshTikTokReview);
 window.addEventListener('pagehide', () => {
   if (activeOperation?.name !== 'save') activeOperation?.controller.abort();
   showPreviewAsset(null);

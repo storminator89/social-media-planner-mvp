@@ -1,3 +1,4 @@
+import {prepareDraftSeries} from '../workflows/draft-series.mjs';
 import {prepareDateShift} from '../workflows/date-shift.mjs';
 import {normalizeMediaItems,normalizeChannelMediaItems,allReferencedMediaItems} from '../workflows/media-items.mjs';
 import {prepareDraftReplace} from '../workflows/draft-replace.mjs';
@@ -10,7 +11,7 @@ import {prepareQueuePriority} from '../workflows/queue-priority.mjs';
 import {prepareDraftBatch} from '../workflows/draft-batch.mjs';
 import {normalizePostingSchedule,normalizeScheduleBinding,validatePostScheduleBinding,scheduleRestoreDigest,validateScheduleChanges} from '../workflows/posting-schedules.mjs';
 import {createPlannerClient,PlannerClientError} from './client.mjs';
-import {ADDITIONAL_BUILT_IN_CHANNELS} from './planner-targets.mjs';
+import {ADDITIONAL_BUILT_IN_CHANNELS,PLANNER_IMAGE_BYTES} from './planner-targets.mjs';
 const DATA_SCHEMA_VERSION=3;
 // Only known application rejections prove that this save did not commit.
 // Transient/proxy statuses and unfamiliar responses retain a bounded candidate,
@@ -37,14 +38,15 @@ function error(message,code='UI_SCHEMA_UNSUPPORTED',status=400){throw new Planne
 function scheduling(fn){try{return fn();}catch(e){error(e.message,e.code??'INVALID_SCHEDULE');}}
 function wallTime(iso,zone){if(!iso)return null;return new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(iso)).replace(' ','T');}
 function decodeMedia(media){
-  const video=media.type==='video/mp4'||media.type==='video/webm',limit=(video?8:2)*1024*1024;
+  const video=media.type==='video/mp4'||media.type==='video/webm',limit=video?8*1024*1024:PLANNER_IMAGE_BYTES;
   // Bound the encoded input before allocating decoded bytes, then check actual size.
   const match=typeof media.dataUrl==='string'&&media.dataUrl.match(/^data:((?:image\/(?:png|jpeg|webp))|(?:video\/(?:mp4|webm)));base64,([A-Za-z0-9+/]*={0,2})$/);
-  if(!match||match[2].length>Math.ceil(limit/3)*4)error(video?'Video größer als 8 MB oder ungültig.':'Bild größer als 2 MB oder ungültig.','INVALID_MEDIA');
+  if(!match||match[2].length>Math.ceil(limit/3)*4)error(video?'Video größer als 8 MB oder ungültig.':'Bild größer als 8 MiB oder ungültig.','INVALID_MEDIA');
   let binary;try{binary=atob(match[2]);}catch{error('Ungültige Mediendaten.','INVALID_MEDIA');}
   if(!binary.length||binary.length>limit)error('Ungültige Mediengröße.','INVALID_MEDIA');
   if(media.type!==match[1])error('Medientyp stimmt nicht mit dem Dateiinhalt überein.','INVALID_MEDIA');
-  const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+  const bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
   const at=(values,offset=0)=>values.every((value,index)=>bytes[offset+index]===value);
   const ascii=(value,offset=0)=>at([...value].map(c=>c.charCodeAt(0)),offset);
   const signature=(media.type==='image/png'&&at([137,80,78,71,13,10,26,10]))||
@@ -78,6 +80,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
   function toUI(state){
     if(state.schemaVersion!==DATA_SCHEMA_VERSION)error('Das Datenformat des Servers passt nicht zu dieser Ansicht. Bitte neu laden.','STATE_SCHEMA_CHANGED');
     const channelIds=new Set(definitions.map(c=>c.id));const ms=new Map(state.media.map(m=>[m.id,m]));
+    if(ms.size!==state.media.length)error('Mehrdeutige Medienreferenz.','INVALID_MEDIA');
     for(const c of state.channels)if(!channelIds.has(c.id))error('Der Planer enthält einen Kanal, den diese einfache Ansicht noch nicht unterstützt.');
     const posts=state.posts.map(p=>{
       if(!['idea','draft','planned','archived'].includes(p.stage))error('Der Planer enthält eine Phase, die diese Ansicht noch nicht unterstützt.');
@@ -109,18 +112,34 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
     const uiChannels=loadedChannels.map(c=>{if(!Object.hasOwn(c,'postingSchedule'))error('Posting-Zeiten fehlen.','STATE_SCHEMA_CHANGED');return{...structuredClone(c),postingSchedule:scheduling(()=>normalizePostingSchedule(c.postingSchedule))};});
     return{schemaVersion:3,revision:state.revision,channels:uiChannels,settings:{timezone:currentZone},posts};
   }
+  function stageBatch({next,entries,skipped},series=false){
+    for(const entry of entries){
+      const source=next.posts.find(post=>post.id===entry.postId);
+      for(const variant of source.variants){
+        const limit=channels.find(channel=>channel.id===variant.channelId)?.limit;
+        if(limit&&Array.from(variant.body).length>limit)error('Ein ausgewählter Kanaltext ist zu lang.','BATCH_CONTENT_REQUIRED');
+        if(variant.mediaIds.some(id=>!snapshot.media.find(media=>media.id===id)?.altText?.trim()))error('Ergänze den Alternativtext des gespeicherten Bilds.','BATCH_CONTENT_REQUIRED');
+      }
+    }
+    const intended={schemaVersion:DATA_SCHEMA_VERSION,revision:next.revision,settings:next.settings,channels:next.channels,posts:next.posts};
+    if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>1024*1024)error('Die Stapelplanung überschreitet die Speichergrenze.','BATCH_LIMIT',413);
+    const preview={token:crypto.randomUUID(),revision:snapshot.revision,entries,...(skipped?{skipped}:{}),...(series?{series:true}:{})};
+    batchPreview={preview:structuredClone(preview),intended,source:structuredClone(snapshot)};
+    return preview;
+  }
   const requiresReload=()=>replaceNeedsReload||shiftNeedsReload||labelsNeedsReload||swapNeedsReload||returnNeedsReload||batchNeedsReload||splitNeedsReload||importNeedsReload||priorityNeedsReload||reflowNeedsReload;
   return{
     get timezone(){return currentZone;},
     get mutationRequiresReload(){return requiresReload();},
     get plannerRevision(){return snapshot?.revision??null;},
+    getStoredMediaSize(id){return snapshot?.media.find(item=>item.id===id)?.size??null;},
     async load(){if(busy)error('Speicherung läuft noch.','BUSY');busy=true;try{pruneDeleted();const loaded=await client.load();if(requiresReload()){const verified=scheduling(()=>validateState(loaded));if(!Number.isSafeInteger(loaded.revision)||loaded.revision<0||!snapshotBookkeepingValid(loaded)||!sameData(splitReceipt(loaded),splitReceipt({...verified,media:loaded.media})))error('Ladeantwort nicht bestätigt.','INVALID_RESPONSE');}currentZone=loaded.revision===0?timezone:loaded.settings.timezone;const state=toUI(loaded);
       const restoreCandidates=await Promise.all([...deletedPosts.values()].filter(item=>item.post.scheduleBinding&&item.expiresAt>Date.now()).map(async item=>({post:item.post,digest:await scheduleRestoreDigest(item.post),expiresAt:item.expiresAt})));
       if(pendingDelete&&pendingDelete.expiresAt>Date.now())restoreCandidates.push(...pendingDelete.candidates.map(candidate=>({...candidate,expiresAt:pendingDelete.expiresAt})));
       deletedPosts.clear();
       for(const candidate of restoreCandidates){const proof=loaded.restoreProofs?.find(item=>item.postId===candidate.post.id&&item.payloadDigest===candidate.digest&&item.expiresAt*1000>Date.now());if(proof&&!loaded.posts.some(post=>post.id===candidate.post.id))deletedPosts.set(candidate.post.id,{post:structuredClone(candidate.post),expiresAt:Math.min(candidate.expiresAt,proof.expiresAt*1000)});}
       archivePreview=null;replaceNeedsReload=false;replacePreview=null;shiftNeedsReload=false;shiftPreview=null;labelsNeedsReload=false;labelsPreview=null;pendingDelete=null;returnPreview=null;returnNeedsReload=false;snapshot=loaded;splitNeedsReload=false;batchNeedsReload=false;importNeedsReload=false;priorityNeedsReload=false;swapNeedsReload=false;swapPreview=null;reflowNeedsReload=false;reflowPreview=null;priorityPreview=null;batchPreview=null;onTimezone(currentZone);return state;}finally{busy=false;}},
-    /** Change only canonical image IDs on an unchanged saved draft. */
+    /** Change only referenced, canonical media IDs on an unchanged saved draft. */
     async changeChannelMedia(ui,{postId,channelMediaItems}={}){
       if(busy)error('Speicherung läuft noch.','BUSY');
       if(replaceNeedsReload||shiftNeedsReload||labelsNeedsReload||swapNeedsReload||returnNeedsReload||batchNeedsReload||splitNeedsReload||importNeedsReload||priorityNeedsReload||reflowNeedsReload)error('Neu laden und Planung prüfen.','RELOAD_REQUIRED');
@@ -130,16 +149,16 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       const verified=scheduling(()=>validateState(snapshot));
       if(!sameData(splitReceipt(snapshot),splitReceipt({...verified,media:snapshot.media})))error('Planung zuerst neu laden.','CHANNEL_MEDIA_STATE_CHANGED');
       const source=snapshot.posts.find(p=>p.id===postId);
-      if(!source||source.stage!=='draft'||source.scheduledAt!==null||source.scheduleBinding!==null||source.variants.length<2||source.variants.some(v=>v.status!=='draft'||v.scheduledAt!==null||v.publishedAt!==null||v.publishedUrl!==null))error('Nur gespeicherte Entwürfe mit mehreren Kanälen unterstützen eigene Bilder.','CHANNEL_MEDIA_NOT_ALLOWED');
+      if(!source||source.stage!=='draft'||source.scheduledAt!==null||source.scheduleBinding!==null||source.variants.length<2||source.variants.some(v=>v.status!=='draft'||v.scheduledAt!==null||v.publishedAt!==null||v.publishedUrl!==null))error('Nur gespeicherte Entwürfe mit mehreren Kanälen unterstützen eigene Medien.','CHANNEL_MEDIA_NOT_ALLOWED');
       const selected=source.variants.map(v=>v.channelId);
-      const map=scheduling(()=>normalizeChannelMediaItems(channelMediaItems,selected,channelMediaItems?.[selected[0]]));
-      // Do not silently replace a video's attachment with an image mapping.
-      const current=toUI(snapshot).posts.find(p=>p.id===postId);
-      if(allReferencedMediaItems(current).some(item=>!item.type.startsWith('image/')))error('Nur gespeicherte Bilder werden unterstützt.','INVALID_MEDIA');
+      const primary=Object.getOwnPropertyDescriptor(channelMediaItems??{},selected[0])?.value;
+      let map;
+      try{map=normalizeChannelMediaItems(channelMediaItems,selected,primary);}
+      catch(cause){error(cause.message,'INVALID_MEDIA');}
       const referenced=new Set(snapshot.posts.flatMap(p=>p.variants.flatMap(v=>v.mediaIds)));
       for(const item of Object.values(map).flat()){
         const m=snapshot.media.find(m=>m.id===item.id);
-        if(!m||!referenced.has(item.id)||!item.alt.trim()||!sameData([item.url,item.alt,item.name,item.type],[m.url,m.altText,m.filename,m.mimeType]))error('Bildreferenz oder Metadaten nicht bestätigt.','INVALID_MEDIA');
+        if(!m||!referenced.has(item.id)||!item.alt.trim()||!sameData([item.url,item.alt,item.name,item.type],[m.url,m.altText,m.filename,m.mimeType]))error('Medienreferenz oder Metadaten nicht bestätigt.','INVALID_MEDIA');
       }
       const intended=structuredClone(snapshot);delete intended.media;delete intended.capabilities;delete intended.restoreProofs;delete intended.updatedAt;
       intended.posts.find(p=>p.id===postId).variants.forEach(v=>{v.mediaIds=map[v.channelId].map(item=>item.id);});
@@ -151,7 +170,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
         try{
           saved=await client.save(canonical);received=true;
           let matches=false;try{matches=saved?.revision===snapshot.revision+1&&sameData(splitReceipt(saved),splitReceipt({...canonical,media:snapshot.media}));}catch{}
-          if(!matches)error('Kanalbilder nicht bestätigt. Neu laden und prüfen.','INVALID_RESPONSE');
+          if(!matches)error('Kanalmedien nicht bestätigt. Neu laden und prüfen.','INVALID_RESPONSE');
           toUI(saved);
         }catch(cause){if(received||!DEFINITIVE_SAVE_REJECTIONS.has(`${cause?.status}:${cause?.code}`))splitNeedsReload=true;throw cause;}
         snapshot=saved;currentZone=saved.settings.timezone;onTimezone(currentZone);return toUI(saved);
@@ -337,19 +356,18 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       if(ui?.revision!==snapshot.revision)error('Die Planung wurde inzwischen geändert. Bitte neu laden.','REVISION_CONFLICT',409);
       if(!sameData(ui,toUI(snapshot)))error('Speichere deine Änderungen vor der Stapelplanung.','BATCH_STATE_CHANGED');
       const {next,entries,skipped}=scheduling(()=>prepareDraftBatch(snapshot,{postIds,allowPartial}));
-      for(const entry of entries){
-        const source=next.posts.find(post=>post.id===entry.postId);
-        for(const variant of source.variants){
-          const limit=channels.find(channel=>channel.id===variant.channelId)?.limit;
-          if(limit&&Array.from(variant.body).length>limit)error('Ein ausgewählter Kanaltext ist zu lang.','BATCH_CONTENT_REQUIRED');
-          if(variant.mediaIds.some(id=>!snapshot.media.find(media=>media.id===id)?.altText?.trim()))error('Ergänze den Alternativtext des gespeicherten Bilds.','BATCH_CONTENT_REQUIRED');
-        }
-      }
-      const intended={schemaVersion:DATA_SCHEMA_VERSION,revision:next.revision,settings:next.settings,channels:next.channels,posts:next.posts};
-      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>1024*1024)error('Die Stapelplanung überschreitet die Speichergrenze.','BATCH_LIMIT',413);
-      const preview={token:crypto.randomUUID(),revision:snapshot.revision,entries,...(skipped?{skipped}:{})};
-      batchPreview={preview:structuredClone(preview),intended,source:structuredClone(snapshot)};
-      return preview;
+      return stageBatch({next,entries,skipped});
+    },
+    previewDraftSeries(ui,options){
+      if(busy)error('Speicherung läuft noch.','BUSY');
+      batchPreview=null;
+      if(requiresReload()||!snapshot||!sameData(ui,toUI(snapshot)))error('Planung geändert. Bitte neu laden.','BATCH_STATE_CHANGED');
+      const plan=scheduling(()=>prepareDraftSeries(snapshot,options));
+      scheduling(()=>validateState(plan.next));
+      return stageBatch(plan,true);
+    },
+    cancelDraftSeries(preview){
+      if(!busy&&batchPreview?.preview.series&&batchPreview.preview.token===preview?.token)batchPreview=null;
     },
     async scheduleDraftBatch(ui,preview){
       if(busy)error('Speicherung läuft noch.','BUSY');
@@ -357,6 +375,8 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       const pending=batchPreview;batchPreview=null;
       if(!pending||!sameData(preview,pending.preview))error('Prüfe die Termine erneut.','BATCH_PREVIEW_CHANGED');
       if(!pending.preview.entries.length)error('Für die Auswahl ist kein Termin frei.','BATCH_NO_SLOT');
+      if(pending.preview.series&&pending.preview.entries.some(e=>Date.parse(e.instant)<=Date.now()))
+        error('Ein Termin ist inzwischen vergangen. Vorschau aktualisieren.','SERIES_PAST');
       if(!snapshot||ui?.revision!==snapshot.revision||!sameData(snapshot,pending.source)||!sameData(ui,toUI(snapshot)))error('Die Planung wurde inzwischen geändert. Prüfe die Termine erneut.','BATCH_STATE_CHANGED');
       const intended=pending.intended;
       scheduling(()=>validateScheduleChanges(intended,snapshot));
@@ -714,7 +734,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
         }
         const channelIds=new Set(definitions.map(c=>c.id));
         const selectedChannels=ui.channels.map(c=>{if(!c||!channelIds.has(c.id)||!Object.hasOwn(c,'postingSchedule'))error('Ein Kanal oder seine Posting-Zeiten fehlen.','INVALID_SCHEDULE');return{...structuredClone(c),postingSchedule:scheduling(()=>normalizePostingSchedule(c.postingSchedule))};});
-        const ids=new Set();for(const p of ui.posts){if(!p||typeof p.id!=='string'||ids.has(p.id)||!['idea','draft','scheduled','archived'].includes(p.status)||typeof p.text!=='string'||!Array.isArray(p.channels))error('Ungültiger Beitrag.');if(Object.hasOwn(p,'media'))error('Veraltetes Bildfeld.');try{normalizeMediaItems(p.mediaItems);if(Object.hasOwn(p,'channelMediaItems'))normalizeChannelMediaItems(p.channelMediaItems,p.channels,p.mediaItems);else {const previous=previousPost(p.id);if(previous?.variants.some(v=>!sameData(v.mediaIds,previous.variants[0].mediaIds)))error('Eigene Kanalbilder fehlen. Bitte neu laden.','CHANNEL_MEDIA_REQUIRED');}}catch(e){error(e.message,'INVALID_MEDIA');}if(p.mediaItems.length&&!p.channels.length)error('Ein Medium braucht mindestens einen Zielkanal. Wähle zuerst einen Kanal.','MEDIA_TARGET_REQUIRED');
+        const ids=new Set();for(const p of ui.posts){if(!p||typeof p.id!=='string'||ids.has(p.id)||!['idea','draft','scheduled','archived'].includes(p.status)||typeof p.text!=='string'||!Array.isArray(p.channels))error('Ungültiger Beitrag.');if(Object.hasOwn(p,'media'))error('Veraltetes Bildfeld.');try{normalizeMediaItems(p.mediaItems);if(Object.hasOwn(p,'channelMediaItems'))normalizeChannelMediaItems(p.channelMediaItems,p.channels,p.mediaItems);else {const previous=previousPost(p.id);if(previous?.variants.some(v=>!sameData(v.mediaIds,previous.variants[0].mediaIds)))error('Eigene Kanalmedien fehlen. Bitte neu laden.','CHANNEL_MEDIA_REQUIRED');}}catch(e){error(e.message,'INVALID_MEDIA');}if(p.mediaItems.length&&!p.channels.length)error('Ein Medium braucht mindestens einen Zielkanal. Wähle zuerst einen Kanal.','MEDIA_TARGET_REQUIRED');
           if(Object.hasOwn(p,'title')&&typeof p.title!=='string')error('Der Titel muss Text sein.','INVALID_POST_METADATA');
           if(Object.hasOwn(p,'tags')&&(!Array.isArray(p.tags)||p.tags.some(tag=>typeof tag!=='string')))error('Tags müssen eine Liste von Texten sein.','INVALID_POST_METADATA');
           if(p.status==='idea'&&(p.channels.length||p.scheduledAt||p.mediaItems.length||Object.keys(p.variantTexts??{}).length))error('Eine Idee hat noch keine Kanäle, Medien, Kanaltexte oder Termine.','IDEA_FIELDS_UNSUPPORTED');
@@ -726,6 +746,9 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
           scheduling(()=>normalizeScheduleBinding(p.scheduleBinding));
           if(p.status!=='scheduled'&&(p.scheduleBinding!==null||p.scheduledInstant!==null||p.scheduledAt))error('Entwürfe und Ideen dürfen keine verdeckte Terminbindung behalten.','INVALID_SCHEDULE');
           ids.add(p.id);}
+        // An upload or time lookup can yield before we read the selected IDs again.
+        // Keep the validated maps private until all variants have been written.
+        if(expectedInstants===null&&ui.posts.some(p=>Object.hasOwn(p,'channelMediaItems')))ui=structuredClone(ui);
         const archivedUI=new Map(toUI(snapshot).posts.filter(p=>p.status==='archived').map(p=>[p.id,p]));
         for(const [id,post] of archivedUI)if(!sameData(post,ui.posts.find(p=>p.id===id)))error('Archivierte Beiträge bleiben unverändert.','ARCHIVE_READ_ONLY');
         for(const post of ui.posts)if(post.status==='archived'&&!archivedUI.has(post.id))error('Archivieren ist nur als eigene Aktion möglich.','ARCHIVE_READ_ONLY');

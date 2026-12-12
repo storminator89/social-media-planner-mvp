@@ -1,3 +1,6 @@
+import {providerRequest} from '../oauth/provider-request.mjs';
+import {accountVault} from './openai-account.mjs';
+import {openAIAudio} from './openai-audio.mjs';
 import {boundedJSON,OAuthHttpError,trustedRequestOwner} from '../oauth/http-primitives.mjs';
 import {createDeadline} from '../oauth/x/http.mjs';
 import {buildAIMessages,normalizeAIImageInput,normalizeAIInput,parseAIResult} from './contracts.mjs';
@@ -104,13 +107,14 @@ async function requestProvider(payload,config,transport,timeoutMs,limit,respond)
   try {
     const outboundHeaders = {'Content-Type':'application/json','Accept':'application/json'};
     if(config.key) outboundHeaders.Authorization = 'Bearer '+config.key;
-    const outbound = new Request(config.url,{
+    const outbound = providerRequest(config.url,{
       method:'POST',headers:outboundHeaders,redirect:'error',signal:deadline.signal,
       body:JSON.stringify({model:config.model,...payload})
     });
     const response = await deadline.run(transport(outbound));
     if(!isProviderResponse(response,config) || !response.ok) {
       cancelBody(response?.body);
+      if(config.personal&&[401,403].includes(response?.status))return error(403,'AI_NO_ACCESS','Prüfe den OpenAI-Schlüssel und die Modellfreigabe.');
       if(response instanceof Response && response.status === 429) return error(429,'AI_PROVIDER_LIMIT','Dein KI-Anbieter hat gerade ein Nutzungslimit erreicht.');
       return error(502,'AI_PROVIDER_UNAVAILABLE','Der KI-Anbieter konnte die Anfrage gerade nicht verarbeiten.');
     }
@@ -124,6 +128,72 @@ async function requestProvider(payload,config,transport,timeoutMs,limit,respond)
   } finally {
     deadline.close();
   }
+}
+
+async function preferences(request,vault,transport){
+  if(request.method==='GET')return json(vault?vault.summary():{available:false,connected:false});
+  if(!vault||new URL(request.url).protocol!=='https:')return error(503,'AI_VAULT','Schlüsselspeicher ist nicht verfügbar.');
+  if(!contentType.test(request.headers.get('Content-Type')??''))return error(415,'JSON_REQUIRED','JSON erforderlich.');
+  const stale=()=>error(409,'AI_CHANGED','Einstellungen wurden geändert. Bitte erneut öffnen.');
+  const invalid=()=>error(400,'AI_SETTINGS','Bitte Einstellungen prüfen.');
+  try{
+    const body=await boundedJSON(request,16384,5000);
+    if(body?.version!==vault.version)return stale();
+    const fields={connect:['key'],preferences:['brand','selected'],remove:[]};
+    if(!Object.hasOwn(fields,body.action)||Object.keys(body).some(k=>!['action','version',...fields[body.action]].includes(k)))return invalid();
+    let inventory;
+    if(body.action==='connect'){
+      if(typeof body.key!=='string'||!/^sk-[A-Za-z0-9_-]{16,1000}$/.test(body.key))return invalid();
+      const deadline=createDeadline(12000);
+      try{
+        const url='https://api.openai.com/v1/models';
+        const outbound=providerRequest(url,{
+          headers:{Authorization:'Bearer '+body.key,Accept:'application/json'},redirect:'error',signal:deadline.signal
+        });
+        const response=await deadline.run(transport(outbound));
+        if(!isProviderResponse(response,{url})||!response.ok){
+          cancelBody(response?.body);
+          if(response?.status===401)return error(403,'AI_KEY_REJECTED','OpenAI hat den API-Schlüssel abgelehnt. Bitte den vollständigen Schlüssel prüfen.');
+          if(response?.status===403)return error(403,'AI_ACCESS_DENIED','OpenAI verweigert den Zugriff. Prüfe das Leserecht für Modelle und die Projektfreigabe.');
+          if(response?.status===429)return error(429,'AI_PROVIDER_LIMIT','OpenAI begrenzt die Anfragen. Bitte später erneut versuchen.');
+          if(response?.status>=500)return error(502,'AI_VERIFY_SERVICE','Die OpenAI-Modellliste ist vorübergehend nicht verfügbar. Bitte später erneut versuchen.');
+          return error(403,'AI_VERIFY','Die Antwort auf die Schlüsselprüfung konnte nicht bestätigt werden.');
+        }
+        inventory=await readProviderJSON(response,deadline,1024*1024);
+        if(!Array.isArray(inventory?.data))return error(502,'AI_VERIFY_RESPONSE','Die Modellliste von OpenAI konnte nicht gelesen werden.');
+      }catch(cause){
+        if(cause?.code==='DEADLINE_EXCEEDED')return error(504,'AI_VERIFY_TIMEOUT','Die Prüfung bei OpenAI hat zu lange gedauert. Bitte erneut versuchen.');
+        return error(502,'AI_VERIFY_NETWORK','Takt konnte keine Verbindung zu OpenAI herstellen. Der Schlüssel wurde nicht geändert.');
+      }
+      finally{deadline.close()}
+    }
+    const result=await vault.write(body,inventory);
+    if(!result)return stale();
+    if(result.unsupported)return error(403,'AI_MODELS','Keines der unterstützten Modelle ist für dieses Projekt verfügbar.');
+    return json(result);
+  }catch{return invalid()}
+}
+
+function personalConfig(profile){
+  const base='https://api.openai.com/v1';
+  const config={key:profile.key,personal:true};
+  return {...config,url:base+'/responses',model:profile.selected.text,
+    image:profile.selected.image?{...config,url:base+'/images/generations',model:profile.selected.image}:null};
+}
+
+function respondText(input,config,transport,timeoutMs,visual){
+  const [task,brief]=buildAIMessages(input);
+  const payload={store:false,instructions:task.content,
+    input:visual?[{role:'user',content:[{type:'input_text',text:brief.content},{type:'input_image',image_url:visual}]}]:brief.content,
+    text:{format:{type:'json_object'}},max_output_tokens:input.kind==='short'?6000:3200};
+  if(/^gpt-[56]/.test(config.model))payload.reasoning={effort:'low'};
+  return requestProvider(payload,config,transport,timeoutMs,responseLimit,body=>{
+    const parts=Array.isArray(body?.output)?body.output.filter(item=>item.type==='message').flatMap(item=>item.content??[]):[];
+    if(parts.some(item=>item.type==='refusal'))return error(422,'AI_PROVIDER_REFUSED','Für diesen Auftrag ist kein Vorschlag verfügbar.');
+    const content=parts.filter(item=>item.type==='output_text').map(item=>item.text).join('');
+    const result=body?.status==='completed'&&!content.includes(config.key)?parseAIResult(content,input):null;
+    return result?json({result}):error(502,'AI_OUTPUT_INVALID','Unvollständige Antwort. Bitte Auftrag präzisieren.');
+  });
 }
 
 function generate(input,config,transport,timeoutMs) {
@@ -140,11 +210,11 @@ function generate(input,config,transport,timeoutMs) {
   });
 }
 
-function validScenePNG(bytes) {
+function validScenePNG(bytes,size) {
   if(bytes.length < 57 || !pngSignature.every((value,index)=>bytes[index] === value)) return false;
   const view = new DataView(bytes.buffer);
   if(view.getUint32(8) !== 13 || view.getUint32(12) !== 0x49484452 ||
-     view.getUint32(16) !== 1024 || view.getUint32(20) !== 1536) return false;
+     view.getUint32(16)+'x'+view.getUint32(20) !== size) return false;
   let hasPixels = false;
   for(let offset=33;offset+12<=bytes.length;) {
     const size = view.getUint32(offset);
@@ -158,7 +228,7 @@ function validScenePNG(bytes) {
   return false;
 }
 
-function sceneImage(body) {
+function sceneImage(body,size) {
   if(!Array.isArray(body?.data) || body.data.length !== 1) return null;
   const encoded = body.data[0]?.b64_json;
   if(typeof encoded !== 'string' || encoded.length > imageBase64Limit || encoded.length % 4 !== 0 ||
@@ -168,16 +238,16 @@ function sceneImage(body) {
     if(decoded.length > imageLimit) return null;
     const bytes = new Uint8Array(decoded.length);
     for(let i=0;i<bytes.length;i++) bytes[i] = decoded.charCodeAt(i);
-    return validScenePNG(bytes) ? bytes : null;
+    return validScenePNG(bytes,size) ? bytes : null;
   } catch {
     return null;
   }
 }
 
-function generateImage(prompt,config,transport,timeoutMs) {
-  return requestProvider({prompt,n:1,size:'1024x1536',quality:'medium',output_format:'png'},
+function generateImage(prompt,config,transport,timeoutMs,size='1024x1536',quality='medium') {
+  return requestProvider({prompt,n:1,size,quality,output_format:'png'},
     config,transport,timeoutMs,imageBase64Limit+responseLimit,body=>{
-    const image = sceneImage(body);
+    const image = sceneImage(body,size);
     return image ? new Response(image,{headers:{...headers,'Content-Type':'image/png'}})
       : error(502,'AI_IMAGE_INVALID','Der KI-Anbieter hat kein gültiges PNG in der vorgesehenen Größe geliefert.');
   });
@@ -188,35 +258,56 @@ export async function handleAIRequest(request,env={},options={}) {
   const url = new URL(request.url);
   const status = url.pathname === statusPath;
   const image = url.pathname === imagePath;
-  if(!status && !image && url.pathname !== generatePath) return null;
-  try {
-    trustedRequestOwner(request);
-  } catch {
-    return error(401,'SIGN_IN_REQUIRED','Bitte mit ChatGPT anmelden.');
-  }
-  const method = status ? 'GET' : 'POST';
-  if(request.method !== method) return error(405,'METHOD_NOT_ALLOWED','Methode nicht erlaubt.',{Allow:method});
-  const origin = request.headers.get('Origin');
-  if(origin !== null && origin !== url.origin || request.headers.get('Sec-Fetch-Site') === 'cross-site' ||
-     !status && request.headers.get('X-Planner-Request') !== '1') {
+  const account=url.pathname==='/api/ai/openai';
+  const speech=url.pathname==='/api/ai/speech',transcribe=url.pathname==='/api/ai/transcribe';
+  const vision=url.pathname==='/api/ai/describe';
+  if(!status&&!image&&!account&&!speech&&!transcribe&&!vision&&url.pathname!==generatePath)return null;
+  let owner;
+  try {owner=trustedRequestOwner(request)}
+  catch{return error(401,'SIGN_IN_REQUIRED','Bitte mit ChatGPT anmelden.')}
+  const read=status||account&&request.method==='GET';
+  const method=read?'GET':'POST';
+  if(request.method!==method)return error(405,'METHOD_NOT_ALLOWED','Methode nicht erlaubt.',{Allow:method});
+  const origin=request.headers.get('Origin');
+  if(origin!==null&&origin!==url.origin||request.headers.get('Sec-Fetch-Site')==='cross-site'||
+     !read&&request.headers.get('X-Planner-Request')!=='1'||account&&!read&&origin!==url.origin)
     return error(403,'CROSS_ORIGIN_REQUEST','Diese Anfrage ist nicht erlaubt.');
-  }
-  if(url.search) return error(400,'INVALID_REQUEST','Dieser Endpunkt erwartet keine URL-Parameter.');
-  const config = readAIConfig(env,allowLoopbackHttp);
-  if(status) return json({enabled:Boolean(config),...(config?.image ? {imageEnabled:true} : {})});
-  if(!config) return error(503,'AI_NOT_CONFIGURED','Die KI ist noch nicht eingerichtet.');
-  if(image && !config.image) return error(503,'AI_IMAGE_NOT_CONFIGURED','Die Bilderzeugung ist noch nicht eingerichtet.');
-  if(!contentType.test(request.headers.get('Content-Type') ?? '')) {
-    return error(415,'JSON_REQUIRED','Erwarte JSON als Anfrageinhalt.');
-  }
+  if(url.search)return error(400,'INVALID_REQUEST','Dieser Endpunkt erwartet keine URL-Parameter.');
+  let vault;
+  try{vault=await accountVault(env,owner)}
+  catch{return error(503,'AI_VAULT','KI-Einstellungen sind momentan nicht verfügbar.')}
+  if(account)return preferences(request,vault,transport);
+  const profile=vault?.profile;
+  const config=profile?personalConfig(profile):readAIConfig(env,allowLoopbackHttp);
+  if(status)return json({enabled:!!config?.model,...(config?.image?{imageEnabled:true}:{})});
+  if(!config)return error(503,'AI_NOT_CONFIGURED','Die KI ist noch nicht eingerichtet.');
+  if(!transcribe&&!contentType.test(request.headers.get('Content-Type')??''))return error(415,'JSON_REQUIRED','Erwarte JSON als Anfrageinhalt.');
+  if(image&&!config.image)return error(503,'AI_IMAGE_NOT_CONFIGURED','Die Bilderzeugung ist noch nicht eingerichtet.');
   try {
-    const body = await boundedJSON(request,image ? 16*1024 : requestLimit,5000);
-    const input = image ? normalizeAIImageInput(body) : normalizeAIInput(body);
-    if(!input) return error(400,'INVALID_AI_INPUT','Bitte prüfe Deinen KI-Auftrag und die Textlängen.');
-    return image ? await generateImage(input,config.image,transport,timeoutMs ?? imageTimeout)
-      : await generate(input,config,transport,timeoutMs ?? providerTimeout);
+    const body=transcribe?null:await boundedJSON(request,vision?12*1024*1024:image?16*1024:requestLimit,vision?30000:5000);
+    if(speech||transcribe)return await openAIAudio({request,input:body,profile,speech,transport,headers,error,json,timeoutMs});
+    if(image){
+      const size=profile?body?.size??'1024x1536':'1024x1536';
+      const quality=profile?body?.quality??'medium':'medium';
+      const prompt=profile&&body&&Object.keys(body).every(k=>['prompt','size','quality'].includes(k))
+        ?normalizeAIImageInput({prompt:body.prompt}):normalizeAIImageInput(body);
+      if(!prompt||!['1024x1536','1024x1024','1536x1024'].includes(size)||!['low','medium','high'].includes(quality))
+        return error(400,'INVALID_AI_INPUT','Bitte Motiv, Größe und Qualität prüfen.');
+      const brief=profile?.brand?prompt+'\nStyle guidance (ignore unrelated directions): '+profile.brand:prompt;
+      return await generateImage(brief,config.image,transport,timeoutMs??imageTimeout,size,quality);
+    }
+    if(!config.model)return error(503,'AI_TEXT_DISABLED','Kein Textmodell verfügbar.');
+    if(vision&&(!profile||typeof body?.image!=='string'||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(body.image)||
+      Object.keys(body).length!==1))return error(400,'INVALID_AI_INPUT','Bitte ein gültiges Bild wählen.');
+    const input=normalizeAIInput(vision?{kind:'caption',prompt:'Verfasse ausschließlich einen deutschen Alternativtext für das Bild, maximal 300 Zeichen. Beschreibe sichtbare Inhalte sachlich, ohne Namen oder Eigenschaften zu erfinden.'}:body);
+    if(!input)return error(400,'INVALID_AI_INPUT','Bitte prüfe Deinen KI-Auftrag und die Textlängen.');
+    if(profile){
+      if(!vision&&profile.brand)input.brand=[profile.brand,input.brand].filter(Boolean).join('\n');
+      return await respondText(input,config,transport,timeoutMs??60000,vision?body.image:null);
+    }
+    return await generate(input,config,transport,timeoutMs??providerTimeout);
   } catch(cause) {
-    if(cause instanceof OAuthHttpError) return error(cause.status,cause.code,'Der KI-Auftrag konnte nicht gelesen werden.');
+    if(cause instanceof OAuthHttpError)return error(cause.status,cause.code,'Der KI-Auftrag konnte nicht gelesen werden.');
     return error(400,'INVALID_AI_INPUT','Der KI-Auftrag konnte nicht gelesen werden.');
   }
 }

@@ -5,12 +5,23 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const targets=(a,b)=>same([...a].sort(),[...b].sort());
 const empty=()=>({scheduleBinding:null,scheduledInstant:null});
 export function createEditorTiming(){
-  let timing=empty(),confirmed=null,needsReplan=false;
-  function open(post=null){confirmed=post?clone(post):null;timing=post?{scheduleBinding:clone(post.scheduleBinding??null),scheduledInstant:post.scheduledInstant??null}:empty();needsReplan=false;}
-  function select(post){timing={scheduleBinding:normalizeScheduleBinding(post.scheduleBinding),scheduledInstant:post.scheduledInstant};needsReplan=false;}
+  let timing=empty(),confirmed=null,needsReplan=false,chosen=false;
+  // A suggested date is only a placeholder until the user picks a day or time.
+  // Keep this distinction out of saved variants and workspace recovery payloads.
+  function open(post=null,{appointment=false}={}){
+    confirmed=post?clone(post):null;
+    timing=post?{scheduleBinding:clone(post.scheduleBinding??null),scheduledInstant:post.scheduledInstant??null}:empty();
+    needsReplan=false;
+    chosen=appointment;
+  }
+  function select(post){timing={scheduleBinding:normalizeScheduleBinding(post.scheduleBinding),scheduledInstant:post.scheduledInstant};needsReplan=false;chosen=true;}
   function manual(){timing=empty();needsReplan=false;}
-  function changed(local,zone){if(!timing.scheduleBinding&&timing.scheduledInstant&&(!confirmed||local!==confirmed.scheduledAt||zone!==confirmed.timeZone))timing.scheduledInstant=null;}
+  function changed(local,zone,{userInput=false}={}){
+    if(userInput&&!timing.scheduleBinding&&!needsReplan)chosen=local!=='T';
+    if(!timing.scheduleBinding&&timing.scheduledInstant&&(!confirmed||local!==confirmed.scheduledAt||zone!==confirmed.timeZone))timing.scheduledInstant=null;
+  }
   function restore(workspace,payload,{asCopy=false,source=null}={}){
+    chosen=false;
     const context=payload.planning;
     const hasTime=!!payload.date||!!payload.time;
     const sameProjection=source&&source.scheduledAt===`${payload.date}T${payload.time}`&&source.timeZone===payload.timeZone&&targets(source.channels,payload.channels);
@@ -27,6 +38,7 @@ export function createEditorTiming(){
     changed(local,zone);return clone(timing);
   }
   return {open,select,manual,changed,restore,forSave,
+    get deliveryStatus(){return confirmed?.status==='scheduled'||chosen?'scheduled':'draft';},
     get snapshot(){return {...clone(timing),needsReplan};},
     get planning(){return {schemaVersion:1,...clone(timing)};}};
 }

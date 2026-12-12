@@ -1,5 +1,6 @@
 import {LIMITS} from '../data/domain.mjs';
 import {CHANNELS} from '../data/planner-targets.mjs';
+import {AUTOMATION_PUBLISHERS} from './post-service.mjs';
 
 const ref = name => ({$ref: '#/components/schemas/' + name});
 const json = schema => ({'application/json': {schema}});
@@ -11,6 +12,12 @@ const response = (description, schema, headers) => ({
 });
 
 const id = {type: 'string', pattern: '^[A-Za-z0-9_-]{1,100}$'};
+const pinBoardId = {type: 'string', pattern: '^[1-9][0-9]{0,31}$'};
+const pinBoardName = {type: 'string', minLength: 1, maxLength: 200};
+const pinBookmark = {type: 'string', minLength: 1, maxLength: 2048, pattern: '^[\\x21-\\x7e]+$'};
+const pinChannel = {properties: {id: {const: 'pinterest'}}};
+const pinField = maxLength => ({type: 'string', maxLength, pattern: '^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$'});
+const pinDescription = pinField(800);
 const timestamp = {type: 'string', format: 'date-time'};
 const nullableTimestamp = {type: ['string', 'null'], format: 'date-time'};
 const mode = {type: 'string', enum: ['draft', 'plan', 'schedule', 'publish']};
@@ -44,7 +51,7 @@ export const automationOpenAPI = {
   info: {
     title: 'Takt Automation API',
     version: '1.0.0',
-    description: 'Save drafts and calendar entries or request Facebook and Instagram publication for the configured workspace.',
+    description: 'Save drafts and calendar entries for planner channels or request publication on Facebook, Instagram, LinkedIn, Threads and Pinterest.',
   },
   security: [{bearerAuth: []}],
   paths: {
@@ -55,6 +62,30 @@ export const automationOpenAPI = {
         responses: {
           '200': response('Channels that can be used to create a post.', 'ChannelList'),
           ...credentials,
+        },
+      },
+    },
+    '/api/v1/pinterest/boards': {
+      get: {
+        operationId: 'listPinterestBoards',
+        summary: 'List public boards owned by the connected Pinterest account',
+        description: 'Use a returned board ID as a string in a Pinterest channel. A filtered page can be empty. Continue until bookmark is null. '
+          + 'Pinterest automation requires TAKT_PINTEREST_AUTOMATION_ENABLED=true in addition to TAKT_AUTOMATION_PUBLISH_ENABLED=true, '
+          + 'TAKT_SOCIAL_AUTOMATION_ENABLED=true, TAKT_SOCIAL_SCHEDULING_ENABLED=true and TAKT_PINTEREST_PUBLISHING_ENABLED=true. '
+          + 'The workspace needs a Pinterest publishing grant, readable media storage and an active scheduler.',
+        parameters: [{
+          in: 'query',
+          name: 'bookmark',
+          required: false,
+          description: 'Omit for the first page. Pass the previous bookmark once, URL-encoded. No other query parameters are accepted.',
+          schema: pinBookmark,
+        }],
+        responses: {
+          '200': response('Eligible boards and an optional cursor for the next page.', 'PinterestBoardPage'),
+          '400': error('PIN_BOOKMARK_INVALID. Check the query parameter and bookmark.'),
+          '409': error('SOCIAL_TARGET_UNAVAILABLE. Check Pinterest automation, account access, media storage and scheduler readiness.'),
+          ...credentials,
+          '503': error('PIN_BOARDS_UNAVAILABLE if the board list could not be read, or the API is unavailable.'),
         },
       },
     },
@@ -72,7 +103,7 @@ export const automationOpenAPI = {
           {
             in: 'header',
             name: 'X-Planner-Alt-Text',
-            description: 'Percent-encoded alternative text. Files attached to a post need non-blank alternative text.',
+            description: 'Percent-encoded alternative text. Files attached to a post need non-blank alternative text. Pinterest publication uses the stored text, up to 500 characters.',
             schema: {type: 'string'},
           },
         ],
@@ -95,7 +126,10 @@ export const automationOpenAPI = {
       post: {
         operationId: 'createPost',
         summary: 'Save a post or request publication',
-        description: 'Repeat a request with the original idempotency key and input to recover its post and reconcile pending work.',
+        description: 'Repeat a request with the original idempotency key and input to recover its post and reconcile pending work. '
+          + 'Pinterest publication requires a boardId from GET /api/v1/pinterest/boards. Changing the board changes the request. '
+          + 'The optional post title may contain up to 100 characters. The Pin description uses the channel text or inherited text, up to 800 characters. '
+          + 'Both may be empty. Pins have no destination link (link is null). Omit link from the request.',
         parameters: [{
           in: 'header',
           name: 'Idempotency-Key',
@@ -110,7 +144,26 @@ export const automationOpenAPI = {
               schema: ref('CreatePost'),
               examples: {
                 draft: {value: {mode: 'draft', text: 'Ein Blick ins Studio', channels: [{id: 'facebook'}]}},
+                perChannelMedia: {value: {
+                  mode: 'draft', text: 'Am Samstag öffnen wir unser Studio.',
+                  channels: [
+                    {id: 'linkedin'},
+                    {id: 'tiktok', text: '', mediaIds: ['studio-video']},
+                    {id: 'pinterest', text: 'Ein Blick ins Studio', mediaIds: ['studio-foto']},
+                  ],
+                }},
                 publish: {value: {mode: 'publish', text: 'Ein Blick ins Studio', channels: [{id: 'facebook'}]}},
+                textChannels: {value: {mode: 'publish', text: 'Samstag ab 10 Uhr im Studio.',
+                  channels: [{id: 'linkedin'}, {id: 'threads', text: 'Samstag ab 10 Uhr!'}]}},
+                pinterestPublish: {value: {
+                  mode: 'publish', title: 'Aus dem Studio', text: 'Unser neuer Linoldruck.',
+                  channels: [{id: 'pinterest', mediaIds: ['uploaded-media-id'], boardId: '123'}],
+                }},
+                pinterestSchedule: {value: {
+                  mode: 'schedule', title: 'Aus dem Studio', text: 'Vom Entwurf zum fertigen Druck.',
+                  scheduledAt: '2027-01-15T10:00:00+01:00', timezone: 'Europe/Berlin',
+                  channels: [{id: 'linkedin'}, {id: 'pinterest', text: 'Linoldruck', mediaIds: ['uploaded-media-id'], boardId: '123'}],
+                }},
                 schedule: {value: {
                   mode: 'schedule',
                   text: 'Ein Blick ins Studio',
@@ -126,11 +179,11 @@ export const automationOpenAPI = {
           '200': response('A previously accepted operation.', 'PostReceipt', locationHeaders),
           '201': response('The post was saved.', 'PostReceipt', locationHeaders),
           '202': response('At least one channel request is scheduled or processing.', 'PostReceipt', pendingHeaders),
-          '400': error('Invalid post, channel, time or idempotency key.'),
-          '409': error('The key was already used with different input, or the request conflicts with current state.'),
+          '400': error('Invalid post, channel, time or idempotency key. PIN_BOARD_INVALID for a missing or malformed boardId, INVALID_CHANNELS for a misplaced boardId, UNKNOWN_MEDIA for an unknown workspace file.'),
+          '409': error('The key was already used with different input, or the request conflicts with current state. Check SOCIAL_TARGET_UNAVAILABLE, PIN_BOARD_INVALID for an inaccessible board, or PIN_MEDIA_INVALID for changed or unreadable image data.'),
           '413': error('The request body exceeds the allowed size.'),
           '415': error('A JSON request body is required.'),
-          '422': error('The chosen provider or media combination cannot be published with this mode.'),
+          '422': error('The chosen provider or media combination cannot be published with this mode. INVALID_PIN_POST indicates invalid Pin text, title, image count, format, size or stored alternative text.'),
           ...credentials,
         },
       },
@@ -172,18 +225,18 @@ export const automationOpenAPI = {
         properties: {
           mode: {
             ...mode,
-            description: 'Draft saves for editing, plan stores a calendar time, schedule sets a Meta publication time, and publish requests the next scheduler run.',
+            description: 'Draft saves for editing, plan stores a calendar time, schedule sets an authorized publication time, and publish requests the next scheduler run.',
           },
           text: {type: 'string', maxLength: LIMITS.body, description: 'Base text inherited by channels with no text override.'},
           title: {type: 'string', maxLength: 200},
           tags: {type: 'array', maxItems: 20, items: {type: 'string', minLength: 1, maxLength: 60}},
           timezone: {type: 'string', examples: ['Europe/Berlin'], description: 'IANA display time zone.'},
-          scheduledAt: {...timestamp, description: 'RFC 3339 timestamp with an explicit UTC or numeric offset, aligned to a full minute.'},
+          scheduledAt: {...timestamp, description: 'RFC 3339 timestamp with an explicit UTC or numeric offset, aligned to a full minute. For schedule, choose a time from one minute to 30 days ahead.'},
           channels: {
             type: 'array',
             maxItems: CHANNELS.length,
             items: ref('ChannelContent'),
-            description: 'Use unique channel IDs. Meta publication supports Facebook and Instagram.',
+            description: 'Use unique channel IDs. The publish and schedule modes support Facebook, Instagram, LinkedIn, Threads and Pinterest. Check canPublish for each channel before submitting.',
           },
         },
         allOf: [
@@ -196,23 +249,73 @@ export const automationOpenAPI = {
             if: {properties: {mode: {enum: ['plan', 'schedule', 'publish']}}},
             then: {properties: {channels: {minItems: 1}}},
           },
+          {
+            if: {properties: {mode: {enum: ['schedule', 'publish']}}},
+            then: {properties: {channels: {
+              maxItems: AUTOMATION_PUBLISHERS.length,
+              items: {
+                properties: {id: {enum: AUTOMATION_PUBLISHERS}},
+                allOf: [
+                  {if: {properties: {id: {const: 'instagram'}}},
+                    then: {required: ['mediaIds'], properties: {mediaIds: {minItems: 1, maxItems: 1}}}},
+                  {if: {properties: {id: {const: 'facebook'}}},
+                    then: {properties: {mediaIds: {maxItems: 1}}}},
+                  {if: {properties: {id: {enum: ['linkedin', 'threads']}}},
+                    then: {properties: {mediaIds: {maxItems: 0}}}},
+                  {if: pinChannel, then: {
+                    required: ['mediaIds', 'boardId'],
+                    properties: {mediaIds: {minItems: 1, maxItems: 1}, text: pinDescription},
+                  }},
+                ],
+              },
+            }}, allOf: [
+              {if: {properties: {channels: {contains: pinChannel}}},
+                then: {properties: {title: pinField(100)}}},
+              // A longer shared caption remains valid when Pinterest has its own override.
+              {if: {properties: {channels: {contains: {...pinChannel, not: {required: ['text']}}}}},
+                then: {properties: {text: pinDescription}}},
+            ]},
+            else: {properties: {channels: {items: {not: {required: ['boardId']}}}}},
+          },
         ],
       },
       ChannelContent: {
         type: 'object',
         additionalProperties: false,
         required: ['id'],
+        dependentSchemas: {boardId: pinChannel},
         properties: {
-          id,
+          id: {...id, enum: CHANNELS.map(channel=>channel.id), description: 'Select an enabled channel from GET /api/v1/channels. X and YouTube support draft and plan only.'},
+          boardId: {...pinBoardId, description: 'Required only for Pinterest in publish and schedule. Use an owned public board ID from GET /api/v1/pinterest/boards. Omit in every other case.'},
           text: {type: 'string', maxLength: LIMITS.body},
           mediaIds: {
             type: 'array',
             maxItems: LIMITS.mediaPerVariant,
             uniqueItems: true,
             items: id,
-            description: 'Owned media IDs in display order. Facebook accepts one JPEG or PNG up to 2 MiB. Instagram uses one JPEG up to 2 MiB or one MP4 Reel up to 8 MiB.',
+            description: 'Each channel may attach one video or up to ten images in display order. Omit mediaIds or use [] for no attachments. IDs can be reused across channels. For publish and schedule, Facebook accepts up to one JPEG or PNG (8 MiB), Instagram requires one JPEG (8 MiB) or MP4 Reel (8 MiB), Pinterest requires one JPEG or PNG (2 MiB) with non-blank stored alternative text up to 500 characters, and LinkedIn and Threads accept text only.',
           },
         },
+      },
+      PinterestBoardPage: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['targetLabel', 'boards', 'bookmark'],
+        properties: {
+          targetLabel: {type: 'string', pattern: '^@[A-Za-z0-9_]{1,64}$'},
+          boards: {
+            type: 'array',
+            maxItems: 20,
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['id', 'name'],
+              properties: {id: pinBoardId, name: pinBoardName},
+            },
+          },
+          bookmark: {...pinBookmark, type: ['string', 'null']},
+        },
+        examples: [{targetLabel: '@studio', boards: [{id: '123', name: 'Linoldruck'}], bookmark: null}],
       },
       ChannelList: {
         type: 'object',
@@ -273,11 +376,16 @@ export const automationOpenAPI = {
       },
       Publication: {
         type: 'object',
+        additionalProperties: false,
         required: ['id', 'channelId', 'provider', 'state'],
+        if: {properties: {provider: {const: 'pinterest'}, state: {not: {const: 'unavailable'}}}},
+        then: {required: ['boardName']},
+        else: {not: {required: ['boardName']}},
         properties: {
-          id: {type: 'string', pattern: '^[a-f0-9]{64}$'},
+          id: {type: 'string', pattern: '^(?:[a-f0-9]{64}|[A-Za-z0-9_-]{43})$'},
           channelId: id,
-          provider: {type: 'string', enum: ['facebook', 'instagram']},
+          provider: {type: 'string', enum: AUTOMATION_PUBLISHERS},
+          boardName: {...pinBoardName, description: 'Pinterest destination at approval. Omitted when the receipt is unavailable.'},
           state: {
             type: 'string',
             enum: publicationStates,

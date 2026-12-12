@@ -1,4 +1,5 @@
-import {isMetaOwner} from './oauth-contract.mjs';
+import {directInstagramEnabled} from '../instagram/direct-config.mjs';
+import {hasMetaMediaStorage,isMetaOwner} from './oauth-contract.mjs';
 import {getMetaConnection} from './oauth-store.mjs';
 import {metaMediaSupported} from '../data/planner-targets.mjs';
 import {prepareMetaPublicationReview,readMetaPublicationReceipt,scheduleMetaPublicationReview,schedulingEnabled,validateCompose} from './publication-http.mjs';
@@ -50,12 +51,18 @@ export function createMetaAutomationPublisher(env,{clock = Date.now,loadConnecti
           connection = null;
         }
       }
+      const instagramEnabled=enabled&&env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED==='true'&&hasMetaMediaStorage(env);
+      let instagram=instagramEnabled?connection:null;
+      if(instagramEnabled&&directInstagramEnabled(env)){
+        try{instagram=await loadConnection(env,{owner,siteOrigin,clock,provider:'instagram'});}
+        catch{instagram=null;}
+      }
       return {
         enabled,
         runnerReady,
         providers:{
           facebook:Boolean(connection?.pageId),
-          instagram:Boolean(connection?.instagramAccountId) && env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED === 'true',
+          instagram:Boolean(instagram?.instagramAccountId),
         },
       };
     },

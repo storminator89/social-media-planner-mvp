@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {journalRows,readBlueskyHistory,readMetaHistory,readMetaSchedule,renderPublicationJournal,renderQueueModes} from '../../public/publication-journal.js';
+import {journalRows,loadSocialHistory,readSocialHistory,readBlueskyHistory,readMetaHistory,readMetaSchedule,renderPublicationJournal,renderQueueModes} from '../../public/publication-journal.js';
 
 const past = '2026-07-07T10:00:00.000Z';
 const future = '2026-07-09T10:00:00.000Z';
@@ -17,6 +17,25 @@ const plan = {
 const manual = {id:'receipt-a',postId:'a',variantId:'a-facebook',channelId:'facebook',confirmedAt:past,url:'https://example.com/post'};
 const meta = {id:'a'.repeat(64),state:'processing',provider:'instagram',postId:'a',variantId:'a-instagram',channelId:'instagram',
   recordedAt:past,targetLabel:'@studio',remoteId:null,sourceMatches:true};
+
+test('X and YouTube keep manual receipts and separate due handoffs with matching channel icons',()=>{
+  const channels=[{id:'x',name:'X'},{id:'video',platform:'youtube',name:'Unser Kanal'}];
+  const state={...plan,channels,posts:[{...plan.posts[0],channels:['x','video']}]};
+  const options={phase:'ready',now,historyCoverage:{manual:true}};
+  const due=renderPublicationJournal(state,options);
+  assert.match(due,/takt-icons\.svg#x-brand"/);
+  assert.match(due,/takt-icons\.svg#youtube"/);
+  assert.doesNotMatch(due,/takt-icons\.svg#x"|x\.com|youtube\.com|Manuell bestätigt/);
+  assert.match(due,/data-journal-channel="x"/);
+  assert.match(due,/data-journal-channel="video"/);
+  const receipt={...manual,channelId:'x',url:'https://x.com/studio/status/123'};
+  const {counts}=journalRows(state,{...options,manual:[receipt]});
+  assert.equal(counts.waiting,1);
+  assert.equal(counts.published,1);
+  const confirmed=renderPublicationJournal(state,{...options,manual:[receipt]});
+  assert.match(confirmed,/Manuell bestätigt/);
+  assert.match(confirmed,/href="https:\/\/x\.com\/studio\/status\/123" target="_blank" rel="noopener noreferrer"/);
+});
 
 test('Bluesky receipts show the original and restore a due handoff when the saved variant changes', () => {
   const state={...plan,channels:[{id:'bluesky',name:'Bluesky'}],posts:[{...plan.posts[0],channels:['bluesky']}]};
@@ -41,6 +60,15 @@ test('due work is per channel and skips future and already tracked channels', ()
   assert.deepEqual(counts,{all:3,scheduled:0,waiting:1,processing:1,published:1,attention:0});
   assert.deepEqual(visible.filter(row=>row.state==='waiting').map(row=>row.channelId),['mastodon']);
   assert.deepEqual(journalRows(plan,{manual:[manual],meta:[meta],now,dueAvailable:false}).counts,{all:2,scheduled:0,waiting:0,processing:1,published:1,attention:0});
+});
+
+test('confirmed historical revisions leave a new due handoff, unfinished attempts stay open for review', () => {
+  const previous = {...published,sourceMatches:false};
+  assert.equal(journalRows(plan,{meta:[previous],now,channel:'instagram'}).counts.waiting,1);
+  assert.equal(journalRows(plan,{meta:[{...previous,state:'unconfirmed'}],now,channel:'instagram'}).counts.waiting,0);
+  const state={...plan,channels:[{id:'bluesky',name:'Bluesky'}],posts:[{...plan.posts[0],channels:['bluesky']}]};
+  const bluesky = [{id:'b'.repeat(43),provider:'bluesky',postId:'a',channelId:'bluesky',state:'unconfirmed',sourceMatches:false,recordedAt:past}];
+  assert.equal(journalRows(state,{bluesky,now}).counts.waiting,0);
 });
 
 test('channel, whole term search and label filters act on the matching channel content', () => {
@@ -109,6 +137,22 @@ test('partial failures do not produce false overdue work and keep healthy receip
   assert.match(clipped,/<option value="waiting" selected>Zur Übergabe<\/option>/);
   assert.doesNotMatch(clipped,/journal-empty|Übergabe offen/);
   assert.match(renderQueueModes('journal'),/data-queue-mode="journal" aria-pressed="true"/);
+});
+
+test('partial provider history leaves independent due channels available without false waiting entries', () => {
+  const state={...plan,channels:[...plan.channels,{id:'bluesky',name:'Bluesky'}],
+    posts:[{...plan.posts[0],channels:[...plan.posts[0].channels,'bluesky']}]};
+  const historyCoverage={manual:true,meta:false,schedule:true,bluesky:true,mastodon:true};
+  const {visible}=journalRows(state,{now,manual:[manual],historyCoverage});
+  assert.deepEqual(visible.filter(row=>row.state==='waiting').map(row=>row.channelId).sort(),['bluesky','mastodon']);
+  const output=renderPublicationJournal(state,{phase:'ready',now,manual:[manual],historyCoverage,errors:['Meta-Verlauf'],filter:'waiting'});
+  assert.match(output,/Meta-Verlauf konnte nicht geladen werden/);
+  assert.match(output,/data-journal-channel="bluesky"/);
+  assert.doesNotMatch(output,/data-journal-channel="instagram"/);
+  const missingManual={...historyCoverage,manual:false,meta:true};
+  assert.equal(journalRows(state,{now,historyCoverage:missingManual}).counts.waiting,0);
+  const clippedMeta={...historyCoverage,meta:true,schedule:false};
+  assert.equal(journalRows(state,{now,historyCoverage:clippedMeta,channel:'mastodon',schedule:schedule([],{hasMore:true})}).counts.waiting,1);
 });
 
 test('refresh keeps confirmed rows in view without stale actions or counts', () => {
@@ -219,4 +263,209 @@ test('scheduled filter displays exact target, selected time, safe receipt link a
   assert.doesNotMatch(unavailable,/journal-empty|Übergabe offen/);
   const disabled = renderPublicationJournal(plan,{phase:'ready',now,schedule:schedule([job],{enabled:false,runnerReady:false})});
   assert.match(disabled,/Zeitgesteuerter Meta-Versand deaktiviert/);
+});
+
+const linkedin={id:'q'.repeat(43),provider:'linkedin',postId:'a',channelId:'linkedin',state:'published',sourceMatches:true,
+  recordedAt:past,scheduledAt:null,timezone:null,targetLabel:'Studio <Sommer>',remoteUrl:'https://www.linkedin.com/feed/update/urn:li:ugcPost:98452/'};
+const threads={...linkedin,id:'t'.repeat(43),provider:'threads',channelId:'threads',targetLabel:'@studio',remoteUrl:null};
+const socialPlan={...plan,channels:[{id:'threads',name:'Threads'},{id:'linkedin',name:'LinkedIn'},{id:'mastodon',name:'Mastodon'}],
+  posts:[{...plan.posts[0],channels:['threads','linkedin','mastodon']}]};
+
+test('only an unambiguous renewable publisher can offer the queue a refresh',()=>{
+  const row={provider:'reddit',connectionId:'34da1302-adf9-412e-8888-e965a4d288c1',revision:2};
+  const data={readyProviders:[],receipts:[],hasMore:false,renewableProviders:[row]};
+  assert.deepEqual(readSocialHistory({...data,renewableProviders:[{...row,redirect:'https://example.test/'}]}),data);
+  for (const renewableProviders of [null,{},[row,row],[null],[{...row,provider:'threads'}],[{...row,revision:-1}],[{...row,connectionId:'id'}]]) {
+    assert.throws(()=>readSocialHistory({...data,renewableProviders}));
+  }
+  assert.throws(()=>readSocialHistory({...data,readyProviders:['reddit']}));
+});
+
+test('social history uses only the signed-in endpoint and strictly validates provider, slot and original URL',async t=>{
+  const data={readyProviders:['threads','linkedin'],receipts:[linkedin,threads],hasMore:false};
+  const fetch=t.mock.method(globalThis,'fetch',async()=>Response.json(data));
+  assert.deepEqual(await loadSocialHistory(),data);
+  const [path,options]=fetch.mock.calls[0].arguments;
+  assert.equal(path,'/api/providers/social/publishing/history');
+  assert.equal(options.credentials,'same-origin');
+  assert.equal(options.redirect,'error');
+  assert.equal(options.cache,'no-store');
+  assert.equal(options.headers['X-Planner-Request'],'1');
+  for(const readyProviders of [null,['linkedin','linkedin'],['unknown'],'threads'])assert.throws(()=>readSocialHistory({...data,readyProviders}));
+  assert.throws(()=>readSocialHistory({...data,receipts:[linkedin,linkedin]}));
+  for (const patch of [
+    {id:'abc'},{state:'review'},{state:'scheduled'},{provider:'unknown'},{provider:'threads'},{state:'unconfirmed'},
+    {scheduledAt:past},{timezone:'UTC'},{timezone:'+01:00',scheduledAt:past},{recordedAt:'2026-02-31T12:00:00.000Z'},
+    {sourceMatches:null},{channelId:null},{targetLabel:' '},{postId:null},{remoteUrl:'javascript:alert(1)'},
+    {remoteUrl:linkedin.remoteUrl+'?code=secret'},{remoteUrl:linkedin.remoteUrl.replace('linkedin.com','linkedin.com.example')}
+  ])assert.throws(()=>readSocialHistory({...data,receipts:[{...linkedin,...patch}]}));
+  const historical={...threads,postId:null,channelId:null,sourceMatches:null};
+  assert.deepEqual(readSocialHistory({...data,readyProviders:[],receipts:[historical]}).receipts,[historical]);
+  fetch.mock.mockImplementation(async()=>Response.json(data,{status:503}));
+  await assert.rejects(loadSocialHistory());
+});
+
+test('LinkedIn originals and Threads slots retain receipt links when the account disconnects',()=>{
+  const scheduled={...threads,state:'scheduled',scheduledAt:future,timezone:'Europe/Berlin'};
+  const {receipts:social}=readSocialHistory({readyProviders:[],receipts:[scheduled,linkedin],hasMore:false});
+  assert.deepEqual(journalRows(socialPlan,{social,now}).counts,{all:3,scheduled:1,processing:0,waiting:1,published:1,attention:0});
+  const html=renderPublicationJournal(socialPlan,{phase:'ready',social,now});
+  assert.ok(html.includes('href="'+linkedin.remoteUrl+'" target="_blank" rel="noopener noreferrer"'));
+  for(const row of social)assert.ok(html.includes('/social-publish.html?provider='+row.provider+'#receipt='+row.id));
+  assert.match(html,/Studio &lt;Sommer&gt;/);
+  assert.doesNotMatch(html,/Meta-Beleg|<Sommer>|data-journal-channel="(?:linkedin|threads)"/);
+  const upcoming=renderPublicationJournal(socialPlan,{phase:'ready',social,now,filter:'scheduled'});
+  assert.match(upcoming,/Versandtermin/);
+  assert.match(upcoming,/12:00 · Europe\/Berlin/);
+  assert.doesNotMatch(upcoming,/provider=linkedin|>Original</);
+  const stale=[{...threads,state:'unconfirmed',sourceMatches:false},{...linkedin,sourceMatches:false}];
+  const rows=journalRows(socialPlan,{social:stale,now});
+  assert.equal(rows.counts.attention,1);
+  assert.deepEqual(rows.visible.filter(row=>row.state==='waiting').map(row=>row.channelId).sort(),['linkedin','mastodon']);
+  const cancelled=journalRows(socialPlan,{social:[{...scheduled,state:'cancelled'}],now,channel:'threads'});
+  assert.equal(cancelled.counts.waiting,1);
+});
+
+test('Pinterest history keeps the board searchable and links only to a validated Pin and its own receipt',()=>{
+  const pin={...linkedin,id:'p'.repeat(43),provider:'pinterest',channelId:'pinterest',boardName:'Design <Nord> & Ideen',
+    targetLabel:'@studio',remoteUrl:'https://www.pinterest.com/pin/9812345678901234567/'};
+  const state={...plan,channels:[{id:'pinterest',name:'Pinterest'}],posts:[{...plan.posts[0],channels:['pinterest']}]};
+  const data={readyProviders:['linkedin','pinterest','threads'],receipts:[linkedin,pin,threads],hasMore:false};
+  const {receipts:social}=readSocialHistory(data);
+  assert.deepEqual(social,data.receipts);
+  const html=renderPublicationJournal(state,{phase:'ready',social,now,query:'ideen design'});
+  assert.ok(html.includes('href="/pinterest-publish.html#receipt='+pin.id+'"'));
+  assert.ok(html.includes('href="'+pin.remoteUrl+'" target="_blank" rel="noopener noreferrer"'));
+  assert.match(html,/@studio<\/span>\s+<span>Design &lt;Nord&gt; &amp; Ideen<\/span>/);
+  assert.doesNotMatch(html,/<Nord>|social-publish|data-journal-channel/);
+  assert.equal(journalRows(state,{social:[],now,historyCoverage:{manual:true,social:false}}).counts.waiting,0);
+  assert.equal(journalRows(state,{social:[],now,historyCoverage:{manual:true,social:true}}).counts.waiting,1);
+  const slot={...pin,state:'scheduled',remoteUrl:null,scheduledAt:future,timezone:'Europe/Berlin',boardName:'🌿'.repeat(200)};
+  const scheduled=readSocialHistory({...data,readyProviders:[],receipts:[slot]});
+  assert.deepEqual(scheduled.receipts,[slot]);
+  const pending=renderPublicationJournal(state,{phase:'ready',social:scheduled.receipts,now});
+  assert.match(pending,/Versandtermin/);
+  assert.doesNotMatch(pending,/Original|data-journal-channel/);
+  for(const patch of [
+    ...[null,undefined,123,' ',' ungekürzt','Brett\nA','A\u202eB','\ud800','🌿'.repeat(201)].map(boardName=>({boardName})),
+    ...[linkedin.remoteUrl,pin.remoteUrl+'?code=x',pin.remoteUrl.replace('www.',''),pin.remoteUrl.replace('com/','com.example/'),
+      pin.remoteUrl.replace(/\d+/,'001'),pin.remoteUrl.replace(/\d+/,'1'.repeat(33))].map(remoteUrl=>({remoteUrl})),
+    {id:'x'.repeat(44)},{state:'unconfirmed'}
+  ])assert.throws(()=>readSocialHistory({...data,receipts:[{...pin,...patch}]}));
+});
+
+test('Reddit history validates community and immediate outcomes and links only to canonical receipts and originals',()=>{
+  const row={...linkedin,id:'r'.repeat(43),provider:'reddit',channelId:'reddit',targetLabel:'u/studio',
+    community:'Design_Nord',remoteUrl:'https://www.reddit.com/comments/a13k9t/'};
+  const state={...plan,channels:[{id:'reddit',name:'Reddit'}],posts:[{...plan.posts[0],channels:['reddit']}]};
+  const data={readyProviders:['linkedin','pinterest','threads','reddit'],receipts:[linkedin,row,threads],hasMore:false};
+  const {receipts:social}=readSocialHistory(data);
+  assert.deepEqual(social,data.receipts);
+  const html=renderPublicationJournal(state,{phase:'ready',social,now,query:'r/design_nord studio'});
+  assert.ok(html.includes('href="/reddit-publish.html#receipt='+row.id+'"'));
+  assert.ok(html.includes('href="'+row.remoteUrl+'" target="_blank" rel="noopener noreferrer"'));
+  assert.match(html,/<span>r\/Design_Nord<\/span>/);
+  assert.doesNotMatch(html,/social-publish|data-journal-channel|Versandtermin/);
+  assert.equal(journalRows(state,{social,now,query:'design_nord',channel:'reddit'}).counts.published,1);
+  assert.equal(journalRows(state,{social:[],now,historyCoverage:{manual:true,social:false}}).counts.waiting,0);
+  assert.equal(journalRows(state,{social:[],now,historyCoverage:{manual:true,social:true}}).counts.waiting,1);
+  const history=patch=>readSocialHistory({...data,readyProviders:[],receipts:[{...row,...patch}]});
+  for(const name of ['aa','9x','A'+'_'.repeat(20)])assert.equal(history({community:name}).receipts[0].community,name);
+  for(const stateCode of ['unconfirmed','rejected']){
+    const {receipts}=history({state:stateCode,remoteUrl:null});
+    const attention=renderPublicationJournal(state,{phase:'ready',social:receipts,now,filter:'attention'});
+    assert.match(attention,/r\/Design_Nord/);
+    assert.doesNotMatch(attention,/Original|Versandtermin/);
+  }
+  const direct={postId:null,channelId:null,sourceMatches:null};
+  assert.deepEqual(history(direct).receipts,[{...row,...direct}]);
+  assert.equal(history({sourceMatches:false}).receipts[0].sourceMatches,false);
+  for(const patch of [
+    ...[null,undefined,'','a','_ab','r/design',' design','bad-name','a'.repeat(22),'<abc>','a\nb',{}].map(community=>({community})),
+    ...['blocked','scheduled','cancelled','expired','processing'].map(state=>({state,remoteUrl:null})),
+    {state:'unconfirmed'},{state:'rejected'},{scheduledAt:past,timezone:'UTC'},{timezone:'UTC'},{scheduledAt:undefined},
+    ...[null,undefined,linkedin.remoteUrl,row.remoteUrl+'?code=secret',row.remoteUrl+'#x',row.remoteUrl.slice(0,-1),
+      row.remoteUrl.replace('reddit.com','reddit.com.invalid'),row.remoteUrl.replace('a13k9t','A13k9t'),
+      row.remoteUrl.replace('a13k9t','a'.repeat(21))].map(remoteUrl=>({remoteUrl}))
+  ])assert.throws(()=>history(patch));
+});
+
+test('social history failures remove stale readiness and suppress false due notices only for the affected providers',async()=>{
+  const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
+  const source=app.slice(app.indexOf('async function refreshJournal('),app.indexOf('\nfunction openEditorialHandoff('));
+  const journal={phase:'ready',plannerState:socialPlan,readyProviders:['linkedin'],social:[linkedin]};
+  const ctx=vm.createContext({state:socialPlan,journalRequest:0,journal,renderJournalChange(){},loadQueueRoutes(){},
+    config:{enableHostedProviderCallbacks:true},manualPublications:{list:async()=>[]},
+    loadMetaSchedule:async()=>schedule([]),loadBlueskyHistory:async()=>({receipts:[]}),loadMetaHistory:async()=>({receipts:[]}),
+    loadMastodonHistory:async()=>({receipts:[],hasMore:false}),
+    loadYouTubeHistory:async()=>({receipts:[],hasMore:false}),loadSocialHistory:async()=>{throw Error('offline');}});
+  vm.runInContext(source,ctx);
+  await ctx.refreshJournal({keepKnown:true});
+  assert.equal(ctx.journal.readyProviders.length,0);
+  assert.equal(ctx.journal.historyCoverage.social,false);
+  const html=renderPublicationJournal(socialPlan,{...ctx.journal,now,filter:'waiting'});
+  assert.match(html,/Verlauf für LinkedIn, Threads, Pinterest, Reddit und TikTok konnte nicht geladen werden/);
+  assert.match(html,/data-journal-channel="mastodon"/);
+  assert.doesNotMatch(html,/data-journal-channel="(?:linkedin|threads)"/);
+  ctx.loadSocialHistory=async()=>({readyProviders:['threads'],receipts:[linkedin],hasMore:true});
+  await ctx.refreshJournal();
+  assert.equal(ctx.journal.readyProviders[0],'threads');
+  assert.equal(ctx.journal.historyCoverage.social,false);
+  assert.equal(ctx.journal.historyPartial,true);
+  assert.equal(ctx.journal.social[0],linkedin);
+  ctx.loadSocialHistory=async()=>({readyProviders:[],receipts:[],hasMore:false});
+  await ctx.refreshJournal();
+  assert.equal(ctx.journal.historyCoverage.social,true);
+  assert.equal(journalRows(socialPlan,{...ctx.journal,now}).counts.waiting,3);
+});
+
+test('TikTok validates only upload receipts and renewable connections, never a remote URL, schedule or another channel state',()=>{
+  const row={...linkedin,id:'v'.repeat(43),provider:'tiktok',channelId:'tiktok',state:'inbox',targetLabel:'Atelier 🎬',remoteUrl:null};
+  const data={readyProviders:['linkedin','pinterest','threads','reddit','tiktok'],receipts:[row],hasMore:false};
+  const read=patch=>readSocialHistory({...data,receipts:[{...row,...patch}]}).receipts[0];
+  for (const state of ['processing','inbox','published','rejected','unconfirmed','cancelled']) {
+    assert.deepEqual(read({state}),{...row,state});
+  }
+  const direct={postId:null,channelId:null,sourceMatches:null};
+  assert.deepEqual(read(direct),{...row,...direct});
+  assert.deepEqual(read({text:'hidden',canCancel:true,canCheck:true,publishId:'never exposed'}),row);
+  for (const patch of [
+    ...['review','pending','sending','expired','scheduled','blocked'].map(state=>({state})),
+    ...[undefined,'',' Atelier','Atelier ','\ud800','\u202eabc','🎬'.repeat(121)].map(targetLabel=>({targetLabel})),
+    {remoteUrl:'https://www.tiktok.com/video/123'},{state:'published',remoteUrl:linkedin.remoteUrl},
+    {state:'processing',provider:'linkedin'},{state:'inbox',provider:'threads'},{state:'cancelled',provider:'threads'},
+    {scheduledAt:past,timezone:'UTC'},{timezone:'UTC'},{scheduledAt:undefined},{sourceMatches:null},
+    {postId:null},{channelId:null},{recordedAt:'not a date'},{id:'u'.repeat(44)},
+  ]) assert.throws(()=>read(patch));
+  const renewableProviders=['pinterest','reddit','tiktok'].map(provider=>({provider,connectionId:'34da1302-adf9-412e-8888-e965a4d288c1',revision:4}));
+  assert.deepEqual(readSocialHistory({...data,readyProviders:[],renewableProviders}).renewableProviders,renewableProviders);
+  assert.throws(()=>readSocialHistory({...data,renewableProviders}));
+});
+
+test('TikTok inbox is a pending handoff with one receipt and no duplicate waiting row or publication claim',()=>{
+  const clip={name:'Zitronenbaum.mp4',type:'video/mp4'};
+  const row={...linkedin,id:'v'.repeat(43),provider:'tiktok',channelId:'tiktok',state:'inbox',targetLabel:'Atelier <Sommer>',remoteUrl:null};
+  const state={...plan,channels:[{id:'tiktok',name:'TikTok'}],posts:[{...plan.posts[0],channels:['tiktok'],mediaItems:[clip]}]};
+  const options={phase:'ready',social:[row],now};
+  const {visible,counts}=journalRows(state,options);
+  assert.deepEqual(counts,{all:1,scheduled:0,waiting:1,processing:0,published:0,attention:0});
+  assert.equal(visible[0].state,'inbox');
+  const html=renderPublicationJournal(state,{...options,query:'postfach atelier zitronenbaum',filter:'waiting'});
+  assert.match(html,/Im TikTok-Postfach/);
+  assert.match(html,/Upload-Status/);
+  assert.ok(html.includes('href="/tiktok-upload.html#receipt='+row.id+'"'));
+  assert.equal(html.split('Atelier &lt;Sommer&gt;').length,2);
+  assert.doesNotMatch(html,/journal-state-published|journal-state-waiting|data-journal-handoff|>Original<|tiktok\.com|<Sommer>|#planner=/);
+  assert.doesNotMatch(renderPublicationJournal(state,{...options,filter:'published'}),/journal-state-inbox/);
+  for (const [status,filter] of [['processing','processing'],['unconfirmed','attention'],['rejected','attention'],['published','published']]){
+    const social=[{...row,state:status}];
+    const record=journalRows(state,{...options,social});
+    assert.equal(record.counts.waiting,0);
+    assert.equal(record.counts[filter],1);
+    assert.equal(record.counts.published,Number(status==='published'));
+  }
+  assert.equal(journalRows(state,{...options,social:[{...row,state:'published',sourceMatches:false}]}).counts.waiting,1);
+  assert.equal(journalRows(state,{...options,social:[{...row,state:'processing',sourceMatches:false}]}).counts.waiting,0);
+  assert.equal(journalRows(state,{...options,social:[],historyCoverage:{manual:true,social:false}}).counts.waiting,0);
+  assert.equal(journalRows(state,{...options,social:[],historyCoverage:{manual:true,social:true}}).counts.waiting,1);
 });

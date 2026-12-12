@@ -70,7 +70,7 @@ function providerFailure(status, body) {
  * The caller reserves the explicit publish attempt before this call and records the outcome.
  */
 export async function publishFacebookPagePost({
-  env = {}, owner, text, image = null, transport = request => globalThis.fetch(request),
+  env = {}, owner, text, scheduledAt = null, image = null, transport = request => globalThis.fetch(request),
   apiVersion = env?.TAKT_META_GRAPH_API_VERSION ?? FACEBOOK_GRAPH_API_VERSION, appSecret, timeoutMs = 15000,
 } = {}) {
   if (env?.TAKT_FACEBOOK_ENABLED !== 'true') throw new FacebookPublishError('FACEBOOK_PUBLISH_DISABLED', 503);
@@ -90,35 +90,44 @@ export async function publishFacebookPagePost({
     throw new FacebookPublishError('FACEBOOK_PUBLISH_INPUT_INVALID', 422);
   }
 
-  const body = image === null ? new URLSearchParams({message: text, published: 'true'}) : photoForm(image, text);
-  if (appSecret !== undefined) {
-    try {
-      body.set('appsecret_proof', await metaAppSecretProof(appSecret, token));
-    } catch {
-      throw new FacebookPublishError('FACEBOOK_CONFIGURATION_INVALID', 503);
-    }
-  }
-  const target = `${META_GRAPH_ORIGIN}/${apiVersion}/${pageId}/${image === null ? 'feed' : 'photos'}`;
-  const request = createHTTP(transport, {requestCache: false, requestRedirect: 'manual'});
+  const scheduled = scheduledAt !== null;
+  if (scheduled && (!Number.isSafeInteger(scheduledAt) || scheduledAt <= 0))
+    throw new FacebookPublishError('FACEBOOK_INVALID_SCHEDULE',422);
+  const photo = image && photoForm(image,scheduled ? '' : text);
+  const proof = appSecret === undefined ? null : await metaAppSecretProof(appSecret,token);
+  const request = createHTTP(transport, {requestCache:false,requestRedirect:'manual'});
   const deadline = createDeadline(timeoutMs);
-  let response;
+  async function post(edge,body) {
+    if (proof) body.set('appsecret_proof',proof);
+    let response;
+    try {
+      response = await request(`${META_GRAPH_ORIGIN}/${apiVersion}/${pageId}/${edge}`, {
+        method:'POST',
+        headers:{Authorization:`Bearer ${token}`,Accept:'application/json','Cache-Control':'no-store'},
+        body,
+      },deadline);
+    } catch { throw unconfirmed(); }
+    if (![200,201].includes(response.status) || Object.hasOwn(response.body,'error'))
+      throw providerFailure(response.status,response.body);
+    return response.body;
+  }
+  let externalPostId;
   try {
-    response = await request(target, {
-      method: 'POST',
-      headers: {Authorization: `Bearer ${token}`, Accept: 'application/json', 'Cache-Control': 'no-store'},
-      body,
-    }, deadline);
-  } catch {
-    throw unconfirmed();
-  } finally {
-    deadline.close();
-  }
-
-  if (![200, 201].includes(response.status) || Object.hasOwn(response.body, 'error')) {
-    throw providerFailure(response.status, response.body);
-  }
-  // The Photos endpoint's id identifies the photo. The feed story is post_id.
-  const externalPostId = image === null ? response.body.id : response.body.post_id;
+    if (photo && !scheduled) externalPostId = (await post('photos',photo)).post_id;
+    else {
+      const feed = new URLSearchParams({message:text,published:String(!scheduled)});
+      if (scheduled) {
+        feed.set('scheduled_publish_time',String(scheduledAt));
+        if (photo) {
+          photo.set('published','false');
+          const upload = await post('photos',photo);
+          if (!isMetaId(upload.id) || upload.post_id) throw unconfirmed();
+          feed.set('attached_media[0]',JSON.stringify({media_fbid:upload.id}));
+        }
+      }
+      externalPostId = (await post('feed',feed)).id;
+    }
+  } finally { deadline.close(); }
   if (typeof externalPostId !== 'string' || !externalPostId.startsWith(`${pageId}_`) ||
       !isMetaId(externalPostId.slice(pageId.length + 1))) throw unconfirmed();
   return {provider: 'facebook', externalPostId};

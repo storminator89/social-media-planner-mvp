@@ -71,6 +71,42 @@ test('network rejection does not continue or retry',async t=>{const h=await harn
 for(const result of [null,{}, {revision:1,posts:[]}])test('unknown receipt never continues '+JSON.stringify(result),async t=>{const h=await harness(t);let writes=0;h.c.store={save:async()=>{writes++;return result}};await h.c.savePost('scheduled');assert.equal(writes,1);assert.equal(h.opens.length,0);assert.equal(h.closes,0);});
 test('wrong acknowledged post does not continue',async t=>{const h=await harness(t);h.c.store={save:async next=>({...next,revision:next.revision+1,posts:[]})};await h.c.savePost('scheduled');assert.equal(h.opens.length,0);assert.equal(h.closes,0);});
 
+for(const fault of ['none','generation','changed','receipt','empty','workspace','network','blocked']){
+ test('delivery requires the exact acknowledged variant and the same editor · '+fault,async t=>{
+   const h=await harness(t,{mode:fault==='network'?'reject':'delay',completion:fault!=='workspace'});
+   const visited=[];
+   Object.assign(h.c,{openSavedDelivery:id=>visited.push(id),deliveryBlocked:()=>fault==='blocked'});
+   if(fault==='receipt'||fault==='empty')h.c.store={save:async next=>fault==='empty'?null:
+     {...next,revision:next.revision+1,posts:next.posts.map(post=>({...post,variantTexts:{mastodon:'Andere Fassung'}}))}};
+   const pending=h.c.savePost('draft',{delivery:true});
+   if(!['network','blocked','receipt','empty'].includes(fault)){
+     await h.ready;
+     if(fault==='generation')h.c.composerGeneration++;
+     if(fault==='changed')h.c.composerBaseText='Neuere Eingabe';
+     h.resolveWrite();
+   }
+   await pending;
+   assert.deepEqual(visited,fault==='none'?['keep-post']:[]);
+   assert.equal(h.closes,visited.length);
+   assert.equal(h.opens.length,0);
+   if(fault==='changed')assert.equal(h.c.composerBaseText,'Neuere Eingabe');
+   if(fault==='blocked')assert.equal(h.requests.length,0);
+ });
+}
+
+test('returning to delivery chooses the current queue tab, including elapsed and outdated slots',async t=>{
+ const h=await harness(t);
+ vm.runInContext(actual('queueStatusForPost'),h.c);
+ const post=h.c.state.posts[0];
+ assert.equal(h.c.queueStatusForPost(post.id),'draft');
+ Object.assign(post,{status:'scheduled',scheduledInstant:'2026-11-24T11:00:00.000Z'});
+ assert.equal(h.c.queueStatusForPost(post.id),'past');
+ post.scheduledInstant='2026-11-27T11:00:00.000Z';
+ assert.equal(h.c.queueStatusForPost(post.id),'planned');
+ h.c.scheduleNeedsReview=()=>true;
+ assert.equal(h.c.queueStatusForPost(post.id),'review');
+});
+
 test('actual fresh composer resets all carried editor state before workspace capture and focuses text',()=>{
  const fields=new Map(),nodes=[{value:'mastodon',checked:false},{value:'instagram',checked:true}],frames=[],captured=[];
  const $=key=>{if(!fields.has(key))fields.set(key,{value:'',hidden:false,open:false,textContent:'',innerHTML:'',showModal(){this.open=true},focus(){this.focused=true}});return fields.get(key)};
@@ -117,3 +153,33 @@ test('multi-channel carousel continues through actual repository channel sorting
  h.c.composerImages.reset([h.c.composerImages.items[0],{dataUrl:'data:image/png;base64,'+Buffer.from(png).toString('base64'),type:'image/png',name:'second.png',alt:'Second'}]);h.c.composerMedia=h.c.composerImages.selected;await h.c.savePost('scheduled');
  assert.equal(h.opens.length,1);assert.equal(h.closes,1);const saved=(await h.store.load()).posts[0];assert.deepEqual([...saved.channels].sort(),['instagram','mastodon']);assert.deepEqual(saved.mediaItems.map(item=>item.alt),['Original alt','Second']);assert.deepEqual(saved.variantTexts,{instagram:'IG text',mastodon:'Mastodon text'});
 });
+
+for(const fault of ['none','generation','selection','moved','network','workspace','changed']){
+  test('the active channel media picker opens only on the confirmed draft · '+fault,async t=>{
+    const h=await harness(t,{mode:fault==='network'?'reject':'delay',completion:fault!=='workspace'});
+    const visited=[];
+    Object.assign(h.c,{
+      activeTextTarget:'mastodon',
+      $$:()=>[{value:'mastodon'},{value:'instagram'}],
+      deliveryBlocked:()=>false,openSavedDelivery:()=>assert.fail('wrong workflow'),
+      switchTextTarget:id=>visited.push('tab:'+id),
+      channelMediaUI:{open:id=>{visited.push('media:'+id);return true;}}
+    });
+    let current=true;
+    const pending=h.c.savePost('draft',{delivery:true,variantMedia:{target:'mastodon',current:()=>current}});
+    if(fault!=='network'){
+      await h.ready;
+      if(fault==='generation')h.c.composerGeneration++;
+      if(fault==='selection')h.c.activeTextTarget='instagram';
+      if(fault==='moved')current=false;
+      if(fault==='changed')h.c.composerBaseText='Neuere Eingabe';
+      h.resolveWrite();
+    }
+    await pending;
+    assert.deepEqual(visited,fault==='none'?['tab:mastodon','media:mastodon']:[]);
+    assert.equal(h.closes,fault==='none'?1:0);
+    assert.deepEqual(h.opens,fault==='none'?[['keep-post']]:[]);
+    if(fault==='changed')assert.equal(h.c.composerBaseText,'Neuere Eingabe');
+    assert.equal(h.requests.filter(request=>request.method==='PUT').length,1);
+  });
+}

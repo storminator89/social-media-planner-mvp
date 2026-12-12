@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Takt · LinkedIn</title>
+  <link rel="stylesheet" href="/meta.css">
+  <link rel="stylesheet" href="./takt-controls.css">
+  <link rel="stylesheet" href="./takt-scenes.css">
+  <script type="module" src="/linkedin-private.js"></script>
+  <link rel="stylesheet" href="./panorama.css">
+  <script type="module" src="./panorama.js"></script>
+</head>
+<body class="takt-scene--connections">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Takt Übersicht"><span aria-hidden="true"><i></i><i></i><i></i></span>takt.</a>
+    <a class="back-link" id="meta-back" href="/#connections"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chevron-left"></use></svg><span>Konten</span></a>
+  </header>
+  <main>
+    <div class="page-heading takt-scene-banner"><h1>LinkedIn</h1></div>
+    <section class="card">
+      <style>
+        #setup:not([hidden]), #company:not([hidden]) {display:grid;gap:18px}
+        #company h2 {margin:0;font-size:1.15rem}
+        #company {margin-bottom:20px;min-width:0}
+        #setup label, #company label {display:grid;gap:6px;font-weight:650;min-width:0}
+        #setup input, #company input {font:inherit;font-weight:400;width:100%;min-width:0;padding:12px;border:1px solid var(--border);border-radius:10px}
+        #setup input[readonly], #company input[readonly] {font-size:14px;background:#f7f6fb}
+        #setup .actions {align-items:center}
+        #setup a {color:var(--accent)}
+        #feedback:empty {display:none}
+      </style>
+      <p id="feedback" role="status">Verbindung wird geprüft …</p>
+      <div id="review" hidden>
+        <h2 id="profile" dir="auto"></h2>
+        <p id="subject"></p>
+        <div class="actions">
+          <button type="button" class="button primary" id="accept">Dieses Profil verbinden</button>
+          <button type="button" class="button subtle" id="cancel">Abbrechen</button>
+        </div>
+      </div>
+      <form id="setup" method="post" autocomplete="off" hidden>
+        <div class="actions">
+          <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noopener noreferrer">LinkedIn-App öffnen ↗</a>
+          <button type="button" class="button subtle" id="copy">Rückkehradresse kopieren</button>
+        </div>
+        <label>Authorized redirect URL<input id="callback" readonly></label>
+        <label>Client ID<input id="client" required maxlength="128" pattern="[a-zA-Z0-9_\-]{3,128}" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+        <label>Primary Client Secret<input type="password" id="secret" required minlength="12" maxlength="512" autocomplete="new-password" spellcheck="false"></label>
+        <div class="actions">
+          <button type="submit" class="button primary"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./takt-icons.svg#linkedin"></use></svg>Speichern und verbinden</button>
+        </div>
+      </form>
+      <form id="company" method="post" autocomplete="off" hidden>
+        <h2>LinkedIn-App für Unternehmensseiten</h2>
+        <div class="actions">
+          <a class="button subtle" href="https://www.linkedin.com/developers/apps/new" target="_blank" rel="noopener noreferrer">Neue App erstellen ↗</a>
+          <button type="button" class="button subtle" id="company-copy">Rückkehradresse kopieren</button>
+        </div>
+        <label>Authorized redirect URL<input id="company-callback" readonly></label>
+        <label>Client ID der Seiten-App<input id="company-id" required maxlength="128" pattern="[a-zA-Z0-9_\-]{3,128}" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+        <label>Primary Client Secret<input type="password" id="company-secret" required minlength="12" maxlength="512" autocomplete="new-password" spellcheck="false"></label>
+        <div class="actions"><button type="submit" class="button primary">Seiten-App speichern</button></div>
+      </form>
+      <div class="actions">
+        <button id="company-change" class="button subtle" hidden>Seiten-App ändern</button>
+        <button id="pages" class="button primary" hidden>Unternehmensseiten verbinden</button>
+        <a id="send-page" class="button primary" href="/social-publish.html?provider=linkedin" hidden>Versand öffnen</a>
+        <button id="remove-pages" class="button subtle" hidden>Seitenzugriff entfernen</button>
+        <button id="login" class="button primary" hidden>Mit LinkedIn verbinden</button>
+        <button id="change" class="button subtle" hidden>App-Daten korrigieren</button>
+        <a id="accounts" href="/#connections" class="button subtle" hidden>Zu den Konten</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

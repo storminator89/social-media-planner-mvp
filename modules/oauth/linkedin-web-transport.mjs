@@ -1,7 +1,8 @@
+import {providerRequest} from './provider-request.mjs';
 import {createOfflineLinkedInFlow} from './linkedin-flow.mjs';
 import {
   assertLinkedInOfflineConfiguration,
-  LINKEDIN_REQUIRED_SCOPES,
+  LINKEDIN_REQUIRED_SCOPES,LINKEDIN_PAGE_SCOPES,
   LINKEDIN_TOKEN_ENDPOINT,
   LINKEDIN_DISCOVERY_ISSUER
 } from './linkedin-contract.mjs';
@@ -195,7 +196,7 @@ async function readJSON(response, url, limit, deadline) {
 
 async function requestJSON(transport, url, init, kind, deadline) {
   deadline.check();
-  const request = new Request(url, {
+  const request = providerRequest(url, {
     ...init, redirect: 'error', credentials: 'omit', cache: 'no-store',
     referrerPolicy: 'no-referrer', signal: deadline.signal
   });
@@ -243,24 +244,26 @@ async function sha256(text, deadline) {
   return new Uint8Array(await deadline.run(crypto.subtle.digest('SHA-256', encoder.encode(text))));
 }
 
-function validateScopes(scope) {
+function validateScopes(scope,required) {
   // RFC 6749 permits omitted scope when unchanged. This stricter local contract
   // requires explicit returned evidence and rejects omissions rather than guessing.
-  if (typeof scope !== 'string' || scope.length > 256 || !/^[a-z_]+(?: [a-z_]+)*$/.test(scope)) reject('GRANTED_SCOPES_INVALID');
-  const scopes = scope.split(' ');
-  if (scopes.length !== LINKEDIN_REQUIRED_SCOPES.length || new Set(scopes).size !== scopes.length ||
-      scopes.some(value => !LINKEDIN_REQUIRED_SCOPES.includes(value))) reject('GRANTED_SCOPES_INVALID');
-  return LINKEDIN_REQUIRED_SCOPES;
+  if (typeof scope !== 'string' || scope.length > 256 || !/^[a-z_]+(?:(?: [a-z_]+)+|(?:, ?[a-z_]+)+)$/.test(scope)) reject('GRANTED_SCOPES_INVALID');
+  const scopes = scope.split(/, ?| /);
+  if (scopes.length !== required.length || new Set(scopes).size !== scopes.length ||
+      scopes.some(value => !required.includes(value))) reject('GRANTED_SCOPES_INVALID');
+  return required;
 }
 
-function validateTokenResponse(body) {
+function validateTokenResponse(body,required) {
   if (own(body, 'error')) reject('TOKEN_RESPONSE_INVALID');
   if (typeof body.access_token !== 'string' || body.access_token.length > 8192 ||
       !/^[A-Za-z0-9\-._~+/]+=*$/.test(body.access_token)) reject('TOKEN_RESPONSE_INVALID');
-  if (typeof body.token_type !== 'string' || body.token_type.toLowerCase() !== 'bearer') reject('TOKEN_RESPONSE_INVALID');
+  // LinkedIn's authorization-code response can omit token_type. Only use
+  // Bearer at the pinned endpoints and reject any conflicting declaration.
+  if (own(body,'token_type') && (typeof body.token_type !== 'string' || body.token_type.toLowerCase() !== 'bearer')) reject('TOKEN_RESPONSE_INVALID');
   if (!Number.isSafeInteger(body.expires_in) || body.expires_in <= 0 || body.expires_in > 31536000) reject('TOKEN_RESPONSE_INVALID');
-  if (typeof body.id_token !== 'string' || body.id_token.length > 16384) reject('ID_TOKEN_INVALID');
-  const grantedScopes = validateScopes(body.scope);
+  if (required!==LINKEDIN_PAGE_SCOPES&&(typeof body.id_token !== 'string' || body.id_token.length > 16384)) reject('ID_TOKEN_INVALID');
+  const grantedScopes = validateScopes(body.scope,required);
   // Do not retain refresh credentials or arbitrary profile/response fields.
   return {accessToken: body.access_token, idToken: body.id_token, expiresIn: body.expires_in, grantedScopes};
 }
@@ -308,15 +311,18 @@ async function verifyIDToken(token, config, contract, nonceFingerprint, transpor
       claims.exp <= seconds || claims.exp <= claims.iat || claims.iat > seconds + 30 || claims.iat < seconds - 600 ||
       (own(claims, 'nbf') && (!Number.isSafeInteger(claims.nbf) || claims.nbf < 0 || claims.nbf > seconds + 30))) reject('ID_TOKEN_TIME_INVALID');
   if (typeof claims.sub !== 'string' || !/^[\x21-\x7e]{1,255}$/.test(claims.sub)) reject('ID_TOKEN_SUBJECT_INVALID');
-  if (typeof claims.nonce !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(claims.nonce)) reject('ID_TOKEN_NONCE_INVALID');
-  const nonceHash = Array.from(await sha256(claims.nonce, deadline), byte => byte.toString(16).padStart(2, '0')).join('');
-  if (!equalASCII(nonceHash, nonceFingerprint)) reject('ID_TOKEN_NONCE_INVALID');
+  const review = !own(claims,'nonce') && contract.codeInjectionDefense==='private_profile_confirmation';
+  if (!review) {
+    if (typeof claims.nonce !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(claims.nonce)) reject('ID_TOKEN_NONCE_INVALID');
+    const nonceHash = Array.from(await sha256(claims.nonce, deadline), byte => byte.toString(16).padStart(2, '0')).join('');
+    if (!equalASCII(nonceHash, nonceFingerprint)) reject('ID_TOKEN_NONCE_INVALID');
+  }
   if (own(claims, 'at_hash')) {
     const hash = base64url((await sha256(token.accessToken, deadline)).slice(0, 16));
     if (!equalASCII(claims.at_hash, hash)) reject('ID_TOKEN_ACCESS_HASH_INVALID');
   }
   // No issued token has been used for userinfo, persistence, identity or posting.
-  return Object.freeze({issuer: claims.iss, subject: claims.sub});
+  return Object.freeze({issuer: claims.iss, subject: claims.sub,...(review?{review:true}:{})});
 }
 
 function failure(status, code) {
@@ -334,7 +340,9 @@ export function createLinkedInConfidentialWebFlow(db, config, options) {
   assertLinkedInOfflineConfiguration(config);
   const input = snapshot(options, ['clientSecret', 'transport', 'operatingContract', 'beforeExchange'], ['clock', 'deadlineMs']);
   const contract = snapshot(input.operatingContract, ['issuer', 'codeInjectionDefense', 'serverConfirmedNonceContract']);
-  if (contract.issuer !== LINKEDIN_DISCOVERY_ISSUER || contract.codeInjectionDefense !== 'oidc_nonce' || contract.serverConfirmedNonceContract !== true) configurationError();
+  const personalReview=contract.codeInjectionDefense==='private_profile_confirmation' && contract.serverConfirmedNonceContract===false;
+  if (contract.issuer !== LINKEDIN_DISCOVERY_ISSUER || (!personalReview &&
+      (contract.codeInjectionDefense !== 'oidc_nonce' || contract.serverConfirmedNonceContract !== true))) configurationError();
   if (typeof input.clientSecret !== 'string' || input.clientSecret.length < 1 || input.clientSecret.length > 4096 ||
       !/^[\x21-\x7e]+$/.test(input.clientSecret) || typeof input.transport !== 'function' || typeof input.beforeExchange !== 'function') configurationError();
   const clock = own(input, 'clock') ? input.clock : Date.now;
@@ -376,20 +384,35 @@ export function createLinkedInConfidentialWebFlow(db, config, options) {
         stage = 'exchange'; deadline.check();
         const startedAtMs = now(clock);
         const form = new URLSearchParams({grant_type: 'authorization_code', code: claimed.authorizationCode, client_id: config.clientId, client_secret: clientSecret, redirect_uri: config.redirectUri});
+        // LinkedIn confidential web apps authenticate with the server-side client secret.
         exchange = 'unknown';
         const response = await requestJSON(transport, LINKEDIN_TOKEN_ENDPOINT, {
           method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json'}, body: form.toString()
         }, 'token', deadline);
         if ((response.status === 400 || response.status === 401) && typeof response.body.error === 'string' &&
             /^[a-z_]{1,128}$/.test(response.body.error) && !own(response.body, 'access_token') && !own(response.body, 'id_token')) {
+          if(personalReview){
+            if(response.body.error==='invalid_client')return failure('exchange_rejected','PROVIDER_CLIENT_REJECTED');
+            if(response.body.error==='invalid_grant')return failure('exchange_rejected','PROVIDER_CODE_REJECTED');
+            if(response.body.error==='invalid_request')return failure('exchange_rejected','PROVIDER_REQUEST_REJECTED');
+          }
           return failure('exchange_rejected', 'PROVIDER_EXCHANGE_REJECTED');
         }
         if (response.status !== 200) reject('TOKEN_HTTP_INVALID');
         exchange = 'received';
-        const token = validateTokenResponse(response.body);
+        const token = validateTokenResponse(response.body,config.pageGrant?LINKEDIN_PAGE_SCOPES:LINKEDIN_REQUIRED_SCOPES);
         // Drop the raw response (including any unexpected refresh credential).
         response.body = null;
         stage = 'verification';
+        // Community Management is OAuth-only. The router verifies the signed-in
+        // member's organization roles and requires explicit browser confirmation.
+        if(config.pageGrant){
+          const expiresAtMs=startedAtMs+token.expiresIn*1000;
+          if(expiresAtMs<=now(clock))reject('ACCESS_TOKEN_EXPIRED');
+          const result={status:'page_roles_required',attemptBinding,expiresAtMs,grantedScopes:token.grantedScopes};
+          Object.defineProperty(result,'accessToken',{value:token.accessToken});
+          return Object.freeze(result);
+        }
         const identity = await verifyIDToken(token, config, contract, claimed.nonceFingerprint, transport, clock, deadline);
         const expiresAtMs = startedAtMs + token.expiresIn * 1000;
         if (expiresAtMs <= now(clock)) reject('ACCESS_TOKEN_EXPIRED');
@@ -400,9 +423,14 @@ export function createLinkedInConfidentialWebFlow(db, config, options) {
         if (userinfo.status !== 200 || userinfo.body.sub !== identity.subject) reject('USERINFO_SUBJECT_INVALID');
         deadline.check();
         if (expiresAtMs <= now(clock)) reject('ACCESS_TOKEN_EXPIRED');
-        const result = {status: 'identity_verified', identity, attemptBinding, expiresAtMs, grantedScopes: token.grantedScopes, connected: false, publishing: false, refreshSupported: false};
+        const result = {status: identity.review?'profile_confirmation_required':'identity_verified', identity, attemptBinding, expiresAtMs, grantedScopes: token.grantedScopes, connected: false, publishing: false, refreshSupported: false};
         // Direct property access permits the trusted vault to encrypt the token;
         // accidental JSON.stringify/spread does not leak a credential.
+        if(identity.review){
+          const name=userinfo.body.name??[userinfo.body.given_name,userinfo.body.family_name].filter(Boolean).join(' ');
+          if(typeof name!=='string'||!name.trim()||name.length>200||/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(name))reject('USERINFO_SUBJECT_INVALID');
+          Object.defineProperty(result,'profileName',{value:name.trim()});
+        }
         Object.defineProperty(result, 'accessToken', {value: token.accessToken, enumerable: false});
         return Object.freeze(result);
       } catch (error) {

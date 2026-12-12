@@ -9,10 +9,62 @@
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
-  margin: 0 0 12px;
+  margin: 0 0 16px;
 }
 
 [data-connection-refresh][aria-disabled="true"] {opacity: .65; cursor: wait;}
+
+.connection-filters {
+  display: flex;
+  flex-wrap: wrap;
+  margin-right: auto;
+  gap: 4px;
+}
+
+.connection-filters button[hidden] {display:none;}
+.connection-filters button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 11px;
+  min-height: 44px;
+  color: #59596c;
+  border-radius: 10px;
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+.connection-filters .takt-icon {width: 16px; height: 16px;}
+.connection-filters button:hover {background: var(--surface);}
+.connection-filters .needs-check {color: #984522;}
+.connection-filters button[aria-pressed=true] {
+  background: var(--purple-light);
+  color: var(--purple-dark);
+}
+.connection-filters button span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding-inline: 5px;
+  border-radius: 7px;
+  background: #e8e9f0;
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+.connection-filters .needs-check span {background: #ffe6d8;}
+.connection-filters [aria-pressed=true] span {background: var(--surface);}
+.connection-filters button:focus-visible {outline: 2px solid var(--purple); outline-offset: -2px;}
+.connection-empty {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  font-size: .875rem;
+}
 
 .connection-feedback {
   flex: 1 1 230px;
@@ -22,20 +74,105 @@
   line-height: 1.5;
 }
 
-.connection-grid {
-  overflow: hidden;
-  background: var(--surface, #fff);
-  border: 1px solid var(--line);
-  border-radius: 14px;
+.connections-view {container: accounts / inline-size;}
+.connection-grid {display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+.connection-active,.connection-directory {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:16px;align-items:start;
 }
+.connection-directory {grid-template-columns:repeat(2,minmax(0,1fr))}
+.connection-directory > :only-child {grid-column:1/-1}
+.connection-active .connection-card,.connection-catalog,.connection-manual,.connection-empty {
+  background:var(--surface,#fff);
+  border:1px solid var(--line);border-radius:16px;min-width:0;
+}
+:is(.connection-catalog,.connection-manual) .connection-card + .connection-card {border-top:1px solid var(--line)}
+.connection-directory > :has(.account-row-body:not([hidden]),.youtube-confirm,.x-confirm),
+.connection-active .connection-card:has(.account-row-body:not([hidden]),.youtube-confirm,.linkedin-confirm,.x-confirm) {grid-column:1/-1}
+.connection-active .connection-card {
+  box-shadow:0 3px 12px #2c165506;
+  container: active-card / inline-size;
+}
+.connection-active .account-row {
+  grid-template-columns:minmax(0,1fr);gap:18px;padding:20px 20px 10px;
+  border-radius:inherit;
+  background:radial-gradient(ellipse at top left,color-mix(in srgb,var(--brand,#604a89) 6%,transparent),transparent 75%);
+}
+.connection-active .account-controls {
+  justify-content:start;border-top:1px solid #eae8f0;padding-top:9px;
+}
+.connection-active .account-controls > a.button:first-child {
+  background:var(--purple-light);color:var(--purple-dark);border-color:transparent;
+}
+.connection-active .account-controls > a.button:first-child:hover {background:#e2daef}
+.account-controls .plan-caption {display:none}
+.connection-active .account-controls .account-plan.icon-button:has(.plan-caption) {
+  display:inline-flex;gap:6px;align-items:center;width:auto;
+  padding:0 10px;font-weight:600;font-size:.83rem;
+  background:transparent;color:var(--purple-dark);
+}
+.connection-active .account-controls .account-plan.icon-button:hover {background:var(--purple-light)}
+.connection-active .account-controls .plan-caption {display:inline}
+.connection-active .account-controls .account-toggle.icon-button {margin-left:auto}
+.connection-active .account-controls .account-plan .takt-icon {width:16px;height:16px}
+.connection-active .connection-card-heading h2 {font-size:1.08rem}
+.connection-active .connection-card-heading .connection-status {font-size:.875rem}
+@container active-card (width < 355px) {
+  .connection-active .account-controls .plan-caption,.connection-active .company-link span {display:none}
+  .connection-active .connection-card-heading .connection-status {font-size:.8rem}
+  .connection-active .account-controls .account-plan.icon-button:has(.plan-caption) {justify-content:center}
+  .connection-active .connection-card-heading {min-height:56px}
+  .connection-active .account-controls > a.button:first-child {flex:0 1 136px}
+}
+.connection-active .connection-logo {position:relative;flex-basis:46px;height:46px}
+.connection-active .connection-logo::after {
+  content:""; position:absolute; right:-2px; bottom:-2px;
+  width:13px;height:13px;border-radius:50%;background:#148662;border:2px solid white;
+}
+.company-link {
+  display:inline-flex;align-items:center;gap:5px;padding:5px 9px;
+  font-size:.8rem;font-weight:600;color:var(--purple-dark);
+  background:transparent;border-radius:8px;text-decoration:none;
+  grid-column:2;grid-row:1/3;min-height:36px;
+}
+.company-link:hover {background:#e2daef}
+.company-link .takt-icon {width:15px;height:15px}
+.connection-card-heading:has(.company-link) > div {grid-template-columns:minmax(0,1fr) auto}
+:is(.connection-catalog,.connection-manual) .account-controls > .button {min-width:132px}
+:is(.connection-catalog,.connection-manual) .account-controls > .button:not(.primary) {background:#f7f6fb;border-color:transparent}
+:is(.connection-catalog,.connection-manual) .account-controls > .button:not(.primary):hover {background:#ebe7f5}
+.connection-card .account-toggle.icon-button[aria-expanded=true] {background:var(--purple-light)}
+.connection-card .account-toggle.icon-button {width:36px;min-height:40px}
+.connection-card .account-controls {gap:6px}
+.connection-directory .account-row {min-height:84px}
+.connection-directory .connection-status {font-size:.85rem}
+.connection-directory .account-row-body {padding:16px}
+.connection-directory .connection-card:has(.account-row-body:not([hidden])) {background:#faf9fd;border-radius:14px}
+.connection-card .account-controls .button {font-size:.83rem;padding-inline:12px}
+.connection-card .account-controls .button,.connection-card .account-controls .icon-button {min-height:42px}
+.connection-card [data-account-row=instagram] {--brand:#1764d7}
+.connection-card :is([data-account-row=instagram-direct],[data-account-row=instagram-manual]) {--brand:#b82969}
+.connection-card [data-account-row=linkedin] {--brand:#0a66ad}
+.connection-card [data-account-row=youtube] {--brand:#cb2435}
+.connection-card [data-account-row=mastodon] {--brand:#5844cb}
+.connection-card [data-account-row=bluesky] {--brand:#0874d2}
+.connection-card [data-account-row=pinterest] {--brand:#b71934}
+.connection-card [data-account-row=reddit] {--brand:#c84613}
+.connection-card :is([data-account-row=threads],[data-account-row=x],[data-account-row=tiktok]) {--brand:#262437}
 
-.connection-card + .connection-card {border-top: 1px solid var(--line);}
+#queue-login-return {
+  min-height: 44px;
+  margin: 0 var(--account-gutter) 12px calc(var(--account-gutter) + 34px);
+  color: var(--purple-dark);
+  background: var(--purple-light);
+}
 
 .account-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(13.5rem, 26%, 17rem);
+  grid-template-columns: minmax(0, 1fr) fit-content(55%);
   align-items: center;
-  min-height: 70px;
+  min-height: 80px;
   padding: 12px var(--account-gutter);
   gap: 12px;
 }
@@ -50,18 +187,20 @@
 .connection-card-heading > div {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: 4px 12px;
+  gap: 3px 8px;
   min-width: 0;
 }
 
 .connection-logo {
   display: grid;
   place-items: center;
-  flex: 0 0 22px;
-  height: 22px;
-  color: var(--purple-dark, #4a339f);
+  flex: 0 0 40px;
+  height: 40px;
+  border-radius: 12px;
+  color: var(--brand,var(--purple-dark));
+  background: color-mix(in srgb,currentColor 9%,white);
 }
 .connection-logo > .takt-icon {width: 22px; height: 22px;}
 
@@ -85,12 +224,12 @@
   max-width: 100%;
   color: var(--muted, #5a4f6b);
   font-size: .8125rem;
-  font-weight: 550;
+  font-weight: 450;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
-.connection-status.linked {color: #35604c;}
+.connection-status.linked {color: #23644f;}
 .connection-status.approval {color: #543b91;}
 .connection-status.error {color: #963d3a;}
 
@@ -104,6 +243,13 @@
 }
 
 .account-controls {justify-content: flex-end;}
+.account-controls .account-plan.icon-button {
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--purple-dark);
+  background: var(--purple-light);
+}
+.account-controls .account-plan.icon-button:hover {background: var(--purple-dark); color: #fff;}
 .account-controls > .account-toggle.icon-button {color: var(--muted);}
 .account-toggle.button[aria-expanded="true"] > svg {transform: rotate(180deg);}
 
@@ -169,13 +315,67 @@
   .account-row {grid-template-columns: minmax(0, 1fr) max-content;}
 }
 
-@media (max-width: 600px) {
-  .connection-card-heading > div {grid-template-columns: minmax(0, 1fr);}
-  .account-row-body {padding-inline: var(--account-gutter);}
+@container accounts (width < 1070px) {
+  .connection-active {gap:10px}
+  .connection-active .account-row {padding:14px}
+  .connection-filters ~ [data-connection-refresh] {font-size:0;padding:0;gap:0;width:44px;height:44px}
+  .connection-filters ~ [data-connection-refresh] .takt-icon {width:18px;height:18px}
+}
+@container accounts (width < 920px) {
+  .connection-active,.connection-directory {grid-template-columns:minmax(0,1fr);gap:12px}
+  .connection-active .account-row {grid-template-columns:minmax(0,1fr) fit-content(50%)}
+  .connection-active .account-controls {justify-content:end;border:0;padding:0}
+  .connection-active .account-row {gap:6px}
+  .connection-filters {gap:2px}
+  .connection-filters button {padding-inline:7px}
+}
+@container accounts (width < 680px) {
+  .connection-grid {gap:16px}
+  .connection-filters {order:1;flex:1 1 100%;margin:0}
+  .connections-intro {gap:6px;margin-bottom:10px}
+  .connections-view .connections-intro [data-account-guide] {padding-inline:12px;width:auto;margin-right:auto}
+  .connections-view [data-account-guide] span {display:inline}
+  .connection-filters button {flex:1 0 auto}
+  .connection-active .account-row {grid-template-columns:minmax(0,1fr);gap:14px}
+  .connection-active .account-controls {justify-content:start;padding-top:8px;border-top:1px solid var(--line)}
+  .connection-card .account-row-body {padding-inline:14px}
+  :is(.connection-catalog,.connection-manual) .account-row {padding:12px;gap:6px}
+  .connection-card .account-controls .button {min-width:0;padding-inline:10px}
+  .account-actions > .button {flex:1 1 12rem}
+}
+@container accounts (width < 450px) {
+  .connection-card-heading {gap:9px}
+  .connection-catalog .account-row:has(.account-toggle.icon-button,.button.primary,.account-plan,[data-meta-start]) {grid-template-columns:minmax(0,1fr);gap:10px}
+  :is(.connection-catalog,.connection-manual) .account-controls .button {flex:1 1 auto}
+  .connection-filters button {gap:5px;font-size:.75rem}
+  .connection-filters button > .takt-icon {display:none}
+  :is(.connection-catalog,.connection-manual) .account-controls .button .takt-icon {display:none}
+  :is(.connection-catalog,.connection-manual) .account-controls .button {font-size:.78rem}
 }
 
-@media (max-width: 440px) {
-  .account-row:has(.account-toggle.icon-button) {grid-template-columns: minmax(0, 1fr); gap: 8px;}
-  .account-row:has(.account-toggle.icon-button) .account-controls {justify-content: flex-start; margin-inline-start: 34px;}
-  .account-actions > .button {flex: 1 1 12rem;}
+/* Preserve a trailing menu track even where the provider has no menu. */
+.account-plan .plan-short {display:none}
+.connection-manual .account-row {
+  grid-template-columns:minmax(0,1fr) max-content;
+}
+.connection-manual .account-controls {
+  display:grid;grid-template-columns:148px 44px;gap:8px;
+}
+.connection-manual .account-controls .account-plan {grid-column:1;width:100%;min-width:0}
+.connection-manual .account-controls .account-toggle.icon-button {grid-column:2;width:44px}
+@container accounts (width < 490px) {
+  .connection-manual .account-controls {grid-template-columns:5rem 42px;gap:4px}
+  .connection-manual .account-controls .account-toggle.icon-button {width:42px;min-width:0}
+  .connection-manual .account-plan :is(.plan-full,.takt-icon) {display:none}
+  .connection-manual .account-plan .plan-short {display:inline}
+  .connection-manual .connection-card-heading {gap:7px}
+  .connection-manual .connection-status {font-size:.8rem}
+  .connection-manual .connection-logo {flex-basis:34px;height:34px}
+  .connection-manual .connection-card h2 {font-size:.93rem}
+}
+@container accounts (width < 370px) {
+  .connection-manual .account-controls {grid-template-columns:4.65rem 40px;gap:2px}
+  .connection-manual .account-controls .account-toggle.icon-button {width:40px}
+  .connection-manual .account-row {padding-inline:9px}
+  .connection-filters button {flex-basis:44%}
 }

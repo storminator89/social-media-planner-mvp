@@ -51,6 +51,7 @@ export function planningGuidance(post,channels,{now=new Date(),needsReplan=false
 export function renderPlanningHint(post,channels,options={}){
   const result=planningGuidance(post,channels,options),id=esc('planning-hint-'+post.id);
   if(!result.issues.length)return `<span id="${id}" class="sr-only">Eingeplant. Kein Versandnachweis.</span>`;
+  if(options.compact&&result.kind==='past')return `<span id="${id}" class="sr-only">Termin vergangen. Den Versandstatus findest du am Kanal.</span>`;
   const title=result.kind==='review'?'Termin prüfen':'Termin vergangen';
   return `<span id="${id}" class="planning-row-hint ${result.kind}"><strong>${title}:</strong> ${esc(result.issues[0].text)}${result.issues.length>1?' Weitere Hinweise im Editor.':''}</span>`;
 }

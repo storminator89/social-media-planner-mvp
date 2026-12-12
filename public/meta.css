@@ -6,9 +6,9 @@
   --ink: #242135;
   --muted: #605b71;
   --border: #dfdbea;
-  --accent: #4936aa;
+  --accent: #5e4b85;
   --purple: var(--accent);
-  --purple-dark: #3a288e;
+  --purple-dark: #493967;
   --purple-light: #eeebfc;
   --surface: #fff;
 }
@@ -26,10 +26,7 @@ body { margin: 0; }
   background: var(--surface);
 }
 a { color: var(--accent); text-underline-offset: .15em; }
-.brand, .back-link { display: inline-flex; align-items: center; gap: .55rem; min-height: 2.75rem; text-decoration: none; }
-.brand { font-size: 1.15rem; font-weight: 750; color: inherit; }
-.brand span { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: .55rem; background: var(--accent); color: white; }
-.back-link { font-weight: 650; font-size: .9rem; }
+.back-link { display: inline-flex; align-items: center; gap: .55rem; min-height: 2.75rem; text-decoration: none; font-weight: 650; font-size: .9rem; }
 .back-link:hover { text-decoration: underline; }
 main { max-width: 46rem; margin-inline: auto; padding: clamp(1rem, 4vw, 2.75rem); }
 h1, h2, h3 { margin: 0 0 .45rem; line-height: 1.2; }
@@ -62,10 +59,35 @@ p { margin: 0 0 .65rem; }
 .connection[open] .chevron { transform: rotate(180deg); }
 .account-settings { padding: .75rem; }
 .account-settings dl { margin-top: 0; }
+#meta-targets { min-width: 0; margin: 0; padding: 0; border: 0; }
+#meta-target-search { width: 100%; margin-bottom: .75rem; padding: .6rem .75rem; border: 1px solid var(--border); border-radius: .6rem; color: inherit; font: inherit; }
+#meta-target-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; max-height: 54vh; overflow-y: auto; margin: -.3rem; padding: .3rem; }
+.button.target-choice { justify-content: space-between; padding: .85rem .75rem; text-align: left; font-family: inherit; }
+.target-names { display: grid; gap: .3rem; min-width: 0; overflow-wrap: anywhere; }
+.target-names > span, .target-action { display: flex; align-items: center; gap: .4rem; }
+.target-names .takt-icon { color: #1763d8; }
+.target-instagram { font-weight: 500; color: var(--muted); }
+.target-instagram .takt-icon { color: #b54488; }
+.target-action { color: var(--accent); font-size: .8rem; gap: .1rem; }
+#meta-no-match, #meta-cancel-selection { margin: .5rem 0 0; }
 #meta-connection-status[data-stage="linked"] { color: #245c43; }
 #meta-connection-status[data-stage="expired"] { color: #8c203c; }
 .field-error { color: #8c203c; background: #fff3f6; padding: .6rem .8rem; border-radius: .6rem; }
+.field-error time { display: block; margin: .4rem 0 .65rem; font-size: .9rem; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .8rem; }
+#meta-connection-actions:has(#meta-open-facebook:not([hidden])) .button { padding-inline: .5rem; }
+@media (max-width: 46rem) {
+  #meta-connection-actions:has(#meta-open-facebook:not([hidden])) {
+    display: grid;
+    align-items: stretch;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #meta-instagram-upgrade[hidden] + #meta-open-facebook { grid-column: 1 / -1; }
+}
+@media (max-width: 32rem) {
+  #meta-connection-actions:has(#meta-open-facebook:not([hidden])) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  #meta-instagram-upgrade, #meta-open-facebook { grid-column: 1 / -1; }
+}
 select, textarea { font: inherit; }
 .button { max-width: 100%; }
 :focus-visible { outline: 3px solid #6c49d8; outline-offset: 3px; }
@@ -81,4 +103,64 @@ dd { margin: 0; font-weight: 650; }
 .image-preview { margin: .65rem 0 0; }
 .image-preview :is(img,video):not([hidden]) { display: block; max-width: 100%; max-height: 18rem; border-radius: .6rem; }
 .post-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: .75rem 0; border-block: 1px solid #e6e1f1; padding: .625rem 0; }
+#meta-schedule-issue {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+  padding: .65rem .8rem;
+  border-radius: .65rem;
+  color: #804312;
+  background: #fff3e2;
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+#meta-schedule-issue .takt-icon { margin-top: .1rem; }
+@media (max-width: 39rem) {
+  #meta-review:has(#meta-review-time-value:not([hidden])) .actions .button { width: 100%; }
+}
 #meta-receipt-detail { overflow-wrap: anywhere; }
+
+#meta-comments { border-top: 1px solid var(--border); margin-top: 1rem; padding-top: 1rem; overflow-wrap: anywhere; }
+#meta-comments h3, #meta-comments-list, #meta-comments-list p { margin: 0; }
+#meta-comments-note, #meta-comments-list time { color: var(--muted); font-size: .9rem; }
+#meta-comments-note:empty { display: none; }
+#meta-comments-list { list-style: none; padding: 0; }
+#meta-comments-list li { padding: .8rem 0; }
+#meta-comments-list li + li { border-top: 1px solid var(--border); }
+#meta-comments-list time { display: inline-block; margin-inline-start: .65rem; }
+#meta-comments-list p { white-space: pre-wrap; }
+
+#meta-published {
+  margin: 1rem 0;
+  padding: clamp(.85rem, 3vw, 1.25rem);
+  border: 1px solid var(--border);
+  border-radius: .95rem;
+  overflow-wrap: anywhere;
+}
+#meta-published header { display: flex; gap: .75rem; align-items: center; }
+#meta-published header div { min-width: 0; }
+#meta-published header .takt-icon {
+  width: 2.5rem; height: 2.5rem; padding: .55rem;
+  flex: none; border-radius: 50%; color: var(--accent); background: var(--purple-light);
+}
+#meta-published-date { display: block; color: var(--muted); }
+#meta-published-text { margin: 1rem 0 0; white-space: pre-wrap; line-height: 1.55; }
+#meta-published-text:empty, #meta-published-note:empty { display: none; }
+#meta-published-media { margin: 1rem 0 0; background: #f7f6fb; border-radius: .7rem; overflow: hidden; }
+#meta-published-media :is(img,video):not([hidden]) { display: block; margin-inline: auto; max-width: 100%; max-height: 70vh; object-fit: contain; }
+#meta-published-note { margin: .7rem 0 0; }
+.comment-tools { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; }
+.comment-tools h3 { margin-right:auto !important; }
+#meta-comments-list form { margin-top:.4rem; }
+#meta-comments-list textarea { width:100%; min-height:5rem; margin-bottom:.45rem; }
+#meta-comments-list [role=status]:not(:empty), #meta-comments-list small {
+  display:block; margin-top:.55rem; padding:.7rem; background:var(--purple-light);
+  border-radius:.6rem; font-size:.9rem; color:var(--ink);
+}
+#meta-comments-list .button.quiet { color:var(--accent); min-height:2rem; padding:.2rem 0; }
+#meta-change-dialog { width:min(38rem,calc(100% - 2rem)); }
+#meta-change-count { text-align:right; font-size:.85rem; }
+#meta-live-status:not(:empty) { margin-top:.75rem; }
+#meta-change-diff { background:var(--purple-light); padding:.85rem; border-radius:.7rem; margin-block:.75rem; }
+#meta-change-current { white-space:pre-wrap; overflow-wrap:anywhere; max-height:22vh; overflow:auto; margin-block:.6rem; }
+#meta-change-dialog .button { white-space:normal; }

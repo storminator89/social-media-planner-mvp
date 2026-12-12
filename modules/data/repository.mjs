@@ -17,6 +17,13 @@ export class PlannerRepository {
       this.stmt("SELECT post_id,payload_digest,expires_at FROM planner_schedule_undo WHERE owner_id=? AND expires_at>CAST(strftime('%s','now') AS INTEGER) ORDER BY post_id",owner)
     ];}
   async load(owner){return this.decodeSnapshot(await this.db.batch(this.readStatements(owner)));}
+  async loadRevision(owner){
+    const row=await this.stmt('SELECT revision FROM planner_profiles WHERE owner_id=?',owner).first();
+    // Only an absent profile is the empty planner. An invalid read must not confirm a revision.
+    if(row===null)return 0;
+    if(!Number.isSafeInteger(row?.revision)||row.revision<0)throw new PlannerError(503,'REVISION_UNAVAILABLE','Die Planerversion ist nicht verfügbar.');
+    return row.revision;
+  }
   async loadPost(owner,id){
     const [profile,posts,variants]=await this.db.batch([
       this.stmt('SELECT revision,timezone,locale,updated_at FROM planner_profiles WHERE owner_id=?',owner),

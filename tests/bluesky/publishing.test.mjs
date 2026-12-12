@@ -23,6 +23,22 @@ const photos = [
 const imagesMigration = readFileSync(new URL('../../drizzle/0023_bluesky_images.sql',import.meta.url),'utf8');
 const imageBlob = photo => ({$type:'blob',ref:{$link:photo.cid},mimeType:'image/png',size:photo.bytes.length});
 
+test('Bluesky module can start without Intl.Segmenter and still enforces the post limit',async t=>{
+  const saved=Intl.Segmenter;
+  t.after(()=>{Intl.Segmenter=saved;});
+  Intl.Segmenter=undefined;
+  const {validBlueskyPost:valid}=await import('../../modules/bluesky/publishing-provider.mjs?fallback');
+  assert.equal(valid('🌟'.repeat(300)),true);
+  assert.equal(valid('a'.repeat(301)),false);
+  assert.equal(valid('\udc00'),false);
+  assert.equal(valid(''),false);
+  assert.equal(valid('',true),true);
+  assert.equal(valid('e\u0301'.repeat(200)),false);
+  Intl.Segmenter=saved;
+  assert.equal(valid('e\u0301'.repeat(200)),true);
+  assert.equal(valid('e'+'\u0301'.repeat(1500)),false);
+});
+
 function makeFixture(t,{migrateImages = true} = {}) {
   const DB = new D1TestAdapter();
   t.after(() => DB.sql.close());

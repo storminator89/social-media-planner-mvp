@@ -197,3 +197,56 @@ test('multi-channel stale secondary text prevents confirmation without a write',
  const changed=structuredClone(s.ui);changed.posts.find(p=>p.id==='one').variantTexts.linkedin='changed';
  await assert.rejects(s.store.scheduleDraftBatch(changed,preview),e=>e.code==='BATCH_STATE_CHANGED');assert.deepEqual(s.calls,[]);
 });
+
+import {prepareDraftSeries} from '../../modules/workflows/draft-series.mjs';
+import {seriesSelection} from '../../public/series-ui.js';
+const series={postIds:['one','two','three'],start:'2099-12-01',days:[1,2,3,4,5,6,7],times:['10:00','10:15']};
+test('series works without configured slots, respects sequence and only spaces shared channels',()=>{
+ const source=fixture();source.revision=1;
+ const spaced=prepareDraftSeries(source,series);
+ assert.equal(spaced.skipped.occupied,1);
+ assert.deepEqual(spaced.entries.map(e=>e.local),['2099-12-01T10:00','2099-12-02T10:00','2099-12-02T10:15']);
+ assert.equal(spaced.entries[0].instant,'2099-12-01T01:00:00.000Z');
+ source.channels.forEach(c=>c.postingSchedule=null);
+ const before=structuredClone(source);
+ assert.deepEqual(prepareDraftSeries(source,series).entries.map(e=>e.local),['2099-12-01T10:00','2099-12-01T10:15','2099-12-02T10:00']);
+ assert.deepEqual(source,before);
+ for(const options of [{postIds:['one','one']},{postIds:['other']},{days:[]},{days:[1,8]},{times:['10:00','10:00']},{times:['25:00']},{start:'2099-02-29'}])
+   assert.throws(()=>prepareDraftSeries(source,{...series,...options}));
+});
+test('series skips DST gaps, folds, occupied seats and past times',()=>{
+ const source=fixture();source.revision=1;source.settings.timezone='Europe/Berlin';
+ for(const start of ['2026-03-29','2026-10-25']){
+   const {entries,skipped}=prepareDraftSeries(source,{...series,start,times:['02:15']},Date.parse('2026-03-20T05:00:00Z'));
+   assert.equal(skipped.dst,1);assert.notEqual(entries[0].local.slice(0,10),start);
+ }
+ const first=prepareDraftSeries(source,{...series,postIds:['one']});
+ const second=prepareDraftSeries(first.next,{...series,postIds:['two']});
+ assert.equal(second.skipped.occupied,2);
+ assert.equal(second.entries[0].local,'2099-12-02T10:00');
+ assert.deepEqual(seriesSelection(['two','three'],['one','two']),['one','two','three']);
+ assert.deepEqual(seriesSelection(['two','three'],['two','one','three']),['one']);
+});
+for(const factory of [browserStore,serverStore])test('one reviewed series commit preserves per-channel media, remains reversible and rejects replaced or stale previews',async t=>{
+ const {store,ui,canonical,client}=await setup(t,factory,{multi:true,media:true});
+ const plan=store.previewDraftSeries(ui,series);
+ const changed=structuredClone(plan);changed.entries[0].instant=changed.entries[1].instant;
+ await assert.rejects(store.scheduleDraftBatch(ui,changed),{code:'BATCH_PREVIEW_CHANGED'});
+ const second=store.previewDraftSeries(ui,series);
+ store.cancelDraftSeries(second);
+ await assert.rejects(store.scheduleDraftBatch(ui,second),{code:'BATCH_PREVIEW_CHANGED'});
+ const saved=normalizeState(await store.scheduleDraftBatch(ui,store.previewDraftSeries(ui,series)));
+ assert.equal(saved.revision,ui.revision+1);
+ assert.deepEqual(saved.posts.find(p=>p.id==='one').channelMediaItems,ui.posts.find(p=>p.id==='one').channelMediaItems);
+ const undo=store.previewReturnDrafts(saved,{postIds:series.postIds});
+ await store.returnDrafts(saved,undo);
+ const result=await client.load();
+ for(const post of result.posts){
+   const original=canonical.posts.find(p=>p.id===post.id);
+   if(!series.postIds.includes(post.id))assert.deepEqual(stable(post),stable(original));
+   else {
+     assert.equal(post.stage,'draft');assert.equal(post.scheduledAt,null);
+     for(const v of post.variants)assert.deepEqual({...v,timezone:original.timezone},original.variants.find(x=>x.id===v.id));
+   }
+ }
+});

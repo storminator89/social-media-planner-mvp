@@ -375,6 +375,27 @@ for (const outcome of ['active', 'closed']) {
   });
 }
 
+for(const outcome of ['confirmed','rejected','paused','destroyed']){
+  test('delivery waits for a pending working copy and only proceeds when confirmed · '+outcome,async t=>{
+    const gate=deferred(),h=harness(t,{save:()=>gate.promise});
+    await h.ready();
+    h.ui.editorOpened({sourcePostId:'post-1',basePlannerRevision:7});
+    h.ui.controller.changed(payload({text:'Neuer Beitrag'}));
+    const pending=h.ui.controller.save();
+    const wait=h.ui.waitForAutosave();
+    assert.equal(h.ui.controller.snapshot.phase,'saving');
+    assert.equal(h.calls.save.length,1);
+    if(outcome==='destroyed')h.ui.destroy();
+    if(outcome==='paused')h.ui.controller.pause();
+    if(outcome==='rejected')gate.reject(error(409));
+    else gate.resolve(saved(h.calls.save[0].request));
+    await pending;
+    assert.equal(await wait,outcome==='confirmed');
+    assert.equal(h.calls.discard.length,0);
+    assert.equal(h.calls.save.length,1);
+  });
+}
+
 test('in-flight reconcile action cannot focus a detached status control after destroy', async t => {
   const h = harness(t, { save: () => { throw error(); } });
   await h.ready();

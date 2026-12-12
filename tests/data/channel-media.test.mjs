@@ -63,8 +63,95 @@ test('generic mapped save checks secondary receipt metadata and fences unknown o
 test('delete unrelated draft, timezone change and Undo preserve mapped references',async()=>{
  const s=setup();let ui=await s.store.load();ui.posts.push({...duplicateTaktDraft(ui.posts[0],{id:'unrelated'}),mediaItems:[],channelMediaItems:{instagram:[],linkedin:[]}});ui=await s.store.save(ui);ui.posts=ui.posts.filter(p=>p.id!=='unrelated');ui.settings.timezone='Europe/Berlin';ui=await s.store.save(ui);assert.deepEqual(ui.posts[0].channelMediaItems,{instagram:[],linkedin:[image(1)]});const held=structuredClone(ui.posts[0]);ui.posts=[];ui=await s.store.save(ui);ui.posts.push(held);ui=await s.store.save(ui);assert.deepEqual(ui.posts[0].channelMediaItems,held.channelMediaItems);
 });
-test('different saved video lists fail closed rather than compacting',async()=>{
- const s=setup({second:[{...image(1),type:'video/mp4'}]});await assert.rejects(s.store.load(),/gespeicherte Bilder/);
+const clip=(id='first',ext='mp4')=>({
+ id,url:'/api/planner/media/'+id,alt:'Atelier · '+id,name:id+'.'+ext,type:'video/'+ext
+});
+test('independent stored videos, images and empty channels survive reload, duplicates and unrelated edits',async()=>{
+ for(const [first,second] of [[[],[clip()]],[ [clip()],[image(1),image(2)] ],[[clip()],[clip('second','webm')]]]){
+  const s=setup({first,second}),map={instagram:first,linkedin:second};
+  const ui=normalizeState(await s.store.load()),post=ui.posts[0];
+  assert.deepEqual(post.channelMediaItems,map);
+  assert.deepEqual(post.mediaItems,first);
+  assert.deepEqual(validatePost(post),[]);
+  assert.deepEqual(allReferencedMediaItems(post),[...first,...second]);
+  const copy=duplicateTaktDraft(post,{id:'copy'});
+  copy.text='Andere Fassung';
+  assert.notEqual(copy.channelMediaItems.linkedin[0],post.channelMediaItems.linkedin[0]);
+  ui.posts.push(copy);
+  ui.settings.timezone='Europe/Berlin';
+  await s.store.save(ui);
+  const refreshed=await s.store.load();
+  for(const item of refreshed.posts)assert.deepEqual(item.channelMediaItems,map);
+  assert.deepEqual(s.canonical().posts[0].variants.map(v=>v.mediaIds),[first,second].map(items=>items.map(m=>m.id)));
+  assert.deepEqual(s.counts(),{saves:1,uploads:0});
+ }
+});
+test('mixed variants retain the correct attachment and notes through archive, copy and split',async()=>{
+ const s=setup({first:[clip()],second:[image(1),image(2)]}),ui=await s.store.load();
+ const archived=await s.store.archiveAction(ui,{postId:'post',action:'archive'});
+ const copy=await s.store.archiveAction(archived.state,{postId:'post',action:'copy'});
+ assert.deepEqual(copy.state.posts.find(p=>p.id===copy.copyId).channelMediaItems,ui.posts[0].channelMediaItems);
+ const split=await s.store.splitDraft(copy.state,{postId:copy.copyId});
+ const drafts=split.posts.filter(post=>post.status==='draft');
+ assert.equal(drafts.length,2);
+ for(const draft of drafts){
+  assert.deepEqual(draft.mediaItems,ui.posts[0].channelMediaItems[draft.channels[0]]);
+  assert.equal(Object.hasOwn(draft,'channelMediaItems'),false);
+ }
+ const original=s.canonical().posts.find(p=>p.id==='post');
+ assert.deepEqual(original.variants.map(v=>[v.statusNote,v.mediaIds]),[
+  ['Keep instagram',['first']],['Keep linkedin',['image-1','image-2']]
+ ]);
+ assert.equal(s.counts().uploads,0);
+});
+test('picker can deliberately share, replace and remove a video but cannot resurrect an unreferenced one',async()=>{
+ const s=setup({first:[image(1)],second:[clip()]});
+ let ui=await s.store.load();
+ const select=channelMediaItems=>s.store.changeChannelMedia(ui,{postId:'post',channelMediaItems});
+ const map={instagram:[clip()],linkedin:[image(1)]};
+ ui=await select(map);
+ map.instagram[0].id='changed';
+ assert.deepEqual(ui.posts[0].channelMediaItems.instagram,[clip()]);
+ ui=await select({instagram:[clip()],linkedin:[clip()]});
+ assert.equal(Object.hasOwn(ui.posts[0],'channelMediaItems'),false);
+ assert.deepEqual(ui.posts[0].mediaItems,[clip()]);
+ ui=await select({instagram:[],linkedin:[clip()]});
+ assert.deepEqual(ui.posts[0].channelMediaItems,{instagram:[],linkedin:[clip()]});
+ ui=await select({instagram:[],linkedin:[]});
+ await assert.rejects(select({instagram:[clip()],linkedin:[]}),{code:'INVALID_MEDIA'});
+ assert.deepEqual(s.counts(),{saves:4,uploads:0});
+});
+test('invalid video references and illegal mixtures never produce a save or upload',async()=>{
+ const s=setup({first:[clip()],second:[clip('second','webm')]}),ui=await s.store.load();
+ const local={dataUrl:'data:video/mp4;base64,AA==',name:'local.mp4',type:'video/mp4',alt:'Local'};
+ for(const items of [[clip(),image(1)],[clip(),clip('second','webm')],[clip(),clip()],[local],[clip('other')],
+   [{...clip(),url:'/api/planner/media/other'}],[{...clip(),alt:'anderer Text'}],[{...clip(),type:'video/webm'}],
+   [{...clip(),name:'anders.mp4'}],[{...clip(),dataUrl:local.dataUrl}],Array(1)]){
+  const map={instagram:[],linkedin:items};
+  await assert.rejects(s.store.changeChannelMedia(ui,{postId:'post',channelMediaItems:map}));
+  const edit=structuredClone(ui);
+  Object.assign(edit.posts[0],{mediaItems:[],channelMediaItems:map});
+  await assert.rejects(s.store.save(edit));
+ }
+ assert.deepEqual(s.counts(),{saves:0,uploads:0});
+});
+test('every channel reference must be explicit, unambiguous and detached from caller objects',()=>{
+ const list=[clip()],channels=['instagram','linkedin'],map={instagram:list,linkedin:list};
+ const normalize=value=>normalizeChannelMediaItems(value,channels,list);
+ const clean=normalize(map);
+ assert.deepEqual(allReferencedMediaItems({channels,channelMediaItems:clean,mediaItems:list}),[clip()]);
+ clean.instagram[0].name='edited';
+ assert.deepEqual(clean.linkedin,[clip()]);
+ assert.deepEqual(list,[clip()]);
+ assert.throws(()=>normalize(clean));
+ assert.throws(()=>normalize({...map,linkedin:[{...clip(),alt:'changed'}]}));
+ assert.throws(()=>normalize({...map,[Symbol('extra')]:[]}));
+ assert.throws(()=>normalize(Object.create(map)));
+ let hits=0;
+ const getter={enumerable:true,get(){hits++;return list;}};
+ assert.throws(()=>normalize(Object.defineProperty({...map},'linkedin',getter)));
+ assert.throws(()=>normalize({...map,linkedin:[Object.defineProperty(clip(),'type',getter)]}));
+ assert.equal(hits,0);
 });
 test('operation validates every secondary metadata field and leaves caller map unchanged',async()=>{
  for(const field of ['id','url','alt','name','type']){const s=setup(),ui=await s.store.load(),map={instagram:[],linkedin:[image(1)]};map.linkedin[0][field]='bad';await assert.rejects(s.store.changeChannelMedia(ui,{postId:'post',channelMediaItems:map}));assert.equal(s.counts().saves,0);}

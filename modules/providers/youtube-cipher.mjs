@@ -1,4 +1,5 @@
 /** Server-only, explicit runtime keyring. No generation, fallback key, or network. */
+import {YOUTUBE_DISCOVERY_TARGET} from '../oauth/youtube-contract.mjs';
 const branded=new WeakSet();
 export class YouTubeDataError extends Error{constructor(code,status=400){super(code);this.code=code;this.status=status;}}
 export function fail(code,status=400){throw new YouTubeDataError(code,status);}
@@ -24,7 +25,16 @@ export function validSession(v){
 function binary64(b){let s='';for(const n of b)s+=String.fromCharCode(n);return btoa(s);}
 function url64(b){return binary64(b).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');}
 function decode(v,max){if(typeof v!=='string'||v.length>max||!/^[A-Za-z0-9_-]+$/.test(v))fail('ENVELOPE_INVALID');let b;try{b=Uint8Array.from(atob(v.replaceAll('-','+').replaceAll('_','/')+'='.repeat((4-v.length%4)%4)),x=>x.charCodeAt(0));}catch{fail('ENVELOPE_INVALID');}if(url64(b)!==v)fail('ENVELOPE_INVALID');return b;}
-export function contextSnapshot(source){const c=snapshot(source,['siteId','ownerId','provider','configFingerprint','contextFingerprint','expectedChannelId'],'CIPHER_CONTEXT_INVALID');if(!textId(c.siteId)||!textId(c.ownerId)||c.provider!=='youtube'||!fingerprint(c.configFingerprint)||!fingerprint(c.contextFingerprint)||!channelId(c.expectedChannelId))fail('CIPHER_CONTEXT_INVALID');return c;}
+function cipherContext(source,purpose){
+ const c=snapshot(source,['siteId','ownerId','provider','configFingerprint','contextFingerprint','expectedChannelId'],'CIPHER_CONTEXT_INVALID');
+ // Only a pending PKCE verifier may precede channel verification. A stored
+ // credential or upload session is always bound to a concrete channel.
+ const discovery=purpose==='pkce'&&c.expectedChannelId===YOUTUBE_DISCOVERY_TARGET;
+ if(!textId(c.siteId)||!textId(c.ownerId)||c.provider!=='youtube'||!fingerprint(c.configFingerprint)||!fingerprint(c.contextFingerprint)||
+    (!discovery&&!channelId(c.expectedChannelId)))fail('CIPHER_CONTEXT_INVALID');
+ return c;
+}
+export function contextSnapshot(source){return cipherContext(source);}
 function bindingSnapshot(purpose,source){
  let keys;if(purpose==='pkce')keys=['stateHash','browserBindingHash','nonceFingerprint','createdAtMs','expiresAtMs','flowVersion','redirectUri','scopeFingerprint'];else if(purpose==='token')keys=['connectionId','revision','epoch','subject','channelId','scopes','expiresAtMs'];else if(purpose==='session')keys=['connectionId','authEpoch','operationId','attemptId','revision','mediaId','mediaSha256','totalBytes','mimeType','operationFingerprint'];else fail('CIPHER_PURPOSE_INVALID');
  const b=snapshot(source,keys,'CIPHER_BINDING_INVALID');
@@ -42,7 +52,7 @@ export async function createYouTubeCipherFromRuntime(env){
  const keys=new Map();try{for(const[id,b]of material)keys.set(id,await crypto.subtle.importKey('raw',b,{name:'AES-GCM'},false,['encrypt','decrypt']));}catch{fail('TOKEN_KEYRING_INVALID',503);}finally{for(const[,b]of material)b.fill(0);}
  function aad(p,c,b,id){return new TextEncoder().encode(JSON.stringify(['takt-youtube',1,'A256GCM',p,id,c,b]));}
  const api=Object.freeze({
-  async seal(purpose,context,binding,value){const c=contextSnapshot(context),b=bindingSnapshot(purpose,binding);if(!valueValid(purpose,value))fail('SECRET_VALUE_INVALID');const iv=crypto.getRandomValues(new Uint8Array(12)),plain=new TextEncoder().encode(JSON.stringify({value}));try{const data=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(purpose,c,b,active),tagLength:128},keys.get(active),plain);return Object.freeze({version:1,algorithm:'A256GCM',keyId:active,iv:url64(iv),ciphertext:url64(new Uint8Array(data))});}catch{fail('ENCRYPTION_FAILED',503);}finally{plain.fill(0);}},
-  async open(purpose,context,binding,source){const c=contextSnapshot(context),b=bindingSnapshot(purpose,binding),e=snapshot(source,['version','algorithm','keyId','iv','ciphertext'],'ENVELOPE_INVALID');if(e.version!==1||e.algorithm!=='A256GCM'||!kid(e.keyId))fail('ENVELOPE_INVALID');const iv=decode(e.iv,16),data=decode(e.ciphertext,16000);if(iv.length!==12||data.length<17)fail('ENVELOPE_INVALID');const key=keys.get(e.keyId);if(!key)fail('TOKEN_KEY_UNAVAILABLE',503);let plain;try{plain=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:aad(purpose,c,b,e.keyId),tagLength:128},key,data));const payload=snapshot(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(plain)),['value'],'ENVELOPE_INVALID');if(!valueValid(purpose,payload.value))fail('ENVELOPE_INVALID');return payload.value;}catch{fail('DECRYPTION_FAILED',503);}finally{plain?.fill(0);}}
+  async seal(purpose,context,binding,value){const c=cipherContext(context,purpose),b=bindingSnapshot(purpose,binding);if(!valueValid(purpose,value))fail('SECRET_VALUE_INVALID');const iv=crypto.getRandomValues(new Uint8Array(12)),plain=new TextEncoder().encode(JSON.stringify({value}));try{const data=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(purpose,c,b,active),tagLength:128},keys.get(active),plain);return Object.freeze({version:1,algorithm:'A256GCM',keyId:active,iv:url64(iv),ciphertext:url64(new Uint8Array(data))});}catch{fail('ENCRYPTION_FAILED',503);}finally{plain.fill(0);}},
+  async open(purpose,context,binding,source){const c=cipherContext(context,purpose),b=bindingSnapshot(purpose,binding),e=snapshot(source,['version','algorithm','keyId','iv','ciphertext'],'ENVELOPE_INVALID');if(e.version!==1||e.algorithm!=='A256GCM'||!kid(e.keyId))fail('ENVELOPE_INVALID');const iv=decode(e.iv,16),data=decode(e.ciphertext,16000);if(iv.length!==12||data.length<17)fail('ENVELOPE_INVALID');const key=keys.get(e.keyId);if(!key)fail('TOKEN_KEY_UNAVAILABLE',503);let plain;try{plain=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:aad(purpose,c,b,e.keyId),tagLength:128},key,data));const payload=snapshot(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(plain)),['value'],'ENVELOPE_INVALID');if(!valueValid(purpose,payload.value))fail('ENVELOPE_INVALID');return payload.value;}catch{fail('DECRYPTION_FAILED',503);}finally{plain?.fill(0);}}
  });branded.add(api);return api;
 }

@@ -45,7 +45,10 @@ export function createXOAuthLifecycle({enabled=false,configuration,transport,cli
     const reply=await request(X_ENDPOINTS.identity,{method:'GET',headers:{Accept:'application/json',Authorization:`Bearer ${grant.accessToken}`}},deadline);
     providerStatus(reply.status);
     if(!reply.body||Object.hasOwn(reply.body,'error')||Object.hasOwn(reply.body,'errors')||!xId(reply.body.data?.id))fail('IDENTITY_INVALID');
-    if(grant.expiresAtMs<=now(clock))fail('TOKEN_EXPIRED');return reply.body.data.id;
+    if(grant.expiresAtMs<=now(clock))fail('TOKEN_EXPIRED');
+    const {id:subject,username}=reply.body.data;
+    const showName=config.profileOnly&&typeof username==='string'&&/^[A-Za-z0-9_]{1,15}$/.test(username);
+    return showName?{subject,username}:{subject};
   }
   const failure=(error,stage)=>Object.freeze({state:stage==='before_claim'?'blocked':'outcome_unknown',code:publicError(error),connected:false,canPublish:false,canRetryAutomatically:false,nextAction:stage==='before_claim'?'review_configuration_and_permissions':'inspect_durable_state_do_not_retry'});
   return Object.freeze({enabled:true,capabilities:X_OAUTH_CAPABILITIES,
@@ -78,7 +81,7 @@ export function createXOAuthLifecycle({enabled=false,configuration,transport,cli
         if(claimed.contextFingerprint!==context.contextFingerprint||claimed.stateHash!==stateHash||!localId(claimed.lease)||!verifier(claimed.verifier)||!binding(claimed.challenge)||!Number.isSafeInteger(claimed.expiresAtMs)||claimed.expiresAtMs<=now(clock)||claimed.expiresAtMs>now(clock)+300000||await deadline.run(challenge(claimed.verifier))!==claimed.challenge)fail('ATTEMPT_INVALID');
         if(parsed.error)return Object.freeze({state:'authorization_declined',connected:false,canPublish:false,canRetryAutomatically:false});
         const {body,startedAt}=await tokenRequest({grant_type:'authorization_code',code:parsed.code,redirect_uri:config.redirectUri,code_verifier:claimed.verifier},context,'exchange_x_code',deadline);
-        const tokenSet=tokenResponse(body,config,startedAt),subject=await verifyIdentity(tokenSet,context,deadline),grant=freeze({...tokenSet,subject});
+        const tokenSet=tokenResponse(body,config,startedAt),identity=await verifyIdentity(tokenSet,context,deadline),grant=freeze({...tokenSet,...identity}),{subject}=identity;
         await permit('persist_x_credentials',context,{subject,scopes:config.scopes,offlineAccess:config.offlineAccess},deadline);
         if(now(clock)>=claimed.expiresAtMs||now(clock)>=grant.expiresAtMs)fail('TOKEN_EXPIRED');
         const stored=receipt(await database('commitNewGrant',{context,stateHash,lease:claimed.lease,grant,nowMs:now(clock)},deadline),grant);
@@ -97,8 +100,8 @@ export function createXOAuthLifecycle({enabled=false,configuration,transport,cli
         if(claimed.contextFingerprint!==context.contextFingerprint||claimed.connectionId!==v.connectionId||claimed.revision!==v.expectedRevision||!localId(claimed.lease))fail('INVALID_STORED_GRANT');
         const previous=savedGrant(claimed.grant,config);
         const {body,startedAt}=await tokenRequest({grant_type:'refresh_token',refresh_token:previous.refreshToken},context,'exchange_x_refresh',deadline);
-        const tokenSet=tokenResponse(body,config,startedAt,previous.refreshToken),subject=await verifyIdentity(tokenSet,context,deadline);
-        if(subject!==previous.subject)fail('SUBJECT_CHANGED');const grant=freeze({...tokenSet,subject});
+        const tokenSet=tokenResponse(body,config,startedAt,previous.refreshToken),identity=await verifyIdentity(tokenSet,context,deadline),{subject}=identity;
+        if(subject!==previous.subject)fail('SUBJECT_CHANGED');const grant=freeze({...tokenSet,...identity});
         await permit('persist_x_refreshed_credentials',context,{connectionId:v.connectionId,expectedRevision:v.expectedRevision,subject,scopes:config.scopes},deadline);
         if(now(clock)>=grant.expiresAtMs)fail('TOKEN_EXPIRED');
         const stored=receipt(await database('commitRefresh',{context,connectionId:v.connectionId,expectedRevision:v.expectedRevision,lease:claimed.lease,grant,nowMs:now(clock)},deadline),grant,v.expectedRevision);

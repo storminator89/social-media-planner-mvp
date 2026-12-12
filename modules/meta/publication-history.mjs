@@ -29,6 +29,7 @@ export async function readMetaPublicationHistory(db, siteOrigin, owner) {
   const rows = await db.prepare(`SELECT r.id,r.provider,r.status,r.source_post_id,r.source_variant_id,r.source_channel_id,
       r.recorded_at_ms,r.remote_id,r.target_label,
       CASE WHEN r.source_variant_id IS NULL THEN NULL
+        WHEN r.status='rejected' AND r.warning='META_SOURCE_CHANGED' THEN 0
         WHEN p.id IS NOT NULL AND c.platform=r.provider AND v.format='post'
           AND CASE WHEN v.inherits_body=1 THEN p.body ELSE v.body END=r.post_text
           AND v.media_ids_json=CASE WHEN r.media_id IS NULL THEN '[]' ELSE json_array(r.media_id) END THEN 1

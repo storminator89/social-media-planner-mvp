@@ -11,6 +11,13 @@ test('raw errors and unknown blocker codes cannot become user-visible messages',
 test('approval status requires an explicit account or platform blocker',()=>{const v=fixture();v.providers[0].status='approval_required';assert.throws(()=>normalizeProviderState(v));v.providers[0].blockerCodes=['USER_AUTHORIZATION_REQUIRED'];assert.equal(providerStatusCopy(normalizeProviderState(v).providers[0]).label,'Kontofreigabe fehlt');v.providers[0].blockerCodes=['PLATFORM_APPROVAL_REQUIRED'];assert.equal(providerStatusCopy(normalizeProviderState(v).providers[0]).label,'Plattform-Freigabe fehlt');v.providers[0].blockerCodes.push('USER_AUTHORIZATION_REQUIRED');assert.equal(providerStatusCopy(normalizeProviderState(v).providers[0]).label,'Freigaben fehlen');});
 test('all supported stages have distinct text, not color-only semantics',()=>{const labels=['not_connected','setup_required','approval_required','error'].map(status=>providerStatusCopy({...fixture().providers[0],status,blockerCodes:['USER_AUTHORIZATION_REQUIRED']}).label);assert.equal(new Set(labels).size,4);assert.equal(providerStatusCopy(null).label,'Status unbekannt');});
 test('safe account label is escaped and never described as authorization evidence',()=>{const v={...fixture().providers[0],accountLabel:'<img src=x onerror="alert(1)">'};const html=renderProviderCard(PROVIDERS[0],v);assert.ok(html.includes('&lt;img'));assert.ok(!html.includes('<img'));assert.match(html,/bestätigt keine aktive Verbindung/);});
+test('local Mastodon planning needs a linked profile and does not imply a writing grant',()=>{
+  for(const phase of ['linked','revoked','not_connected','pending']){
+    const html=renderConnections({phase:'ready',state:fixture(),mastodon:{phase:'ready',state:{phase}}});
+    assert.equal(html.includes('data-account-plan="mastodon"'),phase==='linked');
+    assert.match(html,/Für Beiträge brauchst du eine eigene Freigabe/);
+  }
+});
 test('overview shows five collapsed status rows with setup and no unavailable controls',()=>{
   const html=renderConnections({phase:'ready',state:fixture()});
   assert.doesNotMatch(html,/<(?:input|form)\b|type="password"|data-connect-provider|data-publish|data-linkedin-start|data-youtube-start|data-x-action="start"/);

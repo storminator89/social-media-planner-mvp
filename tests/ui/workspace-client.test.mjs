@@ -234,7 +234,7 @@ test('HTTP client uses only fixed same-origin routes and exact mutation envelope
   const { workspaceId, ...saveBody } = saveRequest;
   assert.deepEqual(JSON.parse(calls[2].options.body), { schemaVersion: 1, ...saveBody });
   assert.deepEqual(JSON.parse(calls[3].options.body), {
-    schemaVersion: 4, expectedRevision: 1, writeId: discardRequest.writeId,
+    schemaVersion: 5, expectedRevision: 1, writeId: discardRequest.writeId,
   });
 });
 

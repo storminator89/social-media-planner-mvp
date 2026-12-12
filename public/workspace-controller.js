@@ -2,6 +2,10 @@
 import {createWorkspaceClient,normalizeWorkspacePayload,workspacePayloadEqual,workspaceReceiptMatches,closedDiscardMatches} from './workspace-client.js';
 import {workspaceHasOmissions} from './workspace-restore.js';
 const copy=v=>v===null?null:structuredClone(v);
+// The active tab is restored with a real edit. It is navigation for dirty checks only.
+// The submitted payload and write receipt still have to match in full.
+const sameEditorContent=(current,saved)=>!!current&&!!saved&&
+  workspacePayloadEqual({...current,activeTextTarget:saved.activeTextTarget},saved);
 const unsupportedChannelMedia=p=>!!p&&Object.hasOwn(p,'channelMediaItems');
 const channelMediaWarning='Kanalmedien nicht automatisch gesichert. Beitrag speichern oder Eingabe kopieren.';
 export function createWorkspaceController({client=createWorkspaceClient(),onChange=()=>{},uuid=()=>crypto.randomUUID(),delay=900,setTimer=setTimeout,clearTimer=clearTimeout}={}){
@@ -25,13 +29,24 @@ export function createWorkspaceController({client=createWorkspaceClient(),onChan
   abort();let p;try{p=normalizeWorkspacePayload(payload);}catch{state={open:true,activeEditor:true,localOnly:false,valid:false,phase:'invalid',workspace:null,workspaceId:uuid(),sourcePostId,basePlannerRevision,payload:null,confirmedPayload:null,message:'Die vorhandenen Eingaben passen nicht in das sichere Arbeitsfassungsformat. Sie bleiben im Editor; bisher wurde nichts gesichert.',remote:null,dirty:true};emit();return false;}
   state={open:true,activeEditor:true,localOnly:false,valid:true,phase:'saved',workspace:workspace?copy(workspace):null,workspaceId:workspace?.workspaceId||uuid(),sourcePostId,basePlannerRevision,payload:p,confirmedPayload:copy(p),message:workspace?'Arbeitsfassung bewusst wiederaufgenommen. Der Beitrag wurde nicht verändert.':'Änderungen werden als separate Arbeitsfassung gesichert. Der Beitrag bleibt bis zum Speichern unverändert.',remote:null,dirty:false};emit();return true;
  }
- // Once this workspace has used v3, never downgrade its protocol after video removal.
- const normalizeChangedPayload=payload=>{const p=normalizeWorkspacePayload(payload);if(p.schemaVersion!==4&&[state.payload,state.confirmedPayload,state.workspace?.payload].some(v=>v?.schemaVersion===4))throw Error('Kanalzuordnung fehlt.');if(p.schemaVersion===2&&[state.payload,state.confirmedPayload,state.workspace?.payload].some(v=>v?.schemaVersion===3))p.schemaVersion=3;return p;};
+ // Removing a video preserves the workspace format. A common list cannot replace a channel map.
+ function normalizeChangedPayload(payload){
+  const p=normalizeWorkspacePayload(payload);
+  const previous=Math.max(...[state.payload,state.confirmedPayload,state.workspace?.payload].map(v=>v?.schemaVersion??1));
+  if(previous>=4&&!(p.schemaVersion>=4))throw Error('Kanalzuordnung fehlt.');
+  if(previous===5&&p.schemaVersion===4)p.schemaVersion=5;
+  if(previous===3&&p.schemaVersion===2)p.schemaVersion=3;
+  return p;
+ }
  function changed(payload){
   if(!state.open||!state.activeEditor||disposed)return;
   if(unsupportedChannelMedia(payload)||state.unsupportedMedia){unsupported(payload);return;}
   let p;try{p=normalizeChangedPayload(payload);}catch{clear();state.valid=false;state.dirty=true;setPhase('invalid','Diese Eingabe kann noch nicht als Arbeitsfassung gesichert werden. Deine lokale Eingabe bleibt erhalten.');return;}
-  state.valid=true;state.payload=p;state.dirty=!workspacePayloadEqual(p,state.confirmedPayload);
+  if(state.valid&&p.activeTextTarget!==state.payload?.activeTextTarget&&sameEditorContent(p,state.payload)){
+   state.payload=p;
+   return;
+  }
+  state.valid=true;state.payload=p;state.dirty=!sameEditorContent(p,state.confirmedPayload);
   if(pending||['conflict','uncertain','closed','paused','error'].includes(state.phase)){emit();return;}
   if(request){emit();return;}
   setPhase(state.dirty?'dirty':'saved',state.dirty?'Änderungen noch nicht gesichert.':state.workspace?'Arbeitsfassung gesichert. Der Beitrag wurde dadurch nicht gespeichert.':'Noch keine neue Arbeitsfassung nötig.');schedule();
@@ -40,14 +55,14 @@ export function createWorkspaceController({client=createWorkspaceClient(),onChan
   clear();if(!state.open||!state.activeEditor||disposed||request||pending||!state.dirty||!state.valid||!['dirty','paused'].includes(state.phase))return;
   const mutation={workspaceId:state.workspaceId,expectedRevision:state.workspace?.revision||0,writeId:uuid(),sourcePostId:state.sourcePostId,basePlannerRevision:state.basePlannerRevision,payload:copy(state.payload)};
   pending={kind:'save',mutation};const r=start();setPhase('saving','Arbeitsfassung wird separat gesichert …');
-  try{const receipt=await client.save(mutation,{signal:r.signal});if(!current(r))return;if(!workspaceReceiptMatches(receipt,mutation))throw Error();pending=null;state.workspace=receipt;state.confirmedPayload=copy(mutation.payload);state.dirty=!state.valid||!workspacePayloadEqual(state.payload,mutation.payload);request=null;setPhase(!state.valid?'invalid':state.dirty?'dirty':'saved',!state.valid?'Nur die frühere gültige Fassung ist gesichert. Deine aktuelle Eingabe konnte noch nicht gesichert werden.':state.dirty?'Der gesendete Stand ist gesichert. Neuere Eingaben werden als Nächstes gesichert.':'Arbeitsfassung gesichert. Kein Beitrag und keine Veröffentlichung wurde ausgelöst.');schedule();}
+  try{const receipt=await client.save(mutation,{signal:r.signal});if(!current(r))return;if(!workspaceReceiptMatches(receipt,mutation))throw Error();pending=null;state.workspace=receipt;state.confirmedPayload=copy(mutation.payload);state.dirty=!state.valid||!sameEditorContent(state.payload,mutation.payload);request=null;setPhase(!state.valid?'invalid':state.dirty?'dirty':'saved',!state.valid?'Nur die frühere gültige Fassung ist gesichert. Deine aktuelle Eingabe konnte noch nicht gesichert werden.':state.dirty?'Der gesendete Stand ist gesichert. Neuere Eingaben werden als Nächstes gesichert.':'Arbeitsfassung gesichert. Kein Beitrag und keine Veröffentlichung wurde ausgelöst.');schedule();}
   catch(e){if(!current(r))return;request=null;if(e.status===409){pending=null;setPhase('conflict','Eine andere Fassung oder eine Speichergrenze verhindert diese Sicherung. Deine Eingabe bleibt hier. Keine automatische Wiederholung oder Überschreibung.');}else if(e.status===410){pending=null;setPhase('closed','Diese Arbeitsfassung ist geschlossen oder abgelaufen. Deine lokale Eingabe bleibt hier, sie wird nicht automatisch unter neuer ID gespeichert.');}else if(e.status===400||e.status===413||e.status===404){pending=null;setPhase('error','Diese Arbeitsfassung wurde nicht angenommen. Eingabe und Medienverweise prüfen; es erfolgt keine automatische Wiederholung.');}else setPhase('uncertain','Der Ausgang der Sicherung ist unklar. Nur diese Arbeitsfassung prüfen, nicht erneut senden. Deine aktuelle Eingabe bleibt hier.');}
  }
  async function reconcile(){
   if(disposed||request||!pending)return;clear();const expected=copy(pending),r=start();setPhase('checking','Nur den gespeicherten Stand dieser Arbeitsfassung prüfen …');
   try{const remote=await client.read(expected.mutation.workspaceId,{signal:r.signal});if(!current(r))return;request=null;
    if(!workspaceReceiptMatches(remote,expected.mutation,expected.kind)){state.remote=remote;setPhase('uncertain','Der gelesene Stand bestätigt die unklare Anfrage nicht eindeutig. Es wird nichts erneut gesendet oder überschrieben.');return;}
-   pending=null;state.workspace=remote;state.confirmedPayload=copy(remote.payload);state.dirty=!state.valid||!workspacePayloadEqual(state.payload,remote.payload);if(state.unsupportedMedia){setPhase('local_only',channelMediaWarning+' Die frühere Sicherung ist bestätigt.');return;}setPhase(!state.valid?'invalid':!state.activeEditor?'local_only':state.dirty?'paused':'saved',!state.activeEditor?'Die frühere Sicherung ist bestätigt. Neuere Eingaben bleiben nur in diesem Editor; kopiere sie vor dem Schließen.':state.dirty?'Die frühere Sicherung ist bestätigt. Weitere Sicherungen erst nach deiner bewussten Fortsetzung.':'Die Sicherung wurde durch passenden Schreibbeleg bestätigt.');
+   pending=null;state.workspace=remote;state.confirmedPayload=copy(remote.payload);state.dirty=!state.valid||!sameEditorContent(state.payload,remote.payload);if(state.unsupportedMedia){setPhase('local_only',channelMediaWarning+' Die frühere Sicherung ist bestätigt.');return;}setPhase(!state.valid?'invalid':!state.activeEditor?'local_only':state.dirty?'paused':'saved',!state.activeEditor?'Die frühere Sicherung ist bestätigt. Neuere Eingaben bleiben nur in diesem Editor; kopiere sie vor dem Schließen.':state.dirty?'Die frühere Sicherung ist bestätigt. Weitere Sicherungen erst nach deiner bewussten Fortsetzung.':'Die Sicherung wurde durch passenden Schreibbeleg bestätigt.');
   }catch(e){if(!current(r))return;request=null;if(expected.kind==='discard'&&closedDiscardMatches(e.closed,expected.mutation)){pending=null;state.workspace=null;state.dirty=!!state.localOnly;state.activeEditor=false;setPhase(state.localOnly?'local_only':'closed',state.localOnly?'Die frühere Arbeitsfassung ist nachweislich geschlossen. Neuere Eingaben bleiben nur in diesem Editor und sind nicht gesichert. Kopiere sie vor dem Schließen oder speichere sie bewusst als Beitrag.':'Die separate Arbeitsfassung ist nachweislich geschlossen. Der Beitrag bleibt gespeichert.');return;}setPhase('uncertain',e.status===410?'Diese Arbeitsfassung ist geschlossen. Der genaue Ausgang deiner Anfrage ist nicht bestätigt. Es wird nichts erneut gesendet.':'Der Ausgang bleibt unklar. Es wird nichts automatisch wiederholt.');}
  }
  async function readRemote(){

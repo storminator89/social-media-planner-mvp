@@ -33,3 +33,12 @@
 .publish-page .transfer-panel { margin-block: .75rem; }
 .publish-page .transfer-panel p { margin: .35rem 0 0; }
 .publish-page .transfer-panel p:empty { margin: 0; }
+.publish-page #receipt-status { overflow-wrap: anywhere; }
+.publish-page #receipt-status[data-state="published"] { color: #245c43; }
+.publish-page #receipt-status[data-state="unconfirmed"] { color: #854919; }
+.publish-page #receipt-earlier { color: var(--muted); font-size: .9rem; }
+.publish-page #receipt-meta { padding-block: .85rem; border-block: 1px solid var(--line); }
+.publish-page #outcome-links { margin-block: .75rem; }
+@media (max-width: 500px) {
+  .publish-page .detail-actions .button { width: 100%; }
+}

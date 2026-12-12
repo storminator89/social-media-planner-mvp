@@ -89,6 +89,6 @@ test('workspace status callback refreshes eligibility after previous workspace h
  const c=harness({workspaceUI:{controller:{snapshot:{workspace:{id:'old'}}},hasUnsavedLocalInput:false}});c.updateDraftSplitAvailability();assert.equal(c.fields['#split-draft'].hidden,true);
  c.workspaceUI.controller.snapshot.workspace=null;c.updateDraftSplitAvailability();assert.equal(c.fields['#split-draft'].hidden,false);
  const open=fn('openComposer');assert.ok(open.indexOf('updateDraftSplitAvailability();const openedGeneration')>open.indexOf('workspaceUI?.editorOpened'));
- assert.match(source,/onStatusChange:\(\)=>\{if\(\$\('#composer'\).open\)updateDraftSplitAvailability\(\);\}/);
+ assert.match(source,/onStatusChange:\(\)=>\{if\(\$\('#composer'\).open\)\{updateDraftSplitAvailability\(\);updateChannelMediaAvailability\(\);\}\}/);
  const workspaceSource=readFileSync(new URL('../../public/workspace-ui.js',import.meta.url),'utf8');assert.match(workspaceSource,/if\(dialog.open\)renderDialog\(\);\s*onStatusChange\(\);/);
 });

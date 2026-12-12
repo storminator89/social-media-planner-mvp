@@ -9,18 +9,37 @@
   <link rel="stylesheet" href="./takt-controls.css">
   <link rel="stylesheet" href="./takt-scenes.css">
   <script type="module" src="mastodon-publish.js"></script>
+  <link rel="stylesheet" href="./panorama.css">
+  <script type="module" src="./panorama.js"></script>
 </head>
 <body class="publish-page takt-scene--connections">
   <header class="topbar">
-    <a class="brand" href="/"><span class="brand-icon" aria-hidden="true">t.</span>Takt</a>
-    <a class="back-link" href="/mastodon.html"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chevron-left"></use></svg>Mastodon</a>
+    <a class="brand" href="/" aria-label="Takt Übersicht"><span aria-hidden="true"><i></i><i></i><i></i></span>takt.</a>
+    <a class="back-link" id="mastodon-back" href="/mastodon.html"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chevron-left"></use></svg><span>Mastodon</span></a>
   </header>
   <main>
-    <div class="page-heading takt-scene-banner"><h1>Beitrag auf kanoa.de</h1></div>
-    <article class="profile-card" aria-label="Mastodon-Versand">
+    <div class="page-heading takt-scene-banner"><h1 id="page-title">Beitrag auf kanoa.de</h1></div>
+    <article id="receipt" class="profile-card review-panel" aria-label="Mastodon-Beleg" hidden>
+      <h2 id="receipt-status" role="status">Beleg wird geladen …</h2>
+      <p id="receipt-earlier" hidden>Frühere Fassung</p>
+      <dl id="receipt-meta" hidden>
+        <dt>Konto</dt><dd id="receipt-account"></dd>
+        <dt>Zeitpunkt</dt><dd><time id="receipt-time"></time></dd>
+        <dt>Sichtbarkeit</dt><dd id="receipt-visibility"></dd>
+      </dl>
+      <div class="detail-actions">
+        <a id="receipt-queue" class="button subtle" href="/#queue"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chevron-left"></use></svg>Zur Queue</a>
+        <a id="receipt-original" class="button primary" target="_blank" rel="noopener noreferrer" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#link"></use></svg>Original öffnen</a>
+      </div>
+    </article>
+    <article id="publisher" class="profile-card" aria-label="Mastodon-Versand" hidden>
       <div class="status-panel">
         <p id="status" role="status" aria-live="polite">Status wird geprüft …</p>
         <button class="button quiet" id="refresh" type="button"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#refresh"></use></svg>Status prüfen</button>
+      </div>
+      <div id="outcome-links" class="detail-actions" hidden>
+        <a id="queue-link" class="button subtle"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chevron-left"></use></svg>Zurück zum Beitrag</a>
+        <a id="receipt-link" class="button primary" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#list"></use></svg>Beleg ansehen</a>
       </div>
       <section id="connect" hidden>
         <button id="start" class="button primary" type="button"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#link"></use></svg>Schreibzugriff einrichten</button>
@@ -59,6 +78,7 @@
         <h2 id="review-title" tabindex="-1">Vorschau</h2>
         <dl>
           <dt>Konto</dt><dd id="review-account"></dd>
+          <dt>Zuordnung</dt><dd id="review-source"></dd>
           <dt>Sichtbarkeit</dt><dd id="review-visibility"></dd>
           <dt>Inhaltswarnung</dt><dd id="review-spoiler"></dd>
           <dt>Sensibel</dt><dd id="review-sensitive"></dd>
@@ -74,7 +94,7 @@
         <button id="revoke" class="button danger" type="button" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#logout"></use></svg>Zugriff widerrufen</button>
         <section id="revoke-confirmation" class="consent-panel" hidden>
           <h2>Schreibzugriff widerrufen?</h2>
-          <p>Takt widerruft den Zugriff der App „Takt separate publishing test“ bei kanoa.de.</p>
+          <p>Takt widerruft die Schreibfreigabe bei kanoa.de. Der Profilzugriff bleibt erhalten.</p>
           <div class="consent-actions">
             <button class="button subtle" id="cancel-revoke" type="button"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#x"></use></svg>Abbrechen</button>
             <button id="confirm-revoke" class="button danger" type="button"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#logout"></use></svg>Jetzt widerrufen</button>
@@ -83,7 +103,7 @@
         <section id="recovery" hidden>
           <h3>Zugriff wiederherstellen</h3>
           <p id="recovery-status" role="status"></p>
-          <p>Widerrufe bei kanoa.de unter Einstellungen → Autorisierte Anwendungen alle Apps namens „Takt separate publishing test“.</p>
+          <p>Widerrufe bei kanoa.de unter Einstellungen → Autorisierte Anwendungen alle Apps namens „Takt – Beiträge“ oder „Takt separate publishing test“.</p>
           <label id="manual-label" class="check-label" hidden><input id="manual-revocation" type="checkbox">Ich habe geprüft, dass keine dieser Apps mehr autorisiert ist.</label>
           <button class="button subtle" id="recover" type="button"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#lock"></use></svg><span class="takt-button-label">Versuch lokal sperren</span></button>
         </section>

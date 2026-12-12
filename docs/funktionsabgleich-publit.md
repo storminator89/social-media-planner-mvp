@@ -6,17 +6,19 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 
 | Funktion | Stand | Takt und offene Möglichkeiten |
 | --- | --- | --- |
-| Kalender, Queue und Inhaltsübersicht | Vorhanden | Tages-, Wochen- und Monatsansicht, Suche, Filter, Queue, Entwürfe, Archiv, Varianten und Terminwahl. |
+| Kalender, Queue und Inhaltsübersicht | Vorhanden | Tages-, Wochen- und Monatsansicht, Suche, Filter, Queue, Entwürfe, Archiv, Varianten und Terminwahl. Aus dem Editor führt die Versandprüfung direkt zum bestätigten Konto für zehn Dienste oder zur gemeinsamen Prüfung eines Termins für bis zu fünf Kanäle. Für offene Freigaben und manuelle Übergaben bleibt der gespeicherte Beitrag in der Queue erreichbar. |
+| Gemeinsamer Sofortversand | Vorhanden | [Entwurf für mehrere Kanäle prüfen](manuelle-kanaluebergabe.md#sofortversand-für-mehrere-kanäle). Facebook, Instagram, LinkedIn, Threads und Pinterest mit eigener Zielauswahl und getrennten Belegen. Instagram benötigt nach der Medienverarbeitung einen weiteren Bestätigungsklick. |
+| Gemeinsame Terminfreigabe | Vorhanden | [Eine Vorschau für mehrere Kanäle](manuelle-kanaluebergabe.md#mehrere-kanäle-gemeinsam-prüfen) für alle fünf Dienste mit Terminversand. Facebook, Instagram, LinkedIn, Threads und Pinterest lassen sich einzeln auswählen. Fehlende Konten können direkt am Termin verbunden werden. Nach der letzten Anmeldung öffnet sich bei unverändertem Plan die gemeinsame Prüfung mit Pinnwandauswahl. Für jeden Auftrag gibt es einen eigenen Beleg. |
 | Import und Backlog | Teilweise | Ausgewählte Ordner und Dateien importieren, Ideen weiterverwenden, CSV und JSON verarbeiten. Automatische Ordnerüberwachung, fortlaufende Übernahme und Publit.si-Ordnerstatus fehlen. |
-| Medienbibliothek und Vorschau | Teilweise | Bilder und Videos suchen, prüfen, wiederverwenden und je Kanal auswählen. Kanalspezifische Funktionen wie Story- und Karussellvorschauen für die jeweiligen nativen Formate fehlen teilweise. |
+| Medienbibliothek und Vorschau | Teilweise | [Medien je Kanal](../README.md#medien-je-kanal) auswählen und prüfen. Ein Entwurf kann gleichzeitig Text, ein Video und eine Bildreihe auf unterschiedlichen Kanälen verwenden. [Auch über die API](automation-media.md). Story- und Karussellvorschauen für die jeweiligen nativen Formate fehlen teilweise. |
 | Posting-Zeiten und Ziele | Teilweise | Kanalzeiten, freie Slots, Mindestabstände und Auslastung sind sichtbar. Freie Termine lassen sich aus ausgewählten Entwürfen nach Vorschau füllen. Tagesziele und Empfehlungen nach Wochentag und Uhrzeit fehlen. |
-| Tastenkürzel | Teilweise | Barrierefreie Tastaturnavigation und native Bedienelemente. Eine vollständige globale Kürzelübersicht und eigene Kürzel fehlen. |
-| Projekte, Konten und Team | Teilweise | Gehostete Planungsdaten sind je angemeldetem Arbeitsbereich isoliert. Eine Meta-Einrichtung verwaltet eine Seite mit einem zugeordneten Instagram-Konto. Projekte mit jeweils mehreren aktiven Konten desselben Netzwerks und gemeinsamer Rechteverwaltung fehlen im Planer. |
+| Tastenkürzel | Teilweise | Die Schnellsuche mit Strg+K oder ⌘K öffnet für alle elf Kanäle Queue, Entwurf oder Kontoeinstellungen. Der Kalender unterstützt die Navigation per Tastatur. Eigene Kürzel fehlen. |
+| Projekte, Konten und Team | Teilweise | Gehostete Planungsdaten sind je angemeldetem Arbeitsbereich isoliert. [Anmeldewege für elf Dienste](../README.md#konten-verbinden). Der [Editor](manuelle-kanaluebergabe.md#konto-direkt-im-editor-verbinden) unterstützt direkte Anmeldungen mit Rückkehr zum Beitrag für neun Dienste, zwei getrennte Mastodon-Freigaben und den kostenlosen X-Editor. Bei mehreren Kanälen startet die Anmeldung für den ausgewählten Textreiter und alle Varianten bleiben erhalten. Facebook erkennt die freigegebenen Seiten, Instagram-Profikonten lassen sich auch direkt anmelden. Projekte mit jeweils mehreren aktiven Konten desselben Netzwerks und gemeinsamer Rechteverwaltung fehlen im Planer. |
 | Vorlagen | Teilweise | Eigene Textbausteine, Hashtags und übertragbare Studio-Rezepte. Projektübergreifend synchronisierte Vorlagen und weitere Aufgabenprofile fehlen. |
-| Veröffentlichungsbelege und Fehlerstatus | Vorhanden | Versandverlauf für bestätigte Meta- und Bluesky-Veröffentlichungen, fällige Aufträge und manuelle Belege. Unklare Anbieterantworten bleiben zur Prüfung markiert. |
-| Benachrichtigungen und Protokolle | Teilweise | Status, Belege und Fehler erscheinen im Planer. Ein Benachrichtigungszentrum und ein kanalübergreifendes Verbindungs- und Laufzeitprotokoll fehlen. |
+| Veröffentlichungsbelege und Fehlerstatus | Vorhanden | Versandverlauf für bestätigte Veröffentlichungen bei Meta, Mastodon, Bluesky, LinkedIn, Threads, Reddit, TikTok und Pinterest sowie YouTube-Uploads, fällige Aufträge und manuelle Belege. Unklare Anbieterantworten bleiben zur Prüfung markiert. |
+| Benachrichtigungen und Protokolle | Teilweise | **Übersicht → Offen** bündelt Versandprobleme, ausstehende Übergaben und abgelaufene Freigaben für verwendete Kanäle. Von dort führen Links zum Beleg, zur Kanalvariante und zur Kontoverwaltung. **Verbindungen → Prüfen** zeigt auch Probleme mit weiteren Konten. Externe Benachrichtigungen und ein gemeinsames Laufzeitprotokoll fehlen. |
 | Export, Sicherung und Wiederherstellung | Teilweise | Planungsdaten lassen sich exportieren und importieren, Kalendertermine per ICS exportieren. Eine vollständige, wiederherstellbare Sicherung mit Medien, Projektkonfiguration und Belegen fehlt. |
-| Installation und Wartung | Teilweise | Lokale Entwicklung und gehostete Worker sind dokumentiert, das KI-Modell ist austauschbar. Publit.si-spezifische lokale Hintergrunddienste, Start nach Anmeldung, Aufwecken des Rechners und ein Einrichtungsassistent für alle Kanäle fehlen. |
+| Installation und Wartung | Teilweise | Lokale Entwicklung und gehostete Worker sind dokumentiert, das KI-Modell ist austauschbar. Der [lokale Einrichtungscheck](konten-check.md) erzeugt Rückkehradressen und prüft die Anmelde- und Versandeinstellungen aller elf Dienste. Die [Einrichtung im Planer](konten-check.md#einrichtung-im-planer) zeigt die Kontovoraussetzungen, Freigaben, Rückkehradressen und Namen der Servereinstellungen. Bei einer neuen Installation erzeugt eine [private Vorlage](konten-check.md#private-vorlage-für-eine-neue-installation) die benötigten Schlüssel und Anmeldeeinstellungen. Der Betreiber ergänzt die App-Zugangsdaten und hinterlegt die Werte beim Worker. Lokale Hintergrunddienste, Start nach Anmeldung und Aufwecken des Rechners fehlen. |
 
 ## Studio, Automatisierung und Auswertung
 
@@ -25,26 +27,27 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 | KI-Studio und Kurzvideos | Teilweise | Briefing, Szenen, kanalbezogene Captions, optionale KI-Bilder, Browser-Rendering, MP4- oder WebM-Export und Entwurfsübergabe. Spezialwerkzeuge für generierte Videoclips, automatische Sprachspuren und Untertitel sind offen. |
 | KI im Beitragseditor | Teilweise | Texte und Hashtags überarbeiten und erste Kommentare vorschlagen. Das Kommentar-Postfach kann eine Antwort auf den ausgewählten Kommentar entwerfen. |
 | Wiederkehrende Studio-Rezepte | Teilweise | Lokale FFmpeg- und KI-Rezepte, Wiederaufnahme und Entwurfsübergabe. Ein grafischer Aufgabenplaner mit laufender Überwachung und Benachrichtigungen fehlt. |
-| Schnittstelle für Beiträge | Vorhanden | Authentifizierte API mit OpenAPI, Upload, Entwurf, Kalenderplanung, Meta-Terminfreigabe und kanalweisem Ergebnis. |
+| Schnittstelle für Beiträge | Vorhanden | Authentifizierte API mit OpenAPI, Upload, Entwurf, Kalenderplanung, Terminfreigabe für Facebook, Instagram, LinkedIn, Threads und Pinterest sowie kanalweisem Ergebnis. |
 | MCP für lokale Werkzeuge | Teilweise | Kanalliste, Medien und Text als Shorts-Entwurf übergeben, Beitragsstatus abfragen. Werkzeuge für Recherche, Kommentar-Postfach und weitergehende Auswertungen fehlen. |
 | Analyse und Wochenlernen | Teilweise | Planungsstatistik, aktuelle Beitragsleistung für bestätigte Facebook- und Instagram-Beiträge und KI-Übergabe. Reichweite, Aufrufe, Follower-Entwicklung, historische Zeitreihen und automatisches Wochenlernen fehlen. |
 | Kommentare | Teilweise | Facebook- und Instagram-Postfach für bestätigte Takt-Beiträge, Antworten im Verlauf, optionale KI-Entwürfe und bestätigter Versand. Threads, YouTube und automatischer Eingang per Webhook sind offen. |
-| Recherche, Wettbewerber und Reddit | Offen | Beobachtungslisten, YouTube-Wettbewerberanalyse, Reddit-Recherche mit Community-Regeln und die Übernahme der Funde in Ideen fehlen. |
+| Recherche, Wettbewerber und Reddit | Offen | Beobachtungslisten, YouTube-Wettbewerberanalyse, Reddit-Recherche und die Übernahme der Funde in Ideen fehlen. |
 
 ## Kanäle und native Formate
 
 | Kanal | Native Möglichkeiten in Takt | Offene Formate oder Schritte |
 | --- | --- | --- |
-| Facebook | Seitenbeiträge mit Text und einem JPEG oder PNG. Direkt, per Termin oder per API freigeben. Reaktionen, Teilungszahlen und Kommentar-Postfach zu bestätigten Beiträgen. | Karussells, Stories, native Videos und Reels. |
-| Instagram | Einzelnes JPEG im Feed oder MP4 als Reel. Direkt, per Termin oder per API freigeben. Likes und Kommentar-Postfach zu bestätigten Beiträgen. | Karussells, Stories und erweiterte Medien-Insights. |
-| YouTube | Gehosteter, bestätigter Video-Upload über die YouTube-Verbindungsseite. Studio-Shorts können als Datei dorthin übernommen werden. | Terminierter Upload direkt aus der Queue und Leistungsdaten im Planer. |
-| Mastodon | Freigabepflichtiger Textversand in entsprechend konfigurierten Installationen. | Medien veröffentlichen und Terminversand. |
-| LinkedIn und X | Kontoverbindung je nach Installation und manuelle Übergabe. | Nativer Versand, Versandplanung und Kennzahlen. |
-| Bluesky | Direkter Versand von Text, anklickbaren URLs und bis zu vier Bildern mit Vorschau, Alternativtext und Beleg. | Videos, Terminversand und weitere Konten. |
-| Threads | Planung und manuelle Übergabe zum offiziellen Dienst. | Verbindung, nativer Versand, Kommentar-Postfach und Kennzahlen. |
-| TikTok | Planung und manuelle Übergabe an TikTok Studio. | Nativer Versand, Browserhilfe und Kennzahlen. |
-| Reddit | Planung, Titel und Text kopieren und den offiziellen Editor öffnen. | Recherche und Community-Regeln. |
-| Pinterest | Planung und manuelle Übergabe mit optionalem Titel und Hinweisen zur Pin-Erstellung. | Nativer Versand und Kennzahlen. |
+| Facebook | Automatische Seitenerkennung und Auswahl bei mehreren Zielen. Seitenbeiträge mit Text und einem JPEG oder PNG. Direkt, per Termin oder per API freigeben. Reaktionen, Teilungszahlen und Kommentar-Postfach zu bestätigten Beiträgen. | Karussells, Stories, native Videos und Reels. |
+| Instagram | [Direkter Instagram Login](instagram-login.md) für Business und Creator oder Anmeldung über Facebook. Mit **Instagram hinzufügen** lässt sich eine bestehende Seitenfreigabe erweitern. JPEG im Feed oder MP4 als Reel, sofort, per Termin oder per API. Likes zu bestätigten Beiträgen, Kommentar-Postfach über Facebook. | Karussells, Stories und erweiterte Medien-Insights. |
+| YouTube | [Kanalauswahl beim ersten Google-Login](youtube-login.md) oder feste Kanalbindung. Bestätigter Video-Upload aus der Queue mit Titel, Beschreibung, Dateiprüfung und direktem Beleg für die jeweilige Fassung im Versandverlauf. | Automatischer Terminversand und Leistungsdaten im Planer. |
+| Mastodon | [Profil bei kanoa.de verbinden](mastodon-login.md) und Textversand separat freigeben. Nach der Freigabe lädt Takt den gespeicherten Text mit der Sichtbarkeit „Nur Follower“. Die Queue zeigt den Beleg und schützt vor wiederholtem Versand. | Medien veröffentlichen und Terminversand. |
+| LinkedIn | Öffentliche Textbeiträge mit persönlichem Profil, sofort, zum Termin oder per API. | Unternehmensseiten, Medien und Kennzahlen. |
+| X | Entwürfe und Kalendertermine. Der offizielle X-Editor übernimmt den Text nach Klick ohne API-Kosten. Profilanzeige optional nach Freigabe der API-Kosten. | Nativer Versand, automatischer Terminversand und Kennzahlen. |
+| Bluesky | [Anmeldung bei Bluesky](bluesky-login.md) für dort gehostete Konten. Direkter Versand von Text, anklickbaren URLs und bis zu vier Bildern mit Vorschau, Alternativtext und Beleg. | Videos, Terminversand und weitere Konten. |
+| Threads | Profil verbinden und Text sofort, zum Termin oder per API veröffentlichen. | Medien, Kommentar-Postfach und Kennzahlen. |
+| TikTok | [Video ins Postfach übertragen](tiktok-login.md), Status prüfen und in TikTok abschließen. TikTok Studio bleibt als manueller Weg verfügbar. | Direkte Veröffentlichung, Fotos und Kennzahlen. |
+| Reddit | [Textbeiträge](reddit-login.md) mit Titel, Community-Regeln, Flair und Vorschau. Beleg mit Link zum Original. | Medien, Recherche und zeitgesteuerter Versand. |
+| Pinterest | [Bild-Pins](pinterest-login.md) auf eigene öffentliche Pinnwände, sofort, geplant oder [per API](pinterest-login.md#bild-pins-per-api). Vorschau mit Titel, Beschreibung, Link und Alternativtext. Beleg mit Link zum Pin. | Video-Pins und Kennzahlen. |
 | Blog | Offenes Veröffentlichungsziel. | Markdown-Entwürfe auf eigenen GitHub-Branches übergeben und Google-Search-Console-Zahlen abrufen. |
 
 ## Technische Prüfung

@@ -5,7 +5,7 @@ import {createPlannerClient} from '../../modules/data/client.mjs';
 import {createTaktStore as serverStore} from '../../modules/data/takt-adapter.mjs';
 import {createTaktStore as browserStore} from '../../public/data-client/takt-adapter.mjs';
 import {handlePlannerRequest} from '../../modules/data/api.mjs';
-import {normalizeMediaItems} from '../../modules/workflows/media-items.mjs';
+import {normalizeMediaItems,effectiveMediaItems} from '../../modules/workflows/media-items.mjs';
 import {parsePlanningExport,previewPlanningImport,applyPlanningImport} from '../../public/planner-import.js';
 import {CHANNELS} from '../../public/model.js';
 import {D1TestAdapter,R2TestAdapter,png,request} from './support.mjs';
@@ -22,6 +22,26 @@ function setup(t,factory=serverStore){
 }
 const writes=calls=>calls.filter(([method])=>method==='POST'||method==='PUT');
 for(const [label,factory] of [['server',serverStore],['browser',browserStore]]){
+ test(label+' stored video from another post can be assigned only to YouTube and survives unrelated saves',async t=>{
+  const {store,client,calls,env}=setup(t,factory);
+  const source=draft('original',[local(webm,'video/webm','Atelier.webm')]);
+  const other={...draft('other'),channels:['linkedin','youtube']};
+  const base=await store.save({...await store.load(),posts:[source,other]});
+  const video=base.posts.find(p=>p.id==='original').mediaItems[0];
+  const file=structuredClone([...env.BUCKET.data]);
+  calls.length=0;
+  const next=await store.changeChannelMedia(base,{postId:'other',channelMediaItems:{linkedin:[],youtube:[video]}});
+  const edited=next.posts.find(post=>post.id==='original');
+  edited.text='Neue Überschrift';
+  await store.save(next);
+  const post=(await store.load()).posts.find(p=>p.id==='other');
+  assert.deepEqual(effectiveMediaItems(post,'linkedin'),[]);
+  assert.deepEqual(effectiveMediaItems(post,'youtube'),[video]);
+  const canonical=(await client.load()).posts.find(p=>p.id==='other');
+  assert.deepEqual(Object.fromEntries(canonical.variants.map(v=>[v.channelId,v.mediaIds])),{linkedin:[],youtube:[video.id]});
+  assert.deepEqual(writes(calls),[['PUT','/api/planner/state'],['PUT','/api/planner/state']]);
+  assert.deepEqual([...env.BUCKET.data],file);
+ });
  for(const [type,bytes] of [['video/mp4',mp4],['video/webm',webm]])test(`${label} ${type} upload preserves original bytes, reload and repeated saves reuse ID`,async t=>{
   const {store,client,env,calls}=setup(t,factory),input={...await store.load(),posts:[draft('video',[local(bytes,type)])]};
   const saved=await store.save(input),item=saved.posts[0].mediaItems[0];assert.equal(item.type,type);assert.equal(item.dataUrl,undefined);
@@ -34,7 +54,7 @@ for(const [label,factory] of [['server',serverStore],['browser',browserStore]]){
  });
  test(`${label} bad MIME, mixed/video lists and oversized decoded media fail before writes`,async t=>{
   const {store,calls}=setup(t,factory),base=await store.load();
-  for(const items of [[local(png)],[local(mp4,'video/webm')],[local(mp4),local(png,'image/png','image.png')],[local(mp4),local(webm,'video/webm')],[local(new Uint8Array(8*1024*1024+1))],[local(new Uint8Array(2*1024*1024+1),'image/png')]]){
+  for(const items of [[local(png)],[local(mp4,'video/webm')],[local(mp4),local(png,'image/png','image.png')],[local(mp4),local(webm,'video/webm')],[local(new Uint8Array(8*1024*1024+1))],[local(new Uint8Array(8*1024*1024+1),'image/png')]]){
    calls.length=0;await assert.rejects(store.save({...base,posts:[draft('valid',[local(mp4)]),draft('invalid',items)]}),e=>e.code==='INVALID_MEDIA');assert.deepEqual(writes(calls),[]);
   }
  });
@@ -67,4 +87,16 @@ test('uncertain video save is not retried and explicit reload discovers committe
  client.save=async next=>{await save(next);throw Error('Connection lost after commit');};
  await assert.rejects(store.save(input),/Connection lost/);assert.equal(writes(calls).filter(([m])=>m==='PUT').length,1);assert.equal(env.BUCKET.data.size,1);assert.equal(input.posts[0].mediaItems[0].dataUrl,local(mp4).dataUrl);
  client.save=save;const reloaded=await store.load();assert.equal(reloaded.posts[0].mediaItems[0].type,'video/mp4');await store.save(reloaded);assert.equal(calls.filter(([m,p])=>m==='POST'&&p.endsWith('/media')).length,1);
+});
+
+test('8 MiB Facebook image survives browser upload and reload byte for byte',async t=>{
+  const {store,env}=setup(t,browserStore);
+  const bytes=new Uint8Array(8*1024*1024);
+  bytes.set(png);
+  const post={...draft('photo',[local(bytes,'image/png','photo.png')]),channels:['facebook']};
+  await store.save({...await store.load(),posts:[post]});
+  const [image]=(await store.load()).posts[0].mediaItems;
+  const served=await handlePlannerRequest(request('/media/'+image.id),env);
+  assert.equal(served.status,200);
+  assert.equal(hash(new Uint8Array(await served.arrayBuffer())),hash(bytes));
 });

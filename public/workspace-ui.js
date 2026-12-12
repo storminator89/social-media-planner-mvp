@@ -14,9 +14,16 @@ const button=(action,label,extra='')=>`<button type="button" class="button ${act
 const repeatedStatus=new Set(['Änderungen noch nicht gesichert.','Arbeitsfassung wird separat gesichert …']);
 export function renderWorkspaceStatus(s,{available,omitted=false}={}){
  const heading={saved:s.workspace?(omitted?'Nur Metadaten gesichert':'Arbeitsfassung gesichert'):'Arbeitsfassung',dirty:'Änderungen offen',saving:'Sicherung läuft',uncertain:'Ausgang unklar',checking:'Stand wird geprüft',conflict:'Speicherkonflikt',paused:'Sicherung pausiert',error:'Sicherung nicht bestätigt',invalid:'Eingabe noch nicht sicherbar',closed:'Arbeitsfassung geschlossen',closing:'Arbeitsfassung wird geschlossen',local_only:'Neuere Eingabe nicht gesichert'}[s.phase]||'Arbeitsfassung';
- const quiet=available&&s.phase==='saved'&&!omitted;
+ const routine=s.activeEditor&&s.valid&&!s.localOnly&&!s.canReconcile&&
+   (s.phase==='dirty'&&s.message==='Änderungen noch nicht gesichert.'||
+    s.phase==='saving'&&s.message==='Arbeitsfassung wird separat gesichert …');
+ const quiet=available&&!omitted&&(s.phase==='saved'||routine);
  const tools=button('copy-local','Eingabe kopieren')+button('open','Arbeitsfassungen');
- if(quiet)return `<div class="workspace-status-copy" data-workspace-severity="normal"><details class="workspace-status-details"><summary>${heading}</summary><div class="workspace-actions">${tools}</div></details><span class="sr-only" role="status">${s.workspace?'Arbeitsfassung gesichert.':''}</span></div>`;
+ if(quiet){
+   const announcement=routine?s.message:s.workspace?'Arbeitsfassung gesichert.':'';
+   const save=s.phase==='dirty'?button('save','Jetzt sichern'):'';
+   return `<div class="workspace-status-copy" data-workspace-severity="normal"><details class="workspace-status-details"><summary>${heading}</summary><div class="workspace-actions">${save}${tools}</div></details><span class="sr-only" role="status">${esc(announcement)}</span></div>`;
+ }
  const title=available?heading:'Arbeitsfassung nicht verfügbar';
  const status=available?(repeatedStatus.has(s.message)||omitted&&s.phase==='saved'?'':s.message):'Die Eingabe bleibt im Editor.';
  const warning=omitted?'<p class="workspace-warning">Arbeitsfassungen können nur Text und Medienangaben sichern. Lokale Mediendateien fehlen. Speichere den Beitrag oder behalte die Dateien.</p>':'';
@@ -30,6 +37,17 @@ export function createWorkspaceUI({statusContainer,dialog,openButton,capture,can
  let available=false,list=null,error='',busy=false,chosen=null,decision=null,pendingDiscard=null,focusReturn=null,epoch=0,abort=null,copyValue=null,lastStatus='',discardInFlight=false,discardAbort=null,disposed=false;
  const content=dialog.querySelector('[data-workspace-content]');openButton.disabled=false;
  const controller=createWorkspaceController({client,uuid,onChange:renderStatus});
+ // A planner save normally pauses workspace writes. Let a write that is already
+ // on the wire finish first, so that pausing cannot make its outcome uncertain.
+ const waits=new Set();
+ function waitForAutosave(){
+   if(disposed||controller.snapshot.phase!=='saving')return Promise.resolve(false);
+   return new Promise(resolve=>waits.add(resolve));
+ }
+ function finishWaits(ok){
+   for(const resolve of waits)resolve(ok);
+   waits.clear();
+ }
  // Capture errors must invalidate protection instead of retaining a stale saved status.
  function captureSafely(){try{return capture();}catch{return null;}}
  function renderStatus(){
@@ -37,6 +55,7 @@ export function createWorkspaceUI({statusContainer,dialog,openButton,capture,can
   const active=statusContainer.contains(document.activeElement)?document.activeElement:null;
   const focus=active?.dataset.workspaceAction;
   const s=controller.snapshot,html=renderWorkspaceStatus(s,{available,omitted:workspaceHasOmissions(s.payload)});
+  if(s.phase!=='saving')finishWaits(s.open&&s.activeEditor&&!s.pendingWrite&&['saved','dirty'].includes(s.phase));
   if(html!==lastStatus){
    const previous=statusContainer.querySelector('.workspace-status-details');
    const expanded=previous?.open||Boolean(focus);
@@ -96,5 +115,5 @@ export function createWorkspaceUI({statusContainer,dialog,openButton,capture,can
  statusContainer.addEventListener('click',action);dialog.addEventListener('click',action);openButton.addEventListener('click',open);dialog.addEventListener('cancel',onCancel);
  const visibility=()=>{if(!disposed&&document.hidden)controller.pause();};document.addEventListener('visibilitychange',visibility);
  // Matching checkpoints with omitted bytes never authorize closing the editor.
- return {controller,init:readList,open,captureChanged(){if(disposed)return;const p=captureSafely();if(!disposed)controller.changed(p);},editorOpened(origin,workspace){if(disposed)return;epoch++;abort?.abort();abort=null;busy=false;const p=captureSafely();if(disposed)return;controller.open({...origin,payload:p},workspace);if(!disposed&&!available)controller.pause();},editorClosed(){if(!disposed){epoch++;abort?.abort();abort=null;busy=false;controller.close();}},beforePostSave(){if(!disposed)controller.pause();},retainNewerInput(){if(disposed)return;const p=captureSafely();if(!disposed)controller.retainUnsavedInput(p);},afterPostSave:()=>disposed?Promise.resolve(false):controller.completed(),get hasUnsavedLocalInput(){if(disposed)return false;const s=controller.snapshot;return s.open&&!!(s.localOnly||s.dirty||s.pendingWrite||workspaceHasOmissions(s.payload));},get canCloseSafely(){return !disposed&&available&&controller.canCloseSafely;},destroy(){if(disposed)return;disposed=true;epoch++;abort?.abort();discardAbort?.abort();abort=null;discardAbort=null;controller.destroy();statusContainer.removeEventListener('click',action);dialog.removeEventListener('click',action);openButton.removeEventListener('click',open);dialog.removeEventListener('cancel',onCancel);document.removeEventListener('visibilitychange',visibility);if(dialog.open)dialog.close();}};
+ return {controller,waitForAutosave,init:readList,open,captureChanged(){if(disposed)return;const p=captureSafely();if(!disposed)controller.changed(p);},editorOpened(origin,workspace){if(disposed)return;epoch++;abort?.abort();abort=null;busy=false;const p=captureSafely();if(disposed)return;controller.open({...origin,payload:p},workspace);if(!disposed&&!available)controller.pause();},editorClosed(){if(!disposed){epoch++;abort?.abort();abort=null;busy=false;controller.close();}},beforePostSave(){if(!disposed)controller.pause();},retainNewerInput(){if(disposed)return;const p=captureSafely();if(!disposed)controller.retainUnsavedInput(p);},afterPostSave:()=>disposed?Promise.resolve(false):controller.completed(),get hasUnsavedLocalInput(){if(disposed)return false;const s=controller.snapshot;return s.open&&!!(s.localOnly||s.dirty||s.pendingWrite||workspaceHasOmissions(s.payload));},get canCloseSafely(){return !disposed&&available&&controller.canCloseSafely;},destroy(){if(disposed)return;disposed=true;finishWaits(false);epoch++;abort?.abort();discardAbort?.abort();abort=null;discardAbort=null;controller.destroy();statusContainer.removeEventListener('click',action);dialog.removeEventListener('click',action);openButton.removeEventListener('click',open);dialog.removeEventListener('cancel',onCancel);document.removeEventListener('visibilitychange',visibility);if(dialog.open)dialog.close();}};
 }

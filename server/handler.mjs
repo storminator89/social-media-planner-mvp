@@ -17,7 +17,7 @@ import { LocalDatabase, LocalBucket } from './storage.mjs';
 
 export const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const LOCAL_OWNER = 'local-preview-workspace';
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff':'font/woff', '.webp': 'image/webp' };
 const SECURITY = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" };
 const errorResponse = (status, message) => new Response(JSON.stringify({ error: { code: 'LOCAL_PREVIEW_ONLY', message } }), { status, headers: { ...SECURITY, 'Content-Type': 'application/json' } });
 const MASTODON_PROFILE_STATUS = '/api/providers/mastodon/oauth/readiness';
@@ -55,7 +55,7 @@ export function createLocalHandler({ directory = join(ROOT, '.local'), publicDir
       if (url.pathname === '/api/automation/setup' && request.method === 'GET' && !url.search && origins.has(url.origin)) {
         return Response.json({ownerId:LOCAL_OWNER,siteOrigin:url.origin},{headers:SECURITY});
       }
-      if (url.pathname.startsWith('/api/v1/') && origins.has(url.origin)) {
+      if ((url.pathname.startsWith('/api/v1/') || url.pathname === '/mcp') && origins.has(url.origin)) {
         return automation.fetch(request,{DB,BUCKET,TAKT_AUTOMATION_OWNER_ID:LOCAL_OWNER,
           TAKT_AUTOMATION_SITE_ORIGIN:url.origin,TAKT_AUTOMATION_TOKEN_SHA256:automationTokenHash});
       }

@@ -3,7 +3,7 @@ import {resolve,dirname,relative,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webp':'image/webp'};
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.woff':'font/woff', '.webp':'image/webp'};
 const assets={};
 async function walk(directory) {
   for (const name of (await readdir(directory)).sort()) {
@@ -16,7 +16,7 @@ async function walk(directory) {
     const extension=extname(path), type=types[extension];
     if (!type) throw new Error('Unsupported public asset');
     const key='/'+relative(resolve(root,'public'),path).split(sep).join('/');
-    assets[key] = extension==='.webp'
+    assets[key] = ['.webp','.woff'].includes(extension)
       ? {type,encoding:'base64',body:await readFile(path,'base64')}
       : {type,body:await readFile(path,'utf8')};
   }
@@ -35,7 +35,7 @@ async function createBundle(entryFile,exportEntry){
 }
 
 const [flag,path]=process.argv.slice(2);
-if(process.argv.length!==2&&(process.argv.length!==4||!path||!['--output-directory','--scheduler-output-directory','--automation-output-directory'].includes(flag)))throw new Error('Use --output-directory <path>, --scheduler-output-directory <path>, --automation-output-directory <path> or no arguments');
+if(process.argv.length!==2&&(process.argv.length!==4||!path||!['--output-directory','--scheduler-output-directory','--automation-output-directory','--tiktok-media-output-directory'].includes(flag)))throw new Error('Use --output-directory <path>, --scheduler-output-directory <path>, --automation-output-directory <path>, --tiktok-media-output-directory <path> or no arguments');
 if(!flag||flag==='--output-directory'){
   await walk(resolve(root,'public'));
   assets['/bootstrap.mjs'].body=await readFile(resolve(root,'worker/bootstrap.mjs'),'utf8');
@@ -46,7 +46,7 @@ if(!flag||flag==='--output-directory'){
   console.log(`Built dependency-free Worker with ${Object.keys(assets).length} assets (${Buffer.byteLength(output)} bytes). Not registered or deployed.`);
 }
 if(!flag||flag==='--scheduler-output-directory'){
-  const output=await createBundle('modules/meta/schedule-runner.mjs',entry=>`\nexport default {\n  async scheduled(_controller,env){\n    await ${entry}.runScheduledMetaPublications(env,{transport:request=>globalThis.fetch(request)});\n  }\n};\n`);
+  const output=await createBundle('worker/schedules.mjs',entry=>`\nexport default {\n  async scheduled(_controller,env){\n    await ${entry}.runSchedules(env,{transport:request=>globalThis.fetch(request)});\n  }\n};\n`);
   const destination=path?resolve(path):resolve(root,'dist/scheduler');
   await mkdir(destination,{recursive:true});
   await writeFile(resolve(destination,'index.js'),output);
@@ -58,4 +58,11 @@ if(!flag||flag==='--automation-output-directory'){
   await mkdir(destination,{recursive:true});
   await writeFile(resolve(destination,'index.js'),output);
   console.log(`Built HTTP-only automation Worker (${Buffer.byteLength(output)} bytes). Not registered or deployed.`);
+}
+if(!flag||flag==='--tiktok-media-output-directory'){
+  const output=await createBundle('modules/social/tiktok-media.mjs',entry=>'\nexport default {fetch(request,env){return '+entry+'.handleTikTokMedia(request,env);}};\n');
+  const destination=path?resolve(path):resolve(root,'dist/tiktok-media');
+  await mkdir(destination,{recursive:true});
+  await writeFile(resolve(destination,'index.js'),output);
+  console.log(`Built video-only TikTok relay (${Buffer.byteLength(output)} bytes). Not registered or deployed.`);
 }

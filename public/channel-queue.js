@@ -3,6 +3,7 @@ import {filterPosts,dateKey,displayTitle} from './model.js';
 import {effectiveText} from './variants.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 import {actionIcon} from './takt-icons.js';
+import {queueDestinationMatch} from './queue-delivery.js';
 
 export const QUEUE_STATUSES=Object.freeze({planned:'Kommend',review:'Termin prüfen',draft:'Entwürfe',past:'Vergangen',all:'Alle Termine'});
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -23,13 +24,15 @@ export function queueCalendarDay(value){
 }
 
 // Drafts are sorted by edit time. Confirmed planning stays in chronological order.
-export function channelQueue(state,{channel='all',query='',tag='',status='planned',now=new Date()}={}){
+export function channelQueue(state,{channel='all',query='',tag='',status='planned',now=new Date(),journal}={}){
   if(!Object.hasOwn(QUEUE_STATUSES,status))throw Error('Ungültiger Queue-Filter.');
   const zone=state.settings.timezone;
-  const rows=calendarPosts(filterPosts(state.posts,{channel,query,tag,status:'scheduled'}),zone).map(post=>({
+  const matchesDestination=journal?.plannerState===state?queueDestinationMatch(journal,channel,query):null;
+  const filters={channel,query,tag,matchesDestination};
+  const rows=calendarPosts(filterPosts(state.posts,{...filters,status:'scheduled'}),zone).map(post=>({
     ...post,planningStatus:planningStatus(post,{now,needsReview:!!post.scheduleBinding&&inspectScheduleBinding(post,state.channels).state==='needs_review'})
   }));
-  const drafts=filterPosts(state.posts,{channel,query,tag,status:'draft'});
+  const drafts=filterPosts(state.posts,{...filters,status:'draft'});
   const counts={planned:0,review:0,draft:drafts.length,past:0,all:rows.length};
   for(const post of rows)counts[post.planningStatus.kind]++;
   return {
@@ -48,7 +51,11 @@ function renderStatusFilters(status,counts){
   </select>`;
 }
 
-function renderDraftRows(rows,channels,channel){
+export function renderQueueDeliveryGroup(post,content){
+  return content?`<div class="queue-delivery-actions" role="group" aria-label="Versandkanäle" data-queue-delivery-post="${esc(post.id)}">${content}</div>`:'';
+}
+
+function renderDraftRows(rows,channels,channel,renderDelivery){
   const channelNames=new Map(channels.map(item=>[item.id,item.name]));
   return `<ul class="queue-draft-list" role="list">${rows.map(post=>{
     const text=effectiveText(post,channel).trim();
@@ -60,13 +67,14 @@ function renderDraftRows(rows,channels,channel){
       item.type.startsWith('image/')&&/^[A-Za-z0-9_-]+$/.test(item.id??'')&&item.url===`/api/planner/media/${item.id}`
     );
     const tags=post.tags??[];
+    const delivery=renderQueueDeliveryGroup(post,renderDelivery(post));
     return `<li class="queue-draft-row">
       <div class="queue-draft-content">
         ${media?`<img class="queue-draft-thumbnail" src="${esc(media.url)}" alt="" loading="lazy" decoding="async">`:''}
         <div class="queue-draft-copy">
           <button type="button" class="queue-post-title" data-post-id="${esc(post.id)}" aria-label="${esc(`${title} bearbeiten`)}"><span>${esc(title)}</span>${actionIcon('edit')}</button>
           ${preview?`<p>${esc(preview)}</p>`:''}
-          <div class="queue-draft-context"><span>${esc(names)}</span>
+          <div class="queue-draft-context">${delivery?'':`<span>${esc(names)}</span>`}
             ${tags.length?`<ul class="queue-draft-labels" aria-label="Labels">${tags.map(tag=>`<li>${esc(tag)}</li>`).join('')}</ul>`:''}
           </div>
         </div>
@@ -74,13 +82,15 @@ function renderDraftRows(rows,channels,channel){
       <div class="queue-draft-actions">
         <button type="button" class="button primary queue-draft-plan" data-queue-plan-draft="${esc(post.id)}" aria-label="${esc(`Termin wählen: ${title}`)}">${actionIcon('calendar')}Termin wählen</button>
       </div>
+      ${delivery}
     </li>`;
   }).join('')}</ul>`;
 }
 
-export function renderChannelQueue(state,{channel='all',query='',tag='',status='planned',now=new Date(),available=true,renderAgenda,actionsExpanded=false,modeControls=''}={}){
+export function renderChannelQueue(state,{channel='all',query='',tag='',status='planned',now=new Date(),available=true,journal,
+  renderAgenda,renderDelivery=()=>'',actionsExpanded=false,modeControls=''}={}){
   if(!available)return '<p class="queue-unavailable" role="status">Planung nicht verfügbar. Bitte lade die Seite neu.</p>';
-  const {channelName,zone,rows,counts}=channelQueue(state,{channel,query,tag,status,now});
+  const {channelName,zone,rows,counts}=channelQueue(state,{channel,query,tag,status,now,journal});
   const filtered=!!query||!!tag;
   const draftView=status==='draft';
   const suggestionsPaused=channel!=='all'&&state.channels.some(item=>item.id===channel&&item.postingSchedule?.paused===true);
@@ -109,7 +119,7 @@ export function renderChannelQueue(state,{channel='all',query='',tag='',status='
     </header>
     ${suggestionsPaused?`<p class="queue-paused" role="status">${actionIcon('pause')}Vorschläge pausiert</p>`:''}
     ${filtered?`<span class="sr-only" role="status">${postCount(rows.length)}</span>`:''}
-    ${rows.length?(draftView?renderDraftRows(rows,state.channels,channel):renderAgenda(rows)):`<div class="queue-empty">${actionIcon(draftView?'file':'calendar')}<p>${empty}</p>${fillSlots}${clearFilters}</div>`}
+    ${rows.length?(draftView?renderDraftRows(rows,state.channels,channel,renderDelivery):renderAgenda(rows,{renderDelivery})):`<div class="queue-empty">${actionIcon(draftView?'file':'calendar')}<p>${empty}</p>${fillSlots}${clearFilters}</div>`}
   </section>`;
 }
 

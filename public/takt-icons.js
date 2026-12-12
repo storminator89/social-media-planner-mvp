@@ -11,6 +11,9 @@ const names = new Set([
 
 const spriteReference = name => `./takt-icons.svg#${names.has(name) ? name : 'file'}`;
 
+// The X logo and the close button are separate symbols.
+export const channelIconName = id => id === 'x' ? 'x-brand' : id;
+
 export function actionIcon(name) {
   return `<svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="${spriteReference(name)}"></use></svg>`;
 }

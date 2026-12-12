@@ -30,6 +30,21 @@ test('multi-channel preview preserves explicit selected target and effective own
 test('late rerender never re-enables preview control while saving',()=>{
  const h=harness({channels:['mastodon'],text:'Draft',variantTexts:{}});h.context.saving=true;h.$('#preview-channel').disabled=true;h.context.render();assert.equal(h.$('#preview-channel').disabled,true);
 });
+test('TikTok shows a video-only preview without borrowing the YouTube title or the base caption',()=>{
+ const post={channels:['tiktok','youtube'],text:'Basis',title:'YouTube-Titel',variantTexts:{tiktok:''},
+  mediaItems:[{id:'vid',url:'/api/planner/media/vid',type:'video/mp4',name:'Film.mp4',alt:'Blumen'}]};
+ const h=harness(post);
+ h.context.render('tiktok');assert.equal(h.$('#preview-text').textContent,'');
+ h.context.render('youtube');assert.equal(h.$('#preview-text').textContent,'Basis');
+ post.mediaItems=[];h.context.render('tiktok');assert.equal(h.$('#preview-text').textContent,'Noch kein Text');
+});
+test('Reddit shows the saved title on an intentionally empty variant without leaking the base text',()=>{
+ const post={channels:['reddit','linkedin'],text:'LinkedIn only',title:'Heute im Studio',variantTexts:{reddit:''},mediaItems:[]};
+ const h=harness(post);
+ h.context.render('reddit');assert.equal(h.$('#preview-text').textContent,post.title);
+ h.context.render('linkedin');assert.equal(h.$('#preview-text').textContent,post.text);
+ post.title='';h.context.render('reddit');assert.equal(h.$('#preview-text').textContent,'Noch kein Text');
+});
 
 test('normal composer omits redundant limit prose but preserves counter and actionable warnings',()=>{
  const p={channels:['mastodon'],text:'Short',variantTexts:{}},h=harness(p);h.context.render();assert.equal(h.$('#character-hint').textContent,'');assert.match(h.$('#character-counter').textContent,/5 \/ 500 Zeichen/);

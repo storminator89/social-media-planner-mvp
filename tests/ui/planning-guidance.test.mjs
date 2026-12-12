@@ -1,3 +1,4 @@
+import {actionIcon} from '../../public/takt-icons.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -36,14 +37,29 @@ test('draft without a selected time does not invent a schedule warning',()=>{con
 test('diagnostics and both renderers are read-only and contain no network, timers or side effects',t=>{for(const name of ['fetch','setTimeout','setInterval'])t.mock.method(globalThis,name,()=>assert.fail('Unexpected '+name));const f=fixture();f.channels[0].postingSchedule.paused=true;freeze(f);const before=structuredClone(f);for(let i=0;i<3;i++){planningGuidance(f.post,f.channels,{now});renderPlanningGuidance(f.post,f.channels,{now});renderPlanningHint(f.post,f.channels,{now});}assert.deepEqual(f,before);});
 test('user channel names and row IDs are escaped in text and attributes',()=>{const f=fixture();f.channels[0].name='<img src=x onerror="bad">';f.channels[0].postingSchedule.paused=true;f.post.id='p" onclick="bad';const out=renderPlanningGuidance(f.post,f.channels,{now}),hint=renderPlanningHint(f.post,f.channels,{now});assert.match(out,/&lt;img src=x onerror=&quot;bad&quot;&gt;/);assert.doesNotMatch(out,/<img/);assert.match(hint,/id="planning-hint-p&quot; onclick=&quot;bad"/);assert.doesNotMatch(hint,/id="planning-hint-p" onclick=/);});
 test('guidance actions are explicit read-only entries, never save, detach or publish buttons',()=>{const f=fixture();f.channels[0].postingSchedule.paused=true;const html=renderPlanningGuidance(f.post,f.channels,{now});assert.match(html,/data-action="find-posting-time"/);assert.match(html,/data-action="review-posting-times" data-review-channel="instagram"/);assert.doesNotMatch(html,/Hinweise ändern keinen Termin|Erst bewusstes Einplanen speichert/);assert.doesNotMatch(html,/data-action="(?:save|publish|manual-time)"/);});
-test('queue row description is always present and visible warnings include their status',()=>{const f=fixture();f.channels[0].postingSchedule.paused=true;const out=renderPlanningHint(f.post,f.channels,{now});assert.match(out,/id="planning-hint-p"/);assert.match(out,/class="planning-row-hint review"/);assert.match(out,/<strong>Termin prüfen:<\/strong>/);const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');assert.match(app,/aria-describedby="\$\{esc\('planning-hint-'\+p.id\)\}"/);assert.match(app,/renderPlanningHint\(p,state.channels\)/);const css=readFileSync(new URL('../../public/planning-guidance.css',import.meta.url),'utf8');assert.match(css,/\.agenda-body \.planning-row-hint\{display:block;white-space:normal/);});
+test('queue describes every appointment and keeps actual warnings visible in its compact view',()=>{
+ const f=fixture();f.channels[0].postingSchedule.paused=true;
+ const out=renderPlanningHint(f.post,f.channels,{now,compact:true});
+ assert.match(out,/id="planning-hint-p"/);
+ assert.match(out,/class="planning-row-hint review"/);
+ assert.match(out,/<strong>Termin prüfen:<\/strong>/);
+ f.post.scheduleBinding=null;
+ const past=renderPlanningHint(f.post,f.channels,{now:new Date('2027-01-05T00:00Z'),compact:true});
+ assert.match(past,/id="planning-hint-p" class="sr-only">Termin vergangen/);
+ const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
+ assert.match(app,/const descriptionId=esc\('planning-hint-'\+post.id\)/);
+ assert.match(app,/aria-describedby="\$\{descriptionId\}"/);
+ assert.match(app,/renderPlanningHint\(post,state.channels,\{compact:true\}\)/);
+ const css=readFileSync(new URL('../../public/planning-guidance.css',import.meta.url),'utf8');
+ assert.match(css,/\.agenda-body \.planning-row-hint\{display:block;white-space:normal/);
+});
 
 function panelHarness(){
   const f=fixture();f.state.posts=[];f.post.status='draft';f.post.scheduledAt=null;f.post.scheduledInstant=null;f.post.scheduleBinding=null;
   let busy=false,applied=0;const fields=new Map(),events=new Map(),focused=[];
   const element=()=>({children:[],dataset:{},append(...children){this.children.push(...children);},replaceChildren(){this.children=[];},focus(){focused.push(this);}});
   const container={open:false,classList:{add(){}},querySelector(selector){if(!fields.has(selector))fields.set(selector,element());return fields.get(selector);},addEventListener(name,fn){events.set(name,fn);},removeEventListener(name){events.delete(name);}};
-  const context=vm.createContext({document:{createElement:element},findNextPostingSlots,selectPostingSlot,structuredClone,Date,Intl,Number,JSON,Error});
+  const context=vm.createContext({actionIcon,document:{createElement:element},findNextPostingSlots,selectPostingSlot,structuredClone,Date,Intl,Number,JSON,Error});
   const source=readFileSync(new URL('../../public/saved-queue-panel.js',import.meta.url),'utf8').replace(/^import .*\n/gm,'').replace(/^export /gm,'');
   vm.runInContext(source,context);
   const panel=context.createSavedQueuePanel({container,getState:()=>f.state,getPost:()=>f.post,onApply:()=>applied++,onSettings(){},isBusy:()=>busy,now:()=>now.toISOString()});

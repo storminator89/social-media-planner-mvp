@@ -25,10 +25,7 @@ body { margin: 0; }
   background: var(--surface);
 }
 a { color: var(--purple-dark); }
-.brand, .back-link { display: inline-flex; align-items: center; gap: .55rem; min-height: 2.75rem; text-decoration: none; }
-.brand { font-size: 1.15rem; font-weight: 750; color: inherit; }
-.brand-icon { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: .55rem; background: #4936aa; color: white; }
-.back-link { font-weight: 650; font-size: .9rem; }
+.back-link { display: inline-flex; align-items: center; gap: .55rem; min-height: 2.75rem; text-decoration: none; font-weight: 650; font-size: .9rem; }
 .back-link:hover { text-decoration: underline; }
 main { max-width: 46rem; margin-inline: auto; padding: clamp(1rem, 4vw, 2.75rem); }
 .page-heading { display: flex; align-items: center; margin: 0 0 1rem; }
@@ -52,11 +49,17 @@ p[role="status"]:empty { margin: 0; }
 .button { max-width: 100%; }
 :focus-visible { outline: 3px solid #6c49d8; outline-offset: 3px; }
 .action-message { border-inline-start: 2px solid #7c6ce5; padding: .35rem .7rem; margin: .6rem 0 0; }
-#profile-panel { margin-bottom: .65rem; }
+.profile-page .profile-tools { align-items: flex-start; }
+.profile-tools:has(> :not([hidden])) { border-block-start: 1px solid var(--line); margin-block-start: 1rem; padding-block-start: 1rem; }
+#profile-panel { min-width: 0; max-width: 100%; }
+#profile-status:not(:empty) { margin-top: .75rem; }
 #profile-result { margin: .75rem 0; font-size: .9rem; overflow-wrap: anywhere; }
 #profile-result dt { font-weight: 650; margin-top: .55rem; }
 #profile-result dd { margin: .15rem 0 0; white-space: pre-wrap; }
 .publishing-access { justify-content: space-between; }
+.publishing-access > div { min-width: 0; overflow-wrap: anywhere; }
+.publishing-access:has(#publishing-start:not([hidden])) { gap: .85rem; padding-block-start: 1rem; }
+#mastodon-publishing-consent strong { color: var(--ink); }
 .publishing-access, .support-list { border-block-start: 1px solid var(--line); margin-block-start: .9rem; padding-block-start: .55rem; }
 .publishing-access h2 { font-size: 1rem; margin-bottom: .2rem; }
 .publishing-access p { font-size: .9rem; color: var(--muted); margin: 0; }
@@ -74,5 +77,5 @@ p[role="status"]:empty { margin: 0; }
 .consent-actions { justify-content: flex-end; margin-top: .75rem; }
 @media (max-width: 500px) {
   .consent-actions { justify-content: flex-start; }
-  .consent-actions .button { width: 100%; }
+  .consent-actions .button, .profile-tools > *, .profile-tools .button, #publishing-start { width: 100%; }
 }

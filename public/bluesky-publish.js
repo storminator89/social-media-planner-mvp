@@ -1,4 +1,5 @@
-import {readBlueskyHandoff} from './bluesky-handoff.js';
+import {linkBackToPost} from './queue-return.js';
+import {blueskyPublishRoute,forgetBlueskyLogin,loadBlueskyPublisher,startBlueskyPublisherLogin} from './bluesky-login.js';
 import {BLUESKY_MAX_IMAGES,BLUESKY_MAX_IMAGE_BYTES,blueskyImageType} from './data-client/planner-targets.mjs';
 import {createPlannerClient} from './data-client/client.mjs';
 import {createActionIcon} from './takt-icons.js';
@@ -7,7 +8,7 @@ const prefix = '/api/providers/bluesky/publishing/';
 const idPattern = /^[A-Za-z0-9_-]{43}$/;
 const mediaId = /^[A-Za-z0-9_-]{1,100}$/;
 const linkPattern = /^https:\/\/bsky\.app\/profile\/did:plc:[2-7a-z]{24}\/post\/[234567a-z]{13}$/;
-const segmenter = new Intl.Segmenter('und',{granularity:'grapheme'});
+const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('und',{granularity:'grapheme'}) : null;
 const encoder = new TextEncoder();
 const planner = createPlannerClient({fetcher:(url,options) => fetch(url,{...options,redirect:'error',signal:AbortSignal.timeout(10000)})});
 const labels = {
@@ -27,14 +28,17 @@ const labels = {
 const element = id => document.getElementById('bluesky-' + id);
 const fields = Object.fromEntries(['message','editor','text','limit','preview','review','review-heading','target','review-text',
   'selection','chooser','catalog','image-status','review-images','edit','send','outcome','outcome-heading','remote','check','new',
-  'history','history-list','history-status','setup'].map(id => [id,element(id)]));
+  'history','history-list','history-status','setup','connect','recheck'].map(id => [id,element(id)]));
+const route = blueskyPublishRoute(location);
+forgetBlueskyLogin(window);
 let review = null;
-let source = readBlueskyHandoff(location.hash);
+let source = route?.source;
+if (source) linkBackToPost(source.postId);
 let savedInput = null;
 let selection = [], catalog = null, loadingImages = false;
 let busy = false;
 let canSend = false;
-let activeReceipt = /^#receipt=([A-Za-z0-9_-]{43})$/.exec(location.hash)?.[1] ?? null;
+let activeReceipt = route?.receipt;
 
 function display(section) {
   for (const id of ['editor','review','outcome']) fields[id].hidden = id !== section;
@@ -44,7 +48,7 @@ function message(value) { fields.message.textContent = value; }
 
 function updateCounter() {
   const text = fields.text.value;
-  const length = [...segmenter.segment(text)].length;
+  const length = segmenter ? [...segmenter.segment(text)].length : Array.from(text).length;
   const tooManyBytes = encoder.encode(text).length > 3000;
   fields.limit.textContent = tooManyBytes ? '3.000 UTF-8-Bytes überschritten' : `${length} / 300 Zeichen`;
   fields.preview.disabled = busy || length > 300 || tooManyBytes || !(text.trim() || selection.length);
@@ -52,7 +56,7 @@ function updateCounter() {
 
 function setBusy(next) {
   busy = next;
-  for (const id of ['edit','send','check','new']) fields[id].disabled = next;
+  for (const id of ['edit','send','check','new','connect','recheck']) fields[id].disabled = next;
   fields.text.disabled = next;
   fields.chooser.inert = fields.selection.inert = next;
   updateCounter();
@@ -186,6 +190,7 @@ function showReview(candidate) {
 }
 
 function rememberReceipt(id) {
+  fields.connect.hidden = fields.setup.hidden = fields.recheck.hidden = true;
   activeReceipt = id;
   history.replaceState(null,'','#receipt=' + id);
 }
@@ -246,7 +251,7 @@ fields.chooser.addEventListener('toggle',() => { if (fields.chooser.open) void l
 fields.text.addEventListener('input',updateCounter);
 fields.editor.addEventListener('submit',async event => {
   event.preventDefault();
-  if (busy || fields.preview.disabled) return;
+  if (!canSend || busy || fields.editor.hidden || fields.preview.disabled) return;
   setBusy(true);
   try {
     const text = fields.text.value;
@@ -263,7 +268,7 @@ fields.edit.addEventListener('click',() => {
   fields.text.focus();
 });
 fields.send.addEventListener('click',async () => {
-  if (busy || !review) return;
+  if (!canSend || busy || !review || fields.review.hidden) return;
   setBusy(true);
   const id = review.id;
   try {
@@ -298,30 +303,69 @@ fields.new.addEventListener('click',() => {
   fields.text.focus();
 });
 
-try {
-  const ready = await request('readiness');
-  canSend = ready.ready === true;
+fields.connect.addEventListener('click',async () => {
+  if (busy || canSend || activeReceipt || fields.connect.hidden || document.hidden) return;
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  const visibility = () => { if (document.hidden) cancel(); };
+  window.addEventListener('pagehide',cancel,{once:true});
+  document.addEventListener('visibilitychange',visibility);
+  setBusy(true);
+  fields.connect.querySelector('span').textContent = 'Weiter zu Bluesky …';
+  try { await startBlueskyPublisherLogin(window,{signal:controller.signal}); }
+  catch {
+    fields.connect.hidden = true;
+    fields.recheck.hidden = false;
+    message('Anmeldung nicht gestartet. Prüfe den Kontostatus.');
+    setBusy(false);
+    if (!document.hidden) fields.recheck.focus();
+  } finally {
+    window.removeEventListener('pagehide',cancel);
+    document.removeEventListener('visibilitychange',visibility);
+  }
+});
+fields.recheck.addEventListener('click',() => {
+  if (!busy && !canSend && !fields.recheck.hidden) location.reload();
+});
+window.addEventListener('hashchange',() => location.reload());
+window.addEventListener('pageshow',event => {
+  if (event.persisted && !canSend) location.reload();
+});
+
+async function openPublisher() {
+  if (!route) return message('Ungültiger Link. Öffne den Beitrag erneut in Takt.');
+  const ready = await loadBlueskyPublisher({siteOrigin:location.origin,receipt:activeReceipt});
+  canSend = ready.stage === 'linked';
   fields.history.hidden = false;
+  if (activeReceipt) {
+    fields.check.hidden = fields.new.hidden = !canSend;
+    display('outcome');
+    return refreshReceipt();
+  }
+  if (ready.stage === 'ready' || ready.stage === 'expired') {
+    const expired = ready.stage === 'expired';
+    message(expired ? 'Freigabe abgelaufen.' : '');
+    if (expired) fields.connect.querySelector('span').textContent = 'Erneut verbinden';
+    fields.connect.hidden = false;
+    return;
+  }
   if (!canSend) {
     fields.setup.hidden = false;
-    message(labels.BLUESKY_DISABLED);
-    if (activeReceipt) {
-      fields.check.hidden = fields.new.hidden = true;
-      await refreshReceipt();
-    }
+    return message(ready.stage === 'profile' ? 'Für Beiträge fehlt die Versandfreigabe.' : labels.BLUESKY_DISABLED);
   }
-  else {
-    display('editor');
-    updateCounter();
-    message(`@${ready.handle}`);
-    if (activeReceipt) {
-      display('outcome');
-      await refreshReceipt();
-    } else if (source) {
-      setBusy(true);
-      try { await openReview({source}); }
-      catch (error) { message(error.message); }
-      finally { setBusy(false); }
-    }
+  display('editor');
+  updateCounter();
+  message('@'+ready.handle);
+  if (source) {
+    setBusy(true);
+    try { await openReview({source}); }
+    catch (error) { message(error.message); }
+    finally { setBusy(false); }
   }
-} catch (error) { message(error.message); }
+}
+
+try { await openPublisher(); }
+catch {
+  message('Kontostatus nicht verfügbar.');
+  fields.recheck.hidden = false;
+}

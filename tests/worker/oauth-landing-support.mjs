@@ -4,8 +4,18 @@ export const landingHeaders={'Sec-Fetch-Site':'cross-site','Sec-Fetch-Mode':'nav
 export async function followLanding(response,fetchLanding,{provider,owner='alice'}={}){
  assert.equal(response.status,303);
  const url=new URL(response.headers.get('Location'));
+ if(provider==='linkedin'&&url.pathname==='/linkedin.html'){
+  assert.equal(url.search,'');
+  assert.match(url.hash,/^#(?:page-)?review=[a-f0-9]{64}$/);
+  url.hash='';
+  const review=await fetchLanding(new Request(url,{headers:{...landingHeaders,'oai-authenticated-user-id':owner}}));
+  assert.equal(review.status,200);
+  return response;
+ }
  assert.equal(url.pathname,'/');assert.equal(url.hash,'#connections');
- assert.match(url.search,new RegExp('^\\?'+provider+'=(linked|cancelled|failed|unconfirmed)$'));
+ if(provider==='linkedin'&&url.searchParams.has('reason')){
+  assert.match(url.search,/^\?linkedin=(failed|unconfirmed)&reason=(exchange|client|grant|request|scopes|token|identity|nonce|signature|issuer|audience|time|profile|network|session|storage|verification)$/);
+ }else assert.match(url.search,new RegExp('^\\?'+provider+'=(linked|cancelled|failed|unconfirmed)$'));
  url.hash=''; // Browser fragments never reach HTTP.
  const landing=await fetchLanding(new Request(url,{headers:{...landingHeaders,...(owner?{'oai-authenticated-user-id':owner}:{})}}));
  assert.equal(landing.status,owner?200:401);

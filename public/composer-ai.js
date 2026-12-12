@@ -80,7 +80,11 @@ export function installComposerAI({dialog, launcher, composer, getContext, onApp
     } catch {
       if (opened === session) progress.textContent = 'Der KI-Dienst ist derzeit nicht erreichbar.';
     }
-    if (opened === session) updateButtons();
+    if (opened === session) {
+      const setup=form.querySelector('[data-ai-settings]');
+      if(setup)setup.hidden=opened.enabled;
+      updateButtons();
+    }
   }
 
   function open() {
@@ -195,6 +199,7 @@ export function installComposerAI({dialog, launcher, composer, getContext, onApp
       progress.textContent = 'Vorschlag ausgewählt. Kopiere ihn mit dem Tastaturkürzel.';
     }
   });
+  dialog.ownerDocument?.addEventListener('takt-ai-changed',()=>{if(session)void checkStatus(session)});
   launcher.addEventListener('click',open);
   form.addEventListener('submit',submit);
   form.querySelector('[data-ai-close]').addEventListener('click',()=>close());

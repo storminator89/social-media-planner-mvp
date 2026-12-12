@@ -30,7 +30,7 @@ try{
  await writeFile(appPath,app);
  // Keep original authentication, origin, storage and security-response boundaries.
  const handlerPath=join(temporary,'worker/handler.mjs');let handler=await readFile(handlerPath,'utf8');
- const gate="      try{\n        if(url.pathname==='/api/providers/status'){";
+ const gate="      try{\n        if(['/api/providers/linkedin/private-setup','/api/providers/linkedin/pages-setup'].includes(url.pathname))";
  if(!handler.includes(gate))throw Error('Handler gate boundary changed');
  handler=handler.replace(gate,`      const archiveWorkspace=url.pathname==='/api/planner/workspaces'||url.pathname.startsWith('/api/planner/workspaces/');
       const archiveMutation=(url.pathname==='/api/planner'||url.pathname.startsWith('/api/planner/'))&&!['GET','HEAD'].includes(request.method);

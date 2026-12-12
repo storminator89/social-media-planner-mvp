@@ -7,3 +7,22 @@ test('OAuth and private upload activation remain separate explicit assertions',a
 test('runtime captures immutable primitive sources before awaiting, hidden secrets do not serialize',async()=>{const e=env(),pending=readYouTubeRuntimeConfiguration(e);e.TAKT_YOUTUBE_CLIENT_SECRET='mutated';e.TAKT_YOUTUBE_CONFIGURATION=JSON.stringify({...config(),siteOrigin:'https://evil.example'});e.TAKT_YOUTUBE_PRIVATE_UPLOAD_ENABLED='false';const r=await pending;assert.equal(r.ready,true);assert.equal(r.configuration.siteOrigin,'https://planner.example');assert.equal(r.clientSecret,'synthetic-secret');assert.equal(r.privateUploads,true);assert.equal(Object.isFrozen(r),true);assert.equal(JSON.stringify(r).includes('synthetic-secret'),false);assert.equal(JSON.stringify(r).includes('synthetic-source'),false);});
 test('actual loopback server cannot activate Google from shell environment or forged visitor header',async t=>{const e=env(),before=Object.fromEntries(YOUTUBE_RUNTIME_ENV_KEYS.map(k=>[k,process.env[k]]));Object.assign(process.env,e);t.after(()=>{for(const[k,v]of Object.entries(before)){if(v===undefined)delete process.env[k];else process.env[k]=v;}});const directory=await mkdtemp(join(tmpdir(),'takt-youtube-local-'));t.after(()=>rm(directory,{recursive:true,force:true}));const server=createLocalHandler({directory});t.after(()=>server.close());const url='http://127.0.0.1/api/providers/youtube/oauth/readiness';const r=await server.fetch(new Request(url));assert.equal(r.status,200);assert.equal((await r.json()).stage,'not_configured');assert.equal((await server.fetch(new Request(url,{headers:{'oai-authenticated-user-id':'forged'}}))).status,400);const start=await server.fetch(new Request('http://127.0.0.1/api/providers/youtube/oauth/start',{method:'POST',headers:{Origin:'http://127.0.0.1','X-Planner-Request':'1','Content-Type':'application/json'},body:'{"accountType":"channel"}'}));assert.equal(start.status,503);});
 test('public and unlisted require separate explicit activation, never private flag alone',async()=>{const e=env();assert.equal((await readYouTubeRuntimeConfiguration(e)).publicUploads,false);for(const value of [true,'false','1']){e.TAKT_YOUTUBE_PUBLIC_UPLOAD_ENABLED=value;assert.equal((await readYouTubeRuntimeConfiguration(e)).publicUploads,false);}e.TAKT_YOUTUBE_PUBLIC_UPLOAD_ENABLED='true';const pending=readYouTubeRuntimeConfiguration(e);e.TAKT_YOUTUBE_PUBLIC_UPLOAD_ENABLED='false';assert.equal((await pending).publicUploads,true);e.TAKT_YOUTUBE_PUBLIC_UPLOAD_ENABLED='true';e.TAKT_YOUTUBE_PRIVATE_UPLOAD_ENABLED='false';assert.equal((await readYouTubeRuntimeConfiguration(e)).publicUploads,false);});
+
+test('Google channel selection requires an explicit and exclusive operator policy',async()=>{
+  const {expectedChannelId,approvedTargetChannel,...common}=config();
+  const select={...common,channelSelection:'google',approvedChannelSelection:true};
+  const read=input=>readYouTubeRuntimeConfiguration({...env(),TAKT_YOUTUBE_CONFIGURATION:JSON.stringify(input)});
+  const automatic=await read(select);
+  assert.equal(automatic.ready,true);
+  assert.equal(automatic.configuration.expectedChannelId,'google-selected');
+  assert.equal(automatic.publicUploads,false);
+  assert.equal(automatic.privateUploads,true);
+  assert.equal((await read({...select,reviewedCloudUploadContract:false})).privateUploads,false);
+  for(const policy of [
+    common,{...config(),expectedChannelId:'google-selected'},{...config(),expectedChannelId:null},
+    {...select,approvedChannelSelection:false},{...select,approvedChannelSelection:'true'},
+    {...select,channelSelection:'auto'},{...select,channelSelection:null},
+    {...select,expectedChannelId},{...select,approvedTargetChannel},{...config(),...select},
+    {...select,reviewedSiteIdentity:false},{...select,reviewedGoogleWebContract:false}
+  ])assert.deepEqual(await read(policy),{ready:false,code:'OAUTH_NOT_CONFIGURED'});
+});

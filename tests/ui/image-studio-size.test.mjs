@@ -64,7 +64,7 @@ for(const format of ['jpeg','png'])test('exact '+format+' uses same preview/expo
   await size(h,333,222);await edit(h,'format',format);await edit(h,'text','Same pixels');const canvas=field(h,'canvas');
   assert.deepEqual([canvas.width,canvas.height],[333,222]);const preview=h.painted.at(-1);
   let oversized=true,calls=0;canvas.toBlob=(done,mime)=>{calls++;assert.equal(mime,'image/'+format);assert.deepEqual([canvas.width,canvas.height],[333,222]);assert.deepEqual(h.painted.at(-1),preview);done(new Blob([new Uint8Array(oversized?IMAGE_LIMIT+1:10)],{type:mime}));};
-  await h.action('apply');assert.equal(applied,0);assert.match(field(h,'status').textContent,/2 MB/);assert.deepEqual([canvas.width,canvas.height],[333,222]);assert.equal(calls,format==='png'?1:5);
+  await h.action('apply');assert.equal(applied,0);assert.match(field(h,'status').textContent,/8 MiB/);assert.deepEqual([canvas.width,canvas.height],[333,222]);assert.equal(calls,format==='png'?1:5);
   oversized=false;await h.action('apply');assert.equal(applied,1);
  },()=>{applied++;});
 });

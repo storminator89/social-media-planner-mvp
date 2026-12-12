@@ -31,6 +31,14 @@ export async function storeYouTubeMedia({request,bucket,repository,owner,siteId,
 export async function readVerifiedYouTubeChunk({bucket,repository,owner,mediaId,operation,budget,sha256,offset,length}){
  const media=await budget.run(()=>repository.getMedia(owner,mediaId));
  if(media.sha256!==sha256||sha256!==operation.media.sha256||media.byteSize!==operation.media.size||media.mimeType!==operation.media.mimeType||!validSize(media.byteSize)||!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(length)||length<1||offset+length>media.byteSize)fail('MEDIA_BINDING_CHANGED');
- const object=await budget.run(()=>bucket.get(media.objectKey));if(!object?.body)fail('MEDIA_NOT_FOUND');const bytes=await readYouTubeBytes(object.body,budget,media.byteSize);
- if(!signature(bytes,media.mimeType)||await budget.run(()=>hash(bytes))!==sha256)fail('MEDIA_BYTES_CHANGED');budget.check();return bytes.slice(offset,offset+length);
+ const bytes=await verifiedVideoBytes(bucket,media,budget);
+ return bytes.slice(offset,offset+length);
+}
+export async function verifiedVideoBytes(bucket,media,budget){
+ const object=await budget.run(()=>bucket.get(media.objectKey));
+ if(!object?.body)fail('MEDIA_NOT_FOUND');
+ const bytes=await readYouTubeBytes(object.body,budget,media.byteSize);
+ if(!signature(bytes,media.mimeType)||await budget.run(()=>hash(bytes))!==media.sha256)fail('MEDIA_BYTES_CHANGED');
+ budget.check();
+ return bytes;
 }
