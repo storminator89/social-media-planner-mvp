@@ -26,7 +26,7 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 | KI-Studio und Kurzvideos | Teilweise | Briefing, Szenen, kanalbezogene Captions, optionale KI-Bilder, Browser-Rendering, MP4- oder WebM-Export und Entwurfsübergabe. Spezialwerkzeuge für generierte Videoclips, automatische Sprachspuren und Untertitel sind offen. |
 | KI im Beitragseditor | Teilweise | Texte und Hashtags überarbeiten und erste Kommentare vorschlagen. Das Kommentar-Postfach kann eine Antwort auf den ausgewählten Kommentar entwerfen. |
 | Wiederkehrende Studio-Rezepte | Teilweise | Lokale FFmpeg- und KI-Rezepte, Wiederaufnahme und Entwurfsübergabe. Ein grafischer Aufgabenplaner mit laufender Überwachung und Benachrichtigungen fehlt. |
-| Schnittstelle für Beiträge | Vorhanden | Authentifizierte API mit OpenAPI, Upload, Entwurf, Kalenderplanung, Terminfreigabe für Facebook, Instagram, LinkedIn und Threads und kanalweisem Ergebnis. |
+| Schnittstelle für Beiträge | Vorhanden | Authentifizierte API mit OpenAPI, Upload, Entwurf, Kalenderplanung, Terminfreigabe für Facebook, Instagram, LinkedIn, Threads und Pinterest sowie kanalweisem Ergebnis. |
 | MCP für lokale Werkzeuge | Teilweise | Kanalliste, Medien und Text als Shorts-Entwurf übergeben, Beitragsstatus abfragen. Werkzeuge für Recherche, Kommentar-Postfach und weitergehende Auswertungen fehlen. |
 | Analyse und Wochenlernen | Teilweise | Planungsstatistik, aktuelle Beitragsleistung für bestätigte Facebook- und Instagram-Beiträge und KI-Übergabe. Reichweite, Aufrufe, Follower-Entwicklung, historische Zeitreihen und automatisches Wochenlernen fehlen. |
 | Kommentare | Teilweise | Facebook- und Instagram-Postfach für bestätigte Takt-Beiträge, Antworten im Verlauf, optionale KI-Entwürfe und bestätigter Versand. Threads, YouTube und automatischer Eingang per Webhook sind offen. |
@@ -46,7 +46,7 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 | Threads | Profil verbinden und Text sofort, zum Termin oder per API veröffentlichen. | Medien, Kommentar-Postfach und Kennzahlen. |
 | TikTok | [Video ins Postfach übertragen](tiktok-login.md), Status prüfen und in TikTok abschließen. TikTok Studio bleibt als manueller Weg verfügbar. | Direkte Veröffentlichung, Fotos und Kennzahlen. |
 | Reddit | [Textbeiträge](reddit-login.md) mit Titel, Community-Regeln, Flair und Vorschau. Beleg mit Link zum Original. | Medien, Recherche und zeitgesteuerter Versand. |
-| Pinterest | [Bild-Pins](pinterest-login.md) auf eigene öffentliche Pinnwände, sofort oder geplant. Vorschau mit Titel, Beschreibung, Link und Alternativtext. Beleg mit Link zum Pin. | Video-Pins, API-Versand und Kennzahlen. |
+| Pinterest | [Bild-Pins](pinterest-login.md) auf eigene öffentliche Pinnwände, sofort, geplant oder [per API](pinterest-login.md#bild-pins-per-api). Vorschau mit Titel, Beschreibung, Link und Alternativtext. Beleg mit Link zum Pin. | Video-Pins und Kennzahlen. |
 | Blog | Offenes Veröffentlichungsziel. | Markdown-Entwürfe auf eigenen GitHub-Branches übergeben und Google-Search-Console-Zahlen abrufen. |
 
 ## Technische Prüfung

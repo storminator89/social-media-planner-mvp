@@ -1,14 +1,17 @@
 import {PlannerRepository} from '../data/repository.mjs';
 import {PlannerError,LIMITS,instant,timezone,validId,validateState} from '../data/domain.mjs';
-import {ADDITIONAL_BUILT_IN_CHANNELS,CHANNELS,blueskyCaptionOptionalMedia,metaCaptionOptionalMedia,pinterestCaptionOptionalMedia,tiktokCaptionOptionalMedia,youtubeCaptionOptionalMedia} from '../data/planner-targets.mjs';
+import {ADDITIONAL_BUILT_IN_CHANNELS,CHANNELS,blueskyCaptionOptionalMedia,metaCaptionOptionalMedia,
+  PINTEREST_MAX_IMAGE_BYTES,pinterestCaptionOptionalMedia,pinterestImageType,tiktokCaptionOptionalMedia,youtubeCaptionOptionalMedia} from '../data/planner-targets.mjs';
 import {redditTitleOnlyAllowed} from '../data/reddit-rules.mjs';
+import {validPinField} from '../social/pinterest.mjs';
 import {normalizeIdeaTags} from '../workflows/ideas.mjs';
 import {normalizeMediaItems} from '../workflows/media-items.mjs';
 
 const modes = new Set(['draft','plan','schedule','publish']);
-export const AUTOMATION_PUBLISHERS = Object.freeze(['facebook','instagram','linkedin','threads']);
+export const AUTOMATION_PUBLISHERS = Object.freeze(['facebook','instagram','linkedin','threads','pinterest']);
 const inputFields = new Set(['mode','text','title','tags','timezone','scheduledAt','channels']);
 const channelFields = new Set(['id','text','mediaIds']);
+const pinFields = new Set([...channelFields,'boardId']);
 const supportedChannels = new Map(CHANNELS.map(channel => [channel.id,channel]));
 const encoder = new TextEncoder();
 const postColumns = ['owner_id','id','title','body','stage','tags_json','cover','scheduled_at','timezone','created_at','updated_at','schedule_binding_json'];
@@ -51,14 +54,29 @@ export function normalizeAutomationPostInput(input) {
   if(!Array.isArray(input.channels) || input.channels.length > supportedChannels.size || (mode !== 'draft' && !input.channels.length)) {
     error(400,'INVALID_CHANNELS','Wähle die Zielkanäle für diesen Beitrag.');
   }
+  const sending = mode==='schedule' || mode==='publish';
   const channels = input.channels.map(channel => {
-    if(!plainRecord(channel,channelFields) || !supportedChannels.has(channel.id)) error(400,'INVALID_CHANNELS','Ein Zielkanal wird nicht unterstützt.');
+    const pin = sending && channel?.id==='pinterest';
+    if(!plainRecord(channel,pin ? pinFields : channelFields) || !supportedChannels.has(channel.id)) error(400,'INVALID_CHANNELS','Ein Zielkanal wird nicht unterstützt.');
     const mediaIds = checkMediaIds(Object.hasOwn(channel,'mediaIds') ? channel.mediaIds : []);
-    return {id:channel.id,...(Object.hasOwn(channel,'text') ? {text:checkText(channel.text,{label:'Kanaltext'})} : {}),mediaIds};
+    const normalized = {id:channel.id,...(Object.hasOwn(channel,'text') ? {text:checkText(channel.text,{label:'Kanaltext'})} : {}),mediaIds};
+    if(pin) {
+      const {boardId} = channel;
+      if(!Object.hasOwn(channel,'boardId') || typeof boardId!=='string' || !/^[1-9][0-9]{0,31}$/.test(boardId)) {
+        error(400,'PIN_BOARD_INVALID','Gib die Pinterest-Pinnwand-ID als Zeichenfolge mit 1 bis 32 Ziffern an.');
+      }
+      if(mediaIds.length!==1) error(422,'INVALID_PIN_POST','Wähle für Pinterest genau ein Bild.');
+      if(!validPinField(title,100) || !validPinField(normalized.text ?? text,800)) {
+        error(422,'INVALID_PIN_POST','Pinterest erlaubt bis zu 100 Zeichen im Titel und 800 in der Beschreibung.');
+      }
+      // Include the exact destination in the idempotency digest, never a rounded JS number.
+      normalized.boardId = boardId;
+    }
+    return normalized;
   });
   if(new Set(channels.map(channel => channel.id)).size !== channels.length) error(400,'INVALID_CHANNELS','Ein Zielkanal ist doppelt angegeben.');
-  if((mode==='schedule' || mode==='publish') && channels.some(channel=>!AUTOMATION_PUBLISHERS.includes(channel.id))) {
-    error(422,'PUBLISH_CHANNEL_UNSUPPORTED','Automatischer Versand über diese API ist für Facebook, Instagram, LinkedIn und Threads verfügbar.');
+  if(sending && channels.some(channel=>!AUTOMATION_PUBLISHERS.includes(channel.id))) {
+    error(422,'PUBLISH_CHANNEL_UNSUPPORTED','Automatischer Versand über diese API ist für Facebook, Instagram, LinkedIn, Threads und Pinterest verfügbar.');
   }
   return {mode,text,title,tags,...(timeZone !== undefined ? {timezone:timeZone} : {}),...(dated ? {scheduledAt} : {}),channels};
 }
@@ -103,6 +121,14 @@ function canonicalMedia(input,snapshot) {
     const items = channel.mediaIds.map(id => {
       const media = owned.get(id);
       if(!media) error(400,'UNKNOWN_MEDIA','Mindestens ein Medium gehört nicht zu diesem Planer.');
+      if(channel.boardId) {
+        if(!pinterestImageType(media.mimeType) || !Number.isSafeInteger(media.size) || media.size<1 || media.size>PINTEREST_MAX_IMAGE_BYTES) {
+          error(422,'INVALID_PIN_POST','Pinterest braucht ein JPG oder PNG mit höchstens 2 MiB.');
+        }
+        if(!validPinField(media.altText,500) || !media.altText.trim()) {
+          error(422,'INVALID_PIN_POST','Das Pinterest-Bild braucht einen Alternativtext mit höchstens 500 Zeichen.');
+        }
+      }
       if(!media.altText.trim()) error(400,'INVALID_MEDIA','Jedes Medium braucht eine Beschreibung.');
       return {id,url:media.url,alt:media.altText,name:media.filename,type:media.mimeType};
     });
@@ -223,7 +249,9 @@ export async function createAutomationPost(env,{owner,idempotencyKey,input,clock
     let jobs=[];
     if(beforeCreate) {
       const mediaIds = new Set(post.variants.flatMap(variant => variant.mediaIds));
-      const media = snapshot.media.filter(asset => mediaIds.has(asset.id)).map(({id,mimeType,size}) => ({id,mimeType,size}));
+      const pinImageId = normalized.channels.find(channel=>channel.boardId)?.mediaIds[0];
+      const media = snapshot.media.filter(asset => mediaIds.has(asset.id)).map(({id,mimeType,size,altText}) =>
+        ({id,mimeType,size,...(id===pinImageId ? {altText} : {})}));
       const plans=await beforeCreate({input:structuredClone(normalized),targets:structuredClone(targets),scheduledAt:post.scheduledAt,media,post:structuredClone(post)});
       if(Array.isArray(plans)) jobs=plans;
     }

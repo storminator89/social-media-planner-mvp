@@ -81,7 +81,40 @@ h2 { margin: 0; font-size: 1.125rem; line-height: 1.25; }
 .api-hint:has(+ pre) { margin: 0 0 .45rem; }
 .mode-detail { margin: .55rem 0 .45rem; }
 #api-targets, #api-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; min-width: 0; }
+#api-targets { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 #api-targets .button { padding-inline: .5rem; }
+#api-pin { margin-block-start: .85rem; }
+.api-board-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: .45rem;
+}
+.api-board-row label {
+  display: flex;
+  flex: 1 1 28rem;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .8rem;
+  font-size: .9rem;
+  font-weight: 650;
+}
+#api-board-id, #api-board-select {
+  flex: 1 1 22rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: .5rem .75rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: normal 1rem/1.4 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#api-board-status { overflow-wrap: anywhere; margin-bottom: .35rem; color: var(--purple-dark); }
+#api-board-select { max-width: 100%; text-overflow: ellipsis; }
+#api-board-id[aria-invalid="true"] { border-color: var(--control-danger); }
 #api-modes { margin: 0; padding: 0; border: 0; }
 #api-modes label { position: relative; }
 #api-modes input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
@@ -112,8 +145,10 @@ h2 { margin: 0; font-size: 1.125rem; line-height: 1.25; }
 .api-workspace dd { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem; margin: 0; overflow-wrap: anywhere; }
 .api-workspace code { min-width: 0; }
 
-@media (max-width: 640px) {
+@media (max-width: 740px) {
   #api-targets, #api-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #api-targets .button:last-child { grid-column: 1 / -1; }
+  .api-board-row .button { flex: 1 1 auto; }
 }
 @media (max-width: 460px) {
   #api-targets .button, #api-modes span { font-size: .8rem; padding-inline: .35rem; }

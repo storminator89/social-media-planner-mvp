@@ -23,7 +23,7 @@ Wenn genau eine passende Pinnwand verfügbar ist, siehst du sie direkt. Andernfa
 
 1. Registriere eine [Pinterest-App](https://developers.pinterest.com/apps/) mit einem Geschäftskonto. Prüfe, welche Nutzer und Aktionen die genehmigte Zugriffsstufe zulässt. Takt nutzt die produktive API v5.
 2. Kopiere in Takt unter **Verbindungen → Pinterest** die Rückkehradresse. Hinterlege sie exakt als Redirect URI in der Pinterest-App, etwa `https://planer.example.org/api/providers/pinterest/oauth/callback`.
-3. Wende die Datenbankmigrationen bis einschließlich `0031_tiktok_publications` an. Der gehostete Planer benötigt die vertrauenswürdige Benutzerkennung von Sites, `DB` und für Bild-Pins den privaten Medienspeicher `BUCKET`.
+3. Wende die Datenbankmigrationen bis einschließlich `0033_mastodon_planner_receipts` an. Der gehostete Planer benötigt die vertrauenswürdige Benutzerkennung von Sites, `DB` und für Bild-Pins den privaten Medienspeicher `BUCKET`.
 4. Konfiguriere die folgenden Werte im Worker. Hinterlege Secrets ausschließlich serverseitig.
 
 | Einstellung | Wert |
@@ -37,6 +37,40 @@ Wenn genau eine passende Pinnwand verfügbar ist, siehst du sie direkt. Andernfa
 | `TAKT_SOCIAL_SCHEDULING_ENABLED` | `true` für den optionalen Terminversand |
 
 Für geplante Pins benötigt der regelmäßig laufende Scheduler dieselben Bindings, Werte und Secrets wie der Planer. Beide Worker benötigen Zugriff auf dieselbe Datenbank und denselben Medienspeicher.
+
+## Bild-Pins per API
+
+Richte die [Automations-API](../README.md#automations-api) mit demselben Arbeitsbereich ein. Planer, API-Worker und Scheduler brauchen die obige Konfiguration einschließlich beider Versandoptionen und Zugriff auf dieselben Bilder. Schalte auf dem API-Worker `TAKT_AUTOMATION_PUBLISH_ENABLED=true`, `TAKT_SOCIAL_AUTOMATION_ENABLED=true` und ausdrücklich `TAKT_PINTEREST_AUTOMATION_ENABLED=true` frei. Der API-Schlüssel darf dann eigene öffentliche Pinnwände auflisten und Bild-Pins ohne weitere Bestätigung zum Versand freigeben.
+
+Im angemeldeten Planer kannst du unter **Einstellungen → API → Pinterest** nach Auswahl von **Zum Termin** oder **Sofort** auf **Pinnwand wählen** klicken. Wähle die Pinnwand anhand ihres Namens und prüfe das angezeigte Konto. Das Beispiel übernimmt die ID. Du kannst sie auch direkt eintragen. Im Planer bleibt dein API-Schlüssel außerhalb des Beispiels.
+
+Prüfe unter `GET /api/v1/channels`, dass Pinterest `canPublish: true` meldet. Bei `SOCIAL_TARGET_UNAVAILABLE` prüfe die Freigabe des Kontos, den privaten Bildspeicher und den letzten Lauf des Schedulers.
+
+```sh
+curl -fsS "$TAKT_API_URL/api/v1/pinterest/boards" \
+  -H "Authorization: Bearer $TAKT_API_TOKEN"
+```
+
+`targetLabel` nennt das Konto. Wähle die `id` der passenden Pinnwand aus `boards`. Bei weiteren Seiten übernimm `bookmark` unverändert in `TAKT_BOOKMARK`. Auch eine leere Seite kann eine Folgeseite haben. Bei `null` ist die Liste vollständig.
+
+```sh
+curl -fsS --get "$TAKT_API_URL/api/v1/pinterest/boards" \
+  -H "Authorization: Bearer $TAKT_API_TOKEN" \
+  --data-urlencode "bookmark=$TAKT_BOOKMARK"
+```
+
+[Lade ein JPEG oder PNG](../README.md#beitragsabruf-und-versand) bis 2 MiB mit einem Alt-Text von 1 bis 500 Zeichen hoch. Ersetze beide Beispiel-IDs durch deine Werte. Behalte die Anführungszeichen um `boardId`, damit auch lange IDs exakt bleiben. Der folgende Aufruf gibt den Pin beim nächsten Scheduler-Lauf zur Veröffentlichung frei.
+
+```sh
+curl --include --fail-with-body "$TAKT_API_URL/api/v1/posts" \
+  -H "Authorization: Bearer $TAKT_API_TOKEN" \
+  -H 'Idempotency-Key: studio-pin-001' \
+  --json '{"mode":"publish","title":"Im Studio","text":"Sonnenlicht am Morgen","channels":[{"id":"pinterest","mediaIds":["bild-id"],"boardId":"9007199254740993"}]}'
+```
+
+Für einen späteren Versand nutze `schedule` mit `scheduledAt`. Der Titel darf bis zu 100 Zeichen enthalten. Die Beschreibung stammt aus `text` oder dem eigenen Kanaltext und darf bis zu 800 Zeichen lang sein. Für einen Ziellink verwende die Einzelvorschau in Takt. Bei `draft` und `plan` lasse `boardId` weg.
+
+Rufe den Status über den Pfad aus `Location` ab. Der Pinterest-Beleg in `publications` nennt die Pinnwand als `boardName`. Falls die Antwort verloren geht, wiederhole den gleichen Auftrag mit demselben Schlüssel. Eine geänderte Pinnwand mit demselben Schlüssel führt zu HTTP 409. Prüfe bei `unconfirmed` zuerst das Konto bei Pinterest.
 
 ## Freigaben und Fehlerfälle
 

@@ -53,6 +53,7 @@
         <button class="button" type="button" data-channel="instagram" aria-pressed="false">Instagram</button>
         <button class="button" type="button" data-channel="linkedin" aria-pressed="false">LinkedIn</button>
         <button class="button" type="button" data-channel="threads" aria-pressed="false">Threads</button>
+        <button class="button" type="button" data-channel="pinterest" aria-pressed="false">Pinterest</button>
       </div>
       <fieldset id="api-modes" hidden>
         <legend class="sr-only">Beitragsmodus</legend>
@@ -61,9 +62,36 @@
         <label><input type="radio" name="mode" value="schedule"><span><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#clock"></use></svg>Zum Termin</span></label>
         <label><input type="radio" name="mode" value="publish"><span><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#send"></use></svg>Sofort</span></label>
       </fieldset>
+      <div id="api-pin" hidden>
+        <div class="api-board-row">
+          <label for="api-board-id">Pinnwand-ID
+            <input id="api-board-id" type="text" inputmode="numeric" pattern="[1-9][0-9]{0,31}" placeholder="z. B. 123456789" autocomplete="off" spellcheck="false" aria-describedby="api-mode-detail" required disabled>
+          </label>
+          <button type="button" class="button subtle" id="api-choose-board" aria-controls="api-board-select api-board-status">
+            <svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#pinterest"></use></svg><span>Pinnwand wählen</span>
+          </button>
+        </div>
+        <p id="api-board-status" class="api-hint" role="status" hidden></p>
+        <div class="api-board-row">
+          <select id="api-board-select" aria-label="Öffentliche Pinnwand" aria-describedby="api-board-status" hidden>
+            <option value="">Pinnwand wählen</option>
+          </select>
+          <button type="button" class="button subtle" id="api-board-more" hidden>
+            <svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#plus"></use></svg>Mehr laden
+          </button>
+        </div>
+        <details class="api-workspace" id="api-pin-boards">
+          <summary><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#grid"></use></svg>Pinnwände per API</summary>
+          <pre><code id="api-boards-code">curl --fail-with-body "$TAKT_API_URL/api/v1/pinterest/boards" \
+  -H "Authorization: Bearer $TAKT_API_TOKEN"</code></pre>
+          <button class="button quiet" type="button" data-copy="api-boards-code" aria-label="Pinnwandabfrage kopieren" hidden>Kopieren</button>
+          <p class="api-hint">Übernimm <code>boards[].id</code> für deine Pinnwand. Weitere Seiten mit <code>?bookmark=…</code> und URL-kodiertem Wert abrufen.</p>
+        </details>
+      </div>
       <p class="mode-detail" id="api-mode-detail" role="status">Legt einen Entwurf im Planer an.</p>
       <details class="api-workspace" id="api-media" hidden>
         <summary>JPG hochladen · bis 2 MiB</summary>
+        <p class="api-hint" id="api-pin-limits" hidden>Pinterest · 1 JPG oder PNG bis 2 MiB. Titel bis 100, Beschreibung bis 800, Alt-Text bis 500 Zeichen.</p>
         <pre><code id="api-media-code">curl --fail-with-body "$TAKT_API_URL/api/v1/media" \
   -H "Authorization: Bearer $TAKT_API_TOKEN" \
   -H "Content-Type: image/jpeg" \
@@ -88,13 +116,15 @@
         <dl>
           <div><dt>API-Worker</dt><dd><code>TAKT_AUTOMATION_PUBLISH_ENABLED=true</code></dd></div>
           <div id="api-social-setup">
-            <dt>LinkedIn und Threads</dt>
+            <dt>LinkedIn, Threads und Pinterest</dt>
             <dd><span>API-Worker</span></dd>
             <dd><code>TAKT_SOCIAL_AUTOMATION_ENABLED=true</code></dd>
+            <dd id="api-pinterest-automation"><code>TAKT_PINTEREST_AUTOMATION_ENABLED=true</code></dd>
             <dd><span>Planer, API-Worker und Scheduler</span></dd>
             <dd><code>TAKT_SOCIAL_SCHEDULING_ENABLED=true</code></dd>
             <dd id="api-linkedin-setup"><code>TAKT_LINKEDIN_PUBLISHING_ENABLED=true</code></dd>
             <dd id="api-threads-setup"><code>TAKT_THREADS_PUBLISHING_ENABLED=true</code></dd>
+            <dd id="api-pinterest-setup"><code>TAKT_PINTEREST_PUBLISHING_ENABLED=true</code></dd>
           </div>
           <div id="api-meta-setup">
             <dt>Meta · Planer, API-Worker und Scheduler</dt>

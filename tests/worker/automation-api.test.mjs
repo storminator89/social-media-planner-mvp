@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
 import {createAutomationHandler} from '../../modules/automation/http.mjs';
+import {boardReader} from '../../modules/automation/pin-publish.mjs';
 import {createLocalHandler} from '../../server/handler.mjs';
 import {LocalBucket, LocalDatabase} from '../../server/storage.mjs';
 import {createSitesHandler} from '../../worker/handler.mjs';
@@ -17,6 +18,7 @@ const clock = () => Date.parse('2030-01-02T03:04:40Z');
 const draft = {mode: 'draft', text: 'Ein neuer Beitrag', channels: [{id: 'facebook'}]};
 const scheduledAt = '2030-01-03T03:05:00Z';
 const postPath = '/api/v1/posts';
+const boardsPath = '/api/v1/pinterest/boards';
 const jpeg = Uint8Array.of(255, 216, 255, 224, 0, 16, 74, 70, 73, 70);
 
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -112,6 +114,73 @@ test('isolated Worker requires Bearer authentication before touching storage', a
   }
 });
 
+test('board discovery authenticates before validation and needs its own opt-in before any I/O', async () => {
+  let attempts = 0;
+  const unexpected = () => { attempts++; assert.fail('Unexpected I/O'); };
+  const handler = createAutomationHandler({clock, pinterestTransport:unexpected, createPublisher:unexpected});
+  const env = {
+    TAKT_AUTOMATION_TOKEN_SHA256:digest(token), TAKT_AUTOMATION_OWNER_ID:'alice',
+    TAKT_AUTOMATION_SITE_ORIGIN:siteOrigin, TAKT_AUTOMATION_PUBLISH_ENABLED:'true',
+    TAKT_SOCIAL_AUTOMATION_ENABLED:'true', TAKT_SOCIAL_SCHEDULING_ENABLED:'true',
+    get DB() { return unexpected(); }, get BUCKET() { return unexpected(); }
+  };
+  for (const credential of [null, 'ab'.repeat(32)]) {
+    const response = await handler.fetch(request(boardsPath+'?bookmark=bad+value',{credential}),env);
+    assert.equal(response.status,401);
+    assert.match(response.headers.get('www-authenticate'),/^Bearer/);
+    assert.match(response.headers.get('cache-control'),/\bno-store\b/);
+  }
+  for (const method of ['POST','PUT','PATCH','DELETE']) {
+    const response = await handler.fetch(request(boardsPath,{method}),env);
+    assert.equal(response.status,405);
+    assert.equal(response.headers.get('Allow'),'GET');
+  }
+  for (const query of ['bookmark=','bookmark=x&bookmark=y','bookmark=x&','board=123','bookmark=x&privacy=ALL',
+    'bookmark=abc%','bookmark=ab%xx','bookmark=+','bookmark=%7f','bookmark=%0D','bookmark='+'A'.repeat(2049)]) {
+    const response = await handler.fetch(request(boardsPath+'?'+query),env);
+    assert.equal(response.status,400);
+    assert.equal((await response.json()).error.code,'PIN_BOOKMARK_INVALID');
+  }
+  for (const suffix of ['', '?bookmark=a%2Bb%26c%3D']) {
+    const response = await handler.fetch(request(boardsPath+suffix),env);
+    assert.equal(response.status,409);
+    assert.equal((await response.json()).error.code,'SOCIAL_TARGET_UNAVAILABLE');
+  }
+  assert.equal(attempts,0);
+});
+
+test('the HTTP adapter can read only the requested Pinterest board or page, never follow redirects or send a Pin', () => {
+  const calls = [];
+  const transport = req => calls.push(req.url);
+  const base = 'https://api.pinterest.com/v5/boards';
+  const single = base+'/9007199254740993';
+  const first = base+'?privacy=PUBLIC&page_size=20';
+  const next = first+'&bookmark=p%2Bq%3D';
+  const read = boardReader(transport,{boardId:'9007199254740993'});
+  const list = boardReader(transport,{bookmark:null});
+  const page = boardReader(transport,{bookmark:'p+q='});
+  const get = (url,options={})=>new Request(url,{redirect:'error',...options});
+  const denied = (fn,req) => assert.throws(()=>fn(req),/API_PROVIDER_NETWORK_DISABLED/);
+  read(get(single));
+  list(get(first,{redirect:'manual'}));
+  page(get(next));
+  for (const url of [base+'/1',base+'/0',single+'?x=1',single+'#x',single.replace('https:','http:'),
+    single.replace('.com/','.com.example/'),first,next,'https://api.pinterest.com/v5/pins']) denied(read,get(url));
+  for (const options of [{redirect:'follow'},{method:'POST',body:'{}'},{method:'HEAD'},
+    {headers:{cookie:'x=y'}},{headers:{'oai-authenticated-user-id':'alice'}},{signal:AbortSignal.abort()}]) {
+    denied(read,get(single,options));
+  }
+  for (const selector of [undefined,{boardId:1},{boardId:'../pins'},{boardId:'1',bookmark:null},{bookmark:'bad value'}]) {
+    denied(boardReader(transport,selector),get(base+'/1'));
+  }
+  denied(read,{url:single,method:'GET',redirect:'error'});
+  denied(list,get(single));
+  denied(list,get(next));
+  denied(page,get(first));
+  denied(page,get(next+'x'));
+  assert.deepEqual(calls,[single,first,next]);
+});
+
 test('OpenAPI is readable without a key and advertises the isolated API paths', async () => {
   const response = await createAutomationHandler().fetch(request('/api/v1/openapi.json', {credential: null}), {});
   assert.equal(response.status, 200);
@@ -125,6 +194,8 @@ test('OpenAPI is readable without a key and advertises the isolated API paths', 
   const automatic = publishing.then.properties.channels.items.properties.id.enum;
   assert.deepEqual(automatic, spec.components.schemas.Publication.properties.provider.enum);
   assert.ok(!automatic.includes('x') && !automatic.includes('youtube'));
+  assert.ok(automatic.includes('pinterest'));
+  assert.ok(spec.paths[boardsPath]?.get);
   for (const path of ['/api/v1/channels', '/api/v1/media', postPath, postPath + '/{id}']) {
     assert.ok(spec.paths[path], `OpenAPI omits ${path}`);
   }

@@ -287,11 +287,11 @@ test('authenticated API keeps uploaded media per channel and refuses unsupported
   assert.equal(planned.status,201);
   assert.deepEqual((await planned.json()).publications,[]);
   const reel={id:'instagram',mediaIds:[clip]}, facebook={id:'facebook',mediaIds:[photo]};
-  for (const [target,code] of [[channels[1],'PUBLISH_CHANNEL_UNSUPPORTED'],[channels[2],'PUBLISH_CHANNEL_UNSUPPORTED'],
+  for (const [target,code,status=422] of [[channels[1],'PUBLISH_CHANNEL_UNSUPPORTED'],[channels[2],'PIN_BOARD_INVALID',400],
     [{id:'linkedin',mediaIds:[clip]},'INVALID_SOCIAL_POST'],[{id:'threads',mediaIds:[photo]},'INVALID_SOCIAL_POST'],
     [{id:'facebook',mediaIds:[clip]},'INVALID_META_POST']]) {
     const rejected=await post({...plan,mode:'schedule',channels:[reel,target]},'variants-send');
-    assert.equal(rejected.status,422);
+    assert.equal(rejected.status,status);
     assert.equal((await rejected.json()).error.code,code);
   }
   assert.equal((await new PlannerRepository(env.DB).load(owner)).posts.length,1);
@@ -304,6 +304,88 @@ test('authenticated API keeps uploaded media per channel and refuses unsupported
   assert.deepEqual(await retry.json(),await first.json());
   assert.deepEqual(submissions.sort(),[['facebook',photo],['instagram',clip]]);
   assert.equal((await new PlannerRepository(env.DB).load(owner)).posts.length,2);
+});
+
+test('only Pinterest publish and schedule accept an explicit board ID, never a free payload or a numeric coercion',()=>{
+  const pin={id:'pinterest',mediaIds:['photo'],boardId:'9'.repeat(32)};
+  const publish={mode:'publish',text:'Studio',channels:[pin]};
+  for(const input of [publish,{...plan,mode:'schedule',channels:[pin]}]) {
+    const normalized=normalizeAutomationPostInput(input);
+    assert.deepEqual(normalized.channels,[pin]);
+    assert.deepEqual(normalizeAutomationPostInput(normalized),normalized);
+    for (const boardId of [undefined,null,true,42,'','0','01','-5',' 42','42\n','1e9','9'.repeat(33),['7']]) {
+      assert.throws(()=>normalizeAutomationPostInput({...input,channels:[{...pin,boardId}]}),{status:400,code:'PIN_BOARD_INVALID'});
+    }
+    for (const mediaIds of [[],['photo','second']]) {
+      assert.throws(()=>normalizeAutomationPostInput({...input,channels:[{...pin,mediaIds}]}),{status:422,code:'INVALID_PIN_POST'});
+    }
+    for (const change of [{title:'a'.repeat(101)},{text:'b'.repeat(801)},{text:'\u0000'},{channels:[{...pin,text:'\ud800'}]}]) {
+      assert.throws(()=>normalizeAutomationPostInput({...input,...change}),{status:422,code:'INVALID_PIN_POST'});
+    }
+  }
+  for(const input of [
+    {...publish,mode:'draft'}, {...plan,channels:[pin]}, {...publish,channels:[{...pin,id:'facebook'}]},
+    {...publish,channels:[{...pin,link:'https://example.test/'}]}, {...publish,channels:[{...pin,alt:'Ungeprüft'}]}
+  ]) assert.throws(()=>normalizeAutomationPostInput(input),{status:400,code:'INVALID_CHANNELS'});
+  assert.throws(()=>normalizeAutomationPostInput({...publish,boardId:pin.boardId}),{status:400,code:'INVALID_POST'});
+});
+
+test('Pinterest image and saved alt validation precede preflight and any multi-channel write',async t=>{
+  const {env}=await setup(t);
+  const repo=new PlannerRepository(env.DB);
+  for (const [id,change] of [
+    ['foreign',{}], ['webp',{mimeType:'image/webp'}], ['video',{mimeType:'video/mp4'}],
+    ['large',{size:2*1024*1024+1}], ['long-alt',{altText:'a'.repeat(501)}], ['empty-alt',{altText:' '}]
+  ]) {
+    await repo.addMedia(id==='foreign'?'someone-else':owner,{id,key:'test/'+id,filename:id,mimeType:'image/png',size:80,altText:'Studio',...change});
+    const input={...plan,mode:'schedule',channels:[{id:'threads'},{id:'pinterest',mediaIds:[id],boardId:'1'}]};
+    await assert.rejects(create(env,input,{beforeCreate:()=>assert.fail('preflight')}),
+      id==='foreign'?{status:400,code:'UNKNOWN_MEDIA'}:{status:422,code:'INVALID_PIN_POST'});
+  }
+  const state=await repo.load(owner);
+  assert.equal(state.revision,0);
+  assert.deepEqual(state.posts,[]);
+});
+
+test('a Pin preflight gets the selected image metadata and exact board, replay cannot retarget the job',async t=>{
+  const {env}=await setup(t);
+  const repo=new PlannerRepository(env.DB);
+  const size=2*1024*1024,altText='📷'.repeat(500),title='📷'.repeat(100);
+  for(const id of ['jpeg','png']) {
+    await repo.addMedia(owner,{id,key:'test/'+id,filename:'studio.'+id,mimeType:'image/'+id,size,altText});
+  }
+  for(const [mode,id,other] of [['publish','jpeg','png'],['schedule','png','jpeg']]) {
+    const boardId='9007199254740992';
+    const pin={id:'pinterest',mediaIds:[id],boardId,text:mode==='publish'?'':'📷'.repeat(800)};
+    const input={mode,title,text:'a'.repeat(801),channels:[{id:'facebook',mediaIds:[other]},pin]};
+    if(mode==='schedule') input.scheduledAt=plan.scheduledAt;
+    let checks=0;
+    const options={idempotencyKey:'pin-'+mode,beforeCreate({input,media,post}) {
+      checks++;
+      assert.deepEqual(input.channels[1],pin);
+      assert.deepEqual(media.find(item=>item.id===id),{id,mimeType:'image/'+id,size,altText});
+      assert.deepEqual(media.find(item=>item.id===other),{id:other,mimeType:'image/'+other,size});
+      assert.equal(post.title,title);
+      assert.equal(post.variants[1].body,pin.text);
+      assert.deepEqual(post.variants[1].mediaIds,[id]);
+    }};
+    const first=await create(env,input,options);
+    assert.equal(first.scheduledAt,mode==='publish'?'2027-01-02T10:13:00.000Z':'2027-01-03T10:30:00.000Z');
+    assert.deepEqual(await create(env,input,options),{...first,replayed:true});
+    const changed={...input,channels:[input.channels[0],{...pin,boardId:'9007199254740993'}]};
+    await assert.rejects(create(env,changed,options),{status:409,code:'IDEMPOTENCY_CONFLICT'});
+    assert.equal(checks,1);
+  }
+  assert.equal((await repo.load(owner)).revision,2);
+});
+
+test('existing publish and calendar requests keep their pre-Pin idempotency digests',()=>{
+  const digest=input=>createHash('sha256').update(JSON.stringify(normalizeAutomationPostInput(input))).digest('hex');
+  assert.equal(digest({mode:'publish',text:'Nachricht',channels:[
+    {id:'facebook'},{id:'instagram',mediaIds:['photo']},{id:'linkedin'},{id:'threads',text:'Kurz'}
+  ]}),'902c278eac9acec4966b1c0f14bb3b7a44035c06899edf08dfde8cdbf6f26300');
+  assert.equal(digest({mode:'plan',text:'Nachricht',scheduledAt:plan.scheduledAt,channels:[{id:'pinterest',mediaIds:['photo']}]}),
+    '8e419b3eb632a34896ec715ac972bfde502e15a73df1e8ac0d7f7694a9702d23');
 });
 
 test('Reddit accepts title-only drafts and calendar entries but never an automated submission',async t=>{
