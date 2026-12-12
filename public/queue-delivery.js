@@ -46,13 +46,13 @@ export function latestDeliveries(journal) {
 // Use the very same receipt as the visible button, never a superseded destination.
 export function queueDestinationMatch(journal,channel,query) {
   const needle = query.trim().toLocaleLowerCase('de');
-  if (!needle || !journal?.social?.length && !journal?.youtube?.length) return null;
+  if (!needle || !journal?.social?.length && !journal?.youtube?.length && !journal?.mastodon?.length) return null;
   const matches = new Set();
   for (const [key,{row}] of latestDeliveries(journal)) {
     if (channel !== 'all' && channel !== row.channelId) continue;
     const destination=publicationDestination(row);
-    if (row.provider==='youtube' && earlierDelivery(row)) continue;
-    const terms=['tiktok','youtube'].includes(row.provider)?[states[row.state].label,destination].join(' '):destination;
+    if (['youtube','mastodon'].includes(row.provider) && earlierDelivery(row)) continue;
+    const terms=['tiktok','youtube','mastodon'].includes(row.provider)?[states[row.state].label,destination].join(' '):destination;
     if (terms?.toLocaleLowerCase('de').includes(needle)) matches.add(key);
   }
   return post => post.channels.some(id => matches.has(publicationVariantKey(post.id,id)));
@@ -98,6 +98,25 @@ function allowsReview(row) {
   if (earlierDelivery(row)) return true;
   if (!['cancelled','expired','rejected','blocked'].includes(row.state)) return false;
   return row.source==='social' || row.sourceMatches===false && ['meta','schedule','bluesky'].includes(row.source);
+}
+
+function mastodonHistoryReady(state,journal) {
+  return journal?.historyCoverage?.manual===true && journal.historyCoverage.mastodon===true &&
+    Array.isArray(journal.mastodon) && (journal.phase===undefined || journal.phase==='ready') &&
+    (journal.plannerState===undefined || journal.plannerState===state) &&
+    state.channels.some(channel=>channel.id==='mastodon' && channel.enabled!==false && (channel.platform??channel.id)==='mastodon');
+}
+
+// The manual handoff dialog can open outside the Queue. Apply the same coverage
+// and receipt rules before exposing its optional native Mastodon action.
+export function canHandoffMastodon(state,journal,postId) {
+  if (!mastodonHistoryReady(state,journal)) return false;
+  const post=state.posts.find(item=>item.id===postId);
+  if (!post || post.planningStatus?.kind==='review' ||
+      post.scheduleBinding && inspectScheduleBinding(post,state.channels).state==='needs_review') return false;
+  const current=latestDeliveries(journal).get(publicationVariantKey(postId,'mastodon'))?.row;
+  if (current && !allowsReview(current)) return false;
+  return !!postHandoff(post,state.channels,state.revision,{channelId:'mastodon',mastodonEnabled:true})[0]?.mastodonHref;
 }
 
 // A configured login is a path to review, never a publishing grant. Derive the
@@ -159,7 +178,7 @@ function futurePlan(post) {
 export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,youtubeEnabled = hosted,journal,getStoredMediaSize} = {}) {
   const records = latestDeliveries(journal);
   const renewable=hosted?(journal?.renewableProviders??[]).map(item=>item.provider):[];
-  const options = {channelId:channel,metaEnabled:hosted,blueskyEnabled:hosted,mastodonEnabled:hosted,
+  const options = {channelId:channel,metaEnabled:hosted,blueskyEnabled:hosted,mastodonEnabled:hosted && mastodonHistoryReady(state,journal),
     youtubeEnabled:hosted && youtubeEnabled && (!journal?.historyCoverage || canCheckDue('youtube',journal.historyCoverage,journal.youtube)),
     readyProviders:hosted ? [...(journal?.readyProviders??[]),...renewable] : [],getStoredMediaSize};
   return post => {
@@ -186,9 +205,9 @@ export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,yout
       const label = login ? loginLabel(login) : renew ? [result?.label,'Erneuern & prüfen'].filter(Boolean).join(' · ') :
         current?.source === 'manual' ? 'Manuell bestätigt' : result?.label ?? prepare;
       const reason = closed ? states[current.state].label : null;
-      const destination = current && !(earlier && current.source==='youtube') && publicationDestination(current);
+      const destination = current && !(earlier && ['youtube','mastodon'].includes(current.source)) && publicationDestination(current);
       const previous = earlier ? (current.state==='uploaded' ? 'Frühere Fassung hochgeladen' : 'Frühere Fassung veröffentlicht') :
-        current?.sourceMatches===false && (closed || current.source==='youtube') && 'Frühere Fassung';
+        current?.sourceMatches===false && (closed || ['youtube','mastodon'].includes(current.source)) && 'Frühere Fassung';
       const accessibleLabel = [title,choice.name,label,manualTime,destination,previous || reason].filter(Boolean).join(' · ');
       const style = result ? ` queue-delivery-${current.state}` : '';
       const attributes = `class="queue-delivery-action${style}" data-queue-delivery-channel="${esc(choice.id)}" aria-label="${esc(accessibleLabel)}"`;

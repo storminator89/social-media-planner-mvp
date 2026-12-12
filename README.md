@@ -112,7 +112,7 @@ Bei Mastodon führt **Versand prüfen** durch die getrennten Freigaben für Prof
 | [Reddit](docs/reddit-login.md) | Profil oder zusätzlich Schreibzugriff | Titel und optionaler Text mit Regeln und Flair, nach Bestätigung |
 | [TikTok](docs/tiktok-login.md) | TikTok Login mit optionaler Upload-Freigabe | Video ins Postfach, Abschluss in TikTok |
 
-**Einmalig für den Betreiber** müssen die gehosteten Datenbankmigrationen bis einschließlich `0032_youtube_planner_receipts` in Reihenfolge angewendet werden. Für jeden gewünschten Dienst müssen die verlinkten Einstellungen, Schlüssel und Anbieterfreigaben vorliegen. Kontoverbindungen laufen über den authentifizierten Planer-Worker. Richte auf dem Scheduler und dem API-Worker nur die für ihre Aufgaben benötigten Zugriffe ein. Der lokale Entwicklungsserver unterstützt diese Anmeldungen nicht.
+**Einmalig für den Betreiber** müssen die gehosteten Datenbankmigrationen bis einschließlich `0033_mastodon_planner_receipts` in Reihenfolge angewendet werden. Für jeden gewünschten Dienst müssen die verlinkten Einstellungen, Schlüssel und Anbieterfreigaben vorliegen. Kontoverbindungen laufen über den authentifizierten Planer-Worker. Richte auf dem Scheduler und dem API-Worker nur die für ihre Aufgaben benötigten Zugriffe ein. Der lokale Entwicklungsserver unterstützt diese Anmeldungen nicht.
 
 ### Einrichtung lokal prüfen
 
@@ -182,6 +182,8 @@ In **Verbindungen → Versand öffnen** erstellst du einen Textbeitrag. Bei eine
 
 ## Übergaben und Versandbelege
 
+Bei [Mastodon](docs/mastodon-login.md#versandbeleg) führt die Queue nach dem Versand des gespeicherten Textes zum Beleg. Du siehst Konto, Sichtbarkeit und Uhrzeit. Mit **Original öffnen** wechselst du zum veröffentlichten Beitrag. Bei **Ausgang offen** prüfe zuerst das Konto bei kanoa.de. Takt sperrt einen weiteren Versand dieses Planerbeitrags und seine manuelle Bestätigung.
+
 Für neue [YouTube-Uploads aus dem Planer](docs/youtube-login.md#upload-wiederfinden) führt die Queue direkt zum gespeicherten Vorgang. **Versandverlauf → Hochgeladen** zeigt von YouTube angenommene Videos separat. Bei einer geänderten Variante bleibt der frühere Beleg erhalten. Die Sichtbarkeit prüfst du über **Videozustand prüfen**.
 
 Öffne den Kanal in der **Queue** oder in der **Übergabe** der Inhaltsübersicht. Dort kannst du Beitragstext und Alternativtexte kopieren, Bilder prüfen und Mediendateien herunterladen. Nach dem Posten auf der Plattform kannst du die Veröffentlichung für diesen Kanal bestätigen und den Originalbeitrag verlinken. Eine versehentliche Bestätigung kannst du in Takt entfernen.
@@ -192,7 +194,7 @@ Der Versandverlauf übernimmt die von Meta gespeicherten Zustände. Wenn Text un
 
 ## Meta-Versand zum Kalendertermin
 
-Wähle in der Queue **Facebook** oder **Instagram** mit der Aktion **Versand prüfen**. **Zum Termin veröffentlichen** gibt die gespeicherte Kanalvariante und Uhrzeit frei. Der Termin muss 1 Minute bis 30 Tage in der Zukunft liegen. In der Queue und im **Versandverlauf** siehst du die Freigabe und das spätere Ergebnis. Bis zum Start der Veröffentlichung kannst du den Auftrag stoppen, bei Instagram auch während der Medienverarbeitung. Änderungen an Termin, wirksamem Kanaltext, Medien oder Kontofreigabe blockieren den Auftrag. Ein Start mit mehr als zwei Stunden Verspätung verfällt.
+Wähle in der Queue **Facebook** oder **Instagram** mit der Aktion **Terminversand prüfen**. **Zum Termin veröffentlichen** gibt die gespeicherte Kanalvariante und Uhrzeit frei. Der Termin muss 1 Minute bis 30 Tage in der Zukunft liegen. In der Queue und im **Versandverlauf** siehst du die Freigabe und das spätere Ergebnis. Bis zum Start der Veröffentlichung kannst du den Auftrag stoppen, bei Instagram auch während der Medienverarbeitung. Änderungen an Termin, wirksamem Kanaltext, Medien oder Kontofreigabe blockieren den Auftrag. Ein Start mit mehr als zwei Stunden Verspätung verfällt.
 
 1. Wende im gehosteten Betrieb `0017_meta_scheduled_publications` an. Aktiviere `TAKT_META_SCHEDULING_ENABLED=true` für den geschützten Planer und für den Scheduler zusätzlich zu den bisherigen Meta-Flags.
 2. `npm run build` erzeugt `dist/scheduler/index.js` für einen separaten Cloudflare Worker. Richte dessen Cron Trigger auf `* * * * *` ein. Der Scheduler exportiert ausschließlich das native `scheduled`-Ereignis. Binde dieselbe D1-Datenbank (`DB`), bei Medienbeiträgen denselben R2-Bucket (`BUCKET`) sowie dieselbe Meta-Konfiguration und dieselben Worker-Secrets wie im geschützten Planer.

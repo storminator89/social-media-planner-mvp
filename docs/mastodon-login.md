@@ -12,11 +12,22 @@ Der ursprüngliche Tab merkt sich je Anmeldung fünf Minuten lang nur die Kennun
 
 Takt unterstützt aktuell Text mit bis zu 500 Zeichen einschließlich Inhaltswarnung. Für Medien verwende die manuelle Übergabe. Ein Kalendertermin löst hier keinen automatischen Versand aus.
 
+## Versandbeleg
+
+Wenn du den übernommenen Kanaltext unverändert freigibst, speichert Takt den Beleg zu genau dieser Fassung. Sichtbarkeit und Inhaltswarnung bestimmst du weiterhin im Versanddialog. Änderst du dort den Text, kennzeichnet die Vorschau ihn als **Freier Beitrag**. Um die Änderung auch im Planer zu übernehmen, bearbeite den Entwurf dort und öffne den Versand erneut.
+
+- Nach der Bestätigung führt **Queue → Versandverlauf** zum Beleg mit Konto, Sichtbarkeit, Zeitpunkt und Link zum Original. Die Sichtbarkeit auf kanoa.de gilt auch für diesen Link.
+- Bei **Ausgang offen** kann Takt die Veröffentlichung nicht bestätigen. Prüfe das Profil bei kanoa.de. Auch eine Änderung des Textes oder der Sichtbarkeit gibt diesen Planerbeitrag nicht erneut zum Versand frei.
+- Nach einer bestätigten Veröffentlichung bleibt eine spätere Änderung des Kanaltextes als neue Fassung planbar. Der alte Beleg bleibt im Verlauf. Eine Terminverschiebung allein erzeugt keine neue Textfassung.
+- Für den Verlauf lädt Takt zuerst die jüngsten 100 Planerbelege. Bei einer längeren Historie prüft Takt die aktiven Beiträge gesondert. Ein direkter Beleglink bleibt auch nach Trennung des Kontos im gleichen Arbeitsbereich lesbar, solange die Site-Konfiguration und die zugehörigen Schlüssel vorhanden sind.
+
+Die Zuordnung beginnt mit der neuen Migration. Freie Beiträge und frühere Sendungen ohne gespeicherten Planerbezug bleiben eigenständig. Der Schutz gegen eine Wiederholung desselben Versands bleibt bestehen.
+
 ## Einmalige Einrichtung auf dem Planer-Worker
 
 Die Integration verwendet die feste Instanz `https://kanoa.de` und einen über Sites Dispatch angemeldeten Inhaber. Takt registriert die beiden Apps bei der jeweiligen Freigabe. Du brauchst weder persönliche Token noch eine vorab manuell registrierte Mastodon-App.
 
-1. Binde `DB` ein und führe die [gehosteten Migrationen](../README.md#konten-verbinden) in Reihenfolge aus. Mastodon verwendet darunter `0009_mastodon_oauth`, `0010_mastodon_publishing` und `0012_mastodon_publishing_repair`.
+1. Binde `DB` ein und führe die [gehosteten Migrationen](../README.md#konten-verbinden) in Reihenfolge aus. Mastodon verwendet darunter `0009_mastodon_oauth`, `0010_mastodon_publishing` sowie `0012_mastodon_publishing_repair`. Für Belege und den Abgleich manueller Bestätigungen sind alle Migrationen bis einschließlich `0033_mastodon_planner_receipts` erforderlich.
 2. Öffne als angemeldeter Inhaber auf derselben Site `/api/providers/mastodon/oauth/identity` und übernimm `ownerId` als `TAKT_MASTODON_OWNER_ID`.
 3. Setze `TAKT_MASTODON_CONFIGURATION` als JSON-Zeichenkette. Ersetze beide Beispielwerte durch die Site-ID und die genaue HTTPS-Adresse des Planers ohne abschließenden Schrägstrich.
 4. Hinterlege als Worker-Secret `TAKT_MASTODON_KEYRING_JSON` mit dem Wert `{"activeKeyId":"current","keys":{"current":"<32 zufällige Bytes in Base64>"}}`. Ersetze den Platzhalter durch einen eigenen Schlüssel. Bewahre ihn sicher auf, damit bestehende Freigaben lesbar bleiben.

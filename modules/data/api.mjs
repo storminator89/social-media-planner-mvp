@@ -1,6 +1,7 @@
 import {PlannerRepository} from './repository.mjs';
 import {PlannerError,LIMITS,validId,resolveLocalTime} from './domain.mjs';
 import {MANUAL_PUBLICATION_PATH,confirmManualPublication,listManualPublications,removeManualPublication} from './manual-publication.mjs';
+import {mastodonPlannerSite} from '../mastodon/planner-source.mjs';
 const PREFIX='/api/planner';
 const HEADERS={'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Vary':'oai-authenticated-user-id'};
 function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:HEADERS});}
@@ -41,13 +42,16 @@ export function mediaRange(value,size){
   if(first>=size||(last!==null&&last<first))return false;
   return {offset:first,length:Math.min(last??size-1,size-1)-first+1};
 }
-async function manualPublication(request,url,db,owner,clock){
+async function manualPublication(request,url,env,owner,clock){
+  const db=env.DB;
   if((request.headers.has('Origin')&&request.headers.get('Origin')!==url.origin)||request.headers.get('Sec-Fetch-Site')==='cross-site')throw new PlannerError(403,'CROSS_ORIGIN_REQUEST','Diese Anfrage ist nicht erlaubt.');
   if(url.search)throw new PlannerError(400,'INVALID_MANUAL_RECEIPT','Ungültige Abfrage zur manuellen Veröffentlichung.');
   try{
     if(request.method==='GET')return json({receipts:await listManualPublications(db,owner)});
     if(request.method==='POST'){
-      const {receipt,created}=await confirmManualPublication(db,owner,await bodyJSON(request,8192),clock);
+      const body=await bodyJSON(request,8192);
+      const mastodonSiteId=body?.channelId==='mastodon'?mastodonPlannerSite(env,owner,url.origin):null;
+      const {receipt,created}=await confirmManualPublication(db,owner,body,clock,{mastodonSiteId});
       return json({receipt},created?201:200);
     }
     if(request.method==='DELETE'){
@@ -65,7 +69,7 @@ export async function handlePlannerRequest(request,env,{clock=Date.now}={}){
   const url=new URL(request.url);if(url.pathname!==PREFIX&&!url.pathname.startsWith(PREFIX+'/'))return null;
   try{
     const owner=principal(request);if(!['GET','HEAD'].includes(request.method))mutationGuard(request);
-    if(url.pathname===MANUAL_PUBLICATION_PATH)return await manualPublication(request,url,env.DB,owner,clock);
+    if(url.pathname===MANUAL_PUBLICATION_PATH)return await manualPublication(request,url,env,owner,clock);
     const repo=new PlannerRepository(env.DB,{hasBucket:!!env.BUCKET});
     const path=url.pathname.slice(PREFIX.length);
     if(path==='/state'&&request.method==='GET')return json(await repo.load(owner));

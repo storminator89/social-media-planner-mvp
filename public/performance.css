@@ -4,8 +4,6 @@
 body { margin: 0; }
 .performance-topbar, main { width: min(100% - 2rem, 58rem); margin-inline: auto; }
 .performance-topbar { display: flex; align-items: center; justify-content: space-between; min-height: 4.25rem; }
-.performance-brand { display: inline-flex; gap: .55rem; align-items: center; font-weight: 720; text-decoration: none; color: inherit; }
-.performance-brand span { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: .55rem; background: #ece6f6; color: #604b86; }
 main { padding-block: .75rem 3rem; }
 .performance-heading { display: flex; align-items: end; flex-wrap: wrap; justify-content: space-between; gap: .7rem; min-height: 8rem; padding: 1.15rem; }
 .performance-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }

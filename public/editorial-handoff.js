@@ -57,6 +57,16 @@ export function editorialHandoff(state, postId, options) {
   const choices = postHandoff(post,state.channels,state.revision,options);
   // Do not offer a fresh native send while an approved, uncertain or confirmed send owns the same variant.
   for (const choice of choices) {
+    if (choice.provider === 'mastodon') {
+      const current = options?.mastodon?.find(row => row.provider === 'mastodon' && row.postId === postId &&
+        row.channelId === choice.id && (row.state === 'unconfirmed' || row.state === 'published' && row.sourceMatches === true));
+      if (current) {
+        delete choice.mastodonHref;
+        delete choice.external;
+        choice.mastodonReceipt = publicationRecordHref({...current,source:'mastodon'});
+      }
+      continue;
+    }
     if (!choice.socialHref && choice.provider !== 'tiktok') continue;
     const records = options?.social?.filter(row => row.provider === choice.provider && row.postId === postId &&
       row.channelId === choice.id) ?? [];
@@ -158,6 +168,7 @@ export function postHandoff(post, channels, revision, {
 }
 
 export function nativePublicationHandoff(choice) {
+  if (choice.mastodonReceipt) return {href:choice.mastodonReceipt,label:'Mastodon-Beleg öffnen'};
   if (choice.uploadReceipt) return {href:choice.uploadReceipt,label:'TikTok-Status prüfen'};
   if (choice.provider === 'tiktok' && choice.socialHref) return {href:choice.socialHref,label:'TikTok-Upload prüfen'};
   if (choice.youtubeHref) return {href:choice.youtubeHref,label:'Upload prüfen'};
@@ -242,7 +253,7 @@ export function mountEditorialHandoff(container, choices, {
   function renderNative() {
     const current = choices[Number(select.value)];
     const available = !manual || manual.canReview();
-    const native = (current.socialHref || current.youtubeHref) && !available ? null : nativePublicationHandoff(current);
+    const native = available || current.uploadReceipt || current.mastodonReceipt ? nativePublicationHandoff(current) : null;
     externalLink.hidden = !current.external || current.provider === 'x';
     if (!externalLink.hidden) {
       externalLink.href = current.external.url;
@@ -332,8 +343,11 @@ export function mountEditorialHandoff(container, choices, {
   return function updateNative(next) {
     if (!select.isConnected || choices.length !== next.length ||
         choices.some((item,index) => item.id !== next[index].id)) return;
-    choices = next;
-    renderNative();
+    // Both the native action and the manual controls share this array. Late
+    // receipt reads must also update a dialog opened from the content library.
+    choices.splice(0,choices.length,...next);
+    if (manual) manual.refresh();
+    else renderNative();
   };
 }
 
@@ -413,7 +427,7 @@ function mountManualConfirmation({container,element,control,select,choices,manua
     if (original.hidden) original.removeAttribute('href');
     else original.href = receipt.url;
     controls.hidden = showForm || phase === 'loading';
-    mark.hidden = !hasConfirmedState || !!receipt || stale;
+    mark.hidden = !hasConfirmedState || !!receipt || stale || !!channel.mastodonReceipt;
     unmark.hidden = !hasConfirmedState || !receipt;
     reload.hidden = phase !== 'error';
     form.hidden = !showForm;
@@ -450,6 +464,7 @@ function mountManualConfirmation({container,element,control,select,choices,manua
   }
   function choose(action) {
     if (pending || phase !== 'ready') return;
+    if (action === 'confirm' && current().mastodonReceipt) return;
     intent = action;
     setError();
     render();
@@ -459,6 +474,7 @@ function mountManualConfirmation({container,element,control,select,choices,manua
     event.preventDefault();
     if (pending || !intent || phase !== 'ready') return;
     const removing = intent === 'remove';
+    if (!removing && current().mastodonReceipt) return;
     const channelId = current().id;
     const receipt = receipts.get(channelId);
     if (removing ? !receipt : !!receipt || stale) return;
@@ -491,7 +507,8 @@ function mountManualConfirmation({container,element,control,select,choices,manua
       } else {
         phase = 'error';
         clearIntent();
-        setError(failure.code === 'MANUAL_RECEIPT_CONFLICT' ? 'Die Bestätigung wurde inzwischen geändert. Lade den Status neu.' :
+        setError(failure.code === 'MASTODON_RECEIPT_CONFLICT' ? 'Für diesen Beitrag gibt es bereits einen Mastodon-Beleg. Öffne den Versandverlauf.' :
+          failure.code === 'MANUAL_RECEIPT_CONFLICT' ? 'Die Bestätigung wurde inzwischen geändert. Lade den Status neu.' :
           'Die Änderung konnte nicht bestätigt werden. Lade den Status neu, bevor du erneut speicherst.');
       }
     } finally {
@@ -512,5 +529,9 @@ function mountManualConfirmation({container,element,control,select,choices,manua
   });
   form.addEventListener('submit',commit);
   select.addEventListener('change',() => { clearIntent(); render(); });
-  return {section,load,canReview:()=>phase === 'ready' && !intent && !pending && !stale && !receipts.has(current().id)};
+  function refresh() {
+    if (!pending && intent === 'confirm' && current().mastodonReceipt) clearIntent();
+    render();
+  }
+  return {section,load,refresh,canReview:()=>phase === 'ready' && !intent && !pending && !stale && !receipts.has(current().id)};
 }

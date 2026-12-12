@@ -12,6 +12,21 @@
   --control-radius: .55rem;
 }
 
+header > .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 2.75rem;
+  color: #242135;
+  font: 800 1.65rem/1 Arial, sans-serif;
+  letter-spacing: -.08em;
+  text-decoration: none;
+}
+header > .brand span { display: flex; align-items: flex-end; gap: 2px; transform: rotate(-14deg); }
+header > .brand i { background: var(--accent, #5e4b85); border-radius: 4px; width: 5px; height: 19px; }
+header > .brand i:nth-child(2) { height: 15px; }
+header > .brand i:nth-child(3) { height: 11px; }
+
 .takt-icon {
   display: inline-block;
   flex: 0 0 auto;

@@ -142,7 +142,7 @@ test('partial failures do not produce false overdue work and keep healthy receip
 test('partial provider history leaves independent due channels available without false waiting entries', () => {
   const state={...plan,channels:[...plan.channels,{id:'bluesky',name:'Bluesky'}],
     posts:[{...plan.posts[0],channels:[...plan.posts[0].channels,'bluesky']}]};
-  const historyCoverage={manual:true,meta:false,schedule:true,bluesky:true};
+  const historyCoverage={manual:true,meta:false,schedule:true,bluesky:true,mastodon:true};
   const {visible}=journalRows(state,{now,manual:[manual],historyCoverage});
   assert.deepEqual(visible.filter(row=>row.state==='waiting').map(row=>row.channelId).sort(),['bluesky','mastodon']);
   const output=renderPublicationJournal(state,{phase:'ready',now,manual:[manual],historyCoverage,errors:['Meta-Verlauf'],filter:'waiting'});
@@ -397,6 +397,7 @@ test('social history failures remove stale readiness and suppress false due noti
   const ctx=vm.createContext({state:socialPlan,journalRequest:0,journal,renderJournalChange(){},loadQueueRoutes(){},
     config:{enableHostedProviderCallbacks:true},manualPublications:{list:async()=>[]},
     loadMetaSchedule:async()=>schedule([]),loadBlueskyHistory:async()=>({receipts:[]}),loadMetaHistory:async()=>({receipts:[]}),
+    loadMastodonHistory:async()=>({receipts:[],hasMore:false}),
     loadYouTubeHistory:async()=>({receipts:[],hasMore:false}),loadSocialHistory:async()=>{throw Error('offline');}});
   vm.runInContext(source,ctx);
   await ctx.refreshJournal({keepKnown:true});

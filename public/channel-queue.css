@@ -209,6 +209,12 @@ body[data-planner-view="queue"] .view-tabs {max-width:100%;overflow-x:auto}
   font-weight:550;
 }
 .queue-delivery-published small,.queue-delivery-published > .takt-icon:last-child {color:#287059}
+/* Keep the original planning date, but retire its warning once every
+   displayed destination has a definitive publication or upload receipt. */
+.channel-queue .queue-planned-card:has(.queue-delivery-action):not(:has(.queue-delivery-action:not(.queue-delivery-published,.queue-delivery-uploaded))) .agenda-post > .status.past {
+  color:var(--muted);
+  background:var(--bg);
+}
 .queue-delivery-inbox small,.queue-delivery-inbox > .takt-icon:last-child {color:var(--purple-dark)}
 .queue-delivery-unconfirmed small,.queue-delivery-blocked small,.queue-delivery-rejected small {color:#825006}
 

@@ -38,27 +38,6 @@ body { margin: 0; }
   background: var(--surface);
 }
 
-.studio-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: .55rem;
-  min-height: 44px;
-  color: inherit;
-  font-size: 1.15rem;
-  font-weight: 750;
-  text-decoration: none;
-}
-
-.studio-brand span {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: .55rem;
-  background: var(--purple);
-  color: #fff;
-}
-
 .studio {
   max-width: 76rem;
   margin-inline: auto;

@@ -12,15 +12,32 @@
 </head>
 <body class="publish-page takt-scene--connections">
   <header class="topbar">
-    <a class="brand" href="/"><span class="brand-icon" aria-hidden="true">t.</span>Takt</a>
+    <a class="brand" href="/" aria-label="Takt Übersicht"><span aria-hidden="true"><i></i><i></i><i></i></span>takt.</a>
     <a class="back-link" href="/mastodon.html"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chevron-left"></use></svg>Mastodon</a>
   </header>
   <main>
-    <div class="page-heading takt-scene-banner"><h1>Beitrag auf kanoa.de</h1></div>
-    <article class="profile-card" aria-label="Mastodon-Versand">
+    <div class="page-heading takt-scene-banner"><h1 id="page-title">Beitrag auf kanoa.de</h1></div>
+    <article id="receipt" class="profile-card review-panel" aria-label="Mastodon-Beleg" hidden>
+      <h2 id="receipt-status" role="status">Beleg wird geladen …</h2>
+      <p id="receipt-earlier" hidden>Frühere Fassung</p>
+      <dl id="receipt-meta" hidden>
+        <dt>Konto</dt><dd id="receipt-account"></dd>
+        <dt>Zeitpunkt</dt><dd><time id="receipt-time"></time></dd>
+        <dt>Sichtbarkeit</dt><dd id="receipt-visibility"></dd>
+      </dl>
+      <div class="detail-actions">
+        <a id="receipt-queue" class="button subtle" href="/#queue"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chevron-left"></use></svg>Zur Queue</a>
+        <a id="receipt-original" class="button primary" target="_blank" rel="noopener noreferrer" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#link"></use></svg>Original öffnen</a>
+      </div>
+    </article>
+    <article id="publisher" class="profile-card" aria-label="Mastodon-Versand" hidden>
       <div class="status-panel">
         <p id="status" role="status" aria-live="polite">Status wird geprüft …</p>
         <button class="button quiet" id="refresh" type="button"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#refresh"></use></svg>Status prüfen</button>
+      </div>
+      <div id="outcome-links" class="detail-actions" hidden>
+        <a id="queue-link" class="button subtle"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chevron-left"></use></svg>Zurück zum Beitrag</a>
+        <a id="receipt-link" class="button primary" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#list"></use></svg>Beleg ansehen</a>
       </div>
       <section id="connect" hidden>
         <button id="start" class="button primary" type="button"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#link"></use></svg>Schreibzugriff einrichten</button>
@@ -59,6 +76,7 @@
         <h2 id="review-title" tabindex="-1">Vorschau</h2>
         <dl>
           <dt>Konto</dt><dd id="review-account"></dd>
+          <dt>Zuordnung</dt><dd id="review-source"></dd>
           <dt>Sichtbarkeit</dt><dd id="review-visibility"></dd>
           <dt>Inhaltswarnung</dt><dd id="review-spoiler"></dd>
           <dt>Sensibel</dt><dd id="review-sensitive"></dd>

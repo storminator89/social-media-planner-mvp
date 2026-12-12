@@ -24,7 +24,7 @@ Bei **Kein Terminversand** dient der Kalendertermin deiner Planung. Öffne zum g
 
 Der Tab merkt sich für fünf Minuten nur die Referenz auf den gespeicherten Stand und die Kanalwahl. Zugangsdaten bleiben auf dem Server. Nach einer Änderung des Planerstands öffnest du den Beitrag erneut. Das gilt auch bei deaktiviertem Tab-Speicher. Wenn du bereits angemeldet bist, führt **Versand prüfen** oder **Upload prüfen** direkt zum nächsten Schritt. Bei einer erneuerbaren Freigabe bietet die Queue **Erneuern & prüfen** an.
 
-Bei Mastodon wählst du **Versand prüfen**. Takt benötigt bei kanoa.de getrennte Freigaben für Profil und Schreibzugriff. Direkt nach der Schreibfreigabe übernimmt Takt den unveränderten Text in den leeren Editor. Prüfe die Sichtbarkeit **Nur Follower**. Wenn du bereits angemeldet bist, wähle **Gespeicherten Text laden**. Für Varianten mit Mastodon-Anhängen ist die manuelle Übergabe verfügbar.
+Bei Mastodon wählst du **Versand prüfen**. Takt benötigt bei kanoa.de getrennte Freigaben für Profil und Schreibzugriff. Direkt nach der Schreibfreigabe übernimmt Takt den unveränderten Text in den leeren Editor. Prüfe die Sichtbarkeit **Nur Follower**. Wenn du bereits angemeldet bist, wähle **Gespeicherten Text laden**. Bei einem unveränderten Kanaltext führt die Queue nach dem Versand zum [Mastodon-Beleg](mastodon-login.md#versandbeleg). Wenn bereits ein passender Beleg vorliegt oder der Ausgang offen ist, entfällt die manuelle Bestätigung. Für Varianten mit Mastodon-Anhängen ist die manuelle Übergabe verfügbar.
 
 ## Manuelle Übergabe
 

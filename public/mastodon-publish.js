@@ -1,6 +1,7 @@
 import {normalizeMastodonStatus} from './mastodon-status.js';
 import {startMastodonProfile,mastodonAuthorizationURL,profileDisclosure} from './mastodon-account.js';
 import {boundedMastodonRequest} from './mastodon-request.js';
+import {readMastodonReceipt,mastodonVisibility} from './mastodon-receipt.js';
 import {createActionIcon} from './takt-icons.js';
 import {rememberMastodonDraft,takeMastodonDraft,mastodonDraftHash} from './mastodon-return.js';
 import {parseHandoff,savedMastodonText,boundedPlannerRead} from './mastodon-handoff.js';
@@ -9,10 +10,72 @@ import {createPlannerClient} from './data-client/client.mjs';
 import {CHANNELS} from './model.js';
 const $=id=>document.getElementById(id),base='/api/providers/mastodon/publishing/';
 const audience={private:'Nur Follower',unlisted:'Öffentlich, ohne öffentliche Timelines',public:'Öffentlich'};
+const opaqueId=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+const postURL=id=>'/#queue?post='+id;
+const url=new URL(location.href);
+const receiptRoute=hash=>/^#receipt/i.test(hash);
+
+// A receipt is a separate, read-only view. Even an invalid receipt address must
+// never fall through to consent, planner transfer, preview or sending.
+async function showReceipt(){
+ $('page-title').textContent='Mastodon-Beleg';
+ document.title='Takt · Mastodon-Beleg';
+ $('receipt').hidden=false;
+ const status=$('receipt-status');
+ const id=/^#receipt=([a-f0-9]{64})$/.exec(url.hash)?.[1];
+ if(!id||url.search){status.textContent='Ungültiger Beleg.';return;}
+ try{
+  const {response,value}=await boundedMastodonRequest(base+'receipt/'+id,{
+   method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
+   headers:{Accept:'application/json','X-Planner-Request':'1'}
+  });
+  if(location.href!==url.href)return;
+  if(!response.ok||response.redirected||!/^application\/json(?:\s*;|$)/i.test(response.headers.get('Content-Type')||''))throw Error();
+  const row=readMastodonReceipt(value);
+  if(row.id!==id)throw Error();
+  $('receipt-account').textContent='@'+row.account+' · kanoa.de';
+  $('receipt-time').dateTime=row.recordedAt;
+  $('receipt-time').textContent=new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',timeStyle:'long'}).format(new Date(row.recordedAt));
+  $('receipt-visibility').textContent=mastodonVisibility[row.visibility];
+  $('receipt-queue').href=postURL(row.postId);
+  $('receipt-earlier').hidden=row.sourceMatches;
+  $('receipt-meta').hidden=false;
+  if(row.state==='published'){
+   $('receipt-original').href=row.remoteUrl;
+   $('receipt-original').hidden=false;
+  }
+  status.dataset.state=row.state;
+  status.textContent=row.state==='published'?'Veröffentlicht':'Versand unklar. Prüfe dein Profil bei kanoa.de.';
+ }catch{
+  status.textContent='Beleg nicht verfügbar.';
+ }
+}
+window.addEventListener('hashchange',()=>{
+ if(receiptRoute(url.hash)||receiptRoute(location.hash))location.reload();
+});
+if(receiptRoute(url.hash)){
+ window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
+ void showReceipt();
+}else initPublisher();
+
+function initPublisher(){
+$('publisher').hidden=false;
 let busy=false,ready=null,plan=null,generation=0,locked=false,transferBusy=false,transferEpoch=0,confirmedResult=null;
-let automatic=false,edited=false,transferred=false;
+let automatic=false,edited=false,transferred=false,loadedText=null;
 let profilePanel=null,profileRequest=null;
-async function api(path,body){const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{'X-Planner-Request':'1',...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),credentials:'same-origin',cache:'no-store',redirect:'error'});const v=await r.json();if(!r.ok)throw Error();return v;}
+async function api(path,body){
+ const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{'X-Planner-Request':'1',...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),credentials:'same-origin',cache:'no-store',redirect:'error'});
+ const v=await r.json();
+ if(!r.ok){
+  const error=Error();
+  if(r.status===409&&typeof v?.error==='string'){
+   error.code=v.error;
+   if(opaqueId(v.receiptId))error.receiptId=v.receiptId;
+  }
+  throw error;
+ }
+ return v;
+}
 function buttons(){
  $('status').toggleAttribute?.('data-preview-ready',!!plan);
  for(const id of ['start','confirm-connect','cancel-connect','refresh','preview','cancel-review','revoke','confirm-revoke','cancel-revoke','manual-revocation'])$(id).disabled=busy||transferBusy;
@@ -149,11 +212,90 @@ for(const id of ['text','visibility','spoiler','sensitive']){
  $(id).addEventListener('input',editorChanged);
  $(id).addEventListener('change',editorChanged);
 }
-$('composer').onsubmit=async event=>{event.preventDefault();if(busy||locked||transferBusy||!ready?.canPublish)return;clearReview();busy=true;buttons();const current=generation;try{const v=await api('preview',{text:$('text').value,visibility:$('visibility').value,sensitive:$('sensitive').checked,spoilerText:$('spoiler').value});if(current!==generation)return;if(typeof v.reviewId!=='string'||typeof v.subject!=='string'||typeof v.text!=='string'||!Object.hasOwn(audience,v.visibility)||typeof v.sensitive!=='boolean'||typeof v.spoilerText!=='string')throw Error();plan=v;$('review-account').textContent=(typeof v.account==='string'?'@'+v.account+' · ':'')+'kanoa.de · Konto '+v.subject;$('review-visibility').textContent=audience[v.visibility];$('review-spoiler').textContent=v.spoilerText||'Keine';$('review-sensitive').textContent=v.sensitive?'Ja':'Nein';$('review-text').textContent=v.text;$('review').hidden=false;$('review-title').focus();$('status').textContent='Vorschau bereit.';}catch{if(current===generation)$('status').textContent='Vorschau nicht verfügbar. Prüfe Eingaben und Verbindung.';}finally{busy=false;buttons();}};
+function publicationSource(){
+ if(!transferReference||loadedText===null||$('text').value!==loadedText)return null;
+ const {id:postId,revision}=transferReference;
+ return {postId,channelId:'mastodon',revision};
+}
+function sameSource(value,source){
+ return !!value&&Object.keys(value).sort().join(',')==='channelId,postId,revision'&&
+  value.postId===source.postId&&value.channelId===source.channelId&&value.revision===source.revision;
+}
+function reviewMatches(value,source){
+ return opaqueId(value?.reviewId)&&typeof value.subject==='string'&&/^\d{1,40}$/.test(value.subject)&&
+  (value.account===undefined||value.account===ready.account)&&value.text===$('text').value&&
+  Object.hasOwn(audience,value.visibility)&&value.visibility===$('visibility').value&&
+  value.sensitive===$('sensitive').checked&&value.spoilerText===$('spoiler').value&&
+  (source?sameSource(value.source,source):!Object.hasOwn(value,'source'));
+}
+function finishAttempt(message,source,receiptId){
+ locked=true;
+ confirmedResult=message;
+ $('status').textContent=message;
+ $('composer').hidden=$('review').hidden=$('planner-transfer').hidden=true;
+ if(!source)return;
+ $('queue-link').href=postURL(source.postId);
+ $('outcome-links').hidden=false;
+ if(opaqueId(receiptId)){
+  $('receipt-link').href='/mastodon-publish.html#receipt='+receiptId;
+  $('receipt-link').hidden=false;
+  $('receipt-link').focus();
+ }else $('queue-link').focus();
+}
+function plannerConflict(error,source){
+ if(!source)return false;
+ if(error.code==='SOURCE_CHANGED')finishAttempt('Beitrag geändert. Öffne ihn erneut im Planer.',source);
+ else if(error.code==='ALREADY_ATTEMPTED')finishAttempt(error.receiptId?'Versand bereits erfasst. Öffne den Beleg.':'Versand bereits erfasst.',source,error.receiptId);
+ else return false;
+ return true;
+}
+$('composer').onsubmit=async event=>{
+ event.preventDefault();
+ if(busy||locked||transferBusy||!ready?.canPublish)return;
+ clearReview();
+ busy=true;
+ buttons();
+ const current=generation,source=publicationSource();
+ try{
+  const v=await api('preview',{text:$('text').value,visibility:$('visibility').value,
+   sensitive:$('sensitive').checked,spoilerText:$('spoiler').value,...source&&{source}});
+  if(current!==generation)return;
+  if(!reviewMatches(v,source))throw Error();
+  plan=v;
+  $('review-account').textContent=(typeof v.account==='string'?'@'+v.account+' · ':'')+'kanoa.de · Konto '+v.subject;
+  $('review-source').textContent=source?'Planerbeitrag':'Freier Beitrag · ohne Planerbeleg';
+  $('review-visibility').textContent=audience[v.visibility];
+  $('review-spoiler').textContent=v.spoilerText||'Keine';
+  $('review-sensitive').textContent=v.sensitive?'Ja':'Nein';
+  $('review-text').textContent=v.text;
+  $('review').hidden=false;
+  $('review-title').focus();
+  $('status').textContent='Vorschau bereit.';
+ }catch(error){
+  if(current===generation&&!plannerConflict(error,source))$('status').textContent='Vorschau nicht verfügbar. Prüfe Eingaben und Verbindung.';
+ }finally{busy=false;buttons();}
+};
 $('cancel-review').onclick=async()=>{if(busy)return;clearReview();busy=true;buttons();try{await api('cancel',{});$('status').textContent='Vorschau verworfen.';}catch{$('status').textContent='Öffne eine neue Vorschau.';}finally{busy=false;buttons();$('text').focus();}};
-$('publish').onclick=async()=>{if(busy||locked||transferBusy||!plan)return;const reviewId=plan.reviewId;locked=true;busy=true;plan=null;buttons();$('status').textContent='Beitrag wird gesendet …';try{const v=await api('submit',{confirmedReviewId:reviewId,explicitAction:'publish_now'});if(v.state!=='published'||typeof v.providerId!=='string'||!/^\d{1,40}$/.test(v.providerId))throw Error();confirmedResult='Veröffentlicht bei kanoa.de. Beitrags-ID '+v.providerId+'.';$('status').textContent=confirmedResult;}catch{$('status').textContent='Ausgang unklar. Prüfe deinen Beitrag bei kanoa.de.';}finally{busy=false;$('review').hidden=true;$('composer').hidden=true;buttons();}};
+$('publish').onclick=async()=>{
+ if(busy||locked||transferBusy||!plan)return;
+ const {reviewId,source}=plan;
+ if(!reviewMatches(plan,publicationSource()))return clearReview();
+ locked=true;busy=true;plan=null;
+ buttons();
+ $('status').textContent='Beitrag wird gesendet …';
+ try{
+  const v=await api('submit',{confirmedReviewId:reviewId,explicitAction:'publish_now'});
+  if(v.state!=='published'||typeof v.providerId!=='string'||!/^\d{1,40}$/.test(v.providerId)||source&&!opaqueId(v.receiptId))throw Error();
+  finishAttempt('Veröffentlicht bei kanoa.de. Beitrags-ID '+v.providerId+'.',source,v.receiptId);
+ }catch(error){
+  if(!plannerConflict(error,source)){
+   const uncertain=error.code==='PUBLICATION_UNCONFIRMED';
+   finishAttempt(uncertain?'Versand unklar. Prüfe deinen Beitrag bei kanoa.de.':'Ausgang unklar. Prüfe deinen Beitrag bei kanoa.de.',
+    source,uncertain?error.receiptId:null);
+  }
+ }finally{busy=false;buttons();}
+};
 window.addEventListener('pagehide',()=>{returnDraft=null;resetProfile();cancelTransfer();clearReview();ready=null;resetAccess();$('consent').hidden=true;});window.addEventListener('pageshow',event=>{if(event?.persisted===false)return;busy=false;void load();});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!busy){if(!$('revoke-confirmation').hidden)$('cancel-revoke').onclick();else if(!$('consent').hidden)$('cancel-connect').onclick();else if(!$('review').hidden)void $('cancel-review').onclick();}});
-const url=new URL(location.href);
 let returnDraft='sessionStorage' in window?takeMastodonDraft(window,'publishing',url):null;
 if(url.search)history.replaceState(null,'',url.pathname);
 
@@ -178,15 +320,18 @@ function cancelTransfer(message=''){
 function editorChanged(){
  edited=true;
  cancelTransfer(keepInput);
- if(transferred){
-  $('planner-transfer-status').textContent='';
+ if(loadedText!==null){
   transferred=!!$('text').value;
+  $('planner-transfer-status').textContent=!transferred?'':publicationSource()?
+   'Kanaltext übernommen · '+audience[$('visibility').value]+'.':'Geänderter Text · freier Beitrag ohne Planerbeleg.';
  }
  if(ready?.canPublish)clearReview();
 }
 function abandonReference(){
  returnDraft=null;
  cancelTransfer();
+ if(transferReference&&!locked)clearReview();
+ loadedText=null;
  transferReference=null;
  $('planner-transfer').hidden=true;
 }
@@ -227,6 +372,7 @@ async function transferText(draft){
   const text=savedMastodonText(state,transferReference);
   if($('text').value||$('spoiler').value)throw Error('Der Editor enthält inzwischen eine Eingabe.');
   $('text').value=text;$('visibility').value='private';$('spoiler').value='';$('sensitive').checked=false;
+  loadedText=text;
   transferred=true;
   $('planner-transfer-status').textContent='Kanaltext übernommen · Nur Follower.';
  }catch(error){if(epoch===transferEpoch)$('planner-transfer-status').textContent=error.message||'Gespeicherter Text nicht verfügbar.';}
@@ -234,3 +380,4 @@ async function transferText(draft){
  if(!draft&&transferred&&epoch===transferEpoch)$('text').focus();
 }
 void load();
+}

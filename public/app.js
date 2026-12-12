@@ -2,7 +2,7 @@ import {createComposerAccounts} from './composer-accounts.js';
 import {actionIcon as icon,channelIconName} from './takt-icons.js';
 import {imageOnlyPlanningAllowed} from './image-only-planning.js';
 import {effectiveMediaItems} from './workflows/media-items.mjs';
-import {queueDeliveryRenderer,openQueuedX,queuedRenewal,queuedLogin,queuedLoginReview} from './queue-delivery.js';
+import {canHandoffMastodon,queueDeliveryRenderer,openQueuedX,queuedRenewal,queuedLogin,queuedLoginReview} from './queue-delivery.js';
 import {consumeBlueskyLogin} from './bluesky-login.js';
 import {consumeQueueLogin,forgetQueueLogin,queueLoginProviders,readQueueLogins,rememberQueueLogin,startQueueLogin} from './queue-login.js';
 import {renewSocialPublisher,socialIds} from './social-accounts.js';
@@ -39,7 +39,7 @@ import {readFolderDraft} from './folder-draft.js';
 import {backlogStages, renderBacklog} from './editorial-backlog.js';
 import {editorialHandoff, mountEditorialHandoff} from './editorial-handoff.js';
 import {createManualPublicationClient} from './manual-publication.js';
-import {JOURNAL_FILTERS,loadBlueskyHistory,loadMetaHistory,loadMetaSchedule,loadSocialHistory,renderPublicationJournal,renderQueueModes,socialProviders} from './publication-journal.js';
+import {JOURNAL_FILTERS,loadBlueskyHistory,loadMastodonHistory,loadMetaHistory,loadMetaSchedule,loadSocialHistory,renderPublicationJournal,renderQueueModes,socialProviders} from './publication-journal.js';
 import {createQueueSwapUI} from './queue-swap-ui.js';
 import {createQueuePriorityUI} from './queue-priority-ui.js';
 import {createQueueReflowUI} from './queue-reflow-ui.js';
@@ -1464,21 +1464,23 @@ async function readJournalSnapshot(plannerState,providers=null) {
   const needs=id=>hosted&&(!providers||providers.includes(id));
   const meta=needs('facebook')||needs('instagram');
   const social=hosted&&(!providers||socialProviders.some(needs));
-  const [manualResult,metaResult,scheduleResult,blueskyResult,socialResult,youtubeResult]=await Promise.allSettled([
+  const [manualResult,metaResult,scheduleResult,blueskyResult,socialResult,youtubeResult,mastodonResult]=await Promise.allSettled([
     manualPublications.list(),meta?loadMetaHistory():null,meta?loadMetaSchedule():null,
-    needs('bluesky')?loadBlueskyHistory():null,social?loadSocialHistory():null,needs('youtube')?loadYouTubeHistory():null
+    needs('bluesky')?loadBlueskyHistory():null,social?loadSocialHistory():null,needs('youtube')?loadYouTubeHistory():null,
+    needs('mastodon')?loadMastodonHistory(plannerState.revision):null
   ]);
   const snapshot={phase:'ready',plannerState,manual:manualResult.value??[],meta:metaResult.value?.receipts??[],
     bluesky:blueskyResult.value?.receipts??[],schedule:scheduleResult.value??null,
-    youtube:youtubeResult.value?.receipts??[],
+    youtube:youtubeResult.value?.receipts??[],mastodon:mastodonResult.value?.receipts??[],
     social:socialResult.value?.receipts??[],readyProviders:socialResult.value?.readyProviders??[],
     renewableProviders:socialResult.value?.renewableProviders??[],
-    historyPartial:[metaResult,blueskyResult,socialResult,youtubeResult].some(result=>result.value?.hasMore===true),
+    historyPartial:[metaResult,blueskyResult,socialResult,youtubeResult,mastodonResult].some(result=>result.value?.hasMore===true),
     historyCoverage:{
       manual:manualResult.status==='fulfilled',
       meta:metaResult.status==='fulfilled'&&!metaResult.value?.hasMore,
       bluesky:blueskyResult.status==='fulfilled'&&!blueskyResult.value?.hasMore,
       social:socialResult.status==='fulfilled'&&!socialResult.value?.hasMore,
+      mastodon:mastodonResult.status==='fulfilled'&&(!mastodonResult.value?.hasMore||mastodonResult.value.activeComplete===true),
       youtube:youtubeResult.status==='fulfilled'&&!youtubeResult.value?.hasMore,
       schedule:scheduleResult.status==='fulfilled'&&!scheduleResult.value?.hasMore
     },errors:[]};
@@ -1486,6 +1488,7 @@ async function readJournalSnapshot(plannerState,providers=null) {
   if (metaResult.status==='rejected') snapshot.errors.push('Meta-Verlauf');
   if (scheduleResult.status==='rejected') snapshot.errors.push('Geplanter Meta-Versand');
   if (blueskyResult.status==='rejected') snapshot.errors.push('Bluesky-Verlauf');
+  if (mastodonResult.status==='rejected') snapshot.errors.push('Mastodon-Verlauf');
   if (youtubeResult.status==='rejected') snapshot.errors.push('YouTube-Uploads');
   if (socialResult.status==='rejected') snapshot.errors.push('Verlauf für LinkedIn, Threads, Pinterest, Reddit und TikTok');
   return snapshot;
@@ -1557,8 +1560,8 @@ function openEditorialHandoff(postId,initialChannelId) {
   const hosted=config.enableHostedProviderCallbacks===true;
   const snapshot=state;
   const known=hosted&&journal.plannerState===state&&journal.phase==='ready';
-  const options={metaEnabled:hosted,blueskyEnabled:hosted,mastodonEnabled:hosted,youtubeEnabled:hosted,
-    readyProviders:known?journal.readyProviders:[],social:known?journal.social:[],getStoredMediaSize:store.getStoredMediaSize};
+  const options={metaEnabled:hosted,blueskyEnabled:hosted,mastodonEnabled:known&&canHandoffMastodon(snapshot,journal,postId),youtubeEnabled:hosted,
+    readyProviders:known?journal.readyProviders:[],social:known?journal.social:[],mastodon:known?journal.mastodon:[],getStoredMediaSize:store.getStoredMediaSize};
   const choices=editorialHandoff(snapshot,postId,options);
   if (!choices.length) return;
   const revision=store.plannerRevision??state.revision;
@@ -1576,9 +1579,13 @@ function openEditorialHandoff(postId,initialChannelId) {
   });
   // The content library can open a handoff without visiting the queue first.
   // Keep the manual tools usable while the server checks the connected accounts.
-  if(hosted&&!known&&choices.some(choice=>socialProviders.includes(choice.provider))){
-    void loadSocialHistory().then(({readyProviders,receipts})=>{
-      if(state===snapshot&&$('#info-dialog').open)updateNative(editorialHandoff(snapshot,postId,{...options,readyProviders,social:receipts}));
+  if(hosted&&!known){
+    const providers=choices.map(choice=>choice.provider).filter(id=>id==='mastodon'||socialProviders.includes(id));
+    if(providers.length)void readJournalSnapshot(snapshot,providers).then(history=>{
+      if(state!==snapshot||!$('#info-dialog').open)return;
+      updateNative(editorialHandoff(snapshot,postId,{...options,
+        mastodonEnabled:providers.includes('mastodon')&&canHandoffMastodon(snapshot,history,postId),
+        readyProviders:history.readyProviders,social:history.social,mastodon:history.mastodon}));
     }).catch(()=>{}); // No verified readiness, so only the manual handoff remains.
   }
   $('#handoff-channel').focus();

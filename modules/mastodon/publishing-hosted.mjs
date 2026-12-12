@@ -8,23 +8,50 @@ import {PublishingPreviewStore} from './publishing-preview-store.mjs';
 import {createKanoaSitesTransport} from './sites-transport.mjs';
 import {createPublishingProvider} from './publishing-provider.mjs';
 import {preparePublication,createPublicationCandidate} from './publishing-preparation.mjs';
+import {approvalId,attemptKeys,receiptReservation,readMastodonReceipts} from './planner-receipts.mjs';
+import {requireMastodonSource} from './planner-source.mjs';
 import {trustedRequestOwner,boundedJSON,OAUTH_HTTP_HEADERS} from '../oauth/http-primitives.mjs';
 const prefix='/api/providers/mastodon/publishing/';
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{...OAUTH_HTTP_HEADERS,'Content-Type':'application/json'}});
+const sourceChanged=()=>json({error:'SOURCE_CHANGED'},409);
+function duplicate(row,keys) {
+ const samePost=row.planner_source && row.planner_key===keys.postKey;
+ return json({error:'ALREADY_ATTEMPTED',...(samePost?{receiptId:row.review_id}:{})},409);
+}
+const requestSource=({postId,channelId,revision})=>({postId,channelId,revision});
+
 export async function handleHostedPublishing(request,env={}, {clock=Date.now,fetchImpl}={}) {
  const u=new URL(request.url);if(!u.pathname.startsWith(prefix))return null;
- let sending=false;
+ const history=u.pathname===prefix+'history',detail=u.pathname.startsWith(prefix+'receipt/');
+ const current=u.pathname.startsWith(prefix+'current/'),reading=history||detail||current;
+ let sending=false,receiptId=null;
  try{
   const owner=trustedRequestOwner(request);
+  if(reading){
+   if(request.method!=='GET')return json({error:'METHOD_NOT_ALLOWED'},405);
+   if(u.search||u.hash||request.headers.get('X-Planner-Request')!=='1'||
+      request.headers.get('Sec-Fetch-Site')==='cross-site'||
+      request.headers.has('Origin')&&request.headers.get('Origin')!==u.origin)return json({error:'REQUEST_REJECTED'},403);
+   if(!env.TAKT_MASTODON_OWNER_ID&&!env.TAKT_MASTODON_CONFIGURATION&&history&&
+      env.TAKT_MASTODON_PUBLISHING_ENABLED!=='true')return json({receipts:[],hasMore:false});
+  }
   if(!env.TAKT_MASTODON_OWNER_ID||owner!==env.TAKT_MASTODON_OWNER_ID)return json({error:'OWNER_REQUIRED'},403);
   const enabled=env.TAKT_MASTODON_PUBLISHING_ENABLED==='true';
-  if(!enabled&&![prefix+'readiness',prefix+'revoke',prefix+'recover'].includes(u.pathname))return json({error:'PUBLISHING_DISABLED'},503);
+  if(!enabled&&!reading&&![prefix+'readiness',prefix+'revoke',prefix+'recover'].includes(u.pathname))return json({error:'PUBLISHING_DISABLED'},503);
   const config=configuration(JSON.parse(env.TAKT_MASTODON_CONFIGURATION));
   if(u.origin!==config.siteOrigin)return json({error:'ORIGIN_REQUIRED'},403);
   const cipher=await createMastodonCipher(env.TAKT_MASTODON_KEYRING_JSON),context={provider:'mastodon',siteId:config.siteId,ownerId:owner,instance:INSTANCE,callback:config.callback,scope:SCOPE,purpose:'publishing'};
+  if(reading){
+   const id=detail?u.pathname.slice((prefix+'receipt/').length):null;
+   if(detail&&!/^[a-f0-9]{64}$/.test(id))return json({error:'NOT_FOUND'},404);
+   const revision=current?u.pathname.slice((prefix+'current/').length):null;
+   if(current&&(!/^(?:0|[1-9]\d{0,15})$/.test(revision)||!Number.isSafeInteger(Number(revision))))return json({error:'INVALID_REVISION'},400);
+   const result=await readMastodonReceipts(env.DB,cipher,context,id,current?Number(revision):null);
+   return result?json(result):json({error:'NOT_FOUND'},404);
+  }
   const store=new MastodonPublishingGrantStore(env.DB,cipher,context);
   const profileStore=new MastodonStore(env.DB,cipher,{provider:'mastodon',siteId:config.siteId,ownerId:owner,instance:INSTANCE,callback:config.siteOrigin+'/api/providers/mastodon/oauth/callback',scope:'profile'});
-  const profile=(await profileStore.read())?.value;
+  const profileRow=await profileStore.read(),profile=profileRow?.value;
   if(u.pathname.includes('/oauth/')&&profile?.phase!=='linked')return json({error:'PROFILE_CONNECTION_REQUIRED'},409);
   const oauth=await handlePublishingOAuth(request,env,{owner,config,store,transport:createKanoaSitesTransport({fetchImpl}),clock});if(oauth)return oauth;
   if(u.search||request.headers.get('Sec-Fetch-Site')==='cross-site'||request.headers.has('Origin')&&request.headers.get('Origin')!==config.siteOrigin)return json({error:'REQUEST_REJECTED'},403);
@@ -73,20 +100,78 @@ export async function handleHostedPublishing(request,env={}, {clock=Date.now,fet
   if(u.pathname===prefix+'cancel'){if(Object.keys(body).length)throw Error('FIELDS_INVALID');await previews.write(previous,{cancelled:true});return json({state:'cancelled'});}
   if(!linked)return json({error:'SEPARATE_PUBLISHING_GRANT_REQUIRED'},409);
   if(u.pathname===prefix+'preview'){
-   if(Object.keys(body).some(k=>!['text','visibility','sensitive','spoilerText'].includes(k)))throw Error('TEXT_ONLY_REQUIRED');
-   const plan=await preparePublication({...body,ownerId:owner,subject:v.subject});
-   await previews.write(previous,{plan,grantVersion:row.version,expiresAt:clock()+300000});return json({...plan,account:profile.acct});
+   const {source,...fields}=body;
+   if(Object.keys(fields).some(k=>!['text','visibility','sensitive','spoilerText'].includes(k)))throw Error('TEXT_ONLY_REQUIRED');
+   const plan=await preparePublication({...fields,ownerId:owner,subject:v.subject});
+   const preview={plan,grantVersion:row.version,expiresAt:clock()+300000};
+   if(Object.hasOwn(body,'source')){
+    const ref=await requireMastodonSource(env.DB,owner,source,plan.text);
+    const keys=await attemptKeys(context,ref,plan.reviewId);
+    const existing=await new MastodonPublishingLedger(env.DB,context).findAttempt(keys);
+    if(existing)return duplicate(existing,keys);
+    preview.source=ref;
+    preview.profileVersion=profileRow.version;
+    preview.approval=approvalId();
+   }
+   await previews.write(previous,preview);
+   return json({...plan,account:profile.acct,...(preview.source?{reviewId:preview.approval,source:requestSource(preview.source)}:{})});
   }
   if(u.pathname!==prefix+'submit')return json({error:'NOT_FOUND'},404);
-  if(Object.keys(body).sort().join(',')!=='confirmedReviewId,explicitAction'||body.explicitAction!=='publish_now'||previous?.value?.plan?.reviewId!==body.confirmedReviewId||previous.value.expiresAt<=clock()||previous.value.grantVersion!==row.version)return json({error:'NEW_PREVIEW_REQUIRED'},409);
-  const plan=previous.value.plan;
+  const preview=previous?.value,plan=preview?.plan;
+  if(Object.keys(body).sort().join(',')!=='confirmedReviewId,explicitAction'||body.explicitAction!=='publish_now'||!plan||
+     typeof body.confirmedReviewId!=='string'||(preview.source?preview.approval:plan.reviewId)!==body.confirmedReviewId||
+     preview.expiresAt<=clock()||preview.grantVersion!==row.version||
+     preview.source&&preview.profileVersion!==profileRow.version)return json({error:'NEW_PREVIEW_REQUIRED'},409);
+  let keys;
+  if(preview.source){
+   const ref=await requireMastodonSource(env.DB,owner,requestSource(preview.source),plan.text);
+   if(ref.sourceHash!==preview.source.sourceHash)return sourceChanged();
+   keys=await attemptKeys(context,ref,plan.reviewId);
+   const existing=await new MastodonPublishingLedger(env.DB,context).findAttempt(keys);
+   if(existing)return duplicate(existing,keys);
+  }
   // Consume preview before any external calls. Identical content remains fenced
   // by the permanent ledger even across fresh previews, browsers and reloads.
   await previews.write(previous,{consumed:true});
   const provider=createPublishingProvider({token:v.accessToken,subject:v.subject,fetchImpl});await provider.verify();
-  const ledger=new MastodonPublishingLedger(env.DB,context);
-  sending=true;
-  const result=await createPublicationCandidate({ledger,provider,clock,authorize:async a=>{const latest=await store.read(),currentProfile=await profileStore.read();return a.reviewId===body.confirmedReviewId&&a.ownerId===owner&&latest?.version===row.version&&latest.value.phase==='linked'&&currentProfile?.value.phase==='linked'&&currentProfile.value.subject===v.subject;}}).execute({plan,identity:{ownerId:owner},grant:{ownerId:owner,subject:v.subject,instance:INSTANCE,phase:'linked',scopes:SCOPE.split(' '),expiresAt:v.expiresAt},confirmedReviewId:body.confirmedReviewId,explicitAction:body.explicitAction});
-  return json(result);
- }catch{return json({error:sending?'PUBLICATION_UNCONFIRMED':'REQUEST_UNCONFIRMED',message:'Nicht automatisch wiederholen. Prüfe dein Mastodon-Profil.'},409);}
+  const receipt=keys?await receiptReservation(cipher,context,keys,{
+   source:preview.source,acct:profile.acct,audience:plan.visibility,recordedAtMs:clock(),
+   grantVersion:row.version,profileVersion:profileRow.version
+  }):null;
+  const durable=new MastodonPublishingLedger(env.DB,context,receipt);
+  const ledger={
+   async reserve(args){
+    if(!await durable.reserve(args))return false;
+    sending=true;
+    if(keys)receiptId=keys.reviewId;
+    return true;
+   },
+   finish:args=>durable.finish(args)
+  };
+  const authorize=async action=>{
+   const latest=await store.read(),currentProfile=await profileStore.read();
+   return action.reviewId===plan.reviewId&&action.ownerId===owner&&latest?.version===row.version&&
+     latest.value.phase==='linked'&&currentProfile?.value.phase==='linked'&&currentProfile.value.subject===v.subject&&
+     preview.expiresAt>clock()&&(v.expiresAt==null||v.expiresAt>clock());
+  };
+  try{
+   const result=await createPublicationCandidate({ledger,provider,clock,authorize}).execute({
+    plan,identity:{ownerId:owner},grant:{ownerId:owner,subject:v.subject,instance:INSTANCE,phase:'linked',
+     scopes:SCOPE.split(' '),expiresAt:v.expiresAt},confirmedReviewId:plan.reviewId,explicitAction:body.explicitAction
+   });
+   return json(receiptId?{...result,receiptId}:result);
+  }catch(error){
+   if(keys&&!sending&&error.message==='ATTEMPT_ALREADY_EXISTS'){
+    const existing=await durable.findAttempt(keys);
+    return existing?duplicate(existing,keys):sourceChanged();
+   }
+   throw error;
+  }
+ }catch(error){
+  if(current&&error?.message==='MASTODON_SOURCE_CHANGED')return sourceChanged();
+  if(reading)return json({error:'RECEIPTS_UNAVAILABLE'},503);
+  if(!sending&&['MASTODON_SOURCE_CHANGED','MASTODON_SOURCE_INVALID'].includes(error?.message))return sourceChanged();
+  return json({error:sending?'PUBLICATION_UNCONFIRMED':'REQUEST_UNCONFIRMED',...(receiptId?{receiptId}:{}),
+   message:'Nicht automatisch wiederholen. Prüfe dein Mastodon-Profil.'},409);
+ }
 }

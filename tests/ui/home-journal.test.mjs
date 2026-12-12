@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createManualPublicationClient} from '../../public/manual-publication.js';
 import {homeDeliveries} from '../../public/home-delivery.js';
-import {loadMetaHistory,loadMetaSchedule,loadBlueskyHistory,loadSocialHistory,loadYouTubeHistory,socialProviders} from '../../public/publication-journal.js';
+import {loadMetaHistory,loadMetaSchedule,loadBlueskyHistory,loadMastodonHistory,loadSocialHistory,loadYouTubeHistory,socialProviders} from '../../public/publication-journal.js';
 
 const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
 const source=app.slice(app.indexOf('async function refreshJournal('),app.indexOf('\nfunction openEditorialHandoff('));
@@ -13,6 +13,7 @@ const paths={
   meta:'/api/providers/meta/publishing/history',
   schedule:'/api/providers/meta/publishing/schedule',
   bluesky:'/api/providers/bluesky/publishing/history',
+  mastodon:'/api/providers/mastodon/publishing/history',
   social:'/api/providers/social/publishing/history',
   youtube:'/api/providers/youtube/planner/receipts'
 };
@@ -21,6 +22,7 @@ const replies={
   meta:{receipts:[],hasMore:false},
   schedule:{jobs:[],enabled:true,runnerReady:true,hasMore:false},
   bluesky:{receipts:[],hasMore:false},
+  mastodon:{receipts:[],hasMore:false},
   social:{receipts:[],hasMore:false,readyProviders:['linkedin']},
   youtube:{schemaVersion:1,receipts:[],hasMore:false}
 };
@@ -42,7 +44,7 @@ function setup(t,{hosted=true,reply=key=>Response.json(replies[key])}={}) {
   const ctx=vm.createContext({
     config:{enableHostedProviderCallbacks:hosted},state:plan(all),journalRequest:0,journal:{phase:'idle'},
     fetch,manualPublications:createManualPublicationClient(),socialProviders,
-    loadMetaHistory,loadMetaSchedule,loadBlueskyHistory,loadSocialHistory,loadYouTubeHistory,
+    loadMetaHistory,loadMetaSchedule,loadBlueskyHistory,loadMastodonHistory,loadSocialHistory,loadYouTubeHistory,
     renderJournalChange(){},loadQueueRoutes(snapshot){routes.push(snapshot);}
   });
   vm.runInContext(source,ctx);
@@ -53,7 +55,7 @@ function setup(t,{hosted=true,reply=key=>Response.json(replies[key])}={}) {
 test('Home reads manual confirmations and exactly one copy of each required local history',async t=>{
   const {ctx,expectReads,routes}=setup(t);
   for (const [ids,expected] of [
-    [['mastodon','x'],[]],
+    [['x'],[]],[['mastodon','x'],['mastodon']],
     ...meta.map(id=>[[id],['meta','schedule']]),
     ...social.map(id=>[[id],['social']]),
     [['youtube'],['youtube']],[['bluesky'],['bluesky']],
@@ -87,6 +89,7 @@ for (const [failed,message,affected] of [
   ['schedule','Geplanter Meta-Versand',meta],
   ['social','Verlauf für LinkedIn, Threads, Pinterest, Reddit und TikTok',social],
   ['youtube','YouTube-Uploads',['youtube']],
+  ['mastodon','Mastodon-Verlauf',['mastodon']],
   ['bluesky','Bluesky-Verlauf',['bluesky']]
 ]) test('Home suppresses false handoff reminders only where evidence is missing after a failed '+failed+' GET',async t=>{
   const {ctx,expectReads}=setup(t,{reply:key=>key===failed?Response.json({}, {status:503}):Response.json(replies[key])});
@@ -112,6 +115,22 @@ test('a clipped history still shows saved failures while withholding unproven du
   const tasks=homeDeliveries(state,snapshot,Date.UTC(2026,6,8));
   assert.deepEqual(tasks.map(row=>[row.provider,row.kind]),[['instagram','attention'],['youtube','waiting']]);
   assert.equal(tasks[0].href,'/meta.html#receipt='+receipt.id);
+});
+
+test('a clipped Mastodon history keeps unconfirmed attempts without suggesting other Mastodon posts are due',async t=>{
+  const receipt={id:'a'.repeat(64),provider:'mastodon',postId:'one',channelId:'mastodon',account:'studio',
+    state:'unconfirmed',sourceMatches:false,remoteUrl:null,visibility:'direct',recordedAt:'2026-07-07T10:01:00.000Z'};
+  const {ctx,expectReads}=setup(t,{reply:key=>Response.json(key==='mastodon'?{receipts:[receipt],hasMore:true}:replies[key])});
+  const state=plan(['mastodon','x']);
+  state.posts.push({...state.posts[0],id:'two',channels:['mastodon']});
+  const snapshot=await ctx.readJournalSnapshot(state,state.posts[0].channels);
+  expectReads('manual','mastodon');
+  assert.equal(snapshot.historyPartial,true);
+  assert.equal(snapshot.historyCoverage.mastodon,false);
+  assert.equal(snapshot.errors.length,0);
+  const tasks=homeDeliveries(state,snapshot,Date.UTC(2026,6,8));
+  assert.deepEqual(tasks.map(row=>[row.provider,row.kind]),[['mastodon','attention'],['x','waiting']]);
+  assert.equal(tasks[0].href,'/mastodon-publish.html#receipt='+receipt.id);
 });
 
 test('a late partial Home response cannot replace the complete Queue journal or restart login checks',async t=>{

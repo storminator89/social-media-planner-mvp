@@ -4,6 +4,7 @@ import {calendarTime} from './calendar-model.js';
 import {CHANNELS,displayTitle,isTimeZone} from './model.js';
 import {effectiveText} from './variants.js';
 import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
+import {mastodonOriginal,mastodonVisibility,readMastodonReceipt} from './mastodon-receipt.js';
 import {manualPublicationURL} from './manual-publication.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 import {actionIcon,channelIconName} from './takt-icons.js';
@@ -45,6 +46,9 @@ function validTikTokReceipt({state,scheduledAt,timezone,remoteUrl,targetLabel}) 
     targetLabel === targetLabel.trim() && Array.from(targetLabel).length <= 120 && targetLabel.isWellFormed();
 }
 export function publicationDestination(row) {
+  if (row.provider === 'mastodon' && Object.hasOwn(mastodonVisibility,row.visibility)) {
+    return '@' + row.account + ' · ' + mastodonVisibility[row.visibility];
+  }
   if (row.provider === 'youtube' && Object.hasOwn(youtubePrivacy,row.privacyStatus)) return 'Gewählt · ' + youtubePrivacy[row.privacyStatus];
   if (row.provider === 'tiktok') return row.targetLabel;
   if (row.provider === 'reddit' && row.community) return 'r/' + row.community;
@@ -109,6 +113,50 @@ function exactRecord(value,fields) {
       const property = Object.getOwnPropertyDescriptor(value,field);
       return property?.enumerable && Object.hasOwn(property,'value');
     });
+}
+
+export function readMastodonHistory(input) {
+  if (!exactRecord(input,['receipts','hasMore']) || typeof input.hasMore !== 'boolean' || !Array.isArray(input.receipts) ||
+      input.receipts.length > 100 || Reflect.ownKeys(input.receipts).length !== input.receipts.length + 1) {
+    throw Error('Ungültiger Mastodon-Verlauf.');
+  }
+  const ids = new Set();
+  const receipts = Array.from({length:input.receipts.length},(_,index) => {
+    const row = readMastodonReceipt(Object.getOwnPropertyDescriptor(input.receipts,index)?.value);
+    if (ids.has(row.id)) throw Error('Doppelter Mastodon-Beleg.');
+    ids.add(row.id);
+    return row;
+  });
+  return {receipts,hasMore:input.hasMore};
+}
+
+async function loadMastodonPage(path) {
+  const {response,value} = await boundedRequest('/api/providers/mastodon/publishing/'+path,{...requestOptions,method:'GET'});
+  if (response.status !== 200 || response.redirected || !/^application\/json(?:\s*;|$)/i.test(response.headers.get('Content-Type') ?? '')) {
+    throw Error('Der Mastodon-Verlauf konnte nicht geladen werden.');
+  }
+  return readMastodonHistory(value);
+}
+
+export async function loadMastodonHistory(revision) {
+  const history = await loadMastodonPage('history');
+  if (!history.hasMore || !Number.isSafeInteger(revision) || revision < 0) return history;
+  // Only a complete, revision-bound selection can restore coverage for current
+  // drafts. Keep the recent history readable even if that check fails.
+  try {
+    const current = await loadMastodonPage('current/'+revision);
+    if (current.hasMore) return history;
+    const posts = new Set();
+    const recent = new Map(history.receipts.map(row => [row.id,row]));
+    for (const row of current.receipts) {
+      if (posts.has(row.postId) || recent.has(row.id) && recent.get(row.id).postId !== row.postId) return history;
+      posts.add(row.postId);
+      recent.delete(row.id);
+    }
+    return {receipts:[...current.receipts,...recent.values()],hasMore:true,activeComplete:true};
+  } catch {
+    return history;
+  }
 }
 
 export function readYouTubeHistory(input) {
@@ -204,13 +252,14 @@ export async function loadMetaSchedule() {
   return readMetaSchedule(value);
 }
 
-export function publicationRecords({manual = [],meta = [],bluesky = [],social = [],youtube = [],schedule = null} = {}) {
+export function publicationRecords({manual = [],meta = [],bluesky = [],mastodon = [],social = [],youtube = [],schedule = null} = {}) {
   const jobs = schedule?.jobs ?? [];
   const jobIds = new Set(jobs.map(job => job.id));
   const receiptsById = new Map(meta.map(receipt => [receipt.id,receipt]));
   return [
     ...manual.map(receipt => ({...receipt,source:'manual',state:'published',recordedAt:receipt.confirmedAt})),
     ...bluesky.map(receipt => ({...receipt,source:'bluesky'})),
+    ...mastodon.map(receipt => ({...receipt,source:'mastodon'})),
     ...social.map(receipt => ({...receipt,source:'social'})),
     ...youtube.map(receipt => ({...receipt,source:'youtube'})),
     ...meta.filter(receipt => !jobIds.has(receipt.id)).map(receipt => ({...receipt,source:'meta'})),
@@ -225,6 +274,10 @@ export function publicationRecords({manual = [],meta = [],bluesky = [],social = 
 }
 
 export function publicationRecordHref(row) {
+  if (row.provider === 'mastodon') {
+    return row.source === 'mastodon' && row.channelId === 'mastodon' && typeof row.id === 'string' && receiptPattern.test(row.id)
+      ? '/mastodon-publish.html#receipt=' + row.id : null;
+  }
   if (row.source === 'youtube' && row.provider === 'youtube' && typeof row.id === 'string' && opaqueReceiptId.test(row.id)) {
     return '#youtube-upload=' + row.id;
   }
@@ -247,15 +300,16 @@ export function canCheckDue(provider,coverage,youtube) {
   if (provider === 'youtube' && (youtube !== undefined || Object.hasOwn(coverage,'youtube'))) return coverage.youtube === true;
   if (['instagram','facebook'].includes(provider)) return coverage.meta && coverage.schedule;
   if (provider === 'bluesky') return coverage.bluesky;
+  if (provider === 'mastodon') return coverage.mastodon === true;
   if (socialProviders.includes(provider)) return coverage.social;
   return true;
 }
 
-export function journalRows(state,{manual = [],meta = [],bluesky = [],social = [],youtube,schedule = null,dueAvailable = true,
+export function journalRows(state,{manual = [],meta = [],bluesky = [],mastodon = [],social = [],youtube,schedule = null,dueAvailable = true,
   historyCoverage = null,channel = 'all',tag = '',query = '',now = Date.now()} = {}) {
   const posts = new Map(state.posts.map(post => [post.id,post]));
   const channels = new Map(state.channels.map(item => [item.id,item]));
-  const rows = publicationRecords({manual,meta,bluesky,social,youtube,schedule});
+  const rows = publicationRecords({manual,meta,bluesky,mastodon,social,youtube,schedule});
   const tracked = new Set(rows.filter(row => {
     if (!row.postId) return false;
     // A definitive outcome belongs to its original variant. Pending or
@@ -359,6 +413,7 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
       try { original = manualPublicationURL(row.url); } catch { /* The raw value is never rendered. */ }
     }
     if (row.source === 'bluesky' && typeof row.remoteUrl === 'string' && blueskyURL.test(row.remoteUrl)) original = row.remoteUrl;
+    if (row.source === 'mastodon') original = mastodonOriginal(row);
     if (row.source === 'social' && isSocialOriginal(row)) original = row.remoteUrl;
     const previous = row.sourceMatches === false;
     const scheduled = row.source === 'schedule' || row.source === 'social' && row.scheduledAt !== null;
@@ -377,7 +432,7 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
     const platform = row.provider ?? state.channels.find(channel=>channel.id===row.channelId)?.platform ?? row.channelId;
     const channelIcon = CHANNELS.some(channel=>channel.id===platform) ? actionIcon(channelIconName(platform))+' ' : '';
     const receiptLabel = scheduled ? 'Versandtermin' : ['tiktok','youtube'].includes(row.provider) ? 'Upload-Status' : row.source === 'social' ? 'Versandbeleg' :
-      row.source === 'bluesky' ? 'Bluesky-Beleg' : 'Meta-Beleg';
+      row.source === 'bluesky' ? 'Bluesky-Beleg' : row.source === 'mastodon' ? 'Mastodon-Beleg' : 'Meta-Beleg';
     const actions = loading ? '' : [
       handoff ? `<button type="button" class="button ${waiting ? 'primary' : 'quiet'}" data-journal-handoff="${esc(row.postId)}" data-journal-channel="${esc(row.channelId)}">${actionIcon(waiting ? 'send' : 'circle-check')}${waiting ? 'Übergabe öffnen' : 'Bestätigung'}</button>` : '',
       receiptHref ? `<a class="button subtle" href="${esc(receiptHref)}">${actionIcon(scheduled ? 'calendar' : 'file')}${receiptLabel}</a>` : '',

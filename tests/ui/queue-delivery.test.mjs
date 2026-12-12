@@ -148,7 +148,8 @@ test('YouTube upload uses only a revision-bound reference and the matching store
 
 test('one multi-channel post links each eligible platform directly and preserves manual entry points', () => {
   const post = plan.posts[0];
-  const html = queueDeliveryRenderer(plan,{hosted:true})(post);
+  const journal = {mastodon:[],manual:[],historyCoverage:{manual:true,mastodon:true}};
+  const html = queueDeliveryRenderer(plan,{hosted:true,journal})(post);
   assert.match(html,/href="\/meta\.html#planner=beitrag&amp;channel=facebook&amp;revision=17"/);
   assert.match(html,/href="\/meta\.html#planner=beitrag&amp;channel=instagram&amp;revision=17"/);
   assert.match(html,/href="\/bluesky-publish\.html#planner=beitrag&amp;channel=bluesky&amp;revision=17"/);
