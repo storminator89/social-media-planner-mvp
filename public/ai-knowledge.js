@@ -6,7 +6,9 @@ const sections={
   personal:['Über mich','bookmark',3000,'Was sollen Menschen über dich wissen?','## Meine Rolle\nWoran arbeitest du?\n\n## Perspektive\nWas ist dir wichtig?'],
   style:['Schreibstil','edit',2000,'Wie sollen deine Beiträge klingen?','## Ton und Ansprache\nZum Beispiel: direkt, warm, per Du.\n\n## Vermeiden\nWelche Formulierungen passen nicht zu dir?'],
   terms:['Glossar','tag',600,'Namen, Schreibweisen und Aussprache','Produktname – Aussprache\nAbkürzung – Bedeutung'],
-  history:['Beiträge','layers']
+  documents:['Dokumente','folder',4000,'','Schreibe hier deine Notizen in Markdown …'],
+  history:['Beiträge','layers'],
+  sources:['Quellen','eye']
 };
 const tools=[['H','Überschrift','## ',''],['B','Fett','**','**'],['I','Kursiv','*','*'],['•','Liste','- ',''],['1.','Nummerierung','1. ',''],['“','Zitat','> ','']];
 function element(name,text){
@@ -36,7 +38,7 @@ export function preview(source){
   return root;
 }
 
-export async function openKnowledge(request){
+export async function openKnowledge(request,start='company',task='text',paused=false){
   if(document.querySelector('.knowledge[open]'))return;
   const dialog=element('dialog');
   dialog.className='knowledge';
@@ -50,6 +52,22 @@ export async function openKnowledge(request){
         <div class="kn-heading"><h3></h3><div class="kn-mode">
           <button data-mode="write">${icon('edit')}Bearbeiten</button><button data-mode="read">${icon('eye')}Ansicht</button>
         </div></div>
+        <div class="kn-sources" hidden></div>
+        <div class="kn-library" hidden>
+          <div class="kn-doc-row">
+            <input data-search type="search" aria-label="Dokumente durchsuchen" placeholder="Titel oder Inhalt suchen">
+            <button data-import>${icon('download')}Import</button>
+            <input data-file type="file" accept=".md,.txt,.markdown" hidden>
+            <button data-add>${icon('plus')}Neu</button>
+          </div>
+          <div class="kn-list"></div>
+          <div class="kn-doc-row kn-doc-meta">
+            <input data-title maxlength="80" aria-label="Dokumenttitel" placeholder="Titel">
+            <label><input data-active type="checkbox">Für KI verwenden</label>
+            <button data-export title="Markdown herunterladen" aria-label="Markdown herunterladen">${icon('download')}</button>
+            <button data-remove title="Dokument entfernen" aria-label="Dokument entfernen">${icon('trash')}</button>
+          </div>
+        </div>
         <div class="kn-editor">
           <div class="kn-tools">${tools.map(([symbol,name],i)=>`<button data-tool="${i}" title="${name}" aria-label="${name}">${symbol}</button>`).join('')}
             <span>Markdown</span></div>
@@ -71,8 +89,8 @@ export async function openKnowledge(request){
     <footer><span role="status">Wissen laden …</span><button data-save disabled>${icon('check')}Speichern</button></footer>`;
   document.body.append(dialog);
   const find=s=>dialog.querySelector(s),all=s=>dialog.querySelectorAll(s);
-  const area=find('textarea'),toggle=find('input'),status=find('[role=status]'),save=find('[data-save]');
-  let current='company',reading=false,saving=false,notes,version,original,examples;
+  const area=find('textarea'),toggle=find('.kn-history input'),status=find('[role=status]'),save=find('[data-save]');
+  let current=start,reading=false,saving=false,notes,version,original,examples;
   const dirty=()=>!!notes&&original!==JSON.stringify(notes);
   function close(){
     if(!saving&&(!dirty()||confirm('Ungespeicherte Änderungen verwerfen?')))dialog.close();
@@ -90,10 +108,11 @@ export async function openKnowledge(request){
     return;
   }
   if(!dialog.open)return;
+  notes.documents??=[];
   original=JSON.stringify(notes);
   find('.kn-body').hidden=false;
   toggle.checked=notes.history;
-  const analyse=find('[data-analyse]'),picker=find('select');
+  const analyse=find('[data-analyse]'),picker=find('.kn-history select');
   const posts=find('.kn-posts');
   let loading=false;
   async function loadExamples(){
@@ -143,16 +162,97 @@ export async function openKnowledge(request){
       notes.style=next;reading=false;show('style');
       area.scrollTop=area.scrollHeight;
       status.textContent='Stilvorschlag ergänzt · prüfen und speichern';
-    }catch(e){status.textContent=e.name==='AbortError'?'Analyse abgebrochen.':e.message;save.disabled=!dirty()}
+    }catch(e){update();status.textContent=e.name==='AbortError'?'Analyse abgebrochen.':e.message}
     finally{clearTimeout(timer);pending=null;find('.kn-body').inert=false}
   };
+  const docs=notes.documents;
+  const title=find('[data-title]'),active=find('[data-active]'),search=find('[data-search]');
+  const file=find('[data-file]'),list=find('.kn-list');
+  let selected=0;
+  function used(){return docs.reduce((sum,d)=>sum+(d.active?d.body.length:0),0)}
+  function showList(){
+    list.replaceChildren();
+    const q=search.value.toLowerCase().trim();
+    docs.forEach((doc,i)=>{
+      if(q&&!(doc.title+' '+doc.body).toLowerCase().includes(q))return;
+      const item=element('button');
+      item.type='button';
+      item.setAttribute('aria-pressed',String(i===selected));
+      item.append(element('span',doc.title||'Ohne Titel'));
+      if(doc.active)item.append(element('small','KI'));
+      item.onclick=()=>{selected=i;show('documents')};
+      list.append(item);
+    });
+    if(!list.children.length)list.append(element('p',docs.length?'Keine Treffer':'Lege ein Dokument an oder importiere eine Markdown-Datei.'));
+  }
+  function documentView(){
+    const doc=docs[selected];
+    showList();
+    find('.kn-doc-meta').hidden=!doc;
+    if(doc){title.value=doc.title;active.checked=doc.active}
+    find('[data-add]').disabled=find('[data-import]').disabled=docs.length>=12;
+  }
+  function add(name,body=''){
+    if(docs.length>=12)return;
+    search.value='';
+    selected=docs.push({title:name,body,active:false})-1;
+    reading=false;show('documents');title.focus();title.select();
+  }
+  search.oninput=showList;
+  title.oninput=()=>{docs[selected].title=title.value;showList();update()};
+  active.onchange=()=>{docs[selected].active=active.checked;showList();update()};
+  find('[data-add]').onclick=()=>add('Neues Dokument');
+  find('[data-import]').onclick=()=>file.click();
+  file.onchange=async()=>{
+    const source=file.files[0];file.value='';
+    if(!source)return;
+    try{
+      if(!/\.(md|markdown|txt)$/i.test(source.name)||source.size>16000)throw Error();
+      const body=new TextDecoder('utf-8',{fatal:true}).decode(await source.arrayBuffer());
+      if(body.length>4000||body.includes('\0'))throw Error();
+      if(dialog.open&&!saving&&!pending)add(source.name.replace(/\.[^.]+$/,'').slice(0,80).toWellFormed()||'Import',body);
+    }catch{status.textContent='Bitte eine UTF-8-Datei (.md oder .txt) mit höchstens 4.000 Zeichen wählen.'}
+  };
+  find('[data-remove]').onclick=()=>{
+    if(!confirm('Dokument „'+docs[selected].title+'“ entfernen?'))return;
+    docs.splice(selected,1);selected=Math.max(0,selected-1);search.value='';show('documents');
+  };
+  find('[data-export]').onclick=()=>{
+    const doc=docs[selected],link=element('a');
+    link.download=(doc.title||'Dokument')+'.md';
+    link.href=URL.createObjectURL(new Blob([doc.body],{type:'text/markdown;charset=utf-8'}));
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  };
+  function sources(){
+    const root=find('.kn-sources');
+    root.replaceChildren();
+    const audio=['voice','transcribe'].includes(task);
+    const rows=[];
+    for(const key of audio?['terms']:['company','personal','style','terms']){
+      if(notes[key].trim())rows.push([sections[key][0],notes[key]]);
+    }
+    if(!audio)for(const d of docs)if(d.active&&d.body.trim())rows.push([d.title,d.body]);
+    root.append(element('p',paused?'KI-Wissen ist in diesem Dialog ausgeschaltet. Gespeicherte Quellen':dirty()?'Vorschau nach dem Speichern':audio?'Für Stimme und Transkript':'Für Texte und Bilder'));
+    for(const [name,body] of rows){
+      const detail=element('details');
+      detail.append(element('summary',name),preview(body));root.append(detail);
+    }
+    if(!audio&&task!=='image'&&notes.history){
+      const b=element('button','Stilbeispiele für Texte ansehen');
+      b.onclick=()=>show('history');root.append(b);
+    }else if(!rows.length)root.append(element('p','Keine Quellen aktiv.'));
+  }
   function update(){
-    save.disabled=!dirty();
+    const issue=used()>6000?'Maximal 6.000 aktive Dokumentzeichen. Kürze den Text oder deaktiviere ein Dokument.':
+      docs.some(d=>!d.title.trim())?'Gib jedem Dokument einen Titel.':'';
+    save.disabled=!dirty()||!!issue;
     analyse.disabled=!notes.history;
-    status.textContent=dirty()?'Ungespeicherte Änderungen':'Gespeicherte Angaben gehen bei KI-Aufträgen an den Anbieter.';
+    status.textContent=issue||(dirty()?'Ungespeicherte Änderungen':'Aktive Quellen gehen bei KI-Aufträgen an den Anbieter.');
+    if(current==='documents')find('.kn-count span').textContent=used()+' / 6000 aktiv';
+    if(current==='sources')sources();
     for(const b of all('[data-section]')){
       const id=b.dataset.section;
-      b.querySelector('small').textContent=id==='history'?(notes.history?'An':'Aus'):notes[id].trim()?'✓':'';
+      b.querySelector('small').textContent=id==='documents'?docs.length:id==='sources'?'':id==='history'?(notes.history?'An':'Aus'):notes[id].trim()?'✓':'';
     }
     find('output').textContent=area.value.length+' / '+area.maxLength;
   }
@@ -161,13 +261,19 @@ export async function openKnowledge(request){
     const history=id==='history';
     if(history&&!examples)void loadExamples();
     for(const b of all('[data-section]'))b.setAttribute('aria-pressed',String(b.dataset.section===id));
+    const library=id==='documents',summary=id==='sources';
+    find('.kn-library').hidden=!library;
+    find('.kn-sources').hidden=!summary;
+    if(library)documentView();
+
+    const editing=!history&&!summary&&(!library||docs.length>0);
     find('h3').textContent=sections[id][0];
-    for(const el of all('.kn-editor,.kn-mode,.kn-count'))el.hidden=history;
+    for(const el of all('.kn-editor,.kn-mode,.kn-count'))el.hidden=!editing;
     find('.kn-history').hidden=!history;
-    if(!history){
+    if(editing){
       const [label,,limit,question,placeholder]=sections[id];
       area.setAttribute('aria-label',label);
-      area.value=notes[id];area.maxLength=limit;area.placeholder=placeholder;
+      area.value=library?docs[selected].body:notes[id];area.maxLength=limit;area.placeholder=placeholder;
       area.hidden=find('.kn-tools').hidden=reading;
       find('.kn-preview').hidden=!reading;
       if(reading)find('.kn-preview').replaceChildren(preview(area.value||'Noch keine Angaben.'));
@@ -176,7 +282,11 @@ export async function openKnowledge(request){
     }
     update();
   }
-  area.oninput=()=>{notes[current]=area.value;update()};
+  area.oninput=()=>{
+    if(current==='documents'){docs[selected].body=area.value;showList()}
+    else notes[current]=area.value;
+    update();
+  };
   toggle.onchange=()=>{notes.history=toggle.checked;update()};
   for(const b of all('[data-section]'))b.onclick=()=>show(b.dataset.section);
   for(const b of all('[data-mode]'))b.onclick=()=>{reading=b.dataset.mode==='read';show(current)};
@@ -194,7 +304,7 @@ export async function openKnowledge(request){
   }
   for(const b of all('[data-tool]'))b.onclick=()=>format(b.dataset.tool);
   save.onclick=async()=>{
-    if(saving||pending||!dirty())return;
+    if(saving||pending||!dirty()||save.disabled)return;
     saving=true;save.disabled=true;find('.kn-body').inert=true;status.textContent='Speichern …';
     try{
       ({version}=await request('knowledge',{notes,version}));

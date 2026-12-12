@@ -40,7 +40,8 @@ function message(text,error=false){
 async function request(path,data,signal,selector){
   const file=data instanceof Blob;
   const res=await fetch('/api/ai/'+path,{method:data?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
-    headers:{'X-Planner-Request':'1',...modelHeader(selector),...(data?{'Content-Type':file?data.type:'application/json'}:{})},
+    headers:{'X-Planner-Request':'1',...modelHeader(selector),
+      ...(selector&&panel.contains(selector)&&find('[data-use-notes]')?.checked===false?{'X-Takt-Knowledge':'off'}:{}),...(data?{'Content-Type':file?data.type:'application/json'}:{})},
     signal,body:data?file?data:JSON.stringify(data):undefined});
   if(!res.ok){
     const reason=await res.json().catch(()=>null);
@@ -129,6 +130,7 @@ function setMode(next){
   for(const tab of panel.querySelectorAll('[data-tab]'))tab.setAttribute('aria-pressed',String(tab.dataset.tab===mode));
   for(const section of panel.querySelectorAll('[data-panel]'))section.hidden=section.dataset.panel!==mode;
   find('.aid-config').hidden=mode!=='settings';
+  find('.aid-context').hidden=mode==='settings';
   find('.aid-create').hidden=mode==='settings';
   if(mode==='settings'){settings();return}
   const model=account?.selected?.[mode];
@@ -324,6 +326,7 @@ export function openAIDesk(options={}){
     <button type="button" data-cmd="close" aria-label="Schließen">${icon('x')}</button></header>
     <div class="aid-inner">
       <div class="aid-tabs">${Object.entries(modes).map(([id,[name,g]])=>`<button type="button" data-tab="${id}">${glyph(g)}${name}</button>`).join('')}</div>
+      <div class="aid-context" hidden><label><input type="checkbox" data-use-notes checked> KI-Wissen verwenden</label><button type="button" data-knowledge="sources">${icon('eye')}Quellen</button></div>
       ${inputBlock()}
     </div>
     <div class="aid-foot"><span class="aid-note" role="status" hidden></span>${button('stop','Abbrechen','x')}</div>`;
@@ -434,7 +437,8 @@ export function installAIDesk(){
     }
   });
   document.addEventListener('click',e=>{
-    if(e.target.closest('[data-knowledge]'))return openKnowledge(request);
+    const knowledgeButton=e.target.closest('[data-knowledge]');
+    if(knowledgeButton)return openKnowledge(request,knowledgeButton.dataset.knowledge||'company',panel.open?mode:'text',panel.open&&find('[data-use-notes]')?.checked===false);
     if(e.target.closest('[data-new-ai-image]'))return openPlannerAI();
     const trigger=e.target.closest('[data-ai-settings]');
     if(trigger)openAIDesk({mode:'settings',source:'',target:null});

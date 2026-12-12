@@ -595,3 +595,28 @@ test('knowledge loads and saves without publication access, and partial history 
   assert.match(input,/Beispielfirma/);
   assert.match(input,/Veröffentlicht/);
 });
+
+test('knowledge library keeps inactive notes private, supports large imports and one-off opt-out',async()=>{
+  const {config,connect}=accountTest();
+  await connect();
+  const {read,write}=knowledgeFixture(config);
+  const documents=Array.from({length:12},(_,i)=>({title:'Notiz '+i,body:'Ä'.repeat(3990),active:i===0}));
+  const {version}=await read();
+  assert.equal((await write(version,{...notes,documents:[...documents,documents[1]]})).status,400);
+  assert.equal((await write(version,{...notes,documents:documents.map(d=>({...d,active:true}))})).status,400);
+  assert.equal((await write(version,{...notes,documents})).status,200);
+  assert.deepEqual((await read()).notes.documents,documents);
+  assert.equal((await write((await read()).version,notes)).status,200);
+  assert.deepEqual((await read()).notes.documents,documents);
+  async function capture(headers){
+    let input;
+    await handleAIRequest(request('/api/ai/generate',{headers}),config,{async transport(req){
+      input=(await req.json()).input;return Response.json({},{status:503});
+    }});
+    return input;
+  }
+  assert.doesNotMatch(await capture({'X-Takt-Knowledge':'off'}),/Notiz|Beispielfirma/);
+  const input=await capture({});
+  assert.match(input,/Notiz 0/);
+  assert.doesNotMatch(input,/Notiz 1/);
+});
