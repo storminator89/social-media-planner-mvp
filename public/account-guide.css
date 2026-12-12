@@ -1,0 +1,218 @@
+.connections-intro [data-account-guide] {
+  min-height: 44px;
+  font-size: .8125rem;
+}
+
+#account-guide {
+  --guide-pad: 24px;
+  width: min(860px, 100vw - 24px);
+  height: min(710px, 100dvh - 24px);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: auto;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  overflow: hidden;
+  box-shadow: 0 24px 80px #23193a2b;
+  font: inherit;
+}
+#account-guide[open] {display: flex; flex-direction: column;}
+#account-guide::backdrop {background: #19132d66; backdrop-filter: blur(4px);}
+#account-guide [hidden], #account-guide [data-guide-back] {display: none;}
+#account-guide :focus-visible:not(h3) {outline: 2px solid var(--purple); outline-offset: 1px;}
+#account-guide .takt-icon, [data-account-guide] .takt-icon {width: 18px; height: 18px; flex-shrink: 0;}
+#account-guide .icon-button {width: 44px; height: 44px; color: #635d73; border-radius: 10px;}
+#account-guide .icon-button:hover {background: var(--purple-light); color: var(--purple-dark);}
+#account-guide [aria-disabled=true] {opacity: .6; cursor: wait;}
+#account-guide > header {
+  display: flex;
+  align-items: center;
+  padding: 10px 12px 10px var(--guide-pad);
+  border-bottom: 1px solid var(--line);
+}
+#account-guide h2 {margin: 0 auto 0 0; font-size: 1.125rem; letter-spacing: -.03em;}
+.guide-body {flex: 1; min-height: 0; display: grid; grid-template-columns: 294px minmax(0, 1fr);}
+.guide-list, .guide-detail {overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;}
+.guide-list {
+  border-right: 1px solid var(--line);
+  padding: 12px;
+  background: #fbfbfd;
+}
+[data-guide-provider] {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto 1fr auto auto;
+  text-align: left;
+  align-items: center;
+  gap: 8px;
+  min-height: 54px;
+  padding: 8px;
+  border-radius: 12px;
+  color: var(--ink);
+  font-size: .875rem;
+}
+[data-guide-provider] strong {font-weight: 600;}
+[data-guide-provider]:hover {background: #f3f2f8;}
+#account-guide [data-guide-provider] > .takt-icon {width: 14px; color: #898592;}
+@media (min-width: 761px) {
+  [data-guide-provider][aria-pressed=true] {background: var(--purple-light); color: var(--purple-dark);}
+  #account-guide [aria-pressed=true][data-guide-provider] > .takt-icon {color: var(--purple-dark);}
+}
+:is([data-guide-provider=instagram],[data-guide-detail=instagram]) {--brand: #b54488;}
+:is([data-guide-provider=facebook],[data-guide-detail=facebook]) {--brand: #1763d8;}
+:is([data-guide-provider=linkedin],[data-guide-detail=linkedin]) {--brand: #2866aa;}
+:is([data-guide-provider=bluesky],[data-guide-detail=bluesky]) {--brand: #1680d9;}
+:is([data-guide-provider=mastodon],[data-guide-detail=mastodon]) {--brand: #5758da;}
+:is([data-guide-provider=tiktok],[data-guide-detail=tiktok]) {--brand: #24464c;}
+:is([data-guide-provider=pinterest],[data-guide-detail=pinterest]) {--brand: #bd1533;}
+:is([data-guide-provider=reddit],[data-guide-detail=reddit]) {--brand: #ba380e;}
+:is([data-guide-provider=youtube],[data-guide-detail=youtube]) {--brand: #cd1018;}
+.guide-brand {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: var(--brand, var(--ink));
+  background: color-mix(in srgb, currentColor 9%, white);
+}
+.guide-badge {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 5px 8px;
+  color: #625e71;
+  background: #eeedf3;
+  font-size: .72rem;
+  font-weight: 600;
+  border-radius: 8px;
+  line-height: 1.25;
+}
+#account-guide .guide-badge .takt-icon {width: 14px; height: 14px;}
+[data-guide-state=ready] {--state-fg: #18654d; --state-bg: #ddf5eb;}
+[data-guide-state=login], [data-guide-state=choose] {--state-fg: #5943ae; --state-bg: #ebe6ff;}
+:is([data-guide-state=storage],[data-guide-state=renew],[data-guide-state=unknown],[data-guide-state=profile]) {
+  --state-fg: #94400d;
+  --state-bg: #fff0dd;
+}
+[data-guide-state] .guide-badge, .guide-badge[data-guide-state] {
+  color: var(--state-fg,#625e71);
+  background: var(--state-bg,#eeedf3);
+}
+#guide-panel {min-height: 0; min-width: 0; display: flex; flex-direction: column;}
+.guide-detail {flex: 1; padding: var(--guide-pad); font-size: .875rem; line-height: 1.5;}
+.guide-heading {display: flex; align-items: center; gap: 10px; flex-wrap: wrap;}
+.guide-heading .guide-brand {width: 44px; height: 44px; border-radius: 14px;}
+#account-guide .guide-heading .guide-brand .takt-icon {width: 24px; height: 24px;}
+.guide-heading h3 {outline: none; margin: 0 auto 0 0; font-size: 1.25rem; letter-spacing: -.035em;}
+.guide-route {
+  display: flex;
+  padding: 4px;
+  margin-top: 18px;
+  gap: 4px;
+  border-radius: 12px;
+  background: #f4f3f8;
+}
+.guide-route button {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  font-size: .8125rem;
+  font-weight: 600;
+  border-radius: 9px;
+  color: #615a72;
+}
+.guide-route button[aria-pressed=true] {background: var(--surface); color: var(--purple-dark); box-shadow: 0 1px 5px #27134118;}
+.guide-next {margin: 16px 0; color: #524580; font-weight: 550;}
+.guide-facts {margin: 18px 0; display: grid; gap: 12px;}
+.guide-facts > div {display: grid; grid-template-columns: 78px 1fr; gap: 10px;}
+.guide-facts dd {margin: 0; text-wrap: pretty;}
+.guide-facts dt, .guide-url label {color: #645e73; font-weight: 550;}
+.guide-detail h4 {margin: 20px 0 10px; font-size: inherit;}
+.guide-url {margin-block: 12px;}
+.guide-url label {display: block; font-size: .8125rem; margin-bottom: 6px;}
+.guide-url > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #f8f8fc;
+  border: 1px solid #e6e5ec;
+  border-radius: 11px;
+}
+.guide-url textarea {
+  flex: 1;
+  field-sizing: content;
+  resize: none;
+  min-height: 44px;
+  min-width: 0;
+  padding: 12px 0 12px 12px;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  font: .78rem/1.5 ui-monospace, monospace;
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  border-radius: 10px 0 0 10px;
+}
+#account-guide .guide-url .icon-button {color: var(--purple-dark);}
+[data-guide-feedback]:not(:empty) {display: block; color: var(--purple-dark); font-size: .8125rem; margin-top: 5px;}
+[data-guide-technical] {border-top: 1px solid var(--line); margin-top: 20px; padding-top: 4px;}
+[data-guide-technical] summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #524d64;
+  font-weight: 600;
+  font-size: .8125rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+[data-guide-technical] summary::-webkit-details-marker {display: none;}
+[data-guide-technical] summary .takt-icon:last-child {margin-left: auto;}
+[data-guide-technical][open] summary .takt-icon:last-child {transform: rotate(180deg);}
+[data-guide-technical] p {color: #635d73; margin: 4px 0 10px; font-size: .8125rem;}
+[data-guide-technical] ul {padding: 12px; margin: 0; background: #f7f7fa; border-radius: 10px; list-style: none;}
+[data-guide-technical] code {font-size: .75rem; overflow-wrap: anywhere;}
+.guide-bottom {display: flex; gap: 8px; justify-content: space-between; padding: 14px var(--guide-pad); border-top: 1px solid var(--line);}
+.guide-bottom .button {min-height: 44px; font-size: .8125rem; text-decoration: none;}
+
+@media (max-width: 1080px) {
+  .connections-intro [data-account-guide] {padding: 0; width: 44px; flex-shrink: 0;}
+  [data-account-guide] span {display: none;}
+}
+@media (max-width: 760px) {
+  #account-guide {--guide-pad: 16px; height: calc(100dvh - 20px); width: calc(100vw - 20px);}
+  #account-guide > header {padding: 6px;}
+  #account-guide h2 {font-size: 1rem; padding-left: 8px;}
+  #account-guide[data-detail] h2 {padding-left: 0;}
+  #account-guide:not([data-detail]) #guide-panel, #account-guide[data-detail] .guide-list {display: none;}
+  #account-guide[data-detail] [data-guide-back] {display: inline-flex;}
+  .guide-body {grid-template-columns: minmax(0,1fr);}
+  .guide-list {padding: 8px; border: 0; background: var(--surface);}
+  [data-guide-provider] {border-radius: 0; min-height: 58px;}
+  [data-guide-provider] + [data-guide-provider] {border-top: 1px solid var(--line);}
+  .guide-facts > div {grid-template-columns: 1fr; gap: 2px;}
+  .guide-facts dt {font-size: .8125rem;}
+  .guide-bottom {padding-block: 10px max(10px,env(safe-area-inset-bottom));}
+  .guide-bottom .button {flex: 1; padding-inline: 8px;}
+}
+@media (max-width: 600px) {
+  .connections-intro:has([data-account-guide]) {display: grid; grid-template-columns: minmax(0, 1fr) 44px;}
+  .connections-intro:has([data-account-guide]) .connection-filters {grid-row: span 2; margin-right: 0;}
+}
+@media (max-width: 369px) {
+  #account-guide {--guide-pad: 12px;}
+  #account-guide h2 {font-size: .9375rem;}
+  .guide-heading {gap: 6px;}
+  .guide-heading h3 {font-size: 1.0625rem;}
+  .guide-heading .guide-brand {width: 34px; height: 34px; border-radius: 10px;}
+  [data-guide-provider] {gap: 6px; padding-inline: 4px;}
+  .guide-badge {padding-inline: 5px;}
+  .guide-route button, .guide-bottom .button {font-size: .75rem; gap: 5px;}
+}

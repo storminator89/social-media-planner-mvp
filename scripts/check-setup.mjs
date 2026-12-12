@@ -9,7 +9,7 @@ import {D1TestAdapter,R2TestAdapter} from '../tests/data/support.mjs';
 import {directInstagramEnabled} from '../modules/instagram/direct-config.mjs';
 import {blueskyConfiguration} from '../modules/bluesky/publishing-provider.mjs';
 import {CHANNELS} from '../public/data-client/planner-targets.mjs';
-import {isProviderSiteOrigin} from '../public/provider-setup.js';
+import {guideAddresses,guideOrigin} from '../public/account-guide-addresses.js';
 import {readQueueLogins} from '../public/queue-login.js';
 import {loadSocialLoginAccounts,socialIds} from '../public/social-accounts.js';
 import {readMetaReadiness,readInstagramReadiness} from '../public/meta-auth.js';
@@ -36,25 +36,13 @@ const deliveryKeys={
   tiktok:['TIKTOK_UPLOAD_ENABLED','TIKTOK_MEDIA_ORIGIN']
 };
 const parse=value=>{try{return JSON.parse(value);}catch{return null;}};
-const callback=service=>'/api/providers/'+service+'/oauth/callback';
 const fail=()=>{throw Error('Prüfung nicht verfügbar.');};
 const attempt=async fn=>{try{return await fn();}catch{return null;}};
-function validOrigin(value){
-  if(!isProviderSiteOrigin(value)||value.length>253)return false;
-  const labels=new URL(value).hostname.split('.');
-  return !['local','internal','lan','home'].includes(labels.at(-1))&&
-    labels.every(label=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label));
-}
-function callbackList(origin,service){
-  const paths=[origin+callback(service)];
-  if(service==='mastodon')paths.push(origin+callback('mastodon/publishing'));
-  return paths;
-}
 
 function missing(env,keys){
   return keys.map(key=>'TAKT_'+key).filter(key=>key.endsWith('_ENABLED')?env[key]!=='true':!env[key]?.trim());
 }
-function diagnostics(env,service,origin){
+function diagnostics(env,service,origin,callback){
   const prefix=service.toUpperCase();
   const keys=required[service]??['SITE_ID','SOCIAL_KEYRING_JSON',prefix+'_CLIENT_ID',prefix+'_CLIENT_SECRET',
     ...(service==='reddit'?['REDDIT_USER_AGENT']:[])];
@@ -65,7 +53,7 @@ function diagnostics(env,service,origin){
     if(!config||typeof config!=='object'||Array.isArray(config))issues.push(key+' · JSON');
     else{
       if(config.siteOrigin!==origin)issues.push(key+'.siteOrigin');
-      if(service!=='mastodon'&&config.redirectUri!==origin+callback(service))issues.push(key+'.redirectUri');
+      if(service!=='mastodon'&&config.redirectUri!==callback)issues.push(key+'.redirectUri');
     }
   }
   if(service==='bluesky'&&env.TAKT_BLUESKY_SITE_ORIGIN&&env.TAKT_BLUESKY_SITE_ORIGIN!==origin)
@@ -108,8 +96,9 @@ async function probe(env,ids,origin){
   const direct=directInstagramEnabled(env);
   const report=[];
   for(const id of ids){
-    const service=id==='facebook'||id==='instagram'&&!direct?'meta':id;
-    const callbacks=callbackList(origin,service);
+    const viaFacebook=id==='instagram'&&!direct;
+    const service=id==='facebook'||viaFacebook?'meta':id;
+    const callbacks=guideAddresses(id,origin,viaFacebook?'facebook':'direct');
     const status=async()=>read(service+'/oauth/readiness');
     const login=await attempt(async()=>{
       switch(service){
@@ -132,8 +121,8 @@ async function probe(env,ids,origin){
       routes[id]===(service==='instagram'?'instagram':'start'));
     let issues=[];
     if(!login){
-      if(id!=='x'||env.TAKT_X_ENABLED==='true')issues=diagnostics(env,service,origin);
-      if(id==='instagram'&&!direct)issues.push('Instagram-Ziel der Facebook-Seite oder direkten Instagram Login prüfen.');
+      if(id!=='x'||env.TAKT_X_ENABLED==='true')issues=diagnostics(env,service,origin,callbacks[0]);
+      if(viaFacebook)issues.push('Instagram-Ziel der Facebook-Seite oder direkten Instagram Login prüfen.');
     }else if(!delivery&&id!=='x'){
       issues=missing(env,deliveryKeys[id]??[id.toUpperCase()+'_PUBLISHING_ENABLED']);
       if(!issues.length)issues.push(id==='tiktok'?'TAKT_TIKTOK_MEDIA_ORIGIN prüfen':
@@ -150,7 +139,7 @@ export async function checkSetup(values,ids=[...names.keys()]){
   const selected=[...new Set(ids)];
   const env=Object.fromEntries(Object.entries(values).filter(([key,value])=>key.startsWith('TAKT_')&&typeof value==='string'));
   const origin=env.TAKT_SITE_ORIGIN;
-  if(!validOrigin(origin))return selected.map(id=>({id,login:false,delivery:false,callbacks:[],issues:['TAKT_SITE_ORIGIN']}));
+  if(!guideOrigin(origin))return selected.map(id=>({id,login:false,delivery:false,callbacks:[],issues:['TAKT_SITE_ORIGIN']}));
   const DB=new D1TestAdapter();
   try{
     const journal=JSON.parse(readFileSync(new URL('../drizzle/meta/_journal.json',import.meta.url),'utf8'));
@@ -167,7 +156,7 @@ async function run(args){
   for(let i=0;i<args.length;i++){
     const arg=args[i];
     if(arg==='--file'&&!file&&!origin&&args[i+1]&&!args[i+1].startsWith('-'))file=args[++i];
-    else if(arg==='--callbacks'&&!origin&&!file&&validOrigin(args[i+1]))origin=args[++i];
+    else if(arg==='--callbacks'&&!origin&&!file&&guideOrigin(args[i+1]))origin=args[++i];
     else if(arg==='--require-delivery')strict=true;
     else if(arg==='--json')json=true;
     else if(names.has(arg))ids.push(arg);
@@ -176,7 +165,7 @@ async function run(args){
   if(origin){
     if(strict)fail();
     const callbacks=Object.fromEntries((ids.length?ids:[...names.keys()]).map(id=>
-      [id,callbackList(origin,id==='facebook'?'meta':id)]));
+      [id,guideAddresses(id,origin)]));
     if(json)console.log(JSON.stringify({offline:true,callbacks}));
     else for(const [id,urls] of Object.entries(callbacks))console.log(names.get(id)+'\n  '+urls.join('\n  '));
     return;
@@ -188,7 +177,7 @@ async function run(args){
   else{
     console.log('Takt · Lokale Prüfung mit leerer Datenbank und Medienspeicher');
     console.log('Geprüft wird die Konfiguration. Anbieter, Schlüsselgültigkeit und Live-Freigaben bleiben ungeprüft.');
-    if(!validOrigin(input.TAKT_SITE_ORIGIN)){
+    if(!guideOrigin(input.TAKT_SITE_ORIGIN)){
       console.error('Bitte TAKT_SITE_ORIGIN als HTTPS-Adresse ohne abschließenden Schrägstrich setzen.\n'+help);
       process.exitCode=1;
       return;

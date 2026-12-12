@@ -2,6 +2,16 @@
 
 Der Check ist für Betreiber einer Takt-Installation gedacht. Wer ein Konto verbinden möchte, öffnet [Verbindungen](../README.md#konten-verbinden) oder nutzt die [Anmeldung direkt im Editor](manuelle-kanaluebergabe.md#konto-direkt-im-editor-verbinden). Zugangsdaten der Anbieter-Apps bleiben beim Betreiber.
 
+## Einrichtung im Planer
+
+1. Öffne im gehosteten Planer **Verbindungen → Einrichtung**. Auf dem Smartphone ist das der Zahnrad-Button. Wähle den Dienst aus.
+2. Prüfe, welchen Kontotyp der Anbieter verlangt und welche Inhalte Takt unterstützt. **Anleitung** öffnet die öffentliche Dokumentation des Anbieters.
+3. Kopiere bei der App-Registrierung die Rückkehradresse für die öffentliche Domain deiner Installation. Ist die Zwischenablage gesperrt, kannst du die markierte Adresse selbst kopieren. Instagram bietet zwei Anmeldewege. **Direkt** und **Über Facebook** zeigen jeweils die passende Adresse und die benötigten Einstellungen. Der Wechsel der Ansicht ändert die aktive Serverkonfiguration nicht.
+4. Öffne **Servereinstellungen**. Die Liste enthält die Namen der Variablen für den gewählten Weg. Hinterlege die Werte und geheimen Schlüssel beim Betreiber des Workers. Eine genaue Prüfung auf fehlende Einstellungen ist mit dem lokalen Check unten möglich.
+5. Aktualisiere den Status im Dialog. **Zum Konto** führt zur Kontozeile. Erst dort startest du die Anmeldung. Für Mastodon sind Profil und Schreibzugriff getrennt. Der X-Editor funktioniert ohne API-Schlüssel.
+
+Die Übersicht verwendet den zuletzt abgerufenen Kontostatus. Ein reiner Profilzugriff genügt hier nicht für **Verbunden**. Bei TikTok bedeutet **Verbunden**, dass der Upload ins Postfach freigegeben ist. Bei YouTube genügt der private Upload. Die Freigabe eines konkreten Beitrags erfolgt separat.
+
 ## Rückkehradressen für die Registrierung
 
 Nutze Node.js ab 22.13 im Projektverzeichnis. Ersetze die Beispieldomain durch die öffentliche Adresse des Planers, ohne Pfad oder abschließenden Schrägstrich.

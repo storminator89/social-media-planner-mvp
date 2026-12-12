@@ -86,6 +86,8 @@ Die Werkzeuge übergeben Entwürfe zur Prüfung. Den Veröffentlichungstermin un
 - **Prüfen** zeigt abgelaufene Zugriffe, eine offene Seitenauswahl, fehlenden Medienspeicher und nicht erreichbare Dienste. Du kannst direkt in der Zeile die Verbindung erneuern oder den Status prüfen.
 - **Alle** enthält auch die manuelle Übergabe und die Einrichtung. Eine gemeinsame Facebook- und Instagram-Anmeldung zählt als eine Verbindung.
 
+Unter **Verbindungen → Einrichtung** (Zahnrad) siehst du für jeden der elf Dienste, ob du dich anmelden kannst, ob Rechte fehlen oder ob der Versand bereits freigegeben ist. **Zum Konto** führt zur passenden Aktion. Für die einmalige Registrierung findest du dort auch die [Rückkehradressen und Servereinstellungen](docs/konten-check.md#einrichtung-im-planer).
+
 Im gehosteten **Editor** siehst du die Freigabe und, sofern verfügbar, den Kontonamen direkt am Kanal. Mit **Verbundene hinzufügen** ergänzt du alle weiteren Kanäle mit aktiver Versand- oder Uploadfreigabe. Deine bisherige Auswahl und deine Textvarianten bleiben erhalten.
 
 **Direkt beim Schreiben verbinden** geht bei Facebook, Instagram, LinkedIn, YouTube, Threads, TikTok, Pinterest, Reddit und Bluesky. Wähle einen einzelnen Kanal und füge bei Bedarf das passende Bild oder Video hinzu. Bei eingerichtetem Versand erscheint etwa **Speichern & mit Instagram verbinden**. Mit Termin beginnt die Schaltfläche mit **Planen**. Takt speichert zuerst den Beitrag. Nach der Zustimmung beim Anbieter kannst du genau diese Fassung prüfen. Die Anmeldung allein löst keinen Versand aus.
