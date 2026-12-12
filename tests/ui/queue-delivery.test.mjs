@@ -228,7 +228,8 @@ test('connected text channels use only the saved variant and retain the manual h
   const hosted=queueDeliveryRenderer(plan,{hosted:true,journal})(post);
   assert.match(hosted,/href="\/social-publish\.html\?provider=threads#planner=beitrag&amp;channel=threads&amp;revision=17"/);
   assert.match(hosted,/data-queue-manual aria-label="[^"]*Threads · Manuelle Übergabe"/);
-  assert.doesNotMatch(hosted,/provider=linkedin|Redaktioneller Mustertext/);
+  assert.match(hosted,/provider=linkedin#planner=beitrag/);
+  assert.doesNotMatch(hosted,/Redaktioneller Mustertext/);
   const draft={...post,status:'draft',mediaItems:[],channelMediaItems:Object.fromEntries(channels.map(channel=>[channel,[]]))};
   const render=(options={},value=draft)=>queueDeliveryRenderer(plan,{hosted:true,journal,channel:'linkedin',...options})(value);
   assert.match(render(),/provider=linkedin#planner=beitrag&amp;channel=linkedin&amp;revision=17/);
@@ -677,7 +678,7 @@ test('OAuth handoff rejects unsupported channels, stale or disabled variants and
       assert.equal(queuedLoginReview(state,linked,ref,()=>null),null);
     }
     for (const patch of [{status:'archived'},{planningStatus:{kind:'review'}},{scheduleBinding:{schemaVersion:0}},
-        {cover:'nature'},{channels:[]},{mediaItems:provider==='bluesky'?[tiktokVideo]:provider==='linkedin'?[photo]:[]}]){
+        {cover:'nature'},{channels:[]},{mediaItems:['bluesky','linkedin'].includes(provider)?[tiktokVideo]:[]}]){
       state.posts=[{...post,...patch}];
       assert.doesNotMatch(render(),/data-queue-connect/);
       assert.equal(select(),null);
@@ -716,10 +717,10 @@ test('different actions on a shared post remain bound to each saved variant',()=
     readyProviders:['reddit'],renewableProviders:[{provider:'pinterest'}]};
   const getStoredMediaSize=()=>1000;
   const html=queueDeliveryRenderer(plan,{hosted:true,journal,getStoredMediaSize})(plan.posts[0]);
-  assert.equal((html.match(/data-queue-connect=/g)??[]).length,2);
+  assert.equal((html.match(/data-queue-connect=/g)??[]).length,3);
   assert.match(html,/data-queue-delivery-channel="threads"[^>]+data-queue-connect/);
   assert.match(html,/data-queue-delivery-channel="instagram"[^>]+data-queue-connect/);
-  assert.match(html,/data-queue-delivery-channel="linkedin"[^>]+data-queue-handoff/);
+  assert.match(html,/data-queue-delivery-channel="linkedin"[^>]+data-queue-connect/);
   assert.match(html,/data-queue-delivery-channel="pinterest"[^>]+data-queue-renew/);
   assert.match(html,/href="\/reddit-publish.html#planner=beitrag/);
   const reference={postId:'beitrag',revision:17,provider:'threads',channelId:'threads'};
@@ -768,7 +769,7 @@ test('future calendar entries distinguish supported reviews from user-timed hand
     assert.match(text,/Terminversand prüfen/);
     assert.match(review(id,{hosted:false}),/Kein Terminversand/);
   }
-  for(const [id,media] of Object.entries({linkedin:[photo],instagram:[],threads:[photo],pinterest:[],
+  for(const [id,media] of Object.entries({linkedin:[tiktokVideo],instagram:[],threads:[photo],pinterest:[],
     facebook:[photo,{...photo,id:'photo2',url:'/api/planner/media/photo2'}]})){
     const handoff=review(id,{}, {...planned,mediaItems:id==='facebook'?media:planned.mediaItems,channelMediaItems:{...planned.channelMediaItems,[id]:media}});
     assert.match(handoff,/Kein Terminversand/);

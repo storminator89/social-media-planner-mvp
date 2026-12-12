@@ -387,3 +387,83 @@
 @media(max-width:520px) {
   .composer-dialog .media-controls #variant-media {width:100%}
 }
+
+/* Secondary tools use the width of the writing column, including split view. */
+.composer-dialog .composer-options {
+  container: options / inline-size;
+  border:0;padding:0;gap:16px;
+}
+.composer-dialog .composer-options :is(#composer-text-tools-title,#queue-panel-title) {
+  position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;
+}
+.composer-dialog .composer-options :is(.composer-option-buttons,.queue-actions,.edit-actions:not([hidden])) {
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px;
+}
+.composer-dialog .composer-options .button {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:40px;padding:8px 12px;font-size:13px;border-radius:10px;
+}
+.composer-options .channel-review-card {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;
+  gap:8px 12px;padding:14px;background:#faf9fd;border:0;border-radius:12px;
+}
+.composer-options .channel-review-heading {grid-column:1/-1;align-items:center}
+.composer-dialog .composer-options .channel-review-heading h3,
+.composer-options .post-label-editor label {display:flex;align-items:center;gap:7px;margin:0}
+.composer-options .channel-review-card .channel-review-result {
+  display:flex;align-items:center;gap:5px;margin:0 0 0 auto;font-size:12px;font-variant-numeric:tabular-nums;
+}
+.composer-options .valid .channel-review-result {color:#23735a}
+.composer-options .review-copy {min-width:0}
+.composer-options .review-copy summary {
+  display:flex;gap:6px;align-items:center;min-height:40px;list-style:none;
+  font-size:14px;cursor:pointer;color:var(--composer-ink);
+}
+.review-copy summary::-webkit-details-marker {display:none}
+.review-copy summary span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.review-copy summary svg {flex:none;color:var(--purple-dark)}
+.review-copy[open] summary svg {transform:rotate(180deg)}
+.review-copy[open] summary span {display:none}
+.review-copy[open] summary::after {content:"Einklappen"}
+.composer-options .review-copy[open] {grid-column:1/-1}
+.composer-options .review-copy .channel-review-text {
+  max-height:none;overflow:visible;padding:0;border:0;background:transparent;
+}
+.composer-dialog .composer-options .channel-check {
+  margin:0;width:auto;color:var(--purple-dark);background:white;justify-self:start;
+}
+.composer-dialog .composer-options .post-label-editor {
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:16px;
+}
+.composer-dialog .composer-options #post-tags {
+  padding:10px 12px;min-height:44px;line-height:1.4;field-sizing:content;max-height:10em;
+}
+.composer-dialog .composer-options .queue-status:not(:empty) {
+  margin:10px 0 0;padding:10px 12px;background:#f6f4fb;border-radius:9px;font-size:13px;
+}
+.composer-dialog .composer-options .queue-results:empty {display:none}
+.composer-dialog .composer-options #media-options {display:grid;gap:14px}
+.composer-dialog .composer-options .edit-actions:not([hidden]) {
+  border-top:1px solid var(--composer-line);padding-top:14px;margin:0;
+}
+.composer-dialog .composer-options .edit-actions .danger {margin-left:auto}
+.composer-dialog .composer-options .continue-composer-option {
+  min-height:38px;margin:0;font-size:13px;gap:9px;cursor:pointer;
+}
+.composer-options #continue-composer {accent-color:var(--purple-dark);width:18px;height:18px;margin:0}
+@container options (width < 420px) {
+  .composer-dialog .composer-options :is(.composer-option-buttons,.queue-actions) .button {flex:1 1 auto}
+  .composer-options .channel-review-card {grid-template-columns:minmax(0,1fr)}
+  .composer-options .channel-review-card .channel-review-result {margin-left:0}
+  .composer-dialog .composer-options .post-label-editor {grid-template-columns:1fr;gap:7px}
+}
+
+@container options (width < 420px) {
+  .composer-dialog #composer-text-tools .composer-option-buttons {
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;
+  }
+  .composer-dialog #composer-text-tools .composer-option-buttons .button {
+    flex-direction:column;white-space:normal;padding:7px 3px;font-size:12px;line-height:1.2;overflow-wrap:anywhere;
+  }
+  .composer-dialog .composer-options .queue-actions .button {font-size:12px;padding-inline:7px}
+}

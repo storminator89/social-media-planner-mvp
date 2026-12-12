@@ -242,8 +242,8 @@
               </section>
               <section class="composer-labels composer-option-group" id="composer-labels">
                 <div class="post-label-editor">
-                  <label for="post-tags">Labels</label>
-                  <textarea id="post-tags" rows="2" maxlength="2500" placeholder="z. B. Tipps, Produkte"></textarea>
+                  <label for="post-tags"><span data-icon="tag"></span>Labels</label>
+                  <textarea id="post-tags" rows="1" maxlength="2500" placeholder="z. B. Tipps, Produkte"></textarea>
                 </div>
               </section>
               <section id="queue-panel" class="queue-panel composer-option-group" aria-labelledby="queue-panel-title"></section>
@@ -261,12 +261,12 @@
                   <button type="button" id="edit-channel-media" class="button subtle" data-action="edit-channel-media" hidden><span data-icon="image"></span>Medien je Kanal</button>
                   <button type="button" id="split-draft" class="button subtle" data-action="split-draft" hidden><span data-icon="layers"></span>Nach Kanälen aufteilen</button>
                 </div>
+                <label class="continue-composer-option"><input type="checkbox" id="continue-composer" aria-describedby="continue-composer-hint">Danach weiteren Beitrag erstellen <span id="continue-composer-hint" class="sr-only">Nach dem Einplanen · neuer Termin</span></label>
                 <div id="edit-actions" class="edit-actions">
                   <button type="button" class="button subtle" data-action="archive-post"><span data-icon="archive"></span>Archivieren</button>
-                  <button type="button" class="icon-button" data-action="duplicate-post" aria-label="Beitrag duplizieren"><span data-icon="copy"></span></button>
-                  <button type="button" class="icon-button danger" data-action="delete-post" aria-label="Beitrag löschen"><span data-icon="trash"></span></button>
+                  <button type="button" class="icon-button" data-action="duplicate-post" title="Beitrag duplizieren" aria-label="Beitrag duplizieren"><span data-icon="copy"></span></button>
+                  <button type="button" class="icon-button danger" data-action="delete-post" title="Beitrag löschen" aria-label="Beitrag löschen"><span data-icon="trash"></span></button>
                 </div>
-                <label class="continue-composer-option"><input type="checkbox" id="continue-composer" aria-describedby="continue-composer-hint">Danach weiteren Beitrag erstellen <span id="continue-composer-hint">Nach dem Einplanen · neuer Termin</span></label>
               </section>
             </div>
           </details>

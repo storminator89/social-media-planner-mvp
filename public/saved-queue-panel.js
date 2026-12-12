@@ -1,3 +1,4 @@
+import {actionIcon} from './takt-icons.js';
 import {findNextPostingSlots,selectPostingSlot} from './workflows/posting-schedules.mjs';
 
 const reasons={queue_paused:'Mindestens ein Kanal ist pausiert.',queue_empty:'Für mindestens einen Kanal fehlen Wochenzeiten.',all_occupied:'Alle gemeinsamen Zeiten der nächsten 60 Tage sind belegt.',no_shared_slot:'In den nächsten 60 Tagen gibt es keinen gemeinsamen Zeitpunkt.'};
@@ -35,7 +36,7 @@ export function createSavedQueuePanel({container,disclosure=container,getState,g
   let disposed=false;
   container.classList.add('saved-queue-panel');
   const heading=container===disclosure?'<summary>Freien Posting-Termin finden</summary>':'<h3 id="queue-panel-title">Freie Termine</h3>';
-  container.innerHTML=heading+'<div class="queue-actions"><button type="button" class="button subtle" data-saved-queue="search">Freie Zeiten suchen</button><button type="button" class="button subtle" data-saved-queue="settings">Posting-Zeiten</button></div><p class="queue-status field-hint" role="status" aria-live="polite"></p><p class="queue-warning" hidden></p><div class="queue-results"></div><div class="queue-confirm" hidden></div>';
+  container.innerHTML=heading+'<div class="queue-actions"><button type="button" class="button subtle" data-saved-queue="search">'+actionIcon('search')+'Freie Zeiten suchen</button><button type="button" class="button subtle" data-saved-queue="settings">'+actionIcon('settings')+'Posting-Zeiten</button></div><p class="queue-status field-hint" role="status" aria-live="polite"></p><p class="queue-warning" hidden></p><div class="queue-results"></div><div class="queue-confirm" hidden></div>';
   const find=selector=>container.querySelector(selector);
   function render(s){
     if(disposed)return;find('.queue-status').textContent=s.message;const results=find('.queue-results');results.replaceChildren();

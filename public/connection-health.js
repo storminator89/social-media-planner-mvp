@@ -7,6 +7,7 @@ const filters=[
   ['all','Alle','layers'],
   ['linked','Verbunden','check-circle'],
   ['login','Anmelden','link'],
+  ['setup','Weitere','grid'],
   ['attention','Prüfen','alert']
 ];
 
@@ -47,15 +48,21 @@ export function connectionList(cards,filter,hosted,loading){
   const current=visible(selected);
   const buttons=hosted?filters.map(([id,label,icon])=>{
     const count=visible(id).length;
-    return `<button type="button" data-connection-filter="${id}" aria-pressed="${selected===id}"${id==='attention'&&count?' class="needs-check"':''}>${actionIcon(icon)}${label}<span>${count}</span></button>`;
+    return `<button type="button" data-connection-filter="${id}" aria-pressed="${selected===id}"${!count&&id!=='all'&&selected!==id?' hidden':''}${id==='attention'&&count?' class="needs-check"':''}>${actionIcon(icon)}${label}<span>${count}</span></button>`;
   }).join(''):'';
   const pending=loading||rows.some(row=>row.group==='loading');
   const message=pending?'Konten werden geprüft …':
-    ({attention:'Keine offenen Prüfungen.',linked:'Noch kein Konto verbunden.',login:'Keine neue Anmeldung verfügbar.'})[selected];
+    ({setup:'Keine weiteren Kanäle.',attention:'Keine offenen Prüfungen.',linked:'Noch kein Konto verbunden.',login:'Keine neue Anmeldung verfügbar.'})[selected];
   const empty=`<div class="connection-empty"><span role="status">${message}</span>
     <button type="button" class="button subtle" data-connection-reset>${actionIcon('layers')}Alle anzeigen</button></div>`;
+  const section=(items,kind,title)=>items.length?
+    `<div class="connection-${kind}" role="group" aria-label="${title}">${items.map(row=>row.html).join('')}</div>`:'';
+  const content=hosted?
+    section(current.filter(row=>row.group==='linked'),'active','Verbundene Konten')+
+    section(current.filter(row=>row.group!=='linked'),'catalog','Weitere Kanäle'):
+    section(current,'catalog','Kanäle');
   return {
     filters:hosted?`<div class="connection-filters" role="group" aria-label="Verbindungen filtern">${buttons}</div>`:'',
-    content:current.length?current.map(row=>row.html).join(''):empty
+    content:content||empty
   };
 }

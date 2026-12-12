@@ -12,12 +12,12 @@ export function accountPlanButton(id,{compact=false,icon='edit',manual=false}={}
   return `<button type="button" class="${compact?'icon-button':'button subtle'} account-plan" data-account-plan="${id}" aria-label="${label}" title="${label}">${actionIcon(icon)}${compact?'':text}</button>`;
 }
 
-export function renderConnectionCard({id,name,icon=id,siteLabel='',tone,label,primary='',options='',optionsLabel='Einrichtung',open=false,notice='',className='',busy=false}){
+export function renderConnectionCard({id,name,icon=id,siteLabel='',shortcut='',tone,label,primary='',options='',optionsLabel='Einrichtung',open=false,notice='',className='',busy=false}){
   const optionsId=`connection-${id}-options`;
-  const toggle=options&&`<button class="${primary?'icon-button':'button subtle'} account-toggle" type="button" data-account-toggle="${id}" aria-label="${escape(name)} · ${escape(optionsLabel)}" aria-expanded="${open}" aria-controls="${optionsId}">${actionIcon(primary?'more':'chevron-down')}${primary?'':escape(optionsLabel)}</button>`;
+  const toggle=options&&`<button class="${primary?'icon-button':'button subtle'} account-toggle" type="button" data-account-toggle="${id}" aria-label="${escape(name)} · ${escape(optionsLabel)}" title="${escape(optionsLabel)}" aria-expanded="${open}" aria-controls="${optionsId}">${actionIcon(primary?'more':'chevron-down')}${primary?'':escape(optionsLabel)}</button>`;
   return `<article class="connection-card${className?' '+className:''}" aria-labelledby="connection-${id}" aria-busy="${busy}">
     <div class="account-row" data-account-row="${id}">
-      <div class="connection-card-heading"><span class="connection-logo">${actionIcon(icon)}</span><div><h2 id="connection-${id}">${escape(name)}${siteLabel?` <small>${escape(siteLabel)}</small>`:''}</h2><span class="connection-status ${tone}">${escape(label)}</span></div></div>
+      <div class="connection-card-heading"><span class="connection-logo">${actionIcon(icon)}</span><div><h2 id="connection-${id}">${escape(name)}${siteLabel?` <small>${escape(siteLabel)}</small>`:''}</h2>${shortcut}<span class="connection-status ${tone}">${escape(label)}</span></div></div>
       <div class="account-controls">${primary}${toggle||''}</div>
     </div>
     ${notice}

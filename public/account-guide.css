@@ -202,10 +202,6 @@
   .guide-bottom {padding-block: 10px max(10px,env(safe-area-inset-bottom));}
   .guide-bottom .button {flex: 1; padding-inline: 8px;}
 }
-@media (max-width: 600px) {
-  .connections-intro:has([data-account-guide]) {display: grid; grid-template-columns: minmax(0, 1fr) 44px;}
-  .connections-intro:has([data-account-guide]) .connection-filters {grid-row: span 2; margin-right: 0;}
-}
 @media (max-width: 369px) {
   #account-guide {--guide-pad: 12px;}
   #account-guide h2 {font-size: .9375rem;}

@@ -150,7 +150,7 @@ export function renderConnections({phase='idle',state=null,expanded=[],linkedin,
     ${list.filters}
     ${accountGuideButton(siteOrigin)}
     ${error?'<p class="connection-feedback has-error" role="alert">Einrichtungsstatus nicht verfügbar. Erneut abrufen.</p>':`<p class="sr-only" role="status">${loading?'Verbindungsstatus wird geladen.':phase==='ready'?'Verbindungsstatus aktualisiert.':''}</p>`}
-    <button type="button" class="button subtle" data-connection-refresh aria-disabled="${loading}">${actionIcon('refresh')}${loading?'Wird geladen …':'Status aktualisieren'}</button>
+    <button type="button" class="button subtle" data-connection-refresh title="Status aktualisieren" aria-disabled="${loading}">${actionIcon('refresh')}${loading?'Wird geladen …':'Status aktualisieren'}</button>
   </div>
   <div class="connection-grid">${list.content}</div>`;
 }
@@ -238,7 +238,7 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   x=xController.snapshot;
   const toggleSelector=id=>`[data-account-toggle="${id}"]`;
   const focusable=[...['facebook',...accountIds].map(id=>'[data-account-plan="'+id+'"]'),...socialFocusSelectors,'[href="/social-publish.html?provider=linkedin"]','[data-mastodon-start]',...accountIds.map(toggleSelector),...['start','renew','disconnect'].flatMap(action=>[`[data-x-action="${action}"]`,`[data-x-confirm="${action}"]`]),'[data-x-cancel]','[data-connection-refresh]','[data-meta-start]','[href="/mastodon-publish.html"]','[href="/meta.html"]','[href="/mastodon.html"]','[href="/bluesky-publish.html"]','[data-linkedin-start]','[data-linkedin-disconnect]','[data-linkedin-disconnect-cancel]','[data-linkedin-disconnect-confirm]','[data-youtube-start]','[data-youtube-disconnect]','[data-youtube-disconnect-cancel]','[data-youtube-disconnect-confirm]','[data-youtube-upload]','[data-youtube-history]',...['linkedin','youtube'].map(id=>`[data-provider-setup-copy="${id}"]`),...PROVIDERS.map(({id})=>`[data-setup-key="setup-${id}-technical"] > summary`),...['linkedin','youtube'].map(id=>`#setup-${id}-callback-value`)];
-  focusable.push(...filterIds.map(filterSelector),'[data-connection-reset]','[data-mastodon-publishing-start]','[data-meta-instagram-start]','[data-meta-instagram-upgrade]');
+  focusable.push('[href="/linkedin.html"]',...filterIds.map(filterSelector),'[data-connection-reset]','[data-mastodon-publishing-start]','[data-meta-instagram-start]','[data-meta-instagram-upgrade]');
   focusable.push('[data-account-guide]','#queue-login-return',...socialIds.map(id=>'[data-connection-recheck="'+id+'"]'));
   function focus(selector){const element=container.querySelector?.(selector);if(!element||element.disabled||container.hidden||element.closest?.('[hidden]'))return false;element.focus();return true;}
   function cancelAccountFocus(){

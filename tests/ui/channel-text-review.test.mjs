@@ -131,3 +131,11 @@ test('Facebook warns about direct delivery without blocking longer manual drafts
  draft.variantTexts.facebook='🌳'.repeat(20001);
  assert.match(renderChannelTextReview(draft,CHANNELS).warning,/1 Zeichen zu lang/);
 });
+
+test('long text previews keep the edit action outside the collapsed full copy',()=>{
+ const text='Ein langer Beitrag. '.repeat(80)+'Ende';
+ const {items}=renderChannelTextReview(post({channels:['facebook'],text}),CHANNELS);
+ assert.match(items,/<details class="review-copy"><summary/);
+ assert.ok(items.includes(text));
+ assert.ok(items.indexOf('</details>')<items.indexOf('data-text-target="facebook"'));
+});

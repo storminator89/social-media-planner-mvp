@@ -243,12 +243,13 @@ export function renderLinkedInConnection({phase='idle',readiness=null,operation=
   const error=phase==='error',busy=['starting','disconnecting','navigating'].includes(operation),confirm=operation==='confirmDisconnect';
   const stage=phase==='ready'?readiness?.stage:null;
   const showDisconnect=phase==='ready'&&readiness?.canDisconnect===true&&['linked','expired'].includes(readiness.stage);
+  let shortcut='';
   let primary=phase==='ready'&&offersLogin(readiness)?`<button type="button" class="button primary" data-linkedin-start ${canStart(state)?'':'disabled'}>${actionIcon('link')}${busy?'Weiter zu LinkedIn …':stage==='ready'?'Mit LinkedIn verbinden':'Erneut verbinden'}</button>`:'';
   if(stage==='not_configured'&&readiness.blockerCodes.includes('PRIVATE_APP_REQUIRED'))primary=`<a class="button primary" href="/linkedin.html">${actionIcon('settings')}LinkedIn einrichten</a>`;
   if(stage==='linked'&&operation==='idle'){
     const publish=readiness.capabilities?.publishing===true;
     if(publish) primary=`<a class="button subtle" href="/social-publish.html?provider=linkedin">${actionIcon('send')}Versand öffnen</a>`;
-    if(publish)primary+='<a class="button subtle" href="/linkedin.html">'+actionIcon('link')+'Unternehmensseiten</a>';
+    if(publish)shortcut='<a class="company-link" href="/linkedin.html" aria-label="LinkedIn-Unternehmensseiten verwalten" title="Unternehmensseiten verwalten">'+actionIcon('link')+'Seiten</a>';
     primary+=accountPlanButton('linkedin',{compact:publish});
   }
   const options=`${showDisconnect?`<div class="account-actions"><button type="button" class="button subtle" data-linkedin-disconnect ${canDisconnect(state)?'':'disabled'}>${actionIcon('logout')}${operation==='disconnecting'?'Zugriff wird entfernt …':'Zugriff im Planer entfernen'}</button></div>`:''}
@@ -256,6 +257,6 @@ export function renderLinkedInConnection({phase='idle',readiness=null,operation=
   const notice=`
     ${confirm?`<div class="linkedin-confirm" role="group" aria-labelledby="linkedin-disconnect-title"><h3 id="linkedin-disconnect-title">Gespeicherten Zugriff entfernen?</h3><p>Der Zugriff wird aus Takt entfernt. Ein Widerruf der Freigabe bei LinkedIn ist damit nicht bestätigt.</p><div><button type="button" class="button subtle" data-linkedin-disconnect-cancel>Zugriff behalten</button><button type="button" class="button danger" data-linkedin-disconnect-confirm>${actionIcon('logout')}Zugriff jetzt entfernen</button></div></div>`:''}
     <div class="linkedin-feedback ${error?'has-error':''}" role="${error?'alert':'status'}" aria-live="polite">${escape(message)}</div>`;
-  return renderConnectionCard({id:'linkedin',name:'LinkedIn',tone:status.className,label:status.label,busy:phase==='loading'||busy,className:'linkedin-connection-card',primary,notice,options,open:expanded,optionsLabel:showDisconnect?'Zugriff verwalten':primary?'Optionen':'Einrichtung'});
+  return renderConnectionCard({id:'linkedin',name:'LinkedIn',shortcut,tone:status.className,label:shortcut?'Persönliches Profil':status.label,busy:phase==='loading'||busy,className:'linkedin-connection-card',primary,notice,options,open:expanded,optionsLabel:showDisconnect?'Zugriff verwalten':primary?'Optionen':'Einrichtung'});
 }
 function escape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}

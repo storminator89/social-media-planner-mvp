@@ -191,3 +191,14 @@ test('Instagram hint is short lived and consumed once, with no draft or login se
   assert.equal(url.hash,'');
   assert.equal(values.size,0);
 });
+
+test('connected cards come first and company setup remains a separate shortcut',()=>{
+  const data={meta:{phase:'ready',readiness:facebook},linkedin:stage('linked',{capabilities:{publishing:true}}),
+    youtube:snapshot('not_configured'),mastodon:{phase:'ready',state:{phase:'linked',account:'studio'}}};
+  const all=render('all',data);
+  assert.deepEqual(ids(all).slice(0,3),['instagram','linkedin','mastodon']);
+  assert.match(all,/class="company-link" href="\/linkedin.html"/);
+  assert.match(all,/data-connection-filter="login" aria-pressed="false" hidden/);
+  assert.ok(ids(render('setup',data)).includes('youtube'));
+  assert.ok(!ids(render('setup',data)).includes('linkedin'));
+});

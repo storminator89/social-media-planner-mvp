@@ -1,3 +1,4 @@
+import {actionIcon} from '../../public/takt-icons.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -58,7 +59,7 @@ function panelHarness(){
   let busy=false,applied=0;const fields=new Map(),events=new Map(),focused=[];
   const element=()=>({children:[],dataset:{},append(...children){this.children.push(...children);},replaceChildren(){this.children=[];},focus(){focused.push(this);}});
   const container={open:false,classList:{add(){}},querySelector(selector){if(!fields.has(selector))fields.set(selector,element());return fields.get(selector);},addEventListener(name,fn){events.set(name,fn);},removeEventListener(name){events.delete(name);}};
-  const context=vm.createContext({document:{createElement:element},findNextPostingSlots,selectPostingSlot,structuredClone,Date,Intl,Number,JSON,Error});
+  const context=vm.createContext({actionIcon,document:{createElement:element},findNextPostingSlots,selectPostingSlot,structuredClone,Date,Intl,Number,JSON,Error});
   const source=readFileSync(new URL('../../public/saved-queue-panel.js',import.meta.url),'utf8').replace(/^import .*\n/gm,'').replace(/^export /gm,'');
   vm.runInContext(source,context);
   const panel=context.createSavedQueuePanel({container,getState:()=>f.state,getPost:()=>f.post,onApply:()=>applied++,onSettings(){},isBusy:()=>busy,now:()=>now.toISOString()});

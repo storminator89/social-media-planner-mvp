@@ -162,6 +162,10 @@ test('saved appointment and variant must remain unambiguous and supported by the
   for (const provider of ['threads','linkedin','reddit','mastodon','youtube','tiktok']) {
     const item=fixture(provider);
     item.post.mediaItems=[image];
+    if(provider==='linkedin'){
+      assert.match(item.review(),/provider=linkedin/);
+      item.post.mediaItems=[image,{...image,id:'second',url:'/api/planner/media/second'}];
+    }
     assert.equal(item.review(),null);
   }
 });
