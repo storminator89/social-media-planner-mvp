@@ -220,6 +220,9 @@ function base64url(bytes) {
   let text = ''; for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }
+export async function linkedInVerifier(binding){
+  return base64url(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode('linkedin-pkce-v1:'+binding))));
+}
 function decodeBase64url(text, maximum) {
   if (typeof text !== 'string' || text.length === 0 || text.length > maximum * 4 / 3 + 4 || !/^[A-Za-z0-9_-]+$/.test(text)) reject('ID_TOKEN_INVALID');
   let binary;
@@ -311,15 +314,18 @@ async function verifyIDToken(token, config, contract, nonceFingerprint, transpor
       claims.exp <= seconds || claims.exp <= claims.iat || claims.iat > seconds + 30 || claims.iat < seconds - 600 ||
       (own(claims, 'nbf') && (!Number.isSafeInteger(claims.nbf) || claims.nbf < 0 || claims.nbf > seconds + 30))) reject('ID_TOKEN_TIME_INVALID');
   if (typeof claims.sub !== 'string' || !/^[\x21-\x7e]{1,255}$/.test(claims.sub)) reject('ID_TOKEN_SUBJECT_INVALID');
-  if (typeof claims.nonce !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(claims.nonce)) reject('ID_TOKEN_NONCE_INVALID');
-  const nonceHash = Array.from(await sha256(claims.nonce, deadline), byte => byte.toString(16).padStart(2, '0')).join('');
-  if (!equalASCII(nonceHash, nonceFingerprint)) reject('ID_TOKEN_NONCE_INVALID');
+  const review = !own(claims,'nonce') && contract.codeInjectionDefense==='pkce_profile_confirmation';
+  if (!review) {
+    if (typeof claims.nonce !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(claims.nonce)) reject('ID_TOKEN_NONCE_INVALID');
+    const nonceHash = Array.from(await sha256(claims.nonce, deadline), byte => byte.toString(16).padStart(2, '0')).join('');
+    if (!equalASCII(nonceHash, nonceFingerprint)) reject('ID_TOKEN_NONCE_INVALID');
+  }
   if (own(claims, 'at_hash')) {
     const hash = base64url((await sha256(token.accessToken, deadline)).slice(0, 16));
     if (!equalASCII(claims.at_hash, hash)) reject('ID_TOKEN_ACCESS_HASH_INVALID');
   }
   // No issued token has been used for userinfo, persistence, identity or posting.
-  return Object.freeze({issuer: claims.iss, subject: claims.sub});
+  return Object.freeze({issuer: claims.iss, subject: claims.sub,...(review?{review:true}:{})});
 }
 
 function failure(status, code) {
@@ -337,7 +343,9 @@ export function createLinkedInConfidentialWebFlow(db, config, options) {
   assertLinkedInOfflineConfiguration(config);
   const input = snapshot(options, ['clientSecret', 'transport', 'operatingContract', 'beforeExchange'], ['clock', 'deadlineMs']);
   const contract = snapshot(input.operatingContract, ['issuer', 'codeInjectionDefense', 'serverConfirmedNonceContract']);
-  if (contract.issuer !== LINKEDIN_DISCOVERY_ISSUER || contract.codeInjectionDefense !== 'oidc_nonce' || contract.serverConfirmedNonceContract !== true) configurationError();
+  const personalReview=contract.codeInjectionDefense==='pkce_profile_confirmation' && contract.serverConfirmedNonceContract===false;
+  if (contract.issuer !== LINKEDIN_DISCOVERY_ISSUER || (!personalReview &&
+      (contract.codeInjectionDefense !== 'oidc_nonce' || contract.serverConfirmedNonceContract !== true))) configurationError();
   if (typeof input.clientSecret !== 'string' || input.clientSecret.length < 1 || input.clientSecret.length > 4096 ||
       !/^[\x21-\x7e]+$/.test(input.clientSecret) || typeof input.transport !== 'function' || typeof input.beforeExchange !== 'function') configurationError();
   const clock = own(input, 'clock') ? input.clock : Date.now;
@@ -379,6 +387,7 @@ export function createLinkedInConfidentialWebFlow(db, config, options) {
         stage = 'exchange'; deadline.check();
         const startedAtMs = now(clock);
         const form = new URLSearchParams({grant_type: 'authorization_code', code: claimed.authorizationCode, client_id: config.clientId, client_secret: clientSecret, redirect_uri: config.redirectUri});
+        if(personalReview)form.set('code_verifier',await linkedInVerifier(callback.browserBinding));
         exchange = 'unknown';
         const response = await requestJSON(transport, LINKEDIN_TOKEN_ENDPOINT, {
           method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json'}, body: form.toString()
@@ -403,9 +412,14 @@ export function createLinkedInConfidentialWebFlow(db, config, options) {
         if (userinfo.status !== 200 || userinfo.body.sub !== identity.subject) reject('USERINFO_SUBJECT_INVALID');
         deadline.check();
         if (expiresAtMs <= now(clock)) reject('ACCESS_TOKEN_EXPIRED');
-        const result = {status: 'identity_verified', identity, attemptBinding, expiresAtMs, grantedScopes: token.grantedScopes, connected: false, publishing: false, refreshSupported: false};
+        const result = {status: identity.review?'profile_confirmation_required':'identity_verified', identity, attemptBinding, expiresAtMs, grantedScopes: token.grantedScopes, connected: false, publishing: false, refreshSupported: false};
         // Direct property access permits the trusted vault to encrypt the token;
         // accidental JSON.stringify/spread does not leak a credential.
+        if(identity.review){
+          const name=userinfo.body.name??[userinfo.body.given_name,userinfo.body.family_name].filter(Boolean).join(' ');
+          if(typeof name!=='string'||!name.trim()||name.length>200||/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(name))reject('USERINFO_SUBJECT_INVALID');
+          Object.defineProperty(result,'profileName',{value:name.trim()});
+        }
         Object.defineProperty(result, 'accessToken', {value: token.accessToken, enumerable: false});
         return Object.freeze(result);
       } catch (error) {

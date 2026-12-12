@@ -27,6 +27,14 @@
         #feedback:empty {display:none}
       </style>
       <p id="feedback" role="status">Verbindung wird geprüft …</p>
+      <div id="review" hidden>
+        <h2 id="profile" dir="auto"></h2>
+        <p id="subject"></p>
+        <div class="actions">
+          <button type="button" class="button primary" id="accept">Dieses Profil verbinden</button>
+          <button type="button" class="button subtle" id="cancel">Abbrechen</button>
+        </div>
+      </div>
       <form id="setup" method="post" autocomplete="off" hidden>
         <div class="actions">
           <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noopener noreferrer">LinkedIn-App öffnen ↗</a>

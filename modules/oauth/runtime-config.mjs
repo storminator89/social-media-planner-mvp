@@ -12,7 +12,7 @@ export async function readLinkedInRuntimeConfiguration(env={}){
   if(env.TAKT_LINKEDIN_SETUP_OWNER && !env.TAKT_LINKEDIN_CONFIGURATION && !env.TAKT_LINKEDIN_CLIENT_SECRET){
     const stored=await privateLinkedInSettings(env);
     if(!stored)return unavailable();
-    return runtime(stored.configuration,stored.clientSecret,env.TAKT_TOKEN_KEYRING_JSON,LINKEDIN_DISCOVERY_ISSUER);
+    return runtime(stored.configuration,stored.clientSecret,env.TAKT_TOKEN_KEYRING_JSON,LINKEDIN_DISCOVERY_ISSUER,true);
   }
   // Capture strings before any await. Neither secret is returned in public DTOs.
   const source=env.TAKT_LINKEDIN_CONFIGURATION,clientSecret=env.TAKT_LINKEDIN_CLIENT_SECRET,keyringSource=env.TAKT_TOKEN_KEYRING_JSON;
@@ -23,8 +23,8 @@ export async function readLinkedInRuntimeConfiguration(env={}){
   let configuration;try{configuration=await createLinkedInOfflineConfiguration(Object.fromEntries(keys.slice(0,6).map(k=>[k,input[k]])));}catch{return unavailable();}
   return runtime(configuration,clientSecret,keyringSource,input.expectedIssuer);
 }
-function runtime(configuration,clientSecret,keyringSource,issuer){
-  const result={ready:true,configuration,operatingContract:Object.freeze({issuer,codeInjectionDefense:'oidc_nonce',serverConfirmedNonceContract:true})};
+function runtime(configuration,clientSecret,keyringSource,issuer,personalReview=false){
+  const result={ready:true,configuration,operatingContract:Object.freeze({issuer,codeInjectionDefense:personalReview?'pkce_profile_confirmation':'oidc_nonce',serverConfirmedNonceContract:!personalReview})};
   Object.defineProperties(result,{clientSecret:{value:clientSecret,enumerable:false},keyringSource:{value:keyringSource,enumerable:false}});
   return Object.freeze(result);
 }

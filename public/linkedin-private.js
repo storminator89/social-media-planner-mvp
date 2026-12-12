@@ -50,7 +50,38 @@ form.onsubmit=async event=>{
   }catch{feedback.textContent='Speicherung unklar. Bitte Seite neu laden.';}
   finally{submit.disabled=false;}
 };
-api.load().then(({stage,blockerCodes})=>{
+async function confirmProfile(hash){
+  async function send(action){
+    const response=await fetch('/api/providers/linkedin/oauth/profile',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
+      headers:{'Content-Type':'application/json','X-Planner-Request':'1'},body:JSON.stringify({hash,action})});
+    if(!response.ok)throw Error();
+    return response.json();
+  }
+  const failed=()=>{
+    feedback.textContent='Bestätigung nicht verfügbar. Bitte den Kontostatus prüfen und bei Bedarf neu verbinden.';
+    byId('accounts').hidden=false;
+    byId('review').hidden=true;
+  };
+  try{
+    const profile=await send('inspect');
+    if(!profile.name||!profile.subject)throw Error();
+    feedback.textContent='Ist das dein persönliches LinkedIn-Profil?';
+    byId('profile').textContent=profile.name;
+    byId('subject').textContent='Profil-ID · '+profile.subject;
+    byId('review').hidden=false;
+    for(const action of ['accept','cancel'])byId(action).onclick=async()=>{
+      byId('accept').disabled=byId('cancel').disabled=true;
+      try{
+        const result=await send(action);
+        if(result.linked!==(action==='accept'))throw Error();
+        location.replace(result.linked?'/?linkedin=linked#connections':'/#connections');
+      }catch{failed();}
+    };
+  }catch{failed();}
+}
+const review=/^#review=([a-f0-9]{64})$/.exec(location.hash);
+if(review)void confirmProfile(review[1]);
+else api.load().then(({stage,blockerCodes})=>{
   if(stage==='not_configured'&&blockerCodes.includes('PRIVATE_APP_REQUIRED'))return edit();
   if(stage==='ready'){
     feedback.textContent='App-Daten gespeichert.';

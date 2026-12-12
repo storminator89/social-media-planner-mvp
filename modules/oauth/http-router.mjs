@@ -1,12 +1,14 @@
+import {linkedInReview} from './linkedin-private.mjs';
 import {readLinkedInRuntimeConfiguration} from './runtime-config.mjs';
 import {parseLinkedInCallback,LINKEDIN_CALLBACK_PATH,LINKEDIN_REQUIRED_SCOPES} from './linkedin-contract.mjs';
-import {createLinkedInConfidentialWebFlow} from './linkedin-web-transport.mjs';
+import {createLinkedInConfidentialWebFlow,linkedInVerifier} from './linkedin-web-transport.mjs';
 import {createTokenCipherFromRuntime} from '../providers/token-cipher.mjs';
 import {CredentialStore} from '../providers/credential-store.mjs';
-import {LINKEDIN_START_PATH,LINKEDIN_DISCONNECT_PATH,OAUTH_HTTP_HEADERS,OAuthHttpError,trustedRequestOwner,assertSameOriginPost,boundedJSON,randomBrowserBinding,hashOAuthState,browserBindingCookie,readBrowserBinding,linkedInAuthorizationURL,callbackRedirect} from './http-primitives.mjs';
+import {LINKEDIN_START_PATH,LINKEDIN_DISCONNECT_PATH,OAUTH_HTTP_HEADERS,OAuthHttpError,trustedRequestOwner,assertSameOriginPost,boundedJSON,randomBrowserBinding,hashOAuthState,browserBindingCookie,clearBrowserBindingCookie,readBrowserBinding,linkedInAuthorizationURL,callbackRedirect} from './http-primitives.mjs';
 
 export const LINKEDIN_READINESS_PATH='/api/providers/linkedin/oauth/readiness';
-const routePaths=new Set([LINKEDIN_START_PATH,LINKEDIN_CALLBACK_PATH,LINKEDIN_DISCONNECT_PATH,LINKEDIN_READINESS_PATH]);
+const reviewPath='/api/providers/linkedin/oauth/profile';
+const routePaths=new Set([reviewPath,LINKEDIN_START_PATH,LINKEDIN_CALLBACK_PATH,LINKEDIN_DISCONNECT_PATH,LINKEDIN_READINESS_PATH]);
 const closed=Object.freeze({initiation:false,callback:false,tokenExchange:false,accountVerification:false,publishing:false});
 const unconfigured=Object.freeze(['OAUTH_NOT_CONFIGURED','SITE_CALLBACK_IDENTITY_UNVERIFIED','REGISTERED_APP_CONFIGURATION_REQUIRED','AUTHORIZATION_RESPONSE_PROTECTION_UNVERIFIED','SECURE_TOKEN_LIFECYCLE_UNAVAILABLE','ACCOUNT_TARGET_UNCONFIRMED','PUBLISHING_DISABLED']);
 function requestBudget(milliseconds){
@@ -88,11 +90,31 @@ export async function handleLinkedInOAuth(request,env={}, {transport,clock=Date.
  let vault;
  try{const cipher=await budget.run(()=>createTokenCipherFromRuntime({TAKT_TOKEN_KEYRING_JSON:settings.keyringSource}));vault=new CredentialStore(env.DB,{siteId:config.siteId,provider:'linkedin',configFingerprint:config.configFingerprint,contextFingerprint:config.contextFingerprint,cipher,clock});}
  catch{return isCallback?callbackRedirect(config,'unconfirmed',stateHash):failure(503,'TOKEN_STORE_UNAVAILABLE');}
+ const personalReview=settings.operatingContract.codeInjectionDefense==='pkce_profile_confirmation'&&env.TAKT_LINKEDIN_SETUP_OWNER===owner;
  const createFlow=beforeExchange=>createLinkedInConfidentialWebFlow(env.DB,config,{clientSecret:settings.clientSecret,transport,operatingContract:settings.operatingContract,beforeExchange,clock});
  try{
   if(url.pathname===LINKEDIN_READINESS_PATH){
    const meta=await budget.run(()=>vault.getMetadata(owner));
    return json(metadataDTO(meta,env.TAKT_LINKEDIN_PUBLISHING_ENABLED==='true'));
+  }
+  if(url.pathname===reviewPath){
+   if(!personalReview)return failure(403,'OAUTH_DISABLED');
+   assertSameOriginPost(request,config);
+   const body=await boundedJSON(request);
+   if(!strictFields(body,['hash','action'])||typeof body.hash!=='string'||!/^[a-f0-9]{64}$/.test(body.hash)||
+      !['inspect','accept','cancel'].includes(body.action))return failure(400,'INVALID_REQUEST');
+   const binding=readBrowserBinding(request,body.hash);
+   if(!binding)return failure(403,'SESSION_INVALID');
+   const pending=await linkedInReview(env,body.hash,binding);
+   if(pending.expiresAtMs<=clock()||!sameAttempt(pending.attemptBinding,owner,body.hash,config))return failure(409,'REVIEW_EXPIRED');
+   if(body.action==='inspect')return json({name:pending.name,subject:pending.grant.subject});
+   const ticket=await vault.resumeLinkedIn(owner,body.hash,pending.receipt);
+   if(body.action==='accept'){
+     const meta=await vault.commitGrant(owner,{ticket,attemptBinding:pending.attemptBinding,grant:pending.grant});
+     if(meta.state!=='identity_verified')return failure(409,'INSTALL_FAILED');
+   }
+   await pending.clear().catch(()=>{});
+   return json({linked:body.action==='accept'},200,{'Set-Cookie':clearBrowserBindingCookie(body.hash)});
   }
   if(url.pathname===LINKEDIN_START_PATH){
    assertSameOriginPost(request,config);
@@ -108,7 +130,13 @@ export async function handleLinkedInOAuth(request,env={}, {transport,clock=Date.
    const flow=createFlow(async()=>false),binding=randomBrowserBinding(),attempt=await budget.run(()=>flow.begin(owner,binding)),hash=await hashOAuthState(attempt.state);
    // If this fails, the unexposed state simply expires. Never send an OAuth URL first.
    await budget.run(()=>vault.createInstallTicket(owner,{stateHash:hash,expiresAtMs:attempt.expiresAtMs},target));
-   return json({authorizationUrl:linkedInAuthorizationURL(config,attempt),expiresAtMs:attempt.expiresAtMs},200,{'Set-Cookie':browserBindingCookie(hash,binding)});
+   const authorization=new URL(linkedInAuthorizationURL(config,attempt));
+   if(personalReview){
+     const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(await linkedInVerifier(binding)));
+     authorization.searchParams.set('code_challenge',btoa(String.fromCharCode(...new Uint8Array(digest))).replaceAll('+','-').replaceAll('/','_').replaceAll('=',''));
+     authorization.searchParams.set('code_challenge_method','S256');
+   }
+   return json({authorizationUrl:authorization.href,expiresAtMs:attempt.expiresAtMs},200,{'Set-Cookie':browserBindingCookie(hash,binding)});
   }
   if(isCallback){
    const binding=readBrowserBinding(request,stateHash);if(!binding)return declined('SESSION_INVALID');
@@ -116,6 +144,12 @@ export async function handleLinkedInOAuth(request,env={}, {transport,clock=Date.
    const flow=createFlow(async binding=>{if(!sameAttempt(binding,owner,stateHash,config))return false;ticket=await budget.run(()=>vault.getInstallTicket(owner,stateHash));return true;});
    const verified=await budget.run(()=>flow.completeCallback({trustedOwner:owner,callbackUrl:request.url,browserBinding:binding}));
    if(verified.status==='provider_denied')return callbackRedirect(config,'cancelled',stateHash);
+   if(personalReview&&verified.status==='profile_confirmation_required'&&ticket&&sameAttempt(verified.attemptBinding,owner,stateHash,config)){
+     await linkedInReview(env,stateHash,binding,{...vault.pauseLinkedIn(owner,ticket),name:verified.profileName,
+       attemptBinding:verified.attemptBinding,grant:{accessToken:verified.accessToken,tokenType:'Bearer',
+       subject:verified.identity.subject,scopes:[...verified.grantedScopes],expiresAtMs:verified.expiresAtMs}});
+     return new Response(null,{status:303,headers:{...OAUTH_HTTP_HEADERS,Location:config.siteOrigin+'/linkedin.html#review='+stateHash}});
+   }
    if(verified.status!=='identity_verified'||!ticket||!sameAttempt(verified.attemptBinding,owner,stateHash,config))return declined(verified.code,verified.status?.includes('unknown')?'unconfirmed':'failed');
    // This is the sole token intake: a result returned by the closed, validating flow.
    // No token/grant/subject/connection fields from Browser JSON ever reach the store.

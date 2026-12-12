@@ -77,6 +77,28 @@ export class CredentialStore{
     if(Number(result[0]?.meta?.changes)!==1)fail('INSTALL_NOT_AVAILABLE',409);const row=result[1]?.results?.[0];if(!row)fail('STORE_OUTCOME_UNCERTAIN',503);
     const handle=Object.freeze({type:'OAuthInstallTicket'});tickets.set(handle,{brand:this.#brand,owner:who,stateHash:hash,receipt,connectionId:row.connection_id,version:row.expected_revision,epoch:row.expected_epoch,expiresAtMs:row.expires_at_ms,used:false});return handle;
   }
+  // A checked-out LinkedIn ticket can cross the private profile review only
+  // inside the authenticated envelope. Rotate its receipt atomically on resume.
+  pauseLinkedIn(who,ticket){
+    const row=tickets.get(ticket);
+    if(this.#provider!=='linkedin'||!row||row.brand!==this.#brand||row.owner!==who||row.used)fail('INSTALL_TICKET_INVALID',409);
+    row.used=true;
+    return {receipt:row.receipt,expiresAtMs:row.expiresAtMs};
+  }
+  async resumeLinkedIn(who,hash,previous){
+    owner(who);
+    if(this.#provider!=='linkedin'||!stateHash(hash)||typeof previous!=='string')fail('INSTALL_TICKET_INVALID',409);
+    const receipt=crypto.randomUUID();
+    const row=await this.#stmt(`UPDATE planner_oauth_install_tickets SET checkout_receipt=?
+      WHERE site_id=? AND owner_id=? AND state_hash=? AND provider='linkedin' AND config_fingerprint=?
+      AND context_fingerprint=? AND checkout_receipt=? AND status='checked_out' AND expires_at_ms>?
+      RETURNING connection_id,expected_revision,expected_epoch,expires_at_ms`,
+      receipt,this.#site,who,hash,this.#config,this.#context,previous,this.#now()).first();
+    if(!row)fail('INSTALL_TICKET_INVALID',409);
+    const handle=Object.freeze({type:'OAuthInstallTicket'});
+    tickets.set(handle,{brand:this.#brand,owner:who,stateHash:hash,receipt,connectionId:row.connection_id,version:row.expected_revision,epoch:row.expected_epoch,expiresAtMs:row.expires_at_ms,used:false});
+    return handle;
+  }
   async commitGrant(who,input){
     const {ticket,grant,attemptBinding}=dataSnapshot(input,['ticket','grant','attemptBinding'],'INSTALL_BINDING_INVALID');
     owner(who);const record=tickets.get(ticket);if(!record||record.brand!==this.#brand||record.owner!==who||record.used)fail('INSTALL_TICKET_INVALID',409);

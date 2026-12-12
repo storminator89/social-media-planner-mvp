@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createContext, runInContext} from 'node:vm';
-import {randomBytes, webcrypto} from 'node:crypto';
+import {createHash, randomBytes, webcrypto} from 'node:crypto';
 import {D1TestAdapter,R2TestAdapter} from '../data/support.mjs';
 import {createProviderFixture} from './linkedin-provider-fixture.mjs';
 
@@ -44,7 +44,7 @@ async function setup(t) {
     assert.match(response.headers.get('Set-Cookie'),/; Secure; HttpOnly; SameSite=Lax;/);
     const url = new URL((await response.json()).authorizationUrl);
     provider.setNonce(url.searchParams.get('nonce'));
-    return {state:url.searchParams.get('state'),cookie:response.headers.get('Set-Cookie').split(';')[0]};
+    return {challenge:url.searchParams.get('code_challenge'),state:url.searchParams.get('state'),cookie:response.headers.get('Set-Cookie').split(';')[0]};
   }
   const complete=(attempt, query='code=fixture-code', owner='alice')=>request(callback+'?state='+attempt.state+'&'+query,
     {owner,headers:{Cookie:attempt.cookie,'Sec-Fetch-Site':'cross-site'}});
@@ -133,4 +133,37 @@ test('private callback reports only a fixed failure reason and refuses a mismatc
   assert.equal(target,origin+'/?linkedin=failed&reason=nonce#connections');
   assert.equal(c.provider.requests.length,2);
   assert.equal((await c.request('/?linkedin=failed&reason=nonce',{headers:{'Sec-Fetch-Site':'cross-site','Sec-Fetch-Mode':'navigate','Sec-Fetch-Dest':'document'}})).status,200);
+});
+
+for(const action of ['accept','cancel','mismatch'])test('private LinkedIn profile review '+action,async t=>{
+  const c=await setup(t);
+  const {env,provider}=c;
+  delete env.TAKT_LINKEDIN_CONFIGURATION;
+  delete env.TAKT_LINKEDIN_CLIENT_SECRET;
+  Object.assign(env,{BUCKET:new R2TestAdapter(),TAKT_SITE_ID:'built-fixture',TAKT_SITE_ORIGIN:origin,
+    TAKT_LINKEDIN_SETUP_OWNER:'alice',TAKT_LINKEDIN_WRAP_KEY:randomBytes(32).toString('base64'),TAKT_LINKEDIN_PUBLISHING_ENABLED:'true'});
+  await c.request(root+'/private-setup',{method:'POST',body:{clientId:provider.clientId,clientSecret:provider.clientSecret}});
+  const attempt=await c.begin();
+  provider.options.claims.nonce=action==='mismatch'?randomBytes(32).toString('base64url'):undefined;
+  provider.options.userinfo.name='Test Profile';
+  const landing=new URL((await c.complete(attempt)).headers.get('Location'));
+  assert.equal((await (await c.request(root+'/oauth/readiness')).json()).stage,'ready');
+  if(action==='mismatch'){
+    assert.equal(landing.searchParams.get('reason'),'nonce');
+    assert.equal(provider.requests.length,2);
+    return;
+  }
+  assert.equal(landing.pathname,'/linkedin.html');
+  const verifier=(await provider.requests[0].formData()).get('code_verifier');
+  assert.notEqual(verifier,attempt.cookie.split('=')[1]);
+  assert.equal(createHash('sha256').update(verifier).digest('base64url'),attempt.challenge);
+  const hash=landing.hash.slice(8);
+  const post=(action,cookie=attempt.cookie)=>c.request(root+'/oauth/profile',{method:'POST',body:{hash,action},headers:{Cookie:cookie}});
+  assert.equal((await post('accept','')).status,403);
+  const profile=await (await post('inspect')).json();
+  assert.deepEqual(profile,{name:'Test Profile',subject:provider.subject});
+  assert.equal((await post(action)).status,200);
+  assert.notEqual((await post('accept')).status,200);
+  assert.equal((await (await c.request(root+'/oauth/readiness')).json()).stage,action==='accept'?'linked':'ready');
+  assert.equal(provider.requests.length,3);
 });

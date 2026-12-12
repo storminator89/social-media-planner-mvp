@@ -9,10 +9,10 @@ function enabled(env){
     !env.TAKT_LINKEDIN_CONFIGURATION && !env.TAKT_LINKEDIN_CLIENT_SECRET;
 }
 
-async function crypt(env,mode,iv,bytes){
+async function crypt(env,mode,iv,bytes,context=''){
   const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(env.TAKT_LINKEDIN_WRAP_KEY),c=>c.charCodeAt(0)),
     'AES-GCM',false,[mode]);
-  const additionalData=encoder.encode(JSON.stringify(['linkedin-v1',env.TAKT_SITE_ID,env.TAKT_SITE_ORIGIN,env.TAKT_LINKEDIN_SETUP_OWNER]));
+  const additionalData=encoder.encode(context+JSON.stringify(['linkedin-v1',env.TAKT_SITE_ID,env.TAKT_SITE_ORIGIN,env.TAKT_LINKEDIN_SETUP_OWNER]));
   return new Uint8Array(await crypto.subtle[mode]({name:'AES-GCM',iv,additionalData},key,bytes));
 }
 
@@ -56,4 +56,29 @@ export async function handlePrivateLinkedIn(request,env){
     const stored=await privateLinkedInSettings(env);
     return reply(stored?.clientSecret===clientSecret&&stored.configuration.clientId===clientId?200:503);
   }catch{return reply(503);}
+}
+
+// One bounded pending review per private site. Its authenticated data binds
+// this exact attempt to the short-lived HttpOnly browser cookie.
+export async function linkedInReview(env,hash,binding,write){
+  const key=keyName(env)+'/review';
+  const context='review:'+hash+':'+binding;
+  if(write){
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const cipher=await crypt(env,'encrypt',iv,encoder.encode(JSON.stringify(write)),context);
+    const bytes=new Uint8Array(12+cipher.length);
+    bytes.set(iv);bytes.set(cipher,12);
+    await env.BUCKET.put(key,bytes);
+    return;
+  }
+  const item=await env.BUCKET.get(key);
+  if(!item||item.size>16384)throw Error('REVIEW_UNAVAILABLE');
+  const bytes=new Uint8Array(await new Response(item.body).arrayBuffer());
+  const plain=await crypt(env,'decrypt',bytes.slice(0,12),bytes.slice(12),context);
+  const pending=JSON.parse(new TextDecoder().decode(plain));
+  // Clear only the reviewed version, never a later tab's pending grant.
+  pending.clear=async()=>{
+    if(item.etag)await env.BUCKET.put(key,new Uint8Array(),{onlyIf:{etagMatches:item.etag}});
+  };
+  return pending;
 }
