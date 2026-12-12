@@ -315,8 +315,10 @@ export async function handleAIRequest(request,env={},options={}) {
       if(history)return json(await state.examples());
       if(read)return json({notes:state.notes,version:state.version,examples:[]});
       if(!contentType.test(request.headers.get('Content-Type')??''))return error(415,'JSON_REQUIRED','JSON erforderlich.');
-      const body=await boundedJSON(request,65536,5000);
+      const body=await boundedJSON(request,384*1024,5000);
       if(!validNotes(body?.notes))return error(400,'AI_NOTES','Bitte Eingaben und Länge prüfen.');
+      // Preserve documents when an already open, older editor saves the base notes.
+      if(state.notes.documents&&!body.notes.documents)body.notes.documents=state.notes.documents;
       const version=body.version===state.version&&await state.save(body.notes);
       return version?json({version}):error(409,'AI_CHANGED','Wissen wurde anderswo geändert. Kopiere deine Änderungen und öffne das Wissen erneut.');
     }catch(cause){
@@ -346,7 +348,7 @@ export async function handleAIRequest(request,env={},options={}) {
     const body=transcribe?null:await boundedJSON(request,vision?12*1024*1024:image?16*1024:requestLimit,vision?30000:5000);
     let context;
     try{
-      const state=await knowledge(env,owner,url.origin);
+      const state=request.headers.get('X-Takt-Knowledge')==='off'?null:await knowledge(env,owner,url.origin);
       context=await state?.context(speech||transcribe?'audio':vision||image||body?.kind==='style'?'visual':'text');
     }catch{return unavailable()}
     if(speech||transcribe)return await openAIAudio({terms:context,request,input:body,profile,speech,transport,headers,error,json,timeoutMs});

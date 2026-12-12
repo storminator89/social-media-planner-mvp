@@ -2,8 +2,15 @@ import {encryptedRecord} from './openai-account.mjs';
 
 const limits={company:4000,personal:3000,style:2000,terms:600};
 const empty={company:'',personal:'',style:'',terms:'',history:false};
+function validDocuments(docs=[]){
+  const clean=(s,max)=>typeof s==='string'&&s.length<=max&&s.isWellFormed()&&!s.includes('\0');
+  return Array.isArray(docs)&&docs.length<=12&&docs.every(doc=>doc&&
+    Object.keys(doc).length===3&&clean(doc.title,80)&&doc.title.trim()&&clean(doc.body,4000)&&
+    typeof doc.active==='boolean')&&docs.reduce((sum,d)=>sum+(d.active?d.body.length:0),0)<=6000;
+}
 export function validNotes(notes){
-  return notes&&typeof notes.history==='boolean'&&Object.keys(notes).every(k=>Object.hasOwn(empty,k))&&
+  return notes&&typeof notes.history==='boolean'&&validDocuments(notes.documents)&&
+    Object.keys(notes).every(k=>k==='documents'||Object.hasOwn(empty,k))&&
     Object.entries(limits).every(([k,n])=>typeof notes[k]==='string'&&notes[k].length<=n&&
       notes[k].isWellFormed()&&!notes[k].includes('\0'));
 }
@@ -55,6 +62,8 @@ export async function knowledge(env,owner,origin){
     async context(mode){
       if(mode==='audio')return notes.terms.trim();
       const data=Object.fromEntries(Object.keys(limits).filter(k=>notes[k].trim()).map(k=>[k,notes[k].trim()]));
+      const documents=(notes.documents??[]).filter(d=>d.active&&d.body.trim()).map(({title,body})=>({title,body}));
+      if(documents.length)data.documents=documents;
       if(mode==='text'&&notes.history){
         const {examples:posts}=await examples(env,owner,origin);
         if(posts.length)data.styleExamples=posts;
