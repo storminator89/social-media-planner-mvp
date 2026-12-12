@@ -13,14 +13,15 @@ const freeze = value => {
 export const YOUTUBE_SETUP_DATA = freeze({
   provider: 'youtube',
   title: 'YouTube einrichten',
-  summary: 'Für einen festgelegten YouTube-Kanal.',
+  summary: 'Ein Kanal pro Takt-Konto.',
   callbackPath: YOUTUBE_SETUP_CALLBACK_PATH,
   steps: [
     {
       id: 'channel', title: 'Kanal wählen',
-      description: 'Lege fest, welcher deiner YouTube-Kanäle zu Takt gehören soll.',
+      description: 'Wähle deinen Kanal beim ersten Google-Login.',
       details: [
-        'Als primärer Inhaber findest du die Kanal-ID in YouTube unter Einstellungen → Erweiterte Einstellungen. Sie beginnt mit UC. Takt prüft, ob der freigegebene Kanal diese ID hat.'
+        'Der bestätigte Kanal bleibt auch nach einer Trennung festgelegt. Wähle bei der nächsten Anmeldung denselben Kanal.',
+        'Optional kann der Betreiber den Kanal vorgeben. Die Kanal-ID findest du unter YouTube → Einstellungen → Erweiterte Einstellungen.'
       ],
       links: [
         {label: 'Kanal-ID bei YouTube ansehen', url: 'https://www.youtube.com/account_advanced'},
@@ -47,8 +48,8 @@ export const YOUTUBE_SETUP_DATA = freeze({
       id: 'connect', title: 'Sicher verbinden',
       description: 'Erst die Servereinrichtung prüfen, dann die offizielle Google-Freigabe nutzen.',
       details: [
-        'Lege Client-ID, Zielkanal und Verschlüsselungsschlüssel serverseitig fest. Prüfe Site-Sitzung, Rückkehr und Kanalbindung.',
-        'Wähle bei „Bereit zur Kanalfreigabe“ die Aktion „Kanal verknüpfen“ und prüfe App, Konto und Berechtigungen bei Google.',
+        'Hinterlege Client-ID und Verschlüsselungsschlüssel auf dem Server. Erlaube die Auswahl bei Google oder lege einen festen Kanal fest.',
+        'Wähle „Kanal verknüpfen“ und prüfe App, Konto und Berechtigungen bei Google.',
         'Bei unklarer Rückkehr aktualisiere zuerst den Status. Uploads bestätigst du separat.'
       ],
       links: [

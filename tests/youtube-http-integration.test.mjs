@@ -239,3 +239,188 @@ test('older Worker options permit Google login and 308 upload progress without f
    assert.match(request.headers.get('Cache-Control'),/no-store/);
  }
 });
+
+const SELECTED_CHANNEL='UC'+'aB9-'.repeat(5)+'_A';
+function googleSelectionConfig(){
+  const {expectedChannelId,approvedTargetChannel,...common}=config();
+  return {...common,channelSelection:'google',approvedChannelSelection:true};
+}
+async function googleSelectionSetup(t){
+  const c=await setup(t);
+  c.env.TAKT_YOUTUBE_CONFIGURATION=JSON.stringify(googleSelectionConfig());
+  c.provider.options.channels={items:[{id:SELECTED_CHANNEL}],pageInfo:{totalResults:1,resultsPerPage:5}};
+  return c;
+}
+function assertPinned(dto,channelId,stage='linked'){
+  assert.equal(dto.stage,stage);
+  assert.equal(dto.expectedChannelId,channelId);
+  assert.equal(dto.connection.channelId,channelId);
+  assert.equal(dto.targetConfirmed,true);
+  assert.equal(Object.hasOwn(dto,'channelSelection'),false);
+  assert.equal(dto.capabilities.privateUpload,stage==='linked');
+  assert.equal(dto.capabilities.publishing,false);
+}
+
+test('Google selection needs explicit runtime approval and never accepts a channel supplied by the browser',async t=>{
+  const c=await setup(t);
+  const fixed=await readiness(c);
+  const startWith=extra=>c.handler.fetch(request(START,{method:'POST',body:{accountType:'channel',...extra}}),c.env);
+  for(const settings of [
+    {...config(),expectedChannelId:undefined},
+    {...googleSelectionConfig(),approvedChannelSelection:false},
+    {...googleSelectionConfig(),channelSelection:'auto'},
+    {...googleSelectionConfig(),expectedChannelId:CHANNEL,approvedTargetChannel:true}
+  ]){
+    c.env.TAKT_YOUTUBE_CONFIGURATION=JSON.stringify(settings);
+    const closed=await readiness(c);
+    assert.equal(closed.stage,'not_configured');
+    assert.equal(Object.hasOwn(closed,'channelSelection'),false);
+    assert.equal((await startWith({})).status,503);
+  }
+  c.env.TAKT_YOUTUBE_CONFIGURATION=JSON.stringify(googleSelectionConfig());
+  assert.deepEqual(await readiness(c),{...fixed,targetConfirmed:false,expectedChannelId:null,channelSelection:'google'});
+  for(const extra of [{expectedChannelId:CHANNEL},{channelId:CHANNEL},{channelSelection:'google'}]){
+    assert.equal((await startWith(extra)).status,400);
+  }
+  assert.equal(c.provider.requests.length,0);
+  assert.equal(c.uploadCalls.length,0);
+});
+
+test('Google selection persists the verified channel and allows a separately confirmed private upload on it',async t=>{
+  const c=await googleSelectionSetup(t),dto=await linked(c);
+  assertPinned(dto,SELECTED_CHANNEL);
+  const stored=c.DB.sql.prepare('SELECT * FROM planner_youtube_credentials WHERE owner_id=?').get('alice');
+  assert.equal(stored.expected_channel_id,SELECTED_CHANNEL);
+  assert.equal(stored.channel_id,SELECTED_CHANNEL);
+  assert.equal(stored.lifecycle,'active');
+  assert.equal(JSON.stringify(stored).includes(c.provider.accessToken),false);
+  assert.equal(JSON.stringify(dto).includes(c.provider.subject),false);
+  const restarted=createSitesHandler({assets:landingAssets,oauthTransport:c.transport,clock:c.clock});
+  const fresh={...c,handler:restarted};
+  assert.deepEqual(await readiness(fresh),dto);
+  const u=await prepare(fresh,await media(fresh,16));
+  assert.equal(u.operation.channelId,SELECTED_CHANNEL);
+  assert.equal(c.uploadCalls.length,0);
+  c.uploadReplies.push(req=>emptyResponse(req.url,200,{Location:SESSION}));
+  const session=await start(fresh,u);
+  assert.equal(session.response.status,200);
+  assert.equal(session.upload.state,'session_ready');
+  c.uploadReplies.push(fixtureResponse(SESSION,{id:VIDEO,snippet:{channelId:SELECTED_CHANNEL},status:{privacyStatus:'private'}},{status:201}));
+  const accepted=await step(fresh,session.upload,'chunk');
+  assert.equal(accepted.upload.state,'upload_accepted');
+  assert.equal(accepted.upload.operation.channelId,SELECTED_CHANNEL);
+  assert.deepEqual(c.uploadCalls.map(req=>req.method),['POST','PUT']);
+  assert.equal((await c.uploadCalls[0].json()).status.privacyStatus,'private');
+});
+
+test('Google selection rejects missing, ambiguous, malformed and partial channel lists without installing a pin',async t=>{
+  const c=await googleSelectionSetup(t),initial=await readiness(c);
+  for(const channels of [
+    {items:[]},
+    {items:[{id:CHANNEL},{id:SELECTED_CHANNEL}]},
+    {items:[{id:'not-a-channel'}]},
+    {items:[{id:CHANNEL}],nextPageToken:'more'},
+    {items:[{id:CHANNEL}],pageInfo:{totalResults:2,resultsPerPage:1}}
+  ]){
+    c.provider.options.channels=channels;
+    const before=c.provider.requests.length,attempt=await begin(c);
+    assert.equal(outcome(await callback(c,attempt)),'failed');
+    assert.equal(c.provider.requests.length,before+4);
+    assert.deepEqual(await readiness(c),initial);
+    c.setTime(attempt.expiresAtMs); // Respect the per-owner limit on unexpired OAuth states.
+  }
+  c.provider.options.channels={items:[{id:SELECTED_CHANNEL}]};
+  assertPinned(await linked(c),SELECTED_CHANNEL);
+  assert.equal(c.uploadCalls.length,0);
+});
+
+for(const transition of ['disconnect','expiry'])test('Google selection preserves the original channel through '+transition+' and reauthorization',async t=>{
+  const c=await googleSelectionSetup(t),initial=await linked(c);
+  const prepared=await prepare(c,await media(c,16));
+  if(transition==='disconnect')await disconnect(c);
+  else c.setTime(initial.connection.expiresAtMs);
+  const inactive=await readiness(c);
+  assertPinned(inactive,SELECTED_CHANNEL,transition==='disconnect'?'disconnected':'expired');
+  c.provider.options.channels={items:[{id:CHANNEL}]};
+  assert.equal(outcome(await callback(c,await begin(c,'alice',inactive.connection))),'failed');
+  assert.deepEqual(await readiness(c),inactive);
+  c.provider.options.channels={items:[{id:SELECTED_CHANNEL}]};
+  assert.equal(outcome(await callback(c,await begin(c,'alice',inactive.connection))),'linked');
+  const current=await readiness(c);
+  assertPinned(current,SELECTED_CHANNEL);
+  assert.equal(current.connection.id,initial.connection.id);
+  assert.equal(current.connection.revision,inactive.connection.revision+1);
+  assert.equal((await start(c,prepared)).response.status,409);
+  assert.equal(c.uploadCalls.length,0);
+});
+
+test('Google selection isolates each owner and rejects later callbacks from competing first logins',async t=>{
+  const c=await googleSelectionSetup(t),initial=await readiness(c);
+  const alice=await begin(c),late=await begin(c),bob=await begin(c,'bob');
+  assert.equal(outcome(await callback(c,alice,{owner:'bob'})),'failed');
+  assert.equal(c.provider.requests.length,0);
+  assert.equal(outcome(await callback(c,alice)),'linked');
+  const first=await readiness(c);
+  assertPinned(first,SELECTED_CHANNEL);
+  assert.deepEqual(await readiness(c,'bob'),initial);
+  const prepared=await prepare(c,await media(c,16));
+  c.provider.options.channels={items:[{id:CHANNEL}]};
+  const calls=c.provider.requests.length;
+  assert.equal(outcome(await callback(c,late)),'failed');
+  assert.equal(c.provider.requests.length,calls);
+  assert.equal(outcome(await callback(c,bob,{owner:'bob'})),'linked');
+  const second=await readiness(c,'bob');
+  assertPinned(second,CHANNEL);
+  assert.notEqual(first.connection.id,second.connection.id);
+  assert.deepEqual(await readiness(c),first);
+  for(const key of ['media','uploads']){
+    const r=await c.handler.fetch(request(ROOT+'/'+key,{owner:'bob'}),c.env);
+    assert.equal(r.status,200);
+    assert.deepEqual((await r.json())[key],[]);
+  }
+  const other=await c.handler.fetch(request(ROOT+'/uploads/'+prepared.operationId,{owner:'bob'}),c.env);
+  assert.equal(other.status,404);
+  assert.equal(c.uploadCalls.length,0);
+});
+
+test('Google selection cannot transfer a pending callback or an installed grant to changed runtime settings',async t=>{
+  const c=await googleSelectionSetup(t),selection=c.env.TAKT_YOUTUBE_CONFIGURATION;
+  const pending=await begin(c);
+  c.env.TAKT_YOUTUBE_CONFIGURATION=JSON.stringify({...config(),expectedChannelId:SELECTED_CHANNEL});
+  assert.equal(outcome(await callback(c,pending)),'failed');
+  assert.equal(c.provider.requests.length,0);
+  c.env.TAKT_YOUTUBE_CONFIGURATION=selection;
+  assert.equal((await readiness(c)).channelSelection,'google');
+  const verified=await linked(c),prepared=await prepare(c,await media(c,16));
+  const calls=c.provider.requests.length;
+  for(const settings of [config(),{...googleSelectionConfig(),clientId:'555555555555-new.apps.googleusercontent.com'}]){
+    c.env.TAKT_YOUTUBE_CONFIGURATION=JSON.stringify(settings);
+    const result=await c.handler.fetch(request(READY),c.env);
+    assert.equal(result.status,503);
+    assert.equal((await result.text()).includes(SELECTED_CHANNEL),false);
+    assert.equal((await start(c,prepared)).response.status,503);
+  }
+  assert.equal(c.provider.requests.length,calls);
+  assert.equal(c.uploadCalls.length,0);
+  c.env.TAKT_YOUTUBE_CONFIGURATION=selection;
+  assert.deepEqual(await readiness(c),verified);
+});
+
+test('turning on Google selection preserves the previously pinned channel and its encrypted grant',async t=>{
+  const c=await setup(t);
+  const fixed=await linked(c);
+  assertPinned(fixed,CHANNEL);
+  const calls=c.provider.requests.length;
+  c.env.TAKT_YOUTUBE_CONFIGURATION=JSON.stringify(googleSelectionConfig());
+  assert.deepEqual(await readiness(c),fixed);
+  assert.equal(c.provider.requests.length,calls);
+  await disconnect(c);
+  const inactive=await readiness(c);
+  assertPinned(inactive,CHANNEL,'disconnected');
+  c.provider.options.channels={items:[{id:SELECTED_CHANNEL}]};
+  const attempt=await begin(c,'alice',inactive.connection);
+  assert.equal(outcome(await callback(c,attempt)),'failed');
+  assert.deepEqual(await readiness(c),inactive);
+  c.env.TAKT_YOUTUBE_CONFIGURATION=JSON.stringify(config());
+  assert.deepEqual(await readiness(c),inactive);
+});

@@ -1,10 +1,12 @@
 import {fail,fingerprint,textId,channelId,isYouTubeCipher,validToken,snapshot,strings} from './youtube-cipher.mjs';
+import {assertYouTubeOfflineConfiguration,createYouTubeDiscoveryConfiguration,YOUTUBE_DISCOVERY_TARGET} from '../oauth/youtube-contract.mjs';
 const dataSnapshot=snapshot,stringArraySnapshot=strings;
 const validateAccessToken=value=>{if(!validToken(value))fail('TOKEN_INVALID');return value;};
 const tickets=new WeakMap();
 const REQUIRED_SCOPES=Object.freeze(['https://www.googleapis.com/auth/youtube.readonly','https://www.googleapis.com/auth/youtube.upload','openid']);
 const stateHash=value=>fingerprint(value);
 const revision=value=>Number.isSafeInteger(value)&&value>=0;
+const initialInstall="lifecycle='empty' AND revision=0 AND auth_epoch=0";
 const owner=value=>{if(!textId(value))fail('IDENTITY_REQUIRED',401);return value;};
 const canonicalScopes=value=>{const scopes=stringArraySnapshot(value,REQUIRED_SCOPES.length,'GRANT_SCOPES_INVALID').sort();if(scopes.join(' ')!==REQUIRED_SCOPES.join(' '))fail('GRANT_SCOPES_INVALID');return scopes;};
 function grantSnapshot(source,now){
@@ -18,7 +20,8 @@ function grantSnapshot(source,now){
 export class YouTubeCredentialStore{
   #db;#site;#provider;#config;#context;#channel;#cipher;#clock;#brand=Object.freeze({});
   constructor(db,{siteId,provider,configFingerprint,contextFingerprint,expectedChannelId,cipher,clock=Date.now}={}){
-    if(!db?.prepare||!db?.batch||!textId(siteId)||provider!=='youtube'||!fingerprint(configFingerprint)||!fingerprint(contextFingerprint)||!channelId(expectedChannelId)||!isYouTubeCipher(cipher)||typeof clock!=='function')fail('STORE_CONFIG_INVALID');
+    if(!db?.prepare||!db?.batch||!textId(siteId)||provider!=='youtube'||!fingerprint(configFingerprint)||!fingerprint(contextFingerprint)||
+      (!channelId(expectedChannelId)&&expectedChannelId!==YOUTUBE_DISCOVERY_TARGET)||!isYouTubeCipher(cipher)||typeof clock!=='function')fail('STORE_CONFIG_INVALID');
     this.#db=db;this.#site=siteId;this.#provider=provider;this.#config=configFingerprint;this.#context=contextFingerprint;this.#channel=expectedChannelId;this.#cipher=cipher;this.#clock=clock;
   }
   #now(){let now;try{now=this.#clock();}catch{fail('STORE_CLOCK_INVALID',503);}if(!Number.isSafeInteger(now)||now<0||now>Number.MAX_SAFE_INTEGER-600000)fail('STORE_CLOCK_INVALID',503);return now;}
@@ -37,11 +40,11 @@ export class YouTubeCredentialStore{
     // An ordinary first-install ticket must never revive a disconnected grant.
     // Reauthorization requires the exact connection, revision and epoch the user saw.
     const reauth=input.reauthorize===undefined?null:dataSnapshot(input.reauthorize,['connectionId','expectedRevision','authEpoch'],'INSTALL_INPUT_INVALID');
-    if(reauth&&(!textId(reauth.connectionId)||!revision(reauth.expectedRevision)||!revision(reauth.authEpoch)||
+    if(reauth&&(ch===YOUTUBE_DISCOVERY_TARGET||!textId(reauth.connectionId)||!revision(reauth.expectedRevision)||!revision(reauth.authEpoch)||
         reauth.expectedRevision<1||reauth.authEpoch<1))fail('INSTALL_INPUT_INVALID');
     const eligible=reauth?
       "connection_id=? AND revision=? AND auth_epoch=? AND (lifecycle='disconnected' OR (lifecycle='active' AND expires_at_ms<=?))":
-      "lifecycle='empty'";
+      initialInstall;
     const target=reauth?[reauth.connectionId,reauth.expectedRevision,reauth.authEpoch,now]:[];
     const result=await this.#batch([
       this.#stmt('DELETE FROM planner_youtube_install_tickets WHERE site_id=? AND owner_id=? AND expires_at_ms<=?',s,who,now),
@@ -54,15 +57,45 @@ export class YouTubeCredentialStore{
   }
   async getInstallTicket(who,hash){
     owner(who);if(!stateHash(hash))fail('INSTALL_NOT_AVAILABLE',409);const now=this.#now(),receipt=crypto.randomUUID();const s=this.#site,p=this.#provider,c=this.#config,x=this.#context,ch=this.#channel;
+    const eligible=ch===YOUTUBE_DISCOVERY_TARGET?"c.lifecycle='empty' AND c.revision=0 AND c.auth_epoch=0":
+      "(c.lifecycle IN ('empty','disconnected') OR (c.lifecycle='active' AND c.expires_at_ms<=planner_youtube_install_tickets.created_at_ms))";
     const result=await this.#batch([
-      this.#stmt("UPDATE planner_youtube_install_tickets SET status='checked_out',checkout_receipt=? WHERE site_id=? AND owner_id=? AND state_hash=? AND provider=? AND config_fingerprint=? AND context_fingerprint=? AND expected_channel_id=? AND status='pending' AND created_at_ms<=? AND expires_at_ms>? AND EXISTS (SELECT 1 FROM planner_youtube_credentials c WHERE c.site_id=planner_youtube_install_tickets.site_id AND c.owner_id=planner_youtube_install_tickets.owner_id AND c.provider=planner_youtube_install_tickets.provider AND c.connection_id=planner_youtube_install_tickets.connection_id AND c.config_fingerprint=? AND c.context_fingerprint=? AND c.expected_channel_id=? AND (c.lifecycle IN ('empty','disconnected') OR (c.lifecycle='active' AND c.expires_at_ms<=planner_youtube_install_tickets.created_at_ms)) AND c.revision=planner_youtube_install_tickets.expected_revision AND c.auth_epoch=planner_youtube_install_tickets.expected_epoch) AND EXISTS (SELECT 1 FROM planner_youtube_oauth_states s WHERE s.site_id=planner_youtube_install_tickets.site_id AND s.owner_id=planner_youtube_install_tickets.owner_id AND s.state_hash=planner_youtube_install_tickets.state_hash AND s.provider=? AND s.config_fingerprint=? AND s.context_fingerprint=? AND s.expected_channel_id=? AND s.consumed_at_ms IS NOT NULL AND s.consumed_at_ms<=? AND s.expires_at_ms=planner_youtube_install_tickets.expires_at_ms AND s.expires_at_ms>?)",receipt,s,who,hash,p,c,x,ch,now,now,c,x,ch,p,c,x,ch,now,now),
+      this.#stmt(`UPDATE planner_youtube_install_tickets SET status='checked_out',checkout_receipt=?
+        WHERE site_id=? AND owner_id=? AND state_hash=? AND provider=? AND config_fingerprint=? AND context_fingerprint=?
+          AND expected_channel_id=? AND status='pending' AND created_at_ms<=? AND expires_at_ms>?
+          AND EXISTS (SELECT 1 FROM planner_youtube_credentials c
+            WHERE c.site_id=planner_youtube_install_tickets.site_id AND c.owner_id=planner_youtube_install_tickets.owner_id
+              AND c.provider=planner_youtube_install_tickets.provider AND c.connection_id=planner_youtube_install_tickets.connection_id
+              AND c.config_fingerprint=? AND c.context_fingerprint=? AND c.expected_channel_id=? AND ${eligible}
+              AND c.revision=planner_youtube_install_tickets.expected_revision AND c.auth_epoch=planner_youtube_install_tickets.expected_epoch)
+          AND EXISTS (SELECT 1 FROM planner_youtube_oauth_states s
+            WHERE s.site_id=planner_youtube_install_tickets.site_id AND s.owner_id=planner_youtube_install_tickets.owner_id
+              AND s.state_hash=planner_youtube_install_tickets.state_hash AND s.provider=? AND s.config_fingerprint=?
+              AND s.context_fingerprint=? AND s.expected_channel_id=? AND s.consumed_at_ms IS NOT NULL AND s.consumed_at_ms<=?
+              AND s.expires_at_ms=planner_youtube_install_tickets.expires_at_ms AND s.expires_at_ms>?)`,
+        receipt,s,who,hash,p,c,x,ch,now,now,c,x,ch,p,c,x,ch,now,now),
       this.#stmt('SELECT connection_id,expected_revision,expected_epoch,expires_at_ms FROM planner_youtube_install_tickets WHERE site_id=? AND owner_id=? AND state_hash=? AND checkout_receipt=? AND status=?',s,who,hash,receipt,'checked_out')
     ]);
     if(Number(result[0]?.meta?.changes)!==1)fail('INSTALL_NOT_AVAILABLE',409);const row=result[1]?.results?.[0];if(!row)fail('STORE_OUTCOME_UNCERTAIN',503);
     const handle=Object.freeze({type:'OAuthInstallTicket'});tickets.set(handle,{brand:this.#brand,owner:who,stateHash:hash,receipt,connectionId:row.connection_id,version:row.expected_revision,epoch:row.expected_epoch,expiresAtMs:row.expires_at_ms,used:false});return handle;
   }
+  async #pin(configuration,verifiedChannel){
+    try{assertYouTubeOfflineConfiguration(configuration);}catch{fail('INSTALL_BINDING_INVALID',409);}
+    const {siteId,siteOrigin,clientId,redirectUri,expectedChannelId,context}=configuration;
+    if(expectedChannelId!==verifiedChannel)fail('GRANT_CHANNEL_INVALID');
+    // Reconstruct the original contract so a valid pin from another Google app
+    // cannot be substituted between checkout and the verified grant.
+    const source=await createYouTubeDiscoveryConfiguration({siteId,siteOrigin,clientId,redirectUri,
+      accountType:'channel',appConfigVersion:context.appConfigVersion});
+    if(siteId!==this.#site||source.configFingerprint!==this.#config||source.contextFingerprint!==this.#context)
+      fail('INSTALL_BINDING_INVALID',409);
+    return new YouTubeCredentialStore(this.#db,{...configuration,cipher:this.#cipher,clock:this.#clock});
+  }
   async commitGrant(who,input){
-    const {ticket,grant,attemptBinding}=dataSnapshot(input,['ticket','grant','attemptBinding'],'INSTALL_BINDING_INVALID');
+    const discovery=this.#channel===YOUTUBE_DISCOVERY_TARGET;
+    const keys=['ticket','grant','attemptBinding'];
+    if(discovery)keys.push('pinnedConfiguration');
+    const {ticket,grant,attemptBinding,pinnedConfiguration}=dataSnapshot(input,keys,'INSTALL_BINDING_INVALID');
     owner(who);const record=tickets.get(ticket);if(!record||record.brand!==this.#brand||record.owner!==who||record.used)fail('INSTALL_TICKET_INVALID',409);
     // Mark the internal handle spent BEFORE async work. Failure/unknown outcome
     // must not turn into a second token install or an automatic exchange retry.
@@ -70,29 +103,52 @@ export class YouTubeCredentialStore{
     const binding=dataSnapshot(attemptBinding,['ownerId','siteId','configFingerprint','contextFingerprint','stateHash','expectedChannelId'],'INSTALL_BINDING_INVALID');
     if(binding.ownerId!==who||binding.siteId!==this.#site||binding.configFingerprint!==this.#config||binding.contextFingerprint!==this.#context||binding.stateHash!==record.stateHash||binding.expectedChannelId!==this.#channel)fail('INSTALL_BINDING_INVALID',409);
     const now=this.#now();if(now>=record.expiresAtMs)fail('INSTALL_EXPIRED',409);
-    const value=grantSnapshot(grant,now);if(value.channelId!==this.#channel)fail('GRANT_CHANNEL_INVALID');const meta={connectionId:record.connectionId,channelId:value.channelId,revision:record.version+1,epoch:record.epoch+1,subject:value.subject,scopes:value.scopes,expiresAtMs:value.expiresAtMs};
-    const envelope=await this.#cipher.seal('token',this.#ctx(who,record.connectionId),meta,value.accessToken);
+    const value=grantSnapshot(grant,now);
+    if(discovery&&(record.version!==0||record.epoch!==0))fail('INSTALL_FENCE_CHANGED',409);
+    const target=discovery?await this.#pin(pinnedConfiguration,value.channelId):this;
+    if(value.channelId!==target.#channel)fail('GRANT_CHANNEL_INVALID');
+    const meta={connectionId:record.connectionId,channelId:value.channelId,revision:record.version+1,epoch:record.epoch+1,subject:value.subject,scopes:value.scopes,expiresAtMs:value.expiresAtMs};
+    // Seal against the final channel, but compare the ticket and state against
+    // the original attempt until the credential and pin commit together.
+    const envelope=await this.#cipher.seal('token',target.#ctx(who,record.connectionId),meta,value.accessToken);
     const time=this.#now();if(time>=record.expiresAtMs||time>=value.expiresAtMs)fail('INSTALL_EXPIRED',409);const receipt=crypto.randomUUID();const s=this.#site,p=this.#provider,c=this.#config,x=this.#context,ch=this.#channel;
+    const eligible=discovery?initialInstall:"(lifecycle IN ('empty','disconnected') OR (lifecycle='active' AND expires_at_ms<=?))";
     const result=await this.#batch([
-      this.#stmt("UPDATE planner_youtube_credentials SET lifecycle='active',revision=?,auth_epoch=?,subject=?,channel_id=?,scopes_json=?,expires_at_ms=?,key_id=?,iv=?,ciphertext=?,last_write_receipt=?,updated_at_ms=? WHERE site_id=? AND owner_id=? AND provider=? AND connection_id=? AND config_fingerprint=? AND context_fingerprint=? AND expected_channel_id=? AND (lifecycle IN ('empty','disconnected') OR (lifecycle='active' AND expires_at_ms<=?)) AND revision=? AND auth_epoch=? AND EXISTS (SELECT 1 FROM planner_youtube_install_tickets t JOIN planner_youtube_oauth_states a ON a.site_id=t.site_id AND a.owner_id=t.owner_id AND a.state_hash=t.state_hash WHERE t.site_id=? AND t.owner_id=? AND t.state_hash=? AND t.checkout_receipt=? AND t.status='checked_out' AND t.provider=? AND t.config_fingerprint=? AND t.context_fingerprint=? AND t.expected_channel_id=? AND t.connection_id=? AND t.expected_revision=? AND t.expected_epoch=? AND t.expires_at_ms>? AND a.provider=? AND a.config_fingerprint=? AND a.context_fingerprint=? AND a.expected_channel_id=? AND a.expires_at_ms=t.expires_at_ms AND a.consumed_at_ms IS NOT NULL AND a.consumed_at_ms<=? AND a.expires_at_ms>?)",meta.revision,meta.epoch,value.subject,value.channelId,JSON.stringify(value.scopes),value.expiresAtMs,envelope.keyId,envelope.iv,envelope.ciphertext,receipt,time,s,who,p,record.connectionId,c,x,ch,time,record.version,record.epoch,s,who,record.stateHash,record.receipt,p,c,x,ch,record.connectionId,record.version,record.epoch,time,p,c,x,ch,time,time),
+      this.#stmt(`UPDATE planner_youtube_credentials SET lifecycle='active',config_fingerprint=?,context_fingerprint=?,expected_channel_id=?,
+          revision=?,auth_epoch=?,subject=?,channel_id=?,scopes_json=?,expires_at_ms=?,key_id=?,iv=?,ciphertext=?,last_write_receipt=?,updated_at_ms=?
+        WHERE site_id=? AND owner_id=? AND provider=? AND connection_id=? AND config_fingerprint=? AND context_fingerprint=?
+          AND expected_channel_id=? AND ${eligible} AND revision=? AND auth_epoch=?
+          AND EXISTS (SELECT 1 FROM planner_youtube_install_tickets t JOIN planner_youtube_oauth_states a
+            ON a.site_id=t.site_id AND a.owner_id=t.owner_id AND a.state_hash=t.state_hash
+            WHERE t.site_id=? AND t.owner_id=? AND t.state_hash=? AND t.checkout_receipt=? AND t.status='checked_out'
+              AND t.provider=? AND t.config_fingerprint=? AND t.context_fingerprint=? AND t.expected_channel_id=?
+              AND t.connection_id=? AND t.expected_revision=? AND t.expected_epoch=? AND t.expires_at_ms>?
+              AND a.provider=? AND a.config_fingerprint=? AND a.context_fingerprint=? AND a.expected_channel_id=?
+              AND a.expires_at_ms=t.expires_at_ms AND a.consumed_at_ms IS NOT NULL AND a.consumed_at_ms<=? AND a.expires_at_ms>?)`,
+        target.#config,target.#context,target.#channel,meta.revision,meta.epoch,value.subject,value.channelId,JSON.stringify(value.scopes),
+        value.expiresAtMs,envelope.keyId,envelope.iv,envelope.ciphertext,receipt,time,
+        s,who,p,record.connectionId,c,x,ch,...(discovery?[]:[time]),record.version,record.epoch,
+        s,who,record.stateHash,record.receipt,p,c,x,ch,record.connectionId,record.version,record.epoch,time,p,c,x,ch,time,time),
       this.#stmt("UPDATE planner_youtube_install_tickets SET status='committed',completed_at_ms=? WHERE site_id=? AND owner_id=? AND state_hash=? AND checkout_receipt=? AND status='checked_out' AND EXISTS (SELECT 1 FROM planner_youtube_credentials c WHERE c.site_id=? AND c.owner_id=? AND c.provider=? AND c.connection_id=? AND c.last_write_receipt=?)",time,s,who,record.stateHash,record.receipt,s,who,p,record.connectionId,receipt)
     ]);
     if(Number(result[0]?.meta?.changes)!==1||Number(result[1]?.meta?.changes)!==1)fail('INSTALL_FENCE_CHANGED',409);
-    return this.getMetadata(who);
+    return target.getMetadata(who);
   }
   async getMetadata(who){
     owner(who);let row;try{row=await this.#stmt('SELECT * FROM planner_youtube_credentials WHERE site_id=? AND owner_id=? AND provider=?',this.#site,who,this.#provider).first();}catch{fail('STORE_UNAVAILABLE',503);}
     if(!row)return{provider:this.#provider,state:'not_connected',channelId:null,connectionId:null,revision:0,authEpoch:0,expiresAtMs:null,canPublish:false,canRefresh:false};
+    if(row.expected_channel_id===YOUTUBE_DISCOVERY_TARGET&&(row.lifecycle!=='empty'||row.revision!==0||row.auth_epoch!==0))
+      fail('STORE_RECORD_INVALID',503);
     // A visible verified identity requires an authentic envelope under a currently
     // available key. The decrypted string is never returned by this repository.
     if(row.lifecycle==='active'&&row.config_fingerprint===this.#config&&row.context_fingerprint===this.#context&&row.expected_channel_id===this.#channel)await this.#cipher.open('token',this.#ctx(who,row.connection_id),this.#meta(row),this.#envelope(row));
     const state=(row.config_fingerprint!==this.#config||row.context_fingerprint!==this.#context||row.expected_channel_id!==this.#channel)?'configuration_changed':row.lifecycle==='active'?(row.expires_at_ms<=this.#now()?'expired':'identity_verified'):row.lifecycle==='empty'?'not_connected':'disconnected';
-    return{provider:this.#provider,state,channelId:row.channel_id??row.expected_channel_id,connectionId:row.connection_id,revision:row.revision,authEpoch:row.auth_epoch,expiresAtMs:row.expires_at_ms,canPublish:false,canRefresh:false};
+    return{provider:this.#provider,state,channelId:row.expected_channel_id===YOUTUBE_DISCOVERY_TARGET?null:row.channel_id??row.expected_channel_id,connectionId:row.connection_id,revision:row.revision,authEpoch:row.auth_epoch,expiresAtMs:row.expires_at_ms,canPublish:false,canRefresh:false};
   }
   async disconnect(who,connectionId,expectedRevision){
-    owner(who);if(!textId(connectionId)||!revision(expectedRevision))fail('DISCONNECT_INPUT_INVALID');const time=this.#now(),receipt=crypto.randomUUID();const s=this.#site,p=this.#provider;
+    owner(who);if(this.#channel===YOUTUBE_DISCOVERY_TARGET||!textId(connectionId)||!revision(expectedRevision))fail('DISCONNECT_INPUT_INVALID');const time=this.#now(),receipt=crypto.randomUUID();const s=this.#site,p=this.#provider;
     const result=await this.#batch([
-      this.#stmt("UPDATE planner_youtube_credentials SET lifecycle='disconnected',revision=revision+1,auth_epoch=auth_epoch+1,subject=NULL,channel_id=NULL,scopes_json='[]',expires_at_ms=NULL,key_id=NULL,iv=NULL,ciphertext=NULL,last_write_receipt=?,updated_at_ms=? WHERE site_id=? AND owner_id=? AND provider=? AND connection_id=? AND revision=?",receipt,time,s,who,p,connectionId,expectedRevision),
+      this.#stmt("UPDATE planner_youtube_credentials SET lifecycle='disconnected',revision=revision+1,auth_epoch=auth_epoch+1,subject=NULL,channel_id=NULL,scopes_json='[]',expires_at_ms=NULL,key_id=NULL,iv=NULL,ciphertext=NULL,last_write_receipt=?,updated_at_ms=? WHERE site_id=? AND owner_id=? AND provider=? AND connection_id=? AND revision=? AND expected_channel_id=?",receipt,time,s,who,p,connectionId,expectedRevision,this.#channel),
       this.#stmt("UPDATE planner_youtube_install_tickets SET status='cancelled',completed_at_ms=? WHERE site_id=? AND owner_id=? AND provider=? AND connection_id=? AND status IN ('pending','checked_out') AND EXISTS (SELECT 1 FROM planner_youtube_credentials c WHERE c.site_id=? AND c.owner_id=? AND c.provider=? AND c.connection_id=? AND c.last_write_receipt=?)",time,s,who,p,connectionId,s,who,p,connectionId,receipt)
     ]);
     if(Number(result[0]?.meta?.changes)!==1)fail('CREDENTIAL_REVISION_CONFLICT',409);return this.getMetadata(who);

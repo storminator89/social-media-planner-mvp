@@ -23,8 +23,12 @@ export const YOUTUBE_BLOCKERS=Object.freeze({
  TOKEN_REFRESH_UNAVAILABLE:'Der Zugriff wird nicht automatisch erneuert. Uploads sind nur bis zum Ablauf möglich.',
  PUBLISHING_DISABLED:'Die Serverfreigabe für öffentliche und nicht gelistete Uploads fehlt.'
 });
+const selectionAtGoogle=value=>value?.stage==='ready'&&value.targetConfirmed===false&&value.expectedChannelId===null&&value.channelSelection==='google';
 export function normalizeYouTubeReadiness(value){
- if(!ytExact(value,['schemaVersion','provider','stage','capabilities','targetConfirmed','expectedChannelId','requiredScopes','blockerCodes','authorizationUrl','connection','canDisconnect','uploadPolicy'])||value.schemaVersion!==1||value.provider!=='youtube'||!['not_configured','ready','linked','expired','disconnected','error'].includes(value.stage)||typeof value.targetConfirmed!=='boolean'||!ytScopes(value.requiredScopes)||value.authorizationUrl!==null||typeof value.canDisconnect!=='boolean')throw invalid();
+ const selectChannel=selectionAtGoogle(value);
+ const fields=['schemaVersion','provider','stage','capabilities','targetConfirmed','expectedChannelId','requiredScopes','blockerCodes','authorizationUrl','connection','canDisconnect','uploadPolicy'];
+ if(selectChannel)fields.push('channelSelection');
+ if(!ytExact(value,fields)||value.schemaVersion!==1||value.provider!=='youtube'||!['not_configured','ready','linked','expired','disconnected','error'].includes(value.stage)||typeof value.targetConfirmed!=='boolean'||!ytScopes(value.requiredScopes)||value.authorizationUrl!==null||typeof value.canDisconnect!=='boolean')throw invalid();
  const c=value.capabilities,keys=['initiation','callback','tokenExchange','accountVerification','mediaIngest','privateUpload','publishing'];
  if(!ytExact(c,keys)||keys.some(k=>typeof c[k]!=='boolean')||c.publishing&&(!c.privateUpload||value.blockerCodes?.includes('PUBLISHING_DISABLED')))throw invalid();
  const p=value.uploadPolicy;
@@ -35,12 +39,12 @@ export function normalizeYouTubeReadiness(value){
  if(value.connection!==null){const x=value.connection;if(!ytExact(x,['id','revision','status','expiresAtMs','channelId'])||!connectionId(x.id)||!ytInteger(x.revision)||!['linked','expired','disconnected'].includes(x.status)||!channelId(x.channelId)||x.channelId!==value.expectedChannelId||(x.expiresAtMs!==null&&!ytInteger(x.expiresAtMs))||(x.status==='disconnected')!==(x.expiresAtMs===null))throw invalid();connection={...x};}
  if(['ready','not_configured'].includes(value.stage)&&connection!==null||['linked','expired','disconnected'].includes(value.stage)&&connection?.status!==value.stage)throw invalid();
  if(value.canDisconnect&&(!['linked','expired'].includes(value.stage)||!connection))throw invalid();
- if(value.stage==='ready'&&(!value.targetConfirmed||['initiation','callback','tokenExchange','accountVerification'].some(k=>!c[k])||value.blockerCodes.some(k=>!['PRIVATE_UPLOAD_DISABLED','PUBLISHING_DISABLED','TOKEN_REFRESH_UNAVAILABLE'].includes(k))))throw invalid();
+ if(value.stage==='ready'&&((!value.targetConfirmed&&!selectChannel)||['initiation','callback','tokenExchange','accountVerification'].some(k=>!c[k])||value.blockerCodes.some(k=>!['PRIVATE_UPLOAD_DISABLED','PUBLISHING_DISABLED','TOKEN_REFRESH_UNAVAILABLE'].includes(k))))throw invalid();
  if(p.reconnect&&['expired','disconnected'].includes(value.stage)&&(!value.targetConfirmed||!connection?.revision||
     ['initiation','callback','tokenExchange','accountVerification'].some(k=>!c[k])||
     value.blockerCodes.some(k=>!['CONNECTION_EXPIRED','CONNECTION_REMOVED','PRIVATE_UPLOAD_DISABLED','PUBLISHING_DISABLED','TOKEN_REFRESH_UNAVAILABLE'].includes(k))))throw invalid();
  if(value.stage==='linked'&&!value.targetConfirmed||(c.mediaIngest||c.privateUpload)&&value.stage!=='linked'||c.privateUpload&&!c.mediaIngest||c.privateUpload&&value.blockerCodes.includes('PRIVATE_UPLOAD_DISABLED'))throw invalid();
- return {schemaVersion:1,provider:'youtube',stage:value.stage,capabilities:{...c},targetConfirmed:value.targetConfirmed,expectedChannelId:value.expectedChannelId,requiredScopes:[...YOUTUBE_SCOPES],blockerCodes:[...value.blockerCodes],authorizationUrl:null,connection,canDisconnect:value.canDisconnect,uploadPolicy:{...YOUTUBE_UPLOAD_POLICY,reconnect:p.reconnect,mimeTypes:[...YOUTUBE_UPLOAD_POLICY.mimeTypes]}};
+ return {schemaVersion:1,provider:'youtube',stage:value.stage,capabilities:{...c},targetConfirmed:value.targetConfirmed,expectedChannelId:value.expectedChannelId,...(selectChannel?{channelSelection:'google'}:{}),requiredScopes:[...YOUTUBE_SCOPES],blockerCodes:[...value.blockerCodes],authorizationUrl:null,connection,canDisconnect:value.canDisconnect,uploadPolicy:{...YOUTUBE_UPLOAD_POLICY,reconnect:p.reconnect,mimeTypes:[...YOUTUBE_UPLOAD_POLICY.mimeTypes]}};
 }
 export function createYouTubeConnectionClient({fetcher=globalThis.fetch.bind(globalThis),timeoutMs=10000,now=()=>Date.now(),siteOrigin=globalThis.location?.origin}={}){
   async function request(path,{method='GET',body,signal,json=true}={}){
@@ -103,9 +107,19 @@ const STATUS=Object.freeze({
  disconnected:{label:'Zugriff im Planer entfernt',className:'neutral',description:'Zugriff wurde hier entfernt. Videos wurden nicht gelöscht; ein Widerruf bei Google ist nicht bestätigt.'},
  error:{label:'Status unbekannt',className:'unknown',description:'Der YouTube-Status konnte nicht zuverlässig bestätigt werden. Alle Aktionen bleiben gesperrt.'}
 });
-export function youTubeStatusCopy({phase='idle',readiness=null}={}){if(phase==='loading')return {label:'Wird geladen',className:'unknown',description:'YouTube-Status wird abgerufen.'};return phase==='ready'&&readiness?STATUS[readiness.stage]||STATUS.error:STATUS.error;}
-const allowLogin=readiness=>readiness?.stage==='ready'||
-  (['expired','disconnected'].includes(readiness?.stage)&&readiness.uploadPolicy?.reconnect===true&&readiness.capabilities?.initiation===true);
+export function youTubeStatusCopy({phase='idle',readiness=null}={}){
+ if(phase==='loading')return {label:'Wird geladen',className:'unknown',description:'YouTube-Status wird abgerufen.'};
+ if(phase!=='ready'||!readiness)return STATUS.error;
+ if(selectionAtGoogle(readiness))return {label:'Kanal bei Google auswählen',className:'approval',description:'Wähle bei der Anmeldung deinen YouTube-Kanal aus.'};
+ return STATUS[readiness.stage]||STATUS.error;
+}
+function allowLogin(readiness){
+ if(!['ready','expired','disconnected'].includes(readiness?.stage))return false;
+ try{
+   const {stage,uploadPolicy}=normalizeYouTubeReadiness(readiness);
+   return stage==='ready'||uploadPolicy.reconnect;
+ }catch{return false;}
+}
 export {allowLogin as offersYouTubeLogin};
 const canStart=s=>s.phase==='ready'&&allowLogin(s.readiness)&&s.operation==='idle';
 const canDisconnect=s=>s.phase==='ready'&&s.readiness?.canDisconnect===true&&['linked','expired'].includes(s.readiness.stage)&&s.operation==='idle';

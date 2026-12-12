@@ -96,7 +96,7 @@ Bei Mastodon führt **Versand prüfen** durch die getrennten Freigaben für Prof
 | [Facebook](#facebook-und-instagram-einrichten) | Facebook Login, automatische Auswahl bei einer passenden Seite | Text und Bild, sofort oder geplant |
 | [Instagram](docs/instagram-login.md) | Business oder Creator direkt bei Instagram oder über eine verknüpfte Facebook-Seite | Bild und Reel, sofort oder geplant |
 | [Bluesky](docs/bluesky-login.md) | Von Bluesky gehostetes Konto | Text und bis zu vier Bilder |
-| [YouTube](docs/youtube-login.md) | Google-Login für den zugelassenen Kanal | Video, Titel und Beschreibung aus der Queue übernehmen, Upload separat freigeben |
+| [YouTube](docs/youtube-login.md) | Kanal beim ersten Google-Login wählen oder einen fest vorgegebenen Kanal verwenden | Video, Titel und Beschreibung aus der Queue übernehmen, Upload separat freigeben |
 | [Mastodon](docs/mastodon-login.md) | Profil bei kanoa.de | Text nach zusätzlicher Schreibfreigabe |
 | [LinkedIn](docs/linkedin-login.md) | Persönliches Profil | Text, sofort oder geplant |
 | [Threads](docs/social-providers.md#threads-direkt-veröffentlichen) | Profil mit optionaler Schreibfreigabe | Text, sofort oder geplant |

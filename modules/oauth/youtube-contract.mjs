@@ -1,6 +1,8 @@
 /** Offline server-owned contract. No registration, grant, redirect or network. */
 export const YOUTUBE_REQUIRED_SCOPES = Object.freeze(['openid', 'https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.readonly']);
 export const YOUTUBE_WEB_FLOW_VERSION = 'youtube-web-pkce-v1';
+// An explicit policy for a first consent. Never a YouTube channel or upload target.
+export const YOUTUBE_DISCOVERY_TARGET = 'google-selected';
 export const YOUTUBE_CALLBACK_PATH = '/api/providers/youtube/oauth/callback';
 export const GOOGLE_ISSUER = 'https://accounts.google.com';
 export const GOOGLE_AUTHORIZATION_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -30,9 +32,23 @@ export async function youtubeHash(value) {
 }
 export async function createYouTubeOfflineConfiguration(source) {
   const input = youtubeContractSnapshot(source, ['siteId','siteOrigin','clientId','redirectUri','accountType','expectedChannelId','appConfigVersion']);
+  if (typeof input.expectedChannelId !== 'string' || !/^UC[A-Za-z0-9_-]{22}$/.test(input.expectedChannelId)) fail();
+  return buildConfiguration(input);
+}
+export async function createYouTubeDiscoveryConfiguration(source) {
+  const input = youtubeContractSnapshot(source, ['siteId','siteOrigin','clientId','redirectUri','accountType','appConfigVersion']);
+  return buildConfiguration({...input, expectedChannelId:YOUTUBE_DISCOVERY_TARGET});
+}
+export async function pinYouTubeConfiguration(config, expectedChannelId) {
+  assertYouTubeOfflineConfiguration(config);
+  if(config.expectedChannelId!==YOUTUBE_DISCOVERY_TARGET)fail();
+  const {siteId,siteOrigin,clientId,redirectUri,context}=config;
+  return createYouTubeOfflineConfiguration({siteId,siteOrigin,clientId,redirectUri,accountType:'channel',
+    appConfigVersion:context.appConfigVersion,expectedChannelId});
+}
+async function buildConfiguration(input) {
   if (!textId(input.siteId) || input.accountType !== 'channel' || input.appConfigVersion !== 'v1' ||
-      typeof input.clientId !== 'string' || !/^[0-9]{3,30}(?:-[A-Za-z0-9_-]{1,128})?\.apps\.googleusercontent\.com$/.test(input.clientId) ||
-      typeof input.expectedChannelId !== 'string' || !/^UC[A-Za-z0-9_-]{22}$/.test(input.expectedChannelId)) fail();
+      typeof input.clientId !== 'string' || !/^[0-9]{3,30}(?:-[A-Za-z0-9_-]{1,128})?\.apps\.googleusercontent\.com$/.test(input.clientId)) fail();
   let origin; try { origin = new URL(input.siteOrigin); } catch { fail(); }
   if (origin.protocol !== 'https:' || origin.username || origin.password || origin.port || origin.search || origin.hash ||
       input.siteOrigin !== origin.origin || input.redirectUri !== origin.origin + YOUTUBE_CALLBACK_PATH) fail();

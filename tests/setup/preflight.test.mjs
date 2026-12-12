@@ -185,3 +185,14 @@ test('an invalid site origin blocks every login without returning unsafe callbac
     assert.doesNotMatch(JSON.stringify(rows),/private-sentinel/);
   }
 });
+
+test('Google can choose the first YouTube channel without a preconfigured channel ID',async()=>{
+  const env=exampleEnv();
+  const {expectedChannelId,approvedTargetChannel,...common}=JSON.parse(env.TAKT_YOUTUBE_CONFIGURATION);
+  const automatic={...common,channelSelection:'google',approvedChannelSelection:true};
+  const check=async(input,flags={})=>(await report({...env,...flags,TAKT_YOUTUBE_CONFIGURATION:JSON.stringify(input)},['youtube'])).youtube;
+  expectStatus(await check(automatic),true,true);
+  expectStatus(await check(automatic,{TAKT_YOUTUBE_PRIVATE_UPLOAD_ENABLED:'false'}),true,false);
+  expectStatus(await check({...automatic,expectedChannelId,approvedTargetChannel}),false,false);
+  expectStatus(await check({...automatic,approvedChannelSelection:false}),false,false);
+});

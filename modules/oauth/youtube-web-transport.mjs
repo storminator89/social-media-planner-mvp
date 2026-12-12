@@ -1,8 +1,9 @@
 import {providerRequest} from './provider-request.mjs';
 import {createOfflineYouTubeFlow} from './youtube-flow.mjs';
-import {YouTubeDataError} from '../providers/youtube-cipher.mjs';
+import {channelId,YouTubeDataError} from '../providers/youtube-cipher.mjs';
 import {
   assertYouTubeOfflineConfiguration,
+  YOUTUBE_DISCOVERY_TARGET,
   YOUTUBE_REQUIRED_SCOPES,
   GOOGLE_TOKEN_ENDPOINT,
   GOOGLE_ISSUER
@@ -330,6 +331,22 @@ async function verifyIDToken(token, config, contract, nonceFingerprint, transpor
   return Object.freeze({issuer: contract.issuer, subject: claims.sub});
 }
 
+// A Google-selected login still needs a single, complete channels.list result.
+// Never pick the first candidate from a partial response or follow pagination.
+function verifiedChannelId({status, body}, expected) {
+  if (status !== 200 || own(body, 'error') || !Array.isArray(body.items) || body.items.length !== 1 ||
+      own(body, 'nextPageToken') || own(body, 'prevPageToken') || own(body, 'previousPageToken')) reject('YOUTUBE_CHANNEL_INVALID');
+  if (own(body, 'pageInfo')) {
+    const info = body.pageInfo;
+    if (!info || info.totalResults !== 1 || !Number.isSafeInteger(info.resultsPerPage) ||
+        info.resultsPerPage < 1 || info.resultsPerPage > 50) reject('YOUTUBE_CHANNEL_INVALID');
+  }
+  const item = body.items[0];
+  if (!item || typeof item !== 'object' || Array.isArray(item) || !channelId(item.id) ||
+      (expected !== YOUTUBE_DISCOVERY_TARGET && item.id !== expected)) reject('YOUTUBE_CHANNEL_INVALID');
+  return item.id;
+}
+
 function failure(status, code) {
   return Object.freeze({status, code, connected: false, publishing: false, retryAllowed: false, restartRequired: true});
 }
@@ -436,12 +453,10 @@ export function createYouTubeConfidentialWebFlow(db, config, options) {
         const channels = await requestJSON(transport, YOUTUBE_CHANNELS_ENDPOINT, {
           method: 'GET', headers: {Accept: 'application/json', Authorization: 'Bearer ' + token.accessToken}
         }, 'channels', deadline);
-        if (channels.status !== 200 || !Array.isArray(channels.body.items) || channels.body.items.length !== 1 ||
-            own(channels.body, 'nextPageToken') || !channels.body.items[0] || typeof channels.body.items[0] !== 'object' ||
-            Array.isArray(channels.body.items[0]) || channels.body.items[0].id !== config.expectedChannelId) reject('YOUTUBE_CHANNEL_INVALID');
+        const verifiedChannel = verifiedChannelId(channels, config.expectedChannelId);
         deadline.check();
         if (expiresAtMs <= now(clock)) reject('ACCESS_TOKEN_EXPIRED');
-        const verifiedIdentity = Object.freeze({...identity, channelId: config.expectedChannelId});
+        const verifiedIdentity = Object.freeze({...identity, channelId: verifiedChannel});
         const result = {status: 'identity_verified', identity: verifiedIdentity, attemptBinding, expiresAtMs, grantedScopes: token.grantedScopes, connected: false, publishing: false, refreshSupported: false};
         // Direct property access permits the trusted vault to encrypt the token;
         // accidental JSON.stringify/spread does not leak a credential.

@@ -15,10 +15,6 @@ const linkedinText='Das neue Atelier öffnet am Samstag.',description='Ein Rundg
 const title='Das Atelier',filename='Rundgang.webm',postId='atelier';
 const oauth=id=>'/api/providers/'+id+'/oauth/';
 const code='fixture-code';
-const provider={linkedin:await linkedinFixture(),youtube:await youtubeFixture()};
-provider.linkedin.options.userinfo.name='Nora Winter';
-const configuration=(id,config)=>JSON.stringify({siteId,siteOrigin,clientId:provider[id].clientId,
-  redirectUri:siteOrigin+oauth(id)+'callback',appConfigVersion:'v1',reviewedSiteIdentity:true,...config});
 
 async function seed({DB,BUCKET}) {
   const migrations=JSON.parse(readFileSync(new URL('../drizzle/meta/_journal.json',import.meta.url))).entries.slice(8);
@@ -40,7 +36,7 @@ async function seed({DB,BUCKET}) {
 }
 
 const loginHost={'www.linkedin.com':'linkedin','accounts.google.com':'youtube'};
-function consent(route,url,id) {
+function consent(route,url,id,provider) {
   const params=url.searchParams;
   assert.equal(url.pathname,id==='linkedin'?'/oauth/v2/authorization':'/o/oauth2/v2/auth');
   assert.equal(params.get('client_id'),provider[id].clientId);
@@ -54,21 +50,28 @@ function consent(route,url,id) {
   return route.fulfill({contentType:'text/html',body:'<a id="allow" href="'+target+'">Allow</a>'});
 }
 
-const DB=new D1TestAdapter(),nativeFetch=globalThis.fetch;
+const nativeFetch=globalThis.fetch;
 const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',
   args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
-try {
+async function checkQueue(DB,context,width,googleSelection) {
+  const provider={linkedin:await linkedinFixture(),youtube:await youtubeFixture()};
+  provider.linkedin.options.userinfo.name='Nora Winter';
+  const configuration=(id,config)=>JSON.stringify({siteId,siteOrigin,clientId:provider[id].clientId,
+    redirectUri:siteOrigin+oauth(id)+'callback',appConfigVersion:'v1',reviewedSiteIdentity:true,...config});
+  const target=googleSelection?{channelSelection:'google',approvedChannelSelection:true}:
+    {expectedChannelId:'UC1234567890123456789012',approvedTargetChannel:true};
+  // Only Google's authenticated answer identifies this channel in the selection case.
+  if(googleSelection)provider.youtube.options.channels.items=[{id:'UCabcdefghijklmnopqrstuv'}];
   const env={DB,BUCKET:new R2TestAdapter(),TAKT_SITE_ID:siteId,TAKT_SITE_ORIGIN:siteOrigin,
     TAKT_TOKEN_KEYRING_JSON:JSON.stringify({activeKeyId:'k1',keys:{k1:randomBytes(32).toString('base64')}}),
     TAKT_LINKEDIN_ENABLED:'true',TAKT_LINKEDIN_PUBLISHING_ENABLED:'true',TAKT_LINKEDIN_CLIENT_SECRET:provider.linkedin.clientSecret,
     TAKT_LINKEDIN_CONFIGURATION:configuration('linkedin',{accountType:'personal',expectedIssuer:provider.linkedin.issuer,
       reviewedNonceContract:true,approvedPersonalAccount:true}),
     TAKT_YOUTUBE_ENABLED:'true',TAKT_YOUTUBE_PRIVATE_UPLOAD_ENABLED:'true',TAKT_YOUTUBE_CLIENT_SECRET:provider.youtube.clientSecret,
-    TAKT_YOUTUBE_CONFIGURATION:configuration('youtube',{accountType:'channel',expectedChannelId:'UC1234567890123456789012',
-      reviewedGoogleWebContract:true,approvedTargetChannel:true,reviewedCloudUploadContract:true})};
+    TAKT_YOUTUBE_CONFIGURATION:configuration('youtube',{accountType:'channel',...target,
+      reviewedGoogleWebContract:true,reviewedCloudUploadContract:true})};
   const {revision}=await seed(env);
-  const errors=[],writes=[],callbacks=[],videoReads=[];
-  const context=await browser.newContext({locale:'de-DE',timezoneId:timezone,viewport:{width:390,height:850},serviceWorkers:'block'});
+  const errors=[],writes=[],callbacks=[],videoReads=[],youtubeReadiness=[];
   const page=await context.newPage();
   page.setDefaultTimeout(8500);
   page.on('pageerror',error=>errors.push(error.message));
@@ -79,9 +82,10 @@ try {
   };
   await context.route('**/*',async route=>{
     const request=route.request(),url=new URL(request.url());
-    if (Object.hasOwn(loginHost,url.hostname)) return consent(route,url,loginHost[url.hostname]);
+    if (Object.hasOwn(loginHost,url.hostname)) return consent(route,url,loginHost[url.hostname],provider);
     if (url.origin!==siteOrigin) { errors.push(url.origin); return route.abort(); }
     if (request.method()!=='GET') writes.push(url.pathname);
+    if (url.pathname===oauth('youtube')+'start') assert.deepEqual(request.postDataJSON(),{accountType:'channel'});
     if (url.pathname==='/api/planner/media/clip') videoReads.push(callbacks.at(-1));
     const result=await worker.fetch(new Request(url,{method:request.method(),headers:{
       ...await request.allHeaders(),'oai-authenticated-user-id':owner},body:request.postDataBuffer()}),env);
@@ -95,6 +99,7 @@ try {
         body:'<script>location.replace("'+location+'")</script>'});
     }
     const body=Buffer.from(await result.arrayBuffer());
+    if (url.pathname===oauth('youtube')+'readiness') youtubeReadiness.push(JSON.parse(body));
     if (url.pathname.startsWith('/api/')) for (const {accessToken,clientSecret} of Object.values(provider)) {
       assert.equal(body.includes(accessToken)||body.includes(clientSecret),false);
     }
@@ -106,6 +111,12 @@ try {
   await page.goto(siteOrigin+'/#queue');
   await login('linkedin').waitFor();
   await login('youtube').waitFor();
+  const initial=youtubeReadiness.at(-1);
+  assert.equal(initial.stage,'ready');
+  assert.equal(initial.connection,null);
+  assert.equal(initial.targetConfirmed,!googleSelection);
+  assert.equal(initial.expectedChannelId,target.expectedChannelId??null);
+  assert.equal(initial.channelSelection,target.channelSelection);
   assert.deepEqual(writes,[]);
   assert.deepEqual(videoReads,[]);
   await fits();
@@ -131,6 +142,12 @@ try {
   const dialog=page.locator('.youtube-upload-dialog[open][aria-busy="false"]');
   await dialog.waitFor();
   assert.deepEqual(callbacks,['linkedin','youtube']);
+  const linked=youtubeReadiness.at(-1);
+  assert.equal(linked.stage,'linked');
+  assert.equal(linked.targetConfirmed,true);
+  assert.equal(linked.expectedChannelId,provider.youtube.options.channels.items[0].id);
+  assert.equal(linked.connection.channelId,linked.expectedChannelId);
+  assert.equal(Object.hasOwn(linked,'channelSelection'),false);
   assert.deepEqual(videoReads,['youtube']);
   assert.equal(await dialog.locator('#youtube-title').inputValue(),title);
   assert.equal(await dialog.locator('#youtube-description').inputValue(),description);
@@ -143,5 +160,15 @@ try {
   assert.equal(context.pages().length,1);
   assert.deepEqual(writes,[oauth('linkedin')+'start',preview,oauth('youtube')+'start']);
   assert.deepEqual(errors,[]);
-  console.log('390 px LinkedIn and Google OAuth return to the exact text and video variants, no send or upload');
-} finally { globalThis.fetch=nativeFetch; await browser.close(); DB.sql.close(); }
+  console.log(width,'px LinkedIn and Google OAuth returned exact variants without sending or uploading, channel',
+    googleSelection?'selected through Google':'configured in advance');
+}
+
+try {
+  for(const [width,googleSelection] of [[390,false],[320,true]]){
+    const DB=new D1TestAdapter();
+    const context=await browser.newContext({locale:'de-DE',timezoneId:timezone,viewport:{width,height:850},serviceWorkers:'block'});
+    try {await checkQueue(DB,context,width,googleSelection);}
+    finally {await context.close();DB.sql.close();}
+  }
+} finally {globalThis.fetch=nativeFetch;await browser.close();}

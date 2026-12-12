@@ -1,10 +1,12 @@
 import {fail,fingerprint,textId,integer,channelId,snapshot,sha256,opaque,isYouTubeCipher} from '../providers/youtube-cipher.mjs';
+import {YOUTUBE_DISCOVERY_TARGET} from './youtube-contract.mjs';
 export const YOUTUBE_STATE_TTL_MS=300000;
 export class YouTubeOAuthStateRepository{
  #db;#c;#cipher;#clock;
  constructor(db,{siteId,provider,redirectUri,scopeFingerprint,configFingerprint,contextFingerprint,flowVersion,expectedChannelId,cipher,clock=Date.now}={}){
   let url;try{url=new URL(redirectUri);}catch{fail('STATE_CONFIG_INVALID');}
-  if(!db?.prepare||!db?.batch||!textId(siteId)||provider!=='youtube'||!channelId(expectedChannelId)||url.protocol!=='https:'||url.username||url.password||url.search||url.hash||url.href!==redirectUri||![scopeFingerprint,configFingerprint,contextFingerprint].every(fingerprint)||flowVersion!=='youtube-web-pkce-v1'||!isYouTubeCipher(cipher)||typeof clock!=='function')fail('STATE_CONFIG_INVALID');
+  const validTarget=channelId(expectedChannelId)||expectedChannelId===YOUTUBE_DISCOVERY_TARGET;
+  if(!db?.prepare||!db?.batch||!textId(siteId)||provider!=='youtube'||!validTarget||url.protocol!=='https:'||url.username||url.password||url.search||url.hash||url.href!==redirectUri||![scopeFingerprint,configFingerprint,contextFingerprint].every(fingerprint)||flowVersion!=='youtube-web-pkce-v1'||!isYouTubeCipher(cipher)||typeof clock!=='function')fail('STATE_CONFIG_INVALID');
   this.#db=db;this.#c={siteId,provider,redirectUri,scopeFingerprint,configFingerprint,contextFingerprint,flowVersion,expectedChannelId};this.#cipher=cipher;this.#clock=clock;
  }
  #now(){let n;try{n=this.#clock();}catch{fail('STATE_CLOCK_INVALID',503);}if(!integer(n,0,Number.MAX_SAFE_INTEGER-600000))fail('STATE_CLOCK_INVALID',503);return n;}
