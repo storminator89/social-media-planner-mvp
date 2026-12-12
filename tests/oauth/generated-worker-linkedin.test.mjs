@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createContext, runInContext} from 'node:vm';
 import {randomBytes, webcrypto} from 'node:crypto';
-import {D1TestAdapter} from '../data/support.mjs';
+import {D1TestAdapter,R2TestAdapter} from '../data/support.mjs';
 import {createProviderFixture} from './linkedin-provider-fixture.mjs';
 
 const origin = 'https://planner.example';
@@ -88,4 +88,27 @@ test('built Worker protects owner binding and processes consent denial without p
   assert.match(denied.headers.get('Set-Cookie'),/Max-Age=0/);
   assert.equal(c.provider.requests.length,0);
   assert.equal(outcome(await c.complete(attempt)),'failed');
+});
+
+test('private LinkedIn setup is owner-only, encrypted and supports signed login without exposing keys',async t=>{
+  const c=await setup(t);
+  const {env,provider}=c;
+  delete env.TAKT_LINKEDIN_CONFIGURATION;
+  delete env.TAKT_LINKEDIN_CLIENT_SECRET;
+  Object.assign(env,{BUCKET:new R2TestAdapter(),TAKT_SITE_ID:'built-fixture',TAKT_SITE_ORIGIN:origin,
+    TAKT_LINKEDIN_SETUP_OWNER:'alice',TAKT_LINKEDIN_WRAP_KEY:randomBytes(32).toString('base64'),TAKT_LINKEDIN_PUBLISHING_ENABLED:'true'});
+  const write=options=>c.request(root+'/private-setup',{method:'POST',body:{clientId:provider.clientId,clientSecret:provider.clientSecret},...options});
+  assert.equal((await write({owner:'eve'})).status,403);
+  assert.equal((await write({headers:{Origin:'https://other.example'}})).status,403);
+  assert.equal((await write({body:{clientId:'abc',clientSecret:'123'}})).status,400);
+  assert.equal(env.BUCKET.data.size,0);
+  const result=await write();
+  assert.equal(result.status,200);
+  assert.deepEqual(await result.json(),{saved:true});
+  assert.ok(!Buffer.from([...env.BUCKET.data.values()][0].value).includes(provider.clientSecret));
+  assert.equal((await c.request(root+'/oauth/readiness',{owner:'eve'})).status,403);
+  const attempt=await c.begin();
+  assert.equal(outcome(await c.complete(attempt)),'linked');
+  assert.equal((await (await c.request(root+'/oauth/readiness')).json()).capabilities.publishing,true);
+  assert.equal((await write()).status,409);
 });

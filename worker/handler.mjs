@@ -1,3 +1,4 @@
+import {handlePrivateLinkedIn} from '../modules/oauth/linkedin-private.mjs';
 import {handleHostedPublishing} from '../modules/mastodon/publishing-hosted.mjs';
 import {handleMetaOAuth,META_OAUTH_CALLBACK_PATH} from '../modules/meta/oauth-http.mjs';
 import {handleMetaPublication,handleMetaMedia,META_MEDIA_PREFIX} from '../modules/meta/publication-http.mjs';
@@ -70,6 +71,8 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
         if(result.headers.has('Set-Cookie'))headers.set('Set-Cookie',result.headers.get('Set-Cookie'));
         return new Response(body,{headers});
       }
+      if(env.TAKT_LINKEDIN_SETUP_OWNER && (url.pathname==='/linkedin.html'||url.pathname.startsWith('/api/providers/linkedin/')) &&
+         request.headers.get('oai-authenticated-user-id')!==env.TAKT_LINKEDIN_SETUP_OWNER)return error(403,'PRIVATE_SETUP','Kein Zugriff.');
       if(url.pathname===LINKEDIN_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleLinkedInOAuth(request,env,{transport:oauthTransport,clock}));}catch{return error(503,'OAUTH_UNAVAILABLE','Die Kontoverbindung ist nicht verfügbar.');}}
       if(url.pathname===X_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleXOAuth(request,env,{transport:oauthTransport,authorizeAction:xAuthorizeAction,clock}));}catch{return error(503,'X_OAUTH_UNAVAILABLE','Die X-Verbindung ist nicht verfügbar.');}}
       if(url.pathname===YOUTUBE_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleYouTube(request,env,{transport:oauthTransport,clock}));}catch{return error(503,'YOUTUBE_UNAVAILABLE','Die YouTube-Verbindung ist nicht verfügbar.');}}
@@ -86,12 +89,13 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
       // Fragments are browser-only; never use them as authorization evidence.
       const rootOAuthResult=url.pathname==='/'&&/^\?(linkedin|youtube|x|bluesky|threads|tiktok|pinterest|reddit)=(linked|cancelled|failed|unconfirmed)$/.test(url.search);
       const metaOAuthResult=url.pathname==='/meta.html'&&/^\?(?:meta=(?:linked|cancelled|failed|choose|permissions|no_targets|no_instagram)|instagram=(?:linked|failed|cancelled))$/.test(url.search);
-      const oauthReturnDocument=request.method==='GET'&&(rootOAuthResult||metaOAuthResult||['/mastodon.html','/mastodon-publish.html'].includes(url.pathname))&&
+      const oauthReturnDocument=request.method==='GET'&&(rootOAuthResult||metaOAuthResult||['/mastodon.html','/mastodon-publish.html','/linkedin.html'].includes(url.pathname))&&
         request.headers.get('Sec-Fetch-Mode')==='navigate'&&request.headers.get('Sec-Fetch-Dest')==='document';
       if((request.headers.get('Sec-Fetch-Site')==='cross-site'&&!oauthReturnDocument)||(request.headers.has('Origin')&&request.headers.get('Origin')!==url.origin))return error(403,'CROSS_ORIGIN_REQUEST','Diese Anfrage ist nicht erlaubt.');
       // Fail closed. Hosted schema installation is a deployment step, not a request side effect.
       if(!env.DB?.prepare||!env.DB?.batch)return error(503,'STORAGE_UNAVAILABLE','Der serverseitige Speicher ist noch nicht verfügbar.');
       try{
+        if(url.pathname==='/api/providers/linkedin/private-setup')return secure(await handlePrivateLinkedIn(request,env));
         if(url.pathname==='/api/providers/status'){
           if(request.method!=='GET')return error(405,'METHOD_NOT_ALLOWED','Nur lesender Zugriff ist verfügbar.');
           if(!providerStatus)return error(503,'PROVIDER_STATUS_UNAVAILABLE','Der Verbindungsstatus ist noch nicht verfügbar.');

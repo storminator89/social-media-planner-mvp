@@ -45,7 +45,13 @@ export async function handleLinkedInOAuth(request,env={}, {transport,clock=Date.
  if(!settings.ready||typeof transport!=='function'){
   if(isCallback&&request.headers.get('Sec-Fetch-Site')==='cross-site')return failure(403,'OAUTH_DISABLED');
   try{trustedRequestOwner(request);}catch{return failure(401,'SIGN_IN_REQUIRED');}
-  if(url.pathname===LINKEDIN_READINESS_PATH&&request.method==='GET')return json(closedReadiness());
+  if(url.pathname===LINKEDIN_READINESS_PATH&&request.method==='GET'){
+   const status=closedReadiness();
+   if(env.TAKT_LINKEDIN_ENABLED==='true' && env.TAKT_LINKEDIN_WRAP_KEY && env.BUCKET &&
+      env.TAKT_LINKEDIN_SETUP_OWNER===trustedRequestOwner(request) && !env.TAKT_LINKEDIN_CLIENT_SECRET && !env.TAKT_LINKEDIN_CONFIGURATION)
+     status.blockerCodes=['PRIVATE_APP_REQUIRED'];
+   return json(status);
+  }
   return failure(503,'OAUTH_NOT_CONFIGURED');
  }
  const config=settings.configuration;
