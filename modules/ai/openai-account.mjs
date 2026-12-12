@@ -25,13 +25,14 @@ function summary(available,version,profile){
     choices:profile.choices,selected:profile.selected,brand:profile.brand
   }:{})};
 }
-export async function accountVault(env,owner){
+export async function encryptedRecord(env,owner,knowledge=false){
   if(!env.DB?.prepare||!env.TAKT_AI_VAULT_KEY)return null;
   const raw=bytes(env.TAKT_AI_VAULT_KEY);
   assert(raw.length===32);
   const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
-  const context=version=>encode(JSON.stringify(['takt/openai/v1',owner,version]));
-  const row=await env.DB.prepare('SELECT version,sealed FROM openai_profiles WHERE owner_id=?').bind(owner).first();
+  const context=version=>encode(JSON.stringify([knowledge?'takt/knowledge/v1':'takt/openai/v1',owner,version]));
+  const table=knowledge?'ai_knowledge':'openai_profiles';
+  const row=await env.DB.prepare(`SELECT version,sealed FROM ${table} WHERE owner_id=?`).bind(owner).first();
   const version=row?.version??b64(await crypto.subtle.digest('SHA-256',context('empty')));
   let profile=null;
   if(row?.sealed){
@@ -39,6 +40,26 @@ export async function accountVault(env,owner){
     const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(nonce),additionalData:context(version)},key,bytes(payload));
     profile=JSON.parse(new TextDecoder().decode(plain));
   }
+  return {profile,version,
+    async save(next){
+      const id=crypto.randomUUID();
+      let sealed=null;
+      if(next){
+        const iv=crypto.getRandomValues(new Uint8Array(12));
+        const payload=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:context(id)},key,encode(JSON.stringify(next)));
+        sealed=b64(iv)+'.'+b64(payload);
+      }
+      const result=row?
+        await env.DB.prepare(`UPDATE ${table} SET version=?,sealed=? WHERE owner_id=? AND version=?`).bind(id,sealed,owner,version).run():
+        await env.DB.prepare(`INSERT INTO ${table}(owner_id,version,sealed) VALUES(?,?,?) ON CONFLICT(owner_id) DO NOTHING`).bind(owner,id,sealed).run();
+      return result.meta?.changes===1?id:null;
+    }
+  };
+}
+export async function accountVault(env,owner){
+  const record=await encryptedRecord(env,owner);
+  if(!record)return null;
+  const {profile,version}=record;
   return {
     profile,version,summary:()=>summary(true,version,profile),
     async write(data,inventory){
@@ -55,17 +76,8 @@ export async function accountVault(env,owner){
       }else if(data.action==='preferences'&&profile){
         next={...profile,...settings(data,profile.choices)};
       }else assert(data.action==='remove'&&profile);
-      const id=crypto.randomUUID();
-      let sealed=null;
-      if(next){
-        const iv=crypto.getRandomValues(new Uint8Array(12));
-        const payload=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:context(id)},key,encode(JSON.stringify(next)));
-        sealed=b64(iv)+'.'+b64(payload);
-      }
-      const result=row?
-        await env.DB.prepare('UPDATE openai_profiles SET version=?,sealed=? WHERE owner_id=? AND version=?').bind(id,sealed,owner,version).run():
-        await env.DB.prepare('INSERT INTO openai_profiles(owner_id,version,sealed) VALUES(?,?,?) ON CONFLICT(owner_id) DO NOTHING').bind(owner,id,sealed).run();
-      return result.meta?.changes===1?summary(true,id,next):null;
+      const id=await record.save(next);
+      return id?summary(true,id,next):null;
     }
   };
 }

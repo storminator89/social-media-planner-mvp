@@ -268,7 +268,8 @@ const mockKey='sk-proj-'+crypto.randomUUID();
 const defaultModels=['gpt-6-luna','gpt-image-2.6-flare','gpt-4o-mini-tts','gpt-transcribe'];
 function accountTest(models=defaultModels,expectedRedirect='error') {
   const DB=new D1TestAdapter();
-  DB.sql.exec(readFileSync(new URL('../../drizzle/0037_openai_profiles.sql',import.meta.url),'utf8'));
+  for(const {tag} of JSON.parse(readFileSync(new URL('../../drizzle/meta/_journal.json',import.meta.url))).entries.slice(8))
+    DB.sql.exec(readFileSync(new URL('../../drizzle/'+tag+'.sql',import.meta.url),'utf8'));
   const config={DB,TAKT_AI_VAULT_KEY:Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')};
   const get=async(owner='alice')=>(await handleAIRequest(request(accountPath,{method:'GET',owner}),config)).json();
   const post=async(body,transport=blockedTransport)=>handleAIRequest(request(accountPath,{body}),config,{transport});
@@ -507,4 +508,61 @@ test('OpenAI model overrides are account and task scoped and never change defaul
   const reason=await response.text();
   assert.ok(reason.includes('text.format')&&!reason.includes(mockKey));
   assert.deepEqual((await get()).selected,account.selected);
+});
+
+const knowledgePath='/api/ai/knowledge';
+const notes={company:'Beispielfirma',personal:'Gründerin',style:'Kurze Sätze',terms:'Takt',history:true};
+function knowledgeFixture(config){
+  const read=async(owner='alice')=>(await handleAIRequest(request(knowledgePath,{owner,method:'GET'}),config)).json();
+  const write=(version,value=notes)=>handleAIRequest(request(knowledgePath,{body:{version,notes:value}}),config);
+  const add=(id,text,owner='alice',status='published',site=origin)=>{
+    config.DB.sql.prepare(`INSERT INTO meta_publications
+      (id,owner_id,site_origin,provider,connection_id,connection_revision,target_id,target_label,post_text,fingerprint,expires_at_ms,status,recorded_at_ms)
+      VALUES (?,?,?,'facebook','c',1,'p','Test',?,?,9999999999999,?,?)`).run(String(id),owner,site,text,String(id),status,id);
+  };
+  return {read,write,add};
+}
+
+test('knowledge is sealed by owner, independent of credentials and rejects stale or invalid writes',async()=>{
+  const {config,connect,post}=accountTest();
+  const {read,write}=knowledgeFixture(config);
+  const {version}=await read();
+  assert.equal((await write(version,{...notes,terms:'x'.repeat(601)})).status,400);
+  assert.equal((await write(version)).status,200);
+  assert.equal((await write(version)).status,409);
+  assert.equal((await read('bob')).notes.company,'');
+  assert.equal(config.DB.sql.prepare('SELECT sealed FROM ai_knowledge').get().sealed.includes(notes.company),false);
+  const connected=await connect();
+  assert.equal((await post({version:connected.version,action:'remove'})).status,200);
+  assert.deepEqual((await read()).notes,notes);
+  assert.equal((await handleAIRequest(request(knowledgePath,{method:'GET',owner:null}),config)).status,401);
+  assert.equal((await handleAIRequest(request(knowledgePath,{headers:{Origin:'https://elsewhere.test'}}),config)).status,403);
+});
+
+test('recent style examples are opt-in, live, published, distinct, owner and site scoped',async()=>{
+  const {config,connect}=accountTest();
+  await connect();
+  const {read,write,add}=knowledgeFixture(config);
+  for(let i=1;i<=7;i++)add(i,'Beitrag '+i);
+  add(8,'Beitrag 7');add(9,'Geheim','bob');add(10,'Entwurf','alice','review');add(11,'Fremd','alice','published','https://other.example');
+  assert.deepEqual((await read()).examples.map(x=>x.excerpt),[7,6,5,4,3].map(i=>'Beitrag '+i));
+  const capture=async(req)=>{
+    let body;
+    await handleAIRequest(req,config,{async transport(out){body=await out.json();return Response.json({},{status:503})}});
+    return body;
+  };
+  assert.doesNotMatch((await capture(request())).input,/Beitrag 7/);
+  await write((await read()).version);
+  add(12,'Neu');
+  const shortPayload=await capture(request());
+  assert.match(shortPayload.input,/Beispielfirma/);
+  assert.match(shortPayload.input,/Neu/);
+  assert.doesNotMatch(shortPayload.input,/Geheim|Entwurf|Fremd/);
+  const image=await capture(imageRequest());
+  assert.match(image.prompt,/Beispielfirma/);assert.doesNotMatch(image.prompt,/Beitrag 7/);
+  const speech=await capture(speechRequest());
+  assert.match(speech.instructions,/Takt/);assert.doesNotMatch(speech.instructions,/Beispielfirma/);
+  assert.equal(speech.input,'Willkommen');
+  await write((await read()).version,{...notes,history:false});
+  assert.doesNotMatch((await capture(request())).input,/Beitrag 7/);
 });

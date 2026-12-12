@@ -1,3 +1,4 @@
+import {openKnowledge} from './ai-knowledge.js';
 import {saveImage,describeImage,startPost} from './ai-gallery.js';
 import {showModels, modelHeader} from './ai-model.js';
 import {actionIcon as icon} from './takt-icons.js';
@@ -318,6 +319,7 @@ export function openAIDesk(options={}){
   lastMode=ctx.mode&&ctx.mode!=='settings'?ctx.mode:'text';
   if(!panel.isConnected)document.body.append(panel);
   panel.innerHTML=`<header class="info-head"><h2 id="ai-heading">${icon('sparkles')} Takt KI</h2>
+    <button type="button" data-knowledge aria-label="KI-Wissen" title="KI-Wissen">${icon('bookmark')} Wissen</button>
     <button type="button" data-tab="settings" title="OpenAI einrichten" aria-label="OpenAI einrichten">${icon('settings')}</button>
     <button type="button" data-cmd="close" aria-label="Schließen">${icon('x')}</button></header>
     <div class="aid-inner">
@@ -432,6 +434,7 @@ export function installAIDesk(){
     }
   });
   document.addEventListener('click',e=>{
+    if(e.target.closest('[data-knowledge]'))return openKnowledge(request);
     if(e.target.closest('[data-new-ai-image]'))return openPlannerAI();
     const trigger=e.target.closest('[data-ai-settings]');
     if(trigger)openAIDesk({mode:'settings',source:'',target:null});
