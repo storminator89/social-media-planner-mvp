@@ -1,3 +1,4 @@
+import {checkSources} from './ai-source-review.js';
 import {webImport} from './ai-web-import.js';
 import {showModels} from './ai-model.js';
 import {actionIcon as icon} from './takt-icons.js';
@@ -57,6 +58,7 @@ export async function openKnowledge(request,start='company',task='text',paused=f
         <div class="kn-library" hidden>
           <div class="kn-doc-row">
             <input data-search type="search" aria-label="Dokumente durchsuchen" placeholder="Titel oder Inhalt suchen">
+            <button data-check-sources hidden>${icon('refresh')}Quellen prüfen</button>
             <button data-web>${icon('link')}Web &amp; GitHub</button>
             <button data-import>${icon('download')}Datei</button>
             <input data-file type="file" accept=".md,.txt,.markdown" hidden>
@@ -173,15 +175,17 @@ export async function openKnowledge(request,start='company',task='text',paused=f
   const file=find('[data-file]'),list=find('.kn-list');
   let selected=0;
   function used(){return docs.reduce((sum,d)=>sum+d.body.length,0)}
-  function openSource(url){
+  function openSource(url,cached,onApplied){
     webImport(request,docs,(doc,index)=>{
       search.value='';
       selected=index<0?docs.length:index;
       docs[selected]=doc;
       reading=false;show('documents');
       status.textContent='Quelle übernommen · prüfen und speichern';
-    },url);
+      onApplied?.();
+    },url,cached);
   }
+  find('[data-check-sources]').onclick=()=>checkSources(request,docs,(doc,data,done)=>openSource(doc.url,data,done));
   find('[data-web]').onclick=()=>openSource();
   find('[data-reload]').onclick=()=>openSource(docs[selected]?.url);
   function showList(){
@@ -202,6 +206,7 @@ export async function openKnowledge(request,start='company',task='text',paused=f
   function documentView(){
     const doc=docs[selected];
     showList();
+    find('[data-check-sources]').hidden=!docs.some(d=>d.url);
     find('.kn-doc-meta').hidden=!doc;
     find('.kn-origin').hidden=!doc?.url;
     find('.kn-origin span').textContent=doc?.url||'';

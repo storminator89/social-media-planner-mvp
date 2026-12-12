@@ -1,6 +1,7 @@
+import {compare} from './ai-source-review.js';
 import {actionIcon as icon} from './takt-icons.js';
 
-export function webImport(request,docs,apply,existing){
+export function webImport(request,docs,apply,existing,cached){
   const dialog=document.createElement('dialog');
   dialog.className='knowledge kn-web';
   dialog.setAttribute('aria-labelledby','kn-web-heading');
@@ -12,6 +13,7 @@ export function webImport(request,docs,apply,existing){
         <button data-fetch>${icon('refresh')}Vorschau laden</button></div>
       <div data-preview hidden>
         <input aria-label="Titel der Quelle" maxlength="80">
+        <details class="kn-diff" hidden></details>
         <textarea aria-label="Importtext" maxlength="12000"></textarea>
         <small></small>
       </div>
@@ -23,19 +25,29 @@ export function webImport(request,docs,apply,existing){
   const note=find('[role=status]'),preview=find('[data-preview]'),body=find('textarea'),title=find('[data-preview] input');
   let result,controller;
   function refresh(){
-    const match=docs.find(d=>d.url===result.url);
+    const match=docs.find(d=>d.url===(existing||result.url));
     const remaining=48000-docs.reduce((sum,d)=>sum+(d===match?0:d.body.length),0);
     save.textContent=match?'Ersetzen':'Übernehmen';
     const issue=!match&&docs.length>=12?'Die Bibliothek enthält bereits zwölf Dokumente.':
       !body.value.trim()||!title.value.trim()?'Titel und Text ergänzen.':
       body.value.length>remaining?'Noch '+remaining+' Zeichen frei. Bitte kürzen.':'';
-    save.disabled=!!issue;
-    note.textContent=issue||(match?'Ersetzt die bisherige Fassung beim Speichern. KI-Freigabe danach erneut wählen.':'Nach der Übernahme kannst du die Quelle für die KI freigeben.');
+    save.disabled=!!issue||!!match&&body.value===match.body&&title.value===match.title&&result.url===match.url;
+    if(existing&&docs.some(d=>d!==match&&d.url===result.url)){
+      save.disabled=true;note.textContent='Zieladresse bereits vorhanden.';return;
+    }
+    note.textContent=save.disabled&&!issue?'Keine Änderungen.':issue||(match?'Ersetzt die bisherige Fassung beim Speichern. KI-Freigabe danach erneut wählen.':'Nach der Übernahme kannst du die Quelle für die KI freigeben.');
     find('small').textContent=(result.truncated?'Auszug · nur die ersten 12.000 Zeichen geladen · ':'')+body.value.length+' / 12.000';
   }
   title.oninput=body.oninput=refresh;
   url.oninput=()=>{result=null;save.disabled=preview.hidden=true;note.textContent=''};
-  url.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();load.click()}};
+  url.onkeydown=e=>{if(e.key==='Enter'&&!load.hidden){e.preventDefault();load.click()}};
+  function display(data){
+    result=data;
+    const match=docs.find(d=>d.url===(existing||data.url));
+    url.value=data.url;body.value=data.body;title.value=match?.title||data.title;
+    compare(find('.kn-diff'),match,data);
+    preview.hidden=false;refresh();
+  }
   load.onclick=async()=>{
     if(controller||!url.value.trim())return;
     controller=new AbortController();
@@ -44,9 +56,8 @@ export function webImport(request,docs,apply,existing){
     note.textContent='Quelle laden …';
     try{
       const value=url.value.trim();
-      result=await request('knowledge/import',{url:value.includes('://')?value:'https://'+value},controller.signal);
-      url.value=result.url;body.value=result.body;title.value=result.title;
-      preview.hidden=false;refresh();
+      const data=await request('knowledge/import',{url:value.includes('://')?value:'https://'+value},controller.signal);
+      display(data);
     }catch(error){note.textContent=error.name==='AbortError'?'Zeitüberschreitung. Bitte erneut versuchen.':error.message}
     finally{clearTimeout(timer);controller=null;url.disabled=load.disabled=false}
   };
@@ -54,12 +65,16 @@ export function webImport(request,docs,apply,existing){
   dialog.onclose=()=>{controller?.abort();dialog.remove()};
   save.onclick=()=>{
     if(!result||save.disabled)return;
-    const index=docs.findIndex(d=>d.url===result.url);
+    const index=docs.findIndex(d=>d.url===(existing||result.url));
     if(index>=0&&!confirm('„'+docs[index].title+'“ einschließlich eigener Änderungen ersetzen?'))return;
     dialog.close();
     apply({title:title.value.trim(),body:body.value,active:false,url:result.url},index);
   };
   dialog.showModal();
   url.focus();
-  if(existing){url.value=existing;load.click()}
+  if(existing){
+    url.readOnly=true;url.value=existing;
+    if(cached){load.hidden=true;display(cached)}
+    else load.click();
+  }
 }
