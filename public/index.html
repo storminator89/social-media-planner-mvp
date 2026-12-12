@@ -48,6 +48,8 @@
   <link rel="stylesheet" href="./composer-ai.css">
   <link rel="stylesheet" href="./queue-batch.css">
   <link rel="stylesheet" href="./queue-batch-connections.css">
+  <link rel="stylesheet" href="./takt-design.css">
+  <script type="module" src="./poster.js"></script>
   <script type="module" src="./comment-alerts.js"></script>
 </head>
 <body>
@@ -57,8 +59,9 @@
     <aside class="sidebar" aria-label="Arbeitsbereich">
       <a class="brand" href="#home" aria-label="Takt, zur Übersicht"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>takt<span class="brand-dot">.</span></span></a>
       <nav class="main-nav" aria-label="Hauptnavigation">
-        <button data-view="home" class="nav-item"><span data-icon="list"></span>Übersicht</button>
+        <button data-view="home" class="nav-item"><span data-icon="grid"></span>Übersicht</button>
         <button data-view="calendar" class="nav-item active"><span data-icon="calendar" aria-hidden="true"></span>Planung</button>
+        <button data-view="drafts" class="nav-item"><span data-icon="file"></span>Entwürfe<span id="draft-count" class="nav-count">0</span><span id="draft-tab-count" hidden>0</span></button>
         <button data-view="queue" class="nav-item"><span data-icon="layers"></span>Queue</button>
         <button data-view="backlog" class="nav-item"><span data-icon="copy" aria-hidden="true"></span>Inhalte</button>
         <a href="./studio.html" class="nav-item"><span data-icon="sparkles"></span>Studio</a>
@@ -68,7 +71,6 @@
         <details class="nav-library" id="nav-library">
           <summary><span data-icon="more"></span>Mehr<span data-icon="chevron-down"></span></summary>
           <button data-view="ideas" class="nav-item"><span data-icon="edit" aria-hidden="true"></span>Ideen<span id="idea-count" class="nav-count">0</span></button>
-          <button data-view="drafts" class="nav-item"><span data-icon="file"></span>Entwürfe<span id="draft-count" class="nav-count">0</span><span id="draft-tab-count" hidden>0</span></button>
           <button data-view="archive" class="nav-item"><span data-icon="archive"></span>Archiv</button>
           <button data-view="insights" class="nav-item"><span data-icon="chart" aria-hidden="true"></span>Statistik</button>
         </details>
@@ -81,7 +83,7 @@
       <button class="profile" data-action="settings"><span data-icon="settings"></span><strong>Einstellungen</strong></button></div>
     </aside>
     <div class="main-shell">
-      <header class="topbar"><a class="mobile-brand" href="#home" aria-label="Takt, zur Übersicht"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>takt.</strong></a><div class="topbar-right"><button type="button" class="icon-button" id="open-planner-search" aria-label="Schnellsuche öffnen" title="Schnellsuche"><span data-icon="search"></span></button><span class="demo-chip" hidden></span><button class="icon-button" data-action="help" aria-label="Tastenkürzel"><span data-icon="help"></span></button></div></header>
+      <header class="topbar"><a class="mobile-brand" href="#home" aria-label="Takt, zur Übersicht"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>takt.</strong></a><div class="topbar-right"><button type="button" class="icon-button" id="open-planner-search" aria-label="Schnellsuche öffnen" title="Schnellsuche"><span data-icon="search"></span><span class="launcher-text">Suchen …</span><kbd>Strg K</kbd></button><span class="demo-chip" hidden></span><button class="icon-button" data-action="help" aria-label="Tastenkürzel"><span data-icon="help"></span></button></div></header>
       <main id="main" tabindex="-1">
         <section class="page-heading takt-scene-banner">
           <div class="page-identity"><h1 id="page-title" tabindex="-1">Übersicht</h1></div>

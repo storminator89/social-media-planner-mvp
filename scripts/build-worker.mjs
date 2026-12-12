@@ -3,7 +3,7 @@ import {resolve,dirname,relative,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webp':'image/webp'};
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.woff':'font/woff', '.webp':'image/webp'};
 const assets={};
 async function walk(directory) {
   for (const name of (await readdir(directory)).sort()) {
@@ -16,7 +16,7 @@ async function walk(directory) {
     const extension=extname(path), type=types[extension];
     if (!type) throw new Error('Unsupported public asset');
     const key='/'+relative(resolve(root,'public'),path).split(sep).join('/');
-    assets[key] = extension==='.webp'
+    assets[key] = ['.webp','.woff'].includes(extension)
       ? {type,encoding:'base64',body:await readFile(path,'base64')}
       : {type,body:await readFile(path,'utf8')};
   }

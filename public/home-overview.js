@@ -1,7 +1,7 @@
 import {calendarPosts,planningStatus} from './calendar-model.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
-import {displayTitle} from './model.js';
-import {actionIcon} from './takt-icons.js';
+import {addDays, dateKey, displayTitle, zonedNow} from './model.js';
+import {actionIcon,channelIconName} from './takt-icons.js';
 
 // Read-only projection of confirmed planner data. No publication/status API calls.
 export function homeOverview(state,now=new Date()){
@@ -23,6 +23,32 @@ export function homeDeleteButton(id,title){
  return `<button type="button" class="icon-button home-delete" data-home-delete="${esc(id)}" aria-label="${label}" title="Aus Takt löschen">${actionIcon('trash')}</button>`;
 }
 
+// Seven civil days, starting in the planner's zone rather than the browser's.
+// The marks represent scheduled items only, never publishing confirmations.
+function nextWeek(model, zone, now) {
+ const today=zonedNow(zone,now);
+ const days=Array.from({length:7},(_,i)=>addDays(today,i));
+ const names=new Intl.DateTimeFormat('de-DE',{weekday:'short'});
+ const labels=new Intl.DateTimeFormat('de-DE',{dateStyle:'full'});
+ const dates=new Intl.DateTimeFormat('de-DE',{day:'numeric',month:'short'});
+ const counts=new Map();
+ for(const post of [...model.upcoming,...model.review]){
+  const key=post.calendarTime?.local.slice(0,10);
+  if(key&&Date.parse(post.calendarTime.instant)>now.getTime())counts.set(key,(counts.get(key)||0)+1);
+ }
+ return `<div class="home-week" role="group" aria-label="Nächste sieben Tage">
+   <span class="home-week-period">${esc(dates.formatRange(today,days[6]))}</span>
+   <div class="home-week-days">${days.map((day,index)=>{
+     const key=dateKey(day),count=counts.get(key)||0;
+     const title=labels.format(day)+(count?` · ${count} ${count===1?'Termin':'Termine'}`:'');
+     return `<button type="button" class="home-week-day" data-open-day="${key}"${index?'':' aria-current="date"'} aria-label="${esc(title)} öffnen" title="${esc(title)}">
+       <span>${index?esc(names.format(day).replace('.','')):'Heute'}</span><strong>${day.getDate()}</strong>
+       <span class="home-week-marks" aria-hidden="true">${'<i></i>'.repeat(Math.min(3,count))}</span>
+     </button>`;
+   }).join('')}</div>
+ </div>`;
+}
+
 export function renderHomeOverview(state,now=new Date(),{available=true,expanded=new Set(),icon=actionIcon}={}){
  if(!available)return '<p class="home-unavailable" role="status">Planung nicht verfügbar. Lade die Seite erneut.</p>';
  const model=homeOverview(state,now),zone=state.settings.timezone;
@@ -31,6 +57,15 @@ export function renderHomeOverview(state,now=new Date(),{available=true,expanded
  const formatter=new Intl.DateTimeFormat('de-DE',{timeZone:zone,weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
  const channelNames=post=>(post.channels||[]).map(id=>channels.get(id)||id).join(' · ');
  const postTitle=post=>post.title?.trim()||displayTitle(post);
+ const thumbnail=post=>{
+  const first=(post.channelMediaItems?.[post.channels?.[0]]||post.mediaItems)?.[0];
+  const url=first?.url;
+  const local=typeof url==='string'&&/^\/api\/planner\/media\/[A-Za-z0-9_-]+$/.test(url);
+  const video=['video/mp4','video/webm'].includes(first?.type);
+  if(!local)return `<span class="deck-thumb" aria-hidden="true">${icon(video?'video':'file')}</span>`;
+  return video?`<span class="deck-thumb" data-poster-src="${esc(url)}" aria-label="Video" role="img">${icon('play')}</span>`
+   :`<span class="deck-thumb"><img src="${esc(url)}" alt="" loading="lazy"></span>`;
+ };
  const row=post=>{
   const draft=post.status==='draft',instant=draft?post.updatedAt:post.calendarTime?.instant;
   const time=instant&&Number.isFinite(Date.parse(instant))
@@ -38,7 +73,8 @@ export function renderHomeOverview(state,now=new Date(),{available=true,expanded
    :draft?'Ohne Änderungsdatum':'Zeitangabe prüfen';
   const targets=channelNames(post),status=post.planningStatus;
   return `<li><button type="button" class="home-post" data-post-id="${esc(post.id)}">
-    <span class="home-post-copy"><strong>${esc(postTitle(post))}</strong><small>${time}${targets?` <span>${esc(targets)}</span>`:''}</small></span>
+    ${thumbnail(post)}<span class="home-post-copy"><strong>${esc(postTitle(post))}</strong><small>${time}${targets?` <span>${esc(targets)}</span>`:''}</small></span>
+    <span class="deck-networks" aria-hidden="true">${(post.channels||[]).slice(0,3).map(id=>`<span data-network="${esc(id)}">${icon(channelIconName(id))}</span>`).join('')}</span>
     ${['past','review'].includes(status?.kind)?`<span class="home-post-status">${esc(status.label)}</span>`:icon('chevron-right')}
   </button>${status?.kind==='past'?homeDeleteButton(post.id,postTitle(post)):''}</li>`;
  };
@@ -58,21 +94,18 @@ export function renderHomeOverview(state,now=new Date(),{available=true,expanded
     </div>`:''}
   </section>`;
  };
- let feature='<div class="home-feature-content"><h2 id="home-next-post">Kein Termin geplant</h2></div><div class="home-feature-clock" aria-hidden="true"></div>';
- if(next){
-  const instant=next.calendarTime.instant,date=new Date(instant),targets=channelNames(next);
-  const day=new Intl.DateTimeFormat('de-DE',{timeZone:zone,dateStyle:'full'}).format(date);
-  const clock=new Intl.DateTimeFormat('de-DE',{timeZone:zone,timeStyle:'short',hourCycle:'h23'}).format(date);
-  feature=`<div class="home-feature-content">
-    <p class="home-feature-label">${icon('calendar')}Nächster Termin</p>
-    <h2 id="home-next-post">${esc(postTitle(next))}</h2>
-    ${targets?`<p class="home-feature-channels">${esc(targets)}</p>`:''}
-  </div>
-  <div class="home-feature-clock">
-    <time datetime="${esc(instant)}"><strong>${esc(clock)}</strong> <span>${esc(day)}</span></time>
-    <span class="home-feature-zone">${esc(zone)}</span>
+ const featured=next||model.drafts[0];
+ const targets=(featured?.channels||[]).map(id=>`<span>${icon(channelIconName(id))}${esc(channels.get(id)||id)}</span>`).join('');
+ const instant=next?.calendarTime.instant;
+ const day=next&&new Intl.DateTimeFormat('de-DE',{timeZone:zone,dateStyle:'full'}).format(new Date(instant));
+ const clock=next&&new Intl.DateTimeFormat('de-DE',{timeZone:zone,timeStyle:'short',hourCycle:'h23'}).format(new Date(instant));
+ const feature=`<div class="deck-copy">
+    <p class="deck-eyebrow">${next?icon('calendar')+'Nächster Termin':featured?icon('file')+'Zuletzt bearbeitet':icon('calendar')+'Deine Planung'}</p>
+    <h2 id="home-next-post">${featured?esc(postTitle(featured)):'Kein Termin geplant'}</h2>
+    ${next?`<div class="deck-time"><time datetime="${esc(instant)}"><strong>${esc(clock)}</strong> ${esc(zone)}<br>${esc(day)}</time></div>`:'<div class="home-feature-clock" aria-hidden="true" hidden></div>'}
+    ${targets?`<p class="deck-targets">${targets}</p>`:''}
   </div>`;
- }
+ const counts=[['calendar','Geplant',model.upcoming.length],['drafts','Entwürfe',model.drafts.length],['ideas','Ideen',state.posts.filter(p=>p.status==='idea').length]];
  const sections=[
   section({key:'review',title:'Termine prüfen',symbol:'clock',posts:model.review}),
   section({key:'upcoming',title:'Weitere Termine',symbol:'calendar',posts:upcoming}),
@@ -80,18 +113,28 @@ export function renderHomeOverview(state,now=new Date(),{available=true,expanded
   section({key:'overdue',title:'Vergangene Termine',symbol:'clock',posts:model.overdue})
  ].join('');
  return `<div class="home-overview">
-   <section class="home-feature${next?'':' home-feature-empty'}" aria-labelledby="home-next-post">
+   <section class="deck-hero" aria-labelledby="home-next-post">
      ${feature}
-     <div class="home-feature-actions">
-       ${next?`<button type="button" class="button primary" data-post-id="${esc(next.id)}">Beitrag öffnen${icon('chevron-right')}</button>`:''}
-       <button type="button" class="button ${next?'quiet':'subtle'}" data-home-view="calendar">${next?'Kalender':'Kalender öffnen'}${icon('chevron-right')}</button>
+     <div class="deck-actions">
+       ${featured?`<button type="button" class="button primary" data-post-id="${esc(featured.id)}">${next?'Beitrag öffnen':'Weiterarbeiten'}${icon('arrow-right')}</button>`:''}
+       ${next||!featured?`<button type="button" class="button subtle" ${next?`data-home-date="${esc(next.calendarTime.local.slice(0,10))}" `:''}data-home-view="calendar">${next?'Kalender':'Kalender öffnen'}${icon('chevron-right')}</button>`:''}
      </div>
    </section>
-   <section id="home-actions" aria-labelledby="home-actions-title" hidden></section>
-   ${sections?`<div class="home-sections">${sections}</div>`:''}
-   <div class="home-shortcuts" role="group" aria-label="Schnellzugriff">
-     <button type="button" class="button quiet" data-view="backlog">Inhaltsübersicht</button>
-     <button type="button" class="button quiet" data-action="new-idea">${icon('plus')}Neue Idee</button>
+   <section class="deck-week" aria-label="Wochenübersicht">
+     <button class="deck-title" type="button" data-home-view="calendar">Deine Woche ${icon('arrow-right')}</button>
+     ${nextWeek(model,zone,now)}
+     <div class="deck-metrics">${counts.map(([view,label,value])=>`<button type="button" ${view==='calendar'&&next?`data-home-date="${esc(next.calendarTime.local.slice(0,10))}" `:''}data-home-view="${view}"><strong>${value}</strong>${label}</button>`).join('')}</div>
+   </section>
+   <div class="deck-feed">
+     <section id="home-actions" aria-labelledby="home-actions-title" hidden></section>
+     ${sections?`<div class="home-sections">${sections}</div>`:''}
+   </div>
+   <div class="deck-launch" role="group" aria-label="Schnellzugriff">
+     <h2>Schnellzugriff</h2>
+     <button type="button" data-action="new-idea"><span>${icon('edit')}</span>Neue Idee${icon('chevron-right')}</button>
+     <a href="./studio.html"><span>${icon('video')}</span>Short erstellen${icon('chevron-right')}</a>
+     <button type="button" data-home-view="backlog"><span>${icon('copy')}</span>Inhalte${icon('chevron-right')}</button>
+     <button type="button" data-home-view="connections"><span>${icon('link')}</span>Verbindungen${icon('chevron-right')}</button>
    </div>
  </div>`;
 }
