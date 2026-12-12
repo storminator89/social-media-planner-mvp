@@ -13,6 +13,12 @@ Unter **Verbindungen → Pinterest** wählst du **Mit Pinterest verbinden**. Mel
 
 Für einen Termin öffnest du die gespeicherte Pinterest-Variante aus der Queue. Sie benötigt genau ein passendes Bild und einen geplanten Zeitpunkt. **Zum Termin veröffentlichen** ist verfügbar, wenn der Scheduler aktiv ist, der Termin zwischen einer Minute und 30 Tagen in der Zukunft liegt und die Kontofreigabe bis dahin gilt. Mit **Termin stoppen** kannst du den Versand vor dem Start absagen.
 
+## Mit anderen Kanälen planen
+
+Wähle in **Queue → Alle Kanäle** die [gemeinsame Terminprüfung](manuelle-kanaluebergabe.md#mehrere-kanäle-gemeinsam-prüfen). Takt übernimmt den gespeicherten Titel, die Beschreibung, das Bild und den Alt-Text unverändert. Für einen Ziellink oder abweichende Texte öffne die Einzelvorschau.
+
+Wenn genau eine passende Pinnwand verfügbar ist, siehst du sie direkt. Andernfalls wähle die gewünschte Pinnwand. **Mehr laden** ergänzt weitere Ziele. Kontrolliere das Konto und öffne das Bild, um auch den Alt-Text zu prüfen. Erst **Termin freigeben** plant den Versand. Der Pinterest-Beleg nennt die ausgewählte Pinnwand.
+
 ## Einmalige Einrichtung für Betreiber
 
 1. Registriere eine [Pinterest-App](https://developers.pinterest.com/apps/) mit einem Geschäftskonto. Prüfe, welche Nutzer und Aktionen die genehmigte Zugriffsstufe zulässt. Takt nutzt die produktive API v5.

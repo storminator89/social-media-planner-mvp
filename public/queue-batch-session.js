@@ -1,13 +1,14 @@
 import {scheduleTooSoon} from './schedule-feedback.js';
 import {publicationRecordHref} from './publication-journal.js';
+import {solePinBoard} from './pinterest-publish.js';
 
-const providers=['facebook','instagram','linkedin','threads'];
+const providers=['facebook','instagram','linkedin','threads','pinterest'];
 const outcomes=['scheduled','blocked','unconfirmed'];
 const stale='Beitrag oder Konto geändert. Bitte erneut prüfen.';
 
 // The UI never serializes a review or reconstructs one from a checkbox.
 // The adapters keep their own per-review bindings and verify the server replies.
-export function createBatchSession(items,{preview,approve,current,onChange,now=Date.now}){
+export function createBatchSession(items,{preview,approve,readBoards,current,onChange,now=Date.now}){
   if(!Array.isArray(items)||items.length<2||items.length>providers.length||
      new Set(items.map(item=>item.provider)).size!==items.length||
      items.some(item=>!providers.includes(item.provider)||item.postId!==items[0].postId||
@@ -17,21 +18,37 @@ export function createBatchSession(items,{preview,approve,current,onChange,now=D
   const controller=new AbortController();
   const {signal}=controller;
   let phase='idle',timer;
-  const draw=()=>onChange({phase,rows:rows.map(({item,state,selected,review,message,href})=>({
-    provider:item.provider,state,selected,targetLabel:review?.targetLabel,message,href
-  }))});
+  const pin=rows.find(row=>row.item.provider==='pinterest');
+  const picker=pin?{boards:[],boardId:'',hasMore:false,loading:false,error:'',targetLabel:''}:null;
+  let lastPage,checkingBoard;
+  const draw=()=>onChange({
+    phase,
+    picker:picker&&{...picker,boards:picker.boards.map(({id,name})=>({id,name}))},
+    rows:rows.map(({item,state,selected,review,message,href})=>({
+      provider:item.provider,state,selected,targetLabel:review?.targetLabel,message,href,
+      ...(review?.board&&{boardName:review.board.name})
+    }))
+  });
   const block=(row,message)=>Object.assign(row,{state:'blocked',selected:false,message});
+
+  function invalidReason(time){
+    if(scheduleTooSoon(items[0].scheduledAt,time))return 'Weniger als eine Minute Vorlauf.';
+    return current()?null:stale;
+  }
 
   function recheck(){
     if(phase!=='ready')return false;
     clearTimeout(timer);
     const time=now();
-    const reason=scheduleTooSoon(items[0].scheduledAt,time)?'Weniger als eine Minute Vorlauf.':
-      !current()?stale:null;
+    const reason=invalidReason(time);
     let valid=true,next=Date.parse(items[0].scheduledAt)-60000+1;
     for(const row of rows){
-      if(row.state!=='ready')continue;
+      if(row.state!=='ready'&&!(reason&&row===pin&&['loading','choose'].includes(row.state)))continue;
       if(reason||row.review.expiresAtMs<=time){
+        if(row===pin&&reason){
+          checkingBoard?.abort();
+          picker.error=reason;
+        }
         block(row,reason||'Vorschau abgelaufen. Bitte erneut prüfen.');
         valid=false;
       }else next=Math.min(next,row.review.expiresAtMs);
@@ -41,24 +58,87 @@ export function createBatchSession(items,{preview,approve,current,onChange,now=D
     return valid;
   }
 
+  async function checkRow(row,board=null,requestSignal=signal){
+    try{
+      const review=await preview(row.item,{signal:requestSignal,now,...(board&&{board})});
+      if(requestSignal.aborted)return;
+      if(!review?.targetLabel||!Number.isSafeInteger(review.expiresAtMs))throw Error();
+      if(board&&(review.targetLabel!==picker.targetLabel||review.board?.id!==board.id||review.board.name!==board.name))
+        throw Error('Konto oder Pinnwand geändert. Bitte erneut prüfen.');
+      row.review=review;
+      if(review.issue)block(row,review.issue);
+      else Object.assign(row,{state:'ready',selected:true});
+    }catch(error){
+      // Only the adapters' fixed, localized errors reach the dialog.
+      if(!requestSignal.aborted)block(row,error?.message||'Prüfung nicht verfügbar.');
+    }
+    if(!requestSignal.aborted){
+      recheck();
+      draw();
+    }
+  }
+
+  async function checkBoard(board){
+    // Drop the previous receipt synchronously. An old request can still resolve
+    // after an abort, even if the user selected the same board a second time.
+    checkingBoard?.abort();
+    picker.boardId=board?.id??'';
+    Object.assign(pin,{review:null,selected:false,state:board?'loading':'choose',message:undefined});
+    draw();
+    if(!board)return;
+    checkingBoard=new AbortController();
+    await checkRow(pin,board,checkingBoard.signal);
+  }
+
+  async function loadBoards(){
+    picker.loading=true;
+    draw();
+    try{
+      // Keep original pages and board objects. The adapter binds both to the
+      // account revision and cursor that produced them, never to a DOM value.
+      const page=await readBoards(lastPage?.bookmark??null,{signal,now,previousPage:lastPage});
+      if(signal.aborted||picker.error)return;
+      if(!page.targetLabel||lastPage&&page.targetLabel!==picker.targetLabel)throw Error();
+      const only=!lastPage&&solePinBoard(page);
+      lastPage=page;
+      Object.assign(picker,{loading:false,boards:[...picker.boards,...page.boards],
+        targetLabel:page.targetLabel,hasMore:page.bookmark!==null});
+      if(!picker.boards.length&&!picker.hasMore)throw Error('Keine eigene öffentliche Pinnwand gefunden.');
+      if(only)return checkBoard(only);
+      if(pin.state==='loading')pin.state='choose';
+    }catch(error){
+      if(signal.aborted)return;
+      // Pagination may have crossed a grant change. A review from the earlier
+      // page must not remain selected if the list can no longer be trusted.
+      checkingBoard?.abort();
+      Object.assign(picker,{boards:[],hasMore:false,boardId:'',targetLabel:'',
+        error:error?.message||'Pinnwände nicht verfügbar.'});
+      pin.review=null;
+      block(pin,picker.error);
+    }finally{
+      picker.loading=false;
+      if(!signal.aborted)draw();
+    }
+  }
+
+  async function selectBoard(id){
+    if(!pin||phase!=='ready'||picker.loading||picker.error||id===picker.boardId)return;
+    recheck();
+    if(picker.error||invalidReason(now()))return;
+    await checkBoard(picker.boards.find(board=>board.id===id));
+  }
+
+  async function moreBoards(){
+    if(!pin||phase!=='ready'||picker.loading||picker.error||!picker.hasMore||pin.state==='loading')return;
+    recheck();
+    if(!picker.error&&!invalidReason(now()))await loadBoards();
+  }
+
   async function start(){
     if(phase!=='idle')return;
     phase='loading';
     draw();
-    await Promise.all(rows.map(async row=>{
-      try{
-        const review=await preview(row.item,{signal,now});
-        if(signal.aborted)return;
-        if(!review?.targetLabel||!Number.isSafeInteger(review.expiresAtMs))throw Error();
-        row.review=review;
-        if(review.issue)block(row,review.issue);
-        else Object.assign(row,{state:'ready',selected:true});
-      }catch(error){
-        // Only the adapters' fixed, localized errors reach the dialog.
-        if(!signal.aborted)block(row,error?.message||'Prüfung nicht verfügbar.');
-      }
-      if(!signal.aborted)draw();
-    }));
+    await Promise.all(rows.map(row=>row===pin?loadBoards():checkRow(row)));
     if(signal.aborted)return;
     phase='ready';
     recheck();
@@ -76,13 +156,13 @@ export function createBatchSession(items,{preview,approve,current,onChange,now=D
   async function confirm(){
     // Recheck synchronously before taking a snapshot. If any selection just
     // expired, the operator must see the changed list before approving it.
-    if(!recheck())return;
+    if(!recheck()||picker?.loading||pin?.state==='loading')return;
     const selected=rows.filter(row=>row.selected&&row.state==='ready');
     if(!selected.length)return;
     clearTimeout(timer);
     phase='saving';
     for(const row of rows){
-      if(row.state==='ready')row.state=row.selected?'saving':'skipped';
+      if(row.state==='ready'||row.state==='choose')row.state=row.selected?'saving':'skipped';
     }
     draw();
     await Promise.all(selected.map(async row=>{
@@ -105,8 +185,9 @@ export function createBatchSession(items,{preview,approve,current,onChange,now=D
     if(phase==='saving')return false;
     clearTimeout(timer);
     phase='closed';
+    checkingBoard?.abort();
     controller.abort();
     return true;
   }
-  return {start,choose,recheck,confirm,close};
+  return {start,choose,selectBoard,moreBoards,recheck,confirm,close};
 }

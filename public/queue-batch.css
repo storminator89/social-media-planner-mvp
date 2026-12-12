@@ -98,7 +98,37 @@
   margin:0 3px 0 0;
   accent-color:var(--purple);
 }
-.batch-preview,.batch-outcome {margin-inline-start:48px}
+.batch-preview,.batch-outcome,.batch-pin {margin-inline-start:48px}
+.batch-pin {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-block:7px 10px;
+  min-width:0;
+  flex-wrap:wrap;
+}
+#batch-pin-board {
+  flex:1 1 175px;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  min-height:44px;
+  border:1px solid #dcd5eb;
+  border-radius:9px;
+  padding:6px 9px;
+  color:var(--purple-dark);
+  background-color:#f8f6fc;
+  font:inherit;
+  font-size:14px;
+  font-weight:650;
+  text-overflow:ellipsis;
+  cursor:pointer;
+}
+#batch-pin-board:focus-visible {outline:3px solid var(--purple);outline-offset:2px}
+#batch-pin-more {min-height:44px;font-size:13px}
+.batch-pin-title {display:block;font-size:14px;line-height:1.45;white-space:pre-wrap}
+.batch-alt {margin:8px 0;font-size:13px;line-height:1.5;color:var(--muted);white-space:pre-wrap}
+#batch-schedule [data-board-name] {color:var(--ink);font-weight:600}
 #batch-schedule .batch-copy {margin:5px 0 0;white-space:pre-wrap;line-height:1.5;font-size:14px}
 #batch-schedule summary {
   list-style:none;
@@ -151,7 +181,8 @@
   #batch-schedule time {font-size:12px}
   #batch-schedule .batch-account {gap:9px}
   #batch-schedule .batch-copy {font-size:13px}
-  .batch-preview,.batch-outcome {margin-inline-start:45px}
+  .batch-preview,.batch-outcome,.batch-pin {margin-inline-start:45px}
+  #batch-pin-board {font-size:16px}
   #batch-schedule footer {justify-content:center;gap:8px;padding-block:12px}
   #batch-schedule footer button {width:100%;justify-content:center}
 }

@@ -16,6 +16,7 @@ const messages = {
   SOCIAL_REVIEW_MISSING:'Der Beleg ist nicht verfügbar.',
   SOCIAL_REVIEW_LIMIT:'Zu viele offene Vorschauen. Versuche es in fünf Minuten erneut.',
   SOCIAL_UNAVAILABLE:'Pinterest ist gerade nicht erreichbar.',
+  PIN_ACCOUNT_CHANGED:'Pinterest-Konto geändert. Prüfe die Pinnwand erneut.',
   PIN_BOARD_INVALID:'Wähle eine eigene öffentliche Pinnwand.',
   PIN_MEDIA_INVALID:'Wähle ein gespeichertes JPG- oder PNG-Bild bis 2 MB.',
   PIN_FIELDS_INVALID:'Prüfe die Zeichenlimits und den Ziellink.'
@@ -42,6 +43,11 @@ const instant = value => matches(value,/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$
 const invalid = () => Error('SOCIAL_UNAVAILABLE');
 const text = (value,max) => typeof value === 'string' && value.length <= max*2 &&
   !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]/u.test(value) && Array.from(value).length <= max;
+export {text as validPinField,checkSlot as checkPinSlot};
+
+export function pinErrorMessage(code) {
+  return typeof code === 'string' && Object.hasOwn(messages,code) ? messages[code] : messages.SOCIAL_UNAVAILABLE;
+}
 
 export function readPinRoute(search,hash) {
   if (search || typeof hash !== 'string') return null;
@@ -306,7 +312,7 @@ function mount() {
       get('choose-board').removeAttribute('aria-label');
       void loadBoards();
     }
-    get('error').textContent = Object.hasOwn(messages,code) ? messages[code] : messages.SOCIAL_UNAVAILABLE;
+    get('error').textContent = pinErrorMessage(code);
     get('error').hidden = false;
     get('connect').hidden = code !== 'SOCIAL_DISABLED';
     get('retry').hidden = !canRetry;
@@ -511,4 +517,5 @@ function mount() {
   void start();
 }
 
-if (typeof document !== 'undefined') mount();
+// The planner imports the validators without starting the standalone Pin editor.
+if (globalThis.document?.querySelector?.('#editor #choose-board')) mount();

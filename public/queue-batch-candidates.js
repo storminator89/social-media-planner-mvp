@@ -1,9 +1,11 @@
+import {metaMediaLimit} from './data-client/planner-targets.mjs';
 import {postHandoff} from './editorial-handoff.js';
+import {validPinField} from './pinterest-publish.js';
 import {latestDeliveries} from './queue-delivery.js';
 import {canCheckDue,publicationVariantKey} from './publication-journal.js';
 import {inspectScheduleBinding,scheduleLocalTime} from './workflows/posting-schedules.mjs';
 
-const social=['linkedin','threads'];
+const social=['linkedin','threads','pinterest'];
 const meta=['facebook','instagram'];
 const validId=value=>typeof value==='string' && /^[A-Za-z0-9_-]{1,100}$/.test(value);
 
@@ -45,29 +47,60 @@ function clearHistory(journal,latest,postId,channelId,provider) {
   return !previous.some(row=>row.postId===postId && row.channelId===channelId && !closed(row));
 }
 
-// This is only a shortlist. Each server preview still verifies the saved
-// variant, grant, scheduler and exact appointment before it can be approved.
-export function batchCandidates(state,journal,postId,{now=Date.now(),channel='all'}={}) {
-  if (channel!=='all' || !validId(postId) || !Number.isSafeInteger(state?.revision) || state.revision<0 ||
+// Index the current snapshot once per Queue render, not once per visible post.
+// The click handler and the final check always create a fresh reader.
+export function createBatchCandidateReader(state,journal,{now=Date.now(),channel='all',getStoredMediaSize}={}) {
+  const unavailable=()=>[];
+  if (channel!=='all' || !Number.isSafeInteger(state?.revision) || state.revision<0 ||
       journal?.phase!=='ready' || journal.plannerState!==state ||
-      journal.historyCoverage?.manual!==true || !Array.isArray(journal.manual)) return [];
+      journal.historyCoverage?.manual!==true || !Array.isArray(journal.manual)) return unavailable;
   try {
-    const matches=state.posts.filter(item=>item.id===postId);
-    const [post]=matches;
-    if (matches.length!==1 || post.cover || Object.hasOwn(post,'media') || post.publishedAt || post.publishedUrl ||
+    if (new Set(state.channels.map(item=>item.id)).size!==state.channels.length) return unavailable;
+    const posts=new Map();
+    for (const post of state.posts) posts.set(post.id,posts.has(post.id)?null:post);
+    const latest=latestDeliveries(journal);
+    return postId=>readCandidates(state,journal,posts.get(postId),latest,now,getStoredMediaSize);
+  } catch {
+    return unavailable;
+  }
+}
+
+export function batchCandidates(state,journal,postId,options) {
+  return createBatchCandidateReader(state,journal,options)(postId);
+}
+
+// Each server preview still verifies the saved variant, grant and appointment.
+function readCandidates(state,journal,post,latest,now,getStoredMediaSize) {
+  try {
+    const postId=post?.id;
+    if (!validId(postId) || post.cover || Object.hasOwn(post,'media') || post.publishedAt || post.publishedUrl ||
         !Array.isArray(post.channels) || post.channels.length<2 || !post.channels.every(validId) ||
         new Set(post.channels).size!==post.channels.length || !eligibleTime(post,state,now)) return [];
-    if (new Set(state.channels.map(item=>item.id)).size!==state.channels.length) return [];
-    const choices=postHandoff(post,state.channels,state.revision,{metaEnabled:true,readyProviders:social});
-    const latest=latestDeliveries(journal);
+    // Keep the exact size checked by postHandoff for the Pin review.
+    const sizes=new Map();
+    const size=id=>{
+      if (!sizes.has(id)) sizes.set(id,getStoredMediaSize?.(id));
+      return sizes.get(id);
+    };
+    const choices=postHandoff(post,state.channels,state.revision,{metaEnabled:true,readyProviders:social,getStoredMediaSize:size});
     const candidates=[];
     for (const {id:channelId,provider,text,files,metaHref,socialHref} of choices) {
       // Never pick an account by order if multiple channels map to one provider.
       if (!(metaHref || socialHref) || choices.filter(item=>item.provider===provider).length!==1 ||
           !connected(journal,provider) || !clearHistory(journal,latest,postId,channelId,provider)) continue;
       const media=files[0]??null;
-      if (media && (!media.name.trim() || !media.name.isWellFormed() || /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(media.name))) continue;
+      if (media && (!media.name.trim() || !media.name.isWellFormed() || !media.alt.isWellFormed() ||
+          /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(media.name))) continue;
+      if (metaHref && media && getStoredMediaSize) {
+        const bytes=size(media.id);
+        if (!Number.isSafeInteger(bytes) || bytes<1 || bytes>metaMediaLimit(media.type)) continue;
+      }
+      // The manual handoff suggests a shortened title. Only the original
+      // saved title (including an empty string) belongs in a joint approval.
+      const pin=provider==='pinterest';
+      if (pin && (!media || !validPinField(post.title,100) || !validPinField(text,800) || !validPinField(media.alt,500))) continue;
       candidates.push({provider,postId,channelId,revision:state.revision,text,media,
+        ...(pin?{title:post.title,imageSize:size(media.id)}:{}),
         scheduledAt:post.scheduledInstant,timezone:post.timeZone});
     }
     return candidates.length>=2?candidates:[];

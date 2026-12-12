@@ -1,5 +1,5 @@
 import {createComposerAccounts} from './composer-accounts.js';
-import {batchCandidates} from './queue-batch-candidates.js';
+import {batchCandidates,createBatchCandidateReader} from './queue-batch-candidates.js';
 import {batchShortcut,openBatchSchedule} from './queue-batch.js';
 import {actionIcon as icon,channelIconName} from './takt-icons.js';
 import {imageOnlyPlanningAllowed} from './image-only-planning.js';
@@ -1370,10 +1370,11 @@ function currentQueueDeliveryRenderer() {
   const single=queueDeliveryRenderer(state,{channel,hosted,
     journal:journal.plannerState===state?journal:undefined,getStoredMediaSize:store.getStoredMediaSize});
   if(!hosted||!journal.batchLoaded||channel!=='all'||journal.plannerState!==state)return single;
+  const candidates=createBatchCandidateReader(state,journal,{getStoredMediaSize:store.getStoredMediaSize});
   return post=>{
     const buttons=single(post);
     if(!buttons||post.status!=='scheduled'||post.channels.length<2)return buttons;
-    return batchShortcut(batchCandidates(state,journal,post.id))+buttons;
+    return batchShortcut(candidates(post.id))+buttons;
   };
 }
 
@@ -1384,14 +1385,15 @@ function reviewBatch(button){
     config.enableHostedProviderCallbacks===true&&plannerLoaded&&plan===state&&journal===original&&
     journal.batchLoaded&&revision===String(state.revision)&&!store.mutationRequiresReload;
   if(!current()||!button.isConnected||document.querySelector('dialog[open]'))return;
-  const items=batchCandidates(plan,original,postId);
+  const candidates=()=>batchCandidates(plan,original,postId,{getStoredMediaSize:store.getStoredMediaSize});
+  const items=candidates();
   if(items.length<2){
     renderQueueDeliveryChange();
     return notify('Prüfe den Termin und die einzelnen Kanäle.');
   }
   const key=JSON.stringify(items);
   openBatchSchedule($('#batch-schedule'),items,{
-    current:()=>current()&&JSON.stringify(batchCandidates(plan,original,postId))===key,
+    current:()=>current()&&JSON.stringify(candidates())===key,
     onClose:changed=>{
       if(changed)void refreshJournal({keepKnown:true});
       if(view==='queue'&&queueMode==='plan'){

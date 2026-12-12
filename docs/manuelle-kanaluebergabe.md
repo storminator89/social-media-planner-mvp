@@ -18,12 +18,13 @@ Bei **Kein Terminversand** dient der Kalendertermin deiner Planung. Öffne zum g
 
 ## Mehrere Kanäle gemeinsam prüfen
 
-1. Speichere in der gehosteten App einen Beitrag mit Termin und öffne die **Queue** mit dem Filter **Alle Kanäle**. Ab zwei geeigneten Varianten für Facebook, Instagram, LinkedIn oder Threads erscheint beispielsweise **3 Kanäle gemeinsam prüfen**. LinkedIn und Threads unterstützen hier Text. Für Facebook und Instagram gelten dieselben Medienvorgaben wie in der jeweiligen Einzelvorschau.
+1. Speichere in der gehosteten App einen Beitrag mit Termin und öffne die **Queue** mit dem Filter **Alle Kanäle**. Ab zwei geeigneten Varianten für Facebook, Instagram, LinkedIn, Threads oder Pinterest erscheint beispielsweise **3 Kanäle gemeinsam prüfen**. LinkedIn und Threads unterstützen hier Text. Für Facebook und Instagram gelten dieselben Medienvorgaben wie in der jeweiligen Einzelvorschau.
 2. Prüfe Uhrzeit, Zeitzone, Zielkonten und Inhalte. Du kannst lange Texte und Medien aufklappen. Nur erfolgreich geprüfte Varianten sind vorausgewählt. Entferne das Häkchen bei Kanälen, die du später bearbeiten möchtest. Schließt du die Vorschau, bleibt die Planung ohne Versandauftrag bestehen.
-3. **Termin freigeben** legt für jeden ausgewählten Kanal einen eigenen Auftrag an. Ist eine Vorschau inzwischen abgelaufen, prüfe die Auswahl erneut. Bereits bestätigte Aufträge bleiben bestehen, wenn ein anderer Kanal die Freigabe ablehnt.
-4. Über **Beleg öffnen** prüfst du den einzelnen Auftrag. Bei **Ausgang offen** kann die Antwort auf dem Rückweg verloren gegangen sein. Prüfe zuerst den Beleg und den **Versandverlauf**. Takt wiederholt die Anfrage nicht automatisch. **Zur Queue** lädt den aktuellen Stand.
+3. Bei Pinterest wählst du eine eigene öffentliche Pinnwand. **Mehr laden** zeigt weitere Pinnwände. Gibt es genau eine, wählt Takt sie vor. Nach einem Wechsel prüft Takt nur den Pin neu. Ohne Auswahl kannst du die anderen Kanäle freigeben.
+4. **Termin freigeben** legt für jeden ausgewählten Kanal einen eigenen Auftrag an. Ist eine Vorschau inzwischen abgelaufen, prüfe die Auswahl erneut. Bereits bestätigte Aufträge bleiben bestehen, wenn ein anderer Kanal die Freigabe ablehnt.
+5. Über **Beleg öffnen** prüfst du den einzelnen Auftrag. Bei **Ausgang offen** kann die Antwort auf dem Rückweg verloren gegangen sein. Prüfe zuerst den Beleg und den **Versandverlauf**. Takt wiederholt die Anfrage nicht automatisch. **Zur Queue** lädt den aktuellen Stand.
 
-Kanäle mit einem bestehenden Auftrag, ungeklärtem Versand oder unvollständigem Verlauf bleiben in der Einzelansicht. Bei Pinterest wählst du dort die Pinnwand. Weitere Kanäle kannst du wie bisher einzeln öffnen.
+Kanäle mit einem bestehenden Auftrag, ungeklärtem Versand oder unvollständigem Verlauf bleiben in der Einzelansicht. Dort kannst du auch [einen Pin mit Ziellink erstellen](pinterest-login.md). Weitere Kanäle kannst du wie bisher einzeln öffnen.
 
 ## Mit einem gespeicherten Beitrag anmelden
 
