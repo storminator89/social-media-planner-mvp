@@ -15,7 +15,8 @@ const same = (snapshot,item) => Object.keys(snapshot).every(key => snapshot[key]
 function snapshot(item,immediate) {
   const {provider,postId,channelId,revision,text,media,scheduledAt,timezone,mode} = item;
   if (!['threads','linkedin'].includes(provider) || !validId(postId) || !validId(channelId) ||
-      !Number.isSafeInteger(revision) || revision < 0 || media !== null ||
+      !Number.isSafeInteger(revision) || revision < 0 || media !== null && (provider!=='linkedin'||!validId(media?.id)||
+        media.url!=='/api/planner/media/'+media.id||!['image/jpeg','image/png'].includes(media.type)||typeof media.alt!=='string') ||
       (immediate ? mode !== 'immediate' || scheduledAt !== null || timezone !== null : mode !== undefined || !scheduledAt)) throw invalid();
   checkSocialSlot(scheduledAt,timezone);
   if (!validSocialText(provider,text)) throw Error('SOCIAL_TEXT_INVALID');
@@ -54,6 +55,8 @@ async function preview(item,immediate,{fetcher=globalThis.fetch,now=Date.now,sig
     if (!Number.isSafeInteger(time) || time < 0 || signal?.aborted) throw invalid();
     const data = readResult(value,provider,null,time);
     const {id,targetLabel,expiresAtMs} = data;
+    if((data.image?.id??null)!==(slot.media?.id??null)||data.image&&
+       (data.image.type!==slot.media.type||data.image.alt!==slot.media.alt))throw invalid();
     if (data.state !== 'review' || !same(slot,item) || !matchesSlot(data,slot) || data.text !== slot.text ||
         !Number.isFinite(new Date(expiresAtMs).getTime()) ||
         targetLabel !== targetLabel.trim() || !targetLabel.isWellFormed() ||

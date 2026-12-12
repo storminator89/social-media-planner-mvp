@@ -1,7 +1,7 @@
 import {boundedJSON,OAuthHttpError,OAUTH_HTTP_HEADERS, trustedRequestOwner} from '../oauth/http-primitives.mjs';
 import {canSchedule,claim,conflicts,finish,getPublication,history,insertReview,receipt,sameGrant,savedVariant,scheduleIssue} from './publication-store.mjs';
 import {dispatch,socialSite,publishingTargets,validSocialPost} from './publishing.mjs';
-import {pinSource,preparePin,reviewedPin,pinRequest} from './pin-data.mjs';
+import {readImage,pinSource,preparePin,reviewedPin,pinRequest} from './pin-data.mjs';
 import {validPinBookmark} from './pinterest.mjs';
 import {redditTarget} from './reddit.mjs';
 import {tiktokTarget} from './tiktok.mjs';
@@ -32,6 +32,7 @@ async function review(env,row,target,clock) {
     await scheduleIssue(env.DB,row,now,target.expiresAtMs):'disabled';
   const content=row.provider==='pinterest'?{pin:reviewedPin(row)}:{text:row.post_text};
   return reply({id:row.id,state:'review',provider:row.provider,...content,targetLabel:row.target_label,
+    ...(row.provider==='linkedin'&&row.media_id?{image:{id:row.media_id,type:row.media_type,alt:row.source_alt}}:{}),
     expiresAtMs:row.review_until_ms,scheduledAt:row.scheduled_at,timezone:row.timezone,canSchedule:issue===null,
     ...(row.scheduled_at && issue?{scheduleIssue:issue}:{})});
 }
@@ -55,10 +56,18 @@ async function preview(env,scope,target,body,action) {
   const reddit=isReddit?await prepareReddit(target,body,variant):null;
   const text=pin?pin.description:reddit?reddit.text:variant?variant.text:body.text;
   if (!pin && !reddit && !validSocialPost(scope.provider,text)) return fail('SOCIAL_TEXT_INVALID',400);
+  let image=null;
+  if(scope.provider==='linkedin'&&variant){
+    const [id]=JSON.parse(variant.media_ids_json);
+    if(id!==undefined){
+      const file=await readImage(env,scope.owner,id,'linkedin');
+      image={...file.image,digest:file.digest};
+    }
+  }
   const label=target.verifyLabel?await target.verifyLabel():target.label;
   const now=scope.clock();
   if (target.expiresAtMs<=now) return disabled();
-  const row=await insertReview(env.DB,scope,target,label,text,source,variant,now,pin??reddit);
+  const row=await insertReview(env.DB,scope,target,label,text,source,variant,now,pin??reddit??image);
   if (!row) return fail('SOCIAL_REVIEW_LIMIT',429);
   return review(env,row,target,scope.clock);
 }

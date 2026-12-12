@@ -288,6 +288,9 @@ test('only native saved media and provider-specific valid text pass the same che
   post.variantTexts.threads='🌍'.repeat(126);
   assert.deepEqual(providers(),['facebook','linkedin']);
   post.channelMediaItems.linkedin=[photo];
+  assert.deepEqual(providers(),['facebook','linkedin']);
+  assert.deepEqual(read().find(row=>row.provider==='linkedin').media,photo);
+  post.channelMediaItems.linkedin=[reel];
   assert.deepEqual(providers(),[]);
   post.variantTexts.threads='Text';
   post.channelMediaItems.linkedin=[];

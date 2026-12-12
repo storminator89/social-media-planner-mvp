@@ -121,6 +121,10 @@ function socialHandoff(provider,readyProviders,post,channel,revision,items,text,
   } else if (provider === 'tiktok') {
     if (!savedVideo(items,getStoredMediaSize,8*1024*1024) || (!text.trim() && !tiktokCaptionOptionalMedia(items)) ||
         /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]/u.test(text)) return null;
+  } else if (provider==='linkedin' && items.length) {
+    const size=getStoredMediaSize?.(items[0].id);
+    if(items.length!==1||!isSavedImage(items[0])||!pinterestImageType(items[0].type)||
+       size>10000000||!validSocialText(provider,text))return null;
   } else if (items.length || !validSocialText(provider,text)) return null;
   const hash = new URLSearchParams({planner:post.id,channel,revision:String(revision)});
   return socialPublishPaths[provider] + '#' + hash;

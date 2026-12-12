@@ -232,6 +232,13 @@
       "when": 1794070000024,
       "tag": "0033_mastodon_planner_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1794070000025,
+      "tag": "0034_linkedin_images",
+      "breakpoints": true
     }
   ]
 }

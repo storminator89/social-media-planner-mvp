@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import test from 'node:test';
 import {createAutomationHandler} from '../../modules/automation/http.mjs';
 import {PlannerRepository} from '../../modules/data/repository.mjs';
-import {D1TestAdapter} from '../data/support.mjs';
+import {D1TestAdapter,R2TestAdapter,png} from '../data/support.mjs';
 import {createProviderFixture,fixtureResponse} from '../oauth/linkedin-provider-fixture.mjs';
 import {landingHeaders} from '../worker/oauth-landing-support.mjs';
 
@@ -55,7 +55,7 @@ async function harness(t,{includeLinkedIn=false,loseReply=false,lifetime=5183944
       TAKT_TOKEN_KEYRING_JSON:keyring});
     secrets.push(li.clientSecret,li.accessToken);
   }
-  const writes=[],errors=[];
+  const writes=[],errors=[],images=[];
   t.after(()=>assert.deepEqual(errors,[]));
   async function transport(request){
     const url=new URL(request.url);
@@ -91,11 +91,32 @@ async function harness(t,{includeLinkedIn=false,loseReply=false,lifetime=5183944
         if(loseReply)throw Error('Simulated lost reply '+token);
         return reply({id:'17999999999999999'});
       }
+      case 'POST https://api.linkedin.com/v2/assets':{
+        assert.equal(url.search,'?action=registerUpload');
+        assert.equal((await request.json()).registerUploadRequest.owner,'urn:li:person:'+li.subject);
+        images.push('register');
+        return reply({value:{asset:'urn:li:digitalmediaAsset:abc',uploadMechanism:{
+          'com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest':{
+            uploadUrl:li.uploadUrl??'https://api.linkedin.com/mediaUpload/abc/feedshare-uploadedImage/0?ticket=1'}}}});
+      }
+      case 'PUT https://api.linkedin.com/mediaUpload/abc/feedshare-uploadedImage/0':{
+        assert.equal(request.headers.get('Authorization'),'Bearer '+li.accessToken);
+        assert.equal(request.headers.get('Content-Type'),'image/png');
+        assert.deepEqual(new Uint8Array(await request.arrayBuffer()),png);
+        images.push('upload');
+        return fixtureResponse(request.url,{}, {status:li.uploadStatus??201});
+      }
       case 'POST https://api.linkedin.com/v2/ugcPosts':{
         assert.equal(request.headers.get('Authorization'),'Bearer '+li.accessToken);
         const post=await request.json();
         assert.equal(post.author,'urn:li:person:'+li.subject);
         assert.equal(post.visibility['com.linkedin.ugc.MemberNetworkVisibility'],'PUBLIC');
+        if(images.length){
+          const content=post.specificContent['com.linkedin.ugc.ShareContent'];
+          assert.equal(content.shareMediaCategory,'IMAGE');
+          assert.equal(content.media[0].media,'urn:li:digitalmediaAsset:abc');
+          images.push('post');
+        }
         writes.push({provider:'linkedin',text:post.specificContent['com.linkedin.ugc.ShareContent'].shareCommentary.text});
         return fixtureResponse(request.url,{}, {status:201,headers:{'X-RestLi-Id':'urn:li:share:7456123901234567890'}});
       }
@@ -157,14 +178,14 @@ async function harness(t,{includeLinkedIn=false,loseReply=false,lifetime=5183944
     assert.equal(result.status,204);
   }
   const repository=new PlannerRepository(DB);
-  async function plan({when=due,body=text,revision=0,provider='threads',cover=null}={}){
+  async function plan({when=due,body=text,revision=0,provider='threads',cover=null,mediaIds=[]}={}){
     const scheduledAt=when===null?null:new Date(when).toISOString();
     const stage=when===null?'draft':'planned';
     const channelId='channel-1',postId='launch';
     const saved=await repository.save('alice',{schemaVersion:3,revision,settings:{timezone},
       channels:[{id:channelId,platform:provider,name:'Studio',postingSchedule:null}],
       posts:[{id:postId,body:'Basistext',cover,stage,scheduleBinding:null,timezone,scheduledAt,
-        variants:[{id:'variant-1',channelId,body,inheritsBody:false,format:'post',status:stage,scheduledAt,timezone,mediaIds:[]}]}]});
+        variants:[{id:'variant-1',channelId,body,inheritsBody:false,format:'post',status:stage,scheduledAt,timezone,mediaIds}]}]});
     return {source:{channelId,postId,revision:saved.revision}};
   }
   async function schedule(){
@@ -181,7 +202,7 @@ async function harness(t,{includeLinkedIn=false,loseReply=false,lifetime=5183944
     assert.equal(writes.length,0);
     return {receipt,...source};
   }
-  return {env,writes,li,tick,call,read,link,plan,disconnect,schedule,scheduler,repository,redact,network,
+  return {env,writes,images,li,tick,call,read,link,plan,disconnect,schedule,scheduler,repository,redact,network,
     status:id=>read(threads+'status?id='+id),setTime:value=>time=value};
 }
 
@@ -818,4 +839,32 @@ test('one API request can mix Meta and text channels, with a separate status per
   assert.deepEqual(result.publications.map(item=>item.state),['published','scheduled','scheduled','published']);
   assert.equal(metaJobs.size,2);
   assert.equal(h.writes.length,2);
+});
+
+for(const mode of ['success','failed upload','foreign host','changed bytes'])test('LinkedIn saved image · '+mode,async t=>{
+  const h=await harness(t,{includeLinkedIn:true});
+  await h.link('linkedin');
+  h.env.BUCKET=new R2TestAdapter();
+  await h.env.BUCKET.put('saved',png);
+  await h.repository.addMedia('alice',{id:'picture',key:'saved',filename:'photo.png',mimeType:'image/png',size:png.length,altText:'Atelier'});
+  const source=await h.plan({when:null,provider:'linkedin',mediaIds:['picture']});
+  const review=await h.read(linkedin+'preview',source);
+  assert.deepEqual(review.image,{id:'picture',type:'image/png',alt:'Atelier'});
+  assert.deepEqual(h.images,[]);
+  if(mode==='foreign host')h.li.uploadUrl='https://other.example/mediaUpload/abc/file';
+  if(mode==='failed upload')h.li.uploadStatus=403;
+  if(mode==='changed bytes'){
+    const changed=png.slice();changed[8]=33;
+    await h.env.BUCKET.put('saved',changed);
+    assert.equal((await h.call(linkedin+'publish',confirm(review.id))).status,409);
+    assert.deepEqual(h.images,[]);
+    return;
+  }
+  for(let i=0;i<2;i++){
+    const receipt=await h.read(linkedin+'publish',confirm(review.id));
+    assert.equal(receipt.state,mode==='success'?'published':'rejected');
+  }
+  assert.deepEqual(h.images,mode==='success'?['register','upload','post']:mode==='foreign host'?['register']:['register','upload']);
+  assert.equal(h.writes.length,mode==='success'?1:0);
+  assert.equal((await h.read(history)).receipts[0].sourceMatches,true);
 });

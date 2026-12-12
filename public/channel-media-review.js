@@ -11,7 +11,7 @@ export function loadedImageSize(image,source) {
   return width>0&&height>0?{width,height}:null;
 }
 
-const manualAttachments=new Set(['linkedin','threads','mastodon','reddit','x']);
+const manualAttachments=new Set(['threads','mastodon','reddit','x']);
 const mib=1024*1024;
 function fileLimit(id,type) {
   if (id==='instagram'||id==='facebook') return metaMediaLimit(type);
@@ -66,6 +66,10 @@ export function channelMediaNotes(channelId,items,{size=()=>null,editable=true,g
     }
     if (reasons.length) note(`${label}: ${reasons.join(' ')}`,video?null:'edit-image',index);
   });
+  if(channelId==='linkedin'&&items.length){
+    if(items.length!==1||!['image/jpeg','image/png'].includes(items[0].type))note('Ein JPG oder PNG wählen oder Anhänge manuell übergeben.');
+    else if(getStoredMediaSize?.(items[0].id)>10000000)note('LinkedIn-Bild auf maximal 10 MB verkleinern.','edit-image',0);
+  }
   if (items.length&&manualAttachments.has(channelId)) note('Anhänge manuell übergeben.');
   return notes;
 }

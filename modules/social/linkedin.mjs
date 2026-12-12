@@ -15,11 +15,13 @@ export function validLinkedInPost(text){
     !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]/u.test(text) && Array.from(text).length<=3000;
 }
 
-function publicPost(subject,text){
+function publicPost(subject,text,asset,alt){
+  const media=asset?{shareMediaCategory:'IMAGE',media:[{status:'READY',media:asset,
+    ...(alt?{description:{text:alt}}:{})}]}:{shareMediaCategory:'NONE'};
   return JSON.stringify({
     author:'urn:li:person:'+subject,
     lifecycleState:'PUBLISHED',
-    specificContent:{'com.linkedin.ugc.ShareContent':{shareCommentary:{text},shareMediaCategory:'NONE'}},
+    specificContent:{'com.linkedin.ugc.ShareContent':{shareCommentary:{text},...media}},
     visibility:{'com.linkedin.ugc.MemberNetworkVisibility':'PUBLIC'}
   });
 }
@@ -99,16 +101,50 @@ export async function linkedInTarget(env,{owner,siteOrigin,transport,clock=Date.
     finally{deadline.close();}
   }
 
-  async function send({text,beforeSend}){
+  async function upload(image,headers,deadline){
+    const registration=await createHTTP(transport)('https://api.linkedin.com/v2/assets?action=registerUpload',{
+      method:'POST',headers:{...headers,'Content-Type':'application/json','X-Restli-Protocol-Version':'2.0.0'},
+      body:JSON.stringify({registerUploadRequest:{owner:'urn:li:person:'+subject,
+        recipes:['urn:li:digitalmediaRecipe:feedshare-image'],
+        serviceRelationships:[{relationshipType:'OWNER',identifier:'urn:li:userGeneratedContent'}]}})
+    },deadline);
+    const value=registration.body.value;
+    const asset=value?.asset;
+    const url=value?.uploadMechanism?.['com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest']?.uploadUrl;
+    if(![200,201].includes(registration.status)||registration.body.error||typeof asset!=='string'||
+       !/^urn:li:digitalmediaAsset:[A-Za-z0-9_-]{1,200}$/.test(asset)||typeof url!=='string'||url.length>8192)throw withheld();
+    // Never forward the member credential to arbitrary URLs or redirected uploads.
+    const dest=new URL(url);
+    if(dest.origin!=='https://api.linkedin.com'||dest.username||dest.password||dest.hash||
+       !dest.pathname.startsWith('/mediaUpload/'+asset.split(':').pop()+'/'))throw withheld();
+    const authorization=await currentHeaders(deadline);
+    const request=new Request(dest.href,{method:'PUT',redirect:'manual',signal:deadline.signal,
+      headers:{...authorization,'Content-Type':image.type},body:image.bytes});
+    const result=await deadline.run(transport(request));
+    await deadline.run(result.body?.cancel());
+    if(result.redirected||result.url!==dest.href||![200,201,204].includes(result.status))throw withheld();
+    return asset;
+  }
+
+  async function send({text,beforeSend,image=null}){
     if(!validLinkedInPost(text)||typeof beforeSend!=='function')throw withheld();
-    const deadline=createDeadline(12000);
+    if(image&&(!['image/jpeg','image/png'].includes(image.type)||!(image.bytes instanceof Uint8Array)||
+       !image.bytes.length||image.bytes.length>10000000||typeof image.alt!=='string'))throw withheld();
+    const deadline=createDeadline(image?30000:12000);
     let attempted=false,header;
     try{
-      const headers=await currentHeaders(deadline);
+      let headers=await currentHeaders(deadline),asset;
+      if(image){
+        if(await beforeSend()!==true)throw withheld();
+        try{
+          asset=await upload(image,headers,deadline);
+          headers=await currentHeaders(deadline);
+        }catch{return {state:'rejected'};}
+      }
       // createHTTP constructs a redirect-safe Request, checks origin, enforces
       // the deadline and strictly reads at most 64 KiB, including on errors.
       const post=createHTTP(async request=>{
-        if(await beforeSend()!==true)throw withheld();
+        if(!image&&await beforeSend()!==true)throw withheld();
         deadline.check();
         checkTime();
         attempted=true;
@@ -118,7 +154,7 @@ export async function linkedInTarget(env,{owner,siteOrigin,transport,clock=Date.
       });
       const {status,body}=await post(endpoint,{method:'POST',
         headers:{...headers,'Content-Type':'application/json','X-Restli-Protocol-Version':'2.0.0'},
-        body:publicPost(subject,text)},deadline,{allowEmpty:true});
+        body:publicPost(subject,text,asset,image?.alt)},deadline,{allowEmpty:true});
       if(status===201){
         const remoteId=publishedId(header,body);
         if(remoteId)return {state:'published',remoteId,remoteUrl:'https://www.linkedin.com/feed/update/'+remoteId+'/'};

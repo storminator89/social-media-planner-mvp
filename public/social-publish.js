@@ -6,6 +6,7 @@ import {socialTextLength,socialTextLimits,validSocialText,validSocialURL} from '
 
 const names = {linkedin:'LinkedIn',threads:'Threads'};
 const messages = {
+  LINKEDIN_IMAGE_INVALID:'Bitte ein JPG oder PNG bis 10 MB in der Queue speichern.',
   SOCIAL_DISABLED:'Verbinde dein Konto mit Versandfreigabe.',
   SOCIAL_SOURCE_CHANGED:'Der Beitrag hat sich geändert. Öffne ihn erneut in der Queue.',
   SOCIAL_TEXT_INVALID:'Prüfe Text und Zeichenlimit.',
@@ -65,7 +66,10 @@ export function readSocialResult(data,provider,expectedId = null,now = Date.now(
     if (!validSocialText(provider,text) || !Number.isSafeInteger(expiresAtMs) ||
         typeof canSchedule !== 'boolean' || canSchedule && !scheduledAt) throw invalid();
     if (expiresAtMs <= now) throw Error('SOCIAL_REVIEW_EXPIRED');
-    return {...base,text,expiresAtMs,canSchedule};
+    const image=data.image;
+    if(image!==undefined&&(provider!=='linkedin'||!matches(image?.id,idPattern)||!['image/jpeg','image/png'].includes(image.type)||
+       typeof image.alt!=='string'||image.alt.length>2000))throw invalid();
+    return {...base,text,expiresAtMs,canSchedule,...(image?{image}:{})};
   }
   const {postId,channelId,recordedAt,remoteUrl} = data;
   if (!Object.hasOwn(outcomes,state) || !instant(recordedAt) ||
@@ -170,11 +174,19 @@ function mount() {
     showError('SOCIAL_REVIEW_EXPIRED',!route.receipt);
     return true;
   }
-  function review(data,focus = true) {
+  async function review(data,focus = true) {
     current = data;
     display('review');
     account(data.targetLabel);
     get('body').textContent = data.text;
+    const photo=get('review-image');
+    photo.hidden=!data.image;
+    if(data.image){
+      photo.alt=data.image.alt||'LinkedIn-Bild';
+      photo.src='/api/planner/media/'+data.image.id;
+      try{await photo.decode();}
+      catch{current=null;display(null);throw Error('LINKEDIN_IMAGE_INVALID');}
+    }else photo.removeAttribute('src');
     get('edit').hidden = !!source || !!route.receipt;
     schedule.review(data);
     expiryTimer = setTimeout(expire,Math.max(1,data.expiresAtMs-Date.now()));
@@ -206,7 +218,7 @@ function mount() {
     setBusy('Status wird geprüft …');
     try {
       const result = readSocialResult(await request('status?id='+receipt),provider,receipt);
-      if (result.state === 'review') review(result,focus);
+      if (result.state === 'review') await review(result,focus);
       else outcome(result,focus);
     } catch (error) {
       display(null);
@@ -216,7 +228,7 @@ function mount() {
   async function preview(focus = true) {
     const data = readSocialResult(await request('preview',source ? {source} : {text:text.value}),provider);
     if (data.state !== 'review' || !source && (data.text !== text.value || data.scheduledAt)) throw invalid();
-    review(data,focus);
+    await review(data,focus);
   }
   async function start(focus = false) {
     if (busy) return;

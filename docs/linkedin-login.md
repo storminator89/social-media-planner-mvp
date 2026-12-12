@@ -6,11 +6,11 @@ In **Verbindungen** auf **Mit LinkedIn verbinden** klicken und die Freigabe bei 
 
 Takt prüft die Identität des persönlichen Profils. Der Zugang wird nicht automatisch verlängert. Zum vollständigen Widerruf die App zusätzlich in den LinkedIn-Einstellungen entfernen.
 
-## Text veröffentlichen
+## Text und Bild veröffentlichen
 
 Nach Freischaltung des Versands einen Textbeitrag in der Queue öffnen oder direkt beim verbundenen LinkedIn-Konto erstellen. In der Vorschau das persönliche Profil und den Text prüfen. **Jetzt veröffentlichen** sendet den Beitrag öffentlich an LinkedIn. Bei einer gespeicherten, geplanten Variante lässt sich mit **Zum Termin veröffentlichen** der automatische Versand freigeben. Ein zukünftiger Termin muss innerhalb der Gültigkeit der aktuellen Kontofreigabe liegen.
 
-Unterstützt werden reine Textbeiträge mit bis zu 3.000 Zeichen. Für Medienbeiträge und Unternehmensseiten die manuelle Übergabe verwenden. Bei einem unklaren Ergebnis zuerst auf LinkedIn nachsehen. Takt wiederholt den Versand in diesem Fall nicht automatisch.
+Gespeicherte Beiträge mit bis zu 3.000 Zeichen können ein JPG oder PNG bis 10 MB enthalten. In der Queue den Beitrag für LinkedIn öffnen und Text sowie Bild prüfen. Erst nach Freigabe registriert Takt das Bild, lädt es hoch und veröffentlicht den Beitrag mit der zugehörigen Bild-ID. Für mehrere Bilder, Videos und Unternehmensseiten die manuelle Übergabe verwenden. Bei einem unklaren Ergebnis zuerst auf LinkedIn nachsehen. Takt wiederholt den Versand in diesem Fall nicht automatisch.
 
 ## Einmalige Einrichtung durch den Betreiber
 
@@ -45,7 +45,7 @@ Unterstützt werden reine Textbeiträge mit bis zu 3.000 Zeichen. Für Medienbei
 
 ## Versand freischalten
 
-1. Die gehosteten Migrationen bis einschließlich `0031_tiktok_publications` einspielen. Zusätzlich zur Anmeldekonfiguration `TAKT_LINKEDIN_PUBLISHING_ENABLED=true` setzen. Die App muss für das Produkt **Share on LinkedIn** und `w_member_social` zugelassen sein.
+1. Die gehosteten Migrationen bis einschließlich `0034_linkedin_images` einspielen. Zusätzlich zur Anmeldekonfiguration `TAKT_LINKEDIN_PUBLISHING_ENABLED=true` setzen. Die App muss für das Produkt **Share on LinkedIn** und `w_member_social` zugelassen sein.
 2. Für Terminversand die LinkedIn-Einstellungen und Secrets auch auf dem Scheduler hinterlegen. Planer und Scheduler müssen dieselbe Datenbank und Site verwenden. Auf beiden Workern `TAKT_SOCIAL_SCHEDULING_ENABLED=true` setzen und den regelmäßig ausgeführten Scheduler prüfen. Die Terminoption erscheint erst nach einem aktuellen Scheduler-Signal.
 3. Die Vorschau liest den Namen über `GET https://api.linkedin.com/v2/userinfo` und vergleicht die Profil-ID mit dem angemeldeten Konto. Die Kontenübersicht selbst erzeugt keine LinkedIn-Anfrage.
 

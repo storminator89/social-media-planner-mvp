@@ -1,7 +1,7 @@
 import {linkedInTarget,validLinkedInPost} from './linkedin.mjs';
 import {threadsTarget,validThreadsPost} from './threads.mjs';
 import {pinterestTarget} from './pinterest.mjs';
-import {pinRequest} from './pin-data.mjs';
+import {pinRequest,readImage} from './pin-data.mjs';
 import {claim,finish,lateWindow,sameGrant} from './publication-store.mjs';
 
 export const socialTargets = Object.freeze({linkedin:linkedInTarget,threads:threadsTarget});
@@ -27,6 +27,12 @@ export async function dispatch(db,row,target,clock,env,submission=null) {
   if (sameGrant(row,target) && (reddit || pin || validSocialPost(row.provider,row.post_text))) {
     try {
       const request=reddit?submission:pin?await pinRequest(env,row):{text:row.post_text};
+      if(row.provider==='linkedin'&&row.media_id){
+        const {bytes,digest,image}=await readImage(env,row.owner_id,row.media_id,'linkedin');
+        if(digest!==row.media_digest||image.type!==row.media_type||image.size!==row.media_size||image.alt!==row.source_alt)
+          throw Error('SOCIAL_SOURCE_CHANGED');
+        request.image={bytes,type:image.type,alt:image.alt};
+      }
       outcome=await target.send({...request,beforeSend});
     } catch (error) {
       // Only a failed preflight is safe to surface as a correctable error.

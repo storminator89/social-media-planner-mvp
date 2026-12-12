@@ -28,7 +28,9 @@ const variantJoin = `FROM planner_variants AS v
   JOIN planner_channels AS c ON c.owner_id=v.owner_id AND c.id=v.channel_id`;
 const eligible = `p.stage IN ('planned','draft') AND p.cover IS NULL AND c.enabled=1 AND v.format='post'
   AND v.status IN ('planned','draft','ready')`;
-const eligibleMedia = provider => provider==='pinterest' || provider==='tiktok'
+const eligibleMedia = provider => ['linkedin','text'].includes(provider)
+  ? "(v.media_ids_json='[]' OR (c.platform='linkedin' AND json_array_length(v.media_ids_json)=1 AND json_type(v.media_ids_json,'$[0]')='text'))"
+  : provider==='pinterest' || provider==='tiktok'
   ? "json_array_length(v.media_ids_json)=1 AND json_type(v.media_ids_json,'$[0]')='text'"
   : "v.media_ids_json='[]'";
 
@@ -44,6 +46,8 @@ export function savedVariant(db,{owner,provider},source) {
 const matchesContent = (provider,compareText=true) => `${variantJoin} WHERE v.owner_id=r.owner_id AND v.id=r.source_variant_id
   AND v.post_id=r.source_post_id AND v.channel_id=r.source_channel_id AND c.platform=r.provider
   AND ${eligible} ${compareText?'AND '+variantText+'=r.post_text':''} AND ${eligibleMedia(provider)}
+  ${['linkedin','text'].includes(provider)?`AND ((r.media_id IS NULL AND v.media_ids_json='[]') OR
+    (r.provider='linkedin' AND v.media_ids_json=json_array(r.media_id) AND ${matchesImage}))`:''}
   ${provider==='reddit'?'AND p.title=r.source_title':''}
   ${provider==='tiktok'?'AND v.media_ids_json=json_array(r.media_id)':''}
   ${provider==='pinterest'?"AND p.title=r.source_title AND v.media_ids_json=json_array(r.media_id)":''}`;
@@ -131,15 +135,16 @@ function slot(variant) {
 export async function insertReview(db,scope,target,label,text,source,variant,now,detail=null) {
   const {provider,siteOrigin,owner}=scope;
   const id=randomBrowserBinding();
+  const image=provider==='linkedin'?detail:null;
   const pin=provider==='pinterest'?detail:null;
   const reddit=provider==='reddit'?detail:null;
   const video=provider==='tiktok'?detail:null;
   const due=reddit||video?null:slot(variant);
   const table=publicationTable(provider);
-  const columns=pin?',board_id,board_name,pin_title,pin_link,pin_alt,media_id,media_type,media_size,media_digest,source_alt,source_title':
+  const columns=image?',media_id,media_type,media_size,media_digest,source_alt':pin?',board_id,board_name,pin_title,pin_link,pin_alt,media_id,media_type,media_size,media_digest,source_alt,source_title':
     reddit?',post_title,community,flair_id,flair_text,nsfw,spoiler,policy_id,post_digest,source_title':
     video?',media_id,media_name,media_type,media_size,media_digest,media_origin':'';
-  const fields=pin?[pin.boardId,pin.boardName,pin.title,pin.link,pin.alt,pin.image.id,pin.image.type,pin.image.size,
+  const fields=image?[image.id,image.type,image.size,image.digest,image.alt]:pin?[pin.boardId,pin.boardName,pin.title,pin.link,pin.alt,pin.image.id,pin.image.type,pin.image.size,
     pin.digest,pin.image.alt,variant?.title??null]:
     reddit?[reddit.title,reddit.community,reddit.flairId,reddit.flairText,Number(reddit.nsfw),Number(reddit.spoiler),
       reddit.policyId,reddit.postDigest,variant?.title??null]:
