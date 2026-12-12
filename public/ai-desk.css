@@ -284,3 +284,13 @@ dialog.kn-web {width:min(670px,95vw)}
   .knowledge .kn-doc-row [data-add] {margin-left:auto}
   .kn-web .kn-doc-row input[type=url] {flex-basis:100%}
 }
+.kn-checks>div {display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid #eeedf4}
+.kn-checks strong {min-width:0;overflow-wrap:anywhere}
+.kn-checks small {display:block;margin-top:4px;font-weight:400}
+.kn-checks button {flex:none;color:#423592;background:#eeebff}
+.kn-checks button:disabled {background:transparent;color:#575473;cursor:default}
+.kn-diff {font-size:14px;line-height:1.55;max-height:30dvh;overflow:auto;overflow-wrap:anywhere}
+.kn-diff summary {position:sticky;top:0;padding:8px 0;background:white;cursor:pointer;color:#47378e;font-weight:600}
+.kn-diff del,.kn-diff ins {display:block;padding:8px 12px;border-radius:8px;margin-block:4px;white-space:pre-wrap;text-decoration:none}
+.kn-diff del {background:#fff0f2;color:#873143}
+.kn-diff ins {background:#e5f8ee;color:#165941}
