@@ -48,7 +48,7 @@ export function readSocialRoute(search,hash) {
   return {provider,source:{postId,channelId,revision:Number(version)}};
 }
 
-function checkSlot(scheduledAt,timezone) {
+export function checkSocialSlot(scheduledAt,timezone) {
   if (scheduledAt === null && timezone === null) return;
   if (!instant(scheduledAt) || !validLabel(timezone) || /^[+-]/.test(timezone)) throw invalid();
   try { new Intl.DateTimeFormat('de-DE',{timeZone:timezone}); } catch { throw invalid(); }
@@ -58,7 +58,7 @@ export function readSocialResult(data,provider,expectedId = null,now = Date.now(
   const {id,provider:actual,state,targetLabel,scheduledAt,timezone} = data ?? {};
   if (!Object.hasOwn(names,provider) || actual !== provider || !matches(id,receiptPattern) ||
       expectedId !== null && expectedId !== id || !validLabel(targetLabel)) throw invalid();
-  checkSlot(scheduledAt,timezone);
+  checkSocialSlot(scheduledAt,timezone);
   const base = {id,provider,state,targetLabel,scheduledAt,timezone,...readScheduleIssue(data)};
   if (state === 'review') {
     const {text,expiresAtMs,canSchedule} = data;
@@ -73,6 +73,10 @@ export function readSocialResult(data,provider,expectedId = null,now = Date.now(
       state === 'scheduled' && (!scheduledAt || postId === null) ||
       remoteUrl !== null && (state !== 'published' || !validSocialURL(provider,remoteUrl))) throw invalid();
   return {...base,postId,channelId,recordedAt,remoteUrl};
+}
+
+export function socialErrorMessage(code) {
+  return typeof code === 'string' && Object.hasOwn(messages,code) ? messages[code] : messages.SOCIAL_UNAVAILABLE;
 }
 
 export async function socialRequest(provider,action,body) {
@@ -141,7 +145,7 @@ function mount() {
     updateCounter();
   }
   function showError(code,canRetry = false) {
-    get('error').textContent = Object.hasOwn(messages,code) ? messages[code] : messages.SOCIAL_UNAVAILABLE;
+    get('error').textContent = socialErrorMessage(code);
     get('error').hidden = false;
     get('connect').hidden = code !== 'SOCIAL_DISABLED';
     get('retry').hidden = !canRetry;
@@ -299,4 +303,5 @@ function mount() {
   void start();
 }
 
-if (typeof document !== 'undefined') mount();
+// The Queue imports the validators too. Mount only the standalone text editor.
+if (globalThis.document?.querySelector?.('#editor #counter')) mount();

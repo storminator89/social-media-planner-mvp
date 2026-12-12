@@ -16,6 +16,15 @@ Wenn der Termin in der Vorschau nicht freigegeben werden kann, zeigt Takt den Gr
 
 Bei **Kein Terminversand** dient der Kalendertermin deiner Planung. Öffne zum gewünschten Zeitpunkt die Übergabe, die Veröffentlichung oder den Upload für diesen Kanal.
 
+## Mehrere Kanäle gemeinsam prüfen
+
+1. Speichere in der gehosteten App einen Beitrag mit Termin und öffne die **Queue** mit dem Filter **Alle Kanäle**. Ab zwei geeigneten Varianten für Facebook, Instagram, LinkedIn oder Threads erscheint beispielsweise **3 Kanäle gemeinsam prüfen**. LinkedIn und Threads unterstützen hier Text. Für Facebook und Instagram gelten dieselben Medienvorgaben wie in der jeweiligen Einzelvorschau.
+2. Prüfe Uhrzeit, Zeitzone, Zielkonten und Inhalte. Du kannst lange Texte und Medien aufklappen. Nur erfolgreich geprüfte Varianten sind vorausgewählt. Entferne das Häkchen bei Kanälen, die du später bearbeiten möchtest. Schließt du die Vorschau, bleibt die Planung ohne Versandauftrag bestehen.
+3. **Termin freigeben** legt für jeden ausgewählten Kanal einen eigenen Auftrag an. Ist eine Vorschau inzwischen abgelaufen, prüfe die Auswahl erneut. Bereits bestätigte Aufträge bleiben bestehen, wenn ein anderer Kanal die Freigabe ablehnt.
+4. Über **Beleg öffnen** prüfst du den einzelnen Auftrag. Bei **Ausgang offen** kann die Antwort auf dem Rückweg verloren gegangen sein. Prüfe zuerst den Beleg und den **Versandverlauf**. Takt wiederholt die Anfrage nicht automatisch. **Zur Queue** lädt den aktuellen Stand.
+
+Kanäle mit einem bestehenden Auftrag, ungeklärtem Versand oder unvollständigem Verlauf bleiben in der Einzelansicht. Bei Pinterest wählst du dort die Pinnwand. Weitere Kanäle kannst du wie bisher einzeln öffnen.
+
 ## Mit einem gespeicherten Beitrag anmelden
 
 1. Öffne in der gehosteten **Queue** den gewünschten Entwurf oder Termin. Ist die App für den Versand eingerichtet und das passende Konto noch frei, wähle **Verbinden & prüfen** beim gewünschten Kanal. Das Symbol daneben öffnet weiterhin die manuelle Übergabe.

@@ -90,9 +90,11 @@ Im gehosteten **Editor** siehst du die Freigabe und, sofern verfügbar, den Kont
 
 Zeigt die Queue **Konto einrichten**, **Nur Profil** oder **Speicher fehlt**, öffnet die Schaltfläche das betroffene Konto. Über das Kopiersymbol bleibt die manuelle Übergabe möglich. Bei **Speicher fehlt** kannst du weiter planen. Lass den [Medienspeicher prüfen](docs/konten-check.md#medienspeicher) und aktualisiere danach den Status. Die Kontoverbindung bleibt erhalten.
 
-Wähle im **Editor** die Kanäle und schreibe deinen Beitrag. **Zum Versand** speichert einen Entwurf und öffnet die passenden Aktionen in der Queue. Sobald du im Kalender einen Termin auswählst oder im Editor Datum oder Uhrzeit einträgst, erscheint **Planen & prüfen**. Damit speicherst du den Termin und gelangst direkt zur Versandprüfung. Jeder Kanal braucht eine eigene Freigabe.
+Wähle im **Editor** die Kanäle und schreibe deinen Beitrag. **Zum Versand** speichert einen Entwurf und öffnet die passenden Aktionen in der Queue. Sobald du im Kalender einen Termin auswählst oder im Editor Datum oder Uhrzeit einträgst, erscheint **Planen & prüfen**. Damit speicherst du den Termin und gelangst direkt zur Versandprüfung. Die Vorschau zeigt dir, welche Kanäle den Termin übernehmen können.
 
 Bei Facebook, Instagram, LinkedIn, Threads und Pinterest kannst du einen Termin in der Versandvorschau freigeben. Dafür braucht Takt mindestens eine Minute Vorlauf, einen Termin innerhalb der nächsten 30 Tage, einen aktiven Zeitdienst und eine bis nach dem Termin gültige Kontofreigabe. Bei einem Hindernis zeigt die Vorschau den Grund und führt zurück zum betroffenen Beitrag. Die Queue kennzeichnet Kanäle ohne automatischen Versand mit **Kein Terminversand**.
+
+Für einen gemeinsamen Termin öffne **Queue → Alle Kanäle**. Sobald mindestens zwei passende Varianten für Facebook, Instagram, LinkedIn oder Threads bereitstehen, erscheint **Kanäle gemeinsam prüfen** mit der Anzahl. Prüfe Konten, Texte und Medien, wähle bei Bedarf einzelne Kanäle ab und bestätige mit **Termin freigeben**. Jeder Kanal bekommt einen eigenen Auftrag und Beleg. Für Pinterest wählst du die Pinnwand in der Einzelvorschau. [Ablauf und offene Bestätigungen](docs/manuelle-kanaluebergabe.md#mehrere-kanäle-gemeinsam-prüfen)
 
 Für ein bereits verbundenes Konto kannst du unter **Verbindungen** mit dem Stift oder **Beitrag erstellen** beginnen. Bei einer gemeinsamen Facebook- und Instagram-Verbindung wählst du das jeweilige Netzwerksymbol. Der Kanal ist im Editor bereits ausgewählt.
 
