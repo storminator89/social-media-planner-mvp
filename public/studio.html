@@ -37,6 +37,7 @@
               <legend>Kanäle</legend>
               <div id="studio-channels" class="studio-channel-list" role="group" aria-label="Kanäle"></div>
             </fieldset>
+          <select hidden class="ai-picker" id="story-model" aria-label="Storyboard-Modell"></select>
             <div class="studio-brief-foot">
               <label class="studio-inline" for="studio-duration">Länge
                 <select id="studio-duration"><option value="15">15 Sek.</option><option value="30" selected>30 Sek.</option><option value="45">45 Sek.</option><option value="60">60 Sek.</option></select>
@@ -89,6 +90,7 @@
                 <span id="studio-image-name" class="studio-filename"></span>
                 <button class="icon-button" type="button" id="studio-image-clear" aria-label="Szenenmedium entfernen" title="Szenenmedium entfernen" data-icon="x" hidden></button>
               </div>
+          <select hidden class="ai-picker" id="scene-model" aria-label="Bildmodell"></select>
               <button class="button quiet" type="button" id="studio-image-generate" data-icon="sparkles" hidden>KI-Bild erstellen</button>
               <button class="button quiet" type="button" id="studio-image-cancel" data-icon="x" hidden>Bildgenerierung abbrechen</button>
               <div class="studio-asset">
@@ -163,6 +165,7 @@
         <label class="studio-field" for="studio-text-source"><span id="studio-text-source-label">Thema und Stichpunkte</span><textarea id="studio-text-source" rows="6" maxlength="20000" required></textarea></label>
         <label class="studio-field" for="studio-text-prompt">Zusatzauftrag<input id="studio-text-prompt" type="text" maxlength="2000" placeholder="Optional"></label>
         <div class="studio-actions">
+          <select hidden class="ai-picker" id="writing-model" aria-label="Textmodell"></select>
           <button class="button primary" id="studio-text-generate" type="submit" data-icon="sparkles" disabled>Vorschlag erstellen</button>
           <button class="button quiet" type="button" id="studio-text-cancel" data-icon="x" hidden>Abbrechen</button>
         </div>

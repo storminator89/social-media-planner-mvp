@@ -1,3 +1,4 @@
+import {showModels, modelHeader} from './ai-model.js';
 import {actionIcon as icon} from './takt-icons.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const modes={text:['Text','edit'],image:['Bild','image'],voice:['Stimme','mic'],transcribe:['Transkript','file']};
@@ -34,10 +35,10 @@ function message(text,error=false){
   const node=find('.aid-note');
   node.textContent=text;node.hidden=!text;node.classList.toggle('bad',error);
 }
-async function request(path,data,signal){
+async function request(path,data,signal,selector){
   const file=data instanceof Blob;
   const res=await fetch('/api/ai/'+path,{method:data?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
-    headers:{'X-Planner-Request':'1',...(data?{'Content-Type':file?data.type:'application/json'}:{})},
+    headers:{'X-Planner-Request':'1',...modelHeader(selector),...(data?{'Content-Type':file?data.type:'application/json'}:{})},
     signal,body:data?file?data:JSON.stringify(data):undefined});
   if(!res.ok){
     const reason=await res.json().catch(()=>null);
@@ -98,6 +99,7 @@ function settings(){
     <div class="aid-row"><small>Verschlüsselt pro Konto · Abrechnung über OpenAI</small>
       ${button('connect',ready?'Ersetzen':'Prüfen & verbinden','lock',ready?'':'solid')}</div>
     ${ready?`<div class="aid-models">${modelOptions}</div>
+      ${button('refresh','Modelle aktualisieren','refresh')}
       <label>Markenstil <small>Optional</small><textarea name="brand" maxlength="1500" rows="3" placeholder="Zielgruppe, Ton und Begriffe für Texte und Bilder"></textarea></label>
       <div class="aid-row">${button('disconnect','Schlüssel löschen','trash','danger')}${button('save','Speichern','check','solid')}</div>`:''}`}`;
   if(ready){
@@ -119,7 +121,9 @@ function setMode(next){
   if(mode==='settings'){settings();return}
   const model=account?.selected?.[mode];
   const ready=model||mode==='text'&&account.envText||mode==='image'&&account.envImage;
-  find('.aid-model').textContent=model||'';
+  const picker=find('.aid-model');
+  showModels(picker,account,mode,ctx.picks[mode]);
+  picker.onchange=()=>{ctx.picks[mode]=picker.value};
   cmd('generate').innerHTML=glyph(modes[mode][1])+({text:'Vorschlag erstellen',image:'Bild erstellen',voice:'Stimme erzeugen',transcribe:'Transkribieren'})[mode];
   cmd('generate').disabled=!ready;cmd('generate').hidden=!ready;
   cmd('setup').hidden=!!ready;
@@ -140,12 +144,25 @@ function configure(action){
   }else if(action==='preferences'){
     data.brand=field('brand').value;
     data.selected=Object.fromEntries(Object.keys(modes).map(kind=>[kind,field(kind)?.value||null]));
-  }else if(!confirm('Gespeicherten OpenAI-Schlüssel und Markenstil aus Takt löschen?'))return;
-  void work(action==='connect'?'Schlüssel wird geprüft …':'Speichert …',async(signal,active)=>{
+  }else if(action==='remove'&&!confirm('Gespeicherten OpenAI-Schlüssel und Markenstil aus Takt löschen?'))return;
+  const draftBrand=field('brand')?.value;
+  const draftModels=Object.fromEntries(Object.keys(modes).map(kind=>[kind,field(kind)?.value]));
+  void work(action==='refresh'?'Lade Modelle …':action==='connect'?'Schlüssel wird geprüft …':'Speichert …',async(signal,active)=>{
     const result=await request('openai',data,signal);
     if(!active())return;
     account=result;
+    ctx.picks={};
+    if(find('#alt-model'))showModels(find('#alt-model'),account,'text');
     document.dispatchEvent(new Event('takt-ai-changed'));
+    if(action==='refresh'){
+      settings();
+      field('brand').value=draftBrand;
+      for(const [kind,id] of Object.entries(draftModels)){
+        if(account.choices[kind].includes(id))field(kind).value=id;
+      }
+      message('Modelle aktualisiert.');
+      return;
+    }
     if(action==='remove'){
       resetMedia();find('.aid-result').replaceChildren();settings();
     }
@@ -162,7 +179,7 @@ function inputBlock(){
         <section data-panel="text">
           <div class="aid-tools">${[...new Set([task,...ideas,'Beitrag','Überarbeiten','Hook'])].slice(0,5).map(label=>button('task',label)).join('')}</div>
           <label>Text oder Thema<textarea rows="6" name="source" maxlength="20000" placeholder="Worum geht es?"></textarea></label>
-          <label>Auftrag<input name="prompt" maxlength="2000"></label>
+          <label>Auftrag<textarea name="prompt" rows="2" maxlength="2000"></textarea></label>
         </section>
         <section data-panel="image">
           <label>Bildidee<textarea name="motif" maxlength="2000" rows="6" placeholder="Motiv, Farben, Stimmung …"></textarea></label>
@@ -180,7 +197,7 @@ function inputBlock(){
           <small>MP3, M4A, WebM, OGG, FLAC oder WAV · bis 20 MiB</small>
         </section>
         <div class="aid-submit">
-          <small class="aid-model"></small>${button('setup','OpenAI einrichten','settings')}${button('generate','','','solid')}
+          <select class="aid-model ai-picker" aria-label="Modell" hidden></select>${button('setup','OpenAI einrichten','settings')}${button('generate','','','solid')}
         </div>
       </div>
       <section class="aid-result" hidden></section>
@@ -201,10 +218,16 @@ function result(value){
     asset=new File([value],image?'Takt-Motiv.png':value.type==='audio/wav'?'Takt-Stimme.wav':'Takt-Stimme.mp3',{type:value.type});
     out.innerHTML=(image?`<img alt="Erstelltes Motiv">
       <label>Alternativtext<textarea name="alt" maxlength="500" rows="2" placeholder="Was zeigt das Bild?"></textarea></label>
+      <select hidden class="ai-picker" id="alt-model" aria-label="Modell für Alternativtext"></select>
       ${account?.selected?.text?button('describe','Alt-Text vorschlagen','sparkles'):''}`:
       '<strong>KI-Stimme</strong><audio controls preload="metadata"></audio>')+
       `<div class="aid-row"><a download="${esc(asset.name)}">${icon('download')}Download</a>
       ${(image?ctx.attach:ctx.audio)?button('use',image?ctx.imageLabel||'Bild hinzufügen':'Als Tonspur','check','solid'):''}</div>`;
+    if(image){
+      const altModel=find('#alt-model');
+      showModels(altModel,account,'text',ctx.picks.alt||ctx.picks.text);
+      altModel.onchange=()=>{ctx.picks.alt=altModel.value};
+    }
     out.querySelector(image?'img':'audio').src=objectURL;
     out.querySelector('a').href=objectURL;
   }else{
@@ -235,7 +258,7 @@ function generate(){
     if(!data?.size||data.size>20*1024*1024)return message('Audiodatei bis 20 MiB auswählen.',true);
   }
   void work('Wird erstellt …',async(signal,active)=>{
-    const reply=await request(path,data,signal);
+    const reply=await request(path,data,signal,find('.aid-model'));
     if(active())result(reply);
   });
 }
@@ -247,7 +270,7 @@ function capturedField(){
 }
 export function openAIDesk(options={}){
   if(panel.open)return;
-  ctx={...capturedField(),...options};
+  ctx={...capturedField(),...options,picks:{}};
   if(ctx.target)ctx.original=ctx.target.value;
   lastMode=ctx.mode&&ctx.mode!=='settings'?ctx.mode:'text';
   if(!panel.isConnected)document.body.append(panel);
@@ -285,11 +308,11 @@ panel.addEventListener('click',async event=>{
   if(controller||!account)return;
   if(tab)return setMode(tab);
   if(action==='task')return useTask(b.textContent);
-  if(action==='connect'||action==='disconnect'||action==='save')return configure(({disconnect:'remove',save:'preferences'})[action]||action);
+  if(action==='refresh'||action==='connect'||action==='disconnect'||action==='save')return configure(({disconnect:'remove',save:'preferences'})[action]||action);
   if(action==='generate')return generate();
   if(action==='describe')return work('Alt-Text wird erstellt …',async(signal,active)=>{
     const image=await new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=fail;reader.readAsDataURL(asset)});
-    const answer=await request('describe',{image},signal);
+    const answer=await request('describe',{image},signal,find('#alt-model'));
     if(active())field('alt').value=answer.result.text.slice(0,500);
   });
   if(action==='use'){

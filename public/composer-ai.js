@@ -1,3 +1,4 @@
+import {showModels, modelHeader} from './ai-model.js';
 const modes = {
   caption: {label:'Thema oder Vorgabe', placeholder:'Worum geht der Beitrag?', prompt:'Schreibe einen passenden Beitragstext.', apply:'Text übernehmen'},
   improve: {label:'Änderungswunsch', placeholder:'Zum Beispiel kürzer und persönlicher', prompt:'Überarbeite den Beitragstext. Behalte die Fakten bei.', apply:'Text ersetzen'},
@@ -27,6 +28,7 @@ export function installComposerAI({dialog, launcher, composer, getContext, onApp
   const apply = form.querySelector('[data-ai-apply]');
   const copy = form.querySelector('[data-ai-copy]');
   const generate = form.querySelector('[type=submit]');
+  const model = form.querySelector('#composer-model');
   let session = null;
 
   function clearResult() {
@@ -76,6 +78,7 @@ export function installComposerAI({dialog, launcher, composer, getContext, onApp
       const readiness = await response.json();
       if (opened !== session) return;
       opened.enabled = readiness?.enabled === true;
+      if(model)showModels(model,readiness,'text');
       progress.textContent = opened.enabled ? '' : 'KI ist für diesen Arbeitsbereich noch nicht eingerichtet.';
     } catch {
       if (opened === session) progress.textContent = 'Der KI-Dienst ist derzeit nicht erreichbar.';
@@ -126,7 +129,7 @@ export function installComposerAI({dialog, launcher, composer, getContext, onApp
     try {
       const response = await fetcher('/api/ai/generate',{
         method:'POST',credentials:'same-origin',cache:'no-store',signal:request.signal,
-        headers:{'Content-Type':'application/json','X-Planner-Request':'1'},
+        headers:{...modelHeader(model),'Content-Type':'application/json','X-Planner-Request':'1'},
         body:JSON.stringify({kind:kind.value,prompt:value || modes[kind.value].prompt,source,channels})
       });
       const data = await response.json().catch(()=>null);

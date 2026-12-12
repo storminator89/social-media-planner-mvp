@@ -1,3 +1,4 @@
+import {showModels, modelHeader} from './ai-model.js';
 import {openAIDesk} from './ai-desk.js';
 import {channelIconName,createActionIcon} from './takt-icons.js';
 import {CHANNELS} from './model.js';
@@ -56,6 +57,11 @@ async function probeAI() {
     const response = await fetch('/api/ai/status', {cache: 'no-store'});
     if (response.ok) {
       const settings = await response.json();
+      if(settings.choices || aiEnabled || imageEnabled){
+        showModels(byId('story-model'),settings,'text');
+        showModels(byId('writing-model'),settings,'text');
+        showModels(byId('scene-model'),settings,'image');
+      }
       aiEnabled = settings.enabled === true;
       imageEnabled = settings.imageEnabled === true;
     }
@@ -406,7 +412,8 @@ function end(controller) {
 async function generate(payload, signal) {
   const response = await fetch('/api/ai/generate', {
     method: 'POST',
-    headers: {'Content-Type': 'application/json', 'X-Planner-Request': '1'},
+    headers: {'Content-Type': 'application/json', 'X-Planner-Request': '1',
+      ...modelHeader(byId(payload.kind==='short'?'story-model':'writing-model'))},
     body: JSON.stringify(payload),
     signal,
   });
@@ -512,7 +519,7 @@ async function createSceneImage() {
   try {
     const response = await fetch('/api/ai/image', {
       method: 'POST',
-      headers: {'Content-Type': 'application/json', 'X-Planner-Request': '1'},
+      headers: {'Content-Type': 'application/json', 'X-Planner-Request': '1', ...modelHeader(byId('scene-model'))},
       body: JSON.stringify({prompt}),
       signal: controller.signal,
     });

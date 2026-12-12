@@ -347,7 +347,7 @@ test('personal text and vision use Responses, honor brand and reject incomplete 
       assert.equal(body.store,false);
       assert.equal(body.model,selected.text);
       if(visual)assert.equal(body.input[0].content[1].image_url,data);
-      else assert.equal(JSON.parse(body.input).brand,'Markenstil');
+      else assert.equal(JSON.parse(body.input.split('\n').at(-1)).brand,'Markenstil');
       return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(result)}]}]});
     }});
     assert.equal(res.status,200);
@@ -483,4 +483,28 @@ test('OpenAI model checks distinguish failures without exposing errors or changi
     assert.ok(!error.message.includes(mockKey));
     assert.deepEqual(await get(),account);
   }
+});
+
+test('OpenAI model overrides are account and task scoped and never change defaults',async()=>{
+  const {config,connect,post,get}=accountTest();
+  const account=await connect();
+  const refreshed=await post({action:'refresh',version:account.version},req=>{
+    assert.equal(req.headers.get('authorization'),'Bearer '+mockKey);
+    return Response.json({data:[...defaultModels,'gpt-4.1-mini','gpt-image-2'].map(id=>({id}))});
+  });
+  assert.equal(refreshed.status,200);
+  const generate=model=>request('/api/ai/generate',{body:{kind:'caption',prompt:'Sprechtext'},headers:{'X-Takt-AI-Model':model}});
+  for(const id of ['gpt-image-2','unknown']){
+    assert.equal((await handleAIRequest(generate(id),config,{transport:blockedTransport})).status,400);
+  }
+  const response=await handleAIRequest(generate('gpt-4.1-mini'),config,{async transport(req){
+    const body=await req.json();
+    assert.equal(body.model,'gpt-4.1-mini');
+    assert.equal(body.text.format.type,'json_schema');
+    return Response.json({error:{param:'text.format',message:mockKey}},{status:400});
+  }});
+  assert.equal(response.status,422);
+  const reason=await response.text();
+  assert.ok(reason.includes('text.format')&&!reason.includes(mockKey));
+  assert.deepEqual((await get()).selected,account.selected);
 });
