@@ -1,11 +1,11 @@
 # Mastodon bei kanoa.de verbinden
 
-Du kannst das Konto auch ohne Entwurf einrichten. Wähle **Verbindungen → Anmelden → Profil verbinden**. Nach der Profilfreigabe findest du **Schreibzugriff einrichten** unter **Verbindungen → Verbunden**. Takt prüft vor der zweiten Freigabe erneut, ob das Profil noch übereinstimmt. Bei einem unklaren Status findest du das Konto unter **Prüfen**.
+Du kannst das Konto auch ohne Entwurf einrichten. Wähle **Verbindungen → Anmelden → Profil verbinden**. Nach der Profilfreigabe findest du **Schreibzugriff einrichten** sowohl unter **Anmelden** als auch unter **Verbunden**. Takt prüft vor der zweiten Freigabe erneut, ob das Profil noch übereinstimmt. Bei einem unklaren Status findest du das Konto unter **Prüfen**.
 
 Beginne in der **Queue** bei einem gespeicherten Mastodon-Text mit **Versand prüfen**. Falls noch keine Verbindung besteht, wähle **Profil verbinden**. Melde dich bei kanoa.de an und erlaube den Profilzugriff. Takt kehrt danach zur Versandansicht zurück.
 
 1. Wähle **Schreibzugriff einrichten**. kanoa.de kann die Sitzung der Profilanmeldung weiterverwenden. Bestätige mit demselben Konto. Die Apps **Takt – Profil** und **Takt – Beiträge** haben getrennte Freigaben.
-2. Wähle **Gespeicherten Text laden**. Voreingestellt ist **Nur Follower**. Prüfe Sichtbarkeit, Inhalt und gegebenenfalls die Inhaltswarnung.
+2. Nach der Schreibfreigabe lädt Takt den unveränderten Kanaltext in den leeren Editor. Die Sichtbarkeit ist **Nur Follower**. Eigene Eingaben bleiben erhalten. Öffnest du die Versandansicht ohne erneute Anmeldung, wähle **Gespeicherten Text laden**. Prüfe Sichtbarkeit, Inhalt und gegebenenfalls die Inhaltswarnung.
 3. **Vorschau öffnen** zeigt das Konto und den Text. Erst **Jetzt veröffentlichen** sendet den Beitrag.
 
 Der ursprüngliche Tab merkt sich je Anmeldung fünf Minuten lang nur die Kennung und Revision des Beitrags. Wenn der Tab-Speicher deaktiviert ist, öffne den Entwurf nach der Anmeldung erneut. Stimmt das Konto nicht überein, bleibt der Versand gesperrt. Nach Änderungen des Planerstands öffnest du die aktuelle Variante erneut aus der Queue.

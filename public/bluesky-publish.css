@@ -1,5 +1,8 @@
 .bluesky-heading .takt-icon { width: .9em; height: .9em; margin-inline-end: .48rem; color: #0759ad; }
 #bluesky-message:not(:empty) { margin-bottom: .65rem; }
+#bluesky-message:empty { display: none; }
+#bluesky-connect, #bluesky-recheck { font-family: inherit; overflow-wrap: anywhere; }
+@media (max-width: 28rem) { #bluesky-connect, #bluesky-recheck { width: 100%; } }
 #bluesky-chooser { margin-block: .6rem; }
 #bluesky-chooser summary { width: fit-content; list-style: none; }
 #bluesky-chooser summary::-webkit-details-marker { display: none; }

@@ -2,7 +2,9 @@
 
 Du hast schon einen Entwurf mit Text oder Bildern? Wähle **Verbinden & prüfen** bei Bluesky in der Queue. Nach der Anmeldung kannst du die gespeicherte Variante einschließlich der Bilder und Alternativtexte prüfen.
 
-Öffne in Takt **Verbindungen → Mit Bluesky verbinden**. Wähle dein Konto bei Bluesky und bestätige den Zugriff. Takt prüft die Konto-ID und zeigt anschließend deinen Handle. Wenn der Versand aktiviert ist, führt **Versand öffnen** zur Vorschau für Text und bis zu vier Bilder. Erst deine Bestätigung sendet den Beitrag.
+Im Bluesky-Versand kannst du **Mit Bluesky verbinden** wählen. Nach der Freigabe öffnet Takt im gleichen Tab den Editor. Bei einem gespeicherten Beitrag prüft Takt zusätzlich den Planerstand und frühere Versandbelege. Der Tab merkt sich das Ziel für fünf Minuten. Bei deaktiviertem Tab-Speicher öffne die Versandansicht erneut. Du bestätigst jeden Versand separat.
+
+Alternativ öffne in Takt **Verbindungen → Mit Bluesky verbinden**. Wähle dein Konto bei Bluesky und bestätige den Zugriff. Takt prüft die Konto-ID und zeigt anschließend deinen Handle. Wenn der Versand aktiviert ist, führt **Versand öffnen** zur Vorschau für Text und bis zu vier Bilder. Erst deine Bestätigung sendet den Beitrag.
 
 Unterstützt werden von Bluesky gehostete Konten mit `did:plc`, einem Server unter `*.host.bsky.network` und dem Anmeldedienst `https://bsky.social`. Auch ein eigener Handle ist möglich, wenn er auf dieses Konto verweist. Selbst gehostete Server sind ausgeschlossen.
 

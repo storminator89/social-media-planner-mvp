@@ -1,11 +1,43 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {plannerSearchPage,searchPlanner} from '../../public/planner-search.js';
+import {CHANNELS} from '../../public/model.js';
 
 const post = (id, title, fields = {}) => ({
   id, title, status:'draft', text:'Redaktionsnotiz', tags:[], channels:['studio'], ...fields
 });
 const state = posts => ({posts, channels:[{id:'studio', name:'Facebook Studio'}]});
+
+for (const {id,name} of CHANNELS) test(name+' shortcuts separate Queue, composition and account settings',()=>{
+  const data={channels:CHANNELS,posts:[post('old',name+' verbinden')]};
+  const search=query=>searchPlanner(data,query,{hosted:true});
+  const [queue,draft,account]=search(name);
+  assert.deepEqual([queue.kind,draft.kind,account.kind],['channel','channel-post','channel-account']);
+  for(const item of [queue,draft,account])assert.equal(item.id,id);
+  for(const phrase of [name+' verbinden','Mit '+name+' verbinden','Bei '+name+' anmelden','Konto '+name,name+' Konto öffnen']){
+    assert.deepEqual(search(phrase)[0],account);
+    assert.ok(searchPlanner(data,phrase).every(item=>item.kind!=='channel-account'));
+  }
+  for(const phrase of [name+' planen','Beitrag '+name,name+' schreiben',name+' Beitrag erstellen']){
+    assert.deepEqual(search(phrase)[0],draft);
+    assert.deepEqual(searchPlanner(data,phrase)[0],draft);
+  }
+  assert.ok(search('Meine Notiz '+name+' zum Planen').every(item=>!item.kind.startsWith('channel-')));
+  assert.ok(searchPlanner(data,name,{available:false,hosted:true}).every(item=>!item.kind.startsWith('channel-')));
+});
+
+test('shortcuts resolve aliases and custom IDs without offering invalid channels for new posts',()=>{
+  const data={posts:[],channels:[{id:'video',platform:'youtube',name:'Filmstudio'},...CHANNELS.filter(c=>c.id!=='youtube')]};
+  for(const [alias,id] of [['Twitter','x'],['YT','video'],['YouTube Shorts','video'],['Tik Tok','tiktok'],['IG','instagram'],['FB','facebook']]){
+    const [account]=searchPlanner(data,'  '+alias+'   Login ',{hosted:true});
+    assert.equal(account.kind,'channel-account');
+    assert.equal(account.id,id);
+    assert.equal(searchPlanner(data,alias+' Beitrag')[0].id,id);
+  }
+  data.channels[0].enabled=false;
+  assert.ok(!searchPlanner(data,'YT planen').some(item=>item.kind==='channel-post'));
+  assert.ok(!searchPlanner(state([]),'Facebook Studio anmelden',{hosted:true}).some(item=>item.kind==='channel-account'));
+});
 
 test('quick search finds X and YouTube by name and common aliases and keeps custom queue IDs', () => {
   const data = {

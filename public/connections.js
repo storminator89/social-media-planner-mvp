@@ -125,7 +125,8 @@ export function renderConnections({phase='idle',state=null,expanded=[],linkedin,
         primary:pending?'':'<a class="button subtle" href="/meta.html?channel=instagram">'+(setup?actionIcon('settings')+'Einrichtung':actionIcon('refresh')+'Status prüfen')+'</a>'
       })});
     }
-    cards.push({html:renderHostedMastodon({...profile,...mastodonLogin}),group:mastodonGroup(mastodon,mastodonLogin)});
+    cards.push({html:renderHostedMastodon({...profile,...mastodonLogin}),group:mastodonGroup(mastodon,mastodonLogin),
+      alsoLogin:!mastodonLogin?.error&&canStartMastodonPublishing(mastodon,mastodonLogin?.publishing)});
     const oauth=renderBlueskyOAuth(social,options);
     const skyGroup=socialGroup(social?.bluesky,'bluesky');
     // Pinned credentials are an alternative to OAuth only on sites that disable that login.
@@ -199,12 +200,13 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
     pendingFocus?.controller.abort();
     pendingFocus=null;
   }
-  function focusAccount(accountId){
+  function focusAccount(accountId,{channel=false}={}){
     cancelAccountFocus();
     if(!visible||disposed||container.hidden||documentTarget?.visibilityState==='hidden')return;
     returned=null;
     const controller=new AbortController();
-    pendingFocus={id:accountIds.includes(accountId)?accountId:null,controller};
+    const rowId=channel&&accountId==='facebook'?'instagram':accountId;
+    pendingFocus={id:accountIds.includes(rowId)?rowId:null,instagram:channel&&accountId==='instagram',controller};
     if(filter!=='all'){filter='all';render();}
     else applyAccountFocus();
     if(!pendingFocus)return;
@@ -220,12 +222,15 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
     // the separate Mastodon write grant, without initiating another refresh.
     if(!pendingFocus||phase==='loading'||checkingGrant||
        [linkedin,youtube,x,mastodon].some(snapshot=>snapshot?.phase==='loading'))return;
-    const {id}=pendingFocus;
+    const {id,instagram}=pendingFocus;
     cancelAccountFocus();
     if(!visible||disposed||container.hidden||documentTarget?.visibilityState==='hidden'||
        documentTarget?.querySelector?.('dialog[open]'))return;
-    const row=id&&container.querySelector?.('[data-account-row="'+id+'"]');
-    const control=row?.querySelector?.('button:enabled:not([aria-disabled="true"]):not([data-account-plan]),a[href]:not([aria-disabled="true"])')
+    // Instagram may have its own sign-in or a specific action in the shared Meta row.
+    const direct=instagram?container.querySelector?.('[data-account-row="instagram-direct"]'):null;
+    const row=direct??(id&&container.querySelector?.('[data-account-row="'+id+'"]'));
+    const paired=instagram&&!direct?row?.querySelector?.('button:enabled[data-meta-instagram-start],button:enabled[data-meta-instagram-upgrade]'):null;
+    const control=paired??row?.querySelector?.('button:enabled:not([aria-disabled="true"]):not([data-account-plan]),a[href]:not([aria-disabled="true"])')
       ??row?.querySelector?.('button[data-account-plan]:enabled');
     const target=control??container.querySelector?.(hosted?filterSelector('all'):'[data-connection-refresh]');
     if(!target||target.closest?.('[hidden]'))return;

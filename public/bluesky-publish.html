@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
   <title>Takt · Bluesky</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/meta.css">
@@ -22,7 +23,9 @@
     </div>
     <article class="card publication" aria-label="Bluesky-Versand">
       <p class="status" id="bluesky-message" role="status">Konto wird geprüft …</p>
-      <a class="button subtle" id="bluesky-setup" href="https://github.com/storminator89/social-media-planner-mvp/blob/codex/takt-workflow/docs/bluesky.md" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#settings"></use></svg>Einrichtung</a>
+      <button type="button" class="button primary" id="bluesky-connect" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#bluesky"></use></svg><span>Mit Bluesky verbinden</span></button>
+      <button type="button" class="button subtle" id="bluesky-recheck" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#refresh"></use></svg>Erneut prüfen</button>
+      <a class="button subtle" id="bluesky-setup" href="https://github.com/storminator89/social-media-planner-mvp/blob/codex/takt-workflow/docs/bluesky-login.md" target="_blank" rel="noopener noreferrer" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#settings"></use></svg>Einrichtung</a>
       <form id="bluesky-editor" hidden>
         <label for="bluesky-text">Beitragstext</label>
         <textarea id="bluesky-text" rows="6" maxlength="3000" aria-describedby="bluesky-limit"></textarea>

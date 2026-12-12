@@ -1,4 +1,4 @@
-import {displayTitle} from './model.js';
+import {CHANNELS,displayTitle} from './model.js';
 import {foldSearchText} from './editorial-search-context.js';
 import {editorialMedia} from './editorial-dashboard.js';
 import {channelIconName,createActionIcon} from './takt-icons.js';
@@ -33,10 +33,32 @@ const commands = [
 ];
 
 const channelAliases = new Map([
+  ['instagram', ['ig']],
+  ['facebook', ['fb']],
   ['x', ['twitter']],
   ['tiktok', ['tik tok']],
   ['youtube', ['yt','youtube shorts']]
 ]);
+
+const accountWords = ['verbinden','anmelden','konto','login','verbindung','konto verbinden','konto offnen','einrichten'];
+const composeWords = ['beitrag','beitrag erstellen','planen','post','schreiben','neu','neuer beitrag'];
+const providers = new Set(CHANNELS.map(channel=>channel.id));
+
+// Exact phrases only. A passing mention in post text must never select an account.
+function channelShortcuts(channel,platform,aliases,phrase,hosted) {
+  const names = [normalizedPhrase(channel.name),platform,...aliases];
+  const exact = names.includes(phrase);
+  const matches = words => names.some(name=>words.some(word=>phrase===name+' '+word || phrase===word+' '+name));
+  const actions = [];
+  if (channel.enabled !== false && (exact || matches(composeWords))) {
+    actions.push({kind:'channel-post',id:channel.id,title:channel.name+' · Beitrag erstellen',detail:'Entwurf'});
+  }
+  if (hosted && providers.has(platform) && (exact || matches(accountWords) ||
+      names.some(name=>phrase==='mit '+name+' verbinden'||phrase==='bei '+name+' anmelden'))) {
+    actions.push({kind:'channel-account',id:channel.id,title:channel.name+' · Konto öffnen',detail:'Verbindungen'});
+  }
+  return actions.map(item=>({item,rank:exact?4:6}));
+}
 
 const pages = Object.freeze({
   automation: {href:'/automation.html',title:'Beiträge per API',keywords:'Automation Integration OpenAPI'},
@@ -58,7 +80,7 @@ export function searchPlanner(state, query, {available = true, hosted = false} =
   const tokens = phrase.split(' ');
   const matchRank = (title, context) => {
     const name = normalizedPhrase(title);
-    if (name === phrase) return 4;
+    if (name === phrase) return 5;
     if (name.startsWith(phrase)) return 3;
     if (name.includes(phrase)) return 2;
     if (tokens.every(token => name.includes(token))) return 1;
@@ -75,14 +97,15 @@ export function searchPlanner(state, query, {available = true, hosted = false} =
   if (!phrase) return actions;
   const rankedActions = actions.map(item => ({item, rank: matchRank(item.title,item.keywords)}))
     .filter(result => result.rank >= 0);
-  const rankedPosts = [], rankedMedia = [], rankedChannels = [];
+  const rankedPosts = [], rankedMedia = [], rankedChannels = [], shortcuts = [];
   if (available) {
     const channelNames = new Map(state.channels.map(channel => [channel.id,channel.name]));
     for (const channel of state.channels) {
       const platform = channel.platform ?? channel.id;
       const aliases = channelAliases.get(platform) ?? [];
-      const rank = aliases.includes(phrase) ? 4 : matchRank(channel.name,[platform,...aliases].join(' '));
+      const rank = platform===phrase || aliases.includes(phrase) ? 5 : matchRank(channel.name,[platform,...aliases].join(' '));
       if (rank >= 0) rankedChannels.push({item:{kind:'channel',id:channel.id,title:channel.name,detail:'Kanal · Queue'},rank});
+      shortcuts.push(...channelShortcuts(channel,platform,aliases,phrase,hosted));
     }
     for (const post of state.posts ?? []) {
       if (!['idea', 'draft', 'scheduled'].includes(post.status)) continue;
@@ -101,8 +124,9 @@ export function searchPlanner(state, query, {available = true, hosted = false} =
     }
   }
   const byRank = (left,right) => right.rank - left.rank;
-  const direct = [...rankedActions.sort(byRank).slice(0,6), ...rankedPosts.sort(byRank).slice(0,8),
-    ...rankedMedia.sort(byRank).slice(0,4), ...rankedChannels.sort(byRank).slice(0,3)]
+  const direct = [...rankedChannels.sort(byRank).slice(0,3), ...shortcuts.slice(0,6),
+    ...rankedActions.sort(byRank).slice(0,6), ...rankedPosts.sort(byRank).slice(0,8),
+    ...rankedMedia.sort(byRank).slice(0,4)]
     .sort(byRank).map(result => result.item);
   return [
     ...direct,
@@ -141,7 +165,7 @@ export function createPlannerSearch({dialog, launcher, getState, isAvailable, is
       row.setAttribute('role', 'option');
       row.dataset.resultIndex = String(index);
       title.textContent = item.title;
-      if (item.kind === 'channel') {
+      if (['channel','channel-post','channel-account'].includes(item.kind)) {
         const channel = state.channels.find(value => value.id === item.id);
         title.className = 'search-channel';
         title.prepend(createActionIcon(channelIconName(channel.platform ?? channel.id)));

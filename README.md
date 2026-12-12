@@ -20,14 +20,14 @@ Der lokale Server ist ausschließlich für Entwicklung auf Loopback gedacht. Er 
 
 - **Übersicht → Offen** zeigt, was bei deinen Entwürfen und Terminen ansteht. Öffne das betroffene Konto, den Beleg oder genau den fälligen Kanal in der Queue. **Verlauf** öffnet alle Versandbelege. Der Server prüft nur Kanäle aus der aktuellen Planung. Bei einem unvollständigen Verlauf bleiben ungesicherte Fälligkeiten ausgeblendet. Die Aktualisierung sendet keine Beiträge.
 - **Kalender** mit Tag, Woche und Monat, Zeitraster und Kanalauswahl. Ein Klick auf eine freie Wochenzeit übernimmt den Termin und die zugehörige Kanalregel in den Editor. Ein Zug auf eine Uhrzeit im Tagesraster öffnet den Beitrag zur Prüfung. Speichern bestätigt die Änderung.
-- **Schnellsuche** mit Strg+K oder ⌘K. Sie findet Ansichten und Beiträge einschließlich eigener Kanaltexte und Labels. Im Kalender springen D, W und M zur Tag-, Wochen- oder Monatsansicht. T springt zu heute, die Pfeiltasten wechseln den Zeitraum.
+- **Schnellsuche** mit `Strg+K` oder `⌘K` findet Ansichten, Inhalte und Werkzeuge. Für alle elf Kanäle führt der Name zur Queue, etwa `Instagram`. Mit `Instagram planen` öffnest du einen neuen Entwurf nur für Instagram. Auf der gehosteten Seite führt `Instagram verbinden` zur passenden Kontofreigabe. Die Suche selbst startet keine Anmeldung.
+- **Kalender** mit Tastenkürzeln für Tag, Woche und Monat (`D`, `W`, `M`). `T` springt zu heute, die Pfeiltasten wechseln den Zeitraum.
 - **Werkzeuge → Entwurfsordner öffnen** bereitet einen Beitrag aus einem ausgewählten lokalen Ordner vor. `post.md` oder `caption.txt` liefert den Beitragstext. Takt sortiert bis zu zehn JPG-, PNG- oder WebP-Dateien nach Namen. Bei einem MP4- oder WebM-Video übernimmt Takt das Video. `alt_text.txt` enthält bei mehreren Bildern einen Alternativtext pro Zeile in der gleichen Reihenfolge. Prüfe den Inhalt im Editor und speichere ihn als Entwurf.
 - **Medienbibliothek** für referenzierte Bilder und Videos mit Vorschau und Suche nach Dateiname, Beschreibung und Ursprungsbeitrag. Gespeicherte Bilder lassen sich direkt in einen neuen Beitrag übernehmen.
 - **Planungsstatistik** für die nächsten 7, 30 oder 90 Tage. Sie zählt geplante Termine, belegte Tage und Kanäle. Ein Klick auf einen ausgewerteten Tag öffnet seinen Kalender.
 - **Inhaltsübersicht** mit Listen- und Kartenansicht, Statuszählern sowie Suche und Filtern. Öffne Beiträge direkt, wähle einen Termin für einen Entwurf oder kopiere Kanaltext und Mediendateien über die manuelle Übergabe.
 - **Queue** mit Statusfiltern und Aktionen je Kanal. Öffne aus einem Termin oder Entwurf die Versandansicht, die manuelle Übergabe oder einen vorhandenen Beleg. Der **Versandverlauf** zeigt fällige Übergaben, manuelle Bestätigungen sowie Belege von Meta, Bluesky, LinkedIn, Threads, Pinterest, Reddit, TikTok und YouTube.
 - **Freie Termine füllen** öffnet die Sammelplanung aus Queue oder Kalender. Wähle die sichtbaren Entwürfe aus, bestimme ihre Reihenfolge und prüfe die vorgeschlagenen Zeiten. Takt speichert die ausgewählten, zuweisbaren Termine in einem Schritt. Entwürfe ohne passenden Termin bleiben zur Bearbeitung verfügbar.
-- **Schnellsuche** mit `Strg+K` oder `⌘K` öffnet Beiträge, gespeicherte Medien und Werkzeuge. Ein Kanaltreffer öffnet seine Queue.
 - **Belegung der Posting-Zeiten** zeigt je Kanal die angebotenen, belegten, freien und durch Mindestabstände blockierten Zeiten. Freie Termine führen zum entsprechenden Kalendertag.
 - **Eigene Vorlagen** unter **Textwerkzeuge → Vorlagen**. Im lokalen Prototyp speichert derselbe Browser deine Textbausteine und Hashtag-Sammlungen. Du kannst sie bearbeiten, sortieren und in einen Beitrag einfügen.
 
@@ -96,7 +96,7 @@ Für ein bereits verbundenes Konto kannst du unter **Verbindungen** mit dem Stif
 
 **Aus einem Beitrag heraus** wählst du in der Queue **Verbinden & prüfen**. Melde dich beim Anbieter an und erlaube den Zugriff. Takt öffnet anschließend dieselbe gespeicherte Kanalvariante zur Prüfung. Bei Instagram zeigt die Schaltfläche, ob du dich direkt oder über Facebook anmeldest. Das funktioniert bei eingerichteter Versandfreigabe für Facebook, Instagram, LinkedIn, YouTube, Bluesky, Threads, Pinterest, Reddit und TikTok. [Anmeldung und Rückkehr zum Beitrag](docs/manuelle-kanaluebergabe.md)
 
-Bei Mastodon führt **Versand prüfen** durch die getrennten Freigaben für Profil und Beiträge auf kanoa.de. Bei X öffnet **Text in X öffnen** direkt den kostenlosen Editor des Anbieters.
+Bei Mastodon führt **Versand prüfen** durch die getrennten Freigaben für Profil und Beiträge auf kanoa.de. Nach der Schreibfreigabe lädt Takt den unveränderten Kanaltext mit der Sichtbarkeit **Nur Follower**. Bei X öffnet **Text in X öffnen** direkt den kostenlosen Editor des Anbieters.
 
 | Dienst | Anmeldung und Kontotyp | Versand nach Freischaltung |
 | --- | --- | --- |
@@ -157,7 +157,7 @@ Wende `0021_meta_comment_replies` an und aktiviere `TAKT_META_COMMENTS_ENABLED=t
 
 ## Bluesky und weitere Kanäle
 
-Öffne **Verbindungen → Bluesky**, um einen Beitrag mit bis zu vier Bildern vorzubereiten. Aus der Queue führt **Versand prüfen** direkt zur Vorschau der gespeicherten Bluesky-Variante. Bilder erscheinen mit ihren Alternativtexten. URLs im Begleittext werden anklickbar. Der Versandverlauf verlinkt auf den bestätigten Beitrag. [Mit Bluesky verbinden](docs/bluesky-login.md) · [Bestehende Konfiguration mit App-Passwort](docs/bluesky.md)
+Im Bluesky-Versand kannst du dich direkt mit deinem Konto anmelden und einen Beitrag mit bis zu vier Bildern vorbereiten. Aus der Queue führt **Versand prüfen** direkt zur Vorschau der gespeicherten Bluesky-Variante. Bilder erscheinen mit ihren Alternativtexten. URLs im Begleittext werden anklickbar. Der Versandverlauf verlinkt auf den bestätigten Beitrag. [Mit Bluesky verbinden](docs/bluesky-login.md) · [Bestehende Konfiguration mit App-Passwort](docs/bluesky.md)
 
 Für **[Pinterest](docs/pinterest-login.md)** öffnest du den Versand über **Verbindungen** oder über **Versand prüfen** in der Queue. Wähle eine eigene öffentliche Pinnwand, prüfe das Bild und ergänze bei Bedarf Titel, Alternativtext und Link. Ein geplanter Pin lässt sich bis zum Versand im Verlauf stoppen. Der Beleg verlinkt auf den veröffentlichten Pin.
 

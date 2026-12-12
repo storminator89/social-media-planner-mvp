@@ -3,6 +3,7 @@ import {actionIcon as icon,channelIconName} from './takt-icons.js';
 import {imageOnlyPlanningAllowed} from './image-only-planning.js';
 import {effectiveMediaItems} from './workflows/media-items.mjs';
 import {queueDeliveryRenderer,openQueuedX,queuedRenewal,queuedLogin,queuedLoginReview} from './queue-delivery.js';
+import {consumeBlueskyLogin} from './bluesky-login.js';
 import {consumeQueueLogin,forgetQueueLogin,queueLoginProviders,readQueueLogins,rememberQueueLogin,startQueueLogin} from './queue-login.js';
 import {renewSocialPublisher,socialIds} from './social-accounts.js';
 import {youtubePlannerReference,loadYoutubePlannerVideo} from './youtube-planner.js';
@@ -123,6 +124,9 @@ let videoTailTarget=null;
 const videoTailEditor=createVideoTailEditor({onApply:applyVideoTail,onBusy:busy=>{mediaLoading=busy;updateSaveAvailability();updateDraftSplitAvailability();}});
 
 let returningToQueue=config.enableHostedProviderCallbacks===true?consumeQueueLogin(window,location.origin):null;
+// Consume both tab hints before Connections removes the provider callback.
+// A saved variant always takes precedence over the standalone editor.
+const returnToBluesky=config.enableHostedProviderCallbacks===true&&consumeBlueskyLogin(window,location.origin)&&!returningToQueue;
 if(returningToQueue){
   // Never move someone out of an action they started during a slow account check.
   const listeners=new AbortController();
@@ -135,6 +139,7 @@ const connectionsPanel=createConnectionsPanel({
   container:document.querySelector('#connections-panel'),
   siteOrigin:config.enableHostedProviderCallbacks===true?window.location.origin:null
 });
+if(returnToBluesky)location.replace('/bluesky-publish.html');
 const homeActions=createHomeActions({
   siteOrigin:config.enableHostedProviderCallbacks===true?window.location.origin:null,
   readJournal:readJournalSnapshot,onOpen:openHomeTask
@@ -1685,11 +1690,13 @@ $('#content').addEventListener('click',event=>{
   if(view==='home'&&plannerLoaded)homeActions.click(event,state);
 });
 $('#info-content').addEventListener('click',activateYoutubePlanner);
-$('#connections-panel').addEventListener('click',event=>{
-  const target=event.target.closest('button[data-account-plan]')?.dataset.accountPlan;
-  if (!target || view!=='connections' || saving || !plannerLoaded || document.querySelector('dialog[open]')) return;
+function startChannelDraft(target){
+  if (!target || saving || !plannerLoaded || document.querySelector('dialog[open]')) return;
   if (!state.channels.some(c=>c.id===target && c.enabled!==false)) return notify('Kanal in der Planung nicht verfügbar.');
   openComposer(null,null,true,{channels:[target],timeZone:currentZone()});
+}
+$('#connections-panel').addEventListener('click',event=>{
+  if(view==='connections')startChannelDraft(event.target.closest('button[data-account-plan]')?.dataset.accountPlan);
 });
 
 function openYoutubeReference() {
@@ -1822,7 +1829,13 @@ function choosePlannerSearch(item){
       render();$('#search').focus();
     }
   }else if(!saving&&plannerLoaded){
-    if(item.kind==='channel'&&state.channels.some(option=>option.id===item.id)){
+    if(item.kind==='channel-post')startChannelDraft(item.id);
+    else if(item.kind==='channel-account'&&config.enableHostedProviderCallbacks===true){
+      const current=state.channels.find(option=>option.id===item.id);
+      if(!current)return;
+      goView('connections');
+      connectionsPanel.focusAccount(current.platform??current.id,{channel:true});
+    }else if(item.kind==='channel'&&state.channels.some(option=>option.id===item.id)){
       channel=item.id;query='';postTag='';queueStatus='all';queueMode='plan';
       goView('queue');$('#page-title').focus();
     }else if(item.kind==='media'){

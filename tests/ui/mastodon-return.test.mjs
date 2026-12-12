@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {mastodonAuthorizationURL} from '../../public/mastodon-account.js';
-import {parseHandoff} from '../../public/mastodon-handoff.js';
+import {parseHandoff,savedMastodonText,boundedPlannerRead} from '../../public/mastodon-handoff.js';
 import {rememberMastodonDraft,takeMastodonDraft,mastodonDraftHash} from '../../public/mastodon-return.js';
 
 const origin='https://planner.example',reference={id:'post-44',revision:3},hash='#planner=post-44&revision=3';
@@ -93,28 +93,39 @@ test('each grant requires its own callback, exact scope and S256 request',()=>{
  }
 });
 
-async function callback(stage,readiness){
+const grant={phase:'linked',canStart:false,canPublish:true,account:'demo',expired:false,accountMismatch:false};
+const planner={revision:reference.revision,posts:[{id:reference.id,status:'draft',channels:['mastodon'],mediaItems:[],
+ text:'Basis',variantTexts:{mastodon:'Eigener Kanaltext'}}]};
+async function callback(stage,readiness,{state=planner,remember=true,initial,duringRead}={}){
  const asset=stage==='profile'?'mastodon.js':'mastodon-publish.js';
  const source=readFileSync(new URL('../../public/'+asset,import.meta.url),'utf8').replace(/^import .*;$/gm,'');
  const browser=tab(),nodes=new Map(),history=[],actions=[],calls=[];
+ const windowEvents={},documentEvents={};
  const get=id=>{
-  if(!nodes.has(id))nodes.set(id,{hidden:true,value:'',addEventListener(){}});
+  if(!nodes.has(id))nodes.set(id,{hidden:true,checked:false,value:id==='visibility'?'private':'',events:{},
+   addEventListener(event,handler){this.events[event]=handler;}});
   return nodes.get(id);
  };
  const response=async path=>{calls.push(path);return Response.json(readiness);};
- const location={origin,href:landing(stage).href,replace:url=>actions.push(url),assign:url=>actions.push(url)};
- rememberMastodonDraft(browser,stage,reference);
+ const location=Object.assign(landing(stage),{replace:url=>actions.push(url),assign:url=>actions.push(url)});
+ const document={hidden:false,getElementById:get,addEventListener:(event,handler)=>{documentEvents[event]=handler;}};
+ let clock=Date.now(),reads=0;
+ const context={get,location,document,windowEvents,documentEvents,expire:()=>{clock+=300000;}};
+ if(remember)rememberMastodonDraft(browser,stage,reference,clock);
+ initial?.(context);
  runInNewContext(source,{
-  location,window:{...browser,location,addEventListener(){}},history:{replaceState:(_,__,url)=>history.push(url)},
-  document:{getElementById:get,addEventListener(){}},AbortController,URL,parseHandoff,takeMastodonDraft,mastodonDraftHash,
+  location,window:{...browser,location,addEventListener:(event,handler)=>{windowEvents[event]=handler;}},
+  history:{replaceState:(_,__,url)=>{history.push(url);location.href=new URL(url,origin).href;}},
+  document,AbortController,URL,parseHandoff,takeMastodonDraft,mastodonDraftHash:ref=>mastodonDraftHash(ref,clock),
+  savedMastodonText,boundedPlannerRead,CHANNELS:[],createPlannerClient:()=>({}),
+  createTaktStore:()=>({load:async()=>{reads++;await duringRead?.(context);return state;}}),
   fetch:response,setProfileLinked(){},
   boundedMastodonRequest:async path=>({response:await response(path),value:readiness})
  });
  await new Promise(setImmediate);
  assert.equal(browser.items.size,0);
  assert.deepEqual(calls,['/api/providers/mastodon/'+(stage==='profile'?'oauth':'publishing')+'/readiness']);
- assert.equal(get('text').value,'');
- return {actions,history,transfer:!get('planner-transfer').hidden};
+ return {actions,history,transfer:!get('planner-transfer').hidden,get,reads};
 }
 
 test('profile callback returns to the saved post only after verified linked status',async()=>{
@@ -128,15 +139,71 @@ test('profile callback returns to the saved post only after verified linked stat
  }
 });
 
-test('publishing callback offers only a deliberate transfer and requires an active matching grant',async()=>{
- const state={phase:'linked',canStart:false,canPublish:true,account:'demo'};
- const result=await callback('publishing',state);
+test('only a verified publishing callback resumes one saved channel text for followers, without preview or send',async()=>{
+ const result=await callback('publishing',grant);
  assert.deepEqual(result.actions,[]);
  assert.deepEqual(result.history,[pages.publishing,pages.publishing+hash]);
  assert.equal(result.transfer,true);
- for(const override of [{phase:'pending'},{canPublish:false},{expired:true},{accountMismatch:true},{account:''}]){
-  const blocked=await callback('publishing',{...state,...override});
+ assert.equal(result.reads,1);
+ assert.equal(result.get('text').value,'Eigener Kanaltext');
+ assert.equal(result.get('visibility').value,'private');
+ assert.equal(result.get('planner-transfer-load').hidden,true);
+ assert.equal(result.get('preview').disabled,false);
+ assert.equal(result.get('review').hidden,true);
+ assert.equal(result.get('publish').disabled,true);
+ const orphan=await callback('publishing',grant,{remember:false});
+ assert.equal(orphan.reads,0);
+ assert.equal(orphan.get('text').value,'');
+ for(const override of [{phase:'pending'},{canPublish:false},{canStart:true},{expired:true},{accountMismatch:true},
+    {profileRequired:true},{recoveryPending:true},{recoveryReady:true},{account:''},{account:'bad@host'},{accountMismatch:null}]){
+  const blocked=await callback('publishing',{...grant,...override});
   assert.equal(blocked.transfer,false);
+  assert.equal(blocked.reads,0);
+  assert.equal(blocked.get('text').value,'');
   assert.deepEqual(blocked.history,[pages.publishing]);
  }
+});
+
+test('automatic return respects existing values, browser autofill and edits even after the user clears them',async()=>{
+ for(const [id,key,value] of [['text','value','Entwurf'],['spoiler','value','Hinweis'],['visibility','value','public'],['sensitive','checked',true]]){
+  for(const phase of ['initial','duringRead']){
+   const result=await callback('publishing',grant,{[phase]:({get})=>{get(id)[key]=value;}});
+   assert.equal(result.reads,phase==='initial'?0:1);
+   assert.equal(result.get(id)[key],value);
+   assert.equal(result.get('text').value,id==='text'?value:'');
+   assert.equal(result.get('planner-transfer-load').hidden,false);
+   assert.equal(result.get('publish').disabled,true);
+  }
+  const result=await callback('publishing',grant,{duringRead:({get})=>{
+   const field=get(id),previous=field[key];
+   field[key]=value;
+   field.events.input();
+   field[key]=previous;
+   field.events.change();
+  }});
+  assert.equal(result.get('text').value,'');
+  assert.match(result.get('planner-transfer-status').textContent,/Eingaben/);
+  assert.equal(result.get('preview').disabled,false);
+ }
+});
+
+test('navigation, hidden tabs, stale revisions and expired references invalidate a pending transfer',async()=>{
+ for(const duringRead of [
+  ({windowEvents})=>windowEvents.pagehide(),
+  ({windowEvents})=>windowEvents.hashchange(),
+  ({windowEvents})=>windowEvents.popstate(),
+  ({location})=>{location.hash='#planner=other&revision=3';},
+  ({document,documentEvents})=>{document.hidden=true;documentEvents.visibilitychange();document.hidden=false;},
+  ({expire})=>expire()
+ ]){
+  const result=await callback('publishing',grant,{duringRead});
+  assert.equal(result.reads,1);
+  assert.equal(result.get('text').value,'');
+  assert.equal(result.get('publish').disabled,true);
+ }
+ const hidden=await callback('publishing',grant,{initial:({document})=>{document.hidden=true;}});
+ assert.equal(hidden.reads,0);
+ const stale=await callback('publishing',grant,{state:{...planner,revision:4}});
+ assert.equal(stale.get('text').value,'');
+ assert.match(stale.get('planner-transfer-status').textContent,/Planerstand hat sich geändert/);
 });

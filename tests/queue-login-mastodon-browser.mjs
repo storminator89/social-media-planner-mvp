@@ -78,11 +78,12 @@ function provider(mismatch) {
   return {calls,send,authorize};
 }
 
-async function check(browser,width,{mismatch=false,connections=false,disableBeforeClick=false}={}) {
+async function check(browser,width,{mismatch=false,connections=false,disableBeforeClick=false,changed=false,edit}={}) {
   const DB=new D1TestAdapter(),context=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'});
   const page=await context.newPage(),errors=[],writes=[],remote=provider(mismatch);
   const publishingReadiness=base+'publishing/readiness',checks=[];
-  let holdCheck=null;
+  const plannerPath='/api/planner/state';
+  let holdCheck=null,holdPlanner=null,plannerReads=0;
   context.setDefaultTimeout(9000);
   const env={DB,BUCKET:new R2TestAdapter(),TAKT_SITE_ID:'test-site',TAKT_SITE_ORIGIN:origin,
     TAKT_MASTODON_ENABLED:'true',TAKT_MASTODON_PUBLISHING_ENABLED:'true',TAKT_MASTODON_OWNER_ID:owner,
@@ -96,6 +97,11 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
       posts:[{id:'atelier',title:'Atelier',body:'Gemeinsamer Text',stage:'draft',scheduleBinding:null,variants:[
         {id:'atelier-mastodon',channelId:'mastodon',body:caption,inheritsBody:false,format:'post',mediaIds:[]}]}]});
     const href=publisher+'#planner=atelier&revision='+saved.revision;
+    const saveNewVersion=async()=>{
+      const newer=structuredClone(saved);
+      newer.posts[0].variants[0].body='Neue Fassung';
+      await repo.save(owner,newer);
+    };
     globalThis.fetch=async request=>{
       try { return await remote.send(request); }
       catch (error) { errors.push(error.message); throw error; }
@@ -106,6 +112,11 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
       if (url.origin+url.pathname===instance+'/oauth/authorize') return remote.authorize(route,url);
       if (url.origin!==origin) { errors.push(url.origin); return route.abort(); }
       if (request.method()!=='GET') writes.push([url.pathname,request.postDataJSON()]);
+      const transferRead=url.pathname===plannerPath&&new URL(page.url()).pathname===publisher;
+      if (transferRead) {
+        assert.equal(request.method(),'GET');
+        plannerReads++;
+      }
       const response=await worker.fetch(new Request(url,{method:request.method(),
         headers:{...await request.allHeaders(),'oai-authenticated-user-id':owner},body:request.postDataBuffer()}),env);
       if (grants.some(grant=>url.pathname===grant.oauth+'start')) {
@@ -122,6 +133,7 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
       }
       const body=Buffer.from(await response.arrayBuffer());
       if (url.pathname.startsWith(base)) assert.doesNotMatch(body.toString(),/(?:token|private)-(?:profile|publishing)/);
+      if (transferRead&&holdPlanner)await holdPlanner.promise;
       if (connections && url.pathname===publishingReadiness) {
         assert.equal(request.method(),'GET');
         assert.equal(response.status,200);
@@ -141,6 +153,7 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
       const publishing=page.locator('[data-mastodon-publishing-start]');
       const disclosure=page.locator('#mastodon-publishing-consent');
       const row=page.locator('[data-account-row="mastodon"]');
+      const loginFilter=page.locator('button[data-connection-filter="login"]');
       const available={account:'atelier_nord',canStart:true,canPublish:false};
       await page.goto(accounts);
       await profile.waitFor();
@@ -152,6 +165,12 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
       await page.locator('#status',{hasText:'Profil verbunden'}).waitFor();
       await page.goto(accounts);
       await publishing.waitFor();
+      if(width===390){
+        assert.match(await loginFilter.innerText(),/Anmelden/);
+        await loginFilter.click();
+        assert.equal(await loginFilter.getAttribute('aria-pressed'),'true');
+        assert.equal(await row.locator('[data-mastodon-publishing-start]').isEnabled(),true);
+      }
       assert.equal(await profile.isVisible(),false);
       assert.equal(await publishing.getAttribute('aria-describedby'),'mastodon-publishing-consent');
       assert.equal(await disclosure.isVisible(),true);
@@ -195,6 +214,7 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
       await page.locator('#status',{hasText:'Schreibzugriff · @atelier_nord'}).waitFor();
       assert.equal(page.url(),origin+publisher);
       assert.equal(await text.inputValue(),'');
+      assert.equal(plannerReads,0);
       const confirmed=checks.length;
       await page.goto(accounts);
       await row.locator('.connection-status',{hasText:'Schreibzugriff · @atelier_nord'}).waitFor();
@@ -203,6 +223,11 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
       assert.equal(await publishing.isVisible(),false);
       assert.equal(await disclosure.isVisible(),false);
       assert.equal(await row.locator('a[href="/mastodon-publish.html"]').isVisible(),true);
+      if(width===390){
+        await loginFilter.click();
+        assert.equal(await loginFilter.getAttribute('aria-pressed'),'true');
+        assert.equal(await row.count(),0);
+      }
       assert.equal(context.pages().length,1);
       await fits();
       assert.deepEqual(writes,expected);
@@ -237,37 +262,86 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
     assert.equal(remote.calls.length,4);
     await page.locator('#start').click();
     await page.locator('#confirm-connect').click();
-    await page.locator('#allow-publishing').click();
+    const allow=page.locator('#allow-publishing');
+    await allow.waitFor();
+    assert.equal(plannerReads,0);
+    if(changed)await saveNewVersion();
+    const localInput='Meine aktuelle Eingabe';
+    if(edit){
+      // Hold the real Worker response while the user changes the editor. Even
+      // typing and deleting the input is a decision to leave the editor empty.
+      holdPlanner=Promise.withResolvers();
+      try{
+        await Promise.all([page.waitForRequest(origin+plannerPath),allow.click()]);
+        assert.equal(await text.isEditable(),true);
+        assert.equal(await page.locator('#preview').isDisabled(),true);
+        assert.equal(await transfer.isDisabled(),true);
+        if(edit==='visibility')await page.locator('#visibility').selectOption('unlisted');
+        else {
+          await text.fill(localInput);
+          if(edit==='erase')await text.fill('');
+        }
+      }finally{
+        holdPlanner.resolve();
+        holdPlanner=null;
+      }
+    }else await allow.click();
     if (mismatch) {
       // Both callbacks succeeded, but these grants belong to different people.
       await page.locator('#status',{hasText:/ander.*Konto/}).waitFor();
       assert.equal(await page.locator('#composer').isVisible(),false);
       assert.equal(await page.locator('#planner-transfer-load:enabled').isVisible(),false);
       assert.equal(await text.inputValue(),'');
+      assert.equal(plannerReads,0);
       assert.deepEqual(writes,expected);
       assert.equal(remote.calls.length,8);
       assert.deepEqual(errors,[]);
       console.log(width,'Mastodon refuses transfer when the second grant belongs to another account');
       return;
     }
-    await page.locator('#planner-transfer-load:enabled').waitFor();
+    const message=changed?'Planerstand hat sich geändert':edit?'Eigene Eingaben bleiben erhalten':'Kanaltext übernommen';
+    await page.locator('#planner-transfer-status',{hasText:message}).waitFor();
     assert.equal(page.url(),origin+href);
     assert.equal(context.pages().length,1);
-    assert.equal(await text.inputValue(),'');
+    assert.equal(plannerReads,1);
+    assert.equal(await text.inputValue(),edit==='text'?localInput:edit||changed?'':caption);
+    assert.equal(await page.locator('#visibility').inputValue(),edit==='visibility'?'unlisted':'private');
+    assert.equal(await page.locator('#sensitive').isChecked(),false);
+    assert.equal(await page.locator('#spoiler').inputValue(),'');
+    assert.equal(await page.locator('#publish').isEnabled(),false);
     assert.equal(await page.locator('#review').isVisible(),false);
     assert.deepEqual(writes,expected);
+    assert.equal(remote.calls.length,8);
+    await fits();
+    if(edit||changed){
+      assert.deepEqual(errors,[]);
+      console.log(width,'Mastodon preserved the editor after',edit??'a newer planner revision during login');
+      return;
+    }
+
+    // The OAuth hint was consumed once. Neither a repeated landing URL nor
+    // opening the saved planner link by itself can silently read the draft.
+    await page.goto(origin+publisher+'?outcome=linked');
+    await page.locator('#status',{hasText:'Schreibzugriff · @atelier_nord'}).waitFor();
+    assert.equal(page.url(),origin+publisher);
+    assert.equal(await text.inputValue(),'');
+    assert.equal(await transfer.isVisible(),false);
+    assert.equal(plannerReads,1);
+    await page.goto('about:blank');
+    await page.goto(origin+href);
+    await page.locator('#planner-transfer-load:enabled').waitFor();
+    assert.equal(await text.inputValue(),'');
+    assert.equal(plannerReads,1);
     await transfer.click();
     await page.locator('#planner-transfer-status',{hasText:'Kanaltext übernommen'}).waitFor();
+    assert.equal(plannerReads,2);
     assert.equal(await text.inputValue(),caption);
     assert.equal(await page.locator('#visibility').inputValue(),'private');
     assert.equal(await page.locator('#publish').isEnabled(),false);
     assert.equal(await page.locator('#review').isVisible(),false);
     await fits();
-    if (width===390) {
-      // A newer revision cannot be pulled into the old handoff, even with both grants.
-      const changed=structuredClone(saved);
-      changed.posts[0].variants[0].body='Neue Fassung';
-      await repo.save(owner,changed);
+    if(width===390){
+      await saveNewVersion();
       await text.fill('');
       await transfer.click();
       await page.locator('#planner-transfer-status',{hasText:'Planerstand hat sich geändert'}).waitFor();
@@ -276,7 +350,7 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
     assert.deepEqual(writes,expected);
     assert.equal(remote.calls.length,8);
     assert.deepEqual(errors,[]);
-    console.log(width,'Mastodon, separate profile and publishing grants, explicit saved text transfer without preview or send passed');
+    console.log(width,'Mastodon imports once after consent, requires a click for a direct link and never previews or sends');
   } finally { await context.close(); DB.sql.close(); }
 }
 
@@ -285,6 +359,8 @@ const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMI
 try {
   for (const width of [320,390,1440]) await check(browser,width);
   await check(browser,390,{mismatch:true});
+  await check(browser,390,{changed:true});
+  for(const edit of ['text','erase','visibility'])await check(browser,390,{edit});
   for (const width of [320,390,1440]) await check(browser,width,{connections:true});
   await check(browser,390,{connections:true,disableBeforeClick:true});
 } finally { globalThis.fetch=realFetch; await browser.close(); }

@@ -144,7 +144,7 @@ function provider() {
   return {serve,actions,posts,get state(){return state;}};
 }
 
-async function check(browser,width,{queueLogin=false}={}) {
+async function check(browser,width,{queueLogin=false,direct=''}={}) {
   offset=0;
   const DB=new D1TestAdapter(),BUCKET=new R2TestAdapter();
   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
@@ -153,12 +153,15 @@ async function check(browser,width,{queueLogin=false}={}) {
     const {revision}=await seed(DB,BUCKET);
     const env={DB,BUCKET,TAKT_BLUESKY_SITE_ORIGIN:site,TAKT_BLUESKY_OAUTH_ENABLED:'true',TAKT_BLUESKY_OAUTH_PUBLISHING_ENABLED:'true',
       TAKT_BLUESKY_KEYRING_JSON:JSON.stringify({activeKeyId:'main',keys:{main:Buffer.alloc(32,12).toString('base64')}})};
-    const service=provider(),writes=[],errors=[];
+    if (direct==='missing') delete env.TAKT_BLUESKY_OAUTH_ENABLED;
+    if (direct==='profile') delete env.TAKT_BLUESKY_OAUTH_PUBLISHING_ENABLED;
+    const service=provider(),writes=[],errors=[],providerRequests=[],reads=[];
     globalThis.fetch=async request=>{
+      providerRequests.push(request.url);
       try { return await service.serve(request); }
       catch (error) { errors.push(error.message); throw error; }
     };
-    const recovery=width===390 && !queueLogin;
+    const recovery=width===390 && !queueLogin && !direct;
     const page=await context.newPage();
     page.on('pageerror',error=>errors.push(error.message));
     await context.route('**/*',async route=>{
@@ -167,19 +170,23 @@ async function check(browser,width,{queueLogin=false}={}) {
         assert.equal(url.pathname,'/oauth/authorize');
         assert.deepEqual(Object.fromEntries(url.searchParams),{client_id:client,request_uri:pushed});
         assert.match(service.state,/^[A-Za-z0-9_-]{43}$/);
-        const target=callback+'?'+new URLSearchParams({state:service.state,iss:issuer,code:'approved'});
-        return route.fulfill({status:200,contentType:'text/html',body:'<a href="'+target+'" id="allow">Allow</a>'});
+        const target=result=>callback+'?'+new URLSearchParams({state:service.state,iss:issuer,...result});
+        return route.fulfill({status:200,contentType:'text/html',body:
+          '<a href="'+target({code:'approved'})+'" id="allow">Allow</a><a href="'+target({error:'access_denied'})+'" id="deny">Cancel</a>'});
       }
       if (url.origin!==site) { errors.push(url.origin); return route.abort(); }
       if (req.method()!=='GET') writes.push(url.pathname);
+      else if (url.pathname.startsWith('/api/')) reads.push(url.pathname);
+      if (url.pathname===oauth+'start') assert.deepEqual(req.postDataJSON(),{});
       const response=await worker.fetch(new Request(url,{method:req.method(),headers:{...await req.allHeaders(),
         'oai-authenticated-user-id':owner},body:req.postDataBuffer()}),env);
       if (response.status===303) {
         assert.equal(url.href.split('?')[0],callback);
         const location=response.headers.get('Location');
-        assert.equal(location,site+'/?bluesky=linked#connections');
+        assert.equal(location,site+'/?bluesky='+(direct==='cancelled'?'cancelled':'linked')+'#connections');
         // Playwright intercepts only the first URL in a redirect chain.
-        return route.fulfill({status:200,contentType:'text/html',body:'<script>location.replace("'+location+'")</script>'});
+        return route.fulfill({status:200,contentType:'text/html',headers:{'Set-Cookie':response.headers.get('Set-Cookie')},
+          body:'<script>location.replace("'+location+'")</script>'});
       }
       if (recovery && url.pathname===publishing+'publish' && response.ok) return route.abort('connectionreset');
       return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
@@ -188,20 +195,109 @@ async function check(browser,width,{queueLogin=false}={}) {
     const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
     const card=page.locator('.connection-card[aria-labelledby="connection-bluesky"]');
     const delivery=page.locator('a[data-queue-delivery-channel="bluesky"]');
-    const planner='/bluesky-publish.html#planner=garten&channel=bluesky&revision='+revision;
-    if (queueLogin) {
-      await page.goto(site+'/#queue');
-      const connect=page.locator('[data-queue-connect="garten"][data-queue-delivery-channel="bluesky"]');
-      await connect.waitFor();
-      assert.equal(await connect.getAttribute('data-revision'),String(revision));
-      assert.match(await connect.innerText(),/Verbinden & prüfen/);
+    const standalone='/bluesky-publish.html';
+    const planner=standalone+'#planner=garten&channel=bluesky&revision='+revision;
+    const login=page.locator('#bluesky-connect'),setup=page.locator('#bluesky-setup');
+    if (queueLogin || direct) {
+      const connect=direct?login:page.locator('[data-queue-connect="garten"][data-queue-delivery-channel="bluesky"]');
+      if (direct) {
+        const location=site+(direct==='standalone'?standalone:planner);
+        const disabled=direct==='missing' || direct==='profile';
+        await page.goto(location);
+        await (disabled?setup:login).waitFor();
+        assert.equal(page.url(),location);
+        assert.ok(reads.includes(publishing+'readiness'));
+        assert.ok(reads.includes(oauth+'readiness'));
+        assert.ok(await page.locator('#bluesky-review').isHidden());
+        assert.ok(await page.locator('#bluesky-editor').isHidden());
+        if (disabled) {
+          assert.ok(await login.isHidden());
+          assert.match(await setup.getAttribute('href'),/\/docs\/bluesky-login\.md/);
+          assert.match(await page.locator('#bluesky-message').innerText(),
+            direct==='profile'?/Versandfreigabe/:/nicht eingerichtet/);
+          await fits();
+          assert.deepEqual(writes,[]);
+          assert.deepEqual(providerRequests,[]);
+          assert.deepEqual(errors,[]);
+          console.log(width,'Bluesky',direct,'configuration shows setup without starting OAuth');
+          return;
+        }
+        assert.match(await login.innerText(),/Mit Bluesky verbinden/);
+        assert.ok(await setup.isHidden());
+      } else {
+        await page.goto(site+'/#queue');
+        await connect.waitFor();
+        assert.equal(await connect.getAttribute('data-revision'),String(revision));
+        assert.match(await connect.innerText(),/Verbinden & prüfen/);
+      }
       assert.deepEqual(writes,[]);
-      assert.deepEqual(service.actions,[]);
+      assert.deepEqual(providerRequests,[]);
       await fits();
+      const before=reads.filter(path=>path===oauth+'readiness').length;
+      if (direct==='recheck') {
+        // The administrator disabled posting after the page loaded. An old button cannot start OAuth.
+        delete env.TAKT_BLUESKY_OAUTH_PUBLISHING_ENABLED;
+        await connect.click();
+        const recheck=page.locator('#bluesky-recheck');
+        await recheck.waitFor();
+        assert.ok(await login.isHidden());
+        assert.equal(page.url(),site+planner);
+        assert.equal(reads.filter(path=>path===oauth+'readiness').length,before+1);
+        env.TAKT_BLUESKY_OAUTH_PUBLISHING_ENABLED='true';
+        await recheck.click();
+        await login.waitFor();
+        assert.ok(await recheck.isHidden());
+        assert.equal(page.url(),site+planner);
+        assert.deepEqual(writes,[]);
+        assert.deepEqual(providerRequests,[]);
+        assert.deepEqual(errors,[]);
+        console.log(width,'Bluesky configuration changed, explicit retry restores the login button without starting OAuth');
+        return;
+      }
       await connect.click();
       await page.locator('#allow').waitFor();
+      assert.equal(reads.filter(path=>path===oauth+'readiness').length,before+1);
       assert.deepEqual(writes,[oauth+'start']);
       assert.deepEqual(service.actions,['par']);
+      if (direct==='cancelled' || direct==='stale' || direct==='standalone') {
+        if (direct==='cancelled') {
+          await page.locator('#deny').click();
+          await card.getByText('Anmeldung abgebrochen.').waitFor();
+          await card.getByText('Mit Bluesky verbinden').waitFor();
+          assert.equal(page.url(),site+'/#connections');
+        } else if (direct==='stale') {
+          // A separate planner session edits the variant while the user is at Bluesky.
+          const repository=new PlannerRepository(DB,{hasBucket:true});
+          const saved=await repository.load(owner);
+          saved.posts[0].variants[0].body='Der Stadtgarten wurde neu angelegt.';
+          const changed=await repository.save(owner,saved);
+          await page.locator('#allow').click();
+          await page.waitForURL(site+'/#queue');
+          await page.locator('#toast-text',{hasText:'Beitrag oder Plan geändert'}).waitFor();
+          await delivery.waitFor();
+          assert.equal(await delivery.getAttribute('href'),planner.replace('revision='+revision,'revision='+changed.revision));
+          assert.equal(page.url(),site+'/#queue');
+        } else {
+          await page.locator('#allow').click();
+          await page.locator('#bluesky-editor').waitFor();
+          assert.equal(page.url(),site+standalone);
+          assert.equal(await page.locator('#bluesky-message').textContent(),'@'+handle);
+          assert.equal(await page.locator('#bluesky-text').inputValue(),'');
+          assert.ok(await page.locator('#bluesky-preview').isDisabled());
+          assert.ok(await login.isHidden());
+          // A replay of the landing URL must not reopen the editor.
+          await page.goto(site+'/?bluesky=linked#connections');
+          await card.getByText('Verbunden · @'+handle).waitFor();
+          assert.equal(page.url(),site+'/#connections');
+        }
+        assert.equal(context.pages().length,1);
+        assert.deepEqual(writes,[oauth+'start']);
+        assert.deepEqual(service.actions,direct==='cancelled'?['par']:['par','authorization_code']);
+        assert.deepEqual(service.posts,[]);
+        assert.deepEqual(errors,[]);
+        console.log(width,'Bluesky direct login',direct,'without preview or sending');
+        return;
+      }
       const [preview]=await Promise.all([
         page.waitForResponse(site+publishing+'preview'),page.locator('#allow').click()
       ]);
@@ -228,17 +324,30 @@ async function check(browser,width,{queueLogin=false}={}) {
     await photo.evaluate(element=>element.decode());
     assert.deepEqual(service.actions,['par','authorization_code']);
     await fits();
-    if (queueLogin) {
+    if (queueLogin || direct) {
       assert.equal(context.pages().length,1);
+      assert.ok(await login.isHidden());
+      assert.ok(await setup.isHidden());
       assert.equal(await page.locator('#bluesky-send').isEnabled(),true);
       await page.locator('#bluesky-edit').click();
       await page.locator('#bluesky-editor').waitFor();
       assert.equal(await page.locator('#bluesky-text').inputValue(),text);
       assert.equal(await page.locator('#bluesky-selection img').getAttribute('alt'),alt);
+      if (direct && width===320) {
+        // After the complete session expires the account can be reconnected, never silently replaced.
+        offset=15*86400000;
+        await page.reload();
+        await login.waitFor();
+        assert.match(await login.innerText(),/Erneut verbinden/);
+        assert.ok(await setup.isHidden());
+        assert.ok(await page.locator('#bluesky-review').isHidden());
+        assert.deepEqual(service.actions,['par','authorization_code']);
+        await fits();
+      }
       assert.deepEqual(writes,[oauth+'start',publishing+'preview']);
       assert.deepEqual(service.posts,[]);
       assert.deepEqual(errors,[]);
-      console.log(width,'Bluesky queue login restores the saved review and editable variant without sending');
+      console.log(width,'Bluesky',direct?'direct':'queue','login restores the saved review and editable variant without sending');
       return;
     }
     if (recovery) offset=125000;
@@ -273,10 +382,13 @@ async function check(browser,width,{queueLogin=false}={}) {
     await card.locator('[data-social-action="bluesky-disconnect"]').click();
     await card.locator('[data-social-action="bluesky-confirm"]').click();
     await card.getByText('Mit Bluesky verbinden').waitFor();
+    const readinessReads=reads.filter(path=>path===oauth+'readiness').length;
     await page.goto(site+receiptLink);
     await original.waitFor();
     assert.equal(await original.getAttribute('href'),service.posts[0]);
     assert.equal(await page.locator('#bluesky-new').isVisible(),false);
+    assert.ok(await login.isHidden());
+    assert.equal(reads.filter(path=>path===oauth+'readiness').length,readinessReads);
     assert.deepEqual(writes,[oauth+'start',publishing+'preview',publishing+'publish',oauth+'disconnect']);
     assert.equal(service.posts.length,1);
     assert.deepEqual(errors,[]);
@@ -288,6 +400,9 @@ async function check(browser,width,{queueLogin=false}={}) {
 const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',
   args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
 try {
+  for (const width of [320,1440]) await check(browser,width,{direct:'planner'});
+  await check(browser,320,{direct:'missing'});
+  for (const direct of ['profile','recheck','cancelled','stale','standalone']) await check(browser,390,{direct});
   await check(browser,390,{queueLogin:true});
   for (const width of [320,390,1440]) await check(browser,width);
 }

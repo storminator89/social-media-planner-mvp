@@ -113,6 +113,15 @@ test('confirmed profile, missing write access and expired access have distinct a
   assert.match(html,/data-mastodon-publishing-start/);
   assert.doesNotMatch(html,/data-mastodon-start|data-youtube-upload/);
   assert.deepEqual(ids(render('attention',data)),['linkedin','youtube']);
+  const login=render('login',data);
+  assert.deepEqual(ids(login),['mastodon']);
+  assert.match(login,/data-mastodon-publishing-start/);
+  assert.match(login,/Anmelden<span>1<\/span>/);
+  assert.equal(ids(render('all',data)).filter(id=>id==='mastodon').length,1);
+  for(const mastodonLogin of [
+    {},{error:true,...data.mastodonLogin},{publishing:{phase:'available',account:'anderes'}},
+    ...['linked','blocked','error'].map(phase=>({publishing:{phase,account:'studio'}}))
+  ])assert.deepEqual(ids(render('login',{...data,mastodonLogin})),[]);
   for(const phase of ['error','blocked']){
     const check=render('attention',{...data,mastodonLogin:{publishing:{phase}}});
     assert.ok(ids(check).includes('mastodon'));
