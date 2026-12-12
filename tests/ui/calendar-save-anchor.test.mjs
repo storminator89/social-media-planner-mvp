@@ -1,3 +1,4 @@
+import {proposalLabel,proposalTime} from '../../public/ai-plan.js';
 import {preservationContext} from './preservation-context.mjs';
 import {createComposerMedia} from '../../public/composer-media.js';
 import test from 'node:test';
@@ -37,7 +38,7 @@ async function harness(t,{local='2026-12-01T10:00',postZone='Europe/Berlin',cale
  state=normalizeState(await store.save({...state,posts:[initial]}));const post=state.posts[0],before=await repo.load('calendar-anchor-review'),mediaBefore=clone([...env.BUCKET.data]);requests.length=0;fault=true;
  const fields={'#post-tags':{value:'Keep label'},'#post-date':{value:local.slice(0,10)},'#post-time':{value:local.slice(11)},'#post-zone':{value:postZone},'#form-errors':{hidden:true},'#search':{value:''}};
  const timing=createEditorTiming();timing.open(post);let closes=0,retains=0,cleanups=0;const notices=[];
- const c=vm.createContext({...preservationContext(),composerImages:createComposerMedia(),savedAltEdit:null,cancelSavedAlt(){},store,state,normalizeState,validatePost,editedPostLabels,selectedVariantTexts,calendarTime,calendarPosts,planningStatus,startOfWeek,dateKey,addDays,zonedNow,displayTitle,CHANNELS,Date,Promise,crypto,structuredClone,
+ const c=vm.createContext({proposalLabel,proposalTime,...preservationContext(),composerImages:createComposerMedia(),savedAltEdit:null,cancelSavedAlt(){},store,state,normalizeState,validatePost,editedPostLabels,selectedVariantTexts,calendarTime,calendarPosts,planningStatus,startOfWeek,dateKey,addDays,zonedNow,displayTitle,CHANNELS,Date,Promise,crypto,structuredClone,
   composerTiming:timing,composerMedia:clone(post.mediaItems[0]),composerCover:post.cover,composerMissingMedia:false,composerBaseText:post.text,composerVariantTexts:clone(post.variantTexts),composerLabelState:{title:post.title,tags:post.tags,raw:'Keep label',rendered:'Keep label',baseline:'Keep label'},activeTextTarget:'base',composerIdeaFingerprint:null,editingId:post.id,composerRestoredWorkspace:false,saving:false,mediaLoading:false,initialEditor:'',view,range,anchor:new Date('2026-10-15T12:00'),calendarStatus:'review',
   $:s=>fields[s],$$:()=>[{value:'mastodon'}],setComposerBusy(){},focusComposerErrors(){},notify:x=>notices.push(x),currentZone:()=>calendarZone,closeComposer(){closes++},render(){},workspaceUI:{beforePostSave(){},afterPostSave(){cleanups++},retainNewerInput(){retains++}},
   days:['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'],dateLabel:(d,o)=>new Intl.DateTimeFormat('de-DE',o).format(d),esc:s=>String(s??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;'),icon:()=>'',platform:()=>'',scheduleNeedsReview:()=>false,postLabelDescription:()=>'',renderAgenda:posts=>posts.map(p=>p.id).join(',')});
