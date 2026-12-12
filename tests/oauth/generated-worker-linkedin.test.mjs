@@ -178,6 +178,13 @@ for(const action of ['accept','cancel','mismatch','invalid_client','invalid_requ
   assert.equal((await (await c.request(root+'/oauth/readiness')).json()).stage,action==='accept'?'linked':'ready');
   assert.equal(provider.requests.length,3);
   if(action==='accept'){
+    const pageApp={clientId:'org-client',clientSecret:'org-client-secret'};
+    assert.equal((await c.request(root+'/pages-setup',{method:'POST',body:pageApp})).status,200);
+    provider.options.token.id_token=undefined;
+    for(const [path,data] of [
+      ['organizationAcls?q=roleAssignee&state=APPROVED&count=50&start=0',{elements:[{role:'ADMINISTRATOR',roleAssignee:'urn:li:person:Different',state:'APPROVED',organization:'urn:li:organization:17'}]}],
+      ['organizations/17',{id:17,localizedName:'Test Company'}]
+    ])provider.overrides.set('https://api.linkedin.com/rest/'+path,req=>fixtureResponse(req.url,data));
     const start=await c.request(root+'/oauth/pages',{method:'POST',body:{action:'connect'}});
     const params=new URL((await start.json()).authorizationUrl).searchParams;
     provider.options.token.scope=params.get('scope').replaceAll(' ',',');

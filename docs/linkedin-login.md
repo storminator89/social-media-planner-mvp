@@ -61,6 +61,8 @@ Die private Einrichtung nutzt den [Web-Flow für vertrauliche Apps](https://lear
 
 ## Unternehmensseiten
 
-Nach der persönlichen Anmeldung unter Verbindungen → LinkedIn → Unternehmensseiten die zusätzliche Freigabe starten. Die LinkedIn-App benötigt Zugang zur Community Management API mit `rw_organization_admin` und `w_organization_social`. Dieselbe Rückkehradresse und dasselbe Mitglied verwenden. Die Freigabe wird separat verschlüsselt gespeichert und kann einzeln entfernt werden.
+Nach der persönlichen Anmeldung in der privaten Takt-Instanz unter Verbindungen → LinkedIn → Unternehmensseiten eine separate Entwickler-App für die Community Management API einrichten. In der zweiten App die angezeigte HTTPS-Rückkehradresse unter Auth registrieren. Die Client ID und das Secret dieser App im geschützten Formular speichern. Nur der Einrichtungsinhaber kann die App-Daten ändern. Die Zugangsdaten liegen in getrennten verschlüsselten Objekten.
+
+Nach Freigabe durch LinkedIn „Unternehmensseiten verbinden“ wählen. Takt fordert nur `rw_organization_admin` und `w_organization_social` an. Die zweite App benötigt kein OpenID-Produkt. LinkedIn vergibt app-spezifische Mitglieds-IDs. Daher prüft Takt die Rollen des angemeldeten Mitglieds über die Seiten-App. Vor der Bestätigung die angezeigten Seitennamen und IDs prüfen. Zum Wechsel der App zuerst den Seitenzugriff entfernen.
 
 Im LinkedIn-Einzelversand den Absender ausdrücklich wählen. Takt prüft die genehmigte Administrator- oder Inhaltsadministratorrolle vor Vorschau und Versand. Die Organisations-ID bleibt an die Vorschau und den Termin gebunden. Bilder werden im Namen der Seite registriert. Die automatische Planung setzt einen aktiven Scheduler voraus. Bei fehlender Freigabe wird kein Seitenbeitrag gesendet.

@@ -94,7 +94,7 @@ async function harness(t,{includeLinkedIn=false,loseReply=false,lifetime=5183944
       case 'GET https://api.linkedin.com/rest/organizationAcls':
         assert.equal(request.headers.get('LinkedIn-Version'),'202609');
         return reply({elements:[{role:li.role??'ADMINISTRATOR',state:'APPROVED',organization:'urn:li:organization:123',
-          roleAssignee:'urn:li:person:'+li.subject}]});
+          roleAssignee:'urn:li:person:OtherAppSubject'}]});
       case 'GET https://api.linkedin.com/rest/organizations/123':
         return reply({localizedName:'ForgeIdeas',id:123});
       case 'POST https://api.linkedin.com/rest/images':
@@ -894,25 +894,47 @@ for(const mode of ['success','dms','failed upload','foreign host','changed bytes
 });
 
 async function linkPage(h){
-  await h.link('linkedin');
   const auth=root+'linkedin/oauth/';
+  delete h.env.TAKT_LINKEDIN_CONFIGURATION;
+  delete h.env.TAKT_LINKEDIN_CLIENT_SECRET;
+  Object.assign(h.env,{BUCKET:new R2TestAdapter(),TAKT_LINKEDIN_SETUP_OWNER:'alice',TAKT_LINKEDIN_WRAP_KEY:Buffer.alloc(32,42).toString('base64')});
+  const personal={clientId:h.li.clientId,clientSecret:h.li.clientSecret};
+  const pageApp={clientId:'company-app',clientSecret:'company-secret-fixture'};
+  const setup=root+'linkedin/pages-setup';
+  await h.read(root+'linkedin/private-setup',personal);
+  await h.link('linkedin');
+  const row=h.env.DB.sql.prepare("SELECT * FROM planner_provider_credentials WHERE provider='linkedin'").get();
+  assert.equal((await h.call(auth+'pages',{action:'connect'})).status,409);
+  assert.equal((await h.call(setup,personal)).status,400);
+  assert.equal((await h.call(setup,pageApp,{owner:'bob'})).status,403);
+  await h.read(setup,pageApp);
+  assert.deepEqual(h.env.DB.sql.prepare("SELECT * FROM planner_provider_credentials WHERE provider='linkedin'").get(),row);
   const start=await h.call(auth+'pages',{action:'connect'});
   assert.equal(start.status,200,JSON.stringify(start.data));
   const params=new URL(start.data.authorizationUrl).searchParams;
-  h.li.setNonce(params.get('nonce'));
+  assert.equal(params.get('client_id'),pageApp.clientId);
+  assert.equal(params.has('nonce'),false);
+  h.li.options.token.id_token=undefined;
   h.li.options.token.scope=params.get('scope');
-  assert.equal(params.get('scope'),'openid profile rw_organization_admin w_organization_social');
+  assert.equal(params.get('scope'),'rw_organization_admin w_organization_social');
   const cookie=start.headers.get('Set-Cookie').split(';')[0];
   const callback=await h.call(auth+'callback?state='+params.get('state')+'&code='+code,undefined,{headers:{...landingHeaders,Cookie:cookie}});
-  assert.equal(callback.headers.get('Location'),origin+'/linkedin.html#pages-linked');
-  assert.deepEqual(await h.read(linkedin+'pages'),{connected:true,pages:[{id:'123',name:'ForgeIdeas'}]});
+  const landing=new URL(callback.headers.get('Location'));
+  assert.match(landing.hash,/^#page-review=[a-f0-9]{64}$/);
+  const fields=await h.li.requests.at(-1).formData();
+  assert.equal(fields.get('client_secret'),pageApp.clientSecret);
+  assert.equal(fields.get('client_id'),pageApp.clientId);
+  const review=action=>h.read(auth+'pages/profile',{hash:landing.hash.slice(13),action},{headers:{Cookie:cookie}});
+  assert.equal((await review('inspect')).name,'ForgeIdeas (123)');
+  await review('accept');
+  assert.equal((await h.call(setup,pageApp)).status,409);
+  assert.deepEqual(await h.read(linkedin+'pages'),{configured:true,connected:true,pages:[{id:'123',name:'ForgeIdeas'}]});
 }
 
 test('LinkedIn page · separate consent, role checks and organization-owned image',async t=>{
   const h=await harness(t,{includeLinkedIn:true});
   await linkPage(h);
   for(const organizationId of ['999',null,'',123])assert.ok((await h.call(linkedin+'preview',{text,organizationId})).status>=400);
-  h.env.BUCKET=new R2TestAdapter();
   await h.env.BUCKET.put('saved',png);
   await h.repository.addMedia('alice',{id:'picture',key:'saved',filename:'photo.png',mimeType:'image/png',size:png.length,altText:'Atelier'});
   const source=await h.plan({when:null,provider:'linkedin',mediaIds:['picture']});

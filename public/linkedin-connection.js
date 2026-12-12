@@ -56,13 +56,13 @@ export function validateLinkedInAuthorization(value,{pages=false,now=()=>Date.no
   if(!raw.startsWith('https://www.linkedin.com/oauth/v2/authorization?')||raw.includes('#')||/[\u0000-\u0020\u007f]/.test(raw))throw invalid();
   let url;try{url=new URL(raw);}catch{throw invalid();}
   if(url.protocol!=='https:'||url.hostname!=='www.linkedin.com'||url.port||url.username||url.password||url.hash||url.pathname!=='/oauth/v2/authorization')throw invalid();
-  const allowed=['response_type','client_id','redirect_uri','scope','state','nonce'];
+  const allowed=['response_type','client_id','redirect_uri','scope','state',...(pages?[]:['nonce'])];
   const entries=[...url.searchParams.entries()];
   if(entries.length!==allowed.length||allowed.some(key=>url.searchParams.getAll(key).length!==1)||entries.some(([key])=>!allowed.includes(key))||url.searchParams.get('response_type')!=='code')throw invalid();
   if(!/^[A-Za-z0-9_-]{3,128}$/.test(url.searchParams.get('client_id')))throw invalid();
-  for(const key of ['state','nonce'])if(!/^[A-Za-z0-9_-]{43}$/.test(url.searchParams.get(key)))throw invalid();
+  for(const key of pages?['state']:['state','nonce'])if(!/^[A-Za-z0-9_-]{43}$/.test(url.searchParams.get(key)))throw invalid();
   const scope=url.searchParams.get('scope');
-  if(pages?scope!=='openid profile rw_organization_admin w_organization_social':!exactScopes(scope.split(' ')))throw invalid();
+  if(pages?scope!=='rw_organization_admin w_organization_social':!exactScopes(scope.split(' ')))throw invalid();
   // Trust only the page's own canonical origin, never response data or query text.
   let origin;try{origin=new URL(siteOrigin);}catch{throw invalid();}
   if(typeof siteOrigin!=='string'||origin.protocol!=='https:'||origin.username||origin.password||origin.port||origin.search||origin.hash||siteOrigin!==origin.origin)throw invalid();

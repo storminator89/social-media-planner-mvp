@@ -96,7 +96,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
       // Fail closed. Hosted schema installation is a deployment step, not a request side effect.
       if(!env.DB?.prepare||!env.DB?.batch)return error(503,'STORAGE_UNAVAILABLE','Der serverseitige Speicher ist noch nicht verfügbar.');
       try{
-        if(url.pathname==='/api/providers/linkedin/private-setup')return secure(await handlePrivateLinkedIn(request,env));
+        if(['/api/providers/linkedin/private-setup','/api/providers/linkedin/pages-setup'].includes(url.pathname))return secure(await handlePrivateLinkedIn(request,env));
         if(url.pathname==='/api/providers/status'){
           if(request.method!=='GET')return error(405,'METHOD_NOT_ALLOWED','Nur lesender Zugriff ist verfügbar.');
           if(!providerStatus)return error(503,'PROVIDER_STATUS_UNAVAILABLE','Der Verbindungsstatus ist noch nicht verfügbar.');

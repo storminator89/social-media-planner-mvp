@@ -186,9 +186,9 @@ export async function claim(db,row,target,now,action,ticketHash=null) {
   if (upload && (!immediate || action!=='upload' || !/^[a-f0-9]{64}$/.test(ticketHash))) return false;
   if (arm && windowIssue(row,now,target.expiresAtMs)) return false;
   const org=row.provider==='linkedin'&&row.target_subject.startsWith('urn:li:organization:');
-  const identity=org?`g.site_id=(r.site_id||'.linkedin-pages') AND g.subject=? AND EXISTS (
+  const identity=org?`g.site_id=? AND g.subject=? AND EXISTS (
     SELECT 1 FROM planner_provider_credentials AS m WHERE m.site_id=r.site_id AND m.provider=g.provider
-    AND m.owner_id=g.owner_id AND m.lifecycle='active' AND m.subject=g.subject AND m.expires_at_ms>?)`:
+    AND m.owner_id=g.owner_id AND m.lifecycle='active' AND m.subject=? AND m.expires_at_ms>?)`:
     'g.site_id=r.site_id AND g.subject=r.target_subject';
   const grant = row.provider==='linkedin' ? "planner_provider_credentials AS g WHERE g.lifecycle='active'" :
     'planner_social_credentials AS g WHERE g.connection_id IS NOT NULL';
@@ -206,7 +206,7 @@ export async function claim(db,row,target,now,action,ticketHash=null) {
     arm?'scheduled':'sending',now,...(upload?[ticketHash,now+60*minute,now]:[]),
     row.id,row.site_origin,row.owner_id,row.state,now,...(scheduled?[now-lateWindow]:[]),
     ...(arm?[row.due_at_ms,row.scheduled_at,row.site_origin,row.site_id,row.provider,now-reviewTTL,now]:[]),
-    now-reviewTTL,...(upload?[now-minute,now-day]:[]),...(org?[target.memberSubject,arm?row.due_at_ms:now]:[]),arm?row.due_at_ms:now).run();
+    now-reviewTTL,...(upload?[now-minute,now-day]:[]),...(org?[target.pageSite,target.pageSubject,target.memberSubject,arm?row.due_at_ms:now]:[]),arm?row.due_at_ms:now).run();
   return changed(result);
 }
 

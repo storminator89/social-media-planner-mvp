@@ -1,6 +1,7 @@
-import {linkedInReview} from './linkedin-private.mjs';
+import {organizations} from '../social/linkedin-pages.mjs';
+import {privateLinkedInSettings,linkedInReview} from './linkedin-private.mjs';
 import {readLinkedInRuntimeConfiguration} from './runtime-config.mjs';
-import {pageConfiguration,parseLinkedInCallback,LINKEDIN_CALLBACK_PATH,LINKEDIN_REQUIRED_SCOPES} from './linkedin-contract.mjs';
+import {parseLinkedInCallback,LINKEDIN_CALLBACK_PATH,LINKEDIN_REQUIRED_SCOPES} from './linkedin-contract.mjs';
 import {createLinkedInConfidentialWebFlow} from './linkedin-web-transport.mjs';
 import {createTokenCipherFromRuntime} from '../providers/token-cipher.mjs';
 import {CredentialStore} from '../providers/credential-store.mjs';
@@ -79,19 +80,30 @@ export async function handleLinkedInOAuth(request,env={}, {transport,clock=Date.
  let config=base;
  const pageReturn=(status,hash)=>new Response(null,{status:303,headers:{...OAUTH_HTTP_HEADERS,
    Location:base.siteOrigin+'/linkedin.html#pages-'+status,...(hash?{'Set-Cookie':clearBrowserBindingCookie(hash)}:{})}});
- if(isCallback&&url.searchParams.has('state')){
-   try{
+ let pageApp;
+ try{
+   let pageSite;
+   if(isCallback&&url.searchParams.has('state')){
      const hash=await hashOAuthState(url.searchParams.get('state'));
-     const match=await env.DB.prepare("SELECT 1 FROM planner_oauth_states WHERE owner_id=? AND site_id=? AND provider='linkedin' AND state_hash=?")
-       .bind(trustedRequestOwner(request),base.siteId+'.linkedin-pages',hash).first();
-     if(match)config=await pageConfiguration(base);
-   }catch{return callbackRedirect(base,'failed');}
- }else if([pagePath,pageReview].includes(url.pathname))config=await pageConfiguration(base);
+     const match=await env.DB.prepare("SELECT site_id FROM planner_oauth_states WHERE owner_id=? AND provider='linkedin' AND state_hash=?")
+       .bind(trustedRequestOwner(request),hash).first();
+     if(match&&match.site_id!==base.siteId)pageSite=match.site_id;
+   }
+   if(pageSite||[pagePath,pageReview].includes(url.pathname)){
+     if(trustedRequestOwner(request)!==env.TAKT_LINKEDIN_SETUP_OWNER)return failure(403,'OAUTH_DISABLED');
+     pageApp=await privateLinkedInSettings(env,true);
+     if(!pageApp||pageSite&&pageApp.configuration.siteId!==pageSite||pageApp.configuration.clientId===base.clientId)
+       return isCallback?pageReturn('failed'):failure(409,'LINKEDIN_PAGE_APP_REQUIRED');
+     config=pageApp.configuration;
+   }
+ }catch{return isCallback?callbackRedirect(base,'failed'):failure(503,'OAUTH_UNAVAILABLE');}
  const pages=!!config.pageGrant;
  // Configuration pins the externally registered Site origin, not request Host/Origin.
  if(url.origin!==config.siteOrigin)return failure(403,'SITE_ORIGIN_MISMATCH');
  let stateHash=null,owner;
- const declined=(code,outcome='failed')=>pages?pageReturn('failed',stateHash):env.TAKT_LINKEDIN_SETUP_OWNER
+ const declined=(code,outcome='failed')=>pages?pageReturn(
+   ['PROVIDER_CLIENT_REJECTED','PROVIDER_CODE_REJECTED','PROVIDER_REQUEST_REJECTED'].includes(code)?'client':
+   code==='GRANTED_SCOPES_INVALID'?'scopes':'failed',stateHash):env.TAKT_LINKEDIN_SETUP_OWNER
    ?privateFailure(config,stateHash,outcome,code):callbackRedirect(config,outcome,stateHash);
  if(isCallback){
   // Parse without side effects so a known per-attempt cookie can be cleared on failure.
@@ -107,7 +119,7 @@ export async function handleLinkedInOAuth(request,env={}, {transport,clock=Date.
    vault=store(config);personalVault=pages?store(base):vault;}
  catch{return isCallback?callbackRedirect(config,'unconfirmed',stateHash):failure(503,'TOKEN_STORE_UNAVAILABLE');}
  const personalReview=settings.operatingContract.codeInjectionDefense==='private_profile_confirmation'&&env.TAKT_LINKEDIN_SETUP_OWNER===owner;
- const createFlow=beforeExchange=>createLinkedInConfidentialWebFlow(env.DB,config,{clientSecret:settings.clientSecret,transport,operatingContract:settings.operatingContract,beforeExchange,clock});
+ const createFlow=beforeExchange=>createLinkedInConfidentialWebFlow(env.DB,config,{clientSecret:pages?pageApp.clientSecret:settings.clientSecret,transport,operatingContract:settings.operatingContract,beforeExchange,clock});
  try{
   if(url.pathname===LINKEDIN_READINESS_PATH){
    const meta=await budget.run(()=>vault.getMetadata(owner));
@@ -141,7 +153,7 @@ export async function handleLinkedInOAuth(request,env={}, {transport,clock=Date.
    if(!binding)return failure(403,'SESSION_INVALID');
    const pending=await linkedInReview(env,body.hash,binding);
    if(pending.expiresAtMs<=clock()||!sameAttempt(pending.attemptBinding,owner,body.hash,config))return failure(409,'REVIEW_EXPIRED');
-   if(pages&&(await personalVault.personalPublishingGrant(owner))?.subject!==pending.grant.subject)return failure(409,'LINKEDIN_PROFILE_REQUIRED');
+   if(pages&&(await personalVault.personalPublishingGrant(owner))?.connectionId!==pending.memberConnectionId)return failure(409,'LINKEDIN_PROFILE_REQUIRED');
    if(body.action==='inspect')return json({name:pending.name,subject:pending.grant.subject});
    const ticket=await vault.resumeLinkedIn(owner,body.hash,pending.receipt);
    if(body.action==='accept'){
@@ -172,12 +184,22 @@ export async function handleLinkedInOAuth(request,env={}, {transport,clock=Date.
    let ticket=null;
    const flow=createFlow(async binding=>{if(!sameAttempt(binding,owner,stateHash,config))return false;ticket=await budget.run(()=>vault.getInstallTicket(owner,stateHash));return true;});
    const verified=await budget.run(()=>flow.completeCallback({trustedOwner:owner,callbackUrl:request.url,browserBinding:binding}));
-   if(verified.status==='provider_denied')return pages?pageReturn('cancelled',stateHash):callbackRedirect(config,'cancelled',stateHash);
-   if(pages&&verified.identity&&(await personalVault.personalPublishingGrant(owner))?.subject!==verified.identity.subject)return pageReturn('different',stateHash);
-   if(personalReview&&verified.status==='profile_confirmation_required'&&ticket&&sameAttempt(verified.attemptBinding,owner,stateHash,config)){
-     await linkedInReview(env,stateHash,binding,{...vault.pauseLinkedIn(owner,ticket),name:verified.profileName,
+   if(verified.status==='provider_denied')return pages?pageReturn(['access_denied','user_cancelled_login','user_cancelled_authorize'].includes(url.searchParams.get('error'))?'cancelled':'scopes',stateHash):callbackRedirect(config,'cancelled',stateHash);
+   if(personalReview&&verified.status===(pages?'page_roles_required':'profile_confirmation_required')&&ticket&&sameAttempt(verified.attemptBinding,owner,stateHash,config)){
+     let name=verified.profileName,subject=verified.identity?.subject,memberConnectionId;
+     if(pages){
+       const member=await personalVault.personalPublishingGrant(owner);
+       if(!member)return pageReturn('failed',stateHash);
+       memberConnectionId=member.connectionId;
+       let roles;
+       try{roles=await organizations(transport,{authorization:()=> 'Bearer '+verified.accessToken});}
+       catch{return pageReturn('roles',stateHash);}
+       subject=roles.subject;
+       name=roles.pages.map(page=>page.name+' ('+page.id+')').join(', ');
+     }
+     await linkedInReview(env,stateHash,binding,{...vault.pauseLinkedIn(owner,ticket),name,memberConnectionId,
        attemptBinding:verified.attemptBinding,grant:{accessToken:verified.accessToken,tokenType:'Bearer',
-       subject:verified.identity.subject,scopes:[...verified.grantedScopes],expiresAtMs:verified.expiresAtMs}});
+       subject,scopes:[...verified.grantedScopes],expiresAtMs:verified.expiresAtMs}});
      return new Response(null,{status:303,headers:{...OAUTH_HTTP_HEADERS,Location:config.siteOrigin+(pages?'/linkedin.html#page-review=':'/linkedin.html#review=')+stateHash}});
    }
    if(verified.status!=='identity_verified'||!ticket||!sameAttempt(verified.attemptBinding,owner,stateHash,config))return declined(verified.code,verified.status?.includes('unknown')?'unconfirmed':'failed');
@@ -190,9 +212,12 @@ export async function handleLinkedInOAuth(request,env={}, {transport,clock=Date.
   if(url.pathname===LINKEDIN_DISCONNECT_PATH){
    assertSameOriginPost(request,config);const body=await budget.run(()=>boundedJSON(request));if(!strictFields(body,['connectionId','expectedRevision'])||typeof body.connectionId!=='string'||!Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0)return failure(400,'INVALID_REQUEST');
    const meta=await budget.run(()=>vault.getMetadata(owner));if(!['identity_verified','expired'].includes(meta.state)||meta.connectionId!==body.connectionId||meta.revision!==body.expectedRevision)return failure(409,'CREDENTIAL_REVISION_CONFLICT');
-   const pageVault=store(await pageConfiguration(base));
-   const pageMeta=await pageVault.getMetadata(owner);
-   if(['identity_verified','expired'].includes(pageMeta.state))await pageVault.disconnect(owner,pageMeta.connectionId,pageMeta.revision);
+   const app=await privateLinkedInSettings(env,true);
+   if(app){
+     const pageVault=store(app.configuration);
+     const pageMeta=await pageVault.getMetadata(owner);
+     if(['identity_verified','expired'].includes(pageMeta.state))await pageVault.disconnect(owner,pageMeta.connectionId,pageMeta.revision);
+   }
    await budget.run(()=>vault.disconnect(owner,body.connectionId,body.expectedRevision));
    return new Response(null,{status:204,headers:OAUTH_HTTP_HEADERS});
   }

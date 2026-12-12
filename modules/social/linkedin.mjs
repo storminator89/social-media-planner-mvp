@@ -1,4 +1,4 @@
-import {pageConfiguration} from '../oauth/linkedin-contract.mjs';
+import {privateLinkedInSettings} from '../oauth/linkedin-private.mjs';
 import {organizations,organizationPost,pageHeaders} from './linkedin-pages.mjs';
 import {readLinkedInRuntimeConfiguration} from '../oauth/runtime-config.mjs';
 import {LINKEDIN_USERINFO_ENDPOINT} from '../oauth/linkedin-web-transport.mjs';
@@ -57,9 +57,13 @@ async function publishingRuntime(env,siteOrigin,clock){
   const {siteId,configFingerprint,contextFingerprint}=settings.configuration;
   const cipher=await createTokenCipherFromRuntime({TAKT_TOKEN_KEYRING_JSON:settings.keyringSource});
   const vault=new CredentialStore(env.DB,{siteId,provider:'linkedin',configFingerprint,contextFingerprint,cipher,clock});
-  const cfg=await pageConfiguration(settings.configuration);
-  const pages=new CredentialStore(env.DB,{...cfg,provider:'linkedin',cipher,clock});
-  return {siteId,vault,pages};
+  async function pageStore(owner){
+    if(owner!==env.TAKT_LINKEDIN_SETUP_OWNER)return null;
+    const app=await privateLinkedInSettings(env,true);
+    if(!app||app.configuration.clientId===settings.configuration.clientId)return null;
+    return {siteId:app.configuration.siteId,vault:new CredentialStore(env.DB,{...app.configuration,provider:'linkedin',cipher,clock})};
+  }
+  return {siteId,vault,pageStore};
 }
 
 export async function linkedInPublishingReady(env,siteOrigin){
@@ -71,24 +75,29 @@ export async function linkedInPages(env,{owner,siteOrigin,transport,clock}){
   const runtime=await publishingRuntime(env,siteOrigin,clock);
   const member=await runtime?.vault.personalPublishingGrant(owner);
   if(!member)throw Error('LINKEDIN_PAGE_UNAVAILABLE');
-  const grant=await runtime.pages.personalPublishingGrant(owner);
-  if(!grant)return {connected:false,pages:[]};
-  if(grant.subject!==member.subject)throw Error('LINKEDIN_PAGE_UNAVAILABLE');
-  return {connected:true,pages:await organizations(transport,grant)};
+  const app=await runtime.pageStore(owner);
+  if(!app)return {configured:false,connected:false,pages:[]};
+  const grant=await app.vault.personalPublishingGrant(owner);
+  if(!grant){
+    const meta=await app.vault.getMetadata(owner);
+    return {configured:true,connected:false,expired:meta.state==='expired',pages:[]};
+  }
+  return {configured:true,connected:true,pages:await organizations(transport,grant)};
 }
 
 export async function linkedInTarget(env,{owner,siteOrigin,transport,clock=Date.now,organizationId=null}){
   if(!textId(owner)||owner.trim()!==owner||typeof transport!=='function'||typeof clock!=='function')return null;
   const runtime=await publishingRuntime(env,siteOrigin,clock);
   if(!runtime)return null;
-  const {siteId,pages}=runtime;
+  const {siteId}=runtime;
   const org=organizationId!==null;
   if(org&&(typeof organizationId!=='string'||!/^[1-9]\d{0,18}$/.test(organizationId)))throw Error('LINKEDIN_PAGE_UNAVAILABLE');
   const member=org?await runtime.vault.personalPublishingGrant(owner):null;
-  const vault=org?pages:runtime.vault;
+  const app=org?await runtime.pageStore(owner):null;
+  if(org&&(!member||!app))throw Error('LINKEDIN_PAGE_UNAVAILABLE');
+  const vault=org?app.vault:runtime.vault;
   const initial=await vault.personalPublishingGrant(owner);
   if(!initial||!/^[A-Za-z0-9_-]{1,255}$/.test(initial.subject))return null;
-  if(org&&member?.subject!==initial.subject)throw Error('LINKEDIN_PAGE_UNAVAILABLE');
   const {connectionId,revision}=initial;
   const subject=org?'urn:li:organization:'+organizationId:initial.subject;
   const expiresAtMs=org?Math.min(initial.expiresAtMs,member.expiresAtMs):initial.expiresAtMs;
@@ -223,5 +232,5 @@ export async function linkedInTarget(env,{owner,siteOrigin,transport,clock=Date.
       throw withheld();
     }finally{deadline.close();}
   }
-  return Object.freeze({siteId,connectionId,revision,subject,label,memberSubject:initial.subject,expiresAtMs,verifyLabel,send});
+  return Object.freeze({siteId,connectionId,revision,subject,label,pageSite:app?.siteId,pageSubject:initial.subject,memberSubject:member?.subject,expiresAtMs,verifyLabel,send});
 }

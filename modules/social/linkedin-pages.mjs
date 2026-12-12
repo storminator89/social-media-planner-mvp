@@ -12,12 +12,16 @@ export async function organizations(transport,grant,id=null){
   }
   try{
     const ids=new Set();
+    let subject=grant.subject;
     for(let start=0;start<500;){
       const {elements,paging}=await get('organizationAcls?q=roleAssignee&state=APPROVED&count=50&start='+start);
       if(!Array.isArray(elements)||elements.length>50)throw unavailable();
       for(const row of elements){
         const value=/^urn:li:organization:([1-9]\d{0,18})$/.exec(row.organization)?.[1];
-        if(value&&row.roleAssignee==='urn:li:person:'+grant.subject&&row.state==='APPROVED'&&
+        const person=/^urn:li:person:([A-Za-z0-9_-]{1,255})$/.exec(row.roleAssignee)?.[1];
+        if(!person||subject&&person!==subject)throw unavailable();
+        subject=person;
+        if(value&&row.state==='APPROVED'&&
            ['ADMINISTRATOR','CONTENT_ADMIN'].includes(row.role)&&(!id||value===id))ids.add(value);
       }
       start+=elements.length;
@@ -32,6 +36,10 @@ export async function organizations(transport,grant,id=null){
       if(String(page.id)!==value||typeof name!=='string'||!name.trim()||name.length>200||
          /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(name)||name.includes(headers.Authorization.slice(7)))throw unavailable();
       pages.push({id:value,name:name.trim()});
+    }
+    if(!grant.subject){
+      if(!subject||!pages.length)throw unavailable();
+      return {pages,subject};
     }
     return pages;
   }catch{throw unavailable();}

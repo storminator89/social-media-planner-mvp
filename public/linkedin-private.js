@@ -50,6 +50,41 @@ form.onsubmit=async event=>{
   }catch{feedback.textContent='Speicherung unklar. Bitte Seite neu laden.';}
   finally{submit.disabled=false;}
 };
+const company=byId('company'),companySecret=byId('company-secret'),companyChange=byId('company-change');
+byId('company-callback').value=callback.value;
+window.addEventListener('pagehide',()=>{companySecret.value='';});
+byId('company-copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(callback.value);byId('company-copy').textContent='Kopiert';}
+  catch{byId('company-callback').select();feedback.textContent='Markierte Adresse kopieren.';}
+};
+function editCompany(){
+  companyChange.hidden=byId('pages').hidden=true;
+  company.hidden=false;
+  feedback.textContent='Verwende eine separate App mit der Community Management API.';
+}
+companyChange.onclick=editCompany;
+company.onsubmit=async event=>{
+  event.preventDefault();
+  const submit=company.querySelector('button[type=submit]');
+  if(submit.disabled)return;
+  submit.disabled=true;
+  const body=JSON.stringify({clientId:byId('company-id').value.trim(),clientSecret:companySecret.value.trim()});
+  companySecret.value='';
+  try{
+    const response=await fetch('/api/providers/linkedin/pages-setup',{method:'POST',body,cache:'no-store',
+      credentials:'same-origin',redirect:'error',headers:{'Content-Type':'application/json','X-Planner-Request':'1'}});
+    if(!response.ok||!(await response.json()).saved){
+      feedback.textContent=response.status===409?'Bitte zuerst den Seitenzugriff entfernen.':
+        response.status===400?'Prüfe Client ID und Secret. Beide müssen aus der separaten Seiten-App stammen.':'Seiten-App konnte nicht gespeichert werden.';
+      return;
+    }
+    company.reset();
+    company.hidden=true;
+    history.replaceState(null,'','/linkedin.html');
+    await showPages();
+  }catch{feedback.textContent='Speicherung unklar. Bitte Seite neu laden.';}
+  finally{submit.disabled=false;}
+};
 async function pageAccess(action){
   const response=await fetch('/api/providers/linkedin/oauth/pages',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
     headers:{'Content-Type':'application/json','X-Planner-Request':'1'},body:JSON.stringify({action})});
@@ -78,15 +113,20 @@ async function showPages(){
   try{
     const response=await fetch('/api/providers/linkedin/publishing/pages',{credentials:'same-origin',redirect:'error',cache:'no-store'});
     if(!response.ok){remove.hidden=response.status!==409;throw Error();}
-    const {connected,pages}=await response.json();
+    const {configured,connected,expired,pages}=await response.json();
+    if(!configured)return editCompany();
+    companyChange.hidden=connected||expired;
     add.hidden=connected;
-    remove.hidden=!connected;
+    remove.hidden=!connected&&!expired;
     byId('send-page').hidden=!pages.length;
     if(connected)feedback.textContent=pages.length?'Verbunden · '+pages.map(p=>p.name).join(', '):'Keine freigegebene Seite gefunden. '+help;
+    else if(location.hash==='#pages-client')feedback.textContent='LinkedIn hat die Anmeldung abgelehnt. Prüfe Client ID, Secret und Rückkehradresse der Seiten-App.';
+    else if(location.hash==='#pages-scopes')feedback.textContent='Prüfe in der Seiten-App die Freigabe für rw_organization_admin und w_organization_social.';
     else if(location.hash==='#pages-failed')feedback.textContent='Seitenzugriff nicht bestätigt. '+help;
-    else if(location.hash==='#pages-different')feedback.textContent='Bitte mit demselben LinkedIn-Profil anmelden.';
+    else if(location.hash==='#pages-roles')feedback.textContent='Keine verwaltbare Unternehmensseite bestätigt. '+help;
     else if(location.hash==='#pages-cancelled')feedback.textContent='Seitenfreigabe abgebrochen.';
-    else feedback.textContent='Profil verbunden. Für Seiten benötigt deine App die Community Management API.';
+    else if(expired)feedback.textContent='Seitenfreigabe abgelaufen. Bitte erneut verbinden.';
+    else feedback.textContent='Seiten-App gespeichert. Nach Freigabe der Community Management API kannst du die Seiten verbinden.';
   }catch{feedback.textContent='Seiten konnten nicht geladen werden. '+help;}
 }
 async function confirmProfile(hash,pages){
@@ -104,9 +144,10 @@ async function confirmProfile(hash,pages){
   try{
     const profile=await send('inspect');
     if(!profile.name||!profile.subject)throw Error();
-    feedback.textContent=pages?'Seitenzugriff mit diesem Profil bestätigen?':'Ist das dein persönliches LinkedIn-Profil?';
+    feedback.textContent=pages?'Diese Unternehmensseiten mit Takt verbinden?':'Ist das dein persönliches LinkedIn-Profil?';
     byId('profile').textContent=profile.name;
-    byId('subject').textContent='Profil-ID · '+profile.subject;
+    byId('subject').textContent=pages?'':'Profil-ID · '+profile.subject;
+    if(pages)byId('accept').textContent='Seitenzugriff bestätigen';
     byId('review').hidden=false;
     for(const action of ['accept','cancel'])byId(action).onclick=async()=>{
       byId('accept').disabled=byId('cancel').disabled=true;

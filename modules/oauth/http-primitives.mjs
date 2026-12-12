@@ -35,6 +35,6 @@ export function readBrowserBinding(request,stateHash){
 }
 export function linkedInAuthorizationURL(config,{state,nonce}={}){
  assertLinkedInOfflineConfiguration(config);for(const value of [state,nonce])if(typeof value!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(value))fail(400,'INVALID_REQUEST');
- const url=new URL(LINKEDIN_AUTHORIZATION_ENDPOINT);url.searchParams.set('response_type','code');url.searchParams.set('client_id',config.clientId);url.searchParams.set('redirect_uri',config.redirectUri);url.searchParams.set('scope',(config.pageGrant?LINKEDIN_PAGE_SCOPES:LINKEDIN_REQUIRED_SCOPES).join(' '));url.searchParams.set('state',state);url.searchParams.set('nonce',nonce);return url.href;
+ const url=new URL(LINKEDIN_AUTHORIZATION_ENDPOINT);url.searchParams.set('response_type','code');url.searchParams.set('client_id',config.clientId);url.searchParams.set('redirect_uri',config.redirectUri);url.searchParams.set('scope',(config.pageGrant?LINKEDIN_PAGE_SCOPES:LINKEDIN_REQUIRED_SCOPES).join(' '));url.searchParams.set('state',state);if(!config.pageGrant)url.searchParams.set('nonce',nonce);return url.href;
 }
 export function callbackRedirect(config,outcome,stateHash=null){assertLinkedInOfflineConfiguration(config);if(!['linked','cancelled','failed','unconfirmed'].includes(outcome))fail(400,'INVALID_REQUEST');const headers=new Headers(OAUTH_HTTP_HEADERS);headers.set('Location',config.siteOrigin+'/?linkedin='+outcome+'#connections');if(stateHash)headers.set('Set-Cookie',clearBrowserBindingCookie(stateHash));return new Response(null,{status:303,headers});}

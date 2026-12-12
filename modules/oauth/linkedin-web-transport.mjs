@@ -262,7 +262,7 @@ function validateTokenResponse(body,required) {
   // Bearer at the pinned endpoints and reject any conflicting declaration.
   if (own(body,'token_type') && (typeof body.token_type !== 'string' || body.token_type.toLowerCase() !== 'bearer')) reject('TOKEN_RESPONSE_INVALID');
   if (!Number.isSafeInteger(body.expires_in) || body.expires_in <= 0 || body.expires_in > 31536000) reject('TOKEN_RESPONSE_INVALID');
-  if (typeof body.id_token !== 'string' || body.id_token.length > 16384) reject('ID_TOKEN_INVALID');
+  if (required!==LINKEDIN_PAGE_SCOPES&&(typeof body.id_token !== 'string' || body.id_token.length > 16384)) reject('ID_TOKEN_INVALID');
   const grantedScopes = validateScopes(body.scope,required);
   // Do not retain refresh credentials or arbitrary profile/response fields.
   return {accessToken: body.access_token, idToken: body.id_token, expiresIn: body.expires_in, grantedScopes};
@@ -404,6 +404,15 @@ export function createLinkedInConfidentialWebFlow(db, config, options) {
         // Drop the raw response (including any unexpected refresh credential).
         response.body = null;
         stage = 'verification';
+        // Community Management is OAuth-only. The router verifies the signed-in
+        // member's organization roles and requires explicit browser confirmation.
+        if(config.pageGrant){
+          const expiresAtMs=startedAtMs+token.expiresIn*1000;
+          if(expiresAtMs<=now(clock))reject('ACCESS_TOKEN_EXPIRED');
+          const result={status:'page_roles_required',attemptBinding,expiresAtMs,grantedScopes:token.grantedScopes};
+          Object.defineProperty(result,'accessToken',{value:token.accessToken});
+          return Object.freeze(result);
+        }
         const identity = await verifyIDToken(token, config, contract, claimed.nonceFingerprint, transport, clock, deadline);
         const expiresAtMs = startedAtMs + token.expiresIn * 1000;
         if (expiresAtMs <= now(clock)) reject('ACCESS_TOKEN_EXPIRED');

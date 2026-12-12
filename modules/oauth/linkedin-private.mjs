@@ -1,5 +1,5 @@
 import {boundedJSON,trustedRequestOwner,OAUTH_HTTP_HEADERS} from './http-primitives.mjs';
-import {LINKEDIN_CALLBACK_PATH,createLinkedInOfflineConfiguration} from './linkedin-contract.mjs';
+import {pageConfiguration,LINKEDIN_CALLBACK_PATH,createLinkedInOfflineConfiguration} from './linkedin-contract.mjs';
 
 const encoder=new TextEncoder();
 const keyName=env=>'private-config/linkedin/'+encodeURIComponent(env.TAKT_SITE_ID);
@@ -22,14 +22,15 @@ function configuration(env,clientId){
 }
 
 // Only an authenticated server-side envelope may supply private setup credentials.
-export async function privateLinkedInSettings(env){
+export async function privateLinkedInSettings(env,pages=false){
   if(!enabled(env))return null;
-  const item=await env.BUCKET.get(keyName(env));
+  const item=await env.BUCKET.get(keyName(env)+(pages?'/pages':''));
   if(!item||item.size>2048)return null;
   const bytes=new Uint8Array(await new Response(item.body).arrayBuffer());
-  const plain=await crypt(env,'decrypt',bytes.slice(0,12),bytes.slice(12));
+  const plain=await crypt(env,'decrypt',bytes.slice(0,12),bytes.slice(12),pages?'pages:':'');
   const {clientId,clientSecret}=JSON.parse(new TextDecoder().decode(plain));
-  return {configuration:await configuration(env,clientId),clientSecret};
+  const cfg=await configuration(env,clientId);
+  return {configuration:pages?await pageConfiguration(cfg):cfg,clientSecret};
 }
 
 export async function handlePrivateLinkedIn(request,env){
@@ -45,15 +46,20 @@ export async function handlePrivateLinkedIn(request,env){
     if(Object.keys(body).sort().join(',')!=='clientId,clientSecret'||typeof clientId!=='string'||
        !/^[A-Za-z0-9_-]{3,128}$/.test(clientId)||typeof clientSecret!=='string'||
        !/^[!-~]{12,512}$/.test(clientSecret)||clientId===clientSecret)return reply(400);
+    const pages=url.pathname.endsWith('/pages-setup');
+    const other=await privateLinkedInSettings(env,!pages);
+    if(pages&&!other||other?.configuration.clientId===clientId||other?.clientSecret===clientSecret)return reply(400);
+    const previous=await privateLinkedInSettings(env,pages);
+    const site=pages?previous?.configuration.siteId:env.TAKT_SITE_ID;
     await configuration(env,clientId);
-    const active=await env.DB.prepare("SELECT 1 FROM planner_provider_credentials WHERE site_id=? AND provider='linkedin' AND lifecycle='active' LIMIT 1").bind(env.TAKT_SITE_ID).first();
+    const active=site&&await env.DB.prepare("SELECT 1 FROM planner_provider_credentials WHERE site_id=? AND provider='linkedin' AND lifecycle='active' LIMIT 1").bind(site).first();
     if(active)return reply(409);
     const iv=crypto.getRandomValues(new Uint8Array(12));
-    const cipher=await crypt(env,'encrypt',iv,encoder.encode(JSON.stringify({clientId,clientSecret})));
+    const cipher=await crypt(env,'encrypt',iv,encoder.encode(JSON.stringify({clientId,clientSecret})),pages?'pages:':'');
     const bytes=new Uint8Array(iv.length+cipher.length);
     bytes.set(iv);bytes.set(cipher,iv.length);
-    await env.BUCKET.put(keyName(env),bytes);
-    const stored=await privateLinkedInSettings(env);
+    await env.BUCKET.put(keyName(env)+(pages?'/pages':''),bytes);
+    const stored=await privateLinkedInSettings(env,pages);
     return reply(stored?.clientSecret===clientSecret&&stored.configuration.clientId===clientId?200:503);
   }catch{return reply(503);}
 }
