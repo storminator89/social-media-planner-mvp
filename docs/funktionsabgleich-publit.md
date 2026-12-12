@@ -13,7 +13,7 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 | Tastenkürzel | Teilweise | Barrierefreie Tastaturnavigation und native Bedienelemente. Eine vollständige globale Kürzelübersicht und eigene Kürzel fehlen. |
 | Projekte, Konten und Team | Teilweise | Gehostete Planungsdaten sind je angemeldetem Arbeitsbereich isoliert. [Anmeldewege für elf Dienste](../README.md#konten-verbinden). Facebook erkennt die freigegebenen Seiten, Instagram-Profikonten lassen sich auch direkt anmelden. Projekte mit jeweils mehreren aktiven Konten desselben Netzwerks und gemeinsamer Rechteverwaltung fehlen im Planer. |
 | Vorlagen | Teilweise | Eigene Textbausteine, Hashtags und übertragbare Studio-Rezepte. Projektübergreifend synchronisierte Vorlagen und weitere Aufgabenprofile fehlen. |
-| Veröffentlichungsbelege und Fehlerstatus | Vorhanden | Versandverlauf für bestätigte Meta- und Bluesky-Veröffentlichungen, fällige Aufträge und manuelle Belege. Unklare Anbieterantworten bleiben zur Prüfung markiert. |
+| Veröffentlichungsbelege und Fehlerstatus | Vorhanden | Versandverlauf für bestätigte Veröffentlichungen bei Meta, Bluesky, LinkedIn und Threads, fällige Aufträge und manuelle Belege. Unklare Anbieterantworten bleiben zur Prüfung markiert. |
 | Benachrichtigungen und Protokolle | Teilweise | Status, Belege und Fehler erscheinen im Planer. Ein Benachrichtigungszentrum und ein kanalübergreifendes Verbindungs- und Laufzeitprotokoll fehlen. |
 | Export, Sicherung und Wiederherstellung | Teilweise | Planungsdaten lassen sich exportieren und importieren, Kalendertermine per ICS exportieren. Eine vollständige, wiederherstellbare Sicherung mit Medien, Projektkonfiguration und Belegen fehlt. |
 | Installation und Wartung | Teilweise | Lokale Entwicklung und gehostete Worker sind dokumentiert, das KI-Modell ist austauschbar. Publit.si-spezifische lokale Hintergrunddienste, Start nach Anmeldung, Aufwecken des Rechners und ein Einrichtungsassistent für alle Kanäle fehlen. |
@@ -39,9 +39,10 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 | Instagram | [Direkter Instagram Login](instagram-login.md) für Business und Creator oder Anmeldung über Facebook. JPEG im Feed oder MP4 als Reel, sofort, per Termin oder per API. Likes zu bestätigten Beiträgen, Kommentar-Postfach über Facebook. | Karussells, Stories und erweiterte Medien-Insights. |
 | YouTube | Google-Login und bestätigter Video-Upload für einen zugelassenen Kanal. Studio-Shorts können als Datei dorthin übernommen werden. | Terminierter Upload direkt aus der Queue und Leistungsdaten im Planer. |
 | Mastodon | Profil bei kanoa.de verbinden und Textversand separat freigeben. | Medien veröffentlichen und Terminversand. |
-| LinkedIn und X | Persönliches LinkedIn-Profil, X nach Freigabe der API-Kosten. Manuelle Veröffentlichung. | Nativer Versand, Versandplanung und Kennzahlen. |
+| LinkedIn | Öffentliche Textbeiträge mit persönlichem Profil, sofort oder zum Termin. | Unternehmensseiten, Medien und Kennzahlen. |
+| X | Profil nach Freigabe der API-Kosten. Manuelle Veröffentlichung. | Nativer Versand, Versandplanung und Kennzahlen. |
 | Bluesky | [Anmeldung bei Bluesky](bluesky-login.md) für dort gehostete Konten. Direkter Versand von Text, anklickbaren URLs und bis zu vier Bildern mit Vorschau, Alternativtext und Beleg. | Videos, Terminversand und weitere Konten. |
-| Threads | Profil verbinden, planen und manuell zum offiziellen Dienst übergeben. | Nativer Versand, Kommentar-Postfach und Kennzahlen. |
+| Threads | Profil verbinden und Text sofort oder zum Termin veröffentlichen. | Medien, Kommentar-Postfach und Kennzahlen. |
 | TikTok | Profil verbinden, planen und manuell an TikTok Studio übergeben. | Nativer Versand, Browserhilfe und Kennzahlen. |
 | Reddit | Profil verbinden, planen, Titel und Text kopieren und den offiziellen Editor öffnen. | Nativer Versand, Recherche und Community-Regeln. |
 | Pinterest | Profil verbinden, Planung und manuelle Übergabe mit optionalem Titel und Hinweisen zur Pin-Erstellung. | Nativer Versand und Kennzahlen. |

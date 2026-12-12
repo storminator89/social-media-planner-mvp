@@ -32,7 +32,7 @@ import {readFolderDraft} from './folder-draft.js';
 import {backlogStages, renderBacklog} from './editorial-backlog.js';
 import {editorialHandoff, mountEditorialHandoff} from './editorial-handoff.js';
 import {createManualPublicationClient} from './manual-publication.js';
-import {JOURNAL_FILTERS,loadBlueskyHistory,loadMetaHistory,loadMetaSchedule,renderPublicationJournal,renderQueueModes} from './publication-journal.js';
+import {JOURNAL_FILTERS,loadBlueskyHistory,loadMetaHistory,loadMetaSchedule,loadSocialHistory,renderPublicationJournal,renderQueueModes} from './publication-journal.js';
 import {createQueueSwapUI} from './queue-swap-ui.js';
 import {createQueuePriorityUI} from './queue-priority-ui.js';
 import {createQueueReflowUI} from './queue-reflow-ui.js';
@@ -357,7 +357,12 @@ function render(){
   if(view==='ideas'&&ideaTag!==''&&!state.posts.some(p=>p.status==='idea'&&p.tags.includes(ideaTag)))ideaTag='';
   const filterCount=(view==='ideas'?Number(ideaTag!==''):Number(channel!=='all')+Number(postTag!=='')+Number(calendarView&&calendarStatus!=='all'));
   $('#active-filter-count').textContent=String(filterCount);$('#active-filter-count').hidden=filterCount===0;$('#reset-view-filters').hidden=filterCount===0&&!query;$('#reset-view-filters').dataset.action=view==='ideas'?'clear-idea-filters':'clear-filters';
-  if(connections){$('#page-title').textContent='Verbindungen';return;}
+  if(connections){
+    $('#page-title').textContent='Verbindungen';
+    // A changed account can invalidate both readiness and existing review actions.
+    if(journal.phase!=='idle'){journalRequest++;journal={phase:'idle'};}
+    return;
+  }
   if(view==='home'){$('#page-title').textContent='Übersicht';$('.create-post').dataset.action='new-post';$('.create-post span:last-child').textContent='Beitrag erstellen';$('#calendar-toolbar').hidden=true;$('#post-filter-summary').hidden=true;$('#content').innerHTML=renderHomeOverview(state,new Date(),{available:plannerLoaded,expanded:homeExpanded,icon});$('#content').dataset.planningRenderedAt=planningRenderedAt;return;}
   if(view==='backlog'){
     $('#page-title').textContent=plannerViews.backlog;
@@ -1193,30 +1198,38 @@ async function refreshJournal({keepKnown=false}={}) {
   journal={...prior,phase:'loading',plannerState,errors:[]};
   renderJournalChange();
   const hosted=config.enableHostedProviderCallbacks===true;
-  const [manualResult,metaResult,scheduleResult,blueskyResult]=await Promise.allSettled([
-    manualPublications.list(),hosted?loadMetaHistory():null,hosted?loadMetaSchedule():null,hosted?loadBlueskyHistory():null
+  const [manualResult,metaResult,scheduleResult,blueskyResult,socialResult]=await Promise.allSettled([
+    manualPublications.list(),hosted?loadMetaHistory():null,hosted?loadMetaSchedule():null,
+    hosted?loadBlueskyHistory():null,hosted?loadSocialHistory():null
   ]);
   if (generation!==journalRequest) return;
   journal={phase:'ready',plannerState,manual:manualResult.value??[],meta:metaResult.value?.receipts??[],
     bluesky:blueskyResult.value?.receipts??[],schedule:scheduleResult.value??null,
-    historyPartial:metaResult.value?.hasMore===true||blueskyResult.value?.hasMore===true,
+    social:socialResult.value?.receipts??[],readyProviders:socialResult.value?.readyProviders??[],
+    historyPartial:metaResult.value?.hasMore===true||blueskyResult.value?.hasMore===true||socialResult.value?.hasMore===true,
     historyCoverage:{
       manual:manualResult.status==='fulfilled',
       meta:metaResult.status==='fulfilled'&&!metaResult.value?.hasMore,
       bluesky:blueskyResult.status==='fulfilled'&&!blueskyResult.value?.hasMore,
+      social:socialResult.status==='fulfilled'&&!socialResult.value?.hasMore,
       schedule:scheduleResult.status==='fulfilled'&&!scheduleResult.value?.hasMore
     },errors:[]};
   if (manualResult.status==='rejected') journal.errors.push('Manuelle Veröffentlichungen');
   if (metaResult.status==='rejected') journal.errors.push('Meta-Verlauf');
   if (scheduleResult.status==='rejected') journal.errors.push('Geplanter Meta-Versand');
   if (blueskyResult.status==='rejected') journal.errors.push('Bluesky-Verlauf');
+  if (socialResult.status==='rejected') journal.errors.push('LinkedIn- und Threads-Verlauf');
   renderJournalChange();
 }
 
 function openEditorialHandoff(postId,initialChannelId) {
   if (!plannerLoaded||saving||document.querySelector('dialog[open]')) return;
   const hosted=config.enableHostedProviderCallbacks===true;
-  const choices=editorialHandoff(state,postId,{metaEnabled:hosted,blueskyEnabled:hosted,mastodonEnabled:hosted});
+  const snapshot=state;
+  const known=hosted&&journal.plannerState===state&&journal.phase==='ready';
+  const options={metaEnabled:hosted,blueskyEnabled:hosted,mastodonEnabled:hosted,
+    readyProviders:known?journal.readyProviders:[],social:known?journal.social:[]};
+  const choices=editorialHandoff(snapshot,postId,options);
   if (!choices.length) return;
   const revision=store.plannerRevision??state.revision;
   let changed=false;
@@ -1226,11 +1239,18 @@ function openEditorialHandoff(postId,initialChannelId) {
     if (view==='queue'&&queueMode==='journal') $('[data-queue-mode="journal"]')?.focus();
     void refreshJournal({keepKnown:true});
   },{once:true});
-  mountEditorialHandoff($('#info-content'),choices,{
+  const updateNative=mountEditorialHandoff($('#info-content'),choices,{
     initialChannelId,manualClient:manualPublications,timeZone:currentZone(),
     manualReference:Number.isSafeInteger(revision)?{postId,revision}:null,
     onManualChanged:()=>{changed=true;}
   });
+  // The content library can open a handoff without visiting the queue first.
+  // Keep the manual tools usable while the server checks the connected accounts.
+  if(hosted&&!known&&choices.some(choice=>['linkedin','threads'].includes(choice.provider))){
+    void loadSocialHistory().then(({readyProviders,receipts})=>{
+      if(state===snapshot&&$('#info-dialog').open)updateNative(editorialHandoff(snapshot,postId,{...options,readyProviders,social:receipts}));
+    }).catch(()=>{}); // No verified readiness, so only the manual handoff remains.
+  }
   $('#handoff-channel').focus();
 }
 

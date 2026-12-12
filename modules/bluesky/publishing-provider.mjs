@@ -6,7 +6,7 @@ const pdsPattern = /^https:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.[a-z0-9](?:[a-z0
 const didPattern = /^did:plc:[2-7a-z]{24}$/;
 const handlePattern = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const tokenPattern = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
-const segmenter = new Intl.Segmenter('und',{granularity:'grapheme'});
+let segmenter;
 const bytes = new TextEncoder();
 const timeAlphabet = '234567abcdefghijklmnopqrstuvwxyz';
 
@@ -21,9 +21,12 @@ export function blueskyConfiguration(env,owner,origin) {
 }
 
 export function validBlueskyPost(text,hasImages = false) {
-  return typeof text === 'string' && text.length <= 3000 && text.isWellFormed() && (hasImages || !!text.trim()) &&
-    !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text) && bytes.encode(text).length <= 3000 &&
-    [...segmenter.segment(text)].length <= 300;
+  if (typeof text !== 'string' || text.length > 3000 || (!hasImages && !text.trim()) ||
+      /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]/u.test(text) || bytes.encode(text).length > 3000) return false;
+  // Counting code points is a conservative upper bound when segmentation is unavailable.
+  if (typeof globalThis.Intl?.Segmenter !== 'function') return Array.from(text).length <= 300;
+  segmenter ??= new Intl.Segmenter('und',{granularity:'grapheme'});
+  return [...segmenter.segment(text)].length <= 300;
 }
 
 export function blueskyRecordKey(now) {

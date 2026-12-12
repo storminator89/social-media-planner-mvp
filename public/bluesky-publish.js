@@ -7,7 +7,7 @@ const prefix = '/api/providers/bluesky/publishing/';
 const idPattern = /^[A-Za-z0-9_-]{43}$/;
 const mediaId = /^[A-Za-z0-9_-]{1,100}$/;
 const linkPattern = /^https:\/\/bsky\.app\/profile\/did:plc:[2-7a-z]{24}\/post\/[234567a-z]{13}$/;
-const segmenter = new Intl.Segmenter('und',{granularity:'grapheme'});
+const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('und',{granularity:'grapheme'}) : null;
 const encoder = new TextEncoder();
 const planner = createPlannerClient({fetcher:(url,options) => fetch(url,{...options,redirect:'error',signal:AbortSignal.timeout(10000)})});
 const labels = {
@@ -44,7 +44,7 @@ function message(value) { fields.message.textContent = value; }
 
 function updateCounter() {
   const text = fields.text.value;
-  const length = [...segmenter.segment(text)].length;
+  const length = segmenter ? [...segmenter.segment(text)].length : Array.from(text).length;
   const tooManyBytes = encoder.encode(text).length > 3000;
   fields.limit.textContent = tooManyBytes ? '3.000 UTF-8-Bytes überschritten' : `${length} / 300 Zeichen`;
   fields.preview.disabled = busy || length > 300 || tooManyBytes || !(text.trim() || selection.length);

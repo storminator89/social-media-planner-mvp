@@ -1,0 +1,406 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import {PlannerRepository} from '../../modules/data/repository.mjs';
+import {D1TestAdapter} from '../data/support.mjs';
+import {createProviderFixture,fixtureResponse} from '../oauth/linkedin-provider-fixture.mjs';
+import {landingHeaders} from '../worker/oauth-landing-support.mjs';
+
+const origin='https://planner.example';
+const root='/api/providers/';
+const route=provider=>root+provider+'/publishing/';
+const threads=route('threads');
+const linkedin=route('linkedin');
+const history=route('social')+'history';
+const confirm=id=>({id,confirm:true});
+const keyring=JSON.stringify({activeKeyId:'main',keys:{main:Buffer.alloc(32,27).toString('base64')}});
+const graph='https://graph.threads.com';
+const account='17841405793187219';
+const shortToken='fixture-threads-short-token';
+const token='fixture-threads-long-token';
+const secret='fixture-threads-app-secret';
+const code='fixture-code';
+const scopes=['threads_basic','threads_content_publish'];
+const now=Date.UTC(2026,11,12,10);
+const minute=60000;
+const due=now+10*minute;
+const timezone='Europe/Berlin';
+const text='Kanaltext mit ä, + und &.\nhttps://example.net/?a=1&b=2';
+const journal=JSON.parse(readFileSync(new URL('../../drizzle/meta/_journal.json',import.meta.url),'utf8'));
+
+// The compiled handler captures Date.now at module evaluation. Give each test its own clock
+// and replace global fetch before importing either artifact. No provider traffic leaves this test.
+async function harness(t,{includeLinkedIn=false,loseReply=false,lifetime=5183944}={}){
+  const DB=new D1TestAdapter();
+  t.after(()=>DB.sql.close());
+  for(const {tag} of journal.entries.slice(8)){
+    DB.sql.exec(readFileSync(new URL('../../drizzle/'+tag+'.sql',import.meta.url),'utf8'));
+  }
+  let time=now;
+  const clock=()=>time;
+  const env={DB,TAKT_SITE_ID:'fixture-site',TAKT_SITE_ORIGIN:origin,TAKT_THREADS_CLIENT_ID:'91827364',
+    TAKT_THREADS_CLIENT_SECRET:secret,TAKT_SOCIAL_KEYRING_JSON:keyring,TAKT_THREADS_PUBLISHING_ENABLED:'true',
+    TAKT_SOCIAL_SCHEDULING_ENABLED:'true'};
+  const secrets=[code,secret,shortToken,token];
+  const li=includeLinkedIn?await createProviderFixture({clock}):null;
+  if(li){
+    li.options.userinfo.name='Nora Beispiel';
+    const configuration={siteId:env.TAKT_SITE_ID,siteOrigin:origin,clientId:li.clientId,
+      redirectUri:origin+root+'linkedin/oauth/callback',accountType:'personal',appConfigVersion:'v1',
+      expectedIssuer:li.issuer,reviewedSiteIdentity:true,reviewedNonceContract:true,approvedPersonalAccount:true};
+    Object.assign(env,{TAKT_LINKEDIN_ENABLED:'true',TAKT_LINKEDIN_PUBLISHING_ENABLED:'true',
+      TAKT_LINKEDIN_CONFIGURATION:JSON.stringify(configuration),TAKT_LINKEDIN_CLIENT_SECRET:li.clientSecret,
+      TAKT_TOKEN_KEYRING_JSON:keyring});
+    secrets.push(li.clientSecret,li.accessToken);
+  }
+  const writes=[],errors=[];
+  t.after(()=>assert.deepEqual(errors,[]));
+  async function transport(request){
+    const url=new URL(request.url);
+    const path=request.method+' '+url.origin+url.pathname;
+    const reply=payload=>fixtureResponse(request.url,payload);
+    assert.ok(['error','manual'].includes(request.redirect));
+    assert.equal(request.headers.get('Cookie'),null);
+    assert.equal(request.headers.get('oai-authenticated-user-id'),null);
+    switch(path){
+      case 'POST '+graph+'/oauth/access_token':{
+        const form=await request.formData();
+        assert.equal(form.get('client_secret'),secret);
+        assert.equal(form.get('code'),code);
+        assert.equal(form.get('redirect_uri'),origin+root+'threads/oauth/callback');
+        return reply({access_token:shortToken,token_type:'bearer',user_id:account});
+      }
+      case 'GET '+graph+'/access_token':
+        assert.equal(url.searchParams.get('access_token'),shortToken);
+        return reply({access_token:token,token_type:'bearer',expires_in:lifetime});
+      case 'GET '+graph+'/v1.0/me':
+        assert.equal(request.headers.get('Authorization'),'Bearer '+token);
+        return reply({id:account,username:'studio.nord'});
+      case 'GET '+graph+'/v1.0/debug_token':
+        assert.equal(url.searchParams.get('input_token'),token);
+        return reply({data:{type:'USER',is_valid:true,user_id:account,scopes,expires_at:Math.floor(clock()/1000)+lifetime}});
+      case 'POST '+graph+'/v1.0/'+account+'/threads':{
+        assert.equal(request.headers.get('Authorization'),'Bearer '+token);
+        assert.equal(url.search,'');
+        const form=await request.formData();
+        assert.equal(form.get('media_type'),'TEXT');
+        assert.equal(form.get('auto_publish_text'),'true');
+        writes.push({provider:'threads',text:form.get('text')});
+        if(loseReply)throw Error('Simulated lost reply '+token);
+        return reply({id:'17999999999999999'});
+      }
+      case 'POST https://api.linkedin.com/v2/ugcPosts':{
+        assert.equal(request.headers.get('Authorization'),'Bearer '+li.accessToken);
+        const post=await request.json();
+        assert.equal(post.author,'urn:li:person:'+li.subject);
+        assert.equal(post.visibility['com.linkedin.ugc.MemberNetworkVisibility'],'PUBLIC');
+        writes.push({provider:'linkedin',text:post.specificContent['com.linkedin.ugc.ShareContent'].shareCommentary.text});
+        return fixtureResponse(request.url,{}, {status:201,headers:{'X-RestLi-Id':'urn:li:share:7456123901234567890'}});
+      }
+      default:
+        if(li&&['www.linkedin.com','api.linkedin.com'].includes(url.host))return li.transport(request);
+        assert.fail('Unexpected provider request '+path);
+    }
+  }
+  t.mock.method(Date,'now',clock);
+  t.mock.method(globalThis,'fetch',async request=>{
+    try{return await transport(request);}
+    catch(error){
+      if(!loseReply||error.message!=='Simulated lost reply '+token)errors.push(error.message);
+      throw error;
+    }
+  });
+  const {default:worker}=await import('../../dist/server/index.js?test='+encodeURIComponent(t.name));
+  const {default:scheduler}=await import('../../dist/scheduler/index.js');
+  const tick=(timestamp,runner=worker)=>{
+    time=timestamp;
+    return runner.scheduled({scheduledTime:time},env);
+  };
+  async function call(path,body,{owner='alice',headers={},site=origin}={}){
+    const response=await worker.fetch(new Request(site+path,{
+      method:body===undefined?'GET':'POST',
+      headers:{...(owner?{'oai-authenticated-user-id':owner}:{}),
+        ...(body===undefined?{}:{Origin:site,'Content-Type':'application/json','X-Planner-Request':'1'}),...headers},
+      body:body===undefined?undefined:JSON.stringify(body)
+    }),env);
+    const raw=await response.text();
+    for(const value of secrets){
+      assert.ok(!raw.includes(value)&&!JSON.stringify([...response.headers]).includes(value),'Credential leak at '+path.split('?')[0]);
+    }
+    return {status:response.status,headers:response.headers,data:raw?JSON.parse(raw):null};
+  }
+  async function read(...args){
+    const {status,data}=await call(...args);
+    assert.equal(status,200,JSON.stringify(data));
+    return data;
+  }
+  async function link(provider='threads'){
+    const auth=root+provider+'/oauth/';
+    const start=await call(auth+'start',provider==='linkedin'?{accountType:'personal'}:{});
+    assert.equal(start.status,200);
+    const params=new URL(start.data.authorizationUrl).searchParams;
+    if(provider==='linkedin')li.setNonce(params.get('nonce'));
+    else assert.equal(params.get('scope'),env.TAKT_THREADS_PUBLISHING_ENABLED==='true'?scopes.join(','):scopes[0]);
+    const cookie=start.headers.get('Set-Cookie').split(';')[0];
+    const callback=await call(auth+'callback?state='+params.get('state')+'&code='+code,undefined,{headers:{...landingHeaders,Cookie:cookie}});
+    assert.equal(callback.status,303);
+    assert.equal(callback.headers.get('Location'),origin+'/?'+provider+'=linked#connections');
+    if(provider==='linkedin')return (await read(auth+'readiness')).connection;
+    return (await read(root+'social/readiness')).providers.find(item=>item.provider==='threads').connection;
+  }
+  async function disconnect(connection){
+    const result=await call(root+'threads/oauth/disconnect',{connectionId:connection.id,revision:connection.revision});
+    assert.equal(result.status,204);
+  }
+  const repository=new PlannerRepository(DB);
+  async function plan({when=due,body=text,revision=0,provider='threads',cover=null}={}){
+    const scheduledAt=new Date(when).toISOString();
+    const channelId='channel-1',postId='launch';
+    const saved=await repository.save('alice',{schemaVersion:3,revision,settings:{timezone},
+      channels:[{id:channelId,platform:provider,name:'Studio',postingSchedule:null}],
+      posts:[{id:postId,body:'Basistext',cover,stage:'planned',scheduleBinding:null,timezone,scheduledAt,
+        variants:[{id:'variant-1',channelId,body,inheritsBody:false,format:'post',status:'planned',scheduledAt,timezone,mediaIds:[]}]}]});
+    return {source:{channelId,postId,revision:saved.revision}};
+  }
+  async function schedule(){
+    await tick(now);
+    const source=await plan();
+    const preview=await read(threads+'preview',source);
+    assert.equal(preview.canSchedule,true);
+    assert.equal(preview.text,text);
+    assert.equal(preview.timezone,timezone);
+    assert.equal(preview.scheduledAt,new Date(due).toISOString());
+    const receipt=await read(threads+'schedule',confirm(preview.id));
+    assert.equal(receipt.state,'scheduled');
+    assert.equal(receipt.scheduledAt,preview.scheduledAt);
+    assert.equal(writes.length,0);
+    return {receipt,...source};
+  }
+  return {env,writes,li,tick,call,read,link,plan,disconnect,schedule,scheduler,
+    status:id=>read(threads+'status?id='+id),setTime:value=>time=value};
+}
+
+test('compiled Worker verifies both accounts, isolates their receipts and publishes each approved text once',async t=>{
+  const h=await harness(t,{includeLinkedIn:true});
+  assert.equal((await h.read(threads+'readiness')).ready,false);
+  await h.link();
+  await h.link('linkedin');
+  const before=h.li.requests.length;
+  assert.equal((await h.read(threads+'readiness')).targetLabel,'@studio.nord');
+  assert.equal((await h.read(linkedin+'readiness')).ready,true);
+  assert.deepEqual((await h.read(history)).readyProviders.sort(),['linkedin','threads']);
+  assert.equal(h.li.requests.length,before,'reading publication availability must not contact LinkedIn');
+  const a=await h.read(threads+'preview',{text});
+  const b=await h.read(linkedin+'preview',{text});
+  assert.equal(a.state,'review');
+  assert.equal(a.canSchedule,false);
+  assert.match(a.id,/^[A-Za-z0-9_-]{43}$/);
+  assert.equal(b.targetLabel,'Nora Beispiel');
+  assert.equal(h.writes.length,0);
+  assert.equal((await h.read(history)).receipts.length,0);
+  assert.ok((await h.call(linkedin+'publish',confirm(a.id))).status>=400);
+  assert.ok((await h.call(threads+'publish',confirm(b.id))).status>=400);
+  for(const [path,id] of [[threads,a.id],[linkedin,b.id]]){
+    const receipt=await h.read(path+'publish',confirm(id));
+    assert.equal(receipt.state,'published');
+    assert.equal(receipt.id,id);
+    assert.deepEqual(await h.read(path+'status?id='+id),receipt);
+    assert.deepEqual(await h.read(path+'publish',confirm(id)),receipt);
+  }
+  assert.deepEqual(h.writes,[{provider:'threads',text},{provider:'linkedin',text}]);
+  const published=(await h.read(history)).receipts;
+  assert.equal(published.length,2);
+  assert.ok(published.every(row=>row.state==='published'&&row.sourceMatches===null));
+  assert.equal((await h.read(history,undefined,{owner:'bob'})).receipts.length,0);
+});
+
+test('publishing requires a write grant, same-origin owner, exact payload and explicit confirmation',async t=>{
+  const h=await harness(t);
+  h.env.TAKT_THREADS_PUBLISHING_ENABLED='false';
+  await h.link();
+  h.env.TAKT_THREADS_PUBLISHING_ENABLED='true';
+  assert.equal((await h.read(threads+'readiness')).ready,false,'a profile grant cannot become a write grant');
+  assert.ok((await h.call(threads+'preview',{text})).status>=400);
+  const grant=await h.link();
+  assert.equal((await h.call(threads+'preview',{text:'x'.repeat(501)})).status,400);
+  const review=await h.read(threads+'preview',{text});
+  const body=confirm(review.id);
+  for(const [options,status] of [[{owner:null},401],[{headers:{'X-Planner-Request':'0'}},403],
+    [{headers:{Origin:'https://elsewhere.example'}},403],[{headers:{'Content-Type':'text/plain'}},415]]){
+    assert.equal((await h.call(threads+'publish',body,options)).status,status);
+  }
+  for(const invalid of [{id:review.id},{...body,confirm:false},{...body,text:'changed'},{...body,owner:'alice'}]){
+    assert.equal((await h.call(threads+'publish',invalid)).status,400);
+  }
+  for(const options of [{owner:'bob'},{site:'https://elsewhere.example'}]){
+    assert.ok((await h.call(threads+'status?id='+review.id,undefined,options)).status>=400);
+    assert.ok((await h.call(threads+'publish',body,options)).status>=400);
+  }
+  await h.disconnect(grant);
+  const newGrant=await h.link();
+  assert.notEqual(newGrant.id,grant.id);
+  assert.ok((await h.call(threads+'publish',body)).status>=400);
+  const fresh=await h.read(threads+'preview',{text});
+  h.setTime(fresh.expiresAtMs);
+  assert.ok((await h.call(threads+'publish',confirm(fresh.id))).status>=400);
+  assert.deepEqual(h.writes,[]);
+});
+
+for(const loseReply of [false,true]){
+  test('duplicate reviews during concurrent sends are fenced even after '+(loseReply?'a lost reply':'success'),async t=>{
+    const h=await harness(t,{loseReply});
+    await h.link();
+    const [a,b]=await Promise.all([h.read(threads+'preview',{text}),h.read(threads+'preview',{text})]);
+    const requests=await Promise.all([a,b].map(review=>h.call(threads+'publish',confirm(review.id))));
+    assert.deepEqual(h.writes,[{provider:'threads',text}]);
+    assert.deepEqual(requests.map(result=>result.status).sort(),[200,409]);
+    const expected=loseReply?'unconfirmed':'published';
+    const receipt=requests.find(result=>result.status===200).data;
+    assert.equal(receipt.state,expected);
+    assert.equal((await h.status(receipt.id)).state,expected);
+    assert.equal((await h.read(threads+'publish',confirm(receipt.id))).state,expected);
+    const {receipts}=await h.read(history);
+    assert.equal(receipts.length,1);
+    assert.equal(receipts[0].state,expected);
+    assert.equal(h.writes.length,1);
+  });
+}
+
+test('scheduler heartbeat, supported slot and token lifetime are all required',async t=>{
+  const h=await harness(t);
+  await h.link();
+  const first=await h.plan();
+  const before=await h.read(threads+'preview',first);
+  assert.equal(before.canSchedule,false);
+  assert.ok((await h.call(threads+'schedule',confirm(before.id))).status>=400);
+  await h.tick(now);
+  let revision=first.source.revision;
+  for(const [delay,canSchedule] of [[minute-1,false],[minute,true],[30*1440*minute,true],[30*1440*minute+1,false]]){
+    const planned=await h.plan({when:now+delay,revision});
+    revision=planned.source.revision;
+    const review=await h.read(threads+'preview',planned);
+    assert.equal(review.canSchedule,canSchedule);
+    if(!canSchedule)assert.ok((await h.call(threads+'schedule',confirm(review.id))).status>=400);
+  }
+  h.setTime(now+6*minute);
+  const later=await h.read(threads+'preview',await h.plan({revision}));
+  assert.equal(later.canSchedule,false,'a stale heartbeat must not enable scheduled sends');
+  assert.equal(h.writes.length,0);
+});
+
+test('a grant that expires at the planned time cannot authorize scheduling',async t=>{
+  const h=await harness(t,{lifetime:(due-now)/1000});
+  await h.link();
+  await h.tick(now);
+  const review=await h.read(threads+'preview',await h.plan());
+  assert.equal(review.canSchedule,false);
+  assert.ok((await h.call(threads+'schedule',confirm(review.id))).status>=400);
+  await h.tick(due);
+  assert.equal((await h.read(threads+'readiness')).ready,false);
+  assert.equal(h.writes.length,0);
+});
+
+test('both generated schedulers share one durable claim and deliver the selected variant only at due time',async t=>{
+  const h=await harness(t);
+  await h.link();
+  const {receipt,source}=await h.schedule();
+  await h.tick(due-1,h.scheduler);
+  assert.equal(h.writes.length,0);
+  assert.equal((await h.status(receipt.id)).state,'scheduled');
+  await Promise.all([h.tick(due),h.tick(due,h.scheduler)]);
+  assert.deepEqual(h.writes,[{provider:'threads',text}]);
+  assert.equal((await h.status(receipt.id)).state,'published');
+  await h.tick(due+minute);
+  assert.equal(h.writes.length,1);
+  const delivered=(await h.read(history)).receipts;
+  assert.equal(delivered.length,1);
+  assert.equal(delivered[0].id,receipt.id);
+  assert.equal(delivered[0].sourceMatches,true);
+  await h.plan({revision:source.revision,body:'Neuere Fassung'});
+  assert.equal((await h.read(history)).receipts[0].sourceMatches,false);
+});
+
+test('standalone scheduler delivers an approved LinkedIn post without a Meta or Threads connection',async t=>{
+  const h=await harness(t,{includeLinkedIn:true});
+  delete h.env.TAKT_THREADS_CLIENT_SECRET;
+  await h.link('linkedin');
+  await h.tick(now,h.scheduler);
+  const review=await h.read(linkedin+'preview',await h.plan({provider:'linkedin'}));
+  assert.equal(review.canSchedule,true);
+  assert.equal((await h.read(linkedin+'schedule',confirm(review.id))).state,'scheduled');
+  assert.equal(h.writes.length,0);
+  await h.tick(due,h.scheduler);
+  assert.deepEqual(h.writes,[{provider:'linkedin',text}]);
+  const receipt=await h.read(linkedin+'status?id='+review.id);
+  assert.equal(receipt.state,'published');
+  assert.equal(receipt.remoteUrl,'https://www.linkedin.com/feed/update/urn:li:share:7456123901234567890/');
+});
+
+for(const action of ['cancel','manual','change text','move slot','reconnect','miss deadline']){
+  test('scheduled send stops after '+action,async t=>{
+    const h=await harness(t);
+    const connection=await h.link();
+    const {receipt,source}=await h.schedule();
+    let when=due,expected='blocked';
+    if(action==='cancel'){
+      assert.ok((await h.call(threads+'cancel',confirm(receipt.id),{owner:'bob'})).status>=400);
+      assert.equal((await h.read(threads+'cancel',confirm(receipt.id))).state,'cancelled');
+      expected='cancelled';
+    }else if(action==='manual'){
+      const manual=await h.call('/api/planner/publications/manual',{
+        postId:source.postId,channelId:source.channelId,expectedPlannerRevision:source.revision,url:null});
+      assert.equal(manual.status,201);
+    }else if(action==='change text')await h.plan({revision:source.revision,body:'Nach Freigabe geändert'});
+    else if(action==='move slot')await h.plan({revision:source.revision,when:due+minute});
+    else if(action==='reconnect'){
+      await h.disconnect(connection);
+      await h.link();
+    }else{
+      when=due+120*minute;
+      expected='expired';
+    }
+    await h.tick(when);
+    assert.equal((await h.status(receipt.id)).state,expected);
+    await h.tick(when+minute);
+    assert.equal(h.writes.length,0);
+  });
+}
+
+test('text handoff refuses covers, the wrong channel, changed planner revisions and mixed source overrides',async t=>{
+  const h=await harness(t);
+  await h.link();
+  const covered=await h.plan({cover:'sunrise'});
+  assert.ok((await h.call(threads+'preview',covered)).status>=400);
+  const other=await h.plan({revision:covered.source.revision,provider:'linkedin'});
+  assert.ok((await h.call(threads+'preview',other)).status>=400);
+  const valid=await h.plan({revision:other.source.revision});
+  assert.equal((await h.call(threads+'preview',{...valid,text:'Override'})).status,400);
+  const review=await h.read(threads+'preview',valid);
+  await h.plan({revision:valid.source.revision,body:'Nachträglich geändert'});
+  assert.ok((await h.call(threads+'preview',valid)).status>=400);
+  assert.ok((await h.call(threads+'publish',confirm(review.id))).status>=400);
+  assert.equal(h.writes.length,0);
+});
+
+test('site ID isolates status, cancellation, history, heartbeat and duplicate guards on a shared origin',async t=>{
+  const h=await harness(t);
+  await h.link();
+  const originalSite=h.env.TAKT_SITE_ID;
+  const {receipt,source}=await h.schedule();
+  h.env.TAKT_SITE_ID='second-site';
+  await h.link();
+  assert.equal((await h.call(threads+'status?id='+receipt.id)).status,404);
+  assert.equal((await h.call(threads+'cancel',confirm(receipt.id))).status,404);
+  assert.deepEqual((await h.read(history)).receipts,[]);
+  const preview=await h.read(threads+'preview',{source});
+  assert.equal(preview.canSchedule,false,'a different site heartbeat cannot authorize this schedule');
+  await h.tick(now);
+  const own=await h.read(threads+'schedule',confirm(preview.id));
+  assert.equal(own.state,'scheduled','a different site receipt cannot block this approval');
+  assert.deepEqual((await h.read(history)).receipts.map(row=>row.id),[own.id]);
+  assert.equal((await h.read(threads+'cancel',confirm(own.id))).state,'cancelled');
+  h.env.TAKT_SITE_ID=originalSite;
+  assert.equal((await h.status(receipt.id)).state,'scheduled');
+  assert.deepEqual((await h.read(history)).receipts.map(row=>row.id),[receipt.id]);
+  assert.equal(h.writes.length,0);
+});

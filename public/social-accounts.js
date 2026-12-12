@@ -2,9 +2,10 @@ import {renderConnectionCard} from './connection-card.js';
 import {isProviderSiteOrigin} from './provider-setup.js';
 import {actionIcon} from './takt-icons.js';
 
-// These four grants are profile-only. Bluesky uses its own pushed authorization protocol.
+// The shared readiness service returns profile access and, when opted into, Threads posting.
 const providers = {
-  threads:{name:'Threads',authorize:'https://threads.com/oauth/authorize',scope:'threads_basic',dashboard:'https://developers.facebook.com/apps/'},
+  threads:{name:'Threads',authorize:'https://threads.com/oauth/authorize',scope:'threads_basic',dashboard:'https://developers.facebook.com/apps/',
+    publishingScope:'threads_basic,threads_content_publish',publisher:'/social-publish.html?provider=threads'},
   tiktok:{name:'TikTok',authorize:'https://www.tiktok.com/v2/auth/authorize/',scope:'user.info.basic',dashboard:'https://developers.tiktok.com/apps/'},
   pinterest:{name:'Pinterest',authorize:'https://www.pinterest.com/oauth/',scope:'user_accounts:read',dashboard:'https://developers.pinterest.com/apps/'},
   reddit:{name:'Reddit',authorize:'https://www.reddit.com/api/v1/authorize',scope:'identity',dashboard:'https://www.reddit.com/prefs/apps/'}
@@ -21,10 +22,13 @@ const returnIds = [...socialIds,'bluesky'];
 const path = id => '/api/providers/' + id + '/oauth/';
 const callback = (id,origin) => origin + path(id) + 'callback';
 const selector = (id,action) => `[data-social-action="${id}-${action}"]`;
-export const socialFocusSelectors = Object.freeze([...socialIds,...directIds].flatMap(id => [
-  ...['start','refresh','disconnect','cancel','confirm','copy'].map(action => selector(id,action)),
-  ...(directProviders[id] ? ['[href="'+directProviders[id].publisher+'"]'] : ['#social-callback-' + id, '#social-dashboard-' + id])
-]));
+export const socialFocusSelectors = Object.freeze([...socialIds,...directIds].flatMap(id => {
+  const {publisher} = directProviders[id] ?? providers[id];
+  const items = ['start','refresh','disconnect','cancel','confirm','copy'].map(action => selector(id,action));
+  if (providers[id]) items.push('#social-callback-' + id,'#social-dashboard-' + id);
+  if (publisher) items.push('[href="'+publisher+'"]');
+  return items;
+}));
 const invalid = () => Error('Kontostatus nicht bestätigt.');
 const escape = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const positive = value => Number.isSafeInteger(value) && value > 0;
@@ -41,8 +45,11 @@ function readAccounts(data,ids) {
   const accounts = {};
   for (const {provider,stage,connection,publishingEnabled} of data.providers) {
     if (!ids.includes(provider) || Object.hasOwn(accounts,provider)) throw invalid();
+    if (!direct && publishingEnabled !== undefined &&
+        (typeof publishingEnabled !== 'boolean' || publishingEnabled && !providers[provider].publisher)) throw invalid();
+    const posting = direct || publishingEnabled ? {publishingEnabled} : {};
     if (['not_configured','ready','unavailable'].includes(stage) && connection === null) {
-      accounts[provider] = {stage,connection:null};
+      accounts[provider] = {stage,connection:null,...posting};
       continue;
     }
     if (!['linked','expired'].includes(stage) || !connection) throw invalid();
@@ -53,15 +60,14 @@ function readAccounts(data,ids) {
     if (provider === 'instagram' && (!/^@[A-Za-z0-9._]{1,30}$/.test(label) ||
         typeof connection.subject !== 'string' || !/^[1-9][0-9]{0,30}$/.test(connection.subject))) throw invalid();
     if (canRefresh && !['tiktok','pinterest'].includes(provider)) throw invalid();
-    accounts[provider] = {stage,connection:{id,label,revision,expiresAtMs,canRefresh}};
-    if (direct) accounts[provider].publishingEnabled = publishingEnabled;
+    accounts[provider] = {stage,connection:{id,label,revision,expiresAtMs,canRefresh},...posting};
   }
   return accounts;
 }
 
-function authorizationURL(id,payload,siteOrigin,now) {
+function authorizationURL(id,payload,siteOrigin,now,publishingEnabled=false) {
   const {authorizationUrl,expiresAtMs} = payload;
-  const {authorize,scope} = providers[id] ?? directProviders[id];
+  const {authorize,scope,publishingScope} = providers[id] ?? directProviders[id];
   if (!positive(expiresAtMs) || expiresAtMs <= now || expiresAtMs > now + 600000 ||
       typeof authorizationUrl !== 'string' || authorizationUrl.length > 4096 ||
       !authorizationUrl.startsWith(authorize+'?') || /[\u0000-\u0020\u007f#]/.test(authorizationUrl)) throw invalid();
@@ -76,6 +82,7 @@ function authorizationURL(id,payload,siteOrigin,now) {
     return authorizationUrl;
   }
   const expected = {scope,redirect_uri:callback(id,siteOrigin),response_type:'code'};
+  if (publishingEnabled && publishingScope) expected.scope = publishingScope;
   if (id === 'reddit') expected.duration = 'temporary';
   if (id === 'instagram') expected.enable_fb_login = 'false';
   const client = params.get(id === 'tiktok' ? 'client_key' : 'client_id');
@@ -122,9 +129,10 @@ function setup(id,siteOrigin) {
 
 function renderAccount(id,{phase,accounts,operation,feedback},{expanded = [],siteOrigin}) {
   const direct = directProviders[id];
-  const name = (direct ?? providers[id]).name;
+  const {name,publisher} = direct ?? providers[id];
   const card = direct?.card ?? id;
   const account = phase === 'ready' ? accounts?.[id] : null;
+  const posting = publisher && account?.publishingEnabled === true;
   if (direct && !['ready','linked','expired'].includes(account?.stage)) return '';
   const action = operation?.id === id ? operation.kind : null;
   const busy = phase === 'loading' || ['start','disconnect','refresh'].includes(action);
@@ -137,7 +145,8 @@ function renderAccount(id,{phase,accounts,operation,feedback},{expanded = [],sit
   }
   if (account?.stage === 'ready' || account?.stage === 'expired') {
     const expired = account.stage === 'expired';
-    label = expired ? 'Freigabe abgelaufen' : direct ? 'Bereit zum Verbinden' : 'Profilzugriff · Manueller Versand';
+    label = expired ? 'Freigabe abgelaufen' : direct ? 'Bereit zum Verbinden' :
+      posting ? 'Profil und Beiträge' : 'Profilzugriff · Manueller Versand';
     tone = expired ? 'setup' : 'approval';
     primary = expired && account.connection.canRefresh ?
       button(id,'refresh','refresh',action === 'refresh' ? 'Wird erneuert …' : 'Zugriff erneuern','primary',!!operation) :
@@ -147,11 +156,10 @@ function renderAccount(id,{phase,accounts,operation,feedback},{expanded = [],sit
     const disconnect = button(id,'disconnect','logout','Trennen','subtle',!!operation);
     if (account.stage === 'linked') {
       label = 'Verbunden · '+account.connection.label;
-      if (!direct) label += ' · Manueller Versand';
-      else if (!account.publishingEnabled) label += ' · Versand deaktiviert';
+      if (!posting) label += direct ? ' · Versand deaktiviert' : ' · Manueller Versand';
       tone = 'linked';
-      if (direct && account.publishingEnabled) {
-        primary = `<a class="button subtle" href="${direct.publisher}">${actionIcon('send')}Versand öffnen</a>`;
+      if (posting) {
+        if (!action) primary = `<a class="button subtle" href="${publisher}">${actionIcon('send')}Versand öffnen</a>`;
         options = `<div class="account-actions">${disconnect}</div>`;
       } else primary = disconnect;
     } else options = `<div class="account-actions">${disconnect}</div>`;
@@ -271,7 +279,8 @@ function createGroup(ids,readinessPath,returned,{siteOrigin,windowTarget,fetcher
     try {
       const data = await request(path(id)+'start',signal,{});
       if (signal.aborted) return;
-      navigate(id === 'instagram' ? validateInstagramAuthorization(data,siteOrigin,now()) : authorizationURL(id,data,siteOrigin,now()));
+      navigate(id === 'instagram' ? validateInstagramAuthorization(data,siteOrigin,now()) :
+        authorizationURL(id,data,siteOrigin,now(),accounts[id].publishingEnabled));
     } catch {
       if (signal.aborted) return;
       operation = null;

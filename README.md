@@ -24,7 +24,7 @@ Der lokale Server ist ausschließlich für Entwicklung auf Loopback gedacht. Er 
 - **Medienbibliothek** für referenzierte Bilder und Videos mit Vorschau und Suche nach Dateiname, Beschreibung und Ursprungsbeitrag. Gespeicherte Bilder lassen sich direkt in einen neuen Beitrag übernehmen.
 - **Planungsstatistik** für die nächsten 7, 30 oder 90 Tage. Sie zählt geplante Termine, belegte Tage und Kanäle. Ein Klick auf einen ausgewerteten Tag öffnet seinen Kalender.
 - **Inhaltsübersicht** mit Listen- und Kartenansicht, Statuszählern sowie Suche und Filtern. Öffne Beiträge direkt, wähle einen Termin für einen Entwurf oder kopiere Kanaltext und Mediendateien über die manuelle Übergabe.
-- **Queue** mit Statusfiltern und Aktionen je Kanal. Öffne aus einem Termin oder Entwurf die Versandansicht, die manuelle Übergabe oder einen vorhandenen Beleg. Der **Versandverlauf** zeigt fällige Übergaben, manuelle Bestätigungen sowie Meta- und Bluesky-Ergebnisse.
+- **Queue** mit Statusfiltern und Aktionen je Kanal. Öffne aus einem Termin oder Entwurf die Versandansicht, die manuelle Übergabe oder einen vorhandenen Beleg. Der **Versandverlauf** zeigt fällige Übergaben, manuelle Bestätigungen sowie Belege von Meta, Bluesky, LinkedIn und Threads.
 - **Freie Termine füllen** öffnet die Sammelplanung aus Queue oder Kalender. Wähle die sichtbaren Entwürfe aus, bestimme ihre Reihenfolge und prüfe die vorgeschlagenen Zeiten. Takt speichert die ausgewählten, zuweisbaren Termine in einem Schritt. Entwürfe ohne passenden Termin bleiben zur Bearbeitung verfügbar.
 - **Schnellsuche** mit `Strg+K` oder `⌘K` öffnet Beiträge, gespeicherte Medien und Werkzeuge. Ein Kanaltreffer öffnet seine Queue.
 - **Belegung der Posting-Zeiten** zeigt je Kanal die angebotenen, belegten, freien und durch Mindestabstände blockierten Zeiten. Freie Termine führen zum entsprechenden Kalendertag.
@@ -82,10 +82,12 @@ Die Werkzeuge übergeben Entwürfe zur Prüfung. Den Veröffentlichungstermin un
 | [Bluesky](docs/bluesky-login.md) | Von Bluesky gehostetes Konto | Text und bis zu vier Bilder |
 | [YouTube](docs/youtube-login.md) | Google-Login für den zugelassenen Kanal | Video-Upload mit separater Freigabe |
 | Mastodon | Profil bei kanoa.de | Text nach zusätzlicher Schreibfreigabe |
-| [LinkedIn](docs/linkedin-login.md) und [X](docs/x-login.md) | Persönliches LinkedIn-Profil bzw. X-Konto mit Kostenfreigabe durch den Betreiber | Manuell |
-| [Threads, TikTok, Pinterest und Reddit](docs/social-providers.md) | Profilzugriff | Manuell im jeweiligen Editor |
+| [LinkedIn](docs/linkedin-login.md) | Persönliches Profil | Text, sofort oder geplant |
+| [Threads](docs/social-providers.md#threads-direkt-veröffentlichen) | Profil mit optionaler Schreibfreigabe | Text, sofort oder geplant |
+| [X](docs/x-login.md) | X-Konto mit Kostenfreigabe durch den Betreiber | Manuell |
+| [TikTok, Pinterest und Reddit](docs/social-providers.md) | Profilzugriff | Manuell im jeweiligen Editor |
 
-**Einmalig für den Betreiber** müssen die gehosteten Datenbankmigrationen bis einschließlich `0027_x_oauth` in Reihenfolge angewendet werden. Für jeden gewünschten Dienst müssen die verlinkten Einstellungen, Schlüssel und Anbieterfreigaben vorliegen. Kontoverbindungen laufen über den authentifizierten Planer-Worker. Richte auf dem Scheduler und dem API-Worker nur die für ihre Aufgaben benötigten Zugriffe ein. Der lokale Entwicklungsserver unterstützt diese Anmeldungen nicht.
+**Einmalig für den Betreiber** müssen die gehosteten Datenbankmigrationen bis einschließlich `0028_social_publications` in Reihenfolge angewendet werden. Für jeden gewünschten Dienst müssen die verlinkten Einstellungen, Schlüssel und Anbieterfreigaben vorliegen. Kontoverbindungen laufen über den authentifizierten Planer-Worker. Richte auf dem Scheduler und dem API-Worker nur die für ihre Aufgaben benötigten Zugriffe ein. Der lokale Entwicklungsserver unterstützt diese Anmeldungen nicht.
 
 ## Facebook und Instagram einrichten
 
@@ -120,6 +122,15 @@ Wende `0021_meta_comment_replies` an und aktiviere `TAKT_META_COMMENTS_ENABLED=t
 Öffne **Verbindungen → Bluesky**, um einen Beitrag mit bis zu vier Bildern vorzubereiten. Aus der Queue führt **Versand prüfen** direkt zur Vorschau der gespeicherten Bluesky-Variante. Bilder erscheinen mit ihren Alternativtexten. URLs im Begleittext werden anklickbar. Der Versandverlauf verlinkt auf den bestätigten Beitrag. [Mit Bluesky verbinden](docs/bluesky-login.md) · [Bestehende Konfiguration mit App-Passwort](docs/bluesky.md)
 
 Für **Threads, TikTok, Pinterest und Reddit** kannst du [dein Profil verbinden](docs/social-providers.md), planen und die Kanalvariante zur manuellen Veröffentlichung übergeben. Takt stellt Texte, Medien und je nach Kanal einen Titel bereit. Nach dem Posten kannst du die Veröffentlichung je Kanal bestätigen. [Manuelle Kanalübergabe](docs/manuelle-kanaluebergabe.md)
+
+## LinkedIn und Threads direkt veröffentlichen
+
+In **Verbindungen → Versand öffnen** erstellst du einen Textbeitrag. Bei einem vorhandenen Entwurf oder Termin wählst du in der Queue **Versand prüfen**. Prüfe den Profilnamen und die Kanalvariante. **Jetzt veröffentlichen** sendet den Beitrag öffentlich. Für gespeicherte Termine steht zusätzlich **Zum Termin veröffentlichen** bereit, wenn die Freigabe über den Termin hinaus gültig ist. Medienbeiträge kannst du weiterhin manuell übergeben.
+
+- Aktiviere für die gewünschten Dienste [LinkedIn](docs/linkedin-login.md#versand-freischalten) oder [Threads](docs/social-providers.md#threads-direkt-veröffentlichen). Die Kontoanmeldung allein startet keinen Versand.
+- Für Termine aktiviere `TAKT_SOCIAL_SCHEDULING_ENABLED=true` auf dem Planer und dem [Scheduler](#meta-versand-zum-kalendertermin). Beide brauchen dieselbe Datenbank und die jeweilige Anbieter-Konfiguration mit übereinstimmender Site-ID, Planer-Adresse und Schlüsselbund. Der gemeinsame Cron-Handler unterstützt den Betrieb ohne Facebook und Instagram. Richte einen Lauf pro Minute ein.
+- Takt akzeptiert Termine von einer Minute bis 30 Tage im Voraus, solange der letzte Scheduler-Lauf für den Anbieter höchstens fünf Minuten zurückliegt. Bis zum Versandbeginn kannst du die Freigabe im Versandverlauf stoppen. Bei einem geänderten Ziel, Beitragstext, Medium oder Termin, entzogener Berechtigung oder manueller Bestätigung wird der Auftrag blockiert. Nach zwei Stunden Verspätung verfällt er.
+- Öffne bei **Ausgang offen** den Beleg und prüfe das Profil beim Anbieter. Takt wiederholt den öffentlichen Schreibversuch in diesem Fall nicht. Ein bestätigter LinkedIn-Beitrag enthält einen Link zum Original. Die numerische Threads-ID allein ergibt keinen verlässlichen öffentlichen Link.
 
 ## Übergaben und Versandbelege
 

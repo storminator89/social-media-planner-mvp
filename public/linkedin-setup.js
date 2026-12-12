@@ -3,7 +3,7 @@ function freeze(value){if(value&&typeof value==='object'){Object.values(value).f
 export const LINKEDIN_SETUP_DATA=freeze({
   provider:'linkedin',
   title:'LinkedIn einrichten',
-  summary:'Für persönliche Konten. Versand bleibt vorerst gesperrt.',
+  summary:'Für persönliche LinkedIn-Profile.',
   steps:[
     {
       id:'account',title:'Persönliches Konto wählen',
@@ -25,5 +25,5 @@ export const LINKEDIN_SETUP_DATA=freeze({
     }
   ],
   callbackPath:'/api/providers/linkedin/oauth/callback',
-  limitations:['Keine Veröffentlichung aus Takt in dieser Stufe.','Nach Ablauf kannst du dich erneut bei LinkedIn anmelden. Eine automatische Erneuerung ist noch nicht verfügbar.','Lokales Trennen entfernt den Zugriff aus Takt, widerruft aber nicht automatisch die LinkedIn-Freigabe.']
+  limitations:['Der Versand öffentlicher Textbeiträge erfordert ein verbundenes Profil und die Freischaltung auf dem Server.','Nach Ablauf kannst du dich erneut bei LinkedIn anmelden. Eine automatische Erneuerung ist noch nicht verfügbar.','Lokales Trennen entfernt den Zugriff aus Takt, widerruft aber nicht automatisch die LinkedIn-Freigabe.']
 });

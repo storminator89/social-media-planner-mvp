@@ -2,7 +2,7 @@ import {renderProviderSetup} from './provider-setup.js';
 import {LINKEDIN_SETUP_DATA} from './linkedin-setup.js';
 import {actionIcon} from './takt-icons.js';
 import {renderConnectionCard} from './connection-card.js';
-/** Personal LinkedIn connection controls. No credentials, account PII or publishing. */
+/** Personal LinkedIn connection controls. Publication review happens on a separate page. */
 const SCOPES=Object.freeze(['openid','profile','w_member_social']);
 const STAGES=new Set(['not_configured','ready','linked','expired','disconnected','error']);
 export const LINKEDIN_BLOCKERS=Object.freeze({
@@ -28,7 +28,7 @@ const connectionId=value=>typeof value==='string'&&value.length>=1&&value.length
 export function normalizeLinkedInReadiness(value){
   if(!exactKeys(value,['schemaVersion','provider','stage','capabilities','targetConfirmed','requiredScopes','blockerCodes','authorizationUrl','connection','canDisconnect'])||value.schemaVersion!==1||value.provider!=='linkedin'||!STAGES.has(value.stage)||typeof value.targetConfirmed!=='boolean'||!exactScopes(value.requiredScopes)||value.authorizationUrl!==null||typeof value.canDisconnect!=='boolean')throw invalid();
   const c=value.capabilities;
-  if(!exactKeys(c,['initiation','callback','tokenExchange','accountVerification','publishing'])||c.publishing!==false||['initiation','callback','tokenExchange','accountVerification'].some(key=>typeof c[key]!=='boolean'))throw invalid();
+  if(!exactKeys(c,['initiation','callback','tokenExchange','accountVerification','publishing'])||Object.values(c).some(flag=>typeof flag!=='boolean'))throw invalid();
   if(!Array.isArray(value.blockerCodes)||value.blockerCodes.length>Object.keys(LINKEDIN_BLOCKERS).length||new Set(value.blockerCodes).size!==value.blockerCodes.length||value.blockerCodes.some(code=>typeof code!=='string'||!Object.hasOwn(LINKEDIN_BLOCKERS,code)))throw invalid();
   let connection=null;
   if(value.connection!==null){
@@ -42,7 +42,9 @@ export function normalizeLinkedInReadiness(value){
   if(value.canDisconnect&&(!['linked','expired'].includes(value.stage)||!connection))throw invalid();
   if(value.stage==='ready'&&(!value.targetConfirmed||['initiation','callback','tokenExchange','accountVerification'].some(key=>!c[key])||value.blockerCodes.some(code=>code!=='PUBLISHING_DISABLED')))throw invalid();
   if(value.stage==='linked'&&!value.targetConfirmed)throw invalid();
-  return {schemaVersion:1,provider:'linkedin',stage:value.stage,capabilities:{initiation:c.initiation,callback:c.callback,tokenExchange:c.tokenExchange,accountVerification:c.accountVerification,publishing:false},targetConfirmed:value.targetConfirmed,requiredScopes:[...SCOPES],blockerCodes:[...value.blockerCodes],authorizationUrl:null,connection,canDisconnect:value.canDisconnect};
+  if(c.publishing&&(value.stage!=='linked'||c.initiation||!c.callback||!c.tokenExchange||!c.accountVerification||
+      !value.canDisconnect||value.blockerCodes.length||!connection.revision||!connection.expiresAtMs))throw invalid();
+  return {schemaVersion:1,provider:'linkedin',stage:value.stage,capabilities:{...c},targetConfirmed:value.targetConfirmed,requiredScopes:[...SCOPES],blockerCodes:[...value.blockerCodes],authorizationUrl:null,connection,canDisconnect:value.canDisconnect};
 }
 
 /** Validate a server-supplied authorization URL. Never synthesize an OAuth URL. */
@@ -112,6 +114,9 @@ const STATUS=Object.freeze({
 export function linkedInStatusCopy({phase='idle',readiness=null}={}){
   if(phase==='loading')return {label:'Wird geladen',className:'unknown',description:'Der aktuelle LinkedIn-Status wird abgerufen.'};
   if(phase!=='ready'||!readiness)return STATUS.error;
+  if(readiness.stage==='linked'&&readiness.capabilities?.publishing===true){
+    return {label:'Verbunden · Persönliches Profil',className:'linked',description:'Du kannst öffentliche Textbeiträge nach Vorschau und Bestätigung senden.'};
+  }
   return STATUS[readiness.stage]||STATUS.error;
 }
 function offersLogin(readiness){
@@ -170,12 +175,12 @@ export function createLinkedInConnectionController({siteOrigin=globalThis.locati
   }
   async function start(){
     if(!visible||disposed||checkExpiry()||!canStart(state))return;
-    const request=begin();state={...state,operation:'starting',message:'Die offizielle LinkedIn-Freigabe wird vorbereitet. Versand bleibt gesperrt.'};emit();
+    const request=begin();state={...state,operation:'starting',message:''};emit();
     try{
       const result=await client.start({signal:request.signal,connection:state.readiness.connection});
       if(!current(request))return;
       const validated=validateLinkedInAuthorization(result,{now,siteOrigin});
-      state={...state,operation:'navigating',message:'Du wirst zur offiziellen LinkedIn-Freigabe weitergeleitet. Versand bleibt gesperrt.'};emit();
+      state={...state,operation:'navigating'};emit();
       if(current(request))navigate(validated.authorizationUrl);
     }catch{if(!current(request))return;state={...initial(),phase:'error',message:'Die Weiterleitung konnte nicht sicher vorbereitet werden. Es wurde keine Verbindung bestätigt. Bitte den Status erneut laden.'};emit();}
   }
@@ -211,7 +216,10 @@ export function renderLinkedInConnection({phase='idle',readiness=null,operation=
   const error=phase==='error',busy=['starting','disconnecting','navigating'].includes(operation),confirm=operation==='confirmDisconnect';
   const stage=phase==='ready'?readiness?.stage:null;
   const showDisconnect=phase==='ready'&&readiness?.canDisconnect===true&&['linked','expired'].includes(readiness.stage);
-  const primary=phase==='ready'&&offersLogin(readiness)?`<button type="button" class="button primary" data-linkedin-start ${canStart(state)?'':'disabled'}>${actionIcon('link')}${busy?'Weiter zu LinkedIn …':stage==='ready'?'Mit LinkedIn verbinden':'Erneut verbinden'}</button>`:'';
+  let primary=phase==='ready'&&offersLogin(readiness)?`<button type="button" class="button primary" data-linkedin-start ${canStart(state)?'':'disabled'}>${actionIcon('link')}${busy?'Weiter zu LinkedIn …':stage==='ready'?'Mit LinkedIn verbinden':'Erneut verbinden'}</button>`:'';
+  if(stage==='linked'&&readiness.capabilities?.publishing===true&&operation==='idle'){
+    primary=`<a class="button subtle" href="/social-publish.html?provider=linkedin">${actionIcon('send')}Versand öffnen</a>`;
+  }
   const options=`${showDisconnect?`<div class="account-actions"><button type="button" class="button subtle" data-linkedin-disconnect ${canDisconnect(state)?'':'disabled'}>${actionIcon('logout')}${operation==='disconnecting'?'Zugriff wird entfernt …':'Zugriff im Planer entfernen'}</button></div>`:''}
     ${renderProviderSetup(LINKEDIN_SETUP_DATA,{siteOrigin,expandedDetails:setupExpanded,showSteps:!stage||stage==='not_configured',diagnostics:stage?(readiness.blockerCodes||[]).map(code=>LINKEDIN_BLOCKERS[code]):[]})}`;
   const notice=`

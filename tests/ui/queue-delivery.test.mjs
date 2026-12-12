@@ -73,3 +73,49 @@ test('unbound receipts are never assigned to a matching platform by name', () =>
   assert.doesNotMatch(html,/Veröffentlicht|#receipt=/);
   assert.match(html,/channel=instagram/);
 });
+
+test('connected text channels use only the saved variant and retain the manual handoff', () => {
+  const post=plan.posts[0];
+  const journal={readyProviders:['linkedin','threads']};
+  const hosted=queueDeliveryRenderer(plan,{hosted:true,journal})(post);
+  assert.match(hosted,/href="\/social-publish\.html\?provider=threads#planner=beitrag&amp;channel=threads&amp;revision=17"/);
+  assert.match(hosted,/data-queue-manual aria-label="[^"]*Threads · Manuelle Übergabe"/);
+  assert.doesNotMatch(hosted,/provider=linkedin|Redaktioneller Mustertext/);
+  const draft={...post,status:'draft',mediaItems:[],channelMediaItems:Object.fromEntries(channels.map(channel=>[channel,[]]))};
+  const render=(options={},value=draft)=>queueDeliveryRenderer(plan,{hosted:true,journal,channel:'linkedin',...options})(value);
+  assert.match(render(),/provider=linkedin#planner=beitrag&amp;channel=linkedin&amp;revision=17/);
+  for (const options of [{hosted:false},{journal:undefined},{journal:{readyProviders:['threads']}}]){
+    assert.doesNotMatch(render(options),/social-publish/);
+    assert.match(render(options),/data-queue-handoff="beitrag"/);
+  }
+  for(const value of [{cover:'cover'},{variantTexts:{linkedin:'  '}},{variantTexts:{linkedin:'x'.repeat(3001)}},
+    {variantTexts:{linkedin:'bad\0text'}},{id:'invalid&post'},{scheduleBinding:{schemaVersion:0}}]){
+    assert.doesNotMatch(render({},{...draft,...value}),/social-publish/);
+  }
+  const over={...post,variantTexts:{threads:'🌿'.repeat(126)}};
+  assert.doesNotMatch(queueDeliveryRenderer(plan,{hosted:true,journal,channel:'threads'})(over),/social-publish/);
+  const [thread]=editorialHandoff(plan,'beitrag',{channelId:'threads',readyProviders:journal.readyProviders});
+  assert.equal(nativePublicationHandoff(thread).label,'Threads-Versand prüfen');
+  assert.equal(thread.external.url,'https://www.threads.com/intent/post');
+});
+
+test('open and confirmed social receipts override new actions, ended attempts allow fresh review',()=>{
+  const readyProviders=['threads'];
+  const row={provider:'threads',id:'y'.repeat(43),channelId:'threads',postId:'beitrag',sourceMatches:true,recordedAt:timestamp};
+  const render=(state,extra={})=>queueDeliveryRenderer(plan,{hosted:true,channel:'threads',
+    journal:{readyProviders,social:[{...row,state,...extra}]}})(plan.posts[0]);
+  for(const state of ['scheduled','unconfirmed','published']){
+    const html=render(state);
+    assert.ok(html.includes('/social-publish.html?provider=threads#receipt='+row.id));
+    assert.doesNotMatch(html,/planner=|data-queue-manual/);
+    const [choice]=editorialHandoff(plan,'beitrag',{readyProviders,channelId:'threads',social:[{...row,state}]});
+    assert.equal(nativePublicationHandoff(choice),null);
+  }
+  for(const state of ['blocked','rejected','cancelled','expired']){
+    assert.match(render(state),/provider=threads#planner=/);
+    assert.match(render(state),/data-queue-manual/);
+  }
+  assert.match(render('published',{sourceMatches:false}),/Frühere Fassung veröffentlicht[^>]+provider=threads#planner=/);
+  assert.match(render('unconfirmed',{sourceMatches:false}),/Ausgang offen[^>]+provider=threads#receipt=/);
+  assert.doesNotMatch(render('published',{postId:null,channelId:null,sourceMatches:null}),/#receipt=/);
+});

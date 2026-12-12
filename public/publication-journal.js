@@ -1,3 +1,4 @@
+import {validSocialURL} from './social-text.js';
 import {calendarTime} from './calendar-model.js';
 import {CHANNELS,displayTitle,isTimeZone} from './model.js';
 import {effectiveText} from './variants.js';
@@ -22,8 +23,11 @@ const isRemoteId = (provider,value) => typeof value === 'string' && (provider ==
 const isCode = value => value == null || typeof value === 'string' && /^[A-Z][A-Z_0-9]{0,79}$/.test(value);
 const metaPath = '/api/providers/meta/publishing/';
 const blueskyPath = '/api/providers/bluesky/publishing/';
-const blueskyId = /^[A-Za-z0-9_-]{43}$/;
+const opaqueReceiptId = /^[A-Za-z0-9_-]{43}$/;
 const blueskyURL = /^https:\/\/bsky\.app\/profile\/did:plc:[2-7a-z]{24}\/post\/[234567a-z]{13}$/;
+const socialProviders = ['linkedin','threads'];
+const socialStates = ['scheduled','published','rejected','blocked','unconfirmed','cancelled','expired'];
+const isSocialOriginal = row => row.state === 'published' && validSocialURL(row.provider,row.remoteUrl);
 const requestOptions = {credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json','X-Planner-Request':'1'}};
 
 export function readMetaHistory(input) {
@@ -57,7 +61,7 @@ export function readBlueskyHistory(input) {
   const ids = new Set();
   const receipts = input.receipts.map(row => {
     const {id,provider,state,postId,channelId,targetLabel,recordedAt,remoteUrl,sourceMatches} = row ?? {};
-    if (typeof id !== 'string' || !blueskyId.test(id) || ids.has(id) || provider !== 'bluesky' ||
+    if (typeof id !== 'string' || !opaqueReceiptId.test(id) || ids.has(id) || provider !== 'bluesky' ||
       !['published','unconfirmed'].includes(state) || !isInstant(recordedAt) || typeof targetLabel !== 'string' ||
       !targetLabel.startsWith('@') || targetLabel.length > 254 ||
       (postId === null ? channelId !== null || sourceMatches !== null : !isId(postId) || !isId(channelId) || typeof sourceMatches !== 'boolean') ||
@@ -74,6 +78,35 @@ export async function loadBlueskyHistory() {
   const {response,value} = await boundedRequest(blueskyPath + 'history',requestOptions);
   if (!response.ok) throw Error('Der Bluesky-Verlauf konnte nicht geladen werden.');
   return readBlueskyHistory(value);
+}
+
+export function readSocialHistory(input) {
+  const {readyProviders,receipts,hasMore} = input ?? {};
+  if (!Array.isArray(readyProviders) || readyProviders.length > socialProviders.length ||
+      readyProviders.some(provider => !socialProviders.includes(provider)) || new Set(readyProviders).size !== readyProviders.length ||
+      !Array.isArray(receipts) || receipts.length > 200 || typeof hasMore !== 'boolean') throw Error('Ungültiger Versandverlauf.');
+  const ids = new Set();
+  const history = receipts.map(row => {
+    const {id,provider,state,postId,channelId,sourceMatches,recordedAt,targetLabel,remoteUrl,scheduledAt,timezone} = row ?? {};
+    if (typeof id !== 'string' || !opaqueReceiptId.test(id) || ids.has(id) || !socialProviders.includes(provider) ||
+        !socialStates.includes(state) || !isInstant(recordedAt) || typeof targetLabel !== 'string' ||
+        !targetLabel.trim() || targetLabel.length > 255 || /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(targetLabel) ||
+        (remoteUrl !== null && !isSocialOriginal(row)) ||
+        (postId === null ? channelId !== null || sourceMatches !== null : !isId(postId) || !isId(channelId) || typeof sourceMatches !== 'boolean') ||
+        (scheduledAt === null ? timezone !== null || ['scheduled','cancelled','expired'].includes(state) :
+          !isInstant(scheduledAt) || !isTimeZone(timezone) || postId === null)) throw Error('Ungültiger Versandbeleg.');
+    ids.add(id);
+    return {id,provider,state,postId,channelId,sourceMatches,recordedAt,targetLabel,remoteUrl,scheduledAt,timezone};
+  });
+  return {readyProviders:[...readyProviders],receipts:history,hasMore};
+}
+
+export async function loadSocialHistory() {
+  const {response,value} = await boundedRequest('/api/providers/social/publishing/history',requestOptions);
+  if (!response.ok || response.redirected || !/^application\/json(?:\s*;|$)/i.test(response.headers.get('Content-Type') ?? '')) {
+    throw Error('Der LinkedIn- und Threads-Verlauf konnte nicht geladen werden.');
+  }
+  return readSocialHistory(value);
 }
 
 export function readMetaSchedule(input) {
@@ -99,13 +132,14 @@ export async function loadMetaSchedule() {
   return readMetaSchedule(value);
 }
 
-export function publicationRecords({manual = [],meta = [],bluesky = [],schedule = null} = {}) {
+export function publicationRecords({manual = [],meta = [],bluesky = [],social = [],schedule = null} = {}) {
   const jobs = schedule?.jobs ?? [];
   const jobIds = new Set(jobs.map(job => job.id));
   const receiptsById = new Map(meta.map(receipt => [receipt.id,receipt]));
   return [
     ...manual.map(receipt => ({...receipt,source:'manual',state:'published',recordedAt:receipt.confirmedAt})),
     ...bluesky.map(receipt => ({...receipt,source:'bluesky'})),
+    ...social.map(receipt => ({...receipt,source:'social'})),
     ...meta.filter(receipt => !jobIds.has(receipt.id)).map(receipt => ({...receipt,source:'meta'})),
     ...jobs.map(job => {
       const receipt = receiptsById.get(job.id);
@@ -121,8 +155,12 @@ export function publicationRecordHref(row) {
   if ((row.source === 'meta' || row.source === 'schedule') && typeof row.id === 'string' && receiptPattern.test(row.id)) {
     return `/meta.html#receipt=${row.id}`;
   }
-  if (row.source === 'bluesky' && typeof row.id === 'string' && blueskyId.test(row.id)) {
+  if (row.source === 'bluesky' && typeof row.id === 'string' && opaqueReceiptId.test(row.id)) {
     return `/bluesky-publish.html#receipt=${row.id}`;
+  }
+  if (row.source === 'social' && socialProviders.includes(row.provider) &&
+      typeof row.id === 'string' && opaqueReceiptId.test(row.id)) {
+    return '/social-publish.html?provider=' + row.provider + '#receipt=' + row.id;
   }
   return null;
 }
@@ -131,14 +169,15 @@ function canCheckDue(provider,coverage) {
   if (!coverage.manual) return false;
   if (['instagram','facebook'].includes(provider)) return coverage.meta && coverage.schedule;
   if (provider === 'bluesky') return coverage.bluesky;
+  if (socialProviders.includes(provider)) return coverage.social;
   return true;
 }
 
-export function journalRows(state,{manual = [],meta = [],bluesky = [],schedule = null,dueAvailable = true,
+export function journalRows(state,{manual = [],meta = [],bluesky = [],social = [],schedule = null,dueAvailable = true,
   historyCoverage = null,channel = 'all',tag = '',query = '',now = Date.now()} = {}) {
   const posts = new Map(state.posts.map(post => [post.id,post]));
   const channels = new Map(state.channels.map(item => [item.id,item]));
-  const rows = publicationRecords({manual,meta,bluesky,schedule});
+  const rows = publicationRecords({manual,meta,bluesky,social,schedule});
   const tracked = new Set(rows.filter(row => row.postId && (
     row.state === 'scheduled' || metaStates.includes(row.state) && (row.state !== 'published' || row.sourceMatches !== false)
   )).map(row => publicationVariantKey(row.postId,row.channelId)));
@@ -231,8 +270,9 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
       try { original = manualPublicationURL(row.url); } catch { /* The raw value is never rendered. */ }
     }
     if (row.source === 'bluesky' && typeof row.remoteUrl === 'string' && blueskyURL.test(row.remoteUrl)) original = row.remoteUrl;
+    if (row.source === 'social' && isSocialOriginal(row)) original = row.remoteUrl;
     const previous = row.sourceMatches === false;
-    const scheduled = row.source === 'schedule';
+    const scheduled = row.source === 'schedule' || row.source === 'social' && row.scheduledAt !== null;
     const timestamp = scheduled ? row.scheduledAt : row.recordedAt;
     const timeZone = scheduled ? row.timezone : state.settings.timezone;
     const label = row.state === 'published' && previous ? 'Frühere Fassung veröffentlicht' : statusLabels[row.state];
@@ -244,7 +284,8 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
       ? `<button type="button" class="queue-post-title" data-post-id="${esc(row.post.id)}" aria-label="${esc(`${row.title} bearbeiten`)}"><span>${esc(row.title)}</span>${actionIcon('edit')}</button>`
       : esc(row.title);
     const receiptHref = publicationRecordHref(row);
-    const receiptLabel = scheduled ? 'Versandtermin' : row.source === 'bluesky' ? 'Bluesky-Beleg' : 'Meta-Beleg';
+    const receiptLabel = scheduled ? 'Versandtermin' : row.source === 'social' ? 'Versandbeleg' :
+      row.source === 'bluesky' ? 'Bluesky-Beleg' : 'Meta-Beleg';
     const actions = loading ? '' : [
       handoff ? `<button type="button" class="button ${waiting ? 'primary' : 'quiet'}" data-journal-handoff="${esc(row.postId)}" data-journal-channel="${esc(row.channelId)}">${actionIcon(waiting ? 'send' : 'circle-check')}${waiting ? 'Übergabe öffnen' : 'Bestätigung'}</button>` : '',
       receiptHref ? `<a class="button subtle" href="${esc(receiptHref)}">${actionIcon(scheduled ? 'calendar' : 'file')}${receiptLabel}</a>` : '',

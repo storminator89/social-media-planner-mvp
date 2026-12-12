@@ -1,0 +1,138 @@
+// Build the Worker before running. Chromium, API calls and provider redirects use isolated fixtures.
+import {fileURLToPath} from 'node:url';
+import {D1TestAdapter} from './data/support.mjs';
+import {createProviderFixture,fixtureResponse} from './oauth/linkedin-provider-fixture.mjs';
+import assert from 'node:assert/strict';
+import {readFileSync as file} from 'node:fs';
+const {chromium}=await import(process.env.SOCIAL_QA_PLAYWRIGHT||'/opt/codex/cua_node/lib/node_modules/playwright/index.mjs');
+const {default:app}=await import(process.env.SOCIAL_QA_WORKER||'../dist/server/index.js');
+const root=fileURLToPath(new URL('../',import.meta.url));
+const nativeFetch=globalThis.fetch;
+const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
+const siteOrigin='https://planner.example',siteId='fixture-site';
+const entries=JSON.parse(file(root+'drizzle/meta/_journal.json')).entries.slice(8);
+const base='/api/providers/';
+const keyring=JSON.stringify({activeKeyId:'k1',keys:{k1:Buffer.alloc(32,27).toString('base64')}});
+const graph='https://graph.threads.com';
+const account='17841405793187219';
+const scopes=['threads_basic','threads_content_publish'];
+try{
+ for(const width of [320,390,1440]){
+  const DB=new D1TestAdapter();
+  for(const entry of entries)DB.sql.exec(file(root+'drizzle/'+entry.tag+'.sql','utf-8'));
+  const li=await createProviderFixture();
+  li.options.userinfo.name='Nora Winter';
+  const env={DB,TAKT_SITE_ID:siteId,TAKT_SITE_ORIGIN:siteOrigin,TAKT_TOKEN_KEYRING_JSON:keyring,
+   TAKT_LINKEDIN_ENABLED:'true',TAKT_LINKEDIN_PUBLISHING_ENABLED:'true',TAKT_LINKEDIN_CLIENT_SECRET:li.clientSecret,
+   TAKT_LINKEDIN_CONFIGURATION:JSON.stringify({siteId,siteOrigin,clientId:li.clientId,accountType:'personal',appConfigVersion:'v1',
+      redirectUri:siteOrigin+base+'linkedin/oauth/callback',expectedIssuer:li.issuer,reviewedSiteIdentity:true,
+      reviewedNonceContract:true,approvedPersonalAccount:true}),
+   TAKT_SOCIAL_KEYRING_JSON:keyring,TAKT_THREADS_CLIENT_ID:'92817365',TAKT_THREADS_CLIENT_SECRET:'fixture-social-app-secret',
+   TAKT_THREADS_PUBLISHING_ENABLED:'true'};
+  const calls=[],writes=[],errors=[],external=[],posts=[];
+  globalThis.fetch=async req=>{
+    const url=new URL(req.url);
+    calls.push(url.pathname);
+    if(url.href==='https://api.linkedin.com/v2/ugcPosts'){
+      const payload=await req.json();
+      posts.push({provider:'linkedin',text:payload.specificContent['com.linkedin.ugc.ShareContent'].shareCommentary.text});
+      return fixtureResponse(url.href,{id:'urn:li:share:84621'},{status:201,headers:{'x-restli-id':'urn:li:share:84621'}});
+    }
+    if(url.origin===graph){
+     if(url.pathname==='/v1.0/'+account+'/threads'){
+       const form=new URLSearchParams(await req.text());
+       posts.push({provider:'threads',text:form.get('text')});
+       assert.equal(form.get('auto_publish_text'),'true');
+       return fixtureResponse(url.href,{id:'17841405793187217'});
+     }
+     const result={
+       '/oauth/access_token':{access_token:'fixture-short-token',user_id:account,token_type:'bearer'},
+       '/access_token':{access_token:'fixture-user-credential',expires_in:5183944,token_type:'bearer'},
+       '/v1.0/me':{id:account,username:'studio'},
+       '/v1.0/debug_token':{data:{type:'USER',is_valid:true,user_id:account,app_id:env.TAKT_THREADS_CLIENT_ID,
+         scopes,expires_at:Math.floor(Date.now()/1000)+5183944}}
+     }[url.pathname];
+     if(!result)throw Error('unexpected Graph request');
+     return fixtureResponse(url.href,result);
+    }
+    return li.transport(req);
+  };
+  const ctx=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'}),page=await ctx.newPage();
+  page.setDefaultTimeout(5800);
+  page.on('pageerror',e=>errors.push(e.message));
+  await ctx.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url());
+    if(['https://www.linkedin.com','https://threads.com'].includes(url.origin)){
+      const isThreads=url.origin==='https://threads.com';
+      assert.equal(url.searchParams.get('scope'),isThreads?scopes.join(','):'openid profile w_member_social');
+      assert.equal(url.searchParams.get('redirect_uri'),siteOrigin+base+(isThreads?'threads':'linkedin')+'/oauth/callback');
+      if(!isThreads)li.setNonce(url.searchParams.get('nonce'));
+      const target=url.searchParams.get('redirect_uri')+'?state='+url.searchParams.get('state')+'&code=fixture-code';
+      return route.fulfill({status:200,contentType:'text/html',body:'<a href="'+target+'" id="allow">Allow</a>'});
+    }
+    if(url.origin!==siteOrigin){external.push(url.href);return route.abort();}
+    if(req.method()!=='GET')writes.push(url.pathname);
+    const r=await app.fetch(new Request(url,{method:req.method(),headers:{...await req.allHeaders(),'oai-authenticated-user-id':'alice'},body:req.postDataBuffer()}),env);
+    if(r.status===303){
+      const location=new URL(r.headers.get('Location'));
+      assert.ok(['/?linkedin=linked#connections','/?threads=linked#connections'].includes(location.pathname+location.search+location.hash));
+      assert.equal(location.origin,siteOrigin);
+      // A fulfilled HTTP redirect bypasses Playwright's interception, hence the local navigation.
+      return route.fulfill({status:200,contentType:'text/html',body:'<script>location.replace("'+location.href+'")</script>'});
+    }
+    return route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
+  });
+  try{
+    await page.goto(siteOrigin+'/#connections');
+    for(const id of ['threads','linkedin']){
+      const card=page.locator('.connection-card[aria-labelledby="connection-'+id+'"]');
+      const name=id==='threads'?'Threads':'LinkedIn';
+      await card.getByText('Mit '+name+' verbinden').click();
+      await page.locator('#allow').click();
+      const publisher=card.getByRole('link',{name:'Versand öffnen'});
+      await publisher.waitFor();
+      assert.equal(await publisher.getAttribute('href'),'/social-publish.html?provider='+id);
+      assert.equal(await card.evaluate(node=>node.scrollWidth<=node.clientWidth),true);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+      const text='Testbeitrag für '+name+' · Äpfel & Birnen 🥝';
+      const before=posts.length;
+      await publisher.click();
+      await page.locator('#text').fill(text);
+      await page.locator('#preview').click();
+      await page.locator('#review').waitFor();
+      assert.equal(await page.locator('#target').textContent(),id==='threads'?'@studio':'Nora Winter');
+      assert.equal(await page.locator('#body').textContent(),text);
+      assert.equal(posts.length,before);
+      await page.locator('#publish').click();
+      await page.locator('#result',{hasText:'Veröffentlicht'}).waitFor();
+      assert.match(page.url(),/#receipt=[A-Za-z0-9_-]{43}$/);
+      await page.reload();
+      await page.locator('#result',{hasText:'Veröffentlicht'}).waitFor();
+      assert.equal(posts.length,before+1);
+      assert.deepEqual(posts.at(-1),{provider:id,text});
+      await page.getByRole('link',{name:'Konten'}).click();
+      await publisher.waitFor();
+      await card.locator('[data-account-toggle]').click();
+      const disconnect=card.locator(id==='threads'?'[data-social-action="threads-disconnect"]':'[data-linkedin-disconnect]');
+      await disconnect.click();
+      assert.equal(await publisher.count(),0);
+      await page.keyboard.press('Escape');
+      assert.equal(await disconnect.evaluate(e=>document.activeElement===e),true);
+      await publisher.waitFor();
+      await disconnect.click();
+      await card.locator(id==='threads'?'[data-social-action="threads-confirm"]':'[data-linkedin-disconnect-confirm]').click();
+      await card.getByText(id==='threads'?'Mit Threads verbinden':'Erneut verbinden').waitFor();
+      assert.equal(await publisher.count(),0);
+    }
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(external,[]);
+    assert.deepEqual(writes,['threads','linkedin'].flatMap(id=>[
+      base+id+'/oauth/start',base+id+'/publishing/preview',base+id+'/publishing/publish',
+      base+id+(id==='threads'?'/oauth/disconnect':'/disconnect')
+    ]));
+    assert.equal(li.requests.length,4);
+    assert.equal(calls.length,10);
+    console.log(width,'LinkedIn and Threads login, preview, mock publication, receipt reload, focus and disconnect passed');
+  }finally{await ctx.close(); DB.sql.close();}
+ }
+}finally{globalThis.fetch=nativeFetch; await browser.close();}

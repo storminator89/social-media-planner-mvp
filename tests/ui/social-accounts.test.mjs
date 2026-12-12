@@ -401,3 +401,71 @@ test('direct Instagram shows the dedicated composer only when enabled and discon
   assert.match(h.instagram(),/instagram-start/);
   h.controller.hide();
 });
+
+test('Threads requests exactly the operator-approved scope when posting is enabled, including reconnect',async()=>{
+  const scope='threads_basic,threads_content_publish';
+  for(const [enabled,requested,accept] of [
+    [true,scope,true],[true,'threads_basic',false],[false,scope,false],
+    [true,scope+',threads_manage_replies',false],[true,'threads_content_publish',false]
+  ]){
+    for(const expired of [false,true]){
+      const payload=authorize('threads');
+      const url=new URL(payload.authorizationUrl);
+      url.searchParams.set('scope',requested);
+      const h=harness({
+        response:readiness({threads:{publishingEnabled:enabled,...expired&&{stage:'expired',connection}}}),
+        post:()=>Response.json({...payload,authorizationUrl:url.href})
+      });
+      await h.controller.refresh();
+      if(enabled&&!expired)assert.match(h.html(),/Profil und Beiträge/);
+      assert.doesNotMatch(h.html(),/social-publish\.html/);
+      h.click('threads-start');
+      await flush();
+      assert.equal(h.posts().length,1);
+      assert.deepEqual(h.navigations,accept?[url.href]:[]);
+      if(!accept)assert.match(h.html(),/Anmeldung fehlgeschlagen/);
+      h.controller.hide();
+    }
+  }
+});
+
+test('Threads review is linked only to the active writable account, with access management kept available',async t=>{
+  const response=readiness({threads:{stage:'linked',connection,publishingEnabled:true}});
+  const h=harness({response});
+  t.after(()=>h.controller.hide());
+  const card=()=>h.html().split('</article>')[0];
+  const link='[href="/social-publish.html?provider=threads"]';
+  await h.controller.refresh();
+  assert.match(card(),/href="\/social-publish\.html\?provider=threads"/);
+  assert.match(card(),/Versand öffnen/);
+  assert.match(card(),/Verbunden · @studio/);
+  assert.match(card(),/data-social-action="threads-disconnect"/);
+  assert.doesNotMatch(card(),/Manueller Versand/);
+  assert.ok(socialFocusSelectors.includes(link));
+  h.click('threads-disconnect');
+  assert.doesNotMatch(card(),/social-publish\.html/);
+  h.click('threads-cancel');
+  assert.match(card(),/Versand öffnen/);
+  h.advance(61000);
+  assert.equal(h.controller.checkExpiry(),true);
+  assert.match(card(),/Erneut verbinden/);
+  assert.doesNotMatch(card(),/social-publish\.html/);
+  assert.deepEqual(h.posts(),[]);
+  h.advance(-61000);
+  delete response.providers[0].publishingEnabled;
+  await h.controller.refresh();
+  assert.match(card(),/Manueller Versand/);
+  assert.doesNotMatch(card(),/social-publish\.html/);
+});
+
+test('a malformed or misplaced posting flag cannot create a publisher link or request broader access',async()=>{
+  for(const [id,publishingEnabled] of [['threads','true'],['reddit',true],['pinterest',true],['tiktok',true]]){
+    const h=harness({response:readiness({[id]:{publishingEnabled}})});
+    await h.controller.refresh();
+    h.click('threads-start');
+    assert.equal(h.controller.snapshot.phase,'error');
+    assert.doesNotMatch(h.html(),/social-publish\.html/);
+    assert.equal(h.posts().length,0);
+    h.controller.hide();
+  }
+});

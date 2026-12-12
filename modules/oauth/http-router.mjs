@@ -19,11 +19,18 @@ function failure(status=503,code='OAUTH_UNAVAILABLE'){return json({error:{code,m
 function sameAttempt(binding,owner,hash,config){return binding&&binding.ownerId===owner&&binding.siteId===config.siteId&&binding.configFingerprint===config.configFingerprint&&binding.contextFingerprint===config.contextFingerprint&&binding.stateHash===hash;}
 function strictFields(body,keys){return Object.keys(body).length===keys.length&&keys.every(key=>Object.hasOwn(body,key));}
 function closedReadiness(){return{schemaVersion:1,provider:'linkedin',stage:'not_configured',capabilities:closed,targetConfirmed:false,requiredScopes:LINKEDIN_REQUIRED_SCOPES,blockerCodes:unconfigured,authorizationUrl:null,connection:null,canDisconnect:false};}
-function metadataDTO(meta){
+function metadataDTO(meta,publishingEnabled){
  const stages={not_connected:'ready',identity_verified:'linked',expired:'expired',disconnected:'disconnected'};const stage=stages[meta?.state];
  if(!stage||meta.provider!=='linkedin'||meta.canPublish!==false||meta.canRefresh!==false)throw new Error('Invalid internal connection metadata');
  const hasConnection=stage!=='ready';if(hasConnection&&(typeof meta.connectionId!=='string'||!meta.connectionId||!Number.isSafeInteger(meta.revision)||meta.revision<0||!(meta.expiresAtMs===null||Number.isSafeInteger(meta.expiresAtMs)&&meta.expiresAtMs>=0)))throw new Error('Invalid internal connection metadata');
- return{schemaVersion:1,provider:'linkedin',stage,capabilities:{initiation:['ready','expired','disconnected'].includes(stage),callback:true,tokenExchange:true,accountVerification:true,publishing:false},targetConfirmed:true,requiredScopes:LINKEDIN_REQUIRED_SCOPES,blockerCodes:stage==='expired'?['CONNECTION_EXPIRED','PUBLISHING_DISABLED']:stage==='disconnected'?['CONNECTION_REMOVED','PUBLISHING_DISABLED']:['PUBLISHING_DISABLED'],authorizationUrl:null,connection:hasConnection?{id:meta.connectionId,revision:meta.revision,status:stage,expiresAtMs:meta.expiresAtMs}:null,canDisconnect:stage==='linked'||stage==='expired'};
+ const blockerCodes=stage==='expired'?['CONNECTION_EXPIRED']:stage==='disconnected'?['CONNECTION_REMOVED']:[];
+ if(!publishingEnabled)blockerCodes.push('PUBLISHING_DISABLED');
+ return{schemaVersion:1,provider:'linkedin',stage,
+  capabilities:{initiation:['ready','expired','disconnected'].includes(stage),callback:true,tokenExchange:true,
+   accountVerification:true,publishing:publishingEnabled&&stage==='linked'},
+  targetConfirmed:true,requiredScopes:LINKEDIN_REQUIRED_SCOPES,blockerCodes,authorizationUrl:null,
+  connection:hasConnection?{id:meta.connectionId,revision:meta.revision,status:stage,expiresAtMs:meta.expiresAtMs}:null,
+  canDisconnect:stage==='linked'||stage==='expired'};
 }
 
 /** Only native server env, Dispatch owner and an explicitly composed provider
@@ -59,7 +66,10 @@ export async function handleLinkedInOAuth(request,env={}, {transport,clock=Date.
  catch{return isCallback?callbackRedirect(config,'unconfirmed',stateHash):failure(503,'TOKEN_STORE_UNAVAILABLE');}
  const createFlow=beforeExchange=>createLinkedInConfidentialWebFlow(env.DB,config,{clientSecret:settings.clientSecret,transport,operatingContract:settings.operatingContract,beforeExchange,clock});
  try{
-  if(url.pathname===LINKEDIN_READINESS_PATH){if(request.method!=='GET')return failure(405,'METHOD_NOT_ALLOWED');return json(metadataDTO(await budget.run(()=>vault.getMetadata(owner))));}
+  if(url.pathname===LINKEDIN_READINESS_PATH){
+   const meta=await budget.run(()=>vault.getMetadata(owner));
+   return json(metadataDTO(meta,env.TAKT_LINKEDIN_PUBLISHING_ENABLED==='true'));
+  }
   if(url.pathname===LINKEDIN_START_PATH){
    assertSameOriginPost(request,config);
    const body=await budget.run(()=>boundedJSON(request));

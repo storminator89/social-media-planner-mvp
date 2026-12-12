@@ -3,7 +3,8 @@ import {handleMetaOAuth,META_OAUTH_CALLBACK_PATH} from '../modules/meta/oauth-ht
 import {handleMetaPublication,handleMetaMedia,META_MEDIA_PREFIX} from '../modules/meta/publication-http.mjs';
 import {handleMetaPerformance} from '../modules/meta/performance-http.mjs';
 import {handleMetaComments} from '../modules/meta/comments-http.mjs';
-import {runScheduledMetaPublications} from '../modules/meta/schedule-runner.mjs';
+import {runSchedules} from './schedules.mjs';
+import {handleSocialPublishing} from '../modules/social/publishing-http.mjs';
 import {handleHostedMastodon} from '../modules/mastodon/hosted.mjs';
 import {handleSocialOAuth,SOCIAL_CALLBACKS} from '../modules/oauth/social-http.mjs';
 import {handleXOAuth,X_CALLBACK_PATH} from '../modules/oauth/x/http-router.mjs';
@@ -33,10 +34,10 @@ function validIdentity(request){const owner=request.headers.get('oai-authenticat
 function secure(response){const headers=new Headers(response.headers);for(const [key,value] of Object.entries(SECURITY)){if(!headers.has(key))headers.set(key,value);}return new Response(response.body,{status:response.status,headers});}
 
 /** Hosted-only entry: trust identity solely behind Sites Dispatch, never expose directly. */
-export function createSitesHandler({assets={},providerStatus=handleProviderStatus,oauthTransport,xAuthorizeAction,aiTransport,clock=Date.now,runMetaSchedule=runScheduledMetaPublications}={}){
+export function createSitesHandler({assets={},providerStatus=handleProviderStatus,oauthTransport,xAuthorizeAction,aiTransport,clock=Date.now,runMetaSchedule}={}){
   return {
     async scheduled(_controller,env){
-      await runMetaSchedule(env,{transport:oauthTransport,clock});
+      await runSchedules(env,{transport:oauthTransport,clock},runMetaSchedule);
     },
     async fetch(request,env={}){
       const url=new URL(request.url);
@@ -106,6 +107,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
         const performance=await handleMetaPerformance(request,env,{transport:oauthTransport,clock});if(performance)return secure(performance);
         const metaComments=await handleMetaComments(request,env,{transport:oauthTransport,clock});if(metaComments)return secure(metaComments);
         const metaPublication=await handleMetaPublication(request,env,{transport:oauthTransport,clock});if(metaPublication)return secure(metaPublication);
+        const direct=await handleSocialPublishing(request,env,{transport:oauthTransport,clock});if(direct)return secure(direct);
         const social=await handleSocialOAuth(request,env,{transport:oauthTransport,clock});if(social)return secure(social);
         const instagram=await handleInstagramOAuth(request);if(instagram)return secure(instagram);
         const x=await handleXOAuth(request,env,{transport:oauthTransport,authorizeAction:xAuthorizeAction,clock});if(x)return secure(x);

@@ -46,7 +46,7 @@ if(!flag||flag==='--output-directory'){
   console.log(`Built dependency-free Worker with ${Object.keys(assets).length} assets (${Buffer.byteLength(output)} bytes). Not registered or deployed.`);
 }
 if(!flag||flag==='--scheduler-output-directory'){
-  const output=await createBundle('modules/meta/schedule-runner.mjs',entry=>`\nexport default {\n  async scheduled(_controller,env){\n    await ${entry}.runScheduledMetaPublications(env,{transport:request=>globalThis.fetch(request)});\n  }\n};\n`);
+  const output=await createBundle('worker/schedules.mjs',entry=>`\nexport default {\n  async scheduled(_controller,env){\n    await ${entry}.runSchedules(env,{transport:request=>globalThis.fetch(request)});\n  }\n};\n`);
   const destination=path?resolve(path):resolve(root,'dist/scheduler');
   await mkdir(destination,{recursive:true});
   await writeFile(resolve(destination,'index.js'),output);

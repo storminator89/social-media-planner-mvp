@@ -1,0 +1,27 @@
+#heading, #account, #result, .time { display: flex; align-items: center; gap: .65rem; }
+#heading .takt-icon { width: .9em; height: .9em; color: var(--platform, inherit); }
+body[data-provider="linkedin"] { --platform: #175f9f; --platform-bg: #edf5fd; }
+body[data-provider="threads"] { --platform: #252334; --platform-bg: #f3f1f8; }
+#account { margin-bottom: .95rem; }
+#avatar { display: grid; place-items: center; flex: none; width: 2.85rem; height: 2.85rem; background: var(--platform-bg); color: var(--platform); border-radius: 50%; }
+#avatar .takt-icon { width: 1.5rem; height: 1.5rem; }
+#account .hint, #counter { margin: 0; }
+#target, .field-error, .time, #result { overflow-wrap: anywhere; }
+#editor .actions { justify-content: space-between; }
+#counter { font-variant-numeric: tabular-nums; }
+#counter[data-invalid="true"], #result[data-tone="error"] { color: #8c203c; }
+#review .post-text { padding-block: 1rem; }
+#review .actions { justify-content: flex-end; }
+#edit { margin-inline-end: auto; }
+.time { margin: .85rem 0 0; padding: .65rem .8rem; color: var(--purple-dark); font-size: .925rem; font-weight: 600; background: #f5f2fb; border-radius: .65rem; }
+#result { margin-bottom: 0; }
+#result .takt-icon { width: 1.1em; height: 1.1em; }
+#result[data-tone="success"] { color: #245c43; }
+#result[data-tone="pending"] { color: #79480d; }
+#confirmation { margin-top: 1rem; }
+#queue { margin-top: .5rem; }
+.button { font-family: inherit; text-align: center; overflow-wrap: anywhere; }
+@media (max-width: 39rem) {
+  .page-heading.takt-scene-banner { min-height: 6rem; }
+  .actions:not(#editor .actions) > .button { width: 100%; }
+}

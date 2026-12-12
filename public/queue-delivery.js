@@ -40,21 +40,25 @@ function latestDeliveries(journal) {
 
 export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,journal} = {}) {
   const records = latestDeliveries(journal);
-  const options = {channelId:channel,metaEnabled:hosted,blueskyEnabled:hosted,mastodonEnabled:hosted};
+  const options = {channelId:channel,metaEnabled:hosted,blueskyEnabled:hosted,mastodonEnabled:hosted,
+    readyProviders:hosted ? journal?.readyProviders : []};
   return post => {
     if (post.planningStatus?.kind === 'review') return '';
     const title = post.title?.trim() || displayTitle(post);
     return postHandoff(post,state.channels,state.revision,options).map(choice => {
       const current = records.get(publicationVariantKey(post.id,choice.id))?.row;
       const earlier = current && earlierPublication(current);
-      const result = current && !earlier ? states[current.state] : null;
+      // Closed attempts remain in the journal. Keep the variant available for a new explicit review.
+      const closed = current?.source === 'social' && ['cancelled','expired','rejected','blocked'].includes(current.state);
+      const result = current && !earlier && !closed ? states[current.state] : null;
       const native = nativePublicationHandoff(choice);
       const href = result ? publicationRecordHref(current) : native?.href;
       const label = current?.source === 'manual' ? 'Manuell bestätigt' : result?.label ?? (native ? 'Versand prüfen' : 'Übergabe');
-      const accessibleLabel = [title,choice.name,label,earlier ? 'Frühere Fassung veröffentlicht' : null].filter(Boolean).join(' · ');
+      const reason = closed ? states[current.state].label : null;
+      const accessibleLabel = [title,choice.name,label,earlier ? 'Frühere Fassung veröffentlicht' : reason].filter(Boolean).join(' · ');
       const style = result ? ` queue-delivery-${current.state}` : '';
       const attributes = `class="queue-delivery-action${style}" data-queue-delivery-channel="${esc(choice.id)}" aria-label="${esc(accessibleLabel)}"`;
-      const note = earlier ? 'Frühere Fassung · ' + label : label;
+      const note = earlier ? 'Frühere Fassung · ' + label : reason ? reason + ' · ' + label : label;
       const content = `${actionIcon(choice.provider)}<span><strong>${esc(choice.name)}</strong><small>${esc(note)}</small></span>${actionIcon(result?.icon ?? (native ? 'send' : 'chevron-right'))}`;
       if(!href)return `<button type="button" ${attributes} data-queue-handoff="${esc(post.id)}">${content}</button>`;
       const link = `<a ${attributes} href="${esc(href)}">${content}</a>`;

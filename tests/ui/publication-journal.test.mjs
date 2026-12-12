@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {journalRows,readBlueskyHistory,readMetaHistory,readMetaSchedule,renderPublicationJournal,renderQueueModes} from '../../public/publication-journal.js';
+import {journalRows,loadSocialHistory,readSocialHistory,readBlueskyHistory,readMetaHistory,readMetaSchedule,renderPublicationJournal,renderQueueModes} from '../../public/publication-journal.js';
 
 const past = '2026-07-07T10:00:00.000Z';
 const future = '2026-07-09T10:00:00.000Z';
@@ -244,4 +244,83 @@ test('scheduled filter displays exact target, selected time, safe receipt link a
   assert.doesNotMatch(unavailable,/journal-empty|Übergabe offen/);
   const disabled = renderPublicationJournal(plan,{phase:'ready',now,schedule:schedule([job],{enabled:false,runnerReady:false})});
   assert.match(disabled,/Zeitgesteuerter Meta-Versand deaktiviert/);
+});
+
+const linkedin={id:'q'.repeat(43),provider:'linkedin',postId:'a',channelId:'linkedin',state:'published',sourceMatches:true,
+  recordedAt:past,scheduledAt:null,timezone:null,targetLabel:'Studio <Sommer>',remoteUrl:'https://www.linkedin.com/feed/update/urn:li:ugcPost:98452/'};
+const threads={...linkedin,id:'t'.repeat(43),provider:'threads',channelId:'threads',targetLabel:'@studio',remoteUrl:null};
+const socialPlan={...plan,channels:[{id:'threads',name:'Threads'},{id:'linkedin',name:'LinkedIn'},{id:'mastodon',name:'Mastodon'}],
+  posts:[{...plan.posts[0],channels:['threads','linkedin','mastodon']}]};
+
+test('social history uses only the signed-in endpoint and strictly validates provider, slot and original URL',async t=>{
+  const data={readyProviders:['threads','linkedin'],receipts:[linkedin,threads],hasMore:false};
+  const fetch=t.mock.method(globalThis,'fetch',async()=>Response.json(data));
+  assert.deepEqual(await loadSocialHistory(),data);
+  const [path,options]=fetch.mock.calls[0].arguments;
+  assert.equal(path,'/api/providers/social/publishing/history');
+  assert.equal(options.credentials,'same-origin');
+  assert.equal(options.redirect,'error');
+  assert.equal(options.cache,'no-store');
+  assert.equal(options.headers['X-Planner-Request'],'1');
+  for(const readyProviders of [null,['linkedin','linkedin'],['reddit'],'threads'])assert.throws(()=>readSocialHistory({...data,readyProviders}));
+  assert.throws(()=>readSocialHistory({...data,receipts:[linkedin,linkedin]}));
+  for (const patch of [
+    {id:'abc'},{state:'review'},{state:'scheduled'},{provider:'unknown'},{provider:'threads'},{state:'unconfirmed'},
+    {scheduledAt:past},{timezone:'UTC'},{timezone:'+01:00',scheduledAt:past},{recordedAt:'2026-02-31T12:00:00.000Z'},
+    {sourceMatches:null},{channelId:null},{targetLabel:' '},{postId:null},{remoteUrl:'javascript:alert(1)'},
+    {remoteUrl:linkedin.remoteUrl+'?code=secret'},{remoteUrl:linkedin.remoteUrl.replace('linkedin.com','linkedin.com.example')}
+  ])assert.throws(()=>readSocialHistory({...data,receipts:[{...linkedin,...patch}]}));
+  const historical={...threads,postId:null,channelId:null,sourceMatches:null};
+  assert.deepEqual(readSocialHistory({...data,readyProviders:[],receipts:[historical]}).receipts,[historical]);
+  fetch.mock.mockImplementation(async()=>Response.json(data,{status:503}));
+  await assert.rejects(loadSocialHistory());
+});
+
+test('LinkedIn originals and Threads slots retain receipt links when the account disconnects',()=>{
+  const scheduled={...threads,state:'scheduled',scheduledAt:future,timezone:'Europe/Berlin'};
+  const {receipts:social}=readSocialHistory({readyProviders:[],receipts:[scheduled,linkedin],hasMore:false});
+  assert.deepEqual(journalRows(socialPlan,{social,now}).counts,{all:3,scheduled:1,processing:0,waiting:1,published:1,attention:0});
+  const html=renderPublicationJournal(socialPlan,{phase:'ready',social,now});
+  assert.ok(html.includes('href="'+linkedin.remoteUrl+'" target="_blank" rel="noopener noreferrer"'));
+  for(const row of social)assert.ok(html.includes('/social-publish.html?provider='+row.provider+'#receipt='+row.id));
+  assert.match(html,/Studio &lt;Sommer&gt;/);
+  assert.doesNotMatch(html,/Meta-Beleg|<Sommer>|data-journal-channel="(?:linkedin|threads)"/);
+  const upcoming=renderPublicationJournal(socialPlan,{phase:'ready',social,now,filter:'scheduled'});
+  assert.match(upcoming,/Versandtermin/);
+  assert.match(upcoming,/12:00 · Europe\/Berlin/);
+  assert.doesNotMatch(upcoming,/provider=linkedin|>Original</);
+  const stale=[{...threads,state:'unconfirmed',sourceMatches:false},{...linkedin,sourceMatches:false}];
+  const rows=journalRows(socialPlan,{social:stale,now});
+  assert.equal(rows.counts.attention,1);
+  assert.deepEqual(rows.visible.filter(row=>row.state==='waiting').map(row=>row.channelId).sort(),['linkedin','mastodon']);
+  const cancelled=journalRows(socialPlan,{social:[{...scheduled,state:'cancelled'}],now,channel:'threads'});
+  assert.equal(cancelled.counts.waiting,1);
+});
+
+test('social history failures remove stale readiness and suppress false due notices only for the affected providers',async()=>{
+  const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
+  const source=app.slice(app.indexOf('async function refreshJournal('),app.indexOf('\nfunction openEditorialHandoff('));
+  const journal={phase:'ready',plannerState:socialPlan,readyProviders:['linkedin'],social:[linkedin]};
+  const ctx=vm.createContext({state:socialPlan,journalRequest:0,journal,renderJournalChange(){},
+    config:{enableHostedProviderCallbacks:true},manualPublications:{list:async()=>[]},
+    loadMetaSchedule:async()=>schedule([]),loadBlueskyHistory:async()=>({receipts:[]}),loadMetaHistory:async()=>({receipts:[]}),
+    loadSocialHistory:async()=>{throw Error('offline');}});
+  vm.runInContext(source,ctx);
+  await ctx.refreshJournal({keepKnown:true});
+  assert.equal(ctx.journal.readyProviders.length,0);
+  assert.equal(ctx.journal.historyCoverage.social,false);
+  const html=renderPublicationJournal(socialPlan,{...ctx.journal,now,filter:'waiting'});
+  assert.match(html,/LinkedIn- und Threads-Verlauf konnte nicht geladen werden/);
+  assert.match(html,/data-journal-channel="mastodon"/);
+  assert.doesNotMatch(html,/data-journal-channel="(?:linkedin|threads)"/);
+  ctx.loadSocialHistory=async()=>({readyProviders:['threads'],receipts:[linkedin],hasMore:true});
+  await ctx.refreshJournal();
+  assert.equal(ctx.journal.readyProviders[0],'threads');
+  assert.equal(ctx.journal.historyCoverage.social,false);
+  assert.equal(ctx.journal.historyPartial,true);
+  assert.equal(ctx.journal.social[0],linkedin);
+  ctx.loadSocialHistory=async()=>({readyProviders:[],receipts:[],hasMore:false});
+  await ctx.refreshJournal();
+  assert.equal(ctx.journal.historyCoverage.social,true);
+  assert.equal(journalRows(socialPlan,{...ctx.journal,now}).counts.waiting,3);
 });

@@ -27,6 +27,25 @@ export class CredentialStore{
   #ctx(who,connectionId){return{siteId:this.#site,ownerId:who,provider:this.#provider,connectionId,configFingerprint:this.#config,contextFingerprint:this.#context};}
   #meta(row){let scopes;try{scopes=JSON.parse(row.scopes_json);}catch{fail('STORE_RECORD_INVALID',503);}return{revision:row.revision,epoch:row.auth_epoch,subject:row.subject,scopes,expiresAtMs:row.expires_at_ms};}
   #envelope(row){return{version:row.cipher_version,algorithm:'A256GCM',keyId:row.key_id,iv:row.iv,ciphertext:row.ciphertext};}
+  // Internal, short-lived context for an explicitly enabled personal post.
+  // The token is never a property of the grant or of the public status DTO.
+  async personalPublishingGrant(who){
+    owner(who);
+    let row;
+    try{
+      row=await this.#stmt(`SELECT * FROM planner_provider_credentials
+        WHERE site_id=? AND owner_id=? AND provider=? AND config_fingerprint=? AND context_fingerprint=?
+          AND lifecycle='active' AND expires_at_ms>?`,
+        this.#site,who,this.#provider,this.#config,this.#context,this.#now()).first();
+    }catch{fail('STORE_UNAVAILABLE',503);}
+    if(!row)return null;
+    const meta=this.#meta(row);
+    canonicalScopes(meta.scopes);
+    const token=await this.#cipher.open(this.#ctx(who,row.connection_id),meta,this.#envelope(row));
+    if(meta.expiresAtMs<=this.#now())return null;
+    return Object.freeze({connectionId:row.connection_id,revision:meta.revision,expiresAtMs:meta.expiresAtMs,
+      subject:meta.subject,authorization:()=> 'Bearer '+token});
+  }
   async createInstallTicket(who,input,reconnect=null){
     owner(who);const hash=input?.stateHash,expiry=input?.expiresAtMs;const now=this.#now();if(!stateHash(hash)||!Number.isSafeInteger(expiry)||expiry<=now||expiry>now+600000)fail('INSTALL_INPUT_INVALID');
     const conn=crypto.randomUUID();const s=this.#site,p=this.#provider,c=this.#config,x=this.#context;

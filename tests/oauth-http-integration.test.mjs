@@ -106,3 +106,31 @@ test('planner save stays separate from the provider publication controls',async(
  assert.match(planner,/id="schedule-post"[^>]*>.*Lokal einplanen/);
  assert.match(meta,/id="meta-schedule"/);
 });
+
+test('LinkedIn posting is opt-in and follows only the verified owner’s active grant',async t=>{
+  const c=await setup(t);
+  c.env.TAKT_LINKEDIN_PUBLISHING_ENABLED='true';
+  assert.equal((await read(c)).capabilities.publishing,false);
+  assert.equal(outcome(await complete(c,await begin(c))),'linked');
+  const calls=c.provider.requests.length;
+  const profile=await read(c);
+  assert.equal(profile.capabilities.publishing,true);
+  assert.deepEqual(profile.blockerCodes,[]);
+  assert.equal((await read(c,'bob')).capabilities.publishing,false);
+  for(const setting of [undefined,true,'1','false']){
+    c.env.TAKT_LINKEDIN_PUBLISHING_ENABLED=setting;
+    const restricted=await read(c);
+    assert.equal(restricted.capabilities.publishing,false);
+    assert.deepEqual(restricted.blockerCodes,['PUBLISHING_DISABLED']);
+  }
+  c.env.TAKT_LINKEDIN_PUBLISHING_ENABLED='true';
+  c.setTime(profile.connection.expiresAtMs);
+  const expired=await read(c);
+  assert.equal(expired.stage,'expired');
+  assert.equal(expired.capabilities.publishing,false);
+  assert.equal((await remove(c,profile.connection)).status,204);
+  const disconnected=await read(c);
+  assert.equal(disconnected.stage,'disconnected');
+  assert.equal(disconnected.capabilities.publishing,false);
+  assert.equal(c.provider.requests.length,calls);
+});

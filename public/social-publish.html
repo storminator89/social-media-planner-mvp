@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Takt · Beitrag</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/meta.css">
+  <link rel="stylesheet" href="/takt-controls.css">
+  <link rel="stylesheet" href="/takt-scenes.css">
+  <link rel="stylesheet" href="/social-publish.css">
+  <script type="module" src="/social-publish.js"></script>
+</head>
+<body class="takt-scene--connections">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Takt Übersicht"><span aria-hidden="true"><i></i><i></i><i></i></span>takt.</a>
+    <a class="back-link" href="/#connections" data-icon="chevron-left">Konten</a>
+  </header>
+  <main>
+    <div class="page-heading takt-scene-banner"><h1 id="heading">Beitrag</h1></div>
+    <article class="card" aria-labelledby="heading">
+      <div id="account" hidden>
+        <span id="avatar" aria-hidden="true"></span>
+        <div><strong id="target"></strong><p class="hint">Öffentlich</p></div>
+      </div>
+      <p class="status" id="progress" role="status">Konto wird geprüft …</p>
+      <p id="error" class="field-error" role="alert" hidden></p>
+      <div id="recovery" class="actions" hidden>
+        <a id="connect" class="button primary" href="/#connections" data-icon="link" hidden>Konto verbinden</a>
+        <button id="retry" type="button" class="button subtle" data-icon="refresh" hidden>Erneut prüfen</button>
+      </div>
+      <form id="editor" hidden>
+        <label for="text">Beitragstext</label>
+        <textarea id="text" rows="7" maxlength="12000" aria-describedby="counter"></textarea>
+        <div class="actions">
+          <span id="counter" class="hint"></span>
+          <button type="submit" class="button primary" id="preview" data-icon="eye" disabled>Vorschau</button>
+        </div>
+      </form>
+      <section id="review" aria-label="Vorschau" hidden>
+        <p id="body" class="post-text" tabindex="-1" dir="auto"></p>
+        <p id="slot" class="time" data-icon="calendar" hidden><time></time></p>
+        <p id="unavailable" class="hint" hidden>Für diesen Termin ist kein automatischer Versand möglich.</p>
+        <div class="actions">
+          <button type="button" class="button subtle" id="edit" data-icon="edit">Bearbeiten</button>
+          <button type="button" class="button primary" id="publish" data-icon="send">Jetzt veröffentlichen</button>
+          <button type="button" class="button primary" id="schedule" data-icon="calendar" hidden>Zum Termin veröffentlichen</button>
+        </div>
+      </section>
+      <section id="outcome" hidden aria-labelledby="result">
+        <h2 tabindex="-1" id="result"></h2>
+        <p id="when" class="time" data-icon="clock" hidden><time></time></p>
+        <p id="warning" class="hint" hidden>Prüfe den Beitrag auf der Plattform, bevor du erneut veröffentlichst.</p>
+        <div class="actions" id="controls">
+          <a id="remote" class="button primary" target="_blank" rel="noopener noreferrer" data-icon="link" hidden>Beitrag öffnen</a>
+          <button type="button" class="button subtle" id="check" data-icon="refresh">Status prüfen</button>
+          <button type="button" class="button danger" id="cancel" data-icon="x" hidden>Termin stoppen</button>
+          <a id="new" class="button subtle" data-icon="plus" hidden>Neuer Beitrag</a>
+        </div>
+        <div id="confirmation" role="group" aria-labelledby="question" hidden>
+          <p id="question">Geplante Veröffentlichung stoppen?</p>
+          <div class="actions">
+            <button type="button" class="button subtle" id="keep" data-icon="calendar">Termin behalten</button>
+            <button type="button" class="button danger" id="stop" data-icon="stop">Ja, stoppen</button>
+          </div>
+        </div>
+      </section>
+    </article>
+    <a class="back-link" id="queue" href="/#queue" data-icon="arrow-left">Zur Queue</a>
+  </main>
+</body>
+</html>

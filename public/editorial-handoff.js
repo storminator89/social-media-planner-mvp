@@ -3,6 +3,8 @@ import {effectiveText} from './variants.js';
 import {canSendMetaMedia,metaHandoffReference} from './meta-handoff.js';
 import {blueskyHandoffReference,canSendBluesky} from './bluesky-handoff.js';
 import {mastodonHandoffURL} from './mastodon-handoff.js';
+import {validSocialText} from './social-text.js';
+import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 import {CHANNELS} from './data-client/planner-targets.mjs';
 import {createManualPublicationClient,manualPublicationURL} from './manual-publication.js';
 import {createActionIcon} from './takt-icons.js';
@@ -21,11 +23,28 @@ const manualDestinations = new Map([
 
 export function editorialHandoff(state, postId, options) {
   const post = state.posts.find(item => item.id === postId);
-  return postHandoff(post,state.channels,state.revision,options);
+  const choices = postHandoff(post,state.channels,state.revision,options);
+  // Do not offer a fresh native send while an approved, uncertain or confirmed send owns the same variant.
+  for (const choice of choices) {
+    if (choice.socialHref && options?.social?.some(row => row.provider === choice.provider && row.postId === postId &&
+        row.channelId === choice.id && (row.state === 'scheduled' || row.state === 'unconfirmed' ||
+          row.state === 'published' && row.sourceMatches !== false))) delete choice.socialHref;
+  }
+  return choices;
+}
+
+const isPlannerId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(value);
+function socialHandoff(provider,readyProviders,post,channel,revision,items,text,channels) {
+  if (!['linkedin','threads'].includes(provider) || !Array.isArray(readyProviders) || !readyProviders.includes(provider) ||
+      post.cover || items.length || !isPlannerId(post.id) || !isPlannerId(channel) ||
+      !Number.isSafeInteger(revision) || revision < 0 || !validSocialText(provider,text) ||
+      post.planningStatus?.kind === 'review' || post.scheduleBinding && inspectScheduleBinding(post,channels).state === 'needs_review') return null;
+  const hash = new URLSearchParams({planner:post.id,channel,revision:String(revision)});
+  return '/social-publish.html?provider=' + provider + '#' + hash;
 }
 
 export function postHandoff(post, channels, revision, {
-  metaEnabled = false, blueskyEnabled = false, mastodonEnabled = false, channelId = 'all'
+  metaEnabled = false, blueskyEnabled = false, mastodonEnabled = false, readyProviders = [], channelId = 'all'
 } = {}) {
   if (!post || !['scheduled', 'draft'].includes(post.status)) return [];
   const targets = new Map(channels.map(item => [item.id, item]));
@@ -40,6 +59,7 @@ export function postHandoff(post, channels, revision, {
     const limit = CHANNELS.find(item => item.id === provider)?.limit;
     const validText = length <= limit && (items.length > 0 || !!text.trim());
     const mastodonHref = mastodonEnabled && id === 'mastodon' && provider === 'mastodon' && mastodonHandoffURL(post,revision);
+    const socialHref = channel.enabled !== false && validText && socialHandoff(provider,readyProviders,post,id,revision,items,text,channels);
     return {
       id,
       provider,
@@ -51,6 +71,7 @@ export function postHandoff(post, channels, revision, {
       ...(blueskyEnabled && provider === 'bluesky' && canSendBluesky(post,text,items) ?
         {blueskyHref:blueskyHandoffReference(post.id,id,revision)} : {}),
       ...(mastodonHref ? {mastodonHref} : {}),
+      ...(socialHref ? {socialHref} : {}),
       text,
       files: items.filter(media=>/^[A-Za-z0-9_-]{1,100}$/.test(media.id ?? '') &&
         media.url === '/api/planner/media/' + media.id)
@@ -62,6 +83,7 @@ export function nativePublicationHandoff(choice) {
   if (choice.metaHref) return {href:choice.metaHref,label:'Versand in Meta prüfen'};
   if (choice.blueskyHref) return {href:choice.blueskyHref,label:'Bluesky-Versand prüfen'};
   if (choice.mastodonHref) return {href:choice.mastodonHref,label:'Mastodon-Versand prüfen'};
+  if (choice.socialHref) return {href:choice.socialHref,label:choice.provider === 'linkedin' ? 'LinkedIn-Versand prüfen' : 'Threads-Versand prüfen'};
   return null;
 }
 
@@ -128,6 +150,15 @@ export function mountEditorialHandoff(container, choices, {
   }));
   const selectedIndex = choices.findIndex(choice => choice.id === initialChannelId);
   if (selectedIndex >= 0) select.value = String(selectedIndex);
+  function renderNative() {
+    const current = choices[Number(select.value)];
+    const native = current.socialHref && manual && !manual.canReview() ? null : nativePublicationHandoff(current);
+    nativeLink.hidden = !native;
+    if (native) {
+      nativeLink.href = native.href;
+      nativeLabel.textContent = native.label;
+    } else nativeLink.removeAttribute('href');
+  }
   function render() {
     const current = choices[Number(select.value)];
     text.value = current.text;
@@ -139,12 +170,7 @@ export function mountEditorialHandoff(container, choices, {
       externalLink.href = current.external.url;
       externalLabel.textContent = current.external.label;
     } else externalLink.removeAttribute('href');
-    const native = nativePublicationHandoff(current);
-    nativeLink.hidden = !native;
-    if (native) {
-      nativeLink.href = native.href;
-      nativeLabel.textContent = native.label;
-    } else nativeLink.removeAttribute('href');
+    renderNative();
     files.replaceChildren(...current.files.map(file => {
       const row = element('li');
       const body = element('div');
@@ -200,13 +226,19 @@ export function mountEditorialHandoff(container, choices, {
   copy.addEventListener('click', () => void copyField(text,'Beitragstext kopiert.'));
   copyTitle.addEventListener('click', () => void copyField(title,'Titel kopiert.'));
   const manual = manualReference && mountManualConfirmation({container,element,control,select,choices,manualReference,
-    manualClient:manualClient ?? createManualPublicationClient(),onManualChanged,timeZone});
+    manualClient:manualClient ?? createManualPublicationClient(),onManualChanged,timeZone,renderNative});
   container.replaceChildren(channelLabel, select, titleField, textLabel, text, mainActions, hint, files, ...(manual ? [manual.section] : []));
   render();
   if (manual) void manual.load();
+  return function updateNative(next) {
+    if (!select.isConnected || choices.length !== next.length ||
+        choices.some((item,index) => item.id !== next[index].id)) return;
+    choices = next;
+    renderNative();
+  };
 }
 
-function mountManualConfirmation({container,element,control,select,choices,manualReference,manualClient,onManualChanged,timeZone}) {
+function mountManualConfirmation({container,element,control,select,choices,manualReference,manualClient,onManualChanged,timeZone,renderNative}) {
   const {postId,revision} = manualReference;
   if (typeof postId !== 'string' || !Number.isSafeInteger(revision) || revision < 0) return null;
   const section = element('section');
@@ -296,6 +328,7 @@ function mountManualConfirmation({container,element,control,select,choices,manua
     for (const control of [mark,unmark,reload,cancel,save,url]) control.disabled = pending;
     select.disabled = pending;
     form.setAttribute('aria-busy',String(pending));
+    renderNative();
   }
   function clearIntent() {
     intent = null;
@@ -380,5 +413,5 @@ function mountManualConfirmation({container,element,control,select,choices,manua
   });
   form.addEventListener('submit',commit);
   select.addEventListener('change',() => { clearIntent(); render(); });
-  return {section,load};
+  return {section,load,canReview:()=>phase === 'ready' && !intent && !pending && !stale && !receipts.has(current().id)};
 }

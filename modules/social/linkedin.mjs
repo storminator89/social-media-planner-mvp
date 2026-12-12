@@ -1,0 +1,136 @@
+import {readLinkedInRuntimeConfiguration} from '../oauth/runtime-config.mjs';
+import {LINKEDIN_USERINFO_ENDPOINT} from '../oauth/linkedin-web-transport.mjs';
+import {createDeadline,createHTTP} from '../oauth/x/http.mjs';
+import {CredentialStore} from '../providers/credential-store.mjs';
+import {createTokenCipherFromRuntime,textId} from '../providers/token-cipher.mjs';
+
+// LinkedIn's self-service "Share on LinkedIn" product for personal accounts.
+const endpoint='https://api.linkedin.com/v2/ugcPosts';
+const postUrn=/^urn:li:(?:share|ugcPost):[1-9][0-9]{0,19}$/;
+const withheld=()=>Error('LINKEDIN_SEND_BLOCKED');
+const unconfirmed=()=>({state:'unconfirmed'});
+
+export function validLinkedInPost(text){
+  return typeof text==='string' && text.length<=6000 && !!text.trim() &&
+    !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]/u.test(text) && Array.from(text).length<=3000;
+}
+
+function publicPost(subject,text){
+  return JSON.stringify({
+    author:'urn:li:person:'+subject,
+    lifecycleState:'PUBLISHED',
+    specificContent:{'com.linkedin.ugc.ShareContent':{shareCommentary:{text},shareMediaCategory:'NONE'}},
+    visibility:{'com.linkedin.ugc.MemberNetworkVisibility':'PUBLIC'}
+  });
+}
+
+function publishedId(header,body){
+  if(typeof header!=='string'||header.length>72||body.error!==undefined||body.serviceErrorCode!==undefined||
+     body.success===false||body.status!==undefined&&body.status!==201)return null;
+  // Rest.li may encode URN separators. Never accept a URL supplied by the provider.
+  const id=header.replaceAll(/%3A/gi,':');
+  return postUrn.test(id)&&(body.id===undefined||body.id===id)?id:null;
+}
+
+function createdResponse(response){
+  // Some empty 201s carry text/plain. Remove just this misleading media type
+  // after checking the original provenance. readJSON still rejects nonempty
+  // bodies without a JSON type, size mismatches and invalid response lengths.
+  if(!(response instanceof Response)||response.url!==endpoint||response.redirected!==false||
+     response.status!==201||['opaque','opaqueredirect'].includes(response.type)||
+     !/^text\/plain(?:\s*;|$)/i.test(response.headers.get('Content-Type')??''))return response;
+  const headers=new Headers(response.headers);
+  headers.delete('Content-Type');
+  const normalized=new Response(response.body,{status:201,headers});
+  Object.defineProperty(normalized,'url',{value:endpoint});
+  return normalized;
+}
+
+async function publishingRuntime(env,siteOrigin,clock){
+  if(env?.TAKT_LINKEDIN_PUBLISHING_ENABLED!=='true')return null;
+  const settings=await readLinkedInRuntimeConfiguration(env);
+  if(!settings.ready||siteOrigin!==settings.configuration.siteOrigin)return null;
+  const {siteId,configFingerprint,contextFingerprint}=settings.configuration;
+  const cipher=await createTokenCipherFromRuntime({TAKT_TOKEN_KEYRING_JSON:settings.keyringSource});
+  const vault=new CredentialStore(env.DB,{siteId,provider:'linkedin',configFingerprint,contextFingerprint,cipher,clock});
+  return {siteId,vault};
+}
+
+export async function linkedInPublishingReady(env,siteOrigin){
+  try{return !!await publishingRuntime(env,siteOrigin,Date.now);}
+  catch{return false;}
+}
+
+export async function linkedInTarget(env,{owner,siteOrigin,transport,clock=Date.now}){
+  if(!textId(owner)||owner.trim()!==owner||typeof transport!=='function'||typeof clock!=='function')return null;
+  const runtime=await publishingRuntime(env,siteOrigin,clock);
+  if(!runtime)return null;
+  const {siteId,vault}=runtime;
+  const initial=await vault.personalPublishingGrant(owner);
+  if(!initial||!/^[A-Za-z0-9_-]{1,255}$/.test(initial.subject))return null;
+  const {connectionId,subject,revision,expiresAtMs}=initial;
+  const label='LinkedIn · …'+subject.slice(-6);
+
+  function checkTime(){
+    const now=clock();
+    if(!Number.isSafeInteger(now)||now<0||now>=expiresAtMs||env.TAKT_LINKEDIN_PUBLISHING_ENABLED!=='true')throw withheld();
+  }
+  async function currentHeaders(deadline){
+    const grant=await deadline.run(vault.personalPublishingGrant(owner));
+    if(!grant||grant.connectionId!==connectionId||grant.revision!==revision||
+       grant.expiresAtMs!==expiresAtMs||grant.subject!==subject)throw withheld();
+    checkTime();
+    return {Authorization:grant.authorization(),Accept:'application/json','Cache-Control':'no-store'};
+  }
+
+  // This is an explicit preview operation. Listing connections makes no requests.
+  async function verifyLabel(){
+    const deadline=createDeadline(8000);
+    try{
+      const headers=await currentHeaders(deadline);
+      const {status,body}=await createHTTP(transport)(LINKEDIN_USERINFO_ENDPOINT,{method:'GET',headers},deadline);
+      checkTime();
+      if(status!==200||body.error!==undefined||body.sub!==subject)throw withheld();
+      const name=body.name??[body.given_name,body.family_name].filter(part=>typeof part==='string').join(' ');
+      if(typeof name!=='string'||name.length>255||/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(name)||
+         name.includes(headers.Authorization.slice(7)))throw withheld();
+      return name.trim()||label;
+    }catch{throw Error('LINKEDIN_PROFILE_UNCONFIRMED');}
+    finally{deadline.close();}
+  }
+
+  async function send({text,beforeSend}){
+    if(!validLinkedInPost(text)||typeof beforeSend!=='function')throw withheld();
+    const deadline=createDeadline(12000);
+    let attempted=false,header;
+    try{
+      const headers=await currentHeaders(deadline);
+      // createHTTP constructs a redirect-safe Request, checks origin, enforces
+      // the deadline and strictly reads at most 64 KiB, including on errors.
+      const post=createHTTP(async request=>{
+        if(await beforeSend()!==true)throw withheld();
+        deadline.check();
+        checkTime();
+        attempted=true;
+        const response=await transport(request);
+        header=response.headers.get('x-restli-id');
+        return createdResponse(response);
+      });
+      const {status,body}=await post(endpoint,{method:'POST',
+        headers:{...headers,'Content-Type':'application/json','X-Restli-Protocol-Version':'2.0.0'},
+        body:publicPost(subject,text)},deadline,{allowEmpty:true});
+      if(status===201){
+        const remoteId=publishedId(header,body);
+        if(remoteId)return {state:'published',remoteId,remoteUrl:'https://www.linkedin.com/feed/update/'+remoteId+'/'};
+      }
+      if(header===null&&body.id===undefined&&body.success!==true&&(body.status===undefined||body.status===status)&&
+         [400,401,403,409,422,429].includes(status))return {state:'rejected'};
+      return unconfirmed();
+    }catch{
+      // Once the request has left the Worker, never infer failure or retry on timeout.
+      if(attempted)return unconfirmed();
+      throw withheld();
+    }finally{deadline.close();}
+  }
+  return Object.freeze({siteId,connectionId,revision,subject,label,expiresAtMs,verifyLabel,send});
+}

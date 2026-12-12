@@ -148,7 +148,7 @@ test('unknown LinkedIn remains unknown even when general route claims not connec
   for(const phase of ['idle','error']){const html=renderConnections({phase:'ready',state:general(),linkedin:{phase}});const card=linkedInCard(html);assert.match(card,/Status unbekannt/);assert.doesNotMatch(card,/Nicht verbunden|OLD ACCOUNT PII|Verbunden ·|data-linkedin-start/);}
 });
 test('blocked card offers fixed help links without tokens or enabled starts',()=>{
-  for(const stage of ['not_configured','expired','disconnected','error']){const html=renderLinkedInConnection(readySnapshot(stage));assert.match(html,/Persönliches Konto wählen/);assert.match(html,/Keine Veröffentlichung aus Takt/);assert.doesNotMatch(html,/<(?:input|form)\b|data-publish|data-linkedin-start/);assertSetupHelpLinks(html);}
+  for(const stage of ['not_configured','expired','disconnected','error']){const html=renderLinkedInConnection(readySnapshot(stage));assert.match(html,/Persönliches Konto wählen/);assert.match(html,/erfordert ein verbundenes Profil und die Freischaltung auf dem Server/);assert.doesNotMatch(html,/social-publish\.html/);assert.doesNotMatch(html,/<(?:input|form)\b|data-publish|data-linkedin-start/);assertSetupHelpLinks(html);}
   const html=renderLinkedInConnection(readySnapshot('ready'));assert.match(html,/data-linkedin-start >/);assert.doesNotMatch(html,/data-linkedin-start disabled/);
 });
 test('disconnect distinguishes removal from provider revocation without claiming reconnect is unavailable',()=>{
@@ -324,4 +324,55 @@ test('LinkedIn return brings the user to the right account without trusting a su
     assert.equal(connectionReturnTarget(browser,SITE_ORIGIN),null);
   }
   assert.equal(changes.length,1);
+});
+
+function publishReady(){
+  const dto=readiness('linked');
+  dto.capabilities.initiation=false;
+  dto.capabilities.publishing=true;
+  dto.blockerCodes=[];
+  return dto;
+}
+
+test('direct LinkedIn publication requires a complete linked profile and no blockers',()=>{
+  const ready=publishReady();
+  assert.deepEqual(normalizeLinkedInReadiness(ready),ready);
+  for(const mutate of [
+    v=>v.capabilities.publishing='true',v=>v.capabilities.initiation=true,
+    v=>v.capabilities.tokenExchange=false,v=>v.capabilities.accountVerification=false,
+    v=>v.capabilities.callback=false,v=>v.connection.revision=0,v=>v.connection.expiresAtMs=0,
+    v=>v.targetConfirmed=false,v=>v.canDisconnect=false,v=>v.blockerCodes=['PUBLISHING_DISABLED']
+  ]){
+    const changed=publishReady();
+    mutate(changed);
+    assert.throws(()=>normalizeLinkedInReadiness(changed));
+  }
+  for(const stage of ['ready','expired','disconnected','not_configured','error']){
+    const changed=readiness(stage);
+    changed.capabilities.publishing=true;
+    changed.blockerCodes=[];
+    assert.throws(()=>normalizeLinkedInReadiness(changed));
+  }
+});
+
+test('LinkedIn review is a fixed local link, hidden on disconnect, expiry and read-only accounts',async t=>{
+  let time=NOW;
+  const h=controllerHarness({load:async()=>publishReady(),now:()=>time});
+  t.after(()=>h.controller.destroy());
+  const card=()=>renderLinkedInConnection(h.controller.snapshot,{siteOrigin:SITE_ORIGIN});
+  h.controller.show();
+  await flush();
+  assert.match(card(),/href="\/social-publish\.html\?provider=linkedin"/);
+  assert.match(card(),/Versand öffnen/);
+  assert.match(card(),/data-linkedin-disconnect/);
+  assert.doesNotMatch(card(),/gesperrt|Keine Veröffentlichung|connection-123/);
+  h.controller.askDisconnect();
+  assert.doesNotMatch(card(),/social-publish\.html/);
+  h.controller.cancelDisconnect();
+  assert.match(card(),/Versand öffnen/);
+  time+=600001;
+  assert.equal(h.controller.checkExpiry(),true);
+  assert.doesNotMatch(card(),/social-publish\.html/);
+  assert.doesNotMatch(renderLinkedInConnection(readySnapshot('linked')),/social-publish\.html/);
+  assert.deepEqual(h.navigations,[]);
 });

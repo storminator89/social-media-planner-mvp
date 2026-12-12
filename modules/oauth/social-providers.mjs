@@ -31,6 +31,7 @@ const providers = {
   }
 };
 export const SOCIAL_PROVIDERS = Object.freeze(Object.keys(providers));
+export const THREADS_WRITE_SCOPE = 'threads_basic,threads_content_publish';
 // Instagram has its own publishing-aware login route. It is not a profile-only card.
 const instagram = {
   authorize:'https://www.instagram.com/oauth/authorize',
@@ -57,7 +58,7 @@ function client(provider,clientId,redirectUri) {
   return provider === 'instagram' ? instagram : providers[provider];
 }
 
-export function socialAuthorizationURL({provider,clientId,redirectUri,state}) {
+export function socialAuthorizationURL({provider,clientId,redirectUri,state,threadsPublishing=false}) {
   const {authorize,scope} = client(provider,clientId,redirectUri);
   if (!matches(state,/^[A-Za-z0-9_-]{43}$/)) reject();
   const url = new URL(authorize);
@@ -67,6 +68,7 @@ export function socialAuthorizationURL({provider,clientId,redirectUri,state}) {
   });
   if (provider === 'reddit') url.searchParams.set('duration','temporary');
   if (provider === 'instagram') url.searchParams.set('enable_fb_login','false');
+  if (provider === 'threads' && threadsPublishing === true) url.searchParams.set('scope',THREADS_WRITE_SCOPE);
   return url.href;
 }
 
@@ -80,6 +82,22 @@ function expiry(start,seconds) {
 function bearer(grant) {
   if (grant.error !== undefined || !matches(grant.token_type,/^bearer$/i)) reject();
   return validateAccessToken(grant.access_token);
+}
+
+// The Threads token exchange does not report which checkboxes were accepted.
+// Verify the actual long-lived grant against this app, not the requested scope.
+async function threadsWriteExpiry(request,clientId,clientSecret,accessToken,subject,expiresAtMs) {
+  const query = new URLSearchParams({access_token:'TH|'+clientId+'|'+clientSecret,input_token:accessToken});
+  const response = await request('https://graph.threads.com/v1.0/debug_token?'+query,{method:'GET'});
+  const data = response.data;
+  if (response.error !== undefined || data?.type !== 'USER' || data.is_valid !== true || data.user_id !== subject ||
+      data.error !== undefined || (data.app_id !== undefined && data.app_id !== clientId) ||
+      !Array.isArray(data.scopes) || !THREADS_WRITE_SCOPE.split(',').every(scope=>data.scopes.includes(scope))) reject();
+  const expires = data.expires_at;
+  const dataExpires = data.data_access_expires_at ?? 0;
+  if (!Number.isSafeInteger(expires) || expires <= 0 || !Number.isSafeInteger(expires*1000) ||
+      !Number.isSafeInteger(dataExpires) || dataExpires < 0 || !Number.isSafeInteger(dataExpires*1000)) reject();
+  return Math.min(expiresAtMs,expires*1000,dataExpires ? dataExpires*1000 : expiresAtMs);
 }
 
 function instagramRow(body) {
@@ -185,9 +203,13 @@ async function verify(input,refresh) {
     const {grant,accountId} = await tokens({provider,clientId,clientSecret,redirectUri,code,refreshToken},config,request,refresh);
     const accessToken = bearer(grant);
     if (provider === 'instagram' && accessToken.length > 4096) reject();
-    const expiresAtMs = expiry(start,grant.expires_in);
+    let expiresAtMs = expiry(start,grant.expires_in);
     const profile = await request(config.profile,{method:'GET',headers:{Authorization:'Bearer '+accessToken}});
-    const result = {...identity(provider,profile,accountId),expiresAtMs};
+    const account = identity(provider,profile,accountId);
+    if (provider === 'threads' && input.threadsPublishing === true) {
+      expiresAtMs = await threadsWriteExpiry(request,clientId,clientSecret,accessToken,account.subject,expiresAtMs);
+    }
+    const result = {...account,expiresAtMs};
     Object.defineProperty(result,'accessToken',{value:accessToken});
     if (renewable) {
       const nextRefreshToken = validateAccessToken(grant.refresh_token);
