@@ -115,7 +115,6 @@ body[data-editorial-view="drafts"] .draft-section-head .ui-disclosure .button{di
 .sidebar .nav-item.active, .sidebar .channel-row.active {
   color: var(--purple-dark);
   background: #e9e3f3;
-  box-shadow: inset 2px 0 0 var(--purple);
 }
 
 .sidebar .nav-item.active svg, .sidebar .profile svg { color: var(--purple); }
