@@ -9,6 +9,7 @@ import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 import {CHANNELS,PINTEREST_MAX_IMAGE_BYTES,pinterestImageType} from './data-client/planner-targets.mjs';
 import {createManualPublicationClient,manualPublicationURL} from './manual-publication.js';
 import {createActionIcon} from './takt-icons.js';
+import {YT_MAX_BYTES} from './youtube-upload-data.js';
 
 const manualDestinations = new Map([
   ['facebook', {url:'https://www.facebook.com/', label:'Facebook öffnen'}],
@@ -20,7 +21,34 @@ const manualDestinations = new Map([
   ['tiktok', {url:'https://www.tiktok.com/tiktokstudio/upload', label:'TikTok Studio öffnen'}],
   ['pinterest', {url:'https://help.pinterest.com/de/article/create-a-pin-from-an-image-or-video', label:'Pin erstellen – Anleitung', titleLimit:100}],
   ['reddit', {url:'https://www.reddit.com/submit', label:'Reddit öffnen', titleLimit:300}],
+  ['youtube', {url:'https://studio.youtube.com/', label:'YouTube Studio öffnen', titleLimit:100}],
+  ['x', {url:'https://x.com/intent/tweet', label:'X öffnen'}],
 ]);
+
+function canPrefillX(text) {
+  return typeof text === 'string' && !!text.trim() && Array.from(text).length <= CHANNELS.find(item => item.id === 'x').limit &&
+    !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]/u.test(text);
+}
+
+// Keep drafts out of the page's links, including speculative navigation. Open synchronously
+// during the user's click. A new tab is never evidence that a post was published.
+export function openXComposer(doc,choice) {
+  if (choice?.provider !== 'x') return false;
+  const url = new URL(manualDestinations.get('x').url);
+  if (choice.xPrefill) {
+    if (!canPrefillX(choice.text)) return false;
+    url.searchParams.set('text',choice.text);
+  }
+  try {
+    const link = doc.createElement('a');
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.referrerPolicy = 'no-referrer';
+    link.href = url.href;
+    link.click();
+    return true;
+  } catch { return false; }
+}
 
 export function editorialHandoff(state, postId, options) {
   const post = state.posts.find(item => item.id === postId);
@@ -35,11 +63,24 @@ export function editorialHandoff(state, postId, options) {
 }
 
 const isPlannerId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(value);
+function readyReference(post,channel,revision,channels) {
+  return !post.cover && isPlannerId(post.id) && isPlannerId(channel) && Number.isSafeInteger(revision) && revision >= 0 &&
+    post.planningStatus?.kind !== 'review' && (!post.scheduleBinding || inspectScheduleBinding(post,channels).state !== 'needs_review');
+}
+
+function youtubeHandoff(post,channel,revision,items,channels,getStoredMediaSize) {
+  if (!readyReference(post,channel,revision,channels) || items.length !== 1) return null;
+  const [file] = items;
+  if (!isPlannerId(file.id) || file.url !== '/api/planner/media/' + file.id ||
+      !['video/mp4','video/webm'].includes(file.type) || !file.name || /[\x00-\x1f\x7f\ud800-\udfff]/u.test(file.name)) return null;
+  const bytes = getStoredMediaSize?.(file.id);
+  if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > YT_MAX_BYTES) return null;
+  return '#' + new URLSearchParams({'youtube-planner':post.id,channel,revision:String(revision)});
+}
+
 function socialHandoff(provider,readyProviders,post,channel,revision,items,text,channels,getStoredMediaSize) {
   if (!Object.hasOwn(socialPublishPaths,provider) || !Array.isArray(readyProviders) || !readyProviders.includes(provider) ||
-      post.cover || !isPlannerId(post.id) || !isPlannerId(channel) ||
-      !Number.isSafeInteger(revision) || revision < 0 ||
-      post.planningStatus?.kind === 'review' || post.scheduleBinding && inspectScheduleBinding(post,channels).state === 'needs_review') return null;
+      !readyReference(post,channel,revision,channels)) return null;
   if (provider === 'pinterest') {
     if (items.length !== 1 || !isSavedImage(items[0]) || !pinterestImageType(items[0].type) ||
         /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]/u.test(text)) return null;
@@ -51,7 +92,8 @@ function socialHandoff(provider,readyProviders,post,channel,revision,items,text,
 }
 
 export function postHandoff(post, channels, revision, {
-  metaEnabled = false, blueskyEnabled = false, mastodonEnabled = false, readyProviders = [], channelId = 'all', getStoredMediaSize
+  metaEnabled = false, blueskyEnabled = false, mastodonEnabled = false, youtubeEnabled = false,
+  readyProviders = [], channelId = 'all', getStoredMediaSize
 } = {}) {
   if (!post || !['scheduled', 'draft'].includes(post.status)) return [];
   const targets = new Map(channels.map(item => [item.id, item]));
@@ -61,12 +103,16 @@ export function postHandoff(post, channels, revision, {
     const items = effectiveMediaItems(post,id);
     const text = effectiveText(post,id);
     const destination = manualDestinations.get(provider);
-    const title = destination?.titleLimit ? (post.title?.trim() || text.trim()).split(/\r?\n|\r/,1)[0].trim() : '';
+    const videoTitle = provider === 'youtube' && items[0]?.type.startsWith('video/') ? items[0].name.replace(/\.[^.]+$/,'') : '';
+    const title = destination?.titleLimit ? (post.title?.trim() || text.trim() || videoTitle).split(/\r?\n|\r/,1)[0].trim() : '';
     const length = Array.from(text).length;
     const limit = CHANNELS.find(item => item.id === provider)?.limit;
     const validText = length <= limit && (items.length > 0 || !!text.trim());
     const mastodonHref = mastodonEnabled && id === 'mastodon' && provider === 'mastodon' && mastodonHandoffURL(post,revision);
     const socialHref = channel.enabled !== false && validText && socialHandoff(provider,readyProviders,post,id,revision,items,text,channels,getStoredMediaSize);
+    const youtubeHref = youtubeEnabled && provider === 'youtube' && channel.enabled !== false &&
+      youtubeHandoff(post,id,revision,items,channels,getStoredMediaSize);
+    const xPrefill = provider === 'x' && channel.enabled !== false && canPrefillX(text);
     return {
       id,
       provider,
@@ -79,6 +125,8 @@ export function postHandoff(post, channels, revision, {
         {blueskyHref:blueskyHandoffReference(post.id,id,revision)} : {}),
       ...(mastodonHref ? {mastodonHref} : {}),
       ...(socialHref ? {socialHref} : {}),
+      ...(youtubeHref ? {youtubeHref} : {}),
+      ...(xPrefill ? {xPrefill:true,xQuick:!items.length && readyReference(post,id,revision,channels)} : {}),
       text,
       files: items.filter(media=>/^[A-Za-z0-9_-]{1,100}$/.test(media.id ?? '') &&
         media.url === '/api/planner/media/' + media.id)
@@ -87,6 +135,7 @@ export function postHandoff(post, channels, revision, {
 }
 
 export function nativePublicationHandoff(choice) {
+  if (choice.youtubeHref) return {href:choice.youtubeHref,label:'Upload prüfen'};
   if (choice.metaHref) return {href:choice.metaHref,label:'Versand in Meta prüfen'};
   if (choice.blueskyHref) return {href:choice.blueskyHref,label:'Bluesky-Versand prüfen'};
   if (choice.mastodonHref) return {href:choice.mastodonHref,label:'Mastodon-Versand prüfen'};
@@ -122,11 +171,16 @@ export function mountEditorialHandoff(container, choices, {
   const copyTitle = control('button','Titel kopieren','copy');
   const externalLink = control('a','Plattform öffnen','link');
   const externalLabel = externalLink.querySelector('span');
+  const xComposer = control('button','X öffnen','x-brand');
+  xComposer.type = 'button';
+  xComposer.className = 'button primary';
+  xComposer.setAttribute('data-handoff-x','');
+  const xLabel = xComposer.querySelector('span');
   const nativeLink = control('a','Versand prüfen','send');
   const nativeLabel = nativeLink.querySelector('span');
   const mainActions = element('div');
   mainActions.className = 'handoff-confirmation-actions';
-  mainActions.append(copy,copyTitle,externalLink,nativeLink);
+  mainActions.append(copy,copyTitle,externalLink,xComposer,nativeLink);
   const files = element('ul');
   files.setAttribute('aria-label','Dateien');
   const hint = element('p');
@@ -162,8 +216,13 @@ export function mountEditorialHandoff(container, choices, {
   if (selectedIndex >= 0) select.value = String(selectedIndex);
   function renderNative() {
     const current = choices[Number(select.value)];
-    const native = current.socialHref && manual && !manual.canReview() ? null : nativePublicationHandoff(current);
+    const available = !manual || manual.canReview();
+    const native = (current.socialHref || current.youtubeHref) && !available ? null : nativePublicationHandoff(current);
+    xComposer.hidden = current.provider !== 'x' || !available;
+    xLabel.textContent = current.xPrefill ? 'Text in X öffnen' : 'X öffnen';
     nativeLink.hidden = !native;
+    if (native && current.youtubeHref) nativeLink.setAttribute('data-youtube-planner','');
+    else nativeLink.removeAttribute('data-youtube-planner');
     if (native) {
       nativeLink.href = native.href;
       nativeLabel.textContent = native.label;
@@ -175,8 +234,8 @@ export function mountEditorialHandoff(container, choices, {
     copy.disabled = !current.text;
     title.value = current.title ?? '';
     titleField.hidden = copyTitle.hidden = !title.value;
-    externalLink.hidden = !current.external;
-    if (current.external) {
+    externalLink.hidden = !current.external || current.provider === 'x';
+    if (!externalLink.hidden) {
       externalLink.href = current.external.url;
       externalLabel.textContent = current.external.label;
     } else externalLink.removeAttribute('href');
@@ -219,6 +278,11 @@ export function mountEditorialHandoff(container, choices, {
     hint.textContent = '';
   }
   select.addEventListener('change', render);
+  xComposer.addEventListener('click',() => {
+    if (xComposer.hidden) return;
+    const current = choices[Number(select.value)];
+    if (!openXComposer(container.ownerDocument,current)) hint.textContent = 'Kopiere den Beitrag und öffne X direkt.';
+  });
   async function copyField(field, confirmed) {
     const index = select.value, value = field.value;
     try {

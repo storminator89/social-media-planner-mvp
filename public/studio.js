@@ -1,4 +1,4 @@
-import {createActionIcon} from './takt-icons.js';
+import {channelIconName,createActionIcon} from './takt-icons.js';
 import {CHANNELS} from './model.js';
 import {createTaktStore} from './data-client/takt-adapter.mjs';
 import {drawShortPreview, renderShort, shortRenderCapability} from './short-renderer.js';
@@ -166,7 +166,7 @@ function channelList(list) {
     checkbox.dataset.inactive = String(!channel.enabled);
     checkbox.disabled = !channel.enabled;
     checkbox.checked = channel.enabled && selected.has(channel.id);
-    const icon = createActionIcon(channel.id);
+    const icon = createActionIcon(channelIconName(channel.platform ?? channel.id));
     label.append(checkbox, icon, document.createTextNode(channel.name));
     return label;
   });

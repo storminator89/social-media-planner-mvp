@@ -12,7 +12,12 @@ export function batchDraftProblem(post,channels){
     if(!channel.postingSchedule?.slots?.length)return 'Posting-Zeiten fehlen';
     if(channel.postingSchedule.paused)return 'Posting-Zeiten pausiert';
   }
-  for(const check of channelTextChecks(post,CHANNELS))if(!check?.valid)return check?.empty?(imageOnlyPlanningAllowed(post,check.channelId)?'Bildbeitrag einzeln planen':'Kanaltext fehlt'):'Kanaltext prüfen';
+  for(const check of channelTextChecks(post,CHANNELS)){
+    if(check?.valid)continue;
+    if(!check?.empty)return 'Kanaltext prüfen';
+    if(!imageOnlyPlanningAllowed(post,check.channelId))return 'Kanaltext fehlt';
+    return check.channelId==='youtube'?'Video einzeln planen':'Bildbeitrag einzeln planen';
+  }
   if(!Array.isArray(post.mediaItems)||Object.hasOwn(post,'media'))return 'Bilder prüfen';
   for(const id of post.channels){
     let media;try{media=effectiveMediaItems(post,id);normalizeMediaItems(media);}catch{return 'Bilder prüfen';}

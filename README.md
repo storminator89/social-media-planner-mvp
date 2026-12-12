@@ -80,11 +80,11 @@ Die Werkzeuge übergeben Entwürfe zur Prüfung. Den Veröffentlichungstermin un
 | [Facebook](#facebook-und-instagram-einrichten) | Facebook Login, automatische Auswahl bei einer passenden Seite | Text und Bild, sofort oder geplant |
 | [Instagram](docs/instagram-login.md) | Business oder Creator direkt bei Instagram oder über eine verknüpfte Facebook-Seite | Bild und Reel, sofort oder geplant |
 | [Bluesky](docs/bluesky-login.md) | Von Bluesky gehostetes Konto | Text und bis zu vier Bilder |
-| [YouTube](docs/youtube-login.md) | Google-Login für den zugelassenen Kanal | Video-Upload mit separater Freigabe |
+| [YouTube](docs/youtube-login.md) | Google-Login für den zugelassenen Kanal | Video, Titel und Beschreibung aus der Queue übernehmen, Upload separat freigeben |
 | Mastodon | Profil bei kanoa.de | Text nach zusätzlicher Schreibfreigabe |
 | [LinkedIn](docs/linkedin-login.md) | Persönliches Profil | Text, sofort oder geplant |
 | [Threads](docs/social-providers.md#threads-direkt-veröffentlichen) | Profil mit optionaler Schreibfreigabe | Text, sofort oder geplant |
-| [X](docs/x-login.md) | X-Konto mit Kostenfreigabe durch den Betreiber | Manuell |
+| [X](docs/x-login.md) | Im X-Editor anmelden. Optionale Profilprüfung per API nach Kostenfreigabe | Text vorausfüllen und bei X bestätigen |
 | [Pinterest](docs/pinterest-login.md) | Profil mit optionaler Freigabe für Pinnwände und Pins | Bild auf eigener öffentlicher Pinnwand, sofort oder geplant |
 | [TikTok und Reddit](docs/social-providers.md) | Profilzugriff | Manuell im jeweiligen Editor |
 
@@ -124,7 +124,11 @@ Wende `0021_meta_comment_replies` an und aktiviere `TAKT_META_COMMENTS_ENABLED=t
 
 Für **[Pinterest](docs/pinterest-login.md)** öffnest du den Versand über **Verbindungen** oder über **Versand prüfen** in der Queue. Wähle eine eigene öffentliche Pinnwand, prüfe das Bild und ergänze bei Bedarf Titel, Alternativtext und Link. Ein geplanter Pin lässt sich bis zum Versand im Verlauf stoppen. Der Beleg verlinkt auf den veröffentlichten Pin.
 
+Bei **[X](docs/x-login.md)** öffnet **Text in X öffnen** die gespeicherte Textvariante im offiziellen Editor. Das geht ohne API-Schlüssel. Bei **[YouTube](docs/youtube-login.md)** führt **Upload prüfen** direkt zum Video, einschließlich Titel und Beschreibung. Die Queue zeigt die vom Planer gespeicherten Termine an. Der Upload startet erst nach deiner Freigabe.
+
 Für **TikTok und Reddit** kannst du [dein Profil verbinden](docs/social-providers.md), planen und die Kanalvariante zur manuellen Veröffentlichung übergeben. Takt stellt Texte, Medien und je nach Kanal einen Titel bereit. Nach dem Posten kannst du die Veröffentlichung je Kanal bestätigen. [Manuelle Kanalübergabe](docs/manuelle-kanaluebergabe.md)
+
+Ohne eingerichtete Anbieter-App startet **Verbindungen → Beitrag planen** bei X, TikTok und Reddit den Editor mit diesem Kanal. Nach dem Speichern zeigt die Queue die passende Übergabe. Für YouTube, Pinterest und Reddit erscheint im Editor ein gemeinsames Titelfeld.
 
 ## LinkedIn und Threads direkt veröffentlichen
 

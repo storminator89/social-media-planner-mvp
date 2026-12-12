@@ -1,6 +1,14 @@
 # X verbinden
 
-In **Verbindungen → Mit X verbinden** öffnet sich die Freigabe bei X direkt. Nach dem Login prüft Takt die Konto-ID mit `GET /2/users/me`. Bei Erfolg erscheint der von X gelieferte Benutzername. Der Standardzugang hat Leserechte. Veröffentlichungen sind gesperrt.
+## Text ohne API-Kosten übergeben
+
+Wähle im Editor **X** und speichere den Entwurf oder Termin. Klicke in der Queue auf **Text in X öffnen**. Takt öffnet den [offiziellen X-Editor](https://docs.x.com/x-for-websites/post-button/overview) mit dem gespeicherten Kanaltext. Melde dich dort bei Bedarf an, prüfe das aktive Konto und veröffentliche selbst. Für diesen Weg benötigt Takt keinen X-API-Zugang. Das Konto im X-Tab kann von einem in Takt verknüpften Profil abweichen.
+
+Erst beim Klick wird der Text als Teil der Adresse an X übergeben. Er kann im Browserverlauf erscheinen. Bei Anhängen oder längeren Entwürfen öffnet sich die Übergabe mit Kopier- und Downloadfunktion. Prüfe in X die [gewichtete Textlänge](https://docs.x.com/fundamentals/counting-characters) und füge Mediendateien dort an. Takt zeigt im Planer zur Orientierung bis zu 280 Zeichen an. Über die manuelle Übergabe kannst du den Originalbeitrag anschließend im Versandverlauf erfassen.
+
+## Optionales Profil in Takt anzeigen
+
+In **Verbindungen → Mit X verbinden** öffnet sich die Freigabe bei X direkt. Nach dem Login prüft Takt die Konto-ID mit `GET /2/users/me`. Bei Erfolg erscheint der von X gelieferte Benutzername. Die App hat ausschließlich Leserechte.
 
 ## Einmalige Einrichtung durch den Betreiber
 

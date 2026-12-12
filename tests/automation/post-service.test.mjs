@@ -71,10 +71,10 @@ test('fresh planner gets the editor channels and the API post opens in the canon
   assert.equal(current.post.title,'Titel aus Redaktion');
 });
 
-test('new manual channels extend an existing workspace and accept draft and plan API requests',async t=>{
+test('new channels extend an existing workspace and accept draft and plan API requests',async t=>{
   const {env} = await setup(t);
   const repository = new PlannerRepository(env.DB);
-  const newIds = ['threads','tiktok','pinterest','reddit'];
+  const newIds = ['threads','tiktok','pinterest','reddit','x','youtube'];
   const client = {load:()=>repository.load(owner),save:state=>repository.save(owner,state)};
   const legacy = createTaktStore({client,timezone:'UTC',channels:CHANNELS.filter(({id})=>!newIds.includes(id))});
   const old = await legacy.load();
@@ -96,8 +96,53 @@ test('new manual channels extend an existing workspace and accept draft and plan
     assert.deepEqual(new Set(saved.channels),new Set(newIds));
     assert.deepEqual(saved.variantTexts,Object.fromEntries(channels.map(channel=>[channel.id,channel.text])));
   }
-  const overLimit = {...plan,channels:[{id:'threads',text:'x'.repeat(501)}]};
-  await assert.rejects(create(env,overLimit,{idempotencyKey:'over-limit-threads'}),{code:'CHANNEL_TEXT_LIMIT'});
+  for (const [id,limit] of [['threads',500],['x',280],['youtube',5000]]) {
+    const overLimit = {...plan,channels:[{id,text:'x'.repeat(limit+1)}]};
+    await assert.rejects(create(env,overLimit,{idempotencyKey:'over-limit-'+id}),{code:'CHANNEL_TEXT_LIMIT'});
+  }
+});
+
+test('all eleven targets retain input order and unchanged status when reloaded or replayed',async t=>{
+  const {env} = await setup(t);
+  const ids = CHANNELS.map(channel=>channel.id);
+  assert.equal(ids.length,11);
+  const input = {...plan,channels:ids.map(id=>({id,text:'Beitrag für '+id}))};
+  const created = await create(env,input);
+  const read = await getAutomationPost(env,{owner,id:created.postId});
+  const replay = await create(env,input);
+  assert.equal(replay.replayed,true);
+  for (const result of [created,read,replay]) {
+    assert.deepEqual(result.post.variants.map(v=>v.channelId),ids);
+    assert.equal(result.sourceMatches,true);
+  }
+  const editor = ui(env);
+  const view = await editor.load();
+  assert.deepEqual(view.posts[0].channels,ids);
+  assert.deepEqual(validatePost(view.posts[0],new Date(clock())),[]);
+  await editor.save(view);
+  assert.equal((await getAutomationPost(env,{owner,id:created.postId})).sourceMatches,true);
+});
+
+test('a configured X account keeps its settings when YouTube is added to the planner',async t=>{
+  const {env} = await setup(t);
+  const repository = new PlannerRepository(env.DB);
+  const store = ui(env);
+  const initial = await store.load();
+  initial.channels = initial.channels.filter(c=>c.id!=='youtube');
+  const x = initial.channels.find(c=>c.id==='x');
+  Object.assign(x,{enabled:false,name:'Studio auf X',handle:'@studio',color:'#112233'});
+  await store.save(initial);
+  const saved = await repository.load(owner);
+  const loaded = await store.load();
+  assert.equal(loaded.channels.filter(c=>c.id==='x').length,1);
+  assert.deepEqual(loaded.channels.find(c=>c.id==='x'),x);
+  assert.equal(loaded.channels.filter(c=>c.id==='youtube').length,1);
+  assert.deepEqual(await repository.load(owner),saved);
+  await assert.rejects(create(env,{...plan,channels:[{id:'x'}]}),{code:'CHANNEL_DISABLED'});
+  await create(env,{...plan,channels:[{id:'youtube'}]});
+  const after = await repository.load(owner);
+  assert.deepEqual(after.channels.find(c=>c.id==='x'),x);
+  assert.equal(after.channels.filter(c=>c.id==='youtube').length,1);
 });
 
 test('adding built-in targets leaves a workspace at its channel limit writable',async t=>{
@@ -115,6 +160,23 @@ test('adding built-in targets leaves a workspace at its channel limit writable',
   const saved = await editor.save(loaded);
   assert.equal(saved.settings.timezone,'Europe/Berlin');
   assert.equal(saved.channels.length,20);
+});
+
+test('YouTube video drafts and plans retain the title, media and optional description',async t=>{
+  const {env} = await setup(t);
+  const repository = new PlannerRepository(env.DB);
+  await repository.addMedia(owner,{id:'clip',key:'test/clip',filename:'Studio.mp4',mimeType:'video/mp4',size:1200,altText:'Blick ins Studio'});
+  const channels = [{id:'youtube',mediaIds:['clip']}];
+  for (const input of [{mode:'draft',title:'Kamera',text:'',channels},{...plan,text:'',channels},{...plan,text:'Das Studio',channels}]) {
+    await assert.rejects(create(env,{...input,title:' ',text:''}),{code:'POST_TEXT_REQUIRED'});
+    const {postId} = await create(env,input,{idempotencyKey:'clip-'+input.mode+'-'+input.text.length});
+    const view = await ui(env).load();
+    const post = view.posts.find(p=>p.id===postId);
+    assert.equal(post.title,input.title);
+    assert.equal(post.text,input.text);
+    assert.deepEqual(post.mediaItems.map(m=>m.id),['clip']);
+    assert.deepEqual(validatePost(post,new Date(clock())),[]);
+  }
 });
 
 for(const id of ['bluesky','pinterest']) test('a captionless '+id+' image can be planned by API and opens as a valid calendar entry',async t=>{
@@ -275,7 +337,7 @@ test('input rejects ambiguous schedules, unknown fields, and invalid channel sel
     {...plan,scheduledAt:'2027-01-03T11:30:17Z'},
     {...plan,scheduledAt:'2027-01-03T11:30'},
     {...plan,channels:[]},
-    {...plan,channels:[{id:'x'}]},
+    {...plan,channels:[{id:'unsupported'}]},
     {...plan,channels:[{id:'facebook'},{id:'facebook'}]},
     {...plan,mode:'publish'},
     {...plan,channels:[{id:'facebook',url:'https://example.invalid/photo.png'}]}

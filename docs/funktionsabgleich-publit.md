@@ -37,10 +37,10 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 | --- | --- | --- |
 | Facebook | Automatische Seitenerkennung und Auswahl bei mehreren Zielen. Seitenbeiträge mit Text und einem JPEG oder PNG. Direkt, per Termin oder per API freigeben. Reaktionen, Teilungszahlen und Kommentar-Postfach zu bestätigten Beiträgen. | Karussells, Stories, native Videos und Reels. |
 | Instagram | [Direkter Instagram Login](instagram-login.md) für Business und Creator oder Anmeldung über Facebook. JPEG im Feed oder MP4 als Reel, sofort, per Termin oder per API. Likes zu bestätigten Beiträgen, Kommentar-Postfach über Facebook. | Karussells, Stories und erweiterte Medien-Insights. |
-| YouTube | Google-Login und bestätigter Video-Upload für einen zugelassenen Kanal. Studio-Shorts können als Datei dorthin übernommen werden. | Terminierter Upload direkt aus der Queue und Leistungsdaten im Planer. |
+| YouTube | Google-Login und bestätigter Video-Upload für einen zugelassenen Kanal. Übernahme eines gespeicherten Videos aus der Queue mit Titel, Beschreibung und Prüfung auf vorhandene Dateien. | Automatischer Terminversand, Zuordnung des Uploadbelegs zur Queue und Leistungsdaten im Planer. |
 | Mastodon | Profil bei kanoa.de verbinden und Textversand separat freigeben. | Medien veröffentlichen und Terminversand. |
 | LinkedIn | Öffentliche Textbeiträge mit persönlichem Profil, sofort, zum Termin oder per API. | Unternehmensseiten, Medien und Kennzahlen. |
-| X | Profil nach Freigabe der API-Kosten. Manuelle Veröffentlichung. | Nativer Versand, Versandplanung und Kennzahlen. |
+| X | Entwürfe und Kalendertermine. Der offizielle X-Editor übernimmt den Text nach Klick ohne API-Kosten. Profilanzeige optional nach Freigabe der API-Kosten. | Nativer Versand, automatischer Terminversand und Kennzahlen. |
 | Bluesky | [Anmeldung bei Bluesky](bluesky-login.md) für dort gehostete Konten. Direkter Versand von Text, anklickbaren URLs und bis zu vier Bildern mit Vorschau, Alternativtext und Beleg. | Videos, Terminversand und weitere Konten. |
 | Threads | Profil verbinden und Text sofort, zum Termin oder per API veröffentlichen. | Medien, Kommentar-Postfach und Kennzahlen. |
 | TikTok | Profil verbinden, planen und manuell an TikTok Studio übergeben. | Nativer Versand, Browserhilfe und Kennzahlen. |

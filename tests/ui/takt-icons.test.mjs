@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {actionIcon} from '../../public/takt-icons.js';
+import {actionIcon,channelIconName} from '../../public/takt-icons.js';
+import {CHANNELS} from '../../public/data-client/planner-targets.mjs';
 
 const read = filename => readFileSync(new URL(`../../public/${filename}`,import.meta.url),'utf8');
 const sprite = read('takt-icons.svg');
@@ -24,4 +25,15 @@ test('planner controls use registered icons and load the common button treatment
   for(const [,name] of html.matchAll(/data-icon="([a-z-]+)"/g)) assert.ok(entries.includes(name),name);
   assert.match(html,/href="\.\/takt-controls\.css"/);
   assert.doesNotMatch(html,/art-glyph/);
+});
+
+test('all planning channels have a logo distinct from the close action',()=>{
+  assert.equal(channelIconName('x'),'x-brand');
+  assert.match(actionIcon('x'),/takt-icons\.svg#x"/);
+  for(const {id} of CHANNELS) {
+    const symbol=channelIconName(id);
+    assert.ok(entries.includes(symbol),id);
+    assert.notEqual(symbol,'x');
+    assert.ok(actionIcon(symbol).includes('#'+symbol+'"'));
+  }
 });

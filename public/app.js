@@ -1,7 +1,8 @@
-import {actionIcon as icon} from './takt-icons.js';
+import {actionIcon as icon,channelIconName} from './takt-icons.js';
 import {imageOnlyPlanningAllowed} from './image-only-planning.js';
 import {effectiveMediaItems} from './workflows/media-items.mjs';
-import {queueDeliveryRenderer} from './queue-delivery.js';
+import {queueDeliveryRenderer,openQueuedX} from './queue-delivery.js';
+import {youtubePlannerReference,loadYoutubePlannerVideo} from './youtube-planner.js';
 import {preparePlanningExport} from './planning-export.js';
 import {createCalendarFile} from './calendar-export.js';
 import {renderDraftGroups,restoreDraftCardFocus} from './draft-groups.js';
@@ -71,7 +72,7 @@ import { browserStore, loadInitialState } from './store.js';
 const $=s=>document.querySelector(s);const $$=s=>[...document.querySelectorAll(s)];
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hydrateIcons=(root=document)=>root.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
-const platform=(id,size='')=>{const c=CHANNELS.find(c=>c.id===id);return c?`<span class="platform-icon ${size}" style="--platform-color:${c.color}" title="${esc(c.name)}" aria-label="${esc(c.name)}">${icon(id)}</span>`:''};
+const platform=(id,size='')=>{const c=CHANNELS.find(c=>c.id===id);return c?`<span class="platform-icon ${size}" style="--platform-color:${c.color}" title="${esc(c.name)}" aria-label="${esc(c.name)}">${icon(channelIconName(id))}</span>`:''};
 const stack=channels=>`<span class="platform-stack">${channels.map(id=>platform(id,'small')).join('')}</span>`;
 const days=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
 const dateLabel=(date,options={})=>new Date(date).toLocaleDateString('de-DE',options);
@@ -448,7 +449,7 @@ function render(){
 }
 function notify(message,undo){clearTimeout(toastTimer);$('#toast-text').textContent=message;$('#toast').hidden=false;undoAction=undo||null;$('#toast-undo').hidden=!undo;toastTimer=setTimeout(()=>{$('#toast').hidden=true;undoAction=null},undo?12000:6500)}
 async function persist(next,{requireReceipt=false}={}){try{const result=await store.save(normalizeState(next));if(requireReceipt&&(!result||!Number.isSafeInteger(result.revision)||result.revision!==next.revision+1||!Array.isArray(result.posts)))throw Error('Speicherbestätigung unklar. Bitte neu laden und den gespeicherten Stand prüfen; nicht erneut speichern.');state=normalizeState(result||next);render();return true}catch(error){const editing=$('#composer').open||$('#idea-dialog').open;const message=error?.status===409||error?.code==='CONFLICT'?(editing?'Die Planung wurde inzwischen geändert. Deine Eingabe bleibt hier erhalten. Kopiere sie vor dem Neuladen und übernimm sie anschließend in die aktuelle Fassung.':'Die Planung wurde inzwischen geändert. Diese Änderung wurde nicht gespeichert. Lade den aktuellen Stand, bevor du es erneut versuchst.'):error?.message||(editing?'Speichern fehlgeschlagen. Deine Eingabe bleibt geöffnet.':'Speichern fehlgeschlagen. Die Änderung wurde nicht übernommen.');if($('#composer').open){$('#form-errors').hidden=false;$('#form-errors').textContent=message;}if($('#idea-dialog').open){$('#idea-errors').hidden=false;$('#idea-errors').textContent=message;}notify(message);return false}}
-function editorSnapshot(){return JSON.stringify({savedAlt:typeof savedAltEdit!=='undefined'&&savedAltEdit&&$('#media-alt')?.value!==composerMedia?.alt?$('#media-alt')?.value:null,planning:composerTiming.snapshot,tags:$('#post-tags').value,text:composerBaseText,variantTexts:composerVariantTexts,channels:$$('#composer-channels input:checked').map(i=>i.value),date:$('#post-date').value,time:$('#post-time').value,zone:$('#post-zone').value,mediaItems:composerImages.items,...(typeof composerChannelMedia!=='undefined'&&composerChannelMedia?{channelMediaItems:composerChannelMedia}:{}),cover:composerCover})}
+function editorSnapshot(){return JSON.stringify({title:typeof composerLabelState==='undefined'?'':composerLabelState?.title??'',savedAlt:typeof savedAltEdit!=='undefined'&&savedAltEdit&&$('#media-alt')?.value!==composerMedia?.alt?$('#media-alt')?.value:null,planning:composerTiming.snapshot,tags:$('#post-tags').value,text:composerBaseText,variantTexts:composerVariantTexts,channels:$$('#composer-channels input:checked').map(i=>i.value),date:$('#post-date').value,time:$('#post-time').value,zone:$('#post-zone').value,mediaItems:composerImages.items,...(typeof composerChannelMedia!=='undefined'&&composerChannelMedia?{channelMediaItems:composerChannelMedia}:{}),cover:composerCover})}
 function setComposerDate(date){$('#post-date').value=date;$('#post-time').value='10:00'}
 function populateZoneSelect(el,selected){const common=[defaultTimeZone(),'Europe/Berlin','Europe/Vienna','Europe/Zurich','Europe/London','America/New_York','America/Los_Angeles','Asia/Tokyo','Australia/Sydney','UTC',selected];const zones=[...new Set(common)].filter(isTimeZone);el.innerHTML=zones.map(zone=>`<option value="${esc(zone)}" ${zone===selected?'selected':''}>${esc(zone)}</option>`).join('')}
 function renderComposerChannels(channels){if(!Array.isArray(channels)||new Set(channels).size!==channels.length||channels.some(id=>!CHANNELS.some(c=>c.id===id)))throw Error('Kanalreihenfolge kann nicht verlustfrei übernommen werden.');$('#composer-channels').innerHTML=[...channels.map(id=>CHANNELS.find(c=>c.id===id)),...CHANNELS.filter(c=>!channels.includes(c.id))].map(c=>`<label class="channel-choice">${platform(c.id)}<span>${c.name}</span><input type="checkbox" name="channels" value="${c.id}" ${channels.includes(c.id)?'checked':''} aria-label="${c.name} auswählen"></label>`).join('');}
@@ -485,7 +486,7 @@ function refreshMediaFocus(action=null){
   const selected=Array.from(document.querySelectorAll('#media-strip [data-media-key]')).find(button=>button.dataset.mediaKey===composerImages.selectedKey);
   (requested||selected||$('#add-media'))?.focus({preventScroll:true});
 }
-function editorPost(){return{...(typeof editingId!=='undefined'&&editingId?{id:editingId}:{}),text:composerBaseText,variantTexts:composerVariantTexts,channels:$$('#composer-channels input:checked').map(i=>i.value),mediaItems:composerImages.items,...(typeof composerChannelMedia!=='undefined'&&composerChannelMedia?{channelMediaItems:composerChannelMedia}:{})}}
+function editorPost(){return{...(typeof composerLabelState!=='undefined'&&composerLabelState?.title?{title:composerLabelState.title}:{}),...(typeof editingId!=='undefined'&&editingId?{id:editingId}:{}),text:composerBaseText,variantTexts:composerVariantTexts,channels:$$('#composer-channels input:checked').map(i=>i.value),mediaItems:composerImages.items,...(typeof composerChannelMedia!=='undefined'&&composerChannelMedia?{channelMediaItems:composerChannelMedia}:{})}}
 function renderVariantTabs(){
   const post=editorPost();if(activeTextTarget!=='base'&&!post.channels.includes(activeTextTarget))activeTextTarget='base';
   const targets=[{id:'base',name:'Basistext'},...post.channels.map(id=>CHANNELS.find(c=>c.id===id))];
@@ -513,11 +514,18 @@ function handleChannelChange(event){
   if(activeTextTarget!=='base'&&!editorPost().channels.includes(activeTextTarget))switchTextTarget('base');renderVariantTabs();renderPreview();
 }
 function askResetVariant(){const id=activeTextTarget;if(id==='base'||!hasTextVariant(editorPost(),id))return;const name=CHANNELS.find(c=>c.id===id).name;showInfo('Wieder den Basistext verwenden?',`<p>Der eigene Text für ${esc(name)} wird durch den aktuellen Basistext ersetzt. Spätere Änderungen am Basistext gelten dann wieder für diesen Kanal.</p><div class="settings-actions"><button class="button subtle" data-action="close-info">Eigenen Text behalten</button><button class="button primary" data-action="reset-variant-confirm" data-variant-channel="${id}">Basistext verwenden</button></div>`)}
+function syncComposerTitle(selected) {
+  const field=$('#post-title-field'),input=$('#post-title');
+  if (!field || !input || !composerLabelState) return;
+  field.hidden=!selected.some(id=>['youtube','pinterest','reddit'].includes(id));
+  if (input.value!==composerLabelState.title) input.value=composerLabelState.title;
+}
 function renderPreview(preferredChannel=null){
   updateDraftSplitAvailability();
   if(typeof updateChannelMediaAvailability==='function')updateChannelMediaAvailability();
   queuePanel?.invalidate();
   const post=editorPost(),selected=post.channels,choice=$('#preview-channel'),previous=preferredChannel||choice.value;
+  if(typeof syncComposerTitle==='function')syncComposerTitle(selected);
   const mastodonSelected=selected.includes('mastodon');
   $('#mastodon-planning-status').hidden=!mastodonSelected;
   $('#composer-mastodon-details').hidden=!mastodonSelected;
@@ -536,7 +544,7 @@ function renderPreview(preferredChannel=null){
     platformMark.innerHTML=active.id==='base'?'':platform(active.id);
     platformMark.hidden=active.id==='base';
   }
-  $('#preview-text').textContent=placeholder?'Noch kein Text':text;
+  $('#preview-text').textContent=placeholder?'Noch kein Text':text||(active.id==='youtube'?post.title:'');
   $('#preview-text').classList.toggle('placeholder',placeholder);
   const rich=typeof composerChannelMedia!=='undefined'&&composerChannelMedia;
   const previewItems=rich?(composerChannelMedia[active.id]||[]):composerImages.items;
@@ -655,8 +663,17 @@ async function savePost(status){
     }
     // Defense in depth for delayed events: never close over an unsubmitted edit.
     if(editorSnapshot()!==submittedEditor){editingId=post.id;initialEditor=submittedEditor;workspaceUI?.retainNewerInput?.();notify('Die gesendete Fassung wurde gespeichert. Neuere Änderungen sind noch offen.');return;}
-    if(previous?.status==='idea'||(status==='draft'&&!post.channels.length)){channel='all';query='';postTag='';$('#search').value='';}
+    const fromAccount=view==='connections' && !previous && post.channels.length>0;
+    if(fromAccount || previous?.status==='idea'||(status==='draft'&&!post.channels.length)){
+      channel=fromAccount && post.channels.length===1 ? post.channels[0] : 'all';
+      query='';postTag='';$('#search').value='';
+    }
     if(status==='scheduled'){anchor=new Date(`${calendarTime(post,currentZone()).local.slice(0,10)}T12:00`);calendarStatus='all';if(['drafts','ideas'].includes(view))view='calendar';}else view='drafts';
+    if(fromAccount){
+      view='queue';
+      queueMode='plan';
+      queueStatus=status==='draft'?'draft':'planned';
+    }
     let workspaceCompleted=false;
     saving=true;setComposerBusy(true);try{workspaceCompleted=await workspaceUI?.afterPostSave();}catch{workspaceCompleted=false;}finally{saving=false;setComposerBusy(false);}
     if(continueAfterSave&&composerGeneration!==submittedGeneration){notify('Der Beitrag ist gespeichert. Der neuere Editor bleibt unverändert.');return;}
@@ -1227,7 +1244,7 @@ function openEditorialHandoff(postId,initialChannelId) {
   const hosted=config.enableHostedProviderCallbacks===true;
   const snapshot=state;
   const known=hosted&&journal.plannerState===state&&journal.phase==='ready';
-  const options={metaEnabled:hosted,blueskyEnabled:hosted,mastodonEnabled:hosted,
+  const options={metaEnabled:hosted,blueskyEnabled:hosted,mastodonEnabled:hosted,youtubeEnabled:hosted,
     readyProviders:known?journal.readyProviders:[],social:known?journal.social:[],getStoredMediaSize:store.getStoredMediaSize};
   const choices=editorialHandoff(snapshot,postId,options);
   if (!choices.length) return;
@@ -1254,6 +1271,82 @@ function openEditorialHandoff(postId,initialChannelId) {
   $('#handoff-channel').focus();
 }
 
+let loadingYoutubeVideo=null;
+async function openYoutubePlanner(hash) {
+  const info=$('#info-dialog');
+  if (!plannerLoaded || saving || loadingYoutubeVideo || config.enableHostedProviderCallbacks!==true ||
+      document.querySelector('dialog[open]:not(#info-dialog)')) return;
+  const ref=youtubePlannerReference(hash);
+  const snapshot=state;
+  const controller=new AbortController();
+  loadingYoutubeVideo=controller;
+  const cancel=()=>controller.abort();
+  const cleanup=()=>{
+    clearTimeout(timer);
+    info.removeEventListener('close',cancel);
+    window.removeEventListener('pagehide',cancel);
+    window.removeEventListener('hashchange',cancel);
+    if (loadingYoutubeVideo===controller) loadingYoutubeVideo=null;
+  };
+  const timer=setTimeout(()=>controller.abort('timeout'),30000);
+  showInfo('YouTube','<p role="status">Video wird geladen …</p>');
+  info.addEventListener('close',cancel,{once:true});
+  window.addEventListener('pagehide',cancel,{once:true});
+  window.addEventListener('hashchange',cancel,{once:true});
+  try {
+    if (!ref || ref.revision!==snapshot.revision || store.mutationRequiresReload) throw Error();
+    const {readiness,draft}=await loadYoutubePlannerVideo(ref,{signal:controller.signal});
+    controller.signal.throwIfAborted();
+    if (!info.open || state!==snapshot || saving || store.mutationRequiresReload) throw Error();
+    cleanup();
+    info.close();
+    const opened=await connectionsPanel.showPlannerUpload(readiness,draft);
+    if (!opened && !document.querySelector('dialog[open]')) notify('Video konnte nicht übernommen werden.');
+  } catch (error) {
+    if (controller.signal.aborted && controller.signal.reason!=='timeout') return;
+    if (error?.message==='YOUTUBE_NOT_READY') {
+      showInfo('YouTube verbinden','<p>Prüfe den Kanal und die Upload-Freigabe.</p><a class="button primary" href="#connections" data-youtube-setup>Zu den Konten</a>');
+      $('[data-youtube-setup]').addEventListener('click',()=>info.close(),{once:true});
+    } else if (info.open) showInfo('Video nicht verfügbar','<p>Lade die Queue neu und prüfe das gespeicherte Video.</p>');
+    else notify('Video konnte nicht übernommen werden.');
+  } finally { cleanup(); }
+}
+
+function activateYoutubePlanner(event) {
+  const link=event.target.closest('a[data-youtube-planner]');
+  if (!link || event.defaultPrevented || event.button!==0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  void openYoutubePlanner(link.hash);
+}
+$('#post-title').addEventListener('input',event=>{
+  if (saving || !composerLabelState) return;
+  composerLabelState.title=event.target.value;
+  renderPreview();
+});
+$('#post-title').addEventListener('keydown',event=>{
+  if (event.key==='Enter' && !event.isComposing) {
+    event.preventDefault();
+    $('#post-text').focus();
+  }
+});
+$('#content').addEventListener('click',activateYoutubePlanner);
+$('#info-content').addEventListener('click',activateYoutubePlanner);
+$('#connections-panel').addEventListener('click',event=>{
+  const target=event.target.closest('button[data-account-plan]')?.dataset.accountPlan;
+  if (!target || view!=='connections' || saving || !plannerLoaded || document.querySelector('dialog[open]')) return;
+  if (!state.channels.some(c=>c.id===target && c.enabled!==false)) return notify('Kanal in der Planung nicht verfügbar.');
+  openComposer(null,null,true,{channels:[target],timeZone:currentZone()});
+});
+
+function openYoutubeReference() {
+  if (!location.hash.startsWith('#youtube-planner=') || location.search ||
+      !plannerLoaded || config.enableHostedProviderCallbacks!==true || document.querySelector('dialog[open]')) return;
+  const hash=location.hash;
+  history.replaceState(history.state,'','#queue');
+  if(view!=='queue') goView('queue');
+  void openYoutubePlanner(hash);
+}
+
 $('#content').addEventListener('click',event=>{
   const button=event.target.closest('button');
   if (!button||view!=='queue'||!plannerLoaded) return;
@@ -1271,6 +1364,8 @@ $('#content').addEventListener('click',event=>{
     } else if (Object.hasOwn(button.dataset,'journalRefresh')) {
       if (journal.phase!=='loading') void refreshJournal({keepKnown:true});
     } else if (journalHandoff) openEditorialHandoff(journalHandoff,journalChannel);
+  } else if (button.dataset.queueX && queueDeliveryChannel && !saving) {
+    if (!openQueuedX(state,button)) openEditorialHandoff(button.dataset.queueX,queueDeliveryChannel);
   } else if (queueHandoff&&queueDeliveryChannel) {
     openEditorialHandoff(queueHandoff,queueDeliveryChannel);
   } else if (queueStatus==='draft'&&queuePlanDraft&&!saving&&!workspacePlannerReading&&!document.querySelector('dialog[open]')&&
@@ -1410,6 +1505,9 @@ for(const selector of ['#post-date','#post-time'])$(selector).addEventListener('
 
 try{state=await loadInitialState(store);plannerLoaded=true}catch(error){state=normalizeState({schemaVersion:2,revision:0,channels:CHANNELS.map(({id,name,handle,color})=>({id,platform:id,name,handle,color,enabled:true,connectionStatus:'manual',postingSchedule:null})),settings:{timezone:config.timezone||defaultTimeZone()},posts:[]});if(store!==browserStore){showInfo('Planung konnte nicht geladen werden',`<p><a href="/post-groups.html">Kanalstatus ansehen</a></p><p>${esc(error?.message||'Der Speicher ist gerade nicht erreichbar.')}</p><p>Damit keine vorhandenen Daten überschrieben werden, ist das Speichern vorerst gesperrt. Lade die Seite erneut, sobald die Verbindung wieder verfügbar ist.</p>`);store.save=async()=>{throw new Error('Bitte lade die Seite neu, bevor du Änderungen speicherst.')};}else{localFallback=true;showInfo('Speicheradapter fehlt',`<p>${esc(error?.message||'Der serverseitige Speicheradapter ist nicht verfügbar.')}</p><p>Speichern bleibt gesperrt. Starte den vollständigen lokalen Planer mit seinem Serveradapter.</p>`);store.save=async()=>{throw new Error('Der serverseitige Speicheradapter fehlt. Speichern ist gesperrt.')}}}
 const studioDraftLink=/^#drafts\?post=(studio-[A-Za-z0-9_-]{1,93})$/.exec(location.hash)?.[1];
+const initialYoutubeReference=config.enableHostedProviderCallbacks===true && !location.search &&
+  location.hash.startsWith('#youtube-planner=') ? location.hash : null;
+if(initialYoutubeReference)view='queue';
 if(studioDraftLink)view='drafts';
 if(Object.hasOwn(plannerViews,location.hash.slice(1)))view=location.hash.slice(1);
 anchor=zonedNow(currentZone());
@@ -1427,6 +1525,8 @@ window.addEventListener('hashchange',()=>{ideaReuseNavigation++;if(Object.hasOwn
 range=loadCalendarRange();
 if(range==='day')anchor=zonedNow(currentZone());
 render();
+window.addEventListener('hashchange',openYoutubeReference);
+if(initialYoutubeReference)void openYoutubePlanner(initialYoutubeReference);
 
 const pageDisclosures=[$('#workspace-tools'),$('#planning-filters')];
 document.addEventListener('click',event=>{

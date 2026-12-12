@@ -8,6 +8,25 @@ const now=new Date('2030-01-01T00:00:00Z');
 const image=(id='one',extra={})=>({id,url:'/api/planner/media/'+id,name:'image.png',type:'image/png',alt:'Blue square',...extra});
 const post=(patch={})=>({...createDemoState(now).posts[0],id:'image-plan',channels:['mastodon'],text:'',variantTexts:{},status:'scheduled',scheduledAt:'2030-04-06T09:00',scheduledInstant:null,scheduleBinding:null,timeZone:'Europe/Berlin',cover:null,mediaItems:[image()],...patch});
 test('Mastodon image-only editorial plan accepted without claiming publishing',()=>{const p=post();assert.deepEqual(validatePost(p,now),[]);assert.equal(imageOnlyPlanningAllowed(p,'mastodon'),true);assert.match(channelTextReview(p,CHANNELS).items[0].reason,/nur Planung/);assert.equal(channelTextReview(p,CHANNELS).problemCount,0);assert.throws(()=>savedMastodonText({revision:1,posts:[p]},{id:p.id,revision:1}),/nur Text/);});
+test('a titled YouTube video can be planned without a public description',()=>{
+  const video=image('clip',{name:'Film.mp4',type:'video/mp4',alt:'Hinter den Kulissen'});
+  const plan=post({channels:['youtube'],title:'Vom ersten Entwurf bis zur Premiere',mediaItems:[video]});
+  for(const type of ['video/mp4','video/webm']){
+    const planned={...plan,mediaItems:[{...video,type}]};
+    assert.deepEqual(validatePost(planned,now),[]);
+    assert.equal(channelTextReview(planned,CHANNELS).summary,'Video ohne Beschreibung');
+    const channels=createDemoState(now).channels.map(c=>({...c,postingSchedule:{slots:[{}],paused:false}}));
+    assert.equal(batchDraftProblem({...planned,status:'draft',scheduledAt:null},channels),'Video einzeln planen');
+  }
+  for(const patch of [{title:' '},{mediaItems:[]},{mediaItems:[image()]},{mediaItems:[video,image()]},
+      {mediaItems:[{...video,alt:' '}]},{cover:'nature'}]){
+    assert.equal(imageOnlyPlanningAllowed({...plan,...patch},'youtube'),false);
+    assert.ok(validatePost({...plan,...patch},now).length);
+  }
+  assert.deepEqual(validatePost({...plan,text:'Ein kurzer Text'},now),[]);
+  assert.deepEqual(validatePost({...plan,text:'B'.repeat(5000)},now),[]);
+  assert.match(validatePost({...plan,text:'B'.repeat(5001)},now).join(' '),/maximal 5\.000/);
+});
 test('Pinterest accepts a single described JPEG or PNG and counts up to 800 description code points',()=>{
   const pin=post({channels:['pinterest']});
   for(const type of ['image/png','image/jpeg']){

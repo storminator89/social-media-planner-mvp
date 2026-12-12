@@ -143,7 +143,7 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   const xController=createXConnectionController({returnOutcome:consumeXReturn(windowTarget),client:xClient,navigate,now,siteOrigin,onChange:next=>{x=next;render();}});
   x=xController.snapshot;
   const toggleSelector=id=>`[data-account-toggle="${id}"]`;
-  const focusable=[...socialFocusSelectors,'[href="/social-publish.html?provider=linkedin"]','[data-mastodon-start]',...accountIds.map(toggleSelector),...['start','renew','disconnect'].flatMap(action=>[`[data-x-action="${action}"]`,`[data-x-confirm="${action}"]`]),'[data-x-cancel]','[data-connection-refresh]','[data-meta-start]','[href="/mastodon-publish.html"]','[href="/meta.html"]','[href="/mastodon.html"]','[href="/bluesky-publish.html"]','[data-linkedin-start]','[data-linkedin-disconnect]','[data-linkedin-disconnect-cancel]','[data-linkedin-disconnect-confirm]','[data-youtube-start]','[data-youtube-disconnect]','[data-youtube-disconnect-cancel]','[data-youtube-disconnect-confirm]','[data-youtube-upload]','[data-youtube-history]',...['linkedin','youtube'].map(id=>`[data-provider-setup-copy="${id}"]`),...PROVIDERS.map(({id})=>`[data-setup-key="setup-${id}-technical"] > summary`),...['linkedin','youtube'].map(id=>`#setup-${id}-callback-value`)];
+  const focusable=[...['x','reddit','tiktok'].map(id=>'[data-account-plan="'+id+'"]'),...socialFocusSelectors,'[href="/social-publish.html?provider=linkedin"]','[data-mastodon-start]',...accountIds.map(toggleSelector),...['start','renew','disconnect'].flatMap(action=>[`[data-x-action="${action}"]`,`[data-x-confirm="${action}"]`]),'[data-x-cancel]','[data-connection-refresh]','[data-meta-start]','[href="/mastodon-publish.html"]','[href="/meta.html"]','[href="/mastodon.html"]','[href="/bluesky-publish.html"]','[data-linkedin-start]','[data-linkedin-disconnect]','[data-linkedin-disconnect-cancel]','[data-linkedin-disconnect-confirm]','[data-youtube-start]','[data-youtube-disconnect]','[data-youtube-disconnect-cancel]','[data-youtube-disconnect-confirm]','[data-youtube-upload]','[data-youtube-history]',...['linkedin','youtube'].map(id=>`[data-provider-setup-copy="${id}"]`),...PROVIDERS.map(({id})=>`[data-setup-key="setup-${id}-technical"] > summary`),...['linkedin','youtube'].map(id=>`#setup-${id}-callback-value`)];
   function focus(selector){const element=container.querySelector?.(selector);if(!element||element.disabled||container.hidden||element.closest?.('[hidden]'))return false;element.focus();return true;}
   function render(){
     if(disposed)return;
@@ -250,6 +250,13 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   windowTarget?.addEventListener('pagehide',pagehide);windowTarget?.addEventListener('pageshow',pageshow);windowTarget?.addEventListener('focus',recheckExpiry);documentTarget?.addEventListener?.('visibilitychange',recheckExpiry);
   return {
     show,hide,refresh,
+    // Both entry points share one controller, including its locks on uncertain writes.
+    async showPlannerUpload(readiness,draft){
+      if(disposed||visible||!hosted)return false;
+      if(!uploadUI)uploadUI=createYouTubeUploadUI({documentTarget,client:youtubeUploadClient,now});
+      uploadUI.setReadiness({phase:'ready',readiness});
+      return uploadUI.showPlanner(draft);
+    },
     destroy(){clearHosted();mastodonReader.destroy();disposed=true;visible=false;generation++;setupActions.destroy();linkedinController.destroy();youtubeController.destroy();xController.destroy();uploadUI?.destroy();container.removeEventListener('click',click);container.removeEventListener('toggle',toggle,true);container.removeEventListener('keydown',keydown);windowTarget?.removeEventListener('pagehide',pagehide);windowTarget?.removeEventListener('pageshow',pageshow);windowTarget?.removeEventListener('focus',recheckExpiry);documentTarget?.removeEventListener?.('visibilitychange',recheckExpiry);},
     get visible(){return visible;}
   };

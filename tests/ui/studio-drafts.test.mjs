@@ -38,7 +38,7 @@ test('Studio saves title, labels, channel copy and video as an ordinary editable
   const studio = createStudioDraftStore({ client, clock });
   const channels = await studio.loadStudioChannels();
   assert.ok(channels.some(({ id, enabled }) => id === 'instagram' && enabled));
-  assert.ok(!channels.some(({ id }) => id === 'youtube'));
+  for (const target of ['youtube','x']) assert.ok(channels.some(({ id, enabled }) => id === target && enabled));
   const input = draft({ file: video(), altText: 'Zwei Szenen aus der Werkstatt' });
   assert.deepEqual(await studio.saveStudioDraft(input), { id: input.id });
   assert.deepEqual(await studio.saveStudioDraft(input), { id: input.id });
@@ -61,6 +61,24 @@ test('Studio saves title, labels, channel copy and video as an ordinary editable
     assert.equal(variant.body, channelText ?? input.caption);
     assert.equal(variant.inheritsBody, channelText === undefined);
     assert.deepEqual(variant.mediaIds, [snapshot.media[0].id]);
+  }
+});
+
+test('a Short keeps distinct X and YouTube copy with a single saved video', async t => {
+  const {client} = fixture(t);
+  const studio = createStudioDraftStore({client,clock});
+  const channels = ['x','youtube'];
+  const channelTexts = {x:'Im Studio',youtube:'Ein Blick hinter die Kulissen'};
+  await studio.saveStudioDraft(draft({channels,channelTexts,file:video(),altText:'Werkstatt'}));
+  const snapshot = await client.load();
+  assert.equal(snapshot.media.length,1);
+  assert.equal(snapshot.posts[0].stage,'draft');
+  const variants = snapshot.posts[0].variants;
+  assert.deepEqual(variants.map(item=>item.channelId).sort(),channels);
+  for (const variant of variants) {
+    assert.equal(variant.body,channelTexts[variant.channelId]);
+    assert.deepEqual(variant.mediaIds,[snapshot.media[0].id]);
+    assert.equal(variant.inheritsBody,false);
   }
 });
 
@@ -138,7 +156,7 @@ test('input and stay-with-draft validation runs before uploading or saving', asy
     uploadMedia() { assert.fail('Unexpected upload'); }
   } });
   for (const input of [
-    draft({ channels: ['youtube'] }),
+    draft({ channels: ['unknown-provider'], channelTexts: {} }),
     draft({ caption: ' ', channelTexts: {} }),
     draft({ file: video(), altText: ' ' }),
     draft({ file: video(), altText: 'Beschreibung', channels: [] }),

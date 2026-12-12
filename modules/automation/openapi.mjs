@@ -1,5 +1,6 @@
 import {LIMITS} from '../data/domain.mjs';
 import {CHANNELS} from '../data/planner-targets.mjs';
+import {AUTOMATION_PUBLISHERS} from './post-service.mjs';
 
 const ref = name => ({$ref: '#/components/schemas/' + name});
 const json = schema => ({'application/json': {schema}});
@@ -44,7 +45,7 @@ export const automationOpenAPI = {
   info: {
     title: 'Takt Automation API',
     version: '1.0.0',
-    description: 'Save drafts and calendar entries or request Facebook and Instagram publication for the configured workspace.',
+    description: 'Save drafts and calendar entries for planner channels or request publication on Facebook, Instagram, LinkedIn and Threads.',
   },
   security: [{bearerAuth: []}],
   paths: {
@@ -198,6 +199,13 @@ export const automationOpenAPI = {
             if: {properties: {mode: {enum: ['plan', 'schedule', 'publish']}}},
             then: {properties: {channels: {minItems: 1}}},
           },
+          {
+            if: {properties: {mode: {enum: ['schedule', 'publish']}}},
+            then: {properties: {channels: {
+              maxItems: AUTOMATION_PUBLISHERS.length,
+              items: {properties: {id: {enum: AUTOMATION_PUBLISHERS}}},
+            }}},
+          },
         ],
       },
       ChannelContent: {
@@ -205,7 +213,7 @@ export const automationOpenAPI = {
         additionalProperties: false,
         required: ['id'],
         properties: {
-          id,
+          id: {...id, enum: CHANNELS.map(channel=>channel.id), description: 'Select an enabled channel from GET /api/v1/channels. X and YouTube support draft and plan only.'},
           text: {type: 'string', maxLength: LIMITS.body},
           mediaIds: {
             type: 'array',
@@ -279,7 +287,7 @@ export const automationOpenAPI = {
         properties: {
           id: {type: 'string', pattern: '^(?:[a-f0-9]{64}|[A-Za-z0-9_-]{43})$'},
           channelId: id,
-          provider: {type: 'string', enum: ['facebook', 'instagram', 'linkedin', 'threads']},
+          provider: {type: 'string', enum: AUTOMATION_PUBLISHERS},
           state: {
             type: 'string',
             enum: publicationStates,

@@ -117,6 +117,14 @@ test('OpenAPI is readable without a key and advertises the isolated API paths', 
   assert.equal(response.status, 200);
   const spec = await response.json();
   assert.match(spec.openapi, /^3\.1\./);
+  const targets = spec.components.schemas.ChannelContent.properties.id.enum;
+  assert.ok(targets.includes('x') && targets.includes('youtube'));
+  assert.equal(spec.components.schemas.CreatePost.properties.channels.maxItems, targets.length);
+  const publishing = spec.components.schemas.CreatePost.allOf.find(rule =>
+    rule.if.properties.mode.enum.includes('publish') && !rule.if.properties.mode.enum.includes('plan'));
+  const automatic = publishing.then.properties.channels.items.properties.id.enum;
+  assert.deepEqual(automatic, spec.components.schemas.Publication.properties.provider.enum);
+  assert.ok(!automatic.includes('x') && !automatic.includes('youtube'));
   for (const path of ['/api/v1/channels', '/api/v1/media', postPath, postPath + '/{id}']) {
     assert.ok(spec.paths[path], `OpenAPI omits ${path}`);
   }
@@ -329,6 +337,37 @@ test('one scheduled contribution arms distinct Facebook and Instagram variants',
   assert.equal(state.posts.length, 1);
   assert.equal(Date.parse(state.posts[0].scheduledAt), Date.parse(scheduledAt));
   assert.equal(state.posts[0].variants.length, 2);
+});
+
+test('X and YouTube support drafts and calendar plans without arming an automated send', async t => {
+  const {fetch, publishing, planner} = await setup(t);
+  // A stray capability from a different publisher must never turn on these targets.
+  Object.assign(publishing.readiness.providers, {x: true, youtube: true});
+  const {channels} = await (await fetch('/api/v1/channels')).json();
+  for (const id of ['x', 'youtube']) {
+    const channel = channels.find(item => item.id === id);
+    assert.equal(channel.provider, id);
+    assert.equal(channel.enabled, true);
+    assert.equal(channel.canPublish, false);
+    for (const mode of ['draft', 'plan', 'schedule', 'publish']) {
+      const sending = mode === 'schedule' || mode === 'publish';
+      const body = {mode, text: 'Ein Beitrag', channels: sending ? [{id: 'facebook'}, {id}] : [{id}]};
+      if (mode === 'plan' || mode === 'schedule') body.scheduledAt = scheduledAt;
+      const result = await fetch(postPath, {method: 'POST', key: 'planner-only-' + id + '-' + mode, body});
+      const data = await result.json();
+      if (sending) {
+        assert.equal(result.status, 422);
+        assert.equal(data.error.code, 'PUBLISH_CHANNEL_UNSUPPORTED');
+      } else {
+        assert.equal(result.status, 201);
+        assert.equal(data.planner.stage, mode === 'draft' ? 'draft' : 'planned');
+        assert.deepEqual(data.publications, []);
+      }
+    }
+  }
+  assert.equal((await planner()).posts.length, 4);
+  assert.deepEqual(publishing.submissions, []);
+  assert.deepEqual(publishing.statusReads, []);
 });
 
 test('unsupported platforms and unavailable runners do not create or arm a post', async t => {

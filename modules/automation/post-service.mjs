@@ -1,10 +1,11 @@
 import {PlannerRepository} from '../data/repository.mjs';
 import {PlannerError,LIMITS,instant,timezone,validId,validateState} from '../data/domain.mjs';
-import {ADDITIONAL_BUILT_IN_CHANNELS,CHANNELS,blueskyCaptionOptionalMedia,metaCaptionOptionalMedia,pinterestCaptionOptionalMedia} from '../data/planner-targets.mjs';
+import {ADDITIONAL_BUILT_IN_CHANNELS,CHANNELS,blueskyCaptionOptionalMedia,metaCaptionOptionalMedia,pinterestCaptionOptionalMedia,youtubeCaptionOptionalMedia} from '../data/planner-targets.mjs';
 import {normalizeIdeaTags} from '../workflows/ideas.mjs';
 import {normalizeMediaItems} from '../workflows/media-items.mjs';
 
 const modes = new Set(['draft','plan','schedule','publish']);
+export const AUTOMATION_PUBLISHERS = Object.freeze(['facebook','instagram','linkedin','threads']);
 const inputFields = new Set(['mode','text','title','tags','timezone','scheduledAt','channels']);
 const channelFields = new Set(['id','text','mediaIds']);
 const supportedChannels = new Map(CHANNELS.map(channel => [channel.id,channel]));
@@ -55,6 +56,9 @@ export function normalizeAutomationPostInput(input) {
     return {id:channel.id,...(Object.hasOwn(channel,'text') ? {text:checkText(channel.text,{label:'Kanaltext'})} : {}),mediaIds};
   });
   if(new Set(channels.map(channel => channel.id)).size !== channels.length) error(400,'INVALID_CHANNELS','Ein Zielkanal ist doppelt angegeben.');
+  if((mode==='schedule' || mode==='publish') && channels.some(channel=>!AUTOMATION_PUBLISHERS.includes(channel.id))) {
+    error(422,'PUBLISH_CHANNEL_UNSUPPORTED','Automatischer Versand über diese API ist für Facebook, Instagram, LinkedIn und Threads verfügbar.');
+  }
   return {mode,text,title,tags,...(timeZone !== undefined ? {timezone:timeZone} : {}),...(dated ? {scheduledAt} : {}),channels};
 }
 
@@ -120,13 +124,14 @@ function canonicalPost(id,input,snapshot,channels,at) {
   const byId = new Map(channels.map(channel => [channel.id,channel]));
   const lists = canonicalMedia(input,snapshot);
   const maySend = input.mode === 'schedule' || input.mode === 'publish';
-  const imageOnly = (channel,items) => maySend && metaCaptionOptionalMedia(channel.id,items) ||
+  const mediaOnly = (channel,items) => maySend && metaCaptionOptionalMedia(channel.id,items) ||
     channel.id === 'bluesky' && blueskyCaptionOptionalMedia(items) ||
     channel.id === 'pinterest' && pinterestCaptionOptionalMedia(items) ||
+    channel.id === 'youtube' && youtubeCaptionOptionalMedia(items,input.title) ||
     channel.id === 'mastodon' && items.length > 0 && items.every(item => item.type.startsWith('image/'));
   if(!input.text.trim() && !input.channels.some(channel => channel.text?.trim()) &&
-     !(lists.length && lists.every((items,index) => planned ? imageOnly(input.channels[index],items)
-       : items.length > 0 && items.every(item => item.type.startsWith('image/'))))) {
+     !(lists.length && lists.every((items,index) => mediaOnly(input.channels[index],items) ||
+       !planned && items.length > 0 && items.every(item => item.type.startsWith('image/'))))) {
     error(400,'POST_TEXT_REQUIRED','Ergänze einen Beitragstext.');
   }
   const variants = input.channels.map((channel,index) => {
@@ -134,10 +139,12 @@ function canonicalPost(id,input,snapshot,channels,at) {
     if(!target || target.platform !== channel.id) error(400,'INVALID_CHANNELS','Ein Zielkanal ist für diesen Planer nicht verfügbar.');
     if(planned && !target.enabled) error(409,'CHANNEL_DISABLED',`${target.name} ist als Planungsziel deaktiviert.`);
     const body = channel.text ?? input.text;
-    if(planned && !body.trim() && !imageOnly(channel,lists[index])) error(400,'CHANNEL_TEXT_REQUIRED',`${target.name} braucht einen Beitragstext.`);
+    if(planned && !body.trim() && !mediaOnly(channel,lists[index])) error(400,'CHANNEL_TEXT_REQUIRED',`${target.name} braucht einen Beitragstext.`);
     const limit = supportedChannels.get(channel.id).limit;
     if(planned && Array.from(body).length > limit) error(400,'CHANNEL_TEXT_LIMIT',`${target.name} erlaubt höchstens ${limit} Zeichen.`);
-    return {id:`${id}-${index}`,channelId:channel.id,body,inheritsBody:!Object.hasOwn(channel,'text'),format:'post',
+    // Repository reads sort by variant ID. Keep the eleventh target after the tenth so
+    // a reload preserves channel order and the original publication fingerprint.
+    return {id:`${id}-${String(index).padStart(2,'0')}`,channelId:channel.id,body,inheritsBody:!Object.hasOwn(channel,'text'),format:'post',
       status:planned?'planned':'draft',scheduledAt,timezone:zone,mediaIds:channel.mediaIds};
   });
   if(snapshot.posts.length >= LIMITS.posts || snapshot.posts.reduce((count,post) => count + post.variants.length,0) + variants.length > LIMITS.variants) {

@@ -93,7 +93,7 @@ export function createXConnectionController({siteOrigin=globalThis.location?.ori
  return {show(){if(disposed)return;visible=true;if(state.phase==='idle')void load();},hide(){visible=false;cancel();state=initial();},refresh:load,ask,cancelAction,confirm,checkExpiry,destroy(){disposed=true;visible=false;cancel();state=initial();},get snapshot(){return structuredClone(state);}};
 }
 const COPY={
- not_configured:'Einrichtung erforderlich',
+ not_configured:'X-Editor · Ohne API',
  not_connected:'Bereit zur Kontofreigabe',
  linked:'Verbunden · Versand gesperrt',
  expired:'Zugriff abgelaufen',
@@ -111,7 +111,8 @@ export function renderXConnection({phase='idle',readiness=null,operation='idle',
  const action=operation.startsWith('confirm')?operation.slice(7):null;
  const confirmations={start:['X-Konto freigeben?','Bei X werden tweet.read, users.read und tweet.write angefragt. tweet.write erteilt Schreibzugriff bei X. Der Versand in Takt bleibt gesperrt. offline.access braucht eine eigene Freigabe. Auch API-Aufrufe können Kosten verursachen.','Weiter zur X-Freigabe'],renew:['X-Zugriff einmal erneuern?','Takt sendet eine einzige Erneuerungsanfrage. Fahre mit genehmigtem API-Zugang und Kostenlimit fort.','Jetzt einmal erneuern'],disconnect:['Zugriff aus Takt entfernen?','Bereits gesendete Anfragen können weiterlaufen. Die X-Freigabe wird nicht widerrufen und Beiträge bleiben erhalten.','Zugriff jetzt entfernen']};
  const c=confirmations[action];
- const primary=known&&readiness.canStart?button('start',profile?'Mit X verbinden':'Konto verknüpfen'):'';
+ const primary=known&&readiness.canStart?button('start',profile?'Mit X verbinden':'Konto verknüpfen'):
+   idle && (stage==='not_configured' || account)?`<button type="button" class="button subtle" data-account-plan="x">${actionIcon('edit')}Beitrag planen</button>`:'';
  const controls=[];
  if(known&&readiness.canRefresh)controls.push(button('renew','Zugriff einmal erneuern'));
  if(known&&readiness.canDisconnect)controls.push(button('disconnect','Zugriff im Planer entfernen'));

@@ -7,6 +7,19 @@ const post = (id, title, fields = {}) => ({
 });
 const state = posts => ({posts, channels:[{id:'studio', name:'Facebook Studio'}]});
 
+test('quick search finds X and YouTube by name and common aliases and keeps custom queue IDs', () => {
+  const data = {
+    channels:[{id:'x',name:'X'},{id:'video',platform:'youtube',name:'YouTube'}],
+    posts:[post('item','Twitter-Entwurf',{channels:['x']})]
+  };
+  for (const [phrase,id] of [['X','x'],[' TwItTeR ','x'],['YouTube','video'],['YT','video'],['YouTube Shorts','video']]) {
+    const [result] = searchPlanner(data,phrase);
+    assert.equal(result.kind,'channel',phrase);
+    assert.equal(result.id,id,phrase);
+    assert.ok(searchPlanner(data,phrase,{available:false}).every(item=>item.kind!=='channel'));
+  }
+});
+
 test('exact titles stay visible when older contextual matches exceed the result limit', () => {
   const broad = Array.from({length:10},(_,i) => post('draft-'+i,'Redaktionsnotiz '+i,{text:'Stadtfest im Juni'}));
   const data = state([...broad, post('prefix','Stadtfest Doku'),post('exact','Stadtfest')]);

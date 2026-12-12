@@ -224,7 +224,8 @@ export function createAutomationHandler({clock=Date.now,createPublisher=createMe
             listAutomationChannels(env,{owner:config.owner}),publishingReadiness(config,publisher),config.social.channels()
           ]);
           return json({channels:channels.map(channel=>({...channel,canPublish:Boolean(channel.enabled &&
-            (isTextProvider(channel.provider)?social[channel.provider]:readiness.enabled && readiness.runnerReady && readiness.providers[channel.provider]))})),
+            (isTextProvider(channel.provider)?social[channel.provider]:metaProviders.has(channel.provider) &&
+              readiness.enabled && readiness.runnerReady && readiness.providers[channel.provider]))})),
           publication:{enabled:readiness.enabled||config.social.enabled,runnerReady:readiness.runnerReady||Object.values(social).some(Boolean)}});
         }
         if(postPath) {

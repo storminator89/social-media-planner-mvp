@@ -144,6 +144,41 @@
   overflow-wrap: anywhere;
 }
 
+/* Multi-channel posts can be narrower than their full row of logos. */
+.post-card-head {
+  flex-wrap: wrap;
+}
+
+.post-card-head .post-time {
+  flex: none;
+}
+
+.post-card-head .platform-stack,
+.agenda-post .platform-stack {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding-left: 0;
+}
+
+.platform-stack .platform-icon.small {
+  width: 16px;
+  height: 17px;
+  margin-left: 0;
+  border: 0;
+}
+
+.platform-stack .platform-icon.small svg {
+  width: 14px;
+  height: 14px;
+}
+
+@media (max-width: 760px) {
+  .agenda-post .platform-stack {
+    max-width: 30%;
+  }
+}
+
 .month-grid .month-cell {
   min-width: 0;
 }

@@ -15,7 +15,7 @@ test('reviewed channel-specific Mastodon handoff pins public/mastodon-handoff.js
 test('v72 candidate workspace recovery pins public/workspace-controller.js',()=>assert.equal(createHash('sha256').update(read('public/workspace-controller.js')).digest('hex'),'ecda1830effc9862cfb86799ac48a5331c5daf99fe0bda6a5c1a020db0726f78'));
 test('archive-aware v72 candidate recovery pins public/workspace-restore.js',()=>assert.equal(createHash('sha256').update(read('public/workspace-restore.js')).digest('hex'),'68ac894cd76317c25d9f6c909e4e39fc3f5caa8af56324a63441f21f746cd55b'));
 test('reviewed Meta setup copy preserves public/provider-setup.js',()=>assert.equal(createHash('sha256').update(read('public/provider-setup.js')).digest('hex'),'a2081e06e6f31afe930bb5c9d36707df5eae4968fd2bec6d59c7cbf83abb7636'));
-test('reviewed YouTube policy notice correction preserves upload guard UI',()=>assert.equal(createHash('sha256').update(read('public/youtube-upload.js')).digest('hex'),'0e0e5f383ab308d1a3a3794d3dd3fe939c6a096e4a27a9310e7816aef843d5c5'));
+test('reviewed YouTube planner handoff preserves policy and explicit upload guards',()=>assert.equal(createHash('sha256').update(read('public/youtube-upload.js')).digest('hex'),'3f4f0ba87f80f35e4c56b1960a2aaeb8a1531f950b0b48fbce70b7e51a2ba2ac'));
 test('compact profile consent keeps app registration, scope, storage and revocation explicit',()=>{
  const section=read('public/mastodon.html').split('<section id="confirmation"')[1].split('</section>')[0];
  for(const term of ['registriert einmalig eine App bei kanoa.de','„profile“','verschlüsselt auf dem Server','bis zum Widerruf','id="cancel"','id="confirm"']) assert.ok(section.includes(term),term);

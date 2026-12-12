@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {CHANNELS} from '../../public/model.js';
-import {queueDeliveryRenderer} from '../../public/queue-delivery.js';
-import {editorialHandoff,nativePublicationHandoff} from '../../public/editorial-handoff.js';
+import {queueDeliveryRenderer,openQueuedX} from '../../public/queue-delivery.js';
+import {editorialHandoff,nativePublicationHandoff,openXComposer} from '../../public/editorial-handoff.js';
 import {createTaktStore} from '../../public/data-client/takt-adapter.mjs';
 
 const photo = {id:'photo',url:'/api/planner/media/photo',name:'Morning.jpg',type:'image/jpeg',alt:'Ein heller Morgen'};
@@ -18,6 +18,104 @@ const timestamp = '2026-12-10T08:00:00.000Z';
 const metaId = 'a'.repeat(64);
 const bskyId = 'b'.repeat(43);
 const instagram = {id:metaId,postId:'beitrag',channelId:'instagram',provider:'instagram',state:'published',sourceMatches:true,recordedAt:timestamp};
+
+function intentFixture() {
+  const opened=[];
+  const ownerDocument={
+    createElement(tag) {
+      assert.equal(tag,'a');
+      return {click(){opened.push(this);}};
+    }
+  };
+  const post={id:'entwurf',channels:['x'],title:'Ankündigung',text:'Allgemein',status:'draft',mediaItems:[],
+    variantTexts:{x:'Guten Morgen ☀️\n#Wetter & mehr?text="test"+100% https://example.net/?a=2&b=3'}};
+  const state={...plan,posts:[post]};
+  const button={dataset:{queueX:post.id,queueDeliveryChannel:'x',revision:String(state.revision)},ownerDocument};
+  return {state,post,button,opened};
+}
+
+test('X only hands the saved channel text to the official web intent on click and keeps confirmation manual',()=>{
+  const {post,state,button,opened}=intentFixture();
+  for(const hosted of [false,true]){
+    const html=queueDeliveryRenderer(state,{hosted})(post);
+    assert.match(html,/data-queue-x="entwurf" data-revision="17"/);
+    assert.match(html,/Text in X öffnen/);
+    assert.match(html,/data-queue-handoff="entwurf"[^>]+data-queue-manual/);
+    assert.match(html,/takt-icons\.svg#x-brand"/);
+    assert.doesNotMatch(html,/takt-icons\.svg#x"|x\.com|Allgemein|Guten|Veröffentlicht|bestätigt/);
+  }
+  const [choice]=editorialHandoff(state,post.id);
+  assert.equal(choice.external.url,'https://x.com/intent/tweet');
+  assert.equal(nativePublicationHandoff(choice),null);
+  assert.equal(opened.length,0);
+  assert.equal(openQueuedX(state,button),true);
+  assert.equal(opened.length,1);
+  const [{href,target,rel,referrerPolicy}]=opened;
+  const url=new URL(href);
+  assert.equal(url.origin+url.pathname,'https://x.com/intent/tweet');
+  assert.equal(url.hash,'');
+  assert.deepEqual([...url.searchParams],[['text',post.variantTexts.x]]);
+  assert.deepEqual({target,rel,referrerPolicy},{target:'_blank',rel:'noopener noreferrer',referrerPolicy:'no-referrer'});
+  const journal={manual:[{postId:post.id,channelId:'x',confirmedAt:timestamp}]};
+  const confirmed=queueDeliveryRenderer(state,{journal})(post);
+  assert.match(confirmed,/Manuell bestätigt/);
+  assert.doesNotMatch(confirmed,/data-queue-x|Text in X öffnen/);
+});
+
+test('stale or ineligible X buttons never open a draft or silently skip media',()=>{
+  const {post,state,button,opened}=intentFixture();
+  for(const change of [{revision:18},{channels:[{id:'x',platform:'threads',name:'Threads'}]},
+    {channels:[{id:'x',platform:'x',name:'X',enabled:false}]}]){
+    assert.equal(openQueuedX({...state,...change},button),false);
+  }
+  for(const change of [{cover:'forms'},{mediaItems:[photo]},{status:'archived'},{planningStatus:{kind:'review'}},
+    {scheduleBinding:{schemaVersion:0}},...['','  ','🌿'.repeat(281),'\ud800','a\u0000b'].map(x=>({variantTexts:{x}}))]){
+    const changed={...post,...change};
+    assert.equal(openQueuedX({...state,posts:[changed]},button),false);
+    assert.doesNotMatch(queueDeliveryRenderer(state)(changed),/data-queue-x/);
+  }
+  assert.equal(opened.length,0);
+  const [photoChoice]=editorialHandoff({...state,posts:[{...post,mediaItems:[photo]}]},post.id);
+  assert.deepEqual(photoChoice.files,[photo]);
+  assert.equal(openXComposer(button.ownerDocument,photoChoice),true);
+  assert.equal(new URL(opened[0].href).searchParams.get('text'),post.variantTexts.x);
+  const [empty]=editorialHandoff({...state,posts:[{...post,variantTexts:{x:''}}]},post.id);
+  assert.equal(openXComposer(button.ownerDocument,empty),true);
+  assert.equal(opened[1].href,'https://x.com/intent/tweet');
+  assert.equal(openXComposer(button.ownerDocument,{...empty,provider:'facebook'}),false);
+  assert.equal(opened.length,2);
+});
+
+test('YouTube upload uses only a revision-bound reference and the matching stored video',()=>{
+  const video={id:'video1',name:'Neuheiten.mp4',type:'video/mp4',url:'/api/planner/media/video1',alt:'Vorschau'};
+  const post={id:'film',title:'🌿'.repeat(101),text:'Spannender Film',status:'draft',channels:['youtube'],mediaItems:[video]};
+  const state={...plan,posts:[post]};
+  const getStoredMediaSize=id=>id===video.id ? 8*1024*1024 : null;
+  const [choice]=editorialHandoff(state,post.id,{youtubeEnabled:true,getStoredMediaSize});
+  assert.deepEqual(choice.external,{url:'https://studio.youtube.com/',label:'YouTube Studio öffnen'});
+  assert.equal(choice.title,'🌿'.repeat(100));
+  assert.deepEqual(choice.files,[video]);
+  assert.deepEqual(nativePublicationHandoff(choice),{label:'Upload prüfen',href:'#youtube-planner=film&channel=youtube&revision=17'});
+  const render=(options={},value=post)=>queueDeliveryRenderer(state,{hosted:true,getStoredMediaSize,...options})(value);
+  assert.match(render(),/href="#youtube-planner=film&amp;channel=youtube&amp;revision=17" data-youtube-planner/);
+  assert.match(render(),/Upload prüfen/);
+  assert.match(render(),/data-queue-manual/);
+  assert.doesNotMatch(render(),/Neuheiten|Spannender Film|video1/);
+  assert.match(render({},{...post,status:'scheduled',text:'',mediaItems:[{...video,type:'video/webm'}]}),/data-youtube-planner/);
+  const manual={manual:[{postId:post.id,channelId:'youtube',confirmedAt:timestamp}]};
+  assert.match(render({journal:manual}),/Manuell bestätigt/);
+  for(const options of [{hosted:false},{youtubeEnabled:false},{journal:manual},{getStoredMediaSize:undefined},
+    ...[0,8*1024*1024+1,1.1,'12',null].map(size=>({getStoredMediaSize:()=>size}))]){
+    assert.doesNotMatch(render(options),/youtube-planner/);
+    assert.match(render(options),/data-queue-handoff="film"/);
+  }
+  for(const patch of [{mediaItems:[]},{mediaItems:[photo]},{mediaItems:[{...video,name:''}]},{cover:'forms'},
+    {mediaItems:[{name:'Video.webm',type:'video/webm',alt:'',dataUrl:'data:video/webm;base64,QUJD'}]}]){
+    const html=render({},{...post,...patch});
+    assert.doesNotMatch(html,/youtube-planner/);
+    assert.match(html,/data-queue-handoff="film"/);
+  }
+});
 
 test('one multi-channel post links each eligible platform directly and preserves manual entry points', () => {
   const post = plan.posts[0];

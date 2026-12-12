@@ -5,7 +5,7 @@ import { normalizeEditorialMetadata, validateIdea } from './ideas.js';
 import { effectiveText, selectedVariantTexts, channelTextChecks, searchableText } from './variants.js';
 import { resolveLocalTime as resolveWorkflowTime } from './workflows/workflows.mjs';
 import { normalizePostingSchedule, normalizeScheduleBinding, scheduleLocalTime, validatePostScheduleBinding } from './workflows/posting-schedules.mjs';
-import { CHANNELS } from './data-client/planner-targets.mjs';
+import { CHANNELS,youtubeCaptionOptionalMedia } from './data-client/planner-targets.mjs';
 export { CHANNELS };
 export const SCHEMA_VERSION = 3;
 export function defaultTimeZone(){return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'}
@@ -22,7 +22,12 @@ export function addDays(date, n) { const d = new Date(date); d.setDate(d.getDate
 export function startOfWeek(date) { const d = new Date(date); d.setHours(0,0,0,0); d.setDate(d.getDate()-((d.getDay()+6)%7)); return d; }
 export function localDateTime(date, time = '10:00') { return `${dateKey(date)}T${time}`; }
 export function postDate(post) { return post.scheduledAt ? new Date(post.scheduledAt) : null; }
-export function displayTitle(post) { const text = (post.text.trim()||(post.channels||[]).map(id=>effectiveText(post,id)).find(t=>t?.trim())||'').trim().split('\n')[0]; return text.length > 68 ? `${text.slice(0,65)}…` : text || ((post.channels||[]).some(id=>imageOnlyPlanningAllowed(post,id))?'Bildbeitrag':'Neuer Entwurf'); }
+export function displayTitle(post) {
+  const channels=post.channels??[];
+  const text=(post.text.trim() || channels.map(id=>effectiveText(post,id)).find(t=>t?.trim()) ||
+    (channels.includes('youtube') && post.title) || '').trim().split('\n')[0];
+  return text.length>68 ? `${text.slice(0,65)}…` : text || (channels.some(id=>imageOnlyPlanningAllowed(post,id))?'Bildbeitrag':'Neuer Entwurf');
+}
 export function characterCount(text) { return Array.from(text).length; }
 /** Validate the UI projection only. The adapter must still verify that a fixed
  * UTC instant came from its confirmed snapshot or its bounded Undo cache. */
@@ -67,7 +72,14 @@ export function validatePost(post, now = new Date()) {
   try{if(Object.hasOwn(post,'media'))throw Error('Veraltetes Bildfeld.');for(const media of allReferencedMediaItems(post))if(!media.alt.trim())errors.push(media.type.startsWith('video/')?'Ergänze eine Beschreibung für das Video.':'Ergänze einen Alternativtext für jedes Bild.');}catch(error){errors.push(error.message)}
   if(post.status==='idea')return [...new Set([...errors,...validateIdea(post)])];
   try{normalizeEditorialMetadata(post)}catch(error){errors.push(error.message)}
-  let imageDraft=false;try{imageDraft=post.status==='draft'&&post.channels?.length>0&&post.channels.every(id=>effectiveMediaItems(post,id).length>0&&effectiveMediaItems(post,id).every(item=>item.type.startsWith('image/')));}catch{/* invalid media already reported */}
+  let imageDraft=false;
+  try {
+    imageDraft=post.status==='draft' && post.channels?.length>0 && post.channels.every(id=>{
+      const items=effectiveMediaItems(post,id);
+      return items.length>0 && items.every(item=>item.type.startsWith('image/')) ||
+        id==='youtube' && !post.cover && youtubeCaptionOptionalMedia(items,post.title);
+    });
+  } catch { /* Invalid media already reported. */ }
   const imagePlan=post.status==='scheduled'&&post.channels?.length>0&&post.channels.some(id=>imageOnlyPlanningAllowed(post,id));
   if (!imageDraft && !imagePlan && !post.text?.trim() && !(post.channels||[]).some(id=>effectiveText(post,id)?.trim())) errors.push('Schreibe zuerst einen Beitrag.');
   if (!Array.isArray(post.channels) || (post.status !== 'draft' && !post.channels.length)) errors.push('Wähle mindestens einen Kanal.');

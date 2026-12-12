@@ -4,6 +4,8 @@ Wähle die Kanäle im Editor und speichere den Entwurf oder einen Kalendertermin
 
 In der gehosteten Queue führt **Versand prüfen** bei geeigneten Varianten von Facebook, Instagram, Bluesky, Mastodon, LinkedIn, Threads und [Pinterest](pinterest-login.md) zur jeweiligen Versandansicht. Bei Mastodon übernimmt der Versanddialog den gespeicherten Text der Mastodon-Variante. Für Varianten mit Mastodon-Anhängen ist die manuelle Übergabe verfügbar.
 
+- X öffnet auf Wunsch den offiziellen Editor mit dem Kanaltext. Das funktioniert ohne kostenpflichtigen API-Zugang. [X-Übergabe](x-login.md)
+- YouTube bietet Titel und Beschreibung zum Kopieren und die Datei zum Herunterladen an. Bei freigeschaltetem Upload lässt sich das Video im Planer prüfen. [YouTube-Upload](youtube-login.md)
 - Threads öffnet den offiziellen Beitragseditor nach dem Login. [Threads](https://www.threads.com/intent/post)
 - TikTok Studio führt zum Video-Upload. [TikTok Studio](https://www.tiktok.com/tiktokstudio/upload)
 - Pinterest erklärt, wie du das gespeicherte Bild oder Video als Pin hochlädst. [Pinterest-Hilfe](https://help.pinterest.com/de/article/create-a-pin-from-an-image-or-video)

@@ -19,18 +19,26 @@
 .composer-dialog .channel-picker{margin:0 0 16px}
 .composer-dialog .channel-picker legend{font-size:15px;font-weight:600;color:var(--composer-ink);margin-bottom:4px}
 .composer-dialog .channel-picker .field-hint{margin:0 0 10px}
-.composer-dialog #composer-channels{display:flex;flex-wrap:wrap;gap:8px}
-.composer-dialog .channel-choice{font-size:14px;min-height:44px;padding:8px 11px;margin:0;gap:7px;color:var(--composer-ink);border-color:var(--composer-line);background:var(--composer-surface)}
+.composer-dialog #composer-channels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(128px,8.1rem)),1fr));gap:6px}
+.composer-dialog .channel-choice{font-size:14px;min-height:44px;padding:8px;margin:0;gap:6px;overflow-wrap:anywhere;color:var(--composer-ink);border-color:var(--composer-line);background:var(--composer-surface)}
 .composer-dialog .channel-choice:hover{border-color:var(--composer-focus)}
 .composer-dialog .channel-choice:has(input:checked){color:var(--purple-dark);border-color:var(--composer-focus);background:var(--purple-light)}
 .composer-dialog .channel-choice:has(input:disabled){cursor:not-allowed;opacity:.76}
-.composer-dialog .channel-choice input,.composer-dialog .channel-choice input:checked{appearance:auto;accent-color:var(--purple);width:14px;height:14px;margin:0 0 0 2px;background:transparent;box-shadow:none}
+.composer-dialog .channel-choice input,.composer-dialog .channel-choice input:checked{appearance:auto;accent-color:var(--purple);width:14px;height:14px;flex:none;margin:0 0 0 auto;background:transparent;box-shadow:none}
 .composer-dialog .channel-choice:has(input:focus-visible){outline:3px solid var(--composer-focus);outline-offset:3px}
 .composer-dialog .channel-choice input:focus-visible{outline:0}
 .composer-dialog .platform-icon{color:var(--platform-color,var(--purple-dark));background:transparent;border:0;border-radius:0}
 .composer-dialog .channel-choice .platform-icon svg,.composer-dialog .variant-tab .platform-icon svg{width:16px;height:16px}
 .composer-dialog .variant-tabs{margin-bottom:10px;gap:4px}
 .composer-dialog .variant-tab{font-size:14px;min-height:44px;padding:9px 12px}
+.composer-dialog .variant-tabs:has(>:nth-child(7)){gap:2px;flex-wrap:wrap}
+.composer-dialog .variant-tabs:has(>:nth-child(7)) .variant-tab{min-width:44px;padding:8px}
+.composer-dialog .variant-tabs:has(>:nth-child(7)) .variant-tab:not(.active)>span:not(.platform-icon,.custom-dot){display:none}
+.composer-dialog .variant-tabs:has(>:nth-child(7)) .custom-dot{position:absolute;top:5px;right:5px}
+@media(max-width:760px){
+ .composer-dialog .variant-tabs:has(>:nth-child(7)){display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}
+ .composer-dialog .variant-tabs:has(>:nth-child(7)) .variant-tab>span:not(.platform-icon,.custom-dot){display:none}
+}
 .composer-dialog .variant-mode{min-height:0;margin:0 0 10px;align-items:center}
 .composer-dialog .variant-mode:has(p:empty):has(button[hidden]){display:none}
 .composer-dialog .variant-mode p:empty,.composer-dialog #character-hint:empty,.composer-dialog #schedule-binding-status:empty{display:none}
@@ -46,7 +54,7 @@
 .composer-dialog .variant-workspace .field-hint{min-height:0;margin:8px 0}
 .composer-dialog .channel-check{font-size:14px;min-height:36px;padding:6px 8px}
 .composer-dialog .composer-channel-warning{margin:8px 0 0;color:var(--composer-warning);font-size:13px;overflow-wrap:anywhere}
-.composer-dialog .composer-rail{position:sticky;top:0;align-self:start;display:grid;gap:18px;padding:24px 26px;min-width:0}
+.composer-dialog .composer-rail{position:sticky;top:0;align-self:start;display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:24px 26px;min-width:0}
 .composer-dialog .preview-pane{padding:0;min-width:0;background:transparent;border:0}
 .composer-dialog .schedule-card{margin:0;padding:15px 16px;background:var(--composer-surface);border:1px solid var(--composer-line);border-radius:var(--composer-radius)}
 .composer-dialog .schedule-heading h3{margin:0;color:var(--composer-ink);font-size:15px}
@@ -75,6 +83,9 @@
 .composer-dialog .button:disabled,.composer-dialog .icon-button:disabled{cursor:not-allowed}
 .composer-dialog .post-label-editor label{font-size:14px}
 .composer-dialog #post-tags{min-height:76px;font-size:16px}
+.composer-title-field:not([hidden]){display:flex;align-items:center;gap:14px;min-width:0;margin-bottom:8px}
+.composer-title-field label{font-size:14px;font-weight:650;color:var(--muted)}
+.composer-title-field #post-title{min-width:0;flex:1;font-size:16px;min-height:44px;padding:8px 12px;border:1px solid var(--composer-line);border-radius:10px}
 .composer-dialog .schedule-inputs input,.composer-dialog select{font-size:16px}
 .composer-dialog :focus-visible{outline:3px solid var(--composer-focus);outline-offset:3px}
 .composer-head-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
@@ -91,6 +102,9 @@
  .composer-dialog #show-composer-preview{display:inline-flex;min-height:44px;font-size:13px;padding:7px 10px}
  .composer-dialog .composer-body{display:block}
  .composer-dialog .composer-editor{padding:18px;border-inline-end:0}
+ .composer-dialog #composer-channels{grid-template-columns:repeat(auto-fit,minmax(min(100%,6.95rem),1fr));gap:5px}
+ .composer-dialog .channel-choice{padding-inline:6px;gap:4px;font-size:13px}
+ .composer-dialog .channel-choice .platform-icon{width:16px}
  .composer-dialog .variant-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto}
  .composer-dialog .variant-tab{flex:0 0 auto;width:auto}
  .composer-dialog .variant-mode{display:flex;flex-wrap:wrap;margin-bottom:10px}

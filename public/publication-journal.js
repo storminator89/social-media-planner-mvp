@@ -5,7 +5,7 @@ import {effectiveText} from './variants.js';
 import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
 import {manualPublicationURL} from './manual-publication.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
-import {actionIcon} from './takt-icons.js';
+import {actionIcon,channelIconName} from './takt-icons.js';
 
 export const JOURNAL_FILTERS = Object.freeze({all:'Alle',scheduled:'Geplant',waiting:'Zur Übergabe',processing:'In Verarbeitung',published:'Veröffentlicht',attention:'Zu prüfen'});
 const metaStates = ['processing','published','rejected','unconfirmed'];
@@ -287,6 +287,8 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
       ? `<button type="button" class="queue-post-title" data-post-id="${esc(row.post.id)}" aria-label="${esc(`${row.title} bearbeiten`)}"><span>${esc(row.title)}</span>${actionIcon('edit')}</button>`
       : esc(row.title);
     const receiptHref = publicationRecordHref(row);
+    const platform = row.provider ?? state.channels.find(channel=>channel.id===row.channelId)?.platform ?? row.channelId;
+    const channelIcon = CHANNELS.some(channel=>channel.id===platform) ? actionIcon(channelIconName(platform))+' ' : '';
     const receiptLabel = scheduled ? 'Versandtermin' : row.source === 'social' ? 'Versandbeleg' :
       row.source === 'bluesky' ? 'Bluesky-Beleg' : 'Meta-Beleg';
     const actions = loading ? '' : [
@@ -297,7 +299,7 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
     return `<li class="journal-row">
       <div class="journal-copy">
         <div class="journal-row-head"><h2>${title}</h2><span class="journal-state journal-state-${row.state}">${actionIcon(statusIcons[row.state])}${esc(label)}</span></div>
-        <div class="journal-details"><span>${esc(row.channelName)}</span>${target ? `<span>${esc(target)}</span>` : ''}
+        <div class="journal-details"><span>${channelIcon}${esc(row.channelName)}</span>${target ? `<span>${esc(target)}</span>` : ''}
           ${row.provider === 'pinterest' && row.boardName ? `<span>${esc(row.boardName)}</span>` : ''}
           ${isInstant(timestamp) ? `<time datetime="${esc(timestamp)}">${esc(formatted(timestamp,timeZone))}${scheduled ? ` · ${esc(timeZone)}` : ''}</time>` : ''}
           ${row.source === 'manual' ? '<span>Manuell bestätigt</span>' : ''}${previous && row.state !== 'published' ? '<span>Frühere Fassung</span>' : ''}

@@ -135,14 +135,15 @@ function renderAccount(id,{phase,accounts,operation,feedback},{expanded = [],sit
   const card = direct?.card ?? id;
   const account = phase === 'ready' ? accounts?.[id] : null;
   const posting = publisher && account?.publishingEnabled === true;
+  const manual = ['tiktok','reddit'].includes(id);
   if (direct && !['ready','linked','expired'].includes(account?.stage)) return '';
   const action = operation?.id === id ? operation.kind : null;
   const busy = phase === 'loading' || ['start','disconnect','refresh'].includes(action);
   let label = phase === 'loading' ? 'Wird geprüft …' : 'Status nicht verfügbar';
   let tone = 'unknown', primary = '', options = '', notice = '';
   if (account?.stage === 'not_configured') {
-    label = 'Einrichtung erforderlich';
-    tone = 'setup';
+    label = manual ? 'Manuelle Übergabe' : 'Einrichtung erforderlich';
+    tone = manual ? 'neutral' : 'setup';
     options = setup(id,siteOrigin);
   }
   if (account?.stage === 'ready' || account?.stage === 'expired') {
@@ -165,6 +166,10 @@ function renderAccount(id,{phase,accounts,operation,feedback},{expanded = [],sit
         options = `<div class="account-actions">${disconnect}</div>`;
       } else primary = disconnect;
     } else options = `<div class="account-actions">${disconnect}</div>`;
+  }
+  if (manual && ['linked','not_configured'].includes(account?.stage) && (!action || action==='confirm')) {
+    if (primary) options = `<div class="account-actions">${primary}</div>`;
+    primary = `<button type="button" class="button subtle" data-account-plan="${id}" ${operation?'disabled':''}>${actionIcon('edit')}Beitrag planen</button>`;
   }
   if (action === 'confirm') {
     notice = `<div class="account-row-body" role="group" aria-labelledby="social-question-${id}">
@@ -315,6 +320,8 @@ function createGroup(ids,readinessPath,returned,{siteOrigin,windowTarget,fetcher
     const account = accounts[id];
     if (kind === 'refresh' && account.stage === 'linked' && account.publishingEnabled) {
       focus('[href="'+providers[id].publisher+'"]');
+    } else if (account.stage === 'linked' && ['reddit','tiktok'].includes(id)) {
+      focus('[data-account-plan="'+id+'"]');
     } else focus(selector(id,account.stage === 'linked'?'disconnect':'start'));
   }
   async function copy(id) {

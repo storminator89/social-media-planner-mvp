@@ -1,6 +1,7 @@
 import {displayTitle} from './model.js';
 import {foldSearchText} from './editorial-search-context.js';
 import {editorialMedia} from './editorial-dashboard.js';
+import {channelIconName,createActionIcon} from './takt-icons.js';
 
 export const plannerViews = Object.freeze({
   home: 'Übersicht',
@@ -30,6 +31,11 @@ const commands = [
   {kind: 'new-post', title: 'Beitrag erstellen', keywords: 'neu schreiben planen post'},
   {kind: 'new-idea', title: 'Idee festhalten', keywords: 'neu notiz'}
 ];
+
+const channelAliases = new Map([
+  ['x', ['twitter']],
+  ['youtube', ['yt','youtube shorts']]
+]);
 
 const pages = Object.freeze({
   automation: {href:'/automation.html',title:'Beiträge per API',keywords:'Automation Integration OpenAPI'},
@@ -71,7 +77,9 @@ export function searchPlanner(state, query, {available = true, hosted = false} =
   if (available) {
     const channelNames = new Map(state.channels.map(channel => [channel.id,channel.name]));
     for (const channel of state.channels) {
-      const rank = matchRank(channel.name,channel.platform ?? '');
+      const platform = channel.platform ?? channel.id;
+      const aliases = channelAliases.get(platform) ?? [];
+      const rank = aliases.includes(phrase) ? 4 : matchRank(channel.name,[platform,...aliases].join(' '));
       if (rank >= 0) rankedChannels.push({item:{kind:'channel',id:channel.id,title:channel.name,detail:'Kanal · Queue'},rank});
     }
     for (const post of state.posts ?? []) {
@@ -121,7 +129,8 @@ export function createPlannerSearch({dialog, launcher, getState, isAvailable, is
   }
 
   function render() {
-    results = searchPlanner(getState(), input.value, {available:isAvailable(),hosted:isHosted()});
+    const state = getState();
+    results = searchPlanner(state, input.value, {available:isAvailable(),hosted:isHosted()});
     const options = results.map((item, index) => {
       const row = document.createElement('li');
       const title = document.createElement('span');
@@ -130,6 +139,11 @@ export function createPlannerSearch({dialog, launcher, getState, isAvailable, is
       row.setAttribute('role', 'option');
       row.dataset.resultIndex = String(index);
       title.textContent = item.title;
+      if (item.kind === 'channel') {
+        const channel = state.channels.find(value => value.id === item.id);
+        title.className = 'search-channel';
+        title.prepend(createActionIcon(channelIconName(channel.platform ?? channel.id)));
+      }
       row.append(title);
       if (item.detail) {
         detail.textContent = item.detail;

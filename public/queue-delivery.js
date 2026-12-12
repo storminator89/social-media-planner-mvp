@@ -1,7 +1,7 @@
-import {postHandoff,nativePublicationHandoff} from './editorial-handoff.js';
+import {postHandoff,nativePublicationHandoff,openXComposer} from './editorial-handoff.js';
 import {publicationRecords,publicationRecordHref,publicationVariantKey} from './publication-journal.js';
 import {displayTitle} from './model.js';
-import {actionIcon} from './takt-icons.js';
+import {actionIcon,channelIconName} from './takt-icons.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 const states = {
@@ -38,10 +38,20 @@ function latestDeliveries(journal) {
   return records;
 }
 
-export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,journal,getStoredMediaSize} = {}) {
+// Re-read the selected variant on activation. A stale button can't transfer a newer draft.
+export function openQueuedX(state,button) {
+  const {queueX,queueDeliveryChannel,revision} = button?.dataset ?? {};
+  if (!queueX || !queueDeliveryChannel || String(state.revision) !== revision) return false;
+  const post = state.posts.find(item => item.id === queueX);
+  const [choice] = postHandoff(post,state.channels,state.revision,{channelId:queueDeliveryChannel});
+  if (!choice?.xQuick || choice.id !== queueDeliveryChannel) return false;
+  return openXComposer(button.ownerDocument,choice);
+}
+
+export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,youtubeEnabled = hosted,journal,getStoredMediaSize} = {}) {
   const records = latestDeliveries(journal);
   const options = {channelId:channel,metaEnabled:hosted,blueskyEnabled:hosted,mastodonEnabled:hosted,
-    readyProviders:hosted ? journal?.readyProviders : [],getStoredMediaSize};
+    youtubeEnabled:hosted && youtubeEnabled,readyProviders:hosted ? journal?.readyProviders : [],getStoredMediaSize};
   return post => {
     if (post.planningStatus?.kind === 'review') return '';
     const title = post.title?.trim() || displayTitle(post);
@@ -53,16 +63,21 @@ export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,jour
       const result = current && !earlier && !closed ? states[current.state] : null;
       const native = nativePublicationHandoff(choice);
       const href = result ? publicationRecordHref(current) : native?.href;
-      const label = current?.source === 'manual' ? 'Manuell bestätigt' : result?.label ?? (native ? 'Versand prüfen' : 'Übergabe');
+      const xQuick = !result && choice.xQuick;
+      const prepare = xQuick ? 'Text in X öffnen' : choice.youtubeHref ? 'Upload prüfen' : native ? 'Versand prüfen' : 'Übergabe';
+      const label = current?.source === 'manual' ? 'Manuell bestätigt' : result?.label ?? prepare;
       const reason = closed ? states[current.state].label : null;
       const board = result && current.provider === 'pinterest' ? current.boardName : null;
       const accessibleLabel = [title,choice.name,label,board,earlier ? 'Frühere Fassung veröffentlicht' : reason].filter(Boolean).join(' · ');
       const style = result ? ` queue-delivery-${current.state}` : '';
       const attributes = `class="queue-delivery-action${style}" data-queue-delivery-channel="${esc(choice.id)}" aria-label="${esc(accessibleLabel)}"`;
       const note = earlier ? 'Frühere Fassung · ' + label : reason ? reason + ' · ' + label : board ? label + ' · ' + board : label;
-      const content = `${actionIcon(choice.provider)}<span><strong>${esc(choice.name)}</strong><small>${esc(note)}</small></span>${actionIcon(result?.icon ?? (native ? 'send' : 'chevron-right'))}`;
-      if(!href)return `<button type="button" ${attributes} data-queue-handoff="${esc(post.id)}">${content}</button>`;
-      const link = `<a ${attributes} href="${esc(href)}">${content}</a>`;
+      const icon = result?.icon ?? (xQuick ? 'link' : native ? 'send' : 'chevron-right');
+      const content = `${actionIcon(channelIconName(choice.provider))}<span><strong>${esc(choice.name)}</strong><small>${esc(note)}</small></span>${actionIcon(icon)}`;
+      if(!href && !xQuick)return `<button type="button" ${attributes} data-queue-handoff="${esc(post.id)}">${content}</button>`;
+      const link = xQuick
+        ? `<button type="button" ${attributes} data-queue-x="${esc(post.id)}" data-revision="${state.revision}">${content}</button>`
+        : `<a ${attributes} href="${esc(href)}"${!result && choice.youtubeHref ? ' data-youtube-planner' : ''}>${content}</a>`;
       if(result)return link;
       const manualLabel = `${title} · ${choice.name} · Manuelle Übergabe`;
       return `<span class="queue-delivery-pair">${link}<button type="button" class="queue-delivery-manual" data-queue-handoff="${esc(post.id)}" data-queue-delivery-channel="${esc(choice.id)}" data-queue-manual aria-label="${esc(manualLabel)}" title="Manuelle Übergabe">${actionIcon('copy')}</button></span>`;

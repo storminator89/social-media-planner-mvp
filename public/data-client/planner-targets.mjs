@@ -7,10 +7,12 @@ export const CHANNELS = [
   { id: 'threads', name: 'Threads', handle: '', limit: 500, color: '#24242a', abbreviation: 'th' },
   { id: 'tiktok', name: 'TikTok', handle: '', limit: 2200, color: '#24464c', abbreviation: 'tt' },
   { id: 'pinterest', name: 'Pinterest', handle: '', limit: 800, color: '#bd1533', abbreviation: 'pi' },
-  { id: 'reddit', name: 'Reddit', handle: '', limit: 20000, color: '#ba380e', abbreviation: 'rd' }
+  { id: 'reddit', name: 'Reddit', handle: '', limit: 20000, color: '#ba380e', abbreviation: 'rd' },
+  { id: 'x', name: 'X', handle: '', limit: 280, color: '#14171a', abbreviation: 'x' },
+  { id: 'youtube', name: 'YouTube', handle: '', limit: 5000, color: '#cd1018', abbreviation: 'yt' }
 ];
 
-export const ADDITIONAL_BUILT_IN_CHANNELS = Object.freeze(['facebook','mastodon','threads','tiktok','pinterest','reddit']);
+export const ADDITIONAL_BUILT_IN_CHANNELS = Object.freeze(['facebook','mastodon','threads','tiktok','pinterest','reddit','x','youtube']);
 
 export const BLUESKY_MAX_IMAGES = 4;
 export const BLUESKY_MAX_IMAGE_BYTES = 2_000_000;
@@ -20,6 +22,11 @@ export const pinterestImageType = type => type === 'image/jpeg' || type === 'ima
 
 export function pinterestCaptionOptionalMedia(items) {
   return items.length===1 && pinterestImageType(items[0].type) && typeof items[0].alt==='string' && !!items[0].alt.trim();
+}
+
+export function youtubeCaptionOptionalMedia(items,title) {
+  return typeof title==='string' && !!title.trim() && items.length===1 &&
+    ['video/mp4','video/webm'].includes(items[0].type) && typeof items[0].alt==='string' && !!items[0].alt.trim();
 }
 
 export function blueskyCaptionOptionalMedia(items) {

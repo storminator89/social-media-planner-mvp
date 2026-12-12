@@ -18,6 +18,25 @@ const manual = {id:'receipt-a',postId:'a',variantId:'a-facebook',channelId:'face
 const meta = {id:'a'.repeat(64),state:'processing',provider:'instagram',postId:'a',variantId:'a-instagram',channelId:'instagram',
   recordedAt:past,targetLabel:'@studio',remoteId:null,sourceMatches:true};
 
+test('X and YouTube keep manual receipts and separate due handoffs with matching channel icons',()=>{
+  const channels=[{id:'x',name:'X'},{id:'video',platform:'youtube',name:'Unser Kanal'}];
+  const state={...plan,channels,posts:[{...plan.posts[0],channels:['x','video']}]};
+  const options={phase:'ready',now,historyCoverage:{manual:true}};
+  const due=renderPublicationJournal(state,options);
+  assert.match(due,/takt-icons\.svg#x-brand"/);
+  assert.match(due,/takt-icons\.svg#youtube"/);
+  assert.doesNotMatch(due,/takt-icons\.svg#x"|x\.com|youtube\.com|Manuell bestätigt/);
+  assert.match(due,/data-journal-channel="x"/);
+  assert.match(due,/data-journal-channel="video"/);
+  const receipt={...manual,channelId:'x',url:'https://x.com/studio/status/123'};
+  const {counts}=journalRows(state,{...options,manual:[receipt]});
+  assert.equal(counts.waiting,1);
+  assert.equal(counts.published,1);
+  const confirmed=renderPublicationJournal(state,{...options,manual:[receipt]});
+  assert.match(confirmed,/Manuell bestätigt/);
+  assert.match(confirmed,/href="https:\/\/x\.com\/studio\/status\/123" target="_blank" rel="noopener noreferrer"/);
+});
+
 test('Bluesky receipts show the original and restore a due handoff when the saved variant changes', () => {
   const state={...plan,channels:[{id:'bluesky',name:'Bluesky'}],posts:[{...plan.posts[0],channels:['bluesky']}]};
   const remoteUrl=`https://bsky.app/profile/did:plc:${'a'.repeat(24)}/post/${'b'.repeat(13)}`;
