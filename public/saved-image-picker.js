@@ -17,7 +17,7 @@ function readCatalog(getCatalog) {
   let partial = catalog.hasUnavailableImages === true;
   for (const item of catalog.items) {
    if (!item || !isSavedImage(item.media) || !item.media.alt.trim() || item.id !== item.media.id || !Array.isArray(item.sourceTitles) ||
-       !item.sourceTitles.every(title => typeof title === 'string') || !Number.isSafeInteger(item.usageCount) || item.usageCount < 1) {
+       !item.sourceTitles.every(title => typeof title === 'string') || !Number.isSafeInteger(item.usageCount) || item.usageCount < (item.gallery===true?0:1)) {
     partial = true;
     if (typeof item?.id === 'string') blocked.add(item.id);
     if (typeof item?.media?.id === 'string') blocked.add(item.media.id);

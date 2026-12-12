@@ -107,6 +107,14 @@ export async function handlePlannerRequest(request,env,{clock=Date.now}={}){
         throw new PlannerError(503,'MEDIA_STORAGE_UNCERTAIN','Der Ausgang der Bildspeicherung ist unklar. Bitte neu laden und prüfen; nicht automatisch erneut speichern.');
       }
     }
+    const galleryItem=path.match(/^\/media\/([A-Za-z0-9_-]{1,100})\/description$/);
+    if(galleryItem&&request.method==='PUT'){
+      const {previous,alt}=await bodyJSON(request,16384)??{};
+      if(typeof previous!=='string'||previous.length>500||typeof alt!=='string'||!alt.trim()||
+         !alt.isWellFormed()||alt.length>500||alt.includes('\0'))
+        throw new PlannerError(400,'INVALID_ALT','Bitte eine Bildbeschreibung mit bis zu 500 Zeichen eingeben.');
+      return json(await repo.describeGalleryImage(owner,validId(galleryItem[1]),previous,alt.trim()));
+    }
     const mediaMatch=path.match(/^\/media\/([A-Za-z0-9_-]{1,100})$/);
     if(mediaMatch&&['GET','HEAD'].includes(request.method)){
       if(!env.BUCKET)throw new PlannerError(503,'MEDIA_UNAVAILABLE','Medienspeicher ist noch nicht verfügbar.');

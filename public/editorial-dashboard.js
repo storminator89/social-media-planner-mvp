@@ -14,6 +14,10 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 export function editorialMedia(state, {available = true} = {}) {
   const images = savedImageCatalog(state, {available});
   if (!available) return [];
+  for(const media of state.galleryImages??[]){
+    if(!media.alt&&media.url==='/api/planner/media/'+media.id&&media.type==='image/png')
+      images.items.push({id:media.id,media,usageCount:0,sourceTitles:[]});
+  }
   const videos = new Map();
   for (const post of state.posts) {
     const attached = [...(post.mediaItems ?? []), ...Object.values(post.channelMediaItems ?? {}).flat()];
@@ -34,7 +38,7 @@ export function editorialMedia(state, {available = true} = {}) {
   return [
     ...images.items.map(item => ({...item, kind: 'image'})),
     ...[...videos.values()].map(item => ({...item, usageCount: item.postIds.size, sourceTitles: [...item.sourceTitles]}))
-  ].sort((a, b) => a.media.name.localeCompare(b.media.name, 'de') || a.id.localeCompare(b.id));
+  ].sort((a, b) => Number(!!a.usageCount)-Number(!!b.usageCount) || a.media.name.localeCompare(b.media.name, 'de') || a.id.localeCompare(b.id));
 }
 
 export function renderMediaLibrary(state, {available = true, query = '', kind = 'all'} = {}) {
@@ -48,11 +52,13 @@ export function renderMediaLibrary(state, {available = true, query = '', kind = 
     return words.every(word => searchable.includes(word));
   });
   const kinds = {
-    all: {label: 'Alle Medien', icon: 'folder'},
+    all: {label: 'Alle', icon: 'folder'},
     image: {label: 'Bilder', icon: 'image'},
     video: {label: 'Videos', icon: 'video'},
   };
   const cards = filtered.map(({id, media, kind, usageCount, sourceTitles}) => {
+    const generated=media.name.startsWith('Takt-KI-')&&media.type==='image/png';
+    const title=generated?(media.alt.trim()||'KI-Bild'):media.name;
     const match = words.length ? editorialMatchContext(words, [media.name], [
       {label: 'Beschreibung', text: media.alt},
       ...sourceTitles.map(text => ({label: 'Beitrag', text})),
@@ -63,8 +69,8 @@ export function renderMediaLibrary(state, {available = true, query = '', kind = 
     </button>
     <div class="library-media-meta">
       <div class="library-media-title">
-        <h2>${escape(media.name)}</h2>
-        <small title="${escape(sourceTitles.join(' · '))}">${usageCount} ${usageCount === 1 ? 'Beitrag' : 'Beiträge'}</small>
+        <h2 title="${escape(title)}">${escape(title.length>45?title.slice(0,44).toWellFormed()+'…':title)}</h2>
+        <small title="${escape(sourceTitles.join(' · '))}">${usageCount ? usageCount+(usageCount===1?' Beitrag':' Beiträge') : 'Noch ungenutzt'}</small>
       </div>
       ${match ? `<p class="editorial-match"><strong>${escape(match.label)}</strong> · ${escape(match.text)}</p>` : ''}
       ${kind === 'image' ? `<button type="button" class="button subtle" data-library-copy="${escape(id)}">${actionIcon('plus')}Beitrag mit diesem Bild</button>` : ''}
@@ -75,6 +81,7 @@ export function renderMediaLibrary(state, {available = true, query = '', kind = 
     <div class="segmented" role="group" aria-label="Medientyp">
       ${Object.entries(kinds).map(([key, item]) => `<button type="button" data-library-kind="${key}" aria-pressed="${kind === key}" class="button${kind === key ? ' selected' : ''}">${actionIcon(item.icon)}${item.label}</button>`).join('')}
     </div>
+    <button class="button subtle" type="button" data-new-ai-image>${actionIcon('sparkles')}KI-Bild erstellen</button>
     <p role="status"${filtered.length ? '' : ' class="sr-only"'}>${filtered.length} ${filtered.length === 1 ? 'Datei' : 'Dateien'}</p>
   </div>${cards.length ? `<div class="library-media-grid">${cards.join('')}</div>` :
     `<div class="editorial-empty editorial-empty--media${items.length ? ' editorial-empty-filtered' : ''}">

@@ -1,3 +1,4 @@
+import {takePost,describeImage} from './ai-gallery.js';
 import {openAIDesk,registerAIComposer,openPlannerAI} from './ai-desk.js';
 import {calendarActivity,renderActivity,activitySummary} from './calendar-activity.js';
 import {PLANNER_IMAGE_BYTES} from './data-client/planner-targets.mjs';
@@ -524,7 +525,7 @@ function render(){
     $('#search').placeholder='Dateiname, Beschreibung oder Beitrag';
     $('#search').setAttribute('aria-label','Medien durchsuchen');
     $('#content').innerHTML=view==='media'
-      ?renderMediaLibrary(state,{available:plannerLoaded,query:mediaQuery,kind:mediaKind})
+      ?renderMediaLibrary(galleryState(),{available:plannerLoaded,query:mediaQuery,kind:mediaKind})
       :renderPlanningInsights(state,{available:plannerLoaded,days:insightsDays});
     return;
   }
@@ -1137,7 +1138,7 @@ function closeSavedTexts(origin,{restoreFocus}){
   if(origin.applied||origin.editor===editorSnapshot()&&origin.value===input.value){input.setSelectionRange(origin.start,origin.end,origin.direction);input.scrollTop=origin.scrollTop;input.scrollLeft=origin.scrollLeft;}
   input.focus({preventScroll:true});
 }
-function canChooseSavedImage(){if(typeof composerChannelMedia!=='undefined'&&composerChannelMedia)return false;if(savedAltEdit)return false;return !saving&&!mediaLoading&&!workspacePlannerReading&&$('#composer').open&&!document.querySelector('dialog[open]:not(#composer):not(#saved-image-picker)');}
+function canChooseSavedImage(){if(typeof composerChannelMedia!=='undefined'&&composerChannelMedia)return false;if(savedAltEdit)return false;return !saving&&!mediaLoading&&!workspacePlannerReading&&$('#composer').open&&!document.querySelector('dialog[open]:not(#composer):not(#saved-image-picker):not(.ai-desk)');}
 function openSavedImages(selection=null){
   if(!canChooseSavedImage()||savedImagePicker?.isOpen)return;
   savedImageTarget={ticket:composerImages.ticket('add'),generation:composerGeneration,media:composerMedia,mediaState:composerMedia?{...composerMedia}:null,cover:composerCover,missing:composerMissingMedia};
@@ -1154,7 +1155,7 @@ async function applySavedImage(selected,{signal}={}){
   const resolveAll=()=>{
     const existing=new Set(composerImages.rows.filter(row=>origin.ticket.intent!=='replace'||row.key!==origin.ticket.target).map(row=>row.media?.id).filter(id=>typeof id==='string'));
     if(selection.some(item=>existing.has(item.id)))throw Error('Dieses Bild ist bereits im Beitrag enthalten.');
-    return selection.map(item=>resolveSavedImage(state,item,{available:plannerLoaded&&!localFallback}));
+    return selection.map(item=>resolveSavedImage({...state,galleryImages:globalThis.TaktStore?.galleryImages},item,{available:plannerLoaded&&!localFallback}));
   };
   const media=resolveAll(),session=composerGeneration,generation=++mediaGeneration;
   const current=()=>session===composerGeneration&&generation===mediaGeneration;
@@ -2164,6 +2165,37 @@ function backlogAction(button){
   }
 }
 
+function galleryState(){
+  return {...state,galleryImages:store.galleryImages};
+}
+document.addEventListener('takt-gallery-changed',()=>{
+  if(view==='media'&&plannerLoaded)render();
+});
+function planGalleryImage(media){
+  openComposer();
+  return openSavedImages([media]);
+}
+function completeGalleryImage(media){
+  showInfo('Bild für Beitrag',`<div class="library-large-preview"><img src="${esc(media.url)}" alt="">
+    <label>Alternativtext<textarea id="gallery-alt" maxlength="500" rows="3"></textarea></label>
+    <p role="status" id="gallery-note"></p>
+    <button class="button primary" id="gallery-plan" type="button">Beitrag planen</button></div>`);
+  const button=$('#gallery-plan'),field=$('#gallery-alt'),note=$('#gallery-note');
+  button.onclick=async()=>{
+    if(!field.value.trim()){field.focus();return;}
+    button.disabled=field.disabled=true;
+    try{
+      const updated=await describeImage(media,field.value.trim());
+      if(!button.isConnected||!$('#info-dialog').open)return;
+      $('#info-dialog').close();
+      await planGalleryImage(updated);
+    }catch(error){
+      if($('#info-dialog').open)note.textContent=error.message;
+      else notify(error.message);
+    }finally{button.disabled=field.disabled=false;}
+  };
+  field.focus();
+}
 async function libraryAction(button){
   if(view!=='media'||!plannerLoaded||!$('#content').contains(button))return;
   if(button.dataset.action==='library-reset'){
@@ -2177,11 +2209,11 @@ async function libraryAction(button){
     return;
   }
   if(saving||workspacePlannerReading||document.querySelector('dialog[open]'))return;
-  const item=editorialMedia(state).find(item=>item.id===(button.dataset.libraryPreview||button.dataset.libraryCopy));
+  const item=editorialMedia(galleryState()).find(item=>item.id===(button.dataset.libraryPreview||button.dataset.libraryCopy));
   if(!item)return;
   if(button.dataset.libraryCopy&&item.kind==='image'){
-    openComposer();
-    try{await openSavedImages([item.media]);}
+    if(!item.media.alt)return completeGalleryImage(item.media);
+    try{await planGalleryImage(item.media);}
     catch(error){notify(error.message);}
     return;
   }
@@ -2274,6 +2306,7 @@ queuePanel=createSavedQueuePanel({
 for(const selector of ['#post-date','#post-time'])$(selector).addEventListener('input',composerTimeChanged);
 
 try{state=await loadInitialState(store);plannerLoaded=true}catch(error){state=normalizeState({schemaVersion:2,revision:0,channels:CHANNELS.map(({id,name,handle,color})=>({id,platform:id,name,handle,color,enabled:true,connectionStatus:'manual',postingSchedule:null})),settings:{timezone:config.timezone||defaultTimeZone()},posts:[]});if(store!==browserStore){showInfo('Planung konnte nicht geladen werden',`<p><a href="/post-groups.html">Kanalstatus ansehen</a></p><p>${esc(error?.message||'Der Speicher ist gerade nicht erreichbar.')}</p><p>Damit keine vorhandenen Daten überschrieben werden, ist das Speichern vorerst gesperrt. Lade die Seite erneut, sobald die Verbindung wieder verfügbar ist.</p>`);store.save=async()=>{throw new Error('Bitte lade die Seite neu, bevor du Änderungen speicherst.')};}else{localFallback=true;showInfo('Speicheradapter fehlt',`<p>${esc(error?.message||'Der serverseitige Speicheradapter ist nicht verfügbar.')}</p><p>Speichern bleibt gesperrt. Starte den vollständigen lokalen Planer mit seinem Serveradapter.</p>`);store.save=async()=>{throw new Error('Der serverseitige Speicheradapter fehlt. Speichern ist gesperrt.')}}}
+const aiPost=plannerLoaded&&!localFallback?takePost():null;
 const studioDraftLink=/^#drafts\?post=(studio-[A-Za-z0-9_-]{1,93})$/.exec(location.hash)?.[1];
 const queuePostLink=/^#queue\?post=([A-Za-z0-9_-]{1,100})$/.exec(location.hash)?.[1];
 if(queuePostLink){
@@ -2462,7 +2495,7 @@ installPlanningClock({
 
 // Reuse only owned images already referenced by the loaded planning, without another upload.
 savedImagePicker=createSavedImagePicker({
-  getCatalog:()=>savedImageCatalog(state,{available:plannerLoaded&&!localFallback}),canOpen:canChooseSavedImage,onChoose:applySavedImage,
+  getCatalog:()=>savedImageCatalog(galleryState(),{available:plannerLoaded&&!localFallback}),canOpen:canChooseSavedImage,onChoose:applySavedImage,
   fallbackFocus:()=>{if($('#composer').open)$('#choose-saved-image').focus();else $('#main').focus();}
 });
 savedTextPicker=createSavedTextPicker({getCatalog:()=>savedTextCatalog(state,CHANNELS,{available:plannerLoaded&&!localFallback}),canOpen:canChooseSavedText,onChoose:applySavedText,onClose:closeSavedTexts});
@@ -2506,11 +2539,12 @@ $('#generate-post-image').addEventListener('click',()=>{
   const target=$('#post-text');
   const original=target.value;
   const textTarget=activeTextTarget;
-  openAIDesk({mode:'image',target,source:original,channels:editorPost().channels,
-    attach:async(file,alt)=>{
+  openAIDesk({mode:'image',inEditor:true,imageLabel:'Bild hinzufügen',target,source:original,channels:editorPost().channels,
+    attach:async(media,caption)=>{
       if(!$('#composer').open||composerGeneration!==generation||textTarget!==activeTextTarget||
         saving||mediaLoading||composerChannelMedia||original!==target.value)throw Error('Beitrag wurde geändert. Bitte Bild herunterladen.');
-      if(!await readMediaBatch([file],alt))throw Error('Bild konnte nicht übernommen werden. Bitte Medien prüfen.');
+      if(!await openSavedImages([media]))throw Error('Bild in der Mediathek gespeichert. Bitte erneut auswählen.');
+      if(original!==caption)applyCaption(caption);
     }
   });
 });
@@ -2532,6 +2566,11 @@ const homePad=installLaunchpad($('#content'),currentZone,seed=>{
   if(action==='image')$('#add-media').click();
   return true;
 },{posts:()=>state.posts,enabled:plannerLoaded&&!localFallback&&config.storageMode==='server'});
+function applyCaption(text){
+  const field=$('#post-text');
+  field.value=text;
+  field.dispatchEvent(new Event('input',{bubbles:true}));
+}
 registerAIComposer(()=>{
   const start=view;
   const fromHome=start==='home';
@@ -2539,18 +2578,18 @@ registerAIComposer(()=>{
   function draft(text=''){
     if(start!==view||calendarRescheduleBusy(true))throw empty();
     if(fromHome)homePad.edit();
-    else openComposer(null,null,true,{seed:{text}});
+    else openComposer();
     if(!$('#composer').open)throw empty();
+    if(text!==$('#post-text').value)applyCaption(text);
   }
   return {
-    draft:fromHome?null:draft,
-    imageLabel:fromHome?'Zum Beitrag':'Neuer Beitrag',
-    attach:async(file,alt)=>{
-      draft();
-      if(!await readMediaBatch([file],alt)){
-        closeComposer();
-        throw Error('Bild konnte nicht übernommen werden. Bitte herunterladen.');
-      }
+    draft,
+    imageLabel:'Beitrag planen',
+    attach:async(media,caption)=>{
+      draft(caption);
+      try{
+        if(!await openSavedImages([media]))throw Error('Bild bitte aus der Mediathek auswählen.');
+      }catch(error){closeComposer();throw error;}
     }
   };
 });
@@ -2805,4 +2844,17 @@ if(studioDraftLink&&plannerLoaded&&!document.querySelector('dialog[open]')){
     ($('#content [data-post-id="'+draft.id+'"]')||$('#page-title')).focus();
     openComposer(draft.id);
   }else notify('Der Studio-Entwurf ist nicht mehr verfügbar.');
+}
+
+if(plannerLoaded && !localFallback && !document.querySelector('dialog[open]')){
+  try{
+    const post=aiPost;
+    if(post){
+      const media=post.id&&store.galleryImages.find(item=>item.id===post.id);
+      if(post.id&&!media)throw Error('Bild bitte in der Mediathek prüfen.');
+      openComposer();
+      applyCaption(post.text);
+      if(media)await openSavedImages([media]);
+    }
+  }catch(error){notify(error.message);}
 }

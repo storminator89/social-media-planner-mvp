@@ -1,3 +1,4 @@
+import {saveImage} from './ai-gallery.js';
 import {showModels, modelHeader} from './ai-model.js';
 import {openAIDesk} from './ai-desk.js';
 import {channelIconName,createActionIcon} from './takt-icons.js';
@@ -535,7 +536,12 @@ async function createSceneImage() {
     scene.image = new File([image], 'KI-Szene-' + (sceneIndex + 1) + '.png', {type: 'image/png'});
     showAssetNames();
     paintPreview();
-    notice('KI-Bild zur Szene hinzugefügt.');
+    try {
+      await saveImage(scene.image);
+      notice('Bild in Szene und Mediathek gespeichert.');
+    } catch {
+      notice('Bild in der Szene eingefügt. Speicherung in der Mediathek bitte prüfen.');
+    }
   } catch (error) {
     if (!controller.signal.aborted) notice(error.message);
   } finally {
