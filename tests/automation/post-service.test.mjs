@@ -3,12 +3,16 @@ import assert from 'node:assert/strict';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
+import {createHash} from 'node:crypto';
 import {createAutomationPost,getAutomationPost,listAutomationChannels,normalizeAutomationPostInput} from '../../modules/automation/post-service.mjs';
+import {createAutomationHandler} from '../../modules/automation/http.mjs';
+import {automationOpenAPI} from '../../modules/automation/openapi.mjs';
 import {PlannerRepository} from '../../modules/data/repository.mjs';
 import {createTaktStore} from '../../modules/data/takt-adapter.mjs';
-import {CHANNELS,displayTitle,validatePost} from '../../public/model.js';
+import {CHANNELS,displayTitle,validatePost,allReferencedMediaItems,effectiveMediaItems} from '../../public/model.js';
 import {channelTextReview} from '../../public/channel-text-review.js';
-import {LocalDatabase} from '../../server/storage.mjs';
+import {LocalBucket,LocalDatabase} from '../../server/storage.mjs';
+import {png} from '../data/support.mjs';
 
 const owner = 'studio';
 const clock = () => Date.parse('2027-01-02T10:13:46.041Z');
@@ -184,6 +188,122 @@ test('a TikTok video can be planned without a caption but must go through intera
       await assert.rejects(create(env,input),{code:'PUBLISH_CHANNEL_UNSUPPORTED'});
     }
   }
+});
+
+test('one API post preserves text-only, video and image variants across save, reload and replay',async t=>{
+  const {env}=await setup(t);
+  const repo=new PlannerRepository(env.DB);
+  const sample=automationOpenAPI.paths['/api/v1/posts'].post.requestBody.content['application/json'].examples.perChannelMedia.value;
+  for (const [id,mimeType] of [['studio-video','video/mp4'],['studio-foto','image/jpeg']]) {
+    await repo.addMedia(owner,{id,key:'test/'+id,filename:id+'.'+mimeType.split('/')[1],mimeType,size:1200,altText:'Studio bei Tageslicht'});
+  }
+  const channels=[...sample.channels,{id:'youtube',mediaIds:['studio-video']},{id:'bluesky',mediaIds:['studio-foto']}];
+  for(const input of [sample,{...plan,channels}]) {
+    const options={idempotencyKey:'variants-'+input.mode,beforeCreate({media}) {
+      assert.deepEqual(media.map(asset=>asset.id).sort(),['studio-foto','studio-video']);
+    }};
+    const saved=await create(env,input,options);
+    const editor=ui(env);
+    const view=await editor.load();
+    const post=view.posts.find(p=>p.id===saved.postId);
+    assert.deepEqual(post.mediaItems,[]);
+    assert.deepEqual(validatePost(post,new Date(clock())),[]);
+    assert.equal(post.variantTexts.tiktok,'');
+    assert.equal(channelTextReview(post,CHANNELS).problemCount,0);
+    assert.deepEqual(allReferencedMediaItems(post).map(item=>item.id),['studio-video','studio-foto']);
+    for (const {id,mediaIds=[]} of input.channels) {
+      assert.deepEqual(effectiveMediaItems(post,id).map(item=>item.id),mediaIds);
+    }
+    await editor.save(view);
+    const replay=await create(env,input,options);
+    assert.equal(replay.replayed,true);
+    assert.equal(replay.sourceMatches,true);
+    assert.equal(replay.postId,saved.postId);
+    assert.deepEqual(replay.post.variants.map(v=>v.mediaIds),input.channels.map(c=>c.mediaIds??[]));
+    const changed=structuredClone(input);
+    changed.channels[1].mediaIds=['studio-foto'];
+    await assert.rejects(create(env,changed,options),{code:'IDEMPOTENCY_CONFLICT'});
+  }
+  const state=await repo.load(owner);
+  assert.equal(state.posts.length,2);
+  assert.equal(state.media.length,2);
+});
+
+test('variant limits and media ownership are checked individually before a multi-target save',async t=>{
+  const {env}=await setup(t);
+  const repo=new PlannerRepository(env.DB);
+  const images=Array.from({length:11},(_,n)=>'image-'+n);
+  for (const id of [...images,'clip','clip2','no-alt','foreign']) {
+    const mimeType=id.startsWith('clip')?'video/webm':'image/png';
+    await repo.addMedia(id==='foreign'?'someone-else':owner,{id,key:'test/'+id,filename:id,mimeType,size:90,altText:id==='no-alt'?' ':'Studio'});
+  }
+  const input=mediaIds=>({...plan,channels:[{id:'tiktok',mediaIds:['clip']},{id:'facebook',mediaIds}]});
+  for (const invalid of [['clip','image-0'],['image-0','clip'],['clip','clip2'],['clip','clip'],images,['no-alt']]) {
+    await assert.rejects(create(env,input(invalid)),{code:'INVALID_MEDIA'});
+  }
+  await assert.rejects(create(env,input(['foreign'])),{code:'UNKNOWN_MEDIA'});
+  assert.equal((await repo.load(owner)).revision,0);
+  const ordered=images.slice(0,10).reverse();
+  const result=await create(env,input(ordered));
+  assert.deepEqual(result.post.variants.map(v=>v.mediaIds),[['clip'],ordered]);
+  const editor=ui(env);
+  const view=await editor.load();
+  assert.deepEqual(view.posts[0].mediaItems.map(item=>item.id),['clip']);
+  await editor.save(view);
+  assert.equal((await create(env,input(ordered))).sourceMatches,true);
+  await assert.rejects(create(env,input([...ordered].reverse())),{code:'IDEMPOTENCY_CONFLICT'});
+});
+
+test('authenticated API keeps uploaded media per channel and refuses unsupported sends without partial writes',async t=>{
+  const {env,directory}=await setup(t);
+  const token='ac'.repeat(32);
+  Object.assign(env,{BUCKET:new LocalBucket(join(directory,'media')),TAKT_AUTOMATION_OWNER_ID:owner,
+    TAKT_AUTOMATION_SITE_ORIGIN:'https://planner.example',TAKT_AUTOMATION_PUBLISH_ENABLED:'true',
+    TAKT_AUTOMATION_TOKEN_SHA256:createHash('sha256').update(token).digest('hex')});
+  const receipts=new Map(), submissions=[];
+  const handler=createAutomationHandler({clock,createPublisher:()=>({
+    preflight:async()=>({enabled:true,runnerReady:true,providers:{facebook:true,instagram:true}}),
+    status:async({publicationId})=>receipts.get(publicationId)??{status:404},
+    publish:async job=>{
+      submissions.push([job.provider,job.mediaId]);
+      const result={status:200,body:{state:'scheduled'}};
+      receipts.set(job.publicationId,result);
+      return result;
+    }
+  })});
+  const request=(path,body,headers)=>handler.fetch(new Request('https://api.example/api/v1/'+path,{
+    method:'POST',headers:{Authorization:'Bearer '+token,...headers},body
+  }),env);
+  const upload=async(type,bytes)=>{
+    const result=await request('media',bytes,{'Content-Type':type,'X-Planner-Alt-Text':'Studio'});
+    assert.equal(result.status,201);
+    return (await result.json()).id;
+  };
+  const clip=await upload('video/mp4',Uint8Array.of(0,0,0,16,102,116,121,112,105,115,111,109,0,0,0,0));
+  const photo=await upload('image/png',png);
+  const post=async(input,key)=>request('posts',JSON.stringify(input),{'Content-Type':'application/json','Idempotency-Key':key});
+  const channels=[{id:'linkedin'},{id:'tiktok',mediaIds:[clip]},{id:'pinterest',mediaIds:[photo]}];
+  const planned=await post({...plan,channels},'variants-plan');
+  assert.equal(planned.status,201);
+  assert.deepEqual((await planned.json()).publications,[]);
+  const reel={id:'instagram',mediaIds:[clip]}, facebook={id:'facebook',mediaIds:[photo]};
+  for (const [target,code] of [[channels[1],'PUBLISH_CHANNEL_UNSUPPORTED'],[channels[2],'PUBLISH_CHANNEL_UNSUPPORTED'],
+    [{id:'linkedin',mediaIds:[clip]},'INVALID_SOCIAL_POST'],[{id:'threads',mediaIds:[photo]},'INVALID_SOCIAL_POST'],
+    [{id:'facebook',mediaIds:[clip]},'INVALID_META_POST']]) {
+    const rejected=await post({...plan,mode:'schedule',channels:[reel,target]},'variants-send');
+    assert.equal(rejected.status,422);
+    assert.equal((await rejected.json()).error.code,code);
+  }
+  assert.equal((await new PlannerRepository(env.DB).load(owner)).posts.length,1);
+  assert.deepEqual(submissions,[]);
+  const input={...plan,mode:'schedule',channels:[reel,facebook]};
+  const first=await post(input,'variants-send');
+  const retry=await post(input,'variants-send');
+  assert.equal(first.status,202);
+  assert.equal(retry.status,202);
+  assert.deepEqual(await retry.json(),await first.json());
+  assert.deepEqual(submissions.sort(),[['facebook',photo],['instagram',clip]]);
+  assert.equal((await new PlannerRepository(env.DB).load(owner)).posts.length,2);
 });
 
 test('Reddit accepts title-only drafts and calendar entries but never an automated submission',async t=>{

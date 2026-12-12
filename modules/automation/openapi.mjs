@@ -111,6 +111,14 @@ export const automationOpenAPI = {
               schema: ref('CreatePost'),
               examples: {
                 draft: {value: {mode: 'draft', text: 'Ein Blick ins Studio', channels: [{id: 'facebook'}]}},
+                perChannelMedia: {value: {
+                  mode: 'draft', text: 'Am Samstag öffnen wir unser Studio.',
+                  channels: [
+                    {id: 'linkedin'},
+                    {id: 'tiktok', text: '', mediaIds: ['studio-video']},
+                    {id: 'pinterest', text: 'Ein Blick ins Studio', mediaIds: ['studio-foto']},
+                  ],
+                }},
                 publish: {value: {mode: 'publish', text: 'Ein Blick ins Studio', channels: [{id: 'facebook'}]}},
                 textChannels: {value: {mode: 'publish', text: 'Samstag ab 10 Uhr im Studio.',
                   channels: [{id: 'linkedin'}, {id: 'threads', text: 'Samstag ab 10 Uhr!'}]}},
@@ -203,7 +211,17 @@ export const automationOpenAPI = {
             if: {properties: {mode: {enum: ['schedule', 'publish']}}},
             then: {properties: {channels: {
               maxItems: AUTOMATION_PUBLISHERS.length,
-              items: {properties: {id: {enum: AUTOMATION_PUBLISHERS}}},
+              items: {
+                properties: {id: {enum: AUTOMATION_PUBLISHERS}},
+                allOf: [
+                  {if: {properties: {id: {const: 'instagram'}}},
+                    then: {required: ['mediaIds'], properties: {mediaIds: {minItems: 1, maxItems: 1}}}},
+                  {if: {properties: {id: {const: 'facebook'}}},
+                    then: {properties: {mediaIds: {maxItems: 1}}}},
+                  {if: {properties: {id: {enum: ['linkedin', 'threads']}}},
+                    then: {properties: {mediaIds: {maxItems: 0}}}},
+                ],
+              },
             }}},
           },
         ],
@@ -220,7 +238,7 @@ export const automationOpenAPI = {
             maxItems: LIMITS.mediaPerVariant,
             uniqueItems: true,
             items: id,
-            description: 'Owned media IDs in display order. Facebook accepts one JPEG or PNG up to 2 MiB. Instagram uses one JPEG up to 2 MiB or one MP4 Reel up to 8 MiB.',
+            description: 'Each channel may attach one video or up to ten images in display order. Omit mediaIds or use [] for no attachments. IDs can be reused across channels. For publish and schedule, Facebook accepts up to one JPEG or PNG (2 MiB), Instagram requires one JPEG (2 MiB) or MP4 Reel (8 MiB), and LinkedIn and Threads accept text only.',
           },
         },
       },

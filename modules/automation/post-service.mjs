@@ -98,20 +98,17 @@ function fingerprint(post) {
 
 function canonicalMedia(input,snapshot) {
   const owned = new Map(snapshot.media.map(media => [media.id,media]));
-  const lists = input.channels.map(channel => channel.mediaIds.map(id => {
-    const media = owned.get(id);
-    if(!media) error(400,'UNKNOWN_MEDIA','Mindestens ein Medium gehört nicht zu diesem Planer.');
-    if(!media.altText.trim()) error(400,'INVALID_MEDIA','Jedes Medium braucht eine Beschreibung.');
-    return {id,url:media.url,alt:media.altText,name:media.filename,type:media.mimeType};
-  }));
-  try { lists.forEach(normalizeMediaItems); }
-  catch (cause) { error(400,'INVALID_MEDIA',cause.message); }
-  const first = JSON.stringify(input.channels[0]?.mediaIds ?? []);
-  const divergent = input.channels.some(channel => JSON.stringify(channel.mediaIds) !== first);
-  if(divergent && lists.some(items => items.some(item => item.type.startsWith('video/')))) {
-    error(400,'INVALID_MEDIA','Unterschiedliche Medien je Kanal werden nur für Bilder unterstützt.');
-  }
-  return lists;
+  // Each variant owns an ordered list. A text-only target never inherits a sibling's video.
+  return input.channels.map(channel => {
+    const items = channel.mediaIds.map(id => {
+      const media = owned.get(id);
+      if(!media) error(400,'UNKNOWN_MEDIA','Mindestens ein Medium gehört nicht zu diesem Planer.');
+      if(!media.altText.trim()) error(400,'INVALID_MEDIA','Jedes Medium braucht eine Beschreibung.');
+      return {id,url:media.url,alt:media.altText,name:media.filename,type:media.mimeType};
+    });
+    try { return normalizeMediaItems(items); }
+    catch (cause) { error(400,'INVALID_MEDIA',supportedChannels.get(channel.id).name+' · '+cause.message); }
+  });
 }
 
 function canonicalPost(id,input,snapshot,channels,at) {

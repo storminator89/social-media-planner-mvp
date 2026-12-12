@@ -21,9 +21,11 @@ if (!browser) {
   const suites=['automation','bluesky','mastodon','meta','oauth','providers','social',
     'worker','x','youtube','youtube-data','youtube-oauth'];
   const files=[
+    'tests/data/channel-media.test.mjs','tests/data/video-media.test.mjs',
+    'tests/workspaces/channel-video.test.mjs','tests/workspaces/channel-media.test.mjs',
     ...entries('tests').filter(path=>/^tests\/(?:instagram-|mastodon-|oauth-|provider-|x-ui|youtube-).*\.test\.mjs$/.test(path)),
     ...suites.flatMap(dir=>entries('tests/'+dir)).filter(path=>path.endsWith('.test.mjs')),
-    ...entries('tests/ui').filter(path=>/^tests\/ui\/(?:channel-queue|channel-text-review|connections|facebook-|hosted-accounts|image-only-planning|linkedin-|manual-publication|mastodon-|meta\.|pinterest-|planner-search|preview-empty-channel|provider-|publication-journal|queue-|reddit-|social-|studio-drafts|tiktok-|youtube-).*\.test\.mjs$/.test(path))
+    ...entries('tests/ui').filter(path=>/^tests\/ui\/(?:channel-media-|channel-workspace|channel-queue|channel-text-review|connections|facebook-|hosted-accounts|image-only-planning|linkedin-|manual-publication|mastodon-|meta\.|pinterest-|planner-search|preview-empty-channel|provider-|publication-journal|queue-|reddit-|social-|studio-drafts|tiktok-|workspace-channel-video|youtube-).*\.test\.mjs$/.test(path))
   ];
   if(!run(['--test','--test-concurrency=3',...files])) process.exitCode=1;
 } else {

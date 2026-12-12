@@ -39,6 +39,12 @@ Der lokale Server ist ausschließlich für Entwicklung auf Loopback gedacht. Er 
 - Arbeitsfassungen, Archiv und Workspace-Import/-Export
 - Servermodule für Provider-Verbindungen; Aktivierung und Berechtigungen werden getrennt eingerichtet
 
+### Medien je Kanal
+
+Speichere einen Entwurf mit mindestens zwei Kanälen. Öffne ihn erneut und wähle **Weitere Optionen → Medien je Kanal**. Du kannst zum Beispiel für LinkedIn nur den Text behalten, bei YouTube ein Video und bei Bluesky ein Bild verwenden. Wähle den Kanal, prüfe die Vorschau und klicke auf **Medien speichern**. Über den Kanalwechsel siehst du die jeweilige Fassung.
+
+Zur Auswahl stehen bereits in Beiträgen gespeicherte Dateien mit Beschreibung. Jede Variante kann ein MP4- oder WebM-Video, bis zu zehn Bilder oder keine Anhänge enthalten. Die Hinweise im Editor zeigen, welche Formate der gewählte Dienst direkt unterstützt. Arbeitsfassungen mit unterschiedlichen Videos verwenden Version 5. Aktualisiere Backend und Oberfläche gemeinsam. Dafür ist keine zusätzliche Datenbankmigration nötig.
+
 OAuth-Vorbereitung ist kein Nachweis einer funktionsfähigen Live-Verbindung. Automatischer Versand, Analytics und Teamfunktionen sind nicht als vollständig verfügbar zugesichert.
 
 ## KI-Studio und Shorts
@@ -85,7 +91,7 @@ Bei Mastodon führt **Versand prüfen** durch die getrennten Freigaben für Prof
 | [Instagram](docs/instagram-login.md) | Business oder Creator direkt bei Instagram oder über eine verknüpfte Facebook-Seite | Bild und Reel, sofort oder geplant |
 | [Bluesky](docs/bluesky-login.md) | Von Bluesky gehostetes Konto | Text und bis zu vier Bilder |
 | [YouTube](docs/youtube-login.md) | Google-Login für den zugelassenen Kanal | Video, Titel und Beschreibung aus der Queue übernehmen, Upload separat freigeben |
-| Mastodon | Profil bei kanoa.de | Text nach zusätzlicher Schreibfreigabe |
+| [Mastodon](docs/mastodon-login.md) | Profil bei kanoa.de | Text nach zusätzlicher Schreibfreigabe |
 | [LinkedIn](docs/linkedin-login.md) | Persönliches Profil | Text, sofort oder geplant |
 | [Threads](docs/social-providers.md#threads-direkt-veröffentlichen) | Profil mit optionaler Schreibfreigabe | Text, sofort oder geplant |
 | [X](docs/x-login.md) | Im X-Editor anmelden. Optionale Profilprüfung per API nach Kostenfreigabe | Text vorausfüllen und bei X bestätigen |
@@ -196,7 +202,7 @@ Lokal kannst du `draft`, `plan` und den Upload unter `http://127.0.0.1:3000` tes
 
 ### Beitragsabruf und Versand
 
-Verwende die Kanal-ID aus `GET /api/v1/channels`. Optional überschreibt `text` in einem Kanaleintrag den gemeinsamen Text. `mediaIds` verweist auf Dateien aus diesem Arbeitsbereich.
+Verwende die Kanal-ID aus `GET /api/v1/channels`. Optional überschreibt `text` in einem Kanaleintrag den gemeinsamen Text. `mediaIds` verweist auf Dateien aus diesem Arbeitsbereich. [Beispiel für einen gemeinsamen Beitrag mit Text, Video und Bild auf drei Kanälen](docs/automation-media.md)
 
 ```sh
 TAKT_API_URL=https://api.example.com

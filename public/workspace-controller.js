@@ -29,8 +29,15 @@ export function createWorkspaceController({client=createWorkspaceClient(),onChan
   abort();let p;try{p=normalizeWorkspacePayload(payload);}catch{state={open:true,activeEditor:true,localOnly:false,valid:false,phase:'invalid',workspace:null,workspaceId:uuid(),sourcePostId,basePlannerRevision,payload:null,confirmedPayload:null,message:'Die vorhandenen Eingaben passen nicht in das sichere Arbeitsfassungsformat. Sie bleiben im Editor; bisher wurde nichts gesichert.',remote:null,dirty:true};emit();return false;}
   state={open:true,activeEditor:true,localOnly:false,valid:true,phase:'saved',workspace:workspace?copy(workspace):null,workspaceId:workspace?.workspaceId||uuid(),sourcePostId,basePlannerRevision,payload:p,confirmedPayload:copy(p),message:workspace?'Arbeitsfassung bewusst wiederaufgenommen. Der Beitrag wurde nicht verändert.':'Änderungen werden als separate Arbeitsfassung gesichert. Der Beitrag bleibt bis zum Speichern unverändert.',remote:null,dirty:false};emit();return true;
  }
- // Once this workspace has used v3, never downgrade its protocol after video removal.
- const normalizeChangedPayload=payload=>{const p=normalizeWorkspacePayload(payload);if(p.schemaVersion!==4&&[state.payload,state.confirmedPayload,state.workspace?.payload].some(v=>v?.schemaVersion===4))throw Error('Kanalzuordnung fehlt.');if(p.schemaVersion===2&&[state.payload,state.confirmedPayload,state.workspace?.payload].some(v=>v?.schemaVersion===3))p.schemaVersion=3;return p;};
+ // Removing a video preserves the workspace format. A common list cannot replace a channel map.
+ function normalizeChangedPayload(payload){
+  const p=normalizeWorkspacePayload(payload);
+  const previous=Math.max(...[state.payload,state.confirmedPayload,state.workspace?.payload].map(v=>v?.schemaVersion??1));
+  if(previous>=4&&!(p.schemaVersion>=4))throw Error('Kanalzuordnung fehlt.');
+  if(previous===5&&p.schemaVersion===4)p.schemaVersion=5;
+  if(previous===3&&p.schemaVersion===2)p.schemaVersion=3;
+  return p;
+ }
  function changed(payload){
   if(!state.open||!state.activeEditor||disposed)return;
   if(unsupportedChannelMedia(payload)||state.unsupportedMedia){unsupported(payload);return;}

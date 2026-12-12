@@ -6,6 +6,8 @@ const jpg={type:'image/jpeg',alt:'Der Eingang des Studios'};
 const png={...jpg,type:'image/png'};
 const webp={...jpg,type:'image/webp'};
 const video={type:'video/mp4',alt:''};
+const mp4={...video,id:'clip',alt:'Der Eingang des Studios'};
+const webm={...mp4,type:'video/webm'};
 const channels=[{id:'instagram',name:'Instagram'},{id:'facebook',name:'Facebook'},{id:'mastodon',name:'Mastodon'}];
 
 test('only the current successfully loaded image supplies dimensions',()=>{
@@ -20,7 +22,7 @@ test('only the current successfully loaded image supplies dimensions',()=>{
 test('Instagram gives separate reasons for shape and file format with one edit action for the specific image',()=>{
   const size=()=>({width:200,height:100});
   const [note]=channelMediaNotes('instagram',[png],{size});
-  assert.match(note.message,/JPG für die Meta-Übergabe/);
+  assert.match(note.message,/JPG für den Feed/);
   assert.match(note.message,/200 × 100 px/);
   assert.equal(note.index,0);
   assert.equal(note.action,'edit-image');
@@ -58,6 +60,69 @@ test('review follows explicit channel media, renders no edit buttons for locked 
 test('empty composing stays quiet, while a text-only Instagram variant gets its existing handoff hint',()=>{
   const post={channels:['instagram'],mediaItems:[],text:'',variantTexts:{}};
   assert.equal(renderChannelMediaReview(post,channels),'');
-  assert.match(renderChannelMediaReview({...post,text:'Ein Beitrag'},channels),/gespeichertes JPG/);
+  assert.match(renderChannelMediaReview({...post,text:'Ein Beitrag'},channels),/JPG für den Feed oder MP4 als Reel/);
   assert.equal(renderChannelMediaReview({...post,text:'Ein Beitrag',variantTexts:{instagram:''}},channels),'');
+});
+
+test('an Instagram MP4 is a Reel, never an image needing a crop or a format conversion',()=>{
+  const opts={size:()=>assert.fail('never measure the video as a feed photo')};
+  assert.deepEqual(channelMediaNotes('instagram',[mp4],opts),[]);
+  assert.deepEqual(channelMediaNotes('instagram',[video],opts).map(n=>n.action),['edit-description']);
+  const [hint]=channelMediaNotes('instagram',[webm],opts);
+  assert.match(hint.message,/Reels MP4/);
+  assert.equal(hint.action,null);
+  assert.match(channelMediaNotes('facebook',[mp4])[0].message,/JPG oder PNG/);
+});
+
+test('upload and Pin hints match the format supported by the Queue',()=>{
+  for (const id of ['youtube','tiktok']) {
+    for (const clip of [mp4,webm]) assert.deepEqual(channelMediaNotes(id,[clip]),[]);
+    assert.equal(channelMediaNotes(id,[])[0].action,'add-video');
+    for (const items of [[jpg],[jpg,png],[mp4,webm]]) {
+      const [hint]=channelMediaNotes(id,items);
+      assert.match(hint.message,/MP4- oder WebM-Video/);
+      assert.equal(hint.action,null);
+    }
+    const markup=renderChannelMediaReview({channels:[id],text:'Studio',mediaItems:[]},[{id,name:id}]);
+    assert.match(markup,/data-attachment-review-action="add-video"/);
+  }
+  assert.equal(channelMediaNotes('pinterest',[])[0].action,'add-image');
+  for(const image of [png,jpg]) assert.deepEqual(channelMediaNotes('pinterest',[image]),[]);
+  for(const items of [[jpg,png],[webp],[mp4]]) {
+    assert.match(channelMediaNotes('pinterest',items)[0].message,/JPG oder PNG/);
+  }
+  assert.equal(channelMediaNotes('pinterest',[mp4])[0].action,null);
+  assert.equal(channelMediaNotes('pinterest',[webp])[0].action,'edit-image');
+});
+
+test('Bluesky accepts up to four images and manual transfers keep their attachments visible',()=>{
+  assert.deepEqual(channelMediaNotes('bluesky',[jpg,webp,png,jpg]),[]);
+  assert.match(channelMediaNotes('bluesky',[mp4])[0].message,/4 Bilder/);
+  assert.match(channelMediaNotes('bluesky',[jpg,jpg,jpg,jpg,jpg])[0].message,/4 Bilder/);
+  for (const id of ['threads','linkedin','reddit','x','mastodon']) {
+    assert.deepEqual(channelMediaNotes(id,[]),[]);
+    assert.match(channelMediaNotes(id,[mp4])[0].message,/manuell/);
+    assert.equal(channelMediaNotes(id,[jpg,png]).length,1);
+  }
+});
+
+test('saved media limits use the exact provider byte threshold and only the selected variant',()=>{
+  const mib=1024*1024;
+  for (const [id,asset,limit] of [
+    ['instagram',mp4,8*mib],['instagram',jpg,2*mib],['facebook',png,2*mib],['pinterest',jpg,2*mib],
+    ['tiktok',webm,8*mib],['youtube',mp4,8*mib],['bluesky',webp,2_000_000]
+  ]) {
+    const items=[{...asset,id:'saved'}];
+    assert.deepEqual(channelMediaNotes(id,items,{getStoredMediaSize:()=>limit}),[]);
+    const [hint]=channelMediaNotes(id,items,{getStoredMediaSize:()=>limit+1});
+    assert.match(hint.message,/maximal/);
+    assert.equal(hint.action,asset.type.startsWith('video/')?null:'edit-image');
+  }
+  const post={channels:['instagram','tiktok','pinterest','linkedin'],text:'Studio',mediaItems:[mp4],
+    channelMediaItems:{instagram:[mp4],tiktok:[webm],pinterest:[{...jpg,id:'foto'}],linkedin:[]}};
+  const definitions=post.channels.map(id=>({id,name:id}));
+  assert.equal(renderChannelMediaReview(post,definitions),'');
+  const html=renderChannelMediaReview(post,definitions,{getStoredMediaSize:id=>id==='foto'?3*mib:8*mib});
+  assert.match(html,/pinterest.*2 MiB/);
+  assert.doesNotMatch(html,/instagram|linkedin|tiktok|<button/);
 });

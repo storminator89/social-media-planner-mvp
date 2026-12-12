@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createDemoState,displayTitle,validatePost,zonedInstant,CHANNELS} from '../../public/model.js';
+import {createDemoState,displayTitle,filterPosts,validatePost,zonedInstant,CHANNELS} from '../../public/model.js';
 import {createTaktStore} from '../../public/data-client/takt-adapter.mjs';
 import {imageOnlyPlanningAllowed} from '../../public/image-only-planning.js';
 import {channelTextReview,renderChannelTextReview} from '../../public/channel-text-review.js';
@@ -9,6 +9,15 @@ const now=new Date('2030-01-01T00:00:00Z');
 const image=(id='one',extra={})=>({id,url:'/api/planner/media/'+id,name:'image.png',type:'image/png',alt:'Blue square',...extra});
 const post=(patch={})=>({...createDemoState(now).posts[0],id:'image-plan',channels:['mastodon'],text:'',variantTexts:{},status:'scheduled',scheduledAt:'2030-04-06T09:00',scheduledInstant:null,scheduleBinding:null,timeZone:'Europe/Berlin',cover:null,mediaItems:[image()],...patch});
 test('Mastodon image-only editorial plan accepted without claiming publishing',()=>{const p=post();assert.deepEqual(validatePost(p,now),[]);assert.equal(imageOnlyPlanningAllowed(p,'mastodon'),true);assert.match(channelTextReview(p,CHANNELS).items[0].reason,/nur Planung/);assert.equal(channelTextReview(p,CHANNELS).problemCount,0);assert.throws(()=>savedMastodonText({revision:1,posts:[p]},{id:p.id,revision:1}),/nur Text/);});
+test('a captionless secondary TikTok variant uses its own filename in the queue and search',()=>{
+  const clip=image('clip',{name:'Sommertag.mp4',type:'video/mp4',alt:'Eine Wiese im Wind'});
+  const entry=post({channels:['pinterest','tiktok'],title:'',channelMediaItems:{pinterest:[image()],tiktok:[clip]}});
+  assert.deepEqual(validatePost(entry,now),[]);
+  assert.equal(displayTitle(entry),'Sommertag');
+  assert.deepEqual(filterPosts([entry],{query:'sommertag.mp4'}),[entry]);
+  const youtube={...entry,channels:['pinterest','youtube'],title:'Sommer',channelMediaItems:{pinterest:[image()],youtube:[clip]}};
+  assert.deepEqual(filterPosts([youtube],{query:'sommertag'}),[youtube]);
+});
 test('TikTok drafts and plans accept a single described video without title or caption',()=>{
   const clip=image('clip',{name:'Sommertag.mp4',type:'video/mp4',alt:'Eine Wiese im Wind'});
   const scheduled=post({channels:['tiktok'],title:'',mediaItems:[clip]});

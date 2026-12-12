@@ -12,8 +12,8 @@ test('reviewed channel-specific Mastodon handoff pins public/mastodon-handoff.js
 // v71 explicit channel media: pinned changed import/handoff guards and unsupported workspace safety.
 // Offline video-v3 review: sticky protocol upgrades and typed video restoration retain legacy image recovery.
 // These candidate pins do not modify the live v54 baseline or authorize rollback/deployment.
-test('workspace recovery with navigation-only tab changes pins public/workspace-controller.js',()=>assert.equal(createHash('sha256').update(read('public/workspace-controller.js')).digest('hex'),'fdb289b050f5e70293b5380743c6e300d6fee00c26aeb41fd7e5dc9e91397c73'));
-test('archive-aware v72 candidate recovery pins public/workspace-restore.js',()=>assert.equal(createHash('sha256').update(read('public/workspace-restore.js')).digest('hex'),'68ac894cd76317c25d9f6c909e4e39fc3f5caa8af56324a63441f21f746cd55b'));
+test('workspace recovery with per-channel video and navigation-only tab changes pins public/workspace-controller.js',()=>assert.equal(createHash('sha256').update(read('public/workspace-controller.js')).digest('hex'),'24f84d7fe951089225183a3ac01ed5be3d000e1a35bd7731e03dcc303a5517ab'));
+test('archive-aware v5 channel recovery pins public/workspace-restore.js',()=>assert.equal(createHash('sha256').update(read('public/workspace-restore.js')).digest('hex'),'ccbccb9a46c45190442ec897abff7d747412fa436791dcc2e560f52a7c8f26e4'));
 test('reviewed Meta setup copy preserves public/provider-setup.js',()=>assert.equal(createHash('sha256').update(read('public/provider-setup.js')).digest('hex'),'a2081e06e6f31afe930bb5c9d36707df5eae4968fd2bec6d59c7cbf83abb7636'));
 test('reviewed YouTube planner handoff preserves policy and explicit upload guards',()=>assert.equal(createHash('sha256').update(read('public/youtube-upload.js')).digest('hex'),'3f4f0ba87f80f35e4c56b1960a2aaeb8a1531f950b0b48fbce70b7e51a2ba2ac'));
 test('compact profile consent keeps app registration, scope, storage and revocation explicit',()=>{

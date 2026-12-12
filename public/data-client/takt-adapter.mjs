@@ -78,6 +78,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
   function toUI(state){
     if(state.schemaVersion!==DATA_SCHEMA_VERSION)error('Das Datenformat des Servers passt nicht zu dieser Ansicht. Bitte neu laden.','STATE_SCHEMA_CHANGED');
     const channelIds=new Set(definitions.map(c=>c.id));const ms=new Map(state.media.map(m=>[m.id,m]));
+    if(ms.size!==state.media.length)error('Mehrdeutige Medienreferenz.','INVALID_MEDIA');
     for(const c of state.channels)if(!channelIds.has(c.id))error('Der Planer enthält einen Kanal, den diese einfache Ansicht noch nicht unterstützt.');
     const posts=state.posts.map(p=>{
       if(!['idea','draft','planned','archived'].includes(p.stage))error('Der Planer enthält eine Phase, die diese Ansicht noch nicht unterstützt.');
@@ -121,7 +122,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       deletedPosts.clear();
       for(const candidate of restoreCandidates){const proof=loaded.restoreProofs?.find(item=>item.postId===candidate.post.id&&item.payloadDigest===candidate.digest&&item.expiresAt*1000>Date.now());if(proof&&!loaded.posts.some(post=>post.id===candidate.post.id))deletedPosts.set(candidate.post.id,{post:structuredClone(candidate.post),expiresAt:Math.min(candidate.expiresAt,proof.expiresAt*1000)});}
       archivePreview=null;replaceNeedsReload=false;replacePreview=null;shiftNeedsReload=false;shiftPreview=null;labelsNeedsReload=false;labelsPreview=null;pendingDelete=null;returnPreview=null;returnNeedsReload=false;snapshot=loaded;splitNeedsReload=false;batchNeedsReload=false;importNeedsReload=false;priorityNeedsReload=false;swapNeedsReload=false;swapPreview=null;reflowNeedsReload=false;reflowPreview=null;priorityPreview=null;batchPreview=null;onTimezone(currentZone);return state;}finally{busy=false;}},
-    /** Change only canonical image IDs on an unchanged saved draft. */
+    /** Change only referenced, canonical media IDs on an unchanged saved draft. */
     async changeChannelMedia(ui,{postId,channelMediaItems}={}){
       if(busy)error('Speicherung läuft noch.','BUSY');
       if(replaceNeedsReload||shiftNeedsReload||labelsNeedsReload||swapNeedsReload||returnNeedsReload||batchNeedsReload||splitNeedsReload||importNeedsReload||priorityNeedsReload||reflowNeedsReload)error('Neu laden und Planung prüfen.','RELOAD_REQUIRED');
@@ -131,16 +132,16 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       const verified=scheduling(()=>validateState(snapshot));
       if(!sameData(splitReceipt(snapshot),splitReceipt({...verified,media:snapshot.media})))error('Planung zuerst neu laden.','CHANNEL_MEDIA_STATE_CHANGED');
       const source=snapshot.posts.find(p=>p.id===postId);
-      if(!source||source.stage!=='draft'||source.scheduledAt!==null||source.scheduleBinding!==null||source.variants.length<2||source.variants.some(v=>v.status!=='draft'||v.scheduledAt!==null||v.publishedAt!==null||v.publishedUrl!==null))error('Nur gespeicherte Entwürfe mit mehreren Kanälen unterstützen eigene Bilder.','CHANNEL_MEDIA_NOT_ALLOWED');
+      if(!source||source.stage!=='draft'||source.scheduledAt!==null||source.scheduleBinding!==null||source.variants.length<2||source.variants.some(v=>v.status!=='draft'||v.scheduledAt!==null||v.publishedAt!==null||v.publishedUrl!==null))error('Nur gespeicherte Entwürfe mit mehreren Kanälen unterstützen eigene Medien.','CHANNEL_MEDIA_NOT_ALLOWED');
       const selected=source.variants.map(v=>v.channelId);
-      const map=scheduling(()=>normalizeChannelMediaItems(channelMediaItems,selected,channelMediaItems?.[selected[0]]));
-      // Do not silently replace a video's attachment with an image mapping.
-      const current=toUI(snapshot).posts.find(p=>p.id===postId);
-      if(allReferencedMediaItems(current).some(item=>!item.type.startsWith('image/')))error('Nur gespeicherte Bilder werden unterstützt.','INVALID_MEDIA');
+      const primary=Object.getOwnPropertyDescriptor(channelMediaItems??{},selected[0])?.value;
+      let map;
+      try{map=normalizeChannelMediaItems(channelMediaItems,selected,primary);}
+      catch(cause){error(cause.message,'INVALID_MEDIA');}
       const referenced=new Set(snapshot.posts.flatMap(p=>p.variants.flatMap(v=>v.mediaIds)));
       for(const item of Object.values(map).flat()){
         const m=snapshot.media.find(m=>m.id===item.id);
-        if(!m||!referenced.has(item.id)||!item.alt.trim()||!sameData([item.url,item.alt,item.name,item.type],[m.url,m.altText,m.filename,m.mimeType]))error('Bildreferenz oder Metadaten nicht bestätigt.','INVALID_MEDIA');
+        if(!m||!referenced.has(item.id)||!item.alt.trim()||!sameData([item.url,item.alt,item.name,item.type],[m.url,m.altText,m.filename,m.mimeType]))error('Medienreferenz oder Metadaten nicht bestätigt.','INVALID_MEDIA');
       }
       const intended=structuredClone(snapshot);delete intended.media;delete intended.capabilities;delete intended.restoreProofs;delete intended.updatedAt;
       intended.posts.find(p=>p.id===postId).variants.forEach(v=>{v.mediaIds=map[v.channelId].map(item=>item.id);});
@@ -152,7 +153,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
         try{
           saved=await client.save(canonical);received=true;
           let matches=false;try{matches=saved?.revision===snapshot.revision+1&&sameData(splitReceipt(saved),splitReceipt({...canonical,media:snapshot.media}));}catch{}
-          if(!matches)error('Kanalbilder nicht bestätigt. Neu laden und prüfen.','INVALID_RESPONSE');
+          if(!matches)error('Kanalmedien nicht bestätigt. Neu laden und prüfen.','INVALID_RESPONSE');
           toUI(saved);
         }catch(cause){if(received||!DEFINITIVE_SAVE_REJECTIONS.has(`${cause?.status}:${cause?.code}`))splitNeedsReload=true;throw cause;}
         snapshot=saved;currentZone=saved.settings.timezone;onTimezone(currentZone);return toUI(saved);
@@ -715,7 +716,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
         }
         const channelIds=new Set(definitions.map(c=>c.id));
         const selectedChannels=ui.channels.map(c=>{if(!c||!channelIds.has(c.id)||!Object.hasOwn(c,'postingSchedule'))error('Ein Kanal oder seine Posting-Zeiten fehlen.','INVALID_SCHEDULE');return{...structuredClone(c),postingSchedule:scheduling(()=>normalizePostingSchedule(c.postingSchedule))};});
-        const ids=new Set();for(const p of ui.posts){if(!p||typeof p.id!=='string'||ids.has(p.id)||!['idea','draft','scheduled','archived'].includes(p.status)||typeof p.text!=='string'||!Array.isArray(p.channels))error('Ungültiger Beitrag.');if(Object.hasOwn(p,'media'))error('Veraltetes Bildfeld.');try{normalizeMediaItems(p.mediaItems);if(Object.hasOwn(p,'channelMediaItems'))normalizeChannelMediaItems(p.channelMediaItems,p.channels,p.mediaItems);else {const previous=previousPost(p.id);if(previous?.variants.some(v=>!sameData(v.mediaIds,previous.variants[0].mediaIds)))error('Eigene Kanalbilder fehlen. Bitte neu laden.','CHANNEL_MEDIA_REQUIRED');}}catch(e){error(e.message,'INVALID_MEDIA');}if(p.mediaItems.length&&!p.channels.length)error('Ein Medium braucht mindestens einen Zielkanal. Wähle zuerst einen Kanal.','MEDIA_TARGET_REQUIRED');
+        const ids=new Set();for(const p of ui.posts){if(!p||typeof p.id!=='string'||ids.has(p.id)||!['idea','draft','scheduled','archived'].includes(p.status)||typeof p.text!=='string'||!Array.isArray(p.channels))error('Ungültiger Beitrag.');if(Object.hasOwn(p,'media'))error('Veraltetes Bildfeld.');try{normalizeMediaItems(p.mediaItems);if(Object.hasOwn(p,'channelMediaItems'))normalizeChannelMediaItems(p.channelMediaItems,p.channels,p.mediaItems);else {const previous=previousPost(p.id);if(previous?.variants.some(v=>!sameData(v.mediaIds,previous.variants[0].mediaIds)))error('Eigene Kanalmedien fehlen. Bitte neu laden.','CHANNEL_MEDIA_REQUIRED');}}catch(e){error(e.message,'INVALID_MEDIA');}if(p.mediaItems.length&&!p.channels.length)error('Ein Medium braucht mindestens einen Zielkanal. Wähle zuerst einen Kanal.','MEDIA_TARGET_REQUIRED');
           if(Object.hasOwn(p,'title')&&typeof p.title!=='string')error('Der Titel muss Text sein.','INVALID_POST_METADATA');
           if(Object.hasOwn(p,'tags')&&(!Array.isArray(p.tags)||p.tags.some(tag=>typeof tag!=='string')))error('Tags müssen eine Liste von Texten sein.','INVALID_POST_METADATA');
           if(p.status==='idea'&&(p.channels.length||p.scheduledAt||p.mediaItems.length||Object.keys(p.variantTexts??{}).length))error('Eine Idee hat noch keine Kanäle, Medien, Kanaltexte oder Termine.','IDEA_FIELDS_UNSUPPORTED');
@@ -727,6 +728,9 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
           scheduling(()=>normalizeScheduleBinding(p.scheduleBinding));
           if(p.status!=='scheduled'&&(p.scheduleBinding!==null||p.scheduledInstant!==null||p.scheduledAt))error('Entwürfe und Ideen dürfen keine verdeckte Terminbindung behalten.','INVALID_SCHEDULE');
           ids.add(p.id);}
+        // An upload or time lookup can yield before we read the selected IDs again.
+        // Keep the validated maps private until all variants have been written.
+        if(expectedInstants===null&&ui.posts.some(p=>Object.hasOwn(p,'channelMediaItems')))ui=structuredClone(ui);
         const archivedUI=new Map(toUI(snapshot).posts.filter(p=>p.status==='archived').map(p=>[p.id,p]));
         for(const [id,post] of archivedUI)if(!sameData(post,ui.posts.find(p=>p.id===id)))error('Archivierte Beiträge bleiben unverändert.','ARCHIVE_READ_ONLY');
         for(const post of ui.posts)if(post.status==='archived'&&!archivedUI.has(post.id))error('Archivieren ist nur als eigene Aktion möglich.','ARCHIVE_READ_ONLY');

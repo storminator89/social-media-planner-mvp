@@ -27,7 +27,7 @@ export function displayTitle(post) {
   const channels=post.channels??[];
   const text=(post.text.trim() || channels.map(id=>effectiveText(post,id)).find(t=>t?.trim()) ||
     (channels.some(id=>['youtube','reddit','tiktok'].includes(id)) && post.title) ||
-    (imageOnlyPlanningAllowed(post,'tiktok') && (post.mediaItems[0].name.replace(/\.(mp4|webm)$/i,'')
+    (imageOnlyPlanningAllowed(post,'tiktok') && (effectiveMediaItems(post,'tiktok')[0].name.replace(/\.(mp4|webm)$/i,'')
       .replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,'').trim() || 'Videobeitrag')) || '').trim().split('\n')[0];
   return text.length>68 ? `${text.slice(0,65)}…` : text || (channels.some(id=>imageOnlyPlanningAllowed(post,id))?'Bildbeitrag':'Neuer Entwurf');
 }
@@ -148,6 +148,6 @@ export function filterPosts(posts,{channel='all',query='',status='all',tag='',ma
   return posts.filter(p=>(channel==='all'||p.channels.includes(channel))&&(status==='all'||p.status===status)&&
     (tag===''||(p.tags||[]).includes(tag))&&(!needle||searchableText(p).toLocaleLowerCase('de').includes(needle)||
       p.channels.some(id=>['reddit','tiktok'].includes(id))&&p.title?.toLocaleLowerCase('de').includes(needle)||
-      p.channels.includes('tiktok')&&p.mediaItems?.some(item=>item.type.startsWith('video/')&&item.name.toLocaleLowerCase('de').includes(needle))||
+      p.channels.some(id=>(p.channelMediaItems?.[id]??p.mediaItems)?.some(item=>item.type.startsWith('video/')&&item.name.toLocaleLowerCase('de').includes(needle)))||
       matchesDestination?.(p)));
 }

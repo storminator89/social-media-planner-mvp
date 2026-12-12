@@ -8,7 +8,9 @@ export function workspaceRestoreDecision(workspace,{posts,revision,allowedChanne
  if(!dateAccepts(p.date)||!timeAccepts(p.time))reasons.push('Unvollständige Datums- oder Zeitwerte passen noch nicht in die Datumsfelder dieses Editors.');
  if(workspaceHasOmissions(p))reasons.push('Lokale Mediendateien fehlen. Die Bildreihenfolge und Beschreibungen sind nur als Daten gesichert. Eine vollständige Wiederaufnahme ist nicht möglich.');
  const source=workspace.sourcePostId?posts.find(p=>p.id===workspace.sourcePostId):null;
- const compatibleChannels=p.schemaVersion===4?JSON.stringify(source?.channels)===JSON.stringify(p.channels):!Object.hasOwn(source??{},'channelMediaItems');
+ const hasMappedVideo=Object.values(source?.channelMediaItems??{}).some(items=>items.some(item=>item.type.startsWith('video/')));
+ const compatibleChannels=p.schemaVersion>=4?JSON.stringify(source?.channels)===JSON.stringify(p.channels)&&
+  (!hasMappedVideo||p.schemaVersion===5):!Object.hasOwn(source??{},'channelMediaItems');
  const sameSource=!!source&&compatibleChannels&&source.status!=='archived'&&source.stage!=='archived'&&Number.isSafeInteger(workspace.basePlannerRevision)&&Number.isSafeInteger(revision)&&workspace.basePlannerRevision===revision;
  return {supported:!reasons.length,reasons,sameSource,requiresCopy:!!workspace.sourcePostId&&!sameSource,source,mediaConflict:workspace.mediaMetadataConflict,missingLocalMedia:workspaceHasOmissions(p)};
 }
