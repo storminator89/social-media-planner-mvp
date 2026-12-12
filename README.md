@@ -54,6 +54,17 @@ Im **Studio** kannst du ein Thema und Markenvorgaben eingeben oder eine gespeich
 
 Mit **KI** im Beitragseditor erstellst oder überarbeitest du Texte, ergänzt Hashtags und kopierst Vorschläge für erste Kommentare oder Antworten. Unter **Statistik → KI-Analyse** kann das Studio die ausgewählten Planungszahlen übernehmen. Unter **Statistik → Beitragsleistung → KI-Analyse** übergibst du die von Meta gelieferten Kennzahlen. Du kannst auch eigene Kennzahlen einfügen.
 
+### Persönlicher OpenAI-Zugang
+
+Im gehosteten Takt öffnest du **Einstellungen → OpenAI** oder das Zahnrad in **KI**. Trage dort deinen [Projekt-Schlüssel](https://platform.openai.com/api-keys) ein. **Prüfen & verbinden** fragt die Modellliste ab. Das Projekt braucht Leserechte für die Modellliste und Zugriff auf die genutzten APIs. Die Modellliste garantiert weder Guthaben noch die Freigabe für jeden Auftrag. OpenAI rechnet die Nutzung über dein API-Projekt ab.
+
+- Im Beitragseditor übernimmt **KI-Bild** den Text als bearbeitbare Bildidee. Wähle Format und Qualität, prüfe das Motiv und ergänze den Alternativtext. **Bild hinzufügen** hängt es an die vorhandenen Bilder an. Speichere den Entwurf, damit die Medien dauerhaft verfügbar bleiben.
+- **KI** in der Navigation oder **Strg/⌘ + Umschalt + K** öffnet Text, Bild, Stimme und Transkript. Beim Erstellen gehen der sichtbare Auftrag, das ausgewählte Material und gegebenenfalls der Markenstil an OpenAI. Die Bildbeschreibung übermittelt das Bild erst auf Anfrage. Transkripte unterstützen Audiodateien bis 20 MiB.
+- Für Shorts erzeugt das Studio ein Storyboard und auf Wunsch Szenenbilder. Über **Marke und Medien → KI-Stimme** kannst du den Sprechtext bearbeiten, anhören und als Tonspur übernehmen. Kennzeichne die synthetische Stimme bei Veröffentlichung. Das Video entsteht im Browser.
+- Du kannst den Schlüssel ersetzen, unterstützte Modelle auswählen, deinen Markenstil speichern oder das Profil in Takt löschen. Einen Schlüssel kannst du bei OpenAI widerrufen. Kein KI-Auftrag löst eine Veröffentlichung aus.
+
+Für den Betrieb braucht der HTTPS-Worker eine vertrauenswürdige Kontokennung, die Datenbankmigration `0037_openai_profiles` und das Server-Secret `TAKT_AI_VAULT_KEY` mit 32 zufälligen Bytes in Base64. Erzeuge es einmalig in einer geschützten Umgebung und sichere es getrennt von der Datenbank. Ein Austausch ohne Migration macht vorhandene Profile unlesbar. Die Anwendung verschlüsselt je Konto und Version per AES-GCM. Sie liefert keine gespeicherten API-Schlüssel an den Browser zurück. Ein persönliches Profil hat Vorrang vor der folgenden Serverkonfiguration.
+
 ### Eigenes KI-Modell
 
 Hinterlege die Konfiguration auf dem gehosteten Planer-Worker oder in der Umgebung von `npm run dev`. Bei deaktivierter KI kannst du Szenen und Captions manuell erstellen und rendern.

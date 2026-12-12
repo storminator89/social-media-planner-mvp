@@ -1,3 +1,4 @@
+import {openAIDesk} from './ai-desk.js';
 import {channelIconName,createActionIcon} from './takt-icons.js';
 import {CHANNELS} from './model.js';
 import {createTaktStore} from './data-client/takt-adapter.mjs';
@@ -95,6 +96,7 @@ function updateControls() {
   byId('studio-scene-earlier').disabled = busy || sceneIndex === 0;
   byId('studio-scene-later').disabled = busy || sceneIndex >= scenes.length - 1;
   byId('studio-image').disabled = busy || !scenes.length;
+  byId('studio-voice').disabled = busy || !scenes.length;
   const scene = scenes[sceneIndex];
   byId('studio-image-generate').hidden = !imageEnabled;
   byId('studio-image-generate').disabled = busy || !scene || !(scene.heading.trim() || scene.text.trim());
@@ -686,6 +688,18 @@ for (const id of ['studio-title', 'studio-color']) byId(id).addEventListener('in
 });
 byId('studio-image').addEventListener('change', event => setAsset(event.target, 'scene'));
 byId('studio-image-generate').addEventListener('click', createSceneImage);
+document.addEventListener('takt-ai-changed',()=>void probeAI());
+byId('studio-voice').addEventListener('click',()=>{
+  if(activeOperation||!scenes.length)return;
+  const origin=scenes;
+  const script=scenes.map(item=>item.text||item.heading).join('\n').trim()||value('studio-prompt');
+  openAIDesk({mode:'voice',target:null,source:script,script,audio:async file=>{
+    if(origin!==scenes||activeOperation)throw Error('Storyboard prüfen.');
+    if(!shortRenderCapability({audio:true}).supported)throw Error('Dieser Browser unterstützt keinen Export mit Ton. Nutze den Download.');
+    if(audio&&!confirm('Bisherige Tonspur ersetzen?'))throw Error('Bisherige Tonspur bleibt erhalten.');
+    setAsset({files:[file]},'audio');
+  }});
+});
 byId('studio-audio').addEventListener('change', event => setAsset(event.target, 'audio'));
 byId('studio-image-clear').addEventListener('click', () => {
   clearRendered();

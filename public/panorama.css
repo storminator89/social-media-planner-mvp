@@ -1,3 +1,4 @@
+@import url('./ai-desk.css');
 /* Shared workspaces. The horizon spans the window independently of each
    page's form width. Keep the content and its overlays in document flow. */
 html:root {

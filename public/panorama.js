@@ -1,3 +1,4 @@
+import {installAIDesk} from './ai-desk.js';
 import {attachLandscape} from './horizon.js';
 import {actionIcon as icon,channelIconName} from './takt-icons.js';
 
@@ -202,3 +203,5 @@ if(heading){
   }
   mountScenes();
 }
+
+installAIDesk();

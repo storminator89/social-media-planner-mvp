@@ -166,5 +166,7 @@ syncAlerts();
 nodes.provider.addEventListener('change',()=>{syncAlerts();void load();});
 window.addEventListener('takt-comments',()=>{if(!nodes.dialog.open && nodes.provider.value==='facebook')void load();});
 nodes.refresh.addEventListener('click',load);
-void request('/api/ai/status').then(data => { aiEnabled = data.enabled === true; updateReply(); }).catch(() => {});
+function refreshAI(){void request('/api/ai/status').then(data => { aiEnabled = data.enabled === true; updateReply(); }).catch(() => {});}
+document.addEventListener('takt-ai-changed',refreshAI);
+refreshAI();
 void load();

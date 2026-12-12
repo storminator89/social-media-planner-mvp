@@ -20,7 +20,7 @@
   <main class="studio">
     <header class="studio-heading takt-scene-banner">
       <h1>KI-Studio</h1>
-      <span class="studio-service" id="studio-service" role="status">KI wird geprüft</span>
+      <button type="button" class="studio-service" id="studio-service" data-ai-settings aria-haspopup="dialog">KI wird geprüft</button>
     </header>
     <nav class="studio-tabs" role="tablist" aria-label="Werkzeuge">
       <button class="button quiet" id="studio-tab-short" role="tab" aria-selected="true" aria-controls="studio-short" type="button" data-icon="video">Shorts</button>
@@ -96,6 +96,7 @@
                   <input id="studio-audio" type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/wav,audio/webm,audio/x-wav,.mp3,.m4a,.aac,.ogg,.wav,.webm" class="sr-only">
                   <span class="button quiet" data-icon="video">Tonspur</span>
                 </label>
+                <button type="button" class="button subtle" id="studio-voice" data-icon="sparkles" aria-haspopup="dialog">KI-Stimme</button>
                 <span id="studio-audio-name" class="studio-filename"></span>
                 <button class="icon-button" type="button" id="studio-audio-clear" aria-label="Tonspur entfernen" title="Tonspur entfernen" data-icon="x" hidden></button>
               </div>

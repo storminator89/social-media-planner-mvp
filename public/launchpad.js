@@ -44,7 +44,7 @@ export function launchpad(week,zone){
         <div class="pad-actions">
           <button type="button" data-launch="image" aria-label="Bild hinzufügen" title="Bild hinzufügen">${icon('image')}</button>
           <button type="button" data-launch="video" aria-label="Video hinzufügen" title="Video hinzufügen">${icon('video')}</button>
-          <button type="button" data-launch="ai" aria-label="KI-Texthilfe" title="KI-Texthilfe">${icon('sparkles')}</button>
+          <button type="button" data-launch="ai" aria-label="Takt KI öffnen" title="Takt KI öffnen">${icon('sparkles')}</button>
           <button type="button" data-launch="draft" title="Entwurf speichern" aria-label="Entwurf speichern">${icon('file')}<span>Entwurf</span></button>
           <button type="button" data-launch="plan" title="Im Editor prüfen" aria-haspopup="dialog">${icon('calendar')}Planen</button>
         </div>
@@ -434,6 +434,7 @@ export function installLaunchpad(root,zone,proceed,{posts=()=>[],enabled=true}={
     if(enabled?backup.unsafe:copy.dirty){event.preventDefault();event.returnValue=true}
   });
   return {
+    edit(){send('ai-image')},
     get slot(){return slot&&{...slot,clock:clockValue(slot.minute)}},
     saved(token){
       if(!token||token!==handedOff)return;

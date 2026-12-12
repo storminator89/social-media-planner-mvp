@@ -1,3 +1,4 @@
+import {openAIDesk,registerAIComposer,openPlannerAI} from './ai-desk.js';
 import {calendarActivity,renderActivity,activitySummary} from './calendar-activity.js';
 import {PLANNER_IMAGE_BYTES} from './data-client/planner-targets.mjs';
 import {createComposerConnection,createComposerReview,createComposerAccountReview,createComposerImmediateReview,loginSupportsMedia} from './composer-review.js';
@@ -636,14 +637,17 @@ function applyCalendarReschedule(post,proposal){
   const summary=$('#calendar-reschedule-summary');summary.textContent=proposal.from.replace('T',' · ')+' → '+proposal.to.replace('T',' · ')+' · '+proposal.calendarZone;summary.hidden=false;
   renderPreview();$('#post-date').focus();return true;
 }
-function calendarRescheduleBusy(){return !plannerLoaded||saving||mediaLoading||workspacePlannerReading||workspaceRestoring||!!document.querySelector('dialog[open]:not(#calendar-reschedule-dialog)');}
+function calendarRescheduleBusy(fromAI=false){
+  const blocking=fromAI?'dialog[open]:not(.ai-desk)':'dialog[open]:not(#calendar-reschedule-dialog)';
+  return !plannerLoaded||saving||mediaLoading||workspacePlannerReading||workspaceRestoring||!!document.querySelector(blocking);
+}
 function askDiscard(){if(saving)return;if(editorSnapshot()===initialEditor&&!workspaceUI?.hasUnsavedLocalInput||workspaceUI?.canCloseSafely&&!savedAltEdit&&!composerImages.items.some(item=>item.dataUrl)&&!composerMissingMedia){closeComposer();return}showInfo('Änderungen verwerfen?',`<p>Nicht bestätigte Änderungen und lokale Mediendateien gehen beim Schließen verloren. Bereits gesicherte Arbeitsfassungen bleiben zur Wiederaufnahme erhalten. Möchtest du den Editor trotzdem schließen?</p><div class="settings-actions"><button class="button subtle" data-action="close-info">Weiter bearbeiten</button><button class="button primary" data-action="discard-composer">Änderungen verwerfen</button></div>`)}
 function closeComposer(){videoTailEditor.close();videoTailTarget=null;videoSelectionController?.abort();videoSelectionController=null;for(const v of $$('#composer video'))v.pause();videoPreviewURLs.clear();clearMastodonPlanningStatus();composerFileDrop.reset();if(typeof channelMediaUI!=='undefined'&&channelMediaUI?.isOpen&&!channelMediaUI.close())return;if(typeof composerAccounts!=='undefined')composerAccounts?.close();if(typeof composerLogin!=='undefined')composerLogin.clear();composerChannelMedia=null;channelPreviewIndex={};cancelSavedAlt(false);savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});closeDraftSplit();imageStudio.close({force:true});composerTiming.open();workspaceUI?.editorClosed();queuePanel?.reset();composerGeneration++;mediaGeneration++;mediaLoading=false;if($('#info-dialog').open)$('#info-dialog').close();$('#composer').close();editingId=null;composerIdeaFingerprint=null;composerRestoredWorkspace=false;composerImages.reset();composerMedia=null;composerCover=null;returnFocus?.isConnected?returnFocus.focus():(view==='drafts'&&returnFocus?.dataset?.draftOccurrence&&restoreDraftCardFocus(returnFocus,$('#content')))||$('#main').focus()}
 function renderImageReorderControls(count,index){
  if(count<2)return '';
  return `<div class="media-reorder" role="group" aria-label="Bildreihenfolge"><button type="button" class="icon-button" data-action="move-media-left" aria-label="Bild nach links verschieben" title="Bild nach links verschieben" ${index===0?'disabled':''}>${icon('chevron-left')}</button><button type="button" class="icon-button" data-action="move-media-right" aria-label="Bild nach rechts verschieben" title="Bild nach rechts verschieben" ${index===count-1?'disabled':''}>${icon('chevron-right')}</button></div>`;
 }
-function renderMediaEditor(){const rich=typeof composerChannelMedia!=='undefined'&&!!composerChannelMedia;$('#media-total').hidden=rich||!composerImages.length;for(const id of ['add-media','add-video','add-media-batch','choose-saved-image']){const el=$('#'+id);if(el)el.disabled=rich||saving;}const lock=$('#channel-media-lock');if(lock){lock.hidden=!rich;lock.textContent=state.posts?.find(p=>p.id===editingId)?.status==='draft'?'Medien je Kanal · unter „Weitere Optionen“ bearbeiten.':'Medien je Kanal · Vorschau wechseln.';}const drop=$('#composer-file-drop');if(drop)drop.hidden=rich;if(rich){$('#media-strip').innerHTML='';$('#media-total').textContent='';$('#media-editor').hidden=true;return;}composerMedia=composerImages.selected;if(isVideoMedia(composerMedia)){
+function renderMediaEditor(){const rich=typeof composerChannelMedia!=='undefined'&&!!composerChannelMedia;$('#media-total').hidden=rich||!composerImages.length;for(const id of ['add-media','add-video','add-media-batch','choose-saved-image','generate-post-image']){const el=$('#'+id);if(el)el.disabled=rich||saving;}const lock=$('#channel-media-lock');if(lock){lock.hidden=!rich;lock.textContent=state.posts?.find(p=>p.id===editingId)?.status==='draft'?'Medien je Kanal · unter „Weitere Optionen“ bearbeiten.':'Medien je Kanal · Vorschau wechseln.';}const drop=$('#composer-file-drop');if(drop)drop.hidden=rich;if(rich){$('#media-strip').innerHTML='';$('#media-total').textContent='';$('#media-editor').hidden=true;return;}composerMedia=composerImages.selected;if(isVideoMedia(composerMedia)){
  const m=composerMedia;$('#media-strip').innerHTML='';$('#media-total').textContent='1 Video';const media=$('#media-editor');media.hidden=false;media.className='media-editor';media.innerHTML=`<div class="media-alt"><strong>${esc(m.name)}</strong><label for="media-alt">Beschreibung${m.id?' (schreibgeschützt)':''}</label><input id="media-alt" maxlength="2000" ${m.id?'readonly':''} value="${esc(m.alt||'')}"></div><details class="ui-disclosure composer-video-tools"><summary>Video bearbeiten</summary><a class="button subtle" href="${esc(mediaSource(m))}" download="${esc(m.name)}">${icon('download')}Original herunterladen</a><button type="button" class="button subtle" data-action="preserve-video-original">Original als Entwurf behalten</button><span id="preserve-original-status" role="status" class="field-hint">${m.id?'Nur unverändert gespeicherte Beiträge. Erst sichern, dann kürzen.':'Original zuerst speichern und erneut öffnen.'}${preservedOriginalLink()}</span>${m.type==='video/mp4'?'<button type="button" class="button subtle" data-action="trim-video-start">MP4-Anfang kürzen (ohne Ton)</button>':''}<button type="button" class="button subtle" data-action="trim-video-tail">${m.type==='video/mp4'?'MP4':'WebM'}-Ende kürzen</button></details><button type="button" class="icon-button" data-action="remove-media" aria-label="Video entfernen">${icon('x')}</button>`;return;}
 videoPreviewURLs.clear();const strip=$('#media-strip');strip.innerHTML=composerImages.rows.map((row,index)=>`<button type="button" class="carousel-thumb" data-media-key="${esc(row.key)}" aria-label="Bild ${index+1} auswählen" aria-pressed="${row.key===composerImages.selectedKey}"><img src="${esc(mediaSource(row.media))}" alt=""><span>${index+1}</span></button>`).join('');$('#media-total').textContent=`${composerImages.length} / 10 Bilder`;const media=$('#media-editor');if(composerMedia){media.hidden=false;media.className='media-editor';media.innerHTML=`<img class="media-thumbnail" src="${esc(mediaSource(composerMedia))}" alt="${esc(composerMedia.alt)}"><div class="media-alt"><label for="media-alt">Alternativtext${imageAltIsReadOnly(composerMedia)?' (schreibgeschützt)':''}</label><input id="media-alt" maxlength="${imageAltIsReadOnly(composerMedia)?2000:500}" ${imageAltIsReadOnly(composerMedia)?'readonly':''} placeholder="Was ist auf dem Bild zu sehen?" value="${esc(composerMedia.alt||'')}"></div>${imageAltIsReadOnly(composerMedia)?`<button type="button" class="button subtle" data-action="edit-saved-alt">${icon('edit')}Beschreibung ändern</button>`:''}<button type="button" class="button subtle media-edit-action" data-action="edit-image">${icon('crop')}Bild bearbeiten / ersetzen</button>${renderImageReorderControls(composerImages.length,composerImages.index)}<button type="button" class="icon-button" data-action="remove-media" aria-label="Bild entfernen">${icon('x')}</button>`}else if(composerCover){media.hidden=false;media.className='media-editor';media.innerHTML=`<div class="cover cover-${composerCover}" style="width:52px;height:52px;margin:0;flex-shrink:0" role="img" aria-label="Demo-Illustration"></div><div class="media-alt"><label>Demo-Illustration</label><span class="field-hint">Abstraktes Beispielbild</span></div><button type="button" class="icon-button" data-action="remove-media" aria-label="Demo-Illustration entfernen">${icon('x')}</button>`}else{media.hidden=true;media.innerHTML=''}}
 function refreshMediaFocus(action=null){
@@ -1076,7 +1080,7 @@ async function confirmDraftSplit(token){
 }
 function showInfo(title,html){$('#info-title').textContent=title;$('#info-content').innerHTML=html;hydrateIcons($('#info-content'));if(!$('#info-dialog').open)$('#info-dialog').showModal()}
 function showChannels(){showInfo('Deine Planungsziele',`${CHANNELS.map(c=>`<div class="info-channel">${platform(c.id)}<span><strong>${c.name}</strong><small>${esc(c.handle)}</small></span><span class="demo-chip">${c.id==='mastodon'?'Planungsziel':'Beispielprofil'}</span></div>`).join('')}`)}
-function showSettings(){const cloud=config.storageMode==='server'&&!localFallback;showInfo('Einstellungen',`${cloud?'':'<p role="status">Speicher nicht verfügbar.</p>'}<label for="settings-timezone">Zeitzone</label><select id="settings-timezone" class="settings-zone" aria-label="Standardzeitzone"></select>${defaultTimeZone()!==currentZone()&&isTimeZone(defaultTimeZone())?`<button type="button" class="button quiet" id="device-zone">${icon("clock")}Gerätezeit · ${esc(defaultTimeZone())}</button>`:''}<div class="settings-actions"><button class="button subtle" data-action="connections">${icon("link")}Verbindungen ansehen</button><button class="button subtle" data-action="save-timezone">Zeitzone speichern</button><a class="button subtle" href="/automation.html">${icon("send")}MCP &amp; API</a></div><details class="settings-transfer"><summary>Import und Export</summary><div class="settings-actions"><button class="button subtle" data-action="export">${icon('download')}Planung exportieren</button><button class="button subtle" data-action="import-planning">${icon("folder")}Planung importieren</button></div></details>`);populateZoneSelect($('#settings-timezone'),currentZone());
+function showSettings(){const cloud=config.storageMode==='server'&&!localFallback;showInfo('Einstellungen',`${cloud?'':'<p role="status">Speicher nicht verfügbar.</p>'}<label for="settings-timezone">Zeitzone</label><select id="settings-timezone" class="settings-zone" aria-label="Standardzeitzone"></select>${defaultTimeZone()!==currentZone()&&isTimeZone(defaultTimeZone())?`<button type="button" class="button quiet" id="device-zone">${icon("clock")}Gerätezeit · ${esc(defaultTimeZone())}</button>`:''}<div class="settings-actions"><button class="button subtle" data-action="connections">${icon("link")}Verbindungen ansehen</button><button class="button subtle" data-action="save-timezone">Zeitzone speichern</button><button type="button" class="button subtle" data-ai-settings>${icon("sparkles")}OpenAI</button><a class="button subtle" href="/automation.html">${icon("send")}MCP &amp; API</a></div><details class="settings-transfer"><summary>Import und Export</summary><div class="settings-actions"><button class="button subtle" data-action="export">${icon('download')}Planung exportieren</button><button class="button subtle" data-action="import-planning">${icon("folder")}Planung importieren</button></div></details>`);populateZoneSelect($('#settings-timezone'),currentZone());
  const device=$('#device-zone');
  if(device)device.onclick=()=>{
    $('#settings-timezone').value=defaultTimeZone();
@@ -1271,7 +1275,7 @@ function invalidatePendingImageBatch(){
   if(mediaBatchGeneration!==mediaGeneration)return;
   mediaBatchGeneration=null;mediaGeneration++;mediaLoading=false;updateSaveAvailability();updateDraftSplitAvailability();
 }
-async function readMediaBatch(files){if(typeof composerChannelMedia!=='undefined'&&composerChannelMedia)return false;
+async function readMediaBatch(files,initialAlt=''){if(typeof composerChannelMedia!=='undefined'&&composerChannelMedia)return false;
   // Snapshot synchronously: resetting the input or a later picker cannot change this batch.
   const selected=Array.from(files||[]);
   if(!selected.length||saving)return false;
@@ -1286,6 +1290,7 @@ async function readMediaBatch(files){if(typeof composerChannelMedia!=='undefined
   try{
     const items=await prepareImageBatch(selected,{count:composerImages.length,current});
     if(!items||!current())return false;
+    if(initialAlt&&items.length===1)items[0]={...items[0],alt:initialAlt};
     composerMedia=composerImages.commitMany(ticket,items);committed=true;
     composerCover=null;composerMissingMedia=false;$('#workspace-missing-media').hidden=true;
     renderMediaEditor();renderPreview();$('#media-alt')?.focus();
@@ -2492,10 +2497,29 @@ editorSlotCheck({posts:()=>state.posts,editing:()=>editingId,locked:editorTimeLo
 if(plannerLoaded&&!localFallback&&config.storageMode==='server'){
   editorSets({locked:()=>editorTimeLocked()||!!composerChannelMedia});
 }
+$('#generate-post-image').addEventListener('click',()=>{
+  if(!$('#composer').open||saving||mediaLoading||composerChannelMedia)return;
+  if(composerImages.length>=10||composerImages.items.some(isVideoMedia)){
+    notify('Bis zu zehn Bilder oder ein Video pro Beitrag.');return;
+  }
+  const generation=composerGeneration;
+  const target=$('#post-text');
+  const original=target.value;
+  const textTarget=activeTextTarget;
+  openAIDesk({mode:'image',target,source:original,channels:editorPost().channels,
+    attach:async(file,alt)=>{
+      if(!$('#composer').open||composerGeneration!==generation||textTarget!==activeTextTarget||
+        saving||mediaLoading||composerChannelMedia||original!==target.value)throw Error('Beitrag wurde geändert. Bitte Bild herunterladen.');
+      if(!await readMediaBatch([file],alt))throw Error('Bild konnte nicht übernommen werden. Bitte Medien prüfen.');
+    }
+  });
+});
+$('#idea-ai').addEventListener('click',()=>openAIDesk({task:'Ideen',target:$('#idea-text'),source:$('#idea-text').value}));
 let padSession=null;
 const homePad=installLaunchpad($('#content'),currentZone,seed=>{
-  if(view!=='home'||calendarRescheduleBusy())return false;
+  if(view!=='home'||calendarRescheduleBusy(seed.action==='ai-image'))return false;
   const {day,clock,channels,zone,action}=seed;
+  if(action==='ai'){openPlannerAI();return false}
   openComposer(null,day,false,{channels,timeZone:zone,appointment:{local:day+'T'+clock},seed});
   if(!$('#composer').open)return false;
   padSession={generation:composerGeneration,token:seed.token};
@@ -2506,9 +2530,30 @@ const homePad=installLaunchpad($('#content'),currentZone,seed=>{
   }
   if(action==='video')$('#add-video').click();
   if(action==='image')$('#add-media').click();
-  if(action==='ai')$('#open-composer-ai').click();
   return true;
 },{posts:()=>state.posts,enabled:plannerLoaded&&!localFallback&&config.storageMode==='server'});
+registerAIComposer(()=>{
+  const start=view;
+  const fromHome=start==='home';
+  const empty=()=>Error('Editor gerade nicht verfügbar. Bitte erneut versuchen.');
+  function draft(text=''){
+    if(start!==view||calendarRescheduleBusy(true))throw empty();
+    if(fromHome)homePad.edit();
+    else openComposer(null,null,true,{seed:{text}});
+    if(!$('#composer').open)throw empty();
+  }
+  return {
+    draft:fromHome?null:draft,
+    imageLabel:fromHome?'Zum Beitrag':'Neuer Beitrag',
+    attach:async(file,alt)=>{
+      draft();
+      if(!await readMediaBatch([file],alt)){
+        closeComposer();
+        throw Error('Bild konnte nicht übernommen werden. Bitte herunterladen.');
+      }
+    }
+  };
+});
 installDraftViewer($('#content'),{
   drafts:()=>{
     if(!plannerLoaded)return [];
