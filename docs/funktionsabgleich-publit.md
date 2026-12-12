@@ -6,7 +6,7 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 
 | Funktion | Stand | Takt und offene Möglichkeiten |
 | --- | --- | --- |
-| Kalender, Queue und Inhaltsübersicht | Vorhanden | Tages-, Wochen- und Monatsansicht, Suche, Filter, Queue, Entwürfe, Archiv, Varianten und Terminwahl. Aus dem Editor führt **Zum Versand** direkt zu den Kanälen des gespeicherten Beitrags. |
+| Kalender, Queue und Inhaltsübersicht | Vorhanden | Tages-, Wochen- und Monatsansicht, Suche, Filter, Queue, Entwürfe, Archiv, Varianten und Terminwahl. Aus dem Editor führen **Zum Versand** und **Planen & prüfen** zu den Kanälen des gespeicherten Beitrags. Für fünf Dienste zeigt die Vorschau Hindernisse beim Terminversand an. |
 | Import und Backlog | Teilweise | Ausgewählte Ordner und Dateien importieren, Ideen weiterverwenden, CSV und JSON verarbeiten. Automatische Ordnerüberwachung, fortlaufende Übernahme und Publit.si-Ordnerstatus fehlen. |
 | Medienbibliothek und Vorschau | Teilweise | [Medien je Kanal](../README.md#medien-je-kanal) auswählen und prüfen. Ein Entwurf kann gleichzeitig Text, ein Video und eine Bildreihe auf unterschiedlichen Kanälen verwenden. [Auch über die API](automation-media.md). Story- und Karussellvorschauen für die jeweiligen nativen Formate fehlen teilweise. |
 | Posting-Zeiten und Ziele | Teilweise | Kanalzeiten, freie Slots, Mindestabstände und Auslastung sind sichtbar. Freie Termine lassen sich aus ausgewählten Entwürfen nach Vorschau füllen. Tagesziele und Empfehlungen nach Wochentag und Uhrzeit fehlen. |

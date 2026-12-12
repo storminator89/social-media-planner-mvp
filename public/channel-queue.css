@@ -203,6 +203,11 @@ body[data-planner-view="queue"] .view-tabs {max-width:100%;overflow-x:auto}
 .queue-delivery-action[data-queue-connect] :is(small,.takt-icon) {color:var(--purple-dark)}
 .queue-delivery-action[data-queue-connect]:hover {border-color:var(--purple)}
 .queue-delivery-action[aria-busy=true] {cursor:progress}
+.queue-delivery-action:is(a,button) small.queue-manual-time {
+  margin-top:1px;
+  color:#80500d;
+  font-weight:550;
+}
 .queue-delivery-published small,.queue-delivery-published > .takt-icon:last-child {color:#287059}
 .queue-delivery-inbox small,.queue-delivery-inbox > .takt-icon:last-child {color:var(--purple-dark)}
 .queue-delivery-unconfirmed small,.queue-delivery-blocked small,.queue-delivery-rejected small {color:#825006}

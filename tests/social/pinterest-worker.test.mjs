@@ -225,6 +225,7 @@ test('direct pin approval sends the exact image and metadata once and keeps its 
   assert.match(review.id,/^[A-Za-z0-9_-]{43}$/);
   assert.ok(review.expiresAtMs>now);
   assert.equal(review.canSchedule,false);
+  assert.ok(!('scheduleIssue' in review));
   assert.deepEqual(review.pin,{...direct,boardName,type:image.type});
   assert.deepEqual(await h.status(review.id),review);
   assert.deepEqual((await h.read(history)).receipts,[]);
@@ -323,8 +324,11 @@ test('source requires one image on a current Pinterest variant and disallows cli
   const review=await h.read('preview',{source,...fields});
   assert.deepEqual(review.pin,{...direct,boardName,type:image.type});
   assert.equal(review.canSchedule,false,'no scheduler heartbeat yet');
+  assert.equal(review.scheduleIssue,'offline');
   assert.equal((await h.call('schedule',confirm(review.id))).data.error.code,'SOCIAL_SCHEDULE_UNAVAILABLE');
   await h.plan({revision:source.revision,body:'Neuere Fassung'});
+  await h.tick(now);
+  assert.equal((await h.status(review.id)).scheduleIssue,'unavailable');
   assert.equal((await h.call('source',{source})).data.error.code,'SOCIAL_SOURCE_CHANGED');
   assert.equal((await h.call('preview',{source,...fields})).data.error.code,'SOCIAL_SOURCE_CHANGED');
   assert.equal((await h.call('publish',confirm(review.id))).data.error.code,'SOCIAL_SOURCE_CHANGED');
@@ -381,6 +385,7 @@ test('scheduling rechecks the lead time after the remote board lookup',async t=>
   const result=await h.call('schedule',confirm(review.id));
   assert.equal(result.status,409);
   assert.equal(result.data.error.code,'SOCIAL_SCHEDULE_UNAVAILABLE');
+  assert.equal((await h.status(review.id)).scheduleIssue,'too_soon');
   await h.tick(due);
   assert.deepEqual(h.writes,[]);
 });
@@ -474,9 +479,15 @@ test('a saved image without text needs storage and a recent Pinterest heartbeat 
   const source=await h.plan({body:''});
   const review=await h.read('preview',{source,boardId,link:null,title:'',alt:''});
   assert.equal(review.canSchedule,false);
+  assert.equal(review.scheduleIssue,'offline');
+  assert.equal(review.timezone,timezone);
+  assert.equal(review.scheduledAt,scheduledAt);
   await h.tick(now);
-  assert.equal((await h.status(review.id)).canSchedule,true);
+  const active=await h.status(review.id);
+  assert.equal(active.canSchedule,true);
+  assert.ok(!('scheduleIssue' in active));
   h.env.TAKT_SOCIAL_SCHEDULING_ENABLED='false';
+  assert.equal((await h.status(review.id)).scheduleIssue,'disabled');
   assert.equal((await h.call('schedule',confirm(review.id))).data.error.code,'SOCIAL_SCHEDULE_UNAVAILABLE');
   h.env.TAKT_SOCIAL_SCHEDULING_ENABLED='true';
   assert.equal((await h.read('schedule',confirm(review.id))).state,'scheduled');
@@ -491,6 +502,7 @@ test('a Pinterest grant expiring before the due time cannot authorize scheduling
   await h.tick(now);
   const review=await h.read('preview',{source:await h.plan(),...fields});
   assert.equal(review.canSchedule,false);
+  assert.equal(review.scheduleIssue,'access_expires');
   assert.equal((await h.call('schedule',confirm(review.id))).data.error.code,'SOCIAL_SCHEDULE_UNAVAILABLE');
   await h.tick(due);
   assert.equal((await h.read('readiness')).ready,false);

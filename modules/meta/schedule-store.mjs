@@ -48,6 +48,18 @@ const reviewedSource = `FROM meta_publications AS r ${savedVariantJoin('r')}
   WHERE r.id=? AND r.site_origin=? AND r.owner_id=? AND r.status='review' AND r.expires_at_ms>?
   AND ${matchesReview('r')} AND ${noManualReceipt('r')} AND NOT ${confirmedMetaReceiptExists('r')}`;
 
+const noActiveJob = `NOT EXISTS (SELECT 1 FROM meta_scheduled_publications AS job
+  JOIN meta_publications AS existing ON existing.id=job.id AND existing.site_origin=job.site_origin AND existing.owner_id=job.owner_id
+  WHERE job.site_origin=r.site_origin AND job.owner_id=r.owner_id AND existing.source_variant_id=r.source_variant_id
+  AND job.state='active' AND existing.status IN ('review','preparing','processing','sending'))`;
+
+const reviewedCredential = connection => `FROM ${metaGrantTable(connection)} AS credential WHERE credential.site_id=?
+  AND credential.owner_id=r.owner_id AND credential.connection_id=r.connection_id AND credential.revision=r.connection_revision
+  AND r.target_id=(CASE WHEN r.provider='facebook' THEN credential.page_id ELSE credential.instagram_account_id END)`;
+
+const matchesConnection = (row,connection) => connection.siteOrigin === row.site_origin &&
+  connection.connectionId === row.connection_id && connection.revision === row.connection_revision;
+
 export async function scheduleAvailability(db, siteOrigin, now) {
   if (!milliseconds(now)) return false;
   try {
@@ -116,27 +128,50 @@ export async function listScheduleJobs(db, siteOrigin, owner) {
   return {jobs: results.slice(0,listLimit).map(row => scheduleReceipt(row,row)), hasMore: results.length > listLimit};
 }
 
-export async function scheduleCandidate(db, row, now, {immediate = false} = {}) {
-  if (!row?.source_variant_id || !milliseconds(now)) return null;
-  const source = await stmt(db, `SELECT v.scheduled_at,v.timezone ${reviewedSource}`,
+export async function assessSchedule(db, row, now, {immediate = false, connection = null, preview = false} = {}) {
+  const unavailable = {scheduleIssue:'unavailable'};
+  if (!row?.source_variant_id || !milliseconds(now) || (connection && !matchesConnection(row,connection))) return unavailable;
+  const access = connection ? `,(SELECT credential.expires_at_ms ${reviewedCredential(connection)}) AS grant_expiry` : '';
+  const source = await stmt(db, `SELECT v.scheduled_at,v.timezone${access} ${reviewedSource}${preview ? ' AND '+noActiveJob : ''}`,
+    ...(connection ? [connection.siteId] : []),
     row.id, row.site_origin, row.owner_id, now).first();
-  if (!source) return null;
+  if (!source) return unavailable;
   const due = Date.parse(source.scheduled_at);
   const earliest = immediate ? now - immediateWindowMs : now + minLeadMs;
   const latest = immediate ? now : now + maxLeadMs;
-  if (iso(due) !== source.scheduled_at || !milliseconds(due) || due < earliest || due > latest) return null;
+  if (iso(due) !== source.scheduled_at || !milliseconds(due)) return unavailable;
   try {
     validateTimezone(source.timezone);
   } catch {
-    return null;
+    return unavailable;
   }
-  return {scheduledAt: source.scheduled_at, timezone: source.timezone};
+  if (due < earliest) return {scheduleIssue:'too_soon'};
+  if (due > latest) return {scheduleIssue:'too_late'};
+  if (connection) {
+    const expiresAt = connection.expiresAtMs ?? source.grant_expiry;
+    if (!milliseconds(source.grant_expiry) || !milliseconds(expiresAt)) return unavailable;
+    if (Math.min(source.grant_expiry,expiresAt) <= due) return {scheduleIssue:'access_expires'};
+  }
+  return {schedule:{scheduledAt:source.scheduled_at, timezone:source.timezone}};
+}
+
+export async function scheduleCandidate(db, row, now, options) {
+  return (await assessSchedule(db,row,now,options)).schedule ?? null;
+}
+
+export async function reviewSchedule(db, row, {enabled, connection, clock}) {
+  const planned = await stmt(db, `SELECT 1 FROM meta_publications AS r ${savedVariantJoin('r')}
+    WHERE r.id=? AND r.site_origin=? AND r.owner_id=? AND p.stage='planned' AND v.status='planned'`,
+    row.id,row.site_origin,row.owner_id).first();
+  if (!planned) return {};
+  if (!enabled) return {scheduleIssue:'disabled'};
+  if (!await scheduleAvailability(db,row.site_origin,clock())) return {scheduleIssue:'offline'};
+  return assessSchedule(db,row,clock(),{connection,preview:true});
 }
 
 export async function armScheduleJob(db, {row, connection, now, immediate = false}) {
-  if (!row || !connection || connection.siteOrigin !== row.site_origin || connection.connectionId !== row.connection_id ||
-      connection.revision !== row.connection_revision) return null;
-  const candidate = await scheduleCandidate(db,row,now,{immediate});
+  if (!row || !connection || !matchesConnection(row,connection)) return null;
+  const candidate = await scheduleCandidate(db,row,now,{immediate,connection:immediate ? null : connection});
   if (!candidate) return null;
   const due = Date.parse(candidate.scheduledAt);
   const dispatchColumn = immediate ? ',dispatch_immediate' : '';
@@ -145,13 +180,8 @@ export async function armScheduleJob(db, {row, connection, now, immediate = fals
     (id,site_origin,owner_id,scheduled_at,scheduled_at_ms,deadline_at_ms,timezone,state,created_at_ms,updated_at_ms${dispatchColumn})
     SELECT r.id,r.site_origin,r.owner_id,v.scheduled_at,?,?,v.timezone,'active',?,?${dispatchValue} ${reviewedSource}
     AND v.scheduled_at=? AND v.timezone=? AND r.connection_id=? AND r.connection_revision=?
-    AND EXISTS (SELECT 1 FROM ${metaGrantTable(connection)} AS credential WHERE credential.site_id=?
-      AND credential.owner_id=r.owner_id AND credential.connection_id=r.connection_id AND credential.revision=r.connection_revision
-      AND credential.expires_at_ms>? AND r.target_id=(CASE WHEN r.provider='facebook' THEN credential.page_id ELSE credential.instagram_account_id END))
-    AND NOT EXISTS (SELECT 1 FROM meta_scheduled_publications AS job
-      JOIN meta_publications AS existing ON existing.id=job.id AND existing.site_origin=job.site_origin AND existing.owner_id=job.owner_id
-      WHERE job.site_origin=r.site_origin AND job.owner_id=r.owner_id AND existing.source_variant_id=r.source_variant_id
-      AND job.state='active' AND existing.status IN ('review','preparing','processing','sending'))
+    AND EXISTS (SELECT 1 ${reviewedCredential(connection)} AND credential.expires_at_ms>?)
+    AND ${noActiveJob}
     ON CONFLICT(id) DO NOTHING`, due, due + graceMs, now, now, row.id,row.site_origin,row.owner_id,now,
     candidate.scheduledAt,candidate.timezone,connection.connectionId,connection.revision,connection.siteId,Math.max(now,due)).run();
   if (result?.success === false || ![0,1].includes(result?.meta?.changes)) throw new Error('Unconfirmed schedule creation');

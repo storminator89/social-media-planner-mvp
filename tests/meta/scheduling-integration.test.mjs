@@ -201,8 +201,17 @@ test('only an explicitly armed, exact saved variant produces an owned receipt at
 
   const coldPreview = await preview(h, candidate);
   assert.equal(coldPreview.schedule, undefined);
+  assert.equal(coldPreview.scheduleIssue, 'offline');
   const unavailable = await h.post('schedule', confirm(coldPreview.id));
   assert.deepEqual(unavailable, {status: 503, data: {error: {code: 'META_SCHEDULING_UNAVAILABLE'}}});
+  h.env.TAKT_META_SCHEDULING_ENABLED = 'false';
+  assert.equal((await preview(h, candidate)).scheduleIssue, 'disabled');
+  for (const input of [previewInput(saved, 'no-appointment'), {provider:'facebook',text:'Frei',mediaId:null}]) {
+    const unscheduled = await preview(h, input);
+    assert.equal('schedule' in unscheduled, false);
+    assert.equal('scheduleIssue' in unscheduled, false);
+  }
+  h.env.TAKT_META_SCHEDULING_ENABLED = 'true';
   await h.tick();
   assert.equal((await h.schedule()).data.runnerReady, true);
 
@@ -216,12 +225,16 @@ test('only an explicitly armed, exact saved variant produces an owned receipt at
   }
   const review = await preview(h, candidate);
   assert.deepEqual(review.schedule, {scheduledAt: iso(due), timezone});
+  assert.equal('scheduleIssue' in review, false);
   const reviewOnly = await preview(h, previewInput(saved, 'review-only'));
   assert.equal((await preview(h, previewInput(saved, 'no-appointment'))).schedule, undefined);
   assert.deepEqual((await h.schedule()).data.jobs, []);
   assert.equal((await h.post('schedule', {id: review.id, confirm: false})).status, 400);
 
   const armed = await arm(h, review);
+  const duplicate = await preview(h, candidate);
+  assert.equal(duplicate.scheduleIssue, 'unavailable');
+  assert.equal('schedule' in duplicate, false);
   assert.deepEqual(await h.post('schedule', confirm(review.id)), {status: 200, data: armed});
   assert.deepEqual(await h.post('submit', confirm(review.id)), {status: 200, data: armed});
   assert.equal((await h.status(review.id, {principal: 'bob'})).status, 404);
@@ -251,6 +264,72 @@ test('only an explicitly armed, exact saved variant produces an owned receipt at
   assert.deepEqual((await h.json(plannerState)).data, saved);
   await h.tick(due + minute);
   assert.equal(h.calls.length, 1);
+});
+
+test('scheduled reviews and confirmations use the saved variant lead time and the exact grant expiry', async t => {
+  const h = await harness(t);
+  await h.tick();
+  const day = 24 * 60 * minute;
+  const cases = [
+    ['past', -minute, 'too_soon', 'META_SCHEDULE_TOO_SOON'],
+    ['short', minute - 1, 'too_soon', 'META_SCHEDULE_TOO_SOON'],
+    ['far', 30 * day + 1, 'too_late', 'META_SCHEDULE_TOO_FAR'],
+    ['limit', 30 * day, 'access_expires', 'META_SCHEDULE_ACCESS_EXPIRES'],
+    ['expiry', day, 'access_expires', 'META_SCHEDULE_ACCESS_EXPIRES'],
+  ];
+  const saved = await h.save(initialState([
+    ...cases.map(([id, offset]) => plannedPost(id, id, {scheduledAt: today + offset})),
+    plannedPost('latest', 'Kurz vor Ablauf', {scheduledAt: today + day - 1}),
+    plannedPost('earliest', 'Genau eine Minute', {scheduledAt: today + minute}),
+  ]));
+  for (const [id,,issue,code] of cases) {
+    const review = await preview(h, previewInput(saved, id));
+    assert.equal(review.scheduleIssue, issue, id);
+    assert.deepEqual(Object.keys(review).sort(), ['expiresAtMs','id','media','provider','scheduleIssue','state','target','text']);
+    assert.deepEqual(await h.post('schedule', confirm(review.id)), {status:409,data:{error:{code}}});
+  }
+  const earliest = await preview(h, previewInput(saved, 'earliest'));
+  assert.equal(earliest.schedule.scheduledAt, iso(today + minute));
+  await h.tick(today + 1);
+  assert.deepEqual(await h.post('schedule', confirm(earliest.id)), {status:409,data:{error:{code:'META_SCHEDULE_TOO_SOON'}}});
+  assert.deepEqual((await h.schedule()).data.jobs, []);
+  const latest = await preview(h, previewInput(saved, 'latest'));
+  assert.equal(latest.schedule.scheduledAt, iso(today + day - 1));
+  await arm(h, latest);
+  assert.equal(h.calls.length, 0);
+});
+
+test('an Instagram review cannot outlive the grant, even when it changes at the atomic insert', async t => {
+  const h = await harness(t);
+  const picture = await h.json('/api/planner/media', {
+    method:'POST', body:jpeg, headers:{'Content-Type':'image/jpeg','X-Planner-File-Name':'garten.jpg'},
+  });
+  const instagram = {provider:'instagram',mediaId:picture.data.id};
+  const saved = await h.save(initialState([
+    plannedPost('late', 'Später', {...instagram,scheduledAt:today + 24 * 60 * minute}),
+    plannedPost('race', 'Geplant', instagram),
+  ]));
+  await h.tick();
+  const late = await preview(h, previewInput(saved, 'late'));
+  assert.equal(late.scheduleIssue, 'access_expires');
+  assert.equal('schedule' in late, false);
+  const review = await preview(h, previewInput(saved, 'race'));
+  assert.equal(review.schedule.scheduledAt, iso(due));
+  const prepare = h.DB.prepare.bind(h.DB);
+  let raced = false;
+  h.DB.prepare = sql => {
+    if (sql.startsWith('INSERT INTO meta_scheduled_publications')) {
+      h.DB.sql.prepare('UPDATE planner_meta_credentials SET expires_at_ms=? WHERE owner_id=?').run(due,owner);
+      raced = true;
+    }
+    return prepare(sql);
+  };
+  assert.deepEqual(await h.post('schedule', confirm(review.id)), {
+    status:409, data:{error:{code:'META_SCHEDULE_ACCESS_EXPIRES'}},
+  });
+  assert.equal(raced, true);
+  assert.deepEqual((await h.schedule()).data.jobs, []);
+  assert.equal(h.calls.length, 0);
 });
 
 test('overlapping native triggers that both read the due job acquire at most one Graph write', {timeout: 5000}, async t => {
@@ -349,7 +428,9 @@ test('a manual publication receipt recorded after arming blocks the scheduled Gr
   });
   assert.equal(confirmation.status, 201);
   assert.equal(confirmation.data.receipt.variantId, `${postId}-facebook`);
-  assert.equal((await preview(h, input)).schedule, undefined);
+  const conflict = await preview(h, input);
+  assert.equal(conflict.schedule, undefined);
+  assert.equal(conflict.scheduleIssue, 'unavailable');
 
   await h.tick(due);
   const {data: receipt} = await h.status(review.id);

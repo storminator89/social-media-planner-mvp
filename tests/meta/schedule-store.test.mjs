@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {confirmManualPublication} from '../../modules/data/manual-publication.mjs';
 import {PlannerRepository} from '../../modules/data/repository.mjs';
-import {armScheduleJob, cancelScheduleJob, finishScheduleJob, hasConfirmedScheduleReceipt, hasManualScheduleReceipt, listDueScheduleJobs, listScheduleJobs,
+import {armScheduleJob, assessSchedule, cancelScheduleJob, finishScheduleJob, hasConfirmedScheduleReceipt, hasManualScheduleReceipt, listDueScheduleJobs, listScheduleJobs,
   markScheduleHeartbeat, readScheduleJob, reserveSchedulePoll, scheduleAvailability, scheduleCandidate, scheduleClaimGuard} from '../../modules/meta/schedule-store.mjs';
 import {D1TestAdapter, fixture} from '../data/support.mjs';
 
@@ -126,6 +126,25 @@ test('arm binds a fixed due time, live credential revision and one pending job f
   assert.deepEqual(history.jobs.map(job => job.state),['scheduled','cancelled']);
   assert.equal(history.jobs[1].reason,'CANCELLED_BY_USER');
   assert.deepEqual(await listScheduleJobs(db,siteOrigin,'bob'),{jobs:[],hasMore:false});
+});
+
+test('direct Instagram checks its own grant even when a longer Facebook grant matches the same account', async t => {
+  const db = database(t);
+  db.sql.exec(readFileSync(new URL('../../drizzle/0025_social_oauth.sql',import.meta.url), 'utf8'));
+  await seed(db);
+  const due = now + 5*minute;
+  const instagram = {...connection, instagramLogin:true, expiresAtMs:due+1};
+  db.sql.exec("UPDATE planner_channels SET platform='instagram'");
+  db.sql.prepare(`INSERT INTO planner_social_credentials
+    (site_id,owner_id,provider,config_fingerprint,revision,connection_id,subject,label,expires_at_ms,access_envelope)
+    VALUES (?,?,'instagram',?,?,?,?,?,?,?)`).run(connection.siteId,owner,'f'.repeat(64),1,connection.connectionId,'456','@takt_test',due,'sealed');
+  const row = review(db,0,'ig',{provider:'instagram',target_id:'456'});
+  const check = () => assessSchedule(db,row,now,{connection:instagram,preview:true});
+  assert.deepEqual(await check(),{scheduleIssue:'access_expires'});
+  assert.equal(await armScheduleJob(db,{row,connection:instagram,now}),null);
+  db.sql.prepare('UPDATE planner_social_credentials SET expires_at_ms=?').run(due+1);
+  assert.deepEqual(await check(),{schedule:{scheduledAt:iso(due),timezone:'Europe/Berlin'}});
+  assert.equal((await armScheduleJob(db,{row,connection:instagram,now})).scheduled_at_ms,due);
 });
 
 test('claim rechecks source time, timezone and body atomically and release cannot interrupt an owned provider write', async t => {

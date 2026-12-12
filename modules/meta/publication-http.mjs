@@ -9,7 +9,7 @@ import {getMetaConnection} from './oauth-store.mjs';
 import {createInstagramPublisher, exactMediaOrigin, InstagramPublishError} from './instagram-publish.mjs';
 import {publishFacebookPagePost, FacebookPublishError} from './facebook-publish.mjs';
 import {metaPublicationState,readMetaPublicationHistory,resolveMetaPublicationSource,validMetaPublicationSource} from './publication-history.mjs';
-import {armScheduleJob,cancelScheduleJob,finishScheduleJob,hasConfirmedScheduleReceipt,hasManualScheduleReceipt,listScheduleJobs,readScheduleJob,reserveSchedulePoll,scheduleAvailability,scheduleCandidate,scheduleClaimGuard,scheduleReceipt} from './schedule-store.mjs';
+import {armScheduleJob,assessSchedule,cancelScheduleJob,finishScheduleJob,hasConfirmedScheduleReceipt,hasManualScheduleReceipt,listScheduleJobs,readScheduleJob,reserveSchedulePoll,reviewSchedule,scheduleAvailability,scheduleClaimGuard,scheduleReceipt} from './schedule-store.mjs';
 
 const route = '/api/providers/meta/publishing/';
 export const META_MEDIA_PREFIX = '/api/providers/meta/media/';
@@ -52,14 +52,14 @@ async function knownScheduleConflict(db,row) {
   return null;
 }
 
-function responseFor(row, {job = null, schedule = null} = {}) {
+function responseFor(row, {job = null, schedule = null, scheduleIssue = null} = {}) {
   if (job) return json(scheduleReceipt(job,row));
   const {id, provider, status, expires_at_ms, remote_id, warning} = row;
   if (status === 'review') {
     return json({
       id, provider, state: 'review', text: row.post_text, expiresAtMs: expires_at_ms,
       media: row.media_id ? {id: row.media_id, name: row.media_name, ...(row.media_kind === 'reel' ? {kind:'reel'} : {})} : null,
-      target: {id: row.target_id, label: row.target_label}, ...(schedule ? {schedule} : {})
+      target: {id: row.target_id, label: row.target_label}, ...(schedule ? {schedule} : scheduleIssue ? {scheduleIssue} : {})
     });
   }
   const state = metaPublicationState(status);
@@ -393,9 +393,9 @@ export async function prepareMetaPublicationReview(env,{siteOrigin,owner,body,cl
   if (source && inserted?.meta?.changes === 0) {
     return publicationId !== null && row ? existingReceipt(row) : fail(409,'META_SOURCE_CHANGED');
   }
-  const schedule=publicationId === null && source && schedulingEnabled(env) && await scheduleAvailability(env.DB,siteOrigin,clock())
-    ? await scheduleCandidate(env.DB,row,clock()) : null;
-  return responseFor(row,{schedule});
+  const timing=publicationId === null && source
+    ? await reviewSchedule(env.DB,row,{enabled:schedulingEnabled(env),connection,clock}) : {};
+  return responseFor(row,timing);
 }
 
 async function liveReviewConnection(env,row,{siteOrigin,owner,clock,loadConnection}) {
@@ -407,6 +407,10 @@ async function liveReviewConnection(env,row,{siteOrigin,owner,clock,loadConnecti
       currentTarget.id !== row.target_id) return {failure:fail(409,'META_CONNECTION_CHANGED')};
   return {connection};
 }
+
+const timingErrors = {
+  too_soon:'META_SCHEDULE_TOO_SOON', too_late:'META_SCHEDULE_TOO_FAR', access_expires:'META_SCHEDULE_ACCESS_EXPIRES'
+};
 
 export async function scheduleMetaPublicationReview(env,{siteOrigin,owner,id,clock,loadConnection,immediate = false,automation = false}) {
   const row=await reviewRow(env,siteOrigin,owner,id);
@@ -422,10 +426,19 @@ export async function scheduleMetaPublicationReview(env,{siteOrigin,owner,id,clo
   if (row.expires_at_ms<=now) return fail(409,'META_REVIEW_EXPIRED');
   const conflict=await knownScheduleConflict(env.DB,row);
   if (conflict) return fail(409,conflict);
-  if (!await scheduleCandidate(env.DB,row,now,{immediate})) return fail(409,'META_SCHEDULE_SOURCE_CHANGED');
-  const armed=await armScheduleJob(env.DB,{row,connection,now,immediate});
+  const interactive=!automation && !immediate;
+  const checkedAt=interactive ? clock() : now;
+  const timing=await assessSchedule(env.DB,row,checkedAt,{immediate,connection:interactive ? connection : null});
+  if (!timing.schedule) return fail(409,(interactive && timingErrors[timing.scheduleIssue]) || 'META_SCHEDULE_SOURCE_CHANGED');
+  const armed=await armScheduleJob(env.DB,{row,connection,now:interactive ? clock() : now,immediate});
   const existing=armed ?? await readScheduleJob(env.DB,siteOrigin,owner,row.id);
-  return existing ? responseFor(await reviewRow(env,siteOrigin,owner,row.id),{job:existing}) : fail(409,'META_SCHEDULE_CONFLICT');
+  if (existing) return responseFor(await reviewRow(env,siteOrigin,owner,row.id),{job:existing});
+  // The transactional grant/time check may have lost a race after the preview.
+  if (interactive) {
+    const retry=await assessSchedule(env.DB,row,clock(),{connection});
+    if (timingErrors[retry.scheduleIssue]) return fail(409,timingErrors[retry.scheduleIssue]);
+  }
+  return fail(409,'META_SCHEDULE_CONFLICT');
 }
 
 export async function handleMetaPublication(request, env, {

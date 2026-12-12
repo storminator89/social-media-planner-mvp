@@ -194,6 +194,17 @@
   #review-delivery {margin-inline-start:auto;min-height:44px;font-size:13px;padding-inline:8px}
   .composer-dialog .composer-footer:has(#review-delivery:not([hidden])) #edit-composer-schedule {min-width:0;padding-inline:4px}
 }
+@media (max-width:360px) {
+  .composer-dialog .composer-footer:has(#review-delivery:not([hidden])) {
+    column-gap:4px;
+  }
+  .composer-dialog .composer-footer:has(#review-delivery:not([hidden])) #edit-composer-schedule {
+    padding-inline:0;
+    gap:4px;
+    font-size:12px;
+  }
+  #review-delivery {gap:4px;padding-inline:6px}
+}
 #split-draft{white-space:normal;overflow-wrap:anywhere}
 #channel-split-channels{overflow-wrap:anywhere}
 @media(max-width:600px){#split-draft{order:3;width:100%}}

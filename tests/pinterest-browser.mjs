@@ -1,6 +1,7 @@
 // Run after npm run build:worker. All browser and Worker traffic is handled in memory.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {appointment,checkBlockedSchedule} from './ui/schedule-browser-support.mjs';
 import {PlannerRepository} from '../modules/data/repository.mjs';
 import {D1TestAdapter,R2TestAdapter} from './data/support.mjs';
 import {fixtureResponse} from './oauth/linkedin-provider-fixture.mjs';
@@ -24,19 +25,21 @@ const {default:worker}=await import(process.env.SOCIAL_QA_WORKER||'../dist/serve
 const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',
   args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
 
-async function reviewFromQueue(page,repository,writes,pins,fits) {
+async function reviewFromQueue(page,repository,writes,pins,fits,issue) {
   // The first variant has neither the Pin's saved image nor its description.
   const postId='harvest',channelId='pinterest';
+  const slot=issue?appointment(issue):null;
+  const planned=slot?{status:'planned',...slot}:{};
   const {revision}=await repository.save(owner,{schemaVersion:3,revision:0,settings:{timezone:'Europe/Berlin'},
     channels:[{id:'x',platform:'x',name:'X',postingSchedule:null},
       {id:channelId,platform:channelId,name:'Pinterest',postingSchedule:null}],
-    posts:[{id:postId,title,body:'Die Ernte beginnt',stage:'draft',scheduleBinding:null,variants:[
-      {id:'harvest-x',channelId:'x',body:'Die Ernte beginnt',inheritsBody:true,format:'post',mediaIds:[]},
-      {id:'harvest-pin',channelId,body:description,inheritsBody:false,format:'post',mediaIds:['fruit']}
+    posts:[{id:postId,title,body:'Die Ernte beginnt',stage:slot?'planned':'draft',scheduleBinding:null,...slot,variants:[
+      {id:'harvest-x',channelId:'x',body:'Die Ernte beginnt',inheritsBody:true,format:'post',mediaIds:[],...planned},
+      {id:'harvest-pin',channelId,body:description,inheritsBody:false,format:'post',mediaIds:['fruit'],...planned}
     ]}]});
   const source={postId,channelId,revision};
   await page.goto(origin+'/#queue');
-  await page.locator('#queue-status').selectOption('draft');
+  if(!slot)await page.locator('#queue-status').selectOption('draft');
   const connect=page.locator('[data-queue-connect="harvest"][data-queue-delivery-channel="pinterest"]');
   await connect.waitFor();
   assert.equal(await connect.getAttribute('data-revision'),String(revision));
@@ -72,20 +75,27 @@ async function reviewFromQueue(page,repository,writes,pins,fits) {
   await page.locator('#review').waitFor();
   assert.equal(await page.locator('#pin-image').getAttribute('src'),'/api/planner/media/fruit');
   assert.equal(await page.locator('#pin-description').textContent(),description);
+  if(slot)await checkBlockedSchedule(page,review,{issue,slot,postId,provider:channelId});
+  else {
+    assert.ok(await page.locator('#unavailable').isHidden());
+    assert.equal((await review.json()).scheduleIssue,undefined);
+  }
   assert.deepEqual(writes,[oauth+'start',publishing+'source',publishing+'preview']);
   assert.deepEqual(pins,[]);
   await fits();
 }
 
-async function check(width,{fromQueue=false}={}) {
+async function check(width,{fromQueue=false,issue}={}) {
   offset=0;
   const DB=new D1TestAdapter();
-  const context=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'});
+  const context=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block',timezoneId:'America/New_York'});
   try {
     for (const {tag} of entries) DB.sql.exec(readFileSync(new URL('../drizzle/'+tag+'.sql',import.meta.url),'utf8'));
     const env={DB,BUCKET:new R2TestAdapter(),TAKT_SITE_ID:'fixture-site',TAKT_SITE_ORIGIN:origin,
       TAKT_SOCIAL_KEYRING_JSON:JSON.stringify({activeKeyId:'k1',keys:{k1:Buffer.alloc(32,27).toString('base64')}}),
       TAKT_PINTEREST_CLIENT_ID:'92817365',TAKT_PINTEREST_CLIENT_SECRET:'fixture-social-secret',TAKT_PINTEREST_PUBLISHING_ENABLED:'true'};
+    // The first Pinterest grant lasts one minute, less than the saved slot.
+    if(issue)env.TAKT_SOCIAL_SCHEDULING_ENABLED='true';
     const bytes=Buffer.from(image,'base64');
     await env.BUCKET.put(owner+'/fruit',bytes);
     const repository=new PlannerRepository(DB,{hasBucket:true});
@@ -156,10 +166,11 @@ async function check(width,{fromQueue=false}={}) {
     }
     const fits=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
     if (fromQueue) {
-      await reviewFromQueue(page,repository,writes,pins,fits);
+      await reviewFromQueue(page,repository,writes,pins,fits,issue);
+      if(issue)assert.deepEqual(DB.sql.prepare('SELECT state FROM pinterest_publications').all().map(row=>row.state),['review']);
       assert.equal(grants,1);
       assert.deepEqual(errors,[]);
-      console.log(width,'Pinterest Queue login, saved Pin image and explicit review without publication passed');
+      console.log(width,'Pinterest Queue login, saved Pin image and explicit review without publication passed',issue??'draft');
       return;
     }
     await page.goto(origin+'/#connections');
@@ -248,5 +259,6 @@ try {
   for (const width of [320,390,1440]) {
     await check(width);
     await check(width,{fromQueue:true});
+    await check(width,{fromQueue:true,issue:'access_expires'});
   }
 } finally { globalThis.fetch=realFetch; await browser.close(); }

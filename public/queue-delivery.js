@@ -3,6 +3,7 @@ import {postHandoff,nativePublicationHandoff,openXComposer} from './editorial-ha
 import {canCheckDue,publicationDestination,publicationRecords,publicationRecordHref,publicationVariantKey,renewalProviders,socialProviders} from './publication-journal.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 import {displayTitle} from './model.js';
+import {planningStatus} from './calendar-model.js';
 import {actionIcon,channelIconName} from './takt-icons.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
@@ -147,6 +148,14 @@ function loginLabel({provider,route}) {
   return 'Verbinden & prüfen';
 }
 
+// A calendar date on its own is never a scheduled publication. Only the
+// provider's review can confirm a live grant and the scheduler's availability.
+const timedProviders=new Set(['facebook','instagram','linkedin','threads','pinterest']);
+function futurePlan(post) {
+  if(post.status!=='scheduled'||!post.scheduledAt&&!post.scheduledInstant)return false;
+  return (post.planningStatus??planningStatus(post)).kind==='planned';
+}
+
 export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,youtubeEnabled = hosted,journal,getStoredMediaSize} = {}) {
   const records = latestDeliveries(journal);
   const renewable=hosted?(journal?.renewableProviders??[]).map(item=>item.provider):[];
@@ -156,6 +165,7 @@ export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,yout
   return post => {
     if (post.planningStatus?.kind === 'review') return '';
     const title = post.title?.trim() || displayTitle(post);
+    const planned = futurePlan(post);
     return postHandoff(post,state.channels,state.revision,options).map(choice => {
       const current = records.get(publicationVariantKey(post.id,choice.id))?.row;
       const earlier = current && earlierDelivery(current);
@@ -169,19 +179,23 @@ export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,yout
       const xQuick = !result && choice.xQuick;
       const renew = renewable.includes(choice.provider) && (result ? renewableReceipt(current,choice) : choice.socialHref);
       const upload = choice.youtubeHref || choice.provider==='tiktok' && choice.socialHref;
-      const prepare = xQuick ? 'Text in X öffnen' : upload ? 'Upload prüfen' : native ? 'Versand prüfen' : 'Übergabe';
+      const timed = hosted && timedProviders.has(choice.provider) && !!(native || login);
+      const manualTime = planned && !result && !timed ? 'Kein Terminversand' : '';
+      const prepare = xQuick ? 'Text in X öffnen' : upload ? 'Upload prüfen' :
+        native ? planned && timed ? 'Terminversand prüfen' : 'Versand prüfen' : 'Übergabe';
       const label = login ? loginLabel(login) : renew ? [result?.label,'Erneuern & prüfen'].filter(Boolean).join(' · ') :
         current?.source === 'manual' ? 'Manuell bestätigt' : result?.label ?? prepare;
       const reason = closed ? states[current.state].label : null;
       const destination = current && !(earlier && current.source==='youtube') && publicationDestination(current);
       const previous = earlier ? (current.state==='uploaded' ? 'Frühere Fassung hochgeladen' : 'Frühere Fassung veröffentlicht') :
         current?.sourceMatches===false && (closed || current.source==='youtube') && 'Frühere Fassung';
-      const accessibleLabel = [title,choice.name,label,destination,previous || reason].filter(Boolean).join(' · ');
+      const accessibleLabel = [title,choice.name,label,manualTime,destination,previous || reason].filter(Boolean).join(' · ');
       const style = result ? ` queue-delivery-${current.state}` : '';
       const attributes = `class="queue-delivery-action${style}" data-queue-delivery-channel="${esc(choice.id)}" aria-label="${esc(accessibleLabel)}"`;
       const note = [previous ? 'Frühere Fassung' : reason,label,destination].filter(Boolean).join(' · ');
       const icon = renew ? 'refresh' : result?.icon ?? (login || xQuick ? 'link' : native ? 'send' : 'chevron-right');
-      const content = `${actionIcon(channelIconName(choice.provider))}<span><strong>${esc(choice.name)}</strong><small>${esc(note)}</small></span>${actionIcon(icon)}`;
+      const timing = manualTime ? '<small class="queue-manual-time">'+manualTime+'</small>' : '';
+      const content = `${actionIcon(channelIconName(choice.provider))}<span><strong>${esc(choice.name)}</strong><small>${esc(note)}</small>${timing}</span>${actionIcon(icon)}`;
       if(!href && !xQuick)return `<button type="button" ${attributes} data-queue-handoff="${esc(post.id)}">${content}</button>`;
       const action = login ? 'data-queue-connect' : renew ? 'data-queue-renew' : xQuick ? 'data-queue-x' : null;
       const link = action

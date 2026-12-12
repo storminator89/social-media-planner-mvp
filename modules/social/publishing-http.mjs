@@ -1,5 +1,5 @@
 import {boundedJSON,OAuthHttpError,OAUTH_HTTP_HEADERS, trustedRequestOwner} from '../oauth/http-primitives.mjs';
-import {canSchedule,claim,conflicts,finish,getPublication,history,insertReview,receipt,sameGrant,savedVariant} from './publication-store.mjs';
+import {canSchedule,claim,conflicts,finish,getPublication,history,insertReview,receipt,sameGrant,savedVariant,scheduleIssue} from './publication-store.mjs';
 import {dispatch,socialSite,publishingTargets,validSocialPost} from './publishing.mjs';
 import {pinSource,preparePin,reviewedPin,pinRequest} from './pin-data.mjs';
 import {validPinBookmark} from './pinterest.mjs';
@@ -28,10 +28,12 @@ async function review(env,row,target,clock) {
   if (!sameGrant(row,target) || row.review_until_ms<=now) return expired();
   if (row.provider==='reddit') return reply({id:row.id,state:'review',provider:row.provider,targetLabel:row.target_label,
     expiresAtMs:row.review_until_ms,post:reviewedReddit(row),policyId:row.policy_id});
-  const available=env.TAKT_SOCIAL_SCHEDULING_ENABLED==='true' && await canSchedule(env.DB,row,now,target.expiresAtMs);
+  const issue=env.TAKT_SOCIAL_SCHEDULING_ENABLED==='true'?
+    await scheduleIssue(env.DB,row,now,target.expiresAtMs):'disabled';
   const content=row.provider==='pinterest'?{pin:reviewedPin(row)}:{text:row.post_text};
   return reply({id:row.id,state:'review',provider:row.provider,...content,targetLabel:row.target_label,
-    expiresAtMs:row.review_until_ms,scheduledAt:row.scheduled_at,timezone:row.timezone,canSchedule:available});
+    expiresAtMs:row.review_until_ms,scheduledAt:row.scheduled_at,timezone:row.timezone,canSchedule:issue===null,
+    ...(row.scheduled_at && issue?{scheduleIssue:issue}:{})});
 }
 
 async function preview(env,scope,target,body,action) {
@@ -106,8 +108,10 @@ async function handleAction(env,scope,action,body) {
     if (provider==='pinterest') {
       await pinRequest(env,row);
       if ((await target.board(row.board_id)).name!==row.board_name) return fail('PIN_BOARD_INVALID');
-      if (!await canSchedule(db,row,clock(),target.expiresAtMs)) return fail('SOCIAL_SCHEDULE_UNAVAILABLE');
     }
+    // Board verification and the initial heartbeat read may both take time.
+    // claim checks the current window and heartbeat again for every provider.
+    if (env.TAKT_SOCIAL_SCHEDULING_ENABLED!=='true') return fail('SOCIAL_SCHEDULE_UNAVAILABLE');
     await claim(db,row,target,clock(),'schedule');
   } else {
     const submission=provider==='reddit'?await redditRequest(row,target):null;
@@ -117,7 +121,9 @@ async function handleAction(env,scope,action,body) {
   if (!current) return missing();
   if (current.state!=='review') return reply(receipt(current));
   if (await conflicts(db,row,clock())) return fail('SOCIAL_DUPLICATE');
-  return clock()>=row.review_until_ms?expired():fail('SOCIAL_SOURCE_CHANGED');
+  if (clock()>=row.review_until_ms) return expired();
+  if (action==='schedule'&&!await canSchedule(db,current,clock(),target.expiresAtMs)) return fail('SOCIAL_SCHEDULE_UNAVAILABLE');
+  return fail('SOCIAL_SOURCE_CHANGED');
 }
 
 export async function handleSocialPublishing(request,env,{transport,clock=Date.now}={}) {

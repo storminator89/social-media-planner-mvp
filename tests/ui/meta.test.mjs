@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {readMetaReadiness,readMetaTargets,metaAuthorizationURL,metaSavedMedia,readMetaSchedule,readMetaReceipt,readInstagramReadiness} from '../../public/meta.js';
+import {readMetaReadiness,readMetaTargets,metaAuthorizationURL,metaSavedMedia,readMetaSchedule,readMetaReviewSchedule,readMetaReceipt,readInstagramReadiness} from '../../public/meta.js';
+import {scheduleIssueMessage} from '../../public/schedule-feedback.js';
 import {renderConnections} from '../../public/connections.js';
 import {metaHandoffReference,metaPublicationSource,readMetaHandoff,savedMetaPost,rememberPost,restorePost} from '../../public/meta-handoff.js';
 
@@ -153,6 +154,26 @@ test('saved media selection rejects external and duplicated references, inline d
     {id:'video',name:'reel.mp4',type:'video/mp4',alt:'Vorschaubild',url:'/api/planner/media/video'}]);
 });
 
+
+test('Meta review keeps the original slot without allowing a conflicting or unconfirmed schedule', () => {
+  const slot = {scheduledAt:'2026-12-22T09:00:00.000Z',timezone:'Europe/Berlin'};
+  assert.deepEqual(readMetaReviewSchedule({},null),{planned:null,schedule:null,scheduleMessage:''});
+  assert.deepEqual(readMetaReviewSchedule({schedule:slot},slot),{planned:slot,schedule:slot,scheduleMessage:''});
+  for (const code of ['disabled','offline','too_soon','too_late','access_expires','unavailable']) {
+    const feedback = readMetaReviewSchedule({scheduleIssue:code},slot);
+    assert.deepEqual(feedback,{planned:slot,schedule:null,scheduleMessage:scheduleIssueMessage(code)});
+    assert.throws(()=>readMetaReviewSchedule({scheduleIssue:code,schedule:slot},slot));
+    assert.throws(()=>readMetaReviewSchedule({scheduleIssue:code},null));
+  }
+  for (const response of [{},{schedule:{...slot,timezone:'America/Toronto'}},{schedule:{...slot,scheduledAt:'2026-12-22T08:00:00.000Z'}}]) {
+    assert.deepEqual(readMetaReviewSchedule(response,slot),{planned:slot,schedule:null,scheduleMessage:scheduleIssueMessage('unavailable')});
+  }
+  for (const scheduleIssue of ['unknown','constructor','<script>',false,{},null]) {
+    assert.throws(()=>readMetaReviewSchedule({scheduleIssue},slot));
+  }
+  assert.throws(()=>readMetaReviewSchedule({schedule:slot},null));
+  assert.throws(()=>readMetaReviewSchedule({scheduleIssue:'too_soon'},{...slot,timezone:'Invalid'}));
+});
 
 test('scheduled receipts retain exact calendar time and distinguish automatic processing from manual', () => {
   const id = 'a'.repeat(64);

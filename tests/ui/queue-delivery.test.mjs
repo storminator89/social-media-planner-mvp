@@ -673,3 +673,31 @@ test('native Facebook limits apply before the login and still allow a longer man
     assert.doesNotMatch(render(invalid),/data-queue-connect|\/meta\.html/);
   }
 });
+
+test('future calendar entries distinguish supported reviews from user-timed handoffs without asserting publication',()=>{
+  const planned={...plan.posts[0],channels:[...channels,'x','youtube'],scheduledAt:'2040-02-02T10:00',
+    scheduledInstant:'2040-02-02T09:00:00.000Z',timeZone:'Europe/Berlin',
+    channelMediaItems:{...plan.posts[0].channelMediaItems,linkedin:[],x:[],youtube:[]}};
+  const review=(channel,options={},post=planned)=>queueDeliveryRenderer(plan,{hosted:true,channel,
+    journal:{readyProviders:['linkedin','pinterest','threads','reddit']},getStoredMediaSize:()=>1024,...options})(post);
+  for(const id of ['facebook','instagram','pinterest','linkedin','threads']){
+    const text=review(id);
+    assert.doesNotMatch(text,/Kein Terminversand|Versand geplant/);
+    assert.match(text,/Terminversand prüfen/);
+    assert.match(review(id,{hosted:false}),/Kein Terminversand/);
+  }
+  for(const [id,media] of Object.entries({linkedin:[photo],instagram:[],threads:[photo],pinterest:[],
+    facebook:[photo,{...photo,id:'photo2',url:'/api/planner/media/photo2'}]})){
+    const handoff=review(id,{}, {...planned,mediaItems:id==='facebook'?media:planned.mediaItems,channelMediaItems:{...planned.channelMediaItems,[id]:media}});
+    assert.match(handoff,/Kein Terminversand/);
+    assert.doesNotMatch(handoff,/Terminversand prüfen/);
+  }
+  for(const id of ['bluesky','mastodon','youtube','x','tiktok','reddit']){
+    assert.match(review(id),/Kein Terminversand/);
+    assert.doesNotMatch(review(id,{}, {...planned,status:'draft'}),/Kein Terminversand/);
+    assert.doesNotMatch(review(id,{}, {...planned,planningStatus:{kind:'past'}}),/Kein Terminversand/);
+  }
+  const done=review('reddit',{journal:{manual:[{postId:planned.id,channelId:'reddit',confirmedAt:timestamp}]}});
+  assert.match(done,/Manuell bestätigt/);
+  assert.doesNotMatch(done,/Kein Terminversand/);
+});

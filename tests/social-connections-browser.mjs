@@ -1,5 +1,8 @@
 // Build the Worker before running. Chromium, API calls and provider redirects use isolated fixtures.
 import {fileURLToPath} from 'node:url';
+import {CHANNELS} from '../modules/data/planner-targets.mjs';
+import {PlannerRepository} from '../modules/data/repository.mjs';
+import {appointment,checkBlockedSchedule} from './ui/schedule-browser-support.mjs';
 import {D1TestAdapter} from './data/support.mjs';
 import {createProviderFixture,fixtureResponse} from './oauth/linkedin-provider-fixture.mjs';
 import assert from 'node:assert/strict';
@@ -115,10 +118,51 @@ async function checkDelayedHints(page,cards){
   assert.equal(page.context().pages().length,1);
 }
 
+async function seedAppointments(DB,width){
+  const issues=width===390?{threads:'too_late',linkedin:'too_soon'}:{threads:'disabled',linkedin:'offline'};
+  const channels=CHANNELS.map(({id,name})=>({id,platform:id,name,postingSchedule:null}));
+  const posts=channels.filter(channel=>Object.hasOwn(issues,channel.id)).map(({id,name})=>{
+    const slot=appointment(issues[id]);
+    return {id:'atelier-'+id,title:'Offenes Atelier',body:'Gemeinsamer Text',stage:'planned',scheduleBinding:null,...slot,
+      variants:[{id:'var-'+id,channelId:id,body:'Rundgang durch das Atelier · '+name,inheritsBody:false,
+        format:'post',status:'planned',mediaIds:[],...slot}]};
+  });
+  const {revision}=await new PlannerRepository(DB).save('alice',{schemaVersion:3,revision:0,settings:{timezone:'Europe/Berlin'},channels,posts});
+  return {issues,revision,posts};
+}
+
+async function checkAppointment(page,env,id,saved,writes,posts){
+  const issue=saved.issues[id],planned=saved.posts.find(post=>post.variants[0].channelId===id);
+  const postId=planned.id,source={postId,channelId:id,revision:saved.revision};
+  const beforeWrites=writes.length,beforePosts=posts.length;
+  // No scheduler heartbeat is simulated. The Worker checks lead time first.
+  env.TAKT_SOCIAL_SCHEDULING_ENABLED=issue==='disabled'?'false':'true';
+  await page.goto(siteOrigin+'/#queue');
+  if(issue==='too_soon')await page.locator('#queue-status').selectOption('past');
+  const href='/social-publish.html?provider='+id+'#planner='+postId+'&channel='+id+'&revision='+saved.revision;
+  const delivery=page.locator('a[data-queue-delivery-channel="'+id+'"][href="'+href+'"]');
+  await delivery.waitFor();
+  const path=base+id+'/publishing/preview';
+  const [preview]=await Promise.all([page.waitForResponse(siteOrigin+path),delivery.click()]);
+  assert.deepEqual(preview.request().postDataJSON(),{source});
+  await page.locator('#review').waitFor();
+  assert.equal(page.url(),siteOrigin+href);
+  assert.equal(await page.locator('#body').textContent(),planned.variants[0].body);
+  assert.equal(await page.locator('#target').textContent(),id==='threads'?'@studio':'Nora Winter');
+  await checkBlockedSchedule(page,preview,{issue,slot:planned,postId,provider:id});
+  assert.deepEqual(writes.slice(beforeWrites),[path]);
+  assert.equal(posts.length,beforePosts);
+  const states=env.DB.sql.prepare('SELECT state FROM social_publications WHERE source_post_id=?').all(postId);
+  assert.deepEqual(states.map(row=>row.state),['review']);
+  delete env.TAKT_SOCIAL_SCHEDULING_ENABLED;
+  await page.goto(siteOrigin+'/#connections');
+}
+
 try{
  for(const width of [320,390,1440]){
   const DB=new D1TestAdapter();
   for(const entry of entries)DB.sql.exec(file(root+'drizzle/'+entry.tag+'.sql','utf-8'));
+  const saved=await seedAppointments(DB,width);
   const li=await createProviderFixture();
   li.options.userinfo.name='Nora Winter';
   const env={DB,TAKT_SITE_ID:siteId,TAKT_SITE_ORIGIN:siteOrigin,TAKT_TOKEN_KEYRING_JSON:keyring,
@@ -157,7 +201,7 @@ try{
     }
     return li.transport(req);
   };
-  const ctx=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'}),page=await ctx.newPage();
+  const ctx=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block',timezoneId:'America/New_York'}),page=await ctx.newPage();
   page.setDefaultTimeout(5800);
   page.on('pageerror',e=>errors.push(e.message));
   await ctx.route('**/*',async route=>{
@@ -199,6 +243,8 @@ try{
       const beforePlan=[writes.length,calls.length,posts.length];
       await checkPlanning(page,id,{hints:[[id,'ready',id==='threads'?'@studio':null]]});
       assert.deepEqual([writes.length,calls.length,posts.length],beforePlan);
+      await checkAppointment(page,env,id,saved,writes,posts);
+      await publisher.waitFor();
       const text='Testbeitrag für '+name+' · Äpfel & Birnen 🥝';
       const before=posts.length;
       await publisher.click();
@@ -244,7 +290,7 @@ try{
     await checkPlanning(page,'instagram',{hints:[['instagram','ready','studio.direkt'],['facebook','ready','Atelier für Druck und Illustration']]});
     await checkPlanning(page,'facebook');
     assert.deepEqual(writes,['threads','linkedin'].flatMap(id=>[
-      base+id+'/oauth/start',base+id+'/publishing/preview',base+id+'/publishing/publish',
+      base+id+'/oauth/start',base+id+'/publishing/preview',base+id+'/publishing/preview',base+id+'/publishing/publish',
       base+id+(id==='threads'?'/oauth/disconnect':'/disconnect')
     ]));
     const beforeDraft=writes.length;
@@ -253,8 +299,10 @@ try{
     assert.deepEqual(consents,['https://threads.com','https://www.linkedin.com']);
     assert.deepEqual(errors,[]);
     assert.deepEqual(external,[]);
-    assert.equal(li.requests.length,4);
-    assert.equal(calls.length,10);
+    // Each LinkedIn preview verifies the profile label before review.
+    assert.equal(li.requests.length,5);
+    assert.equal(calls.length,11);
+    console.log(width,'Blocked schedules returned to the saved queue row without sending',saved.issues);
     console.log(width,'LinkedIn and Threads login, preview, mock publication, receipt reload, focus and disconnect passed');
     console.log(width,'Connected account planning, both Instagram logins and manual TikTok opened only the selected channel');
     console.log(width,'Composer hints reflected grants and kept edits during delayed readiness checks');

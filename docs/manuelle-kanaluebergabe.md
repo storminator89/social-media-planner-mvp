@@ -4,9 +4,17 @@ Im gehosteten Editor zeigt jeder Kanal seinen Kontostatus. **Verbundene hinzufü
 
 Die Auswahl erhält Textvarianten und Termine. Ist die Kanalwahl durch einen festen Sendeplatz oder eigene Medien je Kanal gesperrt, lässt sie sich auch über die Sammelauswahl nicht ändern. Vor dem Versand prüft Takt die Freigabe erneut.
 
-**Zum Versand** im Editor speichert den Beitrag und springt in die Queue direkt zu seinen Kanälen. Ein neuer Beitrag bleibt dabei ein Entwurf. Ein bestehender Kalendertermin behält seine Planung einschließlich deiner Änderungen. Wenn Takt einen Konflikt meldet, bleibt der Editor mit deiner Eingabe offen. Bis zur Auswahl eines Kanals startet weder eine Anmeldung noch eine Übertragung an einen Anbieter.
+**Zum Versand** speichert einen Entwurf und öffnet die zugehörigen Kanäle in der Queue. Die vorgeschlagene Uhrzeit allein löst keine Planung aus. Wählst du ein Datum, eine Uhrzeit oder einen freien Termin, speichert **Planen & prüfen** den Beitrag mit diesem Termin. Bei einem bereits geplanten Beitrag behält diese Aktion die Planung einschließlich deiner Änderungen bei. **Als Entwurf speichern** bleibt separat verfügbar. Wenn Takt einen Konflikt meldet, bleibt der Editor mit deiner Eingabe offen. Bis zur Auswahl eines Kanals startet weder eine Anmeldung noch eine Übertragung an einen Anbieter.
 
 Wähle die Kanäle im Editor und speichere den Entwurf oder einen Kalendertermin. Öffne anschließend den gewünschten Kanal in der **Queue** oder wähle **Übergabe** in der Inhaltsübersicht. Dort stehen der gespeicherte Kanaltext, die Bildvorschauen, die kopierbaren Alternativtexte und die Dateidownloads bereit. Für Reddit und Pinterest gibt es zusätzlich einen Titel aus dem gespeicherten Titel oder der ersten Textzeile.
+
+## Terminversand prüfen
+
+Öffne in der Queue **Terminversand prüfen** oder verbinde dein Konto. Für Facebook, Instagram, LinkedIn, Threads und Pinterest prüft Takt den Termin, die gespeicherte Freigabe und den Status des Zeitdienstes. Kontrolliere die angezeigte Zeitzone. Eine Vorschau reserviert keinen Versand. Erst die bestätigte Freigabe erzeugt einen Versandauftrag.
+
+Wenn der Termin in der Vorschau nicht freigegeben werden kann, zeigt Takt den Grund. Bei weniger als einer Minute Vorlauf, einem Termin in mehr als 30 Tagen oder einer zu früh ablaufenden Kontofreigabe führt **Zurück zum Beitrag** zum passenden Eintrag. Öffne ihn, ändere den Termin und wähle erneut **Planen & prüfen**. Ist der Zeitdienst vorübergehend nicht erreichbar, prüfe die Vorschau später erneut. Um einen geplanten Beitrag sofort zu versenden, bestätige den Sofortversand separat.
+
+Bei **Kein Terminversand** dient der Kalendertermin deiner Planung. Öffne zum gewünschten Zeitpunkt die Übergabe, die Veröffentlichung oder den Upload für diesen Kanal.
 
 ## Mit einem gespeicherten Beitrag anmelden
 

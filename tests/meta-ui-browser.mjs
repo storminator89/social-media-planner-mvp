@@ -5,7 +5,7 @@ import {join} from 'node:path';
 
 const {chromium} = await import(process.env.META_QA_PLAYWRIGHT || '/opt/codex/cua_node/lib/node_modules/playwright/index.mjs');
 const publicFiles = new Map([
-  ['queue-return.js','text/javascript'],
+  ['queue-return.js','text/javascript'],['schedule-feedback.js','text/javascript'],
   ['meta.html','text/html'],['meta.js','text/javascript'],['meta.css','text/css'],['takt-controls.css','text/css'],['takt-icons.svg','image/svg+xml'],
   ['takt-scenes.css','text/css'],['art/scene-connections.webp','image/webp'],
   ['mastodon-request.js','text/javascript'],['saved-images.js','text/javascript'],['meta-handoff.js','text/javascript'],
@@ -43,7 +43,7 @@ try {
       media('webp','image/webp','WebP.webp'),{...media('external','image/jpeg','Fremdbild.jpg'),url:'https://remote.invalid/photo.jpg'}];
     let stage = 'not_configured', wrongTarget = false, rejectPublish = false, noInstagram = false, publishingEnabled = false, instagramPublishingEnabled = false;
     const plan = {scheduledAt:new Date(Date.now()+3600000).toISOString(),timezone:'Europe/Berlin'};
-    let schedulingAvailable = false, wrongSchedule = false, staleSchedule = false;
+    let schedulingAvailable = false, wrongSchedule = false, scheduleIssue, scheduleError;
     page.on('pageerror',error => errors.push(error.message));
     await context.route('**/*',async route => {
       const request = route.request(), url = new URL(request.url());
@@ -74,7 +74,10 @@ try {
       if (url.pathname === '/api/planner/state') return json({media:mediaItems,revision:12,channels:[{id:'facebook',platform:'facebook'},{id:'instagram',platform:'instagram'}],
         posts:[{id:'saved-post',stage:'draft',variants:[{channelId:'facebook',body:'  Text aus dem Planer\n',format:'post',mediaIds:['png']}]},
           {id:'direct-post',stage:'draft',variants:[{channelId:'instagram',body:'Instagram aus dem Planer',format:'post',mediaIds:['jpeg']}]},
-          {id:'planned-post',stage:'planned',...plan,variants:[{channelId:'facebook',body:'Kalenderbeitrag',format:'post',mediaIds:['png'],status:'planned',...plan}]}]});
+          {id:'planned-post',stage:'planned',...plan,variants:[
+            {channelId:'facebook',body:'Kalenderbeitrag',format:'post',mediaIds:['png'],status:'planned',...plan},
+            {channelId:'instagram',body:'Ein Blick ins Atelier',format:'post',mediaIds:['jpeg'],status:'planned',...plan}
+          ]}]});
       if (url.pathname === '/api/planner/media/jpeg' || url.pathname === '/api/planner/media/png') return route.fulfill({body:image,contentType:'image/png'});
       if (url.pathname === '/api/providers/instagram/oauth/readiness') return json({provider:'instagram',stage:igStage,publishingEnabled:true,
         connection:igStage === 'ready' ? null : igAccount});
@@ -111,8 +114,9 @@ try {
         if (wrongTarget) target.id = '900';
         const preview = {id,provider:body.provider,text:body.text,media:item ? {id:item.id,name:item.filename} : null,
           target,expiresAtMs:Date.now()+60000,state:'review'};
-        if (schedulingAvailable && body.source?.postId === 'planned-post') {
-          preview.schedule = wrongSchedule ? {...plan,timezone:'America/Toronto'} : plan;
+        if (body.source?.postId === 'planned-post') {
+          if (schedulingAvailable) preview.schedule = wrongSchedule ? {...plan,timezone:'America/Toronto'} : plan;
+          if (scheduleIssue) preview.scheduleIssue = scheduleIssue;
         }
         previews.set(id,preview);
         return json(preview);
@@ -122,7 +126,7 @@ try {
         const preview = previews.get(body.id);
         assert.equal(body.confirm,true);
         assert.deepEqual(preview.schedule,plan);
-        if (staleSchedule) return json({error:{code:'META_SCHEDULE_SOURCE_CHANGED'}},409);
+        if (scheduleError) return json({error:{code:scheduleError}},409);
         const receipt = {id:body.id,provider:preview.provider,state:'scheduled',scheduled:true,...plan};
         published.set(body.id,receipt);
         return json(receipt);
@@ -501,31 +505,88 @@ try {
     await text('receipt-detail','Bildunterschrift fehlt');
     assert.equal(sends().length,3);
 
-    const plannedURL = base+'/meta.html#planner=planned-post&channel=facebook&revision=12';
-    const visitPlan = async () => {
+    const visitPlan = async (provider='facebook') => {
       await page.goto(base+'/meta.html');
-      await page.goto(plannedURL);
+      await page.goto(base+'/meta.html#planner=planned-post&channel='+provider+'&revision=12');
       await page.reload();
       await text('publish-status','Kanalvariante übernommen');
     };
+    const issueShown = async message => {
+      await text('schedule-issue',message);
+      assert.equal(await at('review-time').getAttribute('datetime'),plan.scheduledAt);
+      assert.match(await at('review-time').innerText(),/Europe\/Berlin/);
+      assert.equal(await at('schedule').isHidden(),true);
+      assert.equal(await at('schedule').isDisabled(),true);
+      assert.equal(await at('review-schedule-note').isHidden(),true);
+      assert.equal(await at('schedule-queue').getAttribute('href'),'/#queue?post=planned-post');
+      assert.equal(await at('review').locator('.button.primary:visible').getAttribute('id'),'meta-schedule-queue');
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
+    };
+    scheduleIssue = 'access_expires';
+    await visitPlan('instagram');
+    await click('prepare');
+    await issueShown('Kontofreigabe');
+    await text('review-target','Instagram · @studio.nord');
+    await text('send','Jetzt an Instagram senden');
+    if (screenshots) await page.screenshot({path:join(screenshots,`meta-schedule-feedback-${width}.png`),fullPage:true});
+    const beforeCancel = writes.length;
+    let question;
+    page.once('dialog',dialog=>{question=dialog.message();return dialog.dismiss();});
+    await click('send');
+    assert.match(question,/Jetzt an Instagram/);
+    assert.equal(writes.length,beforeCancel);
+    assert.equal(await at('review').isVisible(),true);
+
+    // A server claiming both availability and a problem cannot authorize either action.
+    schedulingAvailable = true;
+    await click('edit');
+    await click('prepare');
+    await text('publish-error','Vorschau konnte nicht bestätigt werden');
+    assert.equal(await at('review').isHidden(),true);
+    schedulingAvailable = false;
+    scheduleIssue = undefined;
     await visitPlan();
     await click('prepare');
-    await at('review').waitFor();
-    assert.equal(await at('schedule').isHidden(),true);
+    await issueShown('Termin kann gerade nicht freigegeben werden');
     await click('edit');
     schedulingAvailable = true;
     wrongSchedule = true;
     await click('prepare');
-    await at('review').waitFor();
-    assert.equal(await at('schedule').isHidden(),true);
+    await issueShown('Termin kann gerade nicht freigegeben werden');
     await click('edit');
     wrongSchedule = false;
     await at('text').fill('Geänderte Fassung');
     await click('prepare');
     await at('review').waitFor();
     assert.equal(await at('schedule').isHidden(),true);
+    assert.equal(await at('review-time').isHidden(),true);
+    assert.equal(await at('schedule-issue').isHidden(),true);
+    assert.equal(await at('schedule-queue').isHidden(),true);
+    assert.equal(await at('schedule-queue').getAttribute('href'),null);
     await click('edit');
-    await at('text').fill('Kalenderbeitrag');
+
+    // Advance the clock during review, without using a real timeout or issuing a write.
+    await page.clock.install();
+    const later = plan.scheduledAt;
+    plan.scheduledAt = new Date(Date.now()+90000).toISOString();
+    await visitPlan();
+    await click('prepare');
+    await at('schedule').waitFor();
+    await at('schedule').focus();
+    await page.clock.fastForward(31000);
+    await issueShown('mindestens einer Minute');
+    assert.equal(await at('schedule-queue').evaluate(node=>node===document.activeElement),true);
+    await page.clock.setSystemTime(new Date());
+    // A wall-clock jump can precede the timer. Recheck the deadline at the point of consent.
+    await click('edit');
+    await click('prepare');
+    await at('schedule').waitFor();
+    await page.clock.setSystemTime(new Date(Date.parse(plan.scheduledAt)-59000));
+    await click('schedule');
+    await issueShown('mindestens einer Minute');
+    await page.clock.setSystemTime(new Date());
+    plan.scheduledAt = later;
+    await visitPlan();
     await click('prepare');
     await at('schedule').waitFor();
     assert.equal(await at('review-time').getAttribute('datetime'),plan.scheduledAt);
@@ -533,11 +594,19 @@ try {
     assert.equal(writes.filter(([path])=>path.endsWith('/schedule')).length,0);
     assert.equal(sends().length,3);
     if (screenshots) await at('review').screenshot({path:join(screenshots,`schedule-review-${width}.png`)});
-    staleSchedule = true;
+    scheduleError = 'META_SCHEDULE_ACCESS_EXPIRES';
+    await click('schedule');
+    await text('publish-error','Kontofreigabe');
+    assert.equal(await at('receipt').isHidden(),true);
+    assert.equal(await at('publish-error').locator('time').getAttribute('datetime'),plan.scheduledAt);
+    assert.equal(await at('publish-error').locator('a:focus').getAttribute('href'),'/#queue?post=planned-post');
+    scheduleError = 'META_SCHEDULE_SOURCE_CHANGED';
+    await visitPlan();
+    await click('prepare');
     await click('schedule');
     await text('publish-error','Beitrag oder Termin geändert');
     assert.equal(await at('receipt').isHidden(),true);
-    staleSchedule = false;
+    scheduleError = undefined;
     await visitPlan();
     await click('prepare');
     await click('schedule');
@@ -560,7 +629,7 @@ try {
     await text('receipt-detail','Versand abgebrochen');
     assert.equal(await at('ask-cancel-schedule').isHidden(),true);
     assert.equal(sends().length,3);
-    assert.equal(writes.filter(([path])=>path.endsWith('/schedule')).length,2);
+    assert.equal(writes.filter(([path])=>path.endsWith('/schedule')).length,3);
     assert.equal(writes.filter(([path])=>path.endsWith('/cancel')).length,1);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
 

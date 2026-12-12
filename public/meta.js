@@ -1,4 +1,5 @@
 import {linkBackToPost} from './queue-return.js';
+import {scheduleIssueMessage,scheduleTooSoon,watchScheduleDeadline} from './schedule-feedback.js';
 import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
 import {isSavedImage} from './saved-images.js';
 import {META_TEXT_LIMITS,metaMediaLimit,metaMediaSupported} from './data-client/planner-targets.mjs';
@@ -47,6 +48,18 @@ export function readMetaSchedule(value) {
   return {scheduledAt:value.scheduledAt,timezone:value.timezone};
 }
 
+// Only an exact server confirmation can authorize the stored planner time.
+// The original slot remains useful even when automatic sending is unavailable.
+export function readMetaReviewSchedule(value,planned) {
+  const slot = planned ? readMetaSchedule(planned) : null;
+  const candidate = Object.hasOwn(value,'schedule') ? readMetaSchedule(value.schedule) : null;
+  const issue = Object.hasOwn(value,'scheduleIssue');
+  if (candidate && !slot || issue && (!slot || candidate)) throw invalid();
+  const schedule = candidate && candidate.scheduledAt === slot.scheduledAt && candidate.timezone === slot.timezone ? candidate : null;
+  const message = issue ? scheduleIssueMessage(value.scheduleIssue) : '';
+  return {planned:slot,schedule,scheduleMessage:slot && !schedule ? message || scheduleIssueMessage('unavailable') : ''};
+}
+
 function readPreview(value, input, account, now, planned, media) {
   const targetId = input.provider === 'facebook' ? account.pageId : account.instagramAccountId;
   const expectedKind = media?.type === 'video/mp4' ? 'reel' : undefined;
@@ -54,10 +67,8 @@ function readPreview(value, input, account, now, planned, media) {
     !timestamp(value.expiresAtMs) || value.expiresAtMs <= now || !object(value.target) || !targetId || value.target.id !== targetId || !label(value.target.label) ||
     !(input.mediaId === null && value.media === null || object(value.media) && value.media.id === input.mediaId &&
       value.media.kind === expectedKind && label(value.media.name))) throw invalid();
-  const candidate = Object.hasOwn(value,'schedule') ? readMetaSchedule(value.schedule) : null;
-  const schedule = candidate && planned && candidate.scheduledAt === planned.scheduledAt && candidate.timezone === planned.timezone ? candidate : null;
   return {id:value.id,provider:value.provider,text:value.text,media:value.media ? {id:value.media.id,name:value.media.name} : null,
-    target:{id:value.target.id,label:value.target.label},expiresAtMs:value.expiresAtMs,schedule};
+    target:{id:value.target.id,label:value.target.label},expiresAtMs:value.expiresAtMs,...readMetaReviewSchedule(value,planned)};
 }
 
 export function readMetaReceipt(value, id, {statusRead = false, expectedSchedule = null} = {}) {
@@ -81,7 +92,14 @@ export function readMetaReceipt(value, id, {statusRead = false, expectedSchedule
   return {id,state,remoteId:remoteId ?? null,warning,schedule:{...schedule,provider},reason:reason ?? null};
 }
 
+const scheduleErrors = {
+  META_SCHEDULING_UNAVAILABLE:scheduleIssueMessage('unavailable'),
+  META_SCHEDULE_TOO_SOON:scheduleIssueMessage('too_soon'),
+  META_SCHEDULE_TOO_FAR:scheduleIssueMessage('too_late'),
+  META_SCHEDULE_ACCESS_EXPIRES:scheduleIssueMessage('access_expires')
+};
 const errors = {
+  ...scheduleErrors,
   ACCOUNT_REQUIRED:'Verbinde die Facebook-Seite erneut.',
   CONNECTION_REQUIRED:'Verbinde die Facebook-Seite.',
   IG_ACCOUNT_REQUIRED:'Verknüpfe ein Instagram-Profikonto mit dieser Seite.',
@@ -105,12 +123,9 @@ const errors = {
   META_TARGET_UNAVAILABLE:'Das gewählte Konto ist nicht verfügbar.',
   META_MEDIA_UNAVAILABLE:'Gespeichertes Medium nicht verfügbar.',
   META_SOURCE_CHANGED:'Beitrag geändert. Öffne ihn erneut im Planer.',
-  META_SCHEDULING_UNAVAILABLE:'Automatischer Versand derzeit nicht verfügbar.',
   META_SCHEDULE_SOURCE_CHANGED:'Beitrag oder Termin geändert. Öffne den Eintrag erneut im Planer.',
   META_SCHEDULE_CONFLICT:'Für diesen Beitrag existiert ein Versand. Prüfe den Verlauf.',
   META_ALREADY_MANUALLY_PUBLISHED:'Für diesen Kanal manuell bestätigt.',
-  META_SCHEDULE_TOO_SOON:'Wähle im Planer einen späteren Termin.',
-  META_SCHEDULE_TOO_FAR:'Wähle einen früheren Termin für den automatischen Versand.',
   META_SCHEDULE_MISSED:'Das Versandfenster ist abgelaufen.',
   META_INSTAGRAM_PROCESSING_TIMEOUT:'Zeitlimit für die Medienverarbeitung erreicht.',
   META_REVIEW_EXPIRED:'Vorschau abgelaufen. Öffne sie erneut.',
@@ -120,8 +135,8 @@ const errors = {
 };
 const preClaimErrors = new Set(['META_DUPLICATE','META_REVIEW_EXPIRED','META_CONNECTION_REQUIRED','META_CONNECTION_CHANGED',
   'META_MEDIA_UNAVAILABLE','META_PUBLISHING_DISABLED','META_INSTAGRAM_MEDIA_DISABLED']);
-const preScheduleErrors = new Set([...preClaimErrors,'META_SCHEDULING_UNAVAILABLE','META_SCHEDULE_SOURCE_CHANGED',
-  'META_SCHEDULE_CONFLICT','META_SCHEDULE_TOO_SOON','META_SCHEDULE_TOO_FAR','META_ALREADY_MANUALLY_PUBLISHED']);
+const preScheduleErrors = new Set([...preClaimErrors,...Object.keys(scheduleErrors),'META_SCHEDULE_SOURCE_CHANGED',
+  'META_SCHEDULE_CONFLICT','META_ALREADY_MANUALLY_PUBLISHED']);
 const terminalStates = new Set(['published','rejected','cancelled','expired','blocked']);
 
 async function request(path, data, {empty = false} = {}) {
@@ -148,7 +163,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
   const ui = Object.fromEntries([...documentTarget.querySelectorAll('[id^="meta-"]')].map(element => [element.id.slice(5),element]));
   let readiness = null, mediaOptions = new Map(), catalogAvailable = false;
   let pending = false, navigating = false, preview = null, receiptId = null, receipt = null, plannerSource = null;
-  let timer, accountStage, selectionTimer, selection = null;
+  let timer, stopDeadline, accountStage, selectionTimer, selection = null;
   const readyToPublish = () => readiness?.stage === 'linked' && readiness.publishingEnabled;
   const url = new URL(browser.location.href);
   const instagramOutcome = url.searchParams.get('instagram');
@@ -197,7 +212,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui['cancel-disconnect'].disabled = locked;
     ui.image.disabled = locked || ui.image.options.length < 2;
     ui.send.disabled = locked || !preview || preview.expiresAtMs <= Date.now();
-    ui.schedule.disabled = ui.send.disabled || !preview.schedule || Date.parse(preview.schedule.scheduledAt) <= Date.now();
+    ui.schedule.disabled = ui.send.disabled || !preview.schedule || scheduleTooSoon(preview.schedule.scheduledAt);
     ui['new-post'].disabled = locked || !readyToPublish();
   }
   function setMedia(figure, image, video, media) {
@@ -334,6 +349,8 @@ export function initMetaPage(documentTarget = document, browser = window) {
   }
   function forgetPreview() {
     clearTimeout(timer);
+    stopDeadline?.();
+    stopDeadline = null;
     preview = null;
     ui.review.hidden = true;
     setMedia(ui['review-image'],ui['review-content'],ui['review-video'],null);
@@ -345,6 +362,27 @@ export function initMetaPage(documentTarget = document, browser = window) {
     node.textContent = schedule ? new Intl.DateTimeFormat('de-DE',{
       timeZone:schedule.timezone,dateStyle:'medium',timeStyle:'short'
     }).format(Date.parse(schedule.scheduledAt)) + ' · ' + schedule.timezone : '';
+  }
+  const queueHref = () => '/#queue?post=' + plannerSource.reference.id;
+  function showReviewSchedule() {
+    const {planned,schedule,scheduleMessage} = preview;
+    ui['review-time-label'].hidden = ui['review-time-value'].hidden = !planned;
+    showTime(ui['review-time'],planned);
+    ui.schedule.hidden = ui['review-schedule-note'].hidden = !schedule;
+    ui['schedule-issue-text'].textContent = scheduleMessage;
+    ui['schedule-issue'].hidden = ui['schedule-queue'].hidden = !scheduleMessage;
+    if (scheduleMessage) ui['schedule-queue'].href = queueHref();
+    else ui['schedule-queue'].removeAttribute('href');
+    ui.send.classList.toggle('primary',!planned);
+  }
+  function expireSchedule() {
+    if (!preview?.schedule) return;
+    const focused = documentTarget.activeElement === ui.schedule;
+    preview.schedule = null;
+    preview.scheduleMessage = scheduleIssueMessage('too_soon');
+    showReviewSchedule();
+    updateButtons();
+    if (focused) ui['schedule-queue'].focus();
   }
   function canCancelSchedule() { return !!receipt?.schedule && ['scheduled','processing'].includes(receipt.state); }
   function showReceipt() {
@@ -530,12 +568,10 @@ export function initMetaPage(documentTarget = document, browser = window) {
       ui['review-filename'].textContent = preview.media?.name || 'Kein Medium';
       setMedia(ui['review-image'],ui['review-content'],ui['review-video'],media);
       ui['review-text'].textContent = preview.text || 'Kein Beitragstext';
-      ui['send-label'].textContent = provider === 'instagram' ? 'An Instagram senden' : 'Jetzt veröffentlichen';
-      const schedule = preview.schedule;
-      ui.schedule.hidden = ui['review-time-label'].hidden = ui['review-time-value'].hidden = ui['review-schedule-note'].hidden = !schedule;
-      showTime(ui['review-time'],schedule);
-      ui.send.classList.toggle('primary',!schedule);
-      ui['review-note'].hidden = !!schedule || provider !== 'instagram';
+      ui['send-label'].textContent = provider === 'instagram' ? (preview.planned ? 'Jetzt an Instagram senden' : 'An Instagram senden') : 'Jetzt veröffentlichen';
+      showReviewSchedule();
+      if (preview.schedule) stopDeadline = watchScheduleDeadline(preview.schedule.scheduledAt,expireSchedule);
+      ui['review-note'].hidden = !!preview.planned || provider !== 'instagram';
       ui['review-note'].textContent = provider === 'instagram' ? 'Bestätige die Veröffentlichung nach der Verarbeitung durch Instagram.' : '';
       ui['image-video'].pause();
       ui.editor.hidden = true;
@@ -557,8 +593,13 @@ export function initMetaPage(documentTarget = document, browser = window) {
   async function submit(action) {
     const start = action === 'submit' || action === 'schedule';
     const scheduling = action === 'schedule';
+    if (scheduling && preview?.schedule && scheduleTooSoon(preview.schedule.scheduledAt)) return expireSchedule();
     if (pending || !readyToPublish() || start && (!preview || preview.expiresAtMs <= Date.now()) ||
       scheduling && ui.schedule.disabled || action === 'advance' && (receipt?.state !== 'processing' || receipt.schedule)) return;
+    if (action === 'submit' && preview.planned) {
+      if (!browser.confirm('Jetzt an ' + PLATFORM[preview.provider] + ' senden? Der geplante Termin gilt für diesen Versand nicht.')) return;
+      if (preview.expiresAtMs <= Date.now()) return updateButtons();
+    }
     const expectedSchedule = scheduling ? {...preview.schedule,provider:preview.provider} : null;
     publishError();
     if (start) {
@@ -580,6 +621,17 @@ export function initMetaPage(documentTarget = document, browser = window) {
         renderConnection();
       }
       publishError(error.code ? error.message : 'Versandstatus unklar. Prüfe den Beitrag auf der Plattform.');
+      // Only a definitive refusal before scheduling may send the user back to change the slot.
+      if (scheduling && Object.hasOwn(scheduleErrors,error.code)) {
+        const time = documentTarget.createElement('time');
+        showTime(time,expectedSchedule);
+        const back = ui['schedule-queue'].cloneNode(true);
+        back.removeAttribute('id');
+        back.href = queueHref();
+        back.hidden = false;
+        ui['publish-error'].append(time,back);
+        back.focus();
+      }
     } finally {
       pending = false;
       showReceipt();

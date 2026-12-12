@@ -14,6 +14,11 @@ body[data-provider="threads"] { --platform: #252334; --platform-bg: #f3f1f8; }
 #review .actions { justify-content: flex-end; }
 #edit { margin-inline-end: auto; }
 .time { margin: .85rem 0 0; padding: .65rem .8rem; color: var(--purple-dark); font-size: .925rem; font-weight: 600; background: #f5f2fb; border-radius: .65rem; }
+.time time { min-width: 0; font-variant-numeric: tabular-nums; }
+#slot.has-issue { color: #79480d; background: #fff5e3; border-radius: .65rem .65rem 0 0; padding-bottom: .3rem; }
+#unavailable { color: #71440f; background: #fff5e3; border-radius: 0 0 .65rem .65rem; padding: 0 .8rem .7rem; margin: 0; line-height: 1.45; }
+#publish-question { margin: .85rem 0 0; font-weight: 600; }
+#error time { display: block; margin: .35rem 0 .6rem; }
 #result { margin-bottom: 0; }
 #result .takt-icon { width: 1.1em; height: 1.1em; }
 #result[data-tone="success"] { color: #245c43; }

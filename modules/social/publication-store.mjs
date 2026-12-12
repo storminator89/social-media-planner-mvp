@@ -81,15 +81,44 @@ const duplicate = provider => `EXISTS (SELECT 1 FROM ${publicationTable(provider
     OR (other.state='published' AND other.target_subject=r.target_subject AND ${samePost(provider)}
       AND (other.source_variant_id=r.source_variant_id OR other.recorded_at_ms>?))))`;
 
+const currentRevision = '(r.source_revision IS NULL OR r.source_revision=(SELECT revision FROM planner_profiles WHERE owner_id=r.owner_id))';
+const validSource = (provider,immediate) => {
+  const content=immediate?`(r.source_variant_id IS NULL OR EXISTS (SELECT 1 ${matchesContent(provider)}))`:
+    `EXISTS (SELECT 1 ${matchesContent(provider)} AND ${matchesSlot})`;
+  return `${content} ${provider==='pinterest'?'AND '+matchesImage:''} AND ${noManual} AND NOT ${duplicate(provider)}`;
+};
+const heartbeat = provider => `SELECT 1 FROM ${heartbeatTable(provider)} WHERE site_origin=? AND site_id=? AND provider=?
+  AND last_seen_at_ms BETWEEN ? AND ?`;
+
+function windowIssue(row,now,expiresAtMs) {
+  if (!Number.isSafeInteger(row.due_at_ms) || !Number.isSafeInteger(now) || !Number.isSafeInteger(expiresAtMs) ||
+      Date.parse(row.scheduled_at)!==row.due_at_ms) return 'unavailable';
+  if (row.due_at_ms<now+minute) return 'too_soon';
+  if (row.due_at_ms>now+30*day) return 'too_late';
+  if (expiresAtMs<=row.due_at_ms) return 'access_expires';
+  return null;
+}
+
+// Check the saved variant and receipts in the same read as the scheduler heartbeat.
+// The preview is advisory. Only the conditional update below may reserve a slot.
+export async function scheduleIssue(db,row,now,expiresAtMs) {
+  const issue=windowIssue(row,now,expiresAtMs);
+  if (issue) return issue;
+  const result=await statement(db,`SELECT EXISTS (${heartbeat(row.provider)}) AS online,
+      ${currentRevision} AND ${validSource(row.provider,false)} AS eligible
+    FROM ${publicationTable(row.provider)} AS r WHERE r.id=? AND r.state='review'`,
+    row.site_origin,row.site_id,row.provider,now-reviewTTL,now,now-reviewTTL,row.id).first();
+  if (result?.online===0) return 'offline';
+  return result?.eligible===1?null:'unavailable';
+}
+
 export function canSchedule(db,row,now,expiresAtMs) {
-  if (row.due_at_ms==null || row.due_at_ms<now+minute || row.due_at_ms>now+30*day ||
-      expiresAtMs<=row.due_at_ms) return false;
+  if (windowIssue(row,now,expiresAtMs)) return false;
   return scheduleFresh(db,row.site_origin,row.site_id,row.provider,now);
 }
 
 export function scheduleFresh(db,siteOrigin,siteId,provider,now) {
-  return statement(db,`SELECT 1 FROM ${heartbeatTable(provider)} WHERE site_origin=? AND site_id=? AND provider=?
-    AND last_seen_at_ms BETWEEN ? AND ?`,siteOrigin,siteId,provider,now-reviewTTL,now).first().then(Boolean);
+  return statement(db,heartbeat(provider),siteOrigin,siteId,provider,now-reviewTTL,now).first().then(Boolean);
 }
 
 function slot(variant) {
@@ -150,23 +179,23 @@ export async function claim(db,row,target,now,action,ticketHash=null) {
   if (row.provider==='reddit' && (!immediate || action!=='publish')) return false;
   const upload=row.provider==='tiktok';
   if (upload && (!immediate || action!=='upload' || !/^[a-f0-9]{64}$/.test(ticketHash))) return false;
+  if (arm && windowIssue(row,now,target.expiresAtMs)) return false;
   const grant = row.provider==='linkedin' ? "planner_provider_credentials AS g WHERE g.lifecycle='active'" :
     'planner_social_credentials AS g WHERE g.connection_id IS NOT NULL';
-  const timing=scheduled?'r.due_at_ms<=? AND r.due_at_ms>?':`r.review_until_ms>?
-    AND (r.source_revision IS NULL OR r.source_revision=(SELECT revision FROM planner_profiles WHERE owner_id=r.owner_id))`;
-  const source=immediate?`(r.source_variant_id IS NULL OR EXISTS (SELECT 1 ${matchesContent(row.provider)}))`:
-    `EXISTS (SELECT 1 ${matchesContent(row.provider)} AND ${matchesSlot})`;
+  const timing=scheduled?'r.due_at_ms<=? AND r.due_at_ms>?':`r.review_until_ms>? AND ${currentRevision}`;
+  const reservation=arm?`AND r.due_at_ms=? AND r.scheduled_at=? AND EXISTS (${heartbeat(row.provider)})`:'';
   const result=await statement(db,`UPDATE ${publicationTable(row.provider)} AS r SET state=?,recorded_at_ms=?
     ${immediate?',scheduled_at=NULL,due_at_ms=NULL,timezone=NULL':''}
     ${row.provider==='reddit'?",post_title='',flair_id=NULL,flair_text=NULL,post_text=CASE WHEN source_variant_id IS NULL THEN '' ELSE post_text END":''}
     ${upload?',ticket_hash=?,ticket_until_ms=?,started_at_ms=?':''}
-    WHERE r.id=? AND r.site_origin=? AND r.owner_id=? AND r.state=? AND ${timing}
-    AND ${source} ${row.provider==='pinterest'?'AND '+matchesImage:''} AND ${noManual} AND NOT ${duplicate(row.provider)}
+    WHERE r.id=? AND r.site_origin=? AND r.owner_id=? AND r.state=? AND ${timing} ${reservation}
+    AND ${validSource(row.provider,immediate)}
     ${upload?'AND '+matchesVideo+' AND '+videoBudget:''}
     AND EXISTS (SELECT 1 FROM ${grant} AND g.site_id=r.site_id AND g.owner_id=r.owner_id AND g.provider=r.provider
       AND g.connection_id=r.connection_id AND g.revision=r.connection_revision AND g.subject=r.target_subject AND g.expires_at_ms>?)`,
     arm?'scheduled':'sending',now,...(upload?[ticketHash,now+60*minute,now]:[]),
     row.id,row.site_origin,row.owner_id,row.state,now,...(scheduled?[now-lateWindow]:[]),
+    ...(arm?[row.due_at_ms,row.scheduled_at,row.site_origin,row.site_id,row.provider,now-reviewTTL,now]:[]),
     now-reviewTTL,...(upload?[now-minute,now-day]:[]),arm?row.due_at_ms:now).run();
   return changed(result);
 }

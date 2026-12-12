@@ -158,12 +158,13 @@ async function harness(t,{includeLinkedIn=false,loseReply=false,lifetime=5183944
   }
   const repository=new PlannerRepository(DB);
   async function plan({when=due,body=text,revision=0,provider='threads',cover=null}={}){
-    const scheduledAt=new Date(when).toISOString();
+    const scheduledAt=when===null?null:new Date(when).toISOString();
+    const stage=when===null?'draft':'planned';
     const channelId='channel-1',postId='launch';
     const saved=await repository.save('alice',{schemaVersion:3,revision,settings:{timezone},
       channels:[{id:channelId,platform:provider,name:'Studio',postingSchedule:null}],
-      posts:[{id:postId,body:'Basistext',cover,stage:'planned',scheduleBinding:null,timezone,scheduledAt,
-        variants:[{id:'variant-1',channelId,body,inheritsBody:false,format:'post',status:'planned',scheduledAt,timezone,mediaIds:[]}]}]});
+      posts:[{id:postId,body:'Basistext',cover,stage,scheduleBinding:null,timezone,scheduledAt,
+        variants:[{id:'variant-1',channelId,body,inheritsBody:false,format:'post',status:stage,scheduledAt,timezone,mediaIds:[]}]}]});
     return {source:{channelId,postId,revision:saved.revision}};
   }
   async function schedule(){
@@ -198,6 +199,7 @@ test('compiled Worker verifies both accounts, isolates their receipts and publis
   const b=await h.read(linkedin+'preview',{text});
   assert.equal(a.state,'review');
   assert.equal(a.canSchedule,false);
+  assert.ok(!('scheduleIssue' in a) && !('scheduleIssue' in b));
   assert.match(a.id,/^[A-Za-z0-9_-]{43}$/);
   assert.equal(b.targetLabel,'Nora Beispiel');
   assert.equal(h.writes.length,0);
@@ -276,19 +278,26 @@ test('scheduler heartbeat, supported slot and token lifetime are all required',a
   const first=await h.plan();
   const before=await h.read(threads+'preview',first);
   assert.equal(before.canSchedule,false);
+  assert.equal(before.scheduleIssue,'offline');
   assert.ok((await h.call(threads+'schedule',confirm(before.id))).status>=400);
   await h.tick(now);
   let revision=first.source.revision;
-  for(const [delay,canSchedule] of [[minute-1,false],[minute,true],[30*1440*minute,true],[30*1440*minute+1,false]]){
+  for(const [delay,issue] of [[-minute,'too_soon'],[minute-1,'too_soon'],[minute,null],[30*1440*minute,null],[30*1440*minute+1,'too_late']]){
     const planned=await h.plan({when:now+delay,revision});
     revision=planned.source.revision;
     const review=await h.read(threads+'preview',planned);
-    assert.equal(review.canSchedule,canSchedule);
-    if(!canSchedule)assert.ok((await h.call(threads+'schedule',confirm(review.id))).status>=400);
+    assert.equal(review.scheduledAt,new Date(now+delay).toISOString());
+    assert.equal(review.timezone,timezone);
+    assert.equal(review.canSchedule,!issue);
+    if(issue){
+      assert.equal(review.scheduleIssue,issue);
+      assert.equal((await h.call(threads+'schedule',confirm(review.id))).data.error.code,'SOCIAL_SCHEDULE_UNAVAILABLE');
+    }else assert.ok(!('scheduleIssue' in review));
   }
   h.setTime(now+6*minute);
   const later=await h.read(threads+'preview',await h.plan({revision}));
   assert.equal(later.canSchedule,false,'a stale heartbeat must not enable scheduled sends');
+  assert.equal(later.scheduleIssue,'offline');
   assert.equal(h.writes.length,0);
 });
 
@@ -298,10 +307,94 @@ test('a grant that expires at the planned time cannot authorize scheduling',asyn
   await h.tick(now);
   const review=await h.read(threads+'preview',await h.plan());
   assert.equal(review.canSchedule,false);
+  assert.equal(review.scheduleIssue,'access_expires');
   assert.ok((await h.call(threads+'schedule',confirm(review.id))).status>=400);
   await h.tick(due);
   assert.equal((await h.read(threads+'readiness')).ready,false);
   assert.equal(h.writes.length,0);
+});
+
+test('LinkedIn only reports scheduling issues on saved slots and updates the hint on a status read',async t=>{
+  const h=await harness(t,{includeLinkedIn:true});
+  const account=await h.link('linkedin');
+  h.env.TAKT_SOCIAL_SCHEDULING_ENABLED='false';
+  const draft=await h.plan({provider:'linkedin',when:null});
+  const plain=await h.read(linkedin+'preview',draft);
+  assert.equal(plain.scheduledAt,null);
+  assert.equal(plain.canSchedule,false);
+  assert.ok(!('scheduleIssue' in plain));
+  const slot=await h.plan({provider:'linkedin',revision:draft.source.revision});
+  const review=await h.read(linkedin+'preview',slot);
+  assert.equal(review.scheduledAt,new Date(due).toISOString());
+  assert.equal(review.timezone,timezone);
+  const {scheduleIssue,...ready}=review;
+  assert.equal(scheduleIssue,'disabled');
+  h.env.TAKT_SOCIAL_SCHEDULING_ENABLED='true';
+  const status=()=>h.read(linkedin+'status?id='+review.id);
+  assert.equal((await status()).scheduleIssue,'offline');
+  await h.tick(now);
+  assert.deepEqual(await status(),{...ready,canSchedule:true});
+  const late=await h.plan({provider:'linkedin',when:account.expiresAtMs,revision:slot.source.revision});
+  assert.equal((await h.read(linkedin+'preview',late)).scheduleIssue,'access_expires');
+  assert.equal((await status()).scheduleIssue,'unavailable');
+  assert.equal((await h.call(linkedin+'schedule',confirm(review.id))).data.error.code,'SOCIAL_SOURCE_CHANGED');
+  assert.deepEqual(h.writes,[]);
+});
+
+test('Threads reports an existing automatic or manual delivery without leaking another receipt',async t=>{
+  const h=await harness(t);
+  await h.link();
+  const {receipt,source}=await h.schedule();
+  const duplicate=await h.read(threads+'preview',{source});
+  assert.equal(duplicate.canSchedule,false);
+  assert.equal(duplicate.scheduleIssue,'unavailable');
+  assert.ok(!JSON.stringify(duplicate).includes(receipt.id));
+  assert.equal((await h.call(threads+'schedule',confirm(duplicate.id))).data.error.code,'SOCIAL_DUPLICATE');
+  await h.read(threads+'cancel',confirm(receipt.id));
+  assert.equal((await h.status(duplicate.id)).canSchedule,true);
+  const manual=await h.call('/api/planner/publications/manual',{
+    postId:source.postId,channelId:source.channelId,expectedPlannerRevision:source.revision,url:null});
+  assert.equal(manual.status,201);
+  assert.equal((await h.status(duplicate.id)).scheduleIssue,'unavailable');
+  assert.deepEqual(h.writes,[]);
+});
+
+for(const change of ['heartbeat','lead time','account'])test('Threads cannot schedule if the '+change+' changes after preflight',async t=>{
+  const h=await harness(t);
+  const account=await h.link();
+  await h.tick(now);
+  const review=await h.read(threads+'preview',await h.plan({when:now+minute}));
+  assert.equal(review.canSchedule,true);
+  const db=h.env.DB,prepare=db.prepare.bind(db);
+  let changed=false;
+  t.mock.method(db,'prepare',sql=>{
+    const stmt=prepare(sql);
+    if(!changed && sql.startsWith('SELECT 1 FROM social_schedule_heartbeats')){
+      const read=stmt.first.bind(stmt);
+      stmt.first=async()=>{
+        const row=await read();
+        changed=true;
+        if(change==='heartbeat')db.sql.exec('DELETE FROM social_schedule_heartbeats');
+        else if(change==='account')await h.disconnect(account);
+        else h.setTime(now+1);
+        return row;
+      };
+    }
+    return stmt;
+  });
+  const result=await h.call(threads+'schedule',confirm(review.id));
+  assert.ok(changed);
+  if(change==='account'){
+    assert.equal(result.status,409);
+    assert.equal(db.sql.prepare('SELECT state FROM social_publications WHERE id=?').get(review.id).state,'review');
+  }else{
+    assert.equal(result.data.error.code,'SOCIAL_SCHEDULE_UNAVAILABLE');
+    const after=await h.status(review.id);
+    assert.equal(after.state,'review');
+    assert.equal(after.scheduleIssue,change==='heartbeat'?'offline':'too_soon');
+  }
+  await h.tick(due);
+  assert.deepEqual(h.writes,[]);
 });
 
 test('both generated schedulers share one durable claim and deliver the selected variant only at due time',async t=>{

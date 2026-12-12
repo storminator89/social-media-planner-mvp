@@ -1,4 +1,5 @@
 import {linkBackToPost} from './queue-return.js';
+import {createSocialSchedule,readScheduleIssue,showSocialTime} from './social-schedule.js';
 import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
 import {createActionIcon} from './takt-icons.js';
 import {socialTextLength,socialTextLimits,validSocialText,validSocialURL} from './social-text.js';
@@ -58,7 +59,7 @@ export function readSocialResult(data,provider,expectedId = null,now = Date.now(
   if (!Object.hasOwn(names,provider) || actual !== provider || !matches(id,receiptPattern) ||
       expectedId !== null && expectedId !== id || !validLabel(targetLabel)) throw invalid();
   checkSlot(scheduledAt,timezone);
-  const base = {id,provider,state,targetLabel,scheduledAt,timezone};
+  const base = {id,provider,state,targetLabel,scheduledAt,timezone,...readScheduleIssue(data)};
   if (state === 'review') {
     const {text,expiresAtMs,canSchedule} = data;
     if (!validSocialText(provider,text) || !Number.isSafeInteger(expiresAtMs) ||
@@ -104,6 +105,7 @@ function mount() {
   }
   const {provider,source} = route;
   const originalHash = location.hash;
+  const schedule = createSocialSchedule(get,source?.postId);
   const name = names[provider];
   const text = get('text');
   const request = (action,body) => socialRequest(provider,action,body);
@@ -124,14 +126,6 @@ function mount() {
     get('target').textContent = label;
     get('avatar').textContent = label ? Array.from(label.replace(/^@/,''))[0]?.toUpperCase() ?? '' : '';
   }
-  function showTime(id,value,timeZone) {
-    get(id).hidden = !value;
-    if (!value) return;
-    const time = get(id).querySelector('time');
-    time.dateTime = value;
-    time.textContent = new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'short',year:'numeric',
-      hour:'2-digit',minute:'2-digit',timeZone,timeZoneName:'short'}).format(new Date(value));
-  }
   function updateCounter() {
     const length = socialTextLength(provider,text.value);
     const valid = validSocialText(provider,text.value);
@@ -143,6 +137,7 @@ function mount() {
     busy = !!label;
     get('progress').textContent = label;
     for (const item of document.querySelectorAll('button,textarea')) item.disabled = busy;
+    schedule.setDisabled(busy);
     updateCounter();
   }
   function showError(code,canRetry = false) {
@@ -154,6 +149,7 @@ function mount() {
   }
   function reset() {
     clearTimeout(expiryTimer);
+    schedule.clear();
     get('error').hidden = get('recovery').hidden = true;
   }
   function restoreRoute() {
@@ -163,6 +159,7 @@ function mount() {
   }
   function expire() {
     if (busy || current?.state !== 'review' || current.expiresAtMs > Date.now()) return false;
+    schedule.clear();
     if (receipt) restoreRoute();
     current = null;
     display(null);
@@ -175,10 +172,7 @@ function mount() {
     account(data.targetLabel);
     get('body').textContent = data.text;
     get('edit').hidden = !!source || !!route.receipt;
-    get('publish').classList.toggle('primary',!data.canSchedule);
-    get('schedule').hidden = !data.canSchedule;
-    showTime('slot',data.scheduledAt,data.timezone);
-    get('unavailable').hidden = !data.scheduledAt || data.canSchedule;
+    schedule.review(data);
     expiryTimer = setTimeout(expire,Math.max(1,data.expiresAtMs-Date.now()));
     if (focus) get('body').focus();
   }
@@ -191,7 +185,7 @@ function mount() {
     get('result').replaceChildren(createActionIcon(icon),label);
     get('result').dataset.tone = tone;
     const scheduled = state === 'scheduled';
-    showTime('when',scheduled ? data.scheduledAt : data.recordedAt,scheduled ? data.timezone : undefined);
+    showSocialTime(get('when'),scheduled ? data.scheduledAt : data.recordedAt,scheduled ? data.timezone : undefined);
     get('warning').hidden = state !== 'unconfirmed';
     get('check').hidden = !scheduled && state !== 'unconfirmed';
     get('cancel').hidden = !scheduled;
@@ -236,11 +230,11 @@ function mount() {
       showError(error.message,!['SOCIAL_DISABLED','SOCIAL_SOURCE_CHANGED','SOCIAL_TEXT_INVALID'].includes(error.message));
     } finally { setBusy(''); }
   }
-  async function commit(action) {
+  async function commit(action,confirmed = false) {
     if (busy || !current || expire()) return;
     const cancelling = action === 'cancel';
     if (cancelling ? current.state !== 'scheduled' || get('confirmation').hidden :
-        current.state !== 'review' || action === 'schedule' && !current.canSchedule) return;
+        current.state !== 'review' || !schedule.approve(action,confirmed)) return;
     reset();
     setBusy(cancelling ? 'Termin wird gestoppt …' : action === 'schedule' ? 'Wird geplant …' : 'Wird veröffentlicht …');
     const {id,targetLabel} = current;
@@ -257,6 +251,7 @@ function mount() {
         display(null);
         if (!cancelling) restoreRoute();
         showError(error.message,cancelling || !receipt && ['SOCIAL_REVIEW_EXPIRED','SOCIAL_SCHEDULE_UNAVAILABLE'].includes(error.message));
+        if (action === 'schedule' && error.message === 'SOCIAL_SCHEDULE_UNAVAILABLE') schedule.refused();
       } else {
         // An interrupted write is never permission to dispatch it again.
         outcome({state:'unconfirmed',targetLabel});
@@ -282,6 +277,7 @@ function mount() {
     text.focus();
   });
   get('publish').addEventListener('click',() => commit('publish'));
+  get('publish-confirm').addEventListener('click',() => commit('publish',true));
   get('schedule').addEventListener('click',() => commit('schedule'));
   get('check').addEventListener('click',() => checkReceipt());
   get('retry').addEventListener('click',() => start(true));
@@ -295,9 +291,10 @@ function mount() {
   get('keep').addEventListener('click',() => confirmCancel(false));
   get('stop').addEventListener('click',() => commit('cancel'));
   document.addEventListener('keydown',event => {
+    if (event.key === 'Escape') schedule.back();
     if (event.key === 'Escape' && !get('confirmation').hidden) confirmCancel(false);
   });
-  window.addEventListener('focus',expire);
+  window.addEventListener('focus',() => { if (!expire()) schedule.recheck(); });
   text.addEventListener('input',updateCounter);
   void start();
 }

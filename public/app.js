@@ -516,7 +516,7 @@ function renderComposerChannels(channels){
     <span class="composer-channel-label"><span>${c.name}</span><small hidden id="account-hint-${c.id}" data-composer-account="${c.id}"></small></span>
     <input type="checkbox" name="channels" value="${c.id}" ${channels.includes(c.id)?'checked':''} aria-label="${c.name} auswählen" aria-describedby="account-hint-${c.id}"></label>`).join('');
 }
-function openComposer(id=null,date=null,draft=false,continuation=null){if(saving||workspacePlannerReading)return;videoWorkspaceVersion=2;cancelSavedAlt(false);savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});closeDraftSplit();composerSavedRevision=state.revision;queuePanel?.reset();composerGeneration++;mediaGeneration++;mediaLoading=false;returnFocus=document.activeElement;editingId=id;const post=id?state.posts.find(p=>p.id===id):null;if(id&&(!post||post.status==='archived'))return;composerChannelMedia=post?.channelMediaItems?structuredClone(post.channelMediaItems):null;channelPreviewIndex={};composerRestoredWorkspace=false;$('#calendar-reschedule-summary').hidden=true;composerTiming.open(post);composerIdeaFingerprint=post?.status==='idea'?prepareIdeaDraft(post).sourceFingerprint:null;$('#composer-title').textContent=post?.status==='idea'?'Aus Idee wird Beitrag':post?'Beitrag bearbeiten':draft?'Entwurf erstellen':'Beitrag erstellen';$('#idea-origin').hidden=post?.status!=='idea';$('#idea-origin').textContent=post?.status==='idea'?`Idee: ${ideaTitle(post)} · Erst Speichern wandelt sie in einen Beitrag um.`:'';$('#variant-announcement').textContent='';composerBaseText=post?.text||'';composerVariantTexts=structuredClone(post?.variantTexts||{});activeTextTarget='base';$('#post-text').value=composerBaseText;$('#post-tags').value=formatIdeaTags(post?.tags||[]);$('#composer-actions').open=$('#continue-composer').checked;composerLabelState={title:post?.title||'',tags:[...(post?.tags||[])],raw:formatIdeaTags(post?.tags||[]),rendered:$('#post-tags').value,baseline:formatIdeaTags(post?.tags||[])};composerMissingMedia=false;$('#workspace-missing-media').hidden=true;composerImages.reset(post?.mediaItems||[]);composerMedia=composerImages.selected;composerCover=post?.cover||null;const channels=continuation?.channels||post?.channels||(channel==='all'?(draft?[]:['instagram']):[channel]);renderComposerChannels(channels);const tomorrow=addDays(zonedNow(post?.timeZone||currentZone()),1);setComposerDate(date||post?.scheduledAt?.slice(0,10)||dateKey(tomorrow));if(post?.scheduledAt)$('#post-time').value=post.scheduledAt.slice(11,16);populateZoneSelect($('#post-zone'),continuation?.timeZone||post?.timeZone||currentZone());if(continuation?.appointment){
+function openComposer(id=null,date=null,draft=false,continuation=null){if(saving||workspacePlannerReading)return;videoWorkspaceVersion=2;cancelSavedAlt(false);savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});closeDraftSplit();composerSavedRevision=state.revision;queuePanel?.reset();composerGeneration++;mediaGeneration++;mediaLoading=false;returnFocus=document.activeElement;editingId=id;const post=id?state.posts.find(p=>p.id===id):null;if(id&&(!post||post.status==='archived'))return;composerChannelMedia=post?.channelMediaItems?structuredClone(post.channelMediaItems):null;channelPreviewIndex={};composerRestoredWorkspace=false;$('#calendar-reschedule-summary').hidden=true;composerTiming.open(post,{appointment:!!date||!!continuation?.appointment});composerIdeaFingerprint=post?.status==='idea'?prepareIdeaDraft(post).sourceFingerprint:null;$('#composer-title').textContent=post?.status==='idea'?'Aus Idee wird Beitrag':post?'Beitrag bearbeiten':draft?'Entwurf erstellen':'Beitrag erstellen';$('#idea-origin').hidden=post?.status!=='idea';$('#idea-origin').textContent=post?.status==='idea'?`Idee: ${ideaTitle(post)} · Erst Speichern wandelt sie in einen Beitrag um.`:'';$('#variant-announcement').textContent='';composerBaseText=post?.text||'';composerVariantTexts=structuredClone(post?.variantTexts||{});activeTextTarget='base';$('#post-text').value=composerBaseText;$('#post-tags').value=formatIdeaTags(post?.tags||[]);$('#composer-actions').open=$('#continue-composer').checked;composerLabelState={title:post?.title||'',tags:[...(post?.tags||[])],raw:formatIdeaTags(post?.tags||[]),rendered:$('#post-tags').value,baseline:formatIdeaTags(post?.tags||[])};composerMissingMedia=false;$('#workspace-missing-media').hidden=true;composerImages.reset(post?.mediaItems||[]);composerMedia=composerImages.selected;composerCover=post?.cover||null;const channels=continuation?.channels||post?.channels||(channel==='all'?(draft?[]:['instagram']):[channel]);renderComposerChannels(channels);const tomorrow=addDays(zonedNow(post?.timeZone||currentZone()),1);setComposerDate(date||post?.scheduledAt?.slice(0,10)||dateKey(tomorrow));if(post?.scheduledAt)$('#post-time').value=post.scheduledAt.slice(11,16);populateZoneSelect($('#post-zone'),continuation?.timeZone||post?.timeZone||currentZone());if(continuation?.appointment){
   const appointment=continuation.appointment;
   $('#post-date').value=appointment.local.slice(0,10);
   $('#post-time').value=appointment.local.slice(11);
@@ -697,7 +697,14 @@ function renderTimingStatus(){
   $('#schedule-binding-status').innerHTML=`${bound&&!review?'<span>An Posting-Zeit gebunden.</span>':''}${locked?`<button type="button" class="button subtle" data-action="manual-time">${timing.needsReplan?'Termin neu wählen':'Terminbindung lösen'}</button>`:''}${renderPlanningGuidance(post,state.channels,{needsReplan:timing.needsReplan})}`;
 }
 function manualComposerTime(){if(saving)return;const replan=composerTiming.snapshot.needsReplan;composerTiming.manual();if(replan){$('#post-date').value='';$('#post-time').value='';}renderPreview();$('#post-date').focus();}
-function composerTimeChanged(){composerTiming.changed(`${$('#post-date').value}T${$('#post-time').value}`,$('#post-zone').value);queuePanel?.invalidate();renderTimingStatus();if(!saving&&!workspaceRestoring)workspaceUI?.captureChanged();}
+function composerTimeChanged(event){
+  composerTiming.changed($('#post-date').value+'T'+$('#post-time').value,$('#post-zone').value,
+    {userInput:event?.type==='input'&&!saving&&!workspaceRestoring});
+  queuePanel?.invalidate();
+  renderTimingStatus();
+  updateDeliveryAction(editorPost().channels);
+  if(!saving&&!workspaceRestoring)workspaceUI?.captureChanged();
+}
 function currentComposerRawTags(){const value=$('#post-tags').value;return composerLabelState&&value===composerLabelState.rendered?composerLabelState.raw:value;}
 function captureWorkspacePayload(){if(videoWorkspaceVersion<4&&composerImages.items.some(isVideoMedia))videoWorkspaceVersion=3;const metadata=item=>({alt:item.alt??'',name:item.name??'',type:item.type??''});return {schemaVersion:videoWorkspaceVersion,planning:composerTiming.planning,title:composerLabelState?.title||'',tags:[...(composerLabelState?.tags||[])],rawTags:currentComposerRawTags(),baselineRenderedTags:composerLabelState?.baseline||'',text:composerBaseText,variantTexts:structuredClone(composerVariantTexts),channels:$$('#composer-channels input:checked').map(x=>x.value),date:$('#post-date').value,time:$('#post-time').value,timeZone:$('#post-zone').value,mediaItems:composerImages.items.map(item=>item.id&&item.url&&!item.dataUrl?{kind:isVideoMedia(item)?'planner_video':'planner_image',id:item.id,...metadata(item)}:{kind:'local_omitted',...metadata(item)}),cover:composerCover,activeTextTarget,...(typeof composerChannelMedia!=='undefined'&&composerChannelMedia?captureWorkspaceChannelMedia(composerChannelMedia,$$('#composer-channels input:checked').map(x=>x.value),videoWorkspaceVersion):{})};}
 function canRestoreWorkspace(){return !saving&&!mediaLoading&&!$('#composer').open&&!$('#idea-dialog').open&&!workspacePlannerReading;}
@@ -1253,13 +1260,21 @@ function dismissFilterMenu(){
 
 function goView(next,queueDay=null){ideaReuseNavigation++;const fromMore=$('#more-dialog').open;if(fromMore)$('#more-dialog').close();queueCalendarReturnDay=queueDay;const changed=view!==next;view=next;render();if(changed||fromMore)$('#page-title').focus();}
 
+function deliveryStatus() {
+  const planned=state.posts.some(post=>post.id===editingId&&post.status==='scheduled');
+  return planned?'scheduled':composerTiming.deliveryStatus;
+}
+
 function updateDeliveryAction(selected) {
   const button=$('#review-delivery');
-  const scheduled=state.posts.some(post=>post.id===editingId&&post.status==='scheduled');
+  const scheduled=deliveryStatus()==='scheduled';
+  const label=scheduled?'Planen & prüfen':'Zum Versand';
+  const caption=$('#review-delivery-label');
+  if(caption.textContent!==label)caption.textContent=label;
   button.hidden=!plannerLoaded||!selected.length;
   button.disabled=saving||mediaLoading||!!savedAltEdit;
   button.title=scheduled?'Termin speichern und Versand prüfen':'Als Entwurf speichern und Versand prüfen';
-  button.setAttribute('aria-label','Zum Versand · '+button.title);
+  button.setAttribute('aria-label',label+' · '+button.title);
 }
 
 function deliveryBlocked() {
@@ -1273,6 +1288,7 @@ function deliveryBlocked() {
 async function reviewDelivery() {
   if(saving||mediaLoading||savedAltEdit)return;
   if(deliveryBlocked())return notify('Prüfe die Arbeitsfassung und die Kanalauswahl.');
+  const status=deliveryStatus();
   if(workspaceUI?.controller.snapshot.phase==='saving'){
     const generation=composerGeneration,editor=editorSnapshot();
     saving=true;
@@ -1284,8 +1300,8 @@ async function reviewDelivery() {
     if(!confirmed)return notify('Prüfe zuerst die Sicherung der Arbeitsfassung.');
   }
   if(workspaceUI?.controller.snapshot.pendingWrite)return notify('Prüfe zuerst die Sicherung der Arbeitsfassung.');
-  const previous=state.posts.find(post=>post.id===editingId);
-  return savePost(previous?.status==='scheduled'?'scheduled':'draft',{delivery:true});
+  if(status!==deliveryStatus())return notify('Prüfe den Termin erneut.');
+  return savePost(status,{delivery:true});
 }
 
 function queueStatusForPost(id) {

@@ -88,7 +88,9 @@ Die Werkzeuge übergeben Entwürfe zur Prüfung. Den Veröffentlichungstermin un
 
 Im gehosteten **Editor** siehst du die Freigabe und, sofern verfügbar, den Kontonamen direkt am Kanal. Mit **Verbundene hinzufügen** ergänzt du alle weiteren Kanäle mit aktiver Versand- oder Uploadfreigabe. Deine bisherige Auswahl und deine Textvarianten bleiben erhalten.
 
-Im **Editor** wählst du die Kanäle, schreibst den Beitrag und klickst auf **Zum Versand**. Takt speichert einen Entwurf und zeigt dir in der Queue direkt die Aktionen für diesen Beitrag. Bei einem bereits geplanten Beitrag speichert Takt auch den im Editor gewählten Termin. Du gibst jeden Kanal separat frei.
+Wähle im **Editor** die Kanäle und schreibe deinen Beitrag. **Zum Versand** speichert einen Entwurf und öffnet die passenden Aktionen in der Queue. Sobald du im Kalender einen Termin auswählst oder im Editor Datum oder Uhrzeit einträgst, erscheint **Planen & prüfen**. Damit speicherst du den Termin und gelangst direkt zur Versandprüfung. Jeder Kanal braucht eine eigene Freigabe.
+
+Bei Facebook, Instagram, LinkedIn, Threads und Pinterest kannst du einen Termin in der Versandvorschau freigeben. Dafür braucht Takt mindestens eine Minute Vorlauf, einen Termin innerhalb der nächsten 30 Tage, einen aktiven Zeitdienst und eine bis nach dem Termin gültige Kontofreigabe. Bei einem Hindernis zeigt die Vorschau den Grund und führt zurück zum betroffenen Beitrag. Die Queue kennzeichnet Kanäle ohne automatischen Versand mit **Kein Terminversand**.
 
 Für ein bereits verbundenes Konto kannst du unter **Verbindungen** mit dem Stift oder **Beitrag erstellen** beginnen. Bei einer gemeinsamen Facebook- und Instagram-Verbindung wählst du das jeweilige Netzwerksymbol. Der Kanal ist im Editor bereits ausgewählt.
 

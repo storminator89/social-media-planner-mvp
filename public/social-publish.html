@@ -41,11 +41,19 @@
       <section id="review" aria-label="Vorschau" hidden>
         <p id="body" class="post-text" tabindex="-1" dir="auto"></p>
         <p id="slot" class="time" data-icon="calendar" hidden><time></time></p>
-        <p id="unavailable" class="hint" hidden>Für diesen Termin ist kein automatischer Versand möglich.</p>
-        <div class="actions">
+        <p id="unavailable" class="hint" role="status" hidden></p>
+        <div class="actions" id="review-actions">
           <button type="button" class="button subtle" id="edit" data-icon="edit">Bearbeiten</button>
-          <button type="button" class="button primary" id="publish" data-icon="send">Jetzt veröffentlichen</button>
-          <button type="button" class="button primary" id="schedule" data-icon="calendar" hidden>Zum Termin veröffentlichen</button>
+          <button type="button" class="button" id="publish" data-icon="send">Jetzt veröffentlichen</button>
+          <button type="button" class="button primary" id="schedule" data-icon="calendar" hidden disabled>Zum Termin veröffentlichen</button>
+          <a class="button primary" id="schedule-queue" data-icon="arrow-left" hidden>Zurück zum Beitrag</a>
+        </div>
+        <div id="publish-confirmation" role="group" aria-labelledby="publish-question" hidden>
+          <p id="publish-question">Jetzt statt zum Termin veröffentlichen?</p>
+          <div class="actions">
+            <button type="button" class="button" id="publish-back" data-icon="arrow-left">Zurück</button>
+            <button type="button" class="button danger" id="publish-confirm" data-icon="send">Ja, jetzt veröffentlichen</button>
+          </div>
         </div>
       </section>
       <section id="outcome" hidden aria-labelledby="result">

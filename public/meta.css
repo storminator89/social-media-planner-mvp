@@ -79,6 +79,7 @@ p { margin: 0 0 .65rem; }
 #meta-connection-status[data-stage="linked"] { color: #245c43; }
 #meta-connection-status[data-stage="expired"] { color: #8c203c; }
 .field-error { color: #8c203c; background: #fff3f6; padding: .6rem .8rem; border-radius: .6rem; }
+.field-error time { display: block; margin: .4rem 0 .65rem; font-size: .9rem; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .8rem; }
 #meta-connection-actions:has(#meta-open-facebook:not([hidden])) .button { padding-inline: .5rem; }
 @media (max-width: 46rem) {
@@ -108,4 +109,19 @@ dd { margin: 0; font-weight: 650; }
 .image-preview { margin: .65rem 0 0; }
 .image-preview :is(img,video):not([hidden]) { display: block; max-width: 100%; max-height: 18rem; border-radius: .6rem; }
 .post-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: .75rem 0; border-block: 1px solid #e6e1f1; padding: .625rem 0; }
+#meta-schedule-issue {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+  padding: .65rem .8rem;
+  border-radius: .65rem;
+  color: #804312;
+  background: #fff3e2;
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+#meta-schedule-issue .takt-icon { margin-top: .1rem; }
+@media (max-width: 39rem) {
+  #meta-review:has(#meta-review-time-value:not([hidden])) .actions .button { width: 100%; }
+}
 #meta-receipt-detail { overflow-wrap: anywhere; }
