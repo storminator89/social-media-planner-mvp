@@ -149,3 +149,12 @@ dd { margin: 0; font-weight: 650; }
 #meta-published-media { margin: 1rem 0 0; background: #f7f6fb; border-radius: .7rem; overflow: hidden; }
 #meta-published-media :is(img,video):not([hidden]) { display: block; margin-inline: auto; max-width: 100%; max-height: 70vh; object-fit: contain; }
 #meta-published-note { margin: .7rem 0 0; }
+.comment-tools { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; }
+.comment-tools h3 { margin-right:auto !important; }
+#meta-comments-list form { margin-top:.4rem; }
+#meta-comments-list textarea { width:100%; min-height:5rem; margin-bottom:.45rem; }
+#meta-comments-list [role=status]:not(:empty), #meta-comments-list small {
+  display:block; margin-top:.55rem; padding:.7rem; background:var(--purple-light);
+  border-radius:.6rem; font-size:.9rem; color:var(--ink);
+}
+#meta-comments-list .button.quiet { color:var(--accent); min-height:2rem; padding:.2rem 0; }

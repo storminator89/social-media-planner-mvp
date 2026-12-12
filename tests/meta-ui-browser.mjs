@@ -5,6 +5,7 @@ import {join} from 'node:path';
 
 const {chromium} = await import(process.env.META_QA_PLAYWRIGHT || '/opt/codex/cua_node/lib/node_modules/playwright/index.mjs');
 const publicFiles = new Map([
+  ['comment-alerts.js','text/javascript'],
   ['queue-batch-return.js','text/javascript'],['account-guide-addresses.js','text/javascript'],
   ['queue-return.js','text/javascript'],['schedule-feedback.js','text/javascript'],
   ['meta.html','text/html'],['meta.js','text/javascript'],['meta.css','text/css'],['takt-controls.css','text/css'],['takt-icons.svg','image/svg+xml'],
@@ -74,11 +75,16 @@ try {
       assert.equal(request.headers()['x-planner-request'],url.pathname.includes('/planner/media/') ? undefined : '1');
       const json = (body,status=200) => route.fulfill({json:body,status,
         headers:loginIssue && url.pathname.endsWith('/oauth/readiness') ? {'X-Takt-Login-Issue':loginIssue} : {}});
+      if(url.pathname==='/api/providers/meta/comments/reply'){
+        assert.deepEqual(request.postDataJSON(),{provider:'facebook',postId:'202_205',commentId:'205_123',text:'Danke!',receipt:true,after:null});
+        return json({state:'published',id:'205_124'});
+      }
+      if(url.pathname==='/api/providers/meta/comments')return json({posts:[]});
       if (url.pathname === '/api/providers/meta/comments/post') {
         if (url.searchParams.get('provider')==='instagram') return json({error:{code:'META_COMMENTS_DISABLED'}},503);
         assert.equal(url.searchParams.get('postId'),'202_205');
         if (url.searchParams.get('after')==='page2') return json({comments:[{author:'Lina',text:'Mehr dazu'}],hasMore:false});
-        return json({comments:[{author:'Alex',text:'<b>Hallo</b>',time:'2026-01-01T12:00:00Z'}],hasMore:true,after:'page2'});
+        return json({canPublish:true,comments:[{id:'205_123',canReply:true,author:'Alex',text:'<b>Hallo</b>',time:'2026-01-01T12:00:00Z'}],hasMore:true,after:'page2'});
       }
       if (url.pathname === '/api/planner/state') return json({media:mediaItems,revision:12,channels:[{id:'facebook',platform:'facebook'},{id:'instagram',platform:'instagram'}],
         posts:[{id:'saved-post',stage:'draft',variants:[{channelId:'facebook',body:'  Text aus dem Planer\n',format:'post',mediaIds:['png']}]},
@@ -498,6 +504,13 @@ try {
     assert.equal(sends().length,1);
     await text('published-text','<strong>Ein direkter Testbeitrag</strong>');
     assert.equal(await at('published-text').locator('strong').count(),0);
+    const discussion=at('comments-list');
+    await discussion.getByRole('button',{name:'Antworten',exact:true}).click();
+    await discussion.locator('textarea').fill('Danke!');
+    assert.equal(writes.filter(([url])=>url.endsWith('/reply')).length,0);
+    await discussion.getByRole('button',{name:'Antwort veröffentlichen'}).click();
+    await text('comments-list','Veröffentlicht · Danke!');
+    assert.equal(writes.filter(([url])=>url.endsWith('/reply')).length,1);
     await click('comments-next');
     await text('comments-list','Mehr dazu');
     assert.equal(await at('comments-list').locator('li').count(),2);

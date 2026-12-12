@@ -1,3 +1,4 @@
+import {previewPicture} from './preview-picture.mjs';
 import {boundedJSON,OAUTH_HTTP_HEADERS,OAuthHttpError,trustedRequestOwner} from '../oauth/http-primitives.mjs';
 import {createDeadline,createHTTP} from '../oauth/x/http.mjs';
 import {confirmedMetaPosts,isMetaPostId,metaPostTitle} from './confirmed-posts.mjs';
@@ -35,13 +36,15 @@ async function graphClient({env,connection,provider,transport,deadline}) {
   const token = provider === 'instagram' ? connection.userAccessToken : connection.pageAccessToken;
   const proof = await deadline.run(metaAppSecretProof(env.TAKT_META_APP_SECRET,token));
   return async (id,edge,{params = {},message} = {}) => {
-    const url = new URL(`${META_GRAPH_ORIGIN}/${connection.apiVersion}/${id}/${edge}`);
+    const url = new URL(`${META_GRAPH_ORIGIN}/${connection.apiVersion}/${id}${edge ? '/'+edge : ''}`);
     const write = message !== undefined;
     if (!write) url.search = new URLSearchParams({...params,appsecret_proof:proof});
     const {status,body} = await request(url.href,{method:write?'POST':'GET',headers:{
       Accept:'application/json','Cache-Control':'no-store',Authorization:`Bearer ${token}`,
     },body:write ? new URLSearchParams({message,appsecret_proof:proof}) : undefined},deadline);
     if ((write ? status < 200 || status >= 300 : status !== 200) || Object.hasOwn(body,'error')) {
+      if (write && [400,403].includes(status) && [10,200].includes(body?.error?.code) && !body.id)
+        throw new OAuthHttpError(403,'META_REPLY_PERMISSION');
       if (!write && [10,200].includes(body?.error?.code)) throw new OAuthHttpError(403,'META_COMMENT_PERMISSION');
       throw new Error('Comments request failed');
     }
@@ -54,6 +57,7 @@ const validCursor = value => typeof value === 'string' && /^[a-zA-Z0-9_+=.\/-]{1
 async function listComments(readGraph,provider,id,edge='comments',threads=false,page=null) {
   const params = {fields:fields[provider],limit:String(commentsLimit)};
   if (provider === 'facebook' && !threads) params.filter = page ? 'stream' : 'toplevel';
+  if (provider==='facebook' && !threads) params.order='reverse_chronological';
   if (page?.after) params.after = page.after;
   const body = await readGraph(id,edge,{params});
   if (!Array.isArray(body.data) || body.data.length > commentsLimit) throw new Error('Invalid comments response');
@@ -103,7 +107,8 @@ async function submitReply({env,scope,connection,request,readGraph,loadConnectio
   const getReceipt = () => env.DB.prepare(`SELECT remote_id FROM meta_comment_replies WHERE ${where}`).bind(...key).first();
   const existing = await getReceipt();
   if (existing) return replyReceipt(existing);
-  const {comments} = await listComments(readGraph,scope.provider,postId);
+  const {comments} = await listComments(readGraph,scope.provider,postId,'comments',false,
+    request.receipt ? {after:request.after} : null);
   if (!comments.some(comment => comment.id === commentId && comment.canReply)) return failure(409,'META_COMMENT_CHANGED');
   if (!sameConnection(await loadConnection(env,scope),connection)) return failure(409,'META_CONNECTION_REQUIRED');
   deadline.check();
@@ -122,13 +127,19 @@ async function submitReply({env,scope,connection,request,readGraph,loadConnectio
         .bind(result.id,...key).first();
       if (stored) return replyReceipt(stored);
     }
-  } catch { /* An uncertain provider mutation stays fenced by the receipt. */ }
+  } catch (error) {
+    if(error instanceof OAuthHttpError && error.code==='META_REPLY_PERMISSION'){
+      await env.DB.prepare('DELETE FROM meta_comment_replies WHERE '+where+' AND remote_id IS NULL').bind(...key).run();
+      return failure(403,error.code);
+    }
+    // An uncertain provider mutation stays fenced by the receipt.
+  }
   return json({state:'unconfirmed'},202);
 }
 
 export async function handleMetaComments(request,env,{clock=Date.now,transport,loadConnection=getMetaConnection}={}) {
   const url = new URL(request.url);
-  const category = url.pathname===root ? 'list' : url.pathname===root+'/post' ? 'post' : url.pathname===root+'/thread' ? 'thread' : url.pathname===root+'/reply' ? 'reply' : null;
+  const category = url.pathname===root ? 'list' : url.pathname===root+'/picture' ? 'picture' : url.pathname===root+'/post' ? 'post' : url.pathname===root+'/thread' ? 'thread' : url.pathname===root+'/reply' ? 'reply' : null;
   if (!category) return null;
   const writing = category === 'reply';
   if (request.method !== (writing?'POST':'GET')) return failure(405,'METHOD_NOT_ALLOWED');
@@ -144,25 +155,27 @@ export async function handleMetaComments(request,env,{clock=Date.now,transport,l
         return failure(400,'INVALID_REQUEST');
       }
       input = await boundedJSON(request,16000);
-      if (Object.keys(input).sort().join(',') !== 'commentId,postId,provider,text' || typeof input.text !== 'string' ||
+      const expected=input.receipt===true?'after,commentId,postId,provider,receipt,text':'commentId,postId,provider,text';
+      if (Object.keys(input).sort().join(',') !== expected || (input.receipt && input.after!==null && !validCursor(input.after)) || typeof input.text !== 'string' ||
           !input.text.trim() || input.text.length > 2000 || !input.text.isWellFormed() || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(input.text)) {
         return failure(400,'INVALID_REQUEST');
       }
       input.text = input.text.trim();
     } else {
-      const expected = category==='list'?'provider':category==='post'?(url.searchParams.has('after')?'after,postId,provider':'postId,provider'):'commentId,postId,provider';
+      const expected = category==='list'?'provider':category==='picture'?'postId,provider':category==='post'?(url.searchParams.has('after')?'after,postId,provider':'postId,provider'):'commentId,postId,provider';
       if ([...url.searchParams.keys()].sort().join(',') !== expected) return failure(400,'INVALID_REQUEST');
       input = Object.fromEntries(url.searchParams);
     }
     const {provider,postId,commentId} = input;
-    if (typeof provider !== 'string' || !Object.hasOwn(fields,provider) || category==='post' && input.after !== undefined && !validCursor(input.after) ||
+    if (category==='picture' && provider!=='facebook' || typeof provider !== 'string' || !Object.hasOwn(fields,provider) || category==='post' && input.after !== undefined && !validCursor(input.after) ||
         (writing || category==='thread') && !isCommentId(provider,commentId)) {
       return failure(400,'INVALID_REQUEST');
     }
     // The receipt can read with the existing Page grant. Do not change OAuth
     // requirements or enable reply endpoints for this read-only feature.
-    const receiptRead = category==='post' && provider==='facebook' && env.TAKT_META_RECEIPT_COMMENTS_ENABLED==='true';
-    if (env.TAKT_META_ENABLED!=='true' || (!receiptRead && env.TAKT_META_COMMENTS_ENABLED!=='true') || typeof transport!=='function') {
+    const pageInbox = provider==='facebook' && env.TAKT_META_PAGE_INBOX_ENABLED==='true';
+    const receiptRead = ['picture','post'].includes(category) && provider==='facebook' && env.TAKT_META_RECEIPT_COMMENTS_ENABLED==='true';
+    if (env.TAKT_META_ENABLED!=='true' || (!pageInbox && !receiptRead && env.TAKT_META_COMMENTS_ENABLED!=='true') || typeof transport!=='function') {
       return failure(503,'META_COMMENTS_DISABLED');
     }
     const scope = {siteOrigin:url.origin,owner,provider,clock};
@@ -176,9 +189,20 @@ export async function handleMetaComments(request,env,{clock=Date.now,transport,l
     const deadline = createDeadline(12000);
     try {
       const readGraph = await graphClient({env,connection,provider,transport,deadline});
+      if (category==='picture') {
+        const row=await env.DB.prepare(`SELECT post_text FROM meta_publications WHERE site_origin=? AND owner_id=? AND provider='facebook'
+          AND target_id=? AND remote_id=? AND status='published' LIMIT 1`).bind(scope.siteOrigin,owner,targetId,postId).first();
+        if(!row)return failure(404,'META_COMMENT_NOT_FOUND');
+        const image=await previewPicture({readGraph,postId,text:row.post_text,origin:env.TAKT_LINK_PREVIEW_ORIGIN,transport,deadline});
+        if(!sameConnection(await loadConnection(env,scope),connection))return failure(409,'META_CONNECTION_REQUIRED');
+        return image || failure(404,'PICTURE_UNAVAILABLE');
+      }
       if (writing) return await submitReply({env,scope,connection,request:input,readGraph,loadConnection,deadline});
       let data;
-      if (category === 'post') data = await listComments(readGraph,provider,postId,'comments',false,{after:input.after});
+      if (category === 'post') {
+        data = await listComments(readGraph,provider,postId,'comments',false,{after:input.after});
+        if ((pageInbox || env.TAKT_META_COMMENTS_ENABLED==='true') && env.TAKT_META_PUBLISHING_ENABLED==='true') data.canPublish=true;
+      }
       else if (category === 'list') data = {...await listPosts(env.DB,scope,readGraph,clock()),
         canPublish:env.TAKT_META_PUBLISHING_ENABLED==='true'};
       else {

@@ -150,8 +150,51 @@ test('receipt pages use only the Graph cursor and never expose the paging URL',a
   const h=fixture(t,()=>({data:[],paging:{next:'https://example.test/?access_token=secret',cursors:{after:'abc+1='}}}));
   h.save('123_456',{provider:'facebook'});
   const path='/post?provider=facebook&postId=123_456';
-  assert.deepEqual(await (await h.request(path)).json(),{comments:[],hasMore:true,after:'abc+1='});
+  assert.deepEqual(await (await h.request(path)).json(),{comments:[],hasMore:true,canPublish:true,after:'abc+1='});
   assert.equal((await h.request(path+'&after=https://other.example')).status,400);
   assert.equal((await h.request(path+'&after=abc%2B1%3D')).status,200);
   assert.equal(h.requests[1].url.searchParams.get('after'),'abc+1=');
+});
+
+test('Page inbox independently enables a confirmed receipt reply without changing OAuth or Instagram',async t=>{
+  const h=fixture(t,(path,method)=>{
+    if(method==='POST')return {id:'456_901'};
+    return {data:[{id:'456_789',message:'Test',can_comment:true,created_time:time}]};
+  });
+  h.env.TAKT_META_COMMENTS_ENABLED='false';
+  h.env.TAKT_META_PAGE_INBOX_ENABLED='true';
+  h.save('123_456',{provider:'facebook'});
+  assert.equal((await h.request('?provider=instagram')).status,503);
+  assert.equal((await (await h.request('/post?provider=facebook&postId=123_456')).json()).canPublish,true);
+  const input={provider:'facebook',postId:'123_456',commentId:'456_789',text:'Antwort',receipt:true,after:'page2'};
+  assert.equal((await h.request('/reply',{...input,after:'https://example.test/'})).status,400);
+  for(let i=0;i<2;i++)assert.equal((await (await h.request('/reply',input)).json()).state,'published');
+  assert.equal(h.requests[1].url.searchParams.get('after'),'page2');
+  assert.equal(h.requests.filter(r=>r.method==='POST').length,1);
+});
+
+test('preview picture only requests a verified owned post and approved media without sending tokens to the CDN',async t=>{
+  const h=fixture(t,()=>({id:'123_456',full_picture:'https://scontent.example.fbcdn.net/photo.jpg'}));
+  h.save('123_456',{provider:'facebook'});
+  const path='/picture?provider=facebook&postId=123_456';
+  assert.equal((await h.request(path,undefined,{owner:'bob'})).status,409);
+  assert.equal((await h.request(path+'&url=bad')).status,400);
+  assert.equal(h.requests.length,0);
+  const {previewPicture}=await import('../../modules/meta/preview-picture.mjs');
+  const deadline={run:promise=>promise};
+  const image=await previewPicture({deadline,postId:'123_456',readGraph:async()=>({id:'123_456',full_picture:'https://scontent.example.fbcdn.net/photo.jpg'}),
+    transport:async req=>{
+      assert.equal(req.headers.has('Authorization'),false);
+      assert.equal(req.redirect,'manual');
+      return new Response('photo',{headers:{'Content-Type':'image/jpeg'}});
+    }});
+  assert.equal(await image.text(),'photo');
+  assert.equal(await previewPicture({deadline,postId:'123_456',readGraph:async()=>({id:'123_456',full_picture:'https://fbcdn.net.invalid/photo.jpg'}),transport:()=>assert.fail()}),null);
+});
+
+test('comment alerts skip stale or unavailable posts and include only new activity',async()=>{
+  const {changedPosts}=await import('../../public/comment-alerts.js');
+  const posts=[{id:'p',comments:[{time}]},{id:'empty',comments:null},{id:'old',comments:[{time:null}]}];
+  assert.deepEqual(changedPosts(posts,Date.parse(time)-1),['p']);
+  assert.deepEqual(changedPosts(posts,Date.parse(time)),[]);
 });

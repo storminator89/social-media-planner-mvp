@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/performance.css">
   <link rel="stylesheet" href="/comments.css">
   <script type="module" src="/comments.js"></script>
+  <script type="module" src="./comment-alerts.js"></script>
 </head>
 <body class="takt-scene--insights">
   <header class="performance-topbar">
@@ -20,6 +21,7 @@
     <div class="performance-heading takt-scene-banner"><h1>Kommentare</h1></div>
     <div class="performance-toolbar">
       <label>Kanal<select id="inbox-provider"><option value="instagram">Instagram</option><option value="facebook">Facebook</option></select></label>
+      <button type="button" class="button subtle" data-comment-alerts aria-pressed="false"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./takt-icons.svg#inbox"></use></svg><span>Benachrichtigen</span></button>
       <button type="button" class="icon-button" id="inbox-refresh" title="Aktualisieren" aria-label="Aktualisieren"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#refresh"></use></svg></button>
     </div>
     <p id="inbox-status" role="status">Kommentare werden geladen …</p>

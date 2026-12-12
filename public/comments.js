@@ -137,7 +137,8 @@ nodes.form.addEventListener('submit',async event => {
       : 'Versand unklar. Prüfe den Verlauf auf der Plattform.';
     if (receipt.state === 'published') refreshThread();
   } catch (error) {
-    nodes.response.textContent = error.message === 'META_COMMENT_CHANGED' ? 'Kommentar hat sich geändert. Aktualisiere das Postfach.'
+    nodes.response.textContent = error.message === 'META_REPLY_PERMISSION' ? 'Facebook benötigt pages_manage_engagement. Gib das Recht in der Meta-App frei und verbinde die Seite erneut.'
+      : error.message === 'META_COMMENT_CHANGED' ? 'Kommentar hat sich geändert. Aktualisiere das Postfach.'
       : 'Die Antwort konnte nicht bestätigt werden. Prüfe den Verlauf.';
   } finally { pending = false; updateReply(); }
 });
@@ -159,7 +160,11 @@ nodes.ai.addEventListener('click',async () => {
 nodes.dialog.addEventListener('cancel',event => { if (pending) event.preventDefault(); });
 nodes.close.addEventListener('click',() => nodes.dialog.close());
 nodes.draft.addEventListener('input',updateReply);
-nodes.provider.addEventListener('change',load);
+if (new URLSearchParams(location.search).get('provider')==='facebook') nodes.provider.value='facebook';
+function syncAlerts(){document.querySelector('[data-comment-alerts]').hidden=nodes.provider.value!=='facebook';}
+syncAlerts();
+nodes.provider.addEventListener('change',()=>{syncAlerts();void load();});
+window.addEventListener('takt-comments',()=>{if(!nodes.dialog.open && nodes.provider.value==='facebook')void load();});
 nodes.refresh.addEventListener('click',load);
 void request('/api/ai/status').then(data => { aiEnabled = data.enabled === true; updateReply(); }).catch(() => {});
 void load();

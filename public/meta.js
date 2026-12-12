@@ -101,6 +101,8 @@ const scheduleErrors = {
   META_SCHEDULE_ACCESS_EXPIRES:scheduleIssueMessage('access_expires')
 };
 const errors = {
+  META_REPLY_PERMISSION:'Facebook benötigt pages_manage_engagement. Gib das Recht in der Meta-App frei und verbinde die Seite erneut.',
+  META_COMMENT_CHANGED:'Der Kommentar wurde geändert oder erlaubt keine Antwort. Aktualisiere den Beitrag.',
   META_COMMENT_PERMISSION:'Facebook hat den Zugriff auf Kommentare verweigert. Prüfe pages_read_user_content in der Meta-App und verbinde die Seite erneut.',
   META_COMMENTS_DISABLED:'Der Kommentarabruf ist deaktiviert.',
   META_COMMENT_NOT_FOUND:'Der Beitrag gehört nicht zur verbundenen Seite.',
@@ -442,7 +444,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
   function mediaError() {
     if (this.hidden || !this.hasAttribute('src')) return;
     setMedia(...publishedMedia,null);
-    ui['published-note'].textContent = 'Medium nicht mehr verfügbar.';
+    ui['published-note'].textContent = this.dataset.preview==='link' ? 'Keine Linkvorschau verfügbar.' : 'Medium nicht mehr verfügbar.';
   }
   ui['published-image'].onerror = ui['published-video'].onerror = mediaError;
 
@@ -461,7 +463,12 @@ export function initMetaPage(documentTarget = document, browser = window) {
       ui['published-text'].textContent = data.text;
       const media = data.media;
       note.textContent = data.mediaMissing ? 'Medium nicht mehr verfügbar.' : '';
-      if (media && string(media.id,ID) && metaMediaSupported(provider,media.type)) {
+      delete ui['published-image'].dataset.preview;
+      if (!media && provider==='facebook' && (/https?:\/\//i.test(data.text) || data.mediaMissing)) {
+        ui['published-image'].dataset.preview='link';
+        setMedia(...publishedMedia,{type:'image/jpeg',url:'/api/providers/meta/comments/picture?provider=facebook&postId='+encodeURIComponent(remoteId),alt:'Vorschaubild des Facebook-Beitrags'});
+        note.textContent='Linkvorschau';
+      } else if (media && string(media.id,ID) && metaMediaSupported(provider,media.type)) {
         setMedia(...publishedMedia,{...media,url:'/api/planner/media/' + media.id});
       }
     } catch {
@@ -469,7 +476,53 @@ export function initMetaPage(documentTarget = document, browser = window) {
     }
   }
 
+  function addReply(item,comment,provider,postId,after) {
+    const make=tag=>documentTarget.createElement(tag);
+    const open=make('button'), form=make('form'), field=make('textarea'), send=make('button'), status=make('p');
+    open.type='button';
+    open.className='button quiet';
+    open.textContent='Antworten';
+    form.hidden=true;
+    field.required=true;
+    field.maxLength=2000;
+    field.placeholder='Deine Antwort';
+    field.setAttribute('aria-label','Antwort auf den Kommentar von '+(comment.author || PLATFORM[provider]));
+    send.type='submit';
+    send.className='button primary';
+    send.textContent='Antwort veröffentlichen';
+    send.disabled=true;
+    status.setAttribute('role','status');
+    form.append(field,send);
+    item.append(open,form,status);
+    open.onclick=()=>{
+      form.hidden=!form.hidden;
+      open.textContent=form.hidden?'Antworten':'Abbrechen';
+      if(!form.hidden)field.focus();
+    };
+    field.oninput=()=>{send.disabled=!field.value.trim();};
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(send.disabled || !field.value.trim())return;
+      open.disabled=field.disabled=send.disabled=true;
+      status.textContent='Wird gesendet …';
+      try {
+        const result=await request('/api/providers/meta/comments/reply',{postId,commentId:comment.id,
+          text:field.value.trim(),provider,receipt:true,after:after || null});
+        if(result?.state!=='published')throw invalid();
+        open.hidden=form.hidden=true;
+        status.textContent='Veröffentlicht · '+field.value.trim();
+      } catch(error) {
+        if(error.code && error.status<500){
+          open.disabled=field.disabled=send.disabled=false;
+          status.textContent=error.message;
+        }else status.textContent='Versand unklar. Prüfe den Verlauf vor einem erneuten Versuch.';
+      }
+    };
+  }
+  let updateComments;
+  browser.addEventListener('takt-comments',event=>updateComments?.(event.detail));
   function showPublished(id,remoteId) {
+    updateComments=null;
     const version = ++viewVersion;
     const href = facebookPostUrl(remoteId);
     const provider = href ? 'facebook' : 'instagram';
@@ -484,6 +537,8 @@ export function initMetaPage(documentTarget = document, browser = window) {
     setMedia(...publishedMedia,null);
     for (const field of ['name','date','text','note']) ui['published-'+field].textContent = '';
     if (!remoteId) return;
+    ui['inbox'].href='/comments.html?provider='+provider;
+    ui.comments.querySelector('[data-comment-alerts]').hidden=!href;
     ui['published-icon'].setAttribute('href','./takt-icons.svg#' + provider);
     if (href) ui.original.href = more.href = href;
     void loadPublished(id,remoteId,provider,version);
@@ -514,6 +569,12 @@ export function initMetaPage(documentTarget = document, browser = window) {
           const body = documentTarget.createElement('p');
           body.textContent = comment.text || 'Anhang auf ' + PLATFORM[provider] + ' ansehen';
           item.append(body);
+          if(result.canPublish && comment.id && comment.canReply)addReply(item,comment,provider,remoteId,after);
+          else if(result.canPublish && comment.canReply===false) {
+            const denied=documentTarget.createElement('small');
+            denied.textContent='Meta erlaubt hier keine Antwort. Prüfe die Kommentarrechte der Seite.';
+            item.append(denied);
+          }
           list.append(item);
         }
         note.textContent = list.children.length ? '' : 'Noch keine Kommentare.';
@@ -528,6 +589,12 @@ export function initMetaPage(documentTarget = document, browser = window) {
         if (version === viewVersion) next.disabled = false;
       }
     }
+    updateComments=ids=>{
+      if(!href || (ids && !ids.includes(remoteId)) || next.disabled || list.querySelector('form:not([hidden]),textarea:disabled'))return;
+      seen.clear();
+      list.replaceChildren();
+      void comments();
+    };
     void comments();
   }
   function showReceipt() {
