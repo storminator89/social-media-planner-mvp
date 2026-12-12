@@ -158,11 +158,29 @@ export function createProviderStatusClient({fetcher=globalThis.fetch.bind(global
     }finally{clearTimeout(timer);}
   }};
 }
-export function createConnectionsPanel({container,client=createProviderStatusClient(),linkedinClient,youtubeClient,xClient,youtubeUploadClient,mastodonFetcher,hostedFetcher,navigate,now=()=>Date.now(),siteOrigin=globalThis.location?.origin,windowTarget=globalThis.window,getQueueReturn}={}){
+export function createConnectionsPanel({container,client=createProviderStatusClient(),linkedinClient,youtubeClient,xClient,youtubeUploadClient,mastodonFetcher,hostedFetcher,navigate,now=()=>Date.now(),siteOrigin=globalThis.location?.origin,windowTarget=globalThis.window,queueReturn}={}){
   let phase='idle',state=null,checkedAt=null,visible=false,generation=0,disposed=false,linkedin,youtube,x,uploadUI=null,restoreAfterPageShow=false;
   const expanded=new Set(),setupExpanded=new Set();
   let returned=connectionReturnTarget(windowTarget,siteOrigin),pendingFocus=null,checkingGrant=false;
   const declined=['cancelled','failed'].includes(returned?.outcome)?returned.provider:null;
+  let prepareRetry,undoRetry;
+  // Only a second click on the original, posting-enabled account may carry the
+  // post across OAuth. All controllers validate their authorization URL first.
+  function navigateLogin(id,url,posting){
+    if(prepareRetry&&id===declined){
+      const prepare=prepareRetry;
+      prepareRetry=null;
+      undoRetry=prepare(posting);
+    }else queueReturn?.clear();
+    try{
+      if(navigate)navigate(url);
+      else windowTarget.top.location.href=url;
+    }catch(error){
+      undoRetry?.();
+      undoRetry=null;
+      throw error;
+    }
+  }
   let mastodon,accounts={},social,mastodonRequest,mastodonLogin={},filter='all';
   const hosted=isProviderSiteOrigin(siteOrigin)?createHostedAccounts({
     siteOrigin,windowTarget,fetcher:hostedFetcher,now,navigate,onChange:next=>{
@@ -176,7 +194,7 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
     }
   }):null;
   const socialController=hosted?createSocialAccounts({
-    siteOrigin,fetcher:hostedFetcher,now,navigate,windowTarget,onChange:next=>{social=next;render();}
+    siteOrigin,fetcher:hostedFetcher,now,navigate,navigateLogin:queueReturn?navigateLogin:null,windowTarget,onChange:next=>{social=next;render();}
   }):null;
   const mastodonReader=createMastodonStatusReader({fetcher:mastodonFetcher,onChange:next=>{
     mastodon=next;
@@ -190,9 +208,17 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   function revealLoginFailure(before,next){
     if(filter==='login'&&next.phase==='error'&&['starting','navigating'].includes(before?.operation))filter='attention';
   }
-  const linkedinController=createLinkedInConnectionController({client:linkedinClient,navigate,now,siteOrigin,returnOutcome:returned?.provider==='linkedin'?returned.outcome:null,onChange:next=>{revealLoginFailure(linkedin,next);linkedin=next;render();}});
+  const linkedinController=createLinkedInConnectionController({
+    client:linkedinClient,now,siteOrigin,returnOutcome:returned?.provider==='linkedin'?returned.outcome:null,
+    navigate:queueReturn?url=>navigateLogin('linkedin',url,!linkedin.readiness.blockerCodes.includes('PUBLISHING_DISABLED')):navigate,
+    onChange:next=>{revealLoginFailure(linkedin,next);linkedin=next;render();}
+  });
   linkedin=linkedinController.snapshot;
-  const youtubeController=createYouTubeConnectionController({returnOutcome:consumeYouTubeReturn(windowTarget),client:youtubeClient,navigate,now,siteOrigin,onChange:next=>{revealLoginFailure(youtube,next);youtube=next;uploadUI?.setReadiness(next);render();}});
+  const youtubeController=createYouTubeConnectionController({
+    returnOutcome:consumeYouTubeReturn(windowTarget),client:youtubeClient,now,siteOrigin,
+    navigate:queueReturn?url=>navigateLogin('youtube',url,!youtube.readiness.blockerCodes.includes('PRIVATE_UPLOAD_DISABLED')):navigate,
+    onChange:next=>{revealLoginFailure(youtube,next);youtube=next;uploadUI?.setReadiness(next);render();}
+  });
   youtube=youtubeController.snapshot;
   const xController=createXConnectionController({returnOutcome:consumeXReturn(windowTarget),client:xClient,navigate,now,siteOrigin,onChange:next=>{revealLoginFailure(x,next);x=next;render();}});
   x=xController.snapshot;
@@ -209,6 +235,7 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
     cancelAccountFocus();
     if(!visible||disposed||container.hidden||documentTarget?.visibilityState==='hidden')return;
     returned=null;
+    if(accountId!==declined)queueReturn?.clear();
     const controller=new AbortController();
     const rowId=channel&&accountId==='facebook'?'instagram':accountId;
     pendingFocus={id:accountIds.includes(rowId)?rowId:null,instagram:channel&&accountId==='instagram',controller};
@@ -248,7 +275,7 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
     const restore=active&&container.contains(active)?focusable.find(selector=>active.matches?.(selector)):null;
     const activeAccount=active?.closest?.('.connection-card')?.querySelector?.('[data-account-row]')?.dataset?.accountRow;
     container.innerHTML=renderConnections({phase,state,filter,expanded:[...expanded],linkedin,youtube,x,siteOrigin,setupExpanded:[...setupExpanded],mastodon,mastodonLogin,social,...accounts});
-    if(hosted&&visible&&declined&&declined===getQueueReturn?.()){
+    if(hosted&&visible&&declined&&declined===queueReturn?.ref?.provider){
       const card=container.querySelector('[data-account-row="'+declined+'"]')?.closest('.connection-card');
       card?.insertAdjacentHTML('beforeend',`<button type="button" class="button subtle" id="queue-login-return">${actionIcon('arrow-left')}Zurück zum Beitrag</button>`);
     }
@@ -330,6 +357,15 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
     if(!visible||disposed)return;
     cancelAccountFocus();
     const target=event.target;
+    if(queueReturn){
+      const row=target.closest?.('.connection-card')?.querySelector?.('[data-account-row]')?.dataset.accountRow;
+      if(row&&row!==declined)queueReturn.clear();
+      const action=target.closest?.('[data-social-action]')?.dataset.socialAction;
+      const start=target.closest?.('[data-linkedin-start]')?'linkedin':target.closest?.('[data-youtube-start]')?'youtube':
+        action?.endsWith('-start')?action.slice(0,-6):null;
+      if(start&&start===declined)prepareRetry=queueReturn.select(start);
+      else if(start)queueReturn.clear();
+    }
     const next=target.closest?.('[data-connection-reset]')?'all':target.closest?.('[data-connection-filter]')?.dataset?.connectionFilter;
     if(hosted&&filterIds.includes(next)){
       if(filter!==next){
@@ -377,11 +413,11 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   }
   function keydown(event){if(event.key==='Escape'&&socialController?.cancelDisconnect()){event.preventDefault();return;}if(event.key==='Escape'&&x.operation.startsWith('confirm')){event.preventDefault();const action=x.operation.slice(7);xController.cancelAction();focus(`[data-x-action="${action}"]`);}else if(event.key==='Escape'&&youtube.operation==='confirmDisconnect'){event.preventDefault();youtubeController.cancelDisconnect();focus('[data-youtube-disconnect]');}else if(event.key==='Escape'&&linkedin.operation==='confirmDisconnect'){event.preventDefault();linkedinController.cancelDisconnect();focus('[data-linkedin-disconnect]');}}
   function toggle(event){const details=event.target;if(disposed||!visible||!container.contains(details)||!details.matches?.('details[data-setup-key]'))return;if(details.open)setupExpanded.add(details.dataset.setupKey);else setupExpanded.delete(details.dataset.setupKey);}
-  function hide(){cancelAccountFocus();checkingGrant=false;filter='all';clearHosted();mastodonReader.hide();mastodon=mastodonReader.snapshot;visible=false;generation++;setupActions.invalidate();phase='idle';state=null;checkedAt=null;linkedinController.hide();linkedin=linkedinController.snapshot;youtubeController.hide();youtube=youtubeController.snapshot;xController.hide();x=xController.snapshot;uploadUI?.hide();container.hidden=true;}
+  function hide(){queueReturn?.clear();cancelAccountFocus();checkingGrant=false;filter='all';clearHosted();mastodonReader.hide();mastodon=mastodonReader.snapshot;visible=false;generation++;setupActions.invalidate();phase='idle';state=null;checkedAt=null;linkedinController.hide();linkedin=linkedinController.snapshot;youtubeController.hide();youtube=youtubeController.snapshot;xController.hide();x=xController.snapshot;uploadUI?.hide();container.hidden=true;}
   function show(){if(disposed)return;if(!visible)uploadUI?.hide();visible=true;container.hidden=false;linkedinController.show();youtubeController.show();xController.show();if(phase==='idle'||(phase!=='loading'&&checkedAt&&now()-Date.parse(checkedAt)>60000))void refresh();else render();}
   function pagehide(){restoreAfterPageShow=visible;hide();}
-  function pageshow(){if(restoreAfterPageShow){restoreAfterPageShow=false;show();}}
-  function recheckExpiry(){if(documentTarget?.visibilityState==='hidden'){cancelAccountFocus();uploadUI?.hide();return;}hosted?.checkExpiry();socialController?.checkExpiry();linkedinController.checkExpiry();youtubeController.checkExpiry();xController.checkExpiry();}
+  function pageshow(){if(restoreAfterPageShow){undoRetry?.();undoRetry=null;restoreAfterPageShow=false;show();}}
+  function recheckExpiry(){if(documentTarget?.visibilityState==='hidden'){queueReturn?.clear();cancelAccountFocus();uploadUI?.hide();return;}hosted?.checkExpiry();socialController?.checkExpiry();linkedinController.checkExpiry();youtubeController.checkExpiry();xController.checkExpiry();}
   container.addEventListener('click',click);container.addEventListener('toggle',toggle,true);container.addEventListener('keydown',keydown);
   windowTarget?.addEventListener('pagehide',pagehide);windowTarget?.addEventListener('pageshow',pageshow);windowTarget?.addEventListener('focus',recheckExpiry);documentTarget?.addEventListener?.('visibilitychange',recheckExpiry);
   return {
@@ -399,7 +435,7 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
       uploadUI.setReadiness({phase:'ready',readiness});
       return uploadUI.showReceipt(id);
     },
-    destroy(){cancelAccountFocus();clearHosted();mastodonReader.destroy();disposed=true;visible=false;generation++;setupActions.destroy();linkedinController.destroy();youtubeController.destroy();xController.destroy();uploadUI?.destroy();container.removeEventListener('click',click);container.removeEventListener('toggle',toggle,true);container.removeEventListener('keydown',keydown);windowTarget?.removeEventListener('pagehide',pagehide);windowTarget?.removeEventListener('pageshow',pageshow);windowTarget?.removeEventListener('focus',recheckExpiry);documentTarget?.removeEventListener?.('visibilitychange',recheckExpiry);},
+    destroy(){queueReturn?.clear();cancelAccountFocus();clearHosted();mastodonReader.destroy();disposed=true;visible=false;generation++;setupActions.destroy();linkedinController.destroy();youtubeController.destroy();xController.destroy();uploadUI?.destroy();container.removeEventListener('click',click);container.removeEventListener('toggle',toggle,true);container.removeEventListener('keydown',keydown);windowTarget?.removeEventListener('pagehide',pagehide);windowTarget?.removeEventListener('pageshow',pageshow);windowTarget?.removeEventListener('focus',recheckExpiry);documentTarget?.removeEventListener?.('visibilitychange',recheckExpiry);},
     get visible(){return visible;}
   };
 }

@@ -1,4 +1,4 @@
-import {createActionIcon} from './takt-icons.js';
+import {channelIconName,createActionIcon} from './takt-icons.js';
 import {socialTextLimits} from './social-text.js';
 import {readBatchBoards} from './queue-batch-pinterest.js';
 
@@ -9,7 +9,9 @@ const modes = {
   publish: 'Startet den Versand beim nächsten Scheduler-Lauf.'
 };
 const social = ['linkedin','threads','pinterest'];
-const providers = ['facebook','instagram',...social];
+const planning = ['bluesky','mastodon','reddit','tiktok','x','youtube'];
+const providers = ['facebook','instagram',...social,...planning];
+const needsVideo = id => id === 'tiktok' || id === 'youtube';
 const sends = mode => mode === 'publish' || mode === 'schedule';
 const minute = 60_000;
 
@@ -18,21 +20,28 @@ export function automationExample(mode,selected,now,boardId) {
   if (typeof mode !== 'string' || !Object.hasOwn(modes, mode) || !Array.isArray(selected) || !selected.length ||
       !Number.isSafeInteger(now) || now < 0 || now > 8.64e15 - 121 * minute) return null;
   const targets = providers.filter(id => selected.includes(id));
-  if (targets.length !== selected.length) return null;
   const sending = sends(mode);
+  if (targets.length !== selected.length || sending && targets.some(id => planning.includes(id))) return null;
+  const video = targets.some(needsVideo);
   const pin = targets.includes('pinterest');
   const sendPin = sending && pin;
   if (sendPin && (typeof boardId !== 'string' || !/^[1-9][0-9]{0,31}$/.test(boardId))) return null;
   const channels = targets.map(id => {
+    if (needsVideo(id)) return {id,mediaIds:['uploaded-video-id']};
     if (id !== 'instagram' && id !== 'pinterest') return {id};
     return {id,mediaIds:['uploaded-media-id'],...(id === 'pinterest' && sendPin ? {boardId} : {})};
   });
-  const post = {mode,...(pin ? {title:'Im Studio'} : {}),text:'Ein Blick ins Studio.',channels};
+  const title = pin || video || targets.includes('reddit');
+  const post = {mode,...(title ? {title:'Im Studio'} : {}),text:'Ein Blick ins Studio.',channels};
   if (mode === 'plan' || mode === 'schedule') {
     post.scheduledAt = new Date((Math.ceil(now / minute) + 120) * minute).toISOString();
     post.timezone = 'Europe/Berlin';
   }
-  const fields = Object.entries(post).map(([key, value]) => '    ' + JSON.stringify(key) + ': ' + JSON.stringify(value));
+  const fields = Object.entries(post).map(([key,value]) => {
+    const json = key === 'channels' && value.length > 1 ?
+      '[\n      ' + value.map(channel=>JSON.stringify(channel)).join(',\n      ') + '\n    ]' : JSON.stringify(value);
+    return '    ' + JSON.stringify(key) + ': ' + json;
+  });
   const command = [
     'curl --include --fail-with-body "$TAKT_API_URL/api/v1/posts" \\',
     '  -H "Authorization: Bearer $TAKT_API_TOKEN" \\',
@@ -43,8 +52,10 @@ export function automationExample(mode,selected,now,boardId) {
   const hints = [modes[mode]];
   if (sending && targets.includes('linkedin')) hints.push('LinkedIn · nur Text bis ' + socialTextLimits.linkedin + ' Zeichen.');
   if (sending && targets.includes('threads')) hints.push('Threads · nur Text bis ' + socialTextLimits.threads + ' Zeichen. Emojis zählen mehrfach.');
-  if (targets.includes('instagram')) hints.push('Ersetze uploaded-media-id durch die ID aus dem JPG-Upload.');
-  else if (pin) hints.push('Ersetze uploaded-media-id durch die ID aus dem Upload.');
+  const image = pin || targets.includes('instagram');
+  if (image && video) hints.push('Ersetze uploaded-media-id und uploaded-video-id durch die IDs der Uploads.');
+  else if (video) hints.push('Ersetze uploaded-video-id durch die ID aus dem MP4-Upload.');
+  else if (image) hints.push('Ersetze uploaded-media-id durch die ID aus dem JPG-Upload.');
   return {command,detail:hints.join(' '),sending};
 }
 
@@ -147,6 +158,8 @@ function wireCopyButtons() {
 function setupExamples() {
   const modePicker = document.querySelector('#api-modes');
   const targetPicker = document.querySelector('#api-targets');
+  const extraTargets = document.querySelector('#api-more-targets');
+  const extraCount = document.querySelector('#api-more-count');
   const targets = [...targetPicker.querySelectorAll('[data-channel]')];
   const postCode = document.querySelector('#api-post-code');
   const copyPost = document.querySelector('[data-copy="api-post-code"]');
@@ -164,8 +177,13 @@ function setupExamples() {
     const mode = modePicker.querySelector(':checked')?.value;
     const active = targets.filter(button => button.getAttribute('aria-pressed') === 'true');
     const selected = active.map(button => button.dataset.channel);
+    const extra = active.filter(button => planning.includes(button.dataset.channel));
+    const blocked = sends(mode) && extra.length > 0;
+    extraCount.textContent = extra.length ? extra.length+' gewählt' : '';
+    extraTargets.classList.toggle('api-blocked',blocked);
+    if (blocked) extraTargets.open = true;
     const pin = selected.includes('pinterest');
-    const needsBoard = pin && sends(mode);
+    const needsBoard = pin && sends(mode) && !blocked;
     const example = automationExample(mode,selected,now,board.value);
     document.querySelector('#api-pin').hidden = board.disabled = !needsBoard;
     board.setAttribute('aria-invalid',String(needsBoard && !!board.value && !example));
@@ -175,12 +193,15 @@ function setupExamples() {
     showCopyButton(copyPost,'copy','Kopieren');
     const missing = needsBoard ? (board.value ? '1 bis 32 Ziffern ohne führende Null.' : 'Wähle eine öffentliche Pinnwand oder gib ihre ID ein.') :
       'Wähle mindestens einen Kanal.';
-    const message = example?.detail ?? missing;
+    const message = blocked ? extra.map(button=>button.textContent).join(', ') +
+      ' · Nur Entwurf und Kalender. Für den Versand abwählen.' : example?.detail ?? missing;
+    detail.classList.toggle('api-blocked',blocked);
     // Avoid announcing the same limits for every digit entered.
     if (detail.textContent !== message) detail.textContent = message;
-    document.querySelector('#api-media').hidden = !pin && !selected.includes('instagram');
+    document.querySelector('#api-media').hidden = blocked || !pin && !selected.includes('instagram');
+    document.querySelector('#api-video').hidden = blocked || !selected.some(needsVideo);
     document.querySelector('#api-pin-limits').hidden = !needsBoard;
-    document.querySelector('#api-send-setup').hidden = !selected.length || !sends(mode);
+    document.querySelector('#api-send-setup').hidden = blocked || !selected.length || !sends(mode);
     document.querySelector('#api-meta-setup').hidden = !selected.includes('facebook') && !selected.includes('instagram');
     const names = active.filter(button => social.includes(button.dataset.channel)).map(button => button.textContent);
     socialSetup.hidden = !names.length;
@@ -212,14 +233,14 @@ function setupExamples() {
   more.addEventListener('click',()=>{if (!board.disabled) void picker.load(true);});
   select.addEventListener('change',()=>picker.choose(select.value));
   for (const button of targets) {
-    button.prepend(createActionIcon(button.dataset.channel));
+    button.prepend(createActionIcon(channelIconName(button.dataset.channel)));
     button.addEventListener('click', () => {
       button.setAttribute('aria-pressed',String(button.getAttribute('aria-pressed') !== 'true'));
-      if (button.dataset.channel === 'pinterest') picker.reset();
+      if (button.dataset.channel === 'pinterest' || planning.includes(button.dataset.channel)) picker.reset();
       else update();
     });
   }
-  for (const summary of document.querySelectorAll('#api-media summary, #api-send-setup summary, #api-pin-boards summary')) {
+  for (const summary of document.querySelectorAll('#api-more-targets summary, #api-video summary, #api-media summary, #api-send-setup summary, #api-pin-boards summary')) {
     const chevron = createActionIcon('chevron-down');
     chevron.classList.add('api-chevron');
     summary.append(chevron);

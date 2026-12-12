@@ -113,7 +113,7 @@ async function graph(request,env,direct,pages,selected,code) {
   }
 }
 
-async function check(browser,width,provider,{direct=false,choose=false,retry=false,fromAccounts=false,upgrade=false,cancelUpgrade=false,cancelLogin=false}={}) {
+async function check(browser,width,provider,{direct=false,choose=false,retry=false,fromAccounts=false,upgrade=false,cancelUpgrade=false,cancelLogin=false,retryLogin=false}={}) {
   const DB=new D1TestAdapter(),context=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'});
   const page=await context.newPage(),errors=[],writes=[];
   context.setDefaultTimeout(9000);
@@ -124,20 +124,36 @@ async function check(browser,width,provider,{direct=false,choose=false,retry=fal
     ...(direct&&{TAKT_INSTAGRAM_LOGIN_ENABLED:'true',TAKT_INSTAGRAM_CLIENT_ID:'91827364',TAKT_INSTAGRAM_CLIENT_SECRET:'fixture-instagram-secret'})};
   const oauth=direct?instagramOAuth:metaOAuth;
   const login=direct?'https://www.instagram.com/oauth/authorize':'https://www.facebook.com/v26.0/dialog/oauth';
-  const outcome=(direct?'instagram=':'meta=')+(cancelLogin?'cancelled':choose?'choose':'linked');
+  const prefix=direct?'instagram=':'meta=';
+  const outcome=prefix+(cancelLogin?'cancelled':choose?'choose':'linked');
   const instagramViaFacebook=provider==='instagram'&&!direct;
   const selected=choose&&provider==='facebook'?otherPage:studio;
   const available=(choose||upgrade)&&instagramViaFacebook?[otherPage,secondStudio,studio]:choose||retry?[otherPage,studio]:[studio];
   const states=new Set(),callbacks=[],expected=[],metaChecks=[];
-  const expectedCallbacks=cancelUpgrade?['meta=linked','meta=cancelled',outcome]:
+  const expectedCallbacks=retryLogin?[prefix+'cancelled',outcome]:cancelUpgrade?['meta=linked','meta=cancelled',outcome]:
     upgrade?['meta=linked',outcome]:retry?['meta=no_instagram',outcome]:[outcome];
   const authorizationCode=()=> 'fixture-authorisation-code-'+states.size;
   try {
     const {revision}=await seed(env,page);
+    const began=Date.now()-60000,expiresAtMs=began+5*60000;
+    const hintKey=direct?'takt.instagram.login-post':'takt.meta.login-post';
+    const expectedHint={id:'atelier',channelId:provider,revision,expiresAtMs};
+    if(retryLogin){
+      await page.clock.setFixedTime(new Date(began));
+      // Observe the real tab hint before meta.html consumes it. The test only reads storage.
+      await page.addInitScript(({origin,key})=>{
+        if(location.origin===origin&&location.pathname==='/meta.html')
+          window.incomingHint=JSON.parse(sessionStorage.getItem(key));
+      },{origin,key:hintKey});
+    }
+    async function checkHint(){
+      assert.deepEqual(await page.evaluate(()=>window.incomingHint),expectedHint);
+      assert.equal(await page.evaluate(key=>sessionStorage.getItem(key),hintKey),null);
+    }
     globalThis.fetch=async request=>{
       // A genuine first login grants Facebook only. During the upgrade another eligible
       // Instagram Page precedes the original one, which must stay selected.
-      if (cancelLogin||cancelUpgrade&&states.size===2) errors.push('Graph called after denying access');
+      if (cancelLogin||(retryLogin&&states.size===1)||(cancelUpgrade&&states.size===2)) errors.push('Graph called after denying access');
       const first=upgrade&&states.size===1;
       const pages=first?[pageOnly]:retry&&states.size===1?[otherPage]:available;
       try { return await graph(request,env,direct,pages,first?pageOnly:selected,authorizationCode()); }
@@ -193,6 +209,7 @@ async function check(browser,width,provider,{direct=false,choose=false,retry=fal
       expected.push([oauth+'start',body]);
       assert.deepEqual(writes,expected);
       assert.equal(context.pages().length,1);
+      if(retryLogin==='expired'&&!deny) await page.clock.setFixedTime(new Date(expiresAtMs));
       await page.locator(deny?'#deny':'#allow').click();
     }
     const row=page.locator('[data-account-row="instagram"]');
@@ -228,35 +245,64 @@ async function check(browser,width,provider,{direct=false,choose=false,retry=fal
     await connect.waitFor();
     assert.deepEqual(writes,expected);
     await fits();
-    if (cancelLogin) {
-      await authorize(connect,{},true);
-      await page.locator('#meta-ask-connect:enabled').waitFor();
+    if (cancelLogin||retryLogin) {
+      await authorize(connect,undefined,true);
+      const again=page.locator('#meta-ask-connect:enabled');
+      await again.waitFor();
       await page.locator('#meta-return',{hasText:'Freigabe abgebrochen'}).waitFor();
       const back=page.getByRole('link',{name:'Zurück zum Beitrag',exact:true});
       await back.waitFor();
       assert.equal(await back.getAttribute('href'),'/#queue?post=atelier');
       assert.equal(await page.locator('#meta-editor:visible,#meta-review:visible').count(),0);
-      assert.deepEqual(callbacks,expectedCallbacks);
+      assert.deepEqual(callbacks,[prefix+'cancelled']);
+      assert.equal(states.size,1);
       assert.deepEqual(writes,expected);
       await fits();
-      if (screenshots && direct && width===390) {
-        mkdirSync(screenshots,{recursive:true});
-        await page.mouse.move(0,0);
-        await page.screenshot({path:join(screenshots,'takt-return-instagram-390.png'),animations:'disabled'});
+      if(cancelLogin){
+        if (screenshots && direct && width===390) {
+          mkdirSync(screenshots,{recursive:true});
+          await page.mouse.move(0,0);
+          await page.screenshot({path:join(screenshots,'takt-return-instagram-390.png'),animations:'disabled'});
+        }
+        await back.click();
+        await connect.waitFor();
+        assert.equal(page.url(),origin+'/#queue');
+        assert.equal(await page.locator('#queue-status').inputValue(),'draft');
+        assert.equal(await page.locator('#content [data-post-id="atelier"]:focus').count(),1);
+        assert.equal(await page.locator('dialog[open]').count(),0);
+        assert.equal(context.pages().length,1);
+        assert.equal(states.size,1);
+        assert.deepEqual(writes,[[oauth+'start',{}]]);
+        assert.deepEqual(errors,[]);
+        await fits();
+        console.log(width,provider,'cancelled login returned to the saved draft without authorizing again or sending');
+        return;
       }
-      await back.click();
-      await connect.waitFor();
-      assert.equal(page.url(),origin+'/#queue');
-      assert.equal(await page.locator('#queue-status').inputValue(),'draft');
-      assert.equal(await page.locator('#content [data-post-id="atelier"]:focus').count(),1);
-      assert.equal(await page.locator('dialog[open]').count(),0);
-      assert.equal(context.pages().length,1);
-      assert.equal(states.size,1);
-      assert.deepEqual(writes,[[oauth+'start',{}]]);
-      assert.deepEqual(errors,[]);
-      await fits();
-      console.log(width,provider,'cancelled login returned to the saved draft without authorizing again or sending');
-      return;
+      assert.equal(new URL(page.url()).hash,'');
+      assert.equal(await page.locator('#meta-text').inputValue(),'');
+      await checkHint();
+      const label=instagramViaFacebook?'Instagram über Facebook verbinden':direct?'Mit Instagram verbinden':'Mit Facebook verbinden';
+      assert.equal(await page.locator('#meta-connect-label').textContent(),label);
+      // A new OAuth state may be created only on the explicit second click.
+      // Waiting a minute must not extend the five-minute Queue handoff.
+      await page.clock.setFixedTime(new Date(began+60000));
+      await authorize(again);
+      await page.locator('#meta-editor').waitFor();
+      assert.deepEqual(callbacks,expectedCallbacks);
+      assert.equal(states.size,2);
+      assert.deepEqual(writes,expected);
+      await checkHint();
+      if(retryLogin==='expired'){
+        assert.equal(new URL(page.url()).hash,'');
+        assert.equal(await page.locator('#meta-text').inputValue(),'');
+        assert.equal(await page.locator('#meta-image').inputValue(),'');
+        assert.ok(await page.locator('#meta-review').isHidden());
+        assert.ok(await back.isHidden());
+        assert.deepEqual(errors,[]);
+        await fits();
+        console.log(width,provider,prefix,'retry linked the account without reviving an expired Queue handoff');
+        return;
+      }
     }
     if (upgrade) {
       assert.equal(metaChecks.at(-1).connection.id,prior.id);
@@ -299,7 +345,7 @@ async function check(browser,width,provider,{direct=false,choose=false,retry=fal
       assert.equal(await page.locator('#meta-target-list button').count(),0);
       assert.deepEqual(callbacks,expectedCallbacks);
       assert.deepEqual(writes,expected);
-    } else await authorize(connect);
+    } else if(!retryLogin) await authorize(connect);
     if (retry) {
       const notice=page.locator('#meta-return',{hasText:'Kein passendes Instagram-Konto'});
       const again=page.locator('#meta-ask-connect:enabled');
@@ -359,6 +405,7 @@ async function check(browser,width,provider,{direct=false,choose=false,retry=fal
     assert.deepEqual(callbacks,expectedCallbacks);
     assert.equal(states.size,callbacks.length);
     assert.deepEqual(writes,expected);
+    assert.ok(await page.locator('#meta-review').isHidden());
     await page.locator('#meta-prepare').click();
     await page.locator('#meta-review').waitFor();
     const target=provider==='facebook'?'Facebook · '+selected.name:direct?'Instagram · @direkt.nord':'Instagram · @atelier.nord';
@@ -375,6 +422,12 @@ async function check(browser,width,provider,{direct=false,choose=false,retry=fal
 const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',
   args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
 try {
+  await check(browser,320,'facebook',{retryLogin:true});
+  await check(browser,390,'facebook',{retryLogin:'expired'});
+  for(const direct of [true,false]){
+    await check(browser,390,'instagram',{direct,retryLogin:true});
+    await check(browser,1440,'instagram',{direct,retryLogin:'expired'});
+  }
   for (const width of [390,1440]) {
     await check(browser,width,'instagram',{upgrade:true,fromAccounts:true});
     await check(browser,width,'instagram',{upgrade:true});

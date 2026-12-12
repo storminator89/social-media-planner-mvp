@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {readMetaReadiness,readMetaTargets,metaAuthorizationURL,metaSavedMedia,readMetaSchedule,readMetaReviewSchedule,readMetaReceipt,readInstagramReadiness} from '../../public/meta.js';
+import {initMetaPage,readMetaReadiness,readMetaTargets,metaAuthorizationURL,metaSavedMedia,readMetaSchedule,readMetaReviewSchedule,readMetaReceipt,readInstagramReadiness} from '../../public/meta.js';
 import {scheduleIssueMessage} from '../../public/schedule-feedback.js';
 import {renderConnections} from '../../public/connections.js';
-import {metaHandoffReference,metaPublicationSource,readMetaHandoff,savedMetaPost,rememberPost,restorePost} from '../../public/meta-handoff.js';
+import {metaHandoffReference,metaPublicationSource,readMetaHandoff,savedMetaPost,rememberPost,restorePost,metaRetryHandoff} from '../../public/meta-handoff.js';
 
 const origin = 'https://planner.example';
 const now = 1780000000000;
@@ -94,6 +95,9 @@ test('planner handoff carries the exact saved revision, channel text and at most
     assert.equal(metaPublicationSource(saved,reference,{...saved,...change}),null);
   }
   assert.throws(() => savedMetaPost({...state,revision:13},reference),/Planerstand/);
+  assert.throws(() => savedMetaPost({...state,channels:[{...state.channels[0],enabled:false}]},reference),/nicht verfügbar/);
+  assert.throws(() => savedMetaPost({...state,channels:[{id:'facebook',platform:'instagram'}],
+    posts:[{...state.posts[0],variants:[{...variant,channelId:'facebook'}]}]},{...reference,channelId:'facebook'}),/nicht verfügbar/);
   variant.mediaIds.push('second-image');
   assert.throws(() => savedMetaPost(state,reference),/mehrere Medien/);
   assert.throws(() => readMetaHandoff('#planner=a&channel=b&revision=1&revision=2'),/ungültig/);
@@ -106,7 +110,7 @@ function tab() {
   }};
 }
 
-test('only an explicit Facebook grant upgrade can retry its saved handoff after cancelled or failed consent',() => {
+test('only an explicit Facebook grant upgrade immediately restores the handoff after cancelled or failed consent',() => {
   const browser = tab();
   const {values} = browser;
   const hash = '#planner=atelier&channel=instagram&revision=12';
@@ -135,7 +139,7 @@ test('only an explicit Facebook grant upgrade can retry its saved handoff after 
   assert.equal(values.size,0);
 });
 
-test('Meta failures offer only the saved post ID while successful login and Instagram retry keep their handoff',() => {
+test('Meta failures offer a link without restoring the editor while successful login and Instagram upgrade keep their handoff',() => {
   const browser = tab(), returns = [];
   for (const [outcome,direct,channelId,link] of [
     ['failed',false,'page-1',true],['cancelled',true,'photo-feed',true],
@@ -151,6 +155,125 @@ test('Meta failures offer only the saved post ID while successful login and Inst
     assert.equal(url.hash,link?'':hash);
     assert.equal(browser.values.size,0);
   }
+});
+
+test('a second explicit Facebook or Instagram login can reuse the saved variant within the original time limit',t=>{
+  let time=now;
+  t.mock.method(Date,'now',()=>time);
+  for (const [channelId,direct] of [['facebook',false],['instagram',true],['instagram',false]]) {
+    const field=direct?'instagram':'meta';
+    const browser=tab();
+    const hash='#planner=atelier&channel='+channelId+'&revision=12';
+    const ready=direct ? readInstagramReadiness({stage:'ready',provider:'instagram',connection:null,publishingEnabled:true}) :
+      readMetaReadiness({schemaVersion:1,provider:'meta',stage:'ready',canStart:true,canDisconnect:false,connection:null,
+        publishingEnabled:true,instagramPublishingEnabled:false,accountSelection:true,instagramDiscoveryEnabled:true});
+    time=now;
+    rememberPost(browser,hash,direct);
+    const original=browser.values.get('takt.'+field+'.login-post');
+    let retry;
+    for (const outcome of ['cancelled','failed']) {
+      time+=60000;
+      const url=new URL('/meta.html?'+field+'='+outcome,origin);
+      retry=null;
+      restorePost(browser,url,outcome,direct,(id,value)=>{assert.equal(id,'atelier');retry=value;});
+      assert.equal(url.hash,'');
+      assert.equal(browser.values.size,0);
+      assert.deepEqual(retry,{id:'atelier',channelId,revision:12,expiresAtMs:now+300000,direct});
+      const next=metaRetryHandoff(retry,ready,direct);
+      assert.equal(next,hash);
+      rememberPost(browser,next,direct,false,retry.expiresAtMs);
+      assert.equal(browser.values.get('takt.'+field+'.login-post'),original);
+    }
+    const linked=new URL('/meta.html?'+field+'=linked',origin);
+    restorePost(browser,linked,'linked',direct);
+    assert.equal(linked.hash,hash);
+    assert.equal(browser.values.size,0);
+    time=now+299999;
+    const before=metaRetryHandoff(retry,ready,direct);
+    assert.equal(before,hash);
+    time++;
+    assert.equal(metaRetryHandoff(retry,ready,direct),null);
+    rememberPost(browser,before,direct,false,retry.expiresAtMs);
+    assert.equal(browser.values.size,0,'a late start response cannot refresh an expired reference');
+  }
+});
+
+test('a retry cannot transfer a different channel, login mode, absent permission or invalid reference',t=>{
+  t.mock.method(Date,'now',()=>now);
+  const ready={canStart:true,publishingEnabled:true,instagramPublishingEnabled:true};
+  const retry={id:'atelier',channelId:'instagram',revision:4,direct:false,expiresAtMs:now+300000};
+  for (const patch of [{canStart:false},{publishingEnabled:false},{instagramPublishingEnabled:false},
+      {directInstagram:true},{instagramMediaUnavailable:true}]) {
+    assert.equal(metaRetryHandoff(retry,{...ready,...patch},false),null);
+  }
+  for (const patch of [{id:'../elsewhere'},{channelId:'photo-feed'},{channelId:'linkedin'},{revision:-1},
+      {direct:true},{expiresAtMs:now+300001},{expiresAtMs:now}]) {
+    assert.equal(metaRetryHandoff({...retry,...patch},ready,false),null);
+  }
+  assert.equal(metaRetryHandoff(retry,ready,true),null);
+  assert.equal(metaRetryHandoff({...retry,channelId:'facebook',direct:true},ready,true),null);
+  for (const outcome of ['permissions','no_targets']) {
+    const browser=tab(),url=new URL('/meta.html?meta='+outcome,origin),returned=[];
+    rememberPost(browser,'#planner=atelier&channel=instagram&revision=4');
+    restorePost(browser,url,outcome,false,(id,hint)=>returned.push([id,hint]));
+    assert.deepEqual(returned,[['atelier',null]]);
+    assert.equal(browser.values.size,0);
+    assert.equal(url.hash,'');
+  }
+});
+
+test('a blocked redirect and both browser Back paths clear the hint without another login or planner request',async t=>{
+  let time=now,blocked=true;
+  t.mock.method(Date,'now',()=>time);
+  const browser=tab(),events={},attempts=[];
+  const location=new URL('/meta.html?meta=cancelled',origin);
+  const authorization=new URL('https://www.facebook.com/v26.0/dialog/oauth');
+  authorization.search=new URLSearchParams({client_id:'13',config_id:'42',redirect_uri:origin+'/api/providers/meta/oauth/callback',
+    response_type:'code',state:'a'.repeat(43)});
+  Object.assign(browser,{location,history:{replaceState(_data,_title,path){location.href=new URL(path,origin).href;}},
+    addEventListener(name,fn){events[name]=fn;},top:{location:{set href(value){
+      attempts.push(value);
+      if (blocked) throw Error('Navigation blocked');
+    }}}});
+  const requests=[];
+  t.mock.method(globalThis,'fetch',async(path,options)=>{
+    requests.push(options.method+' '+path);
+    if (path.endsWith('/readiness')) return Response.json({schemaVersion:1,provider:'meta',stage:'ready',canStart:true,
+      canDisconnect:false,publishingEnabled:true,instagramPublishingEnabled:false,connection:null});
+    return Response.json({authorizationUrl:authorization.href,expiresAtMs:time+60000});
+  });
+  const html=readFileSync(new URL('../../public/meta.html',import.meta.url),'utf8');
+  const controls=Object.fromEntries([...html.matchAll(/id="(meta-[\w-]+)"/g)].map(([,id])=>[id,{
+    id,dataset:{},options:[{},{}],addEventListener(){},replaceChildren(){},querySelector(){return {setAttribute(){}};},
+    removeAttribute(){},hasAttribute(){return false;}
+  }]));
+  const page={querySelectorAll:()=>Object.values(controls),createElement:()=>({})};
+  const wait=()=>new Promise(resolve=>setImmediate(resolve));
+  const hash='#planner=atelier&channel=facebook&revision=4';
+  rememberPost(browser,hash);
+  initMetaPage(page,browser);
+  await wait();
+  assert.equal(browser.values.size,0);
+  assert.equal(attempts.length,0);
+  const connect=controls['meta-ask-connect'];
+  await connect.onclick();
+  assert.equal(browser.values.size,0);
+  assert.equal(connect.disabled,false);
+  blocked=false;
+  time+=60000;
+  await connect.onclick();
+  assert.equal(JSON.parse(browser.values.get('takt.meta.login-post')).expiresAtMs,now+300000);
+  events.pagehide();
+  events.pageshow({persisted:true});
+  await wait();
+  assert.equal(browser.values.size,0);
+  rememberPost(browser,hash);
+  initMetaPage(page,browser);
+  await wait();
+  assert.equal(browser.values.size,0);
+  assert.deepEqual(attempts,[authorization.href,authorization.href]);
+  const read='GET /api/providers/meta/oauth/readiness',start='POST /api/providers/meta/oauth/start';
+  assert.deepEqual(requests,[read,start,start,read,read]);
 });
 
 test('return links require an exact provider URL, tab and one unexpired, well-formed navigation hint',t => {

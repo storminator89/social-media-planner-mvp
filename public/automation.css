@@ -83,6 +83,12 @@ h2 { margin: 0; font-size: 1.125rem; line-height: 1.25; }
 #api-targets, #api-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; min-width: 0; }
 #api-targets { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 #api-targets .button { padding-inline: .5rem; }
+#api-more-targets { grid-column: 1 / -1; padding: 0; color: var(--purple-dark); }
+#api-more-count { font-size: .8rem; font-weight: 500; }
+.api-planning-targets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem; }
+.api-blocked { color: var(--control-danger); }
+.api-blocked .button[aria-pressed="true"] { border-color: var(--control-danger); color: var(--control-danger); background: #fff5f6; }
+.api-card pre[hidden] + .api-hint { display: none; }
 #api-pin { margin-block-start: .85rem; }
 .api-board-row {
   display: flex;
@@ -146,8 +152,8 @@ h2 { margin: 0; font-size: 1.125rem; line-height: 1.25; }
 .api-workspace code { min-width: 0; }
 
 @media (max-width: 740px) {
-  #api-targets, #api-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #api-targets .button:last-child { grid-column: 1 / -1; }
+  #api-targets, #api-modes, .api-planning-targets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #api-targets > .button:last-of-type { grid-column: 1 / -1; }
   .api-board-row .button { flex: 1 1 auto; }
 }
 @media (max-width: 460px) {

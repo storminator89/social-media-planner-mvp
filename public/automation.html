@@ -54,6 +54,17 @@
         <button class="button" type="button" data-channel="linkedin" aria-pressed="false">LinkedIn</button>
         <button class="button" type="button" data-channel="threads" aria-pressed="false">Threads</button>
         <button class="button" type="button" data-channel="pinterest" aria-pressed="false">Pinterest</button>
+        <details class="api-workspace" id="api-more-targets">
+          <summary>Weitere Kanäle <span id="api-more-count"></span></summary>
+          <div class="api-planning-targets">
+            <button class="button" type="button" data-channel="bluesky" aria-pressed="false">Bluesky</button>
+            <button class="button" type="button" data-channel="mastodon" aria-pressed="false">Mastodon</button>
+            <button class="button" type="button" data-channel="reddit" aria-pressed="false">Reddit</button>
+            <button class="button" type="button" data-channel="tiktok" aria-pressed="false">TikTok</button>
+            <button class="button" type="button" data-channel="x" aria-pressed="false">X</button>
+            <button class="button" type="button" data-channel="youtube" aria-pressed="false">YouTube</button>
+          </div>
+        </details>
       </div>
       <fieldset id="api-modes" hidden>
         <legend class="sr-only">Beitragsmodus</legend>
@@ -98,7 +109,17 @@
   -H "X-Planner-File-Name: studio.jpg" \
   -H "X-Planner-Alt-Text: Ein%20Blick%20ins%20Studio" \
   --data-binary @studio.jpg</code></pre>
-        <button class="button quiet" type="button" data-copy="api-media-code" aria-label="Upload-Beispiel kopieren" hidden>Kopieren</button>
+        <button class="button quiet" type="button" data-copy="api-media-code" aria-label="JPG-Upload kopieren" hidden>Kopieren</button>
+      </details>
+      <details class="api-workspace" id="api-video" hidden>
+        <summary>MP4 hochladen · bis 8 MiB</summary>
+        <pre><code id="api-video-code">curl --fail-with-body "$TAKT_API_URL/api/v1/media" \
+  -H "Authorization: Bearer $TAKT_API_TOKEN" \
+  -H "Content-Type: video/mp4" \
+  -H "X-Planner-File-Name: studio.mp4" \
+  -H "X-Planner-Alt-Text: Rundgang%20durchs%20Studio" \
+  --data-binary @studio.mp4</code></pre>
+        <button class="button quiet" type="button" data-copy="api-video-code" aria-label="MP4-Upload kopieren" hidden>Kopieren</button>
       </details>
       <pre><code id="api-post-code">curl --include --fail-with-body "$TAKT_API_URL/api/v1/posts" \
   -H "Authorization: Bearer $TAKT_API_TOKEN" \

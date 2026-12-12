@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {automationBoards,automationExample} from '../../public/automation.js';
-import {normalizeAutomationPostInput} from '../../modules/automation/post-service.mjs';
+import {AUTOMATION_PUBLISHERS,normalizeAutomationPostInput} from '../../modules/automation/post-service.mjs';
+import {CHANNELS} from '../../modules/data/planner-targets.mjs';
 import {validSocialText,socialTextLimits} from '../../public/social-text.js';
 
 const instant = Date.parse('2026-12-12T10:13:52.012Z');
@@ -11,8 +12,13 @@ const html = readFileSync(new URL('../../public/automation.html',import.meta.url
 const channels = [...html.matchAll(/data-channel="([a-z]+)"/g)].map(match=>match[1]);
 const modes = [...html.matchAll(/name="mode" value="([a-z]+)"/g)].map(match=>match[1]);
 
-test('the API page offers five publish targets and documents the gateway and worker settings',()=>{
-  assert.deepEqual(channels,['facebook','instagram','linkedin','threads','pinterest']);
+test('the API page offers every planner target and separates the five API publishers',()=>{
+  assert.deepEqual(channels.toSorted(),CHANNELS.map(channel=>channel.id).toSorted());
+  assert.deepEqual(channels.slice(0,5),AUTOMATION_PUBLISHERS);
+  const extra=html.match(/<details class="api-workspace" id="api-more-targets">([\s\S]*?)<\/details>/)?.[1];
+  assert.match(extra,/Weitere Kanäle/);
+  assert.deepEqual([...extra.matchAll(/data-channel="([a-z]+)" aria-pressed="false"/g)].map(match=>match[1]),
+    ['bluesky','mastodon','reddit','tiktok','x','youtube']);
   assert.deepEqual(modes,['draft','plan','schedule','publish']);
   assert.match(html,/value="draft" checked/);
   assert.match(html,/canPublish: true/);
@@ -41,18 +47,42 @@ test('the board lookup is a local copyable example, and long decimal IDs cannot 
   assert.match(html,/\?bookmark=/);
 });
 
-test('each mode and every nonempty channel mix produce a valid, stable curl payload',()=>{
+test('the MP4 upload can be copied independently and sends the video with its file name and description',()=>{
+  const command=html.match(/<code id="api-video-code">([\s\S]*?)<\/code>/)?.[1];
+  assert.match(html,/data-copy="api-video-code"/);
+  assert.match(command,/^curl --fail-with-body "\$TAKT_API_URL\/api\/v1\/media"/);
+  assert.match(command,/-H "Authorization: Bearer \$TAKT_API_TOKEN"/);
+  assert.match(command,/-H "Content-Type: video\/mp4"/);
+  assert.match(command,/-H "X-Planner-File-Name: studio\.mp4"/);
+  assert.equal(decodeURIComponent(command.match(/-H "X-Planner-Alt-Text: ([^"]+)"/)[1]),'Rundgang durchs Studio');
+  assert.match(command,/--data-binary @studio\.mp4$/);
+});
+
+test('every nonempty channel mix produces a stable valid payload or blocks the entire unsupported send',()=>{
   const keys = new Set();
+  let blocked=0;
+  const payload = example => JSON.parse(example.command.match(/--data '([^']+)'$/)[1]);
   for(const mode of modes)for(let mask=1;mask<2**channels.length;mask++){
     const selected = channels.filter((_,index)=>mask & (1<<index));
     const example = automationExample(mode,selected,instant,boardId);
     assert.deepEqual(example,automationExample(mode,[...selected].reverse(),instant,boardId));
+    if(['publish','schedule'].includes(mode) && selected.some(id=>!AUTOMATION_PUBLISHERS.includes(id))){
+      assert.equal(example,null);
+      // Check the same mix against the real validator with all required fields present.
+      const request=payload(automationExample(mode==='publish'?'draft':'plan',selected,instant));
+      request.mode=mode;
+      const pin=request.channels.find(channel=>channel.id==='pinterest');
+      if(pin)pin.boardId=boardId;
+      assert.throws(()=>normalizeAutomationPostInput(request),{code:'PUBLISH_CHANNEL_UNSUPPORTED'});
+      blocked++;
+      continue;
+    }
     assert.match(example.command,/^curl --include --fail-with-body "\$TAKT_API_URL\/api\/v1\/posts"/);
     assert.match(example.command,/Authorization: Bearer \$TAKT_API_TOKEN/);
     const key = example.command.match(/Idempotency-Key: ([a-z0-9._:-]{1,128})"/)?.[1];
     assert.ok(key && !keys.has(key));
     keys.add(key);
-    const post = JSON.parse(example.command.match(/--data '([^']+)'$/)[1]);
+    const post = payload(example);
     const normalized = normalizeAutomationPostInput(post);
     assert.equal(normalized.mode,mode);
     assert.equal(example.sending,['schedule','publish'].includes(mode));
@@ -61,14 +91,17 @@ test('each mode and every nonempty channel mix produce a valid, stable curl payl
     assert.equal(post.timezone,post.scheduledAt?'Europe/Berlin':undefined);
     assert.equal(Object.hasOwn(post,'boardId'),false);
     assert.equal(Object.hasOwn(post,'link'),false);
-    if(selected.includes('pinterest')){
+    if(selected.some(id=>['pinterest','youtube','tiktok','reddit'].includes(id))){
       assert.ok(post.title.length && [...post.title].length<=100);
+    }
+    if(selected.includes('pinterest')){
       assert.ok([...post.text].length<=800);
       assert.doesNotMatch(example.detail,/2 MiB|Alt-Text/);
     }
     for(const channel of post.channels){
       const {id} = channel;
-      const media = ['pinterest','instagram'].includes(id) ? {mediaIds:['uploaded-media-id']} : {};
+      const media = ['pinterest','instagram'].includes(id) ? {mediaIds:['uploaded-media-id']} :
+        ['youtube','tiktok'].includes(id) ? {mediaIds:['uploaded-video-id']} : {};
       const board = id==='pinterest' && example.sending ? {boardId} : {};
       assert.deepEqual(channel,{id,...media,...board});
       if(example.sending && Object.hasOwn(socialTextLimits,channel.id)){
@@ -77,7 +110,8 @@ test('each mode and every nonempty channel mix produce a valid, stable curl payl
       }
     }
   }
-  assert.equal(keys.size,124);
+  assert.equal(keys.size,4156);
+  assert.equal(blocked,4032);
 });
 
 const ready='/api/providers/social/readiness';

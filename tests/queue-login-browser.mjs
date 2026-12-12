@@ -33,7 +33,7 @@ async function saveDraft(page,repository) {
   return saved;
 }
 
-async function check(browser,width,stale=false) {
+async function check(browser,width,{retry,blockedBy}={}) {
   const DB=new D1TestAdapter();
   const context=await browser.newContext({locale:'de-DE',timezoneId:'Europe/Berlin',viewport:{width,height:850},serviceWorkers:'block'});
   const env={DB,TAKT_SITE_ID:'fixture-site',TAKT_SITE_ORIGIN:origin,
@@ -75,7 +75,8 @@ async function check(browser,width,stale=false) {
         assert.match(state,/^[a-zA-Z0-9_-]{43}$/);
         const target=result=>origin+api+'oauth/callback?'+new URLSearchParams({state,...result});
         return route.fulfill({status:200,contentType:'text/html',body:
-          '<a id="grant" href="'+target({code})+'">Allow</a><a id="deny" href="'+target({error:'access_denied'})+'">Cancel</a>'});
+          '<a id="grant" href="'+target({code})+'">Allow</a><a id="deny" href="'+target({error:'access_denied'})+'">Cancel</a>'+
+          '<a id="fail" href="'+target({error:'server_error'})+'">Fail</a>'});
       }
       if(url.origin!==origin) { errors.push(url.origin); return route.abort(); }
       if(request.method()!=='GET'&&url.pathname.startsWith('/api/providers/')) writes.push(url.pathname);
@@ -83,7 +84,8 @@ async function check(browser,width,stale=false) {
         headers:{...await request.allHeaders(),'oai-authenticated-user-id':owner},body:request.postDataBuffer()}),env);
       if(response.status===303) {
         assert.equal(url.pathname,api+'oauth/callback');
-        const outcome=url.searchParams.has('error')?'cancelled':'linked';
+        const error=url.searchParams.get('error');
+        const outcome=!error?'linked':error==='access_denied'?'cancelled':'failed';
         const location=response.headers.get('Location');
         assert.equal(location,origin+'/?threads='+outcome+'#connections');
         redirects.push(outcome);
@@ -102,9 +104,11 @@ async function check(browser,width,stale=false) {
     const postId=saved.posts[0].id,revision=saved.revision,channelId='threads';
     const connect=page.locator('[data-queue-connect="'+postId+'"][data-queue-delivery-channel=threads]');
     const back=page.locator('#queue-login-return');
-    const cancelled=async()=>{
-      await page.locator('[data-social-action=threads-start]').waitFor();
-      await page.locator('[aria-labelledby=connection-threads]').getByText('Anmeldung abgebrochen.').waitFor();
+    const start=page.locator('[data-social-action=threads-start]');
+    const card=page.locator('[aria-labelledby=connection-threads]');
+    const interrupted=async(outcome='cancelled')=>{
+      await start.waitFor();
+      await card.getByText(outcome==='cancelled'?'Anmeldung abgebrochen.':'Verbindung nicht bestätigt.').waitFor();
       assert.equal(page.url(),origin+'/#connections');
     };
     const openDraftQueue=async()=>{
@@ -126,18 +130,18 @@ async function check(browser,width,stale=false) {
     await openDraftQueue();
     assert.deepEqual(writes,[]);
     assert.deepEqual(calls,[]);
-    if(width===1440 && process.env.SOCIAL_QA_SCREENSHOTS) {
+    if(width===1440 && !retry && process.env.SOCIAL_QA_SCREENSHOTS) {
       if(await page.locator('#toast').isVisible()) await page.locator('#toast-close').click();
       await capture('queue');
     }
-    const cancelFirst=width===320;
-    if(cancelFirst) {
+    const manualReturn=width===320 && !retry;
+    if(manualReturn) {
       // A cancellation from another provider or after expiry cannot target this draft.
       for(const hint of [{provider:'threads',ttl:-1},{provider:'pinterest',ttl:60000}]) {
         await page.evaluate(({source,provider,ttl})=>sessionStorage.setItem('takt.queue.login-post',
           JSON.stringify({...source,provider,expiresAtMs:Date.now()+ttl})),{source:{postId,channelId,revision},...hint});
         await page.goto(origin+'/?threads=cancelled#connections');
-        await cancelled();
+        await interrupted();
         assert.ok(await back.isHidden());
         assert.equal(await page.evaluate(()=>sessionStorage.getItem('takt.queue.login-post')),null);
       }
@@ -146,7 +150,7 @@ async function check(browser,width,stale=false) {
       await openDraftQueue();
       await connect.click();
       await page.locator('#deny').click();
-      await cancelled();
+      await interrupted();
       await back.waitFor();
       assert.equal(await back.innerText(),'Zurück zum Beitrag');
       assert.ok(await back.evaluate(node=>node.scrollWidth<=node.clientWidth&&document.documentElement.scrollWidth<=innerWidth));
@@ -162,11 +166,42 @@ async function check(browser,width,stale=false) {
       assert.deepEqual(writes,[api+'oauth/start']);
       assert.deepEqual(calls,[]);
     }
+    // Let the first hint age by one minute before retrying. The second OAuth grant
+    // is still valid when the original five-minute Queue reference expires.
+    const began=Date.now()-60000;
+    if(blockedBy==='expiry') await page.clock.setFixedTime(new Date(began));
     await connect.click();
-    await page.locator('#grant').waitFor();
+    if(retry) {
+      await page.locator('#deny').waitFor();
+      const firstState=new URL(page.url()).searchParams.get('state');
+      await page.locator(retry==='cancelled'?'#deny':'#fail').click();
+      await interrupted(retry);
+      await back.waitFor();
+      assert.deepEqual(redirects,[retry]);
+      assert.deepEqual(writes,[api+'oauth/start']);
+      assert.deepEqual(calls,[]);
+      assert.equal(await page.evaluate(()=>sessionStorage.getItem('takt.queue.login-post')),null);
+      if(blockedBy==='expiry') await page.clock.setFixedTime(new Date(began+60000));
+      if(blockedBy==='switch') {
+        await page.locator('[data-account-toggle=pinterest]').click();
+        await page.locator('#connection-pinterest-options').waitFor();
+        assert.ok(await back.isHidden());
+      }
+      // Retry from the very same account card, without going back to the Queue.
+      await start.click();
+      await page.locator('#grant').waitFor();
+      assert.notEqual(new URL(page.url()).searchParams.get('state'),firstState);
+      assert.deepEqual(writes,[api+'oauth/start',api+'oauth/start']);
+    } else await page.locator('#grant').waitFor();
     assert.equal(context.pages().length,1);
     assert.deepEqual(calls,[]);
-    if(stale) {
+    if(blockedBy==='expiry'||blockedBy==='switch') {
+      if(blockedBy==='expiry') await page.clock.setFixedTime(new Date(began+5*60000));
+      await page.locator('#grant').click();
+      await card.getByText('Verbunden · @studio.nord').waitFor();
+      assert.equal(page.url(),origin+'/#connections');
+      assert.ok(await back.isHidden());
+    } else if(blockedBy==='edit') {
       // A second tab saved a different channel text while consent was open.
       saved.posts[0].variants.find(item=>item.channelId==='threads').body='Der Termin hat sich geändert.';
       await repository.save(owner,saved);
@@ -186,7 +221,7 @@ async function check(browser,width,stale=false) {
       assert.ok(await page.locator('#publish').isEnabled());
       assert.ok(await page.locator('#schedule').isHidden());
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-      if(width===390) await capture('return');
+      if(width===390 && !retry) await capture('return');
       await page.locator('#queue').click();
       await page.locator('#content [data-post-id="'+postId+'"]').waitFor();
       assert.equal(page.url(),origin+'/#queue');
@@ -195,15 +230,17 @@ async function check(browser,width,stale=false) {
     }
     // A replay of the landing URL is not permission to re-open a draft or make a second preview.
     await page.goto(origin+'/?threads=linked#connections');
-    await page.locator('[aria-labelledby=connection-threads]').getByText('Verbunden · @studio.nord').waitFor();
+    await card.getByText('Verbunden · @studio.nord').waitFor();
     assert.equal(page.url(),origin+'/#connections');
     assert.ok(await back.isHidden());
-    assert.deepEqual(redirects,cancelFirst?['cancelled','linked']:['linked']);
-    assert.deepEqual(writes,[...(cancelFirst?[api+'oauth/start']:[]),api+'oauth/start',...(stale?[]:[api+'publishing/preview'])]);
+    const firstOutcome=manualReturn?'cancelled':retry;
+    assert.deepEqual(redirects,firstOutcome?[firstOutcome,'linked']:['linked']);
+    assert.deepEqual(writes,[...(firstOutcome?[api+'oauth/start']:[]),api+'oauth/start',...(blockedBy?[]:[api+'publishing/preview'])]);
     assert.deepEqual(calls.sort(),['GET /access_token','GET /v1.0/debug_token','GET /v1.0/me','POST /oauth/access_token']);
     assert.deepEqual(errors,[]);
-    const result=stale?'changed draft blocked':cancelFirst?'cancel, retry and preview':'draft preview';
-    console.log(width,'px Threads queue login, '+result+', no send, replay ignored');
+    const result=blockedBy?'preview blocked by '+blockedBy:manualReturn?'manual return and preview':'draft preview';
+    const flow=retry?'direct retry after '+retry:'queue login';
+    console.log(width,'px Threads '+flow+', '+result+', no send, replay ignored');
   } finally { await context.close(); DB.sql.close(); }
 }
 
@@ -212,5 +249,10 @@ const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMI
   args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
 try {
   for(const width of [320,390,1440]) await check(browser,width);
-  await check(browser,390,true);
+  await check(browser,390,{blockedBy:'edit'});
+  await check(browser,320,{retry:'cancelled'});
+  await check(browser,1440,{retry:'failed'});
+  await check(browser,390,{retry:'failed',blockedBy:'edit'});
+  await check(browser,390,{retry:'cancelled',blockedBy:'expiry'});
+  await check(browser,390,{retry:'cancelled',blockedBy:'switch'});
 } finally { globalThis.fetch=nativeFetch; await browser.close(); }

@@ -16,6 +16,8 @@ Mit `POST /api/v1/posts` und dem folgenden JSON speicherst du einen Entwurf. Ers
 }
 ```
 
+Unter **Einstellungen → API** erzeugst du ein kopierbares Beispiel für deine Kanalauswahl. Öffne **Weitere Kanäle** für Bluesky, Mastodon, Reddit, TikTok, X und YouTube. Die Bild-ID ersetzt `uploaded-media-id`, die Video-ID ersetzt `uploaded-video-id`. Mit **Entwurf** oder **Kalender** kannst du alle elf Ziele zusammen verwenden.
+
 Jeder Kanal bekommt seine eigene Liste in der angegebenen Reihenfolge. Ohne `mediaIds` oder mit `[]` bleibt die Variante ohne Anhang. Pro Variante kannst du ein Video oder bis zu zehn unterschiedliche Bilder speichern. Eine ungültige Liste verhindert die gesamte Speicherung.
 
 Für einen Kalendereintrag verwendest du `"mode": "plan"` und ergänzt `scheduledAt` mit einem zukünftigen Zeitpunkt auf die volle Minute inklusive UTC oder Offset. In der Queue kannst du anschließend für TikTok den Upload ins Postfach prüfen und für Pinterest eine Pinnwand auswählen.

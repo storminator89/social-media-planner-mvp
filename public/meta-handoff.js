@@ -29,9 +29,10 @@ export function readMetaHandoff(hash) {
 export function savedMetaPost(state,{id,channelId,revision}) {
   if (state?.revision !== revision) throw Error('Der Planerstand hat sich geändert. Öffne den Beitrag erneut im Planer.');
   const post = state.posts?.find(item => item.id === id);
-  const provider = state.channels?.find(item => item.id === channelId)?.platform;
+  const provider = state.channels?.find(item => item.id === channelId && item.enabled !== false)?.platform;
   const variant = post?.variants?.find(item => item.channelId === channelId);
-  if (!['draft','planned'].includes(post?.stage) || !supported.includes(provider) || !variant || typeof variant.body !== 'string') {
+  if (!['draft','planned'].includes(post?.stage) || !supported.includes(provider) ||
+      supported.includes(channelId) && provider !== channelId || !variant || typeof variant.body !== 'string') {
     throw Error('Der gespeicherte Beitrag ist für diesen Meta-Kanal nicht verfügbar.');
   }
   if (variant.format !== 'post' || !Array.isArray(variant.mediaIds) || variant.mediaIds.length > 1 ||
@@ -48,6 +49,8 @@ export function metaPublicationSource(saved,reference,input) {
 
 const loginPost = direct => direct ? 'takt.instagram.login-post' : 'takt.meta.login-post';
 const LOGIN_TTL = 5 * 60 * 1000;
+const live = (expiresAtMs,now) => Number.isSafeInteger(now) && now >= 0 && Number.isSafeInteger(expiresAtMs) &&
+  expiresAtMs > now && expiresAtMs <= now + LOGIN_TTL;
 
 // Starting a standalone login supersedes an older draft handoff in this tab.
 // This optional UI hint can only preselect a separately verified account.
@@ -60,14 +63,26 @@ export function rememberMetaAccount(browser,target) {
 }
 
 // Keep only the original post reference in this tab while the provider handles login.
-export function rememberPost(browser,handoff,direct=false,upgrade=false) {
+export function rememberPost(browser,handoff,direct=false,upgrade=false,expiresAtMs=Date.now()+LOGIN_TTL) {
   try {
     browser.sessionStorage.removeItem(loginPost(direct));
-    if (!handoff) return;
+    if (!handoff || !live(expiresAtMs,Date.now())) return;
     const reference = readMetaHandoff(handoff);
     browser.sessionStorage.setItem(loginPost(direct),JSON.stringify({...reference,
-      ...!direct && upgrade && {upgrade:true},expiresAtMs:Date.now()+LOGIN_TTL}));
+      ...!direct && upgrade && {upgrade:true},expiresAtMs}));
   } catch { /* Login also works with storage disabled. */ }
+}
+
+// A retry is only a candidate for the next explicit login, never a restored editor.
+// The tab hint has no separate provider field, so ambiguous channel aliases stay navigation-only.
+export function metaRetryHandoff(retry,readiness,direct,now=Date.now()) {
+  if (!retry || retry.direct !== direct || !live(retry.expiresAtMs,now) ||
+      !readiness?.canStart || !readiness.publishingEnabled || !supported.includes(retry.channelId)) return null;
+  if (direct && retry.channelId !== 'instagram') return null;
+  if (retry.channelId === 'instagram' && (readiness.directInstagram || readiness.instagramMediaUnavailable ||
+      !(readiness.instagramPublishingEnabled || !direct && readiness.instagramDiscoveryEnabled))) return null;
+  const href = metaHandoffReference(retry.id,retry.channelId,retry.revision);
+  return href && href.slice(href.indexOf('#'));
 }
 
 export function restorePost(browser,url,outcome,direct,onReturn) {
@@ -83,18 +98,16 @@ export function restorePost(browser,url,outcome,direct,onReturn) {
     if (!refused && !resume) return;
     const hint = JSON.parse(saved);
     const {id,channelId,revision,expiresAtMs,target,upgrade} = hint;
-    const now = Date.now();
-    if (!Number.isSafeInteger(now) || now < 0 || !Number.isSafeInteger(expiresAtMs) ||
-        expiresAtMs <= now || expiresAtMs > now + LOGIN_TTL) return;
+    if (!live(expiresAtMs,Date.now())) return;
     const fields = Object.keys(hint).length;
     if (!direct && resume && target === 'instagram' && fields === 2) return 'instagram';
     const isUpgrade = !direct && upgrade === true;
     const reference = metaHandoffReference(id,channelId,revision);
     if (!reference || fields !== (isUpgrade ? 5 : 4)) return;
-    // Only an upgrade can resume a saved variant after refusal: its previous
-    // Page grant survives. A normal failed login offers navigation alone.
+    // Only an upgrade can resume immediately because its Page grant survives.
+    // Missing permissions or targets require a new selection from the planner.
     if (refused && !(isUpgrade && failed)) {
-      onReturn?.(id);
+      onReturn?.(id,failed ? {id,channelId,revision,expiresAtMs,direct} : null);
       return;
     }
     if (outcome === 'no_instagram' && !isUpgrade && channelId !== 'instagram') return;

@@ -281,7 +281,7 @@ export function renderInstagramOAuth(snapshot = {},options = {}) {
   return renderAccount('instagram',snapshot.instagram ?? {},options);
 }
 
-function createGroup(group,returned,{siteOrigin,windowTarget,fetcher,now,navigate,onChange}) {
+function createGroup(group,returned,{siteOrigin,windowTarget,fetcher,now,navigate,navigateLogin,onChange}) {
   const ids = groupIds(group);
   let phase = 'idle', accounts = {}, operation = null, feedback = null, active, timer;
   const snapshot = () => structuredClone({phase,accounts,operation,feedback});
@@ -359,7 +359,8 @@ function createGroup(group,returned,{siteOrigin,windowTarget,fetcher,now,navigat
       const url = await requestSocialLogin(id,{siteOrigin,fetcher,signal,now},requestsPublishingScope(accounts[id]));
       if (signal.aborted) return;
       if (id==='instagram') rememberPost(windowTarget,null,true);
-      navigate(url);
+      if (navigateLogin) navigateLogin(id,url,accounts[id].publishingEnabled === true);
+      else navigate(url);
     } catch {
       if (signal.aborted) return;
       operation = null;
@@ -480,9 +481,9 @@ function createGroup(group,returned,{siteOrigin,windowTarget,fetcher,now,navigat
 
 // Read the profile service, Bluesky and Instagram independently so one failure cannot disable the others.
 export function createSocialAccounts({siteOrigin = globalThis.location?.origin,windowTarget = globalThis.window,
-  fetcher = globalThis.fetch.bind(globalThis),now = Date.now,navigate = url => { windowTarget.top.location.href = url; },onChange = () => {}} = {}) {
+  fetcher = globalThis.fetch.bind(globalThis),now = Date.now,navigate = url => { windowTarget.top.location.href = url; },navigateLogin,onChange = () => {}} = {}) {
   const returned = consumeReturn(windowTarget,siteOrigin);
-  const options = {siteOrigin,windowTarget,fetcher,now,navigate,onChange:()=>onChange(snapshot())};
+  const options = {siteOrigin,windowTarget,fetcher,now,navigate,navigateLogin,onChange:()=>onChange(snapshot())};
   const social = createGroup('social',socialIds.includes(returned?.id)?returned:null,options);
   const bluesky = createGroup('bluesky',returned?.id==='bluesky'?returned:null,options);
   const instagram = createGroup('instagram',null,options);

@@ -3,7 +3,7 @@ import {scheduleIssueMessage,scheduleTooSoon,watchScheduleDeadline} from './sche
 import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
 import {isSavedImage} from './saved-images.js';
 import {META_TEXT_LIMITS,metaMediaLimit,metaMediaSupported} from './data-client/planner-targets.mjs';
-import {rememberPost,rememberMetaAccount,restorePost,metaPublicationSource,readMetaHandoff,savedMetaPost} from './meta-handoff.js';
+import {rememberPost,rememberMetaAccount,restorePost,metaRetryHandoff,metaPublicationSource,readMetaHandoff,savedMetaPost} from './meta-handoff.js';
 import {readMetaReadiness,readMetaTargets,metaAuthorizationURL,readInstagramReadiness,instagramUpgradeBody} from './meta-auth.js';
 import {validateInstagramAuthorization} from './social-accounts.js';
 export {readMetaReadiness,readMetaTargets,metaAuthorizationURL,readInstagramReadiness};
@@ -176,10 +176,14 @@ export function initMetaPage(documentTarget = document, browser = window) {
   // Both login providers can append an empty fragment on return.
   if (outcome && (url.hash === '#_=_' || url.hash === '#_')) url.hash = '';
   const suppliedHandoff = url.hash.startsWith('#planner=') && (url.searchParams.has('meta') || url.searchParams.has('instagram'));
-  const accountTarget = outcome && restorePost(browser,url,outcome,direct,postId => {
+  let retryPost = null;
+  const accountTarget = outcome && restorePost(browser,url,outcome,direct,(postId,retry) => {
+    retryPost = retry;
     ui.back.href = '/#queue?post=' + postId;
     ui.back.querySelector('span').textContent = 'Zurück zum Beitrag';
   });
+  // Back can recreate the clean page instead of restoring it from the browser cache.
+  if (!outcome) rememberPost(browser,null,direct);
   // A login return may restore a handoff only from the current tab.
   if (suppliedHandoff) url.hash = '';
   const fragment = /^#receipt=([a-f0-9]{64})$/.exec(url.hash);
@@ -187,7 +191,10 @@ export function initMetaPage(documentTarget = document, browser = window) {
   let handoff = url.hash.startsWith('#planner=') && !receiptId ? url.hash : null;
   const retryInstagram = !direct && (outcome === 'no_instagram' || accountTarget === 'instagram');
   let preselectInstagram = accountTarget === 'instagram';
-  const needsInstagram = () => !direct && (retryInstagram || handoff && new URLSearchParams(handoff.slice(1)).get('channel') === 'instagram');
+  const retryHandoff = () => !selection && !browser.opener && browser.location.href === url.origin + pagePath() &&
+    metaRetryHandoff(retryPost,readiness,direct);
+  const needsInstagram = () => !direct && (retryInstagram || retryPost?.channelId === 'instagram' ||
+    handoff && new URLSearchParams(handoff.slice(1)).get('channel') === 'instagram');
   const canUpgrade = () => !direct && !selection && !preview && !receiptId && readiness?.instagramUpgradeEnabled &&
     readiness.stage === 'linked' && readiness.connection.expiresAtMs > Date.now();
   const outcomeCopy = {
@@ -491,12 +498,14 @@ export function initMetaPage(documentTarget = document, browser = window) {
       if (readiness.accountSelection && readiness.canStart) {
         const options = readMetaTargets(await request(OAUTH + 'targets'));
         if (options.targets.length && options.expiresAtMs > Date.now()) {
+          retryPost = null;
           // A picker left open by an earlier Facebook login may include Page-only
           // grants. Keep the cancel action even when no Instagram profile fits.
           selection = needsInstagram() ?
             {...options,targets:options.targets.filter(target=>target.instagramAccountId)} : options;
         }
       }
+      if (retryPost && !retryHandoff()) retryPost = null;
       let state;
       if (readyToPublish()) {
         try {
@@ -517,6 +526,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
       }
     } catch (error) {
       readiness = null;
+      retryPost = null;
       selection = null;
       loginMessage();
       mediaOptions = new Map();
@@ -724,7 +734,8 @@ export function initMetaPage(documentTarget = document, browser = window) {
   ui['instagram-upgrade'].onclick = () => startLogin(true);
   async function startLogin(upgrade) {
     if (pending || navigating || selection || (upgrade ? ui['instagram-upgrade'].hidden : !readiness?.canStart)) return;
-    const saved = upgrade && plannerSource ? url.hash : handoff;
+    const retry = !upgrade && retryPost;
+    const saved = retry ? retryHandoff() : upgrade && plannerSource ? url.hash : handoff;
     if (upgrade) {
       const input = {provider:ui.platform.value,text:ui.text.value,mediaId:ui.image.value || null};
       const changed = plannerSource ? !metaPublicationSource(plannerSource.saved,plannerSource.reference,input) : input.text || input.mediaId;
@@ -746,11 +757,15 @@ export function initMetaPage(documentTarget = document, browser = window) {
       const location = direct ? validateInstagramAuthorization(await request(INSTAGRAM_OAUTH + 'start',{}),url.origin)
         : metaAuthorizationURL(await request(OAUTH + 'start',body),url.origin);
       if (upgrade && !canUpgrade()) throw invalid();
-      if (!saved && (upgrade || needsInstagram())) rememberMetaAccount(browser,'instagram');
+      if (retry) {
+        // A slow /start response cannot renew the hint or restore a different route.
+        rememberPost(browser,saved && retry === retryPost && retryHandoff(),direct,false,retry.expiresAtMs);
+      } else if (!saved && (upgrade || needsInstagram())) rememberMetaAccount(browser,'instagram');
       else rememberPost(browser,saved,direct,upgrade);
       navigating = true;
       browser.top.location.href = location;
     } catch (error) {
+      if (navigating) rememberPost(browser,null,direct);
       navigating = false;
       const message = error.code ? error.message : 'Weiterleitung fehlgeschlagen. Prüfe den Status.';
       if (upgrade) loginMessage(message);
@@ -812,6 +827,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui.text.focus();
   };
   if (receiptId) showReceipt();
+  for (const event of ['pagehide','popstate','hashchange']) browser.addEventListener(event,() => { retryPost = null; });
   browser.addEventListener('pageshow', event => {
     if (event.persisted && navigating) {
       navigating = false;

@@ -100,7 +100,7 @@ Für ein bereits verbundenes Konto kannst du unter **Verbindungen** mit dem Stif
 
 **Aus einem Beitrag heraus** wählst du in der Queue **Verbinden & prüfen**. Melde dich beim Anbieter an und erlaube den Zugriff. Takt öffnet anschließend dieselbe gespeicherte Kanalvariante zur Prüfung. Bei Instagram zeigt die Schaltfläche, ob du dich direkt oder über Facebook anmeldest. Das funktioniert bei eingerichteter Versandfreigabe für Facebook, Instagram, LinkedIn, YouTube, Bluesky, Threads, Pinterest, Reddit und TikTok. [Anmeldung und Rückkehr zum Beitrag](docs/manuelle-kanaluebergabe.md)
 
-Bei einem Anmeldeabbruch führt **Zurück zum Beitrag** zum gespeicherten Entwurf oder Termin. Der Link erscheint bei einem gültigen Rückweg im selben Tab. Ein neuer Versuch beginnt erst nach deinem Klick.
+Nach einem Anmeldeabbruch kannst du über **Zurück zum Beitrag** in die Queue wechseln. Bei Facebook, Instagram, LinkedIn, YouTube, Threads, TikTok, Pinterest, Reddit und Bluesky kannst du die Anmeldung auch direkt beim gleichen Dienst wiederholen. Schließt du sie im selben Tab innerhalb der ursprünglichen fünf Minuten ab, öffnet Takt die unveränderte Kanalvariante zur Prüfung. Die Anmeldung allein gibt keinen Versand frei.
 
 Bei Mastodon kannst du nach dem Profil-Login direkt **Schreibzugriff einrichten** wählen. Aus der Queue führt **Versand prüfen** durch die getrennten Freigaben für Profil und Beiträge auf kanoa.de. Nach der Schreibfreigabe lädt Takt den unveränderten Kanaltext mit der Sichtbarkeit **Nur Follower**. Bei X öffnet **Text in X öffnen** direkt den kostenlosen Editor des Anbieters.
 
@@ -211,6 +211,8 @@ Facebook sendet der Scheduler zur fälligen UTC-Zeit direkt an die Pages API. F�
 ## Automations-API
 
 Die Automations-API verwendet denselben Arbeitsbereich wie Takt. API-Beiträge erscheinen im Editor, im Kalender oder bei den Entwürfen. Facebook, Instagram, LinkedIn, Threads und Pinterest nutzen den gemeinsamen Scheduler und Versandverlauf.
+
+Unter **Einstellungen → API → Weitere Kanäle** kannst du Entwürfe und Kalendertermine für alle elf Kanäle zusammenstellen. Das Beispiel zeigt die nötigen Uploads und ordnet Fotos und Videos den passenden Kanälen zu. Beim Wechsel zu **Zum Termin** oder **Sofort** bleibt deine Auswahl erhalten. Takt zeigt dir, welche Ziele du für den automatischen Versand abwählen musst.
 
 | Modus | Wirkung |
 | --- | --- |

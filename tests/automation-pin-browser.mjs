@@ -15,7 +15,7 @@ const postCopy='[data-copy="api-post-code"]';
 const boardPath='/api/providers/pinterest/publishing/boards',bookmark='pins+/=2';
 const account='@ateliernord',firstBoard={id:longId,name:'Skizzenbuch'},studio={id:boardId,name:'Druckwerkstatt'};
 
-async function capture(page){
+async function capture(page,view='pin'){
   if(!screenshots||page.viewportSize().width!==390)return;
   mkdirSync(screenshots,{recursive:true});
   const clip=await page.evaluate(async()=>{
@@ -25,7 +25,7 @@ async function capture(page){
     return {x:0,y:Math.floor(scrollY+card.top)-12,width:innerWidth,height:Math.ceil(card.height)+24};
   });
   await page.mouse.move(1,1);
-  await page.screenshot({path:join(screenshots,'takt-api-pin-390.png'),fullPage:true,clip,animations:'disabled'});
+  await page.screenshot({path:join(screenshots,'takt-api-'+view+'-390.png'),fullPage:true,clip,animations:'disabled'});
 }
 
 function checkCommand(command){
@@ -105,10 +105,11 @@ async function check(browser,width){
     const board=find('#api-board-id'),code=find('#api-post-code'),copy=find(postCopy);
     const targets=id=>find('[data-channel="'+id+'"]');
     const mode=id=>find('#api-modes input[value="'+id+'"] + span').click();
-    const media=find('#api-media'),boards=find('#api-pin-boards');
+    const media=find('#api-media'),video=find('#api-video'),boards=find('#api-pin-boards');
     async function layout(){
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Horizontal page overflow');
-      const controls=find('#api-targets button:visible,#api-modes span:visible,#api-pin :is(input,button,select):visible,'+postCopy+':visible');
+      const controls=find('#api-targets button:visible,#api-modes span:visible,#api-pin :is(input,button,select):visible,'+
+        '#api-more-targets summary:visible,#api-video summary:visible,[data-copy=api-video-code]:visible,'+postCopy+':visible');
       assert.ok(await controls.evaluateAll(items=>items.every(el=>{
         const rect=el.getBoundingClientRect();
         return rect.left>=0&&rect.right<=innerWidth+1&&rect.height>=24&&rect.width>=24;
@@ -126,6 +127,7 @@ async function check(browser,width){
       assert.equal(await board.isDisabled(),!expectedBoard);
       assert.equal(await boards.isVisible(),!!expectedBoard);
       assert.equal(await media.isVisible(),ids.some(id=>id==='instagram'||id==='pinterest'));
+      assert.equal(await video.isVisible(),ids.some(id=>id==='youtube'||id==='tiktok'));
       if(expectedBoard){
         assert.equal(await board.inputValue(),expectedBoard);
         assert.equal(await board.getAttribute('aria-invalid'),'false');
@@ -136,7 +138,11 @@ async function check(browser,width){
         for(const value of [boardId,longId])assert.equal(command.includes(value),false);
         normalizeAutomationPostInput(post);
       }
-      if(ids.includes('pinterest'))assert.deepEqual(post.channels.find(item=>item.id==='pinterest').mediaIds,['uploaded-media-id']);
+      for(const {id,mediaIds} of post.channels){
+        if(['instagram','pinterest'].includes(id))assert.deepEqual(mediaIds,['uploaded-media-id']);
+        else if(['tiktok','youtube'].includes(id))assert.deepEqual(mediaIds,['uploaded-video-id']);
+        else assert.equal(mediaIds,undefined);
+      }
       const key=command.match(/Idempotency-Key: ([a-z0-9._:-]{1,128})"/)?.[1];
       assert.ok(key);
       return {key,command};
@@ -151,15 +157,18 @@ async function check(browser,width){
       assert.equal(await page.evaluate(()=>window.copies.at(-1)),command);
       return command;
     }
-    async function unavailable(){
+    async function cannotCopy(){
       assert.ok(await copy.isDisabled());
       assert.equal(await code.textContent(),'');
-      const invalid=!!await board.inputValue();
-      assert.equal(await board.getAttribute('aria-invalid'),String(invalid));
-      assert.match(await find('#api-mode-detail').innerText(),invalid?/1 bis 32 Ziffern/i:/Pinnwand/i);
       const count=await page.evaluate(()=>window.copies.length);
       await copy.evaluate(node=>node.click());
       assert.equal(await page.evaluate(()=>window.copies.length),count);
+    }
+    async function unavailable(){
+      await cannotCopy();
+      const invalid=!!await board.inputValue();
+      assert.equal(await board.getAttribute('aria-invalid'),String(invalid));
+      assert.match(await find('#api-mode-detail').innerText(),invalid?/1 bis 32 Ziffern/i:/Pinnwand/i);
     }
 
     assert.equal((await page.goto(origin+'/automation.html')).status(),200);
@@ -299,6 +308,53 @@ async function check(browser,width){
     assert.ok(await select.isHidden());
     assert.equal(await board.inputValue(),'','A choice from an earlier mode must not be reused');
     await unavailable();
+
+    // Image and video examples are independent, including their upload commands.
+    await mode('draft');
+    await targets('pinterest').click();
+    const extra=find('#api-more-targets'),expand=extra.locator('summary');
+    const planning=['bluesky','mastodon','reddit','tiktok','x','youtube'];
+    assert.deepEqual(await extra.locator('[data-channel]').evaluateAll(nodes=>nodes.map(el=>el.dataset.channel).sort()),planning);
+    await expand.click();
+    for(const id of ['tiktok','youtube'])await targets(id).click();
+    await example('draft',['tiktok','youtube']);
+    await video.locator('summary').click();
+    const mp4=await copied('api-video-code');
+    assert.match(mp4,/\$TAKT_API_URL\/api\/v1\/media"/);
+    assert.match(mp4,/Content-Type: video\/mp4/);
+    assert.match(mp4,/X-Planner-Alt-Text:/);
+    assert.match(mp4,/--data-binary @studio\.mp4/);
+    await layout();
+    await video.locator('summary').click();
+    for(const id of ['instagram','pinterest'])await targets(id).click();
+    for(const value of ['draft','plan']){
+      await mode(value);
+      const mixed=await example(value,['instagram','pinterest','tiktok','youtube']);
+      await layout();
+      if(value==='plan')await capture(page,'all');
+      assert.equal(await copied('api-post-code'),mixed.command);
+    }
+
+    // Switching to a sending mode must not quietly generate a partial request.
+    const publishers=['facebook','instagram','linkedin','pinterest','threads'];
+    for(const id of ['facebook','linkedin','threads','bluesky','mastodon','reddit','x'])await targets(id).click();
+    const all=await example('plan',[...planning,...publishers]);
+    assert.equal(await copied('api-post-code'),all.command);
+    for(const value of ['schedule','publish']){
+      if(await extra.evaluate(node=>node.open))await expand.click();
+      await mode(value);
+      await cannotCopy();
+      assert.ok(await extra.evaluate(node=>node.open));
+      assert.equal(await find('#api-pin:visible,#api-video:visible,#api-media:visible,#api-send-setup:visible').count(),0);
+      const hint=await find('#api-mode-detail').innerText();
+      for(const id of planning)assert.ok(hint.includes((await targets(id).innerText()).trim()),'Missing target '+id);
+      assert.equal(await find('#api-targets [data-channel][aria-pressed=true]').count(),11);
+      await layout();
+    }
+    for(const id of planning)await targets(id).click();
+    await board.fill(boardId);
+    const corrected=await example('publish',publishers,boardId);
+    assert.equal(await copied('api-post-code'),corrected.command);
     assert.deepEqual(expected,[]);
     await layout();
     assert.equal(page.url(),origin+'/automation.html');
@@ -307,7 +363,7 @@ async function check(browser,width){
     assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
     assert.equal(calls.length,9,'One workspace lookup plus four explicit account and board lookups');
     assert.deepEqual(errors,[]);
-    console.log(width,'px, Pinterest API example, board precision, media, modes, picker, clipboard and isolation passed');
+    console.log(width,'px, all API targets, mixed media, modes, Pinterest picker, clipboard and isolation passed');
   } finally { await context.close(); DB.sql.close(); }
 }
 

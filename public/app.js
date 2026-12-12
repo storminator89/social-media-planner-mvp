@@ -6,7 +6,7 @@ import {imageOnlyPlanningAllowed} from './image-only-planning.js';
 import {effectiveMediaItems} from './workflows/media-items.mjs';
 import {canHandoffMastodon,queueDeliveryRenderer,openQueuedX,queuedAccount,queuedRenewal,queuedLogin,queuedLoginReview,queuedReturnProvider} from './queue-delivery.js';
 import {consumeBlueskyLogin} from './bluesky-login.js';
-import {consumeQueueLogin,forgetQueueLogin,queueLoginProviders,readQueueLogins,rememberQueueLogin,startQueueLogin} from './queue-login.js';
+import {consumeQueueLogin,createQueueLoginRetry,forgetQueueLogin,queueLoginProviders,readQueueLogins,rememberQueueLogin,startQueueLogin} from './queue-login.js';
 import {renewSocialPublisher,socialIds} from './social-accounts.js';
 import {youtubePlannerReference,loadYoutubePlannerVideo} from './youtube-planner.js';
 import {createYouTubeConnectionClient} from './youtube-connection.js';
@@ -124,13 +124,15 @@ const imageStudio=createImageStudio({isBusy:()=>saving||mediaLoading,onApply:app
 let videoTailTarget=null;
 const videoTailEditor=createVideoTailEditor({onApply:applyVideoTail,onBusy:busy=>{mediaLoading=busy;updateSaveAvailability();updateDraftSplitAvailability();}});
 
-let declinedQueueLogin=null;
+let queueReturn=null;
 let returningToQueue=config.enableHostedProviderCallbacks===true
-  ?consumeQueueLogin(window,location.origin,Date.now(),ref=>{declinedQueueLogin=ref;}):null;
-function getQueueReturn(){
-  return view==='connections'&&plannerLoaded&&!store.mutationRequiresReload
-    ?queuedReturnProvider(state,declinedQueueLogin):null;
-}
+  ?consumeQueueLogin(window,location.origin,Date.now(),ref=>{
+    queueReturn=createQueueLoginRetry(window,ref,{
+      current:selection=>view==='connections'&&plannerLoaded&&!store.mutationRequiresReload&&
+        queuedReturnProvider(state,selection)===selection.provider,
+      onClear:()=>$('#queue-login-return')?.remove()
+    });
+  }):null;
 // Consume both tab hints before Connections removes the provider callback.
 // A saved variant always takes precedence over the standalone editor.
 const returnToBluesky=config.enableHostedProviderCallbacks===true&&consumeBlueskyLogin(window,location.origin)&&!returningToQueue;
@@ -143,7 +145,7 @@ if(returningToQueue){
   }
 }
 const connectionsPanel=createConnectionsPanel({
-  container:document.querySelector('#connections-panel'),getQueueReturn,
+  container:document.querySelector('#connections-panel'),queueReturn,
   siteOrigin:config.enableHostedProviderCallbacks===true?window.location.origin:null
 });
 if(returnToBluesky)location.replace('/bluesky-publish.html');
@@ -400,7 +402,6 @@ function render(){
   $('#draft-grouping-wrap').hidden=view!=='drafts';$('#draft-grouping').value=draftGrouping;$('#draft-grouping-status').hidden=view!=='drafts'||draftGrouping!=='labels';
   history.replaceState(null,'',`#${view}`);
   const connections=view==='connections';
-  if(!connections)declinedQueueLogin=null;
   const calendarView=view==='calendar'||view==='list';
   const calendarFill=$('#fill-calendar-slots');
   if(calendarFill)calendarFill.hidden=!calendarView||!plannerLoaded||!filterPosts(state.posts,{channel,query,tag:postTag,status:'draft'}).length;
@@ -1773,8 +1774,9 @@ function startChannelDraft(target){
 }
 $('#connections-panel').addEventListener('click',event=>{
   if(event.target.closest('#queue-login-return')){
-    if(!getQueueReturn()||saving||document.querySelector('dialog[open]'))return;
-    focusDelivery(declinedQueueLogin.postId,declinedQueueLogin.channelId);
+    const ref=queueReturn?.ref;
+    if(!ref||saving||document.querySelector('dialog[open]'))return;
+    focusDelivery(ref.postId,ref.channelId);
     return;
   }
   if(view==='connections')startChannelDraft(event.target.closest('button[data-account-plan]')?.dataset.accountPlan);

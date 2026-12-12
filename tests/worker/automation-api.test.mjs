@@ -10,6 +10,7 @@ import {createLocalHandler} from '../../server/handler.mjs';
 import {LocalBucket, LocalDatabase} from '../../server/storage.mjs';
 import {createSitesHandler} from '../../worker/handler.mjs';
 import {png} from '../data/support.mjs';
+import {automationExample} from '../../public/automation.js';
 
 const apiOrigin = 'https://api.example.test';
 const siteOrigin = 'https://planner.example.test';
@@ -263,6 +264,52 @@ test('channel listing and draft creation stay in the configured owner workspace'
   assert.equal((await handler.fetch(request(location, {headers: {'oai-authenticated-user-id': 'alice'}}), changedOwner)).status, 404);
   assert.equal((await fetch(location)).status, 200);
   assert.equal((await planner()).revision, alice.revision, 'GET must not mutate planner revision');
+});
+
+test('the eleven-channel example survives upload, calendar save, replay and reload without any publishing access', async t => {
+  const {fetch, planner, publishing} = await setup(t,{TAKT_AUTOMATION_PUBLISH_ENABLED:'false'});
+  const {channels} = await (await fetch('/api/v1/channels')).json();
+  assert.equal(channels.length,11);
+  assert.ok(channels.every(channel=>channel.enabled && !channel.canPublish));
+  const ids = channels.map(channel=>channel.id);
+  const media = new Map();
+  for (const [name,type,bytes] of [
+    ['uploaded-media-id','image/jpeg',jpeg],
+    ['uploaded-video-id','video/mp4',Uint8Array.of(0,0,0,16,102,116,121,112,105,115,111,109,0,0,0,0)]
+  ]) {
+    const upload = await fetch('/api/v1/media',{method:'POST',body:bytes,headers:{
+      'Content-Type':type, 'X-Planner-File-Name':type==='video/mp4'?'studio.mp4':'studio.jpg',
+      'X-Planner-Alt-Text':'Unser%20Studio'
+    }});
+    assert.equal(upload.status,201);
+    media.set(name,(await upload.json()).id);
+  }
+  for (const mode of ['draft','plan']) {
+    const {command} = automationExample(mode,ids,clock());
+    const key = command.match(/Idempotency-Key: ([a-z0-9._:-]{1,128})"/)?.[1];
+    assert.ok(key);
+    const body = JSON.parse(command.match(/--data '([^']+)'$/)[1],(_,value)=>media.get(value)??value);
+    const create = () => fetch(postPath,{method:'POST',body,key});
+    const result = await create();
+    assert.equal(result.status,201);
+    const repeated = await create();
+    assert.equal(repeated.status,200);
+    const receipt = await result.json();
+    assert.deepEqual(await repeated.json(),receipt);
+    assert.deepEqual(receipt.publications,[]);
+    assert.equal(receipt.planner.sourceMatches,true);
+    const saved = (await planner()).posts.find(post=>post.id===receipt.id);
+    assert.equal(saved.stage,mode==='draft'?'draft':'planned');
+    assert.deepEqual(saved.variants.map(item=>item.channelId),body.channels.map(item=>item.id));
+    for (const {channelId,mediaIds} of saved.variants) {
+      const expected = ['tiktok','youtube'].includes(channelId) ? 'uploaded-video-id' :
+        ['pinterest','instagram'].includes(channelId) ? 'uploaded-media-id' : null;
+      assert.deepEqual(mediaIds,expected ? [media.get(expected)] : []);
+    }
+  }
+  assert.equal((await planner()).posts.length,2);
+  assert.deepEqual(publishing.preflights,[]);
+  assert.deepEqual(publishing.submissions,[]);
 });
 
 test('one idempotency key wins concurrent creation and rejects a different payload', async t => {

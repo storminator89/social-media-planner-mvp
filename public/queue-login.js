@@ -6,6 +6,7 @@ import {readQueueVideoLogins,startQueueVideoLogin} from './queue-login-video.js'
 
 const key='takt.queue.login-post';
 const lifetime=5*60*1000;
+const declined=new WeakMap();
 const meta=['instagram','facebook'];
 const video=['youtube','linkedin'];
 const social=['threads','pinterest','reddit','tiktok','bluesky'];
@@ -58,6 +59,7 @@ function reference({postId,channelId,revision,provider}) {
 }
 
 export function forgetQueueLogin(browser) {
+  declined.delete(browser);
   try { browser.sessionStorage.removeItem(key); } catch { /* Storage is optional for login. */ }
   rememberPost(browser,null,false);
   rememberPost(browser,null,true);
@@ -82,6 +84,7 @@ export function rememberQueueLogin(browser,selection,now=Date.now()) {
 // A landing URL by itself is never evidence of a grant. Consume the hint once, before
 // the account controls clean the query. A fresh planner read and receipts must still agree.
 export function consumeQueueLogin(browser,siteOrigin,now=Date.now(),onReturn) {
+  declined.delete(browser);
   try {
     const saved=browser.sessionStorage.getItem(key);
     browser.sessionStorage.removeItem(key);
@@ -95,8 +98,61 @@ export function consumeQueueLogin(browser,siteOrigin,now=Date.now(),onReturn) {
     if(href===landing+'linked#connections') return ref;
     // A cancellation or failure may offer a link back to the post.
     // An uncertain outcome stays in Connections for a status check.
-    if(typeof onReturn==='function' && (href===landing+'cancelled#connections' || href===landing+'failed#connections'))
+    if(typeof onReturn==='function' && (href===landing+'cancelled#connections' || href===landing+'failed#connections')){
+      declined.set(browser,{ref:Object.freeze(ref),siteOrigin,expiresAtMs:value.expiresAtMs});
       onReturn(ref);
+    }
     return null;
   } catch { return null; }
+}
+
+// Keep a declined attempt only in this page, bound to the exact callback and
+// planner variant. A second explicit login can reuse the original deadline.
+export function createQueueLoginRetry(browser,ref,{current,onClear,now=Date.now}) {
+  const hint=declined.get(browser);
+  if(!hint || hint.ref!==ref) return null;
+  const {siteOrigin,expiresAtMs}=hint;
+  let selected=false;
+  const timer=setTimeout(clear,Math.max(0,expiresAtMs-now()));
+  timer.unref?.();
+  function clear(){
+    clearTimeout(timer);
+    if(declined.get(browser)!==hint) return;
+    declined.delete(browser);
+    if(!selected)onClear?.();
+  }
+  function valid(){
+    const time=now();
+    return declined.get(browser)===hint && !browser.opener && !browser.document.hidden &&
+      browser.location.href===siteOrigin+'/#connections' && Number.isSafeInteger(time) &&
+      time>=0 && expiresAtMs>time && expiresAtMs<=time+lifetime && current(ref);
+  }
+  // The pending start can finish only once and only on this same view.
+  function prepare(posting){
+    const fresh=valid();
+    clear();
+    if(!fresh)throw Error('Anmeldung nicht mehr aktuell.');
+    if(posting!==true)return;
+    const saved=JSON.stringify({...ref,expiresAtMs});
+    try{
+      if(browser.sessionStorage.getItem(key)!==null) return;
+      browser.sessionStorage.setItem(key,saved);
+      return ()=>{
+        try {
+          if(browser.sessionStorage.getItem(key)===saved)browser.sessionStorage.removeItem(key);
+        } catch { /* Storage may have become unavailable. */ }
+      };
+    } catch { /* Continue without a return hint when storage is disabled. */ }
+  }
+  return {
+    clear,
+    get ref(){return !selected&&valid()?ref:null;},
+    // Reserve once on the click. Failed login requests cannot re-use it.
+    select(provider){
+      if(selected || provider!==ref.provider || !valid()) return clear();
+      selected=true;
+      onClear?.();
+      return prepare;
+    }
+  };
 }
