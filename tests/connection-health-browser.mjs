@@ -26,8 +26,9 @@ function readiness({direct=false,choose=false,issues=false}={}){
   return new Map([
     [api+'meta/oauth/readiness',{schemaVersion:1,provider:'meta',stage:choose?'ready':'linked',canStart:choose,
       canDisconnect:!choose,accountSelection:choose,publishingEnabled:true,instagramPublishingEnabled:!direct&&!choose,
-      directInstagram:direct,connection:choose?null:{...grant(),...(direct?other:page)}}],
-    [api+'meta/oauth/targets',{expiresAtMs,targets:[page,other]}],
+      ...(choose&&!direct&&{instagramDiscoveryEnabled:true}),directInstagram:direct,
+      connection:choose?null:{...grant(),...(direct?other:page)}}],
+    [api+'meta/oauth/targets',{expiresAtMs,targets:[other,page]}],
     [api+'instagram/oauth/readiness',direct?{provider:'instagram',stage:'linked',publishingEnabled:true,
       connection:{...grant(),label:'@studio.direkt',subject:page.instagramAccountId}}:
       {provider:'instagram',stage:'not_configured',publishingEnabled:false,connection:null}],
@@ -71,6 +72,7 @@ async function check(context,DB,width){
       }
     }else if(url.pathname.startsWith(api)){
       reads.push(url.pathname);
+      if(fixtures.get(url.pathname)===null)return route.fulfill({status:503,json:{error:{code:'STATUS_UNAVAILABLE'}}});
       if(fixtures.has(url.pathname))return route.fulfill({json:fixtures.get(url.pathname)});
     }
     const response=await worker.fetch(new Request(url,{method:request.method(),headers:{
@@ -113,6 +115,66 @@ async function check(context,DB,width){
     await verify('attention',groups);
     assert.ok(await focused(refresh),'Refresh should keep focus after provider responses');
   }
+  async function checkInstagramGuide(){
+    const meta=api+'meta/oauth/readiness';
+    const guide=page.locator('dialog#account-guide[open]');
+    const row=id=>guide.locator('button[data-guide-provider="'+id+'"]');
+    const open=async()=>{
+      await panel.locator('[data-account-guide]').click();
+      await row('instagram').click();
+      await guide.locator('[data-guide-detail=instagram]').waitFor();
+    };
+    const verifyGuide=async(instagram,facebook,service='meta')=>{
+      assert.equal(await row('instagram').getAttribute('data-guide-state'),instagram);
+      assert.equal(await row('facebook').getAttribute('data-guide-state'),facebook);
+      assert.equal(await guide.locator('[data-guide-badge]').getAttribute('data-guide-state'),instagram);
+      assert.equal(await guide.locator('[data-guide-address="0"]').inputValue(),siteOrigin+api+service+'/oauth/callback');
+      assert.deepEqual(writes,[]);
+      assert.deepEqual(redirects,[]);
+    };
+    const read=async(data,instagram,facebook,service)=>{
+      fixtures=data;
+      const [response]=await Promise.all([page.waitForResponse(siteOrigin+meta),guide.locator('[data-guide-refresh]').click()]);
+      assert.equal(response.status(),data.get(meta)===null?503:200);
+      await guide.locator('[data-guide-refresh][aria-disabled=false]').waitFor();
+      await verifyGuide(instagram,facebook,service);
+    };
+    // A Facebook login can leave a picker open even if no Page has Instagram.
+    // The first set includes a usable profile only on the second Page.
+    await open();
+    await verifyGuide('choose','choose');
+    const pagesOnly=readiness({choose:true});
+    for(const page of pagesOnly.get(api+'meta/oauth/targets').targets){
+      page.instagramAccountId=page.instagramUsername=null;
+    }
+    await read(pagesOnly,'setup','choose');
+
+    // Existing Facebook delivery remains usable while a pending publication
+    // temporarily prevents adding Instagram to the same Page.
+    const pending=readiness();
+    const status=pending.get(meta);
+    Object.assign(status,{accountSelection:true,instagramPublishingEnabled:false,instagramUpgradePending:true});
+    status.connection.instagramAccountId=status.connection.instagramUsername=null;
+    await read(pending,'afterFacebook','ready');
+    assert.match(await guide.locator('[data-guide-next]').innerText(),/Facebook/);
+    const available=structuredClone(pending);
+    delete available.get(meta).instagramUpgradePending;
+    available.get(meta).instagramUpgradeEnabled=true;
+    await read(available,'login','ready');
+    await guide.locator('[data-guide-account]').click();
+    await panel.locator('[data-meta-instagram-upgrade]:focus').waitFor();
+
+    // An independent direct grant must survive a failed Facebook status read.
+    await open();
+    const outage=readiness({direct:true});
+    outage.set(meta,null);
+    await read(outage,'ready','unknown','instagram');
+    await guide.locator('[data-guide-account]').click();
+    await panel.locator('[data-account-row=instagram-direct] a[href="/meta.html?channel=instagram"]:focus').waitFor();
+    await select('attention',{...separate,linked:['instagram-direct','pinterest','reddit'],attention:['instagram']});
+    assert.deepEqual(writes,[]);
+    assert.deepEqual(redirects,[]);
+  }
   await page.goto(siteOrigin+'/#connections');
   await panel.locator('[data-account-plan=facebook]').waitFor();
   await verify('all',initial);
@@ -145,6 +207,7 @@ async function check(context,DB,width){
   await reload(readiness({choose:true}),choosing);
   await panel.locator('[data-account-row=instagram] a[href="/meta.html"]').waitFor();
   assert.equal(await panel.locator('[data-meta-start]').count(),0);
+  await checkInstagramGuide();
   const unavailable=readiness({direct:true});
   unavailable.set(api+'instagram/oauth/readiness',{provider:'instagram',stage:'unavailable',publishingEnabled:false,connection:null});
   await reload(unavailable,{...separate,linked:['instagram','pinterest','reddit'],attention:['instagram-direct']});
@@ -180,7 +243,7 @@ async function check(context,DB,width){
   assert.match(params.get('state'),/^[a-zA-Z0-9_-]{43}$/);
   assert.equal(context.pages().length,1);
   assert.deepEqual(errors,[]);
-  console.log(width,'px account filters, focus, targeted recheck, Meta selection, empty state and Threads login retry passed');
+  console.log(width,'px account filters, focus, targeted recheck, Instagram guide, Meta selection, empty state and Threads login retry passed');
 }
 
 // Exercise the actual readiness endpoints together. The same operator fixture

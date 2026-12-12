@@ -42,6 +42,31 @@ const attempt=async fn=>{try{return await fn();}catch{return null;}};
 function missing(env,keys){
   return keys.map(key=>'TAKT_'+key).filter(key=>key.endsWith('_ENABLED')?env[key]!=='true':!env[key]?.trim());
 }
+// Report known operator fields only. An untrusted configuration can contain
+// secrets both as keys and values, so never enumerate it in a diagnostic.
+function contractIssues(service,config,key){
+  const issues=[];
+  const need=(...fields)=>{
+    for(const field of fields)if(typeof config[field]!=='string'||!config[field].trim())issues.push(key+'.'+field);
+  };
+  const reviewed=(...fields)=>{
+    for(const field of fields)if(config[field]!==true)issues.push(key+'.'+field);
+  };
+  need('siteId');
+  if(service==='meta')need('appId','loginConfigId');
+  if(['linkedin','youtube','x'].includes(service))need('clientId');
+  if(service==='linkedin')reviewed('reviewedSiteIdentity','reviewedNonceContract','approvedPersonalAccount');
+  if(service==='youtube'){
+    reviewed('reviewedSiteIdentity','reviewedGoogleWebContract');
+    if(config.channelSelection==='google')reviewed('approvedChannelSelection');
+    else{need('expectedChannelId');reviewed('approvedTargetChannel');}
+  }
+  if(service==='x-policy'){
+    need('clientId','ownerId');
+    reviewed('profileAccess','storeCredentials','apiCostsApproved');
+  }
+  return issues;
+}
 function diagnostics(env,service,origin,callback){
   const prefix=service.toUpperCase();
   const keys=required[service]??['SITE_ID','SOCIAL_KEYRING_JSON',prefix+'_CLIENT_ID',prefix+'_CLIENT_SECRET',
@@ -54,7 +79,13 @@ function diagnostics(env,service,origin,callback){
     else{
       if(config.siteOrigin!==origin)issues.push(key+'.siteOrigin');
       if(service!=='mastodon'&&config.redirectUri!==callback)issues.push(key+'.redirectUri');
+      issues.push(...contractIssues(service,config,key));
     }
+  }
+  if(service==='x'&&env.TAKT_X_ACCESS_POLICY){
+    const policy=parse(env.TAKT_X_ACCESS_POLICY);
+    if(!policy||typeof policy!=='object'||Array.isArray(policy))issues.push('TAKT_X_ACCESS_POLICY · JSON');
+    else issues.push(...contractIssues('x-policy',policy,'TAKT_X_ACCESS_POLICY'));
   }
   if(service==='bluesky'&&env.TAKT_BLUESKY_SITE_ORIGIN&&env.TAKT_BLUESKY_SITE_ORIGIN!==origin)
     issues.push('TAKT_BLUESKY_SITE_ORIGIN');
@@ -104,7 +135,9 @@ async function probe(env,ids,origin){
       switch(service){
         case 'meta': {
           const meta=readMetaReadiness(await status());
-          return meta.canStart&&(id==='facebook'||meta.accountSelection===true||
+          // An ordinary Facebook login may include an Instagram profile, but
+          // only an enabled discovery flow or pinned profile targets Instagram.
+          return meta.canStart&&(id==='facebook'||meta.instagramDiscoveryEnabled===true||
             !!parse(env.TAKT_META_CONFIGURATION)?.instagramAccountId);
         }
         case 'instagram': return readInstagramReadiness(await status()).canStart;
@@ -122,9 +155,18 @@ async function probe(env,ids,origin){
     let issues=[];
     if(!login){
       if(id!=='x'||env.TAKT_X_ENABLED==='true')issues=diagnostics(env,service,origin,callbacks[0]);
-      if(viaFacebook)issues.push('Instagram-Ziel der Facebook-Seite oder direkten Instagram Login prüfen.');
+      if(viaFacebook){
+        if(!parse(env.TAKT_META_CONFIGURATION)?.instagramAccountId)
+          issues.push(...missing(env,deliveryKeys.instagram).filter(key=>!issues.includes(key)));
+        issues.push('Instagram-Ziel der Facebook-Seite oder direkten Instagram Login prüfen.');
+      }
+      if(id==='tiktok'&&env.TAKT_TIKTOK_UPLOAD_ENABLED==='true'&&!env.TAKT_TIKTOK_MEDIA_ORIGIN?.trim())
+        issues.push('TAKT_TIKTOK_MEDIA_ORIGIN');
     }else if(!delivery&&id!=='x'){
       issues=missing(env,deliveryKeys[id]??[id.toUpperCase()+'_PUBLISHING_ENABLED']);
+      if(id==='youtube'&&env.TAKT_YOUTUBE_PRIVATE_UPLOAD_ENABLED==='true'&&
+          parse(env.TAKT_YOUTUBE_CONFIGURATION)?.reviewedCloudUploadContract!==true)
+        issues.push('TAKT_YOUTUBE_CONFIGURATION.reviewedCloudUploadContract');
       if(!issues.length)issues.push(id==='tiktok'?'TAKT_TIKTOK_MEDIA_ORIGIN prüfen':
         id==='youtube'?'TAKT_YOUTUBE_CONFIGURATION.reviewedCloudUploadContract prüfen':
         id==='instagram'?'Instagram-Ziel und Kontofreigabe prüfen':'Versandfreigabe prüfen');

@@ -122,12 +122,16 @@ function pageStatus(instagram,snapshot,status,now){
   const {stage,connection}=status;
   if(stage==='not_configured')return 'setup';
   if(instagram&&status.instagramMediaUnavailable)return 'storage';
-  if(instagram&&(status.instagramUpgradePending||snapshot.upgradeError))return 'unknown';
+  if(snapshot.phase==='choose'){
+    if(!status.canStart||!status.accountSelection||!positive(snapshot.expiresAtMs)||snapshot.expiresAtMs<=now)return 'unknown';
+    if(instagram&&snapshot.hasInstagramTarget!==true)return snapshot.hasInstagramTarget===false?'setup':'unknown';
+    return 'choose';
+  }
+  if(stage==='expired'||connection&&connection.expiresAtMs<=now)return 'renew';
+  if(instagram&&status.instagramUpgradePending)return 'afterFacebook';
+  if(instagram&&snapshot.upgradeError)return 'unknown';
   if(instagram&&!status.instagramDiscoveryEnabled&&!status.instagramPublishingEnabled&&
       !status.instagramUpgradeEnabled&&!connection?.instagramAccountId)return 'setup';
-  if(snapshot.phase==='choose')return status.canStart&&status.accountSelection&&positive(snapshot.expiresAtMs)&&
-    snapshot.expiresAtMs>now?'choose':'unknown';
-  if(stage==='expired'||connection&&connection.expiresAtMs<=now)return 'renew';
   if(instagram&&status.instagramUpgradeEnabled)return 'login';
   if(!status.publishingEnabled)return 'profile';
   if(status.canStart)return 'login';
@@ -152,6 +156,15 @@ export function guideStatus(id,options,now=Date.now()){
     if(id==='facebook'||id==='instagram'){
       const {meta,social}=options;
       const waiting=pending(meta);
+      // A failure reading Facebook must not hide an independently verified
+      // Instagram login. A disabled direct route alone says nothing about Pages.
+      if(id==='instagram'&&meta?.phase==='error'){
+        const state=socialStatus(id,social?.instagram,now);
+        if(['ready','profile','renew','storage','login'].includes(state)){
+          route='direct';
+          return result(state);
+        }
+      }
       if(meta?.phase!=='choose'&&waiting)return result(waiting);
       const status=metaReadiness(meta.readiness);
       if(id==='instagram'){

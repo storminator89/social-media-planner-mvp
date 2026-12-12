@@ -128,7 +128,8 @@ export function createHostedAccounts({siteOrigin,windowTarget=globalThis.window,
       const selection = readiness.accountSelection && readiness.canStart ?
         readMetaTargets(await request(metaPath+'targets',signal)) : null;
       if (signal.aborted) return;
-      meta = selection?.targets.length ? {phase:'choose',readiness,expiresAtMs:selection.expiresAtMs} : {phase:'ready',readiness};
+      meta = selection?.targets.length ? {phase:'choose',readiness,expiresAtMs:selection.expiresAtMs,
+        hasInstagramTarget:selection.targets.some(page=>!!page.instagramAccountId)} : {phase:'ready',readiness};
       checkExpiry();
     } catch {
       if (signal.aborted) return;

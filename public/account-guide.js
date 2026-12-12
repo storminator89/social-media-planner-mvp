@@ -8,12 +8,13 @@ import {createGuideCopy} from './account-guide-copy.js';
 const names=new Map(CHANNELS.map(({id,name})=>[id,name]));
 const labels={
   loading:'Wird geprüft',unknown:'Prüfen',setup:'Einrichten',storage:'Speicher fehlt',
-  profile:'Nur Profil',login:'Anmelden',choose:'Seite wählen',renew:'Erneuern',ready:'Verbunden',manual:'X-Editor'
+  profile:'Nur Profil',login:'Anmelden',choose:'Seite wählen',afterFacebook:'Warten',renew:'Erneuern',ready:'Verbunden',manual:'X-Editor'
 };
 const descriptions={
   loading:'Kontostatus wird geprüft …',unknown:'Status aktualisieren und die Verbindung prüfen.',
   setup:'Anbieter-App und Servereinstellungen prüfen.',storage:'Medienspeicher auf dem Server prüfen.',
   profile:'Zugriff für Beiträge freigeben.',login:'Beim Anbieter anmelden und Zugriff erlauben.',
+  afterFacebook:'Instagram nach dem geplanten Facebook-Versand hinzufügen.',
   choose:'Eine freigegebene Facebook-Seite auswählen.',renew:'Kontozugriff erneuern.',
   ready:'Konto für Beiträge freigegeben.',manual:'Text im X-Editor öffnen und dort veröffentlichen.'
 };

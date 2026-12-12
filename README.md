@@ -132,9 +132,13 @@ Bei Mastodon kannst du nach dem Profil-Login direkt **Schreibzugriff einrichten*
 
 **Einmalig für den Betreiber** müssen die gehosteten Datenbankmigrationen bis einschließlich `0033_mastodon_planner_receipts` in Reihenfolge angewendet werden. Für jeden gewünschten Dienst müssen die verlinkten Einstellungen, Schlüssel und Anbieterfreigaben vorliegen. Kontoverbindungen laufen über den authentifizierten Planer-Worker. Richte auf dem Scheduler und dem API-Worker nur die für ihre Aufgaben benötigten Zugriffe ein. Der lokale Entwicklungsserver unterstützt diese Anmeldungen nicht.
 
+### Neue Installation vorbereiten
+
+Mit `npm run setup:accounts -- --origin https://planner.example --site meine-site --out .dev.vars.neu instagram facebook` erstellst du eine [private Vorlage für die gewählten Anbieter](docs/konten-check.md#private-vorlage-für-eine-neue-installation). Sie enthält bereits die passenden Rückkehradressen und zufällige Schlüssel. Ersetze die Beispieldomain und Site-ID vor dem Aufruf. Ergänze danach die Zugangsdaten und prüfe die Vorlage mit `npm run check:setup -- --file .dev.vars.neu instagram facebook`. Bei einer **bestehenden Installation** behältst du die bisherigen Schlüssel und verwendest den folgenden Check.
+
 ### Einrichtung lokal prüfen
 
-Für die Registrierung der Anbieter-Apps kannst du die Rückkehradressen vorab erzeugen. Ersetze die Beispieldomain durch den HTTPS-Ursprung deines Planers.
+Für die Registrierung der Anbieter-Apps kannst du die Rückkehradressen vorab erzeugen. Ersetze die Beispieldomain durch den HTTPS-Ursprung deines Planers. Für die strengere Versandprüfung im zweiten Beispiel benötigst du eine ausgefüllte `.dev.vars` mit aktiven Versandfreigaben.
 
 ```sh
 npm run check:setup -- --callbacks https://planner.example facebook instagram

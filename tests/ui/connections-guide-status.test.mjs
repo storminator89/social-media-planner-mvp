@@ -55,7 +55,9 @@ test('Meta never turns an unpaired Page into an Instagram grant and checks selec
   const via=(raw,state,fields={})=>assert.deepEqual(status('instagram',{meta:{...meta(raw),...fields}}),expected(state,'facebook'));
   via(linked,'setup');
   via({...linked,instagramUpgradeEnabled:true},'login');
-  via({...linked,instagramUpgradePending:true},'unknown');
+  via({...linked,instagramUpgradePending:true},'afterFacebook');
+  via({...linked,instagramUpgradePending:true,connection:{...page,expiresAtMs:NOW}},'renew');
+  via({...linked,stage:'expired',canStart:true,connection:{...page,expiresAtMs:NOW}},'renew');
   via({...linked,instagramUpgradeEnabled:true},'unknown',{upgradeError:'failed'});
   via({...linked,instagramUpgradeEnabled:true,connection:{...page,expiresAtMs:NOW}},'renew');
   via({...linked,instagramMediaUnavailable:true},'storage');
@@ -64,7 +66,10 @@ test('Meta never turns an unpaired Page into an Instagram grant and checks selec
   via(available,'setup');
   via({...available,instagramDiscoveryEnabled:true},'login');
   via({...available,accountSelection:false,instagramPublishingEnabled:true},'login');
-  const choice={phase:'choose',expiresAtMs:NOW+1000};
+  const choice={phase:'choose',expiresAtMs:NOW+1000,hasInstagramTarget:true};
+  via(available,'choose',choice);
+  via(available,'setup',{...choice,hasInstagramTarget:false});
+  via({...available,instagramDiscoveryEnabled:true},'unknown',{...choice,hasInstagramTarget:undefined});
   via({...available,instagramDiscoveryEnabled:true},'choose',choice);
   via({...available,instagramDiscoveryEnabled:true},'unknown',{...choice,expiresAtMs:NOW});
   assert.deepEqual(status('facebook',{meta:{...meta(available),...choice}}),expected('choose'));
@@ -85,7 +90,9 @@ test('direct Instagram does not inherit stale Page permission or require Faceboo
   assert.deepEqual(check(publisher(),direct,grant.expiresAtMs),expected('renew'));
   assert.deepEqual(check({...publisher(),publishingEnabled:false}),expected('profile'));
   assert.deepEqual(check(publisher('invalid')),expected('unknown'));
-  assert.deepEqual(check(publisher(),{phase:'error'}),expected('unknown','unknown'));
+  assert.deepEqual(check(publisher(),{phase:'error'}),expected('ready'));
+  assert.deepEqual(check(login,{phase:'error'}),expected('login'));
+  assert.deepEqual(check(setup,{phase:'error'}),expected('unknown','unknown'));
   assert.deepEqual(check(publisher(),{phase:'loading'}),expected('loading','unknown'));
   assert.deepEqual(check(setup,meta({...available,stage:'not_configured',canStart:false,publishingEnabled:false})),expected('setup','unknown'));
 });

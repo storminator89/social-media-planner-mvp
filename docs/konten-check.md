@@ -12,6 +12,29 @@ Der Check ist für Betreiber einer Takt-Installation gedacht. Wer ein Konto verb
 
 Die Übersicht verwendet den zuletzt abgerufenen Kontostatus. Ein reiner Profilzugriff genügt hier nicht für **Verbunden**. Bei TikTok bedeutet **Verbunden**, dass der Upload ins Postfach freigegeben ist. Bei YouTube genügt der private Upload. Die Freigabe eines konkreten Beitrags erfolgt separat.
 
+## Private Vorlage für eine neue Installation
+
+**Schon Konten eingerichtet?** Behalte die vorhandenen Schlüssel. Mit neu erzeugten Schlüsseln lassen sich gespeicherte Freigaben nicht mehr entschlüsseln. Verwende dann [Konfiguration prüfen](#konfiguration-prüfen).
+
+Für eine neue Site kannst du die benötigten Einstellungen mit Node.js ab 22.13 erzeugen. Verwende den öffentlichen HTTPS-Ursprung deines Planers ohne Pfad und die Site-ID des Workers. Das Beispiel bereitet Instagram mit direkter Anmeldung und Facebook mit Seitenwahl vor.
+
+```sh
+npm run setup:accounts -- --origin https://planner.example --site meine-site --out .dev.vars.neu instagram facebook
+```
+
+- Ohne Kanalauswahl erstellt der Befehl eine Vorlage für alle elf Dienste. `--via-facebook` richtet die Instagram-Vorlage auf den Weg über die Facebook-Seite aus.
+- Bei der automatischen Facebook-Seitenwahl setzt die gezielte Anmeldung für Instagram zusätzlich `--delivery` und einen eingerichteten Medienspeicher voraus. Ohne diese Freigaben steht nur die allgemeine Facebook-Anmeldung zur Verfügung.
+- Standardmäßig sind die Versandschalter aus. Mit `--delivery` setzt du sie in der neuen Datei für die ausgewählten Dienste. Bei Instagram schließt das den befristeten Medienzugriff durch Meta ein. Bei TikTok geht es um das Postfach und bei YouTube um private Uploads. Die öffentliche YouTube-Freigabe, die X-API und die Kostenfreigabe bleiben aus.
+- Die neue Datei heißt `.dev.vars` oder z. B. `.dev.vars.neu`. Wähle den Projektstamm oder einen privaten Ordner außerhalb des Projekts. Takt legt die Datei exklusiv an, mit Unix-Dateirechten `0600`. Ist der Name vergeben, bricht der Befehl ab. Die Schlüssel stehen nur in der Datei. Bewahre sie sicher auf und lade sie nie in Git hoch.
+
+Öffne die Datei lokal. Ergänze leere Werte, auch innerhalb der JSON-Felder. Hinterlege die angegebene Rückkehradresse beim Anbieter. Bestätige die Angaben für [LinkedIn](linkedin-login.md) und [YouTube](youtube-login.md) erst nach der jeweiligen Prüfung. Bei YouTube wählst du den Kanal beim ersten Google-Login aus. Prüfe anschließend dieselbe Auswahl.
+
+```sh
+npm run check:setup -- --file .dev.vars.neu instagram facebook
+```
+
+Übertrage die benötigten Werte als Einstellungen und Secrets auf den passenden Worker. Die äußeren einfachen Anführungszeichen um JSON sind nur für die lokale Datei nötig. Das Erstellen und Prüfen der Vorlage kontaktiert keine Anbieter, ändert keine laufende Installation und veröffentlicht keine Beiträge.
+
 ## Rückkehradressen für die Registrierung
 
 Nutze Node.js ab 22.13 im Projektverzeichnis. Ersetze die Beispieldomain durch die öffentliche Adresse des Planers, ohne Pfad oder abschließenden Schrägstrich.
