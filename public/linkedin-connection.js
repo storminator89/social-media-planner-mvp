@@ -49,7 +49,7 @@ export function normalizeLinkedInReadiness(value){
 }
 
 /** Validate a server-supplied authorization URL. Never synthesize an OAuth URL. */
-export function validateLinkedInAuthorization(value,{now=()=>Date.now(),siteOrigin=globalThis.location?.origin}={}){
+export function validateLinkedInAuthorization(value,{pages=false,now=()=>Date.now(),siteOrigin=globalThis.location?.origin}={}){
   if(!exactKeys(value,['authorizationUrl','expiresAtMs'])||typeof value.authorizationUrl!=='string'||value.authorizationUrl.length>8192||!integer(value.expiresAtMs)||value.expiresAtMs<=now())throw invalid();
   const raw=value.authorizationUrl;
   // Match the raw authority too: URL.port normalizes an explicit :443 away.
@@ -62,7 +62,7 @@ export function validateLinkedInAuthorization(value,{now=()=>Date.now(),siteOrig
   if(!/^[A-Za-z0-9_-]{3,128}$/.test(url.searchParams.get('client_id')))throw invalid();
   for(const key of ['state','nonce'])if(!/^[A-Za-z0-9_-]{43}$/.test(url.searchParams.get(key)))throw invalid();
   const scope=url.searchParams.get('scope');
-  if(!exactScopes(scope.split(' ')))throw invalid();
+  if(pages?scope!=='openid profile rw_organization_admin w_organization_social':!exactScopes(scope.split(' ')))throw invalid();
   // Trust only the page's own canonical origin, never response data or query text.
   let origin;try{origin=new URL(siteOrigin);}catch{throw invalid();}
   if(typeof siteOrigin!=='string'||origin.protocol!=='https:'||origin.username||origin.password||origin.port||origin.search||origin.hash||siteOrigin!==origin.origin)throw invalid();
@@ -248,6 +248,7 @@ export function renderLinkedInConnection({phase='idle',readiness=null,operation=
   if(stage==='linked'&&operation==='idle'){
     const publish=readiness.capabilities?.publishing===true;
     if(publish) primary=`<a class="button subtle" href="/social-publish.html?provider=linkedin">${actionIcon('send')}Versand öffnen</a>`;
+    if(publish)primary+='<a class="button subtle" href="/linkedin.html">'+actionIcon('link')+'Unternehmensseiten</a>';
     primary+=accountPlanButton('linkedin',{compact:publish});
   }
   const options=`${showDisconnect?`<div class="account-actions"><button type="button" class="button subtle" data-linkedin-disconnect ${canDisconnect(state)?'':'disabled'}>${actionIcon('logout')}${operation==='disconnecting'?'Zugriff wird entfernt …':'Zugriff im Planer entfernen'}</button></div>`:''}

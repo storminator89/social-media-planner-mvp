@@ -6,7 +6,7 @@ export async function followLanding(response,fetchLanding,{provider,owner='alice
  const url=new URL(response.headers.get('Location'));
  if(provider==='linkedin'&&url.pathname==='/linkedin.html'){
   assert.equal(url.search,'');
-  assert.match(url.hash,/^#review=[a-f0-9]{64}$/);
+  assert.match(url.hash,/^#(?:page-)?review=[a-f0-9]{64}$/);
   url.hash='';
   const review=await fetchLanding(new Request(url,{headers:{...landingHeaders,'oai-authenticated-user-id':owner}}));
   assert.equal(review.status,200);

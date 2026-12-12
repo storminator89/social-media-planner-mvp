@@ -6,6 +6,7 @@ import {socialTextLength,socialTextLimits,validSocialText,validSocialURL} from '
 
 const names = {linkedin:'LinkedIn',threads:'Threads'};
 const messages = {
+  LINKEDIN_PAGE_UNAVAILABLE:'Seitenzugriff nicht bestätigt. Prüfe deine Rolle und die LinkedIn-Freigabe unter Verbindungen.',
   LINKEDIN_IMAGE_INVALID:'Bitte ein JPG oder PNG bis 10 MB in der Queue speichern.',
   SOCIAL_DISABLED:'Verbinde dein Konto mit Versandfreigabe.',
   SOCIAL_SOURCE_CHANGED:'Der Beitrag hat sich geändert. Öffne ihn erneut in der Queue.',
@@ -103,13 +104,13 @@ export function socialErrorMessage(code) {
 export async function socialRequest(provider,action,body) {
   if (!Object.hasOwn(names,provider)) throw invalid();
   const post = ['preview','publish','schedule','cancel'].includes(action);
-  if (!post && action !== 'readiness' && !matches(action,/^status\?id=[A-Za-z0-9_-]{43}$/)) throw invalid();
+  if (!post && !(provider==='linkedin'&&action==='pages') && action !== 'readiness' && !matches(action,/^status\?id=[A-Za-z0-9_-]{43}$/)) throw invalid();
   const headers = {Accept:'application/json','X-Planner-Request':'1'};
   if (post) headers['Content-Type'] = 'application/json';
   const {response,value} = await boundedRequest('/api/providers/'+provider+'/publishing/'+action,{
     method:post?'POST':'GET',headers,body:post?JSON.stringify(body):undefined,
     credentials:'same-origin',cache:'no-store',redirect:'error'
-  },{timeoutMs:post?35000:10000});
+  },{timeoutMs:post?48000:action==='pages'?16000:10000});
   if (response.redirected || !/^application\/json(?:\s*;|$)/i.test(response.headers.get('Content-Type') ?? '')) throw invalid();
   if (!response.ok) {
     const code = value?.error?.code;
@@ -132,7 +133,10 @@ function mount() {
   const originalHash = location.hash;
   const schedule = createSocialSchedule(get,source?.postId);
   const name = names[provider];
+  const author=get('author');
   const text = get('text');
+  let choose=false;
+  author.addEventListener('change',updateCounter);
   const request = (action,body) => socialRequest(provider,action,body);
   let busy = false, current = null, expiryTimer;
   let receipt = route.receipt;
@@ -154,14 +158,14 @@ function mount() {
   function updateCounter() {
     const length = socialTextLength(provider,text.value);
     const valid = validSocialText(provider,text.value);
-    get('preview').disabled = busy || !valid;
+    get('preview').disabled = busy || (!source && !valid) || (choose&&!author.value);
     get('counter').textContent = length+' / '+socialTextLimits[provider];
     get('counter').dataset.invalid = String(!!text.value.trim() && !valid);
   }
   function setBusy(label) {
     busy = !!label;
     get('progress').textContent = label;
-    for (const item of document.querySelectorAll('button,textarea')) item.disabled = busy;
+    for (const item of document.querySelectorAll('button,textarea,select')) item.disabled = busy;
     schedule.setDisabled(busy);
     updateCounter();
   }
@@ -204,7 +208,8 @@ function mount() {
       try{await photo.decode();}
       catch{current=null;display(null);throw Error('LINKEDIN_IMAGE_INVALID');}
     }else photo.removeAttribute('src');
-    get('edit').hidden = !!source || !!route.receipt;
+    get('edit').hidden = (!!source&&!choose) || !!route.receipt;
+    if(source&&choose)get('edit').textContent='Absender ändern';
     schedule.review(data);
     expiryTimer = setTimeout(expire,Math.max(1,data.expiresAtMs-Date.now()));
     if (focus) get('body').focus();
@@ -246,7 +251,14 @@ function mount() {
     } finally { setBusy(''); }
   }
   async function preview(focus = true) {
-    const data = readSocialResult(await request('preview',source ? {source} : {text:text.value}),provider);
+    const payload=source?{source}:{text:text.value};
+    if(choose&&author.value!=='member'){
+      if(!/^[1-9]\d{0,18}$/.test(author.value))throw invalid();
+      payload.organizationId=author.value;
+    }
+    const result=await request('preview',payload);
+    if(result?.organizationId!==payload.organizationId)throw invalid();
+    const data=readSocialResult(result,provider);
     if (data.state !== 'review' || !source && (data.text !== text.value || data.scheduledAt)) throw invalid();
     await review(data,focus);
   }
@@ -260,7 +272,19 @@ function mount() {
       if (info?.ready === false) throw Error('SOCIAL_DISABLED');
       if (info?.ready !== true || !validLabel(info.targetLabel)) throw invalid();
       account(info.targetLabel);
-      if (source) await preview(focus);
+      if(provider==='linkedin'){
+        choose=true;
+        let pages=[];
+        try{({pages}=await request('pages'));}
+        catch{showError('LINKEDIN_PAGE_UNAVAILABLE',true);}
+        author.replaceChildren(new Option('Absender wählen …',''));
+        for(const page of pages)author.add(new Option('Unternehmensseite · '+page.name,page.id));
+        author.add(new Option('Persönliches Profil · '+info.targetLabel,'member'));
+        get('sender').hidden=false;
+        for(const el of [text,get('counter'),document.querySelector('label[for=text]')])el.hidden=!!source;
+        account(null);
+        display('editor');
+      }else if (source) await preview(focus);
       else display('editor');
     } catch (error) {
       showError(error.message,!['SOCIAL_DISABLED','SOCIAL_SOURCE_CHANGED','SOCIAL_TEXT_INVALID'].includes(error.message));
@@ -310,7 +334,8 @@ function mount() {
     current = null;
     if (receipt) restoreRoute();
     display('editor');
-    text.focus();
+    if(choose){account(null);author.focus();}
+    else text.focus();
   });
   get('publish').addEventListener('click',() => commit('publish'));
   get('publish-confirm').addEventListener('click',() => commit('publish',true));

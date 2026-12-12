@@ -1,3 +1,5 @@
+import {pageConfiguration} from '../oauth/linkedin-contract.mjs';
+import {organizations,organizationPost,pageHeaders} from './linkedin-pages.mjs';
 import {readLinkedInRuntimeConfiguration} from '../oauth/runtime-config.mjs';
 import {LINKEDIN_USERINFO_ENDPOINT} from '../oauth/linkedin-web-transport.mjs';
 import {createDeadline,createHTTP} from '../oauth/x/http.mjs';
@@ -34,7 +36,7 @@ function publishedId(header,body){
   return postUrn.test(id)&&(body.id===undefined||body.id===id)?id:null;
 }
 
-function createdResponse(response){
+function createdResponse(response,endpoint){
   // Some empty 201s carry text/plain. Remove just this misleading media type
   // after checking the original provenance. readJSON still rejects nonempty
   // bodies without a JSON type, size mismatches and invalid response lengths.
@@ -55,7 +57,9 @@ async function publishingRuntime(env,siteOrigin,clock){
   const {siteId,configFingerprint,contextFingerprint}=settings.configuration;
   const cipher=await createTokenCipherFromRuntime({TAKT_TOKEN_KEYRING_JSON:settings.keyringSource});
   const vault=new CredentialStore(env.DB,{siteId,provider:'linkedin',configFingerprint,contextFingerprint,cipher,clock});
-  return {siteId,vault};
+  const cfg=await pageConfiguration(settings.configuration);
+  const pages=new CredentialStore(env.DB,{...cfg,provider:'linkedin',cipher,clock});
+  return {siteId,vault,pages};
 }
 
 export async function linkedInPublishingReady(env,siteOrigin){
@@ -63,14 +67,31 @@ export async function linkedInPublishingReady(env,siteOrigin){
   catch{return false;}
 }
 
-export async function linkedInTarget(env,{owner,siteOrigin,transport,clock=Date.now}){
+export async function linkedInPages(env,{owner,siteOrigin,transport,clock}){
+  const runtime=await publishingRuntime(env,siteOrigin,clock);
+  const member=await runtime?.vault.personalPublishingGrant(owner);
+  if(!member)throw Error('LINKEDIN_PAGE_UNAVAILABLE');
+  const grant=await runtime.pages.personalPublishingGrant(owner);
+  if(!grant)return {connected:false,pages:[]};
+  if(grant.subject!==member.subject)throw Error('LINKEDIN_PAGE_UNAVAILABLE');
+  return {connected:true,pages:await organizations(transport,grant)};
+}
+
+export async function linkedInTarget(env,{owner,siteOrigin,transport,clock=Date.now,organizationId=null}){
   if(!textId(owner)||owner.trim()!==owner||typeof transport!=='function'||typeof clock!=='function')return null;
   const runtime=await publishingRuntime(env,siteOrigin,clock);
   if(!runtime)return null;
-  const {siteId,vault}=runtime;
+  const {siteId,pages}=runtime;
+  const org=organizationId!==null;
+  if(org&&(typeof organizationId!=='string'||!/^[1-9]\d{0,18}$/.test(organizationId)))throw Error('LINKEDIN_PAGE_UNAVAILABLE');
+  const member=org?await runtime.vault.personalPublishingGrant(owner):null;
+  const vault=org?pages:runtime.vault;
   const initial=await vault.personalPublishingGrant(owner);
   if(!initial||!/^[A-Za-z0-9_-]{1,255}$/.test(initial.subject))return null;
-  const {connectionId,subject,revision,expiresAtMs}=initial;
+  if(org&&member?.subject!==initial.subject)throw Error('LINKEDIN_PAGE_UNAVAILABLE');
+  const {connectionId,revision}=initial;
+  const subject=org?'urn:li:organization:'+organizationId:initial.subject;
+  const expiresAtMs=org?Math.min(initial.expiresAtMs,member.expiresAtMs):initial.expiresAtMs;
   const label='LinkedIn · …'+subject.slice(-6);
 
   function checkTime(){
@@ -80,13 +101,21 @@ export async function linkedInTarget(env,{owner,siteOrigin,transport,clock=Date.
   async function currentHeaders(deadline){
     const grant=await deadline.run(vault.personalPublishingGrant(owner));
     if(!grant||grant.connectionId!==connectionId||grant.revision!==revision||
-       grant.expiresAtMs!==expiresAtMs||grant.subject!==subject)throw withheld();
+       grant.expiresAtMs!==initial.expiresAtMs||grant.subject!==initial.subject)throw withheld();
+    if(org){
+      const active=await deadline.run(runtime.vault.personalPublishingGrant(owner));
+      if(active?.subject!==member.subject||active.connectionId!==member.connectionId||active.revision!==member.revision)throw withheld();
+    }
     checkTime();
     return {Authorization:grant.authorization(),Accept:'application/json','Cache-Control':'no-store'};
   }
 
   // This is an explicit preview operation. Listing connections makes no requests.
   async function verifyLabel(){
+    if(org){
+      const [page]=await organizations(transport,initial,organizationId);
+      return 'Unternehmensseite · '+page.name;
+    }
     const deadline=createDeadline(8000);
     try{
       const headers=await currentHeaders(deadline);
@@ -103,8 +132,11 @@ export async function linkedInTarget(env,{owner,siteOrigin,transport,clock=Date.
 
   async function upload(image,headers,deadline,stage){
     stage.name='registration';
-    const registration=await createHTTP(transport)('https://api.linkedin.com/v2/assets?action=registerUpload',{
-      method:'POST',headers:{...headers,'Content-Type':'application/json','X-Restli-Protocol-Version':'2.0.0'},
+    const registration=org?await createHTTP(transport)('https://api.linkedin.com/rest/images?action=initializeUpload',{
+      method:'POST',headers:{...headers,...pageHeaders,'Content-Type':'application/json'},
+      body:JSON.stringify({initializeUploadRequest:{owner:subject}})
+    },deadline):await createHTTP(transport)('https://api.linkedin.com/v2/assets?action=registerUpload',{
+      method:'POST',headers:{...headers,...(org?pageHeaders:{}),'Content-Type':'application/json','X-Restli-Protocol-Version':'2.0.0'},
       body:JSON.stringify({registerUploadRequest:{owner:'urn:li:person:'+subject,
         recipes:['urn:li:digitalmediaRecipe:feedshare-image'],
         supportedUploadMechanism:['SYNCHRONOUS_UPLOAD'],
@@ -115,10 +147,10 @@ export async function linkedInTarget(env,{owner,siteOrigin,transport,clock=Date.
       throw withheld();
     }
     const value=registration.body.value;
-    const asset=value?.asset;
-    const url=value?.uploadMechanism?.['com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest']?.uploadUrl;
+    const asset=org?value?.image:value?.asset;
+    const url=org?value?.uploadUrl:value?.uploadMechanism?.['com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest']?.uploadUrl;
     if(typeof asset!=='string'||
-       !/^urn:li:digitalmediaAsset:[A-Za-z0-9_-]{1,200}$/.test(asset)||typeof url!=='string'||url.length>8192)throw withheld();
+       !(org?/^urn:li:image:[A-Za-z0-9_-]{1,200}$/:/^urn:li:digitalmediaAsset:[A-Za-z0-9_-]{1,200}$/).test(asset)||typeof url!=='string'||url.length>8192)throw withheld();
     // Never forward the member credential to arbitrary URLs or redirected uploads.
     stage.name='destination';
     const dest=new URL(url);
@@ -141,6 +173,8 @@ export async function linkedInTarget(env,{owner,siteOrigin,transport,clock=Date.
     if(!validLinkedInPost(text)||typeof beforeSend!=='function')throw withheld();
     if(image&&(!['image/jpeg','image/png'].includes(image.type)||!(image.bytes instanceof Uint8Array)||
        !image.bytes.length||image.bytes.length>10000000||typeof image.alt!=='string'))throw withheld();
+    if(org)await verifyLabel();
+    const destination=org?'https://api.linkedin.com/rest/posts':endpoint;
     const deadline=createDeadline(image?30000:12000);
     let attempted=false,header;
     try{
@@ -167,11 +201,11 @@ export async function linkedInTarget(env,{owner,siteOrigin,transport,clock=Date.
         attempted=true;
         const response=await transport(request);
         header=response.headers.get('x-restli-id');
-        return createdResponse(response);
+        return createdResponse(response,destination);
       });
-      const {status,body}=await post(endpoint,{method:'POST',
-        headers:{...headers,'Content-Type':'application/json','X-Restli-Protocol-Version':'2.0.0'},
-        body:publicPost(subject,text,asset,image?.alt)},deadline,{allowEmpty:true});
+      const {status,body}=await post(destination,{method:'POST',
+        headers:{...headers,...(org?pageHeaders:{}),'Content-Type':'application/json','X-Restli-Protocol-Version':'2.0.0'},
+        body:org?organizationPost(subject,text,asset,image?.alt):publicPost(subject,text,asset,image?.alt)},deadline,{allowEmpty:true});
       if(status===201){
         const remoteId=publishedId(header,body);
         if(remoteId)return {state:'published',remoteId,remoteUrl:'https://www.linkedin.com/feed/update/'+remoteId+'/'};
@@ -189,5 +223,5 @@ export async function linkedInTarget(env,{owner,siteOrigin,transport,clock=Date.
       throw withheld();
     }finally{deadline.close();}
   }
-  return Object.freeze({siteId,connectionId,revision,subject,label,expiresAtMs,verifyLabel,send});
+  return Object.freeze({siteId,connectionId,revision,subject,label,memberSubject:initial.subject,expiresAtMs,verifyLabel,send});
 }

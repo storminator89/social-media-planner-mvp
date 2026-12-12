@@ -1,5 +1,6 @@
 /** Offline server contract only. No URL redirect, fetch, secret access or token exchange. */
 export const LINKEDIN_REQUIRED_SCOPES=Object.freeze(['openid','profile','w_member_social']);
+export const LINKEDIN_PAGE_SCOPES=Object.freeze(['openid','profile','rw_organization_admin','w_organization_social']);
 export const LINKEDIN_WEB_FLOW_VERSION='linkedin-web-preparation-v1';
 export const LINKEDIN_CALLBACK_PATH='/api/providers/linkedin/oauth/callback';
 export const LINKEDIN_AUTHORIZATION_ENDPOINT='https://www.linkedin.com/oauth/v2/authorization';
@@ -35,6 +36,18 @@ export async function createLinkedInOfflineConfiguration(source){
   const configFields={provider:'linkedin',flowVersion:LINKEDIN_WEB_FLOW_VERSION,siteId:input.siteId,siteOrigin:input.siteOrigin,clientId:input.clientId,redirectUri:input.redirectUri,scopeFingerprint};
   const context={action:'connect_new',targetConnectionId:null,appConfigVersion:input.appConfigVersion};
   const config=Object.freeze({...configFields,scopeFingerprint,configFingerprint:await hash(JSON.stringify(configFields)),contextFingerprint:await hash(JSON.stringify(context)),context:Object.freeze(context),capabilities:LINKEDIN_OAUTH_CAPABILITIES});validatedConfigurations.add(config);return config;
+}
+// Keep page grants in a distinct vault and OAuth state namespace. Reuse the
+// registered callback and client without changing the personal fingerprint.
+export async function pageConfiguration(base){
+  assertLinkedInOfflineConfiguration(base);
+  const siteId=base.siteId+'.linkedin-pages';
+  if(!validOwner(siteId))invalid();
+  const scopeFingerprint=await hash(JSON.stringify(LINKEDIN_PAGE_SCOPES));
+  const config=Object.freeze({...base,siteId,scopeFingerprint,pageGrant:true,
+    configFingerprint:await hash(JSON.stringify([base.configFingerprint,siteId,scopeFingerprint]))});
+  validatedConfigurations.add(config);
+  return config;
 }
 export function assertLinkedInOfflineConfiguration(config){if(!config||!validatedConfigurations.has(config))invalid('INVALID_CALLBACK_CONFIGURATION');}
 /** Generates no credential/grant; intended only for offline integration until flow approval. */

@@ -24,7 +24,8 @@ async function runChannel(env,provider,{clock,transport}) {
         await finish(db,row,'scheduled','expired',current);
         continue;
       }
-      const target=await publishingTargets[provider](env,{owner:row.owner_id,siteOrigin,transport,clock});
+      const target=await publishingTargets[provider](env,{owner:row.owner_id,siteOrigin,transport,clock,
+        organizationId:provider==='linkedin'&&row.target_subject.startsWith('urn:li:organization:')?row.target_subject.slice(20):null});
       await dispatch(db,row,target,clock,env);
     } catch { failed=true; }
   }

@@ -4,7 +4,7 @@ import {previewMetaSlot,approveMetaSlot,previewMetaNow,publishMetaNow} from './q
 import {previewSocialSlot,approveSocialSlot,previewSocialNow,publishSocialNow} from './queue-batch-social.js';
 import {readBatchBoards,previewPinSlot,approvePinSlot,previewPinNow,publishPinNow} from './queue-batch-pinterest.js';
 
-const names={facebook:'Facebook',instagram:'Instagram',linkedin:'LinkedIn',threads:'Threads',pinterest:'Pinterest'};
+const names={facebook:'Facebook',instagram:'Instagram',linkedin:'LinkedIn · Persönliches Profil',threads:'Threads',pinterest:'Pinterest'};
 const meta=item=>item.provider==='facebook'||item.provider==='instagram';
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
 const states={

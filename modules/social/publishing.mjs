@@ -35,6 +35,7 @@ export async function dispatch(db,row,target,clock,env,submission=null) {
       }
       outcome=await target.send({...request,beforeSend});
     } catch (error) {
+      if(!planned&&!claimed&&error?.message==='LINKEDIN_PAGE_UNAVAILABLE')throw error;
       // Only a failed preflight is safe to surface as a correctable error.
       if (pin && !planned && !claimed && (error?.code==='PIN_BOARD_INVALID' || error?.message!=='PINTEREST_SEND_BLOCKED')) throw error;
     }

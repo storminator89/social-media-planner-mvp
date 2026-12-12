@@ -31,6 +31,11 @@
         <button id="retry" type="button" class="button subtle" data-icon="refresh" hidden>Erneut prüfen</button>
       </div>
       <form id="editor" hidden>
+        <div id="sender" hidden>
+          <label for="author">Veröffentlichen als</label>
+          <select id="author" style="width:100%;padding:12px;border:1px solid #d5cfe3;border-radius:10px;font:inherit;color:inherit;background:white"></select>
+          <a class="button subtle" href="/linkedin.html" data-icon="link">Unternehmensseiten</a>
+        </div>
         <label for="text">Beitragstext</label>
         <textarea id="text" rows="7" maxlength="12000" aria-describedby="counter"></textarea>
         <div class="actions">

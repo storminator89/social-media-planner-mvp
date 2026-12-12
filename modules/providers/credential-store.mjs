@@ -1,22 +1,24 @@
+import {LINKEDIN_PAGE_SCOPES} from '../oauth/linkedin-contract.mjs';
 import {fail,fingerprint,textId,isTokenCipher,validateAccessToken,dataSnapshot,stringArraySnapshot} from './token-cipher.mjs';
 const tickets=new WeakMap();
 const REQUIRED_SCOPES=Object.freeze(['openid','profile','w_member_social']);
 const stateHash=value=>fingerprint(value);
 const revision=value=>Number.isSafeInteger(value)&&value>=0;
 const owner=value=>{if(!textId(value))fail('IDENTITY_REQUIRED',401);return value;};
-const canonicalScopes=value=>{const scopes=stringArraySnapshot(value,REQUIRED_SCOPES.length,'GRANT_SCOPES_INVALID').sort();if(scopes.join(' ')!==REQUIRED_SCOPES.join(' '))fail('GRANT_SCOPES_INVALID');return scopes;};
-function grantSnapshot(source,now){
+const canonicalScopes=(value,required)=>{const scopes=stringArraySnapshot(value,required.length,'GRANT_SCOPES_INVALID').sort();if(scopes.join(' ')!==required.join(' '))fail('GRANT_SCOPES_INVALID');return scopes;};
+function grantSnapshot(source,now,required){
   const grant=dataSnapshot(source,['accessToken','tokenType','subject','scopes','expiresAtMs'],'GRANT_INVALID');
   if(grant.tokenType!=='Bearer'||!textId(grant.subject)||!Number.isSafeInteger(grant.expiresAtMs)||grant.expiresAtMs<=now)fail('GRANT_INVALID');
-  return{accessToken:validateAccessToken(grant.accessToken),tokenType:'Bearer',subject:grant.subject,scopes:canonicalScopes(grant.scopes),expiresAtMs:grant.expiresAtMs};
+  return{accessToken:validateAccessToken(grant.accessToken),tokenType:'Bearer',subject:grant.subject,scopes:canonicalScopes(grant.scopes,required),expiresAtMs:grant.expiresAtMs};
 }
 /** Server-only store. A grant parameter must be a complete, independently
  * verified result of the closed OAuth transport, never JSON accepted from HTTP.
  * No refresh token is accepted or stored. No provider capability is activated. */
 export class CredentialStore{
-  #db;#site;#provider;#config;#context;#cipher;#clock;#brand=Object.freeze({});
-  constructor(db,{siteId,provider,configFingerprint,contextFingerprint,cipher,clock=Date.now}={}){
+  #required;#db;#site;#provider;#config;#context;#cipher;#clock;#brand=Object.freeze({});
+  constructor(db,{siteId,provider,configFingerprint,contextFingerprint,cipher,pageGrant=false,clock=Date.now}={}){
     if(!db?.prepare||!db?.batch||!textId(siteId)||provider!=='linkedin'||!fingerprint(configFingerprint)||!fingerprint(contextFingerprint)||!isTokenCipher(cipher)||typeof clock!=='function')fail('STORE_CONFIG_INVALID');
+    this.#required=pageGrant===true?LINKEDIN_PAGE_SCOPES:REQUIRED_SCOPES;
     this.#db=db;this.#site=siteId;this.#provider=provider;this.#config=configFingerprint;this.#context=contextFingerprint;this.#cipher=cipher;this.#clock=clock;
   }
   #now(){let now;try{now=this.#clock();}catch{fail('STORE_CLOCK_INVALID',503);}if(!Number.isSafeInteger(now)||now<0||now>Number.MAX_SAFE_INTEGER-600000)fail('STORE_CLOCK_INVALID',503);return now;}
@@ -40,7 +42,7 @@ export class CredentialStore{
     }catch{fail('STORE_UNAVAILABLE',503);}
     if(!row)return null;
     const meta=this.#meta(row);
-    canonicalScopes(meta.scopes);
+    canonicalScopes(meta.scopes,this.#required);
     const token=await this.#cipher.open(this.#ctx(who,row.connection_id),meta,this.#envelope(row));
     if(meta.expiresAtMs<=this.#now())return null;
     return Object.freeze({connectionId:row.connection_id,revision:meta.revision,expiresAtMs:meta.expiresAtMs,
@@ -108,7 +110,7 @@ export class CredentialStore{
     const binding=dataSnapshot(attemptBinding,['ownerId','siteId','configFingerprint','contextFingerprint','stateHash'],'INSTALL_BINDING_INVALID');
     if(binding.ownerId!==who||binding.siteId!==this.#site||binding.configFingerprint!==this.#config||binding.contextFingerprint!==this.#context||binding.stateHash!==record.stateHash)fail('INSTALL_BINDING_INVALID',409);
     const now=this.#now();if(now>=record.expiresAtMs)fail('INSTALL_EXPIRED',409);
-    const value=grantSnapshot(grant,now);const meta={revision:record.version+1,epoch:record.epoch+1,subject:value.subject,scopes:value.scopes,expiresAtMs:value.expiresAtMs};
+    const value=grantSnapshot(grant,now,this.#required);const meta={revision:record.version+1,epoch:record.epoch+1,subject:value.subject,scopes:value.scopes,expiresAtMs:value.expiresAtMs};
     // A replacement may authorize a different personal profile. Do not retain
     // the previous connection ID, even when the subject happens to match.
     const nextId=record.version===0?record.connectionId:crypto.randomUUID();

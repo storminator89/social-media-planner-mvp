@@ -91,6 +91,18 @@ async function harness(t,{includeLinkedIn=false,loseReply=false,lifetime=5183944
         if(loseReply)throw Error('Simulated lost reply '+token);
         return reply({id:'17999999999999999'});
       }
+      case 'GET https://api.linkedin.com/rest/organizationAcls':
+        assert.equal(request.headers.get('LinkedIn-Version'),'202609');
+        return reply({elements:[{role:li.role??'ADMINISTRATOR',state:'APPROVED',organization:'urn:li:organization:123',
+          roleAssignee:'urn:li:person:'+li.subject}]});
+      case 'GET https://api.linkedin.com/rest/organizations/123':
+        return reply({localizedName:'ForgeIdeas',id:123});
+      case 'POST https://api.linkedin.com/rest/images':
+        assert.equal((await request.json()).initializeUploadRequest.owner,'urn:li:organization:123');
+        return reply({value:{image:'urn:li:image:abc',uploadUrl:'https://www.linkedin.com/dms-uploads/abc/feedshare-uploadedImage/0'}});
+      case 'POST https://api.linkedin.com/rest/posts':
+        writes.push(await request.json());
+        return fixtureResponse(request.url,{}, {status:201,headers:{'X-RestLi-Id':'urn:li:share:7456123901234567890'}});
       case 'POST https://api.linkedin.com/v2/assets':{
         assert.equal(url.search,'?action=registerUpload');
         const {registerUploadRequest}=await request.json();
@@ -879,4 +891,60 @@ for(const mode of ['success','dms','failed upload','foreign host','changed bytes
   assert.deepEqual(h.images,success||mode==='duplicate'?['register','upload','post']:mode==='failed upload'?['register','upload']:['register']);
   assert.equal(h.writes.length,success?1:0);
   assert.equal((await h.read(history)).receipts[0].sourceMatches,true);
+});
+
+async function linkPage(h){
+  await h.link('linkedin');
+  const auth=root+'linkedin/oauth/';
+  const start=await h.call(auth+'pages',{action:'connect'});
+  assert.equal(start.status,200,JSON.stringify(start.data));
+  const params=new URL(start.data.authorizationUrl).searchParams;
+  h.li.setNonce(params.get('nonce'));
+  h.li.options.token.scope=params.get('scope');
+  assert.equal(params.get('scope'),'openid profile rw_organization_admin w_organization_social');
+  const cookie=start.headers.get('Set-Cookie').split(';')[0];
+  const callback=await h.call(auth+'callback?state='+params.get('state')+'&code='+code,undefined,{headers:{...landingHeaders,Cookie:cookie}});
+  assert.equal(callback.headers.get('Location'),origin+'/linkedin.html#pages-linked');
+  assert.deepEqual(await h.read(linkedin+'pages'),{connected:true,pages:[{id:'123',name:'ForgeIdeas'}]});
+}
+
+test('LinkedIn page · separate consent, role checks and organization-owned image',async t=>{
+  const h=await harness(t,{includeLinkedIn:true});
+  await linkPage(h);
+  for(const organizationId of ['999',null,'',123])assert.ok((await h.call(linkedin+'preview',{text,organizationId})).status>=400);
+  h.env.BUCKET=new R2TestAdapter();
+  await h.env.BUCKET.put('saved',png);
+  await h.repository.addMedia('alice',{id:'picture',key:'saved',filename:'photo.png',mimeType:'image/png',size:png.length,altText:'Atelier'});
+  const source=await h.plan({when:null,provider:'linkedin',mediaIds:['picture']});
+  const review=await h.read(linkedin+'preview',{...source,organizationId:'123'});
+  assert.equal(review.organizationId,'123');
+  assert.equal(review.targetLabel,'Unternehmensseite · ForgeIdeas');
+  h.li.role='ANALYST';
+  assert.equal((await h.call(linkedin+'publish',confirm(review.id))).data.error.code,'LINKEDIN_PAGE_UNAVAILABLE');
+  assert.deepEqual(h.writes,[]);
+  h.li.role='CONTENT_ADMIN';
+  const result=await h.read(linkedin+'publish',confirm(review.id));
+  assert.equal(result.state,'published',JSON.stringify(result));
+  assert.equal(h.writes.length,1);
+  assert.equal(h.writes[0].author,'urn:li:organization:123');
+  assert.deepEqual(h.writes[0].content.media,{id:'urn:li:image:abc',altText:'Atelier'});
+  await h.read(root+'linkedin/oauth/pages',{action:'disconnect'});
+  assert.equal((await h.read(linkedin+'readiness')).ready,true);
+  assert.equal((await h.read(linkedin+'pages')).connected,false);
+});
+
+for(const active of [true,false])test('LinkedIn page · scheduled post, page grant active='+active,async t=>{
+  const h=await harness(t,{includeLinkedIn:true});
+  await linkPage(h);
+  await h.tick(now);
+  const source=await h.plan({provider:'linkedin',body:'ForgeIdeas (Test)'});
+  const review=await h.read(linkedin+'preview',{...source,organizationId:'123'});
+  assert.equal((await h.read(linkedin+'schedule',confirm(review.id))).state,'scheduled');
+  if(!active)await h.read(root+'linkedin/oauth/pages',{action:'disconnect'});
+  await h.tick(due);
+  assert.equal(h.writes.length,active?1:0);
+  if(active){
+    assert.equal(h.writes[0].author,'urn:li:organization:123');
+    assert.equal(h.writes[0].commentary,'ForgeIdeas \\(Test\\)');
+  }
 });

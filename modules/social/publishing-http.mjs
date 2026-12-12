@@ -1,3 +1,4 @@
+import {linkedInPages} from './linkedin.mjs';
 import {boundedJSON,OAuthHttpError,OAUTH_HTTP_HEADERS, trustedRequestOwner} from '../oauth/http-primitives.mjs';
 import {canSchedule,claim,conflicts,finish,getPublication,history,insertReview,receipt,sameGrant,savedVariant,scheduleIssue} from './publication-store.mjs';
 import {dispatch,socialSite,publishingTargets,validSocialPost} from './publishing.mjs';
@@ -12,7 +13,7 @@ import {redditPolicy,prepareReddit,reviewedReddit,redditRequest} from './reddit-
 // Interactive actions never belong to the scheduler's target list.
 const directTargets=Object.freeze({...publishingTargets,reddit:redditTarget,tiktok:tiktokTarget});
 const historyPath='/api/providers/social/publishing/history';
-const path=/^\/api\/providers\/(linkedin|threads|pinterest|reddit|tiktok)\/publishing\/(readiness|status|preview|publish|schedule|cancel|boards|source|community|upload|check)$/;
+const path=/^\/api\/providers\/(linkedin|threads|pinterest|reddit|tiktok)\/publishing\/(pages|readiness|status|preview|publish|schedule|cancel|boards|source|community|upload|check)$/;
 const isReceipt=id=>typeof id==='string' && /^[A-Za-z0-9_-]{43}$/.test(id);
 const isId=id=>typeof id==='string' && /^[A-Za-z0-9_-]{1,100}$/.test(id);
 const keys=value=>Object.keys(value).sort().join(',');
@@ -31,7 +32,7 @@ async function review(env,row,target,clock) {
   const issue=env.TAKT_SOCIAL_SCHEDULING_ENABLED==='true'?
     await scheduleIssue(env.DB,row,now,target.expiresAtMs):'disabled';
   const content=row.provider==='pinterest'?{pin:reviewedPin(row)}:{text:row.post_text};
-  return reply({id:row.id,state:'review',provider:row.provider,...content,targetLabel:row.target_label,
+  return reply({id:row.id,state:'review',provider:row.provider,...content,...(row.provider==='linkedin'&&target.subject.startsWith('urn:li:organization:')?{organizationId:target.subject.slice(20)}:{}),targetLabel:row.target_label,
     ...(row.provider==='linkedin'&&row.media_id?{image:{id:row.media_id,type:row.media_type,alt:row.source_alt}}:{}),
     expiresAtMs:row.review_until_ms,scheduledAt:row.scheduled_at,timezone:row.timezone,canSchedule:issue===null,
     ...(row.scheduled_at && issue?{scheduleIssue:issue}:{})});
@@ -44,6 +45,7 @@ async function preview(env,scope,target,body,action) {
   const schemas=action==='source'?['source']:scope.provider==='tiktok'?['mediaId','source']:isReddit?
     ['community,flairId,nsfw,policyId,source,spoiler,title','community,flairId,nsfw,policyId,spoiler,text,title']:pinterest?
     ['alt,boardId,link,source,title','alt,boardId,description,link,mediaId,title']:['source','text'];
+  if(scope.provider==='linkedin'&&action==='preview')schemas.push('organizationId,source','organizationId,text');
   if (!schemas.includes(keys(body))) return invalid();
   const source=body.source;
   if (Object.hasOwn(body,'source') && (!source || keys(source)!=='channelId,postId,revision' ||
@@ -75,6 +77,11 @@ async function preview(env,scope,target,body,action) {
 async function handleAction(env,scope,action,body) {
   const {provider,clock}=scope;
   const db=env.DB;
+  if(action==='pages')return reply(await linkedInPages(env,scope));
+  if(action==='preview'&&provider==='linkedin'&&Object.hasOwn(body,'organizationId')){
+    if(typeof body.organizationId!=='string'||!/^[1-9]\d{0,18}$/.test(body.organizationId))return invalid();
+    scope.organizationId=body.organizationId;
+  }
   const load=()=>directTargets[provider](env,scope);
   if (action==='readiness') {
     const target=await load();
@@ -103,6 +110,7 @@ async function handleAction(env,scope,action,body) {
   // Existing results are safe to read again, even after the account has been disconnected.
   if (row.state!=='review') return reply(receipt(row));
   if (row.review_until_ms<=clock()) return expired();
+  if(provider==='linkedin'&&row.target_subject.startsWith('urn:li:organization:'))scope.organizationId=row.target_subject.slice(20);
   const target=await load();
   if (!sameGrant(row,target)) return expired();
   if (action==='status') {
@@ -146,7 +154,8 @@ export async function handleSocialPublishing(request,env,{transport,clock=Date.n
   if (provider==='reddit' && ['schedule','cancel'].includes(action)) return invalid();
   if (provider==='tiktok' && ['schedule','publish'].includes(action) ||
       provider!=='tiktok' && ['upload','check'].includes(action)) return invalid();
-  const write=!['readiness','status','history','boards'].includes(action);
+  if(action==='pages'&&provider!=='linkedin')return null;
+  const write=!['pages','readiness','status','history','boards'].includes(action);
   if (request.method!==(write?'POST':'GET')) return fail('METHOD_NOT_ALLOWED',405);
   const origin=request.headers.get('Origin');
   if (['cross-site','same-site'].includes(request.headers.get('Sec-Fetch-Site')) || origin && origin!==url.origin ||
@@ -177,6 +186,7 @@ export async function handleSocialPublishing(request,env,{transport,clock=Date.n
     const body=write?await boundedJSON(request,limit):{id:url.searchParams.get('id'),bookmark};
     return await handleAction(env,scope,action,body);
   } catch (error) {
+    if(error?.message==='LINKEDIN_PAGE_UNAVAILABLE')return fail(error.message);
     if (error instanceof OAuthHttpError) return fail(error.code,error.status);
     if (error?.message==='REDDIT_COMMUNITY_UNAVAILABLE') return fail('REDDIT_COMMUNITY_UNAVAILABLE');
     if (error?.message==='REDDIT_RATE_LIMIT') return fail('REDDIT_RATE_LIMIT',429);

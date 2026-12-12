@@ -177,4 +177,16 @@ for(const action of ['accept','cancel','mismatch','invalid_client','invalid_requ
   assert.notEqual((await post('accept')).status,200);
   assert.equal((await (await c.request(root+'/oauth/readiness')).json()).stage,action==='accept'?'linked':'ready');
   assert.equal(provider.requests.length,3);
+  if(action==='accept'){
+    const start=await c.request(root+'/oauth/pages',{method:'POST',body:{action:'connect'}});
+    const params=new URL((await start.json()).authorizationUrl).searchParams;
+    provider.options.token.scope=params.get('scope').replaceAll(' ',',');
+    const cookie=start.headers.get('Set-Cookie').split(';')[0];
+    const page=new URL((await c.complete({cookie,state:params.get('state')})).headers.get('Location'));
+    assert.match(page.hash,/^#page-review=[a-f0-9]{64}$/);
+    const accept=path=>c.request(root+path,{method:'POST',body:{hash:page.hash.slice(13),action:'accept'},headers:{Cookie:cookie}});
+    assert.notEqual((await accept('/oauth/profile')).status,200);
+    assert.equal((await accept('/oauth/pages/profile')).status,200);
+    assert.equal(c.DB.sql.prepare("SELECT count(*) AS n FROM planner_provider_credentials WHERE lifecycle='active'").get().n,2);
+  }
 });

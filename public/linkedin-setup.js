@@ -8,7 +8,7 @@ export const LINKEDIN_SETUP_DATA=freeze({
     {
       id:'account',title:'Persönliches Konto wählen',
       description:'Die Freigabe erteilst du bei LinkedIn für dein persönliches Konto.',
-      details:['Unternehmensseiten sind hier nicht verfügbar.'],
+      details:['Unternehmensseiten kannst du danach mit der Community Management API freigeben.'],
       links:[{label:'Anmeldung mit LinkedIn erklärt',url:'https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/sign-in-with-linkedin-v2'}]
     },
     {
