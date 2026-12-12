@@ -31,7 +31,7 @@ export function connectionReturnTarget(browser,siteOrigin){
   try{
     const url=new URL(browser.location.href);
     if(url.origin!==siteOrigin||url.pathname!=='/'||url.hash!=='#connections')return null;
-    const issue=/^\?linkedin=(failed|unconfirmed)&reason=(exchange|scopes|token|identity|nonce|signature|issuer|audience|time|profile|network|session|storage|verification)$/.exec(url.search);
+    const issue=/^\?linkedin=(failed|unconfirmed)&reason=(exchange|client|grant|request|scopes|token|identity|nonce|signature|issuer|audience|time|profile|network|session|storage|verification)$/.exec(url.search);
     if(issue){
       browser.history.replaceState(browser.history.state,'','/#connections');
       return {provider:'linkedin',outcome:issue[1],reason:issue[2]};

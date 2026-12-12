@@ -220,9 +220,6 @@ function base64url(bytes) {
   let text = ''; for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }
-export async function linkedInVerifier(binding){
-  return base64url(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode('linkedin-pkce-v1:'+binding))));
-}
 function decodeBase64url(text, maximum) {
   if (typeof text !== 'string' || text.length === 0 || text.length > maximum * 4 / 3 + 4 || !/^[A-Za-z0-9_-]+$/.test(text)) reject('ID_TOKEN_INVALID');
   let binary;
@@ -314,7 +311,7 @@ async function verifyIDToken(token, config, contract, nonceFingerprint, transpor
       claims.exp <= seconds || claims.exp <= claims.iat || claims.iat > seconds + 30 || claims.iat < seconds - 600 ||
       (own(claims, 'nbf') && (!Number.isSafeInteger(claims.nbf) || claims.nbf < 0 || claims.nbf > seconds + 30))) reject('ID_TOKEN_TIME_INVALID');
   if (typeof claims.sub !== 'string' || !/^[\x21-\x7e]{1,255}$/.test(claims.sub)) reject('ID_TOKEN_SUBJECT_INVALID');
-  const review = !own(claims,'nonce') && contract.codeInjectionDefense==='pkce_profile_confirmation';
+  const review = !own(claims,'nonce') && contract.codeInjectionDefense==='private_profile_confirmation';
   if (!review) {
     if (typeof claims.nonce !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(claims.nonce)) reject('ID_TOKEN_NONCE_INVALID');
     const nonceHash = Array.from(await sha256(claims.nonce, deadline), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -343,7 +340,7 @@ export function createLinkedInConfidentialWebFlow(db, config, options) {
   assertLinkedInOfflineConfiguration(config);
   const input = snapshot(options, ['clientSecret', 'transport', 'operatingContract', 'beforeExchange'], ['clock', 'deadlineMs']);
   const contract = snapshot(input.operatingContract, ['issuer', 'codeInjectionDefense', 'serverConfirmedNonceContract']);
-  const personalReview=contract.codeInjectionDefense==='pkce_profile_confirmation' && contract.serverConfirmedNonceContract===false;
+  const personalReview=contract.codeInjectionDefense==='private_profile_confirmation' && contract.serverConfirmedNonceContract===false;
   if (contract.issuer !== LINKEDIN_DISCOVERY_ISSUER || (!personalReview &&
       (contract.codeInjectionDefense !== 'oidc_nonce' || contract.serverConfirmedNonceContract !== true))) configurationError();
   if (typeof input.clientSecret !== 'string' || input.clientSecret.length < 1 || input.clientSecret.length > 4096 ||
@@ -387,13 +384,18 @@ export function createLinkedInConfidentialWebFlow(db, config, options) {
         stage = 'exchange'; deadline.check();
         const startedAtMs = now(clock);
         const form = new URLSearchParams({grant_type: 'authorization_code', code: claimed.authorizationCode, client_id: config.clientId, client_secret: clientSecret, redirect_uri: config.redirectUri});
-        if(personalReview)form.set('code_verifier',await linkedInVerifier(callback.browserBinding));
+        // LinkedIn confidential web apps authenticate with the server-side client secret.
         exchange = 'unknown';
         const response = await requestJSON(transport, LINKEDIN_TOKEN_ENDPOINT, {
           method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json'}, body: form.toString()
         }, 'token', deadline);
         if ((response.status === 400 || response.status === 401) && typeof response.body.error === 'string' &&
             /^[a-z_]{1,128}$/.test(response.body.error) && !own(response.body, 'access_token') && !own(response.body, 'id_token')) {
+          if(personalReview){
+            if(response.body.error==='invalid_client')return failure('exchange_rejected','PROVIDER_CLIENT_REJECTED');
+            if(response.body.error==='invalid_grant')return failure('exchange_rejected','PROVIDER_CODE_REJECTED');
+            if(response.body.error==='invalid_request')return failure('exchange_rejected','PROVIDER_REQUEST_REJECTED');
+          }
           return failure('exchange_rejected', 'PROVIDER_EXCHANGE_REJECTED');
         }
         if (response.status !== 200) reject('TOKEN_HTTP_INVALID');

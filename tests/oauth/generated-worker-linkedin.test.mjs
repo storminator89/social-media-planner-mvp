@@ -3,9 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createContext, runInContext} from 'node:vm';
-import {createHash, randomBytes, webcrypto} from 'node:crypto';
+import {randomBytes, webcrypto} from 'node:crypto';
 import {D1TestAdapter,R2TestAdapter} from '../data/support.mjs';
-import {createProviderFixture} from './linkedin-provider-fixture.mjs';
+import {createProviderFixture,fixtureResponse} from './linkedin-provider-fixture.mjs';
 
 const origin = 'https://planner.example';
 const root = '/api/providers/linkedin';
@@ -44,7 +44,7 @@ async function setup(t) {
     assert.match(response.headers.get('Set-Cookie'),/; Secure; HttpOnly; SameSite=Lax;/);
     const url = new URL((await response.json()).authorizationUrl);
     provider.setNonce(url.searchParams.get('nonce'));
-    return {challenge:url.searchParams.get('code_challenge'),state:url.searchParams.get('state'),cookie:response.headers.get('Set-Cookie').split(';')[0]};
+    return {challenge:url.searchParams.has('code_challenge')||url.searchParams.has('code_challenge_method'),state:url.searchParams.get('state'),cookie:response.headers.get('Set-Cookie').split(';')[0]};
   }
   const complete=(attempt, query='code=fixture-code', owner='alice')=>request(callback+'?state='+attempt.state+'&'+query,
     {owner,headers:{Cookie:attempt.cookie,'Sec-Fetch-Site':'cross-site'}});
@@ -135,7 +135,7 @@ test('private callback reports only a fixed failure reason and refuses a mismatc
   assert.equal((await c.request('/?linkedin=failed&reason=nonce',{headers:{'Sec-Fetch-Site':'cross-site','Sec-Fetch-Mode':'navigate','Sec-Fetch-Dest':'document'}})).status,200);
 });
 
-for(const action of ['accept','cancel','mismatch'])test('private LinkedIn profile review '+action,async t=>{
+for(const action of ['accept','cancel','mismatch','invalid_client','invalid_request','invalid_grant'])test('private LinkedIn profile review '+action,async t=>{
   const c=await setup(t);
   const {env,provider}=c;
   delete env.TAKT_LINKEDIN_CONFIGURATION;
@@ -144,6 +144,15 @@ for(const action of ['accept','cancel','mismatch'])test('private LinkedIn profil
     TAKT_LINKEDIN_SETUP_OWNER:'alice',TAKT_LINKEDIN_WRAP_KEY:randomBytes(32).toString('base64'),TAKT_LINKEDIN_PUBLISHING_ENABLED:'true'});
   await c.request(root+'/private-setup',{method:'POST',body:{clientId:provider.clientId,clientSecret:provider.clientSecret}});
   const attempt=await c.begin();
+  if(action.startsWith('invalid_')){
+    const url='https://www.linkedin.com/oauth/v2/accessToken';
+    provider.overrides.set(url,()=>fixtureResponse(url,{error:action,error_description:provider.clientSecret},{status:400}));
+    const target=new URL((await c.complete(attempt)).headers.get('Location'));
+    assert.equal(target.search,'?linkedin=failed&reason='+action.slice(8));
+    assert.equal(provider.requests.length,1);
+    assert.equal((await (await c.request(root+'/oauth/readiness')).json()).stage,'ready');
+    return;
+  }
   provider.options.claims.nonce=action==='mismatch'?randomBytes(32).toString('base64url'):undefined;
   provider.options.userinfo.name='Test Profile';
   const landing=new URL((await c.complete(attempt)).headers.get('Location'));
@@ -154,9 +163,11 @@ for(const action of ['accept','cancel','mismatch'])test('private LinkedIn profil
     return;
   }
   assert.equal(landing.pathname,'/linkedin.html');
-  const verifier=(await provider.requests[0].formData()).get('code_verifier');
-  assert.notEqual(verifier,attempt.cookie.split('=')[1]);
-  assert.equal(createHash('sha256').update(verifier).digest('base64url'),attempt.challenge);
+  assert.equal(attempt.challenge,false);
+  const fields=await provider.requests[0].formData();
+  assert.deepEqual([...fields.keys()].sort(),['client_id','client_secret','code','grant_type','redirect_uri']);
+  assert.ok(fields.get('client_secret')===provider.clientSecret);
+  assert.equal(fields.get('redirect_uri'),origin+callback);
   const hash=landing.hash.slice(8);
   const post=(action,cookie=attempt.cookie)=>c.request(root+'/oauth/profile',{method:'POST',body:{hash,action},headers:{Cookie:cookie}});
   assert.equal((await post('accept','')).status,403);

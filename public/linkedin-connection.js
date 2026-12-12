@@ -57,10 +57,6 @@ export function validateLinkedInAuthorization(value,{now=()=>Date.now(),siteOrig
   let url;try{url=new URL(raw);}catch{throw invalid();}
   if(url.protocol!=='https:'||url.hostname!=='www.linkedin.com'||url.port||url.username||url.password||url.hash||url.pathname!=='/oauth/v2/authorization')throw invalid();
   const allowed=['response_type','client_id','redirect_uri','scope','state','nonce'];
-  if(url.searchParams.has('code_challenge')){
-    if(!/^[A-Za-z0-9_-]{43}$/.test(url.searchParams.get('code_challenge'))||url.searchParams.get('code_challenge_method')!=='S256')throw invalid();
-    allowed.push('code_challenge','code_challenge_method');
-  }
   const entries=[...url.searchParams.entries()];
   if(entries.length!==allowed.length||allowed.some(key=>url.searchParams.getAll(key).length!==1)||entries.some(([key])=>!allowed.includes(key))||url.searchParams.get('response_type')!=='code')throw invalid();
   if(!/^[A-Za-z0-9_-]{3,128}$/.test(url.searchParams.get('client_id')))throw invalid();
@@ -138,7 +134,10 @@ const initial=()=>({phase:'idle',readiness:null,operation:'idle',message:'',chec
 
 /** Inject navigation for tests. Every side effect requires a visible, explicit action. */
 const loginIssues={
-  exchange:'LinkedIn hat den Anmeldecode abgelehnt. Bitte Client ID, Secret und Rückkehradresse prüfen.',
+  exchange:'LinkedIn hat die Anmeldung beim Austausch des Codes abgelehnt.',
+  client:'LinkedIn hat die App-Daten abgelehnt. Bitte Client ID und Secret prüfen.',
+  grant:'LinkedIn akzeptiert den Anmeldecode nicht. Bitte die Verbindung in einem neuen Anmeldevorgang starten.',
+  request:'LinkedIn hat die Anfrage zum Austausch des Anmeldecodes als ungültig abgelehnt.',
   scopes:'LinkedIn hat die Rechte für Profil und Beiträge nicht bestätigt. Bitte beide Produkte in der App prüfen.',
   token:'LinkedIn hat keinen gültigen Zugang mit Laufzeit geliefert.',
   identity:'LinkedIn hat keinen lesbaren Identitätsnachweis geliefert. Bitte OpenID Connect prüfen.',

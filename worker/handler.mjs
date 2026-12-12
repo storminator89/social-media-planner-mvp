@@ -88,7 +88,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
       // Match only the exact root query emitted by these callback routers.
       // Fragments are browser-only; never use them as authorization evidence.
       const rootOAuthResult=url.pathname==='/'&&/^\?(linkedin|youtube|x|bluesky|threads|tiktok|pinterest|reddit)=(linked|cancelled|failed|unconfirmed)$/.test(url.search);
-      const linkedInIssue=url.pathname==='/'&&/^\?linkedin=(failed|unconfirmed)&reason=(exchange|scopes|token|identity|nonce|signature|issuer|audience|time|profile|network|session|storage|verification)$/.test(url.search);
+      const linkedInIssue=url.pathname==='/'&&/^\?linkedin=(failed|unconfirmed)&reason=(exchange|client|grant|request|scopes|token|identity|nonce|signature|issuer|audience|time|profile|network|session|storage|verification)$/.test(url.search);
       const metaOAuthResult=url.pathname==='/meta.html'&&/^\?(?:meta=(?:linked|cancelled|failed|choose|permissions|no_targets|no_instagram)|instagram=(?:linked|failed|cancelled))$/.test(url.search);
       const oauthReturnDocument=request.method==='GET'&&(rootOAuthResult||linkedInIssue||metaOAuthResult||['/mastodon.html','/mastodon-publish.html','/linkedin.html'].includes(url.pathname))&&
         request.headers.get('Sec-Fetch-Mode')==='navigate'&&request.headers.get('Sec-Fetch-Dest')==='document';

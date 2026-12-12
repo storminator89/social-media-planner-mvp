@@ -1,7 +1,7 @@
 import {linkedInReview} from './linkedin-private.mjs';
 import {readLinkedInRuntimeConfiguration} from './runtime-config.mjs';
 import {parseLinkedInCallback,LINKEDIN_CALLBACK_PATH,LINKEDIN_REQUIRED_SCOPES} from './linkedin-contract.mjs';
-import {createLinkedInConfidentialWebFlow,linkedInVerifier} from './linkedin-web-transport.mjs';
+import {createLinkedInConfidentialWebFlow} from './linkedin-web-transport.mjs';
 import {createTokenCipherFromRuntime} from '../providers/token-cipher.mjs';
 import {CredentialStore} from '../providers/credential-store.mjs';
 import {LINKEDIN_START_PATH,LINKEDIN_DISCONNECT_PATH,OAUTH_HTTP_HEADERS,OAuthHttpError,trustedRequestOwner,assertSameOriginPost,boundedJSON,randomBrowserBinding,hashOAuthState,browserBindingCookie,clearBrowserBindingCookie,readBrowserBinding,linkedInAuthorizationURL,callbackRedirect} from './http-primitives.mjs';
@@ -42,6 +42,7 @@ function metadataDTO(meta,publishingEnabled){
 function privateFailure(config,stateHash,outcome,code){
  const response=callbackRedirect(config,outcome,stateHash);
  const reason={
+   PROVIDER_CLIENT_REJECTED:'client',PROVIDER_CODE_REJECTED:'grant',PROVIDER_REQUEST_REJECTED:'request',
    PROVIDER_EXCHANGE_REJECTED:'exchange',GRANTED_SCOPES_INVALID:'scopes',
    TOKEN_RESPONSE_INVALID:'token',ID_TOKEN_INVALID:'identity',ID_TOKEN_NONCE_INVALID:'nonce',
    JWKS_INVALID:'signature',ID_TOKEN_HEADER_INVALID:'signature',ID_TOKEN_SIGNATURE_INVALID:'signature',
@@ -90,7 +91,7 @@ export async function handleLinkedInOAuth(request,env={}, {transport,clock=Date.
  let vault;
  try{const cipher=await budget.run(()=>createTokenCipherFromRuntime({TAKT_TOKEN_KEYRING_JSON:settings.keyringSource}));vault=new CredentialStore(env.DB,{siteId:config.siteId,provider:'linkedin',configFingerprint:config.configFingerprint,contextFingerprint:config.contextFingerprint,cipher,clock});}
  catch{return isCallback?callbackRedirect(config,'unconfirmed',stateHash):failure(503,'TOKEN_STORE_UNAVAILABLE');}
- const personalReview=settings.operatingContract.codeInjectionDefense==='pkce_profile_confirmation'&&env.TAKT_LINKEDIN_SETUP_OWNER===owner;
+ const personalReview=settings.operatingContract.codeInjectionDefense==='private_profile_confirmation'&&env.TAKT_LINKEDIN_SETUP_OWNER===owner;
  const createFlow=beforeExchange=>createLinkedInConfidentialWebFlow(env.DB,config,{clientSecret:settings.clientSecret,transport,operatingContract:settings.operatingContract,beforeExchange,clock});
  try{
   if(url.pathname===LINKEDIN_READINESS_PATH){
@@ -130,13 +131,7 @@ export async function handleLinkedInOAuth(request,env={}, {transport,clock=Date.
    const flow=createFlow(async()=>false),binding=randomBrowserBinding(),attempt=await budget.run(()=>flow.begin(owner,binding)),hash=await hashOAuthState(attempt.state);
    // If this fails, the unexposed state simply expires. Never send an OAuth URL first.
    await budget.run(()=>vault.createInstallTicket(owner,{stateHash:hash,expiresAtMs:attempt.expiresAtMs},target));
-   const authorization=new URL(linkedInAuthorizationURL(config,attempt));
-   if(personalReview){
-     const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(await linkedInVerifier(binding)));
-     authorization.searchParams.set('code_challenge',btoa(String.fromCharCode(...new Uint8Array(digest))).replaceAll('+','-').replaceAll('/','_').replaceAll('=',''));
-     authorization.searchParams.set('code_challenge_method','S256');
-   }
-   return json({authorizationUrl:authorization.href,expiresAtMs:attempt.expiresAtMs},200,{'Set-Cookie':browserBindingCookie(hash,binding)});
+   return json({authorizationUrl:linkedInAuthorizationURL(config,attempt),expiresAtMs:attempt.expiresAtMs},200,{'Set-Cookie':browserBindingCookie(hash,binding)});
   }
   if(isCallback){
    const binding=readBrowserBinding(request,stateHash);if(!binding)return declined('SESSION_INVALID');

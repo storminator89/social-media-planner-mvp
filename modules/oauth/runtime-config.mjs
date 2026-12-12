@@ -24,7 +24,7 @@ export async function readLinkedInRuntimeConfiguration(env={}){
   return runtime(configuration,clientSecret,keyringSource,input.expectedIssuer);
 }
 function runtime(configuration,clientSecret,keyringSource,issuer,personalReview=false){
-  const result={ready:true,configuration,operatingContract:Object.freeze({issuer,codeInjectionDefense:personalReview?'pkce_profile_confirmation':'oidc_nonce',serverConfirmedNonceContract:!personalReview})};
+  const result={ready:true,configuration,operatingContract:Object.freeze({issuer,codeInjectionDefense:personalReview?'private_profile_confirmation':'oidc_nonce',serverConfirmedNonceContract:!personalReview})};
   Object.defineProperties(result,{clientSecret:{value:clientSecret,enumerable:false},keyringSource:{value:keyringSource,enumerable:false}});
   return Object.freeze(result);
 }
