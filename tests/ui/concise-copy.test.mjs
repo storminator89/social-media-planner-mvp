@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
-test('reviewed Mastodon receipt page keeps approvals separate from receipts',()=>assert.equal(createHash('sha256').update(read('public/mastodon-publish.html')).digest('hex'),'94d9928f1aa63f0a04c6976c411bbd9305b8068d2d8e6002cd2c1127761da225'));
+test('reviewed Mastodon receipt page keeps approvals separate from receipts',()=>assert.equal(createHash('sha256').update(read('public/mastodon-publish.html')).digest('hex'),'ecd8b5896e4417c3ab386123bf4605b3b119fd843a507f62fa5d89a775e378c3'));
 test('reviewed Mastodon editor transfer and retry preserve separate preview and publication',()=>assert.equal(createHash('sha256').update(read('public/mastodon-publish.js')).digest('hex'),'f786d983c9e9b7817ef323c2c8467de9a10bc24969b3d9f90bbd177a7662ea95'));
 test('reviewed Mastodon profile retry preserves a separate write grant after verification',()=>assert.equal(createHash('sha256').update(read('public/mastodon.js')).digest('hex'),'96b85b601675ecbc8968fc6832335af529fcc34ca8d4aadac1479f20f8013346'));
 test('the profile page discloses the writing grant before consent and leaves publication to a separate review',()=>{

@@ -37,7 +37,7 @@ test('library additions are bundled by normal stylesheet entry and do not invent
 });
 test('zero matching drafts expose only the empty-state reset, while matching results keep their summary',()=>{
  const {context,$}=harness('drafts');context.query='missing';context.render();assert.equal($('#post-filter-summary').hidden,true);assert.equal(JSON.parse($('#content').innerHTML).action,'clear-filters');
- context.relevantPosts=()=>[{id:'draft',updatedAt:'2026-11-09T10:00:00Z'}];context.postCard=()=>'<button>Existing draft</button>';context.icon=()=>'';context.render();assert.equal($('#post-filter-summary').hidden,false);assert.match($('#content').innerHTML,/Existing draft/);assert.doesNotMatch($('#content').innerHTML,/clear-filters/);
+ context.relevantPosts=()=>[{id:'draft',updatedAt:'2026-11-09T10:00:00Z'}];context.esc=String;context.displayTitle=()=> 'Test';context.postCard=()=>'<button>Existing draft</button>';context.icon=()=>'';context.render();assert.equal($('#post-filter-summary').hidden,false);assert.match($('#content').innerHTML,/Existing draft/);assert.match($('#content').innerHTML,/data-watch="draft"/);assert.doesNotMatch($('#content').innerHTML,/clear-filters/);
 });
 test('mobile high-zoom library creation action stays in flow and content clears bottom navigation',()=>{
  const css=readFileSync(new URL('../../public/editorial-library.css',import.meta.url),'utf8');const fix=css.slice(css.indexOf('/* Review fix:'));

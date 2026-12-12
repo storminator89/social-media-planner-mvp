@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="/takt-scenes.css">
   <link rel="stylesheet" href="/studio.css">
   <script type="module" src="/studio.js"></script>
+  <link rel="stylesheet" href="./panorama.css">
+  <script type="module" src="./panorama.js"></script>
 </head>
 <body class="takt-scene--flow">
   <header class="studio-topbar">
@@ -118,7 +120,7 @@
             <span class="studio-aspect">9:16</span>
           </div>
           <div class="studio-preview-frame">
-            <img class="studio-cover" src="/art/scene-flow.webp" alt="" id="studio-cover">
+            <div class="studio-cover" id="studio-cover" aria-hidden="true"></div>
             <canvas id="studio-canvas" width="720" height="1280" role="img" aria-label="Vorschau der ausgewählten Szene" hidden></canvas>
             <video id="studio-video" controls playsinline preload="metadata" aria-label="Gerendertes Kurzvideo" hidden></video>
           </div>

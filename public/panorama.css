@@ -1,0 +1,450 @@
+/* Shared workspaces. The horizon spans the window independently of each
+   page's form width. Keep the content and its overlays in document flow. */
+html:root {
+  --nav-height:76px;--night:#12132f;--apricot:#ffdaae;--dawn:#fff1dc;
+  --bg:#f6f7fb;--line:#e4e6f0;--ink:#171933;--muted:#595f78;
+  --glow:0 6px 26px #19183508;--control-radius:14px;
+  --purple:#4e46c4;--purple-dark:#373189;--purple-light:#ececfc;
+  background:var(--bg);overflow-x:clip;
+}
+body.satellite {background:var(--bg);min-height:100dvh;color:var(--ink)}
+body[data-planner-view]:not([data-planner-view=home]) #main {
+  padding:0 0 42px;width:min(1440px,92%);max-width:none;margin-inline:auto;
+}
+body.satellite > main {padding-top:0}
+body.satellite > main:is(.studio,:has(.performance-heading)) {width:min(1180px,92%);max-width:none;padding-inline:0}
+body[data-planner-view]:not([data-planner-view=home]) #main .panoramic,
+body.satellite > main > .panoramic {
+  position:relative;isolation:isolate;z-index:6;display:flex;align-items:center;
+  gap:12px 16px;flex-wrap:wrap;min-height:clamp(148px,11.8vw,192px);
+  margin:0 0 24px;padding:24px 0;background:none;color:white;
+  border:none;border-radius:0;box-shadow:none;
+}
+.sky-landscape {
+  position:absolute;pointer-events:none;z-index:-1;top:calc(-1 * var(--nav-height));bottom:0;
+  left:50%;width:100vw;transform:translateX(-50%);overflow:hidden;
+  background:linear-gradient(180deg,#12132f,#644387 60%,#1d1b3d);
+}
+.sky-landscape canvas {display:block;width:100%;height:100%}
+.sky-landscape i {position:absolute;left:54%;top:51%;width:clamp(64px,6.1vw,106px);aspect-ratio:1;transform:translate(-50%,-50%)}
+.sky-landscape::after {
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,#090b2b99,transparent 48%,transparent 62%,#11133369),
+    linear-gradient(#10132d80,transparent 48%,transparent 77%,#10132e70);
+}
+body[data-planner-view] #main .panoramic #page-title,body.satellite main .panoramic h1 {
+  margin:0;font-size:clamp(2rem,3.55vw,3.5rem);line-height:1.13;
+  letter-spacing:-.05em;color:white;font-weight:690;text-shadow:0 2px 18px #13113266;
+}
+body.satellite .panoramic:has(.provider-icon) {justify-content:flex-start;flex-wrap:nowrap}
+body.satellite main .panoramic :is(.provider-icon,h1 svg) {color:var(--apricot);width:2.1rem;height:2.1rem}
+body.satellite .panoramic > div:not(.sky-landscape) .source-note {margin:6px 0 0;color:#ffefde;font-size:.875rem}
+body[data-planner-view] #main .panoramic :is(.create-post,.workspace-tools>summary),
+body.satellite main .panoramic :is(.button,.studio-service) {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:46px;padding:0 19px;border-radius:36px;font-size:.9375rem;
+  font-weight:650;line-height:1.25;color:white;background:#10133091;
+  border:1px solid #ffffff50;box-shadow:0 6px 30px #03061f16;
+  backdrop-filter:blur(16px);text-decoration:none;
+}
+body.satellite main .panoramic .studio-service {min-height:38px;font-size:.875rem;padding:0 14px}
+body.satellite .studio-service::before {background:var(--apricot)}
+body.satellite .studio-service.is-ready::before {background:#94eed4}
+body[data-planner-view] #main .panoramic .create-post[data-action],body.satellite main .panoramic .button.primary {
+  background:linear-gradient(120deg,#ffebc8,#ffce9d);color:var(--night);border-color:#ffe8c9;
+}
+body .panoramic :is(.create-post,.button,#workspace-tools>summary):hover {filter:brightness(1.09)}
+body #main .panoramic #workspace-tools>summary:hover {background:#1b1949c9}
+body #main .panoramic #workspace-tools>summary [data-icon] {color:inherit}
+body .panoramic :is(.create-post,#workspace-tools>summary,a):focus-visible {outline-color:var(--dawn)}
+body #main #workspace-tools>.ui-disclosure-body,body #main #planning-filters>.ui-disclosure-body {
+  box-shadow:0 14px 52px #0f11262b;border-radius:19px;padding:10px;gap:4px;
+  max-height:65dvh;overflow-y:auto;
+}
+body #main #workspace-tools>.ui-disclosure-body {width:min(285px,calc(100vw - 130px));left:auto;right:0}
+body #main #workspace-tools>.ui-disclosure-body .button {border-color:transparent;padding-inline:12px;gap:10px}
+body #main #workspace-tools>.ui-disclosure-body .button:hover {background:var(--purple-light)}
+/* Top-level routes on the independent tools, including publishing handoffs. */
+body.satellite .sky-bar {
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  width:100%;max-width:none;min-height:var(--nav-height);height:var(--nav-height);
+  position:sticky;inset:0 0 auto;z-index:30;border:0;
+  padding:0 max(3vw,(100vw - 1510px)/2);
+  background:#10132eb8;backdrop-filter:blur(20px);
+}
+body[data-planner-view] .app-shell :is(.sidebar,.topbar) {background:#10132ebf;backdrop-filter:blur(20px)}
+body .sky-bar>.brand {color:white;font-size:33px;letter-spacing:-.07em;flex:none}
+.sky-bar>.brand i {background:#ffc78f;width:8px;height:26px}
+.sky-bar>.brand i:nth-child(2) {height:21px}
+.sky-bar>.brand i:nth-child(3) {height:16px}
+body .sky-bar>a:last-child {
+  display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:0 12px;color:#f8f6ff;
+  font-size:.9375rem;line-height:1.25;background:none;border:0;border-radius:30px;text-decoration:none;
+}
+body .sky-bar>a:last-child:hover {background:#ffffff20}
+.sky-nav {display:flex;gap:3px;align-items:center;min-width:0}
+.sky-more {position:relative}
+.sky-more>summary {list-style:none;cursor:pointer}
+.sky-more>summary::-webkit-details-marker {display:none}
+.sky-more>summary svg {width:16px}
+.sky-nav>.nav-item,.sky-nav .sky-more>summary {
+  display:flex;align-items:center;gap:8px;
+  min-height:42px;border-radius:30px;color:#e4e6f4;
+  padding:0 clamp(10px,1vw,18px);font-size:.9375rem;letter-spacing:-.01em;
+  font-weight:550;text-decoration:none;white-space:nowrap;
+}
+.sky-bar :focus-visible {outline:2px solid #ffc88f;outline-offset:1px}
+.sky-nav>.nav-item:hover,.sky-more>summary:hover,.sky-nav>.nav-item[aria-current],.sky-more:has([aria-current]:not(.compact-route))>summary {
+  color:white;background:#ffffff24;box-shadow:inset 0 0 0 1px #ffffff20;
+}
+.sky-more[open] summary svg {transform:rotate(180deg)}
+/* The disclosure parent is native so a closed menu leaves the tab order. */
+.sky-more .orbit-menu,body .sidebar .main-nav .orbit-menu {
+  position:absolute;right:0;top:calc(100% + 10px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  width:min(440px,93vw);max-height:calc(100dvh - 94px);padding:10px;gap:4px;
+  border:1px solid #ffffff29;background:#171931;color:white;
+  border-radius:21px;overflow:auto;box-shadow:0 24px 56px #110f3050;
+}
+body .sidebar .orbit-menu .nav-item,.sky-more .orbit-menu .nav-item,body .sidebar .orbit-menu .sidebar-channel-filter>summary {
+  display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:10px;
+  width:100%;min-height:46px;border-radius:13px;border:0;text-decoration:none;
+  font-size:.9rem;font-weight:550;color:#f8f7ff;padding:10px 12px;line-height:1.35;
+}
+body .sidebar .orbit-menu .nav-item svg,.sky-more .orbit-menu .nav-item svg {color:var(--apricot)}
+body .sidebar .orbit-menu .nav-item:is(.active,:hover),.sky-more .orbit-menu .nav-item:is([aria-current],:hover),body .sidebar .orbit-menu .sidebar-channel-filter>summary:hover {
+  background:#ffffff19;color:white;
+}
+body .sidebar .orbit-menu .sidebar-channel-filter {margin:0;padding:0;overflow:visible}
+body .sidebar .orbit-menu .sidebar-channel-filter[open] {grid-column:1/-1}
+body .sidebar .orbit-menu .sidebar-channel-filter>summary {list-style:none}
+body .sidebar .orbit-menu .sidebar-channel-filter>summary::before {content:'+';color:var(--apricot);width:18px;font-size:21px;text-align:center}
+body .sidebar .orbit-menu .sidebar-channel-filter[open]>summary::before {content:'−'}
+body .sidebar .orbit-menu .sidebar-channels {grid-template-columns:1fr 1fr}
+.sky-more .orbit-menu .compact-route {display:none}
+@media(min-width:761px) and (max-width:1000px){
+  .sky-nav>.nav-item,.sky-nav .sky-more>summary {font-size:.85rem;padding:0 7px}
+  body .sky-bar>.brand {font-size:26px}
+  body .sky-bar>.brand span {display:none}
+  body.satellite .sky-bar {padding-inline:14px;gap:5px}
+  body.satellite .sky-bar>a:last-child {font-size:.875rem;padding-inline:5px}
+  .sky-landscape i {left:49%}
+}
+@media(max-width:760px){
+  html:root {--nav-height:58px}
+  body[data-planner-view]:not([data-planner-view=home]) #main {width:93%}
+  body.satellite .sky-bar {padding:0 3.5%;gap:8px}
+  body.satellite .sky-bar .brand {font-size:26px;gap:6px}
+  .sky-bar>.brand i {width:5px;height:20px}
+  .sky-bar>.brand i:nth-child(2) {height:16px}
+  .sky-bar>.brand i:nth-child(3) {height:12px}
+  body .sky-bar>a:last-child {order:1;font-size:.875rem;padding:0 4px;margin-left:auto}
+  .sky-nav {order:2}
+  .sky-nav>.nav-item {display:none}
+  .sky-nav .sky-more>summary {font-size:.875rem;padding:0 9px}
+  .sky-more .orbit-menu .compact-route {display:flex}
+  .sky-more .orbit-menu .nav-item {font-size:.875rem;padding:9px;overflow-wrap:anywhere;gap:7px}
+  body[data-planner-view]:not([data-planner-view=home]) .topbar {position:relative;z-index:15;border:0;height:var(--nav-height);padding-inline:3.5vw}
+  body[data-planner-view] .topbar :is(.mobile-brand,.icon-button) {color:white}
+  body[data-planner-view] .topbar .mobile-brand .brand-mark i {background:#ffc78f}
+  body[data-planner-view] .topbar .icon-button:hover {background:#ffffff25}
+  body[data-planner-view] .topbar .icon-button:focus-visible {outline-color:var(--apricot)}
+  body[data-planner-view]:not([data-planner-view=home]) #main .panoramic,body.satellite > main > .panoramic {
+    min-height:119px;gap:10px 8px;padding:20px 0;margin-bottom:16px;
+  }
+  .sky-landscape i {width:53px;left:61%;top:50%}
+  body[data-planner-view] #main .panoramic #page-title,body.satellite main .panoramic h1 {
+    font-size:clamp(1.6rem,6.8vw,2.1rem);text-wrap:balance;overflow-wrap:anywhere;
+  }
+  body[data-planner-view] #main .panoramic #workspace-tools>summary {
+    min-height:44px;width:44px;padding:0;
+  }
+  body[data-planner-view] #main .panoramic #workspace-tools>summary :is(.workspace-tools-label),
+  body[data-planner-view] #main .panoramic #workspace-tools>summary::after {display:none}
+  body[data-planner-view] #main .panoramic .create-post,body.satellite main .panoramic .button {
+    min-height:44px;padding:0 14px;font-size:.875rem;
+  }
+  body #main #workspace-tools>.ui-disclosure-body {width:min(300px,92vw);right:-52px}
+  body #main .panoramic:not(:has(.create-post:not([hidden]))) #workspace-tools>.ui-disclosure-body {right:0}
+  body[data-planner-view] #main .panoramic .page-actions {gap:8px}
+  body .mobile-nav {background:#11132ef7;border:0;backdrop-filter:blur(18px);box-shadow:0 -4px 18px #11132e12}
+  body .mobile-nav button {color:#ebecf8;font-size:.78rem}
+  body .mobile-nav button.active {background:#ffffff1a;color:var(--apricot);border-radius:16px}
+  body .mobile-nav button svg {color:inherit}
+}
+@media(max-width:540px){
+  body[data-planner-view] #main .panoramic .page-identity {flex:1}
+  body[data-planner-view] #main .panoramic .create-post {padding:0;width:44px}
+  body.satellite .panoramic:has(.button) {align-items:flex-start;flex-direction:column;justify-content:center}
+  body.satellite .panoramic .button {width:auto;flex:none}
+  .sky-landscape i {left:68%;width:44px;top:45%}
+  .sky-landscape::after {background:linear-gradient(90deg,#0d0e35aa,transparent 75%),linear-gradient(transparent 62%,#090a306e)}
+  body.satellite main .panoramic .studio-service {font-size:.8rem;padding:0 9px}
+}
+/* Immediate channel scoping. The searchable select stays in the full filter panel. */
+body #main .view-toolbar:not([hidden]) {
+  display:flex;flex-flow:row wrap;justify-content:space-between;align-items:center;
+  gap:12px;margin:0 0 18px;
+}
+body #main .view-toolbar .filter-actions {
+  flex:1 1 270px;min-width:0;width:auto;flex-wrap:nowrap;gap:9px;
+  max-width:475px;margin:0;
+}
+body #main .view-toolbar .filter-actions .search-field {min-width:0;flex:1}
+body #main .filter-actions .search-field input {min-width:0;width:100%}
+body #main .view-toolbar .planning-filters {flex:none}
+body.satellite main .studio-tabs {margin-top:0}
+body.satellite main:not(.studio):not(:has(.performance-heading,.panoramic .button)) .sky-landscape i {left:72%}
+#network-lens {display:flex;gap:5px;align-items:center;min-width:0;max-width:100%;
+  overflow:auto;scrollbar-width:thin;padding:3px;margin:-3px;scroll-padding:5px;
+  overscroll-behavior-inline:contain;position:relative;
+}
+#network-lens button {
+  display:flex;flex:none;align-items:center;justify-content:center;height:41px;width:41px;
+  border-radius:50%;background:white;color:#44455e;box-shadow:0 1px 3px #13173e05;
+  border:1px solid var(--line);padding:0;cursor:pointer;
+}
+#network-lens button[value=all] {width:auto;padding-inline:16px;border-radius:26px;font-size:.9rem;font-weight:650}
+#network-lens button:hover {border-color:#b3b0d1;background:var(--purple-light)}
+#network-lens button[aria-pressed=true] {background:var(--night);color:white;border-color:transparent}
+#network-lens button:focus-visible {outline:2px solid var(--purple);outline-offset:1px}
+#network-lens svg {width:19px;height:19px}
+#main .view-tabs,#main .segmented,.studio .studio-tabs {
+  background:white;padding:4px;box-shadow:var(--glow);border:1px solid var(--line);border-radius:26px;
+}
+#main .view-tabs .view-tab,#main .segmented button,.studio .studio-tabs .button {border:none;border-radius:24px;font-weight:570}
+#main .view-tabs .view-tab.active,#main .segmented button.selected,.studio .studio-tabs [aria-selected=true] {background:var(--night);color:white}
+#main .view-tabs .active svg,#main .segmented .selected svg,.studio .studio-tabs [aria-selected=true] svg {color:inherit}
+body #main .filter-actions .search-field,body #main .planning-filters>summary {border-radius:26px;box-shadow:none;padding-inline:16px}
+body #main .filter-actions .search-field:focus-within {box-shadow:0 0 0 3px #5344d423}
+#main .planner-panel {border-radius:22px;box-shadow:var(--glow)}
+body[data-planner-view=home] #main .planner-panel {border-radius:0;box-shadow:none}
+@media(min-width:761px) and (max-width:1250px){
+  body #main .view-toolbar {gap:10px}
+  #network-lens {gap:3px}
+  #network-lens button {width:36px;height:38px}
+  body #main .view-toolbar .filter-actions {flex-basis:245px}
+}
+@media(max-width:1050px){
+  body #main .view-toolbar:has(.view-tabs:not([hidden])) #network-lens {order:3;flex-basis:100%}
+}
+@media(max-width:760px){
+  body #main .view-toolbar:not([hidden]) {gap:9px;margin-bottom:14px}
+  body #main .view-toolbar #network-lens {flex-basis:100%;order:3;scrollbar-width:none}
+  #network-lens button {height:42px;width:42px}
+  body #main .view-tabs {width:auto;display:flex;flex:none}
+  #main .view-toolbar .view-tabs .view-tab {
+    display:flex;align-items:center;justify-content:center;min-height:38px;min-width:41px;padding:0;gap:0;font-size:0
+  }
+  #main .view-toolbar .view-tab [data-icon],#main .view-toolbar .view-tab svg {display:flex;width:18px;height:18px}
+  body #main .view-toolbar .filter-actions {flex:1 1 160px;max-width:none;gap:7px}
+  body #main .view-toolbar .planning-filters>summary {
+    min-height:44px;width:44px;padding:0;display:flex;justify-content:center;
+    position:relative;gap:0;font-size:0;
+  }
+  body #main .planning-filters>summary::after,
+  body #main .planning-filters #draft-grouping-status {display:none}
+  body #main .planning-filters>summary :is([data-icon],svg) {display:block;width:18px;height:18px}
+  body #main .planning-filters #active-filter-count {position:absolute;right:-3px;top:-3px;font-size:12px;background:var(--night);color:white;border-radius:20px;padding:2px 6px}
+  body #main .planning-filters>summary #active-filter-count[hidden] {display:none}
+  body #main .view-toolbar .search-field {padding-inline:10px;gap:4px}
+  body #main .filter-actions .search-field {max-width:none;flex:1 1 auto}
+  #main .planner-panel {border-radius:17px}
+}
+body :is(#network-lens,.view-toolbar,.view-tabs,.page-actions .create-post,.sky-bar a,.panoramic .button)[hidden] {display:none!important}
+
+/* Quiet surfaces, the same ink actions as Home, warm selection for today. */
+body[data-planner-view] :is(#main,dialog) .button.primary:not(.create-post),
+body.satellite :is(main,dialog) .button.primary {
+  background:var(--night);color:white;border-color:transparent;border-radius:26px;
+}
+body[data-planner-view] :is(#main,dialog) .button.primary:not(.create-post):enabled:hover,
+body.satellite :is(main,dialog) .button.primary:enabled:hover {background:#323161}
+body.satellite main :is(.card,.studio-card,.panel,.publication,.performance-list>li),
+body #main :is(.connection-active .connection-card,.connection-catalog,.connection-manual,.library-media-card,.idea-card,.archive-card) {
+  border-radius:20px;border-color:var(--line);box-shadow:var(--glow);
+}
+body.satellite main :is(.button,select),body #main .calendar-toolbar :is(input,button),
+body #main :is(.insights-tools,.connection-directory,.connection-active,.connections-intro) :is(.button,summary) {
+  border-radius:24px;
+}
+#main .day-column.is-today .day-heading,#main .month-grid .month-cell.is-today {
+  box-shadow:none;background:var(--dawn);
+}
+#main .day-column.is-today .day-cards {background:#fffbf6}
+#main .day-column.is-today .day-name {color:#82431b}
+#main .day-column.is-today .day-number {border-radius:11px;background:var(--night);color:#fff}
+#main .day-column.is-today .day-create {background:#ffdfb8;color:var(--night)}
+#main .day-column.is-today .day-create:hover {background:#ffc98a}
+#main .connection-filters button {border-radius:24px}
+#main .connection-filters button[aria-pressed=true] {color:white;background:var(--night)}
+#main .connection-filters button[aria-pressed=true] span {color:var(--night);background:var(--apricot)}
+#main .connection-active .account-row {background:linear-gradient(124deg,white 54%,#fff5ed)}
+#main .connection-active .account-controls>a.button:first-child {background:var(--night);color:white}
+#main .connection-active .account-controls>a.button:first-child:hover {background:#323161}
+#main .connection-directory .account-row:hover {background:#f8f8fd}
+#main .connection-directory .account-group-title {font-size:.92rem;padding:17px 19px 9px;color:var(--ink)}
+#main .library-media-video.has-poster {position:relative;background:var(--night)}
+#main .library-media-video.has-poster img {object-fit:contain}
+#main .library-media-preview img {transition:transform .28s ease}
+#main .library-media-preview:hover img {transform:scale(1.035)}
+#main .planning-insights .insights-summary {
+  border:none;box-shadow:none;background:transparent;gap:12px;overflow:visible;
+}
+#main .insights-summary>div {
+  background:white;border:1px solid var(--line);box-shadow:var(--glow);
+  padding:clamp(14px,1.65vw,24px);border-radius:20px;
+}
+#main .insights-summary>div:first-child {
+  background:radial-gradient(ellipse at 95% 120%,#865480,transparent 58%),linear-gradient(140deg,#181932,#343565);
+}
+#main .insights-summary>div:first-child :is(dt,dd) {color:white}
+#main .insights-summary>div:first-child svg {color:var(--apricot)}
+#main .insights-summary dd {color:var(--night);font-variant-numeric:tabular-nums;font-size:clamp(1.9rem,3vw,2.8rem)}
+#main .planner-panel:has(.planning-insights) {box-shadow:none}
+#main .planning-insights :is(.insights-coverage,.insights-columns>section,.empty-state) {border-radius:20px}
+
+/* Each tile opens the editor. The preview button is a sibling, so both
+   actions remain independently keyboard accessible. */
+body[data-planner-view=drafts] #main .planner-panel:has(.draft-section-head) {
+  border:0;background:transparent;box-shadow:none;overflow:visible;
+}
+body[data-planner-view=drafts] #main .draft-section-head {
+  display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;
+  padding:0;background:none;border:0;color:var(--muted);
+}
+#main .draft-section-head>details>summary {border-radius:26px;padding-inline:16px;background:white}
+body[data-planner-view=drafts] #main .draft-grid {
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(min(315px,100%),1fr));
+  gap:18px;align-items:stretch;padding:0;
+}
+body[data-planner-view=drafts] #main .draft-group .draft-grid {padding:14px}
+#main .draft-tile {position:relative;display:flex;flex-direction:column;min-width:0}
+#main .draft-tile .post-card {
+  width:100%;margin:0;flex:1;background:white;border-radius:21px;
+  border:1px solid var(--line);box-shadow:var(--glow);
+  transition:box-shadow .16s ease,border-color .16s ease;
+}
+#main .draft-tile .post-card:is(:hover,:focus-visible) {
+  background:white;box-shadow:0 8px 26px #1e1e4d14;border-color:#aaa8cf
+}
+#main .draft-tile .post-card-head {padding:15px 18px}
+#main .draft-tile .post-card .cover {margin-inline:13px;border-radius:14px;height:auto;aspect-ratio:16/9}
+#main .draft-tile .post-card .post-card-text {font-weight:560;font-size:.98rem;line-height:1.48}
+#main .draft-tile .post-card:has(.post-card-title) .post-card-text {font-weight:450;font-size:.91rem}
+#main .draft-tile .post-card-footer {
+  display:flex;align-items:center;justify-content:flex-end;min-height:58px;
+  width:100%;padding:7px 17px 7px 118px;gap:8px;
+}
+#main .draft-tile .tile-preview,#main .draft-tile .draft-continue {
+  display:inline-flex;align-items:center;gap:6px;color:var(--night);
+  font-size:.875rem;line-height:1.3;font-weight:620;
+}
+#main .draft-tile .tile-preview {
+  position:absolute;bottom:7px;left:7px;min-height:44px;padding:0 11px;
+  border-radius:24px;background:transparent;border:0;cursor:pointer;
+}
+#main .draft-tile .tile-preview:is(:hover,:focus-visible) {background:var(--night);color:white}
+#main .draft-tile .post-card:hover .post-card-footer .draft-continue {color:var(--purple)}
+#main .draft-tile :is(.tile-preview,.draft-continue) svg {color:inherit;width:16px;height:16px}
+body dialog::backdrop {background:#090c26a3;backdrop-filter:blur(6px)}
+body dialog:is(.info-dialog,#composer,#idea-dialog,.workspace-dialog) {
+  border:none;box-shadow:0 32px 88px #0e0a2647;border-radius:24px;
+}
+body dialog :is(.composer-head,.info-head):has(.sky-landscape) {
+  position:sticky;top:0;z-index:3;isolation:isolate;color:white;overflow:hidden;border:0;
+  background:var(--night);min-height:84px;padding:18px 24px;
+}
+body dialog .sky-landscape {inset:0;width:100%;transform:none}
+body dialog .sky-landscape i {left:68%;width:35px;top:44%}
+body dialog .sky-landscape::after {background:linear-gradient(90deg,#090b2bce,transparent 81%,#10132e73)}
+body dialog :is(.composer-head,.info-head):has(.sky-landscape) h2 {
+  font-size:clamp(1.17rem,2.4vw,1.6rem);color:white;letter-spacing:-.03em;
+}
+body dialog :is(.composer-head,.info-head):has(.sky-landscape) :is(.icon-button,.button) {
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  color:white;background:#10132990;border:1px solid #ffffff47;border-radius:30px;
+}
+body dialog :is(.composer-head,.info-head) :is(.icon-button,.button):focus-visible {outline-color:var(--apricot)}
+body #more-dialog .more-group :is(button,a) {
+  display:flex;align-items:center;gap:10px;overflow-wrap:anywhere;line-height:1.35;
+  border-radius:14px;padding:12px;color:var(--night);font-weight:570;
+}
+body #more-dialog .more-group :is(button,a):is(:hover,.active) {background:var(--dawn)}
+@media(max-width:760px) {
+  body dialog:is(.info-dialog,#composer,#idea-dialog,.workspace-dialog) {border-radius:18px}
+  body dialog :is(.composer-head,.info-head):has(.sky-landscape) {padding:12px 14px;min-height:72px}
+  body dialog .sky-landscape::after {background:linear-gradient(90deg,#090b2bc9,#0c102c52)}
+  #main .planning-insights .insights-summary {gap:8px}
+  body:has(#more-dialog [aria-current=page]) .mobile-nav #open-more {background:#ffffff1a;color:var(--apricot);border-radius:16px}
+  body #more-dialog {padding:0 0 max(16px,env(safe-area-inset-bottom));border-radius:22px 22px 0 0}
+  body #more-dialog .more-navigation {padding:0 15px}
+  body #more-dialog .info-head {margin:0 0 14px}
+  #main .view-toolbar .search-field input {text-overflow:ellipsis}
+}
+@media(max-width:370px) {
+  #main .draft-tile .tile-preview,#main .draft-tile .draft-continue {font-size:.81rem}
+  #main .draft-tile .post-card-footer {padding-inline:102px 11px}
+  body .sky-bar>.brand span {display:none}
+}
+@media(prefers-reduced-motion:reduce) {
+  #main .library-media-preview img,#main .draft-tile .post-card {transition:none}
+  #main .library-media-preview:hover img {transform:none}
+}
+
+body.satellite {scroll-padding-top:var(--nav-height)}
+body.satellite main :is([id],h1,h2) {scroll-margin-top:calc(var(--nav-height) + 10px)}
+body.satellite .studio-preview {top:calc(var(--nav-height) + 16px)}
+body.satellite .studio-cover {position:relative;isolation:isolate}
+body.satellite .studio-cover .sky-landscape {inset:0;width:100%;transform:none}
+body.satellite .studio-cover .sky-landscape i {left:52%;top:48%;width:45%}
+body.satellite .studio-cover[hidden] {display:none}
+body.satellite .studio-preview-frame {border-radius:19px}
+body.satellite .api-card {border-radius:20px;box-shadow:var(--glow)}
+@media(min-width:541px) and (max-width:760px) {
+  body #main .panoramic .sky-landscape i {left:48%}
+  body #main #workspace-tools>.ui-disclosure-body {right:0;width:280px}
+}
+@media(max-width:370px) {
+  body.satellite main:not(.studio):not(:has(.performance-heading,.panoramic .button)) .sky-landscape i {left:82%}
+  body #more-dialog .more-group :is(button,a) {padding:11px 8px;gap:6px;font-size:.81rem}
+}
+/* The same selection language in submenus as in the header. */
+#main :is(.backlog-layout,.backlog-stages,.queue-modes) button,
+#main :is(.backlog-layout,.queue-toolbar-actions select,.queue-toolbar-actions summary) {border-radius:24px}
+#main :is(.backlog-layout,.backlog-stages,.queue-modes) button[aria-pressed=true] {
+  background:var(--night);color:white;border-color:transparent;
+}
+#main .backlog-stages [aria-pressed=true] span {color:var(--night);background:var(--apricot)}
+#main .backlog-stages button span {border-radius:24px}
+#main .post-filter-summary {border-color:var(--line)}
+body.satellite main .connection[open]>summary {background:#f7f7fc;color:var(--night)}
+body.satellite main .connection {border-radius:20px;border-color:var(--line)}
+body.satellite main .connection>summary {border-radius:19px}
+body.satellite main .connection[open]>summary {border-end-start-radius:0;border-end-end-radius:0}
+body.satellite .sky-bar>.brand {display:inline-flex;align-items:center;gap:8px;font-weight:780;text-decoration:none}
+body.satellite .sky-bar>.brand span {display:flex;align-items:center;gap:4px;transform:skewX(14deg)}
+body.satellite .sky-bar>.brand i {border-radius:6px;transform:none}
+body[data-planner-view=home] #main #workspace-tools>.ui-disclosure-body {right:0}
+@media(max-width:370px){
+  body.satellite .sky-bar>.brand span {display:none}
+  .sky-more .orbit-menu {padding:6px;gap:2px}
+  .sky-more .orbit-menu .nav-item {font-size:.815rem;padding:9px 5px;gap:6px}
+  .sky-more .orbit-menu .nav-item svg {width:16px;flex:none}
+}
+@media(min-width:761px) and (max-width:1000px){
+  body.satellite .sky-bar>.brand span {display:none}
+}
+@media(forced-colors:active){
+  .sky-landscape {display:none}
+  #network-lens button[aria-pressed=true],.sky-nav [aria-current],.sky-more:has([aria-current]) summary {
+    outline:2px solid Highlight;outline-offset:-3px;
+  }
+}
+@media(max-width:570px){
+  #main .backlog-toolbar {gap:8px}
+  #main .backlog-stages {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+  #main .backlog-stages button {grid-column:span 2;display:flex;flex-wrap:wrap;padding:6px 3px;white-space:normal}
+  #main .backlog-stages button:nth-last-child(-n+2) {grid-column:span 3}
+  #main .backlog-layout:not([hidden]) {display:grid;grid-template-columns:1fr 1fr;width:100%}
+  #main .backlog-layout button {justify-content:center}
+}

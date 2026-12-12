@@ -52,7 +52,7 @@ import {createQueueSwapUI} from './queue-swap-ui.js';
 import {createQueuePriorityUI} from './queue-priority-ui.js';
 import {createQueueReflowUI} from './queue-reflow-ui.js';
 import {splitDraftEligible,prepareDraftSplit,draftSplitMatches} from './channel-draft-split.js';
-import {installLaunchpad} from './launchpad.js';
+import {defaultSlot,clockValue,installLaunchpad} from './launchpad.js';
 import {draftShelf,connectDraftShelf} from './calendar-drafts.js';
 import {createCalendarRescheduler} from './calendar-reschedule-ui.js';
 import {savedImageCatalog,resolveSavedImage,decodeSavedImage} from './saved-images.js';
@@ -64,7 +64,7 @@ import {renderPlanningGuidance,renderPlanningHint} from './planning-guidance.js'
 import {renderChannelQueue,renderQueueDeliveryGroup,channelQueue,queueCalendarDay,queuePriorityAvailable,QUEUE_STATUSES} from './channel-queue.js';
 import {createImageStudio} from './image-studio.js';
 import {installVisualEditor,updateVisualPresentation} from './visual-editor.js';
-import {installDraftViewer} from './draft-viewer.js';
+import {draftSequence,installDraftViewer} from './draft-viewer.js';
 import {homeOverview,renderHomeOverview} from './home-overview.js';
 import {createHomeActions} from './home-actions.js';
 import {createPlannerImportUI} from './planner-import-ui.js';
@@ -254,7 +254,29 @@ function downloadCalendar(){
 }
 function postLabelDescription(post){return `${scheduleNeedsReview(post)?', Termin prüfen':''}${post.tags?.length?`, Labels: ${post.tags.join(', ')}`:''}`}
 function postLabels(post){const tags=post.tags||[];return tags.length?`<span class="post-labels" aria-label="Redaktionelle Labels: ${esc(tags.join(', '))}">${tags.slice(0,2).map(tag=>`<span title="${esc(tag)}">${esc(tag)}</span>`).join('')}${tags.length>2?`<span>+${tags.length-2}</span>`:''}</span>`:''}
-function postCard(post,occurrence=null){if(post.status==='activity')return renderActivity(post);const original=post.status==='draft'&&isPreservedOriginalCopy(post.id),title=post.status==='draft'&&post.title?.trim();return `${view==='calendar'?'<div class="calendar-post-wrap">':''}<button class="post-card" data-post-id="${esc(post.id)}" ${typeof occurrence==='string'?`data-draft-occurrence="${esc(occurrence)}" `:''}${view==='calendar'?`draggable="true" data-calendar-post="${esc(post.id)}"`: ''} aria-label="${title?esc(title)+', ':''}${original?'Original-Entwurf, ':''}${esc(displayTitle(post))}, ${post.status==='draft'?'Entwurf':`geplant ${shownTime(post)?.local.slice(11,16)} Uhr, ${currentZone()}`}${esc(postLabelDescription(post))}"><div class="post-card-head"><span class="post-time" title="${esc(currentZone())}">${icon(post.status==='draft'?'file':'clock')}${post.status==='draft'?'Entwurf':esc(shownTime(post)?.local.slice(11,16))}</span>${post.status==='draft'&&!post.channels.length?'<span class="draft-continue">Ohne Kanal</span>':stack(post.channels)}</div>${cover(post)}${title?`<strong class="post-card-title">${esc(title)}</strong>`:''}${original?'<span class="original-draft-badge">Original-Entwurf</span>':''}<p class="post-card-text">${esc(channel==='all'?post.text:effectiveText(post,channel))}</p>${calendarContext(post)}${postLabels(post)}<div class="post-card-footer">${badge(post)}${variantCount(post)?`<span class="variant-count" title="${variantCount(post)} individuelle Kanaltexte">${icon('layers')}${variantCount(post)}</span>`:''}${post.status==='draft'?'<span class="draft-continue">Weiterbearbeiten →</span>':'<span aria-hidden="true">•••</span>'}</div></button>${view==='calendar'?`<button type="button" class="calendar-reschedule" data-reschedule-post="${esc(post.id)}" aria-label="${esc(displayTitle(post))} verschieben">Verschieben</button></div>`:''}`}
+function postCard(post,occurrence=null,editedAt=null){
+  if(post.status==='activity')return renderActivity(post);
+  const draft=post.status==='draft',original=draft&&isPreservedOriginalCopy(post.id),title=draft&&post.title?.trim();
+  const clock=draft?'':shownTime(post)?.local.slice(11,16);
+  const updated=draft&&editedAt?.format&&Number.isFinite(Date.parse(post.updatedAt))
+    ?editedAt.format(new Date(post.updatedAt)):'';
+  const content=channel==='all'?post.text:effectiveText(post,channel);
+  const variants=variantCount(post);
+  const preview=content||(!title?displayTitle(post):'');
+  return `${view==='calendar'?'<div class="calendar-post-wrap">':''}<button class="post-card" data-post-id="${esc(post.id)}" ${typeof occurrence==='string'?`data-draft-occurrence="${esc(occurrence)}" `:''}${view==='calendar'?`draggable="true" data-calendar-post="${esc(post.id)}"`: ''} aria-label="${title?esc(title)+', ':''}${original?'Original-Entwurf, ':''}${esc(displayTitle(post))}, ${draft?'Entwurf'+(updated?', bearbeitet '+esc(updated):''):`geplant ${clock} Uhr, ${currentZone()}`}${esc(postLabelDescription(post))}">
+    <div class="post-card-head">
+      <span class="post-time" title="${draft?'Zuletzt bearbeitet · ':''}${esc(currentZone())}">${icon(draft?'edit':'clock')}${updated?`<time datetime="${esc(post.updatedAt)}">${esc(updated)}</time>`:draft?'Entwurf':esc(clock)}</span>
+      ${post.status==='draft'&&!post.channels.length?'<span class="draft-continue">Ohne Kanal</span>':stack(post.channels)}
+    </div>
+    ${cover(post)}${title?`<strong class="post-card-title">${esc(title)}</strong>`:''}${original?'<span class="original-draft-badge">Original-Entwurf</span>':''}
+    ${preview?`<p class="post-card-text">${esc(preview)}</p>`:''}${calendarContext(post)}${postLabels(post)}
+    <div class="post-card-footer">
+      ${draft?'':badge(post)}
+      ${variants?`<span class="variant-count" title="${variants} individuelle Kanaltexte">${icon('layers')}${variants}</span>`:''}
+      ${draft?`<span class="draft-continue">${icon('edit')} Bearbeiten</span>`:''}
+    </div>
+  </button>${view==='calendar'?`<button type="button" class="calendar-reschedule" data-reschedule-post="${esc(post.id)}" aria-label="${esc(displayTitle(post))} verschieben">Verschieben</button></div>`:''}`
+}
 function relevantPosts(){
   if(view==='calendar'&&query&&queueCalendarReturnDay&&['all','planned','past','review'].includes(calendarStatus)){
     return channelQueue(state,{channel,query,tag:postTag,status:calendarStatus,journal}).rows;
@@ -547,7 +569,26 @@ function render(){
   const summary=calendarView?activitySummary(visiblePosts,activitySnapshot):'';
   const calendarExport=$('#export-calendar');
   if(calendarExport)calendarExport.disabled=!calendarView||!plannerLoaded||!visiblePosts.some(p=>p.status==='scheduled');
-  const filtered=!!query||channel!=='all'||postTag!==''||(view!=='drafts'&&calendarStatus!=='all');$('#post-filter-summary').hidden=['ideas','connections'].includes(view)||!filtered||(view==='drafts'&&posts.length===0);const count=view==='drafts'?posts.length:visiblePosts.length;$('#post-filter-result').textContent=`${count} Treffer${postTag!==''?` · ${postTag}`:''}`;if(view==='ideas')$('#content').innerHTML=renderIdeas();else if(view==='drafts')$('#content').innerHTML=posts.length?`<div class="draft-section-head"><span>${posts.length} ${posts.length===1?'Entwurf':'Entwürfe'}</span><details class="ui-disclosure" data-ui-actions="drafts" ${expandedActions.has('drafts')?'open':''}><summary>Mehrere bearbeiten</summary><div class="ui-disclosure-body"><button type="button" class="button subtle" data-action="batch-drafts">${icon("calendar")}Entwürfe einplanen</button><button type="button" class="button subtle" data-action="replace-drafts">${icon("edit")}Text ersetzen</button><button type="button" class="button subtle" data-action="label-drafts">${icon("tag")}Labels bearbeiten</button><button type="button" class="button subtle" data-action="archive-drafts">${icon("archive")}Entwürfe archivieren</button></div></details></div>${draftGrouping==='labels'?renderDraftGroups([...posts].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)),postCard):`<div class="draft-grid">${posts.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).map(postCard).join('')}</div>`}`:emptyState(query||channel!=='all'||postTag!==''?'Keine passenden Entwürfe':'Noch keine Entwürfe.',query||channel!=='all'||postTag!==''?'clear-filters':'new-draft',query||channel!=='all'||postTag!==''?'Filter zurücksetzen':'Entwurf erstellen');
+  const filtered=!!query||channel!=='all'||postTag!==''||(view!=='drafts'&&calendarStatus!=='all');
+  $('#post-filter-summary').hidden=['ideas','connections'].includes(view)||!filtered||(view==='drafts'&&posts.length===0);
+  const count=view==='drafts'?posts.length:visiblePosts.length;
+  $('#post-filter-result').textContent=`${count} Treffer${postTag!==''?` · ${postTag}`:''}`;
+  if(view==='ideas')$('#content').innerHTML=renderIdeas();
+  else if(view==='drafts'){
+    if(!posts.length){
+      $('#content').innerHTML=emptyState(filtered?'Keine passenden Entwürfe':'Noch keine Entwürfe.',
+        filtered?'clear-filters':'new-draft',filtered?'Filter zurücksetzen':'Entwurf erstellen');
+    }else{
+      const editedAt=new Intl.DateTimeFormat('de-DE',{timeZone:currentZone(),day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+      const renderDraft=(post,occurrence)=>`<article class="draft-tile">
+        ${postCard(post,occurrence,editedAt)}
+        <button type="button" class="tile-preview" data-watch="${esc(post.id)}" aria-label="Vorschau · ${esc(displayTitle(post))}">${icon('eye')} Vorschau</button>
+      </article>`;
+      const recent=[...posts].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
+      const cards=draftGrouping==='labels'?renderDraftGroups(recent,renderDraft):`<div class="draft-grid">${recent.map(renderDraft).join('')}</div>`;
+      $('#content').innerHTML=`<div class="draft-section-head"><span>${posts.length} ${posts.length===1?'Entwurf':'Entwürfe'}</span><details class="ui-disclosure" data-ui-actions="drafts" ${expandedActions.has('drafts')?'open':''}><summary>Mehrere bearbeiten</summary><div class="ui-disclosure-body"><button type="button" class="button subtle" data-action="batch-drafts">${icon("calendar")}Entwürfe einplanen</button><button type="button" class="button subtle" data-action="replace-drafts">${icon("edit")}Text ersetzen</button><button type="button" class="button subtle" data-action="label-drafts">${icon("tag")}Labels bearbeiten</button><button type="button" class="button subtle" data-action="archive-drafts">${icon("archive")}Entwürfe archivieren</button></div></details></div>${cards}`;
+    }
+  }
   else if(view==='list')$('#content').innerHTML=summary+renderCalendarSummary(posts)+renderAgenda(visiblePosts);
   else{
     const slots=range!=='month'&&state.channels.some(c=>c.postingSchedule?.slots?.length)?calendarSlots(state,p,{channel}):[];
@@ -2453,11 +2494,20 @@ const homePad=installLaunchpad($('#content'),currentZone,seed=>{
   return true;
 });
 installDraftViewer($('#content'),{
-  drafts:()=>view==='home'&&plannerLoaded?homeOverview(state).drafts:[],
+  drafts:()=>{
+    if(!plannerLoaded)return [];
+    if(view==='home')return homeOverview(state).drafts;
+    if(view!=='drafts')return [];
+    const order=$$('.draft-tile [data-watch]').map(button=>button.dataset.watch);
+    return draftSequence(relevantPosts(),order);
+  },
+  initialChannel:()=>view==='drafts'?channel:null,
   edit:(id,plan,target)=>{
     if(calendarRescheduleBusy())return;
-    const {day,clock}=homePad.slot;
-    if(plan)openComposer(id,day,false,{timeZone:currentZone(),appointment:{local:day+'T'+clock}});
+    if(plan){
+      const slot=view==='home'?homePad.slot:defaultSlot(currentZone(),new Date());
+      openComposer(id,slot.day,false,{timeZone:currentZone(),appointment:{local:slot.day+'T'+clockValue(slot.minute)}});
+    }
     else openComposer(id);
     if(target&&$('#composer').open)switchTextTarget(target,true);
   }

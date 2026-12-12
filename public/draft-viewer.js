@@ -15,7 +15,14 @@ export function draftProjection(post,channel){
   };
 }
 
-export function installDraftViewer(root,{drafts,edit}){
+// Grouping by label can show a draft multiple times. Only walk the visible
+// order once, and skip stale cards when the planner has since changed.
+export function draftSequence(posts,ids){
+  const matching=new Map(posts.filter(post=>post.status==='draft').map(post=>[post.id,post]));
+  return Array.from(new Set(ids),id=>matching.get(id)).filter(Boolean);
+}
+
+export function installDraftViewer(root,{drafts,edit,initialChannel=()=>null}){
   const dialog=document.createElement('dialog');
   dialog.className='screening';
   dialog.setAttribute('aria-label','Entwurf ansehen');
@@ -83,8 +90,10 @@ export function installDraftViewer(root,{drafts,edit}){
   }
   function select(i){
     if(i<0||i>=list.length)return;
-    index=i;frame=0;explicit=false;
-    channel=list[i].channels[0]||null;
+    index=i;frame=0;
+    const preferred=initialChannel();
+    explicit=list[i].channels.includes(preferred);
+    channel=explicit?preferred:list[i].channels[0]||null;
     show();
   }
   root.addEventListener('click',event=>{

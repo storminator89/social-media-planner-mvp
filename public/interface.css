@@ -17,13 +17,27 @@ body[data-editorial-view="drafts"] .draft-section-head .ui-disclosure .button{di
 .channel-queue-actions{display:block;max-width:100%}.channel-queue-actions .ui-disclosure-body{justify-content:flex-end;max-width:520px}
 .more-navigation {
   display: grid;
+  gap: 16px;
+}
+.more-group {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  margin: 0 0 16px;
+}
+.more-group > h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: .875rem;
+  color: var(--control-muted);
 }
 .more-navigation :is(button, a) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 8px 10px;
+  border-radius: 9px;
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink);
@@ -36,6 +50,7 @@ body[data-editorial-view="drafts"] .draft-section-head .ui-disclosure .button{di
 }
 .more-navigation :is(button, a):is(:hover, [aria-current="page"]) { background: var(--purple-light); color: var(--purple-dark); }
 .more-navigation button[aria-current="page"] { border-color: var(--purple); }
+.more-navigation [data-icon] { flex: 0 0 auto; }
 .composer-dialog .media-controls{gap:8px}.composer-dialog .media-options{flex-basis:100%}
 .composer-dialog .media-options>summary{width:max-content;max-width:100%;font-size:13px;border:0;padding:10px 0;background:transparent;color:var(--purple-dark)}
 .composer-dialog .media-options .ui-disclosure-body{padding:0 0 8px}
@@ -524,7 +539,6 @@ body .storage-note[hidden] { display: none; }
     border-radius: 16px 16px 0 0;
   }
 
-  #more-dialog > [data-action="settings"] { width: 100%; }
   .composer-dialog .composer-head .icon-button,
   .composer-dialog .edit-actions .icon-button,
   .period-arrows .icon-button {

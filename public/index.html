@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f6f5f9">
+  <meta name="theme-color" content="#12132f">
   <meta name="description" content="Social-Media-Beiträge planen, Entwürfe bearbeiten und Ideen festhalten.">
   <title>Takt · Social-Media-Planer</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
@@ -52,6 +52,8 @@
   <link rel="stylesheet" href="./horizon.css">
   <script type="module" src="./poster.js"></script>
   <script type="module" src="./comment-alerts.js"></script>
+  <link rel="stylesheet" href="./panorama.css">
+  <script type="module" src="./panorama.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -91,7 +93,7 @@
         <section class="page-heading takt-scene-banner">
           <div class="page-identity"><h1 id="page-title" tabindex="-1">Übersicht</h1></div>
           <div class="page-actions">
-            <details class="ui-disclosure workspace-tools" id="workspace-tools"><summary aria-label="Werkzeuge" title="Werkzeuge"><span data-icon="filter"></span><span class="workspace-tools-label">Werkzeuge</span></summary>
+            <details class="ui-disclosure workspace-tools" id="workspace-tools"><summary aria-label="Werkzeuge" title="Werkzeuge"><span data-icon="settings"></span><span class="workspace-tools-label">Werkzeuge</span></summary>
               <div class="ui-disclosure-body">
                 <a href="/post-groups.html" class="button subtle"><span data-icon="layers" aria-hidden="true"></span>Kanalstatus</a>
                 <button type="button" id="open-posting-times" class="button subtle"><span data-icon="clock" aria-hidden="true"></span>Posting-Zeiten</button>
@@ -109,7 +111,7 @@
         </section>
         <p id="workspace-global-notice" class="workspace-warning" role="status" hidden></p>
         <section class="overview" hidden aria-label="Überblick"><span id="planned-stat">0</span><span id="draft-stat">0</span><span id="planning-channel-count">–</span></section>
-        <div class="view-toolbar"><nav class="view-tabs" aria-label="Planungsansicht"><button data-view="calendar" class="view-tab active"><span data-icon="calendar"></span>Kalender</button><button data-view="list" class="view-tab"><span data-icon="list"></span>Liste</button></nav><div class="filter-actions"><div class="search-field"><span data-icon="search"></span><input id="search" type="search" placeholder="Beiträge suchen" aria-label="Beiträge durchsuchen" autocomplete="off"></div><details id="planning-filters" class="ui-disclosure planning-filters"><summary><span data-icon="filter" aria-hidden="true"></span>Filter<span id="active-filter-count" hidden></span><span id="draft-grouping-status" hidden>Nach Labels</span></summary><div class="ui-disclosure-body"><div id="idea-label-filter-wrap" class="select-wrap" hidden></div><div id="channel-filter-wrap" class="select-wrap"><span data-icon="filter"></span><select id="channel-filter" aria-label="Nach Kanal filtern"><option value="all">Alle Kanäle</option></select><span data-icon="chevron-down"></span></div><div id="post-label-filter-wrap" class="select-wrap post-label-filter-wrap"><label for="post-label-filter" class="sr-only">Beiträge nach Label filtern</label><select id="post-label-filter"><option value="">Alle Labels</option></select><span data-icon="chevron-down"></span></div><label id="calendar-status-wrap" class="select-wrap" hidden><select id="calendar-status" aria-label="Planungsstatus filtern"><option value="all">Alle Einträge</option><option value="published">Veröffentlicht</option><option value="failed">Fehlgeschlagen</option><option value="pending">Ausgang offen</option><option value="other">Sonstige Aktivitäten</option><option value="planned">Eingeplant</option><option value="review">Termin prüfen</option><option value="past">Termin vergangen</option></select><span data-icon="chevron-down"></span></label><label id="draft-grouping-wrap" for="draft-grouping" hidden>Gruppierung<span class="select-wrap"><select id="draft-grouping"><option value="none">Nicht gruppiert</option><option value="labels">Nach Labels</option></select><span data-icon="chevron-down"></span></span></label><button type="button" id="reset-view-filters" class="button subtle" data-action="clear-filters" hidden><span data-icon="x" aria-hidden="true"></span>Filter zurücksetzen</button></div></details></div></div>
+        <div class="view-toolbar"><nav class="view-tabs" aria-label="Planungsansicht"><button data-view="calendar" class="view-tab active"><span data-icon="calendar"></span>Kalender</button><button data-view="list" class="view-tab"><span data-icon="list"></span>Liste</button></nav><div id="network-lens" role="group" aria-label="Schnellfilter nach Kanal" hidden></div><div class="filter-actions"><div class="search-field"><span data-icon="search"></span><input id="search" type="search" placeholder="Beiträge suchen" aria-label="Beiträge durchsuchen" autocomplete="off"></div><details id="planning-filters" class="ui-disclosure planning-filters"><summary><span data-icon="filter" aria-hidden="true"></span>Filter<span id="active-filter-count" hidden></span><span id="draft-grouping-status" hidden>Nach Labels</span></summary><div class="ui-disclosure-body"><div id="idea-label-filter-wrap" class="select-wrap" hidden></div><div id="channel-filter-wrap" class="select-wrap"><span data-icon="filter"></span><select id="channel-filter" aria-label="Nach Kanal filtern"><option value="all">Alle Kanäle</option></select><span data-icon="chevron-down"></span></div><div id="post-label-filter-wrap" class="select-wrap post-label-filter-wrap"><label for="post-label-filter" class="sr-only">Beiträge nach Label filtern</label><select id="post-label-filter"><option value="">Alle Labels</option></select><span data-icon="chevron-down"></span></div><label id="calendar-status-wrap" class="select-wrap" hidden><select id="calendar-status" aria-label="Planungsstatus filtern"><option value="all">Alle Einträge</option><option value="published">Veröffentlicht</option><option value="failed">Fehlgeschlagen</option><option value="pending">Ausgang offen</option><option value="other">Sonstige Aktivitäten</option><option value="planned">Eingeplant</option><option value="review">Termin prüfen</option><option value="past">Termin vergangen</option></select><span data-icon="chevron-down"></span></label><label id="draft-grouping-wrap" for="draft-grouping" hidden>Gruppierung<span class="select-wrap"><select id="draft-grouping"><option value="none">Nicht gruppiert</option><option value="labels">Nach Labels</option></select><span data-icon="chevron-down"></span></span></label><button type="button" id="reset-view-filters" class="button subtle" data-action="clear-filters" hidden><span data-icon="x" aria-hidden="true"></span>Filter zurücksetzen</button></div></details></div></div>
         <section class="planner-panel" aria-label="Content-Planung"><div id="calendar-toolbar" class="calendar-toolbar">
           <div class="calendar-period">
             <div class="calendar-date-summary"><h2 id="period-title" tabindex="-1"></h2><span id="timezone" class="timezone-label"></span></div>
@@ -144,15 +146,22 @@
   <dialog id="more-dialog" class="info-dialog" aria-labelledby="more-title">
     <div class="info-head"><h2 id="more-title">Mehr</h2><button type="button" class="icon-button" data-action="close-more" aria-label="Mehr schließen"><span data-icon="x"></span></button></div>
     <nav class="more-navigation" aria-label="Weitere Ansichten">
-      <a href="./studio.html"><span data-icon="sparkles"></span>Studio</a>
-      <button type="button" data-view="drafts"><span data-icon="file"></span>Entwürfe</button>
-      <button type="button" data-view="ideas"><span data-icon="edit"></span>Ideen</button>
-      <button type="button" data-view="media"><span data-icon="image"></span>Medien</button>
-      <button type="button" data-view="archive"><span data-icon="archive"></span>Archiv</button>
-      <button type="button" data-view="connections"><span data-icon="link"></span>Verbindungen</button>
-      <button type="button" data-view="insights"><span data-icon="chart"></span>Statistik</button>
+      <div class="more-group" role="group" aria-labelledby="more-content">
+        <h3 id="more-content">Erstellen</h3>
+        <button type="button" data-view="drafts"><span data-icon="file" aria-hidden="true"></span>Entwürfe</button>
+        <button type="button" data-view="ideas"><span data-icon="edit" aria-hidden="true"></span>Ideen</button>
+        <a href="./studio.html"><span data-icon="sparkles" aria-hidden="true"></span>Studio</a>
+        <button type="button" data-view="media"><span data-icon="image" aria-hidden="true"></span>Medien</button>
+      </div>
+      <div class="more-group" role="group" aria-labelledby="more-manage">
+        <h3 id="more-manage">Verwalten</h3>
+        <button type="button" data-view="connections"><span data-icon="link" aria-hidden="true"></span>Verbindungen</button>
+        <a href="./comments.html?provider=facebook"><span data-icon="inbox" aria-hidden="true"></span>Kommentare</a>
+        <button type="button" data-view="insights"><span data-icon="chart" aria-hidden="true"></span>Statistik</button>
+        <button type="button" data-view="archive"><span data-icon="archive" aria-hidden="true"></span>Archiv</button>
+        <button type="button" data-action="settings"><span data-icon="settings" aria-hidden="true"></span>Einstellungen</button>
+      </div>
     </nav>
-    <button type="button" class="button subtle" data-action="settings"><span data-icon="settings"></span>Einstellungen</button>
   </dialog>
   <dialog id="planner-search-dialog" class="info-dialog planner-search-dialog" aria-labelledby="planner-search-title">
     <div class="info-head"><h2 id="planner-search-title">Schnellsuche</h2><button type="button" class="icon-button" data-search-close aria-label="Suche schließen"><span data-icon="x"></span></button></div>

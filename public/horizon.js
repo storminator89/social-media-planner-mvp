@@ -20,14 +20,14 @@ function sky(time){
   const [a,start]=palettes[index-1], [b,end]=palettes[index];
   return start.map((c,i)=>mix(c,end[i],(time-a)/(b-a)));
 }
-export function attachLandscape(canvas,dial){
+export function attachLandscape(canvas,dial,{panorama=false}={}){
   const ctx=canvas.getContext('2d',{alpha:false});
   if(!ctx)return {paint(){},destroy(){}};
   let frame=0,minute=0,signature='';
   function draw(){
     const area=canvas.getBoundingClientRect(),face=dial.getBoundingClientRect();
     const key=[area.width,area.height,face.left,face.top-area.top,minute].join('/');
-    if(!area.width||signature===key)return;
+    if(!area.width||!area.height||!face.width||signature===key)return;
     signature=key;
     const scale=Math.min(1.65,devicePixelRatio,2450/area.width);
     const w=canvas.width=Math.round(area.width*scale),h=canvas.height=Math.round(area.height*scale);
@@ -37,7 +37,7 @@ export function attachLandscape(canvas,dial){
     const radius=face.width*scale*.41;
     const time=minute/60,p=sky(time);
     const night=Math.max(0,Math.min(1,(Math.abs(time-12)-5)/3));
-    let seed=127;
+    let seed=panorama?127+Math.floor(time)*19:127;
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
     function wash(gradient,colors){
       for(const [offset,color] of colors)gradient.addColorStop(offset,color);
@@ -68,6 +68,45 @@ export function attachLandscape(canvas,dial){
       }
     }
     wash(ctx.createRadialGradient(x0,y0,radius*.35,x0,y0,radius*2.15),[[0,p[9]+'aa'],[.46,p[3]+'44'],[1,p[2]+'00']]);
+    if(panorama){
+      // A low sun and its orbit share the same reflection as the clock on Home.
+      ctx.save();
+      const r=radius*.86,lunar=night>.5;
+      const aura=ctx.createRadialGradient(x0,y0,r*.3,x0,y0,r*3.1);
+      wash(aura,[[0,p[9]+'bb'],[.47,p[9]+'3a'],[1,p[3]+'00']]);
+      ctx.strokeStyle='#fff9e449';
+      ctx.lineWidth=scale*.85;
+      ctx.beginPath();ctx.arc(x0,y0,r*1.35,0,Math.PI*2);ctx.stroke();
+      const light=ctx.createLinearGradient(0,y0-r,0,y0+r);
+      light.addColorStop(0,'#fffef2');
+      light.addColorStop(1,lunar?'#cddcff':p[3]);
+      ctx.fillStyle=light;
+      ctx.shadowBlur=scale*17;ctx.shadowColor=p[9];
+      ctx.beginPath();ctx.arc(x0,y0,r,0,Math.PI*2);ctx.fill();
+      ctx.shadowBlur=0;
+      if(lunar){
+        for(const [x,y,size] of [[-.36,.22,.21],[.5,-.4,.15],[.35,-.2,.09],[.3,.51,.12]]){
+          ctx.fillStyle='#8493d229';
+          ctx.beginPath();ctx.arc(x0+x*r,y0+y*r,r*size,0,2*Math.PI);ctx.fill();
+        }
+        for(const k of [-1,1]){
+          const x=x0+k*r*3.3,y=y0-r*.7;
+          const tail=ctx.createLinearGradient(x,y,x+2*r,y-r);
+          tail.addColorStop(0,'#fffaf7cc');tail.addColorStop(1,'#ffffff00');
+          ctx.strokeStyle=tail;
+          ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+2*r,y-r);ctx.stroke();
+        }
+      }else{
+        ctx.strokeStyle=p[8]+'bd';ctx.lineCap='round';
+        for(const [dx,dy,size] of [[-2.8,-.25,.25],[-3.4,.18,.18],[-3.8,-.5,.16],[-2.2,-.63,.18],[-4.5,-.15,.12]]){
+          const x=x0+r*dx,y=y0+r*dy,s=r*size;
+          ctx.lineWidth=Math.max(.85,scale*size*5);
+          ctx.beginPath();ctx.moveTo(x-s,y-s*.28);ctx.quadraticCurveTo(x-s*.24,y-s*.24,x,y+s*.27);
+          ctx.quadraticCurveTo(x+s*.18,y-s*.38,x+s,y-s*.55);ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
     // Midpoint displacement at several scales creates continuous alpine ridges.
     function profile(layer){
       const samples=new Float32Array(4097);
