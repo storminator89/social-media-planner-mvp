@@ -1,0 +1,147 @@
+// Both posts include a channel-specific body. Only the local OAuth fixtures can answer provider requests.
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {randomBytes} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {PlannerRepository} from '../modules/data/repository.mjs';
+import {D1TestAdapter,R2TestAdapter} from './data/support.mjs';
+import {createProviderFixture as linkedinFixture} from './oauth/linkedin-provider-fixture.mjs';
+import {createProviderFixture as youtubeFixture} from './youtube-oauth/youtube-provider-fixture.mjs';
+
+const {chromium}=await import(process.env.SOCIAL_QA_PLAYWRIGHT||'/opt/codex/cua_node/lib/node_modules/playwright/index.mjs');
+const {default:worker}=await import(process.env.SOCIAL_QA_WORKER||'../dist/server/index.js');
+const owner='alice',siteOrigin='https://planner.example',siteId='fixture-site',timezone='Europe/Berlin';
+const linkedinText='Das neue Atelier öffnet am Samstag.',description='Ein Rundgang 🌿\nHinter den Kulissen';
+const title='Das Atelier',filename='Rundgang.webm',postId='atelier';
+const oauth=id=>'/api/providers/'+id+'/oauth/';
+const code='fixture-code';
+const provider={linkedin:await linkedinFixture(),youtube:await youtubeFixture()};
+provider.linkedin.options.userinfo.name='Nora Winter';
+const configuration=(id,config)=>JSON.stringify({siteId,siteOrigin,clientId:provider[id].clientId,
+  redirectUri:siteOrigin+oauth(id)+'callback',appConfigVersion:'v1',reviewedSiteIdentity:true,...config});
+
+async function seed({DB,BUCKET}) {
+  const migrations=JSON.parse(readFileSync(new URL('../drizzle/meta/_journal.json',import.meta.url))).entries.slice(8);
+  for (const {tag} of migrations) DB.sql.exec(readFileSync(new URL('../drizzle/'+tag+'.sql',import.meta.url),'utf8'));
+  const repo=new PlannerRepository(DB,{hasBucket:true});
+  const bytes=execFileSync(process.env.SOCIAL_QA_FFMPEG||'ffmpeg',['-loglevel','error','-f','lavfi','-i',
+    'color=c=olive:s=160x240:r=8:d=1','-c:v','libvpx','-threads','1','-f','webm','pipe:1']);
+  await BUCKET.put('alice/clip',bytes);
+  await repo.addMedia(owner,{id:'clip',key:'alice/clip',filename,mimeType:'video/webm',size:bytes.length,altText:title});
+  const scheduledAt=new Date(Math.floor(Date.now()/60000)*60000+86400000).toISOString();
+  const variant=(channelId,body,mediaIds)=>({id:channelId+'-item',channelId,body,inheritsBody:false,
+    format:'post',status:'planned',scheduledAt,timezone,mediaIds});
+  return repo.save(owner,{schemaVersion:3,revision:0,settings:{timezone},
+    channels:[{id:'youtube',platform:'youtube',name:'YouTube',postingSchedule:null},
+      {id:'linkedin',platform:'linkedin',name:'LinkedIn',postingSchedule:null}],
+    posts:[variant('linkedin',linkedinText,[]),variant('youtube',description,['clip'])].map(item=>({
+      id:postId+'-'+item.channelId,title,body:'Gemeinsamer Text',stage:'planned',scheduleBinding:null,timezone,scheduledAt,
+      variants:[item]}))});
+}
+
+const loginHost={'www.linkedin.com':'linkedin','accounts.google.com':'youtube'};
+function consent(route,url,id) {
+  const params=url.searchParams;
+  assert.equal(url.pathname,id==='linkedin'?'/oauth/v2/authorization':'/o/oauth2/v2/auth');
+  assert.equal(params.get('client_id'),provider[id].clientId);
+  assert.equal(params.get('redirect_uri'),siteOrigin+oauth(id)+'callback');
+  assert.equal(params.get('response_type'),'code');
+  const nonce=params.get('nonce'),state=params.get('state');
+  assert.match(state,/^[a-zA-Z0-9_-]{43}$/);
+  if (id==='linkedin') provider.linkedin.setNonce(nonce);
+  else provider.youtube.setAttempt({nonce,codeChallenge:params.get('code_challenge')},code);
+  const target=params.get('redirect_uri')+'?'+new URLSearchParams({state,code,...(id==='youtube'?{iss:provider.youtube.issuer}:{})});
+  return route.fulfill({contentType:'text/html',body:'<a id="allow" href="'+target+'">Allow</a>'});
+}
+
+const DB=new D1TestAdapter(),nativeFetch=globalThis.fetch;
+const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',
+  args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
+try {
+  const env={DB,BUCKET:new R2TestAdapter(),TAKT_SITE_ID:siteId,TAKT_SITE_ORIGIN:siteOrigin,
+    TAKT_TOKEN_KEYRING_JSON:JSON.stringify({activeKeyId:'k1',keys:{k1:randomBytes(32).toString('base64')}}),
+    TAKT_LINKEDIN_ENABLED:'true',TAKT_LINKEDIN_PUBLISHING_ENABLED:'true',TAKT_LINKEDIN_CLIENT_SECRET:provider.linkedin.clientSecret,
+    TAKT_LINKEDIN_CONFIGURATION:configuration('linkedin',{accountType:'personal',expectedIssuer:provider.linkedin.issuer,
+      reviewedNonceContract:true,approvedPersonalAccount:true}),
+    TAKT_YOUTUBE_ENABLED:'true',TAKT_YOUTUBE_PRIVATE_UPLOAD_ENABLED:'true',TAKT_YOUTUBE_CLIENT_SECRET:provider.youtube.clientSecret,
+    TAKT_YOUTUBE_CONFIGURATION:configuration('youtube',{accountType:'channel',expectedChannelId:'UC1234567890123456789012',
+      reviewedGoogleWebContract:true,approvedTargetChannel:true,reviewedCloudUploadContract:true})};
+  const {revision}=await seed(env);
+  const errors=[],writes=[],callbacks=[],videoReads=[];
+  const context=await browser.newContext({locale:'de-DE',timezoneId:timezone,viewport:{width:390,height:850},serviceWorkers:'block'});
+  const page=await context.newPage();
+  page.setDefaultTimeout(8500);
+  page.on('pageerror',error=>errors.push(error.message));
+  globalThis.fetch=async request=>{
+    const fixture=new URL(request.url).hostname.endsWith('.linkedin.com')?provider.linkedin:provider.youtube;
+    try { return await fixture.transport(request); }
+    catch (error) { errors.push(error.message); throw error; }
+  };
+  await context.route('**/*',async route=>{
+    const request=route.request(),url=new URL(request.url());
+    if (Object.hasOwn(loginHost,url.hostname)) return consent(route,url,loginHost[url.hostname]);
+    if (url.origin!==siteOrigin) { errors.push(url.origin); return route.abort(); }
+    if (request.method()!=='GET') writes.push(url.pathname);
+    if (url.pathname==='/api/planner/media/clip') videoReads.push(callbacks.at(-1));
+    const result=await worker.fetch(new Request(url,{method:request.method(),headers:{
+      ...await request.allHeaders(),'oai-authenticated-user-id':owner},body:request.postDataBuffer()}),env);
+    if (result.status===303) {
+      const id=url.pathname.split('/')[3],location=result.headers.get('Location');
+      assert.equal(url.pathname,oauth(id)+'callback');
+      assert.equal(location,siteOrigin+'/?'+id+'=linked#connections');
+      callbacks.push(id);
+      // Keep every leg of the OAuth round trip in the intercepted browser context.
+      return route.fulfill({contentType:'text/html',headers:{'Set-Cookie':result.headers.get('Set-Cookie')},
+        body:'<script>location.replace("'+location+'")</script>'});
+    }
+    const body=Buffer.from(await result.arrayBuffer());
+    if (url.pathname.startsWith('/api/')) for (const {accessToken,clientSecret} of Object.values(provider)) {
+      assert.equal(body.includes(accessToken)||body.includes(clientSecret),false);
+    }
+    return route.fulfill({status:result.status,headers:Object.fromEntries(result.headers),body});
+  });
+
+  const login=id=>page.locator('[data-queue-connect="'+postId+'-'+id+'"][data-queue-delivery-channel="'+id+'"]');
+  const fits=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await page.goto(siteOrigin+'/#queue');
+  await login('linkedin').waitFor();
+  await login('youtube').waitFor();
+  assert.deepEqual(writes,[]);
+  assert.deepEqual(videoReads,[]);
+  await fits();
+  await login('linkedin').click();
+  await page.locator('#allow').waitFor();
+  assert.equal(provider.linkedin.requests.length,0);
+  const preview='/api/providers/linkedin/publishing/preview';
+  const [response]=await Promise.all([page.waitForResponse(siteOrigin+preview),page.locator('#allow').click()]);
+  assert.deepEqual(response.request().postDataJSON(),{source:{postId:postId+'-linkedin',channelId:'linkedin',revision}});
+  await page.locator('#review').waitFor();
+  assert.equal(await page.locator('#target').textContent(),provider.linkedin.options.userinfo.name);
+  assert.equal(await page.locator('#body').textContent(),linkedinText);
+  assert.ok(await page.locator('#publish').isEnabled());
+  assert.deepEqual(writes,[oauth('linkedin')+'start',preview]);
+  await fits();
+
+  await page.goto(siteOrigin+'/#queue');
+  await login('youtube').click();
+  await page.locator('#allow').waitFor();
+  assert.equal(provider.youtube.requests.length,0);
+  assert.deepEqual(videoReads,[]);
+  await page.locator('#allow').click();
+  const dialog=page.locator('.youtube-upload-dialog[open][aria-busy="false"]');
+  await dialog.waitFor();
+  assert.deepEqual(callbacks,['linkedin','youtube']);
+  assert.deepEqual(videoReads,['youtube']);
+  assert.equal(await dialog.locator('#youtube-title').inputValue(),title);
+  assert.equal(await dialog.locator('#youtube-description').inputValue(),description);
+  assert.equal(await dialog.locator('#youtube-plan-visibility').inputValue(),'');
+  assert.equal(await dialog.locator('input[type="radio"]:checked').count(),0);
+  assert.ok((await dialog.innerText()).includes(filename));
+  assert.equal(await dialog.locator('[data-yt="start"]').count(),0);
+  assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+  await fits();
+  assert.equal(context.pages().length,1);
+  assert.deepEqual(writes,[oauth('linkedin')+'start',preview,oauth('youtube')+'start']);
+  assert.deepEqual(errors,[]);
+  console.log('390 px LinkedIn and Google OAuth return to the exact text and video variants, no send or upload');
+} finally { globalThis.fetch=nativeFetch; await browser.close(); DB.sql.close(); }

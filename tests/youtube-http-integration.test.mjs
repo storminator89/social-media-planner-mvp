@@ -1,4 +1,5 @@
 import {landingAssets,checkCallbackLandings} from './worker/oauth-landing-support.mjs';
+import {readQueueVideoLogins,startQueueVideoLogin} from '../public/queue-login-video.js';
 import {readFileSync} from 'node:fs';
 import {normalizeYouTubeReadiness} from '../public/youtube-connection.js';import {normalizeYouTubeUpload,normalizeYouTubeMedia,normalizeYouTubeObservation} from '../public/youtube-upload-data.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {randomBytes} from 'node:crypto';
@@ -19,6 +20,46 @@ async function callback(c,a,{owner='alice',cookie=a.cookie,code='fixture-code',e
 const outcome=r=>new URL(r.headers.get('Location')).searchParams.get('youtube');
 async function readiness(c,owner='alice'){const r=await c.handler.fetch(request(READY,{owner}),c.env);assert.equal(r.status,200);const value=await r.json();normalizeYouTubeReadiness(value);return value;}
 async function linked(c){const a=await begin(c);assert.equal(outcome(await callback(c,a)),'linked');return readiness(c);}
+
+test('YouTube queue can distinguish upload configuration from a verified upload grant',async t=>{
+ const c=await setup(t);
+ const starts=[];
+ const options={siteOrigin:BASE,now:c.clock,fetcher:async(path,{method,body})=>{
+  assert.equal(path,method==='POST'?START:READY);
+  const result=await c.handler.fetch(request(path,{method,body:body&&JSON.parse(body)}),c.env);
+  if (method==='POST') starts.push(result.headers.get('Set-Cookie').split(';')[0]);
+  return result;
+ }};
+ const choices=()=>readQueueVideoLogins(options,['youtube']);
+ const initial=await readiness(c);
+ assert.equal(initial.stage,'ready');
+ assert.equal(initial.capabilities.mediaIngest,false);
+ assert.equal(initial.capabilities.privateUpload,false);
+ assert.equal(initial.capabilities.publishing,false);
+ assert.deepEqual(await choices(),{youtube:'start'});
+ delete c.env.BUCKET;
+ assert.deepEqual(await choices(),{});
+ c.env.BUCKET=c.BUCKET;
+ c.env.TAKT_YOUTUBE_PRIVATE_UPLOAD_ENABLED='false';
+ assert.deepEqual(await choices(),{});
+ await assert.rejects(startQueueVideoLogin('youtube',options));
+ c.env.TAKT_YOUTUBE_PRIVATE_UPLOAD_ENABLED='true';
+ assert.equal(starts.length,0);
+ const params=new URL(await startQueueVideoLogin('youtube',options)).searchParams;
+ assert.equal(starts.length,1);
+ assert.equal(c.provider.requests.length,0);
+ const result=await callback(c,{cookie:starts[0],state:params.get('state'),nonce:params.get('nonce'),codeChallenge:params.get('code_challenge')});
+ assert.equal(outcome(result),'linked');
+ const verified=await readiness(c);
+ assert.equal(verified.capabilities.privateUpload,true);
+ assert.equal(verified.capabilities.publishing,false);
+ assert.deepEqual(await choices(),{youtube:'linked'});
+ c.setTime(c.clock()+3600001);
+ assert.deepEqual(await choices(),{youtube:'start'});
+ assert.equal((await readiness(c)).capabilities.privateUpload,false);
+ assert.equal(starts.length,1);
+ assert.equal(c.uploadCalls.length,0);
+});
 function videoBytes(size=1048577){const b=new Uint8Array(size);b.set([0,0,0,16,102,116,121,112,105,115,111,109]);return b;}
 async function media(c,size=1048577){const r=await c.handler.fetch(request(ROOT+'/media',{method:'POST',body:videoBytes(size),headers:{'Content-Type':'video/mp4','X-Planner-File-Name':'Test.mp4'}}),c.env);assert.equal(r.status,201);const value=(await r.json()).media;normalizeYouTubeMedia(value);return value;}
 const metadata=()=>({title:'Mein privates Video',description:'Nur privat',tags:['test'],categoryId:'22',privacyStatus:'private',madeForKids:false,containsSyntheticMedia:false});

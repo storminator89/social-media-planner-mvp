@@ -44,3 +44,29 @@ export function metaPublicationSource(saved,reference,input) {
   if (!saved || saved.provider !== input.provider || saved.text !== input.text || saved.mediaId !== input.mediaId) return null;
   return {postId:reference.id,channelId:reference.channelId,revision:reference.revision};
 }
+
+const loginPost = direct => direct ? 'takt.instagram.login-post' : 'takt.meta.login-post';
+const LOGIN_TTL = 5 * 60 * 1000;
+
+// Keep only the original post reference in this tab while the provider handles login.
+export function rememberPost(browser,handoff,direct) {
+  try {
+    browser.sessionStorage.removeItem(loginPost(direct));
+    if (!handoff) return;
+    const reference = readMetaHandoff(handoff);
+    browser.sessionStorage.setItem(loginPost(direct),JSON.stringify({...reference,expiresAtMs:Date.now()+LOGIN_TTL}));
+  } catch { /* Login also works with storage disabled. */ }
+}
+
+export function restorePost(browser,url,outcome,direct) {
+  try {
+    const saved = browser.sessionStorage.getItem(loginPost(direct));
+    browser.sessionStorage.removeItem(loginPost(direct));
+    if (!saved || saved.length>512 || browser.opener || url.hash || !['choose','linked'].includes(outcome)) return;
+    const {id,channelId,revision,expiresAtMs} = JSON.parse(saved);
+    const now = Date.now();
+    if (!Number.isSafeInteger(expiresAtMs) || expiresAtMs <= now || expiresAtMs > now + LOGIN_TTL) return;
+    const reference = metaHandoffReference(id,channelId,revision);
+    if (reference) url.hash = new URL(reference,url.origin).hash;
+  } catch { /* An invalid or expired reference never blocks the connection. */ }
+}

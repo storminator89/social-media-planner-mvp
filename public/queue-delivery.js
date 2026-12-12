@@ -1,5 +1,6 @@
 import {postHandoff,nativePublicationHandoff,openXComposer} from './editorial-handoff.js';
-import {publicationDestination,publicationRecords,publicationRecordHref,publicationVariantKey,renewalProviders} from './publication-journal.js';
+import {canCheckDue,publicationDestination,publicationRecords,publicationRecordHref,publicationVariantKey,renewalProviders,socialProviders} from './publication-journal.js';
+import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 import {displayTitle} from './model.js';
 import {actionIcon,channelIconName} from './takt-icons.js';
 
@@ -93,6 +94,53 @@ function allowsReview(row) {
   return earlierPublication(row) || row.source==='social' && ['cancelled','expired','rejected','blocked'].includes(row.state);
 }
 
+// A configured login is a path to review, never a publishing grant. Derive the
+// destination from the saved variant again on click and after the OAuth return.
+function loginSelection(state,journal,post,channelId,current,getStoredMediaSize,afterLogin=false) {
+  if (!journal?.loginRoutes || !post || post.planningStatus?.kind==='review' || current && !allowsReview(current) ||
+      journal.phase && journal.phase!=='ready' || journal.plannerState && journal.plannerState!==state) return null;
+  const channel=state.channels.find(item=>item.id===channelId);
+  if (!channel || channel.enabled===false) return null;
+  const provider=channel.platform??channelId;
+  const social=socialProviders.includes(provider);
+  if ((!social && !['facebook','instagram','bluesky','youtube'].includes(provider)) ||
+      !Object.hasOwn(journal.loginRoutes,provider) || journal.renewableProviders?.some(item=>item.provider===provider)) return null;
+  const route=journal.loginRoutes[provider];
+  if (afterLogin) {
+    if (route!=='linked' || social && !journal.readyProviders?.includes(provider)) return null;
+  } else if (journal.readyProviders?.includes(provider) || route!=='start' && !(provider==='instagram' && route==='instagram')) return null;
+  if (journal.historyCoverage ? !canCheckDue(provider,journal.historyCoverage) : journal.historyPartial || journal.errors?.length) return null;
+  if (post.scheduleBinding && inspectScheduleBinding(post,state.channels).state==='needs_review') return null;
+  const [choice]=postHandoff(post,state.channels,state.revision,{
+    channelId,metaEnabled:true,blueskyEnabled:true,youtubeEnabled:true,readyProviders:[provider],getStoredMediaSize
+  });
+  if (choice?.id!==channelId || choice.provider!==provider) return null;
+  const href=nativePublicationHandoff(choice)?.href;
+  return href?{provider,route,href}:null;
+}
+
+export function queuedLogin(state,journal,button,getStoredMediaSize) {
+  const {queueConnect:postId,queueDeliveryChannel:channelId,revision}=button?.dataset??{};
+  if (!postId || !channelId || revision!==String(state.revision)) return null;
+  const post=state.posts.find(item=>item.id===postId);
+  const current=latestDeliveries(journal).get(publicationVariantKey(postId,channelId))?.row;
+  return loginSelection(state,journal,post,channelId,current,getStoredMediaSize);
+}
+
+export function queuedLoginReview(state,journal,reference,getStoredMediaSize) {
+  const {postId,channelId,provider,revision}=reference??{};
+  if (!postId || !channelId || !provider || revision!==state.revision) return null;
+  const post=state.posts.find(item=>item.id===postId);
+  const current=latestDeliveries(journal).get(publicationVariantKey(postId,channelId))?.row;
+  const selected=loginSelection(state,journal,post,channelId,current,getStoredMediaSize,true);
+  return selected?.provider===provider?selected.href:null;
+}
+
+function loginLabel({provider,route}) {
+  if (provider==='instagram') return route==='instagram'?'Mit Instagram verbinden':'Über Facebook verbinden';
+  return 'Verbinden & prüfen';
+}
+
 export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,youtubeEnabled = hosted,journal,getStoredMediaSize} = {}) {
   const records = latestDeliveries(journal);
   const renewable=hosted?(journal?.renewableProviders??[]).map(item=>item.provider):[];
@@ -108,12 +156,14 @@ export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,yout
       const closed = current && !earlier && allowsReview(current);
       const result = current && !allowsReview(current) ? states[current.state] : null;
       const native = nativePublicationHandoff(choice);
-      const href = result ? publicationRecordHref(current) : native?.href;
+      const login = hosted && (choice.provider!=='youtube' || youtubeEnabled) &&
+        loginSelection(state,journal,post,choice.id,current,getStoredMediaSize);
+      const href = result ? publicationRecordHref(current) : login?.href ?? native?.href;
       const xQuick = !result && choice.xQuick;
       const renew = renewable.includes(choice.provider) && (result ? renewableReceipt(current,choice) : choice.socialHref);
       const upload = choice.youtubeHref || choice.provider==='tiktok' && choice.socialHref;
       const prepare = xQuick ? 'Text in X öffnen' : upload ? 'Upload prüfen' : native ? 'Versand prüfen' : 'Übergabe';
-      const label = renew ? [result?.label,'Erneuern & prüfen'].filter(Boolean).join(' · ') :
+      const label = login ? loginLabel(login) : renew ? [result?.label,'Erneuern & prüfen'].filter(Boolean).join(' · ') :
         current?.source === 'manual' ? 'Manuell bestätigt' : result?.label ?? prepare;
       const reason = closed ? states[current.state].label : null;
       const destination = current && publicationDestination(current);
@@ -121,11 +171,12 @@ export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,yout
       const style = result ? ` queue-delivery-${current.state}` : '';
       const attributes = `class="queue-delivery-action${style}" data-queue-delivery-channel="${esc(choice.id)}" aria-label="${esc(accessibleLabel)}"`;
       const note = [earlier ? 'Frühere Fassung' : reason,label,destination].filter(Boolean).join(' · ');
-      const icon = renew ? 'refresh' : result?.icon ?? (xQuick ? 'link' : native ? 'send' : 'chevron-right');
+      const icon = renew ? 'refresh' : result?.icon ?? (login || xQuick ? 'link' : native ? 'send' : 'chevron-right');
       const content = `${actionIcon(channelIconName(choice.provider))}<span><strong>${esc(choice.name)}</strong><small>${esc(note)}</small></span>${actionIcon(icon)}`;
       if(!href && !xQuick)return `<button type="button" ${attributes} data-queue-handoff="${esc(post.id)}">${content}</button>`;
-      const link = xQuick || renew
-        ? `<button type="button" ${attributes} ${renew?'data-queue-renew':'data-queue-x'}="${esc(post.id)}" data-revision="${state.revision}">${content}</button>`
+      const action = login ? 'data-queue-connect' : renew ? 'data-queue-renew' : xQuick ? 'data-queue-x' : null;
+      const link = action
+        ? `<button type="button" ${attributes} ${action}="${esc(post.id)}" data-revision="${state.revision}">${content}</button>`
         : `<a ${attributes} href="${esc(href)}"${!result && choice.youtubeHref ? ' data-youtube-planner' : ''}>${content}</a>`;
       if(result)return link;
       const manualLabel = `${title} · ${choice.name} · Manuelle Übergabe`;

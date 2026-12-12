@@ -394,7 +394,7 @@ test('social history failures remove stale readiness and suppress false due noti
   const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
   const source=app.slice(app.indexOf('async function refreshJournal('),app.indexOf('\nfunction openEditorialHandoff('));
   const journal={phase:'ready',plannerState:socialPlan,readyProviders:['linkedin'],social:[linkedin]};
-  const ctx=vm.createContext({state:socialPlan,journalRequest:0,journal,renderJournalChange(){},
+  const ctx=vm.createContext({state:socialPlan,journalRequest:0,journal,renderJournalChange(){},loadQueueRoutes(){},
     config:{enableHostedProviderCallbacks:true},manualPublications:{list:async()=>[]},
     loadMetaSchedule:async()=>schedule([]),loadBlueskyHistory:async()=>({receipts:[]}),loadMetaHistory:async()=>({receipts:[]}),
     loadSocialHistory:async()=>{throw Error('offline');}});

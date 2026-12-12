@@ -2,7 +2,17 @@
 
 Wähle die Kanäle im Editor und speichere den Entwurf oder einen Kalendertermin. Öffne anschließend den gewünschten Kanal in der **Queue** oder wähle **Übergabe** in der Inhaltsübersicht. Dort stehen der gespeicherte Kanaltext, die Bildvorschauen, die kopierbaren Alternativtexte und die Dateidownloads bereit. Für Reddit und Pinterest gibt es zusätzlich einen Titel aus dem gespeicherten Titel oder der ersten Textzeile.
 
-In der gehosteten Queue führt **Versand prüfen** bei geeigneten Varianten von Facebook, Instagram, Bluesky, Mastodon, LinkedIn, Threads, [Reddit](reddit-login.md) und [Pinterest](pinterest-login.md) zur jeweiligen Versandansicht. Bei Mastodon übernimmt der Versanddialog den gespeicherten Text der Mastodon-Variante. Für Varianten mit Mastodon-Anhängen ist die manuelle Übergabe verfügbar.
+## Mit einem gespeicherten Beitrag anmelden
+
+1. Öffne in der gehosteten **Queue** den gewünschten Entwurf oder Termin. Ist die App für den Versand eingerichtet und das passende Konto noch frei, wähle **Verbinden & prüfen** beim gewünschten Kanal. Das Symbol daneben öffnet weiterhin die manuelle Übergabe.
+2. Bestätige den Zugriff direkt beim Anbieter. Bei Instagram zeigt die Schaltfläche den verfügbaren Weg über Instagram oder Facebook. Wähle bei Bedarf eine der freigegebenen Facebook-Seiten. YouTube verwendet den Google-Login.
+3. Prüfe Konto, Text und Medien. Die Anmeldung allein veröffentlicht nichts. Für [Pinterest](pinterest-login.md) wählst du die Pinnwand, für [Reddit](reddit-login.md) die Community. Bei [TikTok](tiktok-login.md) schließt du die Veröffentlichung nach der Übertragung im Postfach ab.
+
+Der Tab merkt sich für fünf Minuten nur die Referenz auf den gespeicherten Stand und die Kanalwahl. Zugangsdaten bleiben auf dem Server. Nach einer Änderung des Planerstands öffnest du den Beitrag erneut. Das gilt auch bei deaktiviertem Tab-Speicher. Wenn du bereits angemeldet bist, führt **Versand prüfen** oder **Upload prüfen** direkt zum nächsten Schritt. Bei einer erneuerbaren Freigabe bietet die Queue **Erneuern & prüfen** an.
+
+Bei Mastodon wählst du **Versand prüfen**. Takt benötigt bei kanoa.de getrennte Freigaben für Profil und Schreibzugriff. Nach der Anmeldung kannst du den gespeicherten Text mit **Gespeicherten Text laden** übernehmen und die Sichtbarkeit prüfen. Für Varianten mit Mastodon-Anhängen ist die manuelle Übergabe verfügbar.
+
+## Manuelle Übergabe
 
 - X öffnet auf Wunsch den offiziellen Editor mit dem Kanaltext. Das funktioniert ohne kostenpflichtigen API-Zugang. [X-Übergabe](x-login.md)
 - YouTube bietet Titel und Beschreibung zum Kopieren und die Datei zum Herunterladen an. Bei freigeschaltetem Upload lässt sich das Video im Planer prüfen. [YouTube-Upload](youtube-login.md)

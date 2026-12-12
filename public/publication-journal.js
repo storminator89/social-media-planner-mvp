@@ -200,7 +200,7 @@ export function publicationRecordHref(row) {
   return null;
 }
 
-function canCheckDue(provider,coverage) {
+export function canCheckDue(provider,coverage) {
   if (!coverage.manual) return false;
   if (['instagram','facebook'].includes(provider)) return coverage.meta && coverage.schedule;
   if (provider === 'bluesky') return coverage.bluesky;

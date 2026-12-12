@@ -1,0 +1,88 @@
+import {isProviderSiteOrigin} from './provider-setup.js';
+import {rememberPost,metaHandoffReference} from './meta-handoff.js';
+import {readQueueSocialLogins,startQueueSocialLogin} from './queue-login-social.js';
+import {readQueueMetaLogins,startQueueMetaLogin} from './queue-login-meta.js';
+import {readQueueVideoLogins,startQueueVideoLogin} from './queue-login-video.js';
+
+const key='takt.queue.login-post';
+const lifetime=5*60*1000;
+const meta=['instagram','facebook'];
+const video=['youtube','linkedin'];
+const social=['threads','pinterest','reddit','tiktok','bluesky'];
+const rootProviders=[...video,...social];
+const allowed=[...rootProviders,...meta];
+const isId=value=>typeof value==='string' && /^[A-Za-z0-9_-]{1,100}$/.test(value);
+
+export function queueLoginProviders(state,journal) {
+  const channels=new Map(state.channels.filter(c=>c.enabled!==false).map(c=>[c.id,c.platform??c.id]));
+  const known=new Set([...(journal.readyProviders??[]),...(journal.renewableProviders??[]).map(item=>item.provider)]);
+  const requested=new Set();
+  for(const post of state.posts){
+    if (!['draft','scheduled'].includes(post.status) || post.planningStatus?.kind==='review') continue;
+    for(const id of post.channels){
+      const provider=channels.get(id);
+      if(allowed.includes(provider) && !known.has(provider)) requested.add(provider);
+    }
+  }
+  return [...requested];
+}
+
+// Only local, authenticated status reads. No authorization attempts or API costs on queue load.
+export async function readQueueLogins(providers,options) {
+  const groups=[[meta,readQueueMetaLogins],[video,readQueueVideoLogins],[social,readQueueSocialLogins]];
+  const reads=groups.filter(([ids])=>ids.some(id=>providers.includes(id))).map(([,read])=>read(options,providers));
+  const results=await Promise.allSettled(reads);
+  if(options.signal?.aborted) return {};
+  return Object.assign({},...results.filter(result=>result.status==='fulfilled').map(result=>result.value));
+}
+
+export async function startQueueLogin({provider,route},options) {
+  if(!isProviderSiteOrigin(options.siteOrigin) || !allowed.includes(provider) ||
+      !(route==='start'||provider==='instagram' && route==='instagram')) throw Error('Verbindung nicht verfügbar.');
+  options.signal?.throwIfAborted();
+  const url=await (meta.includes(provider) ? startQueueMetaLogin(provider,options,route) :
+    video.includes(provider) ? startQueueVideoLogin(provider,options) : startQueueSocialLogin(provider,options));
+  options.signal?.throwIfAborted();
+  return url;
+}
+
+function reference({postId,channelId,revision,provider}) {
+  if (!isId(postId) || !isId(channelId) || !Number.isSafeInteger(revision) || revision<0 || !allowed.includes(provider)) return null;
+  return {postId,channelId,revision,provider};
+}
+
+export function forgetQueueLogin(browser) {
+  try { browser.sessionStorage.removeItem(key); } catch { /* Storage is optional for login. */ }
+}
+
+// Persist only a short-lived navigation hint in this tab, never post content, a URL or credentials.
+export function rememberQueueLogin(browser,selection,now=Date.now()) {
+  forgetQueueLogin(browser);
+  const ref=reference(selection);
+  if(!ref) return;
+  if(meta.includes(ref.provider)){
+    const href=metaHandoffReference(ref.postId,ref.channelId,ref.revision);
+    rememberPost(browser,new URL(href,browser.location.origin).hash,selection.route==='instagram');
+    return;
+  }
+  try {
+    browser.sessionStorage.setItem(key,JSON.stringify({...ref,expiresAtMs:now+lifetime}));
+  } catch { /* Without session storage the provider returns to Connections as usual. */ }
+}
+
+// A landing URL by itself is never evidence of a grant. Consume the hint once, before
+// the account controls clean the query. A fresh planner read and receipts must still agree.
+export function consumeQueueLogin(browser,siteOrigin,now=Date.now()) {
+  try {
+    const saved=browser.sessionStorage.getItem(key);
+    browser.sessionStorage.removeItem(key);
+    if(!saved || saved.length>512 || browser.opener || !isProviderSiteOrigin(siteOrigin)) return null;
+    const url=new URL(browser.location.href);
+    const value=JSON.parse(saved);
+    const ref=reference(value);
+    if(!ref || !rootProviders.includes(ref.provider) || url.href!==siteOrigin+'/?'+ref.provider+'=linked#connections' ||
+       !Number.isSafeInteger(now) || now<0 || !Number.isSafeInteger(value.expiresAtMs) ||
+       value.expiresAtMs<=now || value.expiresAtMs>now+lifetime) return null;
+    return ref;
+  } catch { return null; }
+}

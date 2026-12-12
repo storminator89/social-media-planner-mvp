@@ -1,0 +1,194 @@
+// Run after npm run build. In-memory planner and simulated kanoa.de, including both
+// app registrations and PKCE exchanges. Neither Chromium nor the Worker uses the network.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {PlannerRepository} from '../modules/data/repository.mjs';
+import {D1TestAdapter,R2TestAdapter} from './data/support.mjs';
+import {fixtureResponse} from './oauth/linkedin-provider-fixture.mjs';
+
+const {chromium}=await import(process.env.SOCIAL_QA_PLAYWRIGHT||'/opt/codex/cua_node/lib/node_modules/playwright/index.mjs');
+const {default:worker}=await import(process.env.SOCIAL_QA_WORKER||'../dist/server/index.js');
+const migrations=JSON.parse(readFileSync(new URL('../drizzle/meta/_journal.json',import.meta.url))).entries.slice(8);
+const origin='https://planner.example',owner='alice',instance='https://kanoa.de',realFetch=globalThis.fetch;
+const base='/api/providers/mastodon/',publisher='/mastodon-publish.html';
+const caption='Heute im Atelier 🌈\n#Farbe';
+const grants=[
+  {name:'profile',scope:'profile',oauth:base+'oauth/',landing:'/mastodon.html'},
+  {name:'publishing',scope:'profile write:statuses',oauth:base+'publishing/oauth/',landing:publisher}
+];
+
+function provider(mismatch) {
+  const calls=[],challenges=new Map();
+  async function send(request) {
+    assert.equal(request.headers.get('Cookie'),null);
+    assert.equal(request.headers.get('oai-authenticated-user-id'),null);
+    const url=new URL(request.url);
+    assert.equal(url.origin,instance);
+    const grant=grants[Math.floor(calls.length/4)];
+    assert.ok(grant,'Unexpected request after authorisation');
+    const {name,scope,oauth}=grant,callback=origin+oauth+'callback';
+    const reply=payload=>fixtureResponse(request.url,payload);
+    const path=request.method+' '+url.pathname;
+    calls.push(path);
+    switch (path) {
+      case 'GET /.well-known/oauth-authorization-server':
+        return reply({issuer:instance,authorization_endpoint:instance+'/oauth/authorize',token_endpoint:instance+'/oauth/token',
+          app_registration_endpoint:instance+'/api/v1/apps',scopes_supported:['profile','write:statuses'],code_challenge_methods_supported:['S256']});
+      case 'POST /api/v1/apps': {
+        const form=await request.formData();
+        assert.equal(form.get('scopes'),scope);
+        assert.equal(form.get('redirect_uris'),callback);
+        assert.equal(form.get('website'),origin);
+        return reply({client_id:'client-'+name,client_secret:'private-'+name,client_secret_expires_at:0,
+          scopes:scope.split(' '),redirect_uris:[callback]});
+      }
+      case 'POST /oauth/token': {
+        const form=await request.formData();
+        assert.equal(form.get('code'),'code-'+name);
+        assert.equal(form.get('grant_type'),'authorization_code');
+        assert.equal(form.get('client_id'),'client-'+name);
+        assert.equal(form.get('client_secret'),'private-'+name);
+        assert.equal(form.get('redirect_uri'),callback);
+        assert.equal(createHash('sha256').update(form.get('code_verifier')).digest('base64url'),challenges.get(name));
+        return reply({token_type:'bearer',access_token:'token-'+name,scope});
+      }
+      case 'GET /api/v1/accounts/verify_credentials':
+        assert.equal(request.headers.get('authorization'),'Bearer token-'+name);
+        return reply(mismatch && name==='publishing'?{id:'99874',acct:'atelier_sued'}:{id:'47890123456789012',acct:'atelier_nord'});
+      default:assert.fail('Unexpected Mastodon request '+path);
+    }
+  }
+  async function authorize(route,url) {
+    const {name,scope,oauth}=grants[challenges.size];
+    const params=url.searchParams,state=params.get('state'),challenge=params.get('code_challenge');
+    assert.match(state,/^[a-zA-Z0-9_-]{43}$/);
+    assert.match(challenge,/^[a-zA-Z0-9_-]{43}$/);
+    assert.deepEqual(Object.fromEntries(params),{response_type:'code',client_id:'client-'+name,
+      redirect_uri:origin+oauth+'callback',scope,state,code_challenge:challenge,code_challenge_method:'S256',force_login:'true'});
+    challenges.set(name,challenge);
+    const target=origin+oauth+'callback?'+new URLSearchParams({state,code:'code-'+name});
+    return route.fulfill({contentType:'text/html',body:'<a href="'+target+'" id="allow-'+name+'">Zulassen</a>'});
+  }
+  return {calls,send,authorize};
+}
+
+async function check(browser,width,mismatch=false) {
+  const DB=new D1TestAdapter(),context=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'});
+  const page=await context.newPage(),errors=[],writes=[],remote=provider(mismatch);
+  context.setDefaultTimeout(9000);
+  const env={DB,BUCKET:new R2TestAdapter(),TAKT_SITE_ID:'test-site',TAKT_SITE_ORIGIN:origin,
+    TAKT_MASTODON_ENABLED:'true',TAKT_MASTODON_PUBLISHING_ENABLED:'true',TAKT_MASTODON_OWNER_ID:owner,
+    TAKT_MASTODON_CONFIGURATION:JSON.stringify({siteId:'test-site',siteOrigin:origin,instance}),
+    TAKT_MASTODON_KEYRING_JSON:JSON.stringify({activeKeyId:'k1',keys:{k1:Buffer.alloc(32,27).toString('base64')}})};
+  try {
+    for (const {tag} of migrations) DB.sql.exec(readFileSync(new URL('../drizzle/'+tag+'.sql',import.meta.url),'utf8'));
+    const repo=new PlannerRepository(DB);
+    const saved=await repo.save(owner,{schemaVersion:3,revision:0,settings:{timezone:'Europe/Berlin'},
+      channels:[{id:'mastodon',name:'Mastodon',platform:'mastodon',postingSchedule:null}],
+      posts:[{id:'atelier',title:'Atelier',body:'Gemeinsamer Text',stage:'draft',scheduleBinding:null,variants:[
+        {id:'atelier-mastodon',channelId:'mastodon',body:caption,inheritsBody:false,format:'post',mediaIds:[]}]}]});
+    const href=publisher+'#planner=atelier&revision='+saved.revision;
+    globalThis.fetch=async request=>{
+      try { return await remote.send(request); }
+      catch (error) { errors.push(error.message); throw error; }
+    };
+    page.on('pageerror',error=>errors.push(error.message));
+    await context.route('**/*',async route=>{
+      const request=route.request(),url=new URL(request.url());
+      if (url.origin+url.pathname===instance+'/oauth/authorize') return remote.authorize(route,url);
+      if (url.origin!==origin) { errors.push(url.origin); return route.abort(); }
+      if (request.method()!=='GET') writes.push([url.pathname,request.postDataJSON()]);
+      const response=await worker.fetch(new Request(url,{method:request.method(),
+        headers:{...await request.allHeaders(),'oai-authenticated-user-id':owner},body:request.postDataBuffer()}),env);
+      if (response.status===303) {
+        const grant=grants.find(item=>url.pathname===item.oauth+'callback');
+        assert.ok(grant);
+        const location=response.headers.get('Location');
+        assert.equal(location,origin+grant.landing+'?outcome=linked',errors.join('\n')||'Unexpected callback result');
+        // Keep the landing navigation interceptable by Playwright.
+        return route.fulfill({status:200,contentType:'text/html',headers:{'set-cookie':response.headers.get('set-cookie')},
+          body:'<script>location.replace("'+location+'")</script>'});
+      }
+      const body=Buffer.from(await response.arrayBuffer());
+      if (url.pathname.startsWith(base)) assert.doesNotMatch(body.toString(),/(?:token|private)-(?:profile|publishing)/);
+      return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body});
+    });
+
+    const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
+    const transfer=page.locator('#planner-transfer-load'),text=page.locator('#text');
+    const expected=grants.map(({oauth,name})=>[oauth+'start',{consent:'kanoa-'+name+'-v1'}]);
+    await page.goto(origin+'/#queue');
+    await page.locator('#queue-status').selectOption('draft');
+    const delivery=page.locator('a[data-queue-delivery-channel="mastodon"]');
+    await delivery.waitFor();
+    assert.equal(await delivery.getAttribute('href'),href);
+    await delivery.click();
+    await page.locator('#connect-profile:enabled').waitFor();
+    assert.equal(page.url(),origin+href);
+    assert.deepEqual(writes,[]);
+    assert.deepEqual(remote.calls,[]);
+    await fits();
+    await page.locator('#connect-profile').click();
+    await page.locator('#allow-profile').click();
+    await page.waitForURL(origin+href);
+    await page.locator('#start:enabled').waitFor();
+    assert.equal(page.url(),origin+href);
+    assert.equal(await transfer.isEnabled(),false);
+    await page.locator('#start').click();
+    await page.locator('#confirm-connect').waitFor();
+    await fits();
+    await page.locator('#cancel-connect').click();
+    assert.deepEqual(writes,expected.slice(0,1));
+    assert.equal(remote.calls.length,4);
+    await page.locator('#start').click();
+    await page.locator('#confirm-connect').click();
+    await page.locator('#allow-publishing').click();
+    if (mismatch) {
+      // Both callbacks succeeded, but these grants belong to different people.
+      await page.locator('#status',{hasText:/ander.*Konto/}).waitFor();
+      assert.equal(await page.locator('#composer').isVisible(),false);
+      assert.equal(await page.locator('#planner-transfer-load:enabled').isVisible(),false);
+      assert.equal(await text.inputValue(),'');
+      assert.deepEqual(writes,expected);
+      assert.equal(remote.calls.length,8);
+      assert.deepEqual(errors,[]);
+      console.log(width,'Mastodon refuses transfer when the second grant belongs to another account');
+      return;
+    }
+    await page.locator('#planner-transfer-load:enabled').waitFor();
+    assert.equal(page.url(),origin+href);
+    assert.equal(context.pages().length,1);
+    assert.equal(await text.inputValue(),'');
+    assert.equal(await page.locator('#review').isVisible(),false);
+    assert.deepEqual(writes,expected);
+    await transfer.click();
+    await page.locator('#planner-transfer-status',{hasText:'Kanaltext übernommen'}).waitFor();
+    assert.equal(await text.inputValue(),caption);
+    assert.equal(await page.locator('#visibility').inputValue(),'private');
+    assert.equal(await page.locator('#publish').isEnabled(),false);
+    assert.equal(await page.locator('#review').isVisible(),false);
+    await fits();
+    if (width===390) {
+      // A newer revision cannot be pulled into the old handoff, even with both grants.
+      const changed=structuredClone(saved);
+      changed.posts[0].variants[0].body='Neue Fassung';
+      await repo.save(owner,changed);
+      await text.fill('');
+      await transfer.click();
+      await page.locator('#planner-transfer-status',{hasText:'Planerstand hat sich geändert'}).waitFor();
+      assert.equal(await text.inputValue(),'');
+    }
+    assert.deepEqual(writes,expected);
+    assert.equal(remote.calls.length,8);
+    assert.deepEqual(errors,[]);
+    console.log(width,'Mastodon, separate profile and publishing grants, explicit saved text transfer without preview or send passed');
+  } finally { await context.close(); DB.sql.close(); }
+}
+
+const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',
+  args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
+try {
+  for (const width of [320,390,1440]) await check(browser,width);
+  await check(browser,390,true);
+} finally { globalThis.fetch=realFetch; await browser.close(); }

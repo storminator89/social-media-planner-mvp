@@ -32,7 +32,17 @@ export async function handleHostedPublishing(request,env={}, {clock=Date.now,fet
   const linked=enabled&&profile?.phase==='linked'&&v?.phase==='linked'&&v.purpose==='publishing'&&v.scope===SCOPE&&v.subject===profile?.subject&&(v.expiresAt==null||v.expiresAt>clock());
   const canRevoke=['linked','verification_pending'].includes(v?.phase)&&!!v.accessToken;
   const canRecover=!!row&&!['revoked','recovered'].includes(v.phase);
-  if(u.pathname===prefix+'readiness')return request.method==='GET'?json({phase:v?.phase||(enabled?'not_connected':'not_configured'),account:profile?.acct,canStart:enabled&&profile?.phase==='linked'&&(!row||['revoked','recovered'].includes(v.phase)),canPublish:!!linked,canRevoke,canRecover,recoveryPending:v?.phase==='recovery_pending',recoveryReady:v?.phase==='recovery_pending'&&clock()-v.recoveryFencedAtMs>=60000,accountMismatch:v?.phase==='linked'&&v.subject!==profile?.subject,expired:v?.expiresAt!=null&&v.expiresAt<=clock()}):json({error:'METHOD_NOT_ALLOWED'},405);
+  if(u.pathname===prefix+'readiness'){
+   if(request.method!=='GET')return json({error:'METHOD_NOT_ALLOWED'},405);
+   const available=enabled&&(!row||['revoked','recovered'].includes(v.phase));
+   const profileRequired=available&&env.TAKT_MASTODON_ENABLED==='true'&&
+     (!profile||['revoked','recovered'].includes(profile.phase));
+   return json({phase:v?.phase||(enabled?'not_connected':'not_configured'),account:profile?.acct,
+     ...(profileRequired?{profileRequired:true}:{}),canStart:available&&profile?.phase==='linked',
+     canPublish:!!linked,canRevoke,canRecover,recoveryPending:v?.phase==='recovery_pending',
+     recoveryReady:v?.phase==='recovery_pending'&&clock()-v.recoveryFencedAtMs>=60000,
+     accountMismatch:v?.phase==='linked'&&v.subject!==profile?.subject,expired:v?.expiresAt!=null&&v.expiresAt<=clock()});
+  }
   if(request.method!=='POST'||request.headers.get('Origin')!==config.siteOrigin||request.headers.get('X-Planner-Request')!=='1'||!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get('Content-Type')||''))return json({error:'REQUEST_REJECTED'},403);
   const body=await boundedJSON(request,8192),previews=new PublishingPreviewStore(env.DB,cipher,context);
   const previous=await previews.read();

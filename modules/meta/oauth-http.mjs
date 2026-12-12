@@ -75,8 +75,13 @@ export async function handleMetaOAuth(request,env,{transport,clock=Date.now}={})
       const publishingEnabled=env.TAKT_META_PUBLISHING_ENABLED==='true';
       const state=await store.readiness();
       const instagram=config.discoverPages?state.connection?.instagramAccountId:config.instagramAccountId;
+      const instagramEnabled=publishingEnabled&&env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED==='true';
+      // Discovery may offer login before we know which Pages have a professional profile.
+      // Only a confirmed account can be used for a publication.
+      const canDiscoverInstagram=instagramEnabled&&config.discoverPages&&!config.directInstagram&&state.canStart;
       return json({...readinessBase,...state,...direct,publishingEnabled,...(config.discoverPages?{accountSelection:true}:{}),
-        instagramPublishingEnabled:publishingEnabled&&env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED==='true'&&!!instagram});
+        ...(canDiscoverInstagram?{instagramDiscoveryEnabled:true}:{}),
+        instagramPublishingEnabled:instagramEnabled&&!!instagram});
     }
     if(isTargets){
       const selector=readBinding(request,'select');

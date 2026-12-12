@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {CHANNELS} from '../../public/model.js';
-import {queueDeliveryRenderer,openQueuedX,queuedRenewal} from '../../public/queue-delivery.js';
+import {queueDeliveryRenderer,openQueuedX,queuedRenewal,queuedLogin,queuedLoginReview} from '../../public/queue-delivery.js';
 import {editorialHandoff,nativePublicationHandoff,openXComposer} from '../../public/editorial-handoff.js';
 import {readSocialRoute} from '../../public/social-publish.js';
 import {validSocialText} from '../../public/social-text.js';
@@ -497,4 +497,132 @@ test('one TikTok queue renewal reopens only the selected receipt and never redir
     assert.equal(label.textContent,'Im TikTok-Postfach · Erneuern & prüfen');
     assert.deepEqual(opened,action==='stay'?['/tiktok-upload.html#receipt='+tiktokRecord.id]:[]);
   }
+});
+
+function loginFixture(provider,route='start') {
+  const mediaItems=['youtube','tiktok'].includes(provider)?[tiktokVideo]:['instagram','facebook','bluesky','pinterest'].includes(provider)?[photo]:[];
+  const post={id:'beitrag',title:'Morgen',text:'Redaktioneller Mustertext',status:'draft',channels:[provider],mediaItems};
+  const state={...plan,posts:[post]};
+  const journal={loginRoutes:{[provider]:route},readyProviders:[]};
+  const social=['linkedin','threads','tiktok','pinterest','reddit'].includes(provider);
+  const linked={loginRoutes:{[provider]:'linked'},readyProviders:social?[provider]:[]};
+  const button={dataset:{queueConnect:post.id,queueDeliveryChannel:provider,revision:'17',href:'https://example.invalid/',route:'wrong'}};
+  const ref={postId:post.id,channelId:provider,provider,revision:17,href:'https://example.invalid/'};
+  const getStoredMediaSize=()=>1024;
+  const render=(options={})=>queueDeliveryRenderer(state,{hosted:true,channel:provider,journal,getStoredMediaSize,...options})(state.posts[0]);
+  const select=(extra={})=>queuedLogin(state,{...journal,...extra},button,getStoredMediaSize);
+  const review=(extra={})=>queuedLoginReview(state,{...linked,...extra},ref,getStoredMediaSize);
+  return {state,post,journal,linked,ref,button,social,render,select,review,getStoredMediaSize};
+}
+
+for (const [provider,path,route='start'] of [
+  ['instagram','/meta.html','instagram'],['instagram','/meta.html'],['facebook','/meta.html'],
+  ['bluesky','/bluesky-publish.html'],['youtube',''],['linkedin','/social-publish.html?provider=linkedin'],
+  ['threads','/social-publish.html?provider=threads'],['pinterest','/pinterest-publish.html'],
+  ['reddit','/reddit-publish.html'],['tiktok','/tiktok-upload.html']
+]) test(provider+' ('+route+') offers a hosted login and returns only to the same eligible review',()=>{
+  const {state,journal,linked,ref,button,social,render,select,review,getStoredMediaSize}=loginFixture(provider,route);
+  const href=path+'#'+(provider==='youtube'?'youtube-':'')+'planner=beitrag&channel='+provider+'&revision=17';
+  const html=render();
+  assert.match(html,/data-queue-connect="beitrag" data-revision="17"/);
+  assert.match(html,/data-queue-handoff="beitrag"[^>]+data-queue-manual/);
+  assert.ok(html.includes('data-queue-delivery-channel="'+provider+'"'));
+  assert.ok(html.includes(provider!=='instagram'?'Verbinden &amp; prüfen':route==='instagram'?'Mit Instagram verbinden':'Über Facebook verbinden'));
+  assert.doesNotMatch(html,/<a |#planner|youtube-planner|data-queue-renew|Redaktioneller Mustertext|Kanaltext|video1/);
+  assert.deepEqual(select(),{provider,route,href});
+  assert.equal(review(),href);
+  assert.equal(review(journal),null);
+  assert.equal(select(linked),null);
+  assert.equal(select({readyProviders:[provider]}),null);
+  if (social) assert.equal(review({readyProviders:[]}),null);
+  if (provider==='youtube') {
+    assert.doesNotMatch(render({youtubeEnabled:false}),/data-queue-connect/);
+    assert.equal(review({historyCoverage:{manual:true}}),href);
+  }
+  for (const options of [{hosted:false},{journal:undefined},{journal:linked},{journal:{...journal,phase:'loading'}}]) {
+    assert.doesNotMatch(render(options),/data-queue-connect/);
+  }
+  const manual=[{postId:ref.postId,channelId:provider,confirmedAt:timestamp}];
+  for (const conflict of [{manual},{historyCoverage:{manual:false}},{historyPartial:true},{plannerState:{...state}},
+      {phase:'loading'},{renewableProviders:[{provider}]}]) {
+    assert.doesNotMatch(render({journal:{...journal,...conflict}}),/data-queue-connect/);
+    assert.equal(select(conflict),null);
+    assert.equal(review(conflict),null);
+  }
+  assert.equal(queuedLoginReview(state,linked,{...ref,provider:'other'},getStoredMediaSize),null);
+  assert.equal(queuedLoginReview(state,linked,{...ref,revision:'17'},getStoredMediaSize),null);
+  assert.equal(queuedLogin(state,journal,{dataset:{...button.dataset,revision:'16'}},getStoredMediaSize),null);
+  state.revision++;
+  assert.equal(select(),null);
+  assert.equal(review(),null);
+});
+
+test('OAuth handoff rejects unsupported channels, stale or disabled variants and invalid login routes',()=>{
+  for (const provider of ['mastodon','x']) {
+    const {render,select,review}=loginFixture(provider);
+    assert.doesNotMatch(render(),/data-queue-connect/);
+    assert.equal(select(),null);
+    assert.equal(review(),null);
+  }
+  for (const route of ['instagram','linked','https://example.invalid/',true,null]) {
+    const {render,select}=loginFixture('facebook',route);
+    assert.doesNotMatch(render(),/data-queue-connect/);
+    assert.equal(select(),null);
+  }
+  for (const provider of ['instagram','bluesky','youtube','linkedin','tiktok','pinterest']) {
+    const {state,post,journal,linked,ref,button,render,select,review}=loginFixture(provider);
+    if (['pinterest','youtube','tiktok'].includes(provider)) {
+      assert.equal(queuedLogin(state,journal,button,()=>null),null);
+      assert.equal(queuedLoginReview(state,linked,ref,()=>null),null);
+    }
+    for (const patch of [{status:'archived'},{planningStatus:{kind:'review'}},{scheduleBinding:{schemaVersion:0}},
+        {cover:'nature'},{channels:[]},{mediaItems:provider==='bluesky'?[tiktokVideo]:provider==='linkedin'?[photo]:[]}]){
+      state.posts=[{...post,...patch}];
+      assert.doesNotMatch(render(),/data-queue-connect/);
+      assert.equal(select(),null);
+      assert.equal(review(),null);
+    }
+    state.posts=[post];
+    state.channels=CHANNELS.map(channel=>channel.id===provider?{...channel,enabled:false}:channel);
+    assert.doesNotMatch(render(),/data-queue-connect/);
+    assert.equal(select(),null);
+    assert.equal(review(),null);
+  }
+});
+
+test('login and return honor the selected channel’s history, including jobs and ambiguous deliveries',()=>{
+  for (const [provider,source] of [['facebook','schedule'],['instagram','meta'],['bluesky','bluesky'],['tiktok','social']]) {
+    const {render,select,review,journal}=loginFixture(provider);
+    const historyCoverage={manual:true,meta:true,schedule:true,social:true,bluesky:true};
+    assert.ok(select({historyCoverage,errors:['Unrelated endpoint']}));
+    assert.equal(select({historyCoverage:{...historyCoverage,[source]:false}}),null);
+    assert.equal(review({historyCoverage:{...historyCoverage,[source]:false}}),null);
+    const row={...instagram,provider,channelId:provider};
+    const records=record=>source==='schedule'?{schedule:{jobs:[record]},meta:[record]}:{[source]:[record]};
+    for (const state of ['scheduled','processing','inbox','unconfirmed','published']) {
+      const active=records({...row,state,sourceMatches:state==='published'});
+      assert.doesNotMatch(render({journal:{...journal,...active}}),/data-queue-connect/);
+      assert.equal(select(active),null);
+      assert.equal(review(active),null);
+    }
+    assert.ok(select(records({...row,sourceMatches:false})));
+    assert.ok(review(records({...row,channelId:'other'})));
+  }
+});
+
+test('different actions on a shared post remain bound to each saved variant',()=>{
+  const journal={loginRoutes:{threads:'start',instagram:'instagram',linkedin:'start',pinterest:'start'},
+    readyProviders:['reddit'],renewableProviders:[{provider:'pinterest'}]};
+  const getStoredMediaSize=()=>1000;
+  const html=queueDeliveryRenderer(plan,{hosted:true,journal,getStoredMediaSize})(plan.posts[0]);
+  assert.equal((html.match(/data-queue-connect=/g)??[]).length,2);
+  assert.match(html,/data-queue-delivery-channel="threads"[^>]+data-queue-connect/);
+  assert.match(html,/data-queue-delivery-channel="instagram"[^>]+data-queue-connect/);
+  assert.match(html,/data-queue-delivery-channel="linkedin"[^>]+data-queue-handoff/);
+  assert.match(html,/data-queue-delivery-channel="pinterest"[^>]+data-queue-renew/);
+  assert.match(html,/href="\/reddit-publish.html#planner=beitrag/);
+  const reference={postId:'beitrag',revision:17,provider:'threads',channelId:'threads'};
+  const linked={loginRoutes:{threads:'linked',reddit:'linked'},readyProviders:['threads','reddit']};
+  assert.ok(queuedLoginReview(plan,linked,reference,getStoredMediaSize));
+  assert.equal(queuedLoginReview(plan,linked,{...reference,channelId:'reddit'},getStoredMediaSize),null);
 });

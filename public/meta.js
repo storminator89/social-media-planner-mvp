@@ -1,15 +1,14 @@
+import {linkBackToPost} from './queue-return.js';
 import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
 import {isSavedImage} from './saved-images.js';
 import {metaMediaLimit,metaMediaSupported} from './data-client/planner-targets.mjs';
-import {metaHandoffReference,metaPublicationSource,readMetaHandoff,savedMetaPost} from './meta-handoff.js';
+import {rememberPost,restorePost,metaPublicationSource,readMetaHandoff,savedMetaPost} from './meta-handoff.js';
 import {readMetaReadiness,readMetaTargets,metaAuthorizationURL,readInstagramReadiness} from './meta-auth.js';
 import {validateInstagramAuthorization} from './social-accounts.js';
 export {readMetaReadiness,readMetaTargets,metaAuthorizationURL,readInstagramReadiness};
 
 const OAUTH = '/api/providers/meta/oauth/';
 const INSTAGRAM_OAUTH = '/api/providers/instagram/oauth/';
-const loginPost = direct => direct ? 'takt.instagram.login-post' : 'takt.meta.login-post';
-const LOGIN_TTL = 5 * 60 * 1000;
 const PUBLISHING = '/api/providers/meta/publishing/';
 const LIMIT = {facebook:5000, instagram:2200};
 const PLATFORM = {facebook:'Facebook', instagram:'Instagram'};
@@ -142,29 +141,6 @@ async function request(path, data, {empty = false} = {}) {
   }
   if (empty) throw invalid();
   return value;
-}
-
-// Keep only the original post reference in this tab while the provider handles login.
-function rememberPost(browser,handoff,direct) {
-  try {
-    browser.sessionStorage.removeItem(loginPost(direct));
-    if (!handoff) return;
-    const reference = readMetaHandoff(handoff);
-    browser.sessionStorage.setItem(loginPost(direct),JSON.stringify({...reference,expiresAtMs:Date.now()+LOGIN_TTL}));
-  } catch { /* Login also works with storage disabled. */ }
-}
-
-function restorePost(browser,url,outcome,direct) {
-  try {
-    const saved = browser.sessionStorage.getItem(loginPost(direct));
-    browser.sessionStorage.removeItem(loginPost(direct));
-    if (!saved || url.hash || !['choose','linked'].includes(outcome)) return;
-    const {id,channelId,revision,expiresAtMs} = JSON.parse(saved);
-    const now = Date.now();
-    if (!timestamp(expiresAtMs) || expiresAtMs <= now || expiresAtMs > now + LOGIN_TTL) return;
-    const reference = metaHandoffReference(id,channelId,revision);
-    if (reference) url.hash = new URL(reference,url.origin).hash;
-  } catch { /* An invalid or expired reference never blocks the connection. */ }
 }
 
 export function initMetaPage(documentTarget = document, browser = window) {
@@ -395,6 +371,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     const schedule = post.stage === 'planned' && variant.status === 'planned'
       ? {scheduledAt:variant.scheduledAt,timezone:variant.timezone} : null;
     plannerSource = {saved,reference,schedule};
+    linkBackToPost(reference.id,documentTarget);
     refreshFields();
     ui.image.value = saved.mediaId ?? '';
     setMedia(ui['image-preview'],ui['image-content'],ui['image-video'],media);

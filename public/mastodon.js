@@ -1,3 +1,5 @@
+import {mastodonAuthorizationURL} from './mastodon-account.js';
+import {takeMastodonDraft,mastodonDraftHash} from './mastodon-return.js';
 import {setProfileLinked} from './mastodon-profile.js';
 import {describeMastodonFailure} from './mastodon-diagnostics.js';
 import {boundedMastodonRequest} from './mastodon-request.js';
@@ -6,7 +8,7 @@ let busy=false,generation=0,ready=null,pending=null;
 const requestOptions={cache:'no-store',redirect:'error',credentials:'same-origin'};
 function action(text){const node=$('action-message');if(node){node.textContent=text;node.hidden=!text;}if(text)status.textContent=text;}
 function invalidate(){generation++;pending?.abort();pending=null;ready=null;setProfileLinked(false);start.disabled=true;}
-function begin(){invalidate();busy=true;pending=new AbortController();refresh.disabled=true;$('diagnose').disabled=true;$('revoke').disabled=true;$('recover').disabled=true;return generation;}
+function begin(){returnDraft=null;invalidate();busy=true;pending=new AbortController();refresh.disabled=true;$('diagnose').disabled=true;$('revoke').disabled=true;$('recover').disabled=true;return generation;}
 function finish(current){if(current!==generation)return false;pending=null;busy=false;refresh.disabled=false;$('diagnose').disabled=false;$('confirm').disabled=false;$('cancel').disabled=false;return true;}
 function close(){confirmation.hidden=true;start.focus();}
 const labels={recovered:'Nach deiner Bestätigung lokal zurückgesetzt.',recovery_pending:'Versuch gesperrt. Warte eine Minute, widerrufe die Takt-Freigaben bei kanoa.de und bestätige den Widerruf hier.',verification_pending:'Profilprüfung offen. Widerrufe den Zugriff.',revocation_pending:'Widerruf offen. Prüfe deine Freigaben bei kanoa.de.',revoked:'Profilzugriff widerrufen.',not_configured:'Server-Einrichtung fehlt.',not_connected:'Bereit zum Verbinden.',pending:'Freigabe offen. Schließe sie bei Mastodon ab.',registration_outcome_unknown:'Registrierung unklar. Prüfe zuerst den Status.',authorization_outcome_unknown:'Freigabe unklar. Prüfe zuerst den Status.',exchange_outcome_unknown:'Verbindung unklar. Prüfe zuerst den Status.',declined:'Profilzugriff abgelehnt.',linked:'Profil verbunden.'};
@@ -22,23 +24,32 @@ async function load(){
   $('recover').hidden=['not_connected','not_configured','revoked','recovered'].includes(v.phase)||!Number.isSafeInteger(v.recoveryVersion)||v.recoveryVersion<1;$('recover').disabled=false;
   if (!$('recover').hidden && ['recovery_pending','registration_outcome_unknown','authorization_outcome_unknown','exchange_outcome_unknown'].includes(v.phase) && $('access-help')) $('access-help').open=true;
   ($('recover').querySelector?.('.takt-button-label')??$('recover')).textContent=v.phase==='recovery_pending'?'Manuellen Widerruf bestätigen und lokal zurücksetzen':'Versuch zuerst lokal sperren';
- }catch{if(current===generation)status.textContent='Profilstatus nicht verfügbar. Eine bestehende Verbindung kann gerade nicht beurteilt werden.';}
+  if(returnDraft){
+   const hash=mastodonDraftHash(returnDraft);
+   returnDraft=null;
+   if(hash&&v.phase==='linked'&&typeof v.account==='string'&&v.account.trim()&&Number.isSafeInteger(v.verifiedAtMs)){
+    location.replace('/mastodon-publish.html'+hash);
+   }
+  }
+ }catch{if(current===generation){returnDraft=null;status.textContent='Profilstatus nicht verfügbar. Eine bestehende Verbindung kann gerade nicht beurteilt werden.';}}
  finally{if(current===generation)pending=null;}
 }
 start.onclick=()=>{if(busy||!ready?.canStart)return;confirmation.hidden=false;$('cancel').focus();};$('cancel').onclick=close;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!confirmation.hidden&&!busy){e.preventDefault();close();}});
 $('confirm').onclick=async()=>{
- if(busy||!ready?.canStart||confirmation.hidden)return;const instance=ready.instance,current=begin();$('confirm').disabled=true;$('cancel').disabled=true;action('Verbindung wird vorbereitet …');
+ if(busy||!ready?.canStart||confirmation.hidden)return;const current=begin();$('confirm').disabled=true;$('cancel').disabled=true;action('Verbindung wird vorbereitet …');
  try{
   const {response:r,value:v}=await boundedMastodonRequest('/api/providers/mastodon/oauth/start',{...requestOptions,signal:pending.signal,method:'POST',headers:{'Content-Type':'application/json','X-Planner-Request':'1'},body:JSON.stringify({consent:'kanoa-profile-v1'})});
   if(current!==generation)return;if(!r.ok)throw new Error(describeMastodonFailure(v));
-  const u=new URL(v.authorizationUrl);if(u.username||u.password||u.origin!==instance||u.pathname!=='/oauth/authorize'||u.hash||u.searchParams.get('scope')!=='profile'||u.searchParams.get('redirect_uri')!==location.origin+'/api/providers/mastodon/oauth/callback'||u.searchParams.get('code_challenge_method')!=='S256')throw Error();location.assign(u.href);
+  location.assign(mastodonAuthorizationURL(v,location.origin,'profile'));
  }catch(error){if(current!==generation)return;confirmation.hidden=true;action(typeof error?.message==='string'&&error.message.startsWith('Vorprüfung fehlgeschlagen.')?error.message:'Ausgang unklar. Prüfe den Status vor einem neuen Versuch.');finish(current);}
 };
 refresh.onclick=()=>{confirmation.hidden=true;void load();};
 window.addEventListener('pageshow',()=>{busy=false;invalidate();$('diagnose').disabled=false;confirmation.hidden=true;refresh.disabled=false;$('confirm').disabled=false;$('cancel').disabled=false;void load();});
-window.addEventListener('pagehide',()=>{invalidate();confirmation.hidden=true;});
-const url=new URL(location.href);if(url.search){history.replaceState(null,'',url.pathname);status.textContent='Profilstatus wird geprüft …';}void load();
+window.addEventListener('pagehide',()=>{returnDraft=null;invalidate();confirmation.hidden=true;});
+const url=new URL(location.href);
+let returnDraft='sessionStorage' in window?takeMastodonDraft(window,'profile',url):null;
+if(url.search){history.replaceState(null,'',url.pathname);status.textContent='Profilstatus wird geprüft …';}void load();
 $('revoke').onclick=async()=>{
  if(busy||!ready||!['linked','verification_pending','revocation_pending'].includes(ready.phase))return;
  if(!window.confirm('Profilzugriff bei kanoa.de widerrufen und den gespeicherten Zugriff entfernen?'))return;

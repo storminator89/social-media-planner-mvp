@@ -126,6 +126,7 @@ function offersLogin(readiness){
   return ['initiation','callback','tokenExchange','accountVerification'].every(key=>readiness.capabilities[key])&&
     readiness.blockerCodes.every(code=>code===reason||code==='PUBLISHING_DISABLED');
 }
+export {offersLogin as offersLinkedInLogin};
 const canStart=s=>s.phase==='ready'&&offersLogin(s.readiness)&&s.operation==='idle';
 const canDisconnect=s=>s.phase==='ready'&&s.readiness?.canDisconnect===true&&['linked','expired'].includes(s.readiness.stage)&&s.operation==='idle';
 const initial=()=>({phase:'idle',readiness:null,operation:'idle',message:'',checkedAt:null});

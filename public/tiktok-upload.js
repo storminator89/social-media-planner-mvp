@@ -1,3 +1,4 @@
+import {linkBackToPost} from './queue-return.js';
 import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
 import {createActionIcon} from './takt-icons.js';
 import {createPlannerClient} from './data-client/client.mjs';
@@ -188,6 +189,7 @@ function showMetadata(video,url,type) {
 
 function mount() {
   const route = readTikTokRoute(location.search,location.hash);
+  if (route?.source) linkBackToPost(route.source.postId);
   for (const element of document.querySelectorAll('[data-icon]')) element.prepend(createActionIcon(element.dataset.icon));
   if (!route || location.protocol !== 'https:' && !['localhost','127.0.0.1','[::1]'].includes(location.hostname)) {
     get('progress').textContent = 'Dieser Link ist ungültig. Öffne das Video erneut in Takt.';

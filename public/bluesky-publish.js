@@ -1,3 +1,4 @@
+import {linkBackToPost} from './queue-return.js';
 import {readBlueskyHandoff} from './bluesky-handoff.js';
 import {BLUESKY_MAX_IMAGES,BLUESKY_MAX_IMAGE_BYTES,blueskyImageType} from './data-client/planner-targets.mjs';
 import {createPlannerClient} from './data-client/client.mjs';
@@ -30,6 +31,7 @@ const fields = Object.fromEntries(['message','editor','text','limit','preview','
   'history','history-list','history-status','setup'].map(id => [id,element(id)]));
 let review = null;
 let source = readBlueskyHandoff(location.hash);
+if (source) linkBackToPost(source.postId);
 let savedInput = null;
 let selection = [], catalog = null, loadingImages = false;
 let busy = false;

@@ -1,7 +1,8 @@
 import {actionIcon as icon,channelIconName} from './takt-icons.js';
 import {imageOnlyPlanningAllowed} from './image-only-planning.js';
 import {effectiveMediaItems} from './workflows/media-items.mjs';
-import {queueDeliveryRenderer,openQueuedX,queuedRenewal} from './queue-delivery.js';
+import {queueDeliveryRenderer,openQueuedX,queuedRenewal,queuedLogin,queuedLoginReview} from './queue-delivery.js';
+import {consumeQueueLogin,forgetQueueLogin,queueLoginProviders,readQueueLogins,rememberQueueLogin,startQueueLogin} from './queue-login.js';
 import {renewSocialPublisher} from './social-accounts.js';
 import {youtubePlannerReference,loadYoutubePlannerVideo} from './youtube-planner.js';
 import {preparePlanningExport} from './planning-export.js';
@@ -117,6 +118,15 @@ const imageStudio=createImageStudio({isBusy:()=>saving||mediaLoading,onApply:app
 let videoTailTarget=null;
 const videoTailEditor=createVideoTailEditor({onApply:applyVideoTail,onBusy:busy=>{mediaLoading=busy;updateSaveAvailability();updateDraftSplitAvailability();}});
 
+let returningToQueue=config.enableHostedProviderCallbacks===true?consumeQueueLogin(window,location.origin):null;
+if(returningToQueue){
+  // Never move someone out of an action they started during a slow account check.
+  const listeners=new AbortController();
+  const cancel=()=>{returningToQueue=null;listeners.abort();};
+  for(const name of ['pagehide','hashchange','pointerdown','keydown','visibilitychange']){
+    window.addEventListener(name,cancel,{capture:true,signal:listeners.signal});
+  }
+}
 const connectionsPanel=createConnectionsPanel({
   container:document.querySelector('#connections-panel'),
   siteOrigin:config.enableHostedProviderCallbacks===true?window.location.origin:null
@@ -1222,6 +1232,29 @@ function renderJournalChange() {
   else if (Object.hasOwn(JOURNAL_FILTERS,filter)) $(`[data-journal-filter="${filter}"]`)?.focus();
 }
 
+let accountChecks;
+async function loadQueueRoutes(snapshot) {
+  accountChecks?.abort();
+  const controller=accountChecks=new AbortController();
+  const ref=returningToQueue;
+  const providers=ref?[ref.provider]:queueLoginProviders(snapshot.plannerState,snapshot);
+  if (!providers.length) return;
+  const routes=await readQueueLogins(providers,{siteOrigin:location.origin,signal:controller.signal});
+  if(controller.signal.aborted || snapshot!==journal || snapshot.plannerState!==state) return;
+  snapshot.loginRoutes=routes;
+  if(Object.keys(routes).length && !renewingQueue && view==='queue' && queueMode==='plan') renderQueueDeliveryChange();
+  if(!ref || returningToQueue!==ref) return;
+  returningToQueue=null;
+  if(view!=='queue' || queueMode!=='plan' || document.hidden || saving || document.querySelector('dialog[open]')) return;
+  const href=!store.mutationRequiresReload && queuedLoginReview(state,snapshot,ref,store.getStoredMediaSize);
+  if(!href){
+    notify(ref.revision===state.revision?'Prüfe Konto und Versandverlauf.':'Beitrag oder Plan geändert. Öffne den Beitrag erneut.');
+    return;
+  }
+  if(ref.provider==='youtube') void openYoutubePlanner(href);
+  else location.replace(href);
+}
+
 async function refreshJournal({keepKnown=false}={}) {
   const generation=++journalRequest;
   const plannerState=state;
@@ -1252,15 +1285,18 @@ async function refreshJournal({keepKnown=false}={}) {
   if (blueskyResult.status==='rejected') journal.errors.push('Bluesky-Verlauf');
   if (socialResult.status==='rejected') journal.errors.push('Verlauf für LinkedIn, Threads, Pinterest, Reddit und TikTok');
   renderJournalChange();
+  if (hosted) void loadQueueRoutes(journal);
 }
 
 let renewingQueue=false;
 async function renewQueueAccount(button) {
   if (renewingQueue || saving || document.hidden || config.enableHostedProviderCallbacks!==true || journal.phase!=='ready' ||
       journal.plannerState!==state || document.querySelector('dialog[open]')) return;
-  const selection=queuedRenewal(state,journal,button,store.getStoredMediaSize);
+  const connect=!!button.dataset.queueConnect;
+  const select=connect?queuedLogin:queuedRenewal;
+  const selection=select(state,journal,button,store.getStoredMediaSize);
   if (!selection) return;
-  const {grant:{provider,connectionId,revision},href}=selection;
+  const {href}=selection;
   const original=journal;
   const controller=new AbortController();
   const cancel=()=>controller.abort();
@@ -1273,10 +1309,24 @@ async function renewQueueAccount(button) {
   button.setAttribute('aria-busy','true');
   const label=button.querySelector('small');
   const previous=label.textContent;
-  label.textContent='Wird erneuert …';
+  label.textContent=connect?'Anmeldung startet …':'Wird erneuert …';
   window.addEventListener('pagehide',cancel,{once:true});
   document.addEventListener('visibilitychange',visibility);
   try {
+    if(connect){
+      if(store.mutationRequiresReload) return notify('Bitte lade die Queue neu.');
+      const {provider,route}=selection;
+      const authorization=await startQueueLogin(selection,{signal:controller.signal,siteOrigin:location.origin});
+      if(!current() || store.mutationRequiresReload) return;
+      const rechecked=queuedLogin(state,journal,button,store.getStoredMediaSize);
+      if(rechecked?.provider!==provider || rechecked.route!==route || rechecked.href!==href) return;
+      rememberQueueLogin(window,{provider,route,postId:button.dataset.queueConnect,
+        channelId:button.dataset.queueDeliveryChannel,revision:state.revision});
+      window.top.location.href=authorization;
+      opening=true;
+      return;
+    }
+    const {provider,connectionId,revision}=selection.grant;
     const {publisher}=await renewSocialPublisher(provider,{connectionId,revision},{signal:controller.signal});
     if (current() && publisher && href.startsWith(publisher+'#') &&
         queuedRenewal(state,journal,button,store.getStoredMediaSize)?.href===href) {
@@ -1286,7 +1336,8 @@ async function renewQueueAccount(button) {
     }
     if (current()) notify('Zugriff nicht bestätigt. Prüfe das Konto unter Verbindungen.');
   } catch {
-    if (current()) notify('Kontostatus unklar. Prüfe das Konto unter Verbindungen.');
+    if (connect) forgetQueueLogin(window);
+    if (current()) notify(connect?'Anmeldung nicht gestartet. Prüfe das Konto unter Verbindungen.':'Kontostatus unklar. Prüfe das Konto unter Verbindungen.');
   } finally {
     window.removeEventListener('pagehide',cancel);
     document.removeEventListener('visibilitychange',visibility);
@@ -1423,7 +1474,7 @@ $('#content').addEventListener('click',event=>{
     } else if (Object.hasOwn(button.dataset,'journalRefresh')) {
       if (journal.phase!=='loading') void refreshJournal({keepKnown:true});
     } else if (journalHandoff) openEditorialHandoff(journalHandoff,journalChannel);
-  } else if (button.dataset.queueRenew && queueDeliveryChannel && !saving) {
+  } else if ((button.dataset.queueConnect || button.dataset.queueRenew) && queueDeliveryChannel && !saving) {
     void renewQueueAccount(button);
   } else if (button.dataset.queueX && queueDeliveryChannel && !saving) {
     if (!openQueuedX(state,button)) openEditorialHandoff(button.dataset.queueX,queueDeliveryChannel);
@@ -1437,7 +1488,10 @@ $('#content').addEventListener('click',event=>{
 });
 
 window.addEventListener('pageshow',event=>{
-  if(event.persisted&&view==='queue'&&plannerLoaded)void refreshJournal({keepKnown:true});
+  if(event.persisted&&view==='queue'&&plannerLoaded){
+    forgetQueueLogin(window);
+    void refreshJournal({keepKnown:true});
+  }
 });
 
 function backlogAction(button){
@@ -1566,11 +1620,20 @@ for(const selector of ['#post-date','#post-time'])$(selector).addEventListener('
 
 try{state=await loadInitialState(store);plannerLoaded=true}catch(error){state=normalizeState({schemaVersion:2,revision:0,channels:CHANNELS.map(({id,name,handle,color})=>({id,platform:id,name,handle,color,enabled:true,connectionStatus:'manual',postingSchedule:null})),settings:{timezone:config.timezone||defaultTimeZone()},posts:[]});if(store!==browserStore){showInfo('Planung konnte nicht geladen werden',`<p><a href="/post-groups.html">Kanalstatus ansehen</a></p><p>${esc(error?.message||'Der Speicher ist gerade nicht erreichbar.')}</p><p>Damit keine vorhandenen Daten überschrieben werden, ist das Speichern vorerst gesperrt. Lade die Seite erneut, sobald die Verbindung wieder verfügbar ist.</p>`);store.save=async()=>{throw new Error('Bitte lade die Seite neu, bevor du Änderungen speicherst.')};}else{localFallback=true;showInfo('Speicheradapter fehlt',`<p>${esc(error?.message||'Der serverseitige Speicheradapter ist nicht verfügbar.')}</p><p>Speichern bleibt gesperrt. Starte den vollständigen lokalen Planer mit seinem Serveradapter.</p>`);store.save=async()=>{throw new Error('Der serverseitige Speicheradapter fehlt. Speichern ist gesperrt.')}}}
 const studioDraftLink=/^#drafts\?post=(studio-[A-Za-z0-9_-]{1,93})$/.exec(location.hash)?.[1];
+const queuePostLink=/^#queue\?post=([A-Za-z0-9_-]{1,100})$/.exec(location.hash)?.[1];
+if(queuePostLink){
+  view='queue';
+  queueStatus=state.posts.find(post=>post.id===queuePostLink)?.status==='draft'?'draft':'planned';
+}
 const initialYoutubeReference=config.enableHostedProviderCallbacks===true && !location.search &&
   location.hash.startsWith('#youtube-planner=') ? location.hash : null;
 if(initialYoutubeReference)view='queue';
 if(studioDraftLink)view='drafts';
 if(Object.hasOwn(plannerViews,location.hash.slice(1)))view=location.hash.slice(1);
+if(returningToQueue && plannerLoaded){
+  view='queue';
+  queueStatus=state.posts.find(post=>post.id===returningToQueue.postId)?.status==='draft'?'draft':'planned';
+}
 anchor=zonedNow(currentZone());
 const upcoming=calendarPosts(state.posts.filter(p=>p.status==='scheduled'),currentZone()).find(p=>p.calendarTime.local.slice(0,10)>=dateKey(zonedNow(currentZone())));if(upcoming)anchor=new Date(`${upcoming.calendarTime.local.slice(0,10)}T12:00`);
 if(config.storageMode==='server'&&plannerLoaded){
@@ -1588,6 +1651,13 @@ if(range==='day')anchor=zonedNow(currentZone());
 render();
 window.addEventListener('hashchange',openYoutubeReference);
 if(initialYoutubeReference)void openYoutubePlanner(initialYoutubeReference);
+if(queuePostLink && plannerLoaded){
+  const row=$('#content [data-post-id="'+queuePostLink+'"]');
+  if(row){
+    row.focus({preventScroll:true});
+    row.scrollIntoView({block:'center',behavior:'instant'});
+  } else notify('Der Beitrag ist nicht mehr in der Queue.');
+}
 
 const pageDisclosures=[$('#workspace-tools'),$('#planning-filters')];
 document.addEventListener('click',event=>{

@@ -1,3 +1,4 @@
+import {linkBackToPost} from './queue-return.js';
 import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
 import {createActionIcon} from './takt-icons.js';
 import {socialTextLength,socialTextLimits,validSocialText,validSocialURL} from './social-text.js';
@@ -95,6 +96,7 @@ export async function socialRequest(provider,action,body) {
 function mount() {
   const get = id => document.getElementById(id);
   const route = readSocialRoute(location.search,location.hash);
+  if (route?.source) linkBackToPost(route.source.postId);
   for (const item of document.querySelectorAll('[data-icon]')) item.prepend(createActionIcon(item.dataset.icon));
   if (!route) {
     get('progress').textContent = 'Dieser Link ist ungültig. Öffne den Beitrag erneut in Takt.';

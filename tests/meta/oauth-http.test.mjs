@@ -336,6 +336,21 @@ async function assertMetaConflict(response,code='META_SELECTION_EXPIRED'){
   assert.deepEqual(await response.json(),{error:{code}});
 }
 
+test('Instagram discovery for the Queue requires both publishing switches and Facebook-based login',async t=>{
+  const h=discovery(t,{pages:[page]});
+  for(const key of ['TAKT_META_PUBLISHING_ENABLED','TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED']){
+    h.env[key]='false';
+    assert.equal((await h.ready()).instagramDiscoveryEnabled,undefined);
+    h.env[key]='true';
+  }
+  h.env.TAKT_SITE_ORIGIN=origin;
+  h.env.TAKT_INSTAGRAM_LOGIN_ENABLED='true';
+  const ready=await h.ready();
+  assert.equal(ready.directInstagram,true);
+  assert.equal(ready.instagramDiscoveryEnabled,undefined);
+  assert.equal(h.calls.length,0);
+});
+
 test('discovery installs the only eligible Page and Instagram pair without operator-supplied IDs',async t=>{
   const h=discovery(t,{pages:[
     {...otherPage,tasks:['ANALYZE']},
@@ -344,12 +359,14 @@ test('discovery installs the only eligible Page and Instagram pair without opera
   ]});
   const ready=await h.ready();
   assert.equal(ready.accountSelection,true);
+  assert.equal(ready.instagramDiscoveryEnabled,true);
   assert.equal(ready.instagramPublishingEnabled,false);
   const response=await h.complete(await h.start());
   assert.equal(location(response),origin+'/meta.html?meta=linked');
   assert.equal(response.headers.getSetCookie().some(c=>c.startsWith('__Host-takt-meta-select=')&&!c.endsWith('Max-Age=0')),false);
   const linked=await h.ready();
   assert.equal(linked.stage,'linked');
+  assert.equal(linked.instagramDiscoveryEnabled,undefined);
   assert.equal(linked.instagramPublishingEnabled,true);
   assert.equal(linked.connection.pageName,page.name);
   assert.equal(linked.connection.instagramAccountId,config.instagramAccountId);

@@ -1,3 +1,4 @@
+import {linkBackToPost} from './queue-return.js';
 import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
 import {createActionIcon} from './takt-icons.js';
 import {redditName,redditPostError,validRedditCommunity} from './data-client/reddit-rules.mjs';
@@ -136,6 +137,7 @@ function renderRules({requirements:rule,rules,nsfw}) {
 function mount() {
   window.addEventListener('hashchange',() => location.reload());
   const route = readRedditRoute(location.search,location.hash);
+  if (route?.source) linkBackToPost(route.source.postId);
   for (const item of document.querySelectorAll('[data-icon]')) item.prepend(createActionIcon(item.dataset.icon));
   if (!route || location.protocol !== 'https:' && !['localhost','127.0.0.1','[::1]'].includes(location.hostname)) {
     get('progress').textContent = 'Dieser Link ist ungültig. Öffne den Beitrag erneut in Takt.';

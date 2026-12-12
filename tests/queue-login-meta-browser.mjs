@@ -1,0 +1,213 @@
+// Run after npm run build. A local Chromium talks to the compiled planner Worker.
+// All provider pages, Graph responses, D1 and R2 are in memory. No real account or post is used.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {PlannerRepository} from '../modules/data/repository.mjs';
+import {D1TestAdapter,R2TestAdapter} from './data/support.mjs';
+import {fixtureResponse} from './oauth/linkedin-provider-fixture.mjs';
+
+const {chromium}=await import(process.env.SOCIAL_QA_PLAYWRIGHT||'/opt/codex/cua_node/lib/node_modules/playwright/index.mjs');
+const {default:worker}=await import(process.env.SOCIAL_QA_WORKER||'../dist/server/index.js');
+const migrations=JSON.parse(readFileSync(new URL('../drizzle/meta/_journal.json',import.meta.url))).entries.slice(8);
+const origin='https://planner.example',owner='alice',realFetch=globalThis.fetch;
+const metaOAuth='/api/providers/meta/oauth/',instagramOAuth='/api/providers/instagram/oauth/';
+const preview='/api/providers/meta/publishing/preview';
+const metaConfig={siteId:'test-site',siteOrigin:origin,appId:'213456',loginConfigId:'765432',
+  appConfigVersion:'1',apiVersion:'v26.0',redirectUri:origin+metaOAuth+'callback'};
+const keyring=JSON.stringify({activeKeyId:'k1',keys:{k1:Buffer.alloc(32,27).toString('base64')}});
+const studio={id:'1234',name:'Atelier Nord',tasks:['CREATE_CONTENT'],
+  instagram_business_account:{id:'47890123456789012',username:'atelier.nord'}};
+const otherPage={id:'5678',name:'Galerie Süd',tasks:['CREATE_CONTENT']};
+const captions={facebook:'Heute im Atelier – der erste Entwurf.',instagram:'Neue Farben im Atelier 🌈\n#Farbe'};
+const permissions='instagram_business_basic,instagram_business_content_publish';
+const code='fixture-authorisation-code',short='fixture-short-lived-credential';
+const token='fixture-user-credential',pageToken='fixture-page-credential';
+
+async function seed({DB,BUCKET},page) {
+  for (const {tag} of migrations) DB.sql.exec(readFileSync(new URL('../drizzle/'+tag+'.sql',import.meta.url),'utf8'));
+  const repo=new PlannerRepository(DB,{hasBucket:true});
+  const jpeg=Buffer.from(await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=320;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#ffbccd';
+    ctx.fillRect(0,0,320,320);
+    ctx.fillStyle='#4162ad';
+    ctx.beginPath();
+    ctx.arc(160,160,110,0,Math.PI*2);
+    ctx.fill();
+    return canvas.toDataURL('image/jpeg').split(',')[1];
+  }),'base64');
+  const key=owner+'/bild';
+  await BUCKET.put(key,jpeg);
+  await repo.addMedia(owner,{id:'bild',key,filename:'Kreis.jpg',mimeType:'image/jpeg',size:jpeg.length,altText:'Blauer Kreis'});
+  return repo.save(owner,{schemaVersion:3,revision:0,settings:{timezone:'Europe/Berlin'},
+    channels:[{id:'facebook',name:'Facebook',platform:'facebook',postingSchedule:null},
+      {id:'instagram',name:'Instagram',platform:'instagram',postingSchedule:null}],
+    posts:[{id:'atelier',title:'Atelier',body:'Gemeinsamer Text',stage:'draft',scheduleBinding:null,
+      variants:Object.entries(captions).map(([channelId,body])=>({id:'atelier-'+channelId,channelId,body,
+        inheritsBody:false,format:'post',mediaIds:channelId==='instagram'?['bild']:[]}))}]});
+}
+
+async function graph(request,env,direct,choose) {
+  const url=new URL(request.url),auth=request.headers.get('authorization'),params=url.searchParams;
+  const reply=payload=>fixtureResponse(url.href,payload);
+  assert.equal(request.headers.get('Cookie'),null);
+  assert.equal(request.headers.get('oai-authenticated-user-id'),null);
+  if (direct) {
+    if (url.href==='https://api.instagram.com/oauth/access_token') {
+      assert.equal(request.method,'POST');
+      const form=await request.formData();
+      assert.equal(form.get('code'),code);
+      assert.equal(form.get('client_secret'),env.TAKT_INSTAGRAM_CLIENT_SECRET);
+      assert.equal(form.get('redirect_uri'),origin+instagramOAuth+'callback');
+      return reply({data:[{access_token:short,user_id:'17841405793187219',permissions}]});
+    }
+    assert.equal(request.method,'GET');
+    assert.equal(url.origin,'https://graph.instagram.com');
+    if (url.pathname==='/access_token') {
+      assert.equal(params.get('access_token'),short);
+      return reply({access_token:token,token_type:'bearer',expires_in:5183944});
+    }
+    assert.equal(url.pathname,'/v27.0/me');
+    assert.equal(auth,'Bearer '+token);
+    return reply({user_id:'17841405793187219',username:'direkt.nord'});
+  }
+  assert.equal(request.method,'GET');
+  assert.equal(url.origin,'https://graph.facebook.com');
+  switch(url.pathname) {
+    case '/v26.0/oauth/access_token':
+      assert.equal(params.get('client_secret'),env.TAKT_META_APP_SECRET);
+      if (params.has('code')) {
+        assert.equal(params.get('code'),code);
+        assert.equal(params.get('redirect_uri'),metaConfig.redirectUri);
+        return reply({token_type:'bearer',access_token:short,expires_in:3600});
+      }
+      assert.equal(params.get('fb_exchange_token'),short);
+      return reply({token_type:'bearer',access_token:token,expires_in:3600});
+    case '/v26.0/debug_token': {
+      assert.equal(auth,'Bearer '+metaConfig.appId+'|'+env.TAKT_META_APP_SECRET);
+      const data={app_id:metaConfig.appId,is_valid:true};
+      if (params.get('input_token')===token) return reply({data:{...data,type:'USER',user_id:'8765',
+        expires_at:Math.floor(Date.now()/1000)+3600,scopes:['pages_show_list','pages_read_engagement',
+          'pages_manage_posts','instagram_basic','instagram_content_publish']}});
+      assert.equal(params.get('input_token'),pageToken);
+      return reply({data:{...data,type:'PAGE',profile_id:studio.id,expires_at:0}});
+    }
+    case '/v26.0/me/accounts':
+      assert.equal(auth,'Bearer '+token);
+      return reply({data:choose?[otherPage,studio]:[studio]});
+    case '/v26.0/'+studio.id:
+      assert.equal(auth,'Bearer '+token);
+      return reply({...studio,access_token:pageToken});
+    case '/v26.0/me':
+      assert.equal(auth,'Bearer '+pageToken);
+      return reply({id:studio.id});
+    default:assert.fail('Unexpected Graph request '+url.pathname);
+  }
+}
+
+async function check(browser,width,provider,{direct=false,choose=false}={}) {
+  const DB=new D1TestAdapter(),context=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'});
+  const page=await context.newPage(),errors=[],writes=[];
+  context.setDefaultTimeout(9000);
+  const env={DB,BUCKET:new R2TestAdapter(),TAKT_SITE_ID:metaConfig.siteId,TAKT_SITE_ORIGIN:origin,
+    TAKT_META_ENABLED:'true',TAKT_META_PUBLISHING_ENABLED:'true',TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED:'true',
+    TAKT_META_CONFIGURATION:JSON.stringify(metaConfig),TAKT_META_APP_SECRET:'fixture-facebook-secret',
+    TAKT_META_KEYRING_JSON:keyring,TAKT_SOCIAL_KEYRING_JSON:keyring,
+    ...(direct&&{TAKT_INSTAGRAM_LOGIN_ENABLED:'true',TAKT_INSTAGRAM_CLIENT_ID:'91827364',TAKT_INSTAGRAM_CLIENT_SECRET:'fixture-instagram-secret'})};
+  const oauth=direct?instagramOAuth:metaOAuth;
+  const login=direct?'https://www.instagram.com/oauth/authorize':'https://www.facebook.com/v26.0/dialog/oauth';
+  const outcome=direct?'instagram=linked':choose?'meta=choose':'meta=linked';
+  try {
+    const {revision}=await seed(env,page);
+    globalThis.fetch=async request=>{
+      try { return await graph(request,env,direct,choose); }
+      catch (error) { errors.push(error.message); throw error; }
+    };
+    page.on('pageerror',error=>errors.push(error.message));
+    await context.route('**/*',async route=>{
+      const request=route.request(),url=new URL(request.url());
+      if (url.origin+url.pathname===login) {
+        const params=url.searchParams,state=params.get('state');
+        assert.equal(params.get('redirect_uri'),origin+oauth+'callback');
+        assert.equal(params.get('client_id'),direct?env.TAKT_INSTAGRAM_CLIENT_ID:metaConfig.appId);
+        assert.equal(params.get('response_type'),'code');
+        assert.equal(params.get(direct?'scope':'config_id'),direct?permissions:metaConfig.loginConfigId);
+        if (direct) assert.equal(params.get('enable_fb_login'),'false');
+        assert.match(state,/^[a-zA-Z0-9_-]{43}$/);
+        assert.equal(params.size,direct?6:5);
+        const target=origin+oauth+'callback?'+new URLSearchParams({state,code});
+        return route.fulfill({contentType:'text/html',body:'<a href="'+target+'" id="allow">Zulassen</a>'});
+      }
+      if (url.origin!==origin) { errors.push(url.origin); return route.abort(); }
+      if (request.method()!=='GET') writes.push([url.pathname,request.postDataJSON()]);
+      const response=await worker.fetch(new Request(url,{method:request.method(),
+        headers:{...await request.allHeaders(),'oai-authenticated-user-id':owner},body:request.postDataBuffer()}),env);
+      if (response.status===303) {
+        assert.equal(url.pathname,oauth+'callback');
+        const location=response.headers.get('Location');
+        assert.equal(location,origin+'/meta.html?'+outcome,errors.join('\n')||'Unexpected callback result');
+        // Route each hop locally. Retain the Worker's cookie for a pending page choice.
+        return route.fulfill({status:200,contentType:'text/html',
+          headers:{'set-cookie':response.headers.getSetCookie().join('\n')},
+          body:'<script>location.replace("'+location+(direct?'#_':'#_=_')+'")</script>'});
+      }
+      const body=Buffer.from(await response.arrayBuffer());
+      if (url.pathname.startsWith('/api/')) {
+        for (const value of [env.TAKT_META_APP_SECRET,env.TAKT_INSTAGRAM_CLIENT_SECRET,short,token,pageToken].filter(Boolean))
+          assert.equal(body.includes(value),false,'Private data exposed via '+url.pathname);
+      }
+      return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body});
+    });
+
+    const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
+    await page.goto(origin+'/#queue');
+    await page.locator('#queue-status').selectOption('draft');
+    const connect=page.locator('[data-queue-connect="atelier"][data-queue-delivery-channel="'+provider+'"]');
+    await connect.waitFor();
+    assert.deepEqual(writes,[]);
+    await fits();
+    await connect.click();
+    await page.locator('#allow').waitFor();
+    assert.deepEqual(writes,[[oauth+'start',{}]]);
+    assert.equal(context.pages().length,1);
+    await page.locator('#allow').click();
+    if (choose) {
+      const target=page.locator('#meta-target-list').getByRole('button',{name:/Atelier Nord/});
+      await target.waitFor();
+      assert.equal(await page.locator('#meta-target-list button').count(),2);
+      assert.equal(await page.locator('#meta-editor').isVisible(),false);
+      await fits();
+      await target.click();
+    }
+    await page.locator('#meta-publish-status',{hasText:'Kanalvariante übernommen'}).waitFor();
+    assert.equal(await page.locator('#meta-platform').inputValue(),provider);
+    assert.equal(await page.locator('#meta-text').inputValue(),captions[provider]);
+    const mediaId=provider==='instagram'?'bild':null;
+    assert.equal(await page.locator('#meta-image').inputValue(),mediaId??'');
+    assert.equal(new URL(page.url()).hash,'#planner=atelier&channel='+provider+'&revision='+revision);
+    const expected=[[oauth+'start',{}],...(choose?[[oauth+'targets',{pageId:studio.id}]]:[])];
+    assert.deepEqual(writes,expected);
+    await page.locator('#meta-prepare').click();
+    await page.locator('#meta-review').waitFor();
+    const target=provider==='facebook'?'Facebook · '+studio.name:direct?'Instagram · @direkt.nord':'Instagram · @atelier.nord';
+    assert.equal(await page.locator('#meta-review-target').textContent(),target);
+    assert.equal(await page.locator('#meta-review-text').textContent(),captions[provider]);
+    assert.equal(await page.locator('#meta-send').isEnabled(),true);
+    assert.deepEqual(writes,[...expected,[preview,{provider,text:captions[provider],mediaId,source:{postId:'atelier',channelId:provider,revision}}]]);
+    await fits();
+    assert.deepEqual(errors,[]);
+    console.log(width,provider,outcome,'Queue login, saved variant and review passed without sending');
+  } finally { await context.close(); DB.sql.close(); }
+}
+
+const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',
+  args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
+try {
+  for (const width of [320,390,1440]) {
+    await check(browser,width,'facebook',{choose:width===390});
+    await check(browser,width,'instagram',{direct:true});
+    await check(browser,width,'instagram',{choose:width===1440});
+  }
+} finally { globalThis.fetch=realFetch; await browser.close(); }

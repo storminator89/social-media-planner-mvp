@@ -33,10 +33,13 @@ export function readMetaReadiness(value) {
     typeof value.canStart !== 'boolean' || typeof value.canDisconnect !== 'boolean' || typeof value.publishingEnabled !== 'boolean' ||
     typeof value.instagramPublishingEnabled !== 'boolean' || value.instagramPublishingEnabled && !value.publishingEnabled ||
     value.accountSelection !== undefined && typeof value.accountSelection !== 'boolean' ||
+    value.instagramDiscoveryEnabled !== undefined && typeof value.instagramDiscoveryEnabled !== 'boolean' ||
+    value.instagramDiscoveryEnabled && (!value.accountSelection || !value.publishingEnabled || !value.canStart || value.directInstagram) ||
     value.directInstagram !== undefined && typeof value.directInstagram !== 'boolean') throw invalid();
   const {stage,canStart,canDisconnect,publishingEnabled,instagramPublishingEnabled} = value;
   const status = {stage,canStart,canDisconnect,publishingEnabled,instagramPublishingEnabled};
   if (value.accountSelection) status.accountSelection = true;
+  if (value.instagramDiscoveryEnabled) status.instagramDiscoveryEnabled = true;
   if (value.directInstagram) status.directInstagram = true;
   if (value.connection === null) {
     if (['linked','expired'].includes(stage) || canDisconnect || canStart !== (stage === 'ready') || stage === 'not_configured' && publishingEnabled) throw invalid();

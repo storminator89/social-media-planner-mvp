@@ -89,6 +89,19 @@ async function request(fetcher,path,signal,body,empty=false) {
   if (deadline.aborted) throw invalid();
   return value;
 }
+export {request as socialAccountRequest};
+
+function groupIds(group) {
+  if (group === 'social') return socialIds;
+  if (directIds.includes(group)) return [group];
+  throw invalid();
+}
+
+export async function loadSocialLoginAccounts(group,{fetcher = globalThis.fetch,signal = new AbortController().signal} = {}) {
+  const ids = groupIds(group);
+  const url = group === 'social' ? socialReadiness : path(group)+'readiness';
+  return readAccounts(await request(fetcher,url,signal),ids);
+}
 
 // Only an explicit user action can consume a refresh token. Reconcile a lost
 // response with one read, but never retry it or navigate on that evidence alone.
@@ -101,7 +114,7 @@ export async function renewSocialPublisher(provider,{connectionId,revision},
     await request(fetcher,path(provider)+'refresh',signal,{connectionId,revision},true);
     confirmed = true;
   } catch { signal.throwIfAborted(); }
-  const accounts = readSocialAccounts(await request(fetcher,socialReadiness,signal));
+  const accounts = await loadSocialLoginAccounts('social',{fetcher,signal});
   const account = accounts[provider], time = now();
   const publisher = confirmed && account.stage === 'linked' && account.publishingEnabled === true &&
     account.connection.id === connectionId && account.connection.revision === revision+1 &&
@@ -141,6 +154,18 @@ export function validateInstagramAuthorization(payload,siteOrigin,nowMs=Date.now
   if (!isProviderSiteOrigin(siteOrigin) || siteOrigin.endsWith('.local') || siteOrigin.endsWith('.') ||
       !Number.isSafeInteger(nowMs) || nowMs < 0 || !payload) throw invalid();
   return authorizationURL('instagram',payload,siteOrigin,nowMs);
+}
+
+// Connections and the Queue must validate exactly the same authorization URL and scope.
+export async function requestSocialLogin(provider,
+    {fetcher = globalThis.fetch,signal = new AbortController().signal,siteOrigin,now = Date.now},publishingEnabled) {
+  if (!socialIds.includes(provider) && !directIds.includes(provider) ||
+      !isProviderSiteOrigin(siteOrigin) || siteOrigin.endsWith('.local') || siteOrigin.endsWith('.')) throw invalid();
+  const data = await request(fetcher,path(provider)+'start',signal,{});
+  const time = now();
+  if (!Number.isSafeInteger(time) || time < 0) throw invalid();
+  return provider === 'instagram' ? validateInstagramAuthorization(data,siteOrigin,time) :
+    authorizationURL(provider,data,siteOrigin,time,publishingEnabled);
 }
 
 // The return query is a navigation hint. Only a fresh readiness response can establish a grant.
@@ -240,7 +265,8 @@ export function renderInstagramOAuth(snapshot = {},options = {}) {
   return renderAccount('instagram',snapshot.instagram ?? {},options);
 }
 
-function createGroup(ids,readinessPath,returned,{siteOrigin,windowTarget,fetcher,now,navigate,onChange}) {
+function createGroup(group,returned,{siteOrigin,windowTarget,fetcher,now,navigate,onChange}) {
+  const ids = groupIds(group);
   let phase = 'idle', accounts = {}, operation = null, feedback = null, active, timer;
   const snapshot = () => structuredClone({phase,accounts,operation,feedback});
   const emit = () => onChange();
@@ -282,9 +308,9 @@ function createGroup(ids,readinessPath,returned,{siteOrigin,windowTarget,fetcher
     phase = 'loading';
     emit();
     try {
-      const data = await request(fetcher,readinessPath,signal);
+      const data = await loadSocialLoginAccounts(group,{fetcher,signal});
       if (signal.aborted) return;
-      accounts = readAccounts(data,ids);
+      accounts = data;
       phase = 'ready';
       if (after) {
         const {id,kind} = after;
@@ -314,10 +340,9 @@ function createGroup(ids,readinessPath,returned,{siteOrigin,windowTarget,fetcher
     feedback = null;
     emit();
     try {
-      const data = await request(fetcher,path(id)+'start',signal,{});
+      const url = await requestSocialLogin(id,{siteOrigin,fetcher,signal,now},accounts[id].publishingEnabled);
       if (signal.aborted) return;
-      navigate(id === 'instagram' ? validateInstagramAuthorization(data,siteOrigin,now()) :
-        authorizationURL(id,data,siteOrigin,now(),accounts[id].publishingEnabled));
+      navigate(url);
     } catch {
       if (signal.aborted) return;
       operation = null;
@@ -435,9 +460,9 @@ export function createSocialAccounts({siteOrigin = globalThis.location?.origin,w
   fetcher = globalThis.fetch.bind(globalThis),now = Date.now,navigate = url => { windowTarget.top.location.href = url; },onChange = () => {}} = {}) {
   const returned = consumeReturn(windowTarget,siteOrigin);
   const options = {siteOrigin,windowTarget,fetcher,now,navigate,onChange:()=>onChange(snapshot())};
-  const social = createGroup(socialIds,socialReadiness,socialIds.includes(returned?.id)?returned:null,options);
-  const bluesky = createGroup(['bluesky'],path('bluesky')+'readiness',returned?.id==='bluesky'?returned:null,options);
-  const instagram = createGroup(['instagram'],path('instagram')+'readiness',null,options);
+  const social = createGroup('social',socialIds.includes(returned?.id)?returned:null,options);
+  const bluesky = createGroup('bluesky',returned?.id==='bluesky'?returned:null,options);
+  const instagram = createGroup('instagram',null,options);
   const groups = [social,bluesky,instagram];
   const snapshot = () => ({...social.snapshot,bluesky:bluesky.snapshot,instagram:instagram.snapshot});
   return {

@@ -106,6 +106,7 @@ const STATUS=Object.freeze({
 export function youTubeStatusCopy({phase='idle',readiness=null}={}){if(phase==='loading')return {label:'Wird geladen',className:'unknown',description:'YouTube-Status wird abgerufen.'};return phase==='ready'&&readiness?STATUS[readiness.stage]||STATUS.error:STATUS.error;}
 const allowLogin=readiness=>readiness?.stage==='ready'||
   (['expired','disconnected'].includes(readiness?.stage)&&readiness.uploadPolicy?.reconnect===true&&readiness.capabilities?.initiation===true);
+export {allowLogin as offersYouTubeLogin};
 const canStart=s=>s.phase==='ready'&&allowLogin(s.readiness)&&s.operation==='idle';
 const canDisconnect=s=>s.phase==='ready'&&s.readiness?.canDisconnect===true&&['linked','expired'].includes(s.readiness.stage)&&s.operation==='idle';
 const initial=()=>({phase:'idle',readiness:null,operation:'idle',message:'',checkedAt:null});

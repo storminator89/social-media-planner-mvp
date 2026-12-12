@@ -146,7 +146,7 @@ test('Escape/Enter/Space do not create a post through the global keyboard shortc
 test('hard reload restores only the existing route, not transient jump day or filters',async t=>{
   const h=harness(t,{status:'planned',channel:'instagram',query:'Individual',tag:'Focus'}),saved=structuredClone(h.c.state);
   await h.click(h.dayButton('2027-01-03'));assert.equal(dateKey(h.c.anchor),'2027-01-03');
-  const fresh=vm.createContext({...videoContext(),Date,startOfWeek,addDays,zonedNow,dateKey,calendarPosts,plannerViews,loaded:saved,location:{hash:h.location.hash},config:{}});
+  const fresh=vm.createContext({...videoContext(),Date,startOfWeek,addDays,zonedNow,dateKey,calendarPosts,plannerViews,loaded:saved,returningToQueue:null,location:{hash:h.location.hash},config:{}});
   for(const prefix of ['let state,view=',"let calendarStatus=","let queueStatus=","let queueCalendarReturnDay=",'let editingIdeaId='])vm.runInContext(app.split('\n').find(line=>line.startsWith(prefix)),fresh);
   vm.runInContext(actual('currentZone'),fresh);vm.runInContext('state=loaded;',fresh);
   const start=app.indexOf("if(Object.hasOwn(plannerViews,location.hash.slice(1)))view=");
