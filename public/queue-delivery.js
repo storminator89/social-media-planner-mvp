@@ -1,7 +1,8 @@
 import {isInstagramUpgrade} from './queue-login-meta.js';
 import {postHandoff,nativePublicationHandoff,openXComposer} from './editorial-handoff.js';
 import {canCheckDue,publicationDestination,publicationRecords,publicationRecordHref,publicationVariantKey,renewalProviders,socialProviders} from './publication-journal.js';
-import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
+import {inspectScheduleBinding,scheduleLocalTime} from './workflows/posting-schedules.mjs';
+import {BLUESKY_MAX_IMAGE_BYTES,CHANNELS,metaMediaLimit} from './data-client/planner-targets.mjs';
 import {displayTitle} from './model.js';
 import {planningStatus} from './calendar-model.js';
 import {actionIcon,channelIconName} from './takt-icons.js';
@@ -109,14 +110,18 @@ function accountIssue(journal,provider) {
   return typeof issue==='string' && Object.hasOwn(issueLabels,issue) ? issue : null;
 }
 
-function reviewProvider(state,journal,post,channelId,current) {
+function savedReviewProvider(state,journal,post,channelId,current) {
   if (!post || !['scheduled','draft'].includes(post.status) || !post.channels.includes(channelId) ||
       post.planningStatus?.kind==='review' || current && !allowsReview(current) ||
       journal?.phase && journal.phase!=='ready' || journal?.plannerState && journal.plannerState!==state ||
       post.scheduleBinding && inspectScheduleBinding(post,state.channels).state==='needs_review') return null;
   const channel=state.channels.find(item=>item.id===channelId);
   if (!channel || channel.enabled===false) return null;
-  const provider=channel.platform??channelId;
+  return channel.platform??channelId;
+}
+
+function reviewProvider(state,journal,post,channelId,current) {
+  const provider=savedReviewProvider(state,journal,post,channelId,current);
   return accountProviders.has(provider) ? provider : null;
 }
 
@@ -196,6 +201,75 @@ export function queuedLoginReview(state,journal,reference,getStoredMediaSize) {
   const current=latestDeliveries(journal).get(publicationVariantKey(postId,channelId))?.row;
   const selected=loginSelection(state,journal,post,channelId,current,getStoredMediaSize,true);
   return selected?.provider===provider?selected.href:null;
+}
+
+// Account readiness is freshly checked by the editor. A Queue login route can
+// contradict that check, but its absence is never a reason to start a login.
+export function composerReviewHistoryReady(state,journal,reference) {
+  const {postId,channelId,provider,revision}=reference??{};
+  if (!Number.isSafeInteger(revision) || revision<0 || revision!==state?.revision ||
+      typeof postId!=='string' || !/^[A-Za-z0-9_-]{1,100}$/.test(postId) || channelId!==provider ||
+      !accountProviders.has(provider) && provider!=='mastodon' ||
+      journal?.phase!=='ready' || journal.plannerState!==state) return false;
+  try {
+    const posts=state.posts.filter(post=>post.id===postId);
+    const targets=state.channels.filter(channel=>channel.id===channelId);
+    const [post]=posts;
+    if (posts.length!==1 || !Array.isArray(post.channels) || new Set(post.channels).size!==post.channels.length ||
+        targets.length!==1 || targets[0].enabled!==undefined && targets[0].enabled!==true ||
+        targets[0].platform!==undefined && targets[0].platform!==provider ||
+        savedReviewProvider(state,journal,post,channelId)!==provider ||
+        post.scheduleBinding?.sourceRevision>revision || post.publishedAt || post.publishedUrl ||
+        Object.hasOwn(journal.accountIssues??{},provider) || journal.renewableProviders?.some(item=>item.provider===provider) ||
+        Object.hasOwn(journal.loginRoutes??{},provider) && journal.loginRoutes[provider]!=='linked') return false;
+    const social=socialProviders.includes(provider);
+    if (social && !(Array.isArray(journal.readyProviders) && journal.readyProviders.includes(provider))) return false;
+    const meta=provider==='facebook' || provider==='instagram';
+    const groups=meta?['manual','meta','schedule']:['manual',social?'social':provider];
+    if (!groups.every(key=>journal.historyCoverage?.[key]===true &&
+        Array.isArray(key==='schedule'?journal.schedule?.jobs:journal[key])) || meta && journal.schedule.hasMore) return false;
+    // Check every attempt, including the original receipt behind a scheduled
+    // job. A closed attempt must not hide an earlier upload or uncertain send.
+    const clear=row=>row.postId!==postId || row.channelId!==channelId ||
+      row.provider===provider && !row.remoteId && !row.remoteUrl && !earlierDelivery(row) && allowsReview(row);
+    return publicationRecords(journal).every(clear) &&
+      (!meta || journal.meta.every(row=>clear({...row,source:'meta'})));
+  } catch { return false; }
+}
+
+export function composerReviewHref(state,journal,reference,getStoredMediaSize) {
+  if (!composerReviewHistoryReady(state,journal,reference)) return null;
+  const {postId,channelId,provider,revision}=reference;
+  const post=state.posts.find(item=>item.id===postId);
+  try {
+    if (post.channels.length!==1 || post.cover || Object.hasOwn(post,'media') ||
+        post.attachments!=null && (!Array.isArray(post.attachments) || post.attachments.length)) return null;
+    if (post.status==='scheduled') {
+      if (post.planningStatus && post.planningStatus.kind!=='planned' ||
+          typeof post.scheduledInstant!=='string' || new Date(post.scheduledInstant).toISOString()!==post.scheduledInstant ||
+          scheduleLocalTime(post.scheduledInstant,post.timeZone)!==post.scheduledAt ||
+          post.calendarTime && post.calendarTime.instant!==post.scheduledInstant) return null;
+    } else if (post.scheduledAt!=null || post.scheduledInstant!=null || post.scheduleBinding!=null) return null;
+    const [choice]=postHandoff(post,state.channels,revision,{
+      channelId,metaEnabled:true,blueskyEnabled:true,mastodonEnabled:true,youtubeEnabled:true,
+      readyProviders:journal.readyProviders,getStoredMediaSize
+    });
+    if (choice?.id!==channelId || choice.provider!==provider || !choice.text.isWellFormed() ||
+        /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u.test(choice.text) ||
+        Array.from(choice.text).length>CHANNELS.find(channel=>channel.id===provider).limit) return null;
+    const href=nativePublicationHandoff(choice)?.href;
+    if (!href) return null;
+    for (const file of choice.files) {
+      if (!file.name.trim() || !file.name.isWellFormed() || !file.alt.trim() || !file.alt.isWellFormed() ||
+          /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(file.name)) return null;
+      if (choice.metaHref || choice.blueskyHref) {
+        const bytes=getStoredMediaSize?.(file.id);
+        const limit=choice.metaHref?metaMediaLimit(file.type):BLUESKY_MAX_IMAGE_BYTES;
+        if (!Number.isSafeInteger(bytes) || bytes<1 || bytes>limit) return null;
+      }
+    }
+    return href;
+  } catch { return null; }
 }
 
 function loginLabel({provider,route}) {

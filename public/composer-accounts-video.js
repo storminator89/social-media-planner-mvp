@@ -28,14 +28,18 @@ function xAccount(status,time){
   return {state:'profile',...(username?{label:'@'+username}:{}),expiresAtMs};
 }
 
-export async function readComposerVideo({fetcher,signal,siteOrigin,now=Date.now}){
+export async function readComposerVideo({fetcher,signal,siteOrigin,now=Date.now,providers,bind}){
   if(signal?.aborted||!isProviderSiteOrigin(siteOrigin))return fallback();
-  const clients=[createLinkedInConnectionClient,createYouTubeConnectionClient,createXConnectionClient];
-  const [linkedin,youtube,x]=await Promise.all(clients.map(async create=>{
+  const clients=[['linkedin',createLinkedInConnectionClient],['youtube',createYouTubeConnectionClient],['x',createXConnectionClient]];
+  const [linkedin,youtube,x]=await Promise.all(clients.map(async ([id,create])=>{
+    if(providers&&!providers.includes(id))return null;
     try{return await create({fetcher,siteOrigin,now}).load({signal});}
     catch{return null;}
   }));
   const time=now();
   if(signal?.aborted||!Number.isSafeInteger(time)||time<0)return fallback();
-  return {linkedin:account(linkedin,offersLinkedInLogin,time),youtube:account(youtube,offersYouTubeLogin,time),x:xAccount(x,time)};
+  const result={linkedin:account(linkedin,offersLinkedInLogin,time),youtube:account(youtube,offersYouTubeLogin,time),x:xAccount(x,time)};
+  bind?.(result.linkedin,linkedin?.connection);
+  bind?.(result.youtube,youtube?.connection,youtube?.connection?.channelId,youtube?.capabilities.publishing);
+  return result;
 }

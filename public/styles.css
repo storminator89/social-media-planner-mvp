@@ -47,3 +47,6 @@
 
 /* Saved draft titles distinguish originals without changing publication text. */
 .post-card-title{display:block;margin:10px 14px 0;font-size:12px;line-height:1.4;overflow-wrap:anywhere;text-align:left}.original-draft-badge{display:inline-block;align-self:flex-start;margin:8px 14px 0;padding:3px 7px;border-radius:5px;background:var(--purple-light);color:var(--purple-dark);font-size:11px;font-weight:600}
+
+#planner-loading{position:fixed;inset:0 0 auto;z-index:500;width:100%;height:3px;border:0;accent-color:var(--purple)}
+#planner-loading+.app-shell{opacity:.6}

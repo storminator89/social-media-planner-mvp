@@ -7,6 +7,7 @@ import {allowsMastodonWriteLogin,canStartMastodonPublishing,canStartMastodonProf
   renderHostedMastodon,mastodonAuthorizationURL} from '../../public/mastodon-account.js';
 import {mastodonComposerAccount} from '../../public/mastodon-planning.js';
 import {mastodonDraftHash,rememberMastodonDraft,takeMastodonDraft} from '../../public/mastodon-return.js';
+import {takeMastodonReview} from '../../public/mastodon-review-intent.js';
 import {parseHandoff} from '../../public/mastodon-handoff.js';
 
 const origin='https://planner.example',instance='https://kanoa.de',account='studio_nord';
@@ -147,7 +148,7 @@ async function page(stage,{payload,standalone=false,blocked=false,gate,outcome='
     history:{replaceState:(_,__,path)=>location.href=new URL(path,origin).href},setProfileLinked(){},
     boundedMastodonRequest:async(...args)=>{const response=await request(...args);return {response,value:await response.json()};},
     parseHandoff,retryableMastodonProfile,requiresMastodonProfile,normalizeMastodonStatus,allowsMastodonWriteLogin,
-    mastodonAuthorizationURL,rememberMastodonDraft,takeMastodonDraft,mastodonDraftHash
+    mastodonAuthorizationURL,rememberMastodonDraft,takeMastodonDraft,mastodonDraftHash,takeMastodonReview
   });
   await flush();
   assert.deepEqual(calls,[[api(stage)+'readiness','GET',undefined]]);

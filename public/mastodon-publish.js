@@ -4,6 +4,7 @@ import {boundedMastodonRequest} from './mastodon-request.js';
 import {readMastodonReceipt,mastodonVisibility} from './mastodon-receipt.js';
 import {createActionIcon} from './takt-icons.js';
 import {rememberMastodonDraft,takeMastodonDraft,mastodonDraftHash} from './mastodon-return.js';
+import {takeMastodonReview} from './mastodon-review-intent.js';
 import {parseHandoff,savedMastodonText,boundedPlannerRead} from './mastodon-handoff.js';
 import {createTaktStore} from './data-client/takt-adapter.mjs';
 import {createPlannerClient} from './data-client/client.mjs';
@@ -13,6 +14,7 @@ const audience={private:'Nur Follower',unlisted:'Öffentlich, ohne öffentliche 
 const opaqueId=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const postURL=id=>'/#queue?post='+id;
 const url=new URL(location.href);
+const editorIntent=takeMastodonReview(window,url);
 const receiptRoute=hash=>/^#receipt/i.test(hash);
 
 // A receipt is a separate, read-only view. Even an invalid receipt address must
@@ -176,7 +178,10 @@ async function load(){
    v.expired?'Schreibzugriff abgelaufen.':v.phase==='not_configured'?'Veröffentlichen ist noch nicht eingerichtet.':
    'Verbindung offen. Prüfe deine Freigaben bei kanoa.de.';
   if(transferReference&&!locked&&v.profileRequired===true&&requiresMastodonProfile(v))await offerProfile(current);
-  if(draft&&v.canPublish&&!locked&&location.href===url.origin+url.pathname){
+  if(draft&&draft===editorIntent){
+   if(v.canPublish&&!locked&&v.profileRevision===draft.profileRevision&&v.grantRevision===draft.grantRevision&&
+      [v.canRevoke,v.canRecover].every(flag=>flag===undefined||flag===true))await transferText(draft);
+  }else if(draft&&v.canPublish&&!locked&&location.href===url.origin+url.pathname){
    const hash=mastodonDraftHash(draft);
    if(hash){
     history.replaceState(null,'',url.pathname+hash);
@@ -312,6 +317,7 @@ const returned='sessionStorage' in window?takeMastodonDraft(window,fromProfile?'
  back.querySelector('span').textContent='Zurück zum Beitrag';
 }):null;
 let returnDraft=fromProfile?null:returned;
+if(!returned&&editorIntent)returnDraft=editorIntent;
 if(url.search)history.replaceState(null,'',url.pathname);
 
 function resetAccess(){$('access').hidden=true;$('revoke-confirmation').hidden=true;$('manual-revocation').checked=false;}

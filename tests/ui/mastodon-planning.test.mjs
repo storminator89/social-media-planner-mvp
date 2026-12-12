@@ -2,7 +2,8 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {describeMastodonPlanningStatus as describe,refreshMastodonPlanningStatus as refresh,clearMastodonPlanningStatus as clear} from '../../public/mastodon-planning.js';
+import {describeMastodonPlanningStatus as describe,refreshMastodonPlanningStatus as refresh,clearMastodonPlanningStatus as clear,
+ mastodonComposerAccount as account,mastodonReviewBinding as binding} from '../../public/mastodon-planning.js';
 import {CHANNELS,normalizeState} from '../../public/model.js';
 import {createTaktStore} from '../../modules/data/takt-adapter.mjs';
 import {createPlannerClient} from '../../modules/data/client.mjs';
@@ -10,6 +11,52 @@ import {handlePlannerRequest} from '../../modules/data/api.mjs';
 import {D1TestAdapter,R2TestAdapter,png} from '../data/support.mjs';
 const profile={provider:'mastodon',instance:'https://kanoa.de',scope:'profile',canPublish:false,phase:'linked',account:'fixture'};
 const publishing={phase:'linked',account:'fixture',canPublish:true,canStart:false};
+const verified={...profile,canStart:false,verifiedAtMs:100,recoveryVersion:3};
+const active={...publishing,canRevoke:true,canRecover:true,recoveryPending:false,recoveryReady:false,
+ accountMismatch:false,expired:false,profileRevision:3,grantRevision:8};
+test('review compares the exact account and both versions without adding fields to composer hints',async()=>{
+ const label={state:'ready',label:'@fixture'};
+ const result=account({...verified,accessToken:'private'},{...active,clientSecret:'hidden'});
+ assert.deepEqual(result,label);
+ assert.deepEqual(Reflect.ownKeys(result),['state','label']);
+ const key=binding(result);
+ assert.equal(typeof key,'string');
+ assert.doesNotMatch(key,/private|hidden/);
+ const root={querySelector:()=>({})},calls=[];
+ const fresh=await refresh(root,{fetchImpl:async(url,options)=>{
+  calls.push(options.method);
+  return Response.json(url.includes('/oauth/')?verified:active);
+ }});
+ assert.deepEqual(calls,['GET','GET']);
+ assert.deepEqual(fresh,label);
+ assert.equal(binding(fresh),key);
+ for(const changed of [
+  account(verified,{...active,grantRevision:9}),
+  account({...verified,recoveryVersion:4},{...active,profileRevision:4}),
+  account({...verified,account:'another'},{...active,account:'another'})
+ ]){
+  assert.ok(binding(changed));
+  assert.notEqual(binding(changed),key);
+ }
+ for(const detached of [undefined,null,label,{...fresh},JSON.parse(JSON.stringify(fresh))])assert.equal(binding(detached),null);
+ result.label='@another';
+ assert.equal(binding(result),null);
+});
+test('old, inconsistent or uncertain readiness can never confirm a direct review',()=>{
+ assert.deepEqual(account(verified,publishing),{state:'ready',label:'@fixture'});
+ assert.equal(binding(account(verified,publishing)),null);
+ for(const value of [undefined,null,'8',0,-1,1.5,Number.MAX_SAFE_INTEGER+1]){
+  assert.equal(binding(account(verified,{...active,grantRevision:value})),null);
+  assert.equal(binding(account({...verified,recoveryVersion:value},{...active,profileRevision:value})),null);
+ }
+ for(const patch of [{canPublish:false},{canStart:true},{account:'other'},{expired:true},{accountMismatch:true},
+  {profileRequired:true},{profileRevision:4},{recoveryPending:true},{recoveryReady:'false'},{canRevoke:false},{canRecover:0}]){
+  assert.equal(binding(account(verified,{...active,...patch})),null);
+ }
+ for(const patch of [{recoveryVersion:undefined},{verifiedAtMs:null},{canStart:true},{phase:'pending'},{scope:'other'}]){
+  assert.equal(binding(account({...verified,...patch},active)),null);
+ }
+});
 test('planning availability does not imply publishing and permissions stay distinct',()=>{
  assert.ok(CHANNELS.find(c=>c.id==='mastodon'));assert.match(describe(profile,publishing),/Versandzugriff bestätigt/);
  for(const [p,v] of [[null,publishing],[{...profile,scope:'write:statuses'},publishing],[profile,{...publishing,account:'other'}],[profile,{...publishing,phase:'pending'}]])assert.doesNotMatch(describe(p,v),/Versandzugriff bestätigt/);

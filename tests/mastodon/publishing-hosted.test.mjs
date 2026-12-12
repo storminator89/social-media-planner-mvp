@@ -23,6 +23,46 @@ async function fixture(t,{unknown=false,revokeUnknown=false,empty=false}={}){
  return {env,call,sql,posts:()=>posts,revokes:()=>revokes,advance:ms=>now+=ms,requests,grants,profile};
 }
 const fields={text:'Test',visibility:'private',sensitive:false,spoilerText:''};
+test('readiness exposes only current profile and publishing versions for an active account',async t=>{
+ const f=await fixture(t);
+ const profile=await f.profile.read(),grant=await f.grants.read();
+ const read=async()=>{
+  const response=await f.call('readiness');
+  assert.equal(response.status,200);
+  assert.match(response.headers.get('Cache-Control'),/no-store/);
+  return response.json();
+ };
+ const expected={phase:'linked',account:'test',canStart:false,canPublish:true,canRevoke:true,canRecover:true,
+  recoveryPending:false,recoveryReady:false,accountMismatch:false,expired:false,grantRevision:1,profileRevision:1};
+ assert.deepEqual(await read(),expected);
+ assert.deepEqual(await f.grants.read(),grant);
+ assert.deepEqual(await f.profile.read(),profile);
+ await f.grants.write(grant,{...grant.value,accessToken:'replacement'});
+ assert.deepEqual(await read(),{...expected,grantRevision:2});
+ await f.profile.write(profile,{...profile.value,verifiedAtMs:200});
+ assert.deepEqual(await read(),{...expected,grantRevision:2,profileRevision:2});
+ assert.deepEqual(f.requests,[]);
+});
+test('disabled, expired, mismatched and unconfirmed access never exposes review versions',async t=>{
+ const f=await fixture(t);
+ async function check(){
+  const data=await (await f.call('readiness')).json();
+  assert.equal(data.canPublish,false);
+  for(const key of ['profileRevision','grantRevision'])assert.equal(Object.hasOwn(data,key),false);
+ }
+ f.env.TAKT_MASTODON_PUBLISHING_ENABLED='false';
+ await check();
+ f.env.TAKT_MASTODON_PUBLISHING_ENABLED='true';
+ const {value}=await f.grants.read();
+ for(const patch of [{expiresAt:100000},{subject:'77'},{scope:'profile'},{phase:'recovery_pending'},{phase:'revoked'}]){
+  await f.grants.write(await f.grants.read(),{...value,...patch});
+  await check();
+ }
+ await f.grants.write(await f.grants.read(),value);
+ await f.profile.write(await f.profile.read(),{phase:'revoked'});
+ await check();
+ assert.deepEqual(f.requests,[]);
+});
 test('offer profile login from a saved variant only when both separate grants can be started',async t=>{
  const f=await fixture(t,{empty:true});
  async function check(profileRequired,canStart=false){
@@ -30,6 +70,8 @@ test('offer profile login from a saved variant only when both separate grants ca
   assert.equal(status.profileRequired,profileRequired?true:undefined);
   assert.equal(status.canStart,canStart);
   assert.equal(status.canPublish,false);
+  assert.equal(status.grantRevision,undefined);
+  assert.equal(status.profileRevision,undefined);
  }
  await check(false);
  f.env.TAKT_MASTODON_ENABLED='true';

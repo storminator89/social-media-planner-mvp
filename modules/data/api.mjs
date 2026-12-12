@@ -72,6 +72,11 @@ export async function handlePlannerRequest(request,env,{clock=Date.now}={}){
     if(url.pathname===MANUAL_PUBLICATION_PATH)return await manualPublication(request,url,env,owner,clock);
     const repo=new PlannerRepository(env.DB,{hasBucket:!!env.BUCKET});
     const path=url.pathname.slice(PREFIX.length);
+    if(path==='/revision'){
+      if(request.method!=='GET')throw new PlannerError(405,'METHOD_NOT_ALLOWED','Nur lesender Zugriff ist verfügbar.');
+      if(url.search)throw new PlannerError(400,'INVALID_REQUEST','Dieser Endpunkt erwartet keine URL-Parameter.');
+      return json({revision:await repo.loadRevision(owner)});
+    }
     if(path==='/state'&&request.method==='GET')return json(await repo.load(owner));
     if(path==='/state'&&request.method==='PUT')return json(await repo.save(owner,await bodyJSON(request)));
     if(path==='/resolve-time'&&request.method==='POST'){const body=await bodyJSON(request);return json({scheduledAt:resolveLocalTime(body.local,body.timezone,body.disambiguation)});}

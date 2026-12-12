@@ -5,6 +5,8 @@ import {runInNewContext} from 'node:vm';
 import {mastodonAuthorizationURL} from '../../public/mastodon-account.js';
 import {parseHandoff,savedMastodonText,boundedPlannerRead} from '../../public/mastodon-handoff.js';
 import {rememberMastodonDraft,takeMastodonDraft,mastodonDraftHash} from '../../public/mastodon-return.js';
+import {rememberMastodonReview,takeMastodonReview} from '../../public/mastodon-review-intent.js';
+import {mastodonComposerAccount,mastodonReviewBinding} from '../../public/mastodon-planning.js';
 
 const origin='https://planner.example',reference={id:'post-44',revision:3},hash='#planner=post-44&revision=3';
 const pages={profile:'/mastodon.html',publishing:'/mastodon-publish.html'};
@@ -12,7 +14,7 @@ const landing=stage=>new URL(pages[stage]+'?outcome=linked',origin);
 
 function tab(){
  const items=new Map();
- return {items,location:{origin},sessionStorage:{
+ return {items,location:new URL(origin+'/'),document:{hidden:false},sessionStorage:{
   getItem:key=>items.get(key),setItem:(key,value)=>items.set(key,value),removeItem:key=>items.delete(key)
  }};
 }
@@ -112,9 +114,67 @@ test('each grant requires its own callback, exact scope and S256 request',()=>{
 });
 
 const grant={phase:'linked',canStart:false,canPublish:true,account:'demo',expired:false,accountMismatch:false};
+const writing={...grant,profileRevision:7,grantRevision:9,canRevoke:true,canRecover:true};
+const proof=mastodonReviewBinding(mastodonComposerAccount({
+ provider:'mastodon',instance:'https://kanoa.de',scope:'profile',phase:'linked',account:'demo',
+ verifiedAtMs:10,canStart:false,canPublish:false,recoveryVersion:7
+},writing));
+const reviewHref=pages.publishing+hash;
+test('editor intent carries only the saved reference and versions to the exact page once',()=>{
+ const browser=tab();
+ rememberMastodonDraft(browser,'profile',reference,1);
+ const original=[...browser.items.entries()][0];
+ assert.equal(rememberMastodonReview(browser,reviewHref,proof,10),true);
+ assert.equal(browser.items.size,2);
+ const expected={...reference,profileRevision:7,grantRevision:9,expiresAtMs:30010};
+ assert.deepEqual(JSON.parse([...browser.items.values()][1]),expected);
+ browser.location=new URL(reviewHref,origin);
+ assert.deepEqual(takeMastodonReview(browser,browser.location,11),expected);
+ assert.equal(takeMastodonReview(browser,browser.location,12),null);
+ assert.deepEqual([...browser.items.entries()],[original]);
+});
+test('stale, invalid, foreign or inaccessible editor hints fall back to manual loading',()=>{
+ for(const invalid of [null,'','other:demo:7:9','mastodon:demo:0:9','mastodon:demo:7:01','mastodon:demo:7:9007199254740992',proof+':extra']){
+  const browser=tab();
+  assert.equal(rememberMastodonReview(browser,reviewHref,invalid,10),false);
+  assert.equal(browser.items.size,0);
+ }
+ for(const path of [origin+reviewHref,reviewHref+'&text=unexpected',pages.publishing+'#planner=x&revision=03']){
+  const browser=tab();
+  rememberMastodonReview(browser,reviewHref,proof,10);
+  assert.equal(rememberMastodonReview(browser,path,proof,11),false);
+  assert.equal(browser.items.size,0);
+ }
+ for(const patch of [{grantRevision:0},{profileRevision:'7'},{expiresAtMs:999999},{text:'unexpected'}]){
+  const browser=tab();
+  rememberMastodonReview(browser,reviewHref,proof,10);
+  const [[key,value]]=[...browser.items];
+  browser.items.set(key,JSON.stringify({...JSON.parse(value),...patch}));
+  browser.location=new URL(reviewHref,origin);
+  assert.equal(takeMastodonReview(browser,browser.location,11),null);
+  assert.equal(browser.items.size,0);
+ }
+ for(const [path,time,opener,hidden] of [
+  [reviewHref,30010],[reviewHref,9],[reviewHref,11,{}],[reviewHref,11,null,true],
+  [reviewHref+'&extra',11],[pages.publishing+'?outcome=linked',11],['https://other.example'+reviewHref,11],
+  [pages.publishing+'#planner=other&revision=3',11],[pages.publishing+'#planner=post-44&revision=4',11]
+ ]){
+  const browser=tab();
+  rememberMastodonReview(browser,reviewHref,proof,10);
+  const arrival=new URL(path,origin);
+  browser.location=new URL(arrival.pathname+arrival.search+arrival.hash,origin);
+  browser.opener=opener;
+  browser.document.hidden=hidden;
+  assert.equal(takeMastodonReview(browser,arrival,time),null);
+  assert.equal(browser.items.size,0);
+ }
+ const blocked={get sessionStorage(){throw Error('Storage disabled');}};
+ assert.equal(rememberMastodonReview(blocked,reviewHref,proof,10),false);
+ assert.equal(takeMastodonReview(blocked,new URL(reviewHref,origin),11),null);
+});
 const planner={revision:reference.revision,posts:[{id:reference.id,status:'draft',channels:['mastodon'],mediaItems:[],
  text:'Basis',variantTexts:{mastodon:'Eigener Kanaltext'}}]};
-async function callback(stage,readiness,{state=planner,remember=true,initial,duringRead}={}){
+async function callback(stage,readiness,{state=planner,remember=true,initial,duringRead,editor=false}={}){
  const asset=stage==='profile'?'mastodon.js':'mastodon-publish.js';
  const source=readFileSync(new URL('../../public/'+asset,import.meta.url),'utf8').replace(/^import .*;$/gm,'');
  const browser=tab(),nodes=new Map(),history=[],actions=[],calls=[];
@@ -125,16 +185,18 @@ async function callback(stage,readiness,{state=planner,remember=true,initial,dur
   return nodes.get(id);
  };
  const response=async path=>{calls.push(path);return Response.json(readiness);};
- const location=Object.assign(landing(stage),{replace:url=>actions.push(url),assign:url=>actions.push(url)});
+ const location=Object.assign(editor?new URL(reviewHref,origin):landing(stage),{replace:url=>actions.push(url),assign:url=>actions.push(url)});
  const document={hidden:false,getElementById:get,addEventListener:(event,handler)=>{documentEvents[event]=handler;}};
  let clock=Date.now(),reads=0;
  const context={get,location,document,windowEvents,documentEvents,expire:()=>{clock+=300000;}};
- if(remember)rememberMastodonDraft(browser,stage,reference,clock);
+ if(editor&&remember)assert.equal(rememberMastodonReview(browser,reviewHref,proof,clock),true);
+ else if(remember)rememberMastodonDraft(browser,stage,reference,clock);
  initial?.(context);
  runInNewContext(source,{
-  location,window:{...browser,location,addEventListener:(event,handler)=>{windowEvents[event]=handler;}},
+  location,window:{...browser,location,document,addEventListener:(event,handler)=>{windowEvents[event]=handler;}},
   history:{replaceState:(_,__,url)=>{history.push(url);location.href=new URL(url,origin).href;}},
   document,AbortController,URL,parseHandoff,takeMastodonDraft,rememberMastodonDraft,mastodonDraftHash:ref=>mastodonDraftHash(ref,clock),
+  takeMastodonReview:(tab,url)=>takeMastodonReview(tab,url,clock),
   savedMastodonText,boundedPlannerRead,CHANNELS:[],createPlannerClient:()=>({}),
   createTaktStore:()=>({load:async()=>{reads++;await duringRead?.(context);return state;}}),
   fetch:response,setProfileLinked(){},
@@ -149,6 +211,39 @@ async function callback(stage,readiness,{state=planner,remember=true,initial,dur
  assert.deepEqual(calls,['/api/providers/mastodon/'+(stage==='profile'?'oauth':'publishing')+'/readiness']);
  return {actions,history,transfer:!get('planner-transfer').hidden,get,reads};
 }
+
+test('only an editor click with unchanged grants loads the saved text privately, never a preview or submission',async()=>{
+ const open=(grant,options={})=>callback('publishing',grant,{editor:true,...options});
+ const result=await open(writing);
+ assert.deepEqual(result.history,[]);
+ assert.equal(result.reads,1);
+ assert.equal(result.get('text').value,'Eigener Kanaltext');
+ assert.equal(result.get('visibility').value,'private');
+ assert.equal(result.get('planner-transfer-load').hidden,true);
+ assert.equal(result.get('preview').disabled,false);
+ assert.equal(result.get('review').hidden,true);
+ assert.equal(result.get('publish').disabled,true);
+ for(const change of [{profileRevision:8},{grantRevision:10},{grantRevision:'9'},{profileRevision:null},
+    {canPublish:false},{canRevoke:false},{expired:true},{accountMismatch:true}]){
+  assert.equal((await open({...writing,...change})).reads,0);
+ }
+ assert.equal((await open(grant)).reads,0);
+ const manual=await open(writing,{remember:false});
+ assert.equal(manual.reads,0);
+ assert.equal(manual.get('planner-transfer-load').hidden,false);
+ for(const options of [
+  {state:{...planner,revision:4}},
+  {duringRead:({get})=>{get('visibility').value='public';}},
+  {duringRead:({get})=>get('text').events.input()},
+  {duringRead:({windowEvents})=>windowEvents.pagehide()},
+  {duringRead:({expire})=>expire()}
+ ]){
+  const stopped=await open(writing,options);
+  assert.equal(stopped.reads,1);
+  assert.equal(stopped.get('text').value,'');
+  assert.equal(stopped.get('publish').disabled,true);
+ }
+});
 
 test('profile callback returns to the saved post only after verified linked status',async()=>{
  const state={provider:'mastodon',instance:'https://kanoa.de',phase:'linked',scope:'profile',

@@ -1,5 +1,6 @@
 import {parseHandoff,savedMastodonText,boundedPlannerRead} from '../../public/mastodon-handoff.js';
 import {readMastodonReceipt,mastodonVisibility} from '../../public/mastodon-receipt.js';
+import {takeMastodonReview} from '../../public/mastodon-review-intent.js';
 import test from 'node:test';import assert from 'node:assert/strict';import{readFileSync}from'node:fs';import{runInNewContext}from'node:vm';
 const source=readFileSync(new URL('../../public/mastodon-publish.js',import.meta.url),'utf8').replace(/^import .*;$/gm,''),flush=()=>new Promise(setImmediate);
 const markup=readFileSync(new URL('../../public/mastodon-publish.html',import.meta.url),'utf8');
@@ -15,7 +16,7 @@ async function harness({uncertain=false,readiness={},lifecycleFail=false,hash=''
  let plannerReads=0;
  runInNewContext(source,{
   createTaktStore:()=>({load:async()=>{plannerReads++;return plannerState;}}),createPlannerClient:()=>({}),CHANNELS:[],
-  parseHandoff,savedMastodonText,boundedPlannerRead,readMastodonReceipt,mastodonVisibility,URL,
+  parseHandoff,savedMastodonText,boundedPlannerRead,readMastodonReceipt,mastodonVisibility,URL,takeMastodonReview,
   location:new URL('https://planner.example/mastodon-publish.html'+hash),history:{replaceState(){}},
   document:{getElementById:id=>nodes[id],addEventListener(){}},window:{addEventListener(){}},
   boundedMastodonRequest:async(path,options)=>{

@@ -90,7 +90,13 @@ Im gehosteten **Editor** siehst du die Freigabe und, sofern verfügbar, den Kont
 
 Zeigt die Queue **Konto einrichten**, **Nur Profil** oder **Speicher fehlt**, öffnet die Schaltfläche das betroffene Konto. Über das Kopiersymbol bleibt die manuelle Übergabe möglich. Bei **Speicher fehlt** kannst du weiter planen. Lass den [Medienspeicher prüfen](docs/konten-check.md#medienspeicher) und aktualisiere danach den Status. Die Kontoverbindung bleibt erhalten.
 
-Wähle im **Editor** die Kanäle und schreibe deinen Beitrag. **Zum Versand** speichert einen Entwurf und öffnet die passenden Aktionen in der Queue. Sobald du im Kalender einen Termin auswählst oder im Editor Datum oder Uhrzeit einträgst, erscheint **Planen & prüfen**. Damit speicherst du den Termin und gelangst direkt zur Versandprüfung. Die Vorschau zeigt dir, welche Kanäle den Termin übernehmen können.
+Wähle im **Editor** die Kanäle und schreibe deinen Beitrag. **Zum Versand** speichert einen Entwurf. Mit Datum und Uhrzeit speichert **Planen & prüfen** den Termin.
+
+- Für ein verbundenes Konto öffnet Takt nach dem Speichern direkt die passende Versand- oder Uploadprüfung, sofern die Freigabe und das Beitragsformat passen.
+- Bei einem Termin für zwei bis fünf geeignete Kanäle öffnet sich die gemeinsame Prüfung, sobald alle gewählten Ziele bereit sind.
+- Fehlt eine Freigabe oder ändert sich der gespeicherte Stand, findest du den Beitrag in der **Queue**. Dort kannst du auch einzelne Ziele prüfen. X öffnest du separat, weil der externe Editor den Beitragstext erhält.
+
+Erst deine Bestätigung in der jeweiligen Vorschau startet den Versand, den Upload oder den Terminauftrag.
 
 Bei Facebook, Instagram, LinkedIn, Threads und Pinterest kannst du einen Termin in der Versandvorschau freigeben. Dafür braucht Takt mindestens eine Minute Vorlauf, einen Termin innerhalb der nächsten 30 Tage, einen aktiven Zeitdienst und eine bis nach dem Termin gültige Kontofreigabe. Bei einem Hindernis zeigt die Vorschau den Grund und führt zurück zum betroffenen Beitrag. Die Queue kennzeichnet Kanäle ohne automatischen Versand mit **Kein Terminversand**.
 

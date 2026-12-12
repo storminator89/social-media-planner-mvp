@@ -97,7 +97,7 @@ async function check(browser,width,scenario='published') {
     const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
     async function picture(name) {
       const folder=process.env.SOCIAL_QA_SCREENSHOTS;
-      if (!folder||width===320||scenario!=='published') return;
+      if (!folder||width===320||!['published','composer'].includes(scenario)) return;
       await page.evaluate(()=>document.fonts.ready);
       await page.mouse.move(1,1);
       await page.screenshot({path:join(folder,'takt-mastodon-'+name+'-'+width+'.png'),animations:'disabled',fullPage:true});
@@ -139,6 +139,77 @@ async function check(browser,width,scenario='published') {
       assert.equal(response.status(),expectedStatus,errors.join('\n')||'Unexpected submission result');
       assert.deepEqual(response.request().postDataJSON(),{confirmedReviewId:reviewId,explicitAction:'publish_now'});
       return response.json();
+    }
+
+    if (scenario==='composer') {
+      const state='/api/planner/state',draft='Am Samstag zeigen wir unsere neuen Drucke.\nWelche Farbe gefällt euch? 🎨';
+      const documents=[],checks=[];
+      let saved=false;
+      page.on('response',response=>{
+        if (response.url()===origin+state&&response.request().method()==='PUT'&&response.ok()) saved=true;
+      });
+      page.on('request',request=>{
+        const path=new URL(request.url()).pathname;
+        if (request.resourceType()==='document') documents.push(path);
+        if (saved&&documents.length===1&&request.method()==='GET') checks.push(path);
+      });
+      await page.goto(origin+'/#drafts');
+      await page.locator('body[data-planner-view=drafts]').waitFor();
+      await page.locator('.create-post').click();
+      const composer=page.locator('#composer[open]');
+      const hint=composer.locator('[data-composer-account=mastodon][data-account-state=ready]');
+      await hint.waitFor({state:'attached'});
+      assert.equal(await hint.textContent(),'@'+account);
+      await composer.locator('#composer-channels input[value=mastodon]').check();
+      assert.equal(await composer.locator('#composer-channels input:checked').count(),1);
+      await composer.locator('#post-text').fill(draft);
+      assert.equal(await composer.locator('#review-delivery-label').textContent(),'Zum Versand');
+      const [response]=await Promise.all([
+        page.waitForResponse(r=>r.url()===origin+state&&r.request().method()==='PUT'),
+        composer.locator('#review-delivery').click()
+      ]);
+      assert.equal(response.status(),200);
+      const current=await new PlannerRepository(DB).load(owner);
+      assert.equal(current.revision,revision+1);
+      assert.equal(current.posts.length,2);
+      const post=current.posts.find(item=>item.id!=='atelier');
+      assert.equal(post.stage,'draft');
+      assert.equal(post.body,draft);
+      assert.deepEqual(post.variants.map(item=>[item.channelId,item.status,item.body]),[['mastodon','draft',draft]]);
+
+      // The new tab-local reference authorises loading this one saved text.
+      // Preview and submission still require their own explicit actions.
+      await page.locator('#planner-transfer-status',{hasText:'Kanaltext übernommen'}).waitFor();
+      assert.equal(page.url(),origin+publisher+'#planner='+post.id+'&revision='+current.revision);
+      assert.deepEqual(documents,['/',publisher]);
+      assert.equal(context.pages().length,1);
+      for (const path of [api+'history',base+'oauth/readiness',api+'readiness','/api/planner/revision']) {
+        assert.ok(checks.includes(path),'Expected fresh '+path+' before opening Mastodon');
+      }
+      assert.equal(await page.locator('#status').textContent(),'Schreibzugriff · @'+account);
+      assert.equal(await text.inputValue(),draft);
+      assert.equal(await page.locator('#visibility').inputValue(),'private');
+      assert.equal(await page.locator('#visibility option:checked').textContent(),'Nur Follower');
+      assert.equal(await page.locator('#spoiler').inputValue(),'');
+      assert.equal(await page.locator('#sensitive').isChecked(),false);
+      assert.ok(await page.locator('#preview').isEnabled());
+      assert.equal(await page.locator('#review').isVisible(),false);
+      await fits();
+      await picture('composer');
+      if (width===390) {
+        const href=page.url();
+        await page.goto('about:blank');
+        await page.goto(href);
+        await page.locator('#status',{hasText:'Schreibzugriff · @'+account}).waitFor();
+        assert.ok(await transfer.isEnabled());
+        assert.equal(await text.inputValue(),'');
+        assert.equal(await page.locator('#planner-transfer-status').textContent(),'');
+      }
+      assert.deepEqual(writes.filter(path=>path.startsWith('/api/providers/')),[]);
+      assert.deepEqual(providerCalls,[]);
+      assert.deepEqual(errors,[]);
+      console.log(width,'Mastodon composer: direct handoff passed');
+      return;
     }
 
     // The local reminder is already due. It never grants permission to publish.
@@ -313,6 +384,9 @@ async function check(browser,width,scenario='published') {
 const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',
   args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
 try {
-  for (const width of [320,390,1440]) await check(browser,width);
+  for (const width of [320,390,1440]) {
+    await check(browser,width);
+    await check(browser,width,'composer');
+  }
   for (const scenario of ['timeout','stale','free']) await check(browser,390,scenario);
 } finally { globalThis.fetch=realFetch; await browser.close(); }

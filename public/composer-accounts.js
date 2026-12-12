@@ -1,6 +1,8 @@
 import {readComposerMeta} from './composer-accounts-meta.js';
 import {readComposerSocial} from './composer-accounts-social.js';
 import {readComposerVideo} from './composer-accounts-video.js';
+import {mastodonComposerAccount,mastodonReviewBinding} from './mastodon-planning.js';
+import {socialAccountRequest} from './social-accounts.js';
 import {isProviderSiteOrigin} from './provider-setup.js';
 
 const labels={loading:'Prüfung …',setup:'Einrichtung',storage:'Speicher fehlt',unknown:'Ungeprüft',login:'Login offen',
@@ -33,14 +35,68 @@ const readers=[
   [['bluesky','threads','tiktok','pinterest','reddit'],readComposerSocial]
 ];
 
+const batch=['facebook','instagram','linkedin','threads','pinterest'];
+async function readMastodon({fetcher,signal}){
+  const [profile,grant]=await Promise.all(['oauth','publishing'].map(scope=>
+    socialAccountRequest(fetcher,'/api/providers/mastodon/'+scope+'/readiness',signal)));
+  return {mastodon:mastodonComposerAccount(profile,grant)};
+}
+
 // Read in parallel. The editor remains usable during a failed or slow status check.
 // Never re-render the input fields or copy account information into the post.
-export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onSelect,
+export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onSelect,onStatusChange,
     fetcher=globalThis.fetch,now=Date.now,timeoutMs=10000}){
   if(!isProviderSiteOrigin(siteOrigin))return null;
-  let controller,expiryTimer,deadline,previewChannel,loading;
+  let controller,expiryTimer,deadline,previewChannel,loading,generation=0;
   const statuses=new Map();
   const inputs=()=>[...root.querySelectorAll('input[name=channels]')];
+  // Keep the grant reference separate from display data. Only the exact
+  // validated summary supplied by a reader can identify an account.
+  const bindings=new WeakMap();
+  function bind(summary,grant,...target){
+    if(summary.state==='ready'&&grant)bindings.set(summary,
+      JSON.stringify([grant.id,grant.revision,grant.expiresAtMs,summary.label,...target]));
+  }
+  function binding(id,summary,time){
+    if(accountHint(id,summary,time).state!=='ready')return null;
+    return id==='mastodon'?mastodonReviewBinding(summary):bindings.get(summary);
+  }
+  function captureReview(ids){
+    if(!controller||!Array.isArray(ids)||!ids.length||ids.length>batch.length||new Set(ids).size!==ids.length||
+       ids.some(id=>id==='x'||ids.length>1&&!batch.includes(id)))return null;
+    const selected=inputs().filter(input=>input.checked);
+    if(selected.length!==ids.length||selected.some(input=>input.disabled)||
+       !ids.every(id=>allowed(id)&&selected.some(input=>input.value===id)))return null;
+    const providers=Object.freeze([...ids]),session=generation,capturedAt=now();
+    const keys=providers.map(id=>binding(id,statuses.get(id),capturedAt));
+    if(!keys.every(Boolean))return null;
+    const expires=Math.min(...providers.map(id=>statuses.get(id).expiresAtMs??Infinity));
+    const checks=providers.includes('mastodon')?[readMastodon]:
+      readers.filter(([group])=>providers.some(id=>group.includes(id))).map(([,read])=>read);
+    const fresh=time=>generation===session&&Number.isSafeInteger(time)&&time>=capturedAt&&time<expires&&providers.every(id=>allowed(id));
+    // Saving closes the editor. Re-read only the relevant groups afterwards,
+    // with an independent deadline even if a transport ignores cancellation.
+    async function verify({signal,onMastodonVerified}={}){
+      const request=new AbortController();
+      let timer;
+      try{
+        if(signal?.aborted||!fresh(now()))return false;
+        const active=signal?AbortSignal.any([signal,request.signal]):request.signal;
+        const stopped=new Promise(resolve=>active.addEventListener('abort',()=>resolve(null),{once:true}));
+        timer=setTimeout(()=>request.abort(),timeoutMs);
+        const options={siteOrigin,fetcher,signal:active,now,providers,bind};
+        const results=await Promise.race([Promise.all(checks.map(read=>read(options))),stopped]);
+        const time=now();
+        if(!results||active.aborted||!fresh(time))return false;
+        const current=Object.assign({},...results);
+        if(!providers.every((id,index)=>keys[index]===binding(id,current[id],time)))return false;
+        if(providers[0]==='mastodon')onMastodonVerified?.(keys[0]);
+        return true;
+      }catch{return false;}
+      finally{clearTimeout(timer);request.abort();}
+    }
+    return Object.freeze({providers,verify,current:()=>fresh(now())});
+  }
   const eligible=(input,time)=>!input.checked&&!input.disabled&&allowed(input.value)&&
     accountHint(input.value,statuses.get(input.value),time).state==='ready';
   function updateSelection(channel=previewChannel){
@@ -70,6 +126,7 @@ export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onS
     }
     if(next!==Infinity)expiryTimer=setTimeout(draw,Math.min(next-time,2147483647));
     updateSelection();
+    onStatusChange?.();
   }
   function close(){
     controller?.abort();
@@ -90,9 +147,10 @@ export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onS
   }
   function open(mastodon){
     close();
+    generation++;
     const current=controller=new AbortController();
     const {signal}=current;
-    const options={siteOrigin,fetcher,signal,now};
+    const options={siteOrigin,fetcher,signal,now,bind};
     const groups=[...readers,[['mastodon'],async()=>({mastodon:await mastodon})]];
     const stopped=new Promise(resolve=>signal.addEventListener('abort',()=>resolve(null),{once:true}));
     loading=groups.length;
@@ -119,5 +177,5 @@ export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onS
     if(additions.length)onSelect(additions);
     updateSelection();
   });
-  return {open,close,updateSelection};
+  return {open,close,updateSelection,captureReview};
 }

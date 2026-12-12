@@ -4,9 +4,13 @@ Im gehosteten Editor zeigt jeder Kanal seinen Kontostatus. **Verbundene hinzufü
 
 Die Auswahl erhält Textvarianten und Termine. Ist die Kanalwahl durch einen festen Sendeplatz oder eigene Medien je Kanal gesperrt, lässt sie sich auch über die Sammelauswahl nicht ändern. Vor dem Versand prüft Takt die Freigabe erneut.
 
-**Zum Versand** speichert einen Entwurf und öffnet die zugehörigen Kanäle in der Queue. Die vorgeschlagene Uhrzeit allein löst keine Planung aus. Wählst du ein Datum, eine Uhrzeit oder einen freien Termin, speichert **Planen & prüfen** den Beitrag mit diesem Termin. Bei einem bereits geplanten Beitrag behält diese Aktion die Planung einschließlich deiner Änderungen bei. **Als Entwurf speichern** bleibt separat verfügbar. Wenn Takt einen Konflikt meldet, bleibt der Editor mit deiner Eingabe offen. Bis zur Auswahl eines Kanals startet weder eine Anmeldung noch eine Übertragung an einen Anbieter.
+**Zum Versand** speichert einen Entwurf. Die vorgeschlagene Uhrzeit allein löst keine Planung aus. Wählst du ein Datum, eine Uhrzeit oder einen freien Termin, speichert **Planen & prüfen** den Beitrag mit diesem Termin. Bei einem bereits geplanten Beitrag behält diese Aktion die Planung einschließlich deiner Änderungen bei. **Als Entwurf speichern** bleibt separat verfügbar. Wenn Takt einen Konflikt meldet, bleibt der Editor mit deiner Eingabe offen. Bei einer erfolgreichen Speicherung prüft Takt den Versandverlauf, die aktuelle Kontofreigabe und den Versionsstand des Beitrags.
 
-Wähle die Kanäle im Editor und speichere den Entwurf oder einen Kalendertermin. Öffne anschließend den gewünschten Kanal in der **Queue** oder wähle **Übergabe** in der Inhaltsübersicht. Dort stehen der gespeicherte Kanaltext, die Bildvorschauen, die kopierbaren Alternativtexte und die Dateidownloads bereit. Für Reddit und Pinterest gibt es zusätzlich einen Titel aus dem gespeicherten Titel oder der ersten Textzeile.
+- **Ein Kanal** öffnet die passende Prüfung für Facebook, Instagram, LinkedIn, Threads, YouTube, Pinterest, Reddit, TikTok, Bluesky mit Anbieteranmeldung oder Mastodon. Die jeweilige Freigabe muss im Editor bereits bestätigt sein und das Format muss passen. Mastodon übernimmt den Text bei übereinstimmenden Freigaben mit der Sichtbarkeit „Nur Follower“.
+- **Ein gemeinsamer Termin** öffnet die Prüfung für alle ausgewählten Kanäle, wenn jeder davon die Voraussetzungen erfüllt. Ohne Termin wählst du den nächsten Kanal in der Queue.
+- **Manuelle Wahl** bleibt bei X, bei Bluesky mit App-Passwort und bei unklaren Konten oder Belegen erhalten. Auch wenn du während der Prüfung weiterarbeitest oder den Tab wechselst, öffnet sich keine verspätete Vorschau.
+
+Die Prüfung sendet keinen Beitrag und startet keine Anmeldung. Für die manuelle Übergabe öffne den gewünschten Kanal in der **Queue** oder wähle **Übergabe** in der Inhaltsübersicht. Dort stehen der gespeicherte Kanaltext, die Bildvorschauen, die kopierbaren Alternativtexte und die Dateidownloads bereit. Für Reddit und Pinterest gibt es zusätzlich einen Titel aus dem gespeicherten Titel oder der ersten Textzeile.
 
 ## Terminversand prüfen
 
@@ -18,7 +22,7 @@ Bei **Kein Terminversand** dient der Kalendertermin deiner Planung. Öffne zum g
 
 ## Mehrere Kanäle gemeinsam prüfen
 
-1. Speichere in der gehosteten App einen Beitrag mit Termin und öffne die **Queue** mit dem Filter **Alle Kanäle**. Ab zwei geeigneten Varianten für Facebook, Instagram, LinkedIn, Threads oder Pinterest erscheint beispielsweise **3 Kanäle gemeinsam prüfen**. LinkedIn und Threads unterstützen hier Text. Für Facebook und Instagram gelten dieselben Medienvorgaben wie in der jeweiligen Einzelvorschau.
+1. Wähle im Editor **Planen & prüfen** oder öffne in der **Queue** den Filter **Alle Kanäle**. Ab zwei geeigneten Varianten für Facebook, Instagram, LinkedIn, Threads oder Pinterest erscheint beispielsweise **3 Kanäle gemeinsam prüfen**. LinkedIn und Threads unterstützen hier Text. Für Facebook und Instagram gelten dieselben Medienvorgaben wie in der jeweiligen Einzelvorschau.
 2. Prüfe Uhrzeit, Zeitzone, Zielkonten und Inhalte. Du kannst lange Texte und Medien aufklappen. Nur erfolgreich geprüfte Varianten sind vorausgewählt. Entferne das Häkchen bei Kanälen, die du später bearbeiten möchtest. Schließt du die Vorschau, bleibt die Planung ohne Versandauftrag bestehen.
 3. Bei Pinterest wählst du eine eigene öffentliche Pinnwand. **Mehr laden** zeigt weitere Pinnwände. Gibt es genau eine, wählt Takt sie vor. Nach einem Wechsel prüft Takt nur den Pin neu. Ohne Auswahl kannst du die anderen Kanäle freigeben.
 4. **Termin freigeben** legt für jeden ausgewählten Kanal einen eigenen Auftrag an. Ist eine Vorschau inzwischen abgelaufen, prüfe die Auswahl erneut. Bereits bestätigte Aufträge bleiben bestehen, wenn ein anderer Kanal die Freigabe ablehnt.

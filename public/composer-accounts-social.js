@@ -30,12 +30,20 @@ function summary(account,time) {
   return {state:account.publishingEnabled===true?'ready':'profile',label,expiresAtMs};
 }
 
-export async function readComposerSocial({fetcher=globalThis.fetch,signal=new AbortController().signal,now=Date.now}={}) {
+export async function readComposerSocial({fetcher=globalThis.fetch,signal=new AbortController().signal,now=Date.now,providers,bind}={}) {
   if (signal.aborted) return unknown();
   const options={fetcher,signal};
-  const [shared,bluesky]=await Promise.allSettled([loadSocialLoginAccounts('social',options),readBluesky(options)]);
+  const [shared,bluesky]=await Promise.allSettled([
+    !providers||providers.some(id=>socialIds.includes(id)) ? loadSocialLoginAccounts('social',options) : null,
+    !providers ? readBluesky(options) : providers.includes('bluesky') ?
+      loadSocialLoginAccounts('bluesky',options).then(result=>result.bluesky) : null
+  ]);
   const time=now();
   if (signal.aborted || !Number.isSafeInteger(time) || time<0) return unknown();
-  return {bluesky:summary(bluesky.value,time),
+  const result={bluesky:summary(bluesky.value,time),
     ...Object.fromEntries(socialIds.map(id=>[id,summary(shared.value?.[id],time)]))};
+  // A legacy pinned handle has no grant ID or revision to verify later.
+  bind?.(result.bluesky,bluesky.value?.connection);
+  for (const id of socialIds) bind?.(result[id],shared.value?.[id]?.connection);
+  return result;
 }

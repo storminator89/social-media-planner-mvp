@@ -13,6 +13,7 @@ import {approvalId,attemptKeys,receiptReservation,readMastodonReceipts} from './
 import {requireMastodonSource} from './planner-source.mjs';
 import {trustedRequestOwner,boundedJSON,OAUTH_HTTP_HEADERS} from '../oauth/http-primitives.mjs';
 const prefix='/api/providers/mastodon/publishing/';
+const positiveVersion=value=>Number.isSafeInteger(value)&&value>0;
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{...OAUTH_HTTP_HEADERS,'Content-Type':'application/json'}});
 const sourceChanged=()=>json({error:'SOURCE_CHANGED'},409);
 function duplicate(row,keys) {
@@ -66,11 +67,16 @@ export async function handleHostedPublishing(request,env={}, {clock=Date.now,fet
      profile?.phase==='linked'&&canRetryMastodon(row,clock(),profileRow.version));
    const profileRequired=available&&env.TAKT_MASTODON_ENABLED==='true'&&
      (!profile||['revoked','recovered'].includes(profile.phase)||canRetryMastodon(profileRow,clock()));
+   // Expose only the two row versions used for this confirmed profile/grant pair.
+   const expired=v?.expiresAt!=null&&v.expiresAt<=clock();
+   const bound=linked&&canRevoke&&!expired&&positiveVersion(row.version)&&positiveVersion(profileRow.version)&&
+     typeof v.subject==='string'&&/^\d{1,40}$/.test(v.subject)&&typeof profile.acct==='string'&&/^[A-Za-z0-9_]{1,100}$/.test(profile.acct);
    return json({phase:v?.phase||(enabled?'not_connected':'not_configured'),account:profile?.acct,
+     ...(bound?{grantRevision:row.version,profileRevision:profileRow.version}:{}),
      ...(profileRequired?{profileRequired:true}:{}),canStart:available&&profile?.phase==='linked',
      canPublish:!!linked,canRevoke,canRecover,recoveryPending:v?.phase==='recovery_pending',
      recoveryReady:v?.phase==='recovery_pending'&&clock()-v.recoveryFencedAtMs>=60000,
-     accountMismatch:v?.phase==='linked'&&v.subject!==profile?.subject,expired:v?.expiresAt!=null&&v.expiresAt<=clock()});
+     accountMismatch:v?.phase==='linked'&&v.subject!==profile?.subject,expired});
   }
   if(request.method!=='POST'||request.headers.get('Origin')!==config.siteOrigin||request.headers.get('X-Planner-Request')!=='1'||!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get('Content-Type')||''))return json({error:'REQUEST_REJECTED'},403);
   const body=await boundedJSON(request,8192),previews=new PublishingPreviewStore(env.DB,cipher,context);

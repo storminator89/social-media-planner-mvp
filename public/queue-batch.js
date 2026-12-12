@@ -92,7 +92,8 @@ function appointment({scheduledAt,timezone}){
 export function openBatchSchedule(dialog,items,{current,onClose}){
   if(dialog.open||items.length<2||!current())return;
   // Keep the channel that can require an extra choice above the fold on phones.
-  items=items.slice().sort((a,b)=>Number(b.provider==='pinterest')-Number(a.provider==='pinterest'));
+  const order=['pinterest','facebook','instagram','linkedin','threads'];
+  items=items.slice().sort((a,b)=>order.indexOf(a.provider)-order.indexOf(b.provider));
   dialog.innerHTML=`<header>
     <div><h2 id="batch-title" tabindex="-1" autofocus>Terminfreigabe</h2>${appointment(items[0])}</div>
     <button type="button" id="batch-close" class="icon-button" aria-label="Schließen">${actionIcon('x')}</button>

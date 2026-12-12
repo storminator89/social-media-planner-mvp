@@ -1,4 +1,4 @@
-import {retryableMastodonProfile,requiresMastodonProfile} from './mastodon-status.js';
+import {isMastodonAccount,retryableMastodonProfile,requiresMastodonProfile} from './mastodon-status.js';
 // Read-only planning context. Never create grants, reviews, posts or credentials.
 let generation=0;
 export function clearMastodonPlanningStatus(){generation++;}
@@ -7,6 +7,23 @@ const phases=new Set([...loginPhases,'linked','not_configured','pending','declin
  'verification_pending','revocation_pending','registration_outcome_unknown','authorization_outcome_unknown','exchange_outcome_unknown']);
 const optionalFlag=value=>value===undefined||typeof value==='boolean';
 const isHandle=value=>typeof value==='string'&&/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/.test(value);
+const reviewBindings=new WeakMap();
+const positiveVersion=value=>Number.isSafeInteger(value)&&value>0;
+// Older versions can still display the account hint. Direct review also needs
+// proof that both parallel reads observed the same verified profile.
+function bindReview(summary,profile,publishing){
+ const {grantRevision,profileRevision}=publishing;
+ if(!positiveVersion(grantRevision)||!positiveVersion(profileRevision)||profile.recoveryVersion!==profileRevision||
+    !isMastodonAccount(profile.account)||profile.canStart!==false||
+    !Number.isSafeInteger(profile.verifiedAtMs)||profile.verifiedAtMs<0||
+    [publishing.recoveryPending,publishing.recoveryReady].some(flag=>flag!==undefined&&flag!==false)||
+    [publishing.canRevoke,publishing.canRecover].some(flag=>flag!==undefined&&flag!==true))return;
+ reviewBindings.set(summary,{label:summary.label,key:'mastodon:'+profile.account+':'+profileRevision+':'+grantRevision});
+}
+export function mastodonReviewBinding(summary){
+ const binding=reviewBindings.get(summary);
+ return binding&&summary.state==='ready'&&summary.label===binding.label?binding.key:null;
+}
 function planningStatus(profile,publishing){
  const validProfile=profile?.provider==='mastodon'&&profile.instance==='https://kanoa.de'&&profile.scope==='profile'&&
   profile.canPublish===false&&phases.has(profile.phase)&&optionalFlag(profile.canStart)&&
@@ -25,7 +42,10 @@ function planningStatus(profile,publishing){
  if(validProfile&&profile.phase==='not_configured')composer={state:'setup'};
  else if(validProfile&&validPublishing&&!(publishing.canStart&&publishing.canPublish)&&
          (!linked||publishing.phase!=='linked'||isHandle(publishing.account))){
-  if(ready)composer={state:'ready',label:'@'+account};
+  if(ready){
+   composer={state:'ready',label:'@'+account};
+   bindReview(composer,profile,publishing);
+  }
   else if(matches&&publishing.expired)composer={state:'renew'};
   else if(account)composer={state:'profile',label:'@'+account};
   else if(!linked&&publishing.phase==='not_configured')composer={state:'setup'};

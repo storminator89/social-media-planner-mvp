@@ -30,7 +30,7 @@ function summary(account,instagram,time,selection) {
   return {state:enabled?'ready':'profile',label,expiresAtMs:connection.expiresAtMs};
 }
 
-export async function readComposerMeta({fetcher=globalThis.fetch,signal=new AbortController().signal,now=Date.now}={}) {
+export async function readComposerMeta({fetcher=globalThis.fetch,signal=new AbortController().signal,now=Date.now,providers,bind}={}) {
   if (signal.aborted) return unknown();
   const read=(path,validate)=>socialAccountRequest(fetcher,path,signal).then(validate).catch(()=>null);
   const meta=await read(facebookPath+'readiness',readMetaReadiness);
@@ -38,13 +38,20 @@ export async function readComposerMeta({fetcher=globalThis.fetch,signal=new Abor
   // Direct Instagram is independent even if Facebook status or the Page picker failed.
   const useDirect=!meta||meta.directInstagram;
   const [selection,direct]=await Promise.all([
-    meta?.canStart&&meta.accountSelection ? read(facebookPath+'targets',readMetaTargets) : undefined,
-    useDirect ? read('/api/providers/instagram/oauth/readiness',readInstagramReadiness) : undefined
+    !providers&&meta?.canStart&&meta.accountSelection ? read(facebookPath+'targets',readMetaTargets) : undefined,
+    useDirect&&(!providers||meta&&providers.includes('instagram')) ? read('/api/providers/instagram/oauth/readiness',readInstagramReadiness) : undefined
   ]);
   const time=now();
   if (signal.aborted||!Number.isSafeInteger(time)||time<0) return unknown();
   const facebook=summary(meta,false,time,selection);
-  if (!useDirect) return {facebook,instagram:summary(meta,true,time,selection)};
   if (!meta&&direct?.stage==='not_configured') return unknown();
-  return {facebook,instagram:summary(direct&&{...direct,direct:true},true,time)};
+  const instagram=useDirect?summary(direct&&{...direct,direct:true},true,time):summary(meta,true,time,selection);
+  // A direct login can still be displayed on an outage. A shortcut also
+  // needs proof of which account route this site currently uses.
+  if (meta&&bind) {
+    bind(facebook,meta.connection,'page',meta.connection?.pageId);
+    const target=useDirect?direct?.connection:meta.connection;
+    bind(instagram,target,useDirect?'direct':'page',target?.pageId,target?.instagramAccountId);
+  }
+  return {facebook,instagram};
 }
