@@ -585,3 +585,26 @@ test('edit an existing Page post with a verified readback, without republishing 
   assert.equal(updates,1);
   assert.equal(posts,1);
 });
+
+test('Facebook readback tolerates delayed replication, changed timestamps and normalized multiline text without a second write',async()=>{
+  let reads=0,updates=0;
+  const h=harness({fetch:async request=>{
+    const url=new URL(request.url);
+    if(url.pathname.endsWith('/feed'))return graphResponse(request,{id:'123_987'});
+    if(request.method==='POST'){
+      updates++;
+      return graphResponse(request,{success:true});
+    }
+    reads++;
+    return graphResponse(request,{id:'123_987',message:reads<4?'Original':'Café\r\n\r\n#Neu',updated_time:String(reads)});
+  }});
+  h.env.TAKT_META_APP_SECRET='simulated_app_secret_only';
+  const {id}=await preview(h,'facebook','Original');
+  await h.send('submit',confirm(id));
+  const {version}=(await h.send('current?id='+id)).data;
+  const result=await h.send('update',{id,version,confirm:true,text:'Cafe\u0301\n\n#Neu \n'});
+  assert.equal(result.status,200);
+  assert.equal(result.data.text,'Café\r\n\r\n#Neu');
+  assert.equal(reads,4);
+  assert.equal(updates,1);
+});

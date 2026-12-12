@@ -63,3 +63,9 @@ export function facebookPostUrl(remoteId) {
   const match = typeof remoteId === 'string' && /^([1-9]\d{0,30})_([1-9]\d{0,30})$/.exec(remoteId);
   return match ? `https://www.facebook.com/${match[1]}/posts/${match[2]}/` : null;
 }
+
+// Textarea line endings and Facebook's boundary whitespace can differ.
+// Preserve case, punctuation, hashtags, internal spacing and paragraph breaks.
+export function facebookTextKey(text) {
+  return text.replace(/\r\n?/g,'\n').trim().normalize('NFC');
+}

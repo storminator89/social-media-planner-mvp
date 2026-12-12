@@ -1,7 +1,7 @@
 import {metaGrantTable} from '../instagram/direct-config.mjs';
 import {PlannerRepository} from '../data/repository.mjs';
 import {mediaRange} from '../data/api.mjs';
-import {META_TEXT_LIMITS,metaMediaLimit,metaMediaSupported} from '../data/planner-targets.mjs';
+import {facebookTextKey,META_TEXT_LIMITS,metaMediaLimit,metaMediaSupported} from '../data/planner-targets.mjs';
 import {boundedJSON, OAUTH_HTTP_HEADERS, trustedRequestOwner} from '../oauth/http-primitives.mjs';
 import {isMetaPostId} from './confirmed-posts.mjs';
 import {META_GRAPH_ORIGIN,metaAppSecretProof} from './oauth-contract.mjs';
@@ -494,18 +494,19 @@ async function facebookMessage(env,{scope,id,body,loadConnection,transport}) {
     const endpoint=META_GRAPH_ORIGIN+'/'+connection.apiVersion+'/'+row.remote_id;
     const headers={Accept:'application/json',Authorization:'Bearer '+connection.pageAccessToken,'Cache-Control':'no-store'};
     async function read() {
-      const query=new URLSearchParams({fields:'id,message,updated_time',appsecret_proof:proof});
+      const query=new URLSearchParams({fields:'id,message',appsecret_proof:proof});
       const {status,body:data}=await send(endpoint+'?'+query,{method:'GET',headers},deadline);
       if(status!==200 || data.error || data.id!==row.remote_id ||
          data.message!==undefined && typeof data.message!=='string')throw Error('Read failed');
       const text=data.message ?? '';
       if(!text && !row.media_id)throw Error('No message');
-      const version=await hash(JSON.stringify([id,row.remote_id,connection.connectionId,connection.revision,text,data.updated_time]));
+      const version=await hash(JSON.stringify([id,row.remote_id,connection.connectionId,connection.revision,facebookTextKey(text)]));
       return {id,remoteId:row.remote_id,text,version};
     }
     const current=await read();
     if(!body)return json(current);
-    if(current.text===body.text)return json(current);
+    const requested=facebookTextKey(body.text);
+    if(facebookTextKey(current.text)===requested)return json(current);
     if(current.version!==body.version)return fail(409,'FACEBOOK_EDIT_CONFLICT');
     const active=await loadConnection(env,scope);
     if(active?.connectionId!==connection.connectionId || active.revision!==connection.revision || active.pageId!==row.target_id)
@@ -516,9 +517,15 @@ async function facebookMessage(env,{scope,id,body,loadConnection,transport}) {
       body:new URLSearchParams({message:body.text,appsecret_proof:proof})},deadline).catch(()=>null);
     if([400,401,403].includes(result?.status) && result.body.error)
       return fail(403,'FACEBOOK_EDIT_DENIED');
-    const latest=await read();
-    if(latest.text!==body.text)return fail(502,'FACEBOOK_EDIT_UNCONFIRMED');
-    return json(latest);
+    // A successful Graph write may still be followed by the old cached
+    // message. Retry reads only. Never replay a mutation on an uncertain reply.
+    for(const delay of [0,500,1500,3000]){
+      if(delay)await deadline.run(new Promise(resolve=>setTimeout(resolve,delay)));
+      const latest=await read();
+      if(facebookTextKey(latest.text)===requested)return json(latest);
+      if(latest.version!==current.version)break;
+    }
+    return fail(502,'FACEBOOK_EDIT_UNCONFIRMED');
   } catch {
     return fail(503,attempted?'FACEBOOK_EDIT_UNCONFIRMED':'FACEBOOK_READ_FAILED');
   } finally {deadline.close();}

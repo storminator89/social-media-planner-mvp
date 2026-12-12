@@ -161,3 +161,6 @@ dd { margin: 0; font-weight: 650; }
 #meta-change-dialog { width:min(38rem,calc(100% - 2rem)); }
 #meta-change-count { text-align:right; font-size:.85rem; }
 #meta-live-status:not(:empty) { margin-top:.75rem; }
+#meta-change-diff { background:var(--purple-light); padding:.85rem; border-radius:.7rem; margin-block:.75rem; }
+#meta-change-current { white-space:pre-wrap; overflow-wrap:anywhere; max-height:22vh; overflow:auto; margin-block:.6rem; }
+#meta-change-dialog .button { white-space:normal; }

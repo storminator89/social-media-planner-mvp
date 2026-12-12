@@ -33,7 +33,7 @@ try {
     ];
     const auth = new URL('https://www.facebook.com/v26.0/dialog/oauth');
     auth.search = new URLSearchParams({client_id:'13',config_id:'42',redirect_uri:base+'/api/providers/meta/oauth/callback',response_type:'code',state:'a'.repeat(43)});
-    let liveText=null;
+    let liveText=null, delayed=false;
     let loginIssue = null;
     let auto = false, loginResult = null, choices = [], selectionError = null;
     let upgrade = false, upgradePending = false, upgradeError = null;
@@ -177,9 +177,11 @@ try {
         const body=request.method()==='POST'?request.postDataJSON():null;
         const id=body?.id || url.searchParams.get('id');
         if(body){
+          if(body.text==='Entwurf bleibt')return json({error:{code:'FACEBOOK_EDIT_UNCONFIRMED'}},502);
           assert.deepEqual(body,{id,version:'b'.repeat(64),confirm:true,text:'Geändert 🌿'});
           liveText=body.text;
         }
+        if(delayed)liveText='Entwurf bleibt';
         return json({id,remoteId:published.get(id).remoteId,text:liveText??previews.get(id).text,version:'b'.repeat(64)});
       }
       if (url.pathname.endsWith('/publishing/published')) {
@@ -543,6 +545,17 @@ try {
     await click('check-status');
     await text('published-text','Geändert 🌿');
     assert.equal(writes.filter(([url])=>url.endsWith('/update')).length,1);
+    await click('change');
+    await at('change-text').fill('Entwurf bleibt');
+    await click('change-send');
+    await text('change-current','Geändert 🌿');
+    assert.equal(await at('change-text').inputValue(),'Entwurf bleibt');
+    assert.equal(await at('change-send').isDisabled(),true);
+    delayed=true;
+    await click('change-check');
+    await text('live-status','Dein Text ist auf Facebook sichtbar.');
+    assert.equal(writes.filter(([url])=>url.endsWith('/update')).length,2);
+    delayed=false;
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
     if (screenshots) await at('receipt').screenshot({path:join(screenshots,`published-${width}.png`)});
     await text('comments-list','<b>Hallo</b>');
