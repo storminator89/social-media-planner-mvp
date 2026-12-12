@@ -90,7 +90,7 @@ Unter **Verbindungen → Einrichtung** (Zahnrad) siehst du für jeden der elf Di
 
 Im gehosteten **Editor** siehst du die Freigabe und, sofern verfügbar, den Kontonamen direkt am Kanal. Mit **Verbundene hinzufügen** ergänzt du alle weiteren Kanäle mit aktiver Versand- oder Uploadfreigabe. Deine bisherige Auswahl und deine Textvarianten bleiben erhalten.
 
-**Direkt beim Schreiben verbinden** geht bei Facebook, Instagram, LinkedIn, YouTube, Threads, TikTok, Pinterest, Reddit und Bluesky. Wähle einen einzelnen Kanal und füge bei Bedarf das passende Bild oder Video hinzu. Bei eingerichtetem Versand erscheint etwa **Speichern & mit Instagram verbinden**. Mit Termin beginnt die Schaltfläche mit **Planen**. Takt speichert zuerst den Beitrag. Nach der Zustimmung beim Anbieter kannst du genau diese Fassung prüfen. Die Anmeldung allein löst keinen Versand aus.
+**Direkt beim Schreiben verbinden** geht bei Facebook, Instagram, LinkedIn, YouTube, Threads, TikTok, Pinterest, Reddit und Bluesky. Wähle die Kanäle und füge bei Bedarf das passende Bild oder Video hinzu. Bei mehreren Kanälen öffne den Textreiter des Kontos, das du verbinden möchtest. Bei eingerichtetem Versand erscheint etwa **Speichern & mit Instagram verbinden**. Mit Termin beginnt die Schaltfläche mit **Planen**. Takt speichert zuerst den ganzen Beitrag mit allen Varianten. Nur für den gewählten Kanal startet die Anmeldung. Nach der Zustimmung beim Anbieter kannst du genau diese Fassung prüfen. Die Anmeldung allein löst keinen Versand aus.
 
 Zeigt die Queue **Konto einrichten**, **Nur Profil** oder **Speicher fehlt**, öffnet die Schaltfläche das betroffene Konto. Über das Kopiersymbol bleibt die manuelle Übergabe möglich. Bei **Speicher fehlt** kannst du weiter planen. Lass den [Medienspeicher prüfen](docs/konten-check.md#medienspeicher) und aktualisiere danach den Status. Die Kontoverbindung bleibt erhalten.
 
@@ -100,7 +100,7 @@ Wähle im **Editor** die Kanäle und schreibe deinen Beitrag. **Zum Versand** sp
 - Bei einem Termin für zwei bis fünf geeignete Kanäle öffnet sich die gemeinsame Prüfung, sobald alle gewählten Ziele bereit sind.
 - Fehlt eine Freigabe oder ändert sich der gespeicherte Stand, findest du den Beitrag in der **Queue**. Dort kannst du auch einzelne Ziele prüfen.
 - Bei **Mastodon** kannst du das Profil und anschließend den Schreibzugriff direkt aus dem Editor einrichten. Für ein bereits bestätigtes Profil öffnet Takt gleich die Prüfung des Schreibzugriffs.
-- Für einen reinen Textentwurf auf **X** wählst du **Speichern & Text in X öffnen**. X erhält den Text über die URL. Erst auf X entscheidest du, ob du ihn veröffentlichst. [X ohne API-Kosten](docs/x-login.md)
+- Ist **X** das einzige Ziel eines reinen Textentwurfs, wählst du **Speichern & Text in X öffnen**. X erhält den Text über die URL. Erst auf X entscheidest du, ob du ihn veröffentlichst. [X ohne API-Kosten](docs/x-login.md)
 
 Erst deine Bestätigung in der jeweiligen Vorschau startet den Versand, den Upload oder den Terminauftrag.
 

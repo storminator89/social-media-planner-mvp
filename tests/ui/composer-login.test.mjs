@@ -254,3 +254,35 @@ test('only a genuine activation in the visible, active editor can proceed',()=>{
   h.fire('click');
   assert.deepEqual(h.calls,[[selection,false]]);
 });
+
+test('a tab login press is bound to the entire selection even if its label stays the same',()=>{
+  const h=harness();
+  const choice={...ticket(),selection:Object.freeze(['threads','x'])};
+  const changed={...ticket(),selection:Object.freeze(['threads','reddit'])};
+  h.update(choice,false);
+  h.down();
+  h.update(changed,false);
+  h.update(choice,false);
+  h.click();
+  h.fire('keydown',{key:' '});
+  h.update(changed,false);
+  h.fire('click');
+  assert.deepEqual(h.calls,[]);
+  h.down();
+  h.update({...changed,selection:Object.freeze([...changed.selection])},false);
+  h.click();
+  assert.equal(h.calls.length,1);
+  assert.deepEqual(h.calls[0][0].selection,['threads','reddit']);
+});
+
+test('a multi-channel tab never offers X or an ambiguous selection',()=>{
+  const h=harness();
+  for(const selection of [null,[],['threads'],['threads','threads'],['threads','unknown'],['facebook','x']]){
+    h.update({...ticket(),selection},false);
+    assert.ok(h.button.hidden);
+  }
+  h.update({...intent('Freitag'),selection:['threads','x']},false);
+  assert.ok(h.button.hidden&&h.xNote.hidden);
+  h.fire('click');
+  assert.deepEqual(h.calls,[]);
+});

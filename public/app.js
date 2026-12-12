@@ -156,6 +156,7 @@ const homeActions=createHomeActions({
   siteOrigin:config.enableHostedProviderCallbacks===true?window.location.origin:null,
   readJournal:readJournalSnapshot,onOpen:openHomeTask
 });
+let loginTab=null;
 const composerLogin=createComposerLogin({
   button:$('#composer-login'),label:$('#composer-login-label'),xNote:$('#composer-x-note'),onSelect:connectFromComposer
 });
@@ -590,7 +591,10 @@ function updateVariantSummary(){
   $$('#variant-tabs [data-text-target]').forEach(tab=>{const id=tab.dataset.textTarget;if(id==='base')return;const own=hasTextVariant(post,id);tab.setAttribute('aria-label',`${CHANNELS.find(c=>c.id===id).name}, ${own?'eigener Text':'Basistext'}`);const dot=tab.querySelector('.custom-dot');if(own&&!dot){const mark=document.createElement('span');mark.className='custom-dot';mark.setAttribute('aria-hidden','true');tab.append(mark)}else if(!own&&dot)dot.remove()});
 }
 function switchTextTarget(target,focusEditor=false){
-  if(target!=='base'&&!editorPost().channels.includes(target))return;activeTextTarget=target;$('#post-text').value=target==='base'?composerBaseText:effectiveText(editorPost(),target);renderVariantTabs();renderPreview(target==='base'?null:target);if(focusEditor)$('#post-text').focus();else $(`#text-tab-${target}`).focus();
+  const selected=editorPost().channels;
+  if(target!=='base'&&!selected.includes(target))return;
+  loginTab=target!=='base'&&selected.length>1?{target,selected,generation:composerGeneration}:null;
+  activeTextTarget=target;$('#post-text').value=target==='base'?composerBaseText:effectiveText(editorPost(),target);renderVariantTabs();renderPreview(target==='base'?null:target);if(focusEditor)$('#post-text').focus();else $(`#text-tab-${target}`).focus();
 }
 function handleTextInput(){if(activeTextTarget==='base')composerBaseText=$('#post-text').value;else composerVariantTexts[activeTextTarget]=$('#post-text').value;renderPreview()}
 function handleChannelChange(event){
@@ -1297,13 +1301,24 @@ function updateDeliveryAction(selected) {
   button.title=direct?(selected.length===1?'Speichern und Vorschau öffnen':'Termin speichern und gemeinsam prüfen'):
     scheduled?'Termin speichern und Versand prüfen':'Als Entwurf speichern und Versand prüfen';
   button.setAttribute('aria-label',label+' · '+button.title);
-  if(!saving)composerLogin.update(loginOffer(selected),scheduled);
+  if(!saving){
+    const login=$('#composer-login');
+    const anchor=$(selected.length>1?'#variant-tabs':'#composer-channels');
+    if(login.previousElementSibling!==anchor)anchor.after(login);
+    composerLogin.update(loginOffer(selected),scheduled);
+  }
 }
 
 function loginOffer(selected) {
-  if(selected.length!==1||!plannerLoaded||store.mutationRequiresReload||window.opener||composerCover)return null;
-  const items=composerChannelMedia?.[selected[0]]??composerImages.items;
-  if(selected[0]==='x'){
+  // A change in the set of channels requires a fresh choice of tab.
+  if(loginTab&&(loginTab.generation!==composerGeneration||loginTab.target!==activeTextTarget||
+      !sameLoginSelection(loginTab.selected,selected)))loginTab=null;
+  if(!selected.length||!plannerLoaded||store.mutationRequiresReload||window.opener||composerCover)return null;
+  const target=selected.length===1?selected[0]:loginTab?.target;
+  if(!target||!selected.includes(target))return null;
+  const items=composerChannelMedia?.[target]??composerImages.items;
+  if(target==='x'){
+    if(selected.length!==1)return null;
     if(!composerAccounts||items.length||deliveryStatus()!=='draft'||!window.navigator.userActivation||
        !$('#composer-channels input[value=x]:checked:enabled'))return null;
     const text=effectiveText(editorPost(),'x');
@@ -1311,15 +1326,19 @@ function loginOffer(selected) {
     return Object.freeze({provider:'x',route:'intent',matchesText:value=>value===text,
       current:()=>state.channels.some(c=>c.id==='x'&&c.enabled!==false&&(c.platform??c.id)==='x')});
   }
-  const ticket=selected[0]==='mastodon'?composerAccounts?.captureMastodonSetup(selected):composerAccounts?.captureLogin(selected);
+  const ticket=target==='mastodon'?composerAccounts?.captureMastodonSetup(selected,target):composerAccounts?.captureLogin(selected,target);
   return ticket&&loginSupportsMedia(ticket.provider,items)?ticket:null;
+}
+
+function sameLoginSelection(a,b) {
+  return a===b||Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((id,index)=>id===b[index]);
 }
 
 async function connectFromComposer(ticket,scheduled) {
   if(saving||mediaLoading||savedAltEdit||deliveryBlocked()||document.hidden)return;
   const status=deliveryStatus();
   const offer=loginOffer(editorPost().channels);
-  const matches=offer?.provider===ticket.provider&&(
+  const matches=offer?.provider===ticket.provider&&sameLoginSelection(offer.selection,ticket.selection)&&(
     ticket.provider==='x'?offer.route===ticket.route&&ticket.matchesText(effectiveText(editorPost(),'x')):
     ticket.provider==='mastodon'?offer.route===ticket.route:sameComposerRoute(offer.route,ticket.route));
   if(!matches||!ticket.current()||scheduled!==(status==='scheduled')){

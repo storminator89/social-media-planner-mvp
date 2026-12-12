@@ -1,9 +1,9 @@
-import {composerReviewHref,composerReviewHistoryReady,composerLoginSelection,composerXChoice} from './queue-delivery.js';
+import {composerReviewHref,composerReviewHistoryReady,composerLoginSelection,composerXChoice,matchingComposerSelection} from './queue-delivery.js';
 import {openXComposer} from './editorial-handoff.js';
 import {startQueueLogin,rememberQueueLogin,forgetQueueLogin} from './queue-login.js';
 import {rememberMastodonReview} from './mastodon-review-intent.js';
 import {batchCandidates} from './queue-batch-candidates.js';
-import {BLUESKY_MAX_IMAGES,blueskyImageType,metaMediaSupported,pinterestImageType} from './data-client/planner-targets.mjs';
+import {CHANNELS,BLUESKY_MAX_IMAGES,blueskyImageType,metaMediaSupported,pinterestImageType} from './data-client/planner-targets.mjs';
 
 // The editor can contain unsaved files. Check their type here, then check
 // the stored sizes, metadata and channel text on the confirmed planner record.
@@ -48,14 +48,14 @@ export function createComposerConnection(ticket,options) {
     // Registration and writing each require a separate disclosure and consent
     // on the local Mastodon page. No grant, text transfer or external redirect.
     if (!['profile','writing'].includes(ticket.route) || typeof ticket.verify!=='function') return null;
-    return createComposerReview({providers:['mastodon'],current:ticket.current,
-      verify:({signal})=>ticket.verify({signal})},options);
+    return createTransition({providers:['mastodon'],current:ticket.current,
+      verify:({signal})=>ticket.verify({signal})},'review',options,ticket.selection);
   }
   if (ticket?.provider==='x') {
-    if (ticket.route!=='intent' || typeof ticket.matchesText!=='function') return null;
+    if (ticket.selection!==undefined || ticket.route!=='intent' || typeof ticket.matchesText!=='function') return null;
     return createTransition(ticket,'x',options);
   }
-  return createTransition(ticket,'login',options);
+  return createTransition(ticket,'login',options,ticket?.selection);
 }
 
 export function createComposerReview(ticket,options) {
@@ -64,7 +64,13 @@ export function createComposerReview(ticket,options) {
 
 // Start observing immediately, even while the workspace is still saving. A
 // second interaction cancels the transition without cancelling the save.
-function createTransition(ticket,mode,{browser=globalThis.window,fetcher=globalThis.fetch,timeoutMs=mode==='login'?20000:10000}={}) {
+function createTransition(ticket,mode,{browser=globalThis.window,fetcher=globalThis.fetch,timeoutMs=mode==='login'?20000:10000}={},selection) {
+  // A tab authorizes a single connection, never a batch of redirects.
+  // Keep the full set in memory to compare the saved record before every step.
+  if (selection!==undefined) {
+    if (!Array.isArray(selection) || selection.length<2 || selection.length>CHANNELS.length) return null;
+    selection=Object.freeze([...selection]);
+  }
   const providers=mode==='review'?ticket?.providers:[ticket?.provider];
   if (mode!=='review' && (!ticket?.route || !ticket.provider || browser.opener)) return null;
   if (!Array.isArray(providers) || !providers.length || providers.length>5 ||
@@ -85,15 +91,18 @@ function createTransition(ticket,mode,{browser=globalThis.window,fetcher=globalT
   async function open({state,postId,history,current,getStoredMediaSize,openSingle,openBatch,onChanged,onLoginBlocked,onPlanUnavailable,onXExpired}) {
     if (used || signal.aborted) return false;
     used=true;
-    const active=snapshot=>!signal.aborted && !browser.document.hidden && current(snapshot) && ticket.current();
     try {
-      if (!active() || !Number.isSafeInteger(state.revision) || state.revision<1) return false;
+      if (!Number.isSafeInteger(state?.revision) || state.revision<1) return false;
+      const refs=providers.map(provider=>({postId,channelId:provider,provider,revision:state.revision}));
+      const target=selection?{...refs[0],selection}:refs[0];
+      const active=snapshot=>!signal.aborted && !browser.document.hidden && current(snapshot) && ticket.current() &&
+        (!selection || matchingComposerSelection(state,state.posts.find(item=>item.id===postId),target));
+      if (!active()) return false;
       const post=state.posts.find(item=>item.id===postId);
-      if (!matches(post?.channels,providers) || !['draft','scheduled'].includes(post.status) ||
+      if ((!selection && !matches(post?.channels,providers)) || !['draft','scheduled'].includes(post.status) ||
           providers.length>1 && post.status!=='scheduled') return false;
       const snapshot=await Promise.race([history,stopped]);
       if (!snapshot?.batchLoaded || !active(snapshot)) return false;
-      const refs=providers.map(provider=>({postId,channelId:provider,provider,revision:state.revision}));
       const confirmed=async()=>{
         const revision=await Promise.race([plannerRevision(fetcher,signal).catch(()=>null),stopped]);
         if (!active(snapshot)) return false;
@@ -121,7 +130,7 @@ function createTransition(ticket,mode,{browser=globalThis.window,fetcher=globalT
       }
       if (mode==='login') {
         const [ref]=refs;
-        const selected=()=>composerLoginSelection(state,snapshot,ref,ticket.route,getStoredMediaSize);
+        const selected=()=>composerLoginSelection(state,snapshot,target,ticket.route,getStoredMediaSize);
         const blocked=()=>{
           if (active(snapshot)) onLoginBlocked?.();
           return false;
@@ -151,7 +160,7 @@ function createTransition(ticket,mode,{browser=globalThis.window,fetcher=globalT
       if (await Promise.race([verified,stopped])!==true || !active(snapshot)) return false;
       if (!await confirmed() || !active(snapshot)) return false;
       if (providers.length===1) {
-        const href=composerReviewHref(state,snapshot,refs[0],getStoredMediaSize);
+        const href=composerReviewHref(state,snapshot,target,getStoredMediaSize);
         if (!href) return false;
         const remembered=providers[0]==='mastodon' && rememberMastodonReview(browser,href,proof);
         try {openSingle(href,providers[0]);}

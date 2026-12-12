@@ -360,6 +360,7 @@
   line-height:1.35;
   white-space:normal;
 }
+#variant-tabs + #composer-login {margin:0 0 10px}
 #composer-login:hover {border-color:currentColor}
 #composer-login svg {width:16px;height:16px;flex:none}
 @media(max-width:760px) {

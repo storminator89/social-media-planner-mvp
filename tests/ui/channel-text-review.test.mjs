@@ -107,10 +107,11 @@ test('real delegated edit handler selects channel and focuses existing editor on
 });
 test('real switch preserves inherited and empty variants without creating or saving text',()=>{
  const p=freeze(post({variantTexts:{bluesky:''}})),before=JSON.stringify(p),input={value:'',focus(){this.focused=true}},calls=[];
- const context={activeTextTarget:'base',composerBaseText:p.text,editorPost:()=>p,effectiveText,$:id=>{assert.equal(id,'#post-text');return input},renderVariantTabs:()=>calls.push('tabs'),renderPreview:id=>calls.push(id)};
+ const context={activeTextTarget:'base',composerGeneration:7,loginTab:null,composerBaseText:p.text,editorPost:()=>p,effectiveText,$:id=>{assert.equal(id,'#post-text');return input},renderVariantTabs:()=>calls.push('tabs'),renderPreview:id=>calls.push(id)};
  vm.runInNewContext(fn('switchTextTarget')+';this.switchTarget=switchTextTarget;',context);
  context.switchTarget('bluesky',true);assert.equal(input.value,'');assert.equal(input.focused,true);assert.equal(context.activeTextTarget,'bluesky');assert.equal(JSON.stringify(p),before);
- context.switchTarget('linkedin',true);assert.equal(input.value,p.text);assert.equal(JSON.stringify(p),before);assert.deepEqual(calls,['tabs','bluesky','tabs','linkedin']);
+ assert.equal(context.loginTab.target,'bluesky');assert.equal(context.loginTab.generation,7);assert.deepEqual(context.loginTab.selected,p.channels);
+ context.switchTarget('linkedin',true);assert.equal(context.loginTab.target,'linkedin');assert.equal(input.value,p.text);assert.equal(JSON.stringify(p),before);assert.deepEqual(calls,['tabs','bluesky','tabs','linkedin']);
 });
 test('opening another composer initializes extras while text and preview changes leave them alone',()=>{
  assert.match(fn('openComposer'),/\$\('#composer-actions'\)\.open=\$\('#continue-composer'\)\.checked/);

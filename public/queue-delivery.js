@@ -203,6 +203,12 @@ export function queuedLoginReview(state,journal,reference,getStoredMediaSize) {
   return selected?.provider===provider?selected.href:null;
 }
 
+function activeComposerChannel(state,id) {
+  const targets=state.channels.filter(channel=>channel?.id===id);
+  return targets.length===1 && (targets[0].enabled===undefined || targets[0].enabled===true) &&
+    (targets[0].platform===undefined || targets[0].platform===id);
+}
+
 // Every editor handoff starts from the same unambiguous saved variant.
 function savedComposerPost(state,journal,reference) {
   const {postId,channelId,provider,revision}=reference??{};
@@ -211,12 +217,9 @@ function savedComposerPost(state,journal,reference) {
       journal?.phase!=='ready' || journal.plannerState!==state || journal.historyCoverage?.manual!==true ||
       !Array.isArray(journal.manual)) return null;
   const posts=state.posts.filter(post=>post.id===postId);
-  const targets=state.channels.filter(channel=>channel.id===channelId);
   const [post]=posts;
   if (posts.length!==1 || !Array.isArray(post.channels) || new Set(post.channels).size!==post.channels.length ||
-      targets.length!==1 || targets[0].enabled!==undefined && targets[0].enabled!==true ||
-      targets[0].platform!==undefined && targets[0].platform!==provider ||
-      savedReviewProvider(state,journal,post,channelId)!==provider ||
+      !activeComposerChannel(state,channelId) || savedReviewProvider(state,journal,post,channelId)!==provider ||
       post.scheduleBinding?.sourceRevision>revision || post.publishedAt || post.publishedUrl) return null;
   return post;
 }
@@ -227,7 +230,7 @@ export function composerXChoice(state,journal,reference) {
   if (reference?.provider!=='x') return null;
   try {
     const post=savedComposerPost(state,journal,reference);
-    if (post?.status!=='draft' || !singleComposerPost(post) || post.calendarTime!=null || post.slot!=null ||
+    if (post?.status!=='draft' || !composerPostAllowed(state,post,reference) || post.calendarTime!=null || post.slot!=null ||
         post.planningStatus && post.planningStatus.kind!=='draft' ||
         journal.manual.some(row=>row.postId===post.id && row.channelId==='x')) return null;
     const [choice]=postHandoff(post,state.channels,state.revision,{channelId:'x'});
@@ -273,6 +276,29 @@ export function sameComposerRoute(a,b) {
     upgradeFields.every(key=>Object.hasOwn(a,key) && Object.hasOwn(b,key) && a[key]===b[key]);
 }
 
+function selectedChannels(ids) {
+  if (!Array.isArray(ids) || ids.length<2 || ids.length>CHANNELS.length || Reflect.ownKeys(ids).length!==ids.length+1) return null;
+  const selected=new Set();
+  for (let index=0;index<ids.length;index++) {
+    const item=Object.getOwnPropertyDescriptor(ids,index);
+    if (!item?.enumerable || !CHANNELS.some(channel=>channel.id===item.value) || selected.has(item.value)) return null;
+    selected.add(item.value);
+  }
+  return selected;
+}
+
+// A tab selects one variant, but the save must preserve the whole selection.
+// The planner may return channels in a different order than the editor.
+export function matchingComposerSelection(state,post,reference) {
+  const {postId,channelId,provider,revision,selection}=reference??{};
+  if (!Number.isSafeInteger(revision) || revision<0 || revision!==state?.revision ||
+      typeof postId!=='string' || !/^[A-Za-z0-9_-]{1,100}$/.test(postId) || postId!==post?.id || channelId!==provider ||
+      !accountProviders.has(provider) && provider!=='mastodon' || !Array.isArray(state.channels)) return false;
+  const selected=selectedChannels(selection),saved=selectedChannels(post.channels);
+  if (!selected?.has(provider) || selected.size!==saved?.size) return false;
+  return [...selected].every(id=>saved.has(id) && activeComposerChannel(state,id));
+}
+
 // Only an explicit connect action can enter this branch. Compare its original
 // route to the Queue snapshot, including the precise Facebook grant for an upgrade.
 export function composerLoginSelection(state,journal,reference,route,getStoredMediaSize) {
@@ -281,6 +307,7 @@ export function composerLoginSelection(state,journal,reference,route,getStoredMe
   try {
     if (!accountProviders.has(provider) || !sameComposerRoute(route,journal.loginRoutes?.[provider])) return null;
     const post=state.posts.find(item=>item.id===postId);
+    if (!composerPostAllowed(state,post,reference,true)) return null;
     return loginSelection(state,journal,post,channelId,null,getStoredMediaSize,{fromComposer:true});
   } catch { return null; }
 }
@@ -290,6 +317,7 @@ export function composerReviewHref(state,journal,reference,getStoredMediaSize) {
   const {postId,channelId,provider,revision}=reference;
   const post=state.posts.find(item=>item.id===postId);
   try {
+    if (!composerPostAllowed(state,post,reference)) return null;
     const [choice]=postHandoff(post,state.channels,revision,{
       channelId,metaEnabled:true,blueskyEnabled:true,mastodonEnabled:true,youtubeEnabled:true,
       readyProviders:journal.readyProviders,getStoredMediaSize
@@ -299,8 +327,11 @@ export function composerReviewHref(state,journal,reference,getStoredMediaSize) {
   } catch { return null; }
 }
 
-function singleComposerPost(post) {
-  if (post.channels.length!==1 || post.cover || Object.hasOwn(post,'media') ||
+function composerPostAllowed(state,post,reference,login=false) {
+  if (reference.selection===undefined) {
+    if (post.channels.length!==1) return false;
+  } else if (!(login || reference.provider==='mastodon') || !matchingComposerSelection(state,post,reference)) return false;
+  if (post.cover || Object.hasOwn(post,'media') ||
       post.attachments!=null && (!Array.isArray(post.attachments) || post.attachments.length)) return false;
   if (post.status==='draft') return post.scheduledAt==null && post.scheduledInstant==null && post.scheduleBinding==null;
   return post.status==='scheduled' && (!post.planningStatus || post.planningStatus.kind==='planned') &&
@@ -310,7 +341,7 @@ function singleComposerPost(post) {
 }
 
 function composerHandoffHref(post,choice,getStoredMediaSize) {
-  if (!singleComposerPost(post) || !choice.text.isWellFormed() || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u.test(choice.text) ||
+  if (!choice.text.isWellFormed() || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u.test(choice.text) ||
       Array.from(choice.text).length>CHANNELS.find(channel=>channel.id===choice.provider).limit) return null;
   const href=nativePublicationHandoff(choice)?.href;
   if (!href) return null;

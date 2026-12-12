@@ -28,9 +28,12 @@ function offer(ticket,scheduled,xNote) {
       ? !scheduled && route==='intent' && typeof ticket.matchesText==='function' &&
         xNote?.isConnected && xNote.id==='composer-x-note' && xNote.textContent.trim() && 'Text in X öffnen'
       : loginAction(ticket);
-    if (!action) return null;
+    if (!action || ticket.selection!==undefined && (provider==='x' || !Array.isArray(ticket.selection) ||
+        ticket.selection.length<2 || ticket.selection.length>CHANNELS.length || !ticket.selection.includes(provider) ||
+        new Set(ticket.selection).size!==ticket.selection.length ||
+        !ticket.selection.every(id=>CHANNELS.some(channel=>channel.id===id)))) return null;
     const binding=typeof route==='string'?route:[route.connectionId,route.revision,route.expiresAtMs];
-    return {key:JSON.stringify([provider,binding,scheduled]),text:(scheduled?'Planen':'Speichern')+' & '+action};
+    return {key:JSON.stringify([provider,binding,scheduled,ticket.selection]),text:(scheduled?'Planen':'Speichern')+' & '+action};
   } catch { return null; }
 }
 

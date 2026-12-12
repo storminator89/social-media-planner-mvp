@@ -34,6 +34,7 @@ const readers=[
   [['linkedin','youtube','x'],readComposerVideo],
   [['bluesky','threads','tiktok','pinterest','reddit'],readComposerSocial]
 ];
+const channels=new Set([...readers.flatMap(([ids])=>ids),'mastodon']);
 
 const batch=['facebook','instagram','linkedin','threads','pinterest'];
 async function readMastodon({fetcher,signal}){
@@ -57,22 +58,33 @@ export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onS
   function bindLogin(summary,route='start'){
     if(summary.state==='login')logins.set(summary,route);
   }
+  // With multiple variants only the explicitly selected text tab may offer
+  // a connection. Keep the whole selection for the saved-post comparison.
+  function loginTarget(ids,activeTab){
+    if(!controller||!Array.isArray(ids)||!ids.length||ids.length>channels.size)return null;
+    const selection=Object.freeze([...ids]),wanted=new Set(selection);
+    const provider=selection.length===1?selection[0]:activeTab;
+    if(wanted.size!==selection.length||!wanted.has(provider)||
+       !selection.every(id=>channels.has(id)&&allowed(id)))return null;
+    const selected=inputs().filter(input=>input.checked);
+    if(selected.length!==selection.length||selected.some(input=>input.disabled||!wanted.delete(input.value)))return null;
+    return selection.length===1?{provider}:{provider,selection};
+  }
   // Login hints alone can mean profile access. A shortcut also needs the
   // publishing route proven by the same status read, before the editor closes.
-  function captureLogin(ids){
-    if(!controller||!Array.isArray(ids)||ids.length!==1||siteOrigin.endsWith('.local')||siteOrigin.endsWith('.'))return null;
-    const [provider]=ids;
+  function captureLogin(ids,activeTab){
+    const target=loginTarget(ids,activeTab);
+    if(!target||siteOrigin.endsWith('.local')||siteOrigin.endsWith('.'))return null;
+    const {provider}=target;
     const route=logins.get(statuses.get(provider));
-    if(!route||!allowed(provider)||siteOrigin.length>253&&['facebook','instagram'].includes(provider))return null;
-    const selected=inputs().filter(input=>input.checked);
-    if(selected.length!==1||selected[0].value!==provider||selected[0].disabled)return null;
+    if(!route||siteOrigin.length>253&&['facebook','instagram'].includes(provider))return null;
     const session=generation,capturedAt=now(),expires=route.expiresAtMs??Infinity;
     if(!Number.isSafeInteger(capturedAt)||capturedAt<0||capturedAt>=expires)return null;
     const current=()=>{
       const time=now();
       return generation===session&&Number.isSafeInteger(time)&&time>=capturedAt&&time<expires&&allowed(provider);
     };
-    return Object.freeze({provider,route,current});
+    return Object.freeze({...target,route,current});
   }
   function bind(summary,grant,...target){
     if(summary.state==='ready'&&grant)bindings.set(summary,
@@ -83,18 +95,18 @@ export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onS
     return id==='mastodon'?mastodonReviewBinding(summary):bindings.get(summary);
   }
   function captureReview(ids){
-    return captureVerified(ids,false);
-  }
-  function captureMastodonSetup(ids){
-    if(!Array.isArray(ids)||ids.length!==1||ids[0]!=='mastodon')return null;
-    return captureVerified(ids,true);
-  }
-  function captureVerified(ids,setup){
     if(!controller||!Array.isArray(ids)||!ids.length||ids.length>batch.length||new Set(ids).size!==ids.length||
        ids.some(id=>id==='x'||ids.length>1&&!batch.includes(id)))return null;
     const selected=inputs().filter(input=>input.checked);
     if(selected.length!==ids.length||selected.some(input=>input.disabled)||
        !ids.every(id=>allowed(id)&&selected.some(input=>input.value===id)))return null;
+    return captureVerified(ids,false);
+  }
+  function captureMastodonSetup(ids,activeTab){
+    const target=loginTarget(ids,activeTab);
+    return target?.provider==='mastodon'?captureVerified(['mastodon'],target):null;
+  }
+  function captureVerified(ids,setup){
     const providers=Object.freeze([...ids]),session=generation,capturedAt=now();
     if(!Number.isSafeInteger(capturedAt)||capturedAt<0)return null;
     const key=setup?(_,summary)=>mastodonSetupBinding(summary):binding;
@@ -130,7 +142,7 @@ export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onS
       // Only the next local consent step is public. The account and version
       // must still match when both readiness endpoints are read after saving.
       const route=/^(profile|writing):/.exec(keys[0])?.[1];
-      return route&&fresh(capturedAt)?Object.freeze({provider:'mastodon',route,current,verify}):null;
+      return route&&fresh(capturedAt)?Object.freeze({...setup,route,current,verify}):null;
     }
     return Object.freeze({providers,verify,current});
   }
