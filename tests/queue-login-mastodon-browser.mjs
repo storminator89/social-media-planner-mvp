@@ -87,11 +87,11 @@ function provider(mismatch) {
   return {calls,send,authorize};
 }
 
-async function check(browser,width,{mismatch=false,connections=false,profilePage=false,disableBeforeClick=false,changed=false,edit,decline,retry=[],expired=false}={}) {
+async function check(browser,width,{editor,mismatch=false,connections=false,profilePage=false,disableBeforeClick=false,changed=false,edit,decline,retry=[],expired=false}={}) {
   const DB=new D1TestAdapter(),context=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'});
   const page=await context.newPage(),errors=[],writes=[],remote=provider(mismatch);
   const publishingReadiness=base+'publishing/readiness',checks=[],documents=[],deadlines=[];
-  const plannerPath='/api/planner/state';
+  const plannerPath='/api/planner/state',plannerWrites=[];
   let holdCheck=null,holdPlanner=null,plannerReads=0,profilePublishingReads=0;
   context.setDefaultTimeout(9000);
   const env={DB,BUCKET:new R2TestAdapter(),TAKT_SITE_ID:'test-site',TAKT_SITE_ORIGIN:origin,
@@ -104,8 +104,8 @@ async function check(browser,width,{mismatch=false,connections=false,profilePage
     const saved=await repo.save(owner,{schemaVersion:3,revision:0,settings:{timezone:'Europe/Berlin'},
       channels:[{id:'mastodon',name:'Mastodon',platform:'mastodon',postingSchedule:null}],
       posts:profilePage?[]:[{id:'atelier',title:'Atelier',body:'Gemeinsamer Text',stage:'draft',scheduleBinding:null,variants:[
-        {id:'atelier-mastodon',channelId:'mastodon',body:caption,inheritsBody:false,format:'post',mediaIds:[]}]}]});
-    const href=publisher+'#planner=atelier&revision='+saved.revision;
+        {id:'atelier-mastodon',channelId:'mastodon',body:editor?'Vorheriger Beitrag':caption,inheritsBody:false,format:'post',mediaIds:[]}]}]});
+    let href=publisher+'#planner=atelier&revision='+saved.revision;
     const saveNewVersion=async()=>{
       const newer=structuredClone(saved);
       newer.posts[0].variants[0].body='Neue Fassung';
@@ -122,7 +122,10 @@ async function check(browser,width,{mismatch=false,connections=false,profilePage
       if (url.pathname===publishingReadiness&&new URL(page.url()).pathname==='/mastodon.html') profilePublishingReads++;
       if (url.origin+url.pathname===instance+'/oauth/authorize') return remote.authorize(route,url);
       if (url.origin!==origin) { errors.push(url.origin); return route.abort(); }
-      if (request.method()!=='GET') writes.push([url.pathname,request.postDataJSON()]);
+      if (request.method()!=='GET'){
+        if(editor && url.pathname===plannerPath) plannerWrites.push(request.method());
+        else if(!editor || !url.pathname.startsWith('/api/planner/workspaces/')) writes.push([url.pathname,request.postDataJSON()]);
+      }
       const transferRead=url.pathname===plannerPath&&new URL(page.url()).pathname===publisher;
       if (transferRead) {
         assert.equal(request.method(),'GET');
@@ -277,8 +280,6 @@ async function check(browser,width,{mismatch=false,connections=false,profilePage
       console.log(width,'Mastodon',profilePage?'profile':'connections','separate write consent, fresh readiness and existing access passed');
       return;
     }
-    await page.goto(origin+'/#queue');
-    await page.locator('#queue-status').selectOption('draft');
     const delivery=page.locator('a[data-queue-delivery-channel="mastodon"]');
     const profileAttempts=retry.includes('profile')?2:1;
     // One discovery per attempt, a single app registration, exchange and verification.
@@ -335,23 +336,72 @@ async function check(browser,width,{mismatch=false,connections=false,profilePage
       assert.deepEqual(errors,[]);
       console.log(width,'Mastodon',decline,'denial returns to the focused draft once without a new login or post');
     }
-    await delivery.waitFor();
-    assert.equal(await delivery.getAttribute('href'),href);
-    await delivery.click();
-    await page.locator('#connect-profile:enabled').waitFor();
-    assert.equal(page.url(),origin+href);
-    assert.deepEqual(writes,[]);
-    assert.deepEqual(remote.calls,[]);
-    await fits();
-    if(expired)await page.clock.setFixedTime(new Date(began));
-    await page.locator('#connect-profile').click();
-    if(decline==='profile') return await declineGrant('profile');
-    if(retry.includes('profile')) await declineGrant('profile');
-    await page.locator('#allow-profile').click();
-    await page.waitForURL(origin+href);
+    if(editor){
+      const linked=editor==='profile';
+      if(linked){
+        // Establish profile access only. The writing application has not been registered.
+        await page.goto(origin+'/#connections');
+        await page.locator('[data-mastodon-start]').click();
+        await page.locator('#allow-profile').click();
+        await page.locator('[data-mastodon-publishing-start]:enabled').waitFor();
+        assert.deepEqual(writes,expected.slice(0,1));
+        assert.equal(remote.calls.length,profileCalls);
+      }
+      await page.goto(origin+'/#drafts');
+      await page.locator('.create-post[data-action=new-draft]').click();
+      const composer=page.locator('#composer[open]');
+      const hint='[data-composer-account=mastodon][data-account-state='+(linked?'profile':'login')+']';
+      await composer.locator(hint).waitFor({state:'attached'});
+      await composer.locator('#composer-channels input[value=mastodon]').check();
+      await composer.locator('#post-text').fill(caption);
+      assert.equal(await composer.locator('#composer-channels input:checked').count(),1);
+      const login=composer.locator('#composer-login');
+      await login.waitFor();
+      assert.equal(await composer.locator('#composer-login-label').textContent(),linked?'Speichern & Mastodon-Schreibzugriff prüfen':'Speichern & Mastodon einrichten');
+      assert.ok(await login.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      await fits();
+      const before=documents.length;
+      const [response]=await Promise.all([page.waitForResponse(r=>r.url()===origin+plannerPath && r.request().method()==='PUT'),login.click()]);
+      assert.equal(response.status(),200);
+      const current=await repo.load(owner);
+      const post=current.posts.find(post=>post.id!=='atelier');
+      assert.equal(current.posts.length,2);
+      assert.equal(current.revision,saved.revision+1);
+      assert.equal(post.stage,'draft');
+      assert.deepEqual(post.variants.map(v=>[v.channelId,v.body]),[['mastodon',caption]]);
+      href=publisher+'#planner='+post.id+'&revision='+current.revision;
+      await page.waitForURL(origin+href);
+      await page.locator(linked?'#start:enabled':'#connect-profile:enabled').waitFor();
+      assert.deepEqual(documents.slice(before),[origin+publisher]);
+      assert.deepEqual(plannerWrites,['PUT']);
+      assert.deepEqual(writes,expected.slice(0,linked?1:0));
+      assert.equal(remote.calls.length,linked?profileCalls:0);
+      assert.equal(plannerReads,0);
+      assert.equal(await text.inputValue(),'');
+      if(linked) assert.ok(await page.locator('#connect-profile').isHidden());
+    }else{
+      await page.goto(origin+'/#queue');
+      await page.locator('#queue-status').selectOption('draft');
+      await delivery.waitFor();
+      assert.equal(await delivery.getAttribute('href'),href);
+      await delivery.click();
+    }
+    if(editor!=='profile'){
+      await page.locator('#connect-profile:enabled').waitFor();
+      assert.equal(page.url(),origin+href);
+      assert.deepEqual(writes,[]);
+      assert.deepEqual(remote.calls,[]);
+      await fits();
+      if(expired)await page.clock.setFixedTime(new Date(began));
+      await page.locator('#connect-profile').click();
+      if(decline==='profile') return await declineGrant('profile');
+      if(retry.includes('profile')) await declineGrant('profile');
+      await page.locator('#allow-profile').click();
+      await page.waitForURL(origin+href);
+      assert.equal(profilePublishingReads,0,'A pending draft must return directly to the composer');
+    }
     await page.locator('#start:enabled').waitFor();
     assert.equal(page.url(),origin+href);
-    assert.equal(profilePublishingReads,0,'A pending draft must return directly to the composer');
     await page.locator('#status',{hasText:'@atelier_nord'}).waitFor();
     assert.equal(await transfer.isEnabled(),false);
     await page.locator('#start').click();
@@ -434,6 +484,12 @@ async function check(browser,width,{mismatch=false,connections=false,profilePage
     assert.deepEqual(writes,expected);
     assert.equal(remote.calls.length,8+retry.length);
     await fits();
+    if(editor){
+      assert.deepEqual(plannerWrites,['PUT']);
+      assert.deepEqual(errors,[]);
+      console.log(width,'Mastodon editor',editor,'saved once, separate consent, exact draft, no preview or send');
+      return;
+    }
     if(edit||changed){
       assert.deepEqual(errors,[]);
       console.log(width,'Mastodon preserved the editor after',edit??'a newer planner revision during login');
@@ -478,6 +534,8 @@ async function check(browser,width,{mismatch=false,connections=false,profilePage
 const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',
   args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
 try {
+  for(const width of [320,390,1440]) await check(browser,width,{editor:'new'});
+  await check(browser,390,{editor:'profile'});
   for(const decline of ['profile','publishing']) await check(browser,390,{decline});
   await check(browser,320,{retry:['profile']});
   await check(browser,1440,{retry:['publishing']});

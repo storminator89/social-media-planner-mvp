@@ -14,6 +14,8 @@ const migrations=JSON.parse(readFileSync(new URL('../drizzle/meta/_journal.json'
 const origin='https://planner.example',owner='alice',realFetch=globalThis.fetch;
 const metaOAuth='/api/providers/meta/oauth/',instagramOAuth='/api/providers/instagram/oauth/';
 const preview='/api/providers/meta/publishing/preview';
+const planner='/api/planner/state',editorCaption='Samstag drucken wir die ersten Karten unserer neuen Farbserie. Wer ist dabei? 🌈\n#OffenesAtelier';
+const instagramLogin={TAKT_INSTAGRAM_LOGIN_ENABLED:'true',TAKT_INSTAGRAM_CLIENT_ID:'91827364',TAKT_INSTAGRAM_CLIENT_SECRET:'fixture-instagram-secret'};
 const metaConfig={siteId:'test-site',siteOrigin:origin,appId:'213456',loginConfigId:'765432',
   appConfigVersion:'1',apiVersion:'v26.0',redirectUri:origin+metaOAuth+'callback'};
 const keyring=JSON.stringify({activeKeyId:'k1',keys:{k1:Buffer.alloc(32,27).toString('base64')}});
@@ -113,7 +115,48 @@ async function graph(request,env,direct,pages,selected,code) {
   }
 }
 
-async function check(browser,width,provider,{direct=false,choose=false,retry=false,fromAccounts=false,upgrade=false,cancelUpgrade=false,cancelLogin=false,retryLogin=false}={}) {
+async function compose(page,width,provider,direct,editor) {
+  await page.goto(origin+'/#drafts');
+  await page.locator('body[data-planner-view=drafts] .create-post[data-action=new-draft]').click();
+  const composer=page.locator('#composer[open]');
+  const login=composer.locator('#composer-login'),review=composer.locator('#review-delivery');
+  await composer.locator('[data-composer-account='+provider+'][data-account-state=login]').waitFor({state:'attached'});
+  assert.ok(await login.isHidden());
+  await composer.locator('#composer-channels input[value='+provider+']').check();
+  await composer.locator('#post-text').fill('Gemeinsamer Text für die Druckwerkstatt.');
+  await composer.locator('#text-tab-'+provider).click();
+  await composer.locator('#post-text').fill(editorCaption);
+  if(provider==='instagram'){
+    assert.ok(await login.isHidden(),'Instagram needs a supported image or video');
+    await composer.locator('#choose-saved-image').click();
+    const picker=page.locator('#saved-image-picker[open]');
+    await picker.locator('[data-saved-image-id=bild]').click();
+    await picker.locator('[data-saved-image-action=apply]').click();
+    await picker.waitFor({state:'hidden'});
+  }
+  await login.waitFor();
+  const other=composer.locator('#composer-channels input[value='+(provider==='instagram'?'facebook':'instagram')+']');
+  await other.check();
+  assert.ok(await login.isHidden(),'A second channel must remove the single-login offer');
+  await other.uncheck();
+  await login.waitFor();
+  assert.equal(await login.getAttribute('type'),'button');
+  assert.equal(await login.innerText(),provider==='facebook'?'Speichern & mit Facebook verbinden':
+    direct?'Speichern & mit Instagram verbinden':'Speichern & Instagram über Facebook verbinden');
+  assert.ok(await review.isVisible());
+  assert.equal(await composer.locator('#review-delivery-label').textContent(),'Zum Versand');
+  assert.ok(await login.evaluate(el=>[document.documentElement,el.closest('dialog'),el].every(node=>node.scrollWidth<=node.clientWidth+1)));
+  if(screenshots&&width===390&&direct&&editor==='login'){
+    mkdirSync(screenshots,{recursive:true});
+    await composer.locator('#post-text').blur();
+    await login.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+    await page.mouse.move(0,0);
+    await page.screenshot({path:join(screenshots,'takt-editor-instagram-390.png'),animations:'disabled'});
+  }
+  return editor==='ordinary'?review:login;
+}
+
+async function check(browser,width,provider,{direct=false,choose=false,retry=false,fromAccounts=false,upgrade=false,cancelUpgrade=false,cancelLogin=false,retryLogin=false,editor=false}={}) {
   const DB=new D1TestAdapter(),context=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'});
   const page=await context.newPage(),errors=[],writes=[];
   context.setDefaultTimeout(9000);
@@ -121,7 +164,7 @@ async function check(browser,width,provider,{direct=false,choose=false,retry=fal
     TAKT_META_ENABLED:'true',TAKT_META_PUBLISHING_ENABLED:'true',TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED:'true',
     TAKT_META_CONFIGURATION:JSON.stringify(metaConfig),TAKT_META_APP_SECRET:'fixture-facebook-secret',
     TAKT_META_KEYRING_JSON:keyring,TAKT_SOCIAL_KEYRING_JSON:keyring,
-    ...(direct&&{TAKT_INSTAGRAM_LOGIN_ENABLED:'true',TAKT_INSTAGRAM_CLIENT_ID:'91827364',TAKT_INSTAGRAM_CLIENT_SECRET:'fixture-instagram-secret'})};
+    ...(direct&&instagramLogin)};
   const oauth=direct?instagramOAuth:metaOAuth;
   const login=direct?'https://www.instagram.com/oauth/authorize':'https://www.facebook.com/v26.0/dialog/oauth';
   const prefix=direct?'instagram=':'meta=';
@@ -133,8 +176,11 @@ async function check(browser,width,provider,{direct=false,choose=false,retry=fal
   const expectedCallbacks=retryLogin?[prefix+'cancelled',outcome]:cancelUpgrade?['meta=linked','meta=cancelled',outcome]:
     upgrade?['meta=linked',outcome]:retry?['meta=no_instagram',outcome]:[outcome];
   const authorizationCode=()=> 'fixture-authorisation-code-'+states.size;
+  const saveGate=Promise.withResolvers(),order=[];
+  let saved=null,postId='atelier';
+  const text=editor?editorCaption:captions[provider];
   try {
-    const {revision}=await seed(env,page);
+    let {revision}=await seed(env,page);
     const began=Date.now()-60000,expiresAtMs=began+5*60000;
     const hintKey=direct?'takt.instagram.login-post':'takt.meta.login-post';
     const expectedHint={id:'atelier',channelId:provider,revision,expiresAtMs};
@@ -179,9 +225,21 @@ async function check(browser,width,provider,{direct=false,choose=false,retry=fal
           '<a href="'+cancel+'" id="deny">Abbrechen</a>'});
       }
       if (url.origin!==origin) { errors.push(url.origin); return route.abort(); }
-      if (request.method()!=='GET') writes.push([url.pathname,request.postDataJSON()]);
+      const saving=editor&&url.pathname===planner&&request.method()==='PUT';
+      if(saving) await saveGate.promise;
+      if(editor&&saved&&request.method()==='GET'&&url.pathname===metaOAuth+'readiness')order.push('readiness');
+      if (request.method()!=='GET'&&(!editor||url.pathname.startsWith('/api/providers/'))) {
+        writes.push([url.pathname,request.postDataJSON()]);
+        if(editor&&url.pathname.endsWith('/start'))order.push('start');
+      }
       const response=await worker.fetch(new Request(url,{method:request.method(),
         headers:{...await request.allHeaders(),'oai-authenticated-user-id':owner},body:request.postDataBuffer()}),env);
+      if(saving&&response.ok){
+        saved=await new PlannerRepository(DB,{hasBucket:true}).load(owner);
+        order.push('save');
+        // Change the available Instagram route after the editor click but before Queue's fresh read.
+        if(editor==='change')Object.assign(env,direct?{TAKT_INSTAGRAM_LOGIN_ENABLED:'false'}:instagramLogin);
+      }
       if (response.status===303) {
         assert.equal(url.pathname,oauth+'callback');
         const location=response.headers.get('Location');
@@ -204,7 +262,7 @@ async function check(browser,width,provider,{direct=false,choose=false,retry=fal
 
     const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
     async function authorize(button,body=instagramViaFacebook?{target:'instagram'}:{},deny=false) {
-      await button.click();
+      if(button)await button.click();
       await page.locator('#allow').waitFor();
       expected.push([oauth+'start',body]);
       assert.deepEqual(writes,expected);
@@ -237,14 +295,47 @@ async function check(browser,width,provider,{direct=false,choose=false,retry=fal
       assert.equal(prior.instagramAccountId,null);
     }
 
-    await page.goto(origin+(fromAccounts?'/#connections':'/#queue'));
-    if (fromAccounts) await page.locator(upgrade?'[data-connection-filter="linked"]':'[data-connection-filter="login"]').click();
-    else await page.locator('#queue-status').selectOption('draft');
-    const connect=fromAccounts ? row.locator(upgrade?'[data-meta-instagram-upgrade]':'[data-meta-instagram-start]') :
-      page.locator('[data-queue-connect="atelier"][data-queue-delivery-channel="'+provider+'"]');
-    await connect.waitFor();
-    assert.deepEqual(writes,expected);
-    await fits();
+    let connect;
+    if(editor){
+      const action=await compose(page,width,provider,direct,editor);
+      const [save]=await Promise.all([page.waitForRequest(req=>req.url()===origin+planner&&req.method()==='PUT'),action.click()]);
+      assert.deepEqual(writes,[]);
+      assert.equal(states.size,0);
+      saveGate.resolve();
+      assert.equal((await save.response()).status(),200);
+      assert.equal(saved.revision,revision+1);
+      revision=saved.revision;
+      assert.equal(saved.posts.length,2);
+      const post=saved.posts.find(item=>item.id!=='atelier');
+      postId=post.id;
+      assert.equal(post.stage,'draft');
+      assert.deepEqual(post.variants.map(item=>[item.channelId,item.body,item.mediaIds]),[[provider,text,provider==='instagram'?['bild']:[]]]);
+      if(editor!=='login'){
+        const fresh=page.locator('[data-queue-connect="'+postId+'"][data-queue-delivery-channel="'+provider+'"]');
+        await fresh.waitFor();
+        if(editor==='change')assert.match(await fresh.innerText(),direct?/Über Facebook verbinden/:/Mit Instagram verbinden/);
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+        assert.equal(page.url(),origin+'/#queue');
+        assert.deepEqual([errors,writes,callbacks,states.size],[[],[],[],0]);
+        assert.equal(order[0],'save');
+        assert.ok(order.includes('readiness'));
+        assert.equal(await page.evaluate(()=>sessionStorage.getItem('takt.meta.login-post')||sessionStorage.getItem('takt.instagram.login-post')),null);
+        console.log(width,provider,editor,'composer retained the saved draft in Queue without starting OAuth');
+        return;
+      }
+      await page.locator('#allow').waitFor();
+      assert.equal(order[0],'save');
+      assert.ok(order.includes('readiness')&&order.indexOf('readiness')<order.indexOf('start'));
+    }else{
+      await page.goto(origin+(fromAccounts?'/#connections':'/#queue'));
+      if (fromAccounts) await page.locator(upgrade?'[data-connection-filter="linked"]':'[data-connection-filter="login"]').click();
+      else await page.locator('#queue-status').selectOption('draft');
+      connect=fromAccounts ? row.locator(upgrade?'[data-meta-instagram-upgrade]':'[data-meta-instagram-start]') :
+        page.locator('[data-queue-connect="atelier"][data-queue-delivery-channel="'+provider+'"]');
+      await connect.waitFor();
+      assert.deepEqual(writes,expected);
+      await fits();
+    }
     if (cancelLogin||retryLogin) {
       await authorize(connect,undefined,true);
       const again=page.locator('#meta-ask-connect:enabled');
@@ -398,10 +489,10 @@ async function check(browser,width,provider,{direct=false,choose=false,retry=fal
     }
     await page.locator('#meta-publish-status',{hasText:'Kanalvariante übernommen'}).waitFor();
     assert.equal(await page.locator('#meta-platform').inputValue(),provider);
-    assert.equal(await page.locator('#meta-text').inputValue(),captions[provider]);
+    assert.equal(await page.locator('#meta-text').inputValue(),text);
     const mediaId=provider==='instagram'?'bild':null;
     assert.equal(await page.locator('#meta-image').inputValue(),mediaId??'');
-    assert.equal(new URL(page.url()).hash,'#planner=atelier&channel='+provider+'&revision='+revision);
+    assert.equal(new URL(page.url()).hash,'#planner='+postId+'&channel='+provider+'&revision='+revision);
     assert.deepEqual(callbacks,expectedCallbacks);
     assert.equal(states.size,callbacks.length);
     assert.deepEqual(writes,expected);
@@ -410,18 +501,25 @@ async function check(browser,width,provider,{direct=false,choose=false,retry=fal
     await page.locator('#meta-review').waitFor();
     const target=provider==='facebook'?'Facebook · '+selected.name:direct?'Instagram · @direkt.nord':'Instagram · @atelier.nord';
     assert.equal(await page.locator('#meta-review-target').textContent(),target);
-    assert.equal(await page.locator('#meta-review-text').textContent(),captions[provider]);
+    assert.equal(await page.locator('#meta-review-text').textContent(),text);
     assert.equal(await page.locator('#meta-send').isEnabled(),true);
-    assert.deepEqual(writes,[...expected,[preview,{provider,text:captions[provider],mediaId,source:{postId:'atelier',channelId:provider,revision}}]]);
+    assert.deepEqual(writes,[...expected,[preview,{provider,text,mediaId,source:{postId,channelId:provider,revision}}]]);
     await fits();
     assert.deepEqual(errors,[]);
-    console.log(width,provider,callbacks.join(' → '),'Queue login, saved variant and review passed without sending');
-  } finally { await context.close(); DB.sql.close(); }
+    console.log(width,provider,callbacks.join(' → '),editor?'Composer':'Queue','login, saved variant and review passed without sending');
+  } finally { saveGate.resolve();await context.close(); DB.sql.close(); }
 }
 
 const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',
   args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
 try {
+  for(const direct of [true,false])await check(browser,390,'instagram',{editor:'change',direct});
+  await check(browser,390,'facebook',{editor:'ordinary'});
+  for (const width of [390,320,1440]) {
+    await check(browser,width,'instagram',{editor:'login',direct:true});
+    await check(browser,width,'instagram',{editor:'login'});
+    await check(browser,width,'facebook',{editor:'login'});
+  }
   await check(browser,320,'facebook',{retryLogin:true});
   await check(browser,390,'facebook',{retryLogin:'expired'});
   for(const direct of [true,false]){

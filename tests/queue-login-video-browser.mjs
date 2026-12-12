@@ -16,8 +16,9 @@ const title='Das Atelier',filename='Rundgang.webm',postId='atelier';
 const oauth=id=>'/api/providers/'+id+'/oauth/';
 const youtube='/api/providers/youtube/',uploads=youtube+'uploads/';
 const code='fixture-code';
+const planner='/api/planner/state';
 
-async function seed({DB,BUCKET}) {
+async function seed({DB,BUCKET},draft) {
   const migrations=JSON.parse(readFileSync(new URL('../drizzle/meta/_journal.json',import.meta.url))).entries.slice(8);
   for (const {tag} of migrations) DB.sql.exec(readFileSync(new URL('../drizzle/'+tag+'.sql',import.meta.url),'utf8'));
   const repo=new PlannerRepository(DB,{hasBucket:true});
@@ -25,16 +26,69 @@ async function seed({DB,BUCKET}) {
     'color=c=olive:s=160x240:r=8:d=1','-c:v','libvpx','-threads','1','-f','webm','pipe:1']);
   await BUCKET.put('alice/clip',bytes);
   await repo.addMedia(owner,{id:'clip',key:'alice/clip',filename,mimeType:'video/webm',size:bytes.length,altText:title});
-  const scheduledAt=new Date(Math.floor(Date.now()/60000)*60000+86400000).toISOString();
+  const stage=draft?'draft':'planned';
+  const scheduledAt=draft?null:new Date(Math.floor(Date.now()/60000)*60000+86400000).toISOString();
   const variant=(channelId,body,mediaIds)=>({id:channelId+'-item',channelId,body,inheritsBody:false,
-    format:'post',status:'planned',scheduledAt,timezone,mediaIds});
+    format:'post',status:stage,scheduledAt,timezone,mediaIds});
   const {revision}=await repo.save(owner,{schemaVersion:3,revision:0,settings:{timezone},
     channels:[{id:'youtube',platform:'youtube',name:'YouTube',postingSchedule:null},
       {id:'linkedin',platform:'linkedin',name:'LinkedIn',postingSchedule:null}],
     posts:[variant('linkedin',linkedinText,[]),variant('youtube',description,['clip'])].map(item=>({
-      id:postId+'-'+item.channelId,title,body:'Gemeinsamer Text',stage:'planned',scheduleBinding:null,timezone,scheduledAt,
+      id:postId+'-'+item.channelId,title,body:'Gemeinsamer Text',stage,scheduleBinding:null,timezone,scheduledAt,
       variants:[item]}))});
-  return {revision,bytes};
+  return {revision,bytes,repo,scheduledAt};
+}
+
+async function saveWithoutVideo(page,repo) {
+  await page.goto(siteOrigin+'/#drafts');
+  await page.locator('body[data-planner-view=drafts] .create-post').click();
+  const editor=page.locator('#composer[open]');
+  await editor.locator('#composer-channels input[value=youtube]').check();
+  await editor.locator('[data-composer-account=youtube][data-account-state=login]').waitFor({state:'attached'});
+  const caption='Zum Rundgang fehlt noch das Video.';
+  await editor.locator('#post-text').fill(caption);
+  assert.equal(await editor.locator('#composer-channels input:checked').count(),1);
+  assert.ok(await editor.locator('#composer-login').isHidden());
+  await editor.locator('#save-draft').click();
+  await editor.waitFor({state:'hidden'});
+  const {posts}=await repo.load(owner);
+  const draft=posts.find(p=>p.body===caption);
+  assert.equal(draft.stage,'draft');
+  assert.deepEqual(draft.variants.map(v=>[v.channelId,v.mediaIds]),[['youtube',[]]]);
+  assert.equal(page.url(),siteOrigin+'/#drafts');
+}
+
+async function editAndConnect(page,repo,id,body,scheduledAt) {
+  const key=postId+'-'+id;
+  const before=await repo.load(owner);
+  const card=scheduledAt?'.agenda-post':'.post-card';
+  await page.locator(card+'[data-post-id="'+key+'"]').click();
+  const editor=page.locator('#composer[open]');
+  await editor.locator('[data-composer-account='+id+'][data-account-state=login]').waitFor({state:'attached'});
+  assert.equal(await editor.locator('#composer-channels input:checked').inputValue(),id);
+  await editor.locator('#text-tab-'+id).click();
+  assert.notEqual(await editor.locator('#post-text').inputValue(),body);
+  await editor.locator('#post-text').fill(body);
+  const login=editor.locator('#composer-channels + #composer-login');
+  await login.waitFor();
+  const action=scheduledAt?'Planen':'Speichern';
+  assert.equal(await login.innerText(),action+' & mit '+(id==='linkedin'?'LinkedIn':'YouTube')+' verbinden');
+  assert.ok(await editor.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  const [save]=await Promise.all([
+    page.waitForResponse(r=>r.url()===siteOrigin+planner && r.request().method()==='PUT'),
+    login.click()
+  ]);
+  assert.equal(save.status(),200);
+  await page.locator('#allow').waitFor();
+  assert.equal(loginHost[new URL(page.url()).hostname],id);
+  const saved=await repo.load(owner);
+  assert.equal(saved.revision,before.revision+1);
+  assert.equal(saved.posts.length,before.posts.length);
+  const post=saved.posts.find(p=>p.id===key);
+  assert.deepEqual([post.stage,post.title,post.body,post.scheduledAt],[scheduledAt?'planned':'draft',title,'Gemeinsamer Text',scheduledAt]);
+  assert.deepEqual(post.variants.map(v=>[v.channelId,v.body,v.mediaIds,v.scheduledAt]),
+    [[id,body,id==='youtube'?['clip']:[],scheduledAt]]);
+  return saved.revision;
 }
 
 async function approvePrivateUpload(page,dialog,fixture,{revision,bytes}){
@@ -147,7 +201,7 @@ function consent(route,url,id,provider) {
 const nativeFetch=globalThis.fetch;
 const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',
   args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
-async function checkQueue(DB,context,width,googleSelection) {
+async function checkQueue(DB,context,width,googleSelection,editor) {
   const provider={linkedin:await linkedinFixture(),youtube:await youtubeFixture()};
   provider.linkedin.options.userinfo.name='Nora Winter';
   const configuration=(id,config)=>JSON.stringify({siteId,siteOrigin,clientId:provider[id].clientId,
@@ -164,7 +218,8 @@ async function checkQueue(DB,context,width,googleSelection) {
     TAKT_YOUTUBE_ENABLED:'true',TAKT_YOUTUBE_PRIVATE_UPLOAD_ENABLED:'true',TAKT_YOUTUBE_CLIENT_SECRET:provider.youtube.clientSecret,
     TAKT_YOUTUBE_CONFIGURATION:configuration('youtube',{accountType:'channel',...target,
       reviewedGoogleWebContract:true,reviewedCloudUploadContract:true})};
-  const {revision,bytes}=await seed(env);
+  const draft=editor && width===390;
+  const {revision,bytes,repo,scheduledAt}=await seed(env,draft);
   const errors=[],writes=[],callbacks=[],videoReads=[],youtubeReadiness=[];
   const page=await context.newPage();
   page.setDefaultTimeout(8500);
@@ -202,9 +257,18 @@ async function checkQueue(DB,context,width,googleSelection) {
 
   const login=id=>page.locator('[data-queue-connect="'+postId+'-'+id+'"][data-queue-delivery-channel="'+id+'"]');
   const fits=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  await page.goto(siteOrigin+'/#queue');
-  await login('linkedin').waitFor();
-  await login('youtube').waitFor();
+  const checkedWrites=()=>editor?writes.filter(path=>!path.startsWith('/api/planner/workspaces/')):writes;
+  if(draft) {
+    await saveWithoutVideo(page,repo);
+    assert.deepEqual(checkedWrites(),[planner]);
+    assert.deepEqual(callbacks,[]);
+    assert.equal(provider.youtube.requests.length,0);
+    writes.length=0;
+  } else {
+    await page.goto(siteOrigin+'/#queue');
+    await login('linkedin').waitFor();
+    await login('youtube').waitFor();
+  }
   const initial=youtubeReadiness.at(-1);
   assert.equal(initial.stage,'ready');
   assert.equal(initial.connection,null);
@@ -214,24 +278,42 @@ async function checkQueue(DB,context,width,googleSelection) {
   assert.deepEqual(writes,[]);
   assert.deepEqual(videoReads,[]);
   await fits();
-  await login('linkedin').click();
+  const linkedInBody=editor?linkedinText+' Ab 12 Uhr.':linkedinText;
+  const videoDescription=editor?description+' im neuen Atelier':description;
+  const expected=[];
+  let reviewRevision=revision;
+  if(editor) {
+    reviewRevision=await editAndConnect(page,repo,'linkedin',linkedInBody,scheduledAt);
+    expected.push(planner);
+  } else await login('linkedin').click();
   await page.locator('#allow').waitFor();
+  expected.push(oauth('linkedin')+'start');
+  assert.deepEqual(checkedWrites(),expected);
   assert.equal(provider.linkedin.requests.length,0);
   const preview='/api/providers/linkedin/publishing/preview';
   const [response]=await Promise.all([page.waitForResponse(siteOrigin+preview),page.locator('#allow').click()]);
-  assert.deepEqual(response.request().postDataJSON(),{source:{postId:postId+'-linkedin',channelId:'linkedin',revision}});
+  assert.deepEqual(response.request().postDataJSON(),{source:{postId:postId+'-linkedin',channelId:'linkedin',revision:reviewRevision}});
   await page.locator('#review').waitFor();
   assert.equal(await page.locator('#target').textContent(),provider.linkedin.options.userinfo.name);
-  assert.equal(await page.locator('#body').textContent(),linkedinText);
+  assert.equal(await page.locator('#body').textContent(),linkedInBody);
   assert.ok(await page.locator('#publish').isEnabled());
-  assert.deepEqual(writes,[oauth('linkedin')+'start',preview]);
+  expected.push(preview);
+  assert.deepEqual(checkedWrites(),expected);
   await fits();
 
-  await page.goto(siteOrigin+'/#queue');
-  await login('youtube').click();
+  await page.goto(siteOrigin+(draft?'/#drafts':'/#queue'));
+  if(editor) {
+    await editAndConnect(page,repo,'youtube',videoDescription,scheduledAt);
+    expected.push(planner);
+  } else await login('youtube').click();
   await page.locator('#allow').waitFor();
+  expected.push(oauth('youtube')+'start');
+  assert.deepEqual(checkedWrites(),expected);
   assert.equal(provider.youtube.requests.length,0);
-  assert.deepEqual(videoReads,[]);
+  // The editor can display the saved clip before OAuth. The restored dialog
+  // must fetch its own copy after the callback, without starting an upload.
+  if(!editor)assert.deepEqual(videoReads,[]);
+  const readsBeforeCallback=videoReads.length;
   await page.locator('#allow').click();
   const dialog=page.locator('.youtube-upload-dialog[open][aria-busy="false"]');
   await dialog.waitFor();
@@ -242,9 +324,9 @@ async function checkQueue(DB,context,width,googleSelection) {
   assert.equal(linked.expectedChannelId,provider.youtube.options.channels.items[0].id);
   assert.equal(linked.connection.channelId,linked.expectedChannelId);
   assert.equal(Object.hasOwn(linked,'channelSelection'),false);
-  assert.deepEqual(videoReads,['youtube']);
+  assert.deepEqual(videoReads.slice(readsBeforeCallback),['youtube']);
   assert.equal(await dialog.locator('#youtube-title').inputValue(),title);
-  assert.equal(await dialog.locator('#youtube-description').inputValue(),description);
+  assert.equal(await dialog.locator('#youtube-description').inputValue(),videoDescription);
   assert.equal(await dialog.locator('#youtube-plan-visibility').inputValue(),'');
   assert.equal(await dialog.locator('input[type="radio"]:checked').count(),0);
   assert.ok((await dialog.innerText()).includes(filename));
@@ -252,7 +334,13 @@ async function checkQueue(DB,context,width,googleSelection) {
   assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
   await fits();
   assert.equal(context.pages().length,1);
-  assert.deepEqual(writes,[oauth('linkedin')+'start',preview,oauth('youtube')+'start']);
+  assert.deepEqual(checkedWrites(),expected);
+  if(editor){
+    assert.ok(provider.youtube.requests.every(r=>!new URL(r.url).pathname.startsWith('/upload/')));
+    assert.deepEqual(errors,[]);
+    console.log(width,'px editor saved and restored exact LinkedIn and YouTube variants via OAuth, no send or upload');
+    return;
+  }
   const prior=writes.length;
   const upload=await approvePrivateUpload(page,dialog,provider.youtube,{revision,bytes});
   const providerCalls=provider.youtube.requests.length;
@@ -268,10 +356,10 @@ async function checkQueue(DB,context,width,googleSelection) {
 }
 
 try {
-  for(const [width,googleSelection] of [[390,false],[320,true]]){
+  for(const [width,googleSelection,editor] of [[390,false],[320,true],[390,true,true],[320,true,true],[1440,true,true]]){
     const DB=new D1TestAdapter();
     const context=await browser.newContext({locale:'de-DE',timezoneId:timezone,viewport:{width,height:850},serviceWorkers:'block'});
-    try {await checkQueue(DB,context,width,googleSelection);}
+    try {await checkQueue(DB,context,width,googleSelection,editor);}
     finally {await context.close();DB.sql.close();}
   }
 } finally {globalThis.fetch=nativeFetch;await browser.close();}

@@ -4,6 +4,20 @@ Im gehosteten Editor zeigt jeder Kanal seinen Kontostatus. **Verbundene hinzufü
 
 Die Auswahl erhält Textvarianten und Termine. Ist die Kanalwahl durch einen festen Sendeplatz oder eigene Medien je Kanal gesperrt, lässt sie sich auch über die Sammelauswahl nicht ändern. Vor dem Versand prüft Takt die Freigabe erneut.
 
+## Konto direkt im Editor verbinden
+
+1. Wähle genau einen Kanal. Verwende für Instagram ein JPEG oder ein MP4, für Pinterest ein JPEG oder PNG und für YouTube oder TikTok ein MP4 oder WebM. LinkedIn, Threads und Reddit übernehmen hier Text. Bluesky erlaubt bis zu vier Bilder. Facebook unterstützt Text und ein JPEG oder PNG.
+2. Ist die Anmeldung mit Versand- oder Uploadfreigabe eingerichtet, erscheint bei einem offenen Login die Schaltfläche **Speichern & mit … verbinden** oder **Planen & mit … verbinden**. Bei Instagram nennt sie ausdrücklich Instagram oder Facebook als Anmeldeweg.
+3. Bestätige den Zugriff beim Anbieter. Takt öffnet nach der Rückkehr den gespeicherten Beitrag zur Prüfung. Bei Facebook kann zuvor eine Seitenauswahl nötig sein. Erst in der Prüfung entscheidest du, ob du den Beitrag freigibst.
+
+Ändert sich beim Speichern der Beitrag, das Konto oder der Anmeldeweg, bleibt die automatische Weiterleitung aus. Das gilt auch, wenn du inzwischen im Planer weiterarbeitest. Wenn du die Anmeldung abbrichst, bleibt der Beitrag in der Queue. Dort kannst du **Verbinden & prüfen** erneut wählen. Die Rückkehr zum Beitrag verwendet eine einmalige Referenz im selben Tab, die nach fünf Minuten verfällt. Sie enthält weder Text noch Zugriffstoken.
+
+Bei **Mastodon** öffnet der Editor nach dem Speichern die passende Einwilligung in Takt. Verbinde dein Profil bei kanoa.de und bestätige den Schreibzugriff separat. Ist das Profil bereits bestätigt, entfällt der erste Schritt.
+
+Wähle für **X** bei einem Textentwurf ohne Termin **Speichern & Text in X öffnen**. Dabei erhält X den Text als Teil der URL. Die Veröffentlichung bestätigst du dort selbst. Dauert die Speicherung zu lange oder blockiert der Browser den neuen Tab, wähle in der Queue **Text in X öffnen**. [Details zum X-Editor](x-login.md)
+
+## Versand für verbundene Konten prüfen
+
 **Zum Versand** speichert einen Entwurf. Die vorgeschlagene Uhrzeit allein löst keine Planung aus. Wählst du ein Datum, eine Uhrzeit oder einen freien Termin, speichert **Planen & prüfen** den Beitrag mit diesem Termin. Bei einem bereits geplanten Beitrag behält diese Aktion die Planung einschließlich deiner Änderungen bei. **Als Entwurf speichern** bleibt separat verfügbar. Wenn Takt einen Konflikt meldet, bleibt der Editor mit deiner Eingabe offen. Bei einer erfolgreichen Speicherung prüft Takt den Versandverlauf, die aktuelle Kontofreigabe und den Versionsstand des Beitrags.
 
 - **Ein Kanal** öffnet die passende Prüfung für Facebook, Instagram, LinkedIn, Threads, YouTube, Pinterest, Reddit, TikTok, Bluesky mit Anbieteranmeldung oder Mastodon. Die jeweilige Freigabe muss im Editor bereits bestätigt sein und das Format muss passen. Mastodon übernimmt den Text bei übereinstimmenden Freigaben mit der Sichtbarkeit „Nur Follower“.

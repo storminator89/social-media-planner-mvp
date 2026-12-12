@@ -7,6 +7,7 @@ import {fixtureResponse} from './oauth/linkedin-provider-fixture.mjs';
 
 const {chromium}=await import(process.env.SOCIAL_QA_PLAYWRIGHT||'/opt/codex/cua_node/lib/node_modules/playwright/index.mjs');
 const origin='https://planner.example',owner='alice';
+const plannerState='/api/planner/state';
 const oauth='/api/providers/reddit/oauth/',publishing='/api/providers/reddit/publishing/';
 const scope='identity read submit flair',code='fixture-reddit-code',token='fixture-reddit-access-token';
 const refresh='fixture-reddit-refresh-token';
@@ -75,13 +76,15 @@ async function reddit(request,env,grants,submissions) {
   }
 }
 
-async function check(browser,width,{queueLogin=false}={}) {
+async function check(browser,width,{queueLogin=false,editorLogin=false}={}) {
   offset=0;
   const DB=new D1TestAdapter();
   const context=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'});
   context.setDefaultTimeout(7500);
   try {
-    const {revision}=await seed(DB);
+    const initial=await seed(DB);
+    const revision=initial.revision+(editorLogin?1:0);
+    const channelText=editorLogin?text+'\nWelche Sorten empfehlt ihr?':text;
     const env={DB,TAKT_SITE_ID:'fixture-site',TAKT_SITE_ORIGIN:origin,
       TAKT_SOCIAL_KEYRING_JSON:JSON.stringify({activeKeyId:'k1',keys:{k1:Buffer.alloc(32,27).toString('base64')}}),
       TAKT_REDDIT_CLIENT_ID:'91827364',TAKT_REDDIT_CLIENT_SECRET:'fixture-social-secret',
@@ -131,34 +134,60 @@ async function check(browser,width,{queueLogin=false}={}) {
       assert.equal(page.url(),origin+planner);
       assert.equal(await page.locator('#target').textContent(),'u/studio');
       assert.equal(await page.locator('#title').inputValue(),title);
-      assert.equal(await page.locator('#text').inputValue(),text);
+      assert.equal(await page.locator('#text').inputValue(),channelText);
       assert.equal(await page.locator('#text').isEditable(),false);
       assert.equal(await page.locator('#community').inputValue(),'');
       assert.equal(await page.locator('#preview').isDisabled(),true);
       assert.equal(await page.locator('#publish').isDisabled(),true);
     }
 
-    if (queueLogin) {
+    if (queueLogin || editorLogin) {
       await page.goto(origin+'/#queue');
       const connect=page.locator('[data-queue-connect="garten"][data-queue-delivery-channel="reddit"]');
       await connect.waitFor();
-      assert.equal(await connect.getAttribute('data-revision'),String(revision));
+      assert.equal(await connect.getAttribute('data-revision'),String(initial.revision));
       assert.match(await connect.innerText(),/Verbinden & prüfen/);
       assert.deepEqual(writes,[]);
       await fits();
-      await connect.click();
+      if(editorLogin) {
+        await page.getByText(title,{exact:true}).click();
+        const composer=page.locator('#composer[open]');
+        await composer.locator('#text-tab-reddit').click();
+        assert.equal(await composer.locator('#post-text').inputValue(),text);
+        await composer.locator('#post-text').fill(channelText);
+        const login=composer.locator('#composer-login');
+        await login.waitFor();
+        assert.equal(await login.innerText(),'Planen & mit Reddit verbinden');
+        assert.equal(await composer.locator('#composer-channels input:checked').inputValue(),'reddit');
+        assert.deepEqual(writes,[]);
+        const [save]=await Promise.all([
+          page.waitForResponse(r=>r.url()===origin+plannerState && r.request().method()==='PUT'),login.click()
+        ]);
+        assert.equal(save.status(),200);
+      } else await connect.click();
       await page.locator('#allow').waitFor();
       assert.deepEqual(grants,[]);
+      const started=editorLogin?[plannerState,oauth+'start']:[oauth+'start'];
+      assert.deepEqual(writes,started);
+      if(editorLogin) {
+        const saved=await new PlannerRepository(DB).load(owner);
+        assert.equal(saved.revision,revision);
+        const scheduledAt=initial.posts[0].scheduledAt;
+        assert.deepEqual(saved.posts.map(p=>[p.id,p.stage,p.title,p.body,p.scheduledAt]),
+          [['garten','planned',title,'Gemeinsamer Text',scheduledAt]]);
+        assert.deepEqual(saved.posts[0].variants.map(v=>[v.channelId,v.body,v.mediaIds,v.scheduledAt]),
+          [['reddit',channelText,[],scheduledAt]]);
+      }
       const [source]=await Promise.all([page.waitForResponse(origin+publishing+'source'),page.locator('#allow').click()]);
       assert.deepEqual(source.request().postDataJSON(),{source:{postId:'garten',channelId:'reddit',revision}});
       await checkEditor();
       await fits();
       assert.equal(context.pages().length,1);
       assert.deepEqual(grants,['authorization_code']);
-      assert.deepEqual(writes,[oauth+'start',publishing+'source']);
+      assert.deepEqual(writes,[...started,publishing+'source']);
       assert.deepEqual(submissions,[]);
       assert.deepEqual(errors,[]);
-      console.log(width,'Reddit login from Queue returns to saved title and channel text without a submission');
+      console.log(width,'Reddit login from',editorLogin?'editor':'Queue','returns to saved title and channel text without a submission');
       return;
     }
 
@@ -269,6 +298,7 @@ async function check(browser,width,{queueLogin=false}={}) {
 const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',
   args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
 try {
+  await check(browser,390,{editorLogin:true});
   await check(browser,390,{queueLogin:true});
   for (const width of [320,390,1440]) await check(browser,width);
 }

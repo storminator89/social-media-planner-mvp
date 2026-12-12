@@ -1,6 +1,30 @@
-import {composerReviewHref,composerReviewHistoryReady} from './queue-delivery.js';
+import {composerReviewHref,composerReviewHistoryReady,composerLoginSelection,composerXChoice} from './queue-delivery.js';
+import {openXComposer} from './editorial-handoff.js';
+import {startQueueLogin,rememberQueueLogin,forgetQueueLogin} from './queue-login.js';
 import {rememberMastodonReview} from './mastodon-review-intent.js';
 import {batchCandidates} from './queue-batch-candidates.js';
+import {BLUESKY_MAX_IMAGES,blueskyImageType,metaMediaSupported,pinterestImageType} from './data-client/planner-targets.mjs';
+
+// The editor can contain unsaved files. Check their type here, then check
+// the stored sizes, metadata and channel text on the confirmed planner record.
+export function loginSupportsMedia(provider,items) {
+  if (!Array.isArray(items)) return false;
+  const type=items[0]?.type;
+  switch(provider) {
+    case 'facebook':
+    case 'instagram':
+      return items.length===0 ? provider==='facebook' : items.length===1 && metaMediaSupported(provider,type);
+    case 'pinterest': return items.length===1 && pinterestImageType(type);
+    case 'youtube':
+    case 'tiktok': return items.length===1 && ['video/mp4','video/webm'].includes(type);
+    case 'bluesky': return items.length<=BLUESKY_MAX_IMAGES && items.every(item=>blueskyImageType(item?.type));
+    case 'linkedin':
+    case 'mastodon':
+    case 'threads':
+    case 'reddit': return items.length===0;
+    default: return false;
+  }
+}
 
 async function plannerRevision(fetcher,signal) {
   const response=await fetcher('/api/planner/revision',{
@@ -18,13 +42,34 @@ function matches(ids,providers) {
     new Set(ids).size===ids.length && providers.every(id=>ids.includes(id));
 }
 
-// The click authorises one transition to an internal preview. Start observing
-// immediately, even while the workspace is still saving. A second interaction
-// leaves control with the user, without cancelling the actual save.
-export function createComposerReview(ticket,{browser=globalThis.window,fetcher=globalThis.fetch,timeoutMs=10000}={}) {
-  const providers=ticket?.providers;
+// Only the explicitly labelled provider button can enter an external path.
+export function createComposerConnection(ticket,options) {
+  if (ticket?.provider==='mastodon') {
+    // Registration and writing each require a separate disclosure and consent
+    // on the local Mastodon page. No grant, text transfer or external redirect.
+    if (!['profile','writing'].includes(ticket.route) || typeof ticket.verify!=='function') return null;
+    return createComposerReview({providers:['mastodon'],current:ticket.current,
+      verify:({signal})=>ticket.verify({signal})},options);
+  }
+  if (ticket?.provider==='x') {
+    if (ticket.route!=='intent' || typeof ticket.matchesText!=='function') return null;
+    return createTransition(ticket,'x',options);
+  }
+  return createTransition(ticket,'login',options);
+}
+
+export function createComposerReview(ticket,options) {
+  return createTransition(ticket,'review',options);
+}
+
+// Start observing immediately, even while the workspace is still saving. A
+// second interaction cancels the transition without cancelling the save.
+function createTransition(ticket,mode,{browser=globalThis.window,fetcher=globalThis.fetch,timeoutMs=mode==='login'?20000:10000}={}) {
+  const providers=mode==='review'?ticket?.providers:[ticket?.provider];
+  if (mode!=='review' && (!ticket?.route || !ticket.provider || browser.opener)) return null;
   if (!Array.isArray(providers) || !providers.length || providers.length>5 ||
-      providers.includes('x') || new Set(providers).size!==providers.length || browser.document.hidden) return null;
+      providers.includes('x')!==(mode==='x') || new Set(providers).size!==providers.length || browser.document.hidden) return null;
+  if (mode==='x' && browser.navigator?.userActivation?.isActive!==true) return null;
   const controller=new AbortController(),{signal}=controller;
   const cancel=()=>controller.abort();
   const timer=setTimeout(cancel,timeoutMs);
@@ -37,7 +82,7 @@ export function createComposerReview(ticket,{browser=globalThis.window,fetcher=g
   }
   browser.document.addEventListener('visibilitychange',cancel,{capture:true,signal});
   let used=false;
-  async function open({state,postId,history,current,getStoredMediaSize,openSingle,openBatch,onChanged}) {
+  async function open({state,postId,history,current,getStoredMediaSize,openSingle,openBatch,onChanged,onLoginBlocked,onPlanUnavailable,onXExpired}) {
     if (used || signal.aborted) return false;
     used=true;
     const active=snapshot=>!signal.aborted && !browser.document.hidden && current(snapshot) && ticket.current();
@@ -49,16 +94,62 @@ export function createComposerReview(ticket,{browser=globalThis.window,fetcher=g
       const snapshot=await Promise.race([history,stopped]);
       if (!snapshot?.batchLoaded || !active(snapshot)) return false;
       const refs=providers.map(provider=>({postId,channelId:provider,provider,revision:state.revision}));
+      const confirmed=async()=>{
+        const revision=await Promise.race([plannerRevision(fetcher,signal).catch(()=>null),stopped]);
+        if (!active(snapshot)) return false;
+        if (revision===null) {
+          onPlanUnavailable?.();
+          return false;
+        }
+        if (revision===state.revision) return true;
+        onChanged?.();
+        return false;
+      };
+      if (mode==='x') {
+        // Only this click allows the exact saved text to leave the app.
+        // If activation has lapsed, keep the manual action in the Queue.
+        const choice=()=>composerXChoice(state,snapshot,refs[0]);
+        const original=choice();
+        if (!original || !ticket.matchesText(original.text) || !await confirmed() || !active(snapshot)) return false;
+        const latest=choice();
+        if (!latest || !ticket.matchesText(latest.text)) return false;
+        if (browser.navigator.userActivation.isActive!==true) {
+          onXExpired?.();
+          return false;
+        }
+        return openXComposer(browser.document,latest);
+      }
+      if (mode==='login') {
+        const [ref]=refs;
+        const selected=()=>composerLoginSelection(state,snapshot,ref,ticket.route,getStoredMediaSize);
+        const blocked=()=>{
+          if (active(snapshot)) onLoginBlocked?.();
+          return false;
+        };
+        const selection=selected();
+        if (!selection) return blocked();
+        if (!await confirmed() || !active(snapshot) || selected()?.href!==selection.href) return false;
+        // The provider-specific handler re-reads the exact route before /start
+        // and validates the authorization URL. Never take it from the DOM.
+        const options={siteOrigin:browser.location.origin,fetcher,signal};
+        let authorization;
+        try {authorization=await Promise.race([startQueueLogin(selection,options),stopped]);}
+        catch {return blocked();}
+        if (!authorization || !active(snapshot) || !await confirmed() || !active(snapshot)) return false;
+        if (selected()?.href!==selection.href) return blocked();
+        rememberQueueLogin(browser,{...ref,route:ticket.route});
+        try {browser.top.location.href=authorization;}
+        catch {
+          forgetQueueLogin(browser);
+          return blocked();
+        }
+        return true;
+      }
       if (!refs.every(ref=>composerReviewHistoryReady(state,snapshot,ref))) return false;
       let proof;
       const verified=ticket.verify({signal,onMastodonVerified:value=>{proof=value;}});
       if (await Promise.race([verified,stopped])!==true || !active(snapshot)) return false;
-      const revision=await Promise.race([plannerRevision(fetcher,signal),stopped]);
-      if (revision===null || !active(snapshot)) return false;
-      if (revision!==state.revision) {
-        onChanged?.();
-        return false;
-      }
+      if (!await confirmed() || !active(snapshot)) return false;
       if (providers.length===1) {
         const href=composerReviewHref(state,snapshot,refs[0],getStoredMediaSize);
         if (!href) return false;

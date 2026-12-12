@@ -346,3 +346,29 @@
   #add-ready-channels {min-height:44px}
   .composer-dialog .channel-picker legend {min-height:44px}
 }
+
+#composer-login {
+  margin-block-start:8px;
+  min-height:44px;
+  max-width:100%;
+  gap:8px;
+  padding:8px 12px;
+  border:1px solid transparent;
+  background:var(--purple-light);
+  color:var(--purple-dark);
+  font-size:13px;
+  line-height:1.35;
+  white-space:normal;
+}
+#composer-login:hover {border-color:currentColor}
+#composer-login svg {width:16px;height:16px;flex:none}
+@media(max-width:760px) {
+  #composer-login {width:100%}
+}
+#composer-x-note:not([hidden]) {
+  display:block;
+  margin-top:5px;
+  color:var(--composer-muted);
+  font-size:12px;
+  line-height:1.45;
+}

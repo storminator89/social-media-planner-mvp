@@ -3,7 +3,7 @@ import vm from 'node:vm';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {describeMastodonPlanningStatus as describe,refreshMastodonPlanningStatus as refresh,clearMastodonPlanningStatus as clear,
- mastodonComposerAccount as account,mastodonReviewBinding as binding} from '../../public/mastodon-planning.js';
+ mastodonComposerAccount as account,mastodonReviewBinding as binding,mastodonSetupBinding as setup} from '../../public/mastodon-planning.js';
 import {CHANNELS,normalizeState} from '../../public/model.js';
 import {createTaktStore} from '../../modules/data/takt-adapter.mjs';
 import {createPlannerClient} from '../../modules/data/client.mjs';
@@ -14,6 +14,80 @@ const publishing={phase:'linked',account:'fixture',canPublish:true,canStart:fals
 const verified={...profile,canStart:false,verifiedAtMs:100,recoveryVersion:3};
 const active={...publishing,canRevoke:true,canRecover:true,recoveryPending:false,recoveryReady:false,
  accountMismatch:false,expired:false,profileRevision:3,grantRevision:8};
+const disconnected={provider:'mastodon',instance:'https://kanoa.de',scope:'profile',phase:'not_connected',
+ canStart:true,canPublish:false,recoveryVersion:null};
+const needProfile={phase:'not_connected',canPublish:false,canStart:false,profileRequired:true};
+const needWriting={phase:'not_connected',canPublish:false,canStart:true,account:verified.account};
+test('setup privately binds the exact consent step across read-only checks',async()=>{
+ for(const [p,v,label,mode] of [
+  [disconnected,needProfile,{state:'login'},'profile:'],
+  [verified,needWriting,{state:'profile',label:'@fixture'},'writing:']
+ ]){
+  const result=account({...p,accessToken:'private'},{...v,clientSecret:'hidden'});
+  const key=setup(result);
+  assert.ok(key.startsWith(mode));
+  assert.doesNotMatch(key,/private|hidden/);
+  assert.deepEqual(result,label);
+  assert.deepEqual(Reflect.ownKeys(result),Object.keys(label));
+  assert.equal(binding(result),null);
+  const output={},calls=[];
+  const next=await refresh({querySelector:()=>output},{fetchImpl:async(url,options)=>{
+   calls.push([options.method,url]);
+   return Response.json(url.includes('/oauth/')?p:v);
+  }});
+  assert.deepEqual(calls,[['GET','/api/providers/mastodon/oauth/readiness'],['GET','/api/providers/mastodon/publishing/readiness']]);
+  assert.equal(setup(next),key);
+  assert.ok(!output.textContent.includes(key));
+  for(const copy of [undefined,null,label,{...result},JSON.parse(JSON.stringify(result))])assert.equal(setup(copy),null);
+  result.label='@another';
+  assert.equal(setup(result),null);
+  next.state='ready';
+  assert.equal(setup(next),null);
+ }
+});
+test('retry, recovery, account and revision changes invalidate the former setup choice',()=>{
+ const first=setup(account(disconnected,needProfile));
+ const writing=setup(account(verified,needWriting));
+ const keys=new Set([first,writing]);
+ for(const phase of ['declined','revoked','recovered']){
+  const p={...disconnected,phase,recoveryVersion:3};
+  const v={...needWriting,phase,canRecover:phase==='declined'};
+  for(const key of [setup(account(p,needProfile)),setup(account({...p,recoveryVersion:4},needProfile)),setup(account(verified,v))]){
+   assert.ok(key);
+   assert.ok(!keys.has(key));
+   keys.add(key);
+  }
+ }
+ for(const result of [
+  account({...verified,recoveryVersion:4},needWriting),
+  account({...verified,account:'another'},{...needWriting,account:'another'}),
+  account(disconnected,{...needProfile,phase:'revoked'})
+ ]){
+  assert.ok(setup(result));
+  assert.ok(!keys.has(setup(result)));
+ }
+});
+test('a display hint alone cannot authorize either setup shortcut',()=>{
+ for(const [p,v] of [[disconnected,needProfile],[verified,needWriting]]){
+  for(const patch of [{canStart:!p.canStart},{scope:'write:statuses'},{instance:'https://example.org'},
+      {phase:'pending'},{recoveryPending:true},{recoveryVersion:undefined},{recoveryVersion:0},
+      {recoveryVersion:'3'},{recoveryVersion:Number.MAX_SAFE_INTEGER+1}]){
+   assert.equal(setup(account({...p,...patch},v)),null);
+  }
+  for(const patch of [{canStart:!v.canStart},{canPublish:true},{phase:'pending'},{phase:'not_configured'},
+      {account:'other'},{expired:true},{accountMismatch:true},{canRevoke:true},{canRecover:true},
+      {recoveryReady:true},{recoveryPending:true},{profileRevision:3},{grantRevision:8}]){
+   assert.equal(setup(account(p,{...v,...patch})),null);
+  }
+ }
+ for(const [p,v] of [[verified,active],[verified,needProfile],[disconnected,needWriting],[null,null],
+   [disconnected,{...needProfile,profileRequired:undefined}],[{...disconnected,account:'fixture'},needProfile],
+   [{...disconnected,recoveryVersion:1},needProfile],[{...disconnected,phase:'declined'},needProfile],
+   [{...verified,verifiedAtMs:null},needWriting],[{...verified,recoveryVersion:null},needWriting],
+   [verified,{...needWriting,phase:'declined',canRecover:false}],[verified,{...needWriting,profileRequired:true}]]){
+  assert.equal(setup(account(p,v)),null);
+ }
+});
 test('review compares the exact account and both versions without adding fields to composer hints',async()=>{
  const label={state:'ready',label:'@fixture'};
  const result=account({...verified,accessToken:'private'},{...active,clientSecret:'hidden'});

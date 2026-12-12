@@ -1,4 +1,4 @@
-import {readInstagramReadiness,readMetaReadiness,readMetaTargets} from './meta-auth.js';
+import {instagramUpgradeBody,readInstagramReadiness,readMetaReadiness,readMetaTargets} from './meta-auth.js';
 import {socialAccountRequest} from './social-accounts.js';
 
 const facebookPath='/api/providers/meta/oauth/';
@@ -30,7 +30,7 @@ function summary(account,instagram,time,selection) {
   return {state:enabled?'ready':'profile',label,expiresAtMs:connection.expiresAtMs};
 }
 
-export async function readComposerMeta({fetcher=globalThis.fetch,signal=new AbortController().signal,now=Date.now,providers,bind}={}) {
+export async function readComposerMeta({fetcher=globalThis.fetch,signal=new AbortController().signal,now=Date.now,providers,bind,bindLogin}={}) {
   if (signal.aborted) return unknown();
   const read=(path,validate)=>socialAccountRequest(fetcher,path,signal).then(validate).catch(()=>null);
   const meta=await read(facebookPath+'readiness',readMetaReadiness);
@@ -52,6 +52,17 @@ export async function readComposerMeta({fetcher=globalThis.fetch,signal=new Abor
     bind(facebook,meta.connection,'page',meta.connection?.pageId);
     const target=useDirect?direct?.connection:meta.connection;
     bind(instagram,target,useDirect?'direct':'page',target?.pageId,target?.instagramAccountId);
+  }
+  if (meta&&bindLogin) {
+    // Never supersede a pending Page choice. Direct Instagram is independent.
+    if (meta.stage==='ready' && meta.publishingEnabled && (!meta.accountSelection || selection?.targets.length===0)) {
+      bindLogin(facebook);
+      if (!useDirect && (meta.instagramDiscoveryEnabled || meta.instagramPublishingEnabled)) bindLogin(instagram);
+    }
+    if (useDirect && direct?.stage==='ready' && direct.publishingEnabled) bindLogin(instagram,'instagram');
+    if (meta.instagramUpgradeEnabled && facebook.state==='ready') {
+      bindLogin(instagram,Object.freeze({...instagramUpgradeBody(meta),expiresAtMs:meta.connection.expiresAtMs}));
+    }
   }
   return {facebook,instagram};
 }

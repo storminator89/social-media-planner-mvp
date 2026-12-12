@@ -100,11 +100,11 @@ function provider(env) {
   return {send,grants,pulls,checks};
 }
 
-async function check(browser,width,fixture,{queueLogin=false}={}) {
+async function check(browser,width,fixture,{queueLogin=false,composerLogin=false}={}) {
   offset=0;
   const {video,bytes}=fixture;
   const DB=new D1TestAdapter();
-  const context=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'});
+  const context=await browser.newContext({viewport:{width,height:850},hasTouch:composerLogin,serviceWorkers:'block'});
   context.setDefaultTimeout(9000);
   const errors=[],writes=[];
   const page=await context.newPage();
@@ -113,7 +113,8 @@ async function check(browser,width,fixture,{queueLogin=false}={}) {
       TAKT_SOCIAL_KEYRING_JSON:JSON.stringify({activeKeyId:'k1',keys:{k1:Buffer.alloc(32,27).toString('base64')}}),
       TAKT_TIKTOK_CLIENT_ID:'fixture-client',TAKT_TIKTOK_CLIENT_SECRET:'fixture-social-secret',
       TAKT_TIKTOK_MEDIA_ORIGIN:mediaOrigin,TAKT_TIKTOK_UPLOAD_ENABLED:'true'};
-    const {revision}=await seed(env,fixture);
+    const saved=await seed(env,fixture);
+    const revision=saved.revision+(composerLogin?1:0);
     const {send,grants,pulls,checks}=provider(env);
     const renew=width===390,renewReceipt=width===320,loseResponse=width===390;
     globalThis.fetch=async request=>{
@@ -162,20 +163,53 @@ async function check(browser,width,fixture,{queueLogin=false}={}) {
         path:join(process.env.SOCIAL_QA_SCREENSHOTS,'takt-tiktok-'+width+'-'+step+'.png'),fullPage:true});
     }
     const planner='/tiktok-upload.html#planner=licht&channel=tiktok&revision='+revision;
-    if (queueLogin) {
-      // Start from an unlinked, saved video. Granting access should open its review only.
+    if (queueLogin || composerLogin) {
+      // Start from an unlinked, saved video. The editor must persist its
+      // changed caption before leaving, then return to this exact revision.
+      const expected=composerLogin?'Neuer Clip aus unserem Atelier 🎨\n#Nordlicht':caption;
+      const before=composerLogin?['/api/planner/state',oauth+'start']:[oauth+'start'];
+      const checkedWrites=()=>composerLogin?writes.filter(path=>!path.startsWith('/api/planner/workspaces/')):writes;
       await page.goto(origin+'/#queue');
       const connect=page.locator('[data-queue-connect=licht][data-queue-delivery-channel=tiktok]');
       await connect.waitFor();
-      assert.equal(await connect.getAttribute('data-revision'),String(revision));
+      assert.equal(await connect.getAttribute('data-revision'),String(saved.revision));
       assert.match(await connect.innerText(),/Verbinden & prüfen/);
       assert.deepEqual(writes,[]);
       await fits();
-      await capture('connect');
-      await connect.click();
+      if (composerLogin) {
+        await page.locator('.agenda-post[data-post-id=licht]').click();
+        const editor=page.locator('#composer[open]');
+        await editor.locator('[data-composer-account=tiktok][data-account-state=login]').waitFor({state:'attached'});
+        assert.equal(await editor.locator('#composer-channels input:checked').inputValue(),'tiktok');
+        await editor.locator('#text-tab-tiktok').click();
+        await editor.locator('#preview-cover video').waitFor({state:'attached'});
+        assert.equal(await editor.locator('#post-text').inputValue(),caption);
+        await editor.locator('#post-text').fill(expected);
+        const login=editor.locator('#composer-login');
+        await login.waitFor();
+        await login.scrollIntoViewIfNeeded();
+        assert.equal(await editor.locator('#composer-login-label').textContent(),'Planen & mit TikTok verbinden');
+        assert.ok(await login.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        await fits();
+        await capture('editor-login');
+        const [save]=await Promise.all([
+          page.waitForResponse(r=>r.url()===origin+'/api/planner/state' && r.request().method()==='PUT'),
+          login.tap()
+        ]);
+        assert.equal(save.status(),200);
+        const current=await new PlannerRepository(DB,{hasBucket:true}).load(owner);
+        assert.equal(current.revision,revision);
+        const [post]=current.posts;
+        assert.deepEqual([post.id,post.body,post.stage,post.scheduledAt],
+          ['licht','Gemeinsamer Text','planned',saved.posts[0].scheduledAt]);
+        assert.deepEqual(post.variants.map(item=>[item.channelId,item.body,item.mediaIds]),[['tiktok',expected,[video.id]]]);
+      } else {
+        await capture('connect');
+        await connect.click();
+      }
       await page.locator('#allow').waitFor();
       assert.deepEqual(grants,[]);
-      assert.deepEqual(writes,[oauth+'start']);
+      assert.deepEqual(checkedWrites(),before);
       const [preview]=await Promise.all([page.waitForResponse(origin+publishing+'preview'),page.locator('#allow').click()]);
       assert.deepEqual(preview.request().postDataJSON(),{source:{postId:'licht',channelId:'tiktok',revision}});
       assert.deepEqual((await preview.json()).video,video);
@@ -184,18 +218,19 @@ async function check(browser,width,fixture,{queueLogin=false}={}) {
       assert.equal(page.url(),origin+planner);
       assert.equal(await page.locator('#target').textContent(),account);
       assert.equal(await page.locator('#filename').textContent(),video.name);
-      assert.equal(await page.locator('#caption').textContent(),caption);
+      assert.equal(await page.locator('#caption').textContent(),expected);
+      await page.waitForFunction(()=>!document.getElementById('consent').disabled);
       assert.equal(await page.locator('#consent').isChecked(),false);
       assert.equal(await page.locator('#upload').isDisabled(),true);
       await fits();
       await page.locator('#queue').click();
       await page.locator('a[data-queue-delivery-channel=tiktok][href="'+planner+'"]').waitFor();
       assert.deepEqual(grants,['authorization_code']);
-      assert.deepEqual(writes,[oauth+'start',publishing+'preview']);
+      assert.deepEqual(checkedWrites(),[...before,publishing+'preview']);
       assert.deepEqual(pulls,[]);
       assert.deepEqual(checks,[]);
       assert.deepEqual(errors,[]);
-      console.log(width,video.type,'TikTok login from Queue, same video reviewed, no upload');
+      console.log(width,video.type,'TikTok login from',composerLogin?'editor':'Queue','reviewed the saved video, no upload');
       return;
     }
     const card=page.locator('.connection-card[aria-labelledby="connection-tiktok"]');
@@ -401,6 +436,7 @@ const mp4=clip('mp4'),webm=clip('webm');
 const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',
   args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
 try {
+  await check(browser,320,mp4,{composerLogin:true});
   await check(browser,390,webm,{queueLogin:true});
   for (const width of [320,390,1440]) await check(browser,width,width===390?webm:mp4);
 }

@@ -1,6 +1,6 @@
 # Einrichtung für die Anmeldung prüfen
 
-Der Check ist für Betreiber einer Takt-Installation gedacht. Wer ein Konto verbinden möchte, öffnet [Verbindungen](../README.md#konten-verbinden) oder wählt **Zum Versand** im Editor. Zugangsdaten der Anbieter-Apps bleiben beim Betreiber.
+Der Check ist für Betreiber einer Takt-Installation gedacht. Wer ein Konto verbinden möchte, öffnet [Verbindungen](../README.md#konten-verbinden) oder nutzt die [Anmeldung direkt im Editor](manuelle-kanaluebergabe.md#konto-direkt-im-editor-verbinden). Zugangsdaten der Anbieter-Apps bleiben beim Betreiber.
 
 ## Rückkehradressen für die Registrierung
 

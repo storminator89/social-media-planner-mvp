@@ -1,7 +1,7 @@
 import {readComposerMeta} from './composer-accounts-meta.js';
 import {readComposerSocial} from './composer-accounts-social.js';
 import {readComposerVideo} from './composer-accounts-video.js';
-import {mastodonComposerAccount,mastodonReviewBinding} from './mastodon-planning.js';
+import {mastodonComposerAccount,mastodonReviewBinding,mastodonSetupBinding} from './mastodon-planning.js';
 import {socialAccountRequest} from './social-accounts.js';
 import {isProviderSiteOrigin} from './provider-setup.js';
 
@@ -53,6 +53,27 @@ export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onS
   // Keep the grant reference separate from display data. Only the exact
   // validated summary supplied by a reader can identify an account.
   const bindings=new WeakMap();
+  const logins=new WeakMap();
+  function bindLogin(summary,route='start'){
+    if(summary.state==='login')logins.set(summary,route);
+  }
+  // Login hints alone can mean profile access. A shortcut also needs the
+  // publishing route proven by the same status read, before the editor closes.
+  function captureLogin(ids){
+    if(!controller||!Array.isArray(ids)||ids.length!==1||siteOrigin.endsWith('.local')||siteOrigin.endsWith('.'))return null;
+    const [provider]=ids;
+    const route=logins.get(statuses.get(provider));
+    if(!route||!allowed(provider)||siteOrigin.length>253&&['facebook','instagram'].includes(provider))return null;
+    const selected=inputs().filter(input=>input.checked);
+    if(selected.length!==1||selected[0].value!==provider||selected[0].disabled)return null;
+    const session=generation,capturedAt=now(),expires=route.expiresAtMs??Infinity;
+    if(!Number.isSafeInteger(capturedAt)||capturedAt<0||capturedAt>=expires)return null;
+    const current=()=>{
+      const time=now();
+      return generation===session&&Number.isSafeInteger(time)&&time>=capturedAt&&time<expires&&allowed(provider);
+    };
+    return Object.freeze({provider,route,current});
+  }
   function bind(summary,grant,...target){
     if(summary.state==='ready'&&grant)bindings.set(summary,
       JSON.stringify([grant.id,grant.revision,grant.expiresAtMs,summary.label,...target]));
@@ -62,13 +83,22 @@ export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onS
     return id==='mastodon'?mastodonReviewBinding(summary):bindings.get(summary);
   }
   function captureReview(ids){
+    return captureVerified(ids,false);
+  }
+  function captureMastodonSetup(ids){
+    if(!Array.isArray(ids)||ids.length!==1||ids[0]!=='mastodon')return null;
+    return captureVerified(ids,true);
+  }
+  function captureVerified(ids,setup){
     if(!controller||!Array.isArray(ids)||!ids.length||ids.length>batch.length||new Set(ids).size!==ids.length||
        ids.some(id=>id==='x'||ids.length>1&&!batch.includes(id)))return null;
     const selected=inputs().filter(input=>input.checked);
     if(selected.length!==ids.length||selected.some(input=>input.disabled)||
        !ids.every(id=>allowed(id)&&selected.some(input=>input.value===id)))return null;
     const providers=Object.freeze([...ids]),session=generation,capturedAt=now();
-    const keys=providers.map(id=>binding(id,statuses.get(id),capturedAt));
+    if(!Number.isSafeInteger(capturedAt)||capturedAt<0)return null;
+    const key=setup?(_,summary)=>mastodonSetupBinding(summary):binding;
+    const keys=providers.map(id=>key(id,statuses.get(id),capturedAt));
     if(!keys.every(Boolean))return null;
     const expires=Math.min(...providers.map(id=>statuses.get(id).expiresAtMs??Infinity));
     const checks=providers.includes('mastodon')?[readMastodon]:
@@ -89,13 +119,20 @@ export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onS
         const time=now();
         if(!results||active.aborted||!fresh(time))return false;
         const current=Object.assign({},...results);
-        if(!providers.every((id,index)=>keys[index]===binding(id,current[id],time)))return false;
-        if(providers[0]==='mastodon')onMastodonVerified?.(keys[0]);
+        if(!providers.every((id,index)=>keys[index]===key(id,current[id],time)))return false;
+        if(!setup&&providers[0]==='mastodon')onMastodonVerified?.(keys[0]);
         return true;
       }catch{return false;}
       finally{clearTimeout(timer);request.abort();}
     }
-    return Object.freeze({providers,verify,current:()=>fresh(now())});
+    const current=()=>fresh(now());
+    if(setup){
+      // Only the next local consent step is public. The account and version
+      // must still match when both readiness endpoints are read after saving.
+      const route=/^(profile|writing):/.exec(keys[0])?.[1];
+      return route&&fresh(capturedAt)?Object.freeze({provider:'mastodon',route,current,verify}):null;
+    }
+    return Object.freeze({providers,verify,current});
   }
   const eligible=(input,time)=>!input.checked&&!input.disabled&&allowed(input.value)&&
     accountHint(input.value,statuses.get(input.value),time).state==='ready';
@@ -150,7 +187,7 @@ export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onS
     generation++;
     const current=controller=new AbortController();
     const {signal}=current;
-    const options={siteOrigin,fetcher,signal,now,bind};
+    const options={siteOrigin,fetcher,signal,now,bind,bindLogin};
     const groups=[...readers,[['mastodon'],async()=>({mastodon:await mastodon})]];
     const stopped=new Promise(resolve=>signal.addEventListener('abort',()=>resolve(null),{once:true}));
     loading=groups.length;
@@ -177,5 +214,5 @@ export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onS
     if(additions.length)onSelect(additions);
     updateSelection();
   });
-  return {open,close,updateSelection,captureReview};
+  return {open,close,updateSelection,captureReview,captureLogin,captureMastodonSetup};
 }

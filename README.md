@@ -88,13 +88,17 @@ Die Werkzeuge übergeben Entwürfe zur Prüfung. Den Veröffentlichungstermin un
 
 Im gehosteten **Editor** siehst du die Freigabe und, sofern verfügbar, den Kontonamen direkt am Kanal. Mit **Verbundene hinzufügen** ergänzt du alle weiteren Kanäle mit aktiver Versand- oder Uploadfreigabe. Deine bisherige Auswahl und deine Textvarianten bleiben erhalten.
 
+**Direkt beim Schreiben verbinden** geht bei Facebook, Instagram, LinkedIn, YouTube, Threads, TikTok, Pinterest, Reddit und Bluesky. Wähle einen einzelnen Kanal und füge bei Bedarf das passende Bild oder Video hinzu. Bei eingerichtetem Versand erscheint etwa **Speichern & mit Instagram verbinden**. Mit Termin beginnt die Schaltfläche mit **Planen**. Takt speichert zuerst den Beitrag. Nach der Zustimmung beim Anbieter kannst du genau diese Fassung prüfen. Die Anmeldung allein löst keinen Versand aus.
+
 Zeigt die Queue **Konto einrichten**, **Nur Profil** oder **Speicher fehlt**, öffnet die Schaltfläche das betroffene Konto. Über das Kopiersymbol bleibt die manuelle Übergabe möglich. Bei **Speicher fehlt** kannst du weiter planen. Lass den [Medienspeicher prüfen](docs/konten-check.md#medienspeicher) und aktualisiere danach den Status. Die Kontoverbindung bleibt erhalten.
 
 Wähle im **Editor** die Kanäle und schreibe deinen Beitrag. **Zum Versand** speichert einen Entwurf. Mit Datum und Uhrzeit speichert **Planen & prüfen** den Termin.
 
 - Für ein verbundenes Konto öffnet Takt nach dem Speichern direkt die passende Versand- oder Uploadprüfung, sofern die Freigabe und das Beitragsformat passen.
 - Bei einem Termin für zwei bis fünf geeignete Kanäle öffnet sich die gemeinsame Prüfung, sobald alle gewählten Ziele bereit sind.
-- Fehlt eine Freigabe oder ändert sich der gespeicherte Stand, findest du den Beitrag in der **Queue**. Dort kannst du auch einzelne Ziele prüfen. X öffnest du separat, weil der externe Editor den Beitragstext erhält.
+- Fehlt eine Freigabe oder ändert sich der gespeicherte Stand, findest du den Beitrag in der **Queue**. Dort kannst du auch einzelne Ziele prüfen.
+- Bei **Mastodon** kannst du das Profil und anschließend den Schreibzugriff direkt aus dem Editor einrichten. Für ein bereits bestätigtes Profil öffnet Takt gleich die Prüfung des Schreibzugriffs.
+- Für einen reinen Textentwurf auf **X** wählst du **Speichern & Text in X öffnen**. X erhält den Text über die URL. Erst auf X entscheidest du, ob du ihn veröffentlichst. [X ohne API-Kosten](docs/x-login.md)
 
 Erst deine Bestätigung in der jeweiligen Vorschau startet den Versand, den Upload oder den Terminauftrag.
 
@@ -104,7 +108,7 @@ Bei Facebook, Instagram, LinkedIn, Threads und Pinterest kannst du einen Termin 
 
 Für ein bereits verbundenes Konto kannst du unter **Verbindungen** mit dem Stift oder **Beitrag erstellen** beginnen. Bei einer gemeinsamen Facebook- und Instagram-Verbindung wählst du das jeweilige Netzwerksymbol. Der Kanal ist im Editor bereits ausgewählt.
 
-**Aus einem Beitrag heraus** wählst du in der Queue **Verbinden & prüfen**. Melde dich beim Anbieter an und erlaube den Zugriff. Takt öffnet anschließend dieselbe gespeicherte Kanalvariante zur Prüfung. Bei Instagram zeigt die Schaltfläche, ob du dich direkt oder über Facebook anmeldest. Das funktioniert bei eingerichteter Versandfreigabe für Facebook, Instagram, LinkedIn, YouTube, Bluesky, Threads, Pinterest, Reddit und TikTok. [Anmeldung und Rückkehr zum Beitrag](docs/manuelle-kanaluebergabe.md)
+**Für einen gespeicherten Beitrag** wählst du in der Queue **Verbinden & prüfen**. Melde dich beim Anbieter an und erlaube den Zugriff. Takt öffnet anschließend dieselbe gespeicherte Kanalvariante zur Prüfung. Bei Instagram zeigt die Schaltfläche, ob du dich direkt oder über Facebook anmeldest. Das funktioniert bei eingerichteter Versandfreigabe für Facebook, Instagram, LinkedIn, YouTube, Bluesky, Threads, Pinterest, Reddit und TikTok. [Anmeldung und Rückkehr zum Beitrag](docs/manuelle-kanaluebergabe.md)
 
 Nach einem Anmeldeabbruch kannst du über **Zurück zum Beitrag** in die Queue wechseln. Bei den neun genannten Diensten kannst du die Anmeldung auch direkt wiederholen. [Mastodon](docs/mastodon-login.md) bietet einen zweiten Versuch an, wenn kanoa.de den Abbruch eindeutig bestätigt hat. Schließt du sie im selben Tab innerhalb der ursprünglichen fünf Minuten ab, öffnet Takt die unveränderte Kanalvariante zur Prüfung. Die Anmeldung allein gibt keinen Versand frei.
 

@@ -1,11 +1,12 @@
-import {createComposerReview} from './composer-review.js';
+import {createComposerConnection,createComposerReview,loginSupportsMedia} from './composer-review.js';
+import {createComposerLogin} from './composer-login.js';
 import {createComposerAccounts} from './composer-accounts.js';
 import {batchCandidates,createBatchCandidateReader} from './queue-batch-candidates.js';
 import {batchShortcut,openBatchSchedule} from './queue-batch.js';
 import {actionIcon as icon,channelIconName} from './takt-icons.js';
 import {imageOnlyPlanningAllowed} from './image-only-planning.js';
 import {effectiveMediaItems} from './workflows/media-items.mjs';
-import {canHandoffMastodon,queueDeliveryRenderer,openQueuedX,queuedAccount,queuedRenewal,queuedLogin,queuedLoginReview,queuedReturnProvider} from './queue-delivery.js';
+import {canHandoffMastodon,sameComposerRoute,queueDeliveryRenderer,openQueuedX,queuedAccount,queuedRenewal,queuedLogin,queuedLoginReview,queuedReturnProvider} from './queue-delivery.js';
 import {consumeBlueskyLogin} from './bluesky-login.js';
 import {consumeQueueLogin,createQueueLoginRetry,forgetQueueLogin,queueLoginProviders,readQueueLogins,rememberQueueLogin,startQueueLogin} from './queue-login.js';
 import {renewSocialPublisher,socialIds} from './social-accounts.js';
@@ -40,7 +41,7 @@ import {createPlannerSearch,plannerSearchPage,plannerViews} from './planner-sear
 import {editorialMedia, renderMediaLibrary, insightPeriods, renderPlanningInsights, stageStudioAnalysis} from './editorial-dashboard.js';
 import {readFolderDraft} from './folder-draft.js';
 import {backlogStages, renderBacklog} from './editorial-backlog.js';
-import {editorialHandoff, mountEditorialHandoff} from './editorial-handoff.js';
+import {canPrefillX,editorialHandoff, mountEditorialHandoff} from './editorial-handoff.js';
 import {createManualPublicationClient} from './manual-publication.js';
 import {JOURNAL_FILTERS,loadBlueskyHistory,loadMastodonHistory,loadMetaHistory,loadMetaSchedule,loadSocialHistory,renderPublicationJournal,renderQueueModes,socialProviders} from './publication-journal.js';
 import {createQueueSwapUI} from './queue-swap-ui.js';
@@ -155,6 +156,9 @@ const homeActions=createHomeActions({
   siteOrigin:config.enableHostedProviderCallbacks===true?window.location.origin:null,
   readJournal:readJournalSnapshot,onOpen:openHomeTask
 });
+const composerLogin=createComposerLogin({
+  button:$('#composer-login'),label:$('#composer-login-label'),xNote:$('#composer-x-note'),onSelect:connectFromComposer
+});
 const composerAccounts=createComposerAccounts({
   root:$('#composer-channels'),bulk:$('#add-ready-channels'),preview:$('#preview-account-label'),
   siteOrigin:config.enableHostedProviderCallbacks===true?location.origin:null,
@@ -176,7 +180,7 @@ let ideaReuseUI=null,ideaReuseNavigation=0;
 let editingIdeaId=null,initialIdeaEditor='',ideaReturnFocus=null,ideaTag='',postTag='',composerIdeaFingerprint=null;
 const disabledDuringCommit=new Map();
 function updateSaveAvailability(){
-  for(const selector of ['#save-draft','#schedule-post','#review-delivery']){
+  for(const selector of ['#save-draft','#schedule-post','#review-delivery','#composer-login']){
     const button=$(selector);
     if(button)button.disabled=saving||mediaLoading||!!savedAltEdit;
   }
@@ -552,7 +556,7 @@ function applyCalendarReschedule(post,proposal){
 }
 function calendarRescheduleBusy(){return !plannerLoaded||saving||mediaLoading||workspacePlannerReading||workspaceRestoring||!!document.querySelector('dialog[open]:not(#calendar-reschedule-dialog)');}
 function askDiscard(){if(saving)return;if(editorSnapshot()===initialEditor&&!workspaceUI?.hasUnsavedLocalInput||workspaceUI?.canCloseSafely&&!savedAltEdit&&!composerImages.items.some(item=>item.dataUrl)&&!composerMissingMedia){closeComposer();return}showInfo('Änderungen verwerfen?',`<p>Nicht bestätigte Änderungen und lokale Mediendateien gehen beim Schließen verloren. Bereits gesicherte Arbeitsfassungen bleiben zur Wiederaufnahme erhalten. Möchtest du den Editor trotzdem schließen?</p><div class="settings-actions"><button class="button subtle" data-action="close-info">Weiter bearbeiten</button><button class="button primary" data-action="discard-composer">Änderungen verwerfen</button></div>`)}
-function closeComposer(){videoTailEditor.close();videoTailTarget=null;videoSelectionController?.abort();videoSelectionController=null;for(const v of $$('#composer video'))v.pause();videoPreviewURLs.clear();clearMastodonPlanningStatus();composerFileDrop.reset();if(typeof channelMediaUI!=='undefined'&&channelMediaUI?.isOpen&&!channelMediaUI.close())return;if(typeof composerAccounts!=='undefined')composerAccounts?.close();composerChannelMedia=null;channelPreviewIndex={};cancelSavedAlt(false);savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});closeDraftSplit();imageStudio.close({force:true});composerTiming.open();workspaceUI?.editorClosed();queuePanel?.reset();composerGeneration++;mediaGeneration++;mediaLoading=false;if($('#info-dialog').open)$('#info-dialog').close();$('#composer').close();editingId=null;composerIdeaFingerprint=null;composerRestoredWorkspace=false;composerImages.reset();composerMedia=null;composerCover=null;returnFocus?.isConnected?returnFocus.focus():(view==='drafts'&&returnFocus?.dataset?.draftOccurrence&&restoreDraftCardFocus(returnFocus,$('#content')))||$('#main').focus()}
+function closeComposer(){videoTailEditor.close();videoTailTarget=null;videoSelectionController?.abort();videoSelectionController=null;for(const v of $$('#composer video'))v.pause();videoPreviewURLs.clear();clearMastodonPlanningStatus();composerFileDrop.reset();if(typeof channelMediaUI!=='undefined'&&channelMediaUI?.isOpen&&!channelMediaUI.close())return;if(typeof composerAccounts!=='undefined')composerAccounts?.close();if(typeof composerLogin!=='undefined')composerLogin.clear();composerChannelMedia=null;channelPreviewIndex={};cancelSavedAlt(false);savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});closeDraftSplit();imageStudio.close({force:true});composerTiming.open();workspaceUI?.editorClosed();queuePanel?.reset();composerGeneration++;mediaGeneration++;mediaLoading=false;if($('#info-dialog').open)$('#info-dialog').close();$('#composer').close();editingId=null;composerIdeaFingerprint=null;composerRestoredWorkspace=false;composerImages.reset();composerMedia=null;composerCover=null;returnFocus?.isConnected?returnFocus.focus():(view==='drafts'&&returnFocus?.dataset?.draftOccurrence&&restoreDraftCardFocus(returnFocus,$('#content')))||$('#main').focus()}
 function renderImageReorderControls(count,index){
  if(count<2)return '';
  return `<div class="media-reorder" role="group" aria-label="Bildreihenfolge"><button type="button" class="icon-button" data-action="move-media-left" aria-label="Bild nach links verschieben" title="Bild nach links verschieben" ${index===0?'disabled':''}>${icon('chevron-left')}</button><button type="button" class="icon-button" data-action="move-media-right" aria-label="Bild nach rechts verschieben" title="Bild nach rechts verschieben" ${index===count-1?'disabled':''}>${icon('chevron-right')}</button></div>`;
@@ -1293,6 +1297,39 @@ function updateDeliveryAction(selected) {
   button.title=direct?(selected.length===1?'Speichern und Vorschau öffnen':'Termin speichern und gemeinsam prüfen'):
     scheduled?'Termin speichern und Versand prüfen':'Als Entwurf speichern und Versand prüfen';
   button.setAttribute('aria-label',label+' · '+button.title);
+  if(!saving)composerLogin.update(loginOffer(selected),scheduled);
+}
+
+function loginOffer(selected) {
+  if(selected.length!==1||!plannerLoaded||store.mutationRequiresReload||window.opener||composerCover)return null;
+  const items=composerChannelMedia?.[selected[0]]??composerImages.items;
+  if(selected[0]==='x'){
+    if(!composerAccounts||items.length||deliveryStatus()!=='draft'||!window.navigator.userActivation||
+       !$('#composer-channels input[value=x]:checked:enabled'))return null;
+    const text=effectiveText(editorPost(),'x');
+    if(!canPrefillX(text))return null;
+    return Object.freeze({provider:'x',route:'intent',matchesText:value=>value===text,
+      current:()=>state.channels.some(c=>c.id==='x'&&c.enabled!==false&&(c.platform??c.id)==='x')});
+  }
+  const ticket=selected[0]==='mastodon'?composerAccounts?.captureMastodonSetup(selected):composerAccounts?.captureLogin(selected);
+  return ticket&&loginSupportsMedia(ticket.provider,items)?ticket:null;
+}
+
+async function connectFromComposer(ticket,scheduled) {
+  if(saving||mediaLoading||savedAltEdit||deliveryBlocked()||document.hidden)return;
+  const status=deliveryStatus();
+  const offer=loginOffer(editorPost().channels);
+  const matches=offer?.provider===ticket.provider&&(
+    ticket.provider==='x'?offer.route===ticket.route&&ticket.matchesText(effectiveText(editorPost(),'x')):
+    ticket.provider==='mastodon'?offer.route===ticket.route:sameComposerRoute(offer.route,ticket.route));
+  if(!matches||!ticket.current()||scheduled!==(status==='scheduled')){
+    updateDeliveryAction(editorPost().channels);
+    return notify('Prüfe Konto und Termin erneut.');
+  }
+  const action=createComposerConnection(ticket);
+  if(!action)return;
+  try{return await saveForReview(status,action);}
+  finally{action.cancel();}
 }
 
 function deliveryBlocked() {
@@ -1368,6 +1405,9 @@ function openSavedDelivery(id,review) {
       else location.assign(href);
     },
     onChanged:()=>notify('Der Plan wurde inzwischen geändert. Lade die Seite neu.'),
+    onPlanUnavailable:()=>notify('Gespeichert. Plan konnte nicht geprüft werden. Lade die Seite neu.'),
+    onLoginBlocked:()=>notify('Gespeichert. Prüfe Konto und Format in der Queue.'),
+    onXExpired:()=>notify('Gespeichert. Wähle „Text in X öffnen“ in der Queue.'),
     openBatch:count=>reviewBatchPost(id,String(plan.revision),count)
   });
 }
@@ -1779,6 +1819,7 @@ document.addEventListener('visibilitychange',()=>{
   if(!composerAccounts||!$('#composer').open)return;
   if(document.hidden){
     composerAccounts.close();
+    composerLogin.clear();
     clearMastodonPlanningStatus();
   }else{
     const mastodon=refreshMastodonPlanningStatus($('#composer'),{keepDisclosure:true});

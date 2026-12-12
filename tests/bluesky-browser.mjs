@@ -144,7 +144,7 @@ function provider() {
   return {serve,actions,posts,get state(){return state;}};
 }
 
-async function check(browser,width,{queueLogin=false,direct=''}={}) {
+async function check(browser,width,{queueLogin=false,composerLogin=false,direct=''}={}) {
   offset=0;
   const DB=new D1TestAdapter(),BUCKET=new R2TestAdapter();
   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
@@ -156,12 +156,15 @@ async function check(browser,width,{queueLogin=false,direct=''}={}) {
     if (direct==='missing') delete env.TAKT_BLUESKY_OAUTH_ENABLED;
     if (direct==='profile') delete env.TAKT_BLUESKY_OAUTH_PUBLISHING_ENABLED;
     const service=provider(),writes=[],errors=[],providerRequests=[],reads=[];
+    const plannerState='/api/planner/state';
+    let saved=false;
     globalThis.fetch=async request=>{
       providerRequests.push(request.url);
+      if (composerLogin && !saved) errors.push('Bluesky request before saving the draft');
       try { return await service.serve(request); }
       catch (error) { errors.push(error.message); throw error; }
     };
-    const recovery=width===390 && !queueLogin && !direct;
+    const recovery=width===390 && !queueLogin && !composerLogin && !direct;
     const page=await context.newPage();
     page.on('pageerror',error=>errors.push(error.message));
     await context.route('**/*',async route=>{
@@ -180,6 +183,7 @@ async function check(browser,width,{queueLogin=false,direct=''}={}) {
       if (url.pathname===oauth+'start') assert.deepEqual(req.postDataJSON(),{});
       const response=await worker.fetch(new Request(url,{method:req.method(),headers:{...await req.allHeaders(),
         'oai-authenticated-user-id':owner},body:req.postDataBuffer()}),env);
+      if (url.pathname===plannerState && req.method()==='PUT' && response.status===200) saved=true;
       if (response.status===303) {
         assert.equal(url.href.split('?')[0],callback);
         const location=response.headers.get('Location');
@@ -198,6 +202,52 @@ async function check(browser,width,{queueLogin=false,direct=''}={}) {
     const standalone='/bluesky-publish.html';
     const planner=standalone+'#planner=garten&channel=bluesky&revision='+revision;
     const login=page.locator('#bluesky-connect'),setup=page.locator('#bluesky-setup');
+    if (composerLogin) {
+      const caption='Morgen pflanzen wir im Stadtgarten 🌱';
+      await page.goto(site+'/#drafts');
+      await page.locator('.create-post[data-action=new-draft]').click();
+      const editor=page.locator('#composer[open]'),connect=editor.locator('#composer-login');
+      await editor.locator('[data-composer-account=bluesky][data-account-state=login]').waitFor({state:'attached'});
+      assert.ok(await connect.isHidden());
+      await editor.locator('#composer-channels input[value=bluesky]').check();
+      await editor.locator('#post-text').fill(caption);
+      assert.equal(await editor.locator('#composer-channels input:checked').inputValue(),'bluesky');
+      await connect.waitFor();
+      assert.match(await connect.innerText(),/Speichern.*Bluesky/i);
+      await fits();
+      assert.deepEqual(writes,[]);
+      assert.deepEqual(providerRequests,[]);
+      assert.deepEqual(service.actions,[]);
+      await connect.click();
+      await page.locator('#allow').waitFor();
+      assert.equal(new URL(page.url()).origin,issuer);
+      assert.deepEqual(writes,[plannerState,oauth+'start']);
+      assert.deepEqual(service.actions,['par']);
+      const stored=await new PlannerRepository(DB,{hasBucket:true}).load(owner);
+      assert.equal(stored.revision,revision+1);
+      assert.equal(stored.posts.length,2);
+      const draft=stored.posts.find(post=>post.id!=='garten');
+      assert.equal(draft.stage,'draft');
+      assert.equal(draft.body,caption);
+      assert.deepEqual(draft.variants.map(item=>[item.channelId,item.body,item.status]),[['bluesky',caption,'draft']]);
+      const [preview]=await Promise.all([
+        page.waitForResponse(site+publishing+'preview'),page.locator('#allow').click()
+      ]);
+      assert.deepEqual(preview.request().postDataJSON(),{source:{postId:draft.id,channelId:'bluesky',revision:stored.revision}});
+      await page.locator('#bluesky-review').waitFor();
+      assert.equal(page.url(),site+standalone+'#planner='+draft.id+'&channel=bluesky&revision='+stored.revision);
+      assert.equal(await page.locator('#bluesky-review-text').textContent(),caption);
+      assert.equal(await page.locator('#bluesky-target').textContent(),'@'+handle+' · Öffentlich');
+      assert.ok(await page.locator('#bluesky-send').isEnabled());
+      await fits();
+      assert.equal(context.pages().length,1);
+      assert.deepEqual(service.actions,['par','authorization_code']);
+      assert.deepEqual(writes,[plannerState,oauth+'start',publishing+'preview']);
+      assert.deepEqual(service.posts,[]);
+      assert.deepEqual(errors,[]);
+      console.log(width,'Bluesky editor saves before PAR, then returns to the saved preview without sending');
+      return;
+    }
     if (queueLogin || direct) {
       const connect=direct?login:page.locator('[data-queue-connect="garten"][data-queue-delivery-channel="bluesky"]');
       if (direct) {
@@ -400,6 +450,7 @@ async function check(browser,width,{queueLogin=false,direct=''}={}) {
 const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',
   args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
 try {
+  await check(browser,390,{composerLogin:true});
   for (const width of [320,1440]) await check(browser,width,{direct:'planner'});
   await check(browser,320,{direct:'missing'});
   for (const direct of ['profile','recheck','cancelled','stale','standalone']) await check(browser,390,{direct});

@@ -1,4 +1,5 @@
 import {isMastodonAccount,retryableMastodonProfile,requiresMastodonProfile} from './mastodon-status.js';
+import {allowsMastodonWriteLogin} from './mastodon-account.js';
 // Read-only planning context. Never create grants, reviews, posts or credentials.
 let generation=0;
 export function clearMastodonPlanningStatus(){generation++;}
@@ -8,6 +9,7 @@ const phases=new Set([...loginPhases,'linked','not_configured','pending','declin
 const optionalFlag=value=>value===undefined||typeof value==='boolean';
 const isHandle=value=>typeof value==='string'&&/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/.test(value);
 const reviewBindings=new WeakMap();
+const setupBindings=new WeakMap();
 const positiveVersion=value=>Number.isSafeInteger(value)&&value>0;
 // Older versions can still display the account hint. Direct review also needs
 // proof that both parallel reads observed the same verified profile.
@@ -23,6 +25,32 @@ function bindReview(summary,profile,publishing){
 export function mastodonReviewBinding(summary){
  const binding=reviewBindings.get(summary);
  return binding&&summary.state==='ready'&&summary.label===binding.label?binding.key:null;
+}
+// A setup link only opens Takt's consent page. Its two possible steps must
+// agree across reads, even if the display hint has not changed.
+function bindSetup(summary,profile,publishing){
+ if(summary.state!=='login'&&summary.state!=='profile')return;
+ // Publishing returns grant revisions only for an already active pair.
+ if(publishing.grantRevision!==undefined||publishing.profileRevision!==undefined||
+    [profile.expired,profile.accountMismatch,profile.canRevoke,profile.canRecover,profile.recoveryPending,
+     profile.recoveryReady,profile.profileRequired].some(flag=>flag!==undefined&&flag!==false))return;
+ const revision=profile.recoveryVersion;
+ let key;
+ if(summary.state==='login'){
+  if(profile.canStart!==true||!requiresMastodonProfile(publishing)||
+     profile.account!==undefined||profile.verifiedAtMs!==undefined||publishing.account!==undefined||
+     (profile.phase==='not_connected'?revision!==null:!positiveVersion(revision)))return;
+  key='profile:'+profile.phase+':'+revision+':'+publishing.phase;
+ }else{
+  if(profile.canStart!==false||!positiveVersion(revision)||!Number.isSafeInteger(profile.verifiedAtMs)||
+     profile.verifiedAtMs<0||!allowsMastodonWriteLogin(publishing)||profile.account!==publishing.account)return;
+  key='writing:'+profile.account+':'+revision+':'+profile.verifiedAtMs+':'+publishing.phase;
+ }
+ setupBindings.set(summary,{state:summary.state,label:summary.label,key});
+}
+export function mastodonSetupBinding(summary){
+ const binding=setupBindings.get(summary);
+ return binding&&summary.state===binding.state&&summary.label===binding.label?binding.key:null;
 }
 function planningStatus(profile,publishing){
  const validProfile=profile?.provider==='mastodon'&&profile.instance==='https://kanoa.de'&&profile.scope==='profile'&&
@@ -54,6 +82,7 @@ function planningStatus(profile,publishing){
   }else if(!linked&&profile.canStart===true)composer={state:'login'};
   else if(!linked&&profile.canStart===false)composer={state:'manual'};
  }
+ bindSetup(composer,profile,publishing);
  return {composer,summary,detail:`${profileText}${account?' Konto: @'+account+'.':''} ${publishingText} Nur Planung. Versand prüft eigene Grenzen; keine automatische Medienübernahme.`};
 }
 export function mastodonComposerAccount(profile,publishing){return planningStatus(profile,publishing).composer;}

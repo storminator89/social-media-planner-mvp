@@ -27,7 +27,7 @@ const manualDestinations = new Map([
   ['x', {url:'https://x.com/intent/tweet', label:'X öffnen'}],
 ]);
 
-function canPrefillX(text) {
+export function canPrefillX(text) {
   return typeof text === 'string' && !!text.trim() && Array.from(text).length <= CHANNELS.find(item => item.id === 'x').limit &&
     !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]/u.test(text);
 }

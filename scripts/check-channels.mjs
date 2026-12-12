@@ -26,7 +26,7 @@ if (!browser) {
     'tests/ui/automation.test.mjs','tests/ui/meta.test.mjs','tests/ui/continue-composer.test.mjs','tests/ui/composer-presentation.test.mjs','tests/ui/workspace-lifecycle.test.mjs',
     ...entries('tests').filter(path=>/^tests\/(?:instagram-|mastodon-|oauth-|provider-|x-ui|youtube-).*\.test\.mjs$/.test(path)),
     ...suites.flatMap(dir=>entries('tests/'+dir)).filter(path=>path.endsWith('.test.mjs')),
-    ...entries('tests/ui').filter(path=>/^tests\/ui\/(?:channel-media-|channel-workspace|channel-queue|channel-text-review|composer-accounts|composer-direct-review|connections|editor-timing|schedule-feedback|facebook-|home-|hosted-accounts|image-only-planning|linkedin-|manual-publication|mastodon-|pinterest-|planner-search|preview-empty-channel|provider-|publication-journal|queue-|reddit-|social-|studio-drafts|tiktok-|workspace-channel-video|youtube-).*\.test\.mjs$/.test(path))
+    ...entries('tests/ui').filter(path=>/^tests\/ui\/(?:channel-media-|channel-workspace|channel-queue|channel-text-review|composer-accounts|composer-direct-review|composer-login|connections|editor-timing|schedule-feedback|facebook-|home-|hosted-accounts|image-only-planning|linkedin-|manual-publication|mastodon-|pinterest-|planner-search|preview-empty-channel|provider-|publication-journal|queue-|reddit-|social-|studio-drafts|tiktok-|workspace-channel-video|youtube-).*\.test\.mjs$/.test(path))
   ];
   if(!run(['--test','--test-concurrency=3',...files])) process.exitCode=1;
 } else {

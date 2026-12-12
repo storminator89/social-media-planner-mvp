@@ -28,7 +28,7 @@ function xAccount(status,time){
   return {state:'profile',...(username?{label:'@'+username}:{}),expiresAtMs};
 }
 
-export async function readComposerVideo({fetcher,signal,siteOrigin,now=Date.now,providers,bind}){
+export async function readComposerVideo({fetcher,signal,siteOrigin,now=Date.now,providers,bind,bindLogin}){
   if(signal?.aborted||!isProviderSiteOrigin(siteOrigin))return fallback();
   const clients=[['linkedin',createLinkedInConnectionClient],['youtube',createYouTubeConnectionClient],['x',createXConnectionClient]];
   const [linkedin,youtube,x]=await Promise.all(clients.map(async ([id,create])=>{
@@ -41,5 +41,7 @@ export async function readComposerVideo({fetcher,signal,siteOrigin,now=Date.now,
   const result={linkedin:account(linkedin,offersLinkedInLogin,time),youtube:account(youtube,offersYouTubeLogin,time),x:xAccount(x,time)};
   bind?.(result.linkedin,linkedin?.connection);
   bind?.(result.youtube,youtube?.connection,youtube?.connection?.channelId,youtube?.capabilities.publishing);
+  if(result.linkedin.state==='login'&&!linkedin.blockerCodes.includes('PUBLISHING_DISABLED'))bindLogin?.(result.linkedin);
+  if(result.youtube.state==='login'&&!youtube.blockerCodes.includes('PRIVATE_UPLOAD_DISABLED'))bindLogin?.(result.youtube);
   return result;
 }
