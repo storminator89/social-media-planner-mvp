@@ -1,0 +1,58 @@
+import {actionIcon} from './takt-icons.js';
+
+// Count visible account rows, not publishing destinations. One Meta login may
+// cover a Page and its Instagram account. A profile alone grants no write access.
+const filters=[
+  ['all','Alle','layers'],
+  ['linked','Verbunden','check-circle'],
+  ['login','Anmelden','link'],
+  ['attention','Prüfen','alert']
+];
+
+export const filterIds=Object.freeze(filters.map(([id])=>id));
+export const filterSelector=id=>'[data-connection-filter="'+id+'"]';
+
+export function connectionGroup(phase,stage,login=stage==='ready'){
+  if(!phase||['idle','loading'].includes(phase))return 'loading';
+  if(!['ready','starting'].includes(phase))return 'attention';
+  if(stage==='linked')return 'linked';
+  if(stage==='expired')return 'attention';
+  if(login)return 'login';
+  if(['not_configured','disconnected','not_connected'].includes(stage))return 'setup';
+  return 'attention';
+}
+
+export function mastodonGroup(profile,login){
+  if(login?.error)return 'attention';
+  if(profile?.phase==='ready'){
+    const stage=profile.state?.phase;
+    if(stage==='linked'&&['blocked','error'].includes(login?.publishing?.phase))return 'attention';
+    if(['revoked','recovered','not_connected'].includes(stage))return 'login';
+  }
+  return connectionGroup(profile?.phase,profile?.state?.phase,false);
+}
+
+export function socialGroup(snapshot,id){
+  const stage=snapshot?.accounts?.[id]?.stage;
+  return connectionGroup(snapshot?.phase,stage);
+}
+
+export function connectionList(cards,filter,hosted,loading){
+  const selected=hosted&&filterIds.includes(filter)?filter:'all';
+  const rows=cards.filter(row=>row.html);
+  const visible=id=>id==='all'?rows:rows.filter(row=>row.group===id);
+  const current=visible(selected);
+  const buttons=hosted?filters.map(([id,label,icon])=>{
+    const count=visible(id).length;
+    return `<button type="button" data-connection-filter="${id}" aria-pressed="${selected===id}"${id==='attention'&&count?' class="needs-check"':''}>${actionIcon(icon)}${label}<span>${count}</span></button>`;
+  }).join(''):'';
+  const pending=loading||rows.some(row=>row.group==='loading');
+  const message=pending?'Konten werden geprüft …':
+    ({attention:'Keine offenen Prüfungen.',linked:'Noch kein Konto verbunden.',login:'Keine neue Anmeldung verfügbar.'})[selected];
+  const empty=`<div class="connection-empty"><span role="status">${message}</span>
+    <button type="button" class="button subtle" data-connection-reset>${actionIcon('layers')}Alle anzeigen</button></div>`;
+  return {
+    filters:hosted?`<div class="connection-filters" role="group" aria-label="Verbindungen filtern">${buttons}</div>`:'',
+    content:current.length?current.map(row=>row.html).join(''):empty
+  };
+}

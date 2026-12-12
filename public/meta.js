@@ -2,7 +2,7 @@ import {linkBackToPost} from './queue-return.js';
 import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
 import {isSavedImage} from './saved-images.js';
 import {metaMediaLimit,metaMediaSupported} from './data-client/planner-targets.mjs';
-import {rememberPost,restorePost,metaPublicationSource,readMetaHandoff,savedMetaPost} from './meta-handoff.js';
+import {rememberPost,rememberMetaAccount,restorePost,metaPublicationSource,readMetaHandoff,savedMetaPost} from './meta-handoff.js';
 import {readMetaReadiness,readMetaTargets,metaAuthorizationURL,readInstagramReadiness} from './meta-auth.js';
 import {validateInstagramAuthorization} from './social-accounts.js';
 export {readMetaReadiness,readMetaTargets,metaAuthorizationURL,readInstagramReadiness};
@@ -93,6 +93,7 @@ const errors = {
   TEXT_TOO_LONG:'Kürze den Beitragstext.',
   META_PUBLISHING_DISABLED:'Versand nicht freigeschaltet.',
   META_INSTAGRAM_MEDIA_DISABLED:'Instagram-Medienabruf nicht freigeschaltet.',
+  META_INSTAGRAM_UNAVAILABLE:'Kein passendes Instagram-Konto. Gib bei Facebook eine Seite mit verknüpftem Instagram-Profikonto frei.',
   META_DUPLICATE:'Diesen Beitrag findest du bereits im Versandverlauf.',
   META_CONNECTION_REQUIRED:'Verbinde dein Meta-Konto erneut.',
   META_CONNECTION_CHANGED:'Verbindung geändert. Prüfe den Status.',
@@ -158,14 +159,18 @@ export function initMetaPage(documentTarget = document, browser = window) {
   const lockedPlatform = () => direct ? 'instagram' : readiness?.directInstagram ? 'facebook' : null;
   // Both login providers can append an empty fragment on return.
   if (outcome && (url.hash === '#_=_' || url.hash === '#_')) url.hash = '';
-  if (outcome) restorePost(browser,url,outcome,direct);
+  const accountTarget = outcome && restorePost(browser,url,outcome,direct);
   const fragment = /^#receipt=([a-f0-9]{64})$/.exec(url.hash);
   if (fragment) receiptId = fragment[1];
   let handoff = url.hash.startsWith('#planner=') && !receiptId ? url.hash : null;
+  const retryInstagram = !direct && (outcome === 'no_instagram' || accountTarget === 'instagram');
+  let preselectInstagram = accountTarget === 'instagram';
+  const needsInstagram = () => !direct && (retryInstagram || handoff && new URLSearchParams(handoff.slice(1)).get('channel') === 'instagram');
   const outcomeCopy = {
     linked:'Freigabe wird geprüft …',
     choose:'Seiten werden geladen …',
     no_targets:'Keine passende Seite. Gib eine Facebook-Seite frei, auf der du Beiträge erstellen darfst.',
+    no_instagram:errors.META_INSTAGRAM_UNAVAILABLE,
     permissions:errors.META_SCOPES_MISSING,
     cancelled:'Freigabe abgebrochen.',
     failed:direct ? 'Freigabe nicht bestätigt. Melde dich erneut bei Instagram an.' : 'Freigabe nicht bestätigt. Prüfe deine Meta-Einrichtung.'
@@ -275,7 +280,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     const name = PLATFORM[login];
     ui.heading.textContent = platform ? PLATFORM[platform] : 'Facebook & Instagram';
     documentTarget.title = 'Takt · ' + ui.heading.textContent;
-    ui['connect-label'].textContent = 'Mit ' + name + ' verbinden';
+    ui['connect-label'].textContent = needsInstagram() ? 'Instagram über Facebook verbinden' : 'Mit ' + name + ' verbinden';
     ui['ask-connect'].querySelector('use').setAttribute('href','./takt-icons.svg#' + login);
     ui['disconnect-provider'].textContent = name;
     ui.publication.hidden = stage !== 'linked' && !receiptId;
@@ -295,6 +300,10 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui.platform.options[1].textContent = account?.instagramAccountId && !instagramAvailable ?
       'Instagram · Medienabruf deaktiviert' : 'Instagram-Profikonto';
     if (platform) ui.platform.value = platform;
+    else if (preselectInstagram && instagramAvailable) {
+      ui.platform.value = 'instagram';
+      preselectInstagram = false;
+    }
     else if (!instagramAvailable) ui.platform.value = 'facebook';
     ui.editor.hidden = !readyToPublish() || !!preview || !!receiptId;
     const accountLabel = [!direct && account?.pageName,platform !== 'facebook' && account?.instagramUsername && '@'+account.instagramUsername].filter(Boolean).join(' · ');
@@ -302,9 +311,10 @@ export function initMetaPage(documentTarget = document, browser = window) {
       not_configured:direct ? 'Instagram-Einrichtung fehlt.' : 'Meta-Einrichtung fehlt.', ready:'Bereit zum Verbinden.',
       linked:'Verbunden · ' + accountLabel, expired:'Freigabe abgelaufen.'
     };
-    ui['connection-status'].textContent = selection ? 'Facebook-Seite wählen' : copy[stage] || 'Status nicht verfügbar.';
+    ui['connection-status'].textContent = selection ? (needsInstagram()?'Instagram-Konto wählen':'Facebook-Seite wählen') : copy[stage] || 'Status nicht verfügbar.';
     ui['connection-status'].dataset.stage = selection ? 'choose' : stage || '';
-    if (stage === 'linked' || selection || outcome === 'linked') loginMessage();
+    if (selection && !selection.targets.length) loginMessage(errors.META_INSTAGRAM_UNAVAILABLE+' Beende zuerst die offene Auswahl.');
+    else if (stage === 'linked' || selection || outcome === 'linked') loginMessage();
     else if (outcome === 'choose' && stage) loginMessage(errors.META_SELECTION_EXPIRED);
     if (!receiptId) ui['publish-status'].textContent = readyToPublish() ? '' :
       stage === 'linked' ? errors.META_PUBLISHING_DISABLED : 'Verbinde zuerst ein Konto.';
@@ -357,10 +367,14 @@ export function initMetaPage(documentTarget = document, browser = window) {
 
   function loadSavedPost(state) {
     if (!handoff) return;
-    handoff = null;
-    const reference = readMetaHandoff(url.hash);
+    const reference = readMetaHandoff(handoff);
     const saved = savedMetaPost(state,reference);
     if (lockedPlatform() && saved.provider !== lockedPlatform()) throw Error('Öffne den Beitrag erneut im passenden Kanal.');
+    if (saved.provider === 'instagram' && !readiness.connection?.instagramAccountId) {
+      ui.accounts.open = true;
+      throw Error(errors.IG_ACCOUNT_REQUIRED);
+    }
+    handoff = null;
     if (saved.provider === 'instagram' && !readiness.instagramPublishingEnabled) throw Error(errors.META_INSTAGRAM_MEDIA_DISABLED);
     const media = mediaOptions.get(saved.mediaId);
     if (saved.mediaId && !metaMediaSupported(saved.provider,media?.type)) throw Error(errors.META_MEDIA_UNAVAILABLE);
@@ -400,7 +414,12 @@ export function initMetaPage(documentTarget = document, browser = window) {
       }
       if (readiness.accountSelection && readiness.canStart) {
         const options = readMetaTargets(await request(OAUTH + 'targets'));
-        if (options.targets.length && options.expiresAtMs > Date.now()) selection = options;
+        if (options.targets.length && options.expiresAtMs > Date.now()) {
+          // A picker left open by an earlier Facebook login may include Page-only
+          // grants. Keep the cancel action even when no Instagram profile fits.
+          selection = needsInstagram() ?
+            {...options,targets:options.targets.filter(target=>target.instagramAccountId)} : options;
+        }
       }
       let state;
       if (readyToPublish()) {
@@ -440,6 +459,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
 
   async function finishSelection(body) {
     if (pending || !selection) return;
+    if (!body.cancel && !selection.targets.some(target=>target.pageId === body.pageId)) return;
     pending = true;
     updateButtons();
     loginMessage();
@@ -610,9 +630,11 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui['connection-status'].textContent = direct ? 'Weiter zu Instagram …' : 'Weiter zu Facebook …';
     updateButtons();
     try {
+      if (handoff) readMetaHandoff(handoff);
       const location = direct ? validateInstagramAuthorization(await request(INSTAGRAM_OAUTH + 'start',{}),url.origin)
-        : metaAuthorizationURL(await request(OAUTH + 'start',{}),url.origin);
-      rememberPost(browser,handoff,direct);
+        : metaAuthorizationURL(await request(OAUTH + 'start',needsInstagram()?{target:'instagram'}:{}),url.origin);
+      if (!handoff && needsInstagram()) rememberMetaAccount(browser,'instagram');
+      else rememberPost(browser,handoff,direct);
       navigating = true;
       browser.top.location.href = location;
     } catch (error) {

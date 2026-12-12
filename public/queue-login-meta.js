@@ -56,7 +56,8 @@ export async function startQueueMetaLogin(provider,
   // A configuration change must never silently switch the selected login provider.
   if (status[provider] !== route) throw invalid();
   if (route === 'instagram') return requestSocialLogin(provider,options,true);
-  const data = await socialAccountRequest(fetcher,facebookPath+'start',signal,{});
+  const target = provider === 'instagram' ? {target:'instagram'} : {};
+  const data = await socialAccountRequest(fetcher,facebookPath+'start',signal,target);
   const time = now();
   if (!Number.isSafeInteger(time) || time < 0) throw invalid();
   return metaAuthorizationURL(data,siteOrigin,time);

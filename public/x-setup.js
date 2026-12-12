@@ -6,12 +6,12 @@ function freeze(value){
 export const X_SETUP_DATA=freeze({
   provider:'x',
   title:'X einrichten',
-  summary:'Bereite Zugang, Kostenfreigabe und sichere Servereinrichtung vor. Der geprüfte Serverstatus entscheidet, ob eine Kontofreigabe möglich ist.',
+  summary:'Poste ohne X-API-Kosten über „Zum Versand“ → „Text in X öffnen“. Prüfe das aktive Konto und veröffentliche in X. Medien fügst du dort selbst hinzu.',
   steps:[
     {
       id:'access-and-costs',
       title:'Zugang und Kosten klären',
-      description:'Prüfe den X-API-Zugang und die aktuellen Preise. Vor möglichen Kosten brauchst du eine konkrete Freigabe mit Kostenlimit.',
+      description:'Das Profil in Takt ist optional. Schon die Kontoprüfung kann Gebühren verursachen und erfordert eine Kostenfreigabe.',
       details:[
         'X rechnet die API nach Nutzung ab. Auch eine Kontoabfrage zur Verifikation kann kostenpflichtig sein.',
         'Die maßgeblichen Preise stehen in der X Developer Console. Guthaben, Sonderkonditionen und ein bestehendes Kostenlimit sind hier nicht geprüft.',
@@ -21,8 +21,8 @@ export const X_SETUP_DATA=freeze({
     },
     {
       id:'secure-server-setup',
-      title:'Sichere Anbindung fertigstellen',
-      description:'Die X-App und der geschützte Rückweg zum Planer müssen eingerichtet und geprüft werden. Dieser Schritt muss vor der Kontofreigabe abgeschlossen sein.',
+      title:'Profilzugriff einrichten',
+      description:'Der Betreiber richtet die X-App, die Rückkehradresse und das Kostenlimit ein.',
       details:[
         'Registriere eine serverseitige Web-App mit OAuth 2.0 und PKCE S256. Die bei X registrierte Rücksprungadresse muss exakt zum geprüften Planer passen.',
         'Der Betreiber gibt die App, den Arbeitsbereich, die verschlüsselte Speicherung und mögliche API-Kosten auf dem Server frei.',
@@ -32,8 +32,8 @@ export const X_SETUP_DATA=freeze({
     },
     {
       id:'authorize-account',
-      title:'Konto bewusst bei X freigeben',
-      description:'Erst nach technischer Prüfung und Kostenfreigabe wird der offizielle X-Anmeldeweg freigeschaltet. Prüfe dort Konto, App und Berechtigungen.',
+      title:'Profil verbinden',
+      description:'Wähle „Mit X verbinden“ und prüfe die Berechtigungen bei X.',
       details:[
         'Der Standardzugang verwendet tweet.read und users.read zur Kontoprüfung. Bei einer individuellen Serverintegration können weitere Rechte angefragt werden. Prüfe die angezeigten Rechte bei X.',
         'Der Betreiber kann offline.access für eine manuelle Erneuerung anfordern. Dieses Recht wird dir bei X angezeigt.',
@@ -45,7 +45,7 @@ export const X_SETUP_DATA=freeze({
   callbackPath:null,
   limitations:[
     'Die Schritte sind eine Anleitung, keine Bestätigung einer abgeschlossenen Einrichtung.',
-    'Eine Kontofreigabe ersetzt weder eine Kostenfreigabe noch die Freigabe für einen bestimmten Beitrag. Veröffentlichung bleibt deaktiviert.',
+    'Die Profilverknüpfung erlaubt keinen Direktversand aus Takt. Das aktive Konto im X-Editor kann abweichen.',
     'Diese Ansicht nimmt keine Passwörter, Client-Secrets, Tokens oder Zahlungsdaten entgegen.'
   ]
 });

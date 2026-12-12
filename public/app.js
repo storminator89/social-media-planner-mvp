@@ -4,7 +4,7 @@ import {imageOnlyPlanningAllowed} from './image-only-planning.js';
 import {effectiveMediaItems} from './workflows/media-items.mjs';
 import {queueDeliveryRenderer,openQueuedX,queuedRenewal,queuedLogin,queuedLoginReview} from './queue-delivery.js';
 import {consumeQueueLogin,forgetQueueLogin,queueLoginProviders,readQueueLogins,rememberQueueLogin,startQueueLogin} from './queue-login.js';
-import {renewSocialPublisher} from './social-accounts.js';
+import {renewSocialPublisher,socialIds} from './social-accounts.js';
 import {youtubePlannerReference,loadYoutubePlannerVideo} from './youtube-planner.js';
 import {createYouTubeConnectionClient} from './youtube-connection.js';
 import {loadYouTubeHistory} from './publication-journal.js';
@@ -1344,22 +1344,40 @@ async function loadQueueRoutes(snapshot) {
   accountChecks?.abort();
   const controller=accountChecks=new AbortController();
   const ref=returningToQueue;
-  const providers=ref?[ref.provider]:queueLoginProviders(snapshot.plannerState,snapshot);
+  const current=()=>!controller.signal.aborted && snapshot===journal && snapshot.plannerState===state;
+  const read=ids=>readQueueLogins(ids,{siteOrigin:location.origin,signal:controller.signal});
+  // Threads, TikTok, Pinterest and Reddit share one response. Keep its other
+  // routes so a cancelled return never has to request that endpoint again.
+  const providers=ref?(socialIds.includes(ref.provider)?socialIds:[ref.provider]):queueLoginProviders(snapshot.plannerState,snapshot);
   if (!providers.length) return;
-  const routes=await readQueueLogins(providers,{siteOrigin:location.origin,signal:controller.signal});
-  if(controller.signal.aborted || snapshot!==journal || snapshot.plannerState!==state) return;
+  const routes=await read(providers);
+  if(!current()) return;
   snapshot.loginRoutes=routes;
-  if(Object.keys(routes).length && !renewingQueue && view==='queue' && queueMode==='plan') renderQueueDeliveryChange();
-  if(!ref || returningToQueue!==ref) return;
-  returningToQueue=null;
-  if(view!=='queue' || queueMode!=='plan' || document.hidden || saving || document.querySelector('dialog[open]')) return;
-  const href=!store.mutationRequiresReload && queuedLoginReview(state,snapshot,ref,store.getStoredMediaSize);
-  if(!href){
-    notify(ref.revision===state.revision?'Prüfe Konto und Versandverlauf.':'Beitrag oder Plan geändert. Öffne den Beitrag erneut.');
-    return;
+  if(ref && returningToQueue===ref){
+    returningToQueue=null;
+    if(view==='queue' && queueMode==='plan' && !document.hidden && !saving && !document.querySelector('dialog[open]')){
+      const href=!store.mutationRequiresReload && queuedLoginReview(state,snapshot,ref,store.getStoredMediaSize);
+      if(!href) notify(ref.revision===state.revision?'Prüfe Konto und Versandverlauf.':'Beitrag oder Plan geändert. Öffne den Beitrag erneut.');
+      else if(ref.provider!=='youtube') return location.replace(href);
+      else {
+        await openYoutubePlanner(href);
+        // Closing the upload dialog already refreshes the complete journal.
+        if(!current() || document.querySelector('dialog.youtube-upload-dialog[open]')) return;
+      }
+    }
   }
-  if(ref.provider==='youtube') void openYoutubePlanner(href);
-  else location.replace(href);
+  const show=added=>{
+    if(Object.keys(added).length && !renewingQueue && view==='queue' && queueMode==='plan') renderQueueDeliveryChange();
+  };
+  show(routes);
+  if(!ref || !current()) return;
+  // The user stayed in the queue. Complete the other checks only now.
+  const remaining=queueLoginProviders(snapshot.plannerState,snapshot).filter(id=>!providers.includes(id));
+  if(!remaining.length) return;
+  const more=await read(remaining);
+  if(!current()) return;
+  snapshot.loginRoutes={...routes,...more};
+  show(more);
 }
 
 async function refreshJournal({keepKnown=false}={}) {

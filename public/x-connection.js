@@ -7,7 +7,7 @@ const integer=v=>Number.isSafeInteger(v)&&v>=0;
 const connectionId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
 const exact=(v,keys)=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const BLOCKERS={X_RUNTIME_AND_AUTHORIZATION_REQUIRED:'Sichere Servereinrichtung und Aktionsfreigabe fehlen.',X_COST_APPROVAL_REQUIRED:'API-Zugang und mögliches Kostenlimit müssen ausdrücklich freigegeben werden.',PUBLISHING_DISABLED:'Veröffentlichung bleibt deaktiviert.'};
+const BLOCKERS={X_RUNTIME_AND_AUTHORIZATION_REQUIRED:'Sichere Servereinrichtung und Aktionsfreigabe fehlen.',X_COST_APPROVAL_REQUIRED:'API-Zugang und mögliches Kostenlimit müssen ausdrücklich freigegeben werden.',PUBLISHING_DISABLED:'Direktversand aus Takt deaktiviert.'};
 export function normalizeXReadiness(v){
  const profile=v?.profileOnly===true;
  if(profile&&(typeof v.offlineAccess!=='boolean'||v.stage==='not_configured'))throw invalid();
@@ -72,7 +72,18 @@ export function createXConnectionController({siteOrigin=globalThis.location?.ori
  const begin=()=>{cancel();abort=new AbortController();return {generation,signal:abort.signal};};
  const current=r=>visible&&!disposed&&r.generation===generation&&!r.signal.aborted;
  const available=action=>state.phase==='ready'&&state.operation==='idle'&&state.readiness?.[{start:'canStart',renew:'canRefresh',disconnect:'canDisconnect'}[action]]===true;
- function checkExpiry(){if(!visible||disposed||state.readiness?.stage!=='linked'||state.readiness.connection.expiresAtMs>now())return false;clearTimer(timer);state={...initial(),phase:'error',operation:['renewing','disconnecting'].includes(state.operation)?state.operation:'idle',message:'Der zuletzt bestätigte X-Zugriff ist abgelaufen. Bitte den Status aktualisieren.'};emit();return true;}
+ function checkExpiry(){
+  if(!visible||disposed||state.readiness?.stage!=='linked'||state.readiness.connection.expiresAtMs>now())return false;
+  clearTimer(timer);
+  // Only re-read Takt's stored status. Never renew a grant on a timer.
+  if(state.readiness.profileOnly&&state.operation==='idle'){
+   state=initial();
+   void load();
+   return true;
+  }
+  state={...initial(),phase:'error',operation:['renewing','disconnecting'].includes(state.operation)?state.operation:'idle',message:'Der zuletzt bestätigte X-Zugriff ist abgelaufen. Bitte den Status aktualisieren.'};
+  emit();return true;
+ }
  function schedule(){clearTimer(timer);if(state.readiness?.stage!=='linked')return;if(checkExpiry())return;timer=setTimer(()=>{if(!checkExpiry())schedule();},Math.min(2147483647,Math.max(1,state.readiness.connection.expiresAtMs-now())));timer?.unref?.();}
  async function load(){if(!visible||disposed||state.phase==='loading'||['starting','navigating','renewing','disconnecting'].includes(state.operation))return;const r=begin(),message=state.message||returnMessage;returnMessage='';state={...initial(),phase:'loading',message};emit();try{const readiness=normalizeXReadiness(await client.load({signal:r.signal}));if(!current(r))return;if(readiness.connected&&readiness.connection.expiresAtMs<=now())throw invalid();state={...state,phase:'ready',readiness,checkedAt:now(),message:readiness.profileOnly&&readiness.connected&&message===RETURN_MESSAGES.linked?'':message};schedule();}catch{if(!current(r))return;state={...initial(),phase:'error',message:message||'X-Status nicht verfügbar. Aktionen bleiben gesperrt. Bitte Status aktualisieren.'};}emit();}
  function ask(action){
@@ -107,20 +118,26 @@ export function renderXConnection({phase='idle',readiness=null,operation='idle',
  const label=account?'@'+account+' · Nur Profil':profile&&stage==='linked'?'Profil verbunden':operation==='renewing'?'Erneuerung läuft':phase==='loading'?'Wird geladen':COPY[stage]||'Status unbekannt';
  const idle=operation==='idle',busy=['starting','navigating','renewing','disconnecting'].includes(operation);
  const actionIcons={start:'link',renew:'refresh',disconnect:'logout'};
- const button=(action,text)=>`<button type="button" class="button ${action==='start'?'primary':'subtle'}" data-x-action="${action}" ${idle?'':'disabled'}>${actionIcon(actionIcons[action])}${text}</button>`;
+ const button=(action,text,style='subtle')=>`<button type="button" class="button ${style}" data-x-action="${action}" ${idle?'':'disabled'}>${actionIcon(actionIcons[action])}${text}</button>`;
  const action=operation.startsWith('confirm')?operation.slice(7):null;
  const confirmations={start:['X-Konto freigeben?','Bei X werden tweet.read, users.read und tweet.write angefragt. tweet.write erteilt Schreibzugriff bei X. Der Versand in Takt bleibt gesperrt. offline.access braucht eine eigene Freigabe. Auch API-Aufrufe können Kosten verursachen.','Weiter zur X-Freigabe'],renew:['X-Zugriff einmal erneuern?','Takt sendet eine einzige Erneuerungsanfrage. Fahre mit genehmigtem API-Zugang und Kostenlimit fort.','Jetzt einmal erneuern'],disconnect:['Zugriff aus Takt entfernen?','Bereits gesendete Anfragen können weiterlaufen. Die X-Freigabe wird nicht widerrufen und Beiträge bleiben erhalten.','Zugriff jetzt entfernen']};
  const c=confirmations[action];
- const primary=known&&readiness.canStart?button('start',profile?'Mit X verbinden':'Konto verknüpfen'):
-   idle && (stage==='not_configured' || stage==='linked'&&readiness.connected)?accountPlanButton('x',{manual:stage==='not_configured'}):'';
+ const renew=stage==='expired'&&readiness.canRefresh;
+ let primary=renew?button('renew','Erneuern','primary'):
+   known&&readiness.canStart?button('start',profile?'Mit X verbinden':'Konto verknüpfen','primary'):'';
+ if(idle&&['not_configured','not_connected','disconnected','linked','expired'].includes(stage)){
+   primary+=accountPlanButton('x',{compact:!!primary,manual:stage!=='linked'});
+ }
  const controls=[];
- if(known&&readiness.canRefresh)controls.push(button('renew','Zugriff einmal erneuern'));
+ if(known&&readiness.canRefresh&&!renew)controls.push(button('renew','Zugriff einmal erneuern'));
  if(known&&readiness.canDisconnect)controls.push(button('disconnect','Zugriff im Planer entfernen'));
  const setupExpanded=options.setupExpanded||[];
+ const showSteps=!stage||stage==='not_configured';
  const contents=`
+   ${showSteps?'':`<p class="connection-description">${escape(X_SETUP_DATA.summary)}</p>`}
    ${known&&readiness.connection?.expiresAtMs?`<p class="connection-description">Bestätigtes Zugriffsende ${escape(new Date(readiness.connection.expiresAtMs).toLocaleString('de-DE'))}</p>`:''}
    ${controls.length?`<div class="account-actions x-actions">${controls.join('')}</div>`:''}
-   ${renderProviderSetup(X_SETUP_DATA,{siteOrigin:options.siteOrigin,expandedDetails:setupExpanded,showSteps:!stage||stage==='not_configured',diagnostics:known?readiness.blockerCodes.map(code=>BLOCKERS[code]):[]})}`;
+   ${renderProviderSetup(X_SETUP_DATA,{siteOrigin:options.siteOrigin,expandedDetails:setupExpanded,showSteps,diagnostics:known?readiness.blockerCodes.map(code=>BLOCKERS[code]):[]})}`;
  const notice=`${profile&&readiness.canStart?`<p class="connection-description">Nur Lesezugriff${readiness.offlineAccess?' mit Erneuerung':''} · X kann die Kontoprüfung berechnen.</p>`:''}
    ${stage==='outcome_unknown'?'<p class="connection-description">Prüfe den Status vor weiteren Aktionen.</p>':''}
    ${c?`<div class="x-confirm" role="group" aria-labelledby="x-confirm-title"><h3 id="x-confirm-title">${c[0]}</h3><p>${c[1]}</p><div><button type="button" class="button subtle" data-x-cancel>Abbrechen</button><button type="button" class="button ${action==='disconnect'?'danger':'primary'}" data-x-confirm="${action}">${actionIcon(actionIcons[action])}${c[2]}</button></div></div>`:''}

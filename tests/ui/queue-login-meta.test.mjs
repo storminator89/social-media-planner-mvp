@@ -47,7 +47,7 @@ test('one shared Page discovery read, followed by a fresh check and a single exp
   assert.deepEqual(h.paths(),[fb+'readiness',fb+'targets',fb+'readiness',fb+'targets',fb+'start']);
   for (const [index,call] of h.calls.entries()) {
     assert.equal(call.method,index===4?'POST':'GET');
-    assert.equal(call.body,index===4?'{}':undefined);
+    assert.equal(call.body,index===4?'{"target":"instagram"}':undefined);
     assert.equal(call.credentials,'same-origin');
     assert.equal(call.redirect,'error');
     assert.equal(call.cache,'no-store');

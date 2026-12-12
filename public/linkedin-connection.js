@@ -135,22 +135,25 @@ const initial=()=>({phase:'idle',readiness:null,operation:'idle',message:'',chec
 export function createLinkedInConnectionController({siteOrigin=globalThis.location?.origin,now=()=>Date.now(),client=createLinkedInConnectionClient({siteOrigin,now}),returnOutcome=null,onChange=()=>{},navigate=url=>globalThis.top.location.assign(url),setTimer=globalThis.setTimeout,clearTimer=globalThis.clearTimeout}={}){
   let state=initial(),visible=false,disposed=false,generation=0,controller=null,expiryTimer=null;
   const MAX_TIMER_DELAY=2147483647;
+  const expiredMessage='Der zuletzt bestätigte LinkedIn-Zugriff ist abgelaufen. Bitte den Serverstatus erneut prüfen.';
   const snapshot=()=>structuredClone(state);
   function emit(){if(!disposed)onChange(snapshot());}
   function clearExpiry(){if(expiryTimer!==null){clearTimer(expiryTimer);expiryTimer=null;}}
   function checkExpiry(){
     if(disposed||!visible||state.readiness?.stage!=='linked'||state.readiness.connection.expiresAtMs===null||state.readiness.connection.expiresAtMs>now())return false;
     clearExpiry();
-    // A known deadline can invalidate old evidence, but cannot prove a new server status.
-    // Let an already submitted disconnect finish and read back; never repeat it.
-    state={...initial(),phase:'error',operation:state.operation==='disconnecting'?'disconnecting':'idle',message:'Der zuletzt bestätigte LinkedIn-Zugriff ist abgelaufen. Bitte den Serverstatus erneut prüfen.'};
-    emit();return true;
+    // Disconnect already owns its readback. Otherwise discard the old controls
+    // synchronously and ask the server once whether it can offer a new login.
+    if(state.operation==='disconnecting'){
+      state={...initial(),phase:'error',operation:'disconnecting',message:state.message};
+      emit();
+    }else void load({expired:state.readiness.connection});
+    return true;
   }
-  function scheduleExpiry(){
+  function scheduleExpiry(checkedAt=now()){
     clearExpiry();
     if(disposed||!visible||state.readiness?.stage!=='linked'||state.readiness.connection.expiresAtMs===null)return;
-    if(checkExpiry())return;
-    const delay=Math.min(MAX_TIMER_DELAY,Math.max(1,state.readiness.connection.expiresAtMs-now()));
+    const delay=Math.min(MAX_TIMER_DELAY,Math.max(1,state.readiness.connection.expiresAtMs-checkedAt));
     expiryTimer=setTimer(()=>{expiryTimer=null;if(!checkExpiry())scheduleExpiry();},delay);
     // Node unit tests must not stay alive solely for a future UI expiry. Browsers return a number.
     expiryTimer?.unref?.();
@@ -158,20 +161,23 @@ export function createLinkedInConnectionController({siteOrigin=globalThis.locati
   function cancelPending(){generation++;controller?.abort();controller=null;}
   function begin(){cancelPending();controller=new AbortController();return {generation,signal:controller.signal};}
   function current(request){return !disposed&&visible&&request.generation===generation&&!request.signal.aborted;}
-  async function load({message=''}={}){
+  async function load({message='',expired=null}={}){
     if(!visible||disposed||state.phase==='loading'||['starting','disconnecting','navigating'].includes(state.operation))return;
     const request=begin();clearExpiry();state={...initial(),phase:'loading',message};emit();
     try{
       const readiness=normalizeLinkedInReadiness(await client.load({signal:request.signal}));
       if(!current(request))return;
-      // An already elapsed credential cannot be presented as a live connection.
-      if(readiness.stage==='linked'&&readiness.connection.expiresAtMs!==null&&readiness.connection.expiresAtMs<=now())throw invalid();
+      const checkedAt=now();
+      if(!integer(checkedAt)||readiness.stage==='linked'&&readiness.connection.expiresAtMs<=checkedAt)throw invalid();
+      // A stale response must not re-arm the timer for the same expired grant.
+      if(expired&&readiness.connection?.id===expired.id&&(readiness.connection.revision<expired.revision||
+        readiness.stage==='linked'&&readiness.connection.revision===expired.revision))throw invalid();
       if(returnOutcome&&readiness.stage!=='linked'){
         state.message=returnOutcome==='cancelled'?'Anmeldung abgebrochen.':'Verbindung nicht bestätigt.';
       }
       returnOutcome=null;
-      state={...state,phase:'ready',readiness,checkedAt:now()};scheduleExpiry();
-    }catch{if(!current(request))return;state={...initial(),phase:'error',message:message||'LinkedIn-Status konnte nicht geprüft werden. Bitte erneut laden.'};}
+      state={...state,phase:'ready',readiness,checkedAt};scheduleExpiry(checkedAt);
+    }catch{if(!current(request))return;state={...initial(),phase:'error',message:message||(expired?expiredMessage:'LinkedIn-Status konnte nicht geprüft werden. Bitte erneut laden.')};}
     emit();
   }
   async function start(){

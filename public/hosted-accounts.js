@@ -1,4 +1,5 @@
 import {metaAuthorizationURL,readMetaReadiness,readMetaTargets} from './meta-auth.js';
+import {rememberMetaAccount} from './meta-handoff.js';
 import {actionIcon} from './takt-icons.js';
 import {accountPlanButton,renderConnectionCard} from './connection-card.js';
 
@@ -24,6 +25,11 @@ export function renderMetaAccount({phase,readiness} = {}) {
     label = renew ? 'Freigabe abgelaufen' : 'Bereit zum Verbinden';
     tone = 'approval';
     primary = `<button type="button" class="button primary" data-meta-start ${busy?'disabled':''}>${actionIcon('facebook')}${busy?'Weiter zu Facebook …':renew?'Erneut verbinden':'Mit Facebook verbinden'}</button>`;
+    if (readiness.instagramDiscoveryEnabled && !busy) {
+      label = renew ? 'Freigabe abgelaufen' : 'Über Facebook verbinden';
+      primary = `<button type="button" class="button primary" data-meta-start aria-label="Mit Facebook verbinden">${actionIcon('facebook')}Facebook</button>
+        <button type="button" class="button subtle" data-meta-instagram-start aria-label="Instagram über Facebook verbinden">${actionIcon('instagram')}Instagram</button>`;
+    }
     if (phase === 'startFailed') {
       label = 'Anmeldung fehlgeschlagen';
       tone = 'error';
@@ -44,8 +50,9 @@ export function renderMetaAccount({phase,readiness} = {}) {
     tone = 'setup';
     primary = link('Einrichtung','settings');
   }
-  return renderConnectionCard({id:'instagram',name:readiness?.directInstagram?'Facebook':'Facebook & Instagram',
-    icon:readiness?.directInstagram?'facebook':'meta',tone,label,primary,busy});
+  const pageOnly=readiness?.directInstagram||readiness?.stage==='linked'&&!account.instagramAccountId;
+  return renderConnectionCard({id:'instagram',name:pageOnly?'Facebook':'Facebook & Instagram',
+    icon:pageOnly?'facebook':'meta',tone,label,primary,busy});
 }
 
 export function renderBlueskyAccount({phase,handle} = {}) {
@@ -57,14 +64,14 @@ export function renderBlueskyAccount({phase,handle} = {}) {
   return renderConnectionCard({id:'bluesky',name:'Bluesky',tone:needsSetup?'setup':'neutral',label,primary,busy:phase==='loading'});
 }
 
-export function createHostedAccounts({siteOrigin,fetcher = globalThis.fetch.bind(globalThis),now = Date.now,navigate = url => { globalThis.top.location.href = url; },onChange}) {
+export function createHostedAccounts({siteOrigin,windowTarget=globalThis.window,fetcher = globalThis.fetch.bind(globalThis),now = Date.now,navigate = url => { globalThis.top.location.href = url; },onChange}) {
   let meta = {}, bluesky = {}, active, timer;
   function emit() { onChange({meta,bluesky}); }
-  async function request(path,signal,start = false) {
+  async function request(path,signal,body) {
     const headers = {Accept:'application/json','X-Planner-Request':'1'};
-    if (start) headers['Content-Type'] = 'application/json';
+    if (body) headers['Content-Type'] = 'application/json';
     const response = await fetcher(path,{
-      method:start?'POST':'GET',headers,body:start?'{}':undefined,
+      method:body?'POST':'GET',headers,body:JSON.stringify(body),
       credentials:'same-origin',cache:'no-store',redirect:'error',
       signal:AbortSignal.any([signal,AbortSignal.timeout(10000)])
     });
@@ -104,7 +111,7 @@ export function createHostedAccounts({siteOrigin,fetcher = globalThis.fetch.bind
     try {
       const data = await request(blueskyPath,signal);
       if (signal.aborted) return;
-      if (typeof data?.ready !== 'boolean' || data.ready && !isHandle(data.handle)) throw Error();
+      if (typeof data?.ready !== 'boolean' || data.ready && (data.oauth!==undefined || !isHandle(data.handle))) throw Error();
       bluesky = {phase:'ready',handle:data.ready?data.handle:null};
     } catch {
       if (signal.aborted) return;
@@ -130,14 +137,18 @@ export function createHostedAccounts({siteOrigin,fetcher = globalThis.fetch.bind
       emit();
       await Promise.all([loadMeta(active.signal),loadBluesky(active.signal)]);
     },
-    async start() {
+    async start(target='facebook') {
       if (!active || !['ready','startFailed'].includes(meta.phase) || !meta.readiness?.canStart) return;
+      if (target!=='facebook' && !(target==='instagram' && meta.readiness.instagramDiscoveryEnabled)) return;
       const {signal} = active;
       meta = {...meta,phase:'starting'};
       emit();
       try {
-        const payload = await request(metaPath+'start',signal,true);
-        if (!signal.aborted) navigate(metaAuthorizationURL(payload,siteOrigin,now()));
+        const payload = await request(metaPath+'start',signal,target==='instagram'?{target}:{});
+        if (signal.aborted) return;
+        const url = metaAuthorizationURL(payload,siteOrigin,now());
+        rememberMetaAccount(windowTarget,target);
+        navigate(url);
       } catch {
         if (signal.aborted) return;
         meta = {...meta,phase:'startFailed'};

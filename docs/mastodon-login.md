@@ -1,5 +1,7 @@
 # Mastodon bei kanoa.de verbinden
 
+Du kannst das Konto auch ohne Entwurf einrichten. Wähle **Verbindungen → Anmelden → Profil verbinden**. Nach der Profilfreigabe findest du **Schreibzugriff einrichten** unter **Verbindungen → Verbunden**. Takt prüft vor der zweiten Freigabe erneut, ob das Profil noch übereinstimmt. Bei einem unklaren Status findest du das Konto unter **Prüfen**.
+
 Beginne in der **Queue** bei einem gespeicherten Mastodon-Text mit **Versand prüfen**. Falls noch keine Verbindung besteht, wähle **Profil verbinden**. Melde dich bei kanoa.de an und erlaube den Profilzugriff. Takt kehrt danach zur Versandansicht zurück.
 
 1. Wähle **Schreibzugriff einrichten**. kanoa.de kann die Sitzung der Profilanmeldung weiterverwenden. Bestätige mit demselben Konto. Die Apps **Takt – Profil** und **Takt – Beiträge** haben getrennte Freigaben.

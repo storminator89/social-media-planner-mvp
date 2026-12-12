@@ -207,6 +207,10 @@ function renderAccount(id,{phase,accounts,operation,feedback},{expanded = [],sit
   const busy = phase === 'loading' || ['start','disconnect','refresh'].includes(action);
   let label = phase === 'loading' ? 'Wird geprüft …' : 'Status nicht verfügbar';
   let tone = 'unknown', primary = '', options = '', notice = '';
+  if (!direct && !operation && (phase === 'error' || account?.stage === 'unavailable')) {
+    primary = `<button type="button" class="button subtle" data-connection-recheck="${id}" aria-label="${name} erneut prüfen">${actionIcon('refresh')}Erneut prüfen</button>`;
+    tone = 'error';
+  }
   if (account?.stage === 'not_configured') {
     const manual = ['tiktok','reddit'].includes(id);
     label = manual ? 'Manuelle Übergabe' : 'Einrichtung erforderlich';
@@ -247,8 +251,12 @@ function renderAccount(id,{phase,accounts,operation,feedback},{expanded = [],sit
 }
 
 export function renderSocialAccounts(snapshot = {},options = {}) {
-  if (!isProviderSiteOrigin(options.siteOrigin)) return '';
-  return socialIds.map(id => renderAccount(id,snapshot,options)).join('');
+  return socialIds.map(id => renderSocialAccount(id,snapshot,options)).join('');
+}
+
+export function renderSocialAccount(id,snapshot = {},options = {}) {
+  if (!isProviderSiteOrigin(options.siteOrigin) || !socialIds.includes(id)) return '';
+  return renderAccount(id,snapshot,options);
 }
 
 export function renderBlueskyOAuth(snapshot = {},options = {}) {
@@ -426,6 +434,11 @@ function createGroup(group,returned,{siteOrigin,windowTarget,fetcher,now,navigat
     emit();
   }
   function click(target) {
+    const retry = target?.closest?.('[data-connection-recheck]')?.dataset?.connectionRecheck;
+    if (group === 'social' && ids.includes(retry) && (phase === 'error' || accounts[retry]?.stage === 'unavailable')) {
+      void refresh();
+      return true;
+    }
     const value = target?.closest?.('[data-social-action]')?.dataset?.socialAction;
     if (typeof value !== 'string' || !/^[a-z]+-(?:start|refresh|disconnect|confirm|cancel|copy)$/.test(value)) return false;
     const [id,action] = value.split('-');

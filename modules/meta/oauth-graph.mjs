@@ -88,10 +88,11 @@ async function findPage(read,token,{pageId,commentsEnabled}){
   failMetaOAuth('META_TARGET_MISMATCH');
 }
 
-async function discoverPages(read,session,config){
+async function discoverPages(read,session,config,requireInstagram){
   if(!includesScopes(session.grant,config.scopes))failMetaOAuth('META_SCOPES_MISSING');
   const igScopes=metaInstagramScopes(config.commentsEnabled);
   const tryInstagram=!config.directInstagram&&includesScopes(session.grant,igScopes);
+  if(requireInstagram&&!tryInstagram)failMetaOAuth('META_INSTAGRAM_UNAVAILABLE',409);
   const fields=tryInstagram?'id,name,tasks,instagram_business_account{id,username}':'id,name,tasks';
   const targets=[],cursors=new Set(),ids=new Set();
   let after;
@@ -106,6 +107,7 @@ async function discoverPages(read,session,config){
       const instagramId=graphId(ig?.id);
       const canConnectInstagram=tryInstagram&&isMetaId(instagramId)&&isMetaUsername(ig.username)&&
         grantsTarget(session.grant,{pageId,instagramAccountId:instagramId,scopes:igScopes});
+      if(requireInstagram&&!canConnectInstagram)continue;
       ids.add(pageId);
       targets.push(Object.freeze({pageId,pageName:entry.name,instagramAccountId:canConnectInstagram?instagramId:null,
         instagramUsername:canConnectInstagram?ig.username:null}));
@@ -156,7 +158,7 @@ async function verifyPageGrant(read,appToken,config,session,clock,target=null){
   return Object.freeze(verified);
 }
 
-export async function exchangeMetaCode({config,appSecret,transport,clock,code}){
+export async function exchangeMetaCode({config,appSecret,transport,clock,code,requireInstagram=false}){
   const deadline=createDeadline(12000);
   try{
     const read=createGraphReader(transport,appSecret,config.apiVersion,deadline);
@@ -174,7 +176,7 @@ export async function exchangeMetaCode({config,appSecret,transport,clock,code}){
     const appToken={token:`${config.appId}|${appSecret}`,proof:false};
     const session=await verifyUserToken(read,appToken,config,userAccessToken,exchangeTime+exchangeExpiry,clock);
     if(!config.discoverPages)return await verifyPageGrant(read,appToken,config,session,clock);
-    const targets=await discoverPages(read,session,config);
+    const targets=await discoverPages(read,session,config,requireInstagram);
     if(targets.length===1)return await verifyPageGrant(read,appToken,config,session,clock,targets[0]);
     const selection={configFingerprint:config.configFingerprint,userId:session.userId,expiresAtMs:session.expiresAtMs,targets};
     Object.defineProperty(selection,'userAccessToken',{value:userAccessToken});

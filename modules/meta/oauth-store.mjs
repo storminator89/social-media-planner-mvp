@@ -6,15 +6,18 @@ import {isMetaCodeResult,isMetaSelection} from './oauth-graph.mjs';
 
 const STATE_LIMIT=5;
 const revision=value=>Number.isSafeInteger(value)&&value>=0&&value<Number.MAX_SAFE_INTEGER;
+// Domain separation binds the requested target to the one-time browser secret.
+// Existing Page logins keep the original digest, including in-flight attempts.
+const instagramBinding=binding=>metaFingerprint(['takt-meta-instagram-v1',binding]);
 
 export function createMetaOAuthStore({db,cipher,config},owner,clock){
   if(!isMetaOwner(owner))failMetaOAuth('SIGN_IN_REQUIRED',401);
   const {siteId,siteOrigin,apiVersion,configFingerprint,contextFingerprint,scopes}=config;
   const query=(sql,...params)=>db.prepare(sql).bind(...params);
   const claimed=new WeakSet();
-  function rememberClaim(stateHash,expectedRevision,consumedAtMs){
+  function rememberClaim(stateHash,expectedRevision,consumedAtMs,requireInstagram){
     if(!revision(expectedRevision))failMetaOAuth('META_STATE_UNAVAILABLE');
-    const claim=Object.freeze({stateHash,expectedRevision,consumedAtMs});
+    const claim=Object.freeze({stateHash,expectedRevision,consumedAtMs,requireInstagram});
     claimed.add(claim);
     return claim;
   }
@@ -95,9 +98,10 @@ export function createMetaOAuthStore({db,cipher,config},owner,clock){
       });
       return Object.freeze(result);
     },
-    async begin(binding){
+    async begin(binding,requireInstagram=false){
+      if(requireInstagram&&(config.directInstagram||!config.discoverPages&&!config.instagramAccountId))failMetaOAuth('META_INSTAGRAM_UNAVAILABLE',409);
       const state=randomBrowserBinding();
-      const [stateHash,browserHash]=await Promise.all([hashOAuthState(state),hashOAuthState(binding)]);
+      const [stateHash,browserHash]=await Promise.all([hashOAuthState(state),requireInstagram?instagramBinding(binding):hashOAuthState(binding)]);
       const now=metaNow(clock),expiresAtMs=now+META_OAUTH_TTL_MS;
       await query(`DELETE FROM planner_meta_oauth_states WHERE site_id=? AND owner_id=? AND state_hash IN
         (SELECT state_hash FROM planner_meta_oauth_states WHERE site_id=? AND owner_id=? AND expires_at_ms<=? LIMIT 100)`,siteId,owner,siteId,owner,now).run();
@@ -116,17 +120,19 @@ export function createMetaOAuthStore({db,cipher,config},owner,clock){
       return {state,stateHash,expiresAtMs};
     },
     async claim(stateHash,binding){
-      const browserHash=await hashOAuthState(binding),now=metaNow(clock);
+      const [browserHash,instagramHash]=await Promise.all([hashOAuthState(binding),instagramBinding(binding)]);
+      const now=metaNow(clock);
       const receipt=await query(`UPDATE planner_meta_oauth_states SET consumed_at_ms=?
-        WHERE site_id=? AND owner_id=? AND state_hash=? AND browser_hash=? AND config_fingerprint=?
+        WHERE site_id=? AND owner_id=? AND state_hash=? AND browser_hash IN (?,?) AND config_fingerprint=?
           AND consumed_at_ms IS NULL AND created_at_ms<=? AND expires_at_ms>?
           AND expected_revision=COALESCE((SELECT revision FROM planner_meta_credentials WHERE site_id=? AND owner_id=?),0)
-        RETURNING expected_revision`,now,siteId,owner,stateHash,browserHash,configFingerprint,now,now,siteId,owner).first();
+        RETURNING expected_revision,browser_hash`,now,siteId,owner,stateHash,browserHash,instagramHash,configFingerprint,now,now,siteId,owner).first();
       if(!receipt)return null;
-      return rememberClaim(stateHash,receipt.expected_revision,now);
+      return rememberClaim(stateHash,receipt.expected_revision,now,receipt.browser_hash===instagramHash);
     },
     async stageSelection(claim,selection){
       if(!config.discoverPages||!claimed.delete(claim)||!isMetaSelection(selection)||selection.configFingerprint!==configFingerprint)failMetaOAuth('META_STATE_UNAVAILABLE');
+      if(claim.requireInstagram&&selection.targets.some(target=>!target.instagramAccountId))failMetaOAuth('META_INSTAGRAM_UNAVAILABLE',409);
       const selector=randomBrowserBinding();
       const row={selection_hash:await hashOAuthState(selector),state_hash:claim.stateHash,expected_revision:claim.expectedRevision,
         consumed_at_ms:claim.consumedAtMs,user_id:selection.userId,grant_expires_at_ms:selection.expiresAtMs,targets_json:JSON.stringify(selection.targets)};
@@ -162,10 +168,12 @@ export function createMetaOAuthStore({db,cipher,config},owner,clock){
       if(removed?.meta?.changes!==1||result.expiresAtMs<=metaNow(clock))failMetaOAuth('META_SELECTION_EXPIRED',409);
       const selection={target,userId:row.user_id,expiresAtMs:row.grant_expires_at_ms};
       Object.defineProperty(selection,'userAccessToken',{value:token});
-      return {claim:rememberClaim(row.state_hash,row.expected_revision,row.consumed_at_ms),selection};
+      // The authenticated list pins the chosen Page and its Instagram identity.
+      return {claim:rememberClaim(row.state_hash,row.expected_revision,row.consumed_at_ms,!!target.instagramAccountId),selection};
     },
     async install(claim,grant){
       if(!claimed.delete(claim)||!isMetaCodeResult(grant)||grant.configFingerprint!==configFingerprint)failMetaOAuth('META_STATE_UNAVAILABLE');
+      if(claim.requireInstagram&&!grant.instagramAccountId)failMetaOAuth('META_INSTAGRAM_UNAVAILABLE',409);
       const row={connection_id:crypto.randomUUID(),revision:claim.expectedRevision+1,user_id:grant.userId,page_id:grant.pageId,
         page_name:grant.pageName,instagram_account_id:grant.instagramAccountId,instagram_username:grant.instagramUsername,expires_at_ms:grant.expiresAtMs};
       const context=await targetContext(row);

@@ -78,9 +78,11 @@ function provider(mismatch) {
   return {calls,send,authorize};
 }
 
-async function check(browser,width,mismatch=false) {
+async function check(browser,width,{mismatch=false,connections=false,disableBeforeClick=false}={}) {
   const DB=new D1TestAdapter(),context=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'});
   const page=await context.newPage(),errors=[],writes=[],remote=provider(mismatch);
+  const publishingReadiness=base+'publishing/readiness',checks=[];
+  let holdCheck=null;
   context.setDefaultTimeout(9000);
   const env={DB,BUCKET:new R2TestAdapter(),TAKT_SITE_ID:'test-site',TAKT_SITE_ORIGIN:origin,
     TAKT_MASTODON_ENABLED:'true',TAKT_MASTODON_PUBLISHING_ENABLED:'true',TAKT_MASTODON_OWNER_ID:owner,
@@ -120,12 +122,95 @@ async function check(browser,width,mismatch=false) {
       }
       const body=Buffer.from(await response.arrayBuffer());
       if (url.pathname.startsWith(base)) assert.doesNotMatch(body.toString(),/(?:token|private)-(?:profile|publishing)/);
+      if (connections && url.pathname===publishingReadiness) {
+        assert.equal(request.method(),'GET');
+        assert.equal(response.status,200);
+        const {account,canStart,canPublish}=JSON.parse(body);
+        checks.push({account,canStart,canPublish});
+        if (holdCheck) await holdCheck.promise;
+      }
       return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body});
     });
 
     const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
     const transfer=page.locator('#planner-transfer-load'),text=page.locator('#text');
     const expected=grants.map(({oauth,name})=>[oauth+'start',{consent:'kanoa-'+name+'-v1'}]);
+    if (connections) {
+      const accounts=origin+'/#connections';
+      const profile=page.locator('[data-mastodon-start]');
+      const publishing=page.locator('[data-mastodon-publishing-start]');
+      const disclosure=page.locator('#mastodon-publishing-consent');
+      const row=page.locator('[data-account-row="mastodon"]');
+      const available={account:'atelier_nord',canStart:true,canPublish:false};
+      await page.goto(accounts);
+      await profile.waitFor();
+      assert.equal(await publishing.isVisible(),false);
+      assert.deepEqual(writes,[]);
+      assert.deepEqual(remote.calls,[]);
+      await profile.click();
+      await page.locator('#allow-profile').click();
+      await page.locator('#status',{hasText:'Profil verbunden'}).waitFor();
+      await page.goto(accounts);
+      await publishing.waitFor();
+      assert.equal(await profile.isVisible(),false);
+      assert.equal(await publishing.getAttribute('aria-describedby'),'mastodon-publishing-consent');
+      assert.equal(await disclosure.isVisible(),true);
+      assert.match(await disclosure.innerText(),/profile write:statuses/);
+      assert.match(await row.innerText(),/Profil verbunden · @atelier_nord/);
+      assert.deepEqual(checks.at(-1),available);
+      assert.deepEqual(writes,expected.slice(0,1));
+      assert.equal(remote.calls.length,4);
+      await fits();
+
+      // Keep the new readiness response pending. Neither rendering nor the click alone may register the writing app.
+      const before=checks.length;
+      if (disableBeforeClick) env.TAKT_MASTODON_PUBLISHING_ENABLED='false';
+      holdCheck=Promise.withResolvers();
+      try {
+        await Promise.all([page.waitForRequest(origin+publishingReadiness),publishing.click()]);
+        assert.equal(await publishing.isEnabled(),false);
+        assert.equal(await disclosure.isVisible(),true);
+        assert.deepEqual(writes,expected.slice(0,1));
+        assert.equal(remote.calls.length,4);
+      } finally {
+        holdCheck.resolve();
+        holdCheck=null;
+      }
+      if (disableBeforeClick) {
+        await page.locator('.connection-card:has([data-account-row="mastodon"]) [role="alert"]').waitFor();
+        assert.equal(page.url(),accounts);
+        assert.deepEqual(checks.slice(before),[{...available,canStart:false}]);
+        assert.equal(await publishing.isVisible(),false);
+        assert.deepEqual(writes,expected.slice(0,1));
+        assert.equal(remote.calls.length,4);
+        assert.deepEqual(errors,[]);
+        console.log(width,'Mastodon connections, changed readiness blocks writing app registration');
+        return;
+      }
+      await page.locator('#allow-publishing').waitFor();
+      assert.deepEqual(checks.slice(before),[available]);
+      assert.deepEqual(writes,expected);
+      assert.equal(remote.calls.length,6);
+      await page.locator('#allow-publishing').click();
+      await page.locator('#status',{hasText:'Schreibzugriff · @atelier_nord'}).waitFor();
+      assert.equal(page.url(),origin+publisher);
+      assert.equal(await text.inputValue(),'');
+      const confirmed=checks.length;
+      await page.goto(accounts);
+      await row.locator('.connection-status',{hasText:'Schreibzugriff · @atelier_nord'}).waitFor();
+      assert.ok(checks.length>confirmed);
+      assert.deepEqual(checks.at(-1),{account:'atelier_nord',canStart:false,canPublish:true});
+      assert.equal(await publishing.isVisible(),false);
+      assert.equal(await disclosure.isVisible(),false);
+      assert.equal(await row.locator('a[href="/mastodon-publish.html"]').isVisible(),true);
+      assert.equal(context.pages().length,1);
+      await fits();
+      assert.deepEqual(writes,expected);
+      assert.equal(remote.calls.length,8);
+      assert.deepEqual(errors,[]);
+      console.log(width,'Mastodon connections, deliberate separate write consent, fresh readiness and existing access passed');
+      return;
+    }
     await page.goto(origin+'/#queue');
     await page.locator('#queue-status').selectOption('draft');
     const delivery=page.locator('a[data-queue-delivery-channel="mastodon"]');
@@ -199,5 +284,7 @@ const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMI
   args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
 try {
   for (const width of [320,390,1440]) await check(browser,width);
-  await check(browser,390,true);
+  await check(browser,390,{mismatch:true});
+  for (const width of [320,390,1440]) await check(browser,width,{connections:true});
+  await check(browser,390,{connections:true,disableBeforeClick:true});
 } finally { globalThis.fetch=realFetch; await browser.close(); }

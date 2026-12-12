@@ -1,0 +1,101 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {renderConnections} from '../../public/connections.js';
+import {rememberMetaAccount,rememberPost,restorePost} from '../../public/meta-handoff.js';
+import {snapshot,ORIGIN} from './youtube-fixtures.mjs';
+
+const render=(filter,options={})=>renderConnections({phase:'ready',siteOrigin:ORIGIN,filter,...options});
+const ids=html=>[...html.matchAll(/data-account-row="([^"]+)"/g)].map(match=>match[1]);
+const stage=(value,options={})=>({phase:'ready',readiness:{stage:value,...options}});
+const socialAccount=(id,value)=>({phase:'ready',accounts:{[id]:{stage:value,connection:null}}});
+
+test('connection filters use status from the hosted site only, never URL or HTML input',()=>{
+  const local=render('login',{siteOrigin:'http://localhost:3000'});
+  assert.equal(ids(local).length,5);
+  assert.doesNotMatch(local,/data-connection-filter/);
+  const html=render('<script>run()<\/script>');
+  assert.doesNotMatch(html,/run\(\)|<script/);
+  assert.match(html,/data-connection-filter="all" aria-pressed="true"/);
+  assert.equal(ids(html).length,10);
+  assert.match(render('attention',{phase:'loading'}),/Konten werden geprüft/);
+  assert.doesNotMatch(render('attention',{phase:'loading'}),/Keine offenen Prüfungen/);
+});
+
+test('only available grants appear in sign-in, even when other cards can be used manually',()=>{
+  const data={
+    meta:stage('ready',{canStart:true,instagramDiscoveryEnabled:true}),youtube:snapshot('ready'),
+    linkedin:stage('ready'),x:stage('not_configured',{blockerCodes:[]}),mastodon:{phase:'ready',state:{phase:'not_connected'}},
+    social:{...socialAccount('threads','unavailable'),instagram:socialAccount('instagram','not_configured'),
+      bluesky:socialAccount('bluesky','ready')}
+  };
+  const login=render('login',data);
+  assert.deepEqual(ids(login),['instagram','linkedin','youtube','mastodon','bluesky']);
+  assert.match(login,/data-meta-instagram-start/);
+  assert.match(login,/data-meta-start/);
+  assert.doesNotMatch(login,/data-account-plan="x"/);
+  assert.match(render('all',data),/data-account-plan="x"/);
+  assert.ok(ids(render('attention',data)).includes('threads'));
+  assert.doesNotMatch(render('login',{...data,meta:{...data.meta,phase:'choose'}}),/data-meta-start/);
+  assert.ok(ids(render('attention',{...data,meta:{...data.meta,phase:'choose'}})).includes('instagram'));
+});
+
+test('confirmed profile, missing write access and expired access have distinct actions',()=>{
+  const mastodon={phase:'ready',state:{phase:'linked',account:'studio'}};
+  const data={mastodon,mastodonLogin:{publishing:{phase:'available',account:'studio'}},
+    x:stage('linked',{canDisconnect:true,canRefresh:false,connected:true,profileOnly:true,blockerCodes:[]}),
+    youtube:snapshot('expired'),linkedin:{phase:'error'}};
+  const html=render('linked',data);
+  assert.deepEqual(ids(html),['x','mastodon']);
+  assert.match(html,/data-mastodon-publishing-start/);
+  assert.doesNotMatch(html,/data-mastodon-start|data-youtube-upload/);
+  assert.deepEqual(ids(render('attention',data)),['linkedin','youtube']);
+  for(const phase of ['error','blocked']){
+    const check=render('attention',{...data,mastodonLogin:{publishing:{phase}}});
+    assert.ok(ids(check).includes('mastodon'));
+    assert.doesNotMatch(check,/data-mastodon-publishing-start/);
+  }
+  assert.doesNotMatch(render('login',{youtube:snapshot('disconnected')}),/connection-youtube/);
+});
+
+test('direct Instagram stays visible on errors and cannot inherit an old Page credential',()=>{
+  const meta=stage('linked',{directInstagram:true,publishingEnabled:true,connection:{pageName:'Atelier'}});
+  for(const state of ['not_configured','unavailable']){
+    const data={meta,social:{instagram:socialAccount('instagram',state)}};
+    assert.deepEqual(ids(render('linked',data)),['instagram']);
+    const attention=render('attention',data);
+    assert.deepEqual(ids(attention),['instagram-direct']);
+    assert.match(attention,/href="\/meta.html\?channel=instagram"/);
+    assert.doesNotMatch(attention,/data-social-action|data-account-plan/);
+  }
+});
+
+test('Bluesky can only fall back to a pinned handle after a confirmed disabled OAuth status',()=>{
+  const bluesky={phase:'ready',handle:'atelier.bsky.social'};
+  const view=(filter,value)=>render(filter,{bluesky,social:{bluesky:socialAccount('bluesky',value)}});
+  assert.deepEqual(ids(view('linked','not_configured')),['bluesky']);
+  assert.match(view('linked','not_configured'),/@atelier\.bsky\.social/);
+  assert.doesNotMatch(view('all','unavailable'),/atelier\.bsky\.social|data-account-plan="bluesky"/);
+  assert.deepEqual(ids(view('attention','unavailable')),['bluesky']);
+  assert.deepEqual(ids(view('login','ready')),['bluesky']);
+});
+
+test('Instagram hint is short lived and consumed once, with no draft or login secrets',()=>{
+  const values=new Map();
+  const browser={sessionStorage:{getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)}};
+  const url=new URL(ORIGIN+'/meta.html?meta=linked');
+  rememberPost(browser,'#planner=old&channel=facebook&revision=3',false);
+  rememberMetaAccount(browser,'instagram');
+  assert.equal(values.size,1);
+  assert.deepEqual(Object.keys(JSON.parse([...values.values()][0])).sort(),['expiresAtMs','target']);
+  assert.equal(restorePost(browser,url,'linked',false),'instagram');
+  assert.equal(url.hash,'');
+  assert.equal(restorePost(browser,url,'linked',false),undefined);
+  for(const expiresAtMs of [0,Date.now()-1,Date.now()+3600000]){
+    values.set('takt.meta.login-post',JSON.stringify({target:'instagram',expiresAtMs}));
+    assert.equal(restorePost(browser,url,'linked',false),undefined);
+  }
+  rememberPost(browser,'#planner=old&channel=facebook&revision=3',false);
+  restorePost(browser,url,'no_instagram',false);
+  assert.equal(url.hash,'');
+  assert.equal(values.size,0);
+});

@@ -59,7 +59,7 @@ export async function handleMetaOAuth(request,env,{transport,clock=Date.now}={})
   if(!method&&!isTargets)return null;
   const isCallback=url.pathname===META_OAUTH_CALLBACK_PATH,isReadiness=url.pathname===META_OAUTH_READINESS_PATH;
   if(isTargets?!['GET','POST'].includes(request.method):request.method!==method)return failure('METHOD_NOT_ALLOWED',405);
-  let runtime,claimedStateHash;
+  let runtime,claim;
   try{
     const owner=trustedRequestOwner(request);
     const origin=request.headers.get('Origin');
@@ -108,23 +108,23 @@ export async function handleMetaOAuth(request,env,{transport,clock=Date.now}={})
       const stateHash=await hashOAuthState(callback.state);
       const binding=readBinding(request,stateHash);
       if(!binding)return callbackRedirect(config,'failed');
-      const claim=await store.claim(stateHash,binding);
+      claim=await store.claim(stateHash,binding);
       if(!claim)return callbackRedirect(config,'failed');
-      claimedStateHash=stateHash;
-      if(!callback.code)return callbackRedirect(config,callback.cancelled?'cancelled':'failed',claimedStateHash);
-      const grant=await exchangeMetaCode({config,appSecret:runtime.appSecret,transport,clock,code:callback.code});
+      if(!callback.code)return callbackRedirect(config,callback.cancelled?'cancelled':'failed',stateHash);
+      const grant=await exchangeMetaCode({config,appSecret:runtime.appSecret,transport,clock,code:callback.code,requireInstagram:claim.requireInstagram});
       if(isMetaSelection(grant)){
         const selector=await store.stageSelection(claim,grant);
-        return callbackRedirect(config,'choose',claimedStateHash,selector);
+        return callbackRedirect(config,'choose',stateHash,selector);
       }
       await store.install(claim,grant);
-      return callbackRedirect(config,'linked',claimedStateHash);
+      return callbackRedirect(config,'linked',stateHash);
     }
     const body=await boundedJSON(request);
     if(url.pathname===META_OAUTH_START_PATH){
-      if(Object.keys(body).length!==0)return failure('INVALID_REQUEST',400);
+      const requireInstagram=Object.hasOwn(body,'target')&&body.target==='instagram';
+      if(Object.keys(body).length!==(requireInstagram?1:0))return failure('INVALID_REQUEST',400);
       const binding=randomBrowserBinding();
-      const {state,stateHash,expiresAtMs}=await store.begin(binding);
+      const {state,stateHash,expiresAtMs}=await store.begin(binding,requireInstagram);
       return json({authorizationUrl:metaAuthorizationURL(config,state),expiresAtMs},200,{'Set-Cookie':cookie(stateHash,binding,META_OAUTH_TTL_MS/1000)});
     }
     if(Object.keys(body).length!==2||!isMetaConnectionId(body.connectionId)||!Number.isSafeInteger(body.revision)||body.revision<1)return failure('INVALID_REQUEST',400);
@@ -132,9 +132,13 @@ export async function handleMetaOAuth(request,env,{transport,clock=Date.now}={})
     return new Response(null,{status:204,headers:OAUTH_HTTP_HEADERS});
   }catch(error){
     if(isCallback&&runtime){
+      if(claim?.requireInstagram&&error instanceof MetaOAuthError&&
+        ['META_INSTAGRAM_UNAVAILABLE','META_NO_TARGETS','META_SCOPES_MISSING','META_TARGET_MISMATCH','META_PAGE_TASK_MISSING'].includes(error.code)){
+        return callbackRedirect(runtime.config,'no_instagram',claim.stateHash);
+      }
       const outcome=runtime.config.discoverPages&&error instanceof MetaOAuthError&&
         (error.code==='META_NO_TARGETS'?'no_targets':error.code==='META_SCOPES_MISSING'?'permissions':null);
-      return callbackRedirect(runtime.config,outcome||'failed',claimedStateHash);
+      return callbackRedirect(runtime.config,outcome||'failed',claim?.stateHash);
     }
     if(error instanceof OAuthHttpError||error instanceof MetaOAuthError)return failure(error.code,error.status);
     return failure('META_STORE_UNAVAILABLE',503);

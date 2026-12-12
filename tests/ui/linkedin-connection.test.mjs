@@ -240,13 +240,110 @@ function expiryHarness({clock=fakeClock(),deadline=NOW+1000,...options}={}){
   const value=readiness('linked');value.connection.expiresAtMs=deadline;
   return {...controllerHarness({load:async()=>value,now:clock.now,setTimer:clock.setTimer,clearTimer:clock.clearTimer,...options}),clock};
 }
-test('a once-loaded link expiring in one second is unknown after ten minutes without polling',async()=>{
-  let reads=0;const value=readiness('linked');value.connection.expiresAtMs=NOW+1000;
-  const h=expiryHarness({load:async()=>{reads++;return value;}});h.controller.show();await flush();assert.equal(h.controller.snapshot.readiness.stage,'linked');assert.equal(h.clock.pending,1);h.clock.advance(600000);assert.equal(h.controller.snapshot.phase,'error');assert.equal(h.controller.snapshot.readiness,null);assert.equal(h.clock.pending,0);assert.equal(reads,1);const html=renderLinkedInConnection(h.controller.snapshot);assert.doesNotMatch(html,/Verbunden ·|data-linkedin-disconnect|data-linkedin-start/);assert.match(html,/zuletzt bestätigte LinkedIn-Zugriff ist abgelaufen/);
+function reconnectable(){
+  const dto=readiness('expired');
+  dto.blockerCodes=['CONNECTION_EXPIRED'];
+  dto.connection.expiresAtMs=NOW+1000;
+  return dto;
+}
+test('local expiry drops stale controls and makes exactly one readiness GET before offering reconnect',async t=>{
+  const clock=fakeClock(),calls=[],pending=deferred(),linked=publishReady();
+  linked.connection.expiresAtMs=NOW+1000;
+  const client=createLinkedInConnectionClient({siteOrigin:SITE_ORIGIN,now:clock.now,fetcher:async(path,options)=>{
+    calls.push({path,method:options.method,body:options.body});
+    return calls.length===1?response(linked):pending.promise;
+  }});
+  const h=expiryHarness({clock,client});
+  t.after(()=>h.controller.destroy());
+  const html=()=>renderLinkedInConnection(h.controller.snapshot);
+  h.controller.show();await flush();
+  assert.match(html(),/Versand öffnen/);
+  h.controller.askDisconnect();
+  assert.match(html(),/data-linkedin-disconnect-confirm/);
+  clock.advance(1000);
+  assert.equal(h.controller.snapshot.phase,'loading');
+  assert.equal(h.controller.snapshot.readiness,null);
+  assert.doesNotMatch(html(),/Verbunden ·|data-account-plan|data-linkedin-(?:disconnect|start)|Versand öffnen/);
+  h.controller.show();
+  assert.equal(h.controller.checkExpiry(),false);
+  await Promise.all([h.controller.refresh(),h.controller.confirmDisconnect(),h.controller.start()]);
+  const get={path:'/api/providers/linkedin/oauth/readiness',method:'GET',body:undefined};
+  assert.deepEqual(calls,[get,get]);
+  pending.resolve(response(reconnectable()));await flush();
+  assert.match(html(),/data-linkedin-start >.*Erneut verbinden/);
+  await h.controller.confirmDisconnect();
+  clock.advance(600000);
+  assert.equal(clock.pending,0);
+  assert.deepEqual(calls,[get,get]);
+  assert.deepEqual(h.navigations,[]);
 });
-test('long expiry deadlines use bounded timer segments, never premature expiration or HTTP polling',async()=>{
+test('failed, malformed and stale expiry reads leave no actions or automatic retries',async t=>{
+  const expired=publishReady();expired.connection.expiresAtMs=NOW+1000;
+  const older=reconnectable();older.connection.revision--;
+  for(const reply of [Error('PRIVATE'),{...reconnectable(),token:'PRIVATE'},expired,publishReady(),older]){
+    let reads=0;
+    const h=expiryHarness({load:async()=>{
+      if(++reads===1)return expired;
+      if(reply instanceof Error)throw reply;
+      return reply;
+    }});
+    t.after(()=>h.controller.destroy());
+    h.controller.show();await flush();h.clock.advance(1000);await flush();
+    assert.equal(h.controller.snapshot.phase,'error');
+    assert.equal(h.controller.snapshot.readiness,null);
+    assert.equal(h.clock.pending,0);
+    h.clock.advance(600000);h.controller.checkExpiry();h.controller.show();
+    assert.equal(reads,2);
+    const html=renderLinkedInConnection(h.controller.snapshot);
+    assert.doesNotMatch(html,/PRIVATE|Verbunden ·|data-linkedin-disconnect|data-linkedin-start|data-account-plan/);
+    assert.match(html,/zuletzt bestätigte LinkedIn-Zugriff ist abgelaufen/);
+  }
+});
+test('the expiry read respects a newer connection and never invents reconnect availability',async t=>{
+  const replacement=publishReady();
+  replacement.connection.id='other-account';
+  replacement.connection.revision++;
+  replacement.connection.expiresAtMs=NOW+1200000;
+  for(const reply of [replacement,readiness('expired'),readiness('not_configured')]){
+    let reads=0;
+    const h=expiryHarness({load:async()=>++reads===1?readiness('linked'):reply});
+    t.after(()=>h.controller.destroy());
+    h.controller.show();await flush();
+    h.clock.advance(600000);await flush();
+    assert.deepEqual(h.controller.snapshot.readiness,reply);
+    assert.doesNotMatch(renderLinkedInConnection(h.controller.snapshot),/data-linkedin-start/);
+    assert.equal(h.clock.pending,reply===replacement?1:0);
+    assert.equal(reads,2);
+  }
+});
+test('hiding or destroying the panel aborts its expiry read and ignores a late reconnect offer',async()=>{
+  for(const action of ['hide','destroy']){
+    const pending=deferred();
+    let reads=0,signal;
+    const h=expiryHarness({load:async request=>{
+      if(++reads===1)return readiness('linked');
+      signal=request.signal;
+      return pending.promise;
+    }});
+    h.controller.show();await flush();
+    h.clock.advance(600000);
+    h.controller[action]();
+    assert.ok(signal.aborted);
+    pending.resolve(reconnectable());await flush();
+    assert.equal(h.controller.snapshot.phase,'idle');
+    assert.equal(h.controller.snapshot.readiness,null);
+    assert.equal(reads,2);
+  }
+});
+test('long expiry deadlines use bounded timer segments and read only at expiry',async()=>{
   const MAX=2147483647;let reads=0;const value=readiness('linked');value.connection.expiresAtMs=NOW+MAX+1000;
-  const h=expiryHarness({load:async()=>{reads++;return value;}});h.controller.show();await flush();assert.deepEqual(h.clock.delays,[MAX]);h.clock.advance(MAX-1);assert.equal(h.controller.snapshot.readiness.stage,'linked');h.clock.advance(1);assert.deepEqual(h.clock.delays,[MAX,1000]);assert.equal(h.controller.snapshot.readiness.stage,'linked');h.clock.advance(1000);assert.equal(h.controller.snapshot.phase,'error');assert.equal(h.clock.pending,0);assert.equal(reads,1);
+  const h=expiryHarness({load:async()=>{reads++;return value;}});
+  h.controller.show();await flush();assert.deepEqual(h.clock.delays,[MAX]);
+  h.clock.advance(MAX-1);assert.equal(h.controller.snapshot.readiness.stage,'linked');
+  h.clock.advance(1);assert.deepEqual(h.clock.delays,[MAX,1000]);
+  assert.equal(h.controller.snapshot.readiness.stage,'linked');assert.equal(reads,1);
+  h.clock.advance(1000);await flush();
+  assert.equal(h.controller.snapshot.phase,'error');assert.equal(h.clock.pending,0);assert.equal(reads,2);
 });
 test('hidden and destroyed panels clear expiry timers without resurrecting old evidence',async()=>{
   for(const action of ['hide','destroy']){
@@ -258,21 +355,33 @@ test('a newer visit cannot be expired by the previous visit timer',async()=>{
 });
 test('expired evidence invalidates disconnect confirmation before any mutation even if timer is suspended',async()=>{
   for(const action of ['ask','confirm','cancel']){
-    let writes=0;const h=expiryHarness({disconnect:async()=>writes++});h.controller.show();await flush();if(action!=='ask')h.controller.askDisconnect();h.clock.advance(2000,{fire:false});if(action==='ask')h.controller.askDisconnect();else if(action==='confirm')await h.controller.confirmDisconnect();else h.controller.cancelDisconnect();assert.equal(writes,0);assert.equal(h.controller.snapshot.phase,'error');assert.equal(h.controller.snapshot.readiness,null);assert.equal(h.clock.pending,0);
+    let writes=0;const h=expiryHarness({disconnect:async()=>writes++});h.controller.show();await flush();if(action!=='ask')h.controller.askDisconnect();h.clock.advance(2000,{fire:false});if(action==='ask')h.controller.askDisconnect();else if(action==='confirm')await h.controller.confirmDisconnect();else h.controller.cancelDisconnect();await flush();assert.equal(writes,0);assert.equal(h.controller.snapshot.phase,'error');assert.equal(h.controller.snapshot.readiness,null);assert.equal(h.clock.pending,0);
   }
 });
 test('deadline reached during confirmation dismisses it safely and ignores an old confirm click',async()=>{
   let writes=0;const h=expiryHarness({disconnect:async()=>writes++});h.controller.show();await flush();h.controller.askDisconnect();h.clock.advance(1000);await h.controller.confirmDisconnect();assert.equal(writes,0);assert.equal(h.controller.snapshot.operation,'idle');assert.doesNotMatch(renderLinkedInConnection(h.controller.snapshot),/Gespeicherten Zugriff entfernen\?/);
 });
 test('expiry during an in-flight disconnect removes live status but lets one mutation read back',async()=>{
-  let reads=0,writes=0;const pending=deferred();const h=expiryHarness({load:async()=>{if(++reads>1)return readiness('disconnected');const value=readiness('linked');value.connection.expiresAtMs=NOW+1000;return value;},disconnect:()=>{writes++;return pending.promise;}});h.controller.show();await flush();h.controller.askDisconnect();const submitted=h.controller.confirmDisconnect();h.clock.advance(1000);assert.equal(h.controller.snapshot.phase,'error');assert.equal(h.controller.snapshot.readiness,null);assert.equal(h.controller.snapshot.operation,'disconnecting');assert.doesNotMatch(renderLinkedInConnection(h.controller.snapshot),/Verbunden ·/);pending.resolve();await submitted;assert.equal(writes,1);assert.equal(reads,2);assert.equal(h.controller.snapshot.readiness.stage,'disconnected');
+  let reads=0,writes=0;const pending=deferred();const h=expiryHarness({load:async()=>{if(++reads>1)return readiness('disconnected');const value=readiness('linked');value.connection.expiresAtMs=NOW+1000;return value;},disconnect:()=>{writes++;return pending.promise;}});h.controller.show();await flush();h.controller.askDisconnect();const submitted=h.controller.confirmDisconnect();h.clock.advance(1000);assert.equal(h.controller.snapshot.phase,'error');assert.equal(h.controller.snapshot.readiness,null);assert.equal(h.controller.snapshot.operation,'disconnecting');assert.doesNotMatch(renderLinkedInConnection(h.controller.snapshot),/Verbunden ·/);await h.controller.refresh();assert.equal(reads,1);pending.resolve();await submitted;assert.equal(writes,1);assert.equal(reads,2);assert.equal(h.controller.snapshot.readiness.stage,'disconnected');
 });
-test('visibility and focus return recheck the clock without a status request',async()=>{
+test('visibility and focus return share the one expired-status read and show the approved reconnect action',async()=>{
   for(const event of ['visibilitychange','focus']){
     let at=NOW,reads=0;const value=readiness('linked');value.connection.expiresAtMs=NOW+1000;
-    const h=panelHarness({load:async()=>{reads++;return value;}},{clock:()=>at});h.panel.show();await flush();assert.match(linkedInCard(h.container.innerHTML),/Verbunden ·/);at+=600000;
-    if(event==='visibilitychange'){h.container.ownerDocument.visibilityState='hidden';h.documentEvents.get(event)();assert.match(linkedInCard(h.container.innerHTML),/Verbunden ·/);h.container.ownerDocument.visibilityState='visible';h.documentEvents.get(event)();}else h.windowEvents.get(event)();
-    assert.doesNotMatch(linkedInCard(h.container.innerHTML),/Verbunden ·/);assert.match(linkedInCard(h.container.innerHTML),/Status unbekannt/);assert.equal(reads,1);h.panel.destroy();assert.equal(h.documentEvents.size,0);assert.equal(h.windowEvents.size,0);
+    const h=panelHarness({load:async()=>++reads===1?value:reconnectable()},{clock:()=>at});
+    const card=()=>linkedInCard(h.container.innerHTML);
+    h.panel.show();await flush();assert.match(card(),/Verbunden ·/);at+=600000;
+    if(event==='visibilitychange'){
+      h.container.ownerDocument.visibilityState='hidden';h.documentEvents.get(event)();
+      assert.match(card(),/Verbunden ·/);assert.equal(reads,1);
+      h.container.ownerDocument.visibilityState='visible';h.documentEvents.get(event)();
+    }else h.windowEvents.get(event)();
+    h.windowEvents.get('focus')();
+    assert.doesNotMatch(card(),/Verbunden ·|data-linkedin-start/);
+    assert.equal(reads,2);
+    await flush();
+    assert.match(card(),/data-linkedin-start >.*Erneut verbinden/);
+    assert.equal(reads,2);
+    h.panel.destroy();assert.equal(h.documentEvents.size,0);assert.equal(h.windowEvents.size,0);
   }
 });
 test('blocked, ready, expired and disconnected states do not create expiry timers',async()=>{

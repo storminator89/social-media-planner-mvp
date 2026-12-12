@@ -267,6 +267,69 @@ try {
     assert.equal(await at('text').inputValue(),'');
     assert.equal(sends().length,0);
     assert.equal(writes.length,beforeChoice+3);
+
+    const instagramPost = '#planner=direct-post&channel=instagram&revision=12';
+    const instagramStart = ['/api/providers/meta/oauth/start',{target:'instagram'}];
+    const restoredInstagram = async () => {
+      await text('publish-status','Kanalvariante übernommen');
+      assert.equal(new URL(page.url()).hash,instagramPost);
+      assert.equal(await at('platform').inputValue(),'instagram');
+      assert.equal(await at('text').inputValue(),'Instagram aus dem Planer');
+      assert.equal(await at('image').inputValue(),'jpeg');
+      assert.equal(await at('publish-error').isHidden(),true);
+      assert.equal(await page.evaluate(()=>sessionStorage.getItem('takt.meta.login-post')),null);
+      assert.equal(sends().length,0);
+    };
+    instagramPublishingEnabled = true;
+    stage = 'ready';
+    // An existing generic Facebook picker can contain Pages without an Instagram profile.
+    choices = accounts;
+    const mixed = writes.length;
+    await page.goto(base+'/meta.html?qa=mixed-choice'+instagramPost);
+    await text('connection-status','Instagram-Konto wählen');
+    assert.equal(await at('target-list').locator('button').count(),1);
+    assert.doesNotMatch(await at('target-list').textContent(),/Atelier West/);
+    assert.equal(writes.length,mixed);
+    await at('target-list').getByRole('button',{name:/Studio Nord Seite.*@studio.nord/}).click();
+    await restoredInstagram();
+    assert.deepEqual(writes.slice(mixed),[['/api/providers/meta/oauth/targets',{pageId:'202'}]]);
+
+    stage = 'ready';
+    choices = [accounts[0],{...accounts[0],pageId:'209',pageName:'Atelier Süd'}];
+    const empty = writes.length;
+    await page.goto(base+'/meta.html?qa=page-only-choice'+instagramPost);
+    await text('return','Kein passendes Instagram-Konto');
+    assert.equal(await at('target-list').locator('button').count(),0);
+    assert.equal(await at('ask-connect').isHidden(),true);
+    assert.equal(writes.length,empty);
+    await click('cancel-selection');
+    await text('ask-connect','Instagram über Facebook verbinden');
+    const cancelChoice = ['/api/providers/meta/oauth/targets',{cancel:true}];
+    assert.deepEqual(writes.slice(empty),[cancelChoice]);
+    await click('ask-connect');
+    await restoredInstagram();
+    assert.deepEqual(writes.slice(empty),[cancelChoice,instagramStart]);
+
+    // Keep the draft and requested network when replacing a previously linked Page-only grant.
+    noInstagram = true;
+    const pageOnly = writes.length;
+    await page.goto(base+'/meta.html?qa=page-only-grant'+instagramPost);
+    await text('publish-error','Instagram-Profikonto');
+    assert.equal(await at('accounts').evaluate(details=>details.open),true);
+    assert.equal(await at('ask-disconnect').isVisible(),true);
+    assert.equal(await at('text').inputValue(),'');
+    assert.equal(writes.length,pageOnly);
+    await click('ask-disconnect');
+    await click('disconnect');
+    await text('ask-connect','Instagram über Facebook verbinden');
+    const disconnectPage = ['/api/providers/meta/oauth/disconnect',{connectionId:connection.id,revision:connection.revision}];
+    assert.deepEqual(writes.slice(pageOnly),[disconnectPage]);
+    noInstagram = false;
+    await click('ask-connect');
+    await restoredInstagram();
+    assert.deepEqual(writes.slice(pageOnly),[disconnectPage,instagramStart]);
+
+    instagramPublishingEnabled = false;
     publishingEnabled = false;
     loginResult = null;
     auto = false;
@@ -454,7 +517,6 @@ try {
     await text('connection-status','Weiterleitung fehlgeschlagen');
     assert.equal(facebookChecks,beforeDirect);
     rejectLogin = false;
-    const instagramPost = '#planner=direct-post&channel=instagram&revision=12';
     await page.goto(base+'/meta.html'+instagramPost);
     await text('ask-connect','Mit Instagram verbinden');
     assert.equal(facebookChecks,beforeDirect+1);

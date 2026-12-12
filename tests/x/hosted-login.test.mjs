@@ -47,7 +47,7 @@ function setup(t,{offlineAccess=false,onRequest=()=>{}}={}){
     }}),env);
     return {complete,dto};
   }
-  return {env,fetcher,post,calls,ready,begin,advance:ms=>time+=ms};
+  return {env,fetcher,post,calls,ready,begin,clock:()=>time,advance:ms=>time+=ms};
 }
 const ref=({connection:c})=>({connectionId:c.id,expectedRevision:c.revision});
 
@@ -113,6 +113,44 @@ test('optional offline X access renews only on a separate user action',async t=>
   assert.equal((await h.post('refresh',ref(expired))).status,200);
   assert.equal((await h.ready()).connection.revision,2);
   assert.equal(h.calls.length,4);
+});
+
+test('expiry rechecks local status, then offers one confirmed renewal or free planning',async t=>{
+  const h=setup(t,{offlineAccess:true});
+  assert.match((await (await h.begin()).complete()).headers.get('Location'),/x=linked/);
+  const requests=[];
+  const client=createXConnectionClient({siteOrigin,now:h.clock,fetcher:(...args)=>{
+    requests.push(args[0]);
+    return h.fetcher(...args);
+  }});
+  let loaded,expire;
+  const ready=()=>new Promise(resolve=>loaded=resolve);
+  const ui=createXConnectionController({client,siteOrigin,now:h.clock,setTimer:fn=>{expire=fn;},
+    onChange:s=>{if(s.phase==='ready'||s.phase==='error')loaded();}});
+  t.after(()=>ui.destroy());
+  const linked=ready();
+  ui.show();
+  await linked;
+  assert.equal(ui.snapshot.readiness.stage,'linked');
+  const expired=ready();
+  h.advance(7200000);
+  expire();
+  assert.doesNotMatch(renderXConnection(ui.snapshot),/data-account-plan/);
+  await expired;
+  assert.equal(ui.snapshot.readiness.stage,'expired');
+  assert.match(renderXConnection(ui.snapshot),/class="button primary" data-x-action="renew"/);
+  ui.ask('renew');
+  assert.match(renderXConnection(ui.snapshot),/Kostenlimit.*[\s\S]*data-x-confirm="renew"/);
+  assert.doesNotMatch(renderXConnection(ui.snapshot),/data-account-plan/);
+  ui.cancelAction();
+  assert.match(renderXConnection(ui.snapshot),/Beitrag planen · X/);
+  assert.deepEqual(requests,[path+'oauth/readiness',path+'oauth/readiness']);
+  assert.equal(h.calls.length,2);
+  ui.ask('renew');
+  await Promise.all([ui.confirm('renew'),ui.confirm('renew')]);
+  assert.deepEqual(requests.slice(2),[path+'refresh',path+'oauth/readiness']);
+  assert.equal(h.calls.length,4);
+  assert.equal(ui.snapshot.readiness.stage,'linked');
 });
 
 test('withdrawing the X cost policy during exchange stops the identity request and persistence',async t=>{

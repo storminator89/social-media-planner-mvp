@@ -95,9 +95,9 @@ function harness(t,{targets=config,graphResponse,routed=false,discover=false}={}
     return createSitesHandler({assets,oauthTransport:fetcher,clock}).fetch(incoming,runtime);
   };
   const ready=async options=>(await handle(prefix+'/readiness',options)).json();
-  const post=path=>handle(prefix+path,{method:'POST',body:{}});
-  const start=async()=>{
-    const response=await post('/start');
+  const post=(path,body={})=>handle(prefix+path,{method:'POST',body});
+  const start=async body=>{
+    const response=await post('/start',body);
     assert.equal(response.status,200);
     const {authorizationUrl,expiresAtMs}=await response.json();
     const url=new URL(authorizationUrl),cookie=response.headers.get('Set-Cookie');
@@ -317,8 +317,8 @@ function discovery(t,{pages=[otherPage,page],granted=scopes,transform=(_path,res
   h.env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED='true';
   const choices=(cookie,{headers,owner}={})=>h.handle(prefix+'/targets',{owner,headers:{Cookie:cookie,...headers}});
   const choose=(cookie,body={pageId:config.pageId},{headers,owner}={})=>h.handle(prefix+'/targets',{method:'POST',owner,body,headers:{Cookie:cookie,...headers}});
-  async function beginChoice(){
-    const attempt=await h.start();
+  async function beginChoice(body){
+    const attempt=await h.start(body);
     const response=await h.complete(attempt);
     assert.equal(response.status,303);
     assert.equal(location(response),origin+'/meta.html?meta=choose');
@@ -335,6 +335,96 @@ async function assertMetaConflict(response,code='META_SELECTION_EXPIRED'){
   assert.equal(response.status,409);
   assert.deepEqual(await response.json(),{error:{code}});
 }
+
+const instagram={target:'instagram'};
+test('Meta accepts only the explicit Instagram target and respects pinned and direct login settings',async t=>{
+  const h=discovery(t);
+  for(const body of [{target:'facebook'},{target:null},{target:['instagram']},{...instagram,pageId:page.id},{...instagram,extra:false}]){
+    assert.equal((await h.post('/start',body)).status,400);
+  }
+  h.env.TAKT_SITE_ORIGIN=origin;
+  h.env.TAKT_INSTAGRAM_LOGIN_ENABLED='true';
+  const pageOnly=harness(t,{targets:{...config,instagramAccountId:null}});
+  for(const service of [h,pageOnly]){
+    await assertMetaConflict(await service.post('/start',instagram),'META_INSTAGRAM_UNAVAILABLE');
+    assert.equal(service.env.DB.sql.prepare('SELECT count(*) AS n FROM planner_meta_oauth_states').get().n,0);
+    await service.start();
+    assert.equal(service.calls.length,0);
+  }
+  const pinned=harness(t);
+  assert.equal(location(await pinned.complete(await pinned.start(instagram))),origin+'/meta.html?meta=linked');
+  assert.equal((await pinned.ready()).connection.instagramAccountId,config.instagramAccountId);
+});
+
+test('Instagram intent stays bound to its own browser and can never fall back to a Facebook-only grant',async t=>{
+  const h=discovery(t,{pages:[{...page,instagram_business_account:null}]});
+  const regular=await h.start(),targeted=await h.start(instagram);
+  const swapped=targeted.cookie.split('=')[0]+'='+regular.cookie.split('=')[1];
+  for(const options of [{owner:'bob'},{headers:{Cookie:swapped}},{query:'code=simulated-auth-code&target=facebook'}]){
+    assert.equal(location(await h.complete(targeted,options)),origin+'/meta.html?meta=failed');
+  }
+  assert.equal(h.calls.length,0);
+  const landing='/meta.html?meta=no_instagram';
+  assert.equal(location(await h.complete(targeted)),origin+landing);
+  assert.equal((await h.handle(landing,{headers:returnHeaders})).status,200);
+  assert.equal((await h.handle(landing,{headers:returnHeaders,owner:null})).status,401);
+  assert.equal((await h.handle(landing+'&pageId=1234',{headers:returnHeaders})).status,403);
+  assert.equal(location(await h.complete(targeted)),origin+'/meta.html?meta=failed');
+  assert.equal((await h.ready()).canStart,true);
+  // An ordinary login issued before the targeted attempt keeps its original semantics.
+  assert.equal(location(await h.complete(regular)),origin+'/meta.html?meta=linked');
+  assert.equal((await h.ready()).connection.instagramAccountId,null);
+});
+
+test('missing Instagram targets or permissions leave the account available for another login',async t=>{
+  for(const options of [
+    {pages:[]},{pages:[otherPage]},{pages:[{...page,instagram_business_account:{id:'3',username:''}}]},
+    {granted:scopes.filter(scope=>scope!=='instagram_content_publish')},
+    {transform(path,response){
+      if(path==='/debug_token'&&response.data.type==='USER'){
+        response.data.granular_scopes.push({scope:'instagram_content_publish',target_ids:['77777']});
+      }
+      return response;
+    }}
+  ]){
+    const h=discovery(t,options);
+    const response=await h.complete(await h.start(instagram));
+    assert.equal(location(response),origin+'/meta.html?meta=no_instagram');
+    assert.ok(response.headers.get('Set-Cookie').endsWith('Max-Age=0'));
+    assert.equal((await h.ready()).connection,null);
+    assert.equal(h.env.DB.sql.prepare('SELECT count(*) AS n FROM planner_meta_oauth_targets').get().n,0);
+    assert.equal(h.calls.some(u=>u.searchParams.get('fields')?.includes('access_token')),false);
+    await h.start(instagram);
+  }
+});
+
+test('a retry with one eligible Instagram account skips unrelated Pages and the picker',async t=>{
+  const pages=[otherPage],h=discovery(t,{pages});
+  assert.equal(location(await h.complete(await h.start(instagram))),origin+'/meta.html?meta=no_instagram');
+  pages.push(page);
+  assert.equal(location(await h.complete(await h.start(instagram))),origin+'/meta.html?meta=linked');
+  const {connection}=await h.ready();
+  assert.equal(connection.pageId,page.id);
+  assert.equal(connection.instagramAccountId,config.instagramAccountId);
+  assert.equal(connection.revision,1);
+});
+
+test('Instagram Page choices contain only authorized pairs and reject a Page-only submission',async t=>{
+  const plain={...otherPage,id:'9876'};
+  const paired={...otherPage,instagram_business_account:{id:'2222',username:'sued'}};
+  const h=discovery(t,{pages:[plain,paired,page],transform(path,response){
+    if(path==='/debug_token'&&response.data.type==='USER')response.data.granular_scopes[0].target_ids.push(plain.id);
+    return response;
+  }});
+  const cookie=await h.beginChoice(instagram);
+  const {targets}=await (await h.choices(cookie)).json();
+  assert.deepEqual(targets.map(target=>target.instagramUsername),['sued','stadtgarten']);
+  const calls=h.calls.length;
+  await assertMetaConflict(await h.choose(cookie,{pageId:plain.id}));
+  assert.equal(h.calls.length,calls);
+  assert.equal((await h.choose(cookie)).status,204);
+  assert.equal((await h.ready()).connection.instagramAccountId,config.instagramAccountId);
+});
 
 test('Instagram discovery for the Queue requires both publishing switches and Facebook-based login',async t=>{
   const h=discovery(t,{pages:[page]});

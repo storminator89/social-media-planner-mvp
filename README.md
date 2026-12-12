@@ -79,6 +79,12 @@ Die Werkzeuge übergeben Entwürfe zur Prüfung. Den Veröffentlichungstermin un
 
 ## Konten verbinden
 
+Öffne **Verbindungen → Anmelden** und wähle den gewünschten Dienst. Bestätige den Zugriff beim Anbieter. Takt prüft das zurückgegebene Konto und speichert die Freigabe verschlüsselt auf dem Server. Die Anmeldung veröffentlicht nichts.
+
+- **Verbunden** zeigt bestätigte Konten. Bei einem reinen Profilzugriff ist für Beiträge noch eine separate Freigabe nötig.
+- **Prüfen** zeigt abgelaufene Zugriffe, eine offene Seitenauswahl und nicht erreichbare Dienste. Du kannst direkt in der Zeile die Verbindung erneuern oder den Status prüfen.
+- **Alle** enthält auch die manuelle Übergabe und die Einrichtung. Eine gemeinsame Facebook- und Instagram-Anmeldung zählt als eine Verbindung.
+
 Im gehosteten **Editor** siehst du die Freigabe und, sofern verfügbar, den Kontonamen direkt am Kanal. Mit **Verbundene hinzufügen** ergänzt du alle weiteren Kanäle mit aktiver Versand- oder Uploadfreigabe. Deine bisherige Auswahl und deine Textvarianten bleiben erhalten.
 
 Im **Editor** wählst du die Kanäle, schreibst den Beitrag und klickst auf **Zum Versand**. Takt speichert einen Entwurf und zeigt dir in der Queue direkt die Aktionen für diesen Beitrag. Bei einem bereits geplanten Beitrag speichert Takt auch den im Editor gewählten Termin. Du gibst jeden Kanal separat frei.
@@ -88,8 +94,6 @@ Für ein bereits verbundenes Konto kannst du unter **Verbindungen** mit dem Stif
 **Aus einem Beitrag heraus** wählst du in der Queue **Verbinden & prüfen**. Melde dich beim Anbieter an und erlaube den Zugriff. Takt öffnet anschließend dieselbe gespeicherte Kanalvariante zur Prüfung. Bei Instagram zeigt die Schaltfläche, ob du dich direkt oder über Facebook anmeldest. Das funktioniert bei eingerichteter Versandfreigabe für Facebook, Instagram, LinkedIn, YouTube, Bluesky, Threads, Pinterest, Reddit und TikTok. [Anmeldung und Rückkehr zum Beitrag](docs/manuelle-kanaluebergabe.md)
 
 Bei Mastodon führt **Versand prüfen** durch die getrennten Freigaben für Profil und Beiträge auf kanoa.de. Bei X öffnet **Text in X öffnen** direkt den kostenlosen Editor des Anbieters.
-
-Öffne im gehosteten Takt **Verbindungen**, wähle den Dienst und bestätige den Zugriff beim Anbieter. Takt prüft das zurückgegebene Konto. Du musst im Planer keine Social-Media-Passwörter, Kontokennungen oder Token eingeben. Die Anmeldung veröffentlicht nichts.
 
 | Dienst | Anmeldung und Kontotyp | Versand nach Freischaltung |
 | --- | --- | --- |

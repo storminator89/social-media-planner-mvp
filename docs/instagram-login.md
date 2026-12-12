@@ -10,6 +10,14 @@ Mit einem Instagram-Profikonto vom Typ **Business** oder **Creator** kannst du d
 
 Takt übernimmt die Konto-ID und verwahrt die Freigabe verschlüsselt auf dem Server. Nach Ablauf kannst du **Erneut verbinden** wählen. Über **Trennen** entfernst du den gespeicherten Zugriff in Takt. Die App-Berechtigung kannst du zusätzlich in Instagram widerrufen.
 
+## Instagram über Facebook
+
+Wenn der Betreiber die automatische Seitenauswahl für Instagram aktiviert hat, wähle unter **Verbindungen → Anmelden** bei **Facebook & Instagram** die Schaltfläche **Instagram**. Die Freigabe öffnet sich bei Facebook. Wähle dort die Seite mit deinem Business- oder Creator-Profil aus.
+
+Takt übernimmt ein einziges passendes Profil automatisch. Bei mehreren Profilen wählst du anhand des Benutzernamens. Seiten ohne freigegebenes Instagram-Konto stehen für diesen Schritt nicht zur Auswahl. Die normale Facebook-Anmeldung unterstützt weiterhin reine Facebook-Seiten.
+
+Fehlt das gewünschte Profil, prüfe die Verknüpfung in Meta und die freigegebenen Seiten und melde dich erneut an. Eine offene Seitenauswahl kannst du mit **Abbrechen** beenden. Wenn du aus der Queue kommst, behält derselbe Tab die Referenz auf den Beitrag für bis zu fünf Minuten. Nach der Anmeldung prüft Takt, ob die gespeicherte Version noch aktuell ist.
+
 ## Einmalige Einrichtung durch den Betreiber
 
 1. Richte im [Meta App Dashboard](https://developers.facebook.com/apps/) die **Instagram API with Instagram Login** ein. Hinterlege die genaue Rückkehradresse `https://<planer-domain>/api/providers/instagram/oauth/callback`. Die App benötigt `instagram_business_basic` und `instagram_business_content_publish`. Prüfe vor dem Einsatz außerhalb der App-Rollen die Anforderungen an App Review und Advanced Access.

@@ -20,6 +20,7 @@ try {
     const policy=env.TAKT_X_ACCESS_POLICY;
     delete env.TAKT_X_ACCESS_POLICY;
     const calls=[],writes=[],errors=[],external=[];
+    let expiredView=false;
     globalThis.fetch=async req=>{
       calls.push(req.url);
       if(req.url==='https://api.x.com/2/users/me')return response(req.url,{data:{id:'7654',username:'studio_nord'}});
@@ -38,6 +39,14 @@ try {
       if(url.origin!==siteOrigin){external.push(url.href);return route.abort();}
       if(req.method()!=='GET')writes.push(url.pathname);
       const r=await app.fetch(new Request(url,{method:req.method(),headers:{...await req.allHeaders(),'oai-authenticated-user-id':OWNER},body:req.postDataBuffer()}),env);
+      // Exercise the expired card without waiting for the fixture's two-hour grant.
+      if(expiredView&&url.pathname==='/api/providers/x/oauth/readiness'){
+        expiredView=false;
+        const status=await r.json();
+        assert.equal(status.stage,'linked');
+        return route.fulfill({status:200,json:{...status,stage:'expired',connected:false,
+          connection:{...status.connection,expiresAtMs:Date.now()-1}}});
+      }
       // A fulfilled redirect otherwise bypasses Playwright's request interception.
       if (r.status===303) {
         assert.equal(r.headers.get('Location'),siteOrigin+'/?x=linked#connections');
@@ -48,8 +57,15 @@ try {
     try{
       await page.goto(siteOrigin+'/#connections');
       const card=page.locator('.x-connection-card');
+      const plan=card.locator('[data-account-plan="x"]');
+      const fits=async()=>assert.ok(await card.evaluate(node=>[node,...node.querySelectorAll('.account-row,.account-controls,.x-confirm,.x-confirm > div')]
+        .every(item=>item.scrollWidth<=item.clientWidth+1)),width+'px X card');
       await card.locator('.connection-status',{hasText:'X-Editor · Ohne API'}).waitFor();
-      await card.locator('[data-account-plan="x"]').waitFor();
+      await plan.waitFor();
+      await card.locator('[data-account-toggle="x"]').click();
+      await card.getByText(/ohne X-API-Kosten/).waitFor();
+      await fits();
+      await card.locator('[data-account-toggle="x"]').click();
       assert.equal(await card.locator('[data-x-action]').count(),0);
       assert.deepEqual(calls,[]);
       assert.deepEqual(writes,[]);
@@ -57,17 +73,45 @@ try {
       await page.locator('[data-connection-refresh][aria-disabled="false"]').click();
       await card.getByText('Mit X verbinden').waitFor();
       assert.equal(calls.length,0);
-      assert.equal(await card.evaluate(e=>e.scrollWidth<=e.clientWidth),true);
+      await fits();
+      assert.equal(await plan.getAttribute('aria-label'),'Beitrag planen · X');
+      await plan.click();
+      await page.locator('#composer[open]').waitFor();
+      assert.deepEqual(await page.locator('#composer-channels input:checked').evaluateAll(nodes=>nodes.map(node=>node.value)),['x']);
+      await page.keyboard.press('Escape');
+      await page.locator('#composer[open]').waitFor({state:'hidden'});
+      assert.deepEqual(calls,[]);
+      assert.deepEqual(writes,[]);
       if(process.env.X_QA_SCREENSHOTS)await card.screenshot({path:process.env.X_QA_SCREENSHOTS+'/x-login-'+width+'.png'});
       await card.getByText('Mit X verbinden').click();
       await page.locator('#allow').click();
       await card.getByText('@studio_nord · Nur Profil').waitFor();
       assert.equal(calls.length,2);
-      await card.locator('[data-account-toggle="x"]').click();
-      await card.locator('[data-x-action="renew"]').click();
+      expiredView=true;
+      await page.locator('[data-connection-refresh][aria-disabled="false"]').click();
+      const renew=card.locator('.account-controls .primary[data-x-action="renew"]');
+      await renew.waitFor();
+      assert.equal(await card.locator('[data-x-action="renew"]').count(),1);
+      assert.equal(await plan.getAttribute('aria-label'),'Beitrag planen · X');
+      await fits();
+      await renew.click();
+      await card.locator('[data-x-confirm="renew"]').waitFor();
+      assert.equal(await plan.count(),0);
+      await fits();
+      await page.keyboard.press('Escape');
+      assert.ok(await renew.evaluate(e=>e===document.activeElement));
+      assert.equal(calls.length,2);
+      assert.deepEqual(writes,['/api/providers/x/oauth/start']);
+      await renew.click();
       await card.locator('[data-x-confirm="renew"]').click();
       await card.getByText('@studio_nord · Nur Profil').waitFor();
       assert.equal(calls.length,4);
+      await card.locator('[data-account-toggle="x"]').click();
+      await card.locator('.account-row-body [data-x-action="renew"]').click();
+      await card.locator('[data-x-confirm="renew"]').click();
+      await plan.waitFor();
+      await card.getByText('@studio_nord · Nur Profil').waitFor();
+      assert.equal(calls.length,6);
       await card.locator('[data-x-action="disconnect"]').click();
       await page.keyboard.press('Escape');
       assert.equal(await card.locator('[data-x-action="disconnect"]').evaluate(e=>e===document.activeElement),true);
@@ -76,7 +120,7 @@ try {
       await card.getByText('Mit X verbinden').waitFor();
       assert.deepEqual(errors,[]);
       assert.deepEqual(external,[]);
-      assert.deepEqual(writes,['/api/providers/x/oauth/start','/api/providers/x/refresh','/api/providers/x/disconnect']);
+      assert.deepEqual(writes,['/api/providers/x/oauth/start','/api/providers/x/refresh','/api/providers/x/refresh','/api/providers/x/disconnect']);
       console.log(width,'X login, renewal and disconnect passed');
     }finally{await context.close();DB.sql.close();}
   }

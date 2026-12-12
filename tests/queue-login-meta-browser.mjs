@@ -18,9 +18,11 @@ const keyring=JSON.stringify({activeKeyId:'k1',keys:{k1:Buffer.alloc(32,27).toSt
 const studio={id:'1234',name:'Atelier Nord',tasks:['CREATE_CONTENT'],
   instagram_business_account:{id:'47890123456789012',username:'atelier.nord'}};
 const otherPage={id:'5678',name:'Galerie Süd',tasks:['CREATE_CONTENT']};
+const secondStudio={id:'6789',name:'Atelier West',tasks:['CREATE_CONTENT'],
+  instagram_business_account:{id:'47890123456789013',username:'atelier.west'}};
 const captions={facebook:'Heute im Atelier – der erste Entwurf.',instagram:'Neue Farben im Atelier 🌈\n#Farbe'};
 const permissions='instagram_business_basic,instagram_business_content_publish';
-const code='fixture-authorisation-code',short='fixture-short-lived-credential';
+const short='fixture-short-lived-credential';
 const token='fixture-user-credential',pageToken='fixture-page-credential';
 
 async function seed({DB,BUCKET},page) {
@@ -49,7 +51,7 @@ async function seed({DB,BUCKET},page) {
         inheritsBody:false,format:'post',mediaIds:channelId==='instagram'?['bild']:[]}))}]});
 }
 
-async function graph(request,env,direct,choose) {
+async function graph(request,env,direct,pages,selected,code) {
   const url=new URL(request.url),auth=request.headers.get('authorization'),params=url.searchParams;
   const reply=payload=>fixtureResponse(url.href,payload);
   assert.equal(request.headers.get('Cookie'),null);
@@ -92,22 +94,23 @@ async function graph(request,env,direct,choose) {
         expires_at:Math.floor(Date.now()/1000)+3600,scopes:['pages_show_list','pages_read_engagement',
           'pages_manage_posts','instagram_basic','instagram_content_publish']}});
       assert.equal(params.get('input_token'),pageToken);
-      return reply({data:{...data,type:'PAGE',profile_id:studio.id,expires_at:0}});
+      return reply({data:{...data,type:'PAGE',profile_id:selected.id,expires_at:0}});
     }
     case '/v26.0/me/accounts':
       assert.equal(auth,'Bearer '+token);
-      return reply({data:choose?[otherPage,studio]:[studio]});
-    case '/v26.0/'+studio.id:
+      return reply({data:pages});
+    case '/v26.0/'+selected.id:
       assert.equal(auth,'Bearer '+token);
-      return reply({...studio,access_token:pageToken});
+      assert.ok(pages.includes(selected));
+      return reply({...selected,access_token:pageToken});
     case '/v26.0/me':
       assert.equal(auth,'Bearer '+pageToken);
-      return reply({id:studio.id});
+      return reply({id:selected.id});
     default:assert.fail('Unexpected Graph request '+url.pathname);
   }
 }
 
-async function check(browser,width,provider,{direct=false,choose=false}={}) {
+async function check(browser,width,provider,{direct=false,choose=false,retry=false,fromAccounts=false}={}) {
   const DB=new D1TestAdapter(),context=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'});
   const page=await context.newPage(),errors=[],writes=[];
   context.setDefaultTimeout(9000);
@@ -119,10 +122,16 @@ async function check(browser,width,provider,{direct=false,choose=false}={}) {
   const oauth=direct?instagramOAuth:metaOAuth;
   const login=direct?'https://www.instagram.com/oauth/authorize':'https://www.facebook.com/v26.0/dialog/oauth';
   const outcome=direct?'instagram=linked':choose?'meta=choose':'meta=linked';
+  const instagramViaFacebook=provider==='instagram'&&!direct;
+  const selected=choose&&provider==='facebook'?otherPage:studio;
+  const available=choose&&instagramViaFacebook?[otherPage,secondStudio,studio]:choose||retry?[otherPage,studio]:[studio];
+  const states=new Set(),callbacks=[],expected=[];
+  const authorizationCode=()=> 'fixture-authorisation-code-'+states.size;
   try {
     const {revision}=await seed(env,page);
     globalThis.fetch=async request=>{
-      try { return await graph(request,env,direct,choose); }
+      const pages=retry&&states.size===1?[otherPage]:available;
+      try { return await graph(request,env,direct,pages,selected,authorizationCode()); }
       catch (error) { errors.push(error.message); throw error; }
     };
     page.on('pageerror',error=>errors.push(error.message));
@@ -137,7 +146,9 @@ async function check(browser,width,provider,{direct=false,choose=false}={}) {
         if (direct) assert.equal(params.get('enable_fb_login'),'false');
         assert.match(state,/^[a-zA-Z0-9_-]{43}$/);
         assert.equal(params.size,direct?6:5);
-        const target=origin+oauth+'callback?'+new URLSearchParams({state,code});
+        assert.ok(!states.has(state),'Each login must use fresh OAuth state');
+        states.add(state);
+        const target=origin+oauth+'callback?'+new URLSearchParams({state,code:authorizationCode()});
         return route.fulfill({contentType:'text/html',body:'<a href="'+target+'" id="allow">Zulassen</a>'});
       }
       if (url.origin!==origin) { errors.push(url.origin); return route.abort(); }
@@ -147,7 +158,9 @@ async function check(browser,width,provider,{direct=false,choose=false}={}) {
       if (response.status===303) {
         assert.equal(url.pathname,oauth+'callback');
         const location=response.headers.get('Location');
-        assert.equal(location,origin+'/meta.html?'+outcome,errors.join('\n')||'Unexpected callback result');
+        const result=retry&&states.size===1?'meta=no_instagram':outcome;
+        assert.equal(location,origin+'/meta.html?'+result,errors.join('\n')||'Unexpected callback result');
+        callbacks.push(result);
         // Route each hop locally. Retain the Worker's cookie for a pending page choice.
         return route.fulfill({status:200,contentType:'text/html',
           headers:{'set-cookie':response.headers.getSetCookie().join('\n')},
@@ -162,24 +175,64 @@ async function check(browser,width,provider,{direct=false,choose=false}={}) {
     });
 
     const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
-    await page.goto(origin+'/#queue');
-    await page.locator('#queue-status').selectOption('draft');
-    const connect=page.locator('[data-queue-connect="atelier"][data-queue-delivery-channel="'+provider+'"]');
+    await page.goto(origin+(fromAccounts?'/#connections':'/#queue'));
+    if(fromAccounts)await page.locator('[data-connection-filter="login"]').click();
+    else await page.locator('#queue-status').selectOption('draft');
+    const connect=page.locator(fromAccounts?'[data-meta-instagram-start]':
+      '[data-queue-connect="atelier"][data-queue-delivery-channel="'+provider+'"]');
     await connect.waitFor();
     assert.deepEqual(writes,[]);
     await fits();
-    await connect.click();
-    await page.locator('#allow').waitFor();
-    assert.deepEqual(writes,[[oauth+'start',{}]]);
-    assert.equal(context.pages().length,1);
-    await page.locator('#allow').click();
+    async function authorize(button) {
+      await button.click();
+      await page.locator('#allow').waitFor();
+      expected.push([oauth+'start',instagramViaFacebook?{target:'instagram'}:{}]);
+      assert.deepEqual(writes,expected);
+      assert.equal(context.pages().length,1);
+      await page.locator('#allow').click();
+    }
+    await authorize(connect);
+    if (retry) {
+      const notice=page.locator('#meta-return',{hasText:'Kein passendes Instagram-Konto'});
+      const again=page.locator('#meta-ask-connect:enabled');
+      await notice.waitFor();
+      await again.waitFor();
+      assert.equal(await notice.isVisible(),true);
+      assert.equal(await page.locator('#meta-editor').isVisible(),false);
+      assert.equal(await page.locator('#meta-target-list button').count(),0);
+      assert.equal(DB.sql.prepare('SELECT count(*) AS n FROM planner_meta_credentials WHERE page_id IS NOT NULL').get().n,0);
+      assert.equal(DB.sql.prepare('SELECT count(*) AS n FROM planner_meta_oauth_targets').get().n,0);
+      assert.deepEqual(callbacks,['meta=no_instagram']);
+      assert.deepEqual(writes,expected);
+      await fits();
+      await authorize(again);
+    }
     if (choose) {
-      const target=page.locator('#meta-target-list').getByRole('button',{name:/Atelier Nord/});
+      const choices=page.locator('#meta-target-list');
+      const target=choices.getByRole('button',{name:new RegExp(selected.name)});
       await target.waitFor();
-      assert.equal(await page.locator('#meta-target-list button').count(),2);
+      assert.equal(await choices.locator('button').count(),2);
+      if (instagramViaFacebook) {
+        assert.doesNotMatch(await choices.innerText(),/Galerie Süd/);
+        assert.match(await choices.innerText(),/@atelier\.west/);
+        assert.match(await target.innerText(),/@atelier\.nord/);
+      }
       assert.equal(await page.locator('#meta-editor').isVisible(),false);
       await fits();
       await target.click();
+      expected.push([oauth+'targets',{pageId:selected.id}]);
+    }
+    if(fromAccounts){
+      await page.locator('#meta-editor').waitFor();
+      assert.equal(await page.locator('#meta-platform').inputValue(),'instagram');
+      assert.equal(await page.locator('#meta-text').inputValue(),'');
+      assert.equal(new URL(page.url()).hash,'');
+      assert.deepEqual(writes,expected);
+      assert.equal(await page.evaluate(()=>sessionStorage.getItem('takt.meta.login-post')),null);
+      assert.deepEqual(errors,[]);
+      await fits();
+      console.log(width,'Instagram via Facebook from Connections selected a verified profile without a draft or send');
+      return;
     }
     await page.locator('#meta-publish-status',{hasText:'Kanalvariante übernommen'}).waitFor();
     assert.equal(await page.locator('#meta-platform').inputValue(),provider);
@@ -187,18 +240,19 @@ async function check(browser,width,provider,{direct=false,choose=false}={}) {
     const mediaId=provider==='instagram'?'bild':null;
     assert.equal(await page.locator('#meta-image').inputValue(),mediaId??'');
     assert.equal(new URL(page.url()).hash,'#planner=atelier&channel='+provider+'&revision='+revision);
-    const expected=[[oauth+'start',{}],...(choose?[[oauth+'targets',{pageId:studio.id}]]:[])];
+    assert.deepEqual(callbacks,retry?['meta=no_instagram',outcome]:[outcome]);
+    assert.equal(states.size,callbacks.length);
     assert.deepEqual(writes,expected);
     await page.locator('#meta-prepare').click();
     await page.locator('#meta-review').waitFor();
-    const target=provider==='facebook'?'Facebook · '+studio.name:direct?'Instagram · @direkt.nord':'Instagram · @atelier.nord';
+    const target=provider==='facebook'?'Facebook · '+selected.name:direct?'Instagram · @direkt.nord':'Instagram · @atelier.nord';
     assert.equal(await page.locator('#meta-review-target').textContent(),target);
     assert.equal(await page.locator('#meta-review-text').textContent(),captions[provider]);
     assert.equal(await page.locator('#meta-send').isEnabled(),true);
     assert.deepEqual(writes,[...expected,[preview,{provider,text:captions[provider],mediaId,source:{postId:'atelier',channelId:provider,revision}}]]);
     await fits();
     assert.deepEqual(errors,[]);
-    console.log(width,provider,outcome,'Queue login, saved variant and review passed without sending');
+    console.log(width,provider,callbacks.join(' → '),'Queue login, saved variant and review passed without sending');
   } finally { await context.close(); DB.sql.close(); }
 }
 
@@ -210,4 +264,7 @@ try {
     await check(browser,width,'instagram',{direct:true});
     await check(browser,width,'instagram',{choose:width===1440});
   }
+  await check(browser,390,'instagram',{retry:true});
+  await check(browser,320,'instagram',{fromAccounts:true});
+  await check(browser,1440,'instagram',{fromAccounts:true,choose:true});
 } finally { globalThis.fetch=realFetch; await browser.close(); }

@@ -48,6 +48,16 @@ export function metaPublicationSource(saved,reference,input) {
 const loginPost = direct => direct ? 'takt.instagram.login-post' : 'takt.meta.login-post';
 const LOGIN_TTL = 5 * 60 * 1000;
 
+// Starting a standalone login supersedes an older draft handoff in this tab.
+// This optional UI hint can only preselect a separately verified account.
+export function rememberMetaAccount(browser,target) {
+  try {
+    browser.sessionStorage.removeItem(loginPost(false));
+    if (target === 'instagram') browser.sessionStorage.setItem(loginPost(false),
+      JSON.stringify({target,expiresAtMs:Date.now()+LOGIN_TTL}));
+  } catch { /* The account can still be selected manually. */ }
+}
+
 // Keep only the original post reference in this tab while the provider handles login.
 export function rememberPost(browser,handoff,direct) {
   try {
@@ -62,10 +72,13 @@ export function restorePost(browser,url,outcome,direct) {
   try {
     const saved = browser.sessionStorage.getItem(loginPost(direct));
     browser.sessionStorage.removeItem(loginPost(direct));
-    if (!saved || saved.length>512 || browser.opener || url.hash || !['choose','linked'].includes(outcome)) return;
-    const {id,channelId,revision,expiresAtMs} = JSON.parse(saved);
+    const retryInstagram = !direct && outcome === 'no_instagram';
+    if (!saved || saved.length>512 || browser.opener || url.hash || !(retryInstagram || ['choose','linked'].includes(outcome))) return;
+    const {id,channelId,revision,expiresAtMs,target} = JSON.parse(saved);
     const now = Date.now();
     if (!Number.isSafeInteger(expiresAtMs) || expiresAtMs <= now || expiresAtMs > now + LOGIN_TTL) return;
+    if (!direct && target === 'instagram' && id === undefined) return 'instagram';
+    if (retryInstagram && channelId !== 'instagram') return;
     const reference = metaHandoffReference(id,channelId,revision);
     if (reference) url.hash = new URL(reference,url.origin).hash;
   } catch { /* An invalid or expired reference never blocks the connection. */ }
