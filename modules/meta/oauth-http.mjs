@@ -1,6 +1,6 @@
 import {OAUTH_HTTP_HEADERS,OAuthHttpError,boundedJSON,hashOAuthState,randomBrowserBinding,trustedRequestOwner} from '../oauth/http-primitives.mjs';
-import {META_OAUTH_CALLBACK_PATH as CALLBACK_PATH,META_OAUTH_DISCONNECT_PATH,META_OAUTH_READINESS_PATH,META_OAUTH_START_PATH,META_OAUTH_TTL_MS,MetaOAuthError,failMetaOAuth,isMetaCode,isMetaConnectionId,isMetaOpaque,metaAuthorizationURL,resolveMetaOAuthRuntime} from './oauth-contract.mjs';
-import {exchangeMetaCode} from './oauth-graph.mjs';
+import {META_OAUTH_CALLBACK_PATH as CALLBACK_PATH,META_OAUTH_DISCONNECT_PATH,META_OAUTH_READINESS_PATH,META_OAUTH_START_PATH,META_OAUTH_TARGETS_PATH,META_OAUTH_TTL_MS,MetaOAuthError,failMetaOAuth,isMetaCode,isMetaConnectionId,isMetaId,isMetaOpaque,metaAuthorizationURL,resolveMetaOAuthRuntime} from './oauth-contract.mjs';
+import {exchangeMetaCode,exchangeMetaTarget,isMetaSelection} from './oauth-graph.mjs';
 import {createMetaOAuthStore} from './oauth-store.mjs';
 
 export const META_OAUTH_CALLBACK_PATH=CALLBACK_PATH;
@@ -14,6 +14,7 @@ function json(data,status=200,extra={}){
 const failure=(code,status)=>json({error:{code}},status);
 const cookieName=stateHash=>`__Host-takt-meta-${stateHash}`;
 const cookie=(stateHash,value,maxAge)=>`${cookieName(stateHash)}=${value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`;
+const clearSelection={'Set-Cookie':cookie('select','',0)};
 
 function readBinding(request,stateHash){
   const source=request.headers.get('Cookie');
@@ -29,10 +30,11 @@ function sameOriginPost(request,url){
   if(!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get('Content-Type')??''))failMetaOAuth('JSON_REQUIRED',415);
 }
 
-function callbackRedirect(config,outcome,stateHash){
+function callbackRedirect(config,outcome,stateHash,selector){
   const headers=new Headers(OAUTH_HTTP_HEADERS);
   headers.set('Location',`${config.siteOrigin}/meta.html?meta=${outcome}`);
   if(stateHash)headers.set('Set-Cookie',cookie(stateHash,'',0));
+  if(selector)headers.append('Set-Cookie',cookie('select',selector,META_OAUTH_TTL_MS/1000));
   return new Response(null,{status:303,headers});
 }
 
@@ -51,25 +53,47 @@ function readCallback(request,url){
 
 /** This entry point requires the hosted Worker’s trusted Sites identity header. */
 export async function handleMetaOAuth(request,env,{transport,clock=Date.now}={}){
-  const url=new URL(request.url),method=methods.get(url.pathname);
-  if(!method)return null;
+  const url=new URL(request.url),isTargets=url.pathname===META_OAUTH_TARGETS_PATH;
+  const method=methods.get(url.pathname);
+  if(!method&&!isTargets)return null;
   const isCallback=url.pathname===META_OAUTH_CALLBACK_PATH,isReadiness=url.pathname===META_OAUTH_READINESS_PATH;
-  if(request.method!==method)return failure('METHOD_NOT_ALLOWED',405);
+  if(isTargets?!['GET','POST'].includes(request.method):request.method!==method)return failure('METHOD_NOT_ALLOWED',405);
   let runtime,claimedStateHash;
   try{
     const owner=trustedRequestOwner(request);
     const origin=request.headers.get('Origin');
     if((origin&&origin!==url.origin)||(!isCallback&&request.headers.get('Sec-Fetch-Site')==='cross-site'))return failure('CROSS_ORIGIN_REQUEST',403);
-    if(isReadiness&&(url.search||url.hash))return failure('INVALID_REQUEST',400);
-    if(method==='POST')sameOriginPost(request,url);
+    if((isReadiness||isTargets)&&(url.search||url.hash))return failure('INVALID_REQUEST',400);
+    if(request.method==='POST')sameOriginPost(request,url);
     runtime=typeof transport==='function'?await resolveMetaOAuthRuntime(env,url.origin):null;
     if(!runtime)return isReadiness?json(unavailable):failure('META_NOT_CONFIGURED',503);
     const {config}=runtime;
     const store=createMetaOAuthStore(runtime,owner,clock);
     if(isReadiness){
       const publishingEnabled=env.TAKT_META_PUBLISHING_ENABLED==='true';
-      return json({...readinessBase,...await store.readiness(),publishingEnabled,
-        instagramPublishingEnabled:publishingEnabled&&env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED==='true'&&!!runtime.config.instagramAccountId});
+      const state=await store.readiness();
+      const instagram=config.discoverPages?state.connection?.instagramAccountId:config.instagramAccountId;
+      return json({...readinessBase,...state,publishingEnabled,...(config.discoverPages?{accountSelection:true}:{}),
+        instagramPublishingEnabled:publishingEnabled&&env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED==='true'&&!!instagram});
+    }
+    if(isTargets){
+      const selector=readBinding(request,'select');
+      const selectionHash=selector?await hashOAuthState(selector):null;
+      if(request.method==='GET')return json(await store.readSelection(selectionHash));
+      const body=await boundedJSON(request);
+      if(Object.keys(body).length!==1||(!isMetaId(body.pageId)&&body.cancel!==true))return failure('INVALID_REQUEST',400);
+      if(body.cancel===true)await store.discardSelection(selectionHash);
+      else{
+        const {claim,selection}=await store.takeSelection(selectionHash,body.pageId);
+        try{
+          const grant=await exchangeMetaTarget({config,appSecret:runtime.appSecret,transport,clock,selection});
+          await store.install(claim,grant);
+        }catch(error){
+          const changed=['META_TARGET_MISMATCH','META_TOKEN_MISMATCH','META_SCOPES_MISSING','META_PAGE_TASK_MISSING','META_TOKEN_EXPIRED'].includes(error?.code);
+          return json({error:{code:changed?'META_TARGET_MISMATCH':'META_SELECTION_FAILED'}},changed?409:503,clearSelection);
+        }
+      }
+      return new Response(null,{status:204,headers:{...OAUTH_HTTP_HEADERS,...clearSelection}});
     }
     if(isCallback){
       const callback=readCallback(request,url);
@@ -82,6 +106,10 @@ export async function handleMetaOAuth(request,env,{transport,clock=Date.now}={})
       claimedStateHash=stateHash;
       if(!callback.code)return callbackRedirect(config,callback.cancelled?'cancelled':'failed',claimedStateHash);
       const grant=await exchangeMetaCode({config,appSecret:runtime.appSecret,transport,clock,code:callback.code});
+      if(isMetaSelection(grant)){
+        const selector=await store.stageSelection(claim,grant);
+        return callbackRedirect(config,'choose',claimedStateHash,selector);
+      }
       await store.install(claim,grant);
       return callbackRedirect(config,'linked',claimedStateHash);
     }
@@ -96,7 +124,11 @@ export async function handleMetaOAuth(request,env,{transport,clock=Date.now}={})
     await store.disconnect(body);
     return new Response(null,{status:204,headers:OAUTH_HTTP_HEADERS});
   }catch(error){
-    if(isCallback&&runtime)return callbackRedirect(runtime.config,'failed',claimedStateHash);
+    if(isCallback&&runtime){
+      const outcome=runtime.config.discoverPages&&error instanceof MetaOAuthError&&
+        (error.code==='META_NO_TARGETS'?'no_targets':error.code==='META_SCOPES_MISSING'?'permissions':null);
+      return callbackRedirect(runtime.config,outcome||'failed',claimedStateHash);
+    }
     if(error instanceof OAuthHttpError||error instanceof MetaOAuthError)return failure(error.code,error.status);
     return failure('META_STORE_UNAVAILABLE',503);
   }

@@ -1,9 +1,13 @@
 import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
 import {isSavedImage} from './saved-images.js';
 import {metaMediaLimit,metaMediaSupported} from './data-client/planner-targets.mjs';
-import {metaPublicationSource,readMetaHandoff,savedMetaPost} from './meta-handoff.js';
+import {metaHandoffReference,metaPublicationSource,readMetaHandoff,savedMetaPost} from './meta-handoff.js';
+import {readMetaReadiness,readMetaTargets,metaAuthorizationURL} from './meta-auth.js';
+export {readMetaReadiness,readMetaTargets,metaAuthorizationURL};
 
 const OAUTH = '/api/providers/meta/oauth/';
+const LOGIN_POST = 'takt.meta.login-post';
+const LOGIN_TTL = 5 * 60 * 1000;
 const PUBLISHING = '/api/providers/meta/publishing/';
 const LIMIT = {facebook:5000, instagram:2200};
 const PLATFORM = {facebook:'Facebook', instagram:'Instagram'};
@@ -13,48 +17,11 @@ const RECEIPT_ID = /^[a-f0-9]{64}$/;
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const REASON = /^[A-Z0-9_]{1,80}$/;
 const REMOTE_ID = /^\d{1,40}(?:_\d{1,40})?$/;
-const USERNAME = /^[A-Za-z0-9._]{1,30}$/;
-const CONFIG = /^\d{1,40}$/;
-const STATE = /^[A-Za-z0-9_-]{32,160}$/;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const string = (value, pattern) => typeof value === 'string' && pattern.test(value);
 const label = value => typeof value === 'string' && value.trim().length > 0 && value.length <= 255;
 const timestamp = value => Number.isSafeInteger(value) && value > 0;
 const invalid = () => Error('Ungültige Serverantwort.');
-
-export function readMetaReadiness(value) {
-  if (!object(value) || value.schemaVersion !== 1 || value.provider !== 'meta' ||
-    !['not_configured','ready','linked','expired'].includes(value.stage) ||
-    typeof value.canStart !== 'boolean' || typeof value.canDisconnect !== 'boolean' || typeof value.publishingEnabled !== 'boolean' ||
-    typeof value.instagramPublishingEnabled !== 'boolean' || value.instagramPublishingEnabled && !value.publishingEnabled) throw invalid();
-  const {stage,canStart,canDisconnect,publishingEnabled,instagramPublishingEnabled} = value;
-  if (value.connection === null) {
-    if (['linked','expired'].includes(stage) || canDisconnect || canStart !== (stage === 'ready') || stage === 'not_configured' && publishingEnabled) throw invalid();
-    return {stage,canStart,canDisconnect,publishingEnabled,instagramPublishingEnabled,connection:null};
-  }
-  const account = value.connection;
-  if (!object(account) || !['linked','expired'].includes(stage) || !canDisconnect || canStart !== (stage === 'expired') ||
-    !string(account.id,ID) || !Number.isSafeInteger(account.revision) || account.revision < 1 ||
-    !string(account.pageId,ACCOUNT_ID) || !label(account.pageName) || !timestamp(account.expiresAtMs) ||
-    !(account.instagramAccountId === null && account.instagramUsername === null && !instagramPublishingEnabled ||
-      string(account.instagramAccountId,ACCOUNT_ID) && string(account.instagramUsername,USERNAME))) throw invalid();
-  const {id,revision,pageId,pageName,instagramAccountId,instagramUsername,expiresAtMs} = account;
-  return {stage,canStart,canDisconnect,publishingEnabled,instagramPublishingEnabled,connection:{id,revision,pageId,pageName,instagramAccountId,instagramUsername,expiresAtMs}};
-}
-
-export function metaAuthorizationURL(value, origin, now = Date.now()) {
-  if (!object(value) || typeof value.authorizationUrl !== 'string' || value.authorizationUrl.length > 2000 ||
-    !timestamp(value.expiresAtMs) || value.expiresAtMs <= now) throw invalid();
-  const url = new URL(value.authorizationUrl);
-  const params = url.searchParams;
-  if (url.origin !== 'https://www.facebook.com' || url.username || url.password || url.hash ||
-    !/^\/v(?:25|26|27)\.0\/dialog\/oauth$/.test(url.pathname) ||
-    [...params.keys()].sort().join(',') !== 'client_id,config_id,redirect_uri,response_type,state' ||
-    !string(params.get('client_id'),CONFIG) || !string(params.get('config_id'),CONFIG) ||
-    !string(params.get('state'),STATE) || params.get('response_type') !== 'code' ||
-    params.get('redirect_uri') !== origin + OAUTH + 'callback') throw invalid();
-  return url.href;
-}
 
 export function metaSavedMedia(records) {
   if (!Array.isArray(records)) throw invalid();
@@ -128,6 +95,11 @@ const errors = {
   META_DUPLICATE:'Diesen Beitrag findest du bereits im Versandverlauf.',
   META_CONNECTION_REQUIRED:'Verbinde dein Meta-Konto erneut.',
   META_CONNECTION_CHANGED:'Verbindung geändert. Prüfe den Status.',
+  META_SELECTION_EXPIRED:'Auswahl abgelaufen. Melde dich erneut bei Facebook an.',
+  META_SELECTION_FAILED:'Seite konnte nicht verbunden werden. Melde dich erneut bei Facebook an.',
+  META_TARGET_MISMATCH:'Die Seite hat sich geändert. Melde dich erneut bei Facebook an.',
+  META_SCOPES_MISSING:'Erlaube Takt, Beiträge auf deiner Facebook-Seite zu veröffentlichen.',
+  META_STATE_LIMIT:'Zu viele Anmeldungen. Versuche es in fünf Minuten erneut.',
   META_TARGET_UNAVAILABLE:'Das gewählte Konto ist nicht verfügbar.',
   META_MEDIA_UNAVAILABLE:'Gespeichertes Medium nicht verfügbar.',
   META_SOURCE_CHANGED:'Beitrag geändert. Öffne ihn erneut im Planer.',
@@ -156,11 +128,8 @@ async function request(path, data, {empty = false} = {}) {
   const {response,value} = await boundedRequest(path,{
     method:data === undefined ? 'GET' : 'POST', credentials:'same-origin', cache:'no-store', redirect:'error',headers,
     body:data === undefined ? undefined : JSON.stringify(data)
-  },{timeoutMs:30000,json:!empty});
-  if (empty) {
-    if (response.status !== 204) throw invalid();
-    return;
-  }
+  },{timeoutMs:30000,json:empty ? 'unless-empty' : true});
+  if (empty && response.status === 204) return;
   if (!response.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) throw invalid();
   if (!response.ok) {
     const code = typeof value?.error === 'string' ? value.error : value?.error?.code;
@@ -169,29 +138,60 @@ async function request(path, data, {empty = false} = {}) {
     error.code = Object.hasOwn(errors,code) ? code : null;
     throw error;
   }
+  if (empty) throw invalid();
   return value;
+}
+
+// Keep only the original post reference in this tab while Facebook handles login.
+function rememberPost(browser,handoff) {
+  try {
+    browser.sessionStorage.removeItem(LOGIN_POST);
+    if (!handoff) return;
+    const reference = readMetaHandoff(handoff);
+    browser.sessionStorage.setItem(LOGIN_POST,JSON.stringify({...reference,expiresAtMs:Date.now()+LOGIN_TTL}));
+  } catch { /* Login also works with storage disabled. */ }
+}
+
+function restorePost(browser,url,outcome) {
+  try {
+    const saved = browser.sessionStorage.getItem(LOGIN_POST);
+    browser.sessionStorage.removeItem(LOGIN_POST);
+    if (!saved || url.hash || !['choose','linked'].includes(outcome)) return;
+    const {id,channelId,revision,expiresAtMs} = JSON.parse(saved);
+    const now = Date.now();
+    if (!timestamp(expiresAtMs) || expiresAtMs <= now || expiresAtMs > now + LOGIN_TTL) return;
+    const reference = metaHandoffReference(id,channelId,revision);
+    if (reference) url.hash = new URL(reference,url.origin).hash;
+  } catch { /* An invalid or expired reference never blocks the connection. */ }
 }
 
 export function initMetaPage(documentTarget = document, browser = window) {
   const ui = Object.fromEntries([...documentTarget.querySelectorAll('[id^="meta-"]')].map(element => [element.id.slice(5),element]));
   let readiness = null, mediaOptions = new Map(), catalogAvailable = false;
   let pending = false, navigating = false, preview = null, receiptId = null, receipt = null, plannerSource = null;
-  let timer, accountStage;
+  let timer, accountStage, selectionTimer, selection = null;
   const readyToPublish = () => readiness?.stage === 'linked' && readiness.publishingEnabled;
   const url = new URL(browser.location.href);
+  let outcome = url.searchParams.get('meta');
+  // Facebook can append this empty fragment to an OAuth return.
+  if (outcome && url.hash === '#_=_') url.hash = '';
+  if (outcome) restorePost(browser,url,outcome);
   const fragment = /^#receipt=([a-f0-9]{64})$/.exec(url.hash);
   if (fragment) receiptId = fragment[1];
   let handoff = url.hash.startsWith('#planner=') && !receiptId ? url.hash : null;
-  const outcome = url.searchParams.get('meta');
   const outcomeCopy = {
     linked:'Freigabe wird geprüft …',
+    choose:'Seiten werden geladen …',
+    no_targets:'Keine passende Seite. Gib eine Facebook-Seite frei, auf der du Beiträge erstellen darfst.',
+    permissions:errors.META_SCOPES_MISSING,
     cancelled:'Freigabe abgebrochen.',
     failed:'Freigabe nicht bestätigt. Prüfe deine Meta-Einrichtung.'
   };
-  if (Object.hasOwn(outcomeCopy,outcome)) {
-    ui.return.textContent = outcomeCopy[outcome];
-    ui.return.hidden = false;
+  function loginMessage(message = '') {
+    ui.return.textContent = message;
+    ui.return.hidden = !message;
   }
+  if (Object.hasOwn(outcomeCopy,outcome)) loginMessage(outcomeCopy[outcome]);
   if (url.search) browser.history.replaceState(null,'',url.pathname + url.hash);
 
   function publishError(message = '') {
@@ -200,8 +200,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
   }
   function updateButtons() {
     const locked = pending || navigating;
-    for (const name of ['ask-connect','refresh','ask-disconnect','start','disconnect','platform','text','image','prepare','send','edit','check-status','advance','new-post','schedule','ask-cancel-schedule','keep-schedule','cancel-schedule']) ui[name].disabled = locked;
-    ui['cancel-connect'].disabled = locked;
+    for (const name of ['ask-connect','refresh','ask-disconnect','targets','disconnect','platform','text','image','prepare','send','edit','check-status','advance','new-post','schedule','ask-cancel-schedule','keep-schedule','cancel-schedule']) ui[name].disabled = locked;
     ui['cancel-disconnect'].disabled = locked;
     ui.image.disabled = locked || ui.image.options.length < 2;
     ui.send.disabled = locked || !preview || preview.expiresAtMs <= Date.now();
@@ -245,6 +244,38 @@ export function initMetaPage(documentTarget = document, browser = window) {
     setMedia(ui['image-preview'],ui['image-content'],ui['image-video'],mediaOptions.get(ui.image.value));
     updateButtons();
   }
+  function renderTargets() {
+    clearTimeout(selectionTimer);
+    ui.targets.hidden = !selection;
+    ui['connection-actions'].hidden = !!selection;
+    ui['target-list'].replaceChildren();
+    if (!selection) return;
+    ui.accounts.open = true;
+    ui['target-search'].value = '';
+    ui['target-search'].hidden = selection.targets.length < 8;
+    ui['no-match'].hidden = true;
+    const names = new Set(), duplicateNames = new Set();
+    for (const {pageName} of selection.targets) {
+      if (names.has(pageName)) duplicateNames.add(pageName);
+      names.add(pageName);
+    }
+    for (const {pageId,pageName,instagramUsername} of selection.targets) {
+      const button = ui.target.content.firstElementChild.cloneNode(true);
+      const [page,instagram] = button.querySelectorAll('bdi');
+      page.textContent = duplicateNames.has(pageName) ? pageName + ' · ' + pageId : pageName;
+      if (instagramUsername) instagram.textContent = '@' + instagramUsername;
+      else instagram.parentElement.remove();
+      button.onclick = () => void finishSelection({pageId});
+      ui['target-list'].append(button);
+    }
+    selectionTimer = setTimeout(() => {
+      if (pending) return;
+      selection = null;
+      renderConnection();
+      loginMessage(errors.META_SELECTION_EXPIRED);
+      ui['ask-connect'].focus();
+    },Math.min(selection.expiresAtMs - Date.now(),2147483647));
+  }
   function renderConnection() {
     const stage = readiness?.stage;
     const account = readiness?.connection;
@@ -256,9 +287,11 @@ export function initMetaPage(documentTarget = document, browser = window) {
       accountStage = stage;
     }
     ui.publication.hidden = stage !== 'linked' && !receiptId;
-    ui['ask-connect'].hidden = !readiness?.canStart;
+    ui.setup.hidden = stage !== 'not_configured';
+    ui['ask-connect'].hidden = !readiness?.canStart || !!selection;
     ui['ask-disconnect'].hidden = !readiness?.canDisconnect;
-    ui.account.hidden = !account;
+    ui.account.hidden = !account || !!selection;
+    renderTargets();
     ui['page-name'].textContent = account?.pageName ?? '';
     ui['instagram-name'].textContent = account?.instagramUsername ? '@' + account.instagramUsername : 'Kein Profikonto';
     const instagramAvailable = !!account?.instagramAccountId && readiness.instagramPublishingEnabled;
@@ -269,11 +302,12 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui.editor.hidden = !readyToPublish() || !!preview || !!receiptId;
     const copy = {
       not_configured:'Meta-Einrichtung fehlt.', ready:'Bereit zum Verbinden.',
-      linked:'Verbunden.', expired:'Freigabe abgelaufen.'
+      linked:'Verbunden · ' + account?.pageName + (account?.instagramUsername ? ' · @' + account.instagramUsername : ''), expired:'Freigabe abgelaufen.'
     };
-    ui['connection-status'].textContent = copy[stage] || 'Status nicht verfügbar.';
-    ui['connection-status'].dataset.stage = stage || '';
-    if (outcome === 'linked' && stage) ui.return.hidden = true;
+    ui['connection-status'].textContent = selection ? 'Facebook-Seite wählen' : copy[stage] || 'Status nicht verfügbar.';
+    ui['connection-status'].dataset.stage = selection ? 'choose' : stage || '';
+    if (stage === 'linked' || selection || outcome === 'linked') loginMessage();
+    else if (outcome === 'choose' && stage) loginMessage(errors.META_SELECTION_EXPIRED);
     if (!receiptId) ui['publish-status'].textContent = readyToPublish() ? '' :
       stage === 'linked' ? errors.META_PUBLISHING_DISABLED : 'Verbinde zuerst ein Konto.';
     refreshFields();
@@ -347,6 +381,8 @@ export function initMetaPage(documentTarget = document, browser = window) {
   async function load() {
     if (pending || navigating) return;
     pending = true;
+    selection = null;
+    clearTimeout(selectionTimer);
     forgetPreview();
     ui['connection-status'].textContent = 'Verbindung wird geprüft …';
     ui['connection-status'].dataset.stage = '';
@@ -354,6 +390,10 @@ export function initMetaPage(documentTarget = document, browser = window) {
       readiness = readMetaReadiness(await request(OAUTH + 'readiness'));
       if (readiness.stage === 'linked' && readiness.connection.expiresAtMs <= Date.now()) {
         readiness = {...readiness,stage:'expired',canStart:true};
+      }
+      if (readiness.accountSelection && readiness.canStart) {
+        const options = readMetaTargets(await request(OAUTH + 'targets'));
+        if (options.targets.length && options.expiresAtMs > Date.now()) selection = options;
       }
       let state;
       if (readyToPublish()) {
@@ -375,6 +415,8 @@ export function initMetaPage(documentTarget = document, browser = window) {
       }
     } catch (error) {
       readiness = null;
+      selection = null;
+      loginMessage();
       mediaOptions = new Map();
       catalogAvailable = false;
       renderConnection();
@@ -382,9 +424,29 @@ export function initMetaPage(documentTarget = document, browser = window) {
         'Meta-Verbindung hier nicht verfügbar.' : 'Verbindung konnte nicht geprüft werden.';
     } finally {
       pending = false;
+      outcome = null;
       if (receiptId) showReceipt();
       updateButtons();
+      if (selection) (ui['target-search'].hidden ? ui.accounts.querySelector('summary') : ui['target-search']).focus();
     }
+  }
+
+  async function finishSelection(body) {
+    if (pending || !selection) return;
+    pending = true;
+    updateButtons();
+    loginMessage();
+    ui['connection-status'].textContent = body.cancel ? 'Auswahl wird beendet …' : 'Konto wird verbunden …';
+    let failure;
+    try {
+      await request(OAUTH + 'targets',body,{empty:true});
+    } catch (error) {
+      failure = error.code ? error.message : 'Auswahl nicht bestätigt. Prüfe die Verbindung.';
+    }
+    pending = false;
+    await load();
+    if (failure && readiness?.stage !== 'linked') loginMessage(failure);
+    if (!selection) (readiness?.canStart ? ui['ask-connect'] : ui.accounts.querySelector('summary')).focus();
   }
   async function prepare(event) {
     event.preventDefault();
@@ -521,25 +583,33 @@ export function initMetaPage(documentTarget = document, browser = window) {
   });
   ui.text.addEventListener('input',() => publishError());
   ui.refresh.onclick = () => void load();
-  ui['ask-connect'].onclick = () => ui.consent.showModal();
+  ui['target-search'].oninput = () => {
+    const query = ui['target-search'].value.trim().toLowerCase();
+    for (const button of ui['target-list'].children) {
+      button.hidden = !button.querySelector('.target-names').textContent.toLowerCase().includes(query);
+    }
+    ui['no-match'].hidden = !!ui['target-list'].querySelector('button:not([hidden])');
+  };
+  ui['cancel-selection'].onclick = () => void finishSelection({cancel:true});
   ui['ask-disconnect'].onclick = () => ui['disconnect-confirm'].showModal();
-  ui['cancel-connect'].onclick = () => ui.consent.close();
   ui['cancel-disconnect'].onclick = () => ui['disconnect-confirm'].close();
-  for (const dialog of [ui.consent,ui['disconnect-confirm']]) dialog.addEventListener('cancel',event => {
+  ui['disconnect-confirm'].addEventListener('cancel',event => {
     if (pending) event.preventDefault();
   });
-  ui.start.onclick = async () => {
-    if (pending || !readiness?.canStart || !ui.consent.open) return;
+  ui['ask-connect'].onclick = async () => {
+    if (pending || navigating || selection || !readiness?.canStart) return;
     pending = true;
+    loginMessage();
+    ui['connection-status'].textContent = 'Weiter zu Facebook …';
     updateButtons();
     try {
       const location = metaAuthorizationURL(await request(OAUTH + 'start',{}),url.origin);
+      rememberPost(browser,handoff);
       navigating = true;
-      browser.location.assign(location);
-    } catch {
+      browser.top.location.href = location;
+    } catch (error) {
       navigating = false;
-      ui.consent.close();
-      ui['connection-status'].textContent = 'Weiterleitung fehlgeschlagen. Prüfe den Status.';
+      ui['connection-status'].textContent = error.code ? error.message : 'Weiterleitung fehlgeschlagen. Prüfe den Status.';
     } finally {
       pending = false;
       updateButtons();
@@ -597,6 +667,13 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui.text.focus();
   };
   if (receiptId) showReceipt();
+  browser.addEventListener('pageshow', event => {
+    if (event.persisted && navigating) {
+      navigating = false;
+      rememberPost(browser,null);
+      void load();
+    }
+  });
   void load().then(() => receiptId ? checkReceipt() : undefined);
 }
 

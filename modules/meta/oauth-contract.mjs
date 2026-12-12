@@ -5,7 +5,9 @@ export const META_OAUTH_READINESS_PATH=root+'/readiness';
 export const META_OAUTH_START_PATH=root+'/start';
 export const META_OAUTH_CALLBACK_PATH=root+'/callback';
 export const META_OAUTH_DISCONNECT_PATH=root+'/disconnect';
+export const META_OAUTH_TARGETS_PATH=root+'/targets';
 export const META_OAUTH_TTL_MS=300000;
+export const META_TARGET_LIMIT=500;
 export const META_GRAPH_ORIGIN='https://graph.facebook.com';
 
 export class MetaOAuthError extends Error {
@@ -29,9 +31,10 @@ const isVersionLabel=value=>typeof value==='string'&&/^[A-Za-z0-9._-]{1,128}$/.t
 const isAppSecret=value=>typeof value==='string'&&/^[A-Za-z0-9._~-]{16,128}$/.test(value);
 const facebookScopes=Object.freeze(['pages_show_list','pages_read_engagement','pages_manage_posts']);
 const instagramScopes=Object.freeze(['instagram_basic','instagram_content_publish']);
+export const metaInstagramScopes=comments=>[...instagramScopes,...(comments?['instagram_manage_comments']:[])];
 const utf8=new TextEncoder();
 const hex=bytes=>Array.from(new Uint8Array(bytes),value=>value.toString(16).padStart(2,'0')).join('');
-const fingerprint=async value=>hex(await crypto.subtle.digest('SHA-256',utf8.encode(JSON.stringify(value))));
+export const metaFingerprint=async value=>hex(await crypto.subtle.digest('SHA-256',utf8.encode(JSON.stringify(value))));
 
 export function metaNow(clock){
   const now=clock();
@@ -57,22 +60,26 @@ export async function resolveMetaOAuthRuntime(env,siteOrigin){
   if(env?.TAKT_META_ENABLED!=='true'||!db?.prepare||!db?.batch||!isAppSecret(appSecret)||typeof source!=='string'||source.length>4096)return null;
   try{
     const keys=['siteId','siteOrigin','appId','loginConfigId','appConfigVersion','apiVersion','redirectUri','pageId','instagramAccountId'];
-    const config=dataSnapshot(JSON.parse(source),keys,'META_CONFIG_INVALID');
+    const input=JSON.parse(source);
+    const hasTargets=Object.hasOwn(input,'pageId')||Object.hasOwn(input,'instagramAccountId');
+    const snapshot=dataSnapshot(input,hasTargets?keys:keys.slice(0,-2),'META_CONFIG_INVALID');
+    const config={pageId:null,instagramAccountId:null,...snapshot};
+    const discoverPages=config.pageId===null;
     if(!isMetaOwner(config.siteId)||!exactHttpsOrigin(config.siteOrigin)||config.siteOrigin!==siteOrigin||
        config.redirectUri!==siteOrigin+META_OAUTH_CALLBACK_PATH||!isMetaId(config.appId)||!isMetaId(config.loginConfigId)||
-       !isVersionLabel(config.appConfigVersion)||!isMetaVersion(config.apiVersion)||!isMetaId(config.pageId)||
-       (config.instagramAccountId!==null&&!isMetaId(config.instagramAccountId)))return null;
+       !isVersionLabel(config.appConfigVersion)||!isMetaVersion(config.apiVersion)||(!discoverPages&&!isMetaId(config.pageId))||
+       (config.instagramAccountId!==null&&(discoverPages||!isMetaId(config.instagramAccountId))))return null;
     const commentsEnabled=env.TAKT_META_COMMENTS_ENABLED==='true';
     const scopes=Object.freeze([
       ...facebookScopes,...(commentsEnabled?['pages_read_user_content','pages_manage_engagement']:[]),
-      ...(config.instagramAccountId?[...instagramScopes,...(commentsEnabled?['instagram_manage_comments']:[])]:[])
+      ...(config.instagramAccountId?metaInstagramScopes(commentsEnabled):[])
     ]);
     const [contextFingerprint,configFingerprint,cipher]=await Promise.all([
-      fingerprint(['takt-meta-facebook-login',1,config.siteId,config.siteOrigin,config.redirectUri,config.pageId,config.instagramAccountId]),
-      fingerprint(['takt-meta-facebook-login',1,...keys.map(key=>config[key]),scopes]),
+      metaFingerprint(['takt-meta-facebook-login',1,config.siteId,config.siteOrigin,config.redirectUri,config.pageId,config.instagramAccountId]),
+      metaFingerprint(['takt-meta-facebook-login',1,...keys.map(key=>config[key]),scopes]),
       createTokenCipherFromRuntime({TAKT_TOKEN_KEYRING_JSON:keyringSource},{provider:'meta'})
     ]);
-    const runtime={config:Object.freeze({...config,scopes,commentsEnabled,contextFingerprint,configFingerprint}),db,cipher};
+    const runtime={config:Object.freeze({...config,scopes,commentsEnabled,contextFingerprint,configFingerprint,discoverPages}),db,cipher};
     Object.defineProperty(runtime,'appSecret',{value:appSecret});
     return Object.freeze(runtime);
   }catch{return null;}

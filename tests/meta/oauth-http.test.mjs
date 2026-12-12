@@ -24,11 +24,13 @@ function request(path,{method='GET',owner='alice',body,headers={},siteOrigin=ori
   },body:body===undefined?undefined:JSON.stringify(body)});
 }
 
-function harness(t,{targets=config,graphResponse,routed=false}={}){
+function harness(t,{targets=config,graphResponse,routed=false,discover=false}={}){
   const DB=new D1TestAdapter();
   t.after(()=>DB.sql.close());
   DB.sql.exec(readFileSync(new URL('../../drizzle/0013_meta_oauth.sql',import.meta.url),'utf8'));
-  const env={DB,TAKT_META_ENABLED:'true',TAKT_META_CONFIGURATION:JSON.stringify(targets),TAKT_META_APP_SECRET:appSecret,
+  if(discover)DB.sql.exec(readFileSync(new URL('../../drizzle/0024_meta_oauth_targets.sql',import.meta.url),'utf8'));
+  const {pageId,instagramAccountId,...appConfig}=targets;
+  const env={DB,TAKT_META_ENABLED:'true',TAKT_META_CONFIGURATION:JSON.stringify(discover?appConfig:targets),TAKT_META_APP_SECRET:appSecret,
     TAKT_META_KEYRING_JSON:JSON.stringify({activeKeyId:'k1',keys:{k1:Buffer.alloc(32,27).toString('base64')}})};
   let time=today;
   const clock=()=>time;
@@ -71,7 +73,7 @@ function harness(t,{targets=config,graphResponse,routed=false}={}){
       assert.equal(query.has('access_token'),false);
       if(path==='/me/accounts'){
         assert.equal(auth,`Bearer ${userToken}`);
-        assert.equal(query.get('fields'),'id,tasks');
+        if(!discover)assert.equal(query.get('fields'),'id,tasks');
         response={data:[{id:'9999',tasks:['CREATE_CONTENT']},{id:targets.pageId,tasks:['CREATE_CONTENT']}]};
       }else if(path===`/${targets.pageId}`){
         assert.equal(auth,`Bearer ${userToken}`);
@@ -82,7 +84,7 @@ function harness(t,{targets=config,graphResponse,routed=false}={}){
       }
     }
     assert.ok(response,`Unexpected Graph path ${path}`);
-    const result=Response.json(graphResponse?graphResponse(path,response):response);
+    const result=Response.json(graphResponse?graphResponse(path,response,query):response);
     Object.defineProperty(result,'url',{value:url.href});
     return result;
   }
@@ -295,4 +297,244 @@ test('hosted Worker accepts an authenticated top-level Meta return and protects 
   assert.equal((await h.handle(landing,{headers:{...headers,'Sec-Fetch-Dest':'iframe'}})).status,403);
   assert.equal((await h.handle(prefix+'/readiness',{headers})).status,403);
   assert.equal((await h.ready()).stage,'linked');
+});
+
+const page={id:config.pageId,name:'Stadtgarten',tasks:['CREATE_CONTENT'],instagram_business_account:{id:config.instagramAccountId,username:'stadtgarten'}};
+const otherPage={id:'9999',name:'Stadtgarten Süd',tasks:['CREATE_CONTENT']};
+const noChoices={targets:[],expiresAtMs:null};
+const returnHeaders={'Sec-Fetch-Site':'cross-site','Sec-Fetch-Mode':'navigate','Sec-Fetch-Dest':'document'};
+
+function discovery(t,{pages=[otherPage,page],granted=scopes,transform=(_path,response)=>response}={}){
+  const h=harness(t,{routed:true,discover:true,graphResponse(path,response,query){
+    if(path==='/debug_token'&&response.data.type==='USER'){
+      response.data.scopes=granted;
+      response.data.granular_scopes=[{scope:'pages_manage_posts',target_ids:[Number(otherPage.id),config.pageId]}];
+    }
+    if(path==='/me/accounts')response={data:pages};
+    return transform(path,response,query);
+  }});
+  h.env.TAKT_META_PUBLISHING_ENABLED='true';
+  h.env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED='true';
+  const choices=(cookie,{headers,owner}={})=>h.handle(prefix+'/targets',{owner,headers:{Cookie:cookie,...headers}});
+  const choose=(cookie,body={pageId:config.pageId},{headers,owner}={})=>h.handle(prefix+'/targets',{method:'POST',owner,body,headers:{Cookie:cookie,...headers}});
+  async function beginChoice(){
+    const attempt=await h.start();
+    const response=await h.complete(attempt);
+    assert.equal(response.status,303);
+    assert.equal(location(response),origin+'/meta.html?meta=choose');
+    const cookies=response.headers.getSetCookie();
+    assert.ok(cookies.some(entry=>entry.startsWith(attempt.cookie.split('=')[0]+'=;')&&entry.endsWith('Max-Age=0')));
+    const selection=cookies.find(entry=>entry.startsWith('__Host-takt-meta-select='));
+    assert.match(selection,/^__Host-takt-meta-select=[A-Za-z0-9_-]{43}; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=300$/);
+    return selection.split(';')[0];
+  }
+  return {...h,choices,choose,beginChoice};
+}
+
+async function assertMetaConflict(response,code='META_SELECTION_EXPIRED'){
+  assert.equal(response.status,409);
+  assert.deepEqual(await response.json(),{error:{code}});
+}
+
+test('discovery installs the only eligible Page and Instagram pair without operator-supplied IDs',async t=>{
+  const h=discovery(t,{pages:[
+    {...otherPage,tasks:['ANALYZE']},
+    {...otherPage,id:'5000'}, // no asset-level grant
+    page
+  ]});
+  const ready=await h.ready();
+  assert.equal(ready.accountSelection,true);
+  assert.equal(ready.instagramPublishingEnabled,false);
+  const response=await h.complete(await h.start());
+  assert.equal(location(response),origin+'/meta.html?meta=linked');
+  assert.equal(response.headers.getSetCookie().some(c=>c.startsWith('__Host-takt-meta-select=')&&!c.endsWith('Max-Age=0')),false);
+  const linked=await h.ready();
+  assert.equal(linked.stage,'linked');
+  assert.equal(linked.instagramPublishingEnabled,true);
+  assert.equal(linked.connection.pageName,page.name);
+  assert.equal(linked.connection.instagramAccountId,config.instagramAccountId);
+  assert.equal(linked.connection.instagramUsername,'stadtgarten');
+  assert.equal(h.env.DB.sql.prepare('SELECT count(*) AS total FROM planner_meta_oauth_targets').get().total,0);
+  h.env.DB.sql.exec("UPDATE planner_meta_credentials SET instagram_account_id='66666'");
+  assert.equal((await h.handle(prefix+'/readiness')).status,503);
+  await assert.rejects(getMetaConnection(h.env,{owner:'alice',siteOrigin:origin,clock:h.clock}),{code:'TOKEN_DECRYPTION_FAILED'});
+});
+
+test('discovery connects a Page without requesting Instagram data when the user grants Facebook only',async t=>{
+  const h=discovery(t,{pages:[page],granted:scopes.filter(scope=>scope.startsWith('pages_'))});
+  assert.equal(location(await h.complete(await h.start())),origin+'/meta.html?meta=linked');
+  const status=await h.ready();
+  assert.equal(status.instagramPublishingEnabled,false);
+  assert.equal(status.connection.instagramAccountId,null);
+  assert.equal(status.connection.instagramUsername,null);
+  assert.equal(h.calls.find(u=>u.pathname.endsWith('/me/accounts')).searchParams.get('fields'),'id,name,tasks');
+  for(const url of h.calls)assert.doesNotMatch(url.searchParams.get('fields')??'',/instagram/);
+});
+
+test('discovery has distinct, protected return pages for missing permissions and no eligible Page',async t=>{
+  for(const [options,result] of [[{granted:['pages_show_list']},'permissions'],[{pages:[]},'no_targets']]){
+    const h=discovery(t,options);
+    const landing='/meta.html?meta='+result;
+    assert.equal(location(await h.complete(await h.start())),origin+landing);
+    assert.equal((await h.handle(landing,{headers:returnHeaders})).status,200);
+    assert.equal((await h.handle(landing,{headers:returnHeaders,owner:null})).status,401);
+    assert.equal((await h.handle(landing+'&pageId=1234',{headers:returnHeaders})).status,403);
+    assert.equal((await h.ready()).connection,null);
+    assert.equal(h.calls.some(u=>u.searchParams.get('fields')?.includes('access_token')),false);
+  }
+});
+
+test('multiple authorized Pages expose a browser-bound list, then reverify and install only the chosen pair once',async t=>{
+  const h=discovery(t,{transform(path,response,query){
+    if(path!=='/me/accounts'||query.get('fields')==='id,tasks')return response;
+    if(query.has('after'))return {data:[page]};
+    return {data:[otherPage],paging:{next:'https://other.example/forbidden',cursors:{after:'next_cursor'}}};
+  }});
+  const cookie=await h.beginChoice();
+  assert.equal((await h.handle('/meta.html?meta=choose',{headers:returnHeaders})).status,200);
+  assert.equal((await h.ready()).connection,null);
+  assert.equal(h.calls.some(u=>u.searchParams.get('fields')?.includes('access_token')),false);
+  const next=h.calls.find(u=>u.searchParams.has('after'));
+  assert.equal(next.origin+next.pathname,'https://graph.facebook.com/v25.0/me/accounts');
+  assert.equal(next.searchParams.get('after'),'next_cursor');
+  const sql=h.env.DB.sql;
+  const staged=sql.prepare('SELECT * FROM planner_meta_oauth_targets').get();
+  for(const secret of [appSecret,shortToken,userToken,pageToken,cookie.split('=')[1]])assert.equal(JSON.stringify(staged).includes(secret),false);
+  assert.equal(JSON.parse(staged.user_envelope).algorithm,'A256GCM');
+  const expected={targets:[
+    {pageId:otherPage.id,pageName:otherPage.name,instagramAccountId:null,instagramUsername:null},
+    {pageId:page.id,pageName:page.name,instagramAccountId:config.instagramAccountId,instagramUsername:'stadtgarten'}
+  ],expiresAtMs:today+300000};
+  for(let n=0;n<2;n++){
+    const response=await h.choices(cookie);
+    assert.equal(response.headers.get('Cache-Control'),'private, no-store');
+    assert.deepEqual(await response.json(),expected);
+  }
+  const results=await Promise.all([h.choose(cookie),h.choose(cookie)]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[204,409]);
+  assert.match(results.find(r=>r.status===204).headers.get('Set-Cookie'),/^__Host-takt-meta-select=; .*Max-Age=0$/);
+  await assertMetaConflict(await h.choose(cookie));
+  assert.deepEqual(await (await h.choices(cookie)).json(),noChoices);
+  assert.equal(sql.prepare('SELECT count(*) AS total FROM planner_meta_oauth_targets').get().total,0);
+  const credentials=await getMetaConnection(h.env,{owner:'alice',siteOrigin:origin,clock:h.clock});
+  assert.equal(credentials.pageId,page.id);
+  assert.equal(credentials.instagramAccountId,config.instagramAccountId);
+  assert.equal(credentials.pageAccessToken,pageToken);
+  assert.equal(credentials.userAccessToken,userToken);
+  assert.equal(credentials.revision,1);
+  assert.equal(h.calls.filter(u=>u.searchParams.get('input_token')===userToken).length,2);
+  assert.deepEqual(h.calls.filter(u=>u.searchParams.get('fields')?.includes('access_token')).map(u=>u.pathname),['/v25.0/'+page.id]);
+});
+
+test('selection rejects foreign, duplicate, missing, expired or unlisted choices without requesting Page tokens',async t=>{
+  const h=discovery(t);
+  const cookie=await h.beginChoice(),calls=h.calls.length;
+  assert.equal((await h.choices(cookie,{owner:null})).status,401);
+  assert.equal((await h.choices(cookie,{headers:returnHeaders})).status,403);
+  assert.equal((await h.choose(cookie,undefined,{headers:{Origin:'https://other.example'}})).status,403);
+  assert.equal((await h.choose(cookie,undefined,{headers:{'X-Planner-Request':'0'}})).status,403);
+  assert.equal((await h.choose(cookie,{pageId:page.id,cancel:true})).status,400);
+  assert.equal((await h.choose(cookie,{pageId:page.id,instagramAccountId:config.instagramAccountId})).status,400);
+  for(const [binding,options] of [['',{}],[cookie+'; '+cookie,{}],[cookie,{owner:'bob'}]]){
+    assert.deepEqual(await (await h.choices(binding,options)).json(),noChoices);
+    await assertMetaConflict(await h.choose(binding,undefined,options));
+  }
+  await assertMetaConflict(await h.choose(cookie,{pageId:'123456789'}));
+  assert.equal(h.calls.length,calls);
+  assert.equal((await h.ready()).connection,null);
+  const retry=await h.beginChoice(),retryCalls=h.calls.length;
+  h.advance(300000);
+  assert.deepEqual(await (await h.choices(retry)).json(),noChoices);
+  await assertMetaConflict(await h.choose(retry));
+  assert.equal(h.calls.length,retryCalls);
+  await h.start();
+  assert.equal(h.env.DB.sql.prepare('SELECT count(*) AS total FROM planner_meta_oauth_targets').get().total,0);
+});
+
+test('cancelling account selection destroys the pending grant and leaves no connection',async t=>{
+  const h=discovery(t);
+  const cookie=await h.beginChoice(),calls=h.calls.length;
+  const response=await h.choose(cookie,{cancel:true});
+  assert.equal(response.status,204);
+  assert.match(response.headers.get('Set-Cookie'),/^__Host-takt-meta-select=; .*Max-Age=0$/);
+  assert.equal(h.env.DB.sql.prepare('SELECT count(*) AS total FROM planner_meta_oauth_targets').get().total,0);
+  await assertMetaConflict(await h.choose(cookie));
+  assert.equal((await h.ready()).connection,null);
+  assert.equal(h.calls.length,calls);
+});
+
+test('selection metadata is authenticated before display or installation',async t=>{
+  const h=discovery(t);
+  const cookie=await h.beginChoice(),calls=h.calls.length;
+  h.env.DB.sql.exec("UPDATE planner_meta_oauth_targets SET targets_json=json_set(targets_json,'$[1].pageName','Tampered')");
+  const response=await h.choices(cookie);
+  assert.doesNotMatch(await response.text(),/Tampered|Stadtgarten/);
+  assert.ok((await h.choose(cookie)).status>=400);
+  assert.equal((await h.ready()).connection,null);
+  assert.equal(h.calls.length,calls);
+});
+
+test('an Instagram account replaced after the picker is shown requires fresh authorization',async t=>{
+  const h=discovery(t,{transform(path,response){
+    if(path==='/'+page.id)response.instagram_business_account={id:'5555',username:'another'};
+    return response;
+  }});
+  const cookie=await h.beginChoice();
+  await assertMetaConflict(await h.choose(cookie),'META_TARGET_MISMATCH');
+  await assertMetaConflict(await h.choose(cookie));
+  assert.equal((await h.ready()).connection,null);
+});
+
+test('discovery never broadens a partially specified pinned configuration',async t=>{
+  const h=discovery(t);
+  const automatic=JSON.parse(h.env.TAKT_META_CONFIGURATION);
+  for(const partial of [{pageId:page.id},{instagramAccountId:config.instagramAccountId},{pageId:null,instagramAccountId:config.instagramAccountId}]){
+    h.env.TAKT_META_CONFIGURATION=JSON.stringify({...automatic,...partial});
+    assert.equal((await h.ready()).stage,'not_configured');
+    assert.equal((await h.post('/start')).status,503);
+  }
+  assert.equal(h.calls.length,0);
+});
+
+test('selection respects granular Instagram permissions and rechecks the Facebook role after choosing',async t=>{
+  const h=discovery(t,{transform(path,response,query){
+    if(path==='/debug_token'&&response.data.type==='USER'){
+      response.data.granular_scopes.push({scope:'instagram_content_publish',target_ids:['77777']});
+    }
+    if(path==='/me/accounts'&&query.get('fields')==='id,tasks')return {data:[{...page,tasks:['ANALYZE']}]};
+    return response;
+  }});
+  const cookie=await h.beginChoice();
+  const {targets}=await (await h.choices(cookie)).json();
+  assert.deepEqual(targets.find(target=>target.pageId===page.id),{pageId:page.id,pageName:page.name,instagramAccountId:null,instagramUsername:null});
+  await assertMetaConflict(await h.choose(cookie),'META_TARGET_MISMATCH');
+  assert.equal(h.calls.some(u=>u.searchParams.get('fields')?.includes('access_token')),false);
+  assert.equal((await h.ready()).connection,null);
+});
+
+test('earlier selections cannot overwrite credentials installed through a second browser',async t=>{
+  const h=discovery(t);
+  const first=await h.beginChoice(),second=await h.beginChoice();
+  assert.notEqual(first,second);
+  assert.equal((await h.choose(second)).status,204);
+  const calls=h.calls.length;
+  assert.deepEqual(await (await h.choices(first)).json(),noChoices);
+  await assertMetaConflict(await h.choose(first));
+  assert.equal(h.calls.length,calls);
+  assert.equal((await h.ready()).connection.revision,1);
+});
+
+test('discovery never follows Graph-supplied URLs and rejects malformed or looping cursors without linking a partial list',async t=>{
+  for(const cursor of [undefined,'https://other.example/collect','a&access_token=other','a'.repeat(513),'repeated']){
+    const h=discovery(t,{transform(path,response){
+      if(path!=='/me/accounts')return response;
+      return {data:[page],paging:{next:'https://other.example/collect',cursors:{after:cursor}}};
+    }});
+    assert.equal(location(await h.complete(await h.start())),origin+'/meta.html?meta=failed');
+    assert.equal((await h.ready()).connection,null);
+    assert.ok(h.calls.every(url=>url.origin==='https://graph.facebook.com'));
+    const reads=h.calls.filter(url=>url.pathname.endsWith('/me/accounts'));
+    assert.equal(reads.length,cursor==='repeated'?2:1);
+    assert.equal(h.calls.some(url=>url.searchParams.get('fields')?.includes('access_token')),false);
+  }
 });

@@ -8,7 +8,8 @@ const {chromium} = await import(process.env.META_QA_PLAYWRIGHT || '/opt/codex/cu
 const publicFiles = new Map([
   ['meta.html','text/html'],['meta.js','text/javascript'],['meta.css','text/css'],['takt-controls.css','text/css'],['takt-icons.svg','image/svg+xml'],
   ['takt-scenes.css','text/css'],['art/scene-connections.webp','image/webp'],
-  ['mastodon-request.js','text/javascript'],['saved-images.js','text/javascript'],['meta-handoff.js','text/javascript']
+  ['mastodon-request.js','text/javascript'],['saved-images.js','text/javascript'],['meta-handoff.js','text/javascript'],
+  ['meta-auth.js','text/javascript'],['data-client/planner-targets.mjs','text/javascript']
 ]);
 const staticServer = createServer(async (req,res) => {
   const file = new URL(req.url,'http://127.0.0.1').pathname.slice(1);
@@ -30,6 +31,13 @@ try {
     const errors = [], external = [], writes = [], published = new Map(), previews = new Map();
     const connection = {id:'df51333b-bd96-4bb5-b166-553701ac580d',revision:4,pageId:'202',pageName:'Studio Nord Seite',
       instagramAccountId:'303',instagramUsername:'studio.nord',expiresAtMs:Date.now()+600000};
+    const accounts = [
+      {pageId:'208',pageName:'Atelier West',instagramAccountId:null,instagramUsername:null},
+      {pageId:'202',pageName:'Studio Nord Seite',instagramAccountId:'303',instagramUsername:'studio.nord'}
+    ];
+    const auth = new URL('https://www.facebook.com/v26.0/dialog/oauth');
+    auth.search = new URLSearchParams({client_id:'13',config_id:'42',redirect_uri:base+'/api/providers/meta/oauth/callback',response_type:'code',state:'a'.repeat(43)});
+    let auto = false, loginResult = null, choices = [], selectionError = null;
     const media = (id,mimeType,filename) => ({id,mimeType,filename,size:image.length,altText:'Testbild',url:'/api/planner/media/'+id});
     const mediaItems = [media('jpeg','image/jpeg','Pressefoto.jpg'),media('png','image/png','Plakat.png'),
       media('webp','image/webp','WebP.webp'),{...media('external','image/jpeg','Fremdbild.jpg'),url:'https://remote.invalid/photo.jpg'}];
@@ -39,6 +47,11 @@ try {
     page.on('pageerror',error => errors.push(error.message));
     await context.route('**/*',route => {
       const request = route.request(), url = new URL(request.url());
+      if (loginResult && url.href === auth.href) {
+        stage = loginResult === 'linked' ? 'linked' : 'ready';
+        choices = loginResult === 'choose' ? accounts : [];
+        return route.fulfill({status:303,headers:{Location:base+'/meta.html?meta='+loginResult+'#_=_'}});
+      }
       if (url.origin !== base) { external.push(url.href); return route.abort(); }
       if (!url.pathname.startsWith('/api/')) return route.continue();
       if (request.method() === 'POST') writes.push([url.pathname,request.postDataJSON()]);
@@ -49,10 +62,18 @@ try {
           {id:'planned-post',stage:'planned',...plan,variants:[{channelId:'facebook',body:'Kalenderbeitrag',format:'post',mediaIds:['png'],status:'planned',...plan}]}]});
       if (url.pathname === '/api/planner/media/jpeg' || url.pathname === '/api/planner/media/png') return route.fulfill({body:image,contentType:'image/png'});
       if (url.pathname.endsWith('/oauth/readiness')) return json({schemaVersion:1,provider:'meta',stage,publishingEnabled,
+        ...auto&&{accountSelection:true},
         instagramPublishingEnabled:publishingEnabled&&instagramPublishingEnabled&&!noInstagram,
         canStart:stage==='ready'||stage==='expired',canDisconnect:stage==='linked'||stage==='expired',
         connection:['linked','expired'].includes(stage)?{...connection,...noInstagram&&{instagramAccountId:null,instagramUsername:null}}:null});
-      if (url.pathname.endsWith('/oauth/start')) return json({authorizationUrl:'https://evil.invalid/oauth',expiresAtMs:Date.now()+60000});
+      if (url.pathname.endsWith('/oauth/start')) return json({authorizationUrl:loginResult ? auth.href : 'https://evil.invalid/oauth',expiresAtMs:Date.now()+60000});
+      if (url.pathname.endsWith('/oauth/targets')) {
+        if (request.method() === 'GET') return json({targets:choices,expiresAtMs:choices.length ? Date.now()+60000 : null});
+        choices = [];
+        if (selectionError) return json({error:{code:selectionError}},409);
+        if (!request.postDataJSON().cancel) stage = 'linked';
+        return route.fulfill({status:204});
+      }
       if (url.pathname.endsWith('/oauth/disconnect')) { stage = 'ready'; return route.fulfill({status:204}); }
       if (url.pathname.endsWith('/publishing/preview')) {
         const body = request.postDataJSON();
@@ -132,19 +153,103 @@ try {
 
     stage = 'ready';
     await click('refresh');
-    await click('ask-connect');
-    assert.equal(await at('cancel-connect').evaluate(el=>el===document.activeElement),true);
-    await page.keyboard.press('Escape');
-    assert.equal(await at('ask-connect').evaluate(el=>el===document.activeElement),true);
+    await text('ask-connect','Mit Facebook verbinden');
     assert.equal(writes.length,0);
     await click('ask-connect');
-    await click('start');
     await text('connection-status','Weiterleitung fehlgeschlagen');
     assert.deepEqual(writes.at(-1),['/api/providers/meta/oauth/start',{}]);
+    assert.equal(writes.length,1);
     assert.deepEqual(external,[]);
 
-    stage = 'linked';
+    auto = true;
+    await page.goto(base+'/meta.html?meta=no_targets');
+    await text('return','Keine passende Seite');
+    await page.goto(base+'/meta.html?meta=permissions');
+    await text('return','Erlaube Takt');
+    await page.goto(base+'/meta.html?meta=choose');
+    await text('return','Auswahl abgelaufen');
+    assert.equal(writes.length,1);
+
+    choices = [...accounts,...Array.from({length:6},(_,index) => ({
+      ...accounts[0],pageId:String(310+index),pageName:index === 0 ? '<b>West</b>' : 'Stadtmitte'
+    }))];
     await click('refresh');
+    await at('target-search').waitFor();
+    assert.equal(await at('target-list').locator('button').count(),8);
+    assert.equal(await at('target-list').locator('b').count(),0);
+    assert.match(await at('target-list').textContent(),/Stadtmitte · 311/);
+    await at('target-search').fill('nicht-vorhanden');
+    await text('no-match','Keine Treffer');
+    await at('target-search').fill('@Studio');
+    assert.equal(await at('target-list').locator('button:visible').count(),1);
+    await click('cancel-selection');
+    await at('ask-connect').waitFor();
+    assert.deepEqual(writes.at(-1),['/api/providers/meta/oauth/targets',{cancel:true}]);
+    assert.equal(writes.length,2);
+    for (const [code,message] of [['META_TARGET_MISMATCH','Seite hat sich geändert'],['META_SELECTION_EXPIRED','Auswahl abgelaufen']]) {
+      selectionError = code;
+      choices = accounts;
+      await click('refresh');
+      await at('target-list').getByRole('button',{name:/Atelier West/}).click();
+      await text('return',message);
+      await at('ask-connect').waitFor();
+    }
+    selectionError = null;
+    publishingEnabled = true;
+    const handoff = '#planner=saved-post&channel=facebook&revision=12';
+    await page.goto(base+'/meta.html?qa=handoff' + handoff);
+    loginResult = 'choose';
+    await click('ask-connect');
+    await text('connection-status','Facebook-Seite wählen');
+    assert.deepEqual(writes.at(-1),['/api/providers/meta/oauth/start',{}]);
+    assert.equal(new URL(page.url()).hash,handoff);
+    assert.equal(new URL(page.url()).search,'');
+    assert.equal(await at('ask-connect').isHidden(),true);
+    assert.equal(await at('target-search').isHidden(),true);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
+    if (screenshots) await page.screenshot({path:join(screenshots,`meta-selection-${width}.png`)});
+    const beforeChoice = writes.length;
+    await page.reload();
+    await at('targets').waitFor();
+    assert.equal(writes.length,beforeChoice);
+    await at('target-list').getByRole('button',{name:/Studio Nord Seite.*@studio.nord.*Verbinden/}).click();
+    await text('connection-status','Verbunden · Studio Nord Seite · @studio.nord');
+    await text('publish-status','Kanalvariante übernommen');
+    assert.equal(await at('text').inputValue(),'  Text aus dem Planer\n');
+    assert.deepEqual(writes.at(-1),['/api/providers/meta/oauth/targets',{pageId:'202'}]);
+    assert.equal(writes.length,beforeChoice+1);
+    assert.equal(sends().length,0);
+
+    stage = 'ready';
+    loginResult = 'linked';
+    await page.goto(base+'/meta.html?qa=stale' + handoff.replace('12','11'));
+    await click('ask-connect');
+    await text('publish-error','Planerstand hat sich geändert');
+    assert.equal(await at('text').inputValue(),'');
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('takt.meta.login-post')),null);
+    assert.equal(sends().length,0);
+    assert.equal(writes.length,beforeChoice+2);
+    await page.evaluate(() => sessionStorage.setItem('takt.meta.login-post',JSON.stringify({
+      id:'saved-post',channelId:'facebook',revision:12,expiresAtMs:Date.now()-1
+    })));
+    await page.goto(base+'/meta.html?meta=linked');
+    await at('editor').waitFor();
+    assert.equal(new URL(page.url()).hash,'');
+    assert.equal(await at('text').inputValue(),'');
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('takt.meta.login-post')),null);
+    stage = 'ready';
+    await page.goto(base+'/meta.html?qa=nostorage'+handoff);
+    await page.evaluate(() => Object.defineProperty(window,'sessionStorage',{get:()=>{throw Error('disabled');}}));
+    await click('ask-connect');
+    await at('editor').waitFor();
+    assert.equal(await at('text').inputValue(),'');
+    assert.equal(sends().length,0);
+    assert.equal(writes.length,beforeChoice+3);
+    publishingEnabled = false;
+    loginResult = null;
+    auto = false;
+    await page.goto(base+'/meta.html?meta=linked');
+    const loginWrites = writes.length;
     await text('publish-status','nicht freigeschaltet');
     assert.equal(await at('accounts').evaluate(details => details.open),false);
     assert.equal(await at('editor').isHidden(),true);
@@ -166,12 +271,12 @@ try {
     await text('publish-status','Kanalvariante übernommen');
     assert.equal(await at('text').inputValue(),'  Text aus dem Planer\n');
     assert.equal(await at('image').inputValue(),'png');
-    assert.equal(writes.length,1);
+    assert.equal(writes.length,loginWrites);
     await page.goto(base+'/meta.html?qa=reset');
     await at('editor').waitFor();
     await click('prepare');
-    await text('publish-error','Ergänze einen Text oder wähle ein Bild');
-    assert.equal(writes.length,1);
+    await text('publish-error','Ergänze einen Text oder wähle ein Medium');
+    assert.equal(writes.length,loginWrites);
     await at('text').fill('<strong>Ein direkter Testbeitrag</strong>');
     wrongTarget = true;
     await click('prepare');
@@ -198,9 +303,9 @@ try {
 
     await click('new-post');
     await at('platform').selectOption('instagram');
-    assert.deepEqual(await at('image').locator('option').allTextContents(),['JPG-Bild auswählen','Pressefoto.jpg']);
+    assert.deepEqual(await at('image').locator('option').allTextContents(),['Bild oder Reel auswählen','Pressefoto.jpg']);
     await click('prepare');
-    await text('publish-error','gespeichertes JPG-Bild');
+    await text('publish-error','JPG oder ein MP4-Reel');
     await at('image').selectOption('jpeg');
     await at('text').fill('Instagram-Bildtext');
     await click('prepare');

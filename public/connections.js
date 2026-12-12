@@ -11,6 +11,7 @@ import {createLinkedInConnectionController,renderLinkedInConnection} from './lin
 import {createYouTubeConnectionController,renderYouTubeConnection,consumeYouTubeReturn} from './youtube-connection.js';
 import {createYouTubeUploadUI} from './youtube-upload.js';
 import {actionIcon} from './takt-icons.js';
+import {createHostedAccounts,renderMetaAccount,renderBlueskyAccount} from './hosted-accounts.js';
 import {renderConnectionCard} from './connection-card.js';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const PROVIDERS=Object.freeze([
@@ -64,22 +65,17 @@ export function renderProviderCard(definition,provider,{loading=false,expanded=f
     ${renderProviderSetup(SETUP_DATA[id],{siteOrigin,expandedDetails:setupExpanded,diagnostics})}`;
   return renderConnectionCard({id,name:definition.name,icon:id==='x'?'x-brand':id,tone:status.className,label:status.label,options,open:expanded,busy:loading});
 }
-export function renderMastodonPlaceholder({expanded=false,mastodon}={}){
+export function renderMastodonPlaceholder({expanded=false,mastodon,hosted=false}={}){
   const [label,tone]=mastodonStatusCopy(mastodon);
+  const profile=`<a class="button subtle" href="/mastodon.html">${actionIcon('link')}Profilzugriff verwalten</a>`;
+  const showPublishing=hosted&&mastodon?.phase==='ready'&&mastodon.state?.phase==='linked';
   const options=`<p class="connection-description">Diese Freigabe erlaubt nur Profilzugriff. Für Beiträge brauchst du eine eigene Freigabe.</p>
+    ${showPublishing?profile:''}
     ${mastodon?.phase==='ready'&&mastodon.state?.verifiedAtMs?`<p class="connection-description">Profil zuletzt bestätigt ${escape(new Date(mastodon.state.verifiedAtMs).toLocaleString('de-DE'))}.</p>`:''}`;
-  const primary=`<a class="button subtle" href="/mastodon.html">${actionIcon('link')}Profilzugriff verwalten</a>`;
+  const primary=showPublishing?`<a class="button subtle" href="/mastodon-publish.html">${actionIcon('send')}Versand öffnen</a>`:profile;
   return renderConnectionCard({id:'mastodon',name:'Mastodon',siteLabel:'kanoa.de',tone,label,primary,options,optionsLabel:'Berechtigungen',open:expanded});
 }
-function renderMetaAccount(){
-  const primary=`<a class="button subtle" href="/meta.html">${actionIcon('link')}Meta öffnen</a>`;
-  return renderConnectionCard({id:'instagram',name:'Facebook & Instagram',icon:'meta',tone:'neutral',label:'Status auf der Meta-Seite',primary});
-}
-function renderBlueskyAccount(){
-  const primary=`<a class="button subtle" href="/bluesky-publish.html">${actionIcon('send')}Versand öffnen</a>`;
-  return renderConnectionCard({id:'bluesky',name:'Bluesky',tone:'neutral',label:'Text und Bilder',primary});
-}
-export function renderConnections({phase='idle',state=null,expanded=[],linkedin,youtube,x,siteOrigin=null,setupExpanded=[],mastodon}={}){
+export function renderConnections({phase='idle',state=null,expanded=[],linkedin,youtube,x,siteOrigin=null,setupExpanded=[],mastodon,meta,bluesky}={}){
   const loading=phase==='loading',error=phase==='error';
   const hosted=isProviderSiteOrigin(siteOrigin);
   const providers={linkedin:[renderLinkedInConnection,linkedin],youtube:[renderYouTubeConnection,youtube],x:[renderXConnection,x]};
@@ -87,10 +83,10 @@ export function renderConnections({phase='idle',state=null,expanded=[],linkedin,
     const {id}=definition;
     const options={expanded:expanded.includes(id),siteOrigin,setupExpanded};
     const [render,snapshot]=providers[id]||[];
-    return render?render(snapshot,options):hosted?renderMetaAccount():renderProviderCard(definition,phase==='ready'?state?.providers.find(provider=>provider.provider===id):null,{...options,loading});
+    return render?render(snapshot,options):hosted?renderMetaAccount(meta):renderProviderCard(definition,phase==='ready'?state?.providers.find(provider=>provider.provider===id):null,{...options,loading});
   });
-  cards.push(renderMastodonPlaceholder({expanded:expanded.includes('mastodon'),mastodon}));
-  if(hosted)cards.push(renderBlueskyAccount());
+  cards.push(renderMastodonPlaceholder({expanded:expanded.includes('mastodon'),mastodon,hosted}));
+  if(hosted)cards.push(renderBlueskyAccount(bluesky));
   return `<div class="connections-intro">
     ${error?'<p class="connection-feedback has-error" role="alert">Einrichtungsstatus nicht verfügbar. Erneut abrufen.</p>':`<p class="sr-only" role="status">${loading?'Verbindungsstatus wird geladen.':phase==='ready'?'Verbindungsstatus aktualisiert.':''}</p>`}
     <button type="button" class="button subtle" data-connection-refresh aria-disabled="${loading}">${actionIcon('refresh')}${loading?'Wird geladen …':'Status aktualisieren'}</button>
@@ -108,10 +104,13 @@ export function createProviderStatusClient({fetcher=globalThis.fetch.bind(global
     }finally{clearTimeout(timer);}
   }};
 }
-export function createConnectionsPanel({container,client=createProviderStatusClient(),linkedinClient,youtubeClient,xClient,youtubeUploadClient,mastodonFetcher,navigate,now=()=>Date.now(),siteOrigin=globalThis.location?.origin,windowTarget=globalThis.window}={}){
+export function createConnectionsPanel({container,client=createProviderStatusClient(),linkedinClient,youtubeClient,xClient,youtubeUploadClient,mastodonFetcher,hostedFetcher,navigate,now=()=>Date.now(),siteOrigin=globalThis.location?.origin,windowTarget=globalThis.window}={}){
   let phase='idle',state=null,checkedAt=null,visible=false,generation=0,disposed=false,linkedin,youtube,x,uploadUI=null,restoreAfterPageShow=false;
   const expanded=new Set(),setupExpanded=new Set();
-  let mastodon;
+  let mastodon,accounts={};
+  const hosted=isProviderSiteOrigin(siteOrigin)?createHostedAccounts({
+    siteOrigin,fetcher:hostedFetcher,now,navigate,onChange:next=>{accounts=next;render();}
+  }):null;
   const mastodonReader=createMastodonStatusReader({fetcher:mastodonFetcher,onChange:next=>{mastodon=next;render();}});
   mastodon=mastodonReader.snapshot;
   const setupActions=createProviderSetupActions({container,siteOrigin,visible:()=>visible&&!disposed});
@@ -123,25 +122,32 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   const xController=createXConnectionController({returnOutcome:consumeXReturn(windowTarget),client:xClient,navigate,now,siteOrigin,onChange:next=>{x=next;render();}});
   x=xController.snapshot;
   const toggleSelector=id=>`[data-account-toggle="${id}"]`;
-  const focusable=[...accountIds.map(toggleSelector),...['start','renew','disconnect'].flatMap(action=>[`[data-x-action="${action}"]`,`[data-x-confirm="${action}"]`]),'[data-x-cancel]','[data-connection-refresh]','[href="/meta.html"]','[href="/mastodon.html"]','[href="/bluesky-publish.html"]','[data-linkedin-start]','[data-linkedin-disconnect]','[data-linkedin-disconnect-cancel]','[data-linkedin-disconnect-confirm]','[data-youtube-start]','[data-youtube-disconnect]','[data-youtube-disconnect-cancel]','[data-youtube-disconnect-confirm]','[data-youtube-upload]','[data-youtube-history]',...['linkedin','youtube'].map(id=>`[data-provider-setup-copy="${id}"]`),...PROVIDERS.map(({id})=>`[data-setup-key="setup-${id}-technical"] > summary`),...['linkedin','youtube'].map(id=>`#setup-${id}-callback-value`)];
+  const focusable=[...accountIds.map(toggleSelector),...['start','renew','disconnect'].flatMap(action=>[`[data-x-action="${action}"]`,`[data-x-confirm="${action}"]`]),'[data-x-cancel]','[data-connection-refresh]','[data-meta-start]','[href="/mastodon-publish.html"]','[href="/meta.html"]','[href="/mastodon.html"]','[href="/bluesky-publish.html"]','[data-linkedin-start]','[data-linkedin-disconnect]','[data-linkedin-disconnect-cancel]','[data-linkedin-disconnect-confirm]','[data-youtube-start]','[data-youtube-disconnect]','[data-youtube-disconnect-cancel]','[data-youtube-disconnect-confirm]','[data-youtube-upload]','[data-youtube-history]',...['linkedin','youtube'].map(id=>`[data-provider-setup-copy="${id}"]`),...PROVIDERS.map(({id})=>`[data-setup-key="setup-${id}-technical"] > summary`),...['linkedin','youtube'].map(id=>`#setup-${id}-callback-value`)];
   function focus(selector){const element=container.querySelector?.(selector);if(!element||element.disabled||container.hidden||element.closest?.('[hidden]'))return false;element.focus();return true;}
   function render(){
     if(disposed)return;
     const active=(container.ownerDocument||globalThis.document)?.activeElement;
     const restore=active&&container.contains(active)?focusable.find(selector=>active.matches?.(selector)):null;
     const activeAccount=active?.closest?.('.connection-card')?.querySelector?.('[data-account-toggle]')?.dataset?.accountToggle;
-    container.innerHTML=renderConnections({phase,state,expanded:[...expanded],linkedin,youtube,x,siteOrigin,setupExpanded:[...setupExpanded],mastodon});
+    container.innerHTML=renderConnections({phase,state,expanded:[...expanded],linkedin,youtube,x,siteOrigin,setupExpanded:[...setupExpanded],mastodon,...accounts});
     container.setAttribute('aria-busy',String(phase==='loading'||linkedin.phase==='loading'||youtube.phase==='loading'||x.phase==='loading'));
     if(restore&&!focus(restore)&&accountIds.includes(activeAccount))focus(toggleSelector(activeAccount));
   }
   async function refresh(){
-    if(disposed||!visible)return;
+    if(disposed||!visible||phase==='loading'||accounts.meta?.phase==='starting')return;
     void linkedinController.refresh();
     void youtubeController.refresh();
     void xController.refresh();
     void mastodonReader.refresh();
-    if(phase==='loading')return;
     const request=++generation;phase='loading';state=null;render();
+    if(hosted){
+      await hosted.refresh();
+      if(disposed||!visible||request!==generation)return;
+      checkedAt=new Date(now()).toISOString();
+      phase='ready';
+      render();
+      return;
+    }
     try{const next=normalizeProviderState(await client.load());if(disposed||!visible||request!==generation)return;state=next;checkedAt=new Date(now()).toISOString();phase='ready';}
     catch{if(disposed||!visible||request!==generation)return;state=null;checkedAt=null;phase='error';}
     render();
@@ -159,6 +165,7 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
     else if(target.closest?.('[data-x-action]')){xController.ask(target.closest('[data-x-action]').dataset.xAction);focus('[data-x-cancel]');}
     else if(target.closest?.('[data-x-cancel]')){const action=x.operation.slice(7);xController.cancelAction();focus(`[data-x-action="${action}"]`);}
     else if(target.closest?.('[data-x-confirm]'))void xController.confirm(target.closest('[data-x-confirm]').dataset.xConfirm);
+    else if(target.closest?.('[data-meta-start]'))void hosted?.start();
     else if(target.closest?.('[data-linkedin-start]'))void linkedinController.start();
     else if(target.closest?.('[data-linkedin-disconnect]')){linkedinController.askDisconnect();focus('[data-linkedin-disconnect-cancel]');}
     else if(target.closest?.('[data-linkedin-disconnect-cancel]')){linkedinController.cancelDisconnect();focus('[data-linkedin-disconnect]');}
@@ -177,16 +184,16 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   }
   function keydown(event){if(event.key==='Escape'&&x.operation.startsWith('confirm')){event.preventDefault();const action=x.operation.slice(7);xController.cancelAction();focus(`[data-x-action="${action}"]`);}else if(event.key==='Escape'&&youtube.operation==='confirmDisconnect'){event.preventDefault();youtubeController.cancelDisconnect();focus('[data-youtube-disconnect]');}else if(event.key==='Escape'&&linkedin.operation==='confirmDisconnect'){event.preventDefault();linkedinController.cancelDisconnect();focus('[data-linkedin-disconnect]');}}
   function toggle(event){const details=event.target;if(disposed||!visible||!container.contains(details)||!details.matches?.('details[data-setup-key]'))return;if(details.open)setupExpanded.add(details.dataset.setupKey);else setupExpanded.delete(details.dataset.setupKey);}
-  function hide(){mastodonReader.hide();mastodon=mastodonReader.snapshot;visible=false;generation++;setupActions.invalidate();phase='idle';state=null;checkedAt=null;linkedinController.hide();linkedin=linkedinController.snapshot;youtubeController.hide();youtube=youtubeController.snapshot;xController.hide();x=xController.snapshot;uploadUI?.hide();container.hidden=true;}
+  function hide(){hosted?.hide();accounts={};mastodonReader.hide();mastodon=mastodonReader.snapshot;visible=false;generation++;setupActions.invalidate();phase='idle';state=null;checkedAt=null;linkedinController.hide();linkedin=linkedinController.snapshot;youtubeController.hide();youtube=youtubeController.snapshot;xController.hide();x=xController.snapshot;uploadUI?.hide();container.hidden=true;}
   function show(){if(disposed)return;visible=true;container.hidden=false;linkedinController.show();youtubeController.show();xController.show();if(phase==='idle'||(phase!=='loading'&&checkedAt&&now()-Date.parse(checkedAt)>60000))void refresh();else render();}
   function pagehide(){restoreAfterPageShow=visible;hide();}
   function pageshow(){if(restoreAfterPageShow){restoreAfterPageShow=false;show();}}
-  function recheckExpiry(){if(documentTarget?.visibilityState==='hidden'){uploadUI?.hide();return;}linkedinController.checkExpiry();youtubeController.checkExpiry();xController.checkExpiry();}
+  function recheckExpiry(){if(documentTarget?.visibilityState==='hidden'){uploadUI?.hide();return;}hosted?.checkExpiry();linkedinController.checkExpiry();youtubeController.checkExpiry();xController.checkExpiry();}
   container.addEventListener('click',click);container.addEventListener('toggle',toggle,true);container.addEventListener('keydown',keydown);
   windowTarget?.addEventListener('pagehide',pagehide);windowTarget?.addEventListener('pageshow',pageshow);windowTarget?.addEventListener('focus',recheckExpiry);documentTarget?.addEventListener?.('visibilitychange',recheckExpiry);
   return {
     show,hide,refresh,
-    destroy(){mastodonReader.destroy();disposed=true;visible=false;generation++;setupActions.destroy();linkedinController.destroy();youtubeController.destroy();xController.destroy();uploadUI?.destroy();container.removeEventListener('click',click);container.removeEventListener('toggle',toggle,true);container.removeEventListener('keydown',keydown);windowTarget?.removeEventListener('pagehide',pagehide);windowTarget?.removeEventListener('pageshow',pageshow);windowTarget?.removeEventListener('focus',recheckExpiry);documentTarget?.removeEventListener?.('visibilitychange',recheckExpiry);},
+    destroy(){hosted?.hide();mastodonReader.destroy();disposed=true;visible=false;generation++;setupActions.destroy();linkedinController.destroy();youtubeController.destroy();xController.destroy();uploadUI?.destroy();container.removeEventListener('click',click);container.removeEventListener('toggle',toggle,true);container.removeEventListener('keydown',keydown);windowTarget?.removeEventListener('pagehide',pagehide);windowTarget?.removeEventListener('pageshow',pageshow);windowTarget?.removeEventListener('focus',recheckExpiry);documentTarget?.removeEventListener?.('visibilitychange',recheckExpiry);},
     get visible(){return visible;}
   };
 }

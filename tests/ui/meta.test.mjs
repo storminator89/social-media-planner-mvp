@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {readMetaReadiness,metaAuthorizationURL,metaSavedMedia,readMetaSchedule,readMetaReceipt} from '../../public/meta.js';
+import {readMetaReadiness,readMetaTargets,metaAuthorizationURL,metaSavedMedia,readMetaSchedule,readMetaReceipt} from '../../public/meta.js';
 import {renderConnections} from '../../public/connections.js';
 import {metaHandoffReference,metaPublicationSource,readMetaHandoff,savedMetaPost} from '../../public/meta-handoff.js';
 
@@ -24,6 +24,8 @@ test('Connections displays the Meta area only on the hosted site without reusing
 });
 
 test('readiness only accepts server-confirmed account fields and consistent stage flags',() => {
+  assert.equal(readMetaReadiness({...linked(),accountSelection:true}).accountSelection,true);
+  assert.throws(() => readMetaReadiness({...linked(),accountSelection:'true'}));
   for (const stage of ['linked','expired']) {
     const value = {...linked(),stage,canStart:stage==='expired'};
     value.connection.raw = 'secret';
@@ -42,6 +44,20 @@ test('readiness only accepts server-confirmed account fields and consistent stag
   pageOnly.connection.instagramAccountId = null;
   pageOnly.connection.instagramUsername = null;
   assert.equal(readMetaReadiness(pageOnly).connection.instagramAccountId,null);
+});
+
+test('Meta picker accepts only unique page pairs, no implicit single choice or private fields', () => {
+  const first = {pageId:'202',pageName:'Studio Nord',instagramAccountId:'303',instagramUsername:'studio.nord'};
+  const second = {pageId:'205',pageName:'Studio West',instagramAccountId:null,instagramUsername:null};
+  const empty = {targets:[],expiresAtMs:null};
+  assert.deepEqual(readMetaTargets(empty),empty);
+  const expected = {targets:[first,second],expiresAtMs:now+60000};
+  assert.deepEqual(readMetaTargets({...expected,targets:[{...first,token:'secret'},second],private:'value'}),expected);
+  for (const patch of [{targets:null},{targets:[]},{targets:[first]},{targets:[first,first]},{expiresAtMs:null},
+    {targets:[first,{...second,pageId:'bad'}]},{targets:[first,{...second,instagramAccountId:'404'}]},
+    {targets:[first,{...second,instagramUsername:'bogus'}]},{targets:[first,{...second,pageName:''}]}]) {
+    assert.throws(() => readMetaTargets({...expected,...patch}));
+  }
 });
 
 test('planner handoff carries the exact saved revision, channel text and at most one media reference', () => {

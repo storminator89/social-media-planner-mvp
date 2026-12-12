@@ -1,9 +1,11 @@
 import {createDeadline,createHTTP} from '../oauth/x/http.mjs';
 import {validateAccessToken} from '../providers/token-cipher.mjs';
-import {META_GRAPH_ORIGIN,failMetaOAuth,isMetaId,isMetaPageName,isMetaUsername,metaAppSecretProof,metaNow} from './oauth-contract.mjs';
+import {META_GRAPH_ORIGIN,META_TARGET_LIMIT,failMetaOAuth,isMetaId,isMetaPageName,isMetaUsername,metaAppSecretProof,metaInstagramScopes,metaNow} from './oauth-contract.mjs';
 
 const codeResults=new WeakSet();
+const discoveredSelections=new WeakSet();
 export const isMetaCodeResult=value=>codeResults.has(value);
+export const isMetaSelection=value=>discoveredSelections.has(value);
 const graphId=value=>Number.isSafeInteger(value)&&value>0?String(value):value;
 const isRecord=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 
@@ -18,18 +20,27 @@ function checkToken(data,config,type){
   return [data.expires_at,data.data_access_expires_at].filter(value=>value!==undefined).map(expiryMs).filter(Boolean);
 }
 
-function checkGrants(grant,config){
-  if(!Array.isArray(grant.scopes)||config.scopes.some(scope=>!grant.scopes.includes(scope)))failMetaOAuth('META_SCOPES_MISSING');
-  if(grant.granular_scopes===undefined)return;
+function includesScopes(grant,scopes){
+  return Array.isArray(grant.scopes)&&scopes.every(scope=>grant.scopes.includes(scope));
+}
+
+function grantsTarget(grant,config){
+  if(grant.granular_scopes===undefined)return true;
   if(!Array.isArray(grant.granular_scopes))failMetaOAuth('META_INVALID_PROVIDER_RESPONSE');
   for(const scope of config.scopes){
     const matches=grant.granular_scopes.filter(entry=>entry?.scope===scope);
     if(matches.length>1)failMetaOAuth('META_INVALID_PROVIDER_RESPONSE');
     const targets=matches[0]?.target_ids;
     if(targets===undefined||targets===null)continue;
-    const accepted=scope.startsWith('instagram_')?[config.pageId,config.instagramAccountId]:[config.pageId];
-    if(!Array.isArray(targets)||!targets.some(target=>accepted.includes(graphId(target))))failMetaOAuth('META_TARGET_MISMATCH');
+    const accepted=scope.startsWith('instagram_')&&config.instagramAccountId?[config.pageId,config.instagramAccountId]:[config.pageId];
+    if(!Array.isArray(targets)||!targets.some(target=>accepted.includes(graphId(target))))return false;
   }
+  return true;
+}
+
+function checkGrants(grant,config){
+  if(!includesScopes(grant,config.scopes))failMetaOAuth('META_SCOPES_MISSING');
+  if(!grantsTarget(grant,config))failMetaOAuth('META_TARGET_MISMATCH');
 }
 
 function createGraphReader(transport,appSecret,apiVersion,deadline){
@@ -48,25 +59,101 @@ function createGraphReader(transport,appSecret,apiVersion,deadline){
   };
 }
 
+const canPublishPage=(tasks,commentsEnabled)=>Array.isArray(tasks)&&tasks.includes('CREATE_CONTENT')&&(!commentsEnabled||tasks.includes('MODERATE'));
+
+function nextCursor(result,cursors){
+  // Keep the Graph origin and path fixed. The provider only supplies an opaque cursor.
+  if(!result.paging?.next)return null;
+  const after=result.paging?.cursors?.after;
+  if(typeof after!=='string'||!/^[A-Za-z0-9_+=-]{1,512}$/.test(after)||cursors.has(after))failMetaOAuth('META_INVALID_PROVIDER_RESPONSE');
+  cursors.add(after);
+  return after;
+}
+
 async function findPage(read,token,{pageId,commentsEnabled}){
   let after;
   const cursors=new Set();
   for(let page=0;page<10;page++){
     const result=await read('/me/accounts',{fields:'id,tasks',limit:'50',...(after?{after}:{})},{token});
     if(!Array.isArray(result.data)||result.data.length>50)failMetaOAuth('META_INVALID_PROVIDER_RESPONSE');
-    const matches=result.data.filter(item=>item?.id===pageId);
+    const matches=result.data.filter(item=>graphId(item?.id)===pageId);
     if(matches.length>1)failMetaOAuth('META_INVALID_PROVIDER_RESPONSE');
     if(matches.length===1){
-      const tasks=matches[0].tasks;
-      if(!Array.isArray(tasks)||!tasks.includes('CREATE_CONTENT')||commentsEnabled&&!tasks.includes('MODERATE'))failMetaOAuth('META_PAGE_TASK_MISSING');
+      if(!canPublishPage(matches[0].tasks,commentsEnabled))failMetaOAuth('META_PAGE_TASK_MISSING');
       return;
     }
-    // Read only the opaque cursor. Never follow a service-provided URL.
-    after=result.paging?.cursors?.after;
-    if(!result.paging?.next||typeof after!=='string'||!/^[A-Za-z0-9_+=-]{1,512}$/.test(after)||cursors.has(after))break;
-    cursors.add(after);
+    after=nextCursor(result,cursors);
+    if(!after)break;
   }
   failMetaOAuth('META_TARGET_MISMATCH');
+}
+
+async function discoverPages(read,session,config){
+  if(!includesScopes(session.grant,config.scopes))failMetaOAuth('META_SCOPES_MISSING');
+  const igScopes=metaInstagramScopes(config.commentsEnabled);
+  const tryInstagram=includesScopes(session.grant,igScopes);
+  const fields=tryInstagram?'id,name,tasks,instagram_business_account{id,username}':'id,name,tasks';
+  const targets=[],cursors=new Set(),ids=new Set();
+  let after;
+  for(let page=0;page<META_TARGET_LIMIT/50;page++){
+    const result=await read('/me/accounts',{fields,limit:'50',...(after?{after}:{})},{token:session.userAccessToken});
+    if(!Array.isArray(result.data)||result.data.length>50)failMetaOAuth('META_INVALID_PROVIDER_RESPONSE');
+    for(const entry of result.data){
+      const pageId=graphId(entry?.id);
+      if(!isMetaId(pageId)||ids.has(pageId)||!isMetaPageName(entry.name)||!canPublishPage(entry.tasks,config.commentsEnabled))continue;
+      if(!grantsTarget(session.grant,{...config,pageId}))continue;
+      const ig=entry.instagram_business_account;
+      const instagramId=graphId(ig?.id);
+      const canConnectInstagram=tryInstagram&&isMetaId(instagramId)&&isMetaUsername(ig.username)&&
+        grantsTarget(session.grant,{pageId,instagramAccountId:instagramId,scopes:igScopes});
+      ids.add(pageId);
+      targets.push(Object.freeze({pageId,pageName:entry.name,instagramAccountId:canConnectInstagram?instagramId:null,
+        instagramUsername:canConnectInstagram?ig.username:null}));
+    }
+    after=nextCursor(result,cursors);
+    if(!after)break;
+  }
+  if(after)failMetaOAuth('META_TARGET_LIMIT');
+  if(!targets.length)failMetaOAuth('META_NO_TARGETS');
+  return Object.freeze(targets);
+}
+
+async function verifyUserToken(read,appToken,config,userAccessToken,expiryLimit,clock){
+  const grant=(await read('/debug_token',{input_token:userAccessToken},appToken)).data;
+  const userExpiry=checkToken(grant,config,'USER');
+  const userId=graphId(grant.user_id);
+  if(!isMetaId(userId))failMetaOAuth('META_TOKEN_MISMATCH');
+  const expiresAtMs=Math.min(expiryLimit,...userExpiry);
+  if(expiresAtMs<=metaNow(clock))failMetaOAuth('META_TOKEN_EXPIRED');
+  return {grant,userId,expiresAtMs,userAccessToken};
+}
+
+async function verifyPageGrant(read,appToken,config,session,clock,target=null){
+  if(target)config={...config,pageId:target.pageId,instagramAccountId:target.instagramAccountId,
+    scopes:[...config.scopes,...(target.instagramAccountId?metaInstagramScopes(config.commentsEnabled):[])]};
+  checkGrants(session.grant,config);
+  await findPage(read,session.userAccessToken,config);
+  const fields=config.instagramAccountId?'id,name,access_token,instagram_business_account{id,username}':'id,name,access_token';
+  const page=await read(`/${config.pageId}`,{fields},{token:session.userAccessToken});
+  if(graphId(page.id)!==config.pageId||!isMetaPageName(page.name)||target&&target.pageName!==page.name)failMetaOAuth('META_TARGET_MISMATCH');
+  const pageAccessToken=validateAccessToken(page.access_token);
+  const instagram=page.instagram_business_account;
+  if(config.instagramAccountId&&(graphId(instagram?.id)!==config.instagramAccountId||!isMetaUsername(instagram.username)||
+      target&&target.instagramUsername!==instagram.username))failMetaOAuth('META_TARGET_MISMATCH');
+
+  const pageGrant=(await read('/debug_token',{input_token:pageAccessToken},appToken)).data;
+  const pageExpiry=checkToken(pageGrant,config,'PAGE');
+  if(pageGrant.profile_id!==undefined&&graphId(pageGrant.profile_id)!==config.pageId)failMetaOAuth('META_TARGET_MISMATCH');
+  const pageIdentity=await read('/me',{fields:'id'},{token:pageAccessToken});
+  if(graphId(pageIdentity.id)!==config.pageId)failMetaOAuth('META_TARGET_MISMATCH');
+  const expiresAtMs=Math.min(session.expiresAtMs,...pageExpiry);
+  if(expiresAtMs<=metaNow(clock))failMetaOAuth('META_TOKEN_EXPIRED');
+
+  const verified={configFingerprint:config.configFingerprint,userId:session.userId,pageId:config.pageId,pageName:page.name,
+    instagramAccountId:config.instagramAccountId,instagramUsername:config.instagramAccountId?instagram.username:null,expiresAtMs};
+  Object.defineProperties(verified,{userAccessToken:{value:session.userAccessToken},pageAccessToken:{value:pageAccessToken}});
+  codeResults.add(verified);
+  return Object.freeze(verified);
 }
 
 export async function exchangeMetaCode({config,appSecret,transport,clock,code}){
@@ -85,30 +172,24 @@ export async function exchangeMetaCode({config,appSecret,transport,clock,code}){
     if(!exchangeExpiry||!Number.isSafeInteger(exchangeTime+exchangeExpiry))failMetaOAuth('META_INVALID_PROVIDER_RESPONSE');
 
     const appToken={token:`${config.appId}|${appSecret}`,proof:false};
-    const userGrant=(await read('/debug_token',{input_token:userAccessToken},appToken)).data;
-    const userExpiry=checkToken(userGrant,config,'USER');
-    const userId=graphId(userGrant.user_id);
-    if(!isMetaId(userId))failMetaOAuth('META_TOKEN_MISMATCH');
-    checkGrants(userGrant,config);
-    await findPage(read,userAccessToken,config);
-    const fields=config.instagramAccountId?'id,name,access_token,instagram_business_account{id,username}':'id,name,access_token';
-    const page=await read(`/${config.pageId}`,{fields},{token:userAccessToken});
-    if(page.id!==config.pageId||!isMetaPageName(page.name))failMetaOAuth('META_TARGET_MISMATCH');
-    const pageAccessToken=validateAccessToken(page.access_token);
-    const instagram=page.instagram_business_account;
-    if(config.instagramAccountId&&(instagram?.id!==config.instagramAccountId||!isMetaUsername(instagram.username)))failMetaOAuth('META_TARGET_MISMATCH');
+    const session=await verifyUserToken(read,appToken,config,userAccessToken,exchangeTime+exchangeExpiry,clock);
+    if(!config.discoverPages)return await verifyPageGrant(read,appToken,config,session,clock);
+    const targets=await discoverPages(read,session,config);
+    if(targets.length===1)return await verifyPageGrant(read,appToken,config,session,clock,targets[0]);
+    const selection={configFingerprint:config.configFingerprint,userId:session.userId,expiresAtMs:session.expiresAtMs,targets};
+    Object.defineProperty(selection,'userAccessToken',{value:userAccessToken});
+    discoveredSelections.add(selection);
+    return Object.freeze(selection);
+  }finally{deadline.close();}
+}
 
-    const pageGrant=(await read('/debug_token',{input_token:pageAccessToken},appToken)).data;
-    const pageExpiry=checkToken(pageGrant,config,'PAGE');
-    if(pageGrant.profile_id!==undefined&&graphId(pageGrant.profile_id)!==config.pageId)failMetaOAuth('META_TARGET_MISMATCH');
-    const pageIdentity=await read('/me',{fields:'id'},{token:pageAccessToken});
-    if(pageIdentity.id!==config.pageId)failMetaOAuth('META_TARGET_MISMATCH');
-    const expiresAtMs=Math.min(exchangeTime+exchangeExpiry,...userExpiry,...pageExpiry);
-    if(expiresAtMs<=metaNow(clock))failMetaOAuth('META_TOKEN_EXPIRED');
-
-    const verified={configFingerprint:config.configFingerprint,userId,pageId:page.id,pageName:page.name,instagramAccountId:config.instagramAccountId,instagramUsername:config.instagramAccountId?instagram.username:null,expiresAtMs};
-    Object.defineProperties(verified,{userAccessToken:{value:userAccessToken},pageAccessToken:{value:pageAccessToken}});
-    codeResults.add(verified);
-    return Object.freeze(verified);
+export async function exchangeMetaTarget({config,appSecret,transport,clock,selection}){
+  const deadline=createDeadline(12000);
+  try{
+    const read=createGraphReader(transport,appSecret,config.apiVersion,deadline);
+    const appToken={token:`${config.appId}|${appSecret}`,proof:false};
+    const session=await verifyUserToken(read,appToken,config,selection.userAccessToken,selection.expiresAtMs,clock);
+    if(session.userId!==selection.userId)failMetaOAuth('META_TOKEN_MISMATCH');
+    return await verifyPageGrant(read,appToken,config,session,clock,selection.target);
   }finally{deadline.close();}
 }

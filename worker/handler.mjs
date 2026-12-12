@@ -59,7 +59,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
       // Match only the exact root query emitted by these callback routers.
       // Fragments are browser-only; never use them as authorization evidence.
       const rootOAuthResult=url.pathname==='/'&&/^\?(linkedin|youtube|x)=(linked|cancelled|failed|unconfirmed)$/.test(url.search);
-      const metaOAuthResult=url.pathname==='/meta.html'&&/^\?meta=(linked|cancelled|failed)$/.test(url.search);
+      const metaOAuthResult=url.pathname==='/meta.html'&&/^\?meta=(linked|cancelled|failed|choose|permissions|no_targets)$/.test(url.search);
       const oauthReturnDocument=request.method==='GET'&&(rootOAuthResult||metaOAuthResult||['/mastodon.html','/mastodon-publish.html'].includes(url.pathname))&&
         request.headers.get('Sec-Fetch-Mode')==='navigate'&&request.headers.get('Sec-Fetch-Dest')==='document';
       if((request.headers.get('Sec-Fetch-Site')==='cross-site'&&!oauthReturnDocument)||(request.headers.has('Origin')&&request.headers.get('Origin')!==url.origin))return error(403,'CROSS_ORIGIN_REQUEST','Diese Anfrage ist nicht erlaubt.');
