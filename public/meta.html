@@ -57,9 +57,20 @@
       <section id="meta-receipt" class="review" aria-labelledby="meta-receipt-title" hidden>
         <h2 id="meta-receipt-title" tabindex="-1">Versandstatus</h2>
         <p id="meta-receipt-detail" role="status"></p>
+        <article id="meta-published" hidden aria-label="Versendeter Beitrag">
+          <header><svg class="takt-icon" aria-hidden="true"><use id="meta-published-icon"></use></svg>
+            <div><strong id="meta-published-name"></strong><small id="meta-published-date"></small></div>
+          </header>
+          <p id="meta-published-text" dir="auto"></p>
+          <figure id="meta-published-media" hidden>
+            <img id="meta-published-image" alt="" hidden>
+            <video id="meta-published-video" controls playsinline preload="metadata" hidden></video>
+          </figure>
+          <p id="meta-published-note" class="status" role="status"></p>
+        </article>
         <dl id="meta-receipt-schedule" hidden><dt>Termin</dt><dd><time id="meta-receipt-time"></time></dd></dl>
         <div class="actions">
-          <a class="button primary" id="meta-original" hidden target="_blank" rel="noopener noreferrer"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./takt-icons.svg#link"></use></svg>Auf Facebook öffnen</a>
+          <a class="button subtle" id="meta-original" hidden target="_blank" rel="noopener noreferrer"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./takt-icons.svg#link"></use></svg>Auf Facebook öffnen</a>
           <button type="button" class="button subtle" id="meta-check-status"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#refresh"></use></svg>Status abrufen</button>
           <button type="button" class="button primary" id="meta-advance" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#send"></use></svg>Jetzt veröffentlichen</button>
           <button type="button" class="button subtle" id="meta-ask-cancel-schedule" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#x"></use></svg>Versand abbrechen</button>
@@ -69,6 +80,7 @@
           <h3 id="meta-comments-title">Kommentare</h3>
           <p role="status" id="meta-comments-note"></p>
           <ul id="meta-comments-list"></ul>
+          <button type="button" class="button subtle" id="meta-comments-next" hidden>Mehr Kommentare</button>
           <a id="meta-comments-more" hidden target="_blank" rel="noopener noreferrer">Alle auf Facebook ansehen</a>
         </section>
         <dialog id="meta-cancel-schedule-dialog" aria-labelledby="meta-cancel-schedule-title">

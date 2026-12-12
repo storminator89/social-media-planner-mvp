@@ -435,11 +435,12 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
     const receiptHref = publicationRecordHref(row);
     const platform = row.provider ?? state.channels.find(channel=>channel.id===row.channelId)?.platform ?? row.channelId;
     const channelIcon = CHANNELS.some(channel=>channel.id===platform) ? actionIcon(channelIconName(platform))+' ' : '';
-    const receiptLabel = scheduled ? 'Versandtermin' : ['tiktok','youtube'].includes(row.provider) ? 'Upload-Status' : row.source === 'social' ? 'Versandbeleg' :
+    const publishedMeta = ['meta','schedule'].includes(row.source) && row.state === 'published';
+    const receiptLabel = publishedMeta ? 'Beitrag ansehen' : scheduled ? 'Versandtermin' : ['tiktok','youtube'].includes(row.provider) ? 'Upload-Status' : row.source === 'social' ? 'Versandbeleg' :
       row.source === 'bluesky' ? 'Bluesky-Beleg' : row.source === 'mastodon' ? 'Mastodon-Beleg' : 'Meta-Beleg';
     const actions = loading ? '' : [
       handoff ? `<button type="button" class="button ${waiting ? 'primary' : 'quiet'}" data-journal-handoff="${esc(row.postId)}" data-journal-channel="${esc(row.channelId)}">${actionIcon(waiting ? 'send' : 'circle-check')}${waiting ? 'Übergabe öffnen' : 'Bestätigung'}</button>` : '',
-      receiptHref ? `<a class="button subtle" href="${esc(receiptHref)}">${actionIcon(scheduled ? 'calendar' : 'file')}${receiptLabel}</a>` : '',
+      receiptHref ? `<a class="button subtle" href="${esc(receiptHref)}">${actionIcon(publishedMeta ? 'eye' : scheduled ? 'calendar' : 'file')}${receiptLabel}</a>` : '',
       original ? `<a class="button subtle" href="${esc(original)}" target="_blank" rel="noopener noreferrer">${actionIcon('link')}Original</a>` : ''
     ].join('');
     return `<li class="journal-row">

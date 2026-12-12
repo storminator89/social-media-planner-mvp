@@ -428,11 +428,23 @@ test('Facebook photo posts use the exact saved bytes, caption and alt text from 
   assert.equal((await h.send('preview',{provider:'facebook',text:'Hi',mediaId:'other'})).status,400);
   const review = await preview(h,'facebook','Unser Titelbild','cover');
   assert.deepEqual(review.media,{id:'cover',name:'cover.png'});
+  const view='published?id='+review.id;
+  assert.equal((await h.send(view)).status,404);
   await h.env.BUCKET.put('alice/cover', Uint8Array.from(png, (byte,index) => index === 11 ? 1 : byte));
   assert.equal((await h.send('submit',confirm(review.id))).status,400);
   assert.equal(calls,0);
   await h.env.BUCKET.put('alice/cover',png);
   assert.equal((await h.send('submit',confirm(review.id))).data.remoteId,'123_235');
+  h.env.TAKT_META_ENABLED='false';
+  h.move(86400000);
+  assert.equal((await h.send(view,undefined,{owner:'bob'})).status,404);
+  assert.equal((await h.send(view,undefined,{requestOrigin:'https://other.example'})).status,403);
+  assert.deepEqual((await h.send(view)).data,{id:review.id,provider:'facebook',target:'Takt Test',
+    remoteId:'123_235',recordedAt:now,text:'Unser Titelbild',mediaMissing:false,
+    media:{id:'cover',type:'image/png',name:'cover.png',alt:'Titelbild'}});
+  delete h.env.BUCKET;
+  assert.equal((await h.send(view)).data.mediaMissing,true);
+  assert.equal((await h.send(view)).data.text,'Unser Titelbild');
   assert.equal(calls,1);
 });
 

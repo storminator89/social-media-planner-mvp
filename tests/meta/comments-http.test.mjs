@@ -145,3 +145,13 @@ test('read-only receipt fetches just the published Page post and leaves inbox an
   assert.equal(data.comments[0].text,'Hallo');
   assert.equal(f.requests.length,1);
 });
+
+test('receipt pages use only the Graph cursor and never expose the paging URL',async t=>{
+  const h=fixture(t,()=>({data:[],paging:{next:'https://example.test/?access_token=secret',cursors:{after:'abc+1='}}}));
+  h.save('123_456',{provider:'facebook'});
+  const path='/post?provider=facebook&postId=123_456';
+  assert.deepEqual(await (await h.request(path)).json(),{comments:[],hasMore:true,after:'abc+1='});
+  assert.equal((await h.request(path+'&after=https://other.example')).status,400);
+  assert.equal((await h.request(path+'&after=abc%2B1%3D')).status,200);
+  assert.equal(h.requests[1].url.searchParams.get('after'),'abc+1=');
+});

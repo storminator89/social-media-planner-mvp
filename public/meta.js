@@ -423,53 +423,101 @@ export function initMetaPage(documentTarget = document, browser = window) {
     if (focused) ui['schedule-queue'].focus();
   }
   function canCancelSchedule() { return !!receipt?.schedule && ['scheduled','processing'].includes(receipt.state); }
-  let commentVersion = 0;
-  async function showFacebookPost(id) {
-    const version = ++commentVersion;
-    const href = facebookPostUrl(id);
-    const list = ui['comments-list'], note = ui['comments-note'], more = ui['comments-more'];
-    ui.original.hidden = ui.comments.hidden = !href;
-    list.replaceChildren();
-    more.hidden = true;
-    if (!href) {
-      ui.original.removeAttribute('href');
-      more.removeAttribute('href');
-      note.textContent = '';
-      return;
-    }
-    ui.original.href = more.href = href;
-    note.textContent = 'Kommentare werden geladen …';
+  let viewVersion = 0;
+  const publishedMedia = [ui['published-media'],ui['published-image'],ui['published-video']];
+  function mediaError() {
+    if (this.hidden || !this.hasAttribute('src')) return;
+    setMedia(...publishedMedia,null);
+    ui['published-note'].textContent = 'Medium nicht mehr verfügbar.';
+  }
+  ui['published-image'].onerror = ui['published-video'].onerror = mediaError;
+
+  async function loadPublished(id,remoteId,provider,version) {
+    const note = ui['published-note'];
+    note.textContent = 'Beitrag wird geladen …';
     try {
-      const result = await request('/api/providers/meta/comments/post?provider=facebook&postId=' + encodeURIComponent(id));
-      if (version !== commentVersion) return;
-      if (!Array.isArray(result?.comments) || result.comments.length > 12) throw invalid();
-      const items = result.comments.map(comment => {
-        const item = documentTarget.createElement('li');
-        const author = documentTarget.createElement('strong');
-        author.textContent = comment.author || 'Facebook-Nutzer';
-        item.append(author);
-        if (comment.time && Number.isFinite(Date.parse(comment.time))) {
-          const time = documentTarget.createElement('time');
-          time.dateTime = comment.time;
-          time.textContent = new Date(comment.time).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
-          item.append(time);
-        }
-        const body = documentTarget.createElement('p');
-        body.textContent = comment.text || 'Anhang auf Facebook ansehen';
-        item.append(body);
-        return item;
-      });
-      list.replaceChildren(...items);
-      note.textContent = items.length ? '' : 'Noch keine Kommentare.';
-      more.hidden = !result.hasMore;
-    } catch (error) {
-      if (version !== commentVersion) return;
-      note.textContent = error.code ? error.message : 'Kommentare konnten nicht geladen werden.';
-      more.hidden = false;
+      const data = await request(PUBLISHING + 'published?id=' + id);
+      if (version !== viewVersion) return;
+      if (data?.id !== id || data.remoteId !== remoteId || data.provider !== provider ||
+          typeof data.text !== 'string' || typeof data.target !== 'string') throw invalid();
+      ui['published-name'].textContent = data.target;
+      const date = data.recordedAt && new Date(data.recordedAt);
+      ui['published-date'].textContent = PLATFORM[provider] + (date && Number.isFinite(date.getTime())
+        ? ' · ' + date.toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}) : '');
+      ui['published-text'].textContent = data.text;
+      const media = data.media;
+      note.textContent = data.mediaMissing ? 'Medium nicht mehr verfügbar.' : '';
+      if (media && string(media.id,ID) && metaMediaSupported(provider,media.type)) {
+        setMedia(...publishedMedia,{...media,url:'/api/planner/media/' + media.id});
+      }
+    } catch {
+      if (version === viewVersion) note.textContent = 'Vorschau nicht verfügbar. Bitte Status erneut abrufen.';
     }
   }
+
+  function showPublished(id,remoteId) {
+    const version = ++viewVersion;
+    const href = facebookPostUrl(remoteId);
+    const provider = href ? 'facebook' : 'instagram';
+    const list = ui['comments-list'], note = ui['comments-note'], more = ui['comments-more'], next = ui['comments-next'];
+    ui.original.hidden = !href;
+    ui.published.hidden = ui.comments.hidden = !remoteId;
+    list.replaceChildren();
+    more.hidden = next.hidden = true;
+    next.onclick = null;
+    ui.original.removeAttribute('href');
+    more.removeAttribute('href');
+    setMedia(...publishedMedia,null);
+    for (const field of ['name','date','text','note']) ui['published-'+field].textContent = '';
+    if (!remoteId) return;
+    ui['published-icon'].setAttribute('href','./takt-icons.svg#' + provider);
+    if (href) ui.original.href = more.href = href;
+    void loadPublished(id,remoteId,provider,version);
+    const seen = new Set();
+    async function comments(after) {
+      next.disabled = true;
+      more.hidden = true;
+      note.textContent = 'Kommentare werden geladen …';
+      try {
+        const params = new URLSearchParams({provider,postId:remoteId});
+        if (after) params.set('after',after);
+        const result = await request('/api/providers/meta/comments/post?' + params);
+        if (version !== viewVersion) return;
+        if (!Array.isArray(result?.comments) || result.comments.length > 12) throw invalid();
+        for (const comment of result.comments) {
+          if (comment.id && seen.has(comment.id)) continue;
+          seen.add(comment.id);
+          const item = documentTarget.createElement('li');
+          const author = documentTarget.createElement('strong');
+          author.textContent = comment.author || PLATFORM[provider] + '-Nutzer';
+          item.append(author);
+          if (comment.time && Number.isFinite(Date.parse(comment.time))) {
+            const time = documentTarget.createElement('time');
+            time.dateTime = comment.time;
+            time.textContent = new Date(comment.time).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
+            item.append(time);
+          }
+          const body = documentTarget.createElement('p');
+          body.textContent = comment.text || 'Anhang auf ' + PLATFORM[provider] + ' ansehen';
+          item.append(body);
+          list.append(item);
+        }
+        note.textContent = list.children.length ? '' : 'Noch keine Kommentare.';
+        next.hidden = !result.hasMore || !result.after;
+        next.onclick = next.hidden ? null : () => void comments(result.after);
+        more.hidden = !href || !result.hasMore || !next.hidden;
+      } catch (error) {
+        if (version !== viewVersion) return;
+        note.textContent = error.code ? error.message : 'Kommentare konnten nicht geladen werden.';
+        more.hidden = !href;
+      } finally {
+        if (version === viewVersion) next.disabled = false;
+      }
+    }
+    void comments();
+  }
   function showReceipt() {
-    if (!pending) void showFacebookPost(receipt?.state === 'published' ? receipt.remoteId : null);
+    if (!pending) showPublished(receiptId,receipt?.state === 'published' ? receipt.remoteId : null);
     ui.receipt.hidden = !receiptId;
     if (!receiptId) return;
     ui.publication.hidden = false;
@@ -900,7 +948,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
   ui['new-post'].onclick = () => {
     if (pending || !terminalStates.has(receipt?.state)) return;
     receiptId = null;
-    void showFacebookPost(null);
+    showPublished(null,null);
     plannerSource = null;
     if (receipt.state === 'published' || receipt.schedule) {
       ui.text.value = '';

@@ -73,8 +73,10 @@ try {
       assert.equal(request.headers()['x-planner-request'],url.pathname.includes('/planner/media/') ? undefined : '1');
       const json = (body,status=200) => route.fulfill({json:body,status});
       if (url.pathname === '/api/providers/meta/comments/post') {
+        if (url.searchParams.get('provider')==='instagram') return json({error:{code:'META_COMMENTS_DISABLED'}},503);
         assert.equal(url.searchParams.get('postId'),'202_205');
-        return json({comments:[{author:'Alex',text:'<b>Hallo</b>',time:'2026-01-01T12:00:00Z'}],hasMore:false});
+        if (url.searchParams.get('after')==='page2') return json({comments:[{author:'Lina',text:'Mehr dazu'}],hasMore:false});
+        return json({comments:[{author:'Alex',text:'<b>Hallo</b>',time:'2026-01-01T12:00:00Z'}],hasMore:true,after:'page2'});
       }
       if (url.pathname === '/api/planner/state') return json({media:mediaItems,revision:12,channels:[{id:'facebook',platform:'facebook'},{id:'instagram',platform:'instagram'}],
         posts:[{id:'saved-post',stage:'draft',variants:[{channelId:'facebook',body:'  Text aus dem Planer\n',format:'post',mediaIds:['png']}]},
@@ -161,6 +163,11 @@ try {
         const receipt = {id:body.id,state:'published',remoteId:'306',warning:'CAPTION_NOT_ATTACHED'};
         published.set(body.id,receipt);
         return json(receipt);
+      }
+      if (url.pathname.endsWith('/publishing/published')) {
+        const id = url.searchParams.get('id'), post = previews.get(id);
+        return json({id,provider:post.provider,target:post.target.label,text:post.text,remoteId:published.get(id).remoteId,
+          recordedAt:Date.now(),media:post.media && {...post.media,type:'image/png',alt:'Foto'}});
       }
       if (url.pathname.endsWith('/publishing/status')) {
         const id = url.searchParams.get('id');
@@ -459,6 +466,7 @@ try {
     await click('prepare');
     await text('publish-error','Ergänze einen Text oder wähle ein Medium');
     assert.equal(writes.length,loginWrites);
+    await at('image').selectOption('png');
     await at('text').fill('<strong>Ein direkter Testbeitrag</strong>');
     wrongTarget = true;
     await click('prepare');
@@ -482,8 +490,20 @@ try {
     assert.equal(await at('comments-list').locator('b').count(),0);
     assert.equal(await at('original').getAttribute('href'),'https://www.facebook.com/202/posts/205/');
     assert.equal(sends().length,1);
+    await text('published-text','<strong>Ein direkter Testbeitrag</strong>');
+    assert.equal(await at('published-text').locator('strong').count(),0);
+    await click('comments-next');
+    await text('comments-list','Mehr dazu');
+    assert.equal(await at('comments-list').locator('li').count(),2);
     await page.reload();
     await text('receipt-detail','Veröffentlicht.');
+    await text('published-name','Studio Nord Seite');
+    await text('published-text','Ein direkter Testbeitrag');
+    await at('published-image').waitFor();
+    assert.equal(await at('published-image').getAttribute('src'),'/api/planner/media/png');
+    await at('published-image').evaluate(img=>img.decode());
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
+    if (screenshots) await at('receipt').screenshot({path:join(screenshots,`published-${width}.png`)});
     await text('comments-list','<b>Hallo</b>');
     assert.equal(await at('comments-list').locator('b').count(),0);
     assert.equal(await at('original').getAttribute('href'),'https://www.facebook.com/202/posts/205/');

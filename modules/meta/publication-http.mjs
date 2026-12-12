@@ -481,7 +481,7 @@ export async function handleMetaPublication(request, env, {
   const url = new URL(request.url);
   if (!url.pathname.startsWith(route)) return null;
   const action = url.pathname.slice(route.length);
-  if (!['preview','submit','advance','status','history','schedule','cancel'].includes(action)) return fail(404, 'NOT_FOUND');
+  if (!['preview','submit','advance','status','published','history','schedule','cancel'].includes(action)) return fail(404, 'NOT_FOUND');
   let owner;
   try {
     owner = trustedRequestOwner(request);
@@ -490,7 +490,7 @@ export async function handleMetaPublication(request, env, {
   }
   const publishingEnabled = publishingAvailable(env);
   const enabled = schedulingEnabled(env);
-  const read = action === 'status' || action === 'history' || action === 'schedule' && request.method === 'GET';
+  const read = action === 'published' || action === 'status' || action === 'history' || action === 'schedule' && request.method === 'GET';
   if (!read && action !== 'cancel' && !publishingEnabled) return fail(503, 'META_PUBLISHING_DISABLED');
   if (request.method !== (read ? 'GET' : 'POST')) return fail(405,'METHOD_NOT_ALLOWED');
   if (request.headers.get('Sec-Fetch-Site') === 'cross-site' ||
@@ -511,6 +511,18 @@ export async function handleMetaPublication(request, env, {
     if (read) {
       const id=url.searchParams.get('id');
       if ([...url.searchParams].length !== 1 || !keyPattern.test(word(id))) return fail(400,'INVALID_REVIEW');
+      if (action === 'published') {
+        // Use the immutable send record even after edits, disconnects or a new Page selection.
+        const row = await reviewRow(env,url.origin,owner,id);
+        if (row?.status !== 'published' || !row.remote_id) return fail(404,'REVIEW_NOT_FOUND');
+        const media = row.media_id && mediaIdPattern.test(row.media_id)
+          ? await loadAsset(env,owner,row.media_id,row.provider,row.media_name,row.media_kind ?? 'image').catch(()=>null)
+          : null;
+        return json({id,provider:row.provider,remoteId:row.remote_id,target:row.target_label,
+          recordedAt:row.recorded_at_ms || null,text:row.warning==='CAPTION_NOT_ATTACHED' ? '' : row.post_text,
+          media:media ? {id:media.id,type:media.mime_type,name:media.filename,alt:media.alt_text} : null,
+          mediaMissing:!!row.media_id && !media});
+      }
       return await readMetaPublicationReceipt(env,{siteOrigin:url.origin,owner,id});
     }
     if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get('Content-Type') ?? '')) {

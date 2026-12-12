@@ -129,3 +129,23 @@ dd { margin: 0; font-weight: 650; }
 #meta-comments-list li + li { border-top: 1px solid var(--border); }
 #meta-comments-list time { display: inline-block; margin-inline-start: .65rem; }
 #meta-comments-list p { white-space: pre-wrap; }
+
+#meta-published {
+  margin: 1rem 0;
+  padding: clamp(.85rem, 3vw, 1.25rem);
+  border: 1px solid var(--border);
+  border-radius: .95rem;
+  overflow-wrap: anywhere;
+}
+#meta-published header { display: flex; gap: .75rem; align-items: center; }
+#meta-published header div { min-width: 0; }
+#meta-published header .takt-icon {
+  width: 2.5rem; height: 2.5rem; padding: .55rem;
+  flex: none; border-radius: 50%; color: var(--accent); background: var(--purple-light);
+}
+#meta-published-date { display: block; color: var(--muted); }
+#meta-published-text { margin: 1rem 0 0; white-space: pre-wrap; line-height: 1.55; }
+#meta-published-text:empty, #meta-published-note:empty { display: none; }
+#meta-published-media { margin: 1rem 0 0; background: #f7f6fb; border-radius: .7rem; overflow: hidden; }
+#meta-published-media :is(img,video):not([hidden]) { display: block; margin-inline: auto; max-width: 100%; max-height: 70vh; object-fit: contain; }
+#meta-published-note { margin: .7rem 0 0; }
