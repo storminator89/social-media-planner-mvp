@@ -155,3 +155,36 @@ test('only an exact unexpired authorization redirect for the chosen flow may be 
     assert.ok(h.calls.at(-1).signal.aborted);
   }
 });
+
+test('adding Instagram is bound to the existing Page connection and never substitutes an ordinary login',async()=>{
+  const existing={...linked,accountSelection:true,instagramPublishingEnabled:false,instagramUpgradeEnabled:true,
+    connection:{...linked.connection,instagramAccountId:null,instagramUsername:null}};
+  const h=harness(existing);
+  const body={target:'instagram',connectionId:grant.id,revision:grant.revision};
+  const route={...body,expiresAtMs:grant.expiresAtMs};
+  assert.deepEqual(await h.read(),{facebook:'linked',instagram:route});
+  assert.deepEqual(await h.read(['facebook']),{facebook:'linked'});
+  assert.equal(await h.start('instagram',route),auth(fb).authorizationUrl);
+  const posts=h.calls.filter(call=>call.method==='POST');
+  assert.equal(posts.length,1);
+  assert.equal(posts[0].path,fb+'start');
+  assert.deepEqual(JSON.parse(posts[0].body),body);
+  let time=now;
+  const late=harness(existing);
+  late.options.now=()=>time;
+  late.responses[fb+'start']=()=>{time=grant.expiresAtMs;return Response.json(auth(fb));};
+  await assert.rejects(late.start('instagram',route));
+  assert.equal(late.calls.filter(call=>call.method==='POST').length,1);
+  h.calls.length=0;
+  await assert.rejects(h.start('instagram','start'));
+  await assert.rejects(h.start('facebook',route));
+  await assert.rejects(h.start('instagram',{...route,revision:grant.revision+1}));
+  await assert.rejects(h.start('instagram',{...route,connectionId:'different'}));
+  for (const meta of [linked,discover,{...existing,instagramUpgradeEnabled:false},
+    {...existing,connection:{...existing.connection,expiresAtMs:now}},
+    {...existing,connection:{...existing.connection,revision:grant.revision+1}}]){
+    h.responses[fb+'readiness']=meta;
+    await assert.rejects(h.start('instagram',route));
+  }
+  assert.ok(h.calls.every(call=>call.method==='GET'));
+});

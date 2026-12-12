@@ -112,3 +112,14 @@ test('untrusted names, malformed evidence, outages and cancelled reads yield no 
   assert.deepEqual(await h.read(),{facebook:unknown,instagram:unknown});
   assert.equal(h.calls.length,count);
 });
+
+test('the editor keeps Facebook usable and never labels an available Instagram login as connected',async()=>{
+  const existing={...linked,accountSelection:true,instagramPublishingEnabled:false,
+    connection:{...grant,...page,instagramAccountId:null,instagramUsername:null}};
+  const h=harness({...existing,instagramUpgradeEnabled:true});
+  assert.deepEqual(await h.read(),{facebook:facebookReady,instagram:login});
+  assert.deepEqual(await h.read(expiresAtMs),{facebook:renew,instagram:setup});
+  h.replies[fb]={...existing,instagramUpgradePending:true};
+  assert.deepEqual(await h.read(),{facebook:facebookReady,instagram:{state:'afterFacebook'}});
+  assert.deepEqual(h.calls.map(call=>call.path),[fb,fb,fb]);
+});

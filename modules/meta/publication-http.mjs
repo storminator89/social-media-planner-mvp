@@ -1,7 +1,7 @@
 import {metaGrantTable} from '../instagram/direct-config.mjs';
 import {PlannerRepository} from '../data/repository.mjs';
 import {mediaRange} from '../data/api.mjs';
-import {metaMediaLimit,metaMediaSupported} from '../data/planner-targets.mjs';
+import {META_TEXT_LIMITS,metaMediaLimit,metaMediaSupported} from '../data/planner-targets.mjs';
 import {boundedJSON, OAUTH_HTTP_HEADERS, trustedRequestOwner} from '../oauth/http-primitives.mjs';
 import {createDeadline} from '../oauth/x/http.mjs';
 import {isMetaOwner} from './oauth-contract.mjs';
@@ -71,7 +71,7 @@ export function validateCompose(body) {
       (Object.hasOwn(body,'source') && !validMetaPublicationSource(body.source)) ||
       !['facebook', 'instagram'].includes(body.provider) || typeof body.text !== 'string' ||
       body.text.length > 10000 || !body.text.isWellFormed() || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(body.text) ||
-      [...body.text].length > (body.provider === 'instagram' ? 2200 : 5000) ||
+      [...body.text].length > META_TEXT_LIMITS[body.provider] ||
       (body.mediaId !== null && (typeof body.mediaId !== 'string' || !mediaIdPattern.test(body.mediaId))) ||
       (body.provider === 'instagram' && !body.mediaId) || (!body.text.trim() && !body.mediaId)) return false;
   return true;

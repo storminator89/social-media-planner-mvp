@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readMetaReadiness,readMetaTargets,metaAuthorizationURL,metaSavedMedia,readMetaSchedule,readMetaReceipt,readInstagramReadiness} from '../../public/meta.js';
 import {renderConnections} from '../../public/connections.js';
-import {metaHandoffReference,metaPublicationSource,readMetaHandoff,savedMetaPost} from '../../public/meta-handoff.js';
+import {metaHandoffReference,metaPublicationSource,readMetaHandoff,savedMetaPost,rememberPost,restorePost} from '../../public/meta-handoff.js';
 
 const origin = 'https://planner.example';
 const now = 1780000000000;
@@ -96,6 +96,32 @@ test('planner handoff carries the exact saved revision, channel text and at most
   variant.mediaIds.push('second-image');
   assert.throws(() => savedMetaPost(state,reference),/mehrere Medien/);
   assert.throws(() => readMetaHandoff('#planner=a&channel=b&revision=1&revision=2'),/ungültig/);
+});
+
+test('only an explicit Facebook grant upgrade can retry its saved handoff after cancelled or failed consent',() => {
+  const values = new Map();
+  const browser = {sessionStorage:{getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)}};
+  const hash = '#planner=atelier&channel=instagram&revision=12';
+  for (const outcome of ['cancelled','failed']) {
+    for (const [direct,upgrade] of [[false,false],[true,false],[true,true],[false,true]]) {
+      const url = new URL('/meta.html?'+(direct?'instagram':'meta')+'='+outcome,origin);
+      rememberPost(browser,hash,direct,upgrade);
+      const saved = JSON.parse([...values.values()][0]);
+      const retry = !direct && upgrade;
+      assert.deepEqual(saved,{id:'atelier',channelId:'instagram',revision:12,expiresAtMs:saved.expiresAtMs,...retry&&{upgrade:true}});
+      restorePost(browser,url,outcome,direct);
+      assert.equal(url.hash,retry?hash:'');
+      assert.equal(values.size,0);
+      url.hash = '';
+      restorePost(browser,url,outcome,direct);
+      assert.equal(url.hash,'');
+    }
+  }
+  const url = new URL('/meta.html?meta=cancelled#receipt='+'a'.repeat(64),origin);
+  rememberPost(browser,hash,false,true);
+  restorePost(browser,url,'cancelled',false);
+  assert.equal(url.hash,'#receipt='+'a'.repeat(64));
+  assert.equal(values.size,0);
 });
 
 test('only the exact unexpired Facebook OAuth redirect for the same site is usable',() => {

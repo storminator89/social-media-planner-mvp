@@ -1,5 +1,6 @@
 const OAUTH = '/api/providers/meta/oauth/';
 const ID = /^[A-Za-z0-9_-]{1,100}$/;
+const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const ACCOUNT_ID = /^\d{1,40}$/;
 const USERNAME = /^[A-Za-z0-9._]{1,30}$/;
 const CONFIG = /^\d{1,40}$/;
@@ -41,6 +42,13 @@ export function readMetaReadiness(value) {
   if (value.accountSelection) status.accountSelection = true;
   if (value.instagramDiscoveryEnabled) status.instagramDiscoveryEnabled = true;
   if (value.directInstagram) status.directInstagram = true;
+  const upgrades = ['instagramUpgradeEnabled','instagramUpgradePending'].filter(key => Object.hasOwn(value,key));
+  if (upgrades.length) {
+    if (upgrades.length !== 1 || value[upgrades[0]] !== true || stage !== 'linked' || !value.accountSelection ||
+        value.directInstagram || !publishingEnabled || instagramPublishingEnabled ||
+        value.connection?.instagramAccountId !== null || !string(value.connection.id,UUID)) throw invalid();
+    status[upgrades[0]] = true;
+  }
   if (value.connection === null) {
     if (['linked','expired'].includes(stage) || canDisconnect || canStart !== (stage === 'ready') || stage === 'not_configured' && publishingEnabled) throw invalid();
     return {...status,connection:null};
@@ -51,6 +59,14 @@ export function readMetaReadiness(value) {
     !timestamp(account.expiresAtMs) || !account.instagramAccountId && instagramPublishingEnabled) throw invalid();
   const {id,revision,pageId,pageName,instagramAccountId,instagramUsername,expiresAtMs} = account;
   return {...status,connection:{id,revision,pageId,pageName,instagramAccountId,instagramUsername,expiresAtMs}};
+}
+
+// Revalidate the normalized Page snapshot. Only the server-issued connection
+// reference and revision identify the Facebook grant that may be extended.
+export function instagramUpgradeBody(readiness) {
+  const status = readMetaReadiness({schemaVersion:1,provider:'meta',...readiness});
+  if (!status.instagramUpgradeEnabled) throw invalid();
+  return {target:'instagram',connectionId:status.connection.id,revision:status.connection.revision};
 }
 
 export function readInstagramReadiness(value) {
@@ -67,7 +83,7 @@ export function readInstagramReadiness(value) {
     if (connection !== null || stage === 'not_configured' && publishingEnabled) throw invalid();
     return {...status,connection:null};
   }
-  if (!object(connection) || !string(connection.id,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/) ||
+  if (!object(connection) || !string(connection.id,UUID) ||
       !timestamp(connection.revision) || !timestamp(connection.expiresAtMs) || !string(connection.label,/^@[A-Za-z0-9._]{1,30}$/) ||
       !string(connection.subject,/^[1-9][0-9]{0,30}$/)) throw invalid();
   const {id,revision,expiresAtMs,subject,label} = connection;

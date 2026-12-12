@@ -36,7 +36,7 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 | Kanal | Native Möglichkeiten in Takt | Offene Formate oder Schritte |
 | --- | --- | --- |
 | Facebook | Automatische Seitenerkennung und Auswahl bei mehreren Zielen. Seitenbeiträge mit Text und einem JPEG oder PNG. Direkt, per Termin oder per API freigeben. Reaktionen, Teilungszahlen und Kommentar-Postfach zu bestätigten Beiträgen. | Karussells, Stories, native Videos und Reels. |
-| Instagram | [Direkter Instagram Login](instagram-login.md) für Business und Creator oder Anmeldung über Facebook. JPEG im Feed oder MP4 als Reel, sofort, per Termin oder per API. Likes zu bestätigten Beiträgen, Kommentar-Postfach über Facebook. | Karussells, Stories und erweiterte Medien-Insights. |
+| Instagram | [Direkter Instagram Login](instagram-login.md) für Business und Creator oder Anmeldung über Facebook. Mit **Instagram hinzufügen** lässt sich eine bestehende Seitenfreigabe erweitern. JPEG im Feed oder MP4 als Reel, sofort, per Termin oder per API. Likes zu bestätigten Beiträgen, Kommentar-Postfach über Facebook. | Karussells, Stories und erweiterte Medien-Insights. |
 | YouTube | [Kanalauswahl beim ersten Google-Login](youtube-login.md) oder feste Kanalbindung. Bestätigter Video-Upload aus der Queue mit Titel, Beschreibung, Dateiprüfung und direktem Beleg für die jeweilige Fassung im Versandverlauf. | Automatischer Terminversand und Leistungsdaten im Planer. |
 | Mastodon | Profil bei kanoa.de verbinden und Textversand separat freigeben. | Medien veröffentlichen und Terminversand. |
 | LinkedIn | Öffentliche Textbeiträge mit persönlichem Profil, sofort, zum Termin oder per API. | Unternehmensseiten, Medien und Kennzahlen. |

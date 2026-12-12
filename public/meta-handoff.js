@@ -59,12 +59,13 @@ export function rememberMetaAccount(browser,target) {
 }
 
 // Keep only the original post reference in this tab while the provider handles login.
-export function rememberPost(browser,handoff,direct) {
+export function rememberPost(browser,handoff,direct=false,upgrade=false) {
   try {
     browser.sessionStorage.removeItem(loginPost(direct));
     if (!handoff) return;
     const reference = readMetaHandoff(handoff);
-    browser.sessionStorage.setItem(loginPost(direct),JSON.stringify({...reference,expiresAtMs:Date.now()+LOGIN_TTL}));
+    browser.sessionStorage.setItem(loginPost(direct),JSON.stringify({...reference,
+      ...!direct && upgrade && {upgrade:true},expiresAtMs:Date.now()+LOGIN_TTL}));
   } catch { /* Login also works with storage disabled. */ }
 }
 
@@ -73,12 +74,16 @@ export function restorePost(browser,url,outcome,direct) {
     const saved = browser.sessionStorage.getItem(loginPost(direct));
     browser.sessionStorage.removeItem(loginPost(direct));
     const retryInstagram = !direct && outcome === 'no_instagram';
-    if (!saved || saved.length>512 || browser.opener || url.hash || !(retryInstagram || ['choose','linked'].includes(outcome))) return;
-    const {id,channelId,revision,expiresAtMs,target} = JSON.parse(saved);
+    if (!saved || saved.length>512 || browser.opener || url.hash) return;
+    const {id,channelId,revision,expiresAtMs,target,upgrade} = JSON.parse(saved);
+    // An unsuccessful upgrade leaves the previous Facebook grant intact.
+    // Only that flow may resume its saved post after cancellation or failure.
+    const retryUpgrade = !direct && upgrade === true && ['cancelled','failed','no_instagram'].includes(outcome);
+    if (!(retryUpgrade || retryInstagram || ['choose','linked'].includes(outcome))) return;
     const now = Date.now();
     if (!Number.isSafeInteger(expiresAtMs) || expiresAtMs <= now || expiresAtMs > now + LOGIN_TTL) return;
     if (!direct && target === 'instagram' && id === undefined) return 'instagram';
-    if (retryInstagram && channelId !== 'instagram') return;
+    if (retryInstagram && !retryUpgrade && channelId !== 'instagram') return;
     const reference = metaHandoffReference(id,channelId,revision);
     if (reference) url.hash = new URL(reference,url.origin).hash;
   } catch { /* An invalid or expired reference never blocks the connection. */ }

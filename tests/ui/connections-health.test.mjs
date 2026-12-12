@@ -1,13 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {renderConnections} from '../../public/connections.js';
+import {createConnectionsPanel,renderConnections} from '../../public/connections.js';
 import {rememberMetaAccount,rememberPost,restorePost} from '../../public/meta-handoff.js';
-import {snapshot,ORIGIN} from './youtube-fixtures.mjs';
+import {snapshot,ORIGIN,NOW,flush} from './youtube-fixtures.mjs';
 
 const render=(filter,options={})=>renderConnections({phase:'ready',siteOrigin:ORIGIN,filter,...options});
 const ids=html=>[...html.matchAll(/data-account-row="([^"]+)"/g)].map(match=>match[1]);
 const stage=(value,options={})=>({phase:'ready',readiness:{stage:value,...options}});
 const socialAccount=(id,value)=>({phase:'ready',accounts:{[id]:{stage:value,connection:null}}});
+const facebook={schemaVersion:1,provider:'meta',stage:'linked',canStart:false,canDisconnect:true,accountSelection:true,
+  publishingEnabled:true,instagramPublishingEnabled:false,connection:{id:'df51333b-bd96-4bb5-b166-553701ac580d',
+    revision:4,expiresAtMs:NOW+60000,pageId:'1234',pageName:'Atelier',instagramAccountId:null,instagramUsername:null}};
+const upgrade={...facebook,instagramUpgradeEnabled:true};
 
 test('connection filters use status from the hosted site only, never URL or HTML input',()=>{
   const local=render('login',{siteOrigin:'http://localhost:3000'});
@@ -37,6 +41,66 @@ test('only available grants appear in sign-in, even when other cards can be used
   assert.ok(ids(render('attention',data)).includes('threads'));
   assert.doesNotMatch(render('login',{...data,meta:{...data.meta,phase:'choose'}}),/data-meta-start/);
   assert.ok(ids(render('attention',{...data,meta:{...data.meta,phase:'choose'}})).includes('instagram'));
+});
+
+test('one connected Page also appears in sign-in while Instagram can be added',()=>{
+  for (const phase of ['ready','starting']){
+    const data={meta:{phase,readiness:upgrade}};
+    for (const filter of ['linked','login']) assert.deepEqual(ids(render(filter,data)),['instagram']);
+    const html=render('all',data);
+    assert.equal(ids(html).filter(id=>id==='instagram').length,1);
+    assert.match(html,/Verbunden<span>1<\/span>/);
+    assert.match(html,/Anmelden<span>1<\/span>/);
+    assert.match(html,/data-meta-instagram-upgrade/);
+    assert.ok(!ids(render('attention',data)).includes('instagram'));
+  }
+  for (const readiness of [facebook,{...facebook,instagramUpgradePending:true}]){
+    const data={meta:{phase:'ready',readiness}};
+    assert.deepEqual(ids(render('linked',data)),['instagram']);
+    assert.deepEqual(ids(render('login',data)),[]);
+    assert.match(render('all',data),/Anmelden<span>0<\/span>/);
+  }
+});
+
+test('an unsuccessful Instagram addition stays visible in the correct filter without a second login',async t=>{
+  for (const [result,filter,copy] of [
+    ['META_PUBLICATION_PENDING','linked','Instagram nach dem Facebook-Versand hinzufügen'],
+    ['META_CONNECTION_CHANGED','linked','Facebook-Verbindung hat sich geändert'],
+    ['offline','login','Instagram-Anmeldung fehlgeschlagen'],
+    ['expired','attention','Erneut verbinden']
+  ]){
+    const events=new Map(),posts=[],visits=[];
+    const container={ownerDocument:new EventTarget(),contains:()=>false,setAttribute(){},removeEventListener(){},
+      addEventListener:(type,fn)=>events.set(type,fn)};
+    const browser=Object.assign(new EventTarget(),{location:{href:ORIGIN+'/#connections'}});
+    const offline=async()=>{throw Error('offline');},client={load:offline};
+    let now=NOW;
+    const panel=createConnectionsPanel({
+      siteOrigin:ORIGIN,container,windowTarget:browser,now:()=>now,navigate:url=>visits.push(url),
+      client,linkedinClient:client,xClient:client,youtubeClient:client,mastodonFetcher:offline,
+      hostedFetcher:async(path,options)=>{
+        if(path==='/api/providers/meta/oauth/readiness')return Response.json(upgrade);
+        if(path!=='/api/providers/meta/oauth/start')return offline();
+        posts.push(JSON.parse(options.body));
+        if(result==='offline')return offline();
+        return Response.json({error:{code:result}},{status:409});
+      }
+    });
+    t.after(()=>panel.destroy());
+    panel.show();
+    await flush();
+    const click=(selector,dataset={})=>events.get('click')({target:{closest:key=>key===selector?{dataset}:null}});
+    click('[data-connection-filter]',{connectionFilter:'login'});
+    assert.deepEqual(ids(container.innerHTML),['instagram']);
+    if(result==='expired')now=upgrade.connection.expiresAtMs;
+    click('[data-meta-instagram-upgrade]');
+    await flush();
+    assert.ok(container.innerHTML.includes('data-connection-filter="'+filter+'" aria-pressed="true"'));
+    assert.ok(container.innerHTML.includes(copy));
+    assert.ok(ids(container.innerHTML).includes('instagram'));
+    assert.equal(posts.length,result==='expired'?0:1);
+    assert.deepEqual(visits,[]);
+  }
 });
 
 test('confirmed profile, missing write access and expired access have distinct actions',()=>{

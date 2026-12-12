@@ -7,7 +7,7 @@ import {socialPublishPaths,validSocialText} from './social-text.js';
 import {redditTitleOnlyAllowed} from './data-client/reddit-rules.mjs';
 import {isSavedImage} from './saved-images.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
-import {CHANNELS,PINTEREST_MAX_IMAGE_BYTES,pinterestImageType,tiktokCaptionOptionalMedia} from './data-client/planner-targets.mjs';
+import {CHANNELS,META_TEXT_LIMITS,PINTEREST_MAX_IMAGE_BYTES,pinterestImageType,tiktokCaptionOptionalMedia} from './data-client/planner-targets.mjs';
 import {publicationRecordHref} from './publication-journal.js';
 import {createManualPublicationClient,manualPublicationURL} from './manual-publication.js';
 import {createActionIcon} from './takt-icons.js';
@@ -128,6 +128,9 @@ export function postHandoff(post, channels, revision, {
     const limit = CHANNELS.find(item => item.id === provider)?.limit;
     const validText = length <= limit && (items.length > 0 || !!text.trim() ||
       provider === 'reddit' && redditTitleOnlyAllowed(items,post.title));
+    // The Facebook editor accepts longer manual drafts than Takt's native endpoint.
+    const metaText = validText && Object.hasOwn(META_TEXT_LIMITS,provider) && length<=META_TEXT_LIMITS[provider] && text.isWellFormed() &&
+      !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text);
     const mastodonHref = mastodonEnabled && id === 'mastodon' && provider === 'mastodon' && mastodonHandoffURL(post,revision);
     const socialHref = channel.enabled !== false && validText && socialHandoff(provider,readyProviders,post,id,revision,items,text,channels,getStoredMediaSize);
     const youtubeHref = youtubeEnabled && provider === 'youtube' && channel.enabled !== false &&
@@ -139,7 +142,7 @@ export function postHandoff(post, channels, revision, {
       name: channel.name,
       ...(destination ? {external:{url:destination.url,label:destination.label}} : {}),
       ...(title ? {title:[...title].slice(0,destination.titleLimit).join('')} : {}),
-      ...(metaEnabled && validText && !post.cover && canSendMetaMedia(provider,items) ?
+      ...(metaEnabled && channel.enabled!==false && metaText && !post.cover && canSendMetaMedia(provider,items) ?
         {metaHref:metaHandoffReference(post.id,id,revision)} : {}),
       ...(blueskyEnabled && provider === 'bluesky' && canSendBluesky(post,text,items) ?
         {blueskyHref:blueskyHandoffReference(post.id,id,revision)} : {}),

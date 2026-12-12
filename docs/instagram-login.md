@@ -2,6 +2,8 @@
 
 Hast du bereits ein JPG oder ein MP4-Reel in der Queue, wähle dort **Mit Instagram verbinden**. Takt öffnet nach dem Login die gespeicherte Instagram-Variante. Bei **Über Facebook verbinden** erfolgt die Freigabe über die [verknüpfte Facebook-Seite](../README.md#facebook-und-instagram-einrichten).
 
+Ist die Facebook-Seite schon verbunden, kannst du bei automatischer Seitenerkennung über **Instagram hinzufügen** das zugehörige Profikonto freigeben. Deine Facebook-Verbindung bleibt bei Abbruch erhalten. Wenn bereits ein Facebook-Versand freigegeben ist, warte auf dessen Abschluss und aktualisiere die Verbindungen. Bei aktiviertem Direktlogin verwendest du die eigene Instagram-Karte.
+
 Mit einem Instagram-Profikonto vom Typ **Business** oder **Creator** kannst du dich direkt bei Instagram anmelden. Dafür brauchst du keine Facebook-Seite. Persönliche Instagram-Konten können die API für Veröffentlichungen nicht nutzen.
 
 1. Wähle **Verbindungen → Mit Instagram verbinden**.

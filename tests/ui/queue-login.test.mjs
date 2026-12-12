@@ -102,3 +102,27 @@ test('isolated local checks cannot start login, and unrelated or invalid actions
   assert.deepEqual(seen.sort(),[['/api/providers/meta/oauth/readiness','GET'],['/api/providers/social/readiness','GET'],
     ['/api/providers/youtube/oauth/readiness','GET']]);
 });
+
+test('Instagram upgrade resumes a single saved variant on cancellation without persisting Facebook identity',()=>{
+  const route={target:'instagram',connectionId:'df51333b-bd96-4bb5-b166-553701ac580d',revision:2,expiresAtMs:1796000060000};
+  for (const outcome of ['linked','cancelled','no_instagram','failed']){
+    const browser=tab('/meta.html?meta='+outcome);
+    rememberQueueLogin(browser,{...ref,provider:'instagram',channelId:'photo-feed',route,text:'private'});
+    const saved=JSON.parse([...browser.values.values()][0]);
+    assert.deepEqual(Object.keys(saved).sort(),['channelId','expiresAtMs','id','revision','upgrade']);
+    assert.equal(saved.upgrade,true);
+    const url=new URL(browser.location.href);
+    restorePost(browser,url,outcome,false);
+    assert.equal(url.hash,'#planner=example-1&channel=photo-feed&revision=4');
+    const replay=new URL(browser.location.href);
+    restorePost(browser,replay,outcome,false);
+    assert.equal(replay.hash,'');
+  }
+  for(const provider of ['facebook','instagram']){
+    const browser=tab('/meta.html?meta=cancelled');
+    rememberQueueLogin(browser,{...ref,provider,channelId:provider,route:'start'});
+    const url=new URL(browser.location.href);
+    restorePost(browser,url,'cancelled',false);
+    assert.equal(url.hash,'');
+  }
+});

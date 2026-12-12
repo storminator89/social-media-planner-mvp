@@ -88,7 +88,7 @@ async function findPage(read,token,{pageId,commentsEnabled}){
   failMetaOAuth('META_TARGET_MISMATCH');
 }
 
-async function discoverPages(read,session,config,requireInstagram){
+async function discoverPages(read,session,config,requireInstagram,pinnedPageId=null){
   if(!includesScopes(session.grant,config.scopes))failMetaOAuth('META_SCOPES_MISSING');
   const igScopes=metaInstagramScopes(config.commentsEnabled);
   const tryInstagram=!config.directInstagram&&includesScopes(session.grant,igScopes);
@@ -101,6 +101,7 @@ async function discoverPages(read,session,config,requireInstagram){
     if(!Array.isArray(result.data)||result.data.length>50)failMetaOAuth('META_INVALID_PROVIDER_RESPONSE');
     for(const entry of result.data){
       const pageId=graphId(entry?.id);
+      if(pinnedPageId&&pageId!==pinnedPageId)continue;
       if(!isMetaId(pageId)||ids.has(pageId)||!isMetaPageName(entry.name)||!canPublishPage(entry.tasks,config.commentsEnabled))continue;
       if(!grantsTarget(session.grant,{...config,pageId}))continue;
       const ig=entry.instagram_business_account;
@@ -158,7 +159,7 @@ async function verifyPageGrant(read,appToken,config,session,clock,target=null){
   return Object.freeze(verified);
 }
 
-export async function exchangeMetaCode({config,appSecret,transport,clock,code,requireInstagram=false}){
+export async function exchangeMetaCode({config,appSecret,transport,clock,code,requireInstagram=false,upgrade=null}){
   const deadline=createDeadline(12000);
   try{
     const read=createGraphReader(transport,appSecret,config.apiVersion,deadline);
@@ -175,8 +176,10 @@ export async function exchangeMetaCode({config,appSecret,transport,clock,code,re
 
     const appToken={token:`${config.appId}|${appSecret}`,proof:false};
     const session=await verifyUserToken(read,appToken,config,userAccessToken,exchangeTime+exchangeExpiry,clock);
+    if(upgrade&&(!requireInstagram||!config.discoverPages||!isMetaId(upgrade.pageId)||session.userId!==upgrade.userId))
+      failMetaOAuth('META_TOKEN_MISMATCH');
     if(!config.discoverPages)return await verifyPageGrant(read,appToken,config,session,clock);
-    const targets=await discoverPages(read,session,config,requireInstagram);
+    const targets=await discoverPages(read,session,config,requireInstagram,upgrade?.pageId);
     if(targets.length===1)return await verifyPageGrant(read,appToken,config,session,clock,targets[0]);
     const selection={configFingerprint:config.configFingerprint,userId:session.userId,expiresAtMs:session.expiresAtMs,targets};
     Object.defineProperty(selection,'userAccessToken',{value:userAccessToken});

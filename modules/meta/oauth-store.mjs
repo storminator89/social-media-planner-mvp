@@ -10,15 +10,17 @@ const revision=value=>Number.isSafeInteger(value)&&value>=0&&value<Number.MAX_SA
 // Existing Page logins keep the original digest, including in-flight attempts.
 const instagramBinding=binding=>metaFingerprint(['takt-meta-instagram-v1',binding]);
 
-export function createMetaOAuthStore({db,cipher,config},owner,clock){
+export function createMetaOAuthStore({db,cipher,config},owner,clock,{instagramEnabled=false}={}){
   if(!isMetaOwner(owner))failMetaOAuth('SIGN_IN_REQUIRED',401);
   const {siteId,siteOrigin,apiVersion,configFingerprint,contextFingerprint,scopes}=config;
   const query=(sql,...params)=>db.prepare(sql).bind(...params);
-  const claimed=new WeakSet();
-  function rememberClaim(stateHash,expectedRevision,consumedAtMs,requireInstagram){
+  const upgradesEnabled=instagramEnabled&&config.discoverPages&&!config.directInstagram;
+  const claimed=new WeakMap();
+  function rememberClaim(stateHash,expectedRevision,consumedAtMs,requireInstagram,upgrade=null){
     if(!revision(expectedRevision))failMetaOAuth('META_STATE_UNAVAILABLE');
-    const claim=Object.freeze({stateHash,expectedRevision,consumedAtMs,requireInstagram});
-    claimed.add(claim);
+    const claim=Object.freeze({stateHash,expectedRevision,consumedAtMs,requireInstagram,
+      ...(upgrade?{upgrade:Object.freeze({userId:upgrade.user_id,pageId:upgrade.page_id})}:{})});
+    claimed.set(claim,upgrade);
     return claim;
   }
   async function current(){
@@ -53,6 +55,41 @@ export function createMetaOAuthStore({db,cipher,config},owner,clock){
     return {userAccessToken,pageAccessToken};
   }
 
+  const upgradeable=(row,now)=>upgradesEnabled&&row&&row.instagram_account_id===null&&row.expires_at_ms>now;
+  const upgradeBinding=(binding,stateHash,row)=>metaFingerprint(['takt-meta-instagram-upgrade-v1',binding,stateHash,
+    siteId,owner,configFingerprint,row.connection_id,row.revision,row.user_id,row.page_id]);
+
+  // The scheduler and immediate sends reserve a publication against a live
+  // credential revision. Fence the reverse transition in the same SQL statement.
+  function loginGuard(row,now){
+    if(!row)return {
+      sql:'NOT EXISTS (SELECT 1 FROM planner_meta_credentials WHERE site_id=? AND owner_id=? AND config_fingerprint=? AND expires_at_ms>?)',
+      values:[siteId,owner,configFingerprint,now]
+    };
+    // A changed credential yields NULL. Only a confirmed pending send yields 0.
+    // Split the checks to use the partial history index and owner schedule index.
+    return {
+      sql:`(SELECT NOT EXISTS (SELECT 1 FROM meta_publications AS p
+          WHERE p.site_origin=? AND p.owner_id=c.owner_id AND p.provider='facebook'
+            AND p.connection_id=c.connection_id AND p.connection_revision=c.revision
+            AND p.status<>'review' AND p.status IN ('preparing','processing','sending'))
+        AND NOT EXISTS (SELECT 1 FROM meta_scheduled_publications AS j
+          JOIN meta_publications AS p ON p.id=j.id AND p.site_origin=j.site_origin AND p.owner_id=j.owner_id
+          WHERE j.site_origin=? AND j.owner_id=c.owner_id AND j.state='active' AND p.provider='facebook'
+            AND p.connection_id=c.connection_id AND p.connection_revision=c.revision AND p.status='review')
+        FROM planner_meta_credentials AS c
+        WHERE c.site_id=? AND c.owner_id=? AND c.config_fingerprint=? AND c.connection_id=? AND c.revision=?
+          AND c.user_id=? AND c.page_id=? AND c.page_name=? AND c.instagram_account_id IS NULL
+          AND c.expires_at_ms=? AND c.expires_at_ms>? AND c.user_envelope=? AND c.page_envelope=?)`,
+      values:[siteOrigin,siteOrigin,siteId,owner,configFingerprint,row.connection_id,row.revision,row.user_id,row.page_id,row.page_name,
+        row.expires_at_ms,now,row.user_envelope,row.page_envelope]
+    };
+  }
+  async function upgradeStatus(row,now){
+    const guard=loginGuard(row,now);
+    return (await query(`SELECT ${guard.sql} AS available`,...guard.values).first())?.available;
+  }
+
   // Authenticate the exact choices and the consumed OAuth attempt with the temporary token.
   async function selectionBinding(row){
     const fingerprint=await metaFingerprint([contextFingerprint,row.state_hash,row.consumed_at_ms,row.targets_json]);
@@ -83,8 +120,13 @@ export function createMetaOAuthStore({db,cipher,config},owner,clock){
       const row=await current();
       if(!row)return {stage:'ready',canStart:true,canDisconnect:false,connection:null};
       if(row.expires_at_ms>metaNow(clock))await open(row);
+      const now=metaNow(clock);
+      // Older installations can still use Facebook without the publication ledger.
+      const upgrade=upgradeable(row,now)?await upgradeStatus(row,now).catch(()=>null):null;
       const expired=row.expires_at_ms<=metaNow(clock);
-      return {stage:expired?'expired':'linked',canStart:expired,canDisconnect:true,connection:publicConnection(row)};
+      return {stage:expired?'expired':'linked',canStart:expired,canDisconnect:true,connection:publicConnection(row),
+        ...(!expired&&upgrade===1?{instagramUpgradeEnabled:true}:{}),
+        ...(!expired&&upgrade===0?{instagramUpgradePending:true}:{})};
     },
     async getConnection(){
       const row=await current();
@@ -98,40 +140,58 @@ export function createMetaOAuthStore({db,cipher,config},owner,clock){
       });
       return Object.freeze(result);
     },
-    async begin(binding,requireInstagram=false){
+    async begin(binding,requireInstagram=false,expected=null){
       if(requireInstagram&&(config.directInstagram||!config.discoverPages&&!config.instagramAccountId))failMetaOAuth('META_INSTAGRAM_UNAVAILABLE',409);
+      let upgrade=null;
+      if(expected){
+        if(!requireInstagram||!upgradesEnabled)failMetaOAuth('META_INSTAGRAM_UNAVAILABLE',409);
+        upgrade=await current();
+        if(!upgradeable(upgrade,metaNow(clock))||upgrade.connection_id!==expected.connectionId||upgrade.revision!==expected.revision)
+          failMetaOAuth('META_CONNECTION_CHANGED',409);
+        await open(upgrade);
+      }
       const state=randomBrowserBinding();
-      const [stateHash,browserHash]=await Promise.all([hashOAuthState(state),requireInstagram?instagramBinding(binding):hashOAuthState(binding)]);
+      const stateHash=await hashOAuthState(state);
+      const browserHash=await (upgrade?upgradeBinding(binding,stateHash,upgrade):requireInstagram?instagramBinding(binding):hashOAuthState(binding));
       const now=metaNow(clock),expiresAtMs=now+META_OAUTH_TTL_MS;
+      const guard=loginGuard(upgrade,now);
       await query(`DELETE FROM planner_meta_oauth_states WHERE site_id=? AND owner_id=? AND state_hash IN
         (SELECT state_hash FROM planner_meta_oauth_states WHERE site_id=? AND owner_id=? AND expires_at_ms<=? LIMIT 100)`,siteId,owner,siteId,owner,now).run();
       const inserted=await query(`INSERT INTO planner_meta_oauth_states
         (site_id,owner_id,state_hash,browser_hash,config_fingerprint,expected_revision,created_at_ms,expires_at_ms)
         SELECT ?,?,?,?,?,COALESCE((SELECT revision FROM planner_meta_credentials WHERE site_id=? AND owner_id=?),0),?,?
         WHERE (SELECT COUNT(*) FROM planner_meta_oauth_states WHERE site_id=? AND owner_id=? AND expires_at_ms>?)<?
-          AND NOT EXISTS (SELECT 1 FROM planner_meta_credentials WHERE site_id=? AND owner_id=? AND config_fingerprint=? AND expires_at_ms>?)`,
-      siteId,owner,stateHash,browserHash,configFingerprint,siteId,owner,now,expiresAtMs,siteId,owner,now,STATE_LIMIT,siteId,owner,configFingerprint,now).run();
+          AND ${guard.sql}`,
+      siteId,owner,stateHash,browserHash,configFingerprint,siteId,owner,now,expiresAtMs,siteId,owner,now,STATE_LIMIT,...guard.values).run();
       if(inserted?.meta?.changes===0){
-        const row=await current();
-        if(row&&row.expires_at_ms>now)failMetaOAuth('META_ALREADY_LINKED',409);
+        if(upgrade){
+          const status=await upgradeStatus(upgrade,metaNow(clock));
+          if(status===0)failMetaOAuth('META_PUBLICATION_PENDING',409);
+          if(status!==1)failMetaOAuth('META_CONNECTION_CHANGED',409);
+        }else if((await current())?.expires_at_ms>now)failMetaOAuth('META_ALREADY_LINKED',409);
         failMetaOAuth('META_STATE_LIMIT',429);
       }
       if(inserted?.meta?.changes!==1)failMetaOAuth('META_STATE_UNAVAILABLE');
       return {state,stateHash,expiresAtMs};
     },
     async claim(stateHash,binding){
-      const [browserHash,instagramHash]=await Promise.all([hashOAuthState(binding),instagramBinding(binding)]);
-      const now=metaNow(clock);
+      const row=upgradesEnabled?await current():null;
+      const upgrade=upgradeable(row,metaNow(clock))?row:null;
+      const hashes=upgrade?[await upgradeBinding(binding,stateHash,upgrade)]:await Promise.all([hashOAuthState(binding),instagramBinding(binding)]);
+      const now=metaNow(clock),guard=loginGuard(upgrade,now);
+      // A correctly bound return is one-shot even if a send started during consent.
       const receipt=await query(`UPDATE planner_meta_oauth_states SET consumed_at_ms=?
-        WHERE site_id=? AND owner_id=? AND state_hash=? AND browser_hash IN (?,?) AND config_fingerprint=?
+        WHERE site_id=? AND owner_id=? AND state_hash=? AND browser_hash IN (${hashes.map(()=>'?').join(',')}) AND config_fingerprint=?
           AND consumed_at_ms IS NULL AND created_at_ms<=? AND expires_at_ms>?
           AND expected_revision=COALESCE((SELECT revision FROM planner_meta_credentials WHERE site_id=? AND owner_id=?),0)
-        RETURNING expected_revision,browser_hash`,now,siteId,owner,stateHash,browserHash,instagramHash,configFingerprint,now,now,siteId,owner).first();
-      if(!receipt)return null;
-      return rememberClaim(stateHash,receipt.expected_revision,now,receipt.browser_hash===instagramHash);
+        RETURNING expected_revision,browser_hash,${guard.sql} AS available`,
+      now,siteId,owner,stateHash,...hashes,configFingerprint,now,now,siteId,owner,...guard.values).first();
+      if(receipt?.available!==1)return null;
+      if(upgrade)await open(upgrade);
+      return rememberClaim(stateHash,receipt.expected_revision,now,!!upgrade||receipt.browser_hash===hashes[1],upgrade);
     },
     async stageSelection(claim,selection){
-      if(!config.discoverPages||!claimed.delete(claim)||!isMetaSelection(selection)||selection.configFingerprint!==configFingerprint)failMetaOAuth('META_STATE_UNAVAILABLE');
+      if(!config.discoverPages||!claimed.delete(claim)||claim.upgrade||!isMetaSelection(selection)||selection.configFingerprint!==configFingerprint)failMetaOAuth('META_STATE_UNAVAILABLE');
       if(claim.requireInstagram&&selection.targets.some(target=>!target.instagramAccountId))failMetaOAuth('META_INSTAGRAM_UNAVAILABLE',409);
       const selector=randomBrowserBinding();
       const row={selection_hash:await hashOAuthState(selector),state_hash:claim.stateHash,expected_revision:claim.expectedRevision,
@@ -172,8 +232,10 @@ export function createMetaOAuthStore({db,cipher,config},owner,clock){
       return {claim:rememberClaim(row.state_hash,row.expected_revision,row.consumed_at_ms,!!target.instagramAccountId),selection};
     },
     async install(claim,grant){
+      const upgrade=claimed.get(claim);
       if(!claimed.delete(claim)||!isMetaCodeResult(grant)||grant.configFingerprint!==configFingerprint)failMetaOAuth('META_STATE_UNAVAILABLE');
       if(claim.requireInstagram&&!grant.instagramAccountId)failMetaOAuth('META_INSTAGRAM_UNAVAILABLE',409);
+      if(upgrade&&(grant.userId!==upgrade.user_id||grant.pageId!==upgrade.page_id))failMetaOAuth('META_TARGET_MISMATCH',409);
       const row={connection_id:crypto.randomUUID(),revision:claim.expectedRevision+1,user_id:grant.userId,page_id:grant.pageId,
         page_name:grant.pageName,instagram_account_id:grant.instagramAccountId,instagram_username:grant.instagramUsername,expires_at_ms:grant.expiresAtMs};
       const context=await targetContext(row);
@@ -183,17 +245,19 @@ export function createMetaOAuthStore({db,cipher,config},owner,clock){
       ]);
       const now=metaNow(clock);
       if(row.expires_at_ms<=now)failMetaOAuth('META_TOKEN_EXPIRED');
+      const guard=loginGuard(upgrade,now);
       const installed=await query(`INSERT INTO planner_meta_credentials
         (site_id,owner_id,config_fingerprint,connection_id,revision,user_id,page_id,page_name,instagram_account_id,instagram_username,expires_at_ms,user_envelope,page_envelope,updated_at_ms)
         SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,? FROM planner_meta_oauth_states
         WHERE site_id=? AND owner_id=? AND state_hash=? AND config_fingerprint=? AND consumed_at_ms=? AND expires_at_ms>?
           AND expected_revision=? AND expected_revision=COALESCE((SELECT revision FROM planner_meta_credentials WHERE site_id=? AND owner_id=?),0)
+          AND ${guard.sql}
         ON CONFLICT(site_id,owner_id) DO UPDATE SET config_fingerprint=excluded.config_fingerprint,
           connection_id=excluded.connection_id,revision=excluded.revision,user_id=excluded.user_id,page_id=excluded.page_id,
           page_name=excluded.page_name,instagram_account_id=excluded.instagram_account_id,instagram_username=excluded.instagram_username,
           expires_at_ms=excluded.expires_at_ms,user_envelope=excluded.user_envelope,page_envelope=excluded.page_envelope,updated_at_ms=excluded.updated_at_ms`,
       siteId,owner,configFingerprint,row.connection_id,row.revision,row.user_id,row.page_id,grant.pageName,grant.instagramAccountId,grant.instagramUsername,
-      row.expires_at_ms,JSON.stringify(userEnvelope),JSON.stringify(pageEnvelope),now,siteId,owner,claim.stateHash,configFingerprint,claim.consumedAtMs,now,claim.expectedRevision,siteId,owner).run();
+      row.expires_at_ms,JSON.stringify(userEnvelope),JSON.stringify(pageEnvelope),now,siteId,owner,claim.stateHash,configFingerprint,claim.consumedAtMs,now,claim.expectedRevision,siteId,owner,...guard.values).run();
       if(installed?.meta?.changes!==1)failMetaOAuth('META_STATE_UNAVAILABLE');
     },
     async disconnect({connectionId,revision:expected}){

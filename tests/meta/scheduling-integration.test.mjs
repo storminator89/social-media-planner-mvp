@@ -72,7 +72,7 @@ function graphResponse(request, body, status = 200) {
   return response;
 }
 
-async function harness(t, mockResponse = request => graphResponse(request, {id: facebookPostId})) {
+async function harness(t, mockResponse = request => graphResponse(request, {id: facebookPostId}),{discover=false}={}) {
   t.mock.method(globalThis, 'fetch', () => assert.fail('Scheduling tests run offline'));
   const DB = migratedDb();
   t.after(() => DB.sql.close());
@@ -86,7 +86,10 @@ async function harness(t, mockResponse = request => graphResponse(request, {id: 
     }),
     TAKT_META_KEYRING_JSON: JSON.stringify({activeKeyId: 'fixture', keys: {fixture: Buffer.alloc(32, 27).toString('base64')}}),
   };
-  await seedCredentials(env);
+  if(discover) {
+    const {pageId,instagramAccountId,...config}=JSON.parse(env.TAKT_META_CONFIGURATION);
+    env.TAKT_META_CONFIGURATION=JSON.stringify(config);
+  } else await seedCredentials(env);
   let time = today;
   const clock = () => time;
   const calls = [];
@@ -438,4 +441,96 @@ test('cancelling Instagram processing revokes the media ticket and prevents late
   assert.deepEqual((await h.post('advance', confirm(review.id))).data, cancelled);
   assert.deepEqual((await h.status(review.id)).data, cancelled);
   assert.equal(h.calls.length, 1);
+});
+
+test('a Facebook send approved during Instagram consent keeps its grant and completes exactly once',async t=>{
+  const oauth='/api/providers/meta/oauth/';
+  const profile={id:pageId,name:'Stadtgarten',tasks:['CREATE_CONTENT']};
+  const userToken='mock-scheduler-user-token';
+  let onVerify=async()=>{};
+  const h=await harness(t,async request=>{
+    const url=new URL(request.url);
+    const path=url.pathname.slice(apiVersion.length+1);
+    const reply=body=>graphResponse(request,body);
+    assert.equal(url.origin,'https://graph.facebook.com');
+    if (path==='/oauth/access_token')return reply({token_type:'bearer',expires_in:3600,
+      access_token:url.searchParams.has('code')?'mock-scheduler-short-token':userToken});
+    if (path==='/debug_token')return reply({data:{is_valid:true,app_id:'213456',expires_at:today/1000+3600,
+      ...(url.searchParams.get('input_token')===userToken?{type:'USER',user_id:'87654321',
+        scopes:['pages_show_list','pages_read_engagement','pages_manage_posts','instagram_basic','instagram_content_publish']}:
+        {type:'PAGE',profile_id:pageId})}});
+    if (path==='/me/accounts')return reply({data:[profile]});
+    if (path==='/'+pageId)return reply({...profile,access_token:pageToken});
+    if (path==='/me'){
+      await onVerify();
+      return reply({id:pageId});
+    }
+    assert.equal(path,'/'+pageId+'/feed');
+    assert.equal(request.method,'POST');
+    assert.equal(request.headers.get('Authorization'),'Bearer '+pageToken);
+    return reply({id:facebookPostId});
+  },{discover:true});
+  async function begin(body){
+    const res=await h.fetch(oauth+'start',{method:'POST',body});
+    assert.equal(res.status,200);
+    const cookie=res.headers.get('set-cookie').split(';')[0];
+    const state=new URL((await res.json()).authorizationUrl).searchParams.get('state');
+    return async()=>{
+      const result=await h.fetch(oauth+'callback?state='+state+'&code=mock-scheduler-code',{
+        headers:{Cookie:cookie,'Sec-Fetch-Site':'cross-site','Sec-Fetch-Mode':'navigate','Sec-Fetch-Dest':'document'}
+      });
+      assert.equal(result.status,303);
+      return new URL(result.headers.get('location')).searchParams.get('meta');
+    };
+  }
+  const login=async body=>(await begin(body))();
+  const readiness=async()=> (await h.json(oauth+'readiness')).data;
+  assert.equal(await login({}),'linked');
+  const existing=await readiness();
+  assert.equal(existing.instagramUpgradeEnabled,true);
+  assert.equal(existing.connection.instagramAccountId,null);
+  const upgrade={target:'instagram',connectionId:existing.connection.id,revision:existing.connection.revision};
+
+  await h.tick();
+  const saved=await h.save(initialState([plannedPost('race','Freigegebener Beitrag'),plannedPost('earlier','Entwurf')]));
+  // If the job was approved before the redirect arrives, do not even exchange the code.
+  const complete=await begin(upgrade);
+  const first=await preview(h,previewInput(saved,'earlier'));
+  await arm(h,first);
+  const calls=h.calls.length;
+  assert.equal(await complete(),'failed');
+  assert.equal((await h.post('cancel',confirm(first.id))).data.state,'cancelled');
+  assert.equal((await readiness()).instagramUpgradeEnabled,true);
+  assert.equal(await complete(),'failed');
+  assert.equal(h.calls.length,calls);
+  // A new approval can also arrive after code exchange but before saving the grant.
+  const review=await preview(h,previewInput(saved,'race'));
+  assert.equal((await readiness()).instagramUpgradeEnabled,true);
+  profile.instagram_business_account={id:instagramId,username:'stadtgarten'};
+  onVerify=async()=>{
+    onVerify=async()=>{};
+    await arm(h,review);
+  };
+  assert.equal(await login(upgrade),'failed');
+  assert.equal((await h.status(review.id)).data.state,'scheduled');
+  const pending=await readiness();
+  assert.deepEqual(pending.connection,existing.connection);
+  assert.equal(pending.instagramUpgradeEnabled,undefined);
+  assert.equal(pending.instagramUpgradePending,true);
+  const start=await h.json(oauth+'start',{method:'POST',body:upgrade});
+  assert.equal(start.status,409);
+  assert.equal(start.data.error.code,'META_PUBLICATION_PENDING');
+
+  await h.tick(due);
+  await h.tick(due+minute);
+  assert.equal((await h.status(review.id)).data.state,'published');
+  assert.equal(h.calls.filter(r=>r.method==='POST').length,1);
+  assert.equal((await readiness()).instagramUpgradeEnabled,true);
+  assert.equal(await login(upgrade),'linked');
+  const added=await readiness();
+  assert.equal(added.connection.pageId,existing.connection.pageId);
+  assert.equal(added.connection.instagramAccountId,instagramId);
+  assert.equal(added.connection.revision,existing.connection.revision+1);
+  assert.equal(added.instagramPublishingEnabled,true);
+  assert.equal((await h.status(review.id)).data.state,'published');
 });

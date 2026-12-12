@@ -1,3 +1,4 @@
+import {isInstagramUpgrade} from './queue-login-meta.js';
 import {postHandoff,nativePublicationHandoff,openXComposer} from './editorial-handoff.js';
 import {canCheckDue,publicationDestination,publicationRecords,publicationRecordHref,publicationVariantKey,renewalProviders,socialProviders} from './publication-journal.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
@@ -112,7 +113,7 @@ function loginSelection(state,journal,post,channelId,current,getStoredMediaSize,
   const route=journal.loginRoutes[provider];
   if (afterLogin) {
     if (route!=='linked' || social && !journal.readyProviders?.includes(provider)) return null;
-  } else if (journal.readyProviders?.includes(provider) || route!=='start' && !(provider==='instagram' && route==='instagram')) return null;
+  } else if (journal.readyProviders?.includes(provider) || route!=='start' && !(provider==='instagram' && (route==='instagram'||isInstagramUpgrade(route)))) return null;
   if (journal.historyCoverage ? !canCheckDue(provider,journal.historyCoverage,journal.youtube) : journal.historyPartial || journal.errors?.length) return null;
   if (post.scheduleBinding && inspectScheduleBinding(post,state.channels).state==='needs_review') return null;
   const [choice]=postHandoff(post,state.channels,state.revision,{
@@ -141,6 +142,7 @@ export function queuedLoginReview(state,journal,reference,getStoredMediaSize) {
 }
 
 function loginLabel({provider,route}) {
+  if (provider==='instagram' && isInstagramUpgrade(route)) return 'Instagram hinzufügen';
   if (provider==='instagram') return route==='instagram'?'Mit Instagram verbinden':'Über Facebook verbinden';
   return 'Verbinden & prüfen';
 }

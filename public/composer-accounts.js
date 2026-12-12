@@ -4,7 +4,7 @@ import {readComposerVideo} from './composer-accounts-video.js';
 import {isProviderSiteOrigin} from './provider-setup.js';
 
 const labels={loading:'Prüfung …',setup:'Einrichtung',unknown:'Ungeprüft',login:'Login offen',
-  choose:'Seite wählen',manual:'Manuell',renew:'Abgelaufen',profile:'Nur Profil',ready:'Verbunden'};
+  choose:'Seite wählen',afterFacebook:'Nach Facebook-Versand',manual:'Manuell',renew:'Abgelaufen',profile:'Nur Profil',ready:'Verbunden'};
 const scopes={youtube:'Video-Upload',tiktok:'TikTok-Postfach'};
 const linked=state=>state==='ready'||state==='profile';
 

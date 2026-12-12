@@ -104,7 +104,10 @@ export function renderConnections({phase='idle',state=null,expanded=[],linkedin,
       html:render(snapshot,options),
       group:connectionGroup(snapshot?.phase,snapshot?.readiness?.stage,offersLogin(snapshot?.readiness))
     };
-    if(hosted)return {html:renderMetaAccount(meta),group:connectionGroup(meta?.phase,meta?.readiness?.stage,meta?.readiness?.canStart)};
+    if(hosted){
+      const group=connectionGroup(meta?.phase,meta?.readiness?.stage,meta?.readiness?.canStart);
+      return {html:renderMetaAccount(meta),group,alsoLogin:group==='linked'&&meta.readiness.instagramUpgradeEnabled===true};
+    }
     const provider=phase==='ready'?state?.providers.find(item=>item.provider===id):null;
     return {html:renderProviderCard(definition,provider,{...options,loading})};
   });
@@ -158,6 +161,10 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   const hosted=isProviderSiteOrigin(siteOrigin)?createHostedAccounts({
     siteOrigin,windowTarget,fetcher:hostedFetcher,now,navigate,onChange:next=>{
       if(filter==='login'&&accounts.meta?.phase==='starting'&&next.meta.phase==='startFailed')filter='attention';
+      if(accounts.meta?.readiness?.instagramUpgradeEnabled&&next.meta.phase==='ready'&&!next.meta.readiness.instagramUpgradeEnabled){
+        if(next.meta.readiness.stage==='expired'&&['linked','login'].includes(filter))filter='attention';
+        else if(filter==='login'&&next.meta.readiness.stage==='linked')filter='linked';
+      }
       accounts=next;
       render();
     }
@@ -185,7 +192,7 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   x=xController.snapshot;
   const toggleSelector=id=>`[data-account-toggle="${id}"]`;
   const focusable=[...['facebook',...accountIds].map(id=>'[data-account-plan="'+id+'"]'),...socialFocusSelectors,'[href="/social-publish.html?provider=linkedin"]','[data-mastodon-start]',...accountIds.map(toggleSelector),...['start','renew','disconnect'].flatMap(action=>[`[data-x-action="${action}"]`,`[data-x-confirm="${action}"]`]),'[data-x-cancel]','[data-connection-refresh]','[data-meta-start]','[href="/mastodon-publish.html"]','[href="/meta.html"]','[href="/mastodon.html"]','[href="/bluesky-publish.html"]','[data-linkedin-start]','[data-linkedin-disconnect]','[data-linkedin-disconnect-cancel]','[data-linkedin-disconnect-confirm]','[data-youtube-start]','[data-youtube-disconnect]','[data-youtube-disconnect-cancel]','[data-youtube-disconnect-confirm]','[data-youtube-upload]','[data-youtube-history]',...['linkedin','youtube'].map(id=>`[data-provider-setup-copy="${id}"]`),...PROVIDERS.map(({id})=>`[data-setup-key="setup-${id}-technical"] > summary`),...['linkedin','youtube'].map(id=>`#setup-${id}-callback-value`)];
-  focusable.push(...filterIds.map(filterSelector),'[data-connection-reset]','[data-mastodon-publishing-start]','[data-meta-instagram-start]');
+  focusable.push(...filterIds.map(filterSelector),'[data-connection-reset]','[data-mastodon-publishing-start]','[data-meta-instagram-start]','[data-meta-instagram-upgrade]');
   focusable.push(...socialIds.map(id=>'[data-connection-recheck="'+id+'"]'));
   function focus(selector){const element=container.querySelector?.(selector);if(!element||element.disabled||container.hidden||element.closest?.('[hidden]'))return false;element.focus();return true;}
   function cancelAccountFocus(){
@@ -337,6 +344,7 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
     else if(socialController?.click(target))return;
     else if(target.closest?.('[data-meta-start]'))void hosted?.start();
     else if(target.closest?.('[data-meta-instagram-start]'))void hosted?.start('instagram');
+    else if(target.closest?.('[data-meta-instagram-upgrade]'))void hosted?.start('instagram-upgrade');
     else if(target.closest?.('[data-linkedin-start]'))void linkedinController.start();
     else if(target.closest?.('[data-linkedin-disconnect]')){linkedinController.askDisconnect();focus('[data-linkedin-disconnect-cancel]');}
     else if(target.closest?.('[data-linkedin-disconnect-cancel]')){linkedinController.cancelDisconnect();focus('[data-linkedin-disconnect]');}

@@ -8,6 +8,7 @@ export const META_OAUTH_CALLBACK_PATH=CALLBACK_PATH;
 const methods=new Map([[META_OAUTH_READINESS_PATH,'GET'],[META_OAUTH_CALLBACK_PATH,'GET'],[META_OAUTH_START_PATH,'POST'],[META_OAUTH_DISCONNECT_PATH,'POST']]);
 const readinessBase=Object.freeze({schemaVersion:1,provider:'meta'});
 const unavailable=Object.freeze({...readinessBase,stage:'not_configured',canStart:false,canDisconnect:false,publishingEnabled:false,instagramPublishingEnabled:false,connection:null});
+const validConnection=body=>isMetaConnectionId(body.connectionId)&&Number.isSafeInteger(body.revision)&&body.revision>=1;
 
 function json(data,status=200,extra={}){
   return Response.json(data,{status,headers:{...OAUTH_HTTP_HEADERS,...extra}});
@@ -70,12 +71,12 @@ export async function handleMetaOAuth(request,env,{transport,clock=Date.now}={})
     const direct=directInstagramEnabled(env)&&env.TAKT_SITE_ORIGIN===url.origin?{directInstagram:true}:{};
     if(!runtime)return isReadiness?json({...unavailable,...direct}):failure('META_NOT_CONFIGURED',503);
     const {config}=runtime;
-    const store=createMetaOAuthStore(runtime,owner,clock);
+    const publishingEnabled=env.TAKT_META_PUBLISHING_ENABLED==='true';
+    const instagramEnabled=publishingEnabled&&env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED==='true';
+    const store=createMetaOAuthStore(runtime,owner,clock,{instagramEnabled});
     if(isReadiness){
-      const publishingEnabled=env.TAKT_META_PUBLISHING_ENABLED==='true';
       const state=await store.readiness();
       const instagram=config.discoverPages?state.connection?.instagramAccountId:config.instagramAccountId;
-      const instagramEnabled=publishingEnabled&&env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED==='true';
       // Discovery may offer login before we know which Pages have a professional profile.
       // Only a confirmed account can be used for a publication.
       const canDiscoverInstagram=instagramEnabled&&config.discoverPages&&!config.directInstagram&&state.canStart;
@@ -111,7 +112,8 @@ export async function handleMetaOAuth(request,env,{transport,clock=Date.now}={})
       claim=await store.claim(stateHash,binding);
       if(!claim)return callbackRedirect(config,'failed');
       if(!callback.code)return callbackRedirect(config,callback.cancelled?'cancelled':'failed',stateHash);
-      const grant=await exchangeMetaCode({config,appSecret:runtime.appSecret,transport,clock,code:callback.code,requireInstagram:claim.requireInstagram});
+      const grant=await exchangeMetaCode({config,appSecret:runtime.appSecret,transport,clock,code:callback.code,
+        requireInstagram:claim.requireInstagram,upgrade:claim.upgrade});
       if(isMetaSelection(grant)){
         const selector=await store.stageSelection(claim,grant);
         return callbackRedirect(config,'choose',stateHash,selector);
@@ -122,12 +124,13 @@ export async function handleMetaOAuth(request,env,{transport,clock=Date.now}={})
     const body=await boundedJSON(request);
     if(url.pathname===META_OAUTH_START_PATH){
       const requireInstagram=Object.hasOwn(body,'target')&&body.target==='instagram';
-      if(Object.keys(body).length!==(requireInstagram?1:0))return failure('INVALID_REQUEST',400);
+      const upgrade=requireInstagram&&Object.keys(body).length===3&&validConnection(body);
+      if(!upgrade&&Object.keys(body).length!==(requireInstagram?1:0))return failure('INVALID_REQUEST',400);
       const binding=randomBrowserBinding();
-      const {state,stateHash,expiresAtMs}=await store.begin(binding,requireInstagram);
+      const {state,stateHash,expiresAtMs}=await store.begin(binding,requireInstagram,upgrade?body:null);
       return json({authorizationUrl:metaAuthorizationURL(config,state),expiresAtMs},200,{'Set-Cookie':cookie(stateHash,binding,META_OAUTH_TTL_MS/1000)});
     }
-    if(Object.keys(body).length!==2||!isMetaConnectionId(body.connectionId)||!Number.isSafeInteger(body.revision)||body.revision<1)return failure('INVALID_REQUEST',400);
+    if(Object.keys(body).length!==2||!validConnection(body))return failure('INVALID_REQUEST',400);
     await store.disconnect(body);
     return new Response(null,{status:204,headers:OAUTH_HTTP_HEADERS});
   }catch(error){

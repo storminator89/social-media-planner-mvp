@@ -1,7 +1,7 @@
 import {isProviderSiteOrigin} from './provider-setup.js';
 import {rememberPost,metaHandoffReference} from './meta-handoff.js';
 import {readQueueSocialLogins,startQueueSocialLogin} from './queue-login-social.js';
-import {readQueueMetaLogins,startQueueMetaLogin} from './queue-login-meta.js';
+import {isInstagramUpgrade,readQueueMetaLogins,startQueueMetaLogin} from './queue-login-meta.js';
 import {readQueueVideoLogins,startQueueVideoLogin} from './queue-login-video.js';
 
 const key='takt.queue.login-post';
@@ -38,7 +38,7 @@ export async function readQueueLogins(providers,options) {
 
 export async function startQueueLogin({provider,route},options) {
   if(!isProviderSiteOrigin(options.siteOrigin) || !allowed.includes(provider) ||
-      !(route==='start'||provider==='instagram' && route==='instagram')) throw Error('Verbindung nicht verfügbar.');
+      !(route==='start'||provider==='instagram' && (route==='instagram'||isInstagramUpgrade(route)))) throw Error('Verbindung nicht verfügbar.');
   options.signal?.throwIfAborted();
   const url=await (meta.includes(provider) ? startQueueMetaLogin(provider,options,route) :
     video.includes(provider) ? startQueueVideoLogin(provider,options) : startQueueSocialLogin(provider,options));
@@ -62,7 +62,8 @@ export function rememberQueueLogin(browser,selection,now=Date.now()) {
   if(!ref) return;
   if(meta.includes(ref.provider)){
     const href=metaHandoffReference(ref.postId,ref.channelId,ref.revision);
-    rememberPost(browser,new URL(href,browser.location.origin).hash,selection.route==='instagram');
+    rememberPost(browser,new URL(href,browser.location.origin).hash,selection.route==='instagram',
+      selection.provider==='instagram' && isInstagramUpgrade(selection.route));
     return;
   }
   try {

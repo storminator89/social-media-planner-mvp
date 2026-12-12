@@ -32,6 +32,7 @@ try {
     const auth = new URL('https://www.facebook.com/v26.0/dialog/oauth');
     auth.search = new URLSearchParams({client_id:'13',config_id:'42',redirect_uri:base+'/api/providers/meta/oauth/callback',response_type:'code',state:'a'.repeat(43)});
     let auto = false, loginResult = null, choices = [], selectionError = null;
+    let upgrade = false, upgradePending = false, upgradeError = null;
     const instagram = new URL('https://www.instagram.com/oauth/authorize');
     instagram.search = new URLSearchParams({client_id:'13',redirect_uri:base+'/api/providers/instagram/oauth/callback',
       response_type:'code',state:'i'.repeat(43),scope:'instagram_business_basic,instagram_business_content_publish',enable_fb_login:'false'});
@@ -55,7 +56,9 @@ try {
         return returnToPlanner('instagram=linked');
       }
       if (loginResult && url.href === auth.href) {
-        stage = loginResult === 'linked' ? 'linked' : 'ready';
+        if (upgrade) {
+          if (loginResult === 'linked') noInstagram = false;
+        } else stage = loginResult === 'linked' ? 'linked' : 'ready';
         choices = loginResult === 'choose' ? accounts : [];
         return returnToPlanner('meta='+loginResult);
       }
@@ -83,10 +86,13 @@ try {
       if (url.pathname.endsWith('/oauth/readiness')) facebookChecks++;
       if (url.pathname.endsWith('/oauth/readiness')) return json({schemaVersion:1,provider:'meta',stage,publishingEnabled,
         ...auto&&{accountSelection:true},
+        ...upgrade&&noInstagram&&(upgradePending ? {instagramUpgradePending:true} : {instagramUpgradeEnabled:true}),
         ...direct&&{directInstagram:true},
         instagramPublishingEnabled:publishingEnabled&&instagramPublishingEnabled&&!noInstagram,
         canStart:stage==='ready'||stage==='expired',canDisconnect:stage==='linked'||stage==='expired',
-        connection:['linked','expired'].includes(stage)?{...connection,...noInstagram&&{instagramAccountId:null,instagramUsername:null}}:null});
+        connection:['linked','expired'].includes(stage)?{...connection,...upgrade&&!noInstagram&&{revision:connection.revision+1},
+          ...noInstagram&&{instagramAccountId:null,instagramUsername:null}}:null});
+      if (url.pathname.endsWith('/oauth/start') && upgradeError) return json({error:{code:upgradeError}},409);
       if (url.pathname.endsWith('/oauth/start')) return json({authorizationUrl:loginResult ? auth.href : 'https://evil.invalid/oauth',expiresAtMs:Date.now()+60000});
       if (url.pathname.endsWith('/oauth/targets')) {
         if (request.method() === 'GET') return json({targets:choices,expiresAtMs:choices.length ? Date.now()+60000 : null});
@@ -317,6 +323,7 @@ try {
     await text('publish-error','Instagram-Profikonto');
     assert.equal(await at('accounts').evaluate(details=>details.open),true);
     assert.equal(await at('ask-disconnect').isVisible(),true);
+    assert.equal(await at('instagram-upgrade').isHidden(),true);
     assert.equal(await at('text').inputValue(),'');
     assert.equal(writes.length,pageOnly);
     await click('ask-disconnect');
@@ -328,6 +335,87 @@ try {
     await click('ask-connect');
     await restoredInstagram();
     assert.deepEqual(writes.slice(pageOnly),[disconnectPage,instagramStart]);
+
+    // The existing Page grant survives conflicts, missing Instagram links and declined consent.
+    upgrade = noInstagram = true;
+    const upgradeStart = [instagramStart[0],{target:'instagram',connectionId:connection.id,revision:connection.revision}];
+    const upgradeWrites = writes.length;
+    const pendingUpgrade = async () => {
+      await text('instagram-upgrade','Instagram hinzufügen');
+      await text('page-name',connection.pageName);
+      assert.equal(await at('ask-connect').isHidden(),true);
+      assert.equal(await at('ask-disconnect').isVisible(),true);
+      assert.equal(await at('editor').isHidden(),true);
+      assert.equal(await at('open-facebook').isVisible(),true);
+      assert.equal(new URL(page.url()).hash,instagramPost);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
+      assert.equal(await page.evaluate(()=>sessionStorage.getItem('takt.meta.login-post')),null);
+    };
+    upgradePending = true;
+    await page.goto(base+'/meta.html?qa=upgrade'+instagramPost);
+    await text('return','Instagram nach dem Facebook-Versand hinzufügen');
+    assert.equal(await at('editor').isHidden(),true);
+    assert.equal(await at('instagram-upgrade').isHidden(),true);
+    assert.equal(await at('ask-connect').isHidden(),true);
+    assert.equal(await at('open-facebook').isVisible(),true);
+    upgradePending = false;
+    await click('refresh');
+    await pendingUpgrade();
+    assert.equal(await at('return').isHidden(),true);
+    assert.equal(writes.length,upgradeWrites);
+    if (screenshots) {
+      await page.mouse.move(0,0);
+      await page.screenshot({path:join(screenshots,`instagram-upgrade-${width}.png`)});
+    }
+    for (const [code,message] of [['META_PUBLICATION_PENDING','Versand'],['META_CONNECTION_CHANGED','Verbindung geändert']]) {
+      upgradeError = code;
+      await click('instagram-upgrade');
+      await text('return',message);
+      await pendingUpgrade();
+    }
+    upgradeError = null;
+    for (const [result,message] of [['cancelled','abgebrochen'],['failed','nicht hinzugefügt'],['no_instagram','Kein Instagram-Profikonto']]) {
+      loginResult = result;
+      await click('instagram-upgrade');
+      await text('return',message);
+      await pendingUpgrade();
+    }
+    loginResult = 'linked';
+    await click('instagram-upgrade');
+    await restoredInstagram();
+    assert.equal(await at('instagram-upgrade').isHidden(),true);
+    assert.deepEqual(writes.slice(upgradeWrites),Array(6).fill(upgradeStart));
+    await click('prepare');
+    await text('review-target','Instagram · @studio.nord');
+    assert.deepEqual(writes.at(-1),['/api/providers/meta/publishing/preview',{provider:'instagram',text:'Instagram aus dem Planer',
+      mediaId:'jpeg',source:{postId:'direct-post',channelId:'instagram',revision:12}}]);
+    assert.equal(sends().length,0);
+
+    // Switching to the existing Page must not copy Instagram content or discard unsaved Page edits.
+    noInstagram = true;
+    const beforePage = writes.length;
+    await page.goto(base+'/meta.html?qa=facebook-instead'+instagramPost);
+    await pendingUpgrade();
+    await click('open-facebook');
+    await at('editor').waitFor();
+    assert.equal(new URL(page.url()).hash,'');
+    assert.equal(await at('platform').inputValue(),'facebook');
+    assert.equal(await at('text').inputValue(),'');
+    assert.equal(await at('image').inputValue(),'');
+    await at('text').fill('Neuer Facebook-Text');
+    page.once('dialog',dialog=>dialog.dismiss());
+    await click('instagram-upgrade');
+    assert.equal(await at('text').inputValue(),'Neuer Facebook-Text');
+    await click('ask-disconnect');
+    await click('cancel-disconnect');
+    assert.equal(writes.length,beforePage);
+    await at('text').fill('');
+    await click('instagram-upgrade');
+    await text('connection-status','Verbunden · Studio Nord Seite · @studio.nord');
+    assert.equal(await at('platform').inputValue(),'instagram');
+    assert.equal(await at('text').inputValue(),'');
+    assert.deepEqual(writes.slice(beforePage),[upgradeStart]);
+    upgrade = false;
 
     instagramPublishingEnabled = false;
     publishingEnabled = false;

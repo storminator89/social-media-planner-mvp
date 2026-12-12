@@ -39,6 +39,9 @@ export function blueskyCaptionOptionalMedia(items) {
     items.every(item => blueskyImageType(item.type) && typeof item.alt === 'string' && item.alt.trim());
 }
 
+// Longer Facebook drafts are still valid for planning and manual handoff.
+export const META_TEXT_LIMITS = Object.freeze({facebook:5000, instagram:2200});
+
 export function metaMediaSupported(channelId,type) {
   return type === 'image/jpeg' || channelId === 'facebook' && type === 'image/png' ||
     channelId === 'instagram' && type === 'video/mp4';

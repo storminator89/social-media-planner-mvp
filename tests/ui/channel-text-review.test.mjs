@@ -120,3 +120,13 @@ test('no network, timer or persisted field is introduced by the renderer',()=>{
  const source=readFileSync(new URL('../../public/channel-text-review.js',import.meta.url),'utf8');assert.doesNotMatch(source,/fetch\(|XMLHttpRequest|localStorage|sessionStorage|setTimeout|setInterval|\.save\(|\.publish\(/);
  assert.match(fn('updateVariantSummary'),/renderChannelTextReview\(post,CHANNELS\)/);assert.doesNotMatch(fn('updateVariantSummary'),/store\.|persist\(|\.save\(/);
 });
+
+test('Facebook warns about direct delivery without blocking longer manual drafts or other variants',()=>{
+ const draft=post({channels:['facebook'],text:'🌳'.repeat(5001)});
+ assert.equal(channelTextReview(draft,CHANNELS).problemCount,0);
+ assert.match(renderChannelTextReview(draft,CHANNELS).warning,/Facebook .*5\.000 Zeichen/);
+ draft.variantTexts.facebook='🌳'.repeat(5000);
+ assert.equal(renderChannelTextReview(draft,CHANNELS).warning,'');
+ draft.variantTexts.facebook='🌳'.repeat(20001);
+ assert.match(renderChannelTextReview(draft,CHANNELS).warning,/1 Zeichen zu lang/);
+});

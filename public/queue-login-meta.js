@@ -1,10 +1,19 @@
-import {metaAuthorizationURL,readInstagramReadiness,readMetaReadiness,readMetaTargets} from './meta-auth.js';
+import {instagramUpgradeBody,metaAuthorizationURL,readInstagramReadiness,readMetaReadiness,readMetaTargets} from './meta-auth.js';
 import {isProviderSiteOrigin} from './provider-setup.js';
 import {requestSocialLogin,socialAccountRequest} from './social-accounts.js';
 
 const facebookPath = '/api/providers/meta/oauth/';
 const instagramPath = '/api/providers/instagram/oauth/';
 const invalid = () => Error('Kontofreigabe nicht verfügbar.');
+
+// The snapshot is specific to the Facebook connection that offered the action.
+// It stays in memory and is checked again immediately before redirecting.
+export function isInstagramUpgrade(route) {
+  return !!route && typeof route==='object' && !Array.isArray(route) && route.target==='instagram' &&
+    typeof route.connectionId==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(route.connectionId) &&
+    Number.isSafeInteger(route.revision) && route.revision>0 &&
+    Number.isSafeInteger(route.expiresAtMs) && route.expiresAtMs>0;
+}
 
 async function facebookAvailable(meta,request) {
   if (!meta.canStart || !meta.accountSelection) return true;
@@ -26,7 +35,7 @@ export async function readQueueMetaLogins(
   // A direct login has its own readiness endpoint. When enabled the Facebook grant
   // never authorizes Instagram, even if a Page once had an Instagram account.
   const throughFacebook = instagram && meta && !meta.directInstagram &&
-    (meta.instagramPublishingEnabled || meta.instagramDiscoveryEnabled);
+    (meta.instagramPublishingEnabled || meta.instagramDiscoveryEnabled || meta.instagramUpgradeEnabled);
   const [available,direct] = await Promise.all([
     meta?.publishingEnabled && (facebook || throughFacebook) && facebookAvailable(meta,request).catch(() => false),
     instagram && (!meta || meta.directInstagram) &&
@@ -38,7 +47,10 @@ export async function readQueueMetaLogins(
   if (available) {
     const linked = meta.stage === 'linked' && meta.connection.expiresAtMs > time;
     if (facebook && (linked || meta.canStart)) result.facebook = linked ? 'linked' : 'start';
-    if (throughFacebook && (linked || meta.canStart)) result.instagram = linked ? 'linked' : 'start';
+    if (throughFacebook && (linked || meta.canStart)) {
+      result.instagram = meta.instagramUpgradeEnabled ?
+        {...instagramUpgradeBody(meta),expiresAtMs:meta.connection.expiresAtMs} : linked ? 'linked' : 'start';
+    }
   }
   if (direct?.publishingEnabled) {
     if (direct.canStart) result.instagram = 'instagram';
@@ -49,16 +61,20 @@ export async function readQueueMetaLogins(
 
 export async function startQueueMetaLogin(provider,
     {fetcher = globalThis.fetch,signal = new AbortController().signal,siteOrigin,now = Date.now},route) {
+  const upgrade = provider==='instagram' && isInstagramUpgrade(route);
   if (!['facebook','instagram'].includes(provider) ||
-      !(route === 'start' || provider === 'instagram' && route === 'instagram')) throw invalid();
+      !(route === 'start' || provider === 'instagram' && route === 'instagram' || upgrade)) throw invalid();
   const options = {fetcher,signal,siteOrigin,now};
   const status = await readQueueMetaLogins(options,[provider]);
   // A configuration change must never silently switch the selected login provider.
-  if (status[provider] !== route) throw invalid();
+  const current = status[provider];
+  if (upgrade ? !isInstagramUpgrade(current) || route.connectionId!==current.connectionId || route.revision!==current.revision ||
+      route.expiresAtMs!==current.expiresAtMs : current!==route) throw invalid();
   if (route === 'instagram') return requestSocialLogin(provider,options,true);
-  const target = provider === 'instagram' ? {target:'instagram'} : {};
+  const target = upgrade ? {target:'instagram',connectionId:current.connectionId,revision:current.revision} :
+    provider === 'instagram' ? {target:'instagram'} : {};
   const data = await socialAccountRequest(fetcher,facebookPath+'start',signal,target);
   const time = now();
-  if (!Number.isSafeInteger(time) || time < 0) throw invalid();
+  if (!Number.isSafeInteger(time) || time < 0 || upgrade && current.expiresAtMs<=time) throw invalid();
   return metaAuthorizationURL(data,siteOrigin,time);
 }

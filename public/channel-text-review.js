@@ -1,3 +1,4 @@
+import {META_TEXT_LIMITS} from './data-client/planner-targets.mjs';
 import {imageOnlyPlanningAllowed} from './image-only-planning.js';
 import {channelTextChecks,effectiveText} from './variants.js';
 
@@ -24,7 +25,9 @@ export function channelTextReview(post,definitions){
 
 export function renderChannelTextReview(post,definitions){
   const review=channelTextReview(post,definitions);
-  const warning=review.problemCount&&review.items.some(item=>!item.empty||item.custom)?review.summary:'';
+  const manual=review.items.find(item=>item.channelId==='facebook'&&item.valid&&item.count>META_TEXT_LIMITS.facebook);
+  const warning=review.problemCount&&review.items.some(item=>!item.empty||item.custom)?review.summary:
+    manual?`Facebook · Für den Direktversand auf ${number(META_TEXT_LIMITS.facebook)} Zeichen kürzen.`:'';
   const items=review.items.map(item=>`<section class="channel-review-card ${item.valid?'valid':'warning'}" aria-label="${esc(item.name)}: Textprüfung"><div class="channel-review-heading"><h3>${esc(item.name)}</h3><span>${esc(item.source)}</span></div><p class="channel-review-result">${esc(item.reason)}${item.unknown?'':` · ${number(item.count)} / ${number(item.limit)} Zeichen`}</p><div class="channel-review-text" tabindex="0" role="region" aria-label="${esc(item.name)}: ${esc(item.source)}">${item.titleOnly?esc(post.title.trim()):item.empty?'Kein sichtbarer Text.':esc(item.text)}</div>${item.unknown?'':`<button type="button" class="button subtle channel-check" data-text-target="${esc(item.channelId)}" aria-label="${esc(item.name)}-Text bearbeiten">${esc(item.name)}-Text bearbeiten</button>`}</section>`).join('');
   return {warning,items:items||'<p class="channel-review-empty">Wähle oben mindestens einen Kanal aus.</p>'};
 }

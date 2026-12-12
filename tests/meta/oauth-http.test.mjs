@@ -35,8 +35,10 @@ function harness(t,{targets=config,graphResponse,routed=false,discover=false}={}
   let time=today;
   const clock=()=>time;
   const calls=[];
+  const tokens={userToken,pageToken};
   let waitForProvider=async()=>{};
   async function transport(request){
+    const {userToken,pageToken}=tokens;
     const url=new URL(request.url);
     calls.push(url);
     await waitForProvider();
@@ -115,7 +117,7 @@ function harness(t,{targets=config,graphResponse,routed=false,discover=false}={}
   const complete=(attempt,{owner='alice',headers={},query='code=simulated-auth-code'}={})=>handle(`${callback}?state=${attempt.state}&${query}`,{
     owner,headers:{Cookie:attempt.cookie,'Sec-Fetch-Site':'cross-site','Sec-Fetch-Mode':'navigate','Sec-Fetch-Dest':'document',...headers}
   });
-  return {env,clock,calls,handle,ready,post,start,complete,waitOn:fn=>waitForProvider=fn,advance:ms=>time+=ms};
+  return {env,clock,tokens,calls,handle,ready,post,start,complete,waitOn:fn=>waitForProvider=fn,advance:ms=>time+=ms};
 }
 
 const location=response=>response.headers.get('Location');
@@ -644,4 +646,212 @@ test('discovery never follows Graph-supplied URLs and rejects malformed or loopi
     assert.equal(reads.length,cursor==='repeated'?2:1);
     assert.equal(h.calls.some(url=>url.searchParams.get('fields')?.includes('access_token')),false);
   }
+});
+
+const pageWithoutInstagram={...page,instagram_business_account:null};
+const anotherPair={...otherPage,instagram_business_account:{id:'2222',username:'sued'}};
+
+async function facebookOnly(t,{pages=[page],direct=false,pinned=false,migrated=true,transform=(_path,response)=>response}={}){
+  // First login grants only Facebook. The second offers a different pair of tokens.
+  const granted=scopes.filter(scope=>scope.startsWith('pages_'));
+  let upgrading=false;
+  const h=pinned?harness(t,{targets:{...config,instagramAccountId:null}}):discovery(t,{granted,pages,transform(path,response,query){
+    if(upgrading)return transform(path,response,query);
+    return path==='/me/accounts'?{data:[pageWithoutInstagram]}:response;
+  }});
+  const {sql}=h.env.DB;
+  if(migrated)for(const tag of ['0014_meta_publications','0017_meta_scheduled_publications','0019_meta_immediate_jobs']){
+    sql.exec(readFileSync(new URL(`../../drizzle/${tag}.sql`,import.meta.url),'utf8'));
+  }
+  h.env.TAKT_META_PUBLISHING_ENABLED='true';
+  h.env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED='true';
+  if(direct){
+    h.env.TAKT_SITE_ORIGIN=origin;
+    h.env.TAKT_INSTAGRAM_LOGIN_ENABLED='true';
+  }
+  assert.equal((await h.ready()).instagramUpgradeEnabled,undefined);
+  assert.equal(location(await h.complete(await h.start())),origin+'/meta.html?meta=linked');
+  const before=await h.ready();
+  assert.equal(before.stage,'linked');
+  assert.equal(before.connection.instagramAccountId,null);
+  const binding={connectionId:before.connection.id,revision:before.connection.revision};
+  const credentials=()=>getMetaConnection(h.env,{owner:'alice',siteOrigin:origin,clock:h.clock});
+  const row=()=>sql.prepare('SELECT * FROM planner_meta_credentials WHERE owner_id=?').get('alice');
+  const previous=row();
+  async function unchanged(){
+    assert.deepEqual(row(),previous);
+    assert.deepEqual((await h.ready()).connection,before.connection);
+    const grant=await credentials();
+    assert.equal(grant.userAccessToken,userToken);
+    assert.equal(grant.pageAccessToken,pageToken);
+  }
+  upgrading=true;
+  granted.push(...scopes.filter(scope=>scope.startsWith('instagram_')));
+  h.tokens.userToken='simulated-upgrade-user-token';
+  h.tokens.pageToken='simulated-upgrade-page-token';
+  h.calls.length=0;
+  return {...h,before,binding,upgrade:{...instagram,...binding},credentials,row,unchanged};
+}
+
+test('Instagram upgrade pins the existing Facebook user and Page even among multiple eligible pairs',async t=>{
+  const h=await facebookOnly(t,{pages:[anotherPair,page]});
+  assert.equal(h.before.accountSelection,true);
+  assert.equal(h.before.canStart,false);
+  assert.equal(h.before.publishingEnabled,true);
+  assert.equal(h.before.instagramUpgradeEnabled,true);
+  assert.equal(h.before.instagramPublishingEnabled,false);
+  assert.equal(h.before.instagramDiscoveryEnabled,undefined);
+  const attempt=await h.start(h.upgrade);
+  await h.unchanged();
+  assert.equal(h.calls.length,0);
+  const response=await h.complete(attempt);
+  assert.equal(location(response),origin+'/meta.html?meta=linked');
+  assert.equal(response.headers.getSetCookie().some(c=>c.startsWith('__Host-takt-meta-select=')&&!c.endsWith('Max-Age=0')),false);
+  assert.equal(h.env.DB.sql.prepare('SELECT count(*) AS n FROM planner_meta_oauth_targets').get().n,0);
+  assert.deepEqual(h.calls.filter(url=>url.searchParams.get('fields')?.includes('access_token')).map(url=>url.pathname),
+    ['/'+config.apiVersion+'/'+page.id]);
+  const after=await h.ready();
+  assert.equal(after.instagramUpgradeEnabled,undefined);
+  assert.equal(after.instagramPublishingEnabled,true);
+  assert.equal(after.canStart,false);
+  assert.equal(after.connection.pageId,h.before.connection.pageId);
+  assert.equal(after.connection.instagramAccountId,config.instagramAccountId);
+  assert.equal(after.connection.instagramUsername,page.instagram_business_account.username);
+  assert.equal(after.connection.revision,h.binding.revision+1);
+  assert.notEqual(after.connection.id,h.binding.connectionId);
+  const grant=await h.credentials();
+  assert.equal(grant.pageAccessToken,h.tokens.pageToken);
+  assert.equal(grant.userAccessToken,h.tokens.userToken);
+  for(const token of Object.values(h.tokens))assert.equal(JSON.stringify([after,h.row()]).includes(token),false);
+  await assertMetaConflict(await h.post('/start',h.upgrade),'META_CONNECTION_CHANGED');
+  await assertMetaConflict(await h.post('/start',{...instagram,connectionId:after.connection.id,revision:after.connection.revision}),'META_CONNECTION_CHANGED');
+  await assertMetaConflict(await h.post('/disconnect',h.binding),'META_CONNECTION_CHANGED');
+});
+
+test('Instagram upgrade rejects unrelated, malformed and stale requests before creating another OAuth state',async t=>{
+  const h=await facebookOnly(t);
+  const {connectionId,revision}=h.binding;
+  for(const body of [h.binding,{...instagram,connectionId},{...instagram,revision},{...h.upgrade,target:'facebook'},
+    {...h.upgrade,pageId:page.id},{...h.upgrade,connectionId:'bad'},{...h.upgrade,revision:0},{...h.upgrade,revision:String(revision)}]){
+    assert.equal((await h.post('/start',body)).status,400);
+  }
+  for(const body of [{},instagram])await assertMetaConflict(await h.post('/start',body),'META_ALREADY_LINKED');
+  for(const body of [{...h.upgrade,connectionId:crypto.randomUUID()},{...h.upgrade,revision:revision+1}]){
+    await assertMetaConflict(await h.post('/start',body),'META_CONNECTION_CHANGED');
+  }
+  await assertMetaConflict(await h.handle(prefix+'/start',{method:'POST',owner:'bob',body:h.upgrade}),'META_CONNECTION_CHANGED');
+  assert.equal(h.env.DB.sql.prepare('SELECT count(*) AS n FROM planner_meta_oauth_states WHERE consumed_at_ms IS NULL').get().n,0);
+  await h.unchanged();
+  h.advance(h.before.connection.expiresAtMs-h.clock());
+  assert.equal((await h.ready()).instagramUpgradeEnabled,undefined);
+  await assertMetaConflict(await h.post('/start',h.upgrade),'META_CONNECTION_CHANGED');
+  assert.equal(h.calls.length,0);
+});
+
+test('Instagram upgrade excludes pinned Pages, direct login, missing publication tables or disabled publishing',async t=>{
+  for(const options of [{pinned:true},{direct:true},{migrated:false}]){
+    const h=await facebookOnly(t,options);
+    assert.equal(h.before.instagramUpgradeEnabled,undefined);
+    const response=await h.post('/start',h.upgrade);
+    if(options.migrated===false)assert.equal(response.status,503);
+    else await assertMetaConflict(response,'META_INSTAGRAM_UNAVAILABLE');
+    await h.unchanged();
+    assert.equal(h.calls.length,0);
+  }
+  const h=await facebookOnly(t);
+  for(const key of ['TAKT_META_PUBLISHING_ENABLED','TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED']){
+    const attempt=await h.start(h.upgrade);
+    h.env[key]='false';
+    assert.equal((await h.ready()).instagramUpgradeEnabled,undefined);
+    await assertMetaConflict(await h.post('/start',h.upgrade),'META_INSTAGRAM_UNAVAILABLE');
+    assert.equal(location(await h.complete(attempt)),origin+'/meta.html?meta=failed');
+    h.env[key]='true';
+  }
+  assert.equal(h.calls.length,0);
+  await h.unchanged();
+});
+
+test('Instagram upgrade stays bound to its owner and browser, cancellation and timeout keep the Page usable',async t=>{
+  const h=await facebookOnly(t);
+  const attempt=await h.start(h.upgrade);
+  const other=await h.start(h.upgrade);
+  const swapped=attempt.cookie.split('=')[0]+'='+other.cookie.split('=')[1];
+  for(const options of [{owner:'bob'},{headers:{Cookie:swapped}},{headers:{Cookie:''}},{query:'code=simulated-auth-code&target=instagram'}]){
+    assert.equal(location(await h.complete(attempt,options)),origin+'/meta.html?meta=failed');
+  }
+  assert.equal(location(await h.complete(attempt,{query:'error=access_denied'})),origin+'/meta.html?meta=cancelled');
+  assert.equal(location(await h.complete(attempt)),origin+'/meta.html?meta=failed');
+  h.advance(300000);
+  assert.equal(location(await h.complete(other)),origin+'/meta.html?meta=failed');
+  assert.equal(h.calls.length,0);
+  await h.unchanged();
+  assert.equal(location(await h.complete(await h.start(h.upgrade))),origin+'/meta.html?meta=linked');
+});
+
+test('Instagram upgrade refuses a different Facebook user, Page, missing Instagram rights or a changed pair',async t=>{
+  for(const [reason,options,outcome='no_instagram'] of [
+    ['Page only',{pages:[pageWithoutInstagram]}],
+    ['other Page',{pages:[anotherPair]}],
+    ['only another Page has Instagram',{pages:[pageWithoutInstagram,anotherPair]}],
+    ['missing Page role',{pages:[{...page,tasks:['ANALYZE']}]}],
+    ['missing write permission',{transform(path,response){
+      if(path==='/debug_token'&&response.data.type==='USER'){
+        response.data.scopes=scopes.filter(scope=>scope!=='instagram_content_publish');
+      }
+      return response;
+    }}],
+    ['grant only covers another Instagram account',{transform(path,response){
+      if(path==='/debug_token'&&response.data.type==='USER'){
+        response.data.granular_scopes.push({scope:'instagram_content_publish',target_ids:['77777']});
+      }
+      return response;
+    }}],
+    ['pair changed during verification',{transform(path,response){
+      if(path==='/'+page.id)response.instagram_business_account=anotherPair.instagram_business_account;
+      return response;
+    }}],
+    ['different Facebook user',{transform(path,response){
+      if(path==='/debug_token'&&response.data.type==='USER')response.data.user_id='54123';
+      return response;
+    }},'failed']
+  ]){
+    const h=await facebookOnly(t,options);
+    const attempt=await h.start(h.upgrade);
+    assert.equal(location(await h.complete(attempt)),origin+'/meta.html?meta='+outcome,reason);
+    assert.equal(h.env.DB.sql.prepare('SELECT count(*) AS n FROM planner_meta_oauth_targets').get().n,0,reason);
+    assert.equal(h.calls.some(url=>url.pathname.endsWith('/'+anotherPair.id)),false,reason);
+    if(outcome==='failed')assert.equal(h.calls.some(url=>url.pathname.endsWith('/me/accounts')),false,reason);
+    const count=h.calls.length;
+    assert.equal(location(await h.complete(attempt)),origin+'/meta.html?meta=failed');
+    assert.equal(h.calls.length,count);
+    await h.unchanged();
+  }
+});
+
+for(const competing of ['upgrade','disconnect'])test('a concurrent '+competing+' invalidates an Instagram upgrade already exchanging its code',async t=>{
+  const h=await facebookOnly(t);
+  const attempt=await h.start(h.upgrade);
+  const entered=Promise.withResolvers(),release=Promise.withResolvers();
+  h.waitOn(()=>{entered.resolve();return release.promise;});
+  const pending=h.complete(attempt);
+  let winner;
+  try{
+    assert.equal(await Promise.race([entered.promise,pending]),undefined);
+    await h.unchanged();
+    h.waitOn(async()=>{});
+    if(competing==='upgrade'){
+      const second=await h.start(h.upgrade);
+      assert.equal(location(await h.complete(second)),origin+'/meta.html?meta=linked');
+    }else{
+      assert.equal((await h.post('/disconnect',h.binding)).status,204);
+    }
+    winner=h.row();
+  }finally{release.resolve();}
+  assert.equal(location(await pending),origin+'/meta.html?meta=failed');
+  assert.deepEqual(h.row(),winner);
+  const grant=await h.credentials();
+  if(competing==='upgrade'){
+    assert.equal(grant.instagramAccountId,config.instagramAccountId);
+    assert.equal(grant.revision,h.binding.revision+1);
+  }else assert.equal(grant,null);
 });

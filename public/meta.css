@@ -80,6 +80,19 @@ p { margin: 0 0 .65rem; }
 #meta-connection-status[data-stage="expired"] { color: #8c203c; }
 .field-error { color: #8c203c; background: #fff3f6; padding: .6rem .8rem; border-radius: .6rem; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .8rem; }
+#meta-connection-actions:has(#meta-open-facebook:not([hidden])) .button { padding-inline: .5rem; }
+@media (max-width: 46rem) {
+  #meta-connection-actions:has(#meta-open-facebook:not([hidden])) {
+    display: grid;
+    align-items: stretch;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #meta-instagram-upgrade[hidden] + #meta-open-facebook { grid-column: 1 / -1; }
+}
+@media (max-width: 32rem) {
+  #meta-connection-actions:has(#meta-open-facebook:not([hidden])) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  #meta-instagram-upgrade, #meta-open-facebook { grid-column: 1 / -1; }
+}
 select, textarea { font: inherit; }
 .button { max-width: 100%; }
 :focus-visible { outline: 3px solid #6c49d8; outline-offset: 3px; }

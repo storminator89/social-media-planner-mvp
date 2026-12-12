@@ -1,16 +1,15 @@
 import {linkBackToPost} from './queue-return.js';
 import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
 import {isSavedImage} from './saved-images.js';
-import {metaMediaLimit,metaMediaSupported} from './data-client/planner-targets.mjs';
+import {META_TEXT_LIMITS,metaMediaLimit,metaMediaSupported} from './data-client/planner-targets.mjs';
 import {rememberPost,rememberMetaAccount,restorePost,metaPublicationSource,readMetaHandoff,savedMetaPost} from './meta-handoff.js';
-import {readMetaReadiness,readMetaTargets,metaAuthorizationURL,readInstagramReadiness} from './meta-auth.js';
+import {readMetaReadiness,readMetaTargets,metaAuthorizationURL,readInstagramReadiness,instagramUpgradeBody} from './meta-auth.js';
 import {validateInstagramAuthorization} from './social-accounts.js';
 export {readMetaReadiness,readMetaTargets,metaAuthorizationURL,readInstagramReadiness};
 
 const OAUTH = '/api/providers/meta/oauth/';
 const INSTAGRAM_OAUTH = '/api/providers/instagram/oauth/';
 const PUBLISHING = '/api/providers/meta/publishing/';
-const LIMIT = {facebook:5000, instagram:2200};
 const PLATFORM = {facebook:'Facebook', instagram:'Instagram'};
 const ID = /^[A-Za-z0-9_-]{1,100}$/;
 const ACCOUNT_ID = /^\d{1,40}$/;
@@ -97,6 +96,7 @@ const errors = {
   META_DUPLICATE:'Diesen Beitrag findest du bereits im Versandverlauf.',
   META_CONNECTION_REQUIRED:'Verbinde dein Meta-Konto erneut.',
   META_CONNECTION_CHANGED:'Verbindung geändert. Prüfe den Status.',
+  META_PUBLICATION_PENDING:'Ein Versand ist noch offen. Versuche es danach erneut.',
   META_SELECTION_EXPIRED:'Auswahl abgelaufen. Melde dich erneut bei Facebook an.',
   META_SELECTION_FAILED:'Seite konnte nicht verbunden werden. Melde dich erneut bei Facebook an.',
   META_TARGET_MISMATCH:'Die Seite hat sich geändert. Melde dich erneut bei Facebook an.',
@@ -166,6 +166,8 @@ export function initMetaPage(documentTarget = document, browser = window) {
   const retryInstagram = !direct && (outcome === 'no_instagram' || accountTarget === 'instagram');
   let preselectInstagram = accountTarget === 'instagram';
   const needsInstagram = () => !direct && (retryInstagram || handoff && new URLSearchParams(handoff.slice(1)).get('channel') === 'instagram');
+  const canUpgrade = () => !direct && !selection && !preview && !receiptId && readiness?.instagramUpgradeEnabled &&
+    readiness.stage === 'linked' && readiness.connection.expiresAtMs > Date.now();
   const outcomeCopy = {
     linked:'Freigabe wird geprüft …',
     choose:'Seiten werden geladen …',
@@ -188,6 +190,8 @@ export function initMetaPage(documentTarget = document, browser = window) {
   }
   function updateButtons() {
     const locked = pending || navigating;
+    ui['instagram-upgrade'].hidden = !canUpgrade();
+    ui['instagram-upgrade'].disabled = ui['open-facebook'].disabled = locked;
     for (const name of ['ask-connect','refresh','ask-disconnect','targets','disconnect','text','image','prepare','send','edit','check-status','advance','new-post','schedule','ask-cancel-schedule','keep-schedule','cancel-schedule']) ui[name].disabled = locked;
     ui.platform.disabled = locked || !!lockedPlatform();
     ui['cancel-disconnect'].disabled = locked;
@@ -269,7 +273,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     const stage = readiness?.stage;
     const account = readiness?.connection;
     if (stage !== accountStage) {
-      const open = stage !== 'linked' && !receiptId;
+      const open = (stage !== 'linked' || canUpgrade()) && !receiptId;
       const restoreFocus = !open && ui.accounts.open && ui.accounts.contains(documentTarget.activeElement);
       ui.accounts.open = open;
       if (restoreFocus) ui.accounts.querySelector('summary').focus();
@@ -286,13 +290,15 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui.publication.hidden = stage !== 'linked' && !receiptId;
     ui.setup.hidden = stage !== 'not_configured';
     ui['ask-connect'].hidden = !readiness?.canStart || !!selection;
+    ui['open-facebook'].hidden = true;
     ui['ask-disconnect'].hidden = !readiness?.canDisconnect;
     ui.account.hidden = !account || !!selection;
     renderTargets();
     ui['page-label'].hidden = ui['page-name'].hidden = direct;
     ui['instagram-label'].hidden = ui['instagram-name'].hidden = platform === 'facebook';
     ui['page-name'].textContent = account?.pageName ?? '';
-    ui['instagram-name'].textContent = account?.instagramUsername ? '@' + account.instagramUsername : 'Kein Profikonto';
+    ui['instagram-name'].textContent = account?.instagramUsername ? '@' + account.instagramUsername :
+      readiness?.instagramUpgradeEnabled || readiness?.instagramUpgradePending ? 'Nicht verbunden' : 'Kein Profikonto';
     const instagramAvailable = platform !== 'facebook' && !!account?.instagramAccountId && readiness.instagramPublishingEnabled;
     ui.platform.hidden = ui['platform-label'].hidden = !!platform;
     ui.platform.options[0].disabled = direct;
@@ -314,6 +320,12 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui['connection-status'].textContent = selection ? (needsInstagram()?'Instagram-Konto wählen':'Facebook-Seite wählen') : copy[stage] || 'Status nicht verfügbar.';
     ui['connection-status'].dataset.stage = selection ? 'choose' : stage || '';
     if (selection && !selection.targets.length) loginMessage(errors.META_INSTAGRAM_UNAVAILABLE+' Beende zuerst die offene Auswahl.');
+    else if (canUpgrade() && ['no_instagram','cancelled','failed'].includes(outcome)) {
+      ui.accounts.open = true;
+      loginMessage(outcome === 'no_instagram' ? 'Kein Instagram-Profikonto für diese Facebook-Seite freigegeben.' :
+        outcome === 'cancelled' ? 'Freigabe abgebrochen. Facebook bleibt verbunden.' :
+        'Instagram konnte nicht hinzugefügt werden. Facebook bleibt verbunden.');
+    }
     else if (stage === 'linked' || selection || outcome === 'linked') loginMessage();
     else if (outcome === 'choose' && stage) loginMessage(errors.META_SELECTION_EXPIRED);
     if (!receiptId) ui['publish-status'].textContent = readyToPublish() ? '' :
@@ -372,6 +384,14 @@ export function initMetaPage(documentTarget = document, browser = window) {
     if (lockedPlatform() && saved.provider !== lockedPlatform()) throw Error('Öffne den Beitrag erneut im passenden Kanal.');
     if (saved.provider === 'instagram' && !readiness.connection?.instagramAccountId) {
       ui.accounts.open = true;
+      if (canUpgrade() || readiness.instagramUpgradePending) {
+        // Keep the original reference for consent. Never substitute the Page for the requested profile.
+        ui.publication.hidden = ui.editor.hidden = true;
+        ui['open-facebook'].hidden = false;
+        if (readiness.instagramUpgradePending) loginMessage('Instagram nach dem Facebook-Versand hinzufügen.');
+        linkBackToPost(reference.id,documentTarget);
+        return;
+      }
       throw Error(errors.IG_ACCOUNT_REQUIRED);
     }
     handoff = null;
@@ -385,6 +405,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     const schedule = post.stage === 'planned' && variant.status === 'planned'
       ? {scheduledAt:variant.scheduledAt,timezone:variant.timezone} : null;
     plannerSource = {saved,reference,schedule};
+    publishError();
     linkBackToPost(reference.id,documentTarget);
     refreshFields();
     ui.image.value = saved.mediaId ?? '';
@@ -483,7 +504,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     const text = ui.text.value;
     const media = mediaOptions.get(ui.image.value);
     if (!Object.hasOwn(PLATFORM,provider)) return;
-    if ([...text].length > LIMIT[provider]) {
+    if ([...text].length > META_TEXT_LIMITS[provider]) {
       publishError(errors.TEXT_TOO_LONG);
       ui.text.focus();
       return;
@@ -623,28 +644,53 @@ export function initMetaPage(documentTarget = document, browser = window) {
   ui['disconnect-confirm'].addEventListener('cancel',event => {
     if (pending) event.preventDefault();
   });
-  ui['ask-connect'].onclick = async () => {
-    if (pending || navigating || selection || !readiness?.canStart) return;
+  ui['open-facebook'].onclick = () => {
+    if (pending || navigating || ui['open-facebook'].hidden) return;
+    handoff = null;
+    browser.history.replaceState(null,'',pagePath());
+    renderConnection();
+    ui.text.focus();
+  };
+  ui['ask-connect'].onclick = () => startLogin(false);
+  ui['instagram-upgrade'].onclick = () => startLogin(true);
+  async function startLogin(upgrade) {
+    if (pending || navigating || selection || (upgrade ? ui['instagram-upgrade'].hidden : !readiness?.canStart)) return;
+    const saved = upgrade && plannerSource ? url.hash : handoff;
+    if (upgrade) {
+      const input = {provider:ui.platform.value,text:ui.text.value,mediaId:ui.image.value || null};
+      const changed = plannerSource ? !metaPublicationSource(plannerSource.saved,plannerSource.reference,input) : input.text || input.mediaId;
+      if (changed && !browser.confirm('Ungespeicherte Änderungen verwerfen und zu Facebook wechseln?')) return;
+      if (!canUpgrade()) {
+        updateButtons();
+        loginMessage(errors.META_CONNECTION_CHANGED);
+        return;
+      }
+    }
     pending = true;
     loginMessage();
-    ui['connection-status'].textContent = direct ? 'Weiter zu Instagram …' : 'Weiter zu Facebook …';
+    if (upgrade) loginMessage('Weiter zu Facebook …');
+    else ui['connection-status'].textContent = direct ? 'Weiter zu Instagram …' : 'Weiter zu Facebook …';
     updateButtons();
     try {
-      if (handoff) readMetaHandoff(handoff);
+      if (saved) readMetaHandoff(saved);
+      const body = upgrade ? instagramUpgradeBody(readiness) : needsInstagram() ? {target:'instagram'} : {};
       const location = direct ? validateInstagramAuthorization(await request(INSTAGRAM_OAUTH + 'start',{}),url.origin)
-        : metaAuthorizationURL(await request(OAUTH + 'start',needsInstagram()?{target:'instagram'}:{}),url.origin);
-      if (!handoff && needsInstagram()) rememberMetaAccount(browser,'instagram');
-      else rememberPost(browser,handoff,direct);
+        : metaAuthorizationURL(await request(OAUTH + 'start',body),url.origin);
+      if (upgrade && !canUpgrade()) throw invalid();
+      if (!saved && (upgrade || needsInstagram())) rememberMetaAccount(browser,'instagram');
+      else rememberPost(browser,saved,direct,upgrade);
       navigating = true;
       browser.top.location.href = location;
     } catch (error) {
       navigating = false;
-      ui['connection-status'].textContent = error.code ? error.message : 'Weiterleitung fehlgeschlagen. Prüfe den Status.';
+      const message = error.code ? error.message : 'Weiterleitung fehlgeschlagen. Prüfe den Status.';
+      if (upgrade) loginMessage(message);
+      else ui['connection-status'].textContent = message;
     } finally {
       pending = false;
       updateButtons();
     }
-  };
+  }
   ui.disconnect.onclick = async () => {
     if (pending || !readiness?.canDisconnect || !ui['disconnect-confirm'].open) return;
     const {id:connectionId,revision} = readiness.connection;

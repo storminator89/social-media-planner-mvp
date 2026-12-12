@@ -645,3 +645,31 @@ test('different actions on a shared post remain bound to each saved variant',()=
   assert.ok(queuedLoginReview(plan,linked,reference,getStoredMediaSize));
   assert.equal(queuedLoginReview(plan,linked,{...reference,channelId:'reddit'},getStoredMediaSize),null);
 });
+
+test('only an eligible saved Instagram variant can add Instagram to its current Facebook grant',()=>{
+  const route={target:'instagram',connectionId:'df51333b-bd96-4bb5-b166-553701ac580d',revision:4,expiresAtMs:1796000060000};
+  const journal={loginRoutes:{instagram:route,facebook:'linked'}};
+  const render=options=>queueDeliveryRenderer(plan,{hosted:true,journal,channel:'instagram',...options})(plan.posts[0]);
+  assert.match(render(),/Instagram hinzufügen/);
+  assert.match(render(),/data-queue-connect="beitrag"/);
+  assert.doesNotMatch(render({channel:'facebook'}),/Instagram hinzufügen|data-queue-connect/);
+  const button={dataset:{queueConnect:'beitrag',queueDeliveryChannel:'instagram',revision:'17'}};
+  assert.deepEqual(queuedLogin(plan,journal,button).route,route);
+  for (const extra of [{meta:[instagram]},{historyCoverage:{manual:true,meta:true,schedule:false}},
+    {loginRoutes:{instagram:{...route,revision:0}}},{loginRoutes:{instagram:{...route,target:'facebook'}}}]) {
+    const changed={...journal,...extra};
+    assert.doesNotMatch(render({journal:changed}),/Instagram hinzufügen|data-queue-connect/);
+    assert.equal(queuedLogin(plan,changed,button),null);
+  }
+});
+
+test('native Facebook limits apply before the login and still allow a longer manual draft',()=>{
+  const channel='facebook';
+  const review=queueDeliveryRenderer(plan,{hosted:true,channel,journal:{loginRoutes:{facebook:'start'}}});
+  const render=text=>review({...plan.posts[0],text});
+  assert.match(render('🌿'.repeat(5000)),/data-queue-connect/);
+  for (const invalid of ['🌿'.repeat(5001),'nicht\x00unterstützt','x\ud800']) {
+    assert.match(render(invalid),/data-queue-handoff/);
+    assert.doesNotMatch(render(invalid),/data-queue-connect|\/meta\.html/);
+  }
+});

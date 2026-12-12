@@ -14,6 +14,8 @@ function summary(account,instagram,time,selection) {
   const {connection,stage}=account;
   // A Page by itself is not evidence of a connected Instagram profile.
   if (instagram && !connection?.instagramAccountId) {
+    if (account.instagramUpgradeEnabled && connection.expiresAtMs>time) return {state:'login'};
+    if (account.instagramUpgradePending && connection.expiresAtMs>time) return {state:'afterFacebook'};
     const available=account.canStart && (account.accountSelection || account.instagramPublishingEnabled || account.direct);
     return {state:available?'login':'setup'};
   }
