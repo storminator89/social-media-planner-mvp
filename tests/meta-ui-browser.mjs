@@ -32,6 +32,7 @@ try {
     ];
     const auth = new URL('https://www.facebook.com/v26.0/dialog/oauth');
     auth.search = new URLSearchParams({client_id:'13',config_id:'42',redirect_uri:base+'/api/providers/meta/oauth/callback',response_type:'code',state:'a'.repeat(43)});
+    let loginIssue = null;
     let auto = false, loginResult = null, choices = [], selectionError = null;
     let upgrade = false, upgradePending = false, upgradeError = null;
     const instagram = new URL('https://www.instagram.com/oauth/authorize');
@@ -71,7 +72,8 @@ try {
       }
       if (request.method() === 'POST') writes.push([url.pathname,request.postDataJSON()]);
       assert.equal(request.headers()['x-planner-request'],url.pathname.includes('/planner/media/') ? undefined : '1');
-      const json = (body,status=200) => route.fulfill({json:body,status});
+      const json = (body,status=200) => route.fulfill({json:body,status,
+        headers:loginIssue && url.pathname.endsWith('/oauth/readiness') ? {'X-Takt-Login-Issue':loginIssue} : {}});
       if (url.pathname === '/api/providers/meta/comments/post') {
         if (url.searchParams.get('provider')==='instagram') return json({error:{code:'META_COMMENTS_DISABLED'}},503);
         assert.equal(url.searchParams.get('postId'),'202_205');
@@ -196,6 +198,10 @@ try {
     assert.equal(writes.length,0);
 
     stage = 'ready';
+    loginIssue = 'expiry';
+    await page.goto(base+'/meta.html?meta=failed');
+    await text('return','keine überprüfbare Laufzeit');
+    loginIssue = null;
     await click('refresh');
     await text('ask-connect','Mit Facebook verbinden');
     assert.equal(writes.length,0);

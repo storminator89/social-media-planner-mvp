@@ -145,13 +145,14 @@ const preScheduleErrors = new Set([...preClaimErrors,...Object.keys(scheduleErro
   'META_SCHEDULE_CONFLICT']);
 const terminalStates = new Set(['published','rejected','cancelled','expired','blocked']);
 
-async function request(path, data, {empty = false} = {}) {
+async function request(path, data, {empty = false,onIssue} = {}) {
   const headers = {Accept:'application/json','X-Planner-Request':'1'};
   if (data !== undefined) headers['Content-Type'] = 'application/json';
   const {response,value} = await boundedRequest(path,{
     method:data === undefined ? 'GET' : 'POST', credentials:'same-origin', cache:'no-store', redirect:'error',headers,
     body:data === undefined ? undefined : JSON.stringify(data)
   },{timeoutMs:30000,json:empty ? 'unless-empty' : true});
+  onIssue?.(response.headers.get('X-Takt-Login-Issue'));
   if (empty && response.status === 204) return;
   if (!response.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) throw invalid();
   if (!response.ok) {
@@ -218,6 +219,20 @@ export function initMetaPage(documentTarget = document, browser = window) {
     handoff && new URLSearchParams(handoff.slice(1)).get('channel') === 'instagram');
   const canUpgrade = () => !direct && !selection && !preview && !receiptId && readiness?.instagramUpgradeEnabled &&
     readiness.stage === 'linked' && readiness.connection.expiresAtMs > Date.now();
+  const loginIssues = {
+    code:'Meta konnte den Anmeldecode nicht einlösen. Starte die Anmeldung in einem neuen Versuch.',
+    exchange:'Die Verlängerung des Facebook-Zugriffs ist fehlgeschlagen. Versuche es später erneut.',
+    verify:'Takt konnte den Facebook-Zugang für diese Meta-App nicht verifizieren.',
+    page:'Die Abfrage der Facebook-Seite ist fehlgeschlagen. Prüfe die Seitenfreigabe bei Meta.',
+    save:'Takt konnte die geprüfte Verbindung nicht speichern. Versuche es erneut.',
+    expiry:'Meta hat keine überprüfbare Laufzeit für den Zugang geliefert.',
+    expired:'Der Facebook-Zugang ist bereits abgelaufen. Melde dich erneut an.',
+    permissions:errors.META_SCOPES_MISSING,
+    tasks:'Dein Facebook-Konto braucht die Berechtigung, Beiträge für die Seite zu erstellen.',
+    target:'Die freigegebene Seite stimmt nicht mit der ausgewählten Seite überein.',
+    changed:'Die Anmeldung ist abgelaufen oder wurde durch eine andere Anmeldung ersetzt.',
+    timeout:'Meta hat nicht rechtzeitig geantwortet. Versuche es erneut.'
+  };
   const outcomeCopy = {
     linked:'Freigabe wird geprüft …',
     choose:'Seiten werden geladen …',
@@ -601,7 +616,9 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui['connection-status'].dataset.stage = '';
     try {
       if (!direct) {
-        readiness = readMetaReadiness(await request(OAUTH + 'readiness'));
+        readiness = readMetaReadiness(await request(OAUTH + 'readiness',undefined,{onIssue:issue=>{
+          if (outcome === 'failed' && Object.hasOwn(loginIssues,issue)) loginMessage(loginIssues[issue]);
+        }}));
         if (readiness.directInstagram && handoff && readMetaHandoff(handoff).channelId === 'instagram') {
           direct = true;
           browser.history.replaceState(null,'',pagePath() + url.hash);

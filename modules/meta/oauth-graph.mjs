@@ -126,7 +126,10 @@ async function verifyUserToken(read,appToken,config,userAccessToken,expiryLimit,
   const userExpiry=checkToken(grant,config,'USER');
   const userId=graphId(grant.user_id);
   if(!isMetaId(userId))failMetaOAuth('META_TOKEN_MISMATCH');
-  const expiresAtMs=Math.min(expiryLimit,...userExpiry);
+  // Some repeat exchanges omit expires_in. Only an independently verified
+  // token expiry can replace it. A data-access deadline alone is insufficient.
+  if(expiryLimit===null && !(grant.expires_at>0))failMetaOAuth('META_EXPIRY_MISSING');
+  const expiresAtMs=Math.min(expiryLimit ?? Infinity,...userExpiry);
   if(expiresAtMs<=metaNow(clock))failMetaOAuth('META_TOKEN_EXPIRED');
   return {grant,userId,expiresAtMs,userAccessToken};
 }
@@ -159,23 +162,30 @@ async function verifyPageGrant(read,appToken,config,session,clock,target=null){
   return Object.freeze(verified);
 }
 
-export async function exchangeMetaCode({config,appSecret,transport,clock,code,requireInstagram=false,upgrade=null}){
+export async function exchangeMetaCode({config,appSecret,transport,clock,code,requireInstagram=false,upgrade=null,onStep=()=>{}}){
   const deadline=createDeadline(12000);
   try{
     const read=createGraphReader(transport,appSecret,config.apiVersion,deadline);
     // Meta documents these OAuth parameters on a fixed server-to-server GET.
+    onStep('code');
     const short=await read('/oauth/access_token',{client_id:config.appId,client_secret:appSecret,redirect_uri:config.redirectUri,code});
     if(short.token_type?.toLowerCase?.()!=='bearer')failMetaOAuth('META_INVALID_PROVIDER_RESPONSE');
     const shortToken=validateAccessToken(short.access_token);
-    const long=await read('/oauth/access_token',{client_id:config.appId,client_secret:appSecret,grant_type:'fb_exchange_token',fb_exchange_token:shortToken});
+    onStep('exchange');
+    // Login for Business may already have returned a long-lived user token.
+    const alreadyLong=Number.isSafeInteger(short.expires_in)&&short.expires_in>=86400;
+    const long=alreadyLong?short:await read('/oauth/access_token',{client_id:config.appId,client_secret:appSecret,grant_type:'fb_exchange_token',fb_exchange_token:shortToken});
     if(long.token_type?.toLowerCase?.()!=='bearer')failMetaOAuth('META_INVALID_PROVIDER_RESPONSE');
     const userAccessToken=validateAccessToken(long.access_token);
     const exchangeTime=metaNow(clock);
-    const exchangeExpiry=expiryMs(long.expires_in);
-    if(!exchangeExpiry||!Number.isSafeInteger(exchangeTime+exchangeExpiry))failMetaOAuth('META_INVALID_PROVIDER_RESPONSE');
+    const exchangeExpiry=long.expires_in===undefined?null:expiryMs(long.expires_in);
+    if(exchangeExpiry===0||!Number.isSafeInteger(exchangeTime+exchangeExpiry))failMetaOAuth('META_INVALID_PROVIDER_RESPONSE');
+    const expiryLimit=exchangeExpiry===null?null:exchangeTime+exchangeExpiry;
+    onStep('verify');
 
     const appToken={token:`${config.appId}|${appSecret}`,proof:false};
-    const session=await verifyUserToken(read,appToken,config,userAccessToken,exchangeTime+exchangeExpiry,clock);
+    const session=await verifyUserToken(read,appToken,config,userAccessToken,expiryLimit,clock);
+    onStep('page');
     if(upgrade&&(!requireInstagram||!config.discoverPages||!isMetaId(upgrade.pageId)||session.userId!==upgrade.userId))
       failMetaOAuth('META_TOKEN_MISMATCH');
     if(!config.discoverPages)return await verifyPageGrant(read,appToken,config,session,clock);

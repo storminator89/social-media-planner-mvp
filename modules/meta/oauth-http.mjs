@@ -32,10 +32,18 @@ function sameOriginPost(request,url){
   if(!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get('Content-Type')??''))failMetaOAuth('JSON_REQUIRED',415);
 }
 
-function callbackRedirect(config,outcome,stateHash,selector){
+// A one-use UI hint, never a provider message or an authorization decision.
+const issues=new Set(['code','exchange','verify','page','save','expiry','expired','permissions','tasks','target','changed','timeout']);
+function loginIssue(request){
+  const part=request.headers.get('Cookie')?.split(';').map(s=>s.trim()).find(s=>s.startsWith(cookieName('issue')+'='));
+  const value=part?.split('=')[1];
+  return issues.has(value)?value:null;
+}
+function callbackRedirect(config,outcome,stateHash,selector,issue){
   const headers=new Headers(OAUTH_HTTP_HEADERS);
   headers.set('Location',`${config.siteOrigin}/meta.html?meta=${outcome}`);
   if(stateHash)headers.set('Set-Cookie',cookie(stateHash,'',0));
+  if(issues.has(issue))headers.append('Set-Cookie',cookie('issue',issue,90));
   if(selector)headers.append('Set-Cookie',cookie('select',selector,META_OAUTH_TTL_MS/1000));
   return new Response(null,{status:303,headers});
 }
@@ -60,7 +68,7 @@ export async function handleMetaOAuth(request,env,{transport,clock=Date.now}={})
   if(!method&&!isTargets)return null;
   const isCallback=url.pathname===META_OAUTH_CALLBACK_PATH,isReadiness=url.pathname===META_OAUTH_READINESS_PATH;
   if(isTargets?!['GET','POST'].includes(request.method):request.method!==method)return failure('METHOD_NOT_ALLOWED',405);
-  let runtime,claim;
+  let runtime,claim,step;
   try{
     const owner=trustedRequestOwner(request);
     const origin=request.headers.get('Origin');
@@ -82,10 +90,12 @@ export async function handleMetaOAuth(request,env,{transport,clock=Date.now}={})
       // Discovery may offer login before we know which Pages have a professional profile.
       // Only a confirmed account can be used for a publication.
       const canDiscoverInstagram=instagramEnabled&&config.discoverPages&&state.canStart;
+      const issue=loginIssue(request);
       return json({...readinessBase,...state,...direct,publishingEnabled,...(config.discoverPages?{accountSelection:true}:{}),
         ...(instagramConfigured&&!instagramEnabled?{instagramMediaUnavailable:true}:{}),
         ...(canDiscoverInstagram?{instagramDiscoveryEnabled:true}:{}),
-        instagramPublishingEnabled:instagramEnabled&&!!instagram});
+        instagramPublishingEnabled:instagramEnabled&&!!instagram},200,issue?
+        {'X-Takt-Login-Issue':issue,'Set-Cookie':cookie('issue','',0)}:{});
     }
     if(isTargets){
       const selector=readBinding(request,'select');
@@ -116,7 +126,8 @@ export async function handleMetaOAuth(request,env,{transport,clock=Date.now}={})
       if(!claim)return callbackRedirect(config,'failed');
       if(!callback.code)return callbackRedirect(config,callback.cancelled?'cancelled':'failed',stateHash);
       const grant=await exchangeMetaCode({config,appSecret:runtime.appSecret,transport,clock,code:callback.code,
-        requireInstagram:claim.requireInstagram,upgrade:claim.upgrade});
+        requireInstagram:claim.requireInstagram,upgrade:claim.upgrade,onStep:value=>{step=value;}});
+      step='save';
       if(isMetaSelection(grant)){
         const selector=await store.stageSelection(claim,grant);
         return callbackRedirect(config,'choose',stateHash,selector);
@@ -144,7 +155,10 @@ export async function handleMetaOAuth(request,env,{transport,clock=Date.now}={})
       }
       const outcome=runtime.config.discoverPages&&error instanceof MetaOAuthError&&
         (error.code==='META_NO_TARGETS'?'no_targets':error.code==='META_SCOPES_MISSING'?'permissions':null);
-      return callbackRedirect(runtime.config,outcome||'failed',claim?.stateHash);
+      const reasons={META_EXPIRY_MISSING:'expiry',META_TOKEN_EXPIRED:'expired',META_SCOPES_MISSING:'permissions',
+        META_PAGE_TASK_MISSING:'tasks',META_TARGET_MISMATCH:'target',META_STATE_UNAVAILABLE:'changed',DEADLINE_EXCEEDED:'timeout'};
+      const issue=Object.hasOwn(reasons,error?.code)?reasons[error.code]:step;
+      return callbackRedirect(runtime.config,outcome||'failed',claim?.stateHash,null,!outcome&&claim?issue:null);
     }
     if(error instanceof OAuthHttpError||error instanceof MetaOAuthError)return failure(error.code,error.status);
     return failure('META_STORE_UNAVAILABLE',503);

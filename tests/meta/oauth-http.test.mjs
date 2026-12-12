@@ -908,3 +908,47 @@ for(const competing of ['upgrade','disconnect'])test('a concurrent '+competing+'
     assert.equal(grant.revision,h.binding.revision+1);
   }else assert.equal(grant,null);
 });
+
+test('Facebook reconnect after disconnect accepts independently verified expiry when exchange omits expires_in',async t=>{
+  let repeat=false;
+  const h=harness(t,{targets:{...config,instagramAccountId:null},graphResponse(path,response,query){
+    if(repeat&&path==='/oauth/access_token'&&query.has('grant_type'))delete response.expires_in;
+    return response;
+  }});
+  assert.equal(location(await h.complete(await h.start())),origin+'/meta.html?meta=linked');
+  const {connection}=await h.ready();
+  assert.equal((await h.post('/disconnect',{connectionId:connection.id,revision:1})).status,204);
+  repeat=true;
+  assert.equal(location(await h.complete(await h.start())),origin+'/meta.html?meta=linked');
+  const next=(await h.ready()).connection;
+  assert.equal(next.revision,3);
+  assert.equal(next.expiresAtMs,today+3600000);
+  assert.notEqual(next.id,connection.id);
+});
+
+test('already long-lived login still verifies user, Page, permissions and the earlier expiry',async t=>{
+  const h=harness(t,{graphResponse(path,response){
+    if(path==='/oauth/access_token')return {token_type:'bearer',access_token:userToken,expires_in:864000};
+    return response;
+  }});
+  assert.equal(location(await h.complete(await h.start())),origin+'/meta.html?meta=linked');
+  assert.equal(h.calls.filter(url=>url.pathname.endsWith('/oauth/access_token')).length,1);
+  assert.equal((await h.ready()).connection.expiresAtMs,today+3600000);
+});
+
+test('unknown expiry fails closed with a short-lived diagnostic and no provider fields',async t=>{
+  const h=harness(t,{routed:true,graphResponse(path,response){
+    if(path==='/oauth/access_token')delete response.expires_in;
+    if(path==='/debug_token'){response.data.expires_at=0;response.data.data_access_expires_at=today/1000+86400;}
+    return response;
+  }});
+  const result=await h.complete(await h.start());
+  assert.equal(location(result),origin+'/meta.html?meta=failed');
+  assert.match(result.headers.get('Set-Cookie'),/__Host-takt-meta-issue=expiry; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=90/);
+  const read=await h.handle(prefix+'/readiness',{headers:{Cookie:'__Host-takt-meta-issue=expiry'}});
+  assert.equal(read.headers.get('X-Takt-Login-Issue'),'expiry');
+  assert.match(read.headers.get('Set-Cookie'),/Max-Age=0/);
+  assert.equal((await read.json()).connection,null);
+  const fake=await h.handle(prefix+'/readiness',{headers:{Cookie:'__Host-takt-meta-issue=private-message'}});
+  assert.equal(fake.headers.has('X-Takt-Login-Issue'),false);
+});
