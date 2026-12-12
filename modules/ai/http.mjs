@@ -1,3 +1,4 @@
+import {providerRequest} from '../oauth/provider-request.mjs';
 import {accountVault} from './openai-account.mjs';
 import {openAIAudio} from './openai-audio.mjs';
 import {boundedJSON,OAuthHttpError,trustedRequestOwner} from '../oauth/http-primitives.mjs';
@@ -106,7 +107,7 @@ async function requestProvider(payload,config,transport,timeoutMs,limit,respond)
   try {
     const outboundHeaders = {'Content-Type':'application/json','Accept':'application/json'};
     if(config.key) outboundHeaders.Authorization = 'Bearer '+config.key;
-    const outbound = new Request(config.url,{
+    const outbound = providerRequest(config.url,{
       method:'POST',headers:outboundHeaders,redirect:'error',signal:deadline.signal,
       body:JSON.stringify({model:config.model,...payload})
     });
@@ -146,14 +147,24 @@ async function preferences(request,vault,transport){
       const deadline=createDeadline(12000);
       try{
         const url='https://api.openai.com/v1/models';
-        const response=await deadline.run(transport(new Request(url,{headers:{Authorization:'Bearer '+body.key},redirect:'error',signal:deadline.signal})));
+        const outbound=providerRequest(url,{
+          headers:{Authorization:'Bearer '+body.key,Accept:'application/json'},redirect:'error',signal:deadline.signal
+        });
+        const response=await deadline.run(transport(outbound));
         if(!isProviderResponse(response,{url})||!response.ok){
           cancelBody(response?.body);
-          return error(403,'AI_VERIFY','OpenAI-Zugang nicht bestätigt. Schlüssel und Leserecht für Modelle prüfen.');
+          if(response?.status===401)return error(403,'AI_KEY_REJECTED','OpenAI hat den API-Schlüssel abgelehnt. Bitte den vollständigen Schlüssel prüfen.');
+          if(response?.status===403)return error(403,'AI_ACCESS_DENIED','OpenAI verweigert den Zugriff. Prüfe das Leserecht für Modelle und die Projektfreigabe.');
+          if(response?.status===429)return error(429,'AI_PROVIDER_LIMIT','OpenAI begrenzt die Anfragen. Bitte später erneut versuchen.');
+          if(response?.status>=500)return error(502,'AI_VERIFY_SERVICE','Die OpenAI-Modellliste ist vorübergehend nicht verfügbar. Bitte später erneut versuchen.');
+          return error(403,'AI_VERIFY','Die Antwort auf die Schlüsselprüfung konnte nicht bestätigt werden.');
         }
         inventory=await readProviderJSON(response,deadline,1024*1024);
-        if(!Array.isArray(inventory?.data))throw Error();
-      }catch{return error(502,'AI_VERIFY','OpenAI konnte nicht erreicht werden. Der Schlüssel wurde nicht geändert.')}
+        if(!Array.isArray(inventory?.data))return error(502,'AI_VERIFY_RESPONSE','Die Modellliste von OpenAI konnte nicht gelesen werden.');
+      }catch(cause){
+        if(cause?.code==='DEADLINE_EXCEEDED')return error(504,'AI_VERIFY_TIMEOUT','Die Prüfung bei OpenAI hat zu lange gedauert. Bitte erneut versuchen.');
+        return error(502,'AI_VERIFY_NETWORK','Takt konnte keine Verbindung zu OpenAI herstellen. Der Schlüssel wurde nicht geändert.');
+      }
       finally{deadline.close()}
     }
     const result=await vault.write(body,inventory);

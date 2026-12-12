@@ -1,3 +1,4 @@
+import {providerRequest} from '../oauth/provider-request.mjs';
 import {createDeadline} from '../oauth/x/http.mjs';
 
 const cap=8*1024*1024;
@@ -35,7 +36,7 @@ function wave(parts,size){
 
 async function realtime({text,voice,style},profile,transport,deadline){
   const url='https://api.openai.com/v1/realtime?model='+encodeURIComponent(profile.selected.voice);
-  const result=await deadline.run(transport(new Request(url,{redirect:'error',headers:{
+  const result=await deadline.run(transport(providerRequest(url,{redirect:'error',headers:{
     Authorization:'Bearer '+profile.key,Upgrade:'websocket'
   },signal:deadline.signal})));
   const socket=result.webSocket;
@@ -83,7 +84,7 @@ export async function openAIAudio({request,input,profile,speech,transport,header
   const deadline=createDeadline(timeoutMs??90000);
   try{
     const auth={Authorization:'Bearer '+profile.key};
-    const send=(path,body,extra)=>deadline.run(transport(new Request('https://api.openai.com/v1/audio/'+path,{
+    const send=(path,body,extra)=>deadline.run(transport(providerRequest('https://api.openai.com/v1/audio/'+path,{
       method:'POST',headers:{...auth,...extra},body,redirect:'error',signal:deadline.signal
     })));
     if(speech){

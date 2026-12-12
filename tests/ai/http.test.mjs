@@ -266,7 +266,7 @@ test('image URL responses are never fetched and unreadable or oversized PNG payl
 const accountPath='/api/ai/openai';
 const mockKey='sk-proj-'+crypto.randomUUID();
 const defaultModels=['gpt-6-luna','gpt-image-2.6-flare','gpt-4o-mini-tts','gpt-transcribe'];
-function accountTest(models=defaultModels) {
+function accountTest(models=defaultModels,expectedRedirect='error') {
   const DB=new D1TestAdapter();
   DB.sql.exec(readFileSync(new URL('../../drizzle/0037_openai_profiles.sql',import.meta.url),'utf8'));
   const config={DB,TAKT_AI_VAULT_KEY:Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')};
@@ -277,7 +277,7 @@ function accountTest(models=defaultModels) {
     const res=await post({version,action:'connect',key:mockKey},req=>{
       assert.equal(req.method,'GET');
       assert.equal(req.url,'https://api.openai.com/v1/models');
-      assert.equal(req.redirect,'error');
+      assert.equal(req.redirect,expectedRedirect);
       assert.equal(req.headers.get('authorization'),'Bearer '+mockKey);
       return Response.json({data:models.map(id=>({id}))});
     });
@@ -433,4 +433,54 @@ test('Realtime voice receives bounded PCM and returns a playable 24 kHz mono WAV
   assert.equal(wav.readUInt32LE(24),24000);
   assert.equal(wav.length,48);
   assert.ok(closed);
+});
+
+test('Workers without redirect:error verify credentials and generate without following redirects or retrying',async t=>{
+  const NativeRequest=globalThis.Request;
+  t.after(()=>{globalThis.Request=NativeRequest});
+  globalThis.Request=class extends NativeRequest {
+    constructor(url,init){
+      if(init?.redirect==='error')throw new TypeError('Invalid redirect value');
+      super(url,init);
+    }
+  };
+  const {config,connect,get,post}=accountTest(defaultModels,'manual');
+  const account=await connect();
+  assert.ok(account.connected);
+  const routes=[];
+  const redirect=req=>{
+    assert.equal(req.redirect,'manual');
+    assert.match(req.headers.get('Cache-Control'),/no-store/);
+    assert.equal(req.headers.get('authorization'),'Bearer '+mockKey);
+    routes.push(req.url);
+    return Response.redirect('https://other.example');
+  };
+  const replacement=await post({version:account.version,action:'connect',key:mockKey},redirect);
+  assert.equal(replacement.status,403);
+  assert.deepEqual(await get(),account);
+  const audio=new Request(origin+'/api/ai/transcribe',{method:'POST',headers:{Origin:origin,
+    'X-Planner-Request':'1','oai-authenticated-user-id':'alice','Content-Type':'audio/mpeg'},body:'sample'});
+  for(const req of [request(),imageRequest(),speechRequest(),audio]){
+    const res=await handleAIRequest(req,config,{transport:redirect});
+    assert.equal(res.status,502);
+  }
+  assert.deepEqual(routes,['models','responses','images/generations','audio/speech','audio/transcriptions']
+    .map(path=>'https://api.openai.com/v1/'+path));
+});
+
+test('OpenAI model checks distinguish failures without exposing errors or changing existing credentials',async()=>{
+  const {connect,get,post}=accountTest();
+  const account=await connect();
+  const data={version:account.version,action:'connect',key:mockKey};
+  for(const [status,code] of [[401,'AI_KEY_REJECTED'],[403,'AI_ACCESS_DENIED'],[429,'AI_PROVIDER_LIMIT'],
+    [503,'AI_VERIFY_SERVICE'],[200,'AI_VERIFY_RESPONSE'],[0,'AI_VERIFY_NETWORK'],[-1,'AI_VERIFY_TIMEOUT']]){
+    const response=await post(data,()=>{
+      if(status<1)throw Object.assign(Error(mockKey),{code:status<0?'DEADLINE_EXCEEDED':'NETWORK'});
+      return new Response(mockKey,{status});
+    });
+    const error=(await response.json()).error;
+    assert.equal(error.code,code);
+    assert.ok(!error.message.includes(mockKey));
+    assert.deepEqual(await get(),account);
+  }
 });
