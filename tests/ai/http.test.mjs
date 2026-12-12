@@ -603,7 +603,7 @@ test('knowledge library keeps inactive notes private, supports large imports and
   const documents=Array.from({length:12},(_,i)=>({title:'Notiz '+i,body:'Ä'.repeat(3990),active:i===0}));
   const {version}=await read();
   assert.equal((await write(version,{...notes,documents:[...documents,documents[1]]})).status,400);
-  assert.equal((await write(version,{...notes,documents:documents.map(d=>({...d,active:true}))})).status,400);
+  assert.equal((await write(version,{...notes,documents:documents.map(d=>({...d,body:'Ä'.repeat(4001),active:true}))})).status,400);
   assert.equal((await write(version,{...notes,documents})).status,200);
   assert.deepEqual((await read()).notes.documents,documents);
   assert.equal((await write((await read()).version,notes)).status,200);
@@ -619,4 +619,60 @@ test('knowledge library keeps inactive notes private, supports large imports and
   const input=await capture({});
   assert.match(input,/Notiz 0/);
   assert.doesNotMatch(input,/Notiz 1/);
+});
+
+test('web previews are protected, isolated and never implicitly saved',async()=>{
+  const {config,connect}=accountTest();
+  await connect();
+  const {read}=knowledgeFixture(config),before=await read();
+  const url='https://forgeideas.de/';
+  const preview=(source=url,owner='alice')=>handleAIRequest(request(knowledgePath+'/import',{owner,body:{url:source}}),config,{publicTransport:async out=>{
+    assert.equal(out.url,url);
+    assert.equal(out.redirect,'manual');
+    assert.equal(out.headers.has('cookie')||out.headers.has('authorization'),false);
+    return new Response('<title>Forge &amp; Ideas</title><main><nav>Menu</nav><h1>KI<br>lernen</h1><p>Hallo</p><script>hidden</script></main>',{headers:{'Content-Type':'text/html'}});
+  }});
+  assert.equal((await preview(url,null)).status,401);
+  for(const bad of ['http://forgeideas.de/','https://127.0.0.1/','https://localhost/','https://user@forgeideas.de/','https://forgeideas.de/?key=123'])
+    assert.equal((await preview(bad)).status,400);
+  assert.deepEqual(await (await preview()).json(),{url,title:'Forge & Ideas',body:'## KI lernen\n\nHallo',truncated:false});
+  assert.deepEqual(await read(),before);
+});
+
+test('GitHub previews request the README and mark truncation, cross-site redirects stop',async()=>{
+  const {config,connect}=accountTest();
+  await connect();
+  const preview=(url,publicTransport)=>handleAIRequest(request(knowledgePath+'/import',{body:{url}}),config,{publicTransport});
+  let calls=0;
+  assert.equal((await preview('https://forgeideas.de/',async()=>{
+    calls++;
+    return Response.redirect('https://elsewhere.org/');
+  })).status,422);
+  assert.equal(calls,1);
+  const url='https://github.com/acme/demo';
+  const result=await preview(url,async out=>{
+    assert.equal(out.url,'https://api.github.com/repos/acme/demo/readme');
+    assert.match(out.headers.get('Accept'),/raw/);
+    return new Response('A'.repeat(12001));
+  });
+  assert.deepEqual(await result.json(),{url,title:'acme/demo',body:'A'.repeat(12000),truncated:true});
+});
+
+test('editorial plans find late matches and exclude URLs and unapproved sources',async()=>{
+  const {config,connect}=accountTest();
+  await connect();
+  const {read,write}=knowledgeFixture(config);
+  const documents=[
+    {title:'Handbuch',body:'Intro '.repeat(1300)+'\n## Workshops\nPraxisbeispiel',active:true,url:'https://forgeideas.de/'},
+    {title:'Intern',body:'Workshops vertraulich',active:false}
+  ];
+  assert.equal((await write((await read()).version,{...notes,documents})).status,200);
+  assert.deepEqual((await read()).notes.documents,documents);
+  let input;
+  await handleAIRequest(request('/api/ai/generate',{body:{kind:'plan',channels:['linkedin'],count:1,prompt:'Workshops'}}),config,{async transport(req){
+    input=(await req.json()).input;
+    return Response.json({},{status:503});
+  }});
+  assert.match(input,/Praxisbeispiel/);
+  assert.doesNotMatch(input,/forgeideas\.de|vertraulich/);
 });

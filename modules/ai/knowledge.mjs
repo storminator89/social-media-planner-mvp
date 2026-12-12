@@ -1,3 +1,4 @@
+import {publicSource} from './web-source.mjs';
 import {encryptedRecord} from './openai-account.mjs';
 
 const limits={company:4000,personal:3000,style:2000,terms:600};
@@ -5,8 +6,10 @@ const empty={company:'',personal:'',style:'',terms:'',history:false};
 function validDocuments(docs=[]){
   const clean=(s,max)=>typeof s==='string'&&s.length<=max&&s.isWellFormed()&&!s.includes('\0');
   return Array.isArray(docs)&&docs.length<=12&&docs.every(doc=>doc&&
-    Object.keys(doc).length===3&&clean(doc.title,80)&&doc.title.trim()&&clean(doc.body,4000)&&
-    typeof doc.active==='boolean')&&docs.reduce((sum,d)=>sum+(d.active?d.body.length:0),0)<=6000;
+    Object.keys(doc).every(key=>['title','body','active','url'].includes(key))&&
+    (!Object.hasOwn(doc,'url')||publicSource(doc.url)?.link===doc.url)&&
+    clean(doc.title,80)&&doc.title.trim()&&clean(doc.body,12000)&&
+    typeof doc.active==='boolean')&&docs.reduce((sum,d)=>sum+d.body.length,0)<=48000;
 }
 export function validNotes(notes){
   return notes&&typeof notes.history==='boolean'&&validDocuments(notes.documents)&&
@@ -53,16 +56,62 @@ async function examples(env,owner,origin){
   return {examples:posts,partial:results.some(r=>r.status==='rejected')};
 }
 
+const stop=new Set('der die das den dem des ein eine und oder ist sind mit für von wie zum zur bei auf aus wir ich du sie ihr sich die bitte erstelle einen schreibe eine beitrag über posts the for and this that'.split(' '));
+function words(text){
+  return new Set((text.toLowerCase().normalize('NFC').match(/[\p{L}\p{N}]{2,}/gu)||[]).filter(w=>!stop.has(w)));
+}
+
+// Keep short libraries intact. Score longer ones locally so unselected
+// passages and URLs never need to be sent to a ranking service.
+export function relevantDocuments(docs=[],query=''){
+  const active=docs.filter(d=>d.active&&d.body.trim());
+  if(active.reduce((sum,d)=>sum+d.body.length,0)<=6000)
+    return active.map(({title,body})=>({title,body}));
+  const terms=words(query),matches=text=>{
+    let score=0;
+    for(const word of words(text))if(terms.has(word))score++;
+    return score;
+  };
+  const chunks=[];
+  for(const [id,doc] of active.entries()){
+    const titleScore=matches(doc.title);
+    let offset=0,heading='';
+    while(offset<doc.body.length){
+      let end=Math.min(offset+900,doc.body.length);
+      if(end<doc.body.length){
+        const split=doc.body.lastIndexOf('\n',end);
+        if(split>offset+400)end=split+1;
+        if(/[\uD800-\uDBFF]/.test(doc.body[end-1]))end--;
+      }
+      const text=doc.body.slice(offset,end).trim();
+      heading=text.match(/^#{1,4} (.+)$/m)?.[1]||heading;
+      if(text)chunks.push({id,offset,text,score:titleScore*2+matches(heading)+matches(text)*3});
+      offset=end;
+    }
+  }
+  let remaining=6000;
+  const picked=new Map();
+  for(const chunk of chunks.sort((a,b)=>b.score-a.score||a.offset-b.offset)){
+    if(remaining<80)break;
+    const list=picked.get(chunk.id)??[];
+    const text=chunk.text.slice(0,remaining-2).toWellFormed();
+    remaining-=text.length+2;
+    list.push({...chunk,text});picked.set(chunk.id,list);
+  }
+  return [...picked].map(([id,list])=>({title:active[id].title,
+    body:list.sort((a,b)=>a.offset-b.offset).map(c=>c.text).join('\n\n')}));
+}
+
 export async function knowledge(env,owner,origin){
   const record=await encryptedRecord(env,owner,true);
   if(!record)return null;
   const notes=record.profile??empty;
   return {notes,version:record.version,save:record.save,
     examples:()=>examples(env,owner,origin),
-    async context(mode){
+    async context(mode,query){
       if(mode==='audio')return notes.terms.trim();
       const data=Object.fromEntries(Object.keys(limits).filter(k=>notes[k].trim()).map(k=>[k,notes[k].trim()]));
-      const documents=(notes.documents??[]).filter(d=>d.active&&d.body.trim()).map(({title,body})=>({title,body}));
+      const documents=relevantDocuments(notes.documents,query);
       if(documents.length)data.documents=documents;
       if(mode==='text'&&notes.history){
         const {examples:posts}=await examples(env,owner,origin);
