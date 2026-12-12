@@ -1,3 +1,4 @@
+import {PLANNER_IMAGE_BYTES} from './data-client/planner-targets.mjs';
 import {createComposerConnection,createComposerReview,createComposerAccountReview,createComposerImmediateReview,loginSupportsMedia} from './composer-review.js';
 import {createComposerLogin} from './composer-login.js';
 import {createComposerAccounts} from './composer-accounts.js';
@@ -1220,7 +1221,7 @@ async function readMedia(file,alt='',stillCurrent=()=>true,ticket=composerImages
   const active=()=>session===composerGeneration&&generation===mediaGeneration&&$('#composer').open;
   mediaLoading=false;updateSaveAvailability();
   if(!['image/png','image/jpeg','image/webp'].includes(file.type)){notify('Bitte wähle ein JPG-, PNG- oder WebP-Bild.');return false;}
-  if(!Number.isFinite(file.size)||file.size<=0||file.size>2*1024*1024){notify('Bitte wähle ein Bild mit höchstens 2 MB.');return false;}
+  if(!Number.isFinite(file.size)||file.size<=0||file.size>PLANNER_IMAGE_BYTES){notify('Bitte wähle ein Bild mit höchstens 8 MiB.');return false;}
   if(typeof alt!=='string'||alt.length>500){notify('Die Bildbeschreibung darf höchstens 500 Zeichen haben.');return false;}
   mediaLoading=true;updateSaveAvailability();
   try{

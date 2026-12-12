@@ -29,8 +29,8 @@ Für `schedule` und `publish` prüfst du zuerst `canPublish` je Ziel über `GET 
 | Kanal | Anhang je Variante |
 | --- | --- |
 | LinkedIn und Threads | Nur Text |
-| Facebook | Optional ein JPEG oder PNG bis 2 MiB |
-| Instagram | Ein JPEG bis 2 MiB oder ein MP4-Reel bis 8 MiB |
+| Facebook | Optional ein JPEG oder PNG bis 8 MiB |
+| Instagram | Ein JPEG bis 8 MiB oder ein MP4-Reel bis 8 MiB |
 | [Pinterest](pinterest-login.md#bild-pins-per-api) | Ein JPEG oder PNG bis 2 MiB mit Alt-Text und `boardId` der eigenen öffentlichen Pinnwand |
 
 Verwende einen eigenen `Idempotency-Key` je Auftrag. Wiederhole eine unbeantwortete Anfrage mit demselben Schlüssel und denselben Daten. Eine geänderte Kanalzuordnung oder Bildreihenfolge mit einem bereits verwendeten Schlüssel führt zu HTTP 409. Prüfe bei angenommenen Versandaufträgen den Status pro Kanal über die Adresse im Antwortheader `Location`.

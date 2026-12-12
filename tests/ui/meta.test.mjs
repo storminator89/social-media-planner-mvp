@@ -330,7 +330,7 @@ test('saved media selection rejects external and duplicated references, inline d
     {...media('video'),filename:'reel.mp4',mimeType:'video/mp4'},
     {...media('webm'),mimeType:'video/webm'},
     {...media('big-reel'),mimeType:'video/mp4',size:8 * 1024 * 1024 + 1},
-    {...media('oversized'),size:2 * 1024 * 1024 + 1}];
+    {...media('oversized'),size:8 * 1024 * 1024 + 1}];
   const result = metaSavedMedia(records);
   assert.deepEqual([...result.values()],[{id:'valid',name:'valid.jpg',type:'image/jpeg',alt:'Vorschaubild',url:'/api/planner/media/valid'},
     {id:'video',name:'reel.mp4',type:'video/mp4',alt:'Vorschaubild',url:'/api/planner/media/video'}]);
@@ -374,4 +374,11 @@ test('scheduled receipts retain exact calendar time and distinguish automatic pr
   assert.throws(() => readMetaReceipt({...receipt,reason:'raw server content'},id));
   for (const patch of [{scheduledAt:'2026-02-31T12:15:00.000Z'},{scheduledAt:'2026-12-22T09:00:00+01:00'},
     {timezone:'invalid-zone'},{timezone:'+01:00'},{timezone:undefined}]) assert.throws(() => readMetaSchedule({...planned,...patch}));
+});
+
+test('Facebook post URL preserves both large IDs and rejects unrelated inputs',async()=>{
+  const {facebookPostUrl}=await import('../../public/data-client/planner-targets.mjs');
+  assert.equal(facebookPostUrl('257764080761694_122311583522267228'),
+    'https://www.facebook.com/257764080761694/posts/122311583522267228/');
+  for (const id of ['123','123_45/redirect','123_45_67','0_1',null]) assert.equal(facebookPostUrl(id),null);
 });

@@ -1,9 +1,10 @@
+import {PLANNER_IMAGE_BYTES} from './data-client/planner-targets.mjs';
 /** Local-only preparation. No upload or mutation until every image is decoded. */
 export function validateImageBatch(files,count){
  if(!Array.isArray(files)||!files.length||!Number.isInteger(count)||count<0||count+files.length>10)throw Error('Ein Beitrag erlaubt höchstens 10 Bilder.');
  for(const file of files){
   if(!['image/png','image/jpeg','image/webp'].includes(file?.type))throw Error(`${file?.name||'Bild'}: Bitte wähle ein JPG-, PNG- oder WebP-Bild.`);
-  if(!Number.isFinite(file.size)||file.size<=0||file.size>2*1024*1024)throw Error(`${file.name||'Bild'}: Bitte wähle ein Bild mit höchstens 2 MB.`);
+  if(!Number.isFinite(file.size)||file.size<=0||file.size>PLANNER_IMAGE_BYTES)throw Error(`${file.name||'Bild'}: Bitte wähle ein Bild mit höchstens 8 MiB.`);
  }
 }
 export async function decodeComposerImage(file){

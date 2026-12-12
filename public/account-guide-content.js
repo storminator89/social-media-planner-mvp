@@ -6,7 +6,7 @@ function entry(account,delivery,keys,help) {
 
 const social=['TAKT_SITE_ID','TAKT_SITE_ORIGIN','TAKT_SOCIAL_KEYRING_JSON'];
 const metaLogin=['TAKT_META_ENABLED','TAKT_META_CONFIGURATION','TAKT_META_APP_SECRET','TAKT_META_KEYRING_JSON'];
-const instagramDelivery='Ein JPG bis 2 MiB für den Feed oder ein MP4 bis 8 MiB als Reel.';
+const instagramDelivery='Ein JPG bis 8 MiB für den Feed oder ein MP4 bis 8 MiB als Reel.';
 const instagramPublishing=['TAKT_META_PUBLISHING_ENABLED','TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED'];
 
 const viaFacebook=entry(
@@ -26,7 +26,7 @@ const guides=new Map([
   )],
   ['facebook',entry(
     'Facebook-Seite, auf der du Beiträge erstellen darfst.',
-    'Bis zu 5.000 Zeichen und optional ein JPG oder PNG bis 2 MiB.',
+    'Bis zu 5.000 Zeichen und optional ein JPG oder PNG bis 8 MiB.',
     [...metaLogin,'TAKT_META_PUBLISHING_ENABLED'],
     'https://developers.facebook.com/documentation/facebook-login/facebook-login-for-business/'
   )],

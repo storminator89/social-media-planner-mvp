@@ -1,5 +1,6 @@
+import {PLANNER_IMAGE_BYTES} from './data-client/planner-targets.mjs';
 import {isSavedImage} from './saved-images.js';
-const LIMIT=2*1024*1024;
+const LIMIT=PLANNER_IMAGE_BYTES;
 /** Read only the canonical private image route. Never transform/re-encode pixels. */
 export async function copySavedImage(media,alt,{signal,fetcher=fetch,FileClass=File,timeout=15000}={}){
  if(!isSavedImage(media))throw Error('Ungültige gespeicherte Bildreferenz.');

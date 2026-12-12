@@ -141,7 +141,7 @@ async function checkPublishing(config,publisher,clock,{input,targets,scheduledAt
       provider:target.id,text:target.text ?? input.text,mediaIds:target.mediaIds,mediaType:asset?.mimeType
     });
     requireCondition(valid && (!asset || asset.size > 0 && asset.size <= metaMediaLimit(asset.mimeType)),
-      422,'INVALID_META_POST','Facebook akzeptiert Text und bis zu ein JPG oder PNG. Instagram akzeptiert ein JPG oder MP4-Reel. Bilder bis 2 MiB, Reels bis 8 MiB.');
+      422,'INVALID_META_POST','Facebook akzeptiert Text und bis zu ein JPG oder PNG. Instagram akzeptiert ein JPG oder MP4-Reel. Bilder bis 8 MiB, Reels bis 8 MiB.');
   }
   return jobs;
 }

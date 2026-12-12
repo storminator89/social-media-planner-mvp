@@ -10,7 +10,7 @@ import {prepareQueuePriority} from '../workflows/queue-priority.mjs';
 import {prepareDraftBatch} from '../workflows/draft-batch.mjs';
 import {normalizePostingSchedule,normalizeScheduleBinding,validatePostScheduleBinding,scheduleRestoreDigest,validateScheduleChanges} from '../workflows/posting-schedules.mjs';
 import {createPlannerClient,PlannerClientError} from './client.mjs';
-import {ADDITIONAL_BUILT_IN_CHANNELS} from './planner-targets.mjs';
+import {ADDITIONAL_BUILT_IN_CHANNELS,PLANNER_IMAGE_BYTES} from './planner-targets.mjs';
 const DATA_SCHEMA_VERSION=3;
 // Only known application rejections prove that this save did not commit.
 // Transient/proxy statuses and unfamiliar responses retain a bounded candidate,
@@ -37,14 +37,15 @@ function error(message,code='UI_SCHEMA_UNSUPPORTED',status=400){throw new Planne
 function scheduling(fn){try{return fn();}catch(e){error(e.message,e.code??'INVALID_SCHEDULE');}}
 function wallTime(iso,zone){if(!iso)return null;return new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(iso)).replace(' ','T');}
 function decodeMedia(media){
-  const video=media.type==='video/mp4'||media.type==='video/webm',limit=(video?8:2)*1024*1024;
+  const video=media.type==='video/mp4'||media.type==='video/webm',limit=video?8*1024*1024:PLANNER_IMAGE_BYTES;
   // Bound the encoded input before allocating decoded bytes, then check actual size.
   const match=typeof media.dataUrl==='string'&&media.dataUrl.match(/^data:((?:image\/(?:png|jpeg|webp))|(?:video\/(?:mp4|webm)));base64,([A-Za-z0-9+/]*={0,2})$/);
-  if(!match||match[2].length>Math.ceil(limit/3)*4)error(video?'Video größer als 8 MB oder ungültig.':'Bild größer als 2 MB oder ungültig.','INVALID_MEDIA');
+  if(!match||match[2].length>Math.ceil(limit/3)*4)error(video?'Video größer als 8 MB oder ungültig.':'Bild größer als 8 MiB oder ungültig.','INVALID_MEDIA');
   let binary;try{binary=atob(match[2]);}catch{error('Ungültige Mediendaten.','INVALID_MEDIA');}
   if(!binary.length||binary.length>limit)error('Ungültige Mediengröße.','INVALID_MEDIA');
   if(media.type!==match[1])error('Medientyp stimmt nicht mit dem Dateiinhalt überein.','INVALID_MEDIA');
-  const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+  const bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
   const at=(values,offset=0)=>values.every((value,index)=>bytes[offset+index]===value);
   const ascii=(value,offset=0)=>at([...value].map(c=>c.charCodeAt(0)),offset);
   const signature=(media.type==='image/png'&&at([137,80,78,71,13,10,26,10]))||

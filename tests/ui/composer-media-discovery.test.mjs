@@ -16,7 +16,7 @@ test('compact labels retain accessible action names and guarded IDs',()=>{
  assert.match(controls,/id="media-files"[^>]*multiple hidden/);
 });
 test('drop hint shows file restrictions while the total waits for an attachment',()=>{
- assert.match(html,/Bilder ablegen · JPG, PNG, WebP · je 2 MB/);
+ assert.match(html,/Bilder ablegen · JPG, PNG, WebP · je 8 MiB/);
  assert.match(html,/<p id="media-total"[^>]*role="status" hidden><\/p>/);
  assert.match(html,/id="composer-file-drop-error"[^>]*role="alert"/);
  assert.match(html,/id="channel-media-lock"[^>]*role="status"/);

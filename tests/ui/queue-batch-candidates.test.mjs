@@ -320,7 +320,8 @@ test('a shared stored image is checked once and Meta sizes obey the provider lim
     return (id===photo.id?2:8)*1024*1024;
   }}),[...ids,'pinterest']);
   assert.deepEqual(lookups.sort(),[photo.id,reel.id]);
-  assert.deepEqual(providers({getStoredMediaSize:id=>(id===photo.id?2:8)*1024*1024+1}),['linkedin','threads']);
+  assert.deepEqual(providers({getStoredMediaSize:id=>(id===photo.id?2:8)*1024*1024+1}),['facebook','linkedin','threads']);
+  assert.deepEqual(providers({getStoredMediaSize:()=>8*1024*1024+1}),['linkedin','threads']);
 });
 
 test('real planner projection binds the stored media, inherited text and confirmed revision to the same appointment',async()=>{

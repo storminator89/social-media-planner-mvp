@@ -72,6 +72,10 @@ try {
       if (request.method() === 'POST') writes.push([url.pathname,request.postDataJSON()]);
       assert.equal(request.headers()['x-planner-request'],url.pathname.includes('/planner/media/') ? undefined : '1');
       const json = (body,status=200) => route.fulfill({json:body,status});
+      if (url.pathname === '/api/providers/meta/comments/post') {
+        assert.equal(url.searchParams.get('postId'),'202_205');
+        return json({comments:[{author:'Alex',text:'<b>Hallo</b>',time:'2026-01-01T12:00:00Z'}],hasMore:false});
+      }
       if (url.pathname === '/api/planner/state') return json({media:mediaItems,revision:12,channels:[{id:'facebook',platform:'facebook'},{id:'instagram',platform:'instagram'}],
         posts:[{id:'saved-post',stage:'draft',variants:[{channelId:'facebook',body:'  Text aus dem Planer\n',format:'post',mediaIds:['png']}]},
           {id:'direct-post',stage:'draft',variants:[{channelId:'instagram',body:'Instagram aus dem Planer',format:'post',mediaIds:['jpeg']}]},
@@ -473,10 +477,16 @@ try {
     assert.equal(sends().length,0);
     await click('prepare');
     await click('send');
-    await text('receipt-detail','Beitrags-ID 202_205');
+    await text('receipt-detail','Veröffentlicht.');
+    await text('comments-list','<b>Hallo</b>');
+    assert.equal(await at('comments-list').locator('b').count(),0);
+    assert.equal(await at('original').getAttribute('href'),'https://www.facebook.com/202/posts/205/');
     assert.equal(sends().length,1);
     await page.reload();
-    await text('receipt-detail','Beitrags-ID 202_205');
+    await text('receipt-detail','Veröffentlicht.');
+    await text('comments-list','<b>Hallo</b>');
+    assert.equal(await at('comments-list').locator('b').count(),0);
+    assert.equal(await at('original').getAttribute('href'),'https://www.facebook.com/202/posts/205/');
     assert.equal(sends().length,1);
 
     await click('new-post');

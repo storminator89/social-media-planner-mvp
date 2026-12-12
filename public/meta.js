@@ -3,7 +3,7 @@ import {continueMetaBatchLogin,forgetBatchLogin,takeMetaBatchLogin} from './queu
 import {scheduleIssueMessage,scheduleTooSoon,watchScheduleDeadline} from './schedule-feedback.js';
 import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
 import {isSavedImage} from './saved-images.js';
-import {META_TEXT_LIMITS,metaMediaLimit,metaMediaSupported} from './data-client/planner-targets.mjs';
+import {facebookPostUrl,META_TEXT_LIMITS,metaMediaLimit,metaMediaSupported} from './data-client/planner-targets.mjs';
 import {rememberPost,rememberMetaAccount,restorePost,metaRetryHandoff,metaPublicationSource,readMetaHandoff,savedMetaPost} from './meta-handoff.js';
 import {readMetaReadiness,readMetaTargets,metaAuthorizationURL,readInstagramReadiness,instagramUpgradeBody} from './meta-auth.js';
 import {validateInstagramAuthorization} from './social-accounts.js';
@@ -101,6 +101,9 @@ const scheduleErrors = {
   META_SCHEDULE_ACCESS_EXPIRES:scheduleIssueMessage('access_expires')
 };
 const errors = {
+  META_COMMENT_PERMISSION:'Facebook hat den Zugriff auf Kommentare verweigert. Prüfe pages_read_user_content in der Meta-App und verbinde die Seite erneut.',
+  META_COMMENTS_DISABLED:'Der Kommentarabruf ist deaktiviert.',
+  META_COMMENT_NOT_FOUND:'Der Beitrag gehört nicht zur verbundenen Seite.',
   ...scheduleErrors,
   ACCOUNT_REQUIRED:'Verbinde die Facebook-Seite erneut.',
   CONNECTION_REQUIRED:'Verbinde die Facebook-Seite.',
@@ -280,7 +283,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     if (choices.some(item => item.id === imageId)) ui.image.value = imageId;
     ui['text-hint'].textContent = platform === 'instagram' ? 'Optional · höchstens 2.200 Zeichen' : 'Höchstens 5.000 Zeichen';
     ui['image-hint'].textContent = !catalogAvailable ? 'Medien nicht verfügbar. Prüfe den Status.' :
-      platform === 'instagram' ? 'JPG bis 2 MiB oder MP4-Reel bis 8 MiB' : 'Optional · JPG oder PNG bis 2 MiB';
+      platform === 'instagram' ? 'JPG bis 8 MiB oder MP4-Reel bis 8 MiB' : 'Optional · JPG oder PNG bis 8 MiB';
     setMedia(ui['image-preview'],ui['image-content'],ui['image-video'],mediaOptions.get(ui.image.value));
     updateButtons();
   }
@@ -420,7 +423,53 @@ export function initMetaPage(documentTarget = document, browser = window) {
     if (focused) ui['schedule-queue'].focus();
   }
   function canCancelSchedule() { return !!receipt?.schedule && ['scheduled','processing'].includes(receipt.state); }
+  let commentVersion = 0;
+  async function showFacebookPost(id) {
+    const version = ++commentVersion;
+    const href = facebookPostUrl(id);
+    const list = ui['comments-list'], note = ui['comments-note'], more = ui['comments-more'];
+    ui.original.hidden = ui.comments.hidden = !href;
+    list.replaceChildren();
+    more.hidden = true;
+    if (!href) {
+      ui.original.removeAttribute('href');
+      more.removeAttribute('href');
+      note.textContent = '';
+      return;
+    }
+    ui.original.href = more.href = href;
+    note.textContent = 'Kommentare werden geladen …';
+    try {
+      const result = await request('/api/providers/meta/comments/post?provider=facebook&postId=' + encodeURIComponent(id));
+      if (version !== commentVersion) return;
+      if (!Array.isArray(result?.comments) || result.comments.length > 12) throw invalid();
+      const items = result.comments.map(comment => {
+        const item = documentTarget.createElement('li');
+        const author = documentTarget.createElement('strong');
+        author.textContent = comment.author || 'Facebook-Nutzer';
+        item.append(author);
+        if (comment.time && Number.isFinite(Date.parse(comment.time))) {
+          const time = documentTarget.createElement('time');
+          time.dateTime = comment.time;
+          time.textContent = new Date(comment.time).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
+          item.append(time);
+        }
+        const body = documentTarget.createElement('p');
+        body.textContent = comment.text || 'Anhang auf Facebook ansehen';
+        item.append(body);
+        return item;
+      });
+      list.replaceChildren(...items);
+      note.textContent = items.length ? '' : 'Noch keine Kommentare.';
+      more.hidden = !result.hasMore;
+    } catch (error) {
+      if (version !== commentVersion) return;
+      note.textContent = error.code ? error.message : 'Kommentare konnten nicht geladen werden.';
+      more.hidden = false;
+    }
+  }
   function showReceipt() {
+    if (!pending) void showFacebookPost(receipt?.state === 'published' ? receipt.remoteId : null);
     ui.receipt.hidden = !receiptId;
     if (!receiptId) return;
     ui.publication.hidden = false;
@@ -433,7 +482,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     const warnings = {CAPTION_NOT_ATTACHED:'Meta meldet, dass die Bildunterschrift fehlt.',USER_TAGGING_FAILURE:'Meta meldet, dass die Kontomarkierung fehlgeschlagen ist.'};
     const warning = Object.hasOwn(warnings,receipt?.warning) ? ' ' + warnings[receipt.warning] : '';
     const copy = {
-      published:'Veröffentlicht. Beitrags-ID ' + (receipt?.remoteId || '') + '.' + warning,
+      published:(facebookPostUrl(receipt?.remoteId) ? 'Veröffentlicht.' : 'Veröffentlicht. Beitrags-ID ' + receipt?.remoteId + '.') + warning,
       scheduled:'Versand freigegeben.',
       processing:receipt?.schedule ? 'Automatischer Versand läuft.' :
         'Meta verarbeitet den Beitrag.',
@@ -851,6 +900,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
   ui['new-post'].onclick = () => {
     if (pending || !terminalStates.has(receipt?.state)) return;
     receiptId = null;
+    void showFacebookPost(null);
     plannerSource = null;
     if (receipt.state === 'published' || receipt.schedule) {
       ui.text.value = '';

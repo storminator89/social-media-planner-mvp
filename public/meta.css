@@ -119,3 +119,13 @@ dd { margin: 0; font-weight: 650; }
   #meta-review:has(#meta-review-time-value:not([hidden])) .actions .button { width: 100%; }
 }
 #meta-receipt-detail { overflow-wrap: anywhere; }
+
+#meta-comments { border-top: 1px solid var(--border); margin-top: 1rem; padding-top: 1rem; overflow-wrap: anywhere; }
+#meta-comments h3, #meta-comments-list, #meta-comments-list p { margin: 0; }
+#meta-comments-note, #meta-comments-list time { color: var(--muted); font-size: .9rem; }
+#meta-comments-note:empty { display: none; }
+#meta-comments-list { list-style: none; padding: 0; }
+#meta-comments-list li { padding: .8rem 0; }
+#meta-comments-list li + li { border-top: 1px solid var(--border); }
+#meta-comments-list time { display: inline-block; margin-inline-start: .65rem; }
+#meta-comments-list p { white-space: pre-wrap; }

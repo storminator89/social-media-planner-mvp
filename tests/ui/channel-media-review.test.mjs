@@ -109,7 +109,7 @@ test('Bluesky accepts up to four images and manual transfers keep their attachme
 test('saved media limits use the exact provider byte threshold and only the selected variant',()=>{
   const mib=1024*1024;
   for (const [id,asset,limit] of [
-    ['instagram',mp4,8*mib],['instagram',jpg,2*mib],['facebook',png,2*mib],['pinterest',jpg,2*mib],
+    ['instagram',mp4,8*mib],['instagram',jpg,8*mib],['facebook',png,8*mib],['pinterest',jpg,2*mib],
     ['tiktok',webm,8*mib],['youtube',mp4,8*mib],['bluesky',webp,2_000_000]
   ]) {
     const items=[{...asset,id:'saved'}];

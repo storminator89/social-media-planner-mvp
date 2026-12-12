@@ -42,6 +42,7 @@ async function graphClient({env,connection,provider,transport,deadline}) {
       Accept:'application/json','Cache-Control':'no-store',Authorization:`Bearer ${token}`,
     },body:write ? new URLSearchParams({message,appsecret_proof:proof}) : undefined},deadline);
     if ((write ? status < 200 || status >= 300 : status !== 200) || Object.hasOwn(body,'error')) {
+      if (!write && [10,200].includes(body?.error?.code)) throw new OAuthHttpError(403,'META_COMMENT_PERMISSION');
       throw new Error('Comments request failed');
     }
     return body;
@@ -120,7 +121,7 @@ async function submitReply({env,scope,connection,request,readGraph,loadConnectio
 
 export async function handleMetaComments(request,env,{clock=Date.now,transport,loadConnection=getMetaConnection}={}) {
   const url = new URL(request.url);
-  const category = url.pathname===root ? 'list' : url.pathname===root+'/thread' ? 'thread' : url.pathname===root+'/reply' ? 'reply' : null;
+  const category = url.pathname===root ? 'list' : url.pathname===root+'/post' ? 'post' : url.pathname===root+'/thread' ? 'thread' : url.pathname===root+'/reply' ? 'reply' : null;
   if (!category) return null;
   const writing = category === 'reply';
   if (request.method !== (writing?'POST':'GET')) return failure(405,'METHOD_NOT_ALLOWED');
@@ -142,15 +143,19 @@ export async function handleMetaComments(request,env,{clock=Date.now,transport,l
       }
       input.text = input.text.trim();
     } else {
-      const expected = category==='list'?'provider':'commentId,postId,provider';
+      const expected = category==='list'?'provider':category==='post'?'postId,provider':'commentId,postId,provider';
       if ([...url.searchParams.keys()].sort().join(',') !== expected) return failure(400,'INVALID_REQUEST');
       input = Object.fromEntries(url.searchParams);
     }
     const {provider,postId,commentId} = input;
-    if (typeof provider !== 'string' || !Object.hasOwn(fields,provider) || category!=='list' && !isCommentId(provider,commentId)) {
+    if (typeof provider !== 'string' || !Object.hasOwn(fields,provider) || category==='post' && provider!=='facebook' ||
+        (writing || category==='thread') && !isCommentId(provider,commentId)) {
       return failure(400,'INVALID_REQUEST');
     }
-    if (env.TAKT_META_ENABLED!=='true' || env.TAKT_META_COMMENTS_ENABLED!=='true' || typeof transport!=='function') {
+    // The receipt can read with the existing Page grant. Do not change OAuth
+    // requirements or enable reply endpoints for this read-only feature.
+    const receiptRead = category==='post' && env.TAKT_META_RECEIPT_COMMENTS_ENABLED==='true';
+    if (env.TAKT_META_ENABLED!=='true' || (!receiptRead && env.TAKT_META_COMMENTS_ENABLED!=='true') || typeof transport!=='function') {
       return failure(503,'META_COMMENTS_DISABLED');
     }
     const scope = {siteOrigin:url.origin,owner,provider,clock};
@@ -166,7 +171,8 @@ export async function handleMetaComments(request,env,{clock=Date.now,transport,l
       const readGraph = await graphClient({env,connection,provider,transport,deadline});
       if (writing) return await submitReply({env,scope,connection,request:input,readGraph,loadConnection,deadline});
       let data;
-      if (category === 'list') data = {...await listPosts(env.DB,scope,readGraph,clock()),
+      if (category === 'post') data = await listComments(readGraph,provider,postId);
+      else if (category === 'list') data = {...await listPosts(env.DB,scope,readGraph,clock()),
         canPublish:env.TAKT_META_PUBLISHING_ENABLED==='true'};
       else {
         const {comments} = await listComments(readGraph,provider,postId);

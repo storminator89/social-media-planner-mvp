@@ -47,11 +47,19 @@ export function metaMediaSupported(channelId,type) {
     channelId === 'instagram' && type === 'video/mp4';
 }
 
+export const PLANNER_IMAGE_BYTES = 8 * 1024 * 1024;
+
 export function metaMediaLimit(type) {
-  return (type === 'video/mp4' ? 8 : 2) * 1024 * 1024;
+  return type === 'video/mp4' ? 8 * 1024 * 1024 : PLANNER_IMAGE_BYTES;
 }
 
 export function metaCaptionOptionalMedia(channelId,items) {
   if(items.length !== 1 || !items[0].alt.trim()) return false;
   return ['facebook','instagram'].includes(channelId) && metaMediaSupported(channelId,items[0].type);
+}
+
+// Graph IDs exceed Number.MAX_SAFE_INTEGER. Keep both components as strings.
+export function facebookPostUrl(remoteId) {
+  const match = typeof remoteId === 'string' && /^([1-9]\d{0,30})_([1-9]\d{0,30})$/.exec(remoteId);
+  return match ? `https://www.facebook.com/${match[1]}/posts/${match[2]}/` : null;
 }

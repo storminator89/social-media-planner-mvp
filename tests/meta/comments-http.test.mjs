@@ -126,3 +126,22 @@ test('reply remains unconfirmed after a failed provider exchange and cannot be s
   }
   assert.equal(h.requests.filter(request => request.method==='POST').length,1);
 });
+
+test('read-only receipt fetches just the published Page post and leaves inbox and writes off',async t=>{
+  const f=fixture(t,path=>{
+    assert.equal(path,'/v26.0/123_456/comments');
+    return {data:[{id:'456_789',message:'Hallo',from:{name:'Alex'}}]};
+  });
+  f.env.TAKT_META_COMMENTS_ENABLED='false';
+  f.env.TAKT_META_RECEIPT_COMMENTS_ENABLED='true';
+  const path='/post?provider=facebook&postId=123_456';
+  f.save('123_456',{provider:'facebook',owner:'bob'});
+  assert.equal((await f.request(path)).status,404);
+  assert.equal((await f.request('?provider=facebook')).status,503);
+  assert.equal((await f.request('/reply',{provider:'facebook',postId:'123_456',commentId:'456_789',text:'A'})).status,503);
+  assert.equal(f.requests.length,0);
+  f.save('123_456',{provider:'facebook'});
+  const data=await (await f.request(path)).json();
+  assert.equal(data.comments[0].text,'Hallo');
+  assert.equal(f.requests.length,1);
+});

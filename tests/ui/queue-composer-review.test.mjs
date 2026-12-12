@@ -169,7 +169,7 @@ test('saved appointment and variant must remain unambiguous and supported by the
 test('media review checks the actual saved file, type and byte limit, including Instagram MP4 reels',()=>{
   const mib=1024*1024;
   for (const [provider,file,limit] of [
-    ['facebook',{...image,type:'image/png'},2*mib],['instagram',image,2*mib],['instagram',video,8*mib],
+    ['facebook',{...image,type:'image/png'},8*mib],['instagram',image,8*mib],['instagram',video,8*mib],
     ['bluesky',image,2_000_000],['pinterest',image,2*mib],['tiktok',video,8*mib]
   ]) {
     const {state,post,reference,journal,review,href}=fixture(provider);

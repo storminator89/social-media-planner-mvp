@@ -1,4 +1,5 @@
-export const IMAGE_LIMIT=2*1024*1024;
+import {PLANNER_IMAGE_BYTES} from './data-client/planner-targets.mjs';
+export const IMAGE_LIMIT=PLANNER_IMAGE_BYTES;
 export const MEDIA_LOAD_TIMEOUT_MS=15000;
 export function classifyMedia(file){
  if(!file||!Number.isFinite(file.size)||file.size<=0)throw Error('Die Datei ist leer oder ungültig.');

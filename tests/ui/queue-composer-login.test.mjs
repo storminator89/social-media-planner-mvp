@@ -118,7 +118,7 @@ test('all relevant histories must be complete and no other receipt may be hidden
 });
 
 test('stored media are checked again at selection time, including size and format for reels and Bluesky images',()=>{
-  for (const [provider,file,limit] of [['instagram',video,8388608],['facebook',image,2097152],
+  for (const [provider,file,limit] of [['instagram',video,8388608],['facebook',image,8388608],
     ['bluesky',image,2_000_000],['pinterest',image,2097152],['tiktok',video,8388608]]) {
     const {post,select}=setup(provider);
     post.mediaItems=[file];

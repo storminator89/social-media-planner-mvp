@@ -54,7 +54,7 @@ for(const [label,factory] of [['server',serverStore],['browser',browserStore]]){
  });
  test(`${label} bad MIME, mixed/video lists and oversized decoded media fail before writes`,async t=>{
   const {store,calls}=setup(t,factory),base=await store.load();
-  for(const items of [[local(png)],[local(mp4,'video/webm')],[local(mp4),local(png,'image/png','image.png')],[local(mp4),local(webm,'video/webm')],[local(new Uint8Array(8*1024*1024+1))],[local(new Uint8Array(2*1024*1024+1),'image/png')]]){
+  for(const items of [[local(png)],[local(mp4,'video/webm')],[local(mp4),local(png,'image/png','image.png')],[local(mp4),local(webm,'video/webm')],[local(new Uint8Array(8*1024*1024+1))],[local(new Uint8Array(8*1024*1024+1),'image/png')]]){
    calls.length=0;await assert.rejects(store.save({...base,posts:[draft('valid',[local(mp4)]),draft('invalid',items)]}),e=>e.code==='INVALID_MEDIA');assert.deepEqual(writes(calls),[]);
   }
  });
@@ -87,4 +87,16 @@ test('uncertain video save is not retried and explicit reload discovers committe
  client.save=async next=>{await save(next);throw Error('Connection lost after commit');};
  await assert.rejects(store.save(input),/Connection lost/);assert.equal(writes(calls).filter(([m])=>m==='PUT').length,1);assert.equal(env.BUCKET.data.size,1);assert.equal(input.posts[0].mediaItems[0].dataUrl,local(mp4).dataUrl);
  client.save=save;const reloaded=await store.load();assert.equal(reloaded.posts[0].mediaItems[0].type,'video/mp4');await store.save(reloaded);assert.equal(calls.filter(([m,p])=>m==='POST'&&p.endsWith('/media')).length,1);
+});
+
+test('8 MiB Facebook image survives browser upload and reload byte for byte',async t=>{
+  const {store,env}=setup(t,browserStore);
+  const bytes=new Uint8Array(8*1024*1024);
+  bytes.set(png);
+  const post={...draft('photo',[local(bytes,'image/png','photo.png')]),channels:['facebook']};
+  await store.save({...await store.load(),posts:[post]});
+  const [image]=(await store.load()).posts[0].mediaItems;
+  const served=await handlePlannerRequest(request('/media/'+image.id),env);
+  assert.equal(served.status,200);
+  assert.equal(hash(new Uint8Array(await served.arrayBuffer())),hash(bytes));
 });

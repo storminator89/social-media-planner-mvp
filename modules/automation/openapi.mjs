@@ -293,7 +293,7 @@ export const automationOpenAPI = {
             maxItems: LIMITS.mediaPerVariant,
             uniqueItems: true,
             items: id,
-            description: 'Each channel may attach one video or up to ten images in display order. Omit mediaIds or use [] for no attachments. IDs can be reused across channels. For publish and schedule, Facebook accepts up to one JPEG or PNG (2 MiB), Instagram requires one JPEG (2 MiB) or MP4 Reel (8 MiB), Pinterest requires one JPEG or PNG (2 MiB) with non-blank stored alternative text up to 500 characters, and LinkedIn and Threads accept text only.',
+            description: 'Each channel may attach one video or up to ten images in display order. Omit mediaIds or use [] for no attachments. IDs can be reused across channels. For publish and schedule, Facebook accepts up to one JPEG or PNG (8 MiB), Instagram requires one JPEG (8 MiB) or MP4 Reel (8 MiB), Pinterest requires one JPEG or PNG (2 MiB) with non-blank stored alternative text up to 500 characters, and LinkedIn and Threads accept text only.',
           },
         },
       },

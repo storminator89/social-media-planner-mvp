@@ -1,3 +1,4 @@
+import {facebookPostUrl} from './data-client/planner-targets.mjs';
 import {socialPublishPaths,validSocialURL} from './social-text.js';
 import {redditName} from './data-client/reddit-rules.mjs';
 import {calendarTime} from './calendar-model.js';
@@ -409,6 +410,9 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
     const editable = !loading && ['draft','scheduled'].includes(row.post?.status);
     const handoff = waiting || row.source === 'manual' && editable && row.post.channels.includes(row.channelId);
     let original = null;
+    if (['meta','schedule'].includes(row.source) && row.provider === 'facebook' && row.state === 'published') {
+      original = facebookPostUrl(row.remoteId);
+    }
     if (row.source === 'manual' && row.url) {
       try { original = manualPublicationURL(row.url); } catch { /* The raw value is never rendered. */ }
     }
