@@ -289,7 +289,8 @@ export async function handleAIRequest(request,env={},options={}) {
   const url = new URL(request.url);
   const status = url.pathname === statusPath;
   const image = url.pathname === imagePath;
-  const memory=url.pathname==='/api/ai/knowledge';
+  const history=url.pathname==='/api/ai/knowledge/examples';
+  const memory=history||url.pathname==='/api/ai/knowledge';
   const account=url.pathname==='/api/ai/openai';
   const speech=url.pathname==='/api/ai/speech',transcribe=url.pathname==='/api/ai/transcribe';
   const vision=url.pathname==='/api/ai/describe';
@@ -297,7 +298,7 @@ export async function handleAIRequest(request,env={},options={}) {
   let owner;
   try {owner=trustedRequestOwner(request)}
   catch{return error(401,'SIGN_IN_REQUIRED','Bitte mit ChatGPT anmelden.')}
-  const read=status||(account||memory)&&request.method==='GET';
+  const read=status||history||(account||memory)&&request.method==='GET';
   const method=read?'GET':'POST';
   if(request.method!==method)return error(405,'METHOD_NOT_ALLOWED','Methode nicht erlaubt.',{Allow:method});
   const origin=request.headers.get('Origin');
@@ -309,8 +310,10 @@ export async function handleAIRequest(request,env={},options={}) {
   if(memory){
     try{
       const state=await knowledge(env,owner,url.origin);
-      if(!state||url.protocol!=='https:')return unavailable();
-      if(read)return json({notes:state.notes,version:state.version,examples:await state.examples()});
+      if(!state)return error(503,'AI_KNOWLEDGE_CONFIG','Der verschlüsselte Wissensspeicher ist nicht eingerichtet.');
+      if(url.protocol!=='https:')return error(403,'HTTPS_REQUIRED','Bitte Takt über HTTPS öffnen.');
+      if(history)return json(await state.examples());
+      if(read)return json({notes:state.notes,version:state.version,examples:[]});
       if(!contentType.test(request.headers.get('Content-Type')??''))return error(415,'JSON_REQUIRED','JSON erforderlich.');
       const body=await boundedJSON(request,65536,5000);
       if(!validNotes(body?.notes))return error(400,'AI_NOTES','Bitte Eingaben und Länge prüfen.');

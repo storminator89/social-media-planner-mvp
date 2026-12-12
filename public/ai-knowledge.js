@@ -82,20 +82,50 @@ export async function openKnowledge(request){
   find('[data-close]').onclick=close;
   dialog.showModal();
   try{
-    ({notes,version,examples}=await request('knowledge'));
-  }catch(e){status.textContent=e.message;return}
+    ({notes,version}=await request('knowledge'));
+  }catch(e){
+    status.textContent=e.message;
+    save.textContent='Erneut versuchen';save.disabled=false;
+    save.onclick=()=>{dialog.close();openKnowledge(request)};
+    return;
+  }
   if(!dialog.open)return;
   original=JSON.stringify(notes);
   find('.kn-body').hidden=false;
   toggle.checked=notes.history;
   const analyse=find('[data-analyse]'),picker=find('select');
   const posts=find('.kn-posts');
-  if(examples.length){
-    request('status').then(info=>{
-      if(!info.enabled)return;
+  let loading=false;
+  async function loadExamples(){
+    if(loading)return;
+    loading=true;
+    posts.replaceChildren(element('p','Beiträge laden …'));
+    find('.kn-analyse').hidden=true;
+    let partial=false;
+    try{
+      ({examples,partial}=await request('knowledge/examples'));
+    }catch{examples=[];partial=true}
+    loading=false;
+    if(!dialog.open)return;
+    posts.replaceChildren();
+    if(partial){
+      const retry=element('button','Erneut versuchen');
+      retry.type='button';retry.onclick=loadExamples;
+      posts.append(element('p','Einige Beiträge konnten nicht geladen werden.'),retry);
+    }
+    if(!examples.length&&!partial)posts.append(element('p','Sobald du über Takt veröffentlichst, erscheinen hier deine Beispiele.'));
+    for(const {channel,excerpt} of examples){
+      const row=element('article');
+      row.append(element('strong',channel),element('p',excerpt));
+      posts.append(row);
+    }
+    if(!examples.length)return;
+    try{
+      const info=await request('status');
+      if(!info.enabled||loading||!examples.length)return;
       showModels(picker,info,'text');
       find('.kn-analyse').hidden=false;
-    }).catch(()=>{});
+    }catch{}
   }
   let pending;
   dialog.addEventListener('close',()=>pending?.abort());
@@ -116,12 +146,6 @@ export async function openKnowledge(request){
     }catch(e){status.textContent=e.name==='AbortError'?'Analyse abgebrochen.':e.message;save.disabled=!dirty()}
     finally{clearTimeout(timer);pending=null;find('.kn-body').inert=false}
   };
-  if(!examples.length)posts.append(element('p','Sobald du über Takt veröffentlichst, erscheinen hier deine Beispiele.'));
-  for(const {channel,excerpt} of examples){
-    const row=element('article');
-    row.append(element('strong',channel),element('p',excerpt));
-    posts.append(row);
-  }
   function update(){
     save.disabled=!dirty();
     analyse.disabled=!notes.history;
@@ -135,6 +159,7 @@ export async function openKnowledge(request){
   function show(id){
     current=id;
     const history=id==='history';
+    if(history&&!examples)void loadExamples();
     for(const b of all('[data-section]'))b.setAttribute('aria-pressed',String(b.dataset.section===id));
     find('h3').textContent=sections[id][0];
     for(const el of all('.kn-editor,.kn-mode,.kn-count'))el.hidden=history;
