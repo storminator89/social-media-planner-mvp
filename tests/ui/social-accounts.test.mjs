@@ -44,7 +44,7 @@ function harness({response=readiness(),post,bluesky,instagram,href=siteOrigin+'/
       return Response.json({},{status:404});
     }});
   const click = value => controller.click({closest:sel=>sel === '[data-social-action]' ? {dataset:{socialAction:value}} : null});
-  return {controller,click,calls,writes,navigations,history,focus,events,advance:ms=>clock+=ms,
+  return {controller,windowTarget,click,calls,writes,navigations,history,focus,events,advance:ms=>clock+=ms,
     visibility:state=>{
       windowTarget.document.visibilityState=state;
       windowTarget.document.dispatchEvent(new Event('visibilitychange'));
@@ -328,6 +328,8 @@ function instagramAuthorization(changes={}) {
 test('direct Instagram login uses one click and stays independent of Meta, Bluesky and profile status',async()=>{
   const data = instagramAuthorization();
   const h = harness({response:{},instagram:instagramReady,post:()=>Response.json(data),href:siteOrigin+'/?instagram=linked#connections'});
+  const removed=[];
+  h.windowTarget.sessionStorage={removeItem:key=>removed.push(key)};
   assert.deepEqual(h.history,[]);
   await h.controller.refresh();
   assert.equal(h.controller.snapshot.phase,'error');
@@ -340,6 +342,7 @@ test('direct Instagram login uses one click and stays independent of Meta, Blues
   h.click('instagram-start');
   await flush();
   assert.deepEqual(h.posts().map(p=>[p.url,p.body]),[[endpoint('instagram')+'start','{}']]);
+  assert.deepEqual(removed,['takt.instagram.login-post']);
   assert.deepEqual(h.navigations,[data.authorizationUrl]);
   h.controller.hide();
 });

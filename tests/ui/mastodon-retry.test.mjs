@@ -7,7 +7,8 @@ const helper=readFileSync(new URL('../../public/mastodon-request.js',import.meta
 const source=helper+'\n'+readFileSync(new URL('../../public/mastodon.js',import.meta.url),'utf8').replace(/^import[^\n]+\n/gm,'');
 const flush=()=>new Promise(setImmediate);
 async function harness(nextPhase='not_connected',startResponse=null,{recoveryVersion=null,confirm=false,recoveryResponder=null,recoveryState=null}={}){
- const nodes=Object.fromEntries(['action-message','start','refresh','status','confirmation','instance','confirm','cancel','revoke','recover','diagnose'].map(id=>[id,{disabled:false,hidden:id==='confirmation',focus(){}}]));
+ const nodes=Object.fromEntries(['action-message','start','refresh','status','confirmation','instance','confirm','cancel','revoke','recover','diagnose',
+  'publishing-start','publishing-manage','mastodon-publishing-consent','publishing-account','publishing-status','publishing-manage-label'].map(id=>[id,{disabled:false,hidden:id==='confirmation',focus(){}}]));
  let reads=0,starts=0;const navigations=[],recoveries=[],prompts=[];
  runInNewContext(source,{AbortController,setTimeout,clearTimeout,URL,describeMastodonFailure,setProfileLinked(){},document:{getElementById:id=>nodes[id],addEventListener(){}},window:{addEventListener(){},confirm:message=>{prompts.push(message);return confirm;}},history:{replaceState(){}},location:{origin:'https://planner.example',href:'https://planner.example/mastodon.html',assign:url=>navigations.push(url)},fetch:async(path,init)=>{
   if(path.endsWith('/readiness')){const observed=recoveryState?.(),phase=++reads===1?'not_connected':(observed?.phase??nextPhase);return{ok:true,json:async()=>({provider:'mastodon',phase,recoveryVersion:observed?.version??recoveryVersion,canStart:phase==='not_connected',canPublish:false,scope:'profile',instance:'https://kanoa.de'})};}

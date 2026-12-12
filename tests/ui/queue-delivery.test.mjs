@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {CHANNELS} from '../../public/model.js';
-import {queueDeliveryRenderer,openQueuedX,queuedAccount,queuedRenewal,queuedLogin,queuedLoginReview} from '../../public/queue-delivery.js';
+import {queueDeliveryRenderer,openQueuedX,queuedAccount,queuedRenewal,queuedLogin,queuedLoginReview,queuedReturnProvider} from '../../public/queue-delivery.js';
 import {editorialHandoff,nativePublicationHandoff,openXComposer} from '../../public/editorial-handoff.js';
 import {readSocialRoute} from '../../public/social-publish.js';
 import {validSocialText} from '../../public/social-text.js';
@@ -534,6 +534,21 @@ function loginFixture(provider,route='start') {
   const review=(extra={})=>queuedLoginReview(state,{...linked,...extra},ref,getStoredMediaSize);
   return {state,post,journal,linked,ref,button,social,render,select,review,getStoredMediaSize};
 }
+
+test('a cancelled login can only take the user back to its unchanged post and enabled channel',()=>{
+  for(const provider of ['youtube','linkedin','threads','tiktok','pinterest','reddit','bluesky']){
+    const {state,ref,post}=loginFixture(provider);
+    assert.equal(queuedReturnProvider(state,ref),provider);
+    assert.equal(queuedReturnProvider(state,null),null);
+    for(const delta of [{postId:'missing'},{channelId:'missing'},{revision:16},{revision:'17'},{provider:'other'}])
+      assert.equal(queuedReturnProvider(state,{...ref,...delta}),null);
+    for(const delta of [{channels:[]},{status:'archived'},{planningStatus:{kind:'review'}}])
+      assert.equal(queuedReturnProvider({...state,posts:[{...post,...delta}]},ref),null);
+    for(const delta of [{enabled:false},{platform:'other'}])
+      assert.equal(queuedReturnProvider({...state,channels:[{id:provider,...delta}]},ref),null);
+    assert.equal(queuedReturnProvider({...state,posts:[{...post,status:'scheduled'}]},ref),provider);
+  }
+});
 
 test('known account blockers replace hosted login, renewal and review without losing manual handoff',()=>{
   for (const [provider,issue] of [['facebook','setup'],['instagram','storage'],['linkedin','profile'],['bluesky','setup'],

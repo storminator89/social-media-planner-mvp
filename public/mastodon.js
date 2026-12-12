@@ -1,16 +1,63 @@
-import {mastodonAuthorizationURL} from './mastodon-account.js';
+import {mastodonAuthorizationURL,readMastodonPublishing,canStartMastodonPublishing,startMastodonPublishing} from './mastodon-account.js';
 import {takeMastodonDraft,mastodonDraftHash} from './mastodon-return.js';
 import {setProfileLinked} from './mastodon-profile.js';
 import {describeMastodonFailure} from './mastodon-diagnostics.js';
 import {boundedMastodonRequest} from './mastodon-request.js';
 const $=id=>document.getElementById(id),start=$('start'),refresh=$('refresh'),status=$('status'),confirmation=$('confirmation');
-let busy=false,generation=0,ready=null,pending=null;
+const publish=$('publishing-start'),manage=$('publishing-manage'),consent=$('mastodon-publishing-consent');
+let busy=false,generation=0,ready=null,pending=null,offer=null;
 const requestOptions={cache:'no-store',redirect:'error',credentials:'same-origin'};
 function action(text){const node=$('action-message');if(node){node.textContent=text;node.hidden=!text;}if(text)status.textContent=text;}
-function invalidate(){generation++;pending?.abort();pending=null;ready=null;setProfileLinked(false);start.disabled=true;}
-function begin(){returnDraft=null;invalidate();busy=true;pending=new AbortController();refresh.disabled=true;$('diagnose').disabled=true;$('revoke').disabled=true;$('recover').disabled=true;return generation;}
+function publishingLink(message='Separate Freigabe für Beiträge.',label='Verwalten'){
+ offer=null;
+ publish.hidden=publish.disabled=consent.hidden=true;
+ $('publishing-account').textContent='';
+ $('publishing-status').textContent=message;
+ $('publishing-manage-label').textContent=label;
+ manage.hidden=false;
+}
+function invalidate(){generation++;pending?.abort();pending=null;ready=null;setProfileLinked(false);start.disabled=true;publishingLink();}
+function lock(){busy=true;pending=new AbortController();refresh.disabled=true;$('diagnose').disabled=true;$('revoke').disabled=true;$('recover').disabled=true;return generation;}
+function begin(){returnDraft=null;invalidate();return lock();}
 function finish(current){if(current!==generation)return false;pending=null;busy=false;refresh.disabled=false;$('diagnose').disabled=false;$('confirm').disabled=false;$('cancel').disabled=false;return true;}
 function close(){confirmation.hidden=true;start.focus();}
+async function checkPublishing(account,current){
+ const mastodon={phase:'ready',state:{phase:'linked',account}};
+ $('publishing-status').textContent='Schreibzugriff wird geprüft …';
+ const publishing=await readMastodonPublishing(mastodon,{siteOrigin:location.origin,signal:pending.signal,fetcher:fetch});
+ if(current!==generation)return;
+ if(canStartMastodonPublishing(mastodon,publishing)){
+  offer={mastodon,publishing};
+  $('publishing-status').textContent='';
+  $('publishing-account').textContent='@'+publishing.account;
+  manage.hidden=true;
+  publish.hidden=publish.disabled=consent.hidden=false;
+ }else if(publishing?.phase==='linked'){
+  publishingLink('Freigegeben für @'+publishing.account,'Versand öffnen');
+ }else{
+  publishingLink(publishing?.phase==='blocked'?'Schreibzugriff nicht verfügbar.':'Schreibzugriff unklar.','Versand prüfen');
+ }
+}
+publish.onclick=async()=>{
+ if(busy||publish.hidden||publish.disabled||!offer||ready?.phase!=='linked')return;
+ // Consume the offer before rechecking the same account. A lost registration
+ // response must never be treated as permission to start another attempt.
+ const approval=offer,current=lock();
+ offer=null;
+ publish.disabled=true;
+ setProfileLinked(false);
+ $('publishing-status').textContent='Freigabe wird vorbereitet …';
+ try{
+  const url=await startMastodonPublishing({...approval,siteOrigin:location.origin,signal:pending.signal,fetcher:fetch});
+  if(current===generation)location.assign(url);
+ }catch{
+  if(!finish(current))return;
+  setProfileLinked(true);
+  $('revoke').disabled=$('recover').disabled=false;
+  publishingLink('Schreibzugriff unklar. Prüfe den Versandstatus.','Versand prüfen');
+  manage.focus?.();
+ }
+};
 const labels={recovered:'Nach deiner Bestätigung lokal zurückgesetzt.',recovery_pending:'Versuch gesperrt. Warte eine Minute, widerrufe die Takt-Freigaben bei kanoa.de und bestätige den Widerruf hier.',verification_pending:'Profilprüfung offen. Widerrufe den Zugriff.',revocation_pending:'Widerruf offen. Prüfe deine Freigaben bei kanoa.de.',revoked:'Profilzugriff widerrufen.',not_configured:'Server-Einrichtung fehlt.',not_connected:'Bereit zum Verbinden.',pending:'Freigabe offen. Schließe sie bei Mastodon ab.',registration_outcome_unknown:'Registrierung unklar. Prüfe zuerst den Status.',authorization_outcome_unknown:'Freigabe unklar. Prüfe zuerst den Status.',exchange_outcome_unknown:'Verbindung unklar. Prüfe zuerst den Status.',declined:'Profilzugriff abgelehnt.',linked:'Profil verbunden.'};
 async function load(){
  if(busy)return;invalidate();const current=generation;pending=new AbortController();$('revoke').hidden=true;$('recover').hidden=true;status.textContent='Status wird geprüft …';
@@ -24,13 +71,16 @@ async function load(){
   $('recover').hidden=['not_connected','not_configured','revoked','recovered'].includes(v.phase)||!Number.isSafeInteger(v.recoveryVersion)||v.recoveryVersion<1;$('recover').disabled=false;
   if (!$('recover').hidden && ['recovery_pending','registration_outcome_unknown','authorization_outcome_unknown','exchange_outcome_unknown'].includes(v.phase) && $('access-help')) $('access-help').open=true;
   ($('recover').querySelector?.('.takt-button-label')??$('recover')).textContent=v.phase==='recovery_pending'?'Manuellen Widerruf bestätigen und lokal zurücksetzen':'Versuch zuerst lokal sperren';
+  const verified=v.phase==='linked'&&typeof v.account==='string'&&v.account.trim()&&Number.isSafeInteger(v.verifiedAtMs);
   if(returnDraft){
    const hash=mastodonDraftHash(returnDraft);
    returnDraft=null;
-   if(hash&&v.phase==='linked'&&typeof v.account==='string'&&v.account.trim()&&Number.isSafeInteger(v.verifiedAtMs)){
+   if(hash&&verified){
     location.replace('/mastodon-publish.html'+hash);
+    return;
    }
   }
+  if(verified)await checkPublishing(v.account,current);
  }catch{if(current===generation){returnDraft=null;status.textContent='Profilstatus nicht verfügbar. Eine bestehende Verbindung kann gerade nicht beurteilt werden.';}}
  finally{if(current===generation)pending=null;}
 }
@@ -45,10 +95,22 @@ $('confirm').onclick=async()=>{
  }catch(error){if(current!==generation)return;confirmation.hidden=true;action(typeof error?.message==='string'&&error.message.startsWith('Vorprüfung fehlgeschlagen.')?error.message:'Ausgang unklar. Prüfe den Status vor einem neuen Versuch.');finish(current);}
 };
 refresh.onclick=()=>{confirmation.hidden=true;void load();};
-window.addEventListener('pageshow',()=>{busy=false;invalidate();$('diagnose').disabled=false;confirmation.hidden=true;refresh.disabled=false;$('confirm').disabled=false;$('cancel').disabled=false;void load();});
+window.addEventListener('pageshow',event=>{
+ // The initial load already started below. The profile display clears its
+ // private data on every pageshow, including a fast first status response.
+ if(event?.persisted===false){
+  if(!busy&&ready?.phase==='linked')setProfileLinked(true);
+  return;
+ }
+ busy=false;invalidate();$('diagnose').disabled=false;confirmation.hidden=true;refresh.disabled=false;$('confirm').disabled=false;$('cancel').disabled=false;void load();
+});
 window.addEventListener('pagehide',()=>{returnDraft=null;invalidate();confirmation.hidden=true;});
 const url=new URL(location.href);
-let returnDraft='sessionStorage' in window?takeMastodonDraft(window,'profile',url):null;
+let returnDraft='sessionStorage' in window?takeMastodonDraft(window,'profile',url,Date.now(),id=>{
+ const back=$('mastodon-back');
+ back.href='/#queue?post='+id;
+ back.querySelector('span').textContent='Zurück zum Beitrag';
+}):null;
 if(url.search){history.replaceState(null,'',url.pathname);status.textContent='Profilstatus wird geprüft …';}void load();
 $('revoke').onclick=async()=>{
  if(busy||!ready||!['linked','verification_pending','revocation_pending'].includes(ready.phase))return;

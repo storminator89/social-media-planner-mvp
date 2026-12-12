@@ -31,7 +31,25 @@ for(const stage of Object.keys(pages)){
   assert.equal(browser.items.size,0);
  });
 
- test(stage+' ignores cancellation, wrong page, forged origin, opener and stale references',()=>{
+ test(stage+' cancellation provides a manual return only for this exact tab, stage and fresh post',()=>{
+  const cancelled=pages[stage]+'?outcome=cancelled';
+  for(const [suffix,now,opener,expected] of [
+   [cancelled,11,null,[reference.id]],[cancelled,300010,null,[]],[cancelled,9,null,[]],[cancelled,11,{},[]],
+   [cancelled+'&outcome=linked',11,null,[]],[cancelled+'#invalid',11,null,[]],
+   ['https://other.example'+cancelled,11,null,[]],[pages[stage]+'?outcome=unconfirmed',11,null,[]]
+  ]){
+   const browser=tab(),received=[];
+   browser.opener=opener;
+   rememberMastodonDraft(browser,stage,reference,10);
+   const resume=()=>takeMastodonDraft(browser,stage,new URL(suffix,origin),now,id=>received.push(id));
+   assert.equal(resume(),null);
+   assert.equal(resume(),null);
+   assert.deepEqual(received,expected);
+   assert.equal(browser.items.size,0);
+  }
+ });
+
+ test(stage+' cannot auto-resume on cancellation, wrong page, forged origin, opener or stale references',()=>{
   for(const [suffix,now=20,opener=null] of [
    ['',20],['?outcome=cancelled'],['?outcome=unconfirmed'],['?outcome=linked&outcome=linked'],
    ['?outcome=linked#extra'],['?outcome=linked',300010],['?outcome=linked',9],['?outcome=linked',20,{}]

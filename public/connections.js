@@ -158,10 +158,11 @@ export function createProviderStatusClient({fetcher=globalThis.fetch.bind(global
     }finally{clearTimeout(timer);}
   }};
 }
-export function createConnectionsPanel({container,client=createProviderStatusClient(),linkedinClient,youtubeClient,xClient,youtubeUploadClient,mastodonFetcher,hostedFetcher,navigate,now=()=>Date.now(),siteOrigin=globalThis.location?.origin,windowTarget=globalThis.window}={}){
+export function createConnectionsPanel({container,client=createProviderStatusClient(),linkedinClient,youtubeClient,xClient,youtubeUploadClient,mastodonFetcher,hostedFetcher,navigate,now=()=>Date.now(),siteOrigin=globalThis.location?.origin,windowTarget=globalThis.window,getQueueReturn}={}){
   let phase='idle',state=null,checkedAt=null,visible=false,generation=0,disposed=false,linkedin,youtube,x,uploadUI=null,restoreAfterPageShow=false;
   const expanded=new Set(),setupExpanded=new Set();
   let returned=connectionReturnTarget(windowTarget,siteOrigin),pendingFocus=null,checkingGrant=false;
+  const declined=['cancelled','failed'].includes(returned?.outcome)?returned.provider:null;
   let mastodon,accounts={},social,mastodonRequest,mastodonLogin={},filter='all';
   const hosted=isProviderSiteOrigin(siteOrigin)?createHostedAccounts({
     siteOrigin,windowTarget,fetcher:hostedFetcher,now,navigate,onChange:next=>{
@@ -198,7 +199,7 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   const toggleSelector=id=>`[data-account-toggle="${id}"]`;
   const focusable=[...['facebook',...accountIds].map(id=>'[data-account-plan="'+id+'"]'),...socialFocusSelectors,'[href="/social-publish.html?provider=linkedin"]','[data-mastodon-start]',...accountIds.map(toggleSelector),...['start','renew','disconnect'].flatMap(action=>[`[data-x-action="${action}"]`,`[data-x-confirm="${action}"]`]),'[data-x-cancel]','[data-connection-refresh]','[data-meta-start]','[href="/mastodon-publish.html"]','[href="/meta.html"]','[href="/mastodon.html"]','[href="/bluesky-publish.html"]','[data-linkedin-start]','[data-linkedin-disconnect]','[data-linkedin-disconnect-cancel]','[data-linkedin-disconnect-confirm]','[data-youtube-start]','[data-youtube-disconnect]','[data-youtube-disconnect-cancel]','[data-youtube-disconnect-confirm]','[data-youtube-upload]','[data-youtube-history]',...['linkedin','youtube'].map(id=>`[data-provider-setup-copy="${id}"]`),...PROVIDERS.map(({id})=>`[data-setup-key="setup-${id}-technical"] > summary`),...['linkedin','youtube'].map(id=>`#setup-${id}-callback-value`)];
   focusable.push(...filterIds.map(filterSelector),'[data-connection-reset]','[data-mastodon-publishing-start]','[data-meta-instagram-start]','[data-meta-instagram-upgrade]');
-  focusable.push(...socialIds.map(id=>'[data-connection-recheck="'+id+'"]'));
+  focusable.push('#queue-login-return',...socialIds.map(id=>'[data-connection-recheck="'+id+'"]'));
   function focus(selector){const element=container.querySelector?.(selector);if(!element||element.disabled||container.hidden||element.closest?.('[hidden]'))return false;element.focus();return true;}
   function cancelAccountFocus(){
     pendingFocus?.controller.abort();
@@ -247,6 +248,10 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
     const restore=active&&container.contains(active)?focusable.find(selector=>active.matches?.(selector)):null;
     const activeAccount=active?.closest?.('.connection-card')?.querySelector?.('[data-account-row]')?.dataset?.accountRow;
     container.innerHTML=renderConnections({phase,state,filter,expanded:[...expanded],linkedin,youtube,x,siteOrigin,setupExpanded:[...setupExpanded],mastodon,mastodonLogin,social,...accounts});
+    if(hosted&&visible&&declined&&declined===getQueueReturn?.()){
+      const card=container.querySelector('[data-account-row="'+declined+'"]')?.closest('.connection-card');
+      card?.insertAdjacentHTML('beforeend',`<button type="button" class="button subtle" id="queue-login-return">${actionIcon('arrow-left')}Zurück zum Beitrag</button>`);
+    }
     container.setAttribute('aria-busy',String(phase==='loading'||linkedin.phase==='loading'||youtube.phase==='loading'||x.phase==='loading'));
     if(!pendingFocus&&restore&&!focus(restore)&&!(accountIds.includes(activeAccount)&&focus(toggleSelector(activeAccount))))focus(filterSelector(filter));
     applyAccountFocus();

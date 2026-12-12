@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {consumeQueueLogin,forgetQueueLogin,queueLoginProviders,readQueueLogins,rememberQueueLogin,startQueueLogin} from '../../public/queue-login.js';
-import {restorePost} from '../../public/meta-handoff.js';
+import {rememberPost,restorePost} from '../../public/meta-handoff.js';
 
 const origin='https://planner.example', now=1780000000000;
 const ref={provider:'threads',postId:'example-1',channelId:'threads',revision:4};
@@ -18,11 +18,93 @@ for(const provider of ['threads','bluesky','pinterest','reddit','linkedin','tikt
     const selected={...ref,provider,channelId:'selected'};
     rememberQueueLogin(browser,{...selected,route:'start',url:'https://example.invalid/',text:'private',token:'example'},now);
     assert.deepEqual(JSON.parse([...browser.values.values()][0]),{...selected,expiresAtMs:now+300000});
-    assert.deepEqual(consumeQueueLogin(browser,origin,now+299999),selected);
+    const returns=[];
+    assert.deepEqual(consumeQueueLogin(browser,origin,now+299999,value=>returns.push(value)),selected);
+    assert.deepEqual(returns,[]);
     assert.equal(browser.values.size,0);
     assert.equal(consumeQueueLogin(browser,origin,now+299999),null);
   });
+
+  test(provider+' cancellation or failure offers only a one-time return to the saved post',()=>{
+    for(const outcome of ['cancelled','failed']){
+      const browser=tab('/?'+provider+'='+outcome+'#connections');
+      const selected={...ref,provider,channelId:'selected'};
+      rememberQueueLogin(browser,{...selected,route:'start',url:'https://example.invalid/',text:'private',token:'example'},now);
+      const calls=[];
+      const offer=(...args)=>{
+        calls.push({args,remaining:browser.values.size});
+        return selected;
+      };
+      assert.equal(consumeQueueLogin(browser,origin,now+299999,offer),null);
+      assert.deepEqual(calls,[{args:[selected],remaining:0}]);
+      assert.equal(consumeQueueLogin(browser,origin,now+299999,offer),null);
+      browser.location.href=origin+'/?'+provider+'=linked#connections';
+      assert.equal(consumeQueueLogin(browser,origin,now+299999,offer),null);
+      assert.equal(calls.length,1);
+    }
+  });
 }
+
+test('only the exact provider landing can offer a return, and every mismatch consumes the hint',()=>{
+  const invalid=[
+    '/?reddit=cancelled#connections','/?youtube=failed#connections','/?threads=unconfirmed#connections',
+    '/?threads=cancelled&threads=cancelled#connections','/?threads=failed&next=other#connections',
+    '/?threads=failed#queue','/?threads=cancelled','/?threads=FAILED#connections','/?threads=canceled#connections',
+    '/?threads=%66ailed#connections','/?%74hreads=cancelled#connections','/?threads=failed#connections/',
+    '/other?threads=cancelled#connections','/other/../?threads=failed#connections','/meta.html?instagram=failed'
+  ];
+  for(const path of invalid){
+    const browser=tab(path),calls=[];
+    rememberQueueLogin(browser,ref,now);
+    const consume=()=>consumeQueueLogin(browser,origin,now,value=>calls.push(value));
+    assert.equal(consume(),null,path);
+    browser.location.href=origin+'/?threads=cancelled#connections';
+    assert.equal(consume(),null,path);
+    assert.deepEqual(calls,[],path);
+    assert.equal(browser.values.size,0);
+  }
+  for(const provider of ['youtube','linkedin']){
+    const browser=tab('/?'+provider+'=unconfirmed#connections'),calls=[];
+    rememberQueueLogin(browser,{...ref,provider},now);
+    assert.equal(consumeQueueLogin(browser,origin,now,value=>calls.push(value)),null);
+    assert.deepEqual(calls,[]);
+  }
+});
+
+test('a failed login cannot restore a stale, malformed, foreign or inaccessible navigation hint',()=>{
+  const path='/?threads=failed#connections';
+  const patch=changes=>browser=>{
+    const [key,raw]=[...browser.values][0];
+    browser.values.set(key,JSON.stringify({...JSON.parse(raw),...changes}));
+  };
+  for(const mutate of [
+    b=>{b.opener={};}, b=>{b.location.href='https://elsewhere.example'+path;},
+    b=>b.values.set([...b.values.keys()][0],'{'), b=>b.values.set([...b.values.keys()][0],'x'.repeat(513)),
+    b=>{b.sessionStorage.removeItem=()=>{throw Error('disabled');};},
+    patch({postId:'../plan'}),patch({channelId:'a&b'}),patch({revision:-1}),patch({revision:'4'}),
+    patch({expiresAtMs:now}),patch({expiresAtMs:now+300001}),patch({expiresAtMs:String(now+1)}),
+    patch({url:'https://example.invalid/'}),forgetQueueLogin
+  ]){
+    const browser=tab(path),calls=[];
+    rememberQueueLogin(browser,ref,now);
+    mutate(browser);
+    assert.equal(consumeQueueLogin(browser,origin,now,value=>calls.push(value)),null);
+    assert.deepEqual(calls,[]);
+  }
+  for(const time of [now-1,now+300000,now+300001,Infinity,NaN]){
+    const browser=tab(path),calls=[];
+    rememberQueueLogin(browser,ref,now);
+    assert.equal(consumeQueueLogin(browser,origin,time,value=>calls.push(value)),null);
+    assert.deepEqual(calls,[]);
+  }
+  for(const provider of ['facebook','instagram','mastodon','x','__proto__']){
+    const browser=tab('/?'+provider+'=failed#connections'),calls=[];
+    rememberQueueLogin(browser,ref,now);
+    patch({provider})(browser);
+    assert.equal(consumeQueueLogin(browser,origin,now,value=>calls.push(value)),null);
+    assert.deepEqual(calls,[]);
+  }
+});
 
 test('return rejects replay, wrong provider, cancellation, stale references and other origins or tabs',()=>{
   for(const path of ['/?reddit=linked#connections','/?threads=cancelled#connections','/?threads=unconfirmed#connections',
@@ -57,6 +139,24 @@ test('invalid queue buttons and disabled storage cannot restore an older draft',
   const browser={get sessionStorage(){throw Error('disabled');}};
   rememberQueueLogin(browser,ref,now);
   assert.equal(consumeQueueLogin(browser,origin,now),null);
+});
+
+test('forgetting or replacing a Queue login clears both old Meta handoffs without touching unrelated data',()=>{
+  const browser=tab();
+  browser.sessionStorage.setItem('other','keep');
+  rememberQueueLogin(browser,ref,now);
+  const hash='#planner=old&channel=photo-feed&revision=1';
+  rememberPost(browser,hash,false,true);
+  rememberPost(browser,hash,true);
+  assert.equal(browser.values.size,4);
+  forgetQueueLogin(browser);
+  assert.deepEqual([...browser.values],[['other','keep']]);
+  for(const [provider,route] of [['facebook','start'],['instagram','instagram'],['threads','start']]){
+    rememberQueueLogin(browser,{...ref,provider,channelId:provider,route},now);
+    assert.equal(browser.values.size,2);
+  }
+  assert.deepEqual(consumeQueueLogin(browser,origin,now),ref);
+  assert.deepEqual([...browser.values],[['other','keep']]);
 });
 
 test('Meta returns to its own review with the matching provider and optional Page selection',()=>{

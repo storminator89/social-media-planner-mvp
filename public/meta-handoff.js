@@ -1,4 +1,5 @@
 import {metaMediaSupported} from './data-client/planner-targets.mjs';
+import {isProviderSiteOrigin} from './provider-setup.js';
 
 const idPattern = /^[A-Za-z0-9_-]{1,100}$/;
 const supported = ['facebook','instagram'];
@@ -69,22 +70,34 @@ export function rememberPost(browser,handoff,direct=false,upgrade=false) {
   } catch { /* Login also works with storage disabled. */ }
 }
 
-export function restorePost(browser,url,outcome,direct) {
+export function restorePost(browser,url,outcome,direct,onReturn) {
   try {
     const saved = browser.sessionStorage.getItem(loginPost(direct));
     browser.sessionStorage.removeItem(loginPost(direct));
-    const retryInstagram = !direct && outcome === 'no_instagram';
     if (!saved || saved.length>512 || browser.opener || url.hash) return;
-    const {id,channelId,revision,expiresAtMs,target,upgrade} = JSON.parse(saved);
-    // An unsuccessful upgrade leaves the previous Facebook grant intact.
-    // Only that flow may resume its saved post after cancellation or failure.
-    const retryUpgrade = !direct && upgrade === true && ['cancelled','failed','no_instagram'].includes(outcome);
-    if (!(retryUpgrade || retryInstagram || ['choose','linked'].includes(outcome))) return;
+    const origin = browser.location.origin;
+    if (!isProviderSiteOrigin(origin) || url.href !== origin+'/meta.html?'+(direct?'instagram':'meta')+'='+outcome) return;
+    const failed = ['cancelled','failed'].includes(outcome);
+    const refused = failed || !direct && ['no_targets','permissions'].includes(outcome);
+    const resume = outcome === 'linked' || !direct && ['choose','no_instagram'].includes(outcome);
+    if (!refused && !resume) return;
+    const hint = JSON.parse(saved);
+    const {id,channelId,revision,expiresAtMs,target,upgrade} = hint;
     const now = Date.now();
-    if (!Number.isSafeInteger(expiresAtMs) || expiresAtMs <= now || expiresAtMs > now + LOGIN_TTL) return;
-    if (!direct && target === 'instagram' && id === undefined) return 'instagram';
-    if (retryInstagram && !retryUpgrade && channelId !== 'instagram') return;
+    if (!Number.isSafeInteger(now) || now < 0 || !Number.isSafeInteger(expiresAtMs) ||
+        expiresAtMs <= now || expiresAtMs > now + LOGIN_TTL) return;
+    const fields = Object.keys(hint).length;
+    if (!direct && resume && target === 'instagram' && fields === 2) return 'instagram';
+    const isUpgrade = !direct && upgrade === true;
     const reference = metaHandoffReference(id,channelId,revision);
-    if (reference) url.hash = new URL(reference,url.origin).hash;
+    if (!reference || fields !== (isUpgrade ? 5 : 4)) return;
+    // Only an upgrade can resume a saved variant after refusal: its previous
+    // Page grant survives. A normal failed login offers navigation alone.
+    if (refused && !(isUpgrade && failed)) {
+      onReturn?.(id);
+      return;
+    }
+    if (outcome === 'no_instagram' && !isUpgrade && channelId !== 'instagram') return;
+    url.hash = new URL(reference,origin).hash;
   } catch { /* An invalid or expired reference never blocks the connection. */ }
 }

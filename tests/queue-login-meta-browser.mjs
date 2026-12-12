@@ -113,7 +113,7 @@ async function graph(request,env,direct,pages,selected,code) {
   }
 }
 
-async function check(browser,width,provider,{direct=false,choose=false,retry=false,fromAccounts=false,upgrade=false,cancelUpgrade=false}={}) {
+async function check(browser,width,provider,{direct=false,choose=false,retry=false,fromAccounts=false,upgrade=false,cancelUpgrade=false,cancelLogin=false}={}) {
   const DB=new D1TestAdapter(),context=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'});
   const page=await context.newPage(),errors=[],writes=[];
   context.setDefaultTimeout(9000);
@@ -124,7 +124,7 @@ async function check(browser,width,provider,{direct=false,choose=false,retry=fal
     ...(direct&&{TAKT_INSTAGRAM_LOGIN_ENABLED:'true',TAKT_INSTAGRAM_CLIENT_ID:'91827364',TAKT_INSTAGRAM_CLIENT_SECRET:'fixture-instagram-secret'})};
   const oauth=direct?instagramOAuth:metaOAuth;
   const login=direct?'https://www.instagram.com/oauth/authorize':'https://www.facebook.com/v26.0/dialog/oauth';
-  const outcome=direct?'instagram=linked':choose?'meta=choose':'meta=linked';
+  const outcome=(direct?'instagram=':'meta=')+(cancelLogin?'cancelled':choose?'choose':'linked');
   const instagramViaFacebook=provider==='instagram'&&!direct;
   const selected=choose&&provider==='facebook'?otherPage:studio;
   const available=(choose||upgrade)&&instagramViaFacebook?[otherPage,secondStudio,studio]:choose||retry?[otherPage,studio]:[studio];
@@ -137,7 +137,7 @@ async function check(browser,width,provider,{direct=false,choose=false,retry=fal
     globalThis.fetch=async request=>{
       // A genuine first login grants Facebook only. During the upgrade another eligible
       // Instagram Page precedes the original one, which must stay selected.
-      if (cancelUpgrade&&states.size===2) errors.push('Graph called after denying Instagram access');
+      if (cancelLogin||cancelUpgrade&&states.size===2) errors.push('Graph called after denying access');
       const first=upgrade&&states.size===1;
       const pages=first?[pageOnly]:retry&&states.size===1?[otherPage]:available;
       try { return await graph(request,env,direct,pages,first?pageOnly:selected,authorizationCode()); }
@@ -228,6 +228,36 @@ async function check(browser,width,provider,{direct=false,choose=false,retry=fal
     await connect.waitFor();
     assert.deepEqual(writes,expected);
     await fits();
+    if (cancelLogin) {
+      await authorize(connect,{},true);
+      await page.locator('#meta-ask-connect:enabled').waitFor();
+      await page.locator('#meta-return',{hasText:'Freigabe abgebrochen'}).waitFor();
+      const back=page.getByRole('link',{name:'Zurück zum Beitrag',exact:true});
+      await back.waitFor();
+      assert.equal(await back.getAttribute('href'),'/#queue?post=atelier');
+      assert.equal(await page.locator('#meta-editor:visible,#meta-review:visible').count(),0);
+      assert.deepEqual(callbacks,expectedCallbacks);
+      assert.deepEqual(writes,expected);
+      await fits();
+      if (screenshots && direct && width===390) {
+        mkdirSync(screenshots,{recursive:true});
+        await page.mouse.move(0,0);
+        await page.screenshot({path:join(screenshots,'takt-return-instagram-390.png'),animations:'disabled'});
+      }
+      await back.click();
+      await connect.waitFor();
+      assert.equal(page.url(),origin+'/#queue');
+      assert.equal(await page.locator('#queue-status').inputValue(),'draft');
+      assert.equal(await page.locator('#content [data-post-id="atelier"]:focus').count(),1);
+      assert.equal(await page.locator('dialog[open]').count(),0);
+      assert.equal(context.pages().length,1);
+      assert.equal(states.size,1);
+      assert.deepEqual(writes,[[oauth+'start',{}]]);
+      assert.deepEqual(errors,[]);
+      await fits();
+      console.log(width,provider,'cancelled login returned to the saved draft without authorizing again or sending');
+      return;
+    }
     if (upgrade) {
       assert.equal(metaChecks.at(-1).connection.id,prior.id);
       if (fromAccounts) {
@@ -351,6 +381,8 @@ try {
   }
   await check(browser,390,'instagram',{upgrade:true,cancelUpgrade:true});
   for (const width of [320,390,1440]) {
+    await check(browser,width,'facebook',{cancelLogin:true});
+    await check(browser,width,'instagram',{direct:true,cancelLogin:true});
     await check(browser,width,'facebook',{choose:width===390});
     await check(browser,width,'instagram',{direct:true});
     await check(browser,width,'instagram',{choose:width===1440});

@@ -100,7 +100,9 @@ Für ein bereits verbundenes Konto kannst du unter **Verbindungen** mit dem Stif
 
 **Aus einem Beitrag heraus** wählst du in der Queue **Verbinden & prüfen**. Melde dich beim Anbieter an und erlaube den Zugriff. Takt öffnet anschließend dieselbe gespeicherte Kanalvariante zur Prüfung. Bei Instagram zeigt die Schaltfläche, ob du dich direkt oder über Facebook anmeldest. Das funktioniert bei eingerichteter Versandfreigabe für Facebook, Instagram, LinkedIn, YouTube, Bluesky, Threads, Pinterest, Reddit und TikTok. [Anmeldung und Rückkehr zum Beitrag](docs/manuelle-kanaluebergabe.md)
 
-Bei Mastodon führt **Versand prüfen** durch die getrennten Freigaben für Profil und Beiträge auf kanoa.de. Nach der Schreibfreigabe lädt Takt den unveränderten Kanaltext mit der Sichtbarkeit **Nur Follower**. Bei X öffnet **Text in X öffnen** direkt den kostenlosen Editor des Anbieters.
+Bei einem Anmeldeabbruch führt **Zurück zum Beitrag** zum gespeicherten Entwurf oder Termin. Der Link erscheint bei einem gültigen Rückweg im selben Tab. Ein neuer Versuch beginnt erst nach deinem Klick.
+
+Bei Mastodon kannst du nach dem Profil-Login direkt **Schreibzugriff einrichten** wählen. Aus der Queue führt **Versand prüfen** durch die getrennten Freigaben für Profil und Beiträge auf kanoa.de. Nach der Schreibfreigabe lädt Takt den unveränderten Kanaltext mit der Sichtbarkeit **Nur Follower**. Bei X öffnet **Text in X öffnen** direkt den kostenlosen Editor des Anbieters.
 
 | Dienst | Anmeldung und Kontotyp | Versand nach Freischaltung |
 | --- | --- | --- |

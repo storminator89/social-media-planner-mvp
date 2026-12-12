@@ -21,19 +21,22 @@ export function rememberMastodonDraft(browser,stage,reference,now=Date.now()) {
   } catch { /* Without tab storage, reconnect normally and reopen the saved post from the queue. */ }
 }
 
-export function takeMastodonDraft(browser,stage,url,now=Date.now()) {
+export function takeMastodonDraft(browser,stage,url,now=Date.now(),onReturn) {
   try {
     const storage=browser.sessionStorage;
     const raw=storage.getItem(key(stage));
     storage.removeItem(profiles);
     storage.removeItem(publishing);
     const page=stage==='profile'?profilePage:publishingPage;
-    if (!key(stage) || !raw || raw.length>220 || browser.opener || url.protocol!=='https:' ||
-        url.href!==browser.location.origin+page+'?outcome=linked') return null;
+    if (!key(stage) || typeof raw!=='string' || !raw || raw.length>220 || browser.opener || url.protocol!=='https:') return null;
+    const callback=browser.location.origin+page+'?outcome=';
     const value=JSON.parse(raw);
     if (!value || Object.keys(value).sort().join(',')!=='expiresAtMs,id,revision' ||
         !mastodonDraftHash(value,now)) return null;
-    return value;
+    if (url.href===callback+'linked') return value;
+    // A refusal only offers a local link. It must not restore the editor or start a new grant.
+    if (url.href===callback+'cancelled') onReturn?.(value.id);
+    return null;
   } catch { return null; }
 }
 

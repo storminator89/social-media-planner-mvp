@@ -1,6 +1,6 @@
 # Mastodon bei kanoa.de verbinden
 
-Du kannst das Konto auch ohne Entwurf einrichten. Wähle **Verbindungen → Anmelden → Profil verbinden**. Nach der Profilfreigabe findest du **Schreibzugriff einrichten** sowohl unter **Anmelden** als auch unter **Verbunden**. Takt prüft vor der zweiten Freigabe erneut, ob das Profil noch übereinstimmt. Bei einem unklaren Status findest du das Konto unter **Prüfen**.
+Du kannst das Konto auch ohne Entwurf einrichten. Wähle **Verbindungen → Anmelden → Profil verbinden**. Nach der Profilfreigabe kannst du direkt auf der Profilseite **Schreibzugriff einrichten** wählen. Prüfe den Kontonamen und erlaube die separate Freigabe bei kanoa.de. Du kannst diesen Schritt auch später unter **Anmelden** oder **Verbunden** nachholen. Takt prüft vor der zweiten Freigabe erneut, ob das Profil noch übereinstimmt. Bei einem unklaren Status findest du das Konto unter **Prüfen**.
 
 Beginne in der **Queue** bei einem gespeicherten Mastodon-Text mit **Versand prüfen**. Falls noch keine Verbindung besteht, wähle **Profil verbinden**. Melde dich bei kanoa.de an und erlaube den Profilzugriff. Takt kehrt danach zur Versandansicht zurück.
 
@@ -8,7 +8,7 @@ Beginne in der **Queue** bei einem gespeicherten Mastodon-Text mit **Versand pr�
 2. Nach der Schreibfreigabe lädt Takt den unveränderten Kanaltext in den leeren Editor. Die Sichtbarkeit ist **Nur Follower**. Eigene Eingaben bleiben erhalten. Öffnest du die Versandansicht ohne erneute Anmeldung, wähle **Gespeicherten Text laden**. Prüfe Sichtbarkeit, Inhalt und gegebenenfalls die Inhaltswarnung.
 3. **Vorschau öffnen** zeigt das Konto und den Text. Erst **Jetzt veröffentlichen** sendet den Beitrag.
 
-Der ursprüngliche Tab merkt sich je Anmeldung fünf Minuten lang nur die Kennung und Revision des Beitrags. Wenn der Tab-Speicher deaktiviert ist, öffne den Entwurf nach der Anmeldung erneut. Stimmt das Konto nicht überein, bleibt der Versand gesperrt. Nach Änderungen des Planerstands öffnest du die aktuelle Variante erneut aus der Queue.
+Brichst du die Profil- oder Schreibfreigabe aus der Queue ab, führt dich **Zurück zum Beitrag** zum gespeicherten Eintrag. Den nächsten Anmeldeversuch startest du selbst. Der ursprüngliche Tab merkt sich je Anmeldung fünf Minuten lang nur die Kennung und Revision des Beitrags. Wenn der Tab-Speicher deaktiviert ist, öffne den Entwurf nach der Anmeldung erneut. Stimmt das Konto nicht überein, bleibt der Versand gesperrt. Nach Änderungen des Planerstands öffnest du die aktuelle Variante erneut aus der Queue.
 
 Takt unterstützt aktuell Text mit bis zu 500 Zeichen einschließlich Inhaltswarnung. Für Medien verwende die manuelle Übergabe. Ein Kalendertermin löst hier keinen automatischen Versand aus.
 

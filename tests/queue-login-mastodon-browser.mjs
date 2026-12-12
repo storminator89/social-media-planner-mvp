@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {PlannerRepository} from '../modules/data/repository.mjs';
 import {D1TestAdapter,R2TestAdapter} from './data/support.mjs';
 import {fixtureResponse} from './oauth/linkedin-provider-fixture.mjs';
@@ -72,18 +73,21 @@ function provider(mismatch) {
     assert.equal(params.size,Object.keys(expected).length);
     assert.deepEqual(Object.fromEntries(params),expected);
     challenges.set(name,challenge);
-    const target=origin+oauth+'callback?'+new URLSearchParams({state,code:'code-'+name});
-    return route.fulfill({contentType:'text/html',body:'<a href="'+target+'" id="allow-'+name+'">Zulassen</a>'});
+    const callback=origin+oauth+'callback?';
+    const target=callback+new URLSearchParams({state,code:'code-'+name});
+    const denied=callback+new URLSearchParams({state,error:'access_denied'});
+    return route.fulfill({contentType:'text/html',body:'<a href="'+target+'" id="allow-'+name+'">Zulassen</a>'+
+      '<a href="'+denied+'" id="decline-'+name+'">Ablehnen</a>'});
   }
   return {calls,send,authorize};
 }
 
-async function check(browser,width,{mismatch=false,connections=false,disableBeforeClick=false,changed=false,edit}={}) {
+async function check(browser,width,{mismatch=false,connections=false,profilePage=false,disableBeforeClick=false,changed=false,edit,decline}={}) {
   const DB=new D1TestAdapter(),context=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'});
   const page=await context.newPage(),errors=[],writes=[],remote=provider(mismatch);
-  const publishingReadiness=base+'publishing/readiness',checks=[];
+  const publishingReadiness=base+'publishing/readiness',checks=[],documents=[];
   const plannerPath='/api/planner/state';
-  let holdCheck=null,holdPlanner=null,plannerReads=0;
+  let holdCheck=null,holdPlanner=null,plannerReads=0,profilePublishingReads=0;
   context.setDefaultTimeout(9000);
   const env={DB,BUCKET:new R2TestAdapter(),TAKT_SITE_ID:'test-site',TAKT_SITE_ORIGIN:origin,
     TAKT_MASTODON_ENABLED:'true',TAKT_MASTODON_PUBLISHING_ENABLED:'true',TAKT_MASTODON_OWNER_ID:owner,
@@ -94,7 +98,7 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
     const repo=new PlannerRepository(DB);
     const saved=await repo.save(owner,{schemaVersion:3,revision:0,settings:{timezone:'Europe/Berlin'},
       channels:[{id:'mastodon',name:'Mastodon',platform:'mastodon',postingSchedule:null}],
-      posts:[{id:'atelier',title:'Atelier',body:'Gemeinsamer Text',stage:'draft',scheduleBinding:null,variants:[
+      posts:profilePage?[]:[{id:'atelier',title:'Atelier',body:'Gemeinsamer Text',stage:'draft',scheduleBinding:null,variants:[
         {id:'atelier-mastodon',channelId:'mastodon',body:caption,inheritsBody:false,format:'post',mediaIds:[]}]}]});
     const href=publisher+'#planner=atelier&revision='+saved.revision;
     const saveNewVersion=async()=>{
@@ -109,6 +113,8 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
     page.on('pageerror',error=>errors.push(error.message));
     await context.route('**/*',async route=>{
       const request=route.request(),url=new URL(request.url());
+      if (request.resourceType()==='document') documents.push(url.origin+url.pathname);
+      if (url.pathname===publishingReadiness&&new URL(page.url()).pathname==='/mastodon.html') profilePublishingReads++;
       if (url.origin+url.pathname===instance+'/oauth/authorize') return remote.authorize(route,url);
       if (url.origin!==origin) { errors.push(url.origin); return route.abort(); }
       if (request.method()!=='GET') writes.push([url.pathname,request.postDataJSON()]);
@@ -126,7 +132,8 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
         const grant=grants.find(item=>url.pathname===item.oauth+'callback');
         assert.ok(grant);
         const location=response.headers.get('Location');
-        assert.equal(location,origin+grant.landing+'?outcome=linked',errors.join('\n')||'Unexpected callback result');
+        const outcome=decline===grant.name?'cancelled':'linked';
+        assert.equal(location,origin+grant.landing+'?outcome='+outcome,errors.join('\n')||'Unexpected callback result');
         // Keep the landing navigation interceptable by Playwright.
         return route.fulfill({status:200,contentType:'text/html',headers:{'set-cookie':response.headers.get('set-cookie')},
           body:'<script>location.replace("'+location+'")</script>'});
@@ -134,7 +141,7 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
       const body=Buffer.from(await response.arrayBuffer());
       if (url.pathname.startsWith(base)) assert.doesNotMatch(body.toString(),/(?:token|private)-(?:profile|publishing)/);
       if (transferRead&&holdPlanner)await holdPlanner.promise;
-      if (connections && url.pathname===publishingReadiness) {
+      if ((connections||profilePage) && url.pathname===publishingReadiness) {
         assert.equal(request.method(),'GET');
         assert.equal(response.status,200);
         const {account,canStart,canPublish}=JSON.parse(body);
@@ -147,11 +154,13 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
     const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
     const transfer=page.locator('#planner-transfer-load'),text=page.locator('#text');
     const expected=grants.map(({oauth,name})=>[oauth+'start',{consent:'kanoa-'+name+'-v1'}]);
-    if (connections) {
+    if (connections||profilePage) {
       const accounts=origin+'/#connections';
+      const location=profilePage?origin+'/mastodon.html':accounts;
       const profile=page.locator('[data-mastodon-start]');
       const publishing=page.locator('[data-mastodon-publishing-start]');
       const disclosure=page.locator('#mastodon-publishing-consent');
+      const manage=page.locator('#publishing-manage[href="/mastodon-publish.html"]');
       const row=page.locator('[data-account-row="mastodon"]');
       const loginFilter=page.locator('button[data-connection-filter="login"]');
       const available={account:'atelier_nord',canStart:true,canPublish:false};
@@ -163,9 +172,10 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
       await profile.click();
       await page.locator('#allow-profile').click();
       await page.locator('#status',{hasText:'Profil verbunden'}).waitFor();
-      await page.goto(accounts);
+      if(!profilePage) await page.goto(accounts);
       await publishing.waitFor();
-      if(width===390){
+      assert.equal(page.url(),location);
+      if(!profilePage&&width===390){
         assert.match(await loginFilter.innerText(),/Anmelden/);
         await loginFilter.click();
         assert.equal(await loginFilter.getAttribute('aria-pressed'),'true');
@@ -175,20 +185,28 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
       assert.equal(await publishing.getAttribute('aria-describedby'),'mastodon-publishing-consent');
       assert.equal(await disclosure.isVisible(),true);
       assert.match(await disclosure.innerText(),/profile write:statuses/);
-      assert.match(await row.innerText(),/Profil verbunden · @atelier_nord/);
+      if(profilePage) {
+        assert.match(await publishing.innerText(),/Schreibzugriff einrichten/);
+        assert.match(await disclosure.innerText(),/@atelier_nord/);
+        assert.ok(!documents.includes(origin+publisher));
+        assert.equal(profilePublishingReads,1);
+        if(width===390&&!disableBeforeClick&&process.env.SOCIAL_QA_SCREENSHOTS) await page.screenshot({
+          path:join(process.env.SOCIAL_QA_SCREENSHOTS,'takt-return-mastodon-390.png'),animations:'disabled'});
+      } else assert.match(await row.innerText(),/Profil verbunden · @atelier_nord/);
       assert.deepEqual(checks.at(-1),available);
       assert.deepEqual(writes,expected.slice(0,1));
       assert.equal(remote.calls.length,4);
       await fits();
 
       // Keep the new readiness response pending. Neither rendering nor the click alone may register the writing app.
-      const before=checks.length;
+      const before=checks.length,documentCount=documents.length;
       if (disableBeforeClick) env.TAKT_MASTODON_PUBLISHING_ENABLED='false';
       holdCheck=Promise.withResolvers();
       try {
         await Promise.all([page.waitForRequest(origin+publishingReadiness),publishing.click()]);
         assert.equal(await publishing.isEnabled(),false);
         assert.equal(await disclosure.isVisible(),true);
+        assert.equal(page.url(),location);
         assert.deepEqual(writes,expected.slice(0,1));
         assert.equal(remote.calls.length,4);
       } finally {
@@ -196,17 +214,23 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
         holdCheck=null;
       }
       if (disableBeforeClick) {
-        await page.locator('.connection-card:has([data-account-row="mastodon"]) [role="alert"]').waitFor();
-        assert.equal(page.url(),accounts);
+        if(profilePage) {
+          await page.locator('#publishing-status',{hasText:'Schreibzugriff unklar'}).waitFor();
+          assert.match(await manage.innerText(),/Versand prüfen/);
+          assert.ok(await manage.isVisible());
+          assert.equal(documents.length,documentCount);
+        } else await page.locator('.connection-card:has([data-account-row="mastodon"]) [role="alert"]').waitFor();
+        assert.equal(page.url(),location);
         assert.deepEqual(checks.slice(before),[{...available,canStart:false}]);
         assert.equal(await publishing.isVisible(),false);
         assert.deepEqual(writes,expected.slice(0,1));
         assert.equal(remote.calls.length,4);
         assert.deepEqual(errors,[]);
-        console.log(width,'Mastodon connections, changed readiness blocks writing app registration');
+        console.log(width,'Mastodon',profilePage?'profile':'connections','changed readiness blocks writing app registration');
         return;
       }
       await page.locator('#allow-publishing').waitFor();
+      assert.deepEqual(documents.slice(documentCount),[instance+'/oauth/authorize']);
       assert.deepEqual(checks.slice(before),[available]);
       assert.deepEqual(writes,expected);
       assert.equal(remote.calls.length,6);
@@ -215,15 +239,21 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
       assert.equal(page.url(),origin+publisher);
       assert.equal(await text.inputValue(),'');
       assert.equal(plannerReads,0);
+      assert.ok(await page.locator('#publish').isDisabled());
+      assert.ok(await page.locator('#review').isHidden());
       const confirmed=checks.length;
-      await page.goto(accounts);
-      await row.locator('.connection-status',{hasText:'Schreibzugriff · @atelier_nord'}).waitFor();
+      await page.goto(location);
+      if(profilePage) {
+        await page.locator('#publishing-status',{hasText:'Freigegeben für @atelier_nord'}).waitFor();
+        await manage.waitFor();
+        assert.match(await manage.innerText(),/Versand öffnen/);
+      } else await row.locator('.connection-status',{hasText:'Schreibzugriff · @atelier_nord'}).waitFor();
       assert.ok(checks.length>confirmed);
       assert.deepEqual(checks.at(-1),{account:'atelier_nord',canStart:false,canPublish:true});
       assert.equal(await publishing.isVisible(),false);
       assert.equal(await disclosure.isVisible(),false);
-      assert.equal(await row.locator('a[href="/mastodon-publish.html"]').isVisible(),true);
-      if(width===390){
+      if(!profilePage) assert.equal(await row.locator('a[href="/mastodon-publish.html"]').isVisible(),true);
+      if(!profilePage&&width===390){
         await loginFilter.click();
         assert.equal(await loginFilter.getAttribute('aria-pressed'),'true');
         assert.equal(await row.count(),0);
@@ -233,12 +263,43 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
       assert.deepEqual(writes,expected);
       assert.equal(remote.calls.length,8);
       assert.deepEqual(errors,[]);
-      console.log(width,'Mastodon connections, deliberate separate write consent, fresh readiness and existing access passed');
+      console.log(width,'Mastodon',profilePage?'profile':'connections','separate write consent, fresh readiness and existing access passed');
       return;
     }
     await page.goto(origin+'/#queue');
     await page.locator('#queue-status').selectOption('draft');
     const delivery=page.locator('a[data-queue-delivery-channel="mastodon"]');
+    async function declineGrant() {
+      const index=grants.findIndex(grant=>grant.name===decline);
+      const landing=origin+grants[index].landing;
+      const back=page.getByRole('link',{name:'Zurück zum Beitrag',exact:true});
+      await page.locator('#decline-'+decline).click();
+      await back.waitFor();
+      assert.equal(page.url(),landing);
+      assert.equal(await back.getAttribute('href'),'/#queue?post=atelier');
+      assert.equal(plannerReads,0);
+      assert.deepEqual(writes,expected.slice(0,index+1));
+      assert.equal(remote.calls.length,index*4+2,'Denied grant must not exchange a token');
+      await fits();
+      await back.click();
+      await page.locator('#content [data-post-id="atelier"]:focus').waitFor();
+      await delivery.waitFor();
+      assert.equal(page.url(),origin+'/#queue');
+      assert.equal(await page.locator('#queue-status').inputValue(),'draft');
+      assert.equal(await delivery.getAttribute('href'),href);
+      assert.equal(await page.locator('dialog[open]').count(),0);
+      assert.equal(context.pages().length,1);
+      await fits();
+      // Replaying the public outcome without the one-time tab hint cannot reveal a post.
+      await page.goto(landing+'?outcome=cancelled');
+      await page.waitForURL(landing);
+      assert.equal(await back.count(),0);
+      assert.equal(plannerReads,0);
+      assert.deepEqual(writes,expected.slice(0,index+1));
+      assert.equal(remote.calls.length,index*4+2);
+      assert.deepEqual(errors,[]);
+      console.log(width,'Mastodon',decline,'denial returns to the focused draft once without a new login or post');
+    }
     await delivery.waitFor();
     assert.equal(await delivery.getAttribute('href'),href);
     await delivery.click();
@@ -248,10 +309,12 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
     assert.deepEqual(remote.calls,[]);
     await fits();
     await page.locator('#connect-profile').click();
+    if(decline==='profile') return await declineGrant();
     await page.locator('#allow-profile').click();
     await page.waitForURL(origin+href);
     await page.locator('#start:enabled').waitFor();
     assert.equal(page.url(),origin+href);
+    assert.equal(profilePublishingReads,0,'A pending draft must return directly to the composer');
     await page.locator('#status',{hasText:'@atelier_nord'}).waitFor();
     assert.equal(await transfer.isEnabled(),false);
     await page.locator('#start').click();
@@ -262,6 +325,7 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
     assert.equal(remote.calls.length,4);
     await page.locator('#start').click();
     await page.locator('#confirm-connect').click();
+    if(decline==='publishing') return await declineGrant();
     const allow=page.locator('#allow-publishing');
     await allow.waitFor();
     assert.equal(plannerReads,0);
@@ -357,6 +421,9 @@ async function check(browser,width,{mismatch=false,connections=false,disableBefo
 const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',
   args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
 try {
+  for(const decline of ['profile','publishing']) await check(browser,390,{decline});
+  for (const width of [320,390,1440]) await check(browser,width,{profilePage:true});
+  await check(browser,390,{profilePage:true,disableBeforeClick:true});
   for (const width of [320,390,1440]) await check(browser,width);
   await check(browser,390,{mismatch:true});
   await check(browser,390,{changed:true});

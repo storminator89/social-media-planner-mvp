@@ -175,7 +175,13 @@ export function initMetaPage(documentTarget = document, browser = window) {
   const lockedPlatform = () => direct ? 'instagram' : readiness?.directInstagram ? 'facebook' : null;
   // Both login providers can append an empty fragment on return.
   if (outcome && (url.hash === '#_=_' || url.hash === '#_')) url.hash = '';
-  const accountTarget = outcome && restorePost(browser,url,outcome,direct);
+  const suppliedHandoff = url.hash.startsWith('#planner=') && (url.searchParams.has('meta') || url.searchParams.has('instagram'));
+  const accountTarget = outcome && restorePost(browser,url,outcome,direct,postId => {
+    ui.back.href = '/#queue?post=' + postId;
+    ui.back.querySelector('span').textContent = 'Zurück zum Beitrag';
+  });
+  // A login return may restore a handoff only from the current tab.
+  if (suppliedHandoff) url.hash = '';
   const fragment = /^#receipt=([a-f0-9]{64})$/.exec(url.hash);
   if (fragment) receiptId = fragment[1];
   let handoff = url.hash.startsWith('#planner=') && !receiptId ? url.hash : null;

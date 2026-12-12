@@ -120,6 +120,15 @@ function reviewProvider(state,journal,post,channelId,current) {
   return accountProviders.has(provider) ? provider : null;
 }
 
+// A declined login can lead back to a saved post, never into its publishing flow.
+// Check the revision and channel mapping again on click, even after a re-render.
+export function queuedReturnProvider(state,ref) {
+  if (!ref || !Number.isSafeInteger(ref.revision) || ref.revision<0 || state?.revision!==ref.revision) return null;
+  const post=state.posts.find(item=>item.id===ref.postId);
+  const provider=reviewProvider(state,null,post,ref.channelId);
+  return provider===ref.provider?provider:null;
+}
+
 // Account navigation is local only. Resolve its destination from the saved
 // channel again so a stale control cannot obscure a newly arrived receipt.
 export function queuedAccount(state,journal,button) {

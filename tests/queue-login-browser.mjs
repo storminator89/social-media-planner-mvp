@@ -101,6 +101,12 @@ async function check(browser,width,stale=false) {
     const saved=await saveDraft(page,repository);
     const postId=saved.posts[0].id,revision=saved.revision,channelId='threads';
     const connect=page.locator('[data-queue-connect="'+postId+'"][data-queue-delivery-channel=threads]');
+    const back=page.locator('#queue-login-return');
+    const cancelled=async()=>{
+      await page.locator('[data-social-action=threads-start]').waitFor();
+      await page.locator('[aria-labelledby=connection-threads]').getByText('Anmeldung abgebrochen.').waitFor();
+      assert.equal(page.url(),origin+'/#connections');
+    };
     const openDraftQueue=async()=>{
       await page.goto(origin+'/#queue');
       await page.locator('#queue-status').selectOption('draft');
@@ -126,15 +132,35 @@ async function check(browser,width,stale=false) {
     }
     const cancelFirst=width===320;
     if(cancelFirst) {
+      // A cancellation from another provider or after expiry cannot target this draft.
+      for(const hint of [{provider:'threads',ttl:-1},{provider:'pinterest',ttl:60000}]) {
+        await page.evaluate(({source,provider,ttl})=>sessionStorage.setItem('takt.queue.login-post',
+          JSON.stringify({...source,provider,expiresAtMs:Date.now()+ttl})),{source:{postId,channelId,revision},...hint});
+        await page.goto(origin+'/?threads=cancelled#connections');
+        await cancelled();
+        assert.ok(await back.isHidden());
+        assert.equal(await page.evaluate(()=>sessionStorage.getItem('takt.queue.login-post')),null);
+      }
+      assert.deepEqual(writes,[]);
+      assert.deepEqual(calls,[]);
+      await openDraftQueue();
       await connect.click();
       await page.locator('#deny').click();
-      await page.locator('[data-social-action=threads-start]').waitFor();
-      await page.locator('[aria-labelledby=connection-threads]').getByText('Anmeldung abgebrochen.').waitFor();
-      assert.equal(page.url(),origin+'/#connections');
+      await cancelled();
+      await back.waitFor();
+      assert.equal(await back.innerText(),'Zurück zum Beitrag');
+      assert.ok(await back.evaluate(node=>node.scrollWidth<=node.clientWidth&&document.documentElement.scrollWidth<=innerWidth));
+      await capture('threads-cancelled');
+      await back.click();
+      await page.waitForURL(origin+'/#queue');
+      await connect.waitFor();
+      assert.equal(await page.locator('#queue-status').inputValue(),'draft');
+      assert.equal(await connect.getAttribute('data-revision'),String(revision));
+      assert.ok(await connect.evaluate(node=>document.activeElement===node));
+      assert.ok(await back.isHidden());
       assert.deepEqual(redirects,['cancelled']);
       assert.deepEqual(writes,[api+'oauth/start']);
       assert.deepEqual(calls,[]);
-      await openDraftQueue();
     }
     await connect.click();
     await page.locator('#grant').waitFor();
@@ -171,6 +197,7 @@ async function check(browser,width,stale=false) {
     await page.goto(origin+'/?threads=linked#connections');
     await page.locator('[aria-labelledby=connection-threads]').getByText('Verbunden · @studio.nord').waitFor();
     assert.equal(page.url(),origin+'/#connections');
+    assert.ok(await back.isHidden());
     assert.deepEqual(redirects,cancelFirst?['cancelled','linked']:['linked']);
     assert.deepEqual(writes,[...(cancelFirst?[api+'oauth/start']:[]),api+'oauth/start',...(stale?[]:[api+'publishing/preview'])]);
     assert.deepEqual(calls.sort(),['GET /access_token','GET /v1.0/debug_token','GET /v1.0/me','POST /oauth/access_token']);

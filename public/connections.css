@@ -82,6 +82,13 @@
 
 .connection-card + .connection-card {border-top: 1px solid var(--line);}
 
+#queue-login-return {
+  min-height: 44px;
+  margin: 0 var(--account-gutter) 12px calc(var(--account-gutter) + 34px);
+  color: var(--purple-dark);
+  background: var(--purple-light);
+}
+
 .account-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(13.5rem, 26%, 17rem);

@@ -296,7 +296,11 @@ $('publish').onclick=async()=>{
  }finally{busy=false;buttons();}
 };
 window.addEventListener('pagehide',()=>{returnDraft=null;resetProfile();cancelTransfer();clearReview();ready=null;resetAccess();$('consent').hidden=true;});window.addEventListener('pageshow',event=>{if(event?.persisted===false)return;busy=false;void load();});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!busy){if(!$('revoke-confirmation').hidden)$('cancel-revoke').onclick();else if(!$('consent').hidden)$('cancel-connect').onclick();else if(!$('review').hidden)void $('cancel-review').onclick();}});
-let returnDraft='sessionStorage' in window?takeMastodonDraft(window,'publishing',url):null;
+let returnDraft='sessionStorage' in window?takeMastodonDraft(window,'publishing',url,Date.now(),id=>{
+ const back=$('mastodon-back');
+ back.href='/#queue?post='+id;
+ back.querySelector('span').textContent='Zurück zum Beitrag';
+}):null;
 if(url.search)history.replaceState(null,'',url.pathname);
 
 function resetAccess(){$('access').hidden=true;$('revoke-confirmation').hidden=true;$('manual-revocation').checked=false;}

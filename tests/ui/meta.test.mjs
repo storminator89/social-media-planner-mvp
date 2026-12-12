@@ -99,9 +99,16 @@ test('planner handoff carries the exact saved revision, channel text and at most
   assert.throws(() => readMetaHandoff('#planner=a&channel=b&revision=1&revision=2'),/ungültig/);
 });
 
-test('only an explicit Facebook grant upgrade can retry its saved handoff after cancelled or failed consent',() => {
+function tab() {
   const values = new Map();
-  const browser = {sessionStorage:{getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)}};
+  return {values,location:{origin},sessionStorage:{
+    getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)
+  }};
+}
+
+test('only an explicit Facebook grant upgrade can retry its saved handoff after cancelled or failed consent',() => {
+  const browser = tab();
+  const {values} = browser;
   const hash = '#planner=atelier&channel=instagram&revision=12';
   for (const outcome of ['cancelled','failed']) {
     for (const [direct,upgrade] of [[false,false],[true,false],[true,true],[false,true]]) {
@@ -110,11 +117,14 @@ test('only an explicit Facebook grant upgrade can retry its saved handoff after 
       const saved = JSON.parse([...values.values()][0]);
       const retry = !direct && upgrade;
       assert.deepEqual(saved,{id:'atelier',channelId:'instagram',revision:12,expiresAtMs:saved.expiresAtMs,...retry&&{upgrade:true}});
-      restorePost(browser,url,outcome,direct);
+      const returns = [];
+      restorePost(browser,url,outcome,direct,id=>returns.push(id));
       assert.equal(url.hash,retry?hash:'');
+      assert.deepEqual(returns,retry?[]:['atelier']);
       assert.equal(values.size,0);
       url.hash = '';
-      restorePost(browser,url,outcome,direct);
+      restorePost(browser,url,outcome,direct,id=>returns.push(id));
+      assert.deepEqual(returns,retry?[]:['atelier']);
       assert.equal(url.hash,'');
     }
   }
@@ -123,6 +133,55 @@ test('only an explicit Facebook grant upgrade can retry its saved handoff after 
   restorePost(browser,url,'cancelled',false);
   assert.equal(url.hash,'#receipt='+'a'.repeat(64));
   assert.equal(values.size,0);
+});
+
+test('Meta failures offer only the saved post ID while successful login and Instagram retry keep their handoff',() => {
+  const browser = tab(), returns = [];
+  for (const [outcome,direct,channelId,link] of [
+    ['failed',false,'page-1',true],['cancelled',true,'photo-feed',true],
+    ['permissions',false,'facebook',true],['no_targets',false,'facebook',true],
+    ['linked',true,'photo-feed',false],['linked',false,'page-1',false],
+    ['choose',false,'facebook',false],['no_instagram',false,'instagram',false]
+  ]) {
+    const url = new URL('/meta.html?'+(direct?'instagram':'meta')+'='+outcome,origin);
+    const hash = '#planner=atelier-1&channel='+channelId+'&revision=0';
+    rememberPost(browser,hash,direct);
+    restorePost(browser,url,outcome,direct,id=>returns.push(id));
+    assert.deepEqual(returns.splice(0),link?['atelier-1']:[]);
+    assert.equal(url.hash,link?'':hash);
+    assert.equal(browser.values.size,0);
+  }
+});
+
+test('return links require an exact provider URL, tab and one unexpired, well-formed navigation hint',t => {
+  t.mock.method(Date,'now',()=>now);
+  for (const direct of [false,true]) {
+    const field = direct?'instagram':'meta';
+    const landing = origin+'/meta.html?'+field+'=failed';
+    const record = {id:'atelier',channelId:'photo-feed',revision:4,expiresAtMs:now+300000};
+    function read({href=landing,hint=record,mutate}={}) {
+      const browser = tab(), returns = [];
+      const key = 'takt.'+field+'.login-post';
+      browser.sessionStorage.setItem(key,typeof hint==='string'?hint:JSON.stringify(hint));
+      mutate?.(browser);
+      const url = new URL(href);
+      restorePost(browser,url,'failed',direct,id=>returns.push(id));
+      assert.equal(url.href,href);
+      if (!mutate) assert.equal(browser.values.size,0);
+      return returns;
+    }
+    assert.deepEqual(read(),['atelier']);
+    for (const href of [landing+'&next=elsewhere',landing+'&'+field+'=failed',landing+'#planner=injected',
+      landing+'#receipt='+'a'.repeat(64),landing.replace('failed','cancelled'),landing.replace('failed','%66ailed'),
+      landing.replace(field+'=',direct?'meta=':'instagram='),landing.replace('/meta.html','/other'),
+      landing.replace(origin,'https://elsewhere.example')]) assert.deepEqual(read({href}),[]);
+    for (const hint of ['{','a'.repeat(513),null,{target:'instagram',expiresAtMs:now+1000},
+      ...[{id:'../elsewhere'},{id:'a&next=evil'},{channelId:''},{revision:-1},{revision:'4'},
+        {expiresAtMs:now},{expiresAtMs:now+300001},{upgrade:'yes'},{href:'https://elsewhere.example'}]
+        .map(patch=>({...record,...patch}))]) assert.deepEqual(read({hint}),[]);
+    for (const mutate of [b=>{b.opener={};},b=>{b.sessionStorage.removeItem=()=>{throw Error('disabled');};},
+      b=>{b.sessionStorage.getItem=()=>{throw Error('disabled');};}]) assert.deepEqual(read({mutate}),[]);
+  }
 });
 
 test('only the exact unexpired Facebook OAuth redirect for the same site is usable',() => {

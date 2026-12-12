@@ -59,6 +59,8 @@ function reference({postId,channelId,revision,provider}) {
 
 export function forgetQueueLogin(browser) {
   try { browser.sessionStorage.removeItem(key); } catch { /* Storage is optional for login. */ }
+  rememberPost(browser,null,false);
+  rememberPost(browser,null,true);
 }
 
 // Persist only a short-lived navigation hint in this tab, never post content, a URL or credentials.
@@ -79,17 +81,22 @@ export function rememberQueueLogin(browser,selection,now=Date.now()) {
 
 // A landing URL by itself is never evidence of a grant. Consume the hint once, before
 // the account controls clean the query. A fresh planner read and receipts must still agree.
-export function consumeQueueLogin(browser,siteOrigin,now=Date.now()) {
+export function consumeQueueLogin(browser,siteOrigin,now=Date.now(),onReturn) {
   try {
     const saved=browser.sessionStorage.getItem(key);
     browser.sessionStorage.removeItem(key);
-    if(!saved || saved.length>512 || browser.opener || !isProviderSiteOrigin(siteOrigin)) return null;
-    const url=new URL(browser.location.href);
+    if(typeof saved!=='string' || !saved || saved.length>512 || browser.opener || !isProviderSiteOrigin(siteOrigin)) return null;
     const value=JSON.parse(saved);
     const ref=reference(value);
-    if(!ref || !rootProviders.includes(ref.provider) || url.href!==siteOrigin+'/?'+ref.provider+'=linked#connections' ||
+    if(!ref || !rootProviders.includes(ref.provider) || Object.keys(value).sort().join(',')!=='channelId,expiresAtMs,postId,provider,revision' ||
        !Number.isSafeInteger(now) || now<0 || !Number.isSafeInteger(value.expiresAtMs) ||
        value.expiresAtMs<=now || value.expiresAtMs>now+lifetime) return null;
-    return ref;
+    const href=browser.location.href, landing=siteOrigin+'/?'+ref.provider+'=';
+    if(href===landing+'linked#connections') return ref;
+    // A cancellation or failure may offer a link back to the post.
+    // An uncertain outcome stays in Connections for a status check.
+    if(typeof onReturn==='function' && (href===landing+'cancelled#connections' || href===landing+'failed#connections'))
+      onReturn(ref);
+    return null;
   } catch { return null; }
 }

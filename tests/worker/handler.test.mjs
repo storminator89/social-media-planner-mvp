@@ -66,7 +66,8 @@ test('only the hosted bootstrap supplies a provider callback origin when the app
     let panelOrigin;
     const context=vm.createContext({
       window:{location:{origin}},document:{querySelector:()=>({})},CHANNELS:[],
-      createTaktStore:()=>({}),createConnectionsPanel:options=>{panelOrigin=options.siteOrigin;}
+      createTaktStore:()=>({}),getQueueReturn:()=>null,
+      createConnectionsPanel:options=>{panelOrigin=options.siteOrigin;}
     });
     vm.runInContext(`${bootstrap}\n${configInitialization}\n${panelInitialization}`,context);
     assert.equal(panelOrigin,expectedOrigin,directory);

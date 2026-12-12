@@ -154,7 +154,7 @@ test('Bluesky can only fall back to a pinned handle after a confirmed disabled O
 
 test('Instagram hint is short lived and consumed once, with no draft or login secrets',()=>{
   const values=new Map();
-  const browser={sessionStorage:{getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)}};
+  const browser={location:{origin:ORIGIN},sessionStorage:{getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)}};
   const url=new URL(ORIGIN+'/meta.html?meta=linked');
   rememberPost(browser,'#planner=old&channel=facebook&revision=3',false);
   rememberMetaAccount(browser,'instagram');

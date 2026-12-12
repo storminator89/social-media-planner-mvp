@@ -1,4 +1,5 @@
 import {accountPlanButton,renderConnectionCard} from './connection-card.js';
+import {rememberPost} from './meta-handoff.js';
 import {isProviderSiteOrigin} from './provider-setup.js';
 import {actionIcon} from './takt-icons.js';
 
@@ -357,6 +358,7 @@ function createGroup(group,returned,{siteOrigin,windowTarget,fetcher,now,navigat
     try {
       const url = await requestSocialLogin(id,{siteOrigin,fetcher,signal,now},requestsPublishingScope(accounts[id]));
       if (signal.aborted) return;
+      if (id==='instagram') rememberPost(windowTarget,null,true);
       navigate(url);
     } catch {
       if (signal.aborted) return;
