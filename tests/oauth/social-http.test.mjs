@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {createSitesHandler} from '../../worker/handler.mjs';
-import {getRedditPublishingGrant,redditPublishingReady} from '../../modules/oauth/social-http.mjs';
+import {getRedditPublishingGrant,redditPublishingReady,getTikTokPublishingGrant,tiktokPublishingReady,renewablePublisher} from '../../modules/oauth/social-http.mjs';
 import {D1TestAdapter} from '../data/support.mjs';
 import {followLanding,landingAssets,landingHeaders} from '../worker/oauth-landing-support.mjs';
 
@@ -16,6 +16,8 @@ const refreshToken='fixture-refresh-credential';
 const newToken='rotated-access-credential';
 const newRefreshToken='rotated-refresh-credential';
 const redditScope='identity read submit flair';
+const tiktokScope='user.info.basic,video.upload';
+const uploadConfig={TAKT_TIKTOK_UPLOAD_ENABLED:'true',TAKT_TIKTOK_MEDIA_ORIGIN:'https://videos.example',BUCKET:{get(){throw Error('OAuth must not read media');}}};
 const key=Buffer.alloc(32,27).toString('base64');
 const providers={
   threads:{login:'https://threads.com/oauth/authorize',label:'@studio',scope:'threads_basic'},
@@ -42,7 +44,7 @@ function noSecrets(value,extra=[]) {
   for(const item of [secret,code,token,refreshToken,newToken,newRefreshToken,'fixture-short-token',key,...extra])assert.ok(!serialized.includes(item),'private OAuth material disclosed');
 }
 
-function harness(t,{rejectProfile=false,switchSubject=false}={}) {
+function harness(t,{rejectProfile=false,switchSubject=false,tiktokTokenScope}={}) {
   const DB=new D1TestAdapter();
   t.after(()=>DB.sql.close());
   DB.sql.exec(readFileSync(new URL('../../drizzle/0025_social_oauth.sql',import.meta.url),'utf8'));
@@ -70,14 +72,19 @@ function harness(t,{rejectProfile=false,switchSubject=false}={}) {
     if(reddit&&env.TAKT_REDDIT_PUBLISHING_ENABLED==='true'){
       body={...body,scope:'flair submit read identity',refresh_token:refreshToken};
     }
+    if(endpoint==='POST https://open.tiktokapis.com/v2/oauth/token/'&&tiktokTokenScope){
+      body={...body,scope:tiktokTokenScope()};
+    }
     if(request.method==='POST'&&body.refresh_token){
       const params=new URLSearchParams(await request.text());
       if(params.get('grant_type')==='refresh_token'){
         assert.equal(params.get('refresh_token'),refreshToken);
         body={...body,access_token:newToken,refresh_token:reddit?undefined:newRefreshToken};
+        if(switchSubject&&body.open_id)body.open_id='user-2';
       }
     }
-    if(switchSubject&&request.headers.get('Authorization')==='Bearer '+newToken)body={id:'999',username:'foreign',name:'foreign'};
+    if(switchSubject&&request.headers.get('Authorization')==='Bearer '+newToken)body=url.hostname==='open.tiktokapis.com'?
+      {data:{user:{open_id:'user-2',display_name:'other'}},error:{code:'ok'}}:{id:'999',username:'foreign',name:'foreign'};
     const invalid=rejectProfile&&url.pathname.endsWith('/me');
     const result=invalid?Response.json({error:secret},{status:403}):Response.json(body);
     Object.defineProperty(result,'url',{value:request.url});
@@ -125,7 +132,7 @@ function harness(t,{rejectProfile=false,switchSubject=false}={}) {
     return request(route,{owner,headers:{...landingHeaders,Cookie:cookie,...headers}});
   }
   const stored=provider=>DB.sql.prepare('SELECT * FROM planner_social_credentials WHERE provider=? AND owner_id=?').get(provider,'alice');
-  return {request,post,begin,callback,status,send,calls,stored,env,clock:()=>now,setTime:time=>now=time,onNextCall:fn=>nextCall=fn};
+  return {request,post,begin,callback,status,send,calls,stored,env,transport,clock:()=>now,setTime:time=>now=time,onNextCall:fn=>nextCall=fn};
 }
 
 async function outcome(response,provider='reddit') {
@@ -186,6 +193,99 @@ for(const [provider,{label}] of Object.entries(providers)){
     assert.equal(h.calls.length,provider==='threads'?3:2);
   });
 }
+
+test('TikTok requires separate upload consent tied to one owner and verified media origin',async t=>{
+  let scope='user.info.basic';
+  const h=harness(t,{tiktokTokenScope:()=>scope});
+  const grant=(owner='alice')=>getTikTokPublishingGrant(h.env,{owner,siteOrigin:origin,clock:h.clock});
+  const query='code='+code+'&scopes=video.upload%2Cuser.info.basic';
+  const profile=await h.begin('tiktok');
+  assert.equal(await outcome(await h.callback(profile,{query}),'tiktok'),'failed');
+  assert.deepEqual(h.calls,[]);
+  assert.equal(await outcome(await h.callback(profile),'tiktok'),'linked');
+  const first=h.stored('tiktok');
+  assert.equal(await grant(),null);
+  for(const patch of [{TAKT_TIKTOK_UPLOAD_ENABLED:'false'},{TAKT_TIKTOK_MEDIA_ORIGIN:'http://videos.example'},
+    {TAKT_TIKTOK_MEDIA_ORIGIN:undefined},{BUCKET:null}]) {
+    Object.assign(h.env,uploadConfig,patch);
+    assert.equal(await tiktokPublishingReady(h.env,origin),false);
+    assert.equal((await h.status('tiktok')).stage,'linked');
+    assert.equal(await grant(),null);
+  }
+  Object.assign(h.env,uploadConfig);
+  assert.equal(await tiktokPublishingReady(h.env,origin),true);
+  assert.deepEqual(await h.status('tiktok'),{provider:'tiktok',stage:'ready',connection:null,publishingEnabled:true});
+  assert.equal(await grant(),null);
+  const attempt=await h.begin('tiktok',tiktokScope);
+  h.env.TAKT_TIKTOK_MEDIA_ORIGIN='https://other.example';
+  assert.equal(await outcome(await h.callback(attempt,{query}),'tiktok'),'failed');
+  h.env.TAKT_TIKTOK_MEDIA_ORIGIN=uploadConfig.TAKT_TIKTOK_MEDIA_ORIGIN;
+  for (const extra of ['','&scopes=user.info.basic','&scopes=video.upload','&scopes='+tiktokScope+',video.publish',
+    '&scopes='+tiktokScope+'&scopes='+tiktokScope,'&scopes=video.upload,video.upload','&scope='+tiktokScope]) {
+    assert.equal(await outcome(await h.callback(attempt,{query:'code='+code+extra}),'tiktok'),'failed');
+  }
+  assert.equal(h.calls.length,2);
+  assert.equal(await outcome(await h.callback(attempt,{query}),'tiktok'),'failed');
+  assert.equal(h.calls.length,3);
+  assert.equal(await grant(),null);
+  assert.deepEqual(h.stored('tiktok'),first);
+  scope=tiktokScope;
+  assert.equal(await outcome(await h.callback(await h.begin('tiktok',tiktokScope),{query}),'tiktok'),'linked');
+  const current=await grant();
+  assert.equal(current.subject,'user-1');
+  assert.equal(current.label,'Studio');
+  assert.equal(current.revision,first.revision+1);
+  assert.notEqual(current.connectionId,first.connection_id);
+  assert.equal(await current.readAccess(),token);
+  assert.equal(await grant('bob'),null);
+  assert.equal(await getTikTokPublishingGrant(h.env,{owner:'alice',siteOrigin:'https://other.example',clock:h.clock}),null);
+  noSecrets(current);
+  noSecrets(h.stored('tiktok'));
+  for (const patch of [{TAKT_TIKTOK_MEDIA_ORIGIN:'https://other.example'},{BUCKET:null},{TAKT_TIKTOK_UPLOAD_ENABLED:'false'}]) {
+    Object.assign(h.env,uploadConfig,patch);
+    assert.equal(await current.readAccess(),null);
+    assert.equal(await grant(),null);
+  }
+  Object.assign(h.env,uploadConfig);
+  assert.equal((await h.post(path('tiktok','disconnect'),{connectionId:current.connectionId,revision:current.revision})).status,204);
+  assert.equal(await current.readAccess(),null);
+  assert.equal(h.stored('tiktok').refresh_envelope,null);
+});
+
+for (const mode of ['rotate','revoke','switch']) test('TikTok inbox renewal checks one rotation and the same account and rights: '+mode,async t=>{
+  let scope='video.upload,user.info.basic';
+  const h=harness(t,{tiktokTokenScope:()=>scope,switchSubject:mode==='switch'});
+  const options={owner:'alice',siteOrigin:origin,clock:h.clock,transport:h.transport};
+  Object.assign(h.env,uploadConfig);
+  const query='code='+code+'&scopes='+tiktokScope;
+  assert.equal(await outcome(await h.callback(await h.begin('tiktok',tiktokScope),{query}),'tiktok'),'linked');
+  const current=await getTikTokPublishingGrant(h.env,options);
+  const {connectionId,revision}=current;
+  assert.equal(await renewablePublisher('tiktok',h.env,options),null);
+  h.setTime(current.expiresAtMs);
+  assert.equal(await current.readAccess(),null);
+  assert.equal(await getTikTokPublishingGrant(h.env,options),null);
+  assert.deepEqual(await renewablePublisher('tiktok',h.env,options),{provider:'tiktok',connectionId,revision});
+  assert.equal(await renewablePublisher('tiktok',h.env,{...options,owner:'bob'}),null);
+  assert.equal(await renewablePublisher('tiktok',{...h.env,BUCKET:null},options),null);
+  assert.equal(h.calls.length,2);
+  if(mode==='revoke')scope='user.info.basic';
+  const renew=()=>h.post(path('tiktok','refresh'),{connectionId,revision});
+  const results=await Promise.all([renew(),renew()]);
+  assert.equal(results.filter(result=>result.status===204).length,mode==='rotate'?1:0);
+  assert.equal(h.calls.length,mode==='revoke'?3:4);
+  assert.equal(await renewablePublisher('tiktok',h.env,options),null);
+  const next=await getTikTokPublishingGrant(h.env,options);
+  if(mode==='rotate') {
+    assert.equal(next.connectionId,connectionId);
+    assert.equal(next.revision,revision+1);
+    assert.equal(await next.readAccess(),newToken);
+  } else {
+    assert.equal(next,null);
+    assert.equal(h.stored('tiktok').refresh_envelope,null);
+  }
+  noSecrets(h.stored('tiktok'));
+});
 
 test('Reddit publishing requires fresh consent, owner-bound encrypted credentials and a live readAccess guard',async t=>{
   const h=harness(t);

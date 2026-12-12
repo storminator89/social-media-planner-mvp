@@ -19,7 +19,7 @@ In der [Automations-API](../README.md) kannst du für `reddit` Entwürfe mit `dr
 
 1. Beantrage vorab die ausdrückliche Genehmigung für deinen Anwendungsfall bei Reddit. Kommerzielle Nutzung benötigt eine entsprechende Vereinbarung mit Reddit. Beachte die [Responsible Builder Policy](https://support.reddithelp.com/hc/en-us/articles/42728983564564), die [Developer Terms](https://redditinc.com/policies/developer-terms) und die [Data API Terms](https://redditinc.com/policies/data-api-terms).
 2. Registriere eine [Web-App](https://www.reddit.com/prefs/apps/) und kopiere aus **Verbindungen → Reddit → Einrichtung** die vollständige Rückkehradresse. Der Pfad lautet `/api/providers/reddit/oauth/callback`. Hinterlege die Adresse exakt mit dem HTTPS-Origin des Planers.
-3. Wende auf der gemeinsam genutzten `DB` die Migrationen bis einschließlich `0030_reddit_publications` der Reihe nach an. Der Planer benötigt die vertrauenswürdige Nutzerkennung des gehosteten Systems.
+3. Wende auf der gemeinsam genutzten `DB` die Migrationen bis einschließlich `0031_tiktok_publications` der Reihe nach an. Der Planer benötigt die vertrauenswürdige Nutzerkennung des gehosteten Systems.
 4. Setze die folgenden Werte im Planer-Worker. Hinterlege die Secrets ausschließlich serverseitig. Für Reddit benötigt der Scheduler keine Zugangsdaten.
 
 | Einstellung | Wert |

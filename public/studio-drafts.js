@@ -24,6 +24,12 @@ function draftText(value, limit, field) {
   return value;
 }
 
+// File type, size and the separate accessibility description are checked on every upload.
+export function studioVideoCaptionOptional(channels,title) {
+  return channels.length > 0 && channels.every(id => id === 'tiktok' ||
+    id === 'youtube' && typeof title === 'string' && !!title.trim());
+}
+
 function prepareInput({
   id, title = '', caption = '', channels = [], channelTexts = {}, tags = [], file = null, altText = ''
 } = {}) {
@@ -38,7 +44,8 @@ function prepareInput({
   const variantTexts = Object.fromEntries([...channels].sort().filter(id => Object.hasOwn(channelTexts, id))
     .map(id => [id, draftText(channelTexts[id], LIMITS.body, 'Kanaltext')]));
   const text = draftText(caption, LIMITS.body, 'Beitragstext');
-  if (!text.trim() && !Object.values(variantTexts).some(value => value.trim())) {
+  if (!text.trim() && !Object.values(variantTexts).some(value => value.trim()) &&
+      !(file && studioVideoCaptionOptional(channels,title))) {
     fail('Ergänze einen Beitragstext oder einen Text für einen ausgewählten Kanal.');
   }
   if (file !== null) {
@@ -93,10 +100,18 @@ function storedDraft(state, attempt) {
   return true;
 }
 
-function draftFor(state, attempt) {
+function checkPlanner(state, attempt) {
   if (attempt.fields.channels.some(id => !state.channels.some(channel => channel.id === id))) {
     fail('Ein Zielkanal ist im Arbeitsbereich nicht verfügbar.');
   }
+  const variants = state.posts.reduce((count, item) => count + item.channels.length, attempt.fields.channels.length);
+  if (state.posts.length >= LIMITS.posts || variants > LIMITS.variants) {
+    fail('Das Beitrags- oder Kanallimit der Planung ist erreicht.', 'POST_LIMIT', 413);
+  }
+}
+
+function draftFor(state, attempt) {
+  checkPlanner(state, attempt);
   const draft = {
     id: attempt.id,
     ...attempt.fields,
@@ -112,10 +127,6 @@ function draftFor(state, attempt) {
   };
   const [issue] = validatePost(draft);
   if (issue) fail(issue);
-  const variants = state.posts.reduce((count, item) => count + item.channels.length, draft.channels.length);
-  if (state.posts.length >= LIMITS.posts || variants > LIMITS.variants) {
-    fail('Das Beitrags- oder Kanallimit der Planung ist erreicht.', 'POST_LIMIT', 413);
-  }
   return draft;
 }
 
@@ -145,7 +156,7 @@ export function createStudioDraftStore({ client = createPlannerClient(), clock =
       }
       return prior;
     }
-    const attempt = { ...input, video, createdAt: new Date(clock()).toISOString() };
+    const attempt = { ...input, video, size: file?.size, createdAt: new Date(clock()).toISOString() };
     remembered.set(input.id, attempt);
     if (remembered.size > maximumRemembered) remembered.delete(remembered.keys().next().value);
     return attempt;
@@ -163,6 +174,7 @@ export function createStudioDraftStore({ client = createPlannerClient(), clock =
     const store = planner();
     const confirmed = () => {
       attempt.confirmed = true;
+      attempt.revision = store.plannerRevision;
       return { id: attempt.id };
     };
     saving = true;
@@ -172,9 +184,10 @@ export function createStudioDraftStore({ client = createPlannerClient(), clock =
       if (attempt.confirmed || attempt.uncertainSave) {
         fail('Prüfe den letzten Speichervorgang in den Takt-Entwürfen.', 'STUDIO_SAVE_UNCONFIRMED', 503);
       }
-      // Check the channel, text and plan limits before writing a media object.
-      draftFor(state, attempt);
       if (prepared.file && !attempt.media) {
+        // The channel and capacity checks precede any upload. Validate the complete
+        // draft only with its actual saved video, which can replace the caption.
+        checkPlanner(state, attempt);
         if (attempt.uncertainUpload) {
           fail('Der letzte Video-Upload wartet auf Bestätigung.', 'STUDIO_UPLOAD_UNCONFIRMED', 503);
         }
@@ -210,7 +223,34 @@ export function createStudioDraftStore({ client = createPlannerClient(), clock =
     }
   }
 
-  return { loadStudioChannels, saveStudioDraft };
+  // Only a confirmed draft may link to the upload review. Keep the optional
+  // provider code off the initial Studio page and never send media from here.
+  async function studioTikTokHandoff(id, {loadHistory, listManual} = {}) {
+    const attempt = remembered.get(id);
+    if (!attempt?.confirmed || !attempt.media || attempt.size > 8 * 1024 * 1024 ||
+        !attempt.fields.channels.includes('tiktok')) return null;
+    try {
+      const {loadSocialHistory} = await import('./publication-journal.js');
+      const {readyProviders, receipts, hasMore} = await (loadHistory ?? loadSocialHistory)();
+      if (!readyProviders.includes('tiktok') || hasMore !== false) return null;
+      const {createManualPublicationClient} = await import('./manual-publication.js');
+      const {editorialHandoff} = await import('./editorial-handoff.js');
+      const store = planner();
+      const [manual, state] = await Promise.all([listManual ? listManual() : createManualPublicationClient().list(), store.load()]);
+      if (state.revision !== attempt.revision || !storedDraft(state, attempt) ||
+          store.getStoredMediaSize(attempt.media.id) !== attempt.size ||
+          manual.some(row => row.postId === id && row.channelId === 'tiktok')) return null;
+      const [choice] = editorialHandoff(state, id, {
+        readyProviders, social: receipts, channelId: 'tiktok', getStoredMediaSize: store.getStoredMediaSize
+      });
+      return choice?.provider === 'tiktok' ? choice.socialHref ?? null : null;
+    } catch {
+      // Offline or unavailable provider history never invalidates the saved draft.
+      return null;
+    }
+  }
+
+  return { loadStudioChannels, saveStudioDraft, studioTikTokHandoff };
 }
 
-export const { loadStudioChannels, saveStudioDraft } = createStudioDraftStore();
+export const { loadStudioChannels, saveStudioDraft, studioTikTokHandoff } = createStudioDraftStore();

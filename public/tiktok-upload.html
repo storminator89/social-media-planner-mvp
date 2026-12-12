@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Takt · TikTok</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/meta.css">
+  <link rel="stylesheet" href="/takt-controls.css">
+  <link rel="stylesheet" href="/takt-scenes.css">
+  <link rel="stylesheet" href="/social-publish.css">
+  <link rel="stylesheet" href="/tiktok-upload.css">
+  <script type="module" src="/tiktok-upload.js"></script>
+</head>
+<body class="takt-scene--insights">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Takt Übersicht"><span aria-hidden="true"><i></i><i></i><i></i></span>takt.</a>
+    <a class="back-link" href="/#connections" data-icon="chevron-left">Konten</a>
+  </header>
+  <main>
+    <div class="page-heading takt-scene-banner"><h1 id="heading" data-icon="tiktok">TikTok</h1></div>
+    <article class="card" aria-labelledby="heading">
+      <p class="status" id="progress" role="status">Konto wird geprüft …</p>
+      <p id="error" class="field-error" role="alert" hidden></p>
+      <div id="recovery" class="actions" hidden>
+        <a id="connect" class="button primary" href="/#connections" data-icon="link" hidden>Konto prüfen</a>
+        <button id="retry" type="button" class="button" data-icon="refresh" hidden>Erneut prüfen</button>
+      </div>
+      <div class="layout">
+        <figure id="review" aria-label="Videovorschau" hidden>
+          <video id="video" aria-label="Video aus der Mediathek" controls playsinline preload="auto"></video>
+          <figcaption>
+            <div><strong id="filename" dir="auto"></strong><p id="details" class="hint"></p></div>
+            <button type="button" id="change" class="icon-button" data-icon="edit" aria-label="Anderes Video wählen" title="Anderes Video wählen" hidden></button>
+          </figcaption>
+        </figure>
+        <div class="panel">
+          <div id="account" hidden>
+            <span id="avatar" aria-hidden="true"></span>
+            <div><strong id="target" dir="auto"></strong><p class="hint">TikTok-Konto</p></div>
+          </div>
+          <section id="picker" aria-label="Video wählen" hidden>
+            <label for="search">Video aus der Mediathek</label>
+            <input id="search" type="search" placeholder="Videos suchen" autocomplete="off">
+            <div id="videos"></div>
+            <p class="hint" id="empty" role="status" hidden></p>
+            <a id="library" class="back-link" href="/#media" data-icon="folder">Zur Mediathek</a>
+          </section>
+          <section id="outcome" aria-labelledby="result" hidden>
+            <h2 tabindex="-1" id="result"></h2>
+            <p class="hint" id="when"><time></time></p>
+          </section>
+          <div id="copy-area" hidden>
+            <div class="row">
+              <strong>Text zum Einfügen</strong>
+              <button type="button" id="copy" class="button quiet" data-icon="copy"><span>Kopieren</span></button>
+            </div>
+            <p id="caption" dir="auto" tabindex="0"></p>
+            <p id="copy-feedback" class="hint" role="status"></p>
+          </div>
+          <p class="note" id="next" hidden><span data-icon="inbox"></span><span id="instruction"></span></p>
+          <section id="approval" aria-label="Video übertragen" hidden>
+            <label for="consent"><input type="checkbox" id="consent" autocomplete="off" disabled>
+              <span>TikTok darf das Video über einen temporären Link abrufen. Wer den Link hat, kann ihn bis zu einer Stunde nutzen.</span>
+            </label>
+            <button type="button" class="button primary" id="upload" data-icon="send" disabled>Ins TikTok-Postfach</button>
+          </section>
+          <div class="actions" id="controls" hidden>
+            <button type="button" id="check" class="button primary" data-icon="refresh"><span>Status prüfen</span></button>
+            <button type="button" id="cancel" class="button danger" data-icon="stop" hidden>Übertragung stoppen</button>
+            <a class="button" id="new" href="/tiktok-upload.html" data-icon="plus" hidden>Anderes Video</a>
+          </div>
+          <section id="confirmation" role="group" aria-labelledby="question" hidden>
+            <p id="question">Übertragung stoppen?</p>
+            <p class="hint">Bereits zugestellte Videos bleiben bei TikTok.</p>
+            <div class="actions">
+              <button type="button" id="keep" class="button" data-icon="arrow-left">Weiter übertragen</button>
+              <button type="button" id="confirm-cancel" class="button danger" data-icon="stop">Jetzt stoppen</button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </article>
+    <nav aria-label="Weitere Optionen">
+      <a class="back-link" id="queue" href="/#queue" data-icon="arrow-left">Zur Queue</a>
+      <a class="back-link" href="https://www.tiktok.com/tiktokstudio/upload" target="_blank" rel="noopener noreferrer" data-icon="link">TikTok Studio</a>
+    </nav>
+  </main>
+</body>
+</html>

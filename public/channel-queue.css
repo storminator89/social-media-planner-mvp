@@ -196,6 +196,7 @@ body[data-planner-view="queue"] .view-tabs {max-width:100%;overflow-x:auto}
 .queue-delivery-action > span {min-width:0}
 .queue-delivery-action small {display:block;color:#686879;font-size:11px}
 .queue-delivery-published small,.queue-delivery-published > .takt-icon:last-child {color:#287059}
+.queue-delivery-inbox small,.queue-delivery-inbox > .takt-icon:last-child {color:var(--purple-dark)}
 .queue-delivery-unconfirmed small,.queue-delivery-blocked small,.queue-delivery-rejected small {color:#825006}
 
 @media(max-width:760px) {

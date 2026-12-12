@@ -1,6 +1,6 @@
 import {PlannerRepository} from '../data/repository.mjs';
 import {PlannerError,LIMITS,instant,timezone,validId,validateState} from '../data/domain.mjs';
-import {ADDITIONAL_BUILT_IN_CHANNELS,CHANNELS,blueskyCaptionOptionalMedia,metaCaptionOptionalMedia,pinterestCaptionOptionalMedia,youtubeCaptionOptionalMedia} from '../data/planner-targets.mjs';
+import {ADDITIONAL_BUILT_IN_CHANNELS,CHANNELS,blueskyCaptionOptionalMedia,metaCaptionOptionalMedia,pinterestCaptionOptionalMedia,tiktokCaptionOptionalMedia,youtubeCaptionOptionalMedia} from '../data/planner-targets.mjs';
 import {redditTitleOnlyAllowed} from '../data/reddit-rules.mjs';
 import {normalizeIdeaTags} from '../workflows/ideas.mjs';
 import {normalizeMediaItems} from '../workflows/media-items.mjs';
@@ -129,6 +129,7 @@ function canonicalPost(id,input,snapshot,channels,at) {
     channel.id === 'bluesky' && blueskyCaptionOptionalMedia(items) ||
     channel.id === 'pinterest' && pinterestCaptionOptionalMedia(items) ||
     channel.id === 'reddit' && redditTitleOnlyAllowed(items,input.title) ||
+    channel.id === 'tiktok' && tiktokCaptionOptionalMedia(items) ||
     channel.id === 'youtube' && youtubeCaptionOptionalMedia(items,input.title) ||
     channel.id === 'mastodon' && items.length > 0 && items.every(item => item.type.startsWith('image/'));
   if(!input.text.trim() && !input.channels.some(channel => channel.text?.trim()) &&

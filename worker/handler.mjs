@@ -5,6 +5,8 @@ import {handleMetaPerformance} from '../modules/meta/performance-http.mjs';
 import {handleMetaComments} from '../modules/meta/comments-http.mjs';
 import {runSchedules} from './schedules.mjs';
 import {handleSocialPublishing} from '../modules/social/publishing-http.mjs';
+import {handleTikTokMedia} from '../modules/social/tiktok-media.mjs';
+import {TIKTOK_MEDIA_PREFIX} from '../modules/social/tiktok-config.mjs';
 import {handleHostedMastodon} from '../modules/mastodon/hosted.mjs';
 import {handleSocialOAuth,SOCIAL_CALLBACKS} from '../modules/oauth/social-http.mjs';
 import {handleXOAuth,X_CALLBACK_PATH} from '../modules/oauth/x/http-router.mjs';
@@ -41,6 +43,8 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
     },
     async fetch(request,env={}){
       const url=new URL(request.url);
+      if(url.pathname.startsWith(TIKTOK_MEDIA_PREFIX))return secure(await handleTikTokMedia(request,env,{clock}));
+      if(url.origin===env.TAKT_TIKTOK_MEDIA_ORIGIN&&url.origin!==env.TAKT_SITE_ORIGIN)return error(404,'NOT_FOUND','Endpunkt nicht vorhanden.');
       // Dispatch owns these endpoints; this Worker must not implement another login flow.
       if(reserved.has(url.pathname))return error(404,'DISPATCH_ROUTE','Dieser Pfad wird vom Sites-Zugang verwaltet.');
       if(url.pathname.startsWith(META_MEDIA_PREFIX))return secure(await handleMetaMedia(request,env,{clock}));

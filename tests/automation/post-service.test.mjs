@@ -162,6 +162,30 @@ test('adding built-in targets leaves a workspace at its channel limit writable',
   assert.equal(saved.channels.length,20);
 });
 
+test('a TikTok video can be planned without a caption but must go through interactive upload consent',async t=>{
+  const {env}=await setup(t);
+  const repo=new PlannerRepository(env.DB);
+  for (const [id,mimeType,altText] of [['clip','video/mp4','Blumen'],['other','video/webm','Blick ins Studio'],
+    ['missing','video/mp4',''],['image','image/png','Foto']]) {
+    await repo.addMedia(owner,{id,key:'test/'+id,filename:id+'.'+mimeType.split('/')[1],mimeType,size:1200,altText});
+    const channels=[{id:'tiktok',mediaIds:[id]}];
+    if (id==='missing'||id==='image') {
+      await assert.rejects(create(env,{...plan,text:'',channels}),{code:id==='missing'?'INVALID_MEDIA':'POST_TEXT_REQUIRED'});
+      continue;
+    }
+    for (const input of [{mode:'draft',text:'',channels},{...plan,title:'',text:'',channels}]) {
+      const {postId}=await create(env,input,{idempotencyKey:'tiktok-'+id+'-'+input.mode});
+      const post=(await ui(env).load()).posts.find(p=>p.id===postId);
+      assert.equal(post.text,'');
+      assert.deepEqual(post.mediaItems.map(m=>m.id),[id]);
+      assert.deepEqual(validatePost(post,new Date(clock())),[]);
+    }
+    for (const input of [{mode:'publish',text:'Text',channels},{...plan,mode:'schedule',channels}]) {
+      await assert.rejects(create(env,input),{code:'PUBLISH_CHANNEL_UNSUPPORTED'});
+    }
+  }
+});
+
 test('Reddit accepts title-only drafts and calendar entries but never an automated submission',async t=>{
   const {env}=await setup(t);
   const channels=[{id:'reddit'}],title='Was baut ihr gerade?';

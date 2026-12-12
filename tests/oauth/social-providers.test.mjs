@@ -114,6 +114,32 @@ for (const renew of [false,true]) {
     });
     verified(calls[1],'https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name','GET','Bearer '+access);
   });
+  test('TikTok inbox '+action+' requires an exact profile and upload grant in either order',async()=>{
+    const grantScopes='user.info.basic,video.upload';
+    const approval=new URL(socialAuthorizationURL({...setup('tiktok'),tiktokUpload:true}));
+    assert.equal(approval.searchParams.get('scope'),grantScopes);
+    assert.equal(approval.searchParams.get('client_key'),clientId);
+    assert.equal(approval.searchParams.has('client_id'),false);
+    for (const scope of [grantScopes,'video.upload,user.info.basic']) {
+      const {input,calls}=mock('tiktok',[{...tiktok,scope},tiktokProfile]);
+      checkResult(await flow({...input,tiktokUpload:true,refreshToken:'old-token'}),'open-123','Studio Néon 🌙',7200);
+      assert.equal(calls.length,2);
+      assert.deepEqual(Object.fromEntries(await calls[0].formData()),{
+        ...grant(input),client_key:clientId,client_secret:clientSecret
+      });
+      verified(calls[1],'https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name','GET','Bearer '+access);
+      const profile=mock('tiktok',[{...tiktok,scope},tiktokProfile]);
+      await assert.rejects(flow({...profile.input,refreshToken:'old-token'}),/Kontoverbindung/);
+      assert.equal(profile.calls.length,1);
+    }
+    for (const scope of [undefined,null,[],['user.info.basic','video.upload'],'user.info.basic','video.upload',
+      'user.info.basic,video.publish','video.upload,video.upload','user.info.basic video.upload',
+      grantScopes+',user.info.basic',grantScopes+',video.publish',grantScopes+',',grantScopes+'\n']) {
+      const {input,calls}=mock('tiktok',[{...tiktok,scope},tiktokProfile]);
+      await assert.rejects(flow({...input,tiktokUpload:true,refreshToken:'old-token'}),/Kontoverbindung/);
+      assert.equal(calls.length,1);
+    }
+  });
   test('Pinterest '+action+' uses HTTP Basic and the earlier continuous refresh expiry',async()=>{
     const {input,calls} = mock('pinterest',[pinterest,{id:'1234567890123456789',username:'studio_nord'}]);
     checkResult(await flow({...input,refreshToken:'old-token'}),'1234567890123456789','@studio_nord',7199);

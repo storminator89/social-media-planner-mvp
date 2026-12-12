@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import {D1TestAdapter} from './data/support.mjs';
 import {input,OWNER,callback,grantBody,response} from './x/support.mjs';
 const {default:app}=await import(process.env.X_QA_WORKER||'../dist/server/index.js');
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
+const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
 const {siteOrigin,clientId,siteId,appConfigVersion,offlineAccess}=input;
 const root=fileURLToPath(new URL('../',import.meta.url));
 const entries=JSON.parse(readFileSync(root+'drizzle/meta/_journal.json')).entries.slice(8);
@@ -48,8 +48,11 @@ try {
     try{
       await page.goto(siteOrigin+'/#connections');
       const card=page.locator('.x-connection-card');
-      await card.locator('.connection-status',{hasText:'Einrichtung erforderlich'}).waitFor();
+      await card.locator('.connection-status',{hasText:'X-Editor · Ohne API'}).waitFor();
+      await card.locator('[data-account-plan="x"]').waitFor();
       assert.equal(await card.locator('[data-x-action]').count(),0);
+      assert.deepEqual(calls,[]);
+      assert.deepEqual(writes,[]);
       env.TAKT_X_ACCESS_POLICY=policy;
       await page.locator('[data-connection-refresh][aria-disabled="false"]').click();
       await card.getByText('Mit X verbinden').waitFor();

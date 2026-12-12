@@ -35,7 +35,7 @@ async function createBundle(entryFile,exportEntry){
 }
 
 const [flag,path]=process.argv.slice(2);
-if(process.argv.length!==2&&(process.argv.length!==4||!path||!['--output-directory','--scheduler-output-directory','--automation-output-directory'].includes(flag)))throw new Error('Use --output-directory <path>, --scheduler-output-directory <path>, --automation-output-directory <path> or no arguments');
+if(process.argv.length!==2&&(process.argv.length!==4||!path||!['--output-directory','--scheduler-output-directory','--automation-output-directory','--tiktok-media-output-directory'].includes(flag)))throw new Error('Use --output-directory <path>, --scheduler-output-directory <path>, --automation-output-directory <path>, --tiktok-media-output-directory <path> or no arguments');
 if(!flag||flag==='--output-directory'){
   await walk(resolve(root,'public'));
   assets['/bootstrap.mjs'].body=await readFile(resolve(root,'worker/bootstrap.mjs'),'utf8');
@@ -58,4 +58,11 @@ if(!flag||flag==='--automation-output-directory'){
   await mkdir(destination,{recursive:true});
   await writeFile(resolve(destination,'index.js'),output);
   console.log(`Built HTTP-only automation Worker (${Buffer.byteLength(output)} bytes). Not registered or deployed.`);
+}
+if(!flag||flag==='--tiktok-media-output-directory'){
+  const output=await createBundle('modules/social/tiktok-media.mjs',entry=>'\nexport default {fetch(request,env){return '+entry+'.handleTikTokMedia(request,env);}};\n');
+  const destination=path?resolve(path):resolve(root,'dist/tiktok-media');
+  await mkdir(destination,{recursive:true});
+  await writeFile(resolve(destination,'index.js'),output);
+  console.log(`Built video-only TikTok relay (${Buffer.byteLength(output)} bytes). Not registered or deployed.`);
 }

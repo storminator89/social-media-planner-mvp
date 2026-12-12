@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import { createStudioDraftStore } from '../../public/studio-drafts.js';
+import vm from 'node:vm';
+import { createStudioDraftStore, studioVideoCaptionOptional } from '../../public/studio-drafts.js';
 import { createPlannerClient, PlannerClientError } from '../../public/data-client/client.mjs';
 import { handlePlannerRequest } from '../../modules/data/api.mjs';
 import { D1TestAdapter, R2TestAdapter } from '../data/support.mjs';
@@ -62,6 +64,122 @@ test('Studio saves title, labels, channel copy and video as an ordinary editable
     assert.equal(variant.inheritsBody, channelText === undefined);
     assert.deepEqual(variant.mediaIds, [snapshot.media[0].id]);
   }
+});
+
+test('a TikTok Short can be saved without caption or title, including a titled YouTube cross-post',async t=>{
+  const {client}=fixture(t);
+  const studio=createStudioDraftStore({client,clock});
+  const input=draft({title:'',caption:'',channels:['tiktok'],channelTexts:{},file:video(),altText:'Stadtpark im Schnee'});
+  const mixed={...input,id:'two',title:'Im Stadtpark',channels:['youtube','tiktok']};
+  for (const draft of [input,mixed]) {
+    assert.equal(studioVideoCaptionOptional(draft.channels,draft.title),true);
+    assert.deepEqual(await studio.saveStudioDraft(draft),{id:draft.id});
+    assert.deepEqual(await studio.saveStudioDraft(draft),{id:draft.id});
+  }
+  const snapshot=await client.load();
+  assert.equal(snapshot.posts.length,2);
+  assert.equal(snapshot.media.length,2);
+  assert.equal(snapshot.posts.find(post=>post.id===input.id).title,'');
+  for (const post of snapshot.posts) {
+    assert.equal(post.stage,'draft');
+    assert.equal(post.body,'');
+    assert.ok(post.variants.some(variant=>variant.channelId==='tiktok'));
+    for (const variant of post.variants) {
+      assert.equal(variant.body,'');
+      assert.equal(variant.mediaIds.length,1);
+      assert.equal(snapshot.media.find(asset=>asset.id===variant.mediaIds[0]).altText,input.altText);
+    }
+  }
+});
+
+test('TikTok captionless drafts still require video, alt text and compatible channels before any I/O',async()=>{
+  const client={load:()=>assert.fail('unexpected read'),uploadMedia:()=>assert.fail('unexpected upload')};
+  const studio=createStudioDraftStore({client,clock});
+  const input=draft({title:'',caption:'',channels:['tiktok'],channelTexts:{},file:video(),altText:'Schnee'});
+  for (const patch of [{file:null},{altText:' '},{channels:[]},{channels:['tiktok','youtube']},{channels:['tiktok','x']}]) {
+    await assert.rejects(studio.saveStudioDraft({...input,...patch}),{code:'INVALID_STUDIO_DRAFT'});
+  }
+});
+
+test('Studio links only the confirmed TikTok video revision, never media bytes or copy', async t => {
+  const {client} = fixture(t);
+  const studio = createStudioDraftStore({client,clock});
+  const input = draft({title:'',caption:'',channels:['tiktok'],channelTexts:{},file:video(),altText:'Stadtpark im Schnee'});
+  const ready = {readyProviders:['tiktok'], hasMore:false, receipts:[]};
+  const options = {loadHistory:async () => ready, listManual:async () => []};
+  assert.equal(await studio.studioTikTokHandoff(input.id,options),null);
+  await studio.saveStudioDraft(input);
+  const snapshot = await client.load();
+  assert.equal(await studio.studioTikTokHandoff(input.id,options),
+    '/tiktok-upload.html#planner=studio-sample&channel=tiktok&revision=' + snapshot.revision);
+  for (const patch of [{readyProviders:[]},{hasMore:true},{readyProviders:['reddit']}]) {
+    assert.equal(await studio.studioTikTokHandoff(input.id,{...options,loadHistory:async () => ({...ready,...patch})}),null);
+  }
+  const receipt = {id:'a'.repeat(43),provider:'tiktok',postId:input.id,channelId:'tiktok',sourceMatches:true};
+  for (const state of ['processing','inbox','unconfirmed','published']) {
+    const loadHistory = async () => ({...ready,receipts:[{...receipt,state}]});
+    assert.equal(await studio.studioTikTokHandoff(input.id,{...options,loadHistory}),null);
+  }
+  assert.equal(await studio.studioTikTokHandoff(input.id,{...options,listManual: async () => [receipt]}),null);
+  for (const field of ['listManual','loadHistory']) {
+    assert.equal(await studio.studioTikTokHandoff(input.id,{...options,[field]:async () => {throw Error('offline');}}),null);
+  }
+  assert.deepEqual(await client.load(),snapshot);
+  await client.save({...snapshot,settings:{...snapshot.settings,locale:'en-GB'}});
+  assert.equal(await studio.studioTikTokHandoff(input.id,options),null);
+});
+
+test('Studio skips the provider lookup for other destinations, unsaved media and files over the TikTok limit',async t => {
+  const {client} = fixture(t);
+  const studio = createStudioDraftStore({client,clock});
+  const file = new File([await video().arrayBuffer(),new Uint8Array(8 * 1024 * 1024)],'large.webm',{type:'video/webm'});
+  let requests = 0;
+  const options = {loadHistory:async () => {requests++;return {readyProviders:['tiktok'],hasMore:false,receipts:[]};}};
+  for (const input of [
+    draft({id:'other',file:video(),altText:'Abend im Park'}),
+    draft({id:'text',channels:['tiktok']}),
+    draft({id:'large',channels:['tiktok'],file,altText:'Stadtpark im Schnee'})
+  ]) {
+    await studio.saveStudioDraft(input);
+    assert.equal(await studio.studioTikTokHandoff(input.id,options),null);
+  }
+  assert.equal(requests,0);
+});
+
+test('Studio hides the review link on return and discards stale checks after editing or switching tabs', async () => {
+  const script = readFileSync(new URL('../../public/studio.js',import.meta.url),'utf8');
+  const source = script.slice(script.indexOf('async function refreshTikTokReview()'),script.indexOf('function clearRendered()'));
+  const link = {hidden:true,removeAttribute(name) {delete this[name];}};
+  const href = '/tiktok-upload.html#planner=studio-sample&channel=tiktok&revision=1';
+  const requests = [];
+  const ui = vm.createContext({
+    byId:id => id === 'studio-tiktok-upload' ? link : {},savedId:'studio-sample',draftId:'studio-sample',
+    document:{hidden:false},selected:new Set(['tiktok']),rendered:{},reviewVersion:0,updateControls(){},
+    studioTikTokHandoff:() => new Promise(resolve => requests.push(resolve))
+  });
+  vm.runInContext(source,ui);
+  const first = ui.refreshTikTokReview();
+  requests.shift()(href);
+  await first;
+  assert.equal(link.href,href);
+  assert.equal(link.hidden,false);
+  const before = ui.refreshTikTokReview();
+  ui.document.hidden = true;
+  await ui.refreshTikTokReview();
+  assert.equal(link.hidden,true);
+  assert.equal(link.href,undefined);
+  ui.document.hidden = false;
+  const after = ui.refreshTikTokReview();
+  requests.pop()(null);
+  requests.shift()(href);
+  await Promise.all([before,after]);
+  assert.equal(link.hidden,true);
+  const stale = ui.refreshTikTokReview();
+  ui.invalidateSave();
+  requests.shift()(href);
+  await stale;
+  assert.equal(link.hidden,true);
+  assert.equal(link.href,undefined);
 });
 
 test('a Short keeps distinct X and YouTube copy with a single saved video', async t => {

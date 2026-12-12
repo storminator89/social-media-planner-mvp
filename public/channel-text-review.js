@@ -12,7 +12,7 @@ export function channelTextReview(post,definitions){
     const excess=check.overLimit?check.count-check.limit:0;
     const bodyOptional=check.empty&&!check.overLimit&&imageOnlyPlanningAllowed(post,check.channelId);
     const titleOnly=bodyOptional&&check.channelId==='reddit';
-    const mediaReason=titleOnly?'Nur Titel':check.channelId==='youtube'?'Video ohne Beschreibung':
+    const mediaReason=titleOnly?'Nur Titel':check.channelId==='tiktok'?'Video ohne Beitragstext':check.channelId==='youtube'?'Video ohne Beschreibung':
       check.channelId==='mastodon'?'Bildbeitrag · nur Planung':'Bildbeitrag ohne Text';
     const reason=bodyOptional?mediaReason:check.unknown?'Kanal nicht erkannt':excess?`${number(excess)} Zeichen zu lang`:check.empty?'Text fehlt':'Textlänge passt';
     return {...check,valid:check.valid||bodyOptional,imageOnly:bodyOptional&&!titleOnly,titleOnly,text,

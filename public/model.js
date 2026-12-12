@@ -5,7 +5,7 @@ import { normalizeEditorialMetadata, validateIdea } from './ideas.js';
 import { effectiveText, selectedVariantTexts, channelTextChecks, searchableText } from './variants.js';
 import { resolveLocalTime as resolveWorkflowTime } from './workflows/workflows.mjs';
 import { normalizePostingSchedule, normalizeScheduleBinding, scheduleLocalTime, validatePostScheduleBinding } from './workflows/posting-schedules.mjs';
-import { CHANNELS,youtubeCaptionOptionalMedia } from './data-client/planner-targets.mjs';
+import { CHANNELS,tiktokCaptionOptionalMedia,youtubeCaptionOptionalMedia } from './data-client/planner-targets.mjs';
 import {redditTitleOnlyAllowed} from './data-client/reddit-rules.mjs';
 export { CHANNELS };
 export const SCHEMA_VERSION = 3;
@@ -26,7 +26,9 @@ export function postDate(post) { return post.scheduledAt ? new Date(post.schedul
 export function displayTitle(post) {
   const channels=post.channels??[];
   const text=(post.text.trim() || channels.map(id=>effectiveText(post,id)).find(t=>t?.trim()) ||
-    ((channels.includes('youtube') || channels.includes('reddit')) && post.title) || '').trim().split('\n')[0];
+    (channels.some(id=>['youtube','reddit','tiktok'].includes(id)) && post.title) ||
+    (imageOnlyPlanningAllowed(post,'tiktok') && (post.mediaItems[0].name.replace(/\.(mp4|webm)$/i,'')
+      .replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,'').trim() || 'Videobeitrag')) || '').trim().split('\n')[0];
   return text.length>68 ? `${text.slice(0,65)}…` : text || (channels.some(id=>imageOnlyPlanningAllowed(post,id))?'Bildbeitrag':'Neuer Entwurf');
 }
 export function characterCount(text) { return Array.from(text).length; }
@@ -79,6 +81,7 @@ export function validatePost(post, now = new Date()) {
       const items=effectiveMediaItems(post,id);
       return items.length>0 && items.every(item=>item.type.startsWith('image/')) ||
         id==='youtube' && !post.cover && youtubeCaptionOptionalMedia(items,post.title) ||
+        id==='tiktok' && !post.cover && tiktokCaptionOptionalMedia(items) ||
         id==='reddit' && !post.cover && redditTitleOnlyAllowed(items,post.title);
     });
   } catch { /* Invalid media already reported. */ }
@@ -144,5 +147,7 @@ export function filterPosts(posts,{channel='all',query='',status='all',tag='',ma
   const needle=query.trim().toLocaleLowerCase('de');
   return posts.filter(p=>(channel==='all'||p.channels.includes(channel))&&(status==='all'||p.status===status)&&
     (tag===''||(p.tags||[]).includes(tag))&&(!needle||searchableText(p).toLocaleLowerCase('de').includes(needle)||
-      p.channels.includes('reddit')&&p.title?.toLocaleLowerCase('de').includes(needle)||matchesDestination?.(p)));
+      p.channels.some(id=>['reddit','tiktok'].includes(id))&&p.title?.toLocaleLowerCase('de').includes(needle)||
+      p.channels.includes('tiktok')&&p.mediaItems?.some(item=>item.type.startsWith('video/')&&item.name.toLocaleLowerCase('de').includes(needle))||
+      matchesDestination?.(p)));
 }

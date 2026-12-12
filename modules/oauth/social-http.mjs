@@ -1,8 +1,9 @@
 import {directInstagramEnabled} from '../instagram/direct-config.mjs';
 import {INSTAGRAM_API_VERSION} from '../instagram/contract.mjs';
+import {tiktokUploadEnabled} from '../social/tiktok-config.mjs';
 import {boundedJSON,hashOAuthState,OAuthHttpError,OAUTH_HTTP_HEADERS,randomBrowserBinding,trustedRequestOwner} from './http-primitives.mjs';
 import {createTokenCipherFromRuntime,textId} from '../providers/token-cipher.mjs';
-import {SOCIAL_PROVIDERS,THREADS_WRITE_SCOPE,PINTEREST_WRITE_SCOPE,REDDIT_WRITE_SCOPE,exchangeSocialCode,refreshSocialGrant,socialAuthorizationURL,validateRedditUserAgent} from './social-providers.mjs';
+import {SOCIAL_PROVIDERS,THREADS_WRITE_SCOPE,PINTEREST_WRITE_SCOPE,REDDIT_WRITE_SCOPE,TIKTOK_UPLOAD_SCOPE,exchangeSocialCode,refreshSocialGrant,socialAuthorizationURL,validateRedditUserAgent,validTikTokScopes} from './social-providers.mjs';
 
 const READY='/api/providers/social/readiness';
 const TTL=300000;
@@ -33,7 +34,7 @@ function redirect(url,provider,outcome,cookie){
   return new Response(null,{status:303,headers:{...OAUTH_HTTP_HEADERS,
     Location:provider==='instagram'?`${url.origin}/meta.html?instagram=${outcome}`:`${url.origin}/?${provider}=${outcome}#connections`,...(cookie?{'Set-Cookie':bindingCookie(cookie)}:{})}});
 }
-function parseCallback(url,request,provider){
+function parseCallback(url,request,provider,tiktokUpload){
   const mode=request.headers.get('Sec-Fetch-Mode'),dest=request.headers.get('Sec-Fetch-Dest');
   if(url.href.length>8192||url.hash||(mode&&mode!=='navigate')||(dest&&dest!=='document'))return null;
   const params=url.searchParams,keys=[...params.keys()],state=params.get('state');
@@ -44,11 +45,15 @@ function parseCallback(url,request,provider){
   }
   const code=params.get('code');
   if(!code||!/^[\x21-\x7e]{1,4096}$/.test(code)||keys.some(key=>!['state','code'].includes(key)&&
-    !(provider==='tiktok'&&key==='scopes'&&params.get('scopes')==='user.info.basic')))return null;
+    !(provider==='tiktok'&&key==='scopes')))return null;
+  // Existing profile-only callbacks may omit scopes. Upload requires both the
+  // consent response and the token exchange to agree on the exact grant.
+  if(provider==='tiktok'&&(tiktokUpload||params.has('scopes'))&&!validTikTokScopes(params.get('scopes'),tiktokUpload))return null;
   return {state,code};
 }
 
 function writeScope(env,provider){
+  if(provider==='tiktok'&&tiktokUploadEnabled(env))return TIKTOK_UPLOAD_SCOPE;
   if(provider==='threads'&&env?.TAKT_THREADS_PUBLISHING_ENABLED==='true')return THREADS_WRITE_SCOPE;
   if(provider==='pinterest'&&env?.TAKT_PINTEREST_PUBLISHING_ENABLED==='true')return PINTEREST_WRITE_SCOPE;
   if(provider==='reddit'&&env?.TAKT_REDDIT_PUBLISHING_ENABLED==='true')return REDDIT_WRITE_SCOPE;
@@ -69,8 +74,10 @@ async function runtime(env,url,provider,owner,transport,clock){
   // Keep the existing profile-only fingerprint. A write grant needs a new, independently verified login.
   const publishingScope=writeScope(env,provider);
   const permissions={threadsPublishing:publishingScope===THREADS_WRITE_SCOPE,pinterestPublishing:publishingScope===PINTEREST_WRITE_SCOPE,
-    redditPublishing:publishingScope===REDDIT_WRITE_SCOPE};
-  const configFingerprint=await digest(['takt-social',1,provider,siteId,redirectUri,clientId,...(publishingScope?[publishingScope]:[])]);
+    redditPublishing:publishingScope===REDDIT_WRITE_SCOPE,tiktokUpload:publishingScope===TIKTOK_UPLOAD_SCOPE};
+  const mediaOrigin=permissions.tiktokUpload?env.TAKT_TIKTOK_MEDIA_ORIGIN:null;
+  const configFingerprint=await digest(['takt-social',1,provider,siteId,redirectUri,clientId,
+    ...(publishingScope?[publishingScope]:[]),...(mediaOrigin?[mediaOrigin]:[])]);
   let cipher;
   try{cipher=await createTokenCipherFromRuntime({TAKT_TOKEN_KEYRING_JSON:env.TAKT_SOCIAL_KEYRING_JSON},{provider});}
   catch{return null;}
@@ -125,6 +132,7 @@ async function runtime(env,url,provider,owner,transport,clock){
         async readAccess(){
           if(env.TAKT_SITE_ID!==siteId||env.TAKT_SITE_ORIGIN!==url.origin||env[prefix+'_CLIENT_ID']!==clientId||
              (provider==='reddit'&&env.TAKT_REDDIT_USER_AGENT!==redditUserAgent)||
+             (permissions.tiktokUpload&&env.TAKT_TIKTOK_MEDIA_ORIGIN!==mediaOrigin)||
              writeScope(env,provider)!==publishingScope)return null;
           const live=await current();
           if(!live||live.connection_id!==row.connection_id||live.revision!==row.revision||
@@ -168,7 +176,7 @@ async function runtime(env,url,provider,owner,transport,clock){
       return reply({authorizationUrl,expiresAtMs},200,{'Set-Cookie':bindingCookie('__Host-takt-'+provider+'-'+stateHash,binding)});
     },
     async callback(request){
-      const params=parseCallback(url,request,provider);
+      const params=parseCallback(url,request,provider,permissions.tiktokUpload);
       if(!params)return redirect(url,provider,'failed');
       const stateHash=await hashOAuthState(params.state);
       const name='__Host-takt-'+provider+'-'+stateHash;
@@ -228,13 +236,15 @@ async function getPublishingGrant(provider,env,{owner,siteOrigin,clock=Date.now}
 export const threadsPublishingReady=(env,siteOrigin)=>publishingReady('threads',env,siteOrigin);
 export const pinterestPublishingReady=(env,siteOrigin)=>publishingReady('pinterest',env,siteOrigin);
 export const redditPublishingReady=(env,siteOrigin)=>publishingReady('reddit',env,siteOrigin);
+export const tiktokPublishingReady=(env,siteOrigin)=>publishingReady('tiktok',env,siteOrigin);
 export const getThreadsPublishingGrant=(env,options)=>getPublishingGrant('threads',env,options);
 export const getPinterestPublishingGrant=(env,options)=>getPublishingGrant('pinterest',env,options);
 export const getRedditPublishingGrant=(env,options)=>getPublishingGrant('reddit',env,options);
+export const getTikTokPublishingGrant=(env,options)=>getPublishingGrant('tiktok',env,options);
 
 // A read can advertise a renewal action, but must never spend a rotating refresh token.
 export async function renewablePublisher(provider,env,{owner,siteOrigin,clock=Date.now,transport}){
-  if(!['pinterest','reddit'].includes(provider)||!writeScope(env,provider)||typeof transport!=='function'||
+  if(!['pinterest','reddit','tiktok'].includes(provider)||!writeScope(env,provider)||typeof transport!=='function'||
      !textId(owner)||!siteOrigin||siteOrigin!==env.TAKT_SITE_ORIGIN||
      (provider==='pinterest'&&!env.BUCKET?.get))return null;
   const service=await runtime(env,new URL(siteOrigin),provider,owner,transport,clock);

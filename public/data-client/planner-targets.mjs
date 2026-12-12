@@ -24,6 +24,11 @@ export function pinterestCaptionOptionalMedia(items) {
   return items.length===1 && pinterestImageType(items[0].type) && typeof items[0].alt==='string' && !!items[0].alt.trim();
 }
 
+export function tiktokCaptionOptionalMedia(items) {
+  return items.length===1 && ['video/mp4','video/webm'].includes(items[0].type) &&
+    typeof items[0].alt==='string' && !!items[0].alt.trim();
+}
+
 export function youtubeCaptionOptionalMedia(items,title) {
   return typeof title==='string' && !!title.trim() && items.length===1 &&
     ['video/mp4','video/webm'].includes(items[0].type) && typeof items[0].alt==='string' && !!items[0].alt.trim();

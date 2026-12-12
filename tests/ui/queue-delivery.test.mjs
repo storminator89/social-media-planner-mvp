@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
 import {CHANNELS} from '../../public/model.js';
 import {queueDeliveryRenderer,openQueuedX,queuedRenewal} from '../../public/queue-delivery.js';
 import {editorialHandoff,nativePublicationHandoff,openXComposer} from '../../public/editorial-handoff.js';
@@ -366,4 +368,133 @@ test('Reddit queue keeps the community visible, blocks duplicate reviews and all
   assert.match(failed,/Versand abgelehnt/);
   assert.match(failed,/r\/Design_Nord/);
   assert.match(failed,/data-queue-manual/);
+});
+
+const tiktokVideo={id:'video1',name:'Neuheiten.mp4',type:'video/mp4',url:'/api/planner/media/video1',alt:'Eine Wiese im Wind'};
+const tiktokPost={id:'film',title:'Morgen',text:'Allgemein',variantTexts:{tiktok:'Kanaltext'},status:'draft',channels:['tiktok'],mediaItems:[tiktokVideo]};
+const tiktokPlan={...plan,posts:[tiktokPost]};
+const tiktokOptions={hosted:true,channel:'tiktok',getStoredMediaSize:id=>id==='video1'?8*1024*1024:null};
+const tiktokJournal={readyProviders:['tiktok']};
+const tiktokRecord={postId:'film',channelId:'tiktok',id:'u'.repeat(43),provider:'tiktok',state:'inbox',recordedAt:timestamp,
+  targetLabel:'Studio <Sommer>',sourceMatches:true,scheduledAt:null,timezone:null,remoteUrl:null};
+const tiktokRender=(journal=tiktokJournal,options={},post=tiktokPost)=>queueDeliveryRenderer(tiktokPlan,{...tiktokOptions,journal,...options})(post);
+test('TikTok opens a video review only for a saved MP4 or WebM, never passing a media URL or caption in the link',()=>{
+  const [choice]=editorialHandoff(tiktokPlan,'film',{...tiktokOptions,...tiktokJournal});
+  assert.equal(choice.text,'Kanaltext');
+  assert.deepEqual(choice.files,[tiktokVideo]);
+  assert.deepEqual(choice.external,{url:'https://www.tiktok.com/tiktokstudio/upload',label:'TikTok Studio öffnen'});
+  assert.deepEqual(nativePublicationHandoff(choice),{label:'TikTok-Upload prüfen',href:'/tiktok-upload.html#planner=film&channel=tiktok&revision=17'});
+  const html=tiktokRender();
+  assert.ok(html.includes('href="/tiktok-upload.html#planner=film&amp;channel=tiktok&amp;revision=17"'));
+  assert.match(html,/Upload prüfen/);
+  assert.match(html,/data-queue-manual/);
+  assert.doesNotMatch(html,/Neuheiten|Allgemein|video1|Kanaltext|youtube-planner/);
+  assert.equal(validSocialText('tiktok','Text'),false);
+  assert.equal(readSocialRoute('?provider=tiktok','#planner=film&channel=tiktok&revision=17'),null);
+  for (const tiktok of ['','☀'.repeat(2200),'🌿'.repeat(2200)]) {
+    const post={...tiktokPost,status:'scheduled',variantTexts:{tiktok},mediaItems:[{...tiktokVideo,type:'video/webm'}]};
+    assert.match(tiktokRender(tiktokJournal,{},post),/tiktok-upload\.html#planner/);
+  }
+  for(const journal of [null,{}, {readyProviders:['threads']},{...tiktokJournal,manual:[{postId:'film',channelId:'tiktok',confirmedAt:timestamp}]}]){
+    assert.doesNotMatch(tiktokRender(journal),/tiktok-upload/);
+    assert.match(tiktokRender(journal),/data-queue-handoff="film"/);
+  }
+  for(const options of [{hosted:false},{getStoredMediaSize:undefined},
+    ...[0,8*1024*1024+1,1.1,'12',null].map(size=>({getStoredMediaSize:()=>size}))]){
+    assert.doesNotMatch(tiktokRender(tiktokJournal,options),/tiktok-upload/);
+    assert.match(tiktokRender(tiktokJournal,options),/data-queue-handoff="film"/);
+  }
+  for(const patch of [{mediaItems:[]},{mediaItems:[photo]},{mediaItems:[{...tiktokVideo,name:''}]},{cover:'forms'},
+    {mediaItems:[{name:'Video.webm',type:'video/webm',alt:'Lokal',dataUrl:'data:video/webm;base64,QUJD'}]},
+    {variantTexts:{tiktok:''},mediaItems:[{...tiktokVideo,alt:' '}]},{variantTexts:{tiktok:'a'.repeat(2201)}},{variantTexts:{tiktok:'a\0b'}}]){
+    const fallback=tiktokRender(tiktokJournal,{},{...tiktokPost,...patch});
+    assert.doesNotMatch(fallback,/tiktok-upload/);
+    assert.match(fallback,/data-queue-handoff="film"/);
+  }
+});
+
+test('TikTok processing and inbox remain distinct from publication and take precedence over a prior send and retry',()=>{
+  for (const [state,label] of [['processing','In Verarbeitung'],['inbox','Im TikTok-Postfach'],['unconfirmed','Ausgang offen']]) {
+    const current={...tiktokRecord,state,sourceMatches:false};
+    const other={...tiktokRecord,id:bskyId,state:'published'};
+    const journal={...tiktokJournal,social:[other,{...other,id:'j'.repeat(43),state:'cancelled'},current]};
+    const html=tiktokRender(journal);
+    assert.ok(html.includes('/tiktok-upload.html#receipt='+current.id));
+    assert.ok(html.includes(label));
+    assert.match(html,/Studio &lt;Sommer&gt;/);
+    assert.doesNotMatch(html,/data-queue-manual|#planner|Veröffentlicht|<Sommer>|data-queue-renew/);
+    const [choice]=editorialHandoff(tiktokPlan,'film',{...tiktokOptions,...journal});
+    assert.equal(choice.external,undefined);
+    assert.equal(choice.socialHref,undefined);
+    assert.deepEqual(nativePublicationHandoff(choice),{label:'TikTok-Status prüfen',href:'/tiktok-upload.html#receipt='+current.id});
+  }
+  for (const state of ['rejected','cancelled']) {
+    assert.match(tiktokRender({...tiktokJournal,social:[{...tiktokRecord,state}]}),/tiktok-upload\.html#planner/);
+  }
+  assert.match(tiktokRender({...tiktokJournal,social:[{...tiktokRecord,state:'published'}]}),/Veröffentlicht/);
+  assert.match(tiktokRender({...tiktokJournal,social:[{...tiktokRecord,state:'published',sourceMatches:false}]}),/Frühere Fassung/);
+});
+
+test('an expired TikTok grant opens a fresh preview only without an active upload, otherwise the existing receipt',()=>{
+  const grant={provider:'tiktok',connectionId:'34da1302-adf9-412e-8888-e965a4d288c1',revision:4};
+  const journal={readyProviders:[],renewableProviders:[grant]};
+  const button={dataset:{queueRenew:'film',queueDeliveryChannel:'tiktok',revision:'17'}};
+  const renew=journal=>queuedRenewal(tiktokPlan,journal,button,tiktokOptions.getStoredMediaSize);
+  assert.deepEqual(renew(journal),{grant,href:'/tiktok-upload.html#planner=film&channel=tiktok&revision=17'});
+  assert.match(tiktokRender(journal),/Erneuern &amp; prüfen/);
+  for (const state of ['processing','inbox']) {
+    const active={...journal,social:[{...tiktokRecord,state,sourceMatches:false}]};
+    assert.deepEqual(renew(active),{grant,href:'/tiktok-upload.html#receipt='+tiktokRecord.id});
+    const html=tiktokRender(active);
+    assert.match(html,/data-queue-renew="film"/);
+    assert.match(html,/Erneuern &amp; prüfen/);
+    assert.doesNotMatch(html,/#planner|data-queue-manual|34da1302/);
+  }
+  for (const state of ['unconfirmed','published']) {
+    const done={...journal,social:[{...tiktokRecord,state}]};
+    assert.equal(renew(done),null);
+    assert.doesNotMatch(tiktokRender(done),/data-queue-renew/);
+  }
+  assert.equal(renew({...journal,readyProviders:['tiktok']}),null);
+  button.dataset.revision='16';
+  assert.equal(renew(journal),null);
+});
+
+test('one TikTok queue renewal reopens only the selected receipt and never redirects after leaving the planner',async()=>{
+  const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
+  const source=app.slice(app.indexOf('let renewingQueue='),app.indexOf('\nfunction openEditorialHandoff('));
+  const grant={provider:'tiktok',connectionId:'34da1302-adf9-412e-8888-e965a4d288c1',revision:4};
+  for (const action of ['stay','hidden','pagehide','changed','different-provider','unconfirmed']) {
+    const journal={phase:'ready',plannerState:tiktokPlan,readyProviders:[],renewableProviders:[grant],social:[tiktokRecord]};
+    const label={textContent:'Im TikTok-Postfach · Erneuern & prüfen'};
+    const button={dataset:{queueRenew:'film',queueDeliveryChannel:'tiktok',revision:'17'},isConnected:true,
+      setAttribute(){},removeAttribute(){},querySelector:()=>label};
+    const window=new EventTarget();
+    const document=Object.assign(new EventTarget(),{hidden:false,querySelector:()=>null});
+    const requests=[],opened=[];
+    let confirm;
+    const context=vm.createContext({window,document,journal,queuedRenewal,AbortController,state:tiktokPlan,store:tiktokOptions,
+      config:{enableHostedProviderCallbacks:true},saving:false,view:'queue',queueMode:'plan',
+      renewSocialPublisher:(provider,input,{signal})=>new Promise(resolve=>{requests.push({provider,...input,signal});confirm=resolve;}),
+      notify(){},refreshJournal(){},location:{assign:path=>opened.push(path)}});
+    vm.runInContext(source,context);
+    const pending=context.renewQueueAccount(button);
+    await context.renewQueueAccount(button);
+    assert.equal(requests.length,1);
+    assert.equal(requests[0].provider,'tiktok');
+    assert.equal(requests[0].connectionId,grant.connectionId);
+    assert.equal(requests[0].revision,grant.revision);
+    assert.equal(button.disabled,true);
+    if (action==='hidden') {
+      document.hidden=true;document.dispatchEvent(new Event('visibilitychange'));
+      document.hidden=false;document.dispatchEvent(new Event('visibilitychange'));
+    }
+    if (action==='pagehide') window.dispatchEvent(new Event('pagehide'));
+    if (action==='changed') context.journal={...journal,social:[]};
+    confirm({publisher:action==='unconfirmed'?null:action==='different-provider'?'/reddit-publish.html':'/tiktok-upload.html'});
+    await pending;
+    assert.equal(button.disabled,false);
+    assert.equal(label.textContent,'Im TikTok-Postfach · Erneuern & prüfen');
+    assert.deepEqual(opened,action==='stay'?['/tiktok-upload.html#receipt='+tiktokRecord.id]:[]);
+  }
 });

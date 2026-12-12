@@ -1250,7 +1250,7 @@ async function refreshJournal({keepKnown=false}={}) {
   if (metaResult.status==='rejected') journal.errors.push('Meta-Verlauf');
   if (scheduleResult.status==='rejected') journal.errors.push('Geplanter Meta-Versand');
   if (blueskyResult.status==='rejected') journal.errors.push('Bluesky-Verlauf');
-  if (socialResult.status==='rejected') journal.errors.push('Verlauf für LinkedIn, Threads, Pinterest und Reddit');
+  if (socialResult.status==='rejected') journal.errors.push('Verlauf für LinkedIn, Threads, Pinterest, Reddit und TikTok');
   renderJournalChange();
 }
 

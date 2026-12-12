@@ -87,9 +87,9 @@ Die Werkzeuge übergeben Entwürfe zur Prüfung. Den Veröffentlichungstermin un
 | [X](docs/x-login.md) | Im X-Editor anmelden. Optionale Profilprüfung per API nach Kostenfreigabe | Text vorausfüllen und bei X bestätigen |
 | [Pinterest](docs/pinterest-login.md) | Profil mit optionaler Freigabe für Pinnwände und Pins | Bild auf eigener öffentlicher Pinnwand, sofort oder geplant |
 | [Reddit](docs/reddit-login.md) | Profil oder zusätzlich Schreibzugriff | Titel und optionaler Text mit Regeln und Flair, nach Bestätigung |
-| [TikTok](docs/social-providers.md) | Profilzugriff | Manuell in TikTok Studio |
+| [TikTok](docs/tiktok-login.md) | TikTok Login mit optionaler Upload-Freigabe | Video ins Postfach, Abschluss in TikTok |
 
-**Einmalig für den Betreiber** müssen die gehosteten Datenbankmigrationen bis einschließlich `0030_reddit_publications` in Reihenfolge angewendet werden. Für jeden gewünschten Dienst müssen die verlinkten Einstellungen, Schlüssel und Anbieterfreigaben vorliegen. Kontoverbindungen laufen über den authentifizierten Planer-Worker. Richte auf dem Scheduler und dem API-Worker nur die für ihre Aufgaben benötigten Zugriffe ein. Der lokale Entwicklungsserver unterstützt diese Anmeldungen nicht.
+**Einmalig für den Betreiber** müssen die gehosteten Datenbankmigrationen bis einschließlich `0031_tiktok_publications` in Reihenfolge angewendet werden. Für jeden gewünschten Dienst müssen die verlinkten Einstellungen, Schlüssel und Anbieterfreigaben vorliegen. Kontoverbindungen laufen über den authentifizierten Planer-Worker. Richte auf dem Scheduler und dem API-Worker nur die für ihre Aufgaben benötigten Zugriffe ein. Der lokale Entwicklungsserver unterstützt diese Anmeldungen nicht.
 
 ## Facebook und Instagram einrichten
 
@@ -127,9 +127,11 @@ Für **[Pinterest](docs/pinterest-login.md)** öffnest du den Versand über **Ve
 
 Bei **[X](docs/x-login.md)** öffnet **Text in X öffnen** die gespeicherte Textvariante im offiziellen Editor. Das geht ohne API-Schlüssel. Bei **[YouTube](docs/youtube-login.md)** führt **Upload prüfen** direkt zum Video, einschließlich Titel und Beschreibung. Die Queue zeigt die vom Planer gespeicherten Termine an. Der Upload startet erst nach deiner Freigabe.
 
-Für **[Reddit](docs/reddit-login.md)** öffnet **Versand prüfen** den gespeicherten Titel und den Kanaltext. Wähle die Community, beachte ihre Regeln und prüfe den Beitrag vor dem Senden. Für Reddit und Pinterest erneuert **Erneuern & prüfen** eine abgelaufene Schreibfreigabe und öffnet direkt die gespeicherte Variante, solange das Erneuerungstoken gültig ist.
+Für **[Reddit](docs/reddit-login.md)** öffnet **Versand prüfen** den gespeicherten Titel und den Kanaltext. Wähle die Community, beachte ihre Regeln und prüfe den Beitrag vor dem Senden. Für Reddit, Pinterest und TikTok erneuert **Erneuern & prüfen** eine abgelaufene Schreibfreigabe und öffnet direkt die gespeicherte Variante, solange das Erneuerungstoken gültig ist.
 
-Bei **[TikTok](docs/social-providers.md)** und für manuell übergebene Varianten anderer Dienste kannst du den Kanaltext kopieren, die Dateien herunterladen und nach dem Posten den Link zum Original erfassen. [Manuelle Kanalübergabe](docs/manuelle-kanaluebergabe.md)
+Für **[TikTok](docs/tiktok-login.md)** öffnet **Upload prüfen** die Videovorschau. Nach deiner Freigabe erhältst du das Video im TikTok-Postfach. Dort veröffentlichst du es. Die Queue zeigt die Zustellung und die spätere Veröffentlichung getrennt an.
+
+Bei manueller Übergabe kannst du den Kanaltext kopieren, die Dateien herunterladen und nach dem Posten den Link zum Original erfassen. [Manuelle Kanalübergabe](docs/manuelle-kanaluebergabe.md)
 
 Ohne eingerichtete Anbieter-App startet **Verbindungen → Beitrag planen** bei X, TikTok und Reddit den Editor mit diesem Kanal. Nach dem Speichern zeigt die Queue die passende Übergabe. Für YouTube, Pinterest und Reddit erscheint im Editor ein gemeinsames Titelfeld.
 
@@ -173,7 +175,7 @@ Die Automations-API verwendet denselben Arbeitsbereich wie Takt. API-Beiträge e
 
 ### Einrichtung
 
-1. Wende die Datenbankmigrationen in Reihenfolge bis einschließlich `0030_reddit_publications` an. `npm run build` erzeugt `dist/automation/index.js`. Veröffentliche dieses Artefakt als eigenen Worker auf einer HTTPS-Domain und binde dieselbe Datenbank `DB` sowie für Medien denselben Bucket `BUCKET`. Der Planer-Worker verwendet Sites Dispatch.
+1. Wende die Datenbankmigrationen in Reihenfolge bis einschließlich `0031_tiktok_publications` an. `npm run build` erzeugt `dist/automation/index.js`. Veröffentliche dieses Artefakt als eigenen Worker auf einer HTTPS-Domain und binde dieselbe Datenbank `DB` sowie für Medien denselben Bucket `BUCKET`. Der Planer-Worker verwendet Sites Dispatch.
 2. Öffne in Takt **Einstellungen → API**. Übernimm die angezeigte Arbeitsbereichs-ID als `TAKT_AUTOMATION_OWNER_ID` und den Planer-Origin als `TAKT_AUTOMATION_SITE_ORIGIN`.
 3. Erzeuge einen Schlüssel und hinterlege den ausgegebenen SHA-256-Wert als `TAKT_AUTOMATION_TOKEN_SHA256`. Verwende den ursprünglichen Schlüssel im `Authorization`-Header deiner Automation.
 
@@ -245,11 +247,12 @@ Die OpenAPI 3.1-Beschreibung liegt unter `/api/v1/openapi.json`.
 
 ## Tests und Snapshot-Grenzen
 
-Dieser bereinigte Quell-Snapshot enthält zwei zuvor freigegebene synthetische Video-Fixtures. 60 weitere Binärfixtures und interne Dokumentation wurden bis zur gesonderten Prüfung ausgeschlossen. Deshalb ist die vollständige Testsuite aus diesem Quell-Snapshot noch nicht reproduzierbar. Nicht als vollständiges Backup bezeichnen.
+Mit Node.js ab 22.13 kannst du die Kanäle lokal prüfen. Beide Befehle bauen die Worker neu und verwenden künstliche Testdaten mit simulierten Anbietern. Sie benötigen keine Social-Media-Konten oder Zugangsdaten.
 
-Die vollständige private v92-Quelle wurde getrennt geprüft. Dieser bereinigte öffentliche Snapshot lässt ungeklärte Testmedien und interne Dokumentation bewusst weg; dadurch sind Teile der Tests nicht reproduzierbar.
+- `npm run test:channels` prüft die Anmeldewege, Kontoberechtigungen, Planung, verfügbare Versandwege und Fehlerfälle aller elf Dienste.
+- `npm run test:channels:browser` prüft die Oberfläche in Chromium bei mehreren Fensterbreiten. Der TikTok-Test erstellt Videos mit FFmpeg und rendert zusätzlich einen Short im Browser. Erforderlich sind Playwright, Chromium mit MP4- und WebM-Wiedergabe sowie FFmpeg mit libx264 und libvpx-vp9. Verwende bei Bedarf `npm install --no-save --package-lock=false playwright` und `npx playwright install chromium`. Abweichende Installationspfade kannst du mit `SOCIAL_QA_PLAYWRIGHT`, `SOCIAL_QA_CHROMIUM` und `SOCIAL_QA_FFMPEG` angeben.
 
-Die eingebauten Provider-Endpunkte und Test-Domains sind keine Zugangsdaten. Eigene Provider-Apps, sichere serverseitige Secrets und passende Berechtigungen sind für echte Verbindungen erforderlich.
+Die beiden Kanalläufe funktionieren unabhängig von den ausgelassenen Medien des öffentlichen Snapshots. Die vollständige Testsuite `npm test` benötigt zusätzliche Testdateien, darunter 60 Binärdateien und das historische Archiv `docs/workspace-recovery/rollback-v46-public.tar.gz`. Zwei freigegebene synthetische Videodateien liegen im Repository. Für echte Verbindungen sind die jeweiligen Anbieter-Apps, serverseitige Secrets und freigegebene Berechtigungen erforderlich.
 
 ## Änderungen bis v92
 

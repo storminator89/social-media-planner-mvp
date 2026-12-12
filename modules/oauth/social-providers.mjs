@@ -32,6 +32,8 @@ const providers = {
 };
 export const SOCIAL_PROVIDERS = Object.freeze(Object.keys(providers));
 export const THREADS_WRITE_SCOPE = 'threads_basic,threads_content_publish';
+// Upload hands a draft to the user's inbox. Direct Post requires a different permission.
+export const TIKTOK_UPLOAD_SCOPE = 'user.info.basic,video.upload';
 // Pinterest v5 lists all four board/pin scopes on pins/create. Profile verification also needs user_accounts:read.
 export const PINTEREST_WRITE_SCOPE = 'user_accounts:read,boards:read,boards:write,pins:read,pins:write';
 export const REDDIT_WRITE_SCOPE = 'identity read submit flair';
@@ -51,7 +53,7 @@ function reject() { throw Error('Die Kontoverbindung konnte nicht bestätigt wer
 const matches = (value,pattern) => typeof value === 'string' && pattern.test(value);
 const decimalId = value => matches(value,/^[1-9][0-9]{0,39}$/);
 
-function client(provider,clientId,redirectUri,{threadsPublishing,pinterestPublishing,redditPublishing}) {
+function client(provider,clientId,redirectUri,{threadsPublishing,pinterestPublishing,redditPublishing,tiktokUpload}) {
   if (provider === 'instagram') {
     if (!matches(clientId,/^[1-9][0-9]{0,30}$/)) reject();
   } else if (!SOCIAL_PROVIDERS.includes(provider) || !matches(clientId,/^[A-Za-z0-9_-]{1,256}$/)) reject();
@@ -59,6 +61,7 @@ function client(provider,clientId,redirectUri,{threadsPublishing,pinterestPublis
   try { uri = new URL(redirectUri); } catch { reject(); }
   if (uri.protocol !== 'https:' || redirectUri !== uri.origin+'/api/providers/'+provider+'/oauth/callback') reject();
   if (provider === 'threads' && threadsPublishing === true) return {...providers.threads,scope:THREADS_WRITE_SCOPE};
+  if (provider === 'tiktok' && tiktokUpload === true) return {...providers.tiktok,scope:TIKTOK_UPLOAD_SCOPE};
   if (provider === 'pinterest' && pinterestPublishing === true) return {...providers.pinterest,scope:PINTEREST_WRITE_SCOPE};
   if (provider === 'reddit' && redditPublishing === true) return {...providers.reddit,scope:REDDIT_WRITE_SCOPE};
   return provider === 'instagram' ? instagram : providers[provider];
@@ -144,7 +147,16 @@ function identity(provider,profile,accountId) {
   return {subject,label:'@'+profile.username};
 }
 
+export function validTikTokScopes(actual,upload) {
+  if (!upload) return actual === providers.tiktok.scope;
+  if (typeof actual !== 'string' || actual.length > 256) return false;
+  const scopes = actual.split(',');
+  const required = TIKTOK_UPLOAD_SCOPE.split(',');
+  return scopes.length === required.length && required.every(scope=>scopes.includes(scope));
+}
+
 function grantedScopes(actual,expected) {
+  if (expected === TIKTOK_UPLOAD_SCOPE) return validTikTokScopes(actual,true);
   if (actual === expected) return true;
   if (![PINTEREST_WRITE_SCOPE,REDDIT_WRITE_SCOPE].includes(expected) || typeof actual !== 'string' || actual.length > 256) return false;
   // Both providers accept spaces or commas and may reorder scopes in the token response.

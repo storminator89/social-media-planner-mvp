@@ -7,7 +7,8 @@ import {socialPublishPaths,validSocialText} from './social-text.js';
 import {redditTitleOnlyAllowed} from './data-client/reddit-rules.mjs';
 import {isSavedImage} from './saved-images.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
-import {CHANNELS,PINTEREST_MAX_IMAGE_BYTES,pinterestImageType} from './data-client/planner-targets.mjs';
+import {CHANNELS,PINTEREST_MAX_IMAGE_BYTES,pinterestImageType,tiktokCaptionOptionalMedia} from './data-client/planner-targets.mjs';
+import {publicationRecordHref} from './publication-journal.js';
 import {createManualPublicationClient,manualPublicationURL} from './manual-publication.js';
 import {createActionIcon} from './takt-icons.js';
 import {YT_MAX_BYTES} from './youtube-upload-data.js';
@@ -56,9 +57,17 @@ export function editorialHandoff(state, postId, options) {
   const choices = postHandoff(post,state.channels,state.revision,options);
   // Do not offer a fresh native send while an approved, uncertain or confirmed send owns the same variant.
   for (const choice of choices) {
-    if (choice.socialHref && options?.social?.some(row => row.provider === choice.provider && row.postId === postId &&
-        row.channelId === choice.id && (row.state === 'scheduled' || row.state === 'unconfirmed' ||
-          row.state === 'published' && row.sourceMatches !== false))) delete choice.socialHref;
+    if (!choice.socialHref && choice.provider !== 'tiktok') continue;
+    const records = options?.social?.filter(row => row.provider === choice.provider && row.postId === postId &&
+      row.channelId === choice.id) ?? [];
+    const current = records.find(row => ['scheduled','unconfirmed','processing','inbox'].includes(row.state)) ??
+      records.find(row => row.state === 'published' && row.sourceMatches !== false);
+    if (!current) continue;
+    delete choice.socialHref;
+    if (choice.provider === 'tiktok') {
+      choice.uploadReceipt = publicationRecordHref({...current,source:'social'});
+      delete choice.external;
+    }
   }
   return choices;
 }
@@ -69,13 +78,17 @@ function readyReference(post,channel,revision,channels) {
     post.planningStatus?.kind !== 'review' && (!post.scheduleBinding || inspectScheduleBinding(post,channels).state !== 'needs_review');
 }
 
-function youtubeHandoff(post,channel,revision,items,channels,getStoredMediaSize) {
-  if (!readyReference(post,channel,revision,channels) || items.length !== 1) return null;
+function savedVideo(items,getStoredMediaSize,maxBytes) {
+  if (items.length !== 1) return false;
   const [file] = items;
   if (!isPlannerId(file.id) || file.url !== '/api/planner/media/' + file.id ||
-      !['video/mp4','video/webm'].includes(file.type) || !file.name || /[\x00-\x1f\x7f\ud800-\udfff]/u.test(file.name)) return null;
+      !['video/mp4','video/webm'].includes(file.type) || !file.name.trim() || /[\x00-\x1f\x7f\ud800-\udfff]/u.test(file.name)) return false;
   const bytes = getStoredMediaSize?.(file.id);
-  if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > YT_MAX_BYTES) return null;
+  return Number.isSafeInteger(bytes) && bytes > 0 && bytes <= maxBytes;
+}
+
+function youtubeHandoff(post,channel,revision,items,channels,getStoredMediaSize) {
+  if (!readyReference(post,channel,revision,channels) || !savedVideo(items,getStoredMediaSize,YT_MAX_BYTES)) return null;
   return '#' + new URLSearchParams({'youtube-planner':post.id,channel,revision:String(revision)});
 }
 
@@ -89,6 +102,9 @@ function socialHandoff(provider,readyProviders,post,channel,revision,items,text,
     if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > PINTEREST_MAX_IMAGE_BYTES) return null;
   } else if (provider === 'reddit') {
     if (items.length || text.length > 20000 || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]/u.test(text)) return null;
+  } else if (provider === 'tiktok') {
+    if (!savedVideo(items,getStoredMediaSize,8*1024*1024) || (!text.trim() && !tiktokCaptionOptionalMedia(items)) ||
+        /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]/u.test(text)) return null;
   } else if (items.length || !validSocialText(provider,text)) return null;
   const hash = new URLSearchParams({planner:post.id,channel,revision:String(revision)});
   return socialPublishPaths[provider] + '#' + hash;
@@ -139,6 +155,8 @@ export function postHandoff(post, channels, revision, {
 }
 
 export function nativePublicationHandoff(choice) {
+  if (choice.uploadReceipt) return {href:choice.uploadReceipt,label:'TikTok-Status prüfen'};
+  if (choice.provider === 'tiktok' && choice.socialHref) return {href:choice.socialHref,label:'TikTok-Upload prüfen'};
   if (choice.youtubeHref) return {href:choice.youtubeHref,label:'Upload prüfen'};
   if (choice.metaHref) return {href:choice.metaHref,label:'Versand in Meta prüfen'};
   if (choice.blueskyHref) return {href:choice.blueskyHref,label:'Bluesky-Versand prüfen'};
@@ -222,6 +240,11 @@ export function mountEditorialHandoff(container, choices, {
     const current = choices[Number(select.value)];
     const available = !manual || manual.canReview();
     const native = (current.socialHref || current.youtubeHref) && !available ? null : nativePublicationHandoff(current);
+    externalLink.hidden = !current.external || current.provider === 'x';
+    if (!externalLink.hidden) {
+      externalLink.href = current.external.url;
+      externalLabel.textContent = current.external.label;
+    } else externalLink.removeAttribute('href');
     xComposer.hidden = current.provider !== 'x' || !available;
     xLabel.textContent = current.xPrefill ? 'Text in X öffnen' : 'X öffnen';
     nativeLink.hidden = !native;
@@ -238,11 +261,6 @@ export function mountEditorialHandoff(container, choices, {
     copy.disabled = !current.text;
     title.value = current.title ?? '';
     titleField.hidden = copyTitle.hidden = !title.value;
-    externalLink.hidden = !current.external || current.provider === 'x';
-    if (!externalLink.hidden) {
-      externalLink.href = current.external.url;
-      externalLabel.textContent = current.external.label;
-    } else externalLink.removeAttribute('href');
     renderNative();
     files.replaceChildren(...current.files.map(file => {
       const row = element('li');

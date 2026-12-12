@@ -3,6 +3,7 @@ export const socialPublishPaths = Object.freeze({
   linkedin:'/social-publish.html?provider=linkedin',
   threads:'/social-publish.html?provider=threads',
   pinterest:'/pinterest-publish.html',
+  tiktok:'/tiktok-upload.html',
   reddit:'/reddit-publish.html'
 });
 const encoder = new TextEncoder();

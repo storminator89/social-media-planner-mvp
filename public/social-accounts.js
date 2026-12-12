@@ -6,7 +6,9 @@ import {actionIcon} from './takt-icons.js';
 const providers = {
   threads:{name:'Threads',authorize:'https://threads.com/oauth/authorize',scope:'threads_basic',dashboard:'https://developers.facebook.com/apps/',
     publishingScope:'threads_basic,threads_content_publish',publisher:'/social-publish.html?provider=threads'},
-  tiktok:{name:'TikTok',authorize:'https://www.tiktok.com/v2/auth/authorize/',scope:'user.info.basic',dashboard:'https://developers.tiktok.com/apps/'},
+  tiktok:{name:'TikTok',authorize:'https://www.tiktok.com/v2/auth/authorize/',scope:'user.info.basic',dashboard:'https://developers.tiktok.com/apps/',
+    publishingScope:'user.info.basic,video.upload',publisher:'/tiktok-upload.html',publishingLabel:'Profil und Upload ins TikTok-Postfach',
+    openLabel:'Upload öffnen'},
   pinterest:{name:'Pinterest',authorize:'https://www.pinterest.com/oauth/',scope:'user_accounts:read',dashboard:'https://developers.pinterest.com/apps/',
     publishingScope:'user_accounts:read,boards:read,boards:write,pins:read,pins:write',publisher:'/pinterest-publish.html',
     publishingLabel:'Profil und Pins',profileLabel:'Nur Profilzugriff'},
@@ -37,7 +39,7 @@ const invalid = () => Error('Kontostatus nicht bestätigt.');
 const escape = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const positive = value => Number.isSafeInteger(value) && value > 0;
 const renewable = (id,publishingEnabled) => ['tiktok','pinterest'].includes(id) || id === 'reddit' && publishingEnabled === true;
-const renewablePublisher = id => id === 'pinterest' || id === 'reddit';
+const renewablePublisher = id => ['pinterest','reddit','tiktok'].includes(id);
 const blueskyHandle = /^@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -171,7 +173,7 @@ function setup(id,siteOrigin) {
 
 function renderAccount(id,{phase,accounts,operation,feedback},{expanded = [],siteOrigin}) {
   const direct = directProviders[id];
-  const {name,publisher,publishingLabel='Profil und Beiträge',profileLabel} = direct ?? providers[id];
+  const {name,publisher,publishingLabel='Profil und Beiträge',profileLabel,openLabel='Versand öffnen'} = direct ?? providers[id];
   const card = direct?.card ?? id;
   const account = phase === 'ready' ? accounts?.[id] : null;
   const posting = publisher && account?.publishingEnabled === true;
@@ -203,7 +205,7 @@ function renderAccount(id,{phase,accounts,operation,feedback},{expanded = [],sit
       if (!posting) label += ' · ' + (profileLabel ?? (direct ? 'Versand deaktiviert' : 'Manueller Versand'));
       tone = 'linked';
       if (posting) {
-        if (!action) primary = `<a class="button subtle" href="${publisher}">${actionIcon('send')}Versand öffnen</a>`;
+        if (!action) primary = `<a class="button subtle" href="${publisher}">${actionIcon('send')}${openLabel}</a>`;
         options = `<div class="account-actions">${disconnect}</div>`;
       } else primary = disconnect;
     } else options = `<div class="account-actions">${disconnect}</div>`;

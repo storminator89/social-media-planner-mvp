@@ -126,3 +126,20 @@ test('paused suggestions have one compact channel-only status without changing f
  assert.deepEqual(channelQueue(s,{now,channel:'instagram',status:'all'}),base);
  s.channels[0].postingSchedule.paused=true;assert.deepEqual(s,before);
 });
+
+test('TikTok queue search matches the saved filename, current account and active inbox on the right channel',()=>{
+  const s=state();
+  s.channels.push({id:'tiktok',name:'TikTok'});
+  const mediaItems=[{id:'clip',url:'/api/planner/media/clip',name:'Zitronenbaum.mp4',type:'video/mp4',alt:'Obst'}];
+  s.posts=[post('a',{channels:['tiktok','instagram'],mediaItems}),post('b',{channels:['tiktok'],status:'draft',scheduledAt:null,scheduledInstant:null})];
+  const receipt={provider:'tiktok',postId:'a',channelId:'tiktok',state:'inbox',sourceMatches:true,targetLabel:'Atelier <Sommer>'};
+  const journal={plannerState:s,social:[receipt,{...receipt,state:'rejected',targetLabel:'Vergangenheit'}]};
+  const options={now,tag:'Tipps',channel:'tiktok',journal};
+  for (const query of ['postfach','TiKTok-Postfach','Atelier','Zitronenbaum.mp4']) {
+    assert.deepEqual(channelQueue(s,{...options,query}).rows.map(row=>row.id),['a']);
+  }
+  for(const patch of [{channel:'instagram'},{tag:'other'},{query:'Vergangenheit'},{journal:null},{journal:{...journal,plannerState:structuredClone(s)}}]){
+    const result=channelQueue(s,{...options,query:'Atelier',...patch});
+    assert.deepEqual(result.rows,[]);
+  }
+});

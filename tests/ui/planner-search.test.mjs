@@ -20,6 +20,21 @@ test('quick search finds X and YouTube by name and common aliases and keeps cust
   }
 });
 
+test('TikTok opens the channel by name and the hosted draft upload by intent',()=>{
+  const data={channels:[{id:'video',platform:'tiktok',name:'TikTok'}],posts:[]};
+  for (const phrase of ['TiKToK','tik tok']) {
+    const [result]=searchPlanner(data,phrase,{hosted:true});
+    assert.equal(result.kind,'channel');
+    assert.equal(result.id,'video');
+  }
+  for (const phrase of ['TikTok Upload','TikTok Postfach','Video hochladen','Tik Tok Entwurf']) {
+    const [result]=searchPlanner(data,phrase,{hosted:true});
+    assert.equal(result.kind,'page');
+    assert.equal(plannerSearchPage(result.page),'/tiktok-upload.html');
+    assert.equal(searchPlanner(data,phrase).some(item=>item.page==='tiktok'),false);
+  }
+});
+
 test('exact titles stay visible when older contextual matches exceed the result limit', () => {
   const broad = Array.from({length:10},(_,i) => post('draft-'+i,'Redaktionsnotiz '+i,{text:'Stadtfest im Juni'}));
   const data = state([...broad, post('prefix','Stadtfest Doku'),post('exact','Stadtfest')]);

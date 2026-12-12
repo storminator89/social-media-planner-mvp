@@ -4,13 +4,15 @@ import {dispatch,socialSite,publishingTargets,validSocialPost} from './publishin
 import {pinSource,preparePin,reviewedPin,pinRequest} from './pin-data.mjs';
 import {validPinBookmark} from './pinterest.mjs';
 import {redditTarget} from './reddit.mjs';
+import {tiktokTarget} from './tiktok.mjs';
+import {previewTikTok,tiktokAction} from './tiktok-inbox.mjs';
 import {renewablePublisher} from '../oauth/social-http.mjs';
 import {redditPolicy,prepareReddit,reviewedReddit,redditRequest} from './reddit-data.mjs';
 
-// Reddit submissions require interactive review and never belong to the scheduler's target list.
-const directTargets=Object.freeze({...publishingTargets,reddit:redditTarget});
+// Interactive actions never belong to the scheduler's target list.
+const directTargets=Object.freeze({...publishingTargets,reddit:redditTarget,tiktok:tiktokTarget});
 const historyPath='/api/providers/social/publishing/history';
-const path=/^\/api\/providers\/(linkedin|threads|pinterest|reddit)\/publishing\/(readiness|status|preview|publish|schedule|cancel|boards|source|community)$/;
+const path=/^\/api\/providers\/(linkedin|threads|pinterest|reddit|tiktok)\/publishing\/(readiness|status|preview|publish|schedule|cancel|boards|source|community|upload|check)$/;
 const isReceipt=id=>typeof id==='string' && /^[A-Za-z0-9_-]{43}$/.test(id);
 const isId=id=>typeof id==='string' && /^[A-Za-z0-9_-]{1,100}$/.test(id);
 const keys=value=>Object.keys(value).sort().join(',');
@@ -36,7 +38,7 @@ async function preview(env,scope,target,body,action) {
   if (!target) return disabled();
   const pinterest=scope.provider==='pinterest';
   const isReddit=scope.provider==='reddit';
-  const schemas=action==='source'?['source']:isReddit?
+  const schemas=action==='source'?['source']:scope.provider==='tiktok'?['mediaId','source']:isReddit?
     ['community,flairId,nsfw,policyId,source,spoiler,title','community,flairId,nsfw,policyId,spoiler,text,title']:pinterest?
     ['alt,boardId,link,source,title','alt,boardId,description,link,mediaId,title']:['source','text'];
   if (!schemas.includes(keys(body))) return invalid();
@@ -45,6 +47,7 @@ async function preview(env,scope,target,body,action) {
       !isId(source.postId) || !isId(source.channelId) || !Number.isSafeInteger(source.revision) || source.revision<0)) return invalid();
   const variant=source?await savedVariant(env.DB,scope,source):null;
   if (source && !variant) return fail('SOCIAL_SOURCE_CHANGED');
+  if (scope.provider==='tiktok') return reply(await previewTikTok(env,scope,target,body,variant));
   if (action==='source') return reply(isReddit?{title:variant.title,text:variant.text}:await pinSource(env,scope.owner,variant));
   const pin=pinterest?await preparePin(env,scope.owner,target,body,variant):null;
   const reddit=isReddit?await prepareReddit(target,body,variant):null;
@@ -76,9 +79,11 @@ async function handleAction(env,scope,action,body) {
     return target?reply(await redditPolicy(target,body.community)):disabled();
   }
   if (action==='preview' || action==='source') return preview(env,scope,await load(),body,action);
-  if (!isReceipt(body.id) || action!=='status' && (keys(body)!=='confirm,id' || body.confirm!==true)) return invalid();
+  if (!isReceipt(body.id) || action==='check' && keys(body)!=='id' ||
+      !['status','check'].includes(action) && (keys(body)!=='confirm,id' || body.confirm!==true)) return invalid();
   const row=await getPublication(db,scope,body.id);
   if (!row) return missing();
+  if (provider==='tiktok') return reply(await tiktokAction(env,scope,row,action));
   if (action==='cancel') {
     if (row.state==='review') return invalid();
     if (row.state==='scheduled') await finish(db,row,'scheduled','cancelled',clock());
@@ -124,6 +129,8 @@ export async function handleSocialPublishing(request,env,{transport,clock=Date.n
   if (action==='boards' && provider!=='pinterest' || action==='community' && provider!=='reddit' ||
       action==='source' && !['pinterest','reddit'].includes(provider)) return null;
   if (provider==='reddit' && ['schedule','cancel'].includes(action)) return invalid();
+  if (provider==='tiktok' && ['schedule','publish'].includes(action) ||
+      provider!=='tiktok' && ['upload','check'].includes(action)) return invalid();
   const write=!['readiness','status','history','boards'].includes(action);
   if (request.method!==(write?'POST':'GET')) return fail('METHOD_NOT_ALLOWED',405);
   const origin=request.headers.get('Origin');

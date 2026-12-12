@@ -403,7 +403,7 @@ test('social history failures remove stale readiness and suppress false due noti
   assert.equal(ctx.journal.readyProviders.length,0);
   assert.equal(ctx.journal.historyCoverage.social,false);
   const html=renderPublicationJournal(socialPlan,{...ctx.journal,now,filter:'waiting'});
-  assert.match(html,/Verlauf für LinkedIn, Threads, Pinterest und Reddit konnte nicht geladen werden/);
+  assert.match(html,/Verlauf für LinkedIn, Threads, Pinterest, Reddit und TikTok konnte nicht geladen werden/);
   assert.match(html,/data-journal-channel="mastodon"/);
   assert.doesNotMatch(html,/data-journal-channel="(?:linkedin|threads)"/);
   ctx.loadSocialHistory=async()=>({readyProviders:['threads'],receipts:[linkedin],hasMore:true});
@@ -416,4 +416,55 @@ test('social history failures remove stale readiness and suppress false due noti
   await ctx.refreshJournal();
   assert.equal(ctx.journal.historyCoverage.social,true);
   assert.equal(journalRows(socialPlan,{...ctx.journal,now}).counts.waiting,3);
+});
+
+test('TikTok validates only upload receipts and renewable connections, never a remote URL, schedule or another channel state',()=>{
+  const row={...linkedin,id:'v'.repeat(43),provider:'tiktok',channelId:'tiktok',state:'inbox',targetLabel:'Atelier 🎬',remoteUrl:null};
+  const data={readyProviders:['linkedin','pinterest','threads','reddit','tiktok'],receipts:[row],hasMore:false};
+  const read=patch=>readSocialHistory({...data,receipts:[{...row,...patch}]}).receipts[0];
+  for (const state of ['processing','inbox','published','rejected','unconfirmed','cancelled']) {
+    assert.deepEqual(read({state}),{...row,state});
+  }
+  const direct={postId:null,channelId:null,sourceMatches:null};
+  assert.deepEqual(read(direct),{...row,...direct});
+  assert.deepEqual(read({text:'hidden',canCancel:true,canCheck:true,publishId:'never exposed'}),row);
+  for (const patch of [
+    ...['review','pending','sending','expired','scheduled','blocked'].map(state=>({state})),
+    ...[undefined,'',' Atelier','Atelier ','\ud800','\u202eabc','🎬'.repeat(121)].map(targetLabel=>({targetLabel})),
+    {remoteUrl:'https://www.tiktok.com/video/123'},{state:'published',remoteUrl:linkedin.remoteUrl},
+    {state:'processing',provider:'linkedin'},{state:'inbox',provider:'threads'},{state:'cancelled',provider:'threads'},
+    {scheduledAt:past,timezone:'UTC'},{timezone:'UTC'},{scheduledAt:undefined},{sourceMatches:null},
+    {postId:null},{channelId:null},{recordedAt:'not a date'},{id:'u'.repeat(44)},
+  ]) assert.throws(()=>read(patch));
+  const renewableProviders=['pinterest','reddit','tiktok'].map(provider=>({provider,connectionId:'34da1302-adf9-412e-8888-e965a4d288c1',revision:4}));
+  assert.deepEqual(readSocialHistory({...data,readyProviders:[],renewableProviders}).renewableProviders,renewableProviders);
+  assert.throws(()=>readSocialHistory({...data,renewableProviders}));
+});
+
+test('TikTok inbox is a pending handoff with one receipt and no duplicate waiting row or publication claim',()=>{
+  const clip={name:'Zitronenbaum.mp4',type:'video/mp4'};
+  const row={...linkedin,id:'v'.repeat(43),provider:'tiktok',channelId:'tiktok',state:'inbox',targetLabel:'Atelier <Sommer>',remoteUrl:null};
+  const state={...plan,channels:[{id:'tiktok',name:'TikTok'}],posts:[{...plan.posts[0],channels:['tiktok'],mediaItems:[clip]}]};
+  const options={phase:'ready',social:[row],now};
+  const {visible,counts}=journalRows(state,options);
+  assert.deepEqual(counts,{all:1,scheduled:0,waiting:1,processing:0,published:0,attention:0});
+  assert.equal(visible[0].state,'inbox');
+  const html=renderPublicationJournal(state,{...options,query:'postfach atelier zitronenbaum',filter:'waiting'});
+  assert.match(html,/Im TikTok-Postfach/);
+  assert.match(html,/Upload-Status/);
+  assert.ok(html.includes('href="/tiktok-upload.html#receipt='+row.id+'"'));
+  assert.equal(html.split('Atelier &lt;Sommer&gt;').length,2);
+  assert.doesNotMatch(html,/journal-state-published|journal-state-waiting|data-journal-handoff|>Original<|tiktok\.com|<Sommer>|#planner=/);
+  assert.doesNotMatch(renderPublicationJournal(state,{...options,filter:'published'}),/journal-state-inbox/);
+  for (const [status,filter] of [['processing','processing'],['unconfirmed','attention'],['rejected','attention'],['published','published']]){
+    const social=[{...row,state:status}];
+    const record=journalRows(state,{...options,social});
+    assert.equal(record.counts.waiting,0);
+    assert.equal(record.counts[filter],1);
+    assert.equal(record.counts.published,Number(status==='published'));
+  }
+  assert.equal(journalRows(state,{...options,social:[{...row,state:'published',sourceMatches:false}]}).counts.waiting,1);
+  assert.equal(journalRows(state,{...options,social:[{...row,state:'processing',sourceMatches:false}]}).counts.waiting,0);
+  assert.equal(journalRows(state,{...options,social:[],historyCoverage:{manual:true,social:false}}).counts.waiting,0);
+  assert.equal(journalRows(state,{...options,social:[],historyCoverage:{manual:true,social:true}}).counts.waiting,1);
 });

@@ -12,7 +12,8 @@ export const JOURNAL_FILTERS = Object.freeze({all:'Alle',scheduled:'Geplant',wai
 const metaStates = ['processing','published','rejected','unconfirmed'];
 const scheduleStates = ['scheduled',...metaStates,'cancelled','expired','blocked'];
 const attentionStates = ['rejected','unconfirmed','expired','blocked'];
-const journalPriority = row => row.state === 'waiting' ? 0 : attentionStates.includes(row.state) ? 1 : 2;
+const awaitingUser = row => row.state === 'waiting' || row.state === 'inbox';
+const journalPriority = row => awaitingUser(row) ? 0 : attentionStates.includes(row.state) ? 1 : 2;
 const idPattern = /^[A-Za-z0-9_-]{1,100}$/;
 const receiptPattern = /^[a-f0-9]{64}$/;
 const datePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -27,16 +28,23 @@ const blueskyPath = '/api/providers/bluesky/publishing/';
 const opaqueReceiptId = /^[A-Za-z0-9_-]{43}$/;
 const blueskyURL = /^https:\/\/bsky\.app\/profile\/did:plc:[2-7a-z]{24}\/post\/[234567a-z]{13}$/;
 export const socialProviders = Object.freeze(Object.keys(socialPublishPaths));
+export const renewalProviders = Object.freeze(['pinterest','reddit','tiktok']);
 const isBoardName = value => typeof value === 'string' && value.trim() && value === value.trim() &&
   Array.from(value).length <= 200 && !/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069\ud800-\udfff]/u.test(value);
 const socialStates = ['scheduled','published','rejected','blocked','unconfirmed','cancelled','expired'];
+const tiktokStates = ['processing','inbox','published','rejected','unconfirmed','cancelled'];
 const isSocialOriginal = row => row.state === 'published' && validSocialURL(row.provider,row.remoteUrl);
 function validRedditReceipt({community,state,scheduledAt,timezone,remoteUrl}) {
   return !!community && redditName(community) === community &&
     scheduledAt === null && timezone === null && ['published','rejected','unconfirmed'].includes(state) &&
     (state === 'published' ? validSocialURL('reddit',remoteUrl) : remoteUrl === null);
 }
+function validTikTokReceipt({state,scheduledAt,timezone,remoteUrl,targetLabel}) {
+  return tiktokStates.includes(state) && scheduledAt === null && timezone === null && remoteUrl === null &&
+    targetLabel === targetLabel.trim() && Array.from(targetLabel).length <= 120 && targetLabel.isWellFormed();
+}
 export function publicationDestination(row) {
+  if (row.provider === 'tiktok') return row.targetLabel;
   if (row.provider === 'reddit' && row.community) return 'r/' + row.community;
   if (row.provider === 'pinterest') return row.boardName;
   return null;
@@ -99,10 +107,10 @@ export function readSocialHistory(input) {
       readyProviders.some(provider => !socialProviders.includes(provider)) || new Set(readyProviders).size !== readyProviders.length ||
       !Array.isArray(receipts) || receipts.length > 200 || typeof hasMore !== 'boolean') throw Error('Ungültiger Versandverlauf.');
   const known=new Set(readyProviders);
-  if (!Array.isArray(renewableProviders) || renewableProviders.length>2) throw Error('Ungültiger Kontostatus.');
+  if (!Array.isArray(renewableProviders) || renewableProviders.length>renewalProviders.length) throw Error('Ungültiger Kontostatus.');
   const renewals=renewableProviders.map(item=>{
     const {provider,connectionId,revision}=item??{};
-    if (!['pinterest','reddit'].includes(provider) || known.has(provider) || typeof connectionId!=='string' ||
+    if (!renewalProviders.includes(provider) || known.has(provider) || typeof connectionId!=='string' ||
         !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(connectionId) ||
         !Number.isSafeInteger(revision) || revision<1) throw Error('Ungültiger Kontostatus.');
     known.add(provider);
@@ -112,12 +120,13 @@ export function readSocialHistory(input) {
   const history = receipts.map(row => {
     const {id,provider,state,postId,channelId,sourceMatches,recordedAt,targetLabel,remoteUrl,scheduledAt,timezone,boardName} = row ?? {};
     if (typeof id !== 'string' || !opaqueReceiptId.test(id) || ids.has(id) || !socialProviders.includes(provider) ||
-        !socialStates.includes(state) || !isInstant(recordedAt) || typeof targetLabel !== 'string' ||
+        !isInstant(recordedAt) || typeof targetLabel !== 'string' ||
         !targetLabel.trim() || targetLabel.length > 255 || /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(targetLabel) ||
+        (provider === 'tiktok' ? !validTikTokReceipt(row) : !socialStates.includes(state)) ||
         (provider === 'pinterest' && !isBoardName(boardName)) ||
         (provider === 'reddit' ? !validRedditReceipt(row) : remoteUrl !== null && !isSocialOriginal(row)) ||
         (postId === null ? channelId !== null || sourceMatches !== null : !isId(postId) || !isId(channelId) || typeof sourceMatches !== 'boolean') ||
-        (scheduledAt === null ? timezone !== null || ['scheduled','cancelled','expired'].includes(state) :
+        (scheduledAt === null ? timezone !== null || provider !== 'tiktok' && ['scheduled','cancelled','expired'].includes(state) :
           !isInstant(scheduledAt) || !isTimeZone(timezone) || postId === null)) throw Error('Ungültiger Versandbeleg.');
     ids.add(id);
     return {id,provider,state,postId,channelId,sourceMatches,recordedAt,targetLabel,remoteUrl,scheduledAt,timezone,
@@ -130,7 +139,7 @@ export function readSocialHistory(input) {
 export async function loadSocialHistory() {
   const {response,value} = await boundedRequest('/api/providers/social/publishing/history',requestOptions);
   if (!response.ok || response.redirected || !/^application\/json(?:\s*;|$)/i.test(response.headers.get('Content-Type') ?? '')) {
-    throw Error('Der Verlauf für LinkedIn, Threads, Pinterest und Reddit konnte nicht geladen werden.');
+    throw Error('Der Verlauf für LinkedIn, Threads, Pinterest, Reddit und TikTok konnte nicht geladen werden.');
   }
   return readSocialHistory(value);
 }
@@ -205,7 +214,7 @@ export function journalRows(state,{manual = [],meta = [],bluesky = [],social = [
   const channels = new Map(state.channels.map(item => [item.id,item]));
   const rows = publicationRecords({manual,meta,bluesky,social,schedule});
   const tracked = new Set(rows.filter(row => row.postId && (
-    row.state === 'scheduled' || metaStates.includes(row.state) && (row.state !== 'published' || row.sourceMatches !== false)
+    row.state === 'scheduled' || row.state === 'inbox' || metaStates.includes(row.state) && (row.state !== 'published' || row.sourceMatches !== false)
   )).map(row => publicationVariantKey(row.postId,row.channelId)));
   if (dueAvailable && (historyCoverage || !schedule?.hasMore)) {
     for (const post of state.posts) {
@@ -231,11 +240,13 @@ export function journalRows(state,{manual = [],meta = [],bluesky = [],social = [
     return {...row,post,channelId,channelName:name,title};
   }).filter(row => {
     if (channel !== 'all' && channel !== row.channelId || tag && !row.post?.tags.includes(tag)) return false;
-    const haystack = [row.title,row.channelName,row.targetLabel,publicationDestination(row),row.remoteId,...(row.post?.tags ?? []),row.post && effectiveText(row.post,row.channelId)]
+    const video = row.provider === 'tiktok' && row.post?.mediaItems?.find(item=>item.type.startsWith('video/'));
+    const haystack = [row.title,row.channelName,row.targetLabel,publicationDestination(row),row.remoteId,statusLabels[row.state],video?.name,...(row.post?.tags ?? []),row.post && effectiveText(row.post,row.channelId)]
       .join(' ').toLocaleLowerCase('de-DE');
     return terms.every(term => haystack.includes(term));
   }).sort((a,b) => (b.recordedAt ?? '').localeCompare(a.recordedAt ?? '') || a.title.localeCompare(b.title,'de-DE'));
-  const matches = (filter,row) => filter === 'all' || (filter === 'attention' ? attentionStates.includes(row.state) : row.state === filter);
+  const matches = (filter,row) => filter === 'all' || (filter === 'attention' ? attentionStates.includes(row.state) :
+    filter === 'waiting' ? awaitingUser(row) : row.state === filter);
   const counts = Object.fromEntries(Object.keys(JOURNAL_FILTERS).map(key => [key,visible.filter(row => matches(key,row)).length]));
   return {visible,counts,matches};
 }
@@ -248,10 +259,12 @@ export function renderQueueModes(mode) {
 }
 
 const statusLabels = {
+  inbox:'Im TikTok-Postfach',
   waiting:'Übergabe offen',scheduled:'Versand geplant',processing:'In Verarbeitung',published:'Veröffentlicht',
   unconfirmed:'Ausgang offen',rejected:'Versand abgelehnt',cancelled:'Versand storniert',expired:'Versandfrist abgelaufen',blocked:'Versand blockiert'
 };
 const statusIcons = {
+  inbox:'inbox',
   waiting:'send',scheduled:'calendar',processing:'clock',published:'circle-check',
   unconfirmed:'eye',rejected:'x',cancelled:'x',expired:'clock',blocked:'alert'
 };
@@ -303,7 +316,7 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
     const timeZone = scheduled ? row.timezone : state.settings.timezone;
     const label = row.state === 'published' && previous ? 'Frühere Fassung veröffentlicht' : statusLabels[row.state];
     const target = row.targetLabel && row.targetLabel !== row.title && row.targetLabel !== row.channelName ? row.targetLabel : null;
-    const destination = publicationDestination(row);
+    const destination = row.provider === 'tiktok' ? null : publicationDestination(row);
     const detail = jobNotes[row.reason] || jobWarnings[row.warning] ||
       (row.state === 'unconfirmed' ? 'Prüfe den Beitrag auf der Plattform, bevor du erneut sendest.' :
         scheduled && row.state === 'scheduled' && Date.parse(timestamp) <= now ? 'Fällig, Ausführung ausstehend.' : '');
@@ -313,7 +326,7 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
     const receiptHref = publicationRecordHref(row);
     const platform = row.provider ?? state.channels.find(channel=>channel.id===row.channelId)?.platform ?? row.channelId;
     const channelIcon = CHANNELS.some(channel=>channel.id===platform) ? actionIcon(channelIconName(platform))+' ' : '';
-    const receiptLabel = scheduled ? 'Versandtermin' : row.source === 'social' ? 'Versandbeleg' :
+    const receiptLabel = scheduled ? 'Versandtermin' : row.provider === 'tiktok' ? 'Upload-Status' : row.source === 'social' ? 'Versandbeleg' :
       row.source === 'bluesky' ? 'Bluesky-Beleg' : 'Meta-Beleg';
     const actions = loading ? '' : [
       handoff ? `<button type="button" class="button ${waiting ? 'primary' : 'quiet'}" data-journal-handoff="${esc(row.postId)}" data-journal-channel="${esc(row.channelId)}">${actionIcon(waiting ? 'send' : 'circle-check')}${waiting ? 'Übergabe öffnen' : 'Bestätigung'}</button>` : '',

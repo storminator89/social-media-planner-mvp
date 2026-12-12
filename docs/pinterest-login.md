@@ -15,7 +15,7 @@ Für einen Termin öffnest du die gespeicherte Pinterest-Variante aus der Queue.
 
 1. Registriere eine [Pinterest-App](https://developers.pinterest.com/apps/) mit einem Geschäftskonto. Prüfe, welche Nutzer und Aktionen die genehmigte Zugriffsstufe zulässt. Takt nutzt die produktive API v5.
 2. Kopiere in Takt unter **Verbindungen → Pinterest** die Rückkehradresse. Hinterlege sie exakt als Redirect URI in der Pinterest-App, etwa `https://planer.example.org/api/providers/pinterest/oauth/callback`.
-3. Wende die Datenbankmigrationen bis einschließlich `0030_reddit_publications` an. Der gehostete Planer benötigt die vertrauenswürdige Benutzerkennung von Sites, `DB` und für Bild-Pins den privaten Medienspeicher `BUCKET`.
+3. Wende die Datenbankmigrationen bis einschließlich `0031_tiktok_publications` an. Der gehostete Planer benötigt die vertrauenswürdige Benutzerkennung von Sites, `DB` und für Bild-Pins den privaten Medienspeicher `BUCKET`.
 4. Konfiguriere die folgenden Werte im Worker. Hinterlege Secrets ausschließlich serverseitig.
 
 | Einstellung | Wert |

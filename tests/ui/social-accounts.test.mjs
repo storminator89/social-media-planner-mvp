@@ -410,6 +410,7 @@ test('direct Instagram shows the dedicated composer only when enabled and discon
 
 for (const [id,scope,label,extra,separator=','] of [
   ['threads','threads_basic,threads_content_publish','Profil und Beiträge','threads_manage_replies'],
+  ['tiktok','user.info.basic,video.upload','Profil und Upload ins TikTok-Postfach','video.publish'],
   ['pinterest','user_accounts:read,boards:read,boards:write,pins:read,pins:write','Profil und Pins','ads:read'],
   ['reddit','identity read submit flair','Profil und Textbeiträge','edit',' ']
 ]) test(id+' requests exactly the operator-approved scope when posting is enabled, including reconnect',async()=>{
@@ -432,7 +433,7 @@ for (const [id,scope,label,extra,separator=','] of [
       });
       await h.controller.refresh();
       if(enabled&&!expired)assert.ok(h.html().includes(label));
-      assert.doesNotMatch(h.html(),/(?:social|pinterest|reddit)-publish\.html/);
+      assert.doesNotMatch(h.html(),/(?:social|pinterest|reddit)-publish\.html|tiktok-upload\.html/);
       h.click(id+'-start');
       await flush();
       assert.equal(h.posts().length,1);
@@ -561,6 +562,54 @@ const expiredWriter = {stage:'expired',publishingEnabled:true,connection:{...con
 const renewedWriter = {stage:'linked',publishingEnabled:true,connection:{...connection,revision:5}};
 const previous = {connectionId:connection.id,revision:connection.revision};
 
+test('TikTok inbox access offers a draft upload only after a linked response with the right grant',async()=>{
+  const uploaded='/tiktok-upload.html';
+  assert.ok(socialFocusSelectors.includes('[href="'+uploaded+'"]'));
+  for (const [tiktok,manual,active] of [
+    [{stage:'not_configured',publishingEnabled:true},true,false],
+    [{stage:'ready',publishingEnabled:true},false,false],
+    [{stage:'linked',connection},true,false],
+    [expiredWriter,false,false],
+    [renewedWriter,false,true]
+  ]) {
+    const h=harness({href:siteOrigin+'/?tiktok=linked#connections',response:readiness({tiktok})});
+    await h.controller.refresh();
+    assert.equal(h.html().includes('data-account-plan="tiktok"'),manual);
+    assert.equal(h.html().includes('href="'+uploaded+'"'),active);
+    assert.equal(h.html().includes('Upload öffnen'),active);
+    assert.deepEqual(h.posts(),[]);
+    if (active) {
+      h.click('tiktok-disconnect');
+      assert.doesNotMatch(h.html(),/tiktok-upload\.html/);
+      h.click('tiktok-cancel');
+      assert.match(h.html(),/tiktok-upload\.html/);
+    }
+    h.controller.hide();
+  }
+});
+
+test('TikTok renews once and opens only a confirmed inbox editor, with manual planning retained on downgrade',async()=>{
+  for (const enabled of [false,true]) {
+    const response=readiness({tiktok:expiredWriter});
+    const h=harness({response,post:()=>{
+      response.providers=readiness({tiktok:{...renewedWriter,publishingEnabled:enabled}}).providers;
+      return new Response(null,{status:204});
+    }});
+    await h.controller.refresh();
+    assert.match(h.html(),/Erneuern &amp; öffnen/);
+    h.click('tiktok-refresh');
+    h.click('tiktok-refresh');
+    await flush();
+    assert.equal(h.posts().length,1);
+    assert.equal(h.posts()[0].url,endpoint('tiktok')+'refresh');
+    assert.deepEqual(JSON.parse(h.posts()[0].body),previous);
+    assert.deepEqual(h.navigations,enabled?['/tiktok-upload.html']:[]);
+    assert.equal(h.html().includes('data-account-plan="tiktok"'),!enabled);
+    assert.equal(h.html().includes('tiktok-upload.html'),enabled);
+    h.controller.hide();
+  }
+});
+
 test('renewal requires a confirmed write and exactly the next active revision for the original account',async()=>{
   const result = post => async (_url,options) => options.method === 'POST' ? post() :
     Response.json(readiness({pinterest:{...renewedWriter,publisher:'https://example.net/'}}));
@@ -597,7 +646,7 @@ test('the shared renewal action accepts only valid writable targets and sends no
     calls.push({url,...options});
     return options.method === 'POST' ? new Response(null,{status:204}) : Response.json(readiness({reddit:renewedWriter}));
   };
-  for (const [id,input] of [['threads',previous],['tiktok',previous],['../reddit',previous],['reddit',{...previous,revision:0}],
+  for (const [id,input] of [['threads',previous],['youtube',previous],['../reddit',previous],['reddit',{...previous,revision:0}],
     ['reddit',{...previous,connectionId:'bad'}],['reddit',{...previous,revision:Number.MAX_SAFE_INTEGER}]]) {
     await assert.rejects(renewSocialPublisher(id,input,{fetcher}));
   }
@@ -741,12 +790,12 @@ test('Threads review is linked only to the active writable account, with access 
 });
 
 test('a malformed or misplaced posting flag cannot create a publisher link or request broader access',async()=>{
-  for(const [id,publishingEnabled] of [['threads','true'],['reddit','true'],['pinterest','true'],['tiktok',true]]){
+  for(const [id,publishingEnabled] of [['threads','true'],['reddit','true'],['pinterest','true'],['tiktok','true']]){
     const h=harness({response:readiness({[id]:{publishingEnabled}})});
     await h.controller.refresh();
     h.click('threads-start');
     assert.equal(h.controller.snapshot.phase,'error');
-    assert.doesNotMatch(h.html(),/(?:social|pinterest|reddit)-publish\.html/);
+    assert.doesNotMatch(h.html(),/(?:social|pinterest|reddit)-publish\.html|tiktok-upload\.html/);
     assert.equal(h.posts().length,0);
     h.controller.hide();
   }

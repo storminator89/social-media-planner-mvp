@@ -34,6 +34,7 @@ const commands = [
 
 const channelAliases = new Map([
   ['x', ['twitter']],
+  ['tiktok', ['tik tok']],
   ['youtube', ['yt','youtube shorts']]
 ]);
 
@@ -43,6 +44,7 @@ const pages = Object.freeze({
   comments: {href:'/comments.html',title:'Kommentare',keywords:'Postfach Antworten Meta'},
   meta: {href:'/meta.html',title:'Facebook & Instagram',keywords:'Meta Konto verbinden Reels veröffentlichen'},
   bluesky: {href:'/bluesky-publish.html',title:'Bluesky veröffentlichen',keywords:'Bluesky Konto verbinden Beitrag senden'},
+  tiktok: {href:'/tiktok-upload.html',title:'TikTok-Upload',keywords:'Tik Tok Video Postfach Entwurf hochladen'},
 });
 
 export const plannerSearchPage = id => Object.hasOwn(pages,id) ? pages[id].href : null;

@@ -96,6 +96,7 @@
 .journal-details time {font-variant-numeric:tabular-nums}
 .journal-state {display:inline-flex;align-items:center;gap:4px;color:var(--purple-dark);font-size:12px;font-weight:650;line-height:1.4}
 .journal-state-published {color:#226246}
+.journal-state-inbox {color:var(--purple-dark);background:var(--purple-light)}
 .journal-state-unconfirmed, .journal-state-rejected, .journal-state-expired, .journal-state-blocked {color:#7a4d10}
 .journal-state-cancelled {color:var(--muted)}
 .journal-actions {display:flex;flex-wrap:wrap;justify-content:end;gap:6px}
