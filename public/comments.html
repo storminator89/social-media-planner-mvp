@@ -36,6 +36,7 @@
     <form id="inbox-form">
       <label for="inbox-draft">Deine öffentliche Antwort</label>
       <textarea id="inbox-draft" rows="4" maxlength="2000" required autofocus></textarea>
+          <select hidden class="ai-picker" id="inbox-model" aria-label="Antwortmodell"></select>
       <p class="inbox-status" id="inbox-response" role="status"></p>
       <div class="performance-actions">
         <button type="button" id="inbox-close" class="button quiet"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#x"></use></svg>Schließen</button>

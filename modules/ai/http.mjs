@@ -102,6 +102,25 @@ async function readProviderJSON(response,deadline,limit) {
   }
 }
 
+async function openAIError(response,model,deadline) {
+  const status=response.status;
+  const detail=await readProviderJSON(response,deadline,16384);
+  const code=detail?.error?.code;
+  if(status===401)return error(403,'AI_KEY_REJECTED','OpenAI hat den Schlüssel abgelehnt. Bitte unter Einstellungen prüfen.');
+  if(code==='insufficient_quota'||code==='billing_hard_limit_reached')
+    return error(429,'AI_QUOTA','Das OpenAI-Budget ist ausgeschöpft. Bitte Guthaben und Projektlimit prüfen.');
+  if(status===403||status===404||code==='model_not_found')
+    return error(403,'AI_NO_ACCESS',`OpenAI verweigert den Zugriff auf ${model}. Wähle ein anderes Modell oder prüfe die Projektfreigabe.`);
+  if(status===429)return error(429,'AI_PROVIDER_LIMIT',`Anfragelimit für ${model} erreicht. Versuche es später erneut.`);
+  if(code==='content_policy_violation')return error(422,'AI_PROVIDER_REFUSED','OpenAI hat den Inhalt abgelehnt. Bitte den Auftrag anpassen.');
+  if(status===400||status===422){
+    const param=detail?.error?.param;
+    const field=['reasoning.effort','text.format','text.format.type','size','quality','model','input','max_output_tokens'].includes(param)?' ('+param+')':'';
+    return error(422,'AI_PARAMETERS',`OpenAI hat die Anfrage für ${model} abgelehnt${field}. Bitte Auftrag oder Modell ändern.`);
+  }
+  return error(502,'AI_SERVICE',`OpenAI meldet HTTP ${status} für ${model}. Bitte später erneut versuchen.`);
+}
+
 async function requestProvider(payload,config,transport,timeoutMs,limit,respond) {
   const deadline = createDeadline(timeoutMs);
   try {
@@ -113,8 +132,9 @@ async function requestProvider(payload,config,transport,timeoutMs,limit,respond)
     });
     const response = await deadline.run(transport(outbound));
     if(!isProviderResponse(response,config) || !response.ok) {
+      if(config.personal&&isProviderResponse(response,config)&&response.status>=400)
+        return await openAIError(response,config.model,deadline);
       cancelBody(response?.body);
-      if(config.personal&&[401,403].includes(response?.status))return error(403,'AI_NO_ACCESS','Prüfe den OpenAI-Schlüssel und die Modellfreigabe.');
       if(response instanceof Response && response.status === 429) return error(429,'AI_PROVIDER_LIMIT','Dein KI-Anbieter hat gerade ein Nutzungslimit erreicht.');
       return error(502,'AI_PROVIDER_UNAVAILABLE','Der KI-Anbieter konnte die Anfrage gerade nicht verarbeiten.');
     }
@@ -139,8 +159,13 @@ async function preferences(request,vault,transport){
   try{
     const body=await boundedJSON(request,16384,5000);
     if(body?.version!==vault.version)return stale();
-    const fields={connect:['key'],preferences:['brand','selected'],remove:[]};
+    const fields={connect:['key'],refresh:[],preferences:['brand','selected'],remove:[]};
     if(!Object.hasOwn(fields,body.action)||Object.keys(body).some(k=>!['action','version',...fields[body.action]].includes(k)))return invalid();
+    if(body.action==='refresh'){
+      if(!vault.profile)return invalid();
+      body.action='connect';
+      body.key=vault.profile.key;
+    }
     let inventory;
     if(body.action==='connect'){
       if(typeof body.key!=='string'||!/^sk-[A-Za-z0-9_-]{16,1000}$/.test(body.key))return invalid();
@@ -183,9 +208,14 @@ function personalConfig(profile){
 
 function respondText(input,config,transport,timeoutMs,visual){
   const [task,brief]=buildAIMessages(input);
+  const format=input.kind==='short'?{type:'json_object'}:{
+    type:'json_schema',name:'takt_text',strict:true,
+    schema:{type:'object',properties:{text:{type:'string'}},required:['text'],additionalProperties:false}
+  };
+  if(input.kind==='short')brief.content='Return the storyboard as JSON.\n'+brief.content;
   const payload={store:false,instructions:task.content,
     input:visual?[{role:'user',content:[{type:'input_text',text:brief.content},{type:'input_image',image_url:visual}]}]:brief.content,
-    text:{format:{type:'json_object'}},max_output_tokens:input.kind==='short'?6000:3200};
+    text:{format},max_output_tokens:input.kind==='short'?6000:3200};
   if(/^gpt-[56]/.test(config.model))payload.reasoning={effort:'low'};
   return requestProvider(payload,config,transport,timeoutMs,responseLimit,body=>{
     const parts=Array.isArray(body?.output)?body.output.filter(item=>item.type==='message').flatMap(item=>item.content??[]):[];
@@ -277,9 +307,17 @@ export async function handleAIRequest(request,env={},options={}) {
   try{vault=await accountVault(env,owner)}
   catch{return error(503,'AI_VAULT','KI-Einstellungen sind momentan nicht verfügbar.')}
   if(account)return preferences(request,vault,transport);
-  const profile=vault?.profile;
+  let profile=vault?.profile;
+  const model=request.headers.get('X-Takt-AI-Model');
+  if(!status&&model!==null){
+    const kind=image?'image':speech?'voice':transcribe?'transcribe':'text';
+    if(!profile?.choices[kind]?.includes(model))
+      return error(400,'AI_MODEL','Dieses Modell ist für diese Aufgabe nicht verfügbar. Bitte Auswahl aktualisieren.');
+    profile={...profile,selected:{...profile.selected,[kind]:model}};
+  }
   const config=profile?personalConfig(profile):readAIConfig(env,allowLoopbackHttp);
-  if(status)return json({enabled:!!config?.model,...(config?.image?{imageEnabled:true}:{})});
+  if(status)return json({enabled:!!config?.model,...(config?.image?{imageEnabled:true}:{}),
+    ...(profile?{choices:profile.choices,selected:profile.selected}:{})});
   if(!config)return error(503,'AI_NOT_CONFIGURED','Die KI ist noch nicht eingerichtet.');
   if(!transcribe&&!contentType.test(request.headers.get('Content-Type')??''))return error(415,'JSON_REQUIRED','Erwarte JSON als Anfrageinhalt.');
   if(image&&!config.image)return error(503,'AI_IMAGE_NOT_CONFIGURED','Die Bilderzeugung ist noch nicht eingerichtet.');

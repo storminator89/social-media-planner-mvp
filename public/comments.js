@@ -1,3 +1,4 @@
+import {showModels, modelHeader} from './ai-model.js';
 import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
 
 const root = '/api/providers/meta/comments';
@@ -15,6 +16,7 @@ let aiEnabled = false;
 async function request(path,data,timeoutMs = 18000) {
   const {response,value} = await boundedRequest(path,{
     method:data ? 'POST' : 'GET',headers:{Accept:'application/json',
+      ...(path==='/api/ai/generate'?modelHeader(nodes.model):{}),
       ...(data ? {'Content-Type':'application/json','X-Planner-Request':'1'} : {})},
     body:data ? JSON.stringify(data) : undefined,redirect:'error',cache:'no-store',credentials:'same-origin',
   },{timeoutMs});
@@ -166,7 +168,7 @@ syncAlerts();
 nodes.provider.addEventListener('change',()=>{syncAlerts();void load();});
 window.addEventListener('takt-comments',()=>{if(!nodes.dialog.open && nodes.provider.value==='facebook')void load();});
 nodes.refresh.addEventListener('click',load);
-function refreshAI(){void request('/api/ai/status').then(data => { aiEnabled = data.enabled === true; updateReply(); }).catch(() => {});}
+function refreshAI(){void request('/api/ai/status').then(data => { aiEnabled = data.enabled === true; showModels(nodes.model,data,'text'); updateReply(); }).catch(() => {});}
 document.addEventListener('takt-ai-changed',refreshAI);
 refreshAI();
 void load();
