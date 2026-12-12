@@ -45,10 +45,12 @@ export function mastodonAuthorizationURL(value,siteOrigin,stage,now=Date.now()) 
       !Number.isSafeInteger(value.expiresAtMs) || !Number.isSafeInteger(now) || value.expiresAtMs <= now) throw failed();
   const url = new URL(value.authorizationUrl);
   const p = url.searchParams;
+  const required = ['client_id','code_challenge','code_challenge_method','redirect_uri','response_type','scope','state'];
+  if(stage==='profile')required.push('force_login');
   if (url.href !== value.authorizationUrl || url.origin !== 'https://kanoa.de' || url.username || url.password ||
       url.pathname !== '/oauth/authorize' || url.href.includes('#') ||
-      [...p.keys()].sort().join(',') !== 'client_id,code_challenge,code_challenge_method,force_login,redirect_uri,response_type,scope,state' ||
-      p.get('response_type') !== 'code' || p.get('scope') !== scope || p.get('force_login') !== 'true' ||
+      p.size!==required.length || !required.every(key=>p.has(key)) ||
+      p.get('response_type') !== 'code' || p.get('scope') !== scope || (stage==='profile'&&p.get('force_login')!=='true') ||
       p.get('redirect_uri') !== siteOrigin+callback || p.get('code_challenge_method') !== 'S256' ||
       !opaque.test(p.get('code_challenge')) || !opaque.test(p.get('state')) ||
       !/^[A-Za-z0-9._~+/-]{1,4096}$/.test(p.get('client_id'))) throw failed();

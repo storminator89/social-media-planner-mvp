@@ -71,7 +71,7 @@ test('each grant requires its own callback, exact scope and S256 request',()=>{
  for(const stage of Object.keys(pages)){
   const request=new URL('https://kanoa.de/oauth/authorize');
   request.search=new URLSearchParams({
-   response_type:'code',client_id:'app',force_login:'true',state:'a'.repeat(43),
+   response_type:'code',client_id:'app',...(stage==='profile'?{force_login:'true'}:{}),state:'a'.repeat(43),
    code_challenge:'b'.repeat(43),code_challenge_method:'S256',
    scope:stage==='profile'?'profile':'profile write:statuses',
    redirect_uri:origin+'/api/providers/mastodon/'+(stage==='profile'?'':'publishing/')+'oauth/callback'
@@ -80,6 +80,8 @@ test('each grant requires its own callback, exact scope and S256 request',()=>{
   assert.equal(verify(request),request.href);
   assert.throws(()=>verify(request,stage==='profile'?'publishing':'profile'));
   for(const change of [
+   u=>stage==='profile'?u.searchParams.delete('force_login'):u.searchParams.set('force_login','true'),
+   u=>u.searchParams.set('force_login','false'),u=>u.searchParams.append('prompt','none'),
    u=>u.searchParams.append('scope','profile'),u=>u.searchParams.set('scope','write'),
    u=>u.searchParams.set('code_challenge_method','plain'),u=>u.searchParams.delete('state'),
    u=>u.searchParams.set('redirect_uri',origin+'/'),u=>u.hash='invalid',u=>u.hostname='other.example'

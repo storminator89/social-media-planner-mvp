@@ -99,7 +99,7 @@ async function load(){
   showAccess(v);
   $('connect').hidden=!v.canStart;
   $('composer').hidden=!v.canPublish||locked;
-  $('status').textContent=locked?confirmedResult||'Versand offen. Prüfe deinen Beitrag bei kanoa.de.':v.canPublish?(v.account?'Schreibzugriff · @'+v.account:'Schreibzugriff bereit.'):v.canStart?'Schreibzugriff fehlt.':v.accountMismatch?'Der Schreibzugriff gehört zu einem anderen Konto.':v.expired?'Schreibzugriff abgelaufen.':v.phase==='not_configured'?'Veröffentlichen ist noch nicht eingerichtet.':'Verbindung offen. Prüfe deine Freigaben bei kanoa.de.';
+  $('status').textContent=locked?confirmedResult||'Versand offen. Prüfe deinen Beitrag bei kanoa.de.':v.canPublish?(v.account?'Schreibzugriff · @'+v.account:'Schreibzugriff bereit.'):v.canStart?(typeof v.account==='string'&&/^[A-Za-z0-9_]{1,100}$/.test(v.account)?'Profil · @'+v.account:'Schreibzugriff fehlt.'):v.accountMismatch?'Der Schreibzugriff gehört zu einem anderen Konto.':v.expired?'Schreibzugriff abgelaufen.':v.phase==='not_configured'?'Veröffentlichen ist noch nicht eingerichtet.':'Verbindung offen. Prüfe deine Freigaben bei kanoa.de.';
   if(transferReference&&!locked&&v.profileRequired===true&&!v.canStart&&!v.canPublish)await offerProfile(current);
  }catch{
   if(current!==generation)return;

@@ -33,7 +33,7 @@ export function createMastodonFlow({config,store,transport,authorizeAction,clock
   // Durable reservation before registration: timeout/crash/concurrent clicks never auto-register twice.
   reservationStarted=true;
   let row=await d.run(store.write(previous,{phase:'registration_outcome_unknown',createdAtMs:clock()}));
-  const app=await call('/api/v1/apps',post({client_name:'Takt profile connection test',redirect_uris:config.callback,scopes:SCOPE,website:config.siteOrigin}),d);
+  const app=await call('/api/v1/apps',post({client_name:'Takt – Profil',redirect_uris:config.callback,scopes:SCOPE,website:config.siteOrigin}),d);
   requireValue(secret(app.client_id)&&secret(app.client_secret)&&Array.isArray(app.scopes)&&app.scopes.join(' ')===SCOPE&&Array.isArray(app.redirect_uris)&&app.redirect_uris.length===1&&app.redirect_uris[0]===config.callback&&(app.client_secret_expires_at===0||Number.isSafeInteger(app.client_secret_expires_at)&&app.client_secret_expires_at*1000>clock()+300000),'APPLICATION_RESPONSE_INVALID');
   const state=random(),verifier=random(),expiresAtMs=clock()+300000;
   row=await d.run(store.write(row,{phase:'pending',clientId:app.client_id,clientSecret:app.client_secret,stateHash:await hash(state),bindingHash:await hash(binding),verifier,expiresAtMs}));

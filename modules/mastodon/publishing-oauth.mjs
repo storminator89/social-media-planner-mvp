@@ -36,11 +36,16 @@ export function createMastodonPublishingFlow({config,store,transport,authorizeAc
   // Durable reservation before registration: timeout/crash/concurrent clicks never auto-register twice.
   reservationStarted=true;
   let row=await d.run(store.write(previous,{phase:'registration_outcome_unknown',createdAtMs:clock()}));
-  const app=await call('/api/v1/apps',post({client_name:'Takt separate publishing test',redirect_uris:config.callback,scopes:SCOPE,website:config.siteOrigin}),d);
+  const app=await call('/api/v1/apps',post({client_name:'Takt – Beiträge',redirect_uris:config.callback,scopes:SCOPE,website:config.siteOrigin}),d);
   requireValue(secret(app.client_id)&&secret(app.client_secret)&&Array.isArray(app.scopes)&&app.scopes.join(' ')===SCOPE&&Array.isArray(app.redirect_uris)&&app.redirect_uris.length===1&&app.redirect_uris[0]===config.callback&&(app.client_secret_expires_at===0||Number.isSafeInteger(app.client_secret_expires_at)&&app.client_secret_expires_at*1000>clock()+300000),'APPLICATION_RESPONSE_INVALID');
   const state=random(),verifier=random(),expiresAtMs=clock()+300000;
   row=await d.run(store.write(row,{phase:'pending',clientId:app.client_id,clientSecret:app.client_secret,stateHash:await hash(state),bindingHash:await hash(binding),verifier,expiresAtMs}));
-  const url=new URL(INSTANCE+'/oauth/authorize');for(const [k,v]of Object.entries({response_type:'code',client_id:app.client_id,redirect_uri:config.callback,scope:SCOPE,state,code_challenge:await pkce(verifier),code_challenge_method:'S256',force_login:'true'}))url.searchParams.set(k,v);
+  // The profile login already established a session at the instance. Request
+  // separate consent without requiring another sign-in. The host still checks
+  // that the two verified account IDs agree before allowing a publication.
+  const url=new URL(INSTANCE+'/oauth/authorize');
+  url.search=new URLSearchParams({response_type:'code',client_id:app.client_id,
+    redirect_uri:config.callback,scope:SCOPE,state,code_challenge:await pkce(verifier),code_challenge_method:'S256'});
   d.check();return{authorizationUrl:url.href,expiresAtMs};
  }catch(error){if(!reservationStarted)throw new MastodonPreflightError(stage,error);throw error;}finally{d.close();}},
  async revoke(){const d=createDeadline(15000);try{let row=await d.run(store.read());requireValue(['linked','verification_pending'].includes(row?.value.phase),'NO_REVOCABLE_GRANT');await permit('revoke_publishing',d);const v=row.value;row=await d.run(store.write(row,{...v,phase:'revocation_pending'}));await call('/oauth/revoke',post({client_id:v.clientId,client_secret:v.clientSecret,token:v.accessToken}),d);await d.run(store.write(row,{phase:'revoked',revokedAtMs:clock()}));return{phase:'revoked'};}finally{d.close();}},

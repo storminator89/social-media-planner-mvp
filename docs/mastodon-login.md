@@ -2,7 +2,7 @@
 
 Beginne in der **Queue** bei einem gespeicherten Mastodon-Text mit **Versand prüfen**. Falls noch keine Verbindung besteht, wähle **Profil verbinden**. Melde dich bei kanoa.de an und erlaube den Profilzugriff. Takt kehrt danach zur Versandansicht zurück.
 
-1. Wähle **Schreibzugriff einrichten** und bestätige bei kanoa.de mit demselben Konto. Profil und Versand haben getrennte Freigaben.
+1. Wähle **Schreibzugriff einrichten**. kanoa.de kann die Sitzung der Profilanmeldung weiterverwenden. Bestätige mit demselben Konto. Die Apps **Takt – Profil** und **Takt – Beiträge** haben getrennte Freigaben.
 2. Wähle **Gespeicherten Text laden**. Voreingestellt ist **Nur Follower**. Prüfe Sichtbarkeit, Inhalt und gegebenenfalls die Inhaltswarnung.
 3. **Vorschau öffnen** zeigt das Konto und den Text. Erst **Jetzt veröffentlichen** sendet den Beitrag.
 

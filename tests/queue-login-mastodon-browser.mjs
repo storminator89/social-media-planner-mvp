@@ -14,8 +14,8 @@ const origin='https://planner.example',owner='alice',instance='https://kanoa.de'
 const base='/api/providers/mastodon/',publisher='/mastodon-publish.html';
 const caption='Heute im Atelier 🌈\n#Farbe';
 const grants=[
-  {name:'profile',scope:'profile',oauth:base+'oauth/',landing:'/mastodon.html'},
-  {name:'publishing',scope:'profile write:statuses',oauth:base+'publishing/oauth/',landing:publisher}
+  {name:'profile',appName:'Takt – Profil',scope:'profile',oauth:base+'oauth/',landing:'/mastodon.html'},
+  {name:'publishing',appName:'Takt – Beiträge',scope:'profile write:statuses',oauth:base+'publishing/oauth/',landing:publisher}
 ];
 
 function provider(mismatch) {
@@ -37,6 +37,7 @@ function provider(mismatch) {
           app_registration_endpoint:instance+'/api/v1/apps',scopes_supported:['profile','write:statuses'],code_challenge_methods_supported:['S256']});
       case 'POST /api/v1/apps': {
         const form=await request.formData();
+        assert.deepEqual(form.getAll('client_name'),[grant.appName]);
         assert.equal(form.get('scopes'),scope);
         assert.equal(form.get('redirect_uris'),callback);
         assert.equal(form.get('website'),origin);
@@ -64,8 +65,12 @@ function provider(mismatch) {
     const params=url.searchParams,state=params.get('state'),challenge=params.get('code_challenge');
     assert.match(state,/^[a-zA-Z0-9_-]{43}$/);
     assert.match(challenge,/^[a-zA-Z0-9_-]{43}$/);
-    assert.deepEqual(Object.fromEntries(params),{response_type:'code',client_id:'client-'+name,
-      redirect_uri:origin+oauth+'callback',scope,state,code_challenge:challenge,code_challenge_method:'S256',force_login:'true'});
+    const expected={response_type:'code',client_id:'client-'+name,
+      redirect_uri:origin+oauth+'callback',scope,state,code_challenge:challenge,code_challenge_method:'S256'};
+    // Publishing may reuse the Mastodon session, but still requires the separate approval below.
+    if (name==='profile') expected.force_login='true';
+    assert.equal(params.size,Object.keys(expected).length);
+    assert.deepEqual(Object.fromEntries(params),expected);
     challenges.set(name,challenge);
     const target=origin+oauth+'callback?'+new URLSearchParams({state,code:'code-'+name});
     return route.fulfill({contentType:'text/html',body:'<a href="'+target+'" id="allow-'+name+'">Zulassen</a>'});
@@ -101,6 +106,9 @@ async function check(browser,width,mismatch=false) {
       if (request.method()!=='GET') writes.push([url.pathname,request.postDataJSON()]);
       const response=await worker.fetch(new Request(url,{method:request.method(),
         headers:{...await request.allHeaders(),'oai-authenticated-user-id':owner},body:request.postDataBuffer()}),env);
+      if (grants.some(grant=>url.pathname===grant.oauth+'start')) {
+        assert.equal(response.status,200,errors.join('\n')||'Unexpected Mastodon registration result');
+      }
       if (response.status===303) {
         const grant=grants.find(item=>url.pathname===item.oauth+'callback');
         assert.ok(grant);
@@ -134,6 +142,7 @@ async function check(browser,width,mismatch=false) {
     await page.waitForURL(origin+href);
     await page.locator('#start:enabled').waitFor();
     assert.equal(page.url(),origin+href);
+    await page.locator('#status',{hasText:'@atelier_nord'}).waitFor();
     assert.equal(await transfer.isEnabled(),false);
     await page.locator('#start').click();
     await page.locator('#confirm-connect').waitFor();
