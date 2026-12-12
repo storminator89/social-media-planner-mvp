@@ -1,0 +1,101 @@
+// Use only the hosted Worker's public Internet transport. Never forward a
+// browser request, cookies, account credentials or the OpenAI transport.
+const hostname=/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+const blocked=/(^|\.)(localhost|local|internal|test|invalid|example|home|lan|arpa|onion|nip\.io|sslip\.io|localtest\.me)$/;
+export function publicSource(value){
+  if(typeof value!=='string'||value.length>1024||/[\\\s\u0000-\u001f?#]/.test(value))return null;
+  let url;
+  try{url=new URL(value)}catch{return null}
+  if(url.protocol!=='https:'||url.port||url.username||url.password||!hostname.test(url.hostname)||blocked.test(url.hostname))return null;
+  if(url.hostname==='github.com'||url.hostname==='www.github.com'){
+    const match=url.pathname.match(/^\/([a-z0-9-]{1,39})\/([a-z0-9_.-]{1,100})\/?$/i);
+    if(!match)return null;
+    const project=match[2].replace(/\.git$/i,'');
+    if(!project||/^\.+$/.test(project))return null;
+    const repo=match[1]+'/'+project;
+    return {link:'https://github.com/'+repo,repo,target:'https://api.github.com/repos/'+repo+'/readme'};
+  }
+  return {link:url.href,target:url.href};
+}
+
+function decode(text){
+  const entities={amp:'&',lt:'<',gt:'>',nbsp:' ',quot:'"',apos:"'",ndash:'–',mdash:'—',auml:'ä',ouml:'ö',uuml:'ü',szlig:'ß',Auml:'Ä',Ouml:'Ö',Uuml:'Ü'};
+  return text.replace(/&(#x[\da-f]{1,6}|#\d{1,7}|[a-z]{2,12});/gi,(all,key)=>{
+    if(key[0]!=='#')return Object.hasOwn(entities,key)?entities[key]:all;
+    const n=key[1].toLowerCase()==='x'?parseInt(key.slice(2),16):Number(key.slice(1));
+    return n>0&&n<=0x10ffff?String.fromCodePoint(n):' ';
+  });
+}
+function extract(html,host){
+  const title=html.match(/<title\b[^>]{0,512}>([^<]{1,512})<\/title>/i)?.[1];
+  const start=html.search(/<main\b/i),end=html.toLowerCase().indexOf('</main>',start);
+  const main=start>=0&&end>start?html.slice(start,end):html;
+  const lines=[];
+  let skip='',line='';
+  function flush(){
+    const clean=decode(line).replace(/\s+/gu,' ').trim();
+    if(clean&&clean!==lines.at(-1))lines.push(clean);
+    line='';
+  }
+  let comment=false;
+  for(const [part] of main.matchAll(/<[^<>]{0,8192}>|[^<]+|</g)){
+    if(part.startsWith('<!--')||part.startsWith('!--'))comment=true;
+    if(comment){if(part.includes('-->'))comment=false;continue}
+    if(!part.startsWith('<')){if(!skip)line+=part;continue}
+    const tag=part.match(/^<(\/?[a-z0-9]+)/i)?.[1]?.toLowerCase();
+    if(skip){if(tag==='/'+skip)skip='';continue}
+    if(['head','script','style','nav','footer','noscript','form','svg','iframe','template','aside'].includes(tag)){skip=tag;continue}
+    if(/^\/?(p|div|h[1-6]|li|article|section|tr|hr)$/.test(tag))flush();
+    if(['br','/span','/strong','/a'].includes(tag))line+=' ';
+    if(tag==='li')line='- ';
+    if(/^h[1-6]$/.test(tag))line='## ';
+  }
+  flush();
+  return {title:decode(title||host),body:lines.join('\n\n')};
+}
+
+async function readText(response){
+  const limit=1024*1024;
+  if(!response.body||Number(response.headers.get('Content-Length'))>limit)throw Error('size');
+  const reader=response.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});
+  let bytes=0,text='';
+  try{
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)return text+decoder.decode();
+      bytes+=value.byteLength;
+      if(bytes>limit)throw Error('size');
+      text+=decoder.decode(value,{stream:true});
+    }
+  }finally{await reader.cancel().catch(()=>{})}
+}
+
+export async function fetchSource(source,origin,transport){
+  const control=new AbortController(),timer=setTimeout(()=>control.abort(),12000);
+  try{
+    let response;
+    for(let n=0;n<3;n++){
+      const target=new URL(source.target);
+      if(target.origin===origin)throw Error('origin');
+      response=await transport(new Request(target.href,{method:'GET',redirect:'manual',signal:control.signal,
+        headers:{Accept:source.repo?'application/vnd.github.raw+json':'text/html,text/plain,text/markdown','User-Agent':'Takt-Knowledge/1.0'}}));
+      if(response.redirected||response.url&&response.url!==target.href)throw Error('redirect');
+      if(response.status===200)break;
+      const location=response.headers.get('location');
+      await response.body?.cancel();
+      if(source.repo||!location||![301,302,303,307,308].includes(response.status))throw Error('status');
+      const next=publicSource(new URL(location,target).href);
+      if(!next||next.repo||new URL(next.target).hostname.replace(/^www\./,'')!==target.hostname.replace(/^www\./,''))throw Error('redirect');
+      source=next;
+    }
+    if(response.status!==200)throw Error('redirect');
+    const mime=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+    if(!['text/html','text/markdown','text/plain','application/vnd.github.raw+json'].includes(mime))throw Error('type');
+    const text=await readText(response),host=new URL(source.link).hostname;
+    const page=mime==='text/html'?extract(text,host):{title:source.repo||host,body:text};
+    const body=page.body.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').trim();
+    if(!body)throw Error('empty');
+    return {url:source.link,title:page.title.replace(/\s+/g,' ').trim().slice(0,80).toWellFormed()||host,
+      body:body.slice(0,12000).toWellFormed(),truncated:body.length>12000};
+  }finally{clearTimeout(timer);control.abort()}
+}

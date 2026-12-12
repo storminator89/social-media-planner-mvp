@@ -38,7 +38,7 @@ function validIdentity(request){const owner=request.headers.get('oai-authenticat
 function secure(response){const headers=new Headers(response.headers);for(const [key,value] of Object.entries(SECURITY)){if(!headers.has(key))headers.set(key,value);}return new Response(response.body,{status:response.status,headers});}
 
 /** Hosted-only entry: trust identity solely behind Sites Dispatch, never expose directly. */
-export function createSitesHandler({assets={},providerStatus=handleProviderStatus,oauthTransport,xAuthorizeAction,aiTransport,clock=Date.now,runMetaSchedule}={}){
+export function createSitesHandler({assets={},providerStatus=handleProviderStatus,oauthTransport,xAuthorizeAction,aiTransport,publicTransport=request=>globalThis.fetch(request),clock=Date.now,runMetaSchedule}={}){
   return {
     async scheduled(_controller,env){
       await runSchedules(env,{transport:oauthTransport,clock},runMetaSchedule);
@@ -109,7 +109,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
           if(url.search)return error(400,'INVALID_REQUEST','Dieser Endpunkt erwartet keine URL-Parameter.');
           return secure(Response.json({ownerId:request.headers.get('oai-authenticated-user-id'),siteOrigin:url.origin}));
         }
-        const ai=await handleAIRequest(request,env,{transport:aiTransport});if(ai)return secure(ai);
+        const ai=await handleAIRequest(request,env,{transport:aiTransport,publicTransport});if(ai)return secure(ai);
         const blueskyOAuth=await handleBlueskyOAuth(request,env,{transport:oauthTransport,clock});if(blueskyOAuth)return secure(blueskyOAuth);
         const bluesky=await handleBlueskyPublishing(request,env,{transport:oauthTransport,clock});if(bluesky)return secure(bluesky);
         const publishing=await handleHostedPublishing(request,env,{clock});if(publishing)return secure(publishing);

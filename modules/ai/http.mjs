@@ -1,3 +1,4 @@
+import {publicSource,fetchSource} from './web-source.mjs';
 import {knowledge,validNotes} from './knowledge.mjs';
 import {providerRequest} from '../oauth/provider-request.mjs';
 import {accountVault} from './openai-account.mjs';
@@ -296,7 +297,8 @@ export async function handleAIRequest(request,env={},options={}) {
   const status = url.pathname === statusPath;
   const image = url.pathname === imagePath;
   const history=url.pathname==='/api/ai/knowledge/examples';
-  const memory=history||url.pathname==='/api/ai/knowledge';
+  const importing=url.pathname==='/api/ai/knowledge/import';
+  const memory=history||importing||url.pathname==='/api/ai/knowledge';
   const account=url.pathname==='/api/ai/openai';
   const speech=url.pathname==='/api/ai/speech',transcribe=url.pathname==='/api/ai/transcribe';
   const vision=url.pathname==='/api/ai/describe';
@@ -304,7 +306,7 @@ export async function handleAIRequest(request,env={},options={}) {
   let owner;
   try {owner=trustedRequestOwner(request)}
   catch{return error(401,'SIGN_IN_REQUIRED','Bitte mit ChatGPT anmelden.')}
-  const read=status||history||(account||memory)&&request.method==='GET';
+  const read=status||history||(account||memory&&!importing)&&request.method==='GET';
   const method=read?'GET':'POST';
   if(request.method!==method)return error(405,'METHOD_NOT_ALLOWED','Methode nicht erlaubt.',{Allow:method});
   const origin=request.headers.get('Origin');
@@ -321,7 +323,18 @@ export async function handleAIRequest(request,env={},options={}) {
       if(history)return json(await state.examples());
       if(read)return json({notes:state.notes,version:state.version,examples:[]});
       if(!contentType.test(request.headers.get('Content-Type')??''))return error(415,'JSON_REQUIRED','JSON erforderlich.');
-      const body=await boundedJSON(request,384*1024,5000);
+      if(importing){
+        const payload=await boundedJSON(request,4096,5000);
+        const source=publicSource(payload?.url);
+        if(!source)return error(400,'SOURCE_URL','Öffentliche HTTPS-Seite ohne URL-Parameter oder GitHub-Projekt angeben.');
+        if(!options.publicTransport)return error(503,'SOURCE_DISABLED','Webimport ist nur auf der gehosteten Takt-Seite verfügbar.');
+        try{return json(await fetchSource(source,url.origin,options.publicTransport))}
+        catch(e){
+          if(e.message==='size')return error(413,'SOURCE_SIZE','Die Quelle ist größer als 1 MB.');
+          return error(422,'SOURCE_READ','Kein öffentlicher Text gefunden. Prüfe die Adresse oder importiere eine Markdown-Datei.');
+        }
+      }
+      const body=await boundedJSON(request,512*1024,5000);
       if(!validNotes(body?.notes))return error(400,'AI_NOTES','Bitte Eingaben und Länge prüfen.');
       // Preserve documents when an already open, older editor saves the base notes.
       if(state.notes.documents&&!body.notes.documents)body.notes.documents=state.notes.documents;
@@ -355,7 +368,7 @@ export async function handleAIRequest(request,env={},options={}) {
     let context;
     try{
       const state=request.headers.get('X-Takt-Knowledge')==='off'?null:await knowledge(env,owner,url.origin);
-      context=await state?.context(speech||transcribe?'audio':vision||image||body?.kind==='style'?'visual':'text');
+      context=await state?.context(speech||transcribe?'audio':vision||image||body?.kind==='style'?'visual':'text', [body?.prompt,body?.source].filter(s=>typeof s==='string').join(' '));
     }catch{return unavailable()}
     if(speech||transcribe)return await openAIAudio({terms:context,request,input:body,profile,speech,transport,headers,error,json,timeoutMs});
     if(image){

@@ -268,3 +268,19 @@ dialog.knowledge {
   .knowledge .kn-doc-meta label {margin-right:auto}
   .knowledge .kn-library:not([hidden])~.kn-editor {height:29dvh}
 }
+.knowledge .kn-origin {display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:#625f7d}
+.kn-origin span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kn-origin button {flex:none}
+dialog.kn-web {width:min(670px,95vw)}
+.kn-web .kn-doc-row [data-fetch] {background:#eeeaff;color:#43348c}
+.kn-web [data-preview] {display:grid;gap:10px}
+.kn-web [data-preview] input,.kn-web [data-preview] textarea {box-sizing:border-box;width:100%;padding:12px;border:1px solid #dedde9;border-radius:12px;font:inherit;background:#fafafe;color:#242239}
+.kn-web [data-preview] input {font-weight:650}
+.kn-web [data-preview] textarea {height:34dvh;line-height:1.55;flex:none}
+.kn-web [data-preview] textarea:focus {border-color:#6855c8}
+.kn-web small {color:#625f7d}
+@media(max-width:720px){
+  .knowledge .kn-doc-row input[data-search] {flex-basis:100%}
+  .knowledge .kn-doc-row [data-add] {margin-left:auto}
+  .kn-web .kn-doc-row input[type=url] {flex-basis:100%}
+}

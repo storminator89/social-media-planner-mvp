@@ -1,3 +1,4 @@
+import {webImport} from './ai-web-import.js';
 import {showModels} from './ai-model.js';
 import {actionIcon as icon} from './takt-icons.js';
 
@@ -6,7 +7,7 @@ const sections={
   personal:['Über mich','bookmark',3000,'Was sollen Menschen über dich wissen?','## Meine Rolle\nWoran arbeitest du?\n\n## Perspektive\nWas ist dir wichtig?'],
   style:['Schreibstil','edit',2000,'Wie sollen deine Beiträge klingen?','## Ton und Ansprache\nZum Beispiel: direkt, warm, per Du.\n\n## Vermeiden\nWelche Formulierungen passen nicht zu dir?'],
   terms:['Glossar','tag',600,'Namen, Schreibweisen und Aussprache','Produktname – Aussprache\nAbkürzung – Bedeutung'],
-  documents:['Dokumente','folder',4000,'','Schreibe hier deine Notizen in Markdown …'],
+  documents:['Dokumente','folder',12000,'','Schreibe hier deine Notizen in Markdown …'],
   history:['Beiträge','layers'],
   sources:['Quellen','eye']
 };
@@ -56,11 +57,13 @@ export async function openKnowledge(request,start='company',task='text',paused=f
         <div class="kn-library" hidden>
           <div class="kn-doc-row">
             <input data-search type="search" aria-label="Dokumente durchsuchen" placeholder="Titel oder Inhalt suchen">
-            <button data-import>${icon('download')}Import</button>
+            <button data-web>${icon('link')}Web &amp; GitHub</button>
+            <button data-import>${icon('download')}Datei</button>
             <input data-file type="file" accept=".md,.txt,.markdown" hidden>
             <button data-add>${icon('plus')}Neu</button>
           </div>
           <div class="kn-list"></div>
+          <div class="kn-origin" hidden><span></span><button data-reload>${icon('refresh')}Aktualisieren</button></div>
           <div class="kn-doc-row kn-doc-meta">
             <input data-title maxlength="80" aria-label="Dokumenttitel" placeholder="Titel">
             <label><input data-active type="checkbox">Für KI verwenden</label>
@@ -169,7 +172,18 @@ export async function openKnowledge(request,start='company',task='text',paused=f
   const title=find('[data-title]'),active=find('[data-active]'),search=find('[data-search]');
   const file=find('[data-file]'),list=find('.kn-list');
   let selected=0;
-  function used(){return docs.reduce((sum,d)=>sum+(d.active?d.body.length:0),0)}
+  function used(){return docs.reduce((sum,d)=>sum+d.body.length,0)}
+  function openSource(url){
+    webImport(request,docs,(doc,index)=>{
+      search.value='';
+      selected=index<0?docs.length:index;
+      docs[selected]=doc;
+      reading=false;show('documents');
+      status.textContent='Quelle übernommen · prüfen und speichern';
+    },url);
+  }
+  find('[data-web]').onclick=()=>openSource();
+  find('[data-reload]').onclick=()=>openSource(docs[selected]?.url);
   function showList(){
     list.replaceChildren();
     const q=search.value.toLowerCase().trim();
@@ -189,6 +203,8 @@ export async function openKnowledge(request,start='company',task='text',paused=f
     const doc=docs[selected];
     showList();
     find('.kn-doc-meta').hidden=!doc;
+    find('.kn-origin').hidden=!doc?.url;
+    find('.kn-origin span').textContent=doc?.url||'';
     if(doc){title.value=doc.title;active.checked=doc.active}
     find('[data-add]').disabled=find('[data-import]').disabled=docs.length>=12;
   }
@@ -207,11 +223,11 @@ export async function openKnowledge(request,start='company',task='text',paused=f
     const source=file.files[0];file.value='';
     if(!source)return;
     try{
-      if(!/\.(md|markdown|txt)$/i.test(source.name)||source.size>16000)throw Error();
+      if(!/\.(md|markdown|txt)$/i.test(source.name)||source.size>48000)throw Error();
       const body=new TextDecoder('utf-8',{fatal:true}).decode(await source.arrayBuffer());
-      if(body.length>4000||body.includes('\0'))throw Error();
+      if(body.length>12000||body.includes('\0'))throw Error();
       if(dialog.open&&!saving&&!pending)add(source.name.replace(/\.[^.]+$/,'').slice(0,80).toWellFormed()||'Import',body);
-    }catch{status.textContent='Bitte eine UTF-8-Datei (.md oder .txt) mit höchstens 4.000 Zeichen wählen.'}
+    }catch{status.textContent='Bitte eine UTF-8-Datei (.md oder .txt) mit höchstens 12.000 Zeichen wählen.'}
   };
   find('[data-remove]').onclick=()=>{
     if(!confirm('Dokument „'+docs[selected].title+'“ entfernen?'))return;
@@ -233,6 +249,8 @@ export async function openKnowledge(request,start='company',task='text',paused=f
     }
     if(!audio)for(const d of docs)if(d.active&&d.body.trim())rows.push([d.title,d.body]);
     root.append(element('p',paused?'KI-Wissen ist in diesem Dialog ausgeschaltet. Gespeicherte Quellen':dirty()?'Vorschau nach dem Speichern':audio?'Für Stimme und Transkript':'Für Texte und Bilder'));
+    if(!audio&&docs.filter(d=>d.active).reduce((sum,d)=>sum+d.body.length,0)>6000)
+      root.append(element('p','Pro Anfrage wählt Takt anhand der Stichwörter bis zu 6.000 Zeichen aus den aktiven Dokumenten.'));
     for(const [name,body] of rows){
       const detail=element('details');
       detail.append(element('summary',name),preview(body));root.append(detail);
@@ -243,12 +261,12 @@ export async function openKnowledge(request,start='company',task='text',paused=f
     }else if(!rows.length)root.append(element('p','Keine Quellen aktiv.'));
   }
   function update(){
-    const issue=used()>6000?'Maximal 6.000 aktive Dokumentzeichen. Kürze den Text oder deaktiviere ein Dokument.':
+    const issue=used()>48000?'Maximal 48.000 Dokumentzeichen. Bitte kürze einen Text.':
       docs.some(d=>!d.title.trim())?'Gib jedem Dokument einen Titel.':'';
     save.disabled=!dirty()||!!issue;
     analyse.disabled=!notes.history;
     status.textContent=issue||(dirty()?'Ungespeicherte Änderungen':'Aktive Quellen gehen bei KI-Aufträgen an den Anbieter.');
-    if(current==='documents')find('.kn-count span').textContent=used()+' / 6000 aktiv';
+    if(current==='documents')find('.kn-count span').textContent=used().toLocaleString('de-DE')+' / 48.000 gesamt';
     if(current==='sources')sources();
     for(const b of all('[data-section]')){
       const id=b.dataset.section;
