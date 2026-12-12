@@ -1,7 +1,9 @@
-import {createComposerConnection,createComposerReview,loginSupportsMedia} from './composer-review.js';
+import {createComposerConnection,createComposerReview,createComposerAccountReview,loginSupportsMedia} from './composer-review.js';
 import {createComposerLogin} from './composer-login.js';
 import {createComposerAccounts} from './composer-accounts.js';
-import {batchCandidates,createBatchCandidateReader} from './queue-batch-candidates.js';
+import {batchCandidates,createBatchCandidateReader,batchConnections,createBatchConnectionsReader} from './queue-batch-candidates.js';
+import {batchConnectionsButton,openBatchConnections} from './queue-batch-connections.js';
+import {captureBatchConnection,startBatchConnection} from './queue-batch-login.js';
 import {batchShortcut,openBatchSchedule} from './queue-batch.js';
 import {actionIcon as icon,channelIconName} from './takt-icons.js';
 import {imageOnlyPlanningAllowed} from './image-only-planning.js';
@@ -127,6 +129,7 @@ const imageStudio=createImageStudio({isBusy:()=>saving||mediaLoading,onApply:app
 let videoTailTarget=null;
 const videoTailEditor=createVideoTailEditor({onApply:applyVideoTail,onBusy:busy=>{mediaLoading=busy;updateSaveAvailability();updateDraftSplitAvailability();}});
 
+const batchReturn=config.enableHostedProviderCallbacks===true?captureBatchConnection(window):null;
 let queueReturn=null;
 let returningToQueue=config.enableHostedProviderCallbacks===true
   ?consumeQueueLogin(window,location.origin,Date.now(),ref=>{
@@ -1299,6 +1302,7 @@ function updateDeliveryAction(selected) {
   button.disabled=saving||mediaLoading||!!savedAltEdit;
   const direct=(scheduled||selected.length===1)&&composerAccounts?.captureReview(selected);
   button.title=direct?(selected.length===1?'Speichern und Vorschau öffnen':'Termin speichern und gemeinsam prüfen'):
+    scheduled&&batchAccountOffer(selected)?'Termin speichern und fehlende Konten anzeigen':
     scheduled?'Termin speichern und Versand prüfen':'Als Entwurf speichern und Versand prüfen';
   button.setAttribute('aria-label',label+' · '+button.title);
   if(!saving){
@@ -1307,6 +1311,12 @@ function updateDeliveryAction(selected) {
     if(login.previousElementSibling!==anchor)anchor.after(login);
     composerLogin.update(loginOffer(selected),scheduled);
   }
+}
+
+function batchAccountOffer(ids) {
+  if(ids.length<2||ids.length>5||!plannerLoaded||store.mutationRequiresReload||window.opener||composerCover||
+      !ids.every(id=>loginSupportsMedia(id,composerChannelMedia?.[id]??composerImages.items)))return null;
+  return composerAccounts?.captureBatchConnections(ids);
 }
 
 function loginOffer(selected) {
@@ -1365,7 +1375,8 @@ async function reviewDelivery() {
   const status=deliveryStatus();
   const ids=editorPost().channels;
   const ticket=(ids.length===1||status==='scheduled')&&composerAccounts?.captureReview(ids);
-  const review=ticket?createComposerReview(ticket):null;
+  const accounts=!ticket&&status==='scheduled'&&batchAccountOffer(ids);
+  const review=ticket?createComposerReview(ticket):accounts?createComposerAccountReview(accounts):null;
   try{return await saveForReview(status,review);}
   finally{review?.cancel();}
 }
@@ -1427,6 +1438,10 @@ function openSavedDelivery(id,review) {
     onPlanUnavailable:()=>notify('Gespeichert. Plan konnte nicht geprüft werden. Lade die Seite neu.'),
     onLoginBlocked:()=>notify('Gespeichert. Prüfe Konto und Format in der Queue.'),
     onXExpired:()=>notify('Gespeichert. Wähle „Text in X öffnen“ in der Queue.'),
+    openAccounts:()=>{
+      connectBatchPost(id,String(plan.revision));
+      return $('#batch-connections').open;
+    },
     openBatch:count=>reviewBatchPost(id,String(plan.revision),count)
   });
 }
@@ -1457,12 +1472,60 @@ function currentQueueDeliveryRenderer() {
   const single=queueDeliveryRenderer(state,{channel,hosted,
     journal:journal.plannerState===state?journal:undefined,getStoredMediaSize:store.getStoredMediaSize});
   if(!hosted||!journal.batchLoaded||channel!=='all'||journal.plannerState!==state)return single;
-  const candidates=createBatchCandidateReader(state,journal,{getStoredMediaSize:store.getStoredMediaSize});
+  const options={getStoredMediaSize:store.getStoredMediaSize};
+  const candidates=createBatchCandidateReader(state,journal,options);
+  const accounts=createBatchConnectionsReader(state,journal,options);
   return post=>{
     const buttons=single(post);
     if(!buttons||post.status!=='scheduled'||post.channels.length<2)return buttons;
-    return batchShortcut(candidates(post.id))+buttons;
+    const ready=candidates(post.id);
+    const connect=ready.length===post.channels.length||window.opener||store.mutationRequiresReload
+      ?'':batchConnectionsButton(accounts(post.id));
+    return connect+batchShortcut(ready)+buttons;
   };
+}
+
+function batchQueueCurrent(plan,snapshot,revision) {
+  return view==='queue'&&queueMode==='plan'&&channel==='all'&&!saving&&!renewingQueue&&
+    config.enableHostedProviderCallbacks===true&&plannerLoaded&&plan===state&&snapshot===journal&&
+    snapshot.batchLoaded&&revision===String(plan.revision)&&!store.mutationRequiresReload;
+}
+
+function connectBatchPost(postId,revision,returning=null){
+  const plan=state,original=journal,dialog=$('#batch-connections');
+  const current=()=>batchQueueCurrent(plan,original,revision)&&!window.opener&&!document.hidden&&
+    !document.querySelector('dialog[open]:not(#batch-connections)');
+  if(!current()||dialog.open)return;
+  const getRows=()=>batchConnections(plan,original,postId,{getStoredMediaSize:store.getStoredMediaSize});
+  const rows=getRows();
+  const target=returning&&rows.find(row=>row.channelId===returning.channelId&&row.provider===returning.provider);
+  if(!rows.length||returning&&!target){
+    renderQueueDeliveryChange();
+    return notify('Prüfe Termin, Konten und Versandverlauf.');
+  }
+  const group=$$('[data-queue-delivery-post]').find(node=>node.dataset.queueDeliveryPost===postId);
+  if(!group)return;
+  const focus=()=>group.querySelector('[data-queue-accounts],[data-queue-batch],.queue-delivery-action')?.focus({preventScroll:true});
+  if(returning){
+    focus();
+    group.scrollIntoView({block:'center',behavior:'instant'});
+  }
+  if(rows.every(row=>row.route==='linked')){
+    // A successful login can open the joint preview only for the complete
+    // original appointment. A cancellation must never lead to a preview.
+    if(returning?.outcome==='linked')return reviewBatchPost(postId,revision,rows.length);
+    return notify('Konten aktualisiert. Prüfe den Termin in der Queue.');
+  }
+  const key=JSON.stringify(rows);
+  const valid=()=>current()&&JSON.stringify(getRows())===key;
+  openBatchConnections(dialog,rows,{
+    returning:target&&target.route!=='linked'&&returning.outcome==='linked'?{...returning,outcome:'failed'}:returning,
+    current:valid,
+    onLogin:(row,{signal})=>startBatchConnection(row,{
+      signal,current:item=>dialog.open&&item.route!=='linked'&&rows.includes(item)&&valid()
+    }),
+    onClose:()=>{if(current())focus();}
+  });
 }
 
 function reviewBatch(button){
@@ -1473,9 +1536,7 @@ function reviewBatch(button){
 
 function reviewBatchPost(postId,revision,expectedCount=null){
   const plan=state,original=journal;
-  const current=()=>view==='queue'&&queueMode==='plan'&&channel==='all'&&!saving&&!renewingQueue&&
-    config.enableHostedProviderCallbacks===true&&plannerLoaded&&plan===state&&journal===original&&
-    journal.batchLoaded&&revision===String(state.revision)&&!store.mutationRequiresReload;
+  const current=()=>batchQueueCurrent(plan,original,revision);
   if(!current()||document.querySelector('dialog[open]'))return;
   const candidates=()=>batchCandidates(plan,original,postId,{getStoredMediaSize:store.getStoredMediaSize});
   const items=candidates();
@@ -1515,10 +1576,12 @@ function renderQueueDeliveryChange() {
     const html=renderDelivery(post);
     if(group.innerHTML===html)continue;
     const focusChannel=group.contains(active)?active.dataset.queueDeliveryChannel:null;
-    const batch=group.contains(active)&&active.dataset.queueBatch;
+    const batch=group.contains(active)&&(active.dataset.queueBatch||active.dataset.queueAccounts);
+    const accounts=group.contains(active)&&active.dataset.queueAccounts;
     const manual=focusChannel&&active.hasAttribute('data-queue-manual');
     group.innerHTML=html;
-    if(batch)(group.querySelector('[data-queue-batch]')??group.querySelector('.queue-delivery-action'))?.focus({preventScroll:true});
+    if(batch)(group.querySelector(accounts?'[data-queue-accounts]':'[data-queue-batch]')??
+      group.querySelector('[data-queue-accounts],[data-queue-batch],.queue-delivery-action'))?.focus({preventScroll:true});
     if(focusChannel){
       const choices=[...group.querySelectorAll('[data-queue-delivery-channel]')].filter(item=>item.dataset.queueDeliveryChannel===focusChannel);
       (choices.find(item=>item.hasAttribute('data-queue-manual')===manual)??choices[0])?.focus();
@@ -1904,6 +1967,8 @@ $('#content').addEventListener('click',event=>{
     } else if (Object.hasOwn(button.dataset,'journalRefresh')) {
       if (journal.phase!=='loading') void refreshJournal({keepKnown:true});
     } else if (journalHandoff) openEditorialHandoff(journalHandoff,journalChannel);
+  } else if (button.dataset.queueAccounts) {
+    if(button.isConnected)connectBatchPost(button.dataset.queueAccounts,button.dataset.revision);
   } else if (button.dataset.queueBatch) {
     reviewBatch(button);
   } else if ((button.dataset.queueConnect || button.dataset.queueRenew) && queueDeliveryChannel && !saving) {
@@ -2105,7 +2170,17 @@ if(initialYoutubeReference){
   if(receipt)void openYoutubeReceipt(receipt);
   else void openYoutubePlanner(initialYoutubeReference);
 }
-if(queuePostLink && plannerLoaded){
+if(batchReturn){
+  if(view==='queue'&&plannerLoaded&&deliveryCheck){
+    const plan=state;
+    void batchReturn.resume(deliveryCheck,{
+      current:snapshot=>batchQueueCurrent(plan,snapshot,String(plan.revision))&&!document.querySelector('dialog[open]'),
+      open:ref=>{connectBatchPost(ref.postId,String(ref.revision),ref);return true;},
+      unavailable:()=>notify('Der Plan wurde geändert oder konnte nicht geprüft werden. Prüfe den Termin erneut.')
+    });
+  }else batchReturn.cancel();
+}
+if(queuePostLink && plannerLoaded && (!batchReturn||batchReturn.active)){
   const row=$('#content [data-post-id="'+queuePostLink+'"]');
   if(row){
     row.focus({preventScroll:true});

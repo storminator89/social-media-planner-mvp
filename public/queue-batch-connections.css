@@ -1,0 +1,128 @@
+#batch-connections {
+  --inset:22px;
+  width:min(498px,calc(100% - 24px));
+  max-width:none;
+  max-height:calc(100dvh - 30px);
+  overflow:hidden;
+  padding:0;
+  border:1px solid #e6e2ee;
+  border-radius:21px;
+  color:var(--ink);
+  background:var(--surface);
+  box-shadow:0 24px 90px #22174030;
+}
+#batch-connections[open] {display:flex;flex-direction:column}
+#batch-connections::backdrop {background:#241c3757;backdrop-filter:blur(3px)}
+#batch-connections :is(header,.batch-connections-summary) {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex:none;
+  gap:10px;
+  padding:18px var(--inset);
+}
+#batch-connections h2 {
+  margin:0 0 7px;
+  font-size:21px;
+  letter-spacing:-.04em;
+  line-height:1.25;
+  outline:none;
+}
+#batch-connections .takt-icon {height:16px;width:16px;flex:none}
+#batch-connections time,#batch-connections li>span {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  font-size:13px;
+  font-weight:650;
+  color:var(--purple-dark);
+}
+#batch-connections .batch-connections-summary {
+  padding-block:11px;
+  font-size:13px;
+  font-weight:650;
+  color:var(--purple-dark);
+  background:#f6f4fb;
+}
+#batch-connections progress {
+  width:30%;
+  max-width:110px;
+  height:6px;
+  overflow:hidden;
+  border:0;
+  border-radius:4px;
+  appearance:none;
+  background:#e4dff2;
+  accent-color:var(--purple);
+}
+#batch-connections progress::-webkit-progress-bar {background:#e4dff2}
+#batch-connections progress::-webkit-progress-value {background:var(--purple)}
+#batch-connections progress::-moz-progress-bar {background:var(--purple)}
+#batch-connections-status {
+  margin:0;
+  flex:none;
+  font-size:13px;
+  line-height:1.4;
+  font-weight:600;
+  color:var(--purple-dark);
+}
+#batch-connections-status:not(:empty) {padding:10px var(--inset)}
+#batch-connections-status[data-error=true] {color:#893e20;background:#fff2e8}
+#batch-connections ul {
+  overflow:auto;
+  overscroll-behavior:contain;
+  margin:0;
+  min-height:0;
+  padding:4px var(--inset) 8px;
+  list-style:none;
+}
+#batch-connections li {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;
+  gap:12px;
+  min-height:68px;
+  padding-block:9px;
+  font-size:14px;
+  overflow-wrap:anywhere;
+}
+#batch-connections li+li {border-top:1px solid var(--line)}
+#batch-connections li>.takt-icon {
+  height:36px;
+  width:36px;
+  padding:8px;
+  color:var(--purple-dark);
+  background:#f3f0fa;
+  border-radius:10px;
+}
+#batch-connections li>span {color:#146047}
+#batch-connections [data-batch-connect] {
+  height:auto;
+  min-height:44px;
+  max-width:220px;
+  padding:7px 12px;
+  white-space:normal;
+  text-wrap:balance;
+  color:var(--purple-dark);
+  font-size:13px;
+}
+#batch-connections button:focus-visible {outline:3px solid var(--purple);outline-offset:2px}
+@media (max-width:480px) {
+  #batch-connections {
+    --inset:14px;
+    width:calc(100% - 16px);
+    max-height:calc(100dvh - 16px);
+    border-radius:16px;
+  }
+  #batch-connections header {padding-block:14px}
+  #batch-connections h2 {font-size:19px}
+  #batch-connections time {font-size:12px}
+  #batch-connections li {gap:8px;font-size:13px;min-height:62px;padding-block:8px}
+  #batch-connections li>.takt-icon {width:32px;height:32px;padding:7px}
+  #batch-connections [data-batch-connect] {max-width:43vw;gap:5px;padding-inline:8px;font-size:12px}
+}
+@media (max-height:430px) {
+  #batch-connections {max-height:calc(100dvh - 8px)}
+  #batch-connections :is(header,.batch-connections-summary) {padding-block:5px}
+  #batch-connections h2 {font-size:16px;margin-bottom:3px}
+}

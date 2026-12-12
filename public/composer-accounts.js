@@ -4,6 +4,7 @@ import {readComposerVideo} from './composer-accounts-video.js';
 import {mastodonComposerAccount,mastodonReviewBinding,mastodonSetupBinding} from './mastodon-planning.js';
 import {socialAccountRequest} from './social-accounts.js';
 import {isProviderSiteOrigin} from './provider-setup.js';
+import {sameComposerRoute} from './queue-delivery.js';
 
 const labels={loading:'Prüfung …',setup:'Einrichtung',storage:'Speicher fehlt',unknown:'Ungeprüft',login:'Login offen',
   choose:'Seite wählen',afterFacebook:'Nach Facebook-Versand',manual:'Manuell',renew:'Abgelaufen',profile:'Nur Profil',ready:'Verbunden'};
@@ -58,26 +59,34 @@ export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onS
   function bindLogin(summary,route='start'){
     if(summary.state==='login')logins.set(summary,route);
   }
+  function activeSelection(ids){
+    if(!controller||!Array.isArray(ids)||!ids.length||ids.length>channels.size)return null;
+    const selection=Object.freeze([...ids]),wanted=new Set(selection);
+    if(wanted.size!==selection.length||!selection.every(id=>channels.has(id)&&allowed(id)))return null;
+    const selected=inputs().filter(input=>input.checked);
+    if(selected.length!==selection.length||selected.some(input=>input.disabled||!wanted.delete(input.value)))return null;
+    return selection;
+  }
   // With multiple variants only the explicitly selected text tab may offer
   // a connection. Keep the whole selection for the saved-post comparison.
   function loginTarget(ids,activeTab){
-    if(!controller||!Array.isArray(ids)||!ids.length||ids.length>channels.size)return null;
-    const selection=Object.freeze([...ids]),wanted=new Set(selection);
-    const provider=selection.length===1?selection[0]:activeTab;
-    if(wanted.size!==selection.length||!wanted.has(provider)||
-       !selection.every(id=>channels.has(id)&&allowed(id)))return null;
-    const selected=inputs().filter(input=>input.checked);
-    if(selected.length!==selection.length||selected.some(input=>input.disabled||!wanted.delete(input.value)))return null;
-    return selection.length===1?{provider}:{provider,selection};
+    const selection=activeSelection(ids);
+    if(!selection)return null;
+    if(selection.length===1)return {provider:selection[0]};
+    return selection.includes(activeTab)?{provider:activeTab,selection}:null;
+  }
+  function loginSite(provider){
+    return !siteOrigin.endsWith('.local')&&!siteOrigin.endsWith('.')&&
+      (siteOrigin.length<=253||!['facebook','instagram'].includes(provider));
   }
   // Login hints alone can mean profile access. A shortcut also needs the
   // publishing route proven by the same status read, before the editor closes.
   function captureLogin(ids,activeTab){
     const target=loginTarget(ids,activeTab);
-    if(!target||siteOrigin.endsWith('.local')||siteOrigin.endsWith('.'))return null;
+    if(!target||!loginSite(target.provider))return null;
     const {provider}=target;
     const route=logins.get(statuses.get(provider));
-    if(!route||siteOrigin.length>253&&['facebook','instagram'].includes(provider))return null;
+    if(!route)return null;
     const session=generation,capturedAt=now(),expires=route.expiresAtMs??Infinity;
     if(!Number.isSafeInteger(capturedAt)||capturedAt<0||capturedAt>=expires)return null;
     const current=()=>{
@@ -106,13 +115,34 @@ export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onS
     const target=loginTarget(ids,activeTab);
     return target?.provider==='mastodon'?captureVerified(['mastodon'],target):null;
   }
-  function captureVerified(ids,setup){
+  function captureBatchConnections(ids){
+    const selected=activeSelection(ids);
+    if(!selected||selected.length<2||!selected.every(id=>batch.includes(id)&&loginSite(id)))return null;
+    const routes={};
+    for(const id of selected){
+      const summary=statuses.get(id);
+      const route=summary?.state==='ready'?'linked':logins.get(summary);
+      if(!route)return null;
+      routes[id]=route;
+    }
+    if(selected.every(id=>routes[id]==='linked'))return null;
+    return captureVerified(selected,false,Object.freeze(routes));
+  }
+  function captureVerified(ids,setup,routes){
     const providers=Object.freeze([...ids]),session=generation,capturedAt=now();
     if(!Number.isSafeInteger(capturedAt)||capturedAt<0)return null;
-    const key=setup?(_,summary)=>mastodonSetupBinding(summary):binding;
-    const keys=providers.map(id=>key(id,statuses.get(id),capturedAt));
+    // Upgrading Instagram also depends on the existing Page grant. The
+    // same Meta read verifies that grant even if Facebook isn't a target.
+    const proofs=routes?.instagram?.target==='instagram'&&!providers.includes('facebook')?[...providers,'facebook']:providers;
+    function key(id,summary,time){
+      if(setup)return mastodonSetupBinding(summary);
+      const route=routes?.[id];
+      if(route&&route!=='linked')return sameComposerRoute(route,logins.get(summary));
+      return binding(id,summary,time);
+    }
+    const keys=proofs.map(id=>key(id,statuses.get(id),capturedAt));
     if(!keys.every(Boolean))return null;
-    const expires=Math.min(...providers.map(id=>statuses.get(id).expiresAtMs??Infinity));
+    const expires=Math.min(...proofs.map(id=>statuses.get(id).expiresAtMs??Infinity));
     const checks=providers.includes('mastodon')?[readMastodon]:
       readers.filter(([group])=>providers.some(id=>group.includes(id))).map(([,read])=>read);
     const fresh=time=>generation===session&&Number.isSafeInteger(time)&&time>=capturedAt&&time<expires&&providers.every(id=>allowed(id));
@@ -126,12 +156,12 @@ export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onS
         const active=signal?AbortSignal.any([signal,request.signal]):request.signal;
         const stopped=new Promise(resolve=>active.addEventListener('abort',()=>resolve(null),{once:true}));
         timer=setTimeout(()=>request.abort(),timeoutMs);
-        const options={siteOrigin,fetcher,signal:active,now,providers,bind};
+        const options={siteOrigin,fetcher,signal:active,now,providers,bind,bindLogin:routes?bindLogin:undefined};
         const results=await Promise.race([Promise.all(checks.map(read=>read(options))),stopped]);
         const time=now();
         if(!results||active.aborted||!fresh(time))return false;
         const current=Object.assign({},...results);
-        if(!providers.every((id,index)=>keys[index]===key(id,current[id],time)))return false;
+        if(!proofs.every((id,index)=>keys[index]===key(id,current[id],time)))return false;
         if(!setup&&providers[0]==='mastodon')onMastodonVerified?.(keys[0]);
         return true;
       }catch{return false;}
@@ -144,7 +174,7 @@ export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onS
       const route=/^(profile|writing):/.exec(keys[0])?.[1];
       return route&&fresh(capturedAt)?Object.freeze({...setup,route,current,verify}):null;
     }
-    return Object.freeze({providers,verify,current});
+    return Object.freeze(routes?{providers,routes,current,verify}:{providers,verify,current});
   }
   const eligible=(input,time)=>!input.checked&&!input.disabled&&allowed(input.value)&&
     accountHint(input.value,statuses.get(input.value),time).state==='ready';
@@ -226,5 +256,5 @@ export function createComposerAccounts({root,bulk,preview,siteOrigin,allowed,onS
     if(additions.length)onSelect(additions);
     updateSelection();
   });
-  return {open,close,updateSelection,captureReview,captureLogin,captureMastodonSetup};
+  return {open,close,updateSelection,captureReview,captureLogin,captureMastodonSetup,captureBatchConnections};
 }

@@ -36,6 +36,12 @@ Bei **Kein Terminversand** dient der Kalendertermin deiner Planung. Öffne zum g
 
 ## Mehrere Kanäle gemeinsam prüfen
 
+**Noch nicht alle Konten verbunden?** Bei einem passenden Termin führt **Planen & prüfen** nach dem Speichern direkt zur Kontoauswahl. Alternativ öffnest du in der **Queue** unter **Alle Kanäle** die Schaltfläche **1 Konto verbinden** oder **2 Konten verbinden**. Die Zahl zeigt, wie viele Anmeldungen noch fehlen. Wähle das erste Konto. Bei Instagram siehst du, ob du dich direkt anmeldest oder über die Facebook-Seite. Nach jeder Anmeldung zeigt Takt den aktuellen Stand. Eine gemeinsame Facebook-Freigabe kann bereits beide Konten verbinden.
+
+Die Übersicht erscheint bei zwei bis fünf passenden Zielen mit eingerichtetem Anmeldeweg. Der Termin muss mindestens eine Minute und höchstens 30 Tage in der Zukunft liegen. Takt prüft die gespeicherten Varianten und den Versandverlauf aller ausgewählten Kanäle. Bei einem bestehenden Auftrag, fehlenden Daten oder einem unpassenden Format kannst du die Kanäle einzeln prüfen.
+
+Bleib für jede Anmeldung im selben Tab und kehre innerhalb von fünf Minuten zurück. Nach einem Abbruch kannst du das betreffende Konto erneut wählen. Sind alle Konten bereit, öffnet sich die gemeinsame Vorschau. Nach Änderungen am Plan oder Ablauf der Frist öffnest du den Beitrag erneut in der Queue. Die Anmeldung allein erzeugt keinen Auftrag.
+
 1. Wähle im Editor **Planen & prüfen** oder öffne in der **Queue** den Filter **Alle Kanäle**. Ab zwei geeigneten Varianten für Facebook, Instagram, LinkedIn, Threads oder Pinterest erscheint beispielsweise **3 Kanäle gemeinsam prüfen**. LinkedIn und Threads unterstützen hier Text. Für Facebook und Instagram gelten dieselben Medienvorgaben wie in der jeweiligen Einzelvorschau.
 2. Prüfe Uhrzeit, Zeitzone, Zielkonten und Inhalte. Du kannst lange Texte und Medien aufklappen. Nur erfolgreich geprüfte Varianten sind vorausgewählt. Entferne das Häkchen bei Kanälen, die du später bearbeiten möchtest. Schließt du die Vorschau, bleibt die Planung ohne Versandauftrag bestehen.
 3. Bei Pinterest wählst du eine eigene öffentliche Pinnwand. **Mehr laden** zeigt weitere Pinnwände. Gibt es genau eine, wählt Takt sie vor. Nach einem Wechsel prüft Takt nur den Pin neu. Ohne Auswahl kannst du die anderen Kanäle freigeben.

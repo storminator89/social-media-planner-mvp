@@ -1,12 +1,13 @@
 import {metaMediaLimit} from './data-client/planner-targets.mjs';
 import {postHandoff} from './editorial-handoff.js';
 import {validPinField} from './pinterest-publish.js';
-import {latestDeliveries} from './queue-delivery.js';
+import {composerLoginSelection,composerReviewHistoryReady,latestDeliveries,matchingComposerSelection} from './queue-delivery.js';
 import {canCheckDue,publicationVariantKey} from './publication-journal.js';
 import {inspectScheduleBinding,scheduleLocalTime} from './workflows/posting-schedules.mjs';
 
 const social=['linkedin','threads','pinterest'];
 const meta=['facebook','instagram'];
+const joint=new Set([...social,...meta]);
 const validId=value=>typeof value==='string' && /^[A-Za-z0-9_-]{1,100}$/.test(value);
 
 function eligibleTime(post,state,now) {
@@ -49,33 +50,80 @@ function clearHistory(journal,latest,postId,channelId,provider) {
 
 // Index the current snapshot once per Queue render, not once per visible post.
 // The click handler and the final check always create a fresh reader.
-export function createBatchCandidateReader(state,journal,{now=Date.now(),channel='all',getStoredMediaSize}={}) {
+function createReader(state,journal,{now=Date.now(),channel='all',getStoredMediaSize},connections) {
   const unavailable=()=>[];
   if (channel!=='all' || !Number.isSafeInteger(state?.revision) || state.revision<0 ||
       journal?.phase!=='ready' || journal.plannerState!==state ||
       journal.historyCoverage?.manual!==true || !Array.isArray(journal.manual)) return unavailable;
   try {
+    if (connections && journal.batchLoaded===false) return unavailable;
     if (new Set(state.channels.map(item=>item.id)).size!==state.channels.length) return unavailable;
     const posts=new Map();
     for (const post of state.posts) posts.set(post.id,posts.has(post.id)?null:post);
     const latest=latestDeliveries(journal);
-    return postId=>readCandidates(state,journal,posts.get(postId),latest,now,getStoredMediaSize);
+    return postId=>readCandidates(state,journal,posts.get(postId),latest,now,getStoredMediaSize,connections);
   } catch {
     return unavailable;
   }
+}
+
+export function createBatchCandidateReader(state,journal,options={}) {
+  return createReader(state,journal,options,false);
 }
 
 export function batchCandidates(state,journal,postId,options) {
   return createBatchCandidateReader(state,journal,options)(postId);
 }
 
+export function createBatchConnectionsReader(state,journal,options={}) {
+  return createReader(state,journal,options,true);
+}
+
+export function batchConnections(state,journal,postId,options) {
+  return createBatchConnectionsReader(state,journal,options)(postId);
+}
+
+function jointSelection(state,journal,post) {
+  const {channels:selection,id:postId}=post;
+  if (selection.length>joint.size || !selection.every(id=>joint.has(id)) ||
+      post.attachments!=null && (!Array.isArray(post.attachments) || post.attachments.length)) return false;
+  const [provider]=selection;
+  if (!matchingComposerSelection(state,post,{postId,provider,channelId:provider,revision:state.revision,selection})) return false;
+  // History coverage is checked per selected service. Errors on unrelated
+  // networks need not prevent an otherwise complete review.
+  const {schedule,readyProviders,loginRoutes}=journal;
+  if (selection.some(id=>social.includes(id)) &&
+      (!Array.isArray(readyProviders) || new Set(readyProviders).size!==readyProviders.length)) return false;
+  const targets=selection.filter(id=>meta.includes(id));
+  if (!targets.length) return true;
+  // Facebook and Instagram share a scheduler, even before either grant exists.
+  if (schedule?.enabled!==true || schedule.runnerReady!==true || schedule.hasMore!==false ||
+      !targets.every(id=>Object.hasOwn(loginRoutes??{},id))) return false;
+  if (targets.length===2) {
+    // A shared login requires an unlinked Page. An upgrade requires a linked one.
+    if (loginRoutes.instagram==='start') return loginRoutes.facebook==='start';
+    if (typeof loginRoutes.instagram==='object') return loginRoutes.facebook==='linked';
+  }
+  return true;
+}
+
+function connectionRoute(state,journal,post,ref,now,size) {
+  const {provider}=ref;
+  if (connected(journal,provider)) return composerReviewHistoryReady(state,journal,ref)?'linked':null;
+  const route=journal.loginRoutes?.[provider];
+  if (!route || typeof route==='object' && route.expiresAtMs<=now) return null;
+  const selected=composerLoginSelection(state,journal,{...ref,selection:post.channels},route,size);
+  return selected?.provider===provider?selected.route:null;
+}
+
 // Each server preview still verifies the saved variant, grant and appointment.
-function readCandidates(state,journal,post,latest,now,getStoredMediaSize) {
+function readCandidates(state,journal,post,latest,now,getStoredMediaSize,connections) {
   try {
     const postId=post?.id;
     if (!validId(postId) || post.cover || Object.hasOwn(post,'media') || post.publishedAt || post.publishedUrl ||
         !Array.isArray(post.channels) || post.channels.length<2 || !post.channels.every(validId) ||
         new Set(post.channels).size!==post.channels.length || !eligibleTime(post,state,now)) return [];
+    if (connections && !jointSelection(state,journal,post)) return [];
     // Keep the exact size checked by postHandoff for the Pin review.
     const sizes=new Map();
     const size=id=>{
@@ -87,11 +135,11 @@ function readCandidates(state,journal,post,latest,now,getStoredMediaSize) {
     for (const {id:channelId,provider,text,files,metaHref,socialHref} of choices) {
       // Never pick an account by order if multiple channels map to one provider.
       if (!(metaHref || socialHref) || choices.filter(item=>item.provider===provider).length!==1 ||
-          !connected(journal,provider) || !clearHistory(journal,latest,postId,channelId,provider)) continue;
+          (!connections && !connected(journal,provider)) || !clearHistory(journal,latest,postId,channelId,provider)) continue;
       const media=files[0]??null;
       if (media && (!media.name.trim() || !media.name.isWellFormed() || !media.alt.isWellFormed() ||
           /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(media.name))) continue;
-      if (metaHref && media && getStoredMediaSize) {
+      if (metaHref && media && (getStoredMediaSize || connections)) {
         const bytes=size(media.id);
         if (!Number.isSafeInteger(bytes) || bytes<1 || bytes>metaMediaLimit(media.type)) continue;
       }
@@ -99,10 +147,18 @@ function readCandidates(state,journal,post,latest,now,getStoredMediaSize) {
       // saved title (including an empty string) belongs in a joint approval.
       const pin=provider==='pinterest';
       if (pin && (!media || !validPinField(post.title,100) || !validPinField(text,800) || !validPinField(media.alt,500))) continue;
+      if (connections) {
+        const ref={provider,channelId,postId,revision:state.revision};
+        const route=connectionRoute(state,journal,post,ref,now,size);
+        if (!route) return [];
+        candidates.push({...ref,scheduledAt:post.scheduledInstant,timezone:post.timeZone,route});
+        continue;
+      }
       candidates.push({provider,postId,channelId,revision:state.revision,text,media,
         ...(pin?{title:post.title,imageSize:size(media.id)}:{}),
         scheduledAt:post.scheduledInstant,timezone:post.timeZone});
     }
+    if (connections && candidates.length!==post.channels.length) return [];
     return candidates.length>=2?candidates:[];
   } catch {
     // Invalid local times, bindings and ambiguous saved media require review.

@@ -1,8 +1,9 @@
-import {composerReviewHref,composerReviewHistoryReady,composerLoginSelection,composerXChoice,matchingComposerSelection} from './queue-delivery.js';
+import {plannerRevision} from './planner-revision.js';
+import {composerReviewHref,composerReviewHistoryReady,composerLoginSelection,composerXChoice,matchingComposerSelection,sameComposerRoute} from './queue-delivery.js';
 import {openXComposer} from './editorial-handoff.js';
 import {startQueueLogin,rememberQueueLogin,forgetQueueLogin} from './queue-login.js';
 import {rememberMastodonReview} from './mastodon-review-intent.js';
-import {batchCandidates} from './queue-batch-candidates.js';
+import {batchCandidates,batchConnections} from './queue-batch-candidates.js';
 import {CHANNELS,BLUESKY_MAX_IMAGES,blueskyImageType,metaMediaSupported,pinterestImageType} from './data-client/planner-targets.mjs';
 
 // The editor can contain unsaved files. Check their type here, then check
@@ -24,17 +25,6 @@ export function loginSupportsMedia(provider,items) {
     case 'reddit': return items.length===0;
     default: return false;
   }
-}
-
-async function plannerRevision(fetcher,signal) {
-  const response=await fetcher('/api/planner/revision',{
-    signal,credentials:'same-origin',cache:'no-store',redirect:'error',
-    headers:{Accept:'application/json','X-Planner-Request':'1'}
-  });
-  if (response.status!==200 || response.redirected ||
-      response.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json') return null;
-  const body=await response.json();
-  return Number.isSafeInteger(body?.revision) && body.revision>=0 && Object.keys(body).length===1 ? body.revision : null;
 }
 
 function matches(ids,providers) {
@@ -62,6 +52,25 @@ export function createComposerReview(ticket,options) {
   return createTransition(ticket,'review',options);
 }
 
+// This transition only opens a local account chooser. Each OAuth redirect
+// requires its own, later click on the corresponding provider.
+export function createComposerAccountReview(ticket,options) {
+  const {providers,routes}=ticket??{};
+  if (!Array.isArray(providers) || providers.length<2 || !routes || typeof routes!=='object' ||
+      Reflect.ownKeys(routes).length!==providers.length ||
+      !providers.every(id=>Object.hasOwn(routes,id)) ||
+      !providers.some(id=>routes[id]!=='linked')) return null;
+  return createTransition(ticket,'accounts',options);
+}
+
+function matchingConnections(ticket,state,snapshot,postId,getStoredMediaSize) {
+  const rows=batchConnections(state,snapshot,postId,{getStoredMediaSize});
+  return matches(rows.map(row=>row.channelId),ticket.providers) && rows.every(({provider,route})=>{
+    const expected=ticket.routes[provider];
+    return expected==='linked'?route==='linked':sameComposerRoute(expected,route);
+  });
+}
+
 // Start observing immediately, even while the workspace is still saving. A
 // second interaction cancels the transition without cancelling the save.
 function createTransition(ticket,mode,{browser=globalThis.window,fetcher=globalThis.fetch,timeoutMs=mode==='login'?20000:10000}={},selection) {
@@ -71,8 +80,9 @@ function createTransition(ticket,mode,{browser=globalThis.window,fetcher=globalT
     if (!Array.isArray(selection) || selection.length<2 || selection.length>CHANNELS.length) return null;
     selection=Object.freeze([...selection]);
   }
-  const providers=mode==='review'?ticket?.providers:[ticket?.provider];
-  if (mode!=='review' && (!ticket?.route || !ticket.provider || browser.opener)) return null;
+  const local=mode==='review' || mode==='accounts';
+  const providers=local?ticket?.providers:[ticket?.provider];
+  if ((mode!=='review' && browser.opener) || (!local && (!ticket?.route || !ticket.provider))) return null;
   if (!Array.isArray(providers) || !providers.length || providers.length>5 ||
       providers.includes('x')!==(mode==='x') || new Set(providers).size!==providers.length || browser.document.hidden) return null;
   if (mode==='x' && browser.navigator?.userActivation?.isActive!==true) return null;
@@ -88,7 +98,7 @@ function createTransition(ticket,mode,{browser=globalThis.window,fetcher=globalT
   }
   browser.document.addEventListener('visibilitychange',cancel,{capture:true,signal});
   let used=false;
-  async function open({state,postId,history,current,getStoredMediaSize,openSingle,openBatch,onChanged,onLoginBlocked,onPlanUnavailable,onXExpired}) {
+  async function open({state,postId,history,current,getStoredMediaSize,openSingle,openBatch,openAccounts,onChanged,onLoginBlocked,onPlanUnavailable,onXExpired}) {
     if (used || signal.aborted) return false;
     used=true;
     try {
@@ -154,11 +164,13 @@ function createTransition(ticket,mode,{browser=globalThis.window,fetcher=globalT
         }
         return true;
       }
-      if (!refs.every(ref=>composerReviewHistoryReady(state,snapshot,ref))) return false;
+      const accountsMatch=()=>matchingConnections(ticket,state,snapshot,postId,getStoredMediaSize);
+      if (mode==='accounts' ? !accountsMatch() : !refs.every(ref=>composerReviewHistoryReady(state,snapshot,ref))) return false;
       let proof;
       const verified=ticket.verify({signal,onMastodonVerified:value=>{proof=value;}});
       if (await Promise.race([verified,stopped])!==true || !active(snapshot)) return false;
       if (!await confirmed() || !active(snapshot)) return false;
+      if (mode==='accounts') return accountsMatch() && openAccounts()===true;
       if (providers.length===1) {
         const href=composerReviewHref(state,snapshot,target,getStoredMediaSize);
         if (!href) return false;

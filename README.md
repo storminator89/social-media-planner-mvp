@@ -97,7 +97,7 @@ Zeigt die Queue **Konto einrichten**, **Nur Profil** oder **Speicher fehlt**, ö
 Wähle im **Editor** die Kanäle und schreibe deinen Beitrag. **Zum Versand** speichert einen Entwurf. Mit Datum und Uhrzeit speichert **Planen & prüfen** den Termin.
 
 - Für ein verbundenes Konto öffnet Takt nach dem Speichern direkt die passende Versand- oder Uploadprüfung, sofern die Freigabe und das Beitragsformat passen.
-- Bei einem Termin für zwei bis fünf geeignete Kanäle öffnet sich die gemeinsame Prüfung, sobald alle gewählten Ziele bereit sind.
+- Bei einem Termin für zwei bis fünf geeignete Kanäle öffnet **Planen & prüfen** direkt die gemeinsame Vorschau. Fehlen noch Anmeldungen, zeigt Takt vorher die passenden Konten.
 - Fehlt eine Freigabe oder ändert sich der gespeicherte Stand, findest du den Beitrag in der **Queue**. Dort kannst du auch einzelne Ziele prüfen.
 - Bei **Mastodon** kannst du das Profil und anschließend den Schreibzugriff direkt aus dem Editor einrichten. Für ein bereits bestätigtes Profil öffnet Takt gleich die Prüfung des Schreibzugriffs.
 - Ist **X** das einzige Ziel eines reinen Textentwurfs, wählst du **Speichern & Text in X öffnen**. X erhält den Text über die URL. Erst auf X entscheidest du, ob du ihn veröffentlichst. [X ohne API-Kosten](docs/x-login.md)
@@ -106,7 +106,9 @@ Erst deine Bestätigung in der jeweiligen Vorschau startet den Versand, den Uplo
 
 Bei Facebook, Instagram, LinkedIn, Threads und Pinterest kannst du einen Termin in der Versandvorschau freigeben. Dafür braucht Takt mindestens eine Minute Vorlauf, einen Termin innerhalb der nächsten 30 Tage, einen aktiven Zeitdienst und eine bis nach dem Termin gültige Kontofreigabe. Bei einem Hindernis zeigt die Vorschau den Grund und führt zurück zum betroffenen Beitrag. Die Queue kennzeichnet Kanäle ohne automatischen Versand mit **Kein Terminversand**.
 
-Öffne **Queue → Alle Kanäle**. Ab zwei passenden Varianten für Facebook, Instagram, LinkedIn, Threads oder Pinterest kannst du die **Kanäle gemeinsam prüfen**. Wähle die öffentliche Pinnwand für Pinterest direkt in der Vorschau. Gibt es genau eine passende Pinnwand, wählt Takt sie vor. Prüfe die Zielkonten, Texte und Medien. Wähle bei Bedarf einzelne Kanäle ab und bestätige mit **Termin freigeben**. Jeder ausgewählte Kanal erhält einen eigenen Auftrag und Beleg. [Ablauf und offene Bestätigungen](docs/manuelle-kanaluebergabe.md#mehrere-kanäle-gemeinsam-prüfen)
+Fehlen für einen gemeinsamen Termin noch Anmeldungen, zeigt **Queue → Alle Kanäle** zum Beispiel **2 Konten verbinden**. Wähle selbst, mit welchem Dienst du beginnst. Nach jeder Anmeldung siehst du die übrigen Konten. Sind alle bereit, öffnet Takt die gemeinsame Vorschau. Die Rückkehr funktioniert pro Anmeldung fünf Minuten lang im selben Tab, solange der Termin unverändert ist.
+
+Ab zwei passenden Varianten für Facebook, Instagram, LinkedIn, Threads oder Pinterest kannst du die **Kanäle gemeinsam prüfen**. Wähle die öffentliche Pinnwand für Pinterest direkt in der Vorschau. Gibt es genau eine passende Pinnwand, wählt Takt sie vor. Prüfe die Zielkonten, Texte und Medien. Wähle bei Bedarf einzelne Kanäle ab und bestätige mit **Termin freigeben**. Jeder ausgewählte Kanal erhält einen eigenen Auftrag und Beleg. [Ablauf und offene Bestätigungen](docs/manuelle-kanaluebergabe.md#mehrere-kanäle-gemeinsam-prüfen)
 
 Für ein bereits verbundenes Konto kannst du unter **Verbindungen** mit dem Stift oder **Beitrag erstellen** beginnen. Bei einer gemeinsamen Facebook- und Instagram-Verbindung wählst du das jeweilige Netzwerksymbol. Der Kanal ist im Editor bereits ausgewählt.
 

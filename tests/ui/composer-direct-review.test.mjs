@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {CHANNELS} from '../../public/model.js';
-import {createComposerReview} from '../../public/composer-review.js';
+import {createComposerReview,createComposerAccountReview} from '../../public/composer-review.js';
 
 function setup(providers=['threads'],options={}) {
   const browser=Object.assign(new EventTarget(),{document:new EventTarget()});
@@ -11,7 +11,9 @@ function setup(providers=['threads'],options={}) {
     reads.push({path,init});
     return options.response?.()??Response.json({revision:9});
   };
-  const instance=createComposerReview(ticket,{browser,fetcher,timeoutMs:options.timeoutMs});
+  if(options.routes)ticket.routes=options.routes;
+  const create=options.routes?createComposerAccountReview:createComposerReview;
+  const instance=create(ticket,{browser,fetcher,timeoutMs:options.timeoutMs});
   const post={id:'post',title:'Morgen',text:'Neues aus der Werkstatt',mediaItems:[],channels:[...providers],status:'draft'};
   if(providers.length>1){
     const instant=new Date(Date.now()+3600000);
@@ -134,4 +136,72 @@ test('timeout stops a hung transport even if it ignores the abort signal',async(
     assert.deepEqual(h.actions,[]);
     if(stage==='revision')assert.equal(h.reads[0].init.signal.aborted,true);
   }
+});
+
+function pending(routes={linkedin:'linked',threads:'start'},options={}){
+  const h=setup(Object.keys(routes),{routes,...options});
+  h.journal.readyProviders=Object.keys(routes).filter(id=>routes[id]==='linked');
+  h.journal.loginRoutes={...routes};
+  h.args.openAccounts=()=>{h.actions.push('accounts');return true;};
+  return h;
+}
+
+test('saving an eligible appointment only opens a local chooser once, including when both logins are missing',async()=>{
+  for(const linkedin of ['linked','start']){
+    const h=pending({linkedin,threads:'start'});
+    h.post.channels.reverse();
+    assert.equal(await h.open(),true);
+    assert.deepEqual(h.actions,['accounts']);
+    assert.deepEqual(h.reads.map(read=>read.path),['/api/planner/revision']);
+    assert.equal(await h.open(),false);
+    assert.deepEqual(h.actions,['accounts']);
+  }
+});
+
+test('missing targets, incomplete history and changes during the save leave the saved post in the queue',async()=>{
+  for(const change of [
+    h=>h.post.channels.pop(),h=>h.post.channels.push('x'),h=>h.post.status='draft',
+    h=>h.journal.historyCoverage.social=false,h=>h.journal.manual.push({postId:'post',channelId:'threads'}),
+    h=>h.journal.loginRoutes.threads='linked',h=>h.journal.readyProviders.pop(),
+    h=>h.ticket.verify=async()=>false,h=>h.ticket.current=()=>false,
+    h=>h.ticket.verify=async()=>{h.journal.loginRoutes.threads='linked';return true;},
+    h=>h.ticket.verify=async()=>{h.browser.dispatchEvent(new Event('input'));return true;},
+    h=>h.args.current=()=>false,h=>h.args.openAccounts=null,h=>h.browser.document.hidden=true
+  ]){
+    const h=pending();
+    change(h);
+    assert.equal(await h.open(),false,String(change));
+    assert.deepEqual(h.actions,[]);
+  }
+  for(const revision of [9,10]){
+    const h=pending(undefined,{response:()=>{
+      if(revision===9)h.journal.loginRoutes.linkedin='start';
+      return Response.json({revision});
+    }});
+    assert.equal(await h.open(),false);
+    assert.deepEqual(h.actions,[]);
+  }
+});
+
+test('only a matching Instagram grant upgrade may enter the account chooser from a saved plan',async()=>{
+  const upgrade={target:'instagram',connectionId:'df51333b-bd96-4bb5-b166-553701ac580d',revision:4,expiresAtMs:Date.now()+60000};
+  for(const route of [{...upgrade},{...upgrade,revision:5},'instagram','start']){
+    const h=pending({facebook:'linked',instagram:upgrade});
+    h.post.mediaItems=[{id:'photo',url:'/api/planner/media/photo',name:'Bild.jpg',type:'image/jpeg',alt:'Foto'}];
+    h.args.getStoredMediaSize=()=>1245;
+    h.journal.readyProviders=[];
+    h.journal.loginRoutes.instagram=route;
+    const valid=route.revision===4;
+    assert.equal(await h.open(),valid);
+    assert.deepEqual(h.actions,valid?['accounts']:[]);
+  }
+});
+
+test('a chooser requires a pending login and routes for every selected account',()=>{
+  const providers=['threads','linkedin'];
+  for(const routes of [null,'start',{}, {threads:'start'},{threads:'start',youtube:'start'},
+      {threads:'linked',linkedin:'linked'},{threads:'start',linkedin:'start',youtube:'start'}]){
+    assert.equal(createComposerAccountReview({providers,routes}),null);
+  }
+  assert.equal(pending({threads:'start'}).instance,null);
 });

@@ -37,8 +37,11 @@ export async function readComposerMeta({fetcher=globalThis.fetch,signal=new Abor
   if (signal.aborted) return unknown();
   // Direct Instagram is independent even if Facebook status or the Page picker failed.
   const useDirect=!meta||meta.directInstagram;
+  // A fresh login check must also exclude a Page selection that opened
+  // while saving. A direct Instagram login never depends on that choice.
+  const checkPages=!providers||bindLogin&&(providers.includes('facebook')||!useDirect&&providers.includes('instagram'));
   const [selection,direct]=await Promise.all([
-    !providers&&meta?.canStart&&meta.accountSelection ? read(facebookPath+'targets',readMetaTargets) : undefined,
+    checkPages&&meta?.canStart&&meta.accountSelection ? read(facebookPath+'targets',readMetaTargets) : undefined,
     useDirect&&(!providers||meta&&providers.includes('instagram')) ? read('/api/providers/instagram/oauth/readiness',readInstagramReadiness) : undefined
   ]);
   const time=now();

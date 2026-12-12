@@ -1,4 +1,5 @@
 import {linkBackToPost} from './queue-return.js';
+import {continueMetaBatchLogin,forgetBatchLogin,takeMetaBatchLogin} from './queue-batch-return.js';
 import {scheduleIssueMessage,scheduleTooSoon,watchScheduleDeadline} from './schedule-feedback.js';
 import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
 import {isSavedImage} from './saved-images.js';
@@ -167,6 +168,19 @@ export function initMetaPage(documentTarget = document, browser = window) {
   let timer, stopDeadline, accountStage, selectionTimer, selection = null;
   const readyToPublish = () => readiness?.stage === 'linked' && readiness.publishingEnabled;
   const url = new URL(browser.location.href);
+  // Match the exact callback before cleaning the URL. A batch return only
+  // reopens the Queue, where the planner, grants and receipts are read anew.
+  let batchLogin = takeMetaBatchLogin(browser,browser.location.origin);
+  function resumeBatch(result) {
+    if (!batchLogin) return false;
+    const ref = batchLogin;
+    batchLogin = null;
+    const path = continueMetaBatchLogin(browser,ref,result);
+    if (!path) return false;
+    try { browser.location.replace(path); return true; }
+    catch { forgetBatchLogin(browser); return false; }
+  }
+  if (batchLogin && batchLogin.outcome !== 'choose' && resumeBatch(batchLogin.outcome)) return;
   const instagramOutcome = url.searchParams.get('instagram');
   const returningToInstagram = ['linked','failed','cancelled'].includes(instagramOutcome);
   let direct = url.searchParams.get('channel') === 'instagram' || returningToInstagram;
@@ -189,7 +203,10 @@ export function initMetaPage(documentTarget = document, browser = window) {
   const fragment = /^#receipt=([a-f0-9]{64})$/.exec(url.hash);
   if (fragment) receiptId = fragment[1];
   let handoff = url.hash.startsWith('#planner=') && !receiptId ? url.hash : null;
-  const retryInstagram = !direct && (outcome === 'no_instagram' || accountTarget === 'instagram');
+  // Keep the advertised account type when a picker expires. Its navigation
+  // hint is cleared independently, so a new login cannot resume the old batch.
+  const retryInstagram = !direct && (outcome === 'no_instagram' || accountTarget === 'instagram' ||
+    batchLogin?.provider === 'instagram');
   let preselectInstagram = accountTarget === 'instagram';
   const retryHandoff = () => !selection && !browser.opener && browser.location.href === url.origin + pagePath() &&
     metaRetryHandoff(retryPost,readiness,direct);
@@ -293,6 +310,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     selectionTimer = setTimeout(() => {
       if (pending) return;
       selection = null;
+      batchLogin = null;
       renderConnection();
       loginMessage(errors.META_SELECTION_EXPIRED);
       ui['ask-connect'].focus();
@@ -537,6 +555,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     } finally {
       pending = false;
       outcome = null;
+      if (!selection) batchLogin = null;
       if (receiptId) showReceipt();
       updateButtons();
       if (selection) (ui['target-search'].hidden ? ui.accounts.querySelector('summary') : ui['target-search']).focus();
@@ -544,7 +563,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
   }
 
   async function finishSelection(body) {
-    if (pending || !selection) return;
+    if (pending || navigating || !selection) return;
     if (!body.cancel && !selection.targets.some(target=>target.pageId === body.pageId)) return;
     pending = true;
     updateButtons();
@@ -557,6 +576,11 @@ export function initMetaPage(documentTarget = document, browser = window) {
       failure = error.code ? error.message : 'Auswahl nicht bestätigt. Prüfe die Verbindung.';
     }
     pending = false;
+    if (!failure && resumeBatch(body.cancel ? 'cancelled' : 'linked')) {
+      clearTimeout(selectionTimer);
+      navigating = true;
+      return;
+    }
     await load();
     if (failure && readiness?.stage !== 'linked') loginMessage(failure);
     if (!selection) (readiness?.canStart ? ui['ask-connect'] : ui.accounts.querySelector('summary')).focus();
@@ -757,6 +781,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
       const location = direct ? validateInstagramAuthorization(await request(INSTAGRAM_OAUTH + 'start',{}),url.origin)
         : metaAuthorizationURL(await request(OAUTH + 'start',body),url.origin);
       if (upgrade && !canUpgrade()) throw invalid();
+      forgetBatchLogin(browser);
       if (retry) {
         // A slow /start response cannot renew the hint or restore a different route.
         rememberPost(browser,saved && retry === retryPost && retryHandoff(),direct,false,retry.expiresAtMs);
@@ -827,7 +852,10 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui.text.focus();
   };
   if (receiptId) showReceipt();
-  for (const event of ['pagehide','popstate','hashchange']) browser.addEventListener(event,() => { retryPost = null; });
+  for (const event of ['pagehide','popstate','hashchange']) browser.addEventListener(event,() => {
+    retryPost = null;
+    batchLogin = null;
+  });
   browser.addEventListener('pageshow', event => {
     if (event.persisted && navigating) {
       navigating = false;
