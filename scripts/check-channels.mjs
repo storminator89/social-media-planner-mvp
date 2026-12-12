@@ -18,7 +18,7 @@ const entries=dir=>readdirSync(join(root,dir)).sort().map(file=>dir+'/'+file);
 if (!run(['scripts/build-worker.mjs'])) process.exit(1);
 
 if (!browser) {
-  const suites=['automation','bluesky','mastodon','meta','oauth','providers','social',
+  const suites=['automation','bluesky','mastodon','meta','oauth','providers','setup','social',
     'worker','x','youtube','youtube-data','youtube-oauth'];
   const files=[
     'tests/data/channel-media.test.mjs','tests/data/video-media.test.mjs',

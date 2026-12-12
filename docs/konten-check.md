@@ -1,0 +1,48 @@
+# Einrichtung für die Anmeldung prüfen
+
+Der Check ist für Betreiber einer Takt-Installation gedacht. Wer ein Konto verbinden möchte, öffnet [Verbindungen](../README.md#konten-verbinden) oder wählt **Zum Versand** im Editor. Zugangsdaten der Anbieter-Apps bleiben beim Betreiber.
+
+## Rückkehradressen für die Registrierung
+
+Nutze Node.js ab 22.13 im Projektverzeichnis. Ersetze die Beispieldomain durch die öffentliche Adresse des Planers, ohne Pfad oder abschließenden Schrägstrich.
+
+```sh
+npm run check:setup -- --callbacks https://planner.example
+```
+
+Der Befehl erzeugt die Adressen lokal. Kopiere die passende Adresse unverändert in die Anbieter-App. Bei Instagram gibt es zwei Möglichkeiten. Für den direkten Login verwende die Instagram-Adresse. Für die Anmeldung über eine Facebook-Seite gilt die Facebook-Adresse. Mastodon verwendet zwei getrennte Freigaben auf kanoa.de. Takt registriert sie beim Verbinden. Bei Bluesky gehört die Adresse in das [öffentliche Metadatendokument](bluesky-login.md).
+
+## Konfiguration prüfen
+
+Die Werte der Worker-Einstellungen kannst du als Umgebungsvariablen bereitstellen oder in einer lokalen, von Git ignorierten Datei `.dev.vars` ablegen. Verwende pro Zeile einen Namen und einen Wert, etwa `TAKT_SITE_ORIGIN=https://planner.example`. Umschließe einzeilige JSON-Werte mit einfachen Anführungszeichen. Halte die Datei privat. Mit `--file` liest Takt ausschließlich die angegebene Datei. Ohne `--file` liest es die Prozessumgebung.
+
+```sh
+npm run check:setup -- --file .dev.vars
+npm run check:setup -- --file .dev.vars facebook instagram
+npm run check:setup -- --file .dev.vars --require-delivery linkedin youtube
+npm run --silent check:setup -- --json threads pinterest tiktok reddit
+```
+
+Ohne Auswahl prüft Takt alle elf Kanäle. Die Namen für die Auswahl zeigt `npm run check:setup -- --help`. Der Check verwendet die tatsächlichen Statusabfragen des Workers und die Prüfungen der Queue mit einer leeren Datenbank und einem simulierten Medienspeicher. Er öffnet keinen Login und kontaktiert keine Anbieter. Die Ausgabe enthält öffentliche Rückkehradressen und die Namen der zu prüfenden Einstellungen. Werte von Secrets, Kontokennungen und Token bleiben verborgen.
+
+| Ergebnis | Bedeutung |
+| --- | --- |
+| Einrichtung offen | Takt kann den Login mit diesen Einstellungen lokal nicht anbieten. Prüfe die aufgeführten Felder im [Leitfaden zum Dienst](../README.md#konten-verbinden). |
+| Nur Anmeldung | Die Anmeldung steht im Planer bereit. Die Einstellungen für den Versand oder Upload fehlen noch. |
+| Anmeldung und Versand | Takt kann die Versandprüfung nach der Anmeldung anbieten. Der Nutzer muss das passende Konto beim Anbieter freigeben. |
+| Anmeldung und Video-Upload | YouTube unterstützt mindestens den privaten Upload. Für öffentliche oder nicht gelistete Videos ist eine zusätzliche Freigabe nötig. |
+| Anmeldung und Postfach | Bei TikTok wird der Upload ins Postfach geprüft. Die Veröffentlichung schließt der Nutzer bei TikTok ab. |
+| Profil und separate Schreibfreigabe | Mastodon erfordert nach dem Profilzugriff eine weitere Zustimmung für Beiträge. |
+| X-Editor | Der Text kann ohne API-Kosten an X übergeben werden. Ein optionaler Profilzugriff erlaubt keinen automatischen Versand. |
+
+### Automatische Prüfung
+
+Im JSON-Ergebnis enthält `channels` pro Dienst die Felder `id`, `login`, `delivery`, `callbacks` und `issues`. `login` bezeichnet eine lokal verfügbare Anmeldung. `delivery` bezeichnet die Möglichkeit, nach Zustimmung den vorgesehenen Versand oder Upload zu prüfen. Ein geplanter Veröffentlichungstermin ist davon unabhängig.
+
+- Exitcode `0` bedeutet, dass die gewählten Anmeldungen lokal verfügbar sind. Der kostenlose X-Editor zählt ohne aktivierten API-Zugang als nutzbar.
+- Mit `--require-delivery` müssen alle gewählten Dienste zusätzlich einen Versand oder Upload unterstützen. Wähle dafür die gewünschten Dienste einzeln aus. X erfüllt diese Bedingung auch mit Profilzugriff nicht.
+- Exitcode `1` weist auf fehlende oder unpassende Einstellungen hin. Exitcode `2` steht für ungültige Argumente, eine nicht lesbare Datei oder einen Fehler der lokalen Prüfumgebung.
+
+## Vor dem ersten echten Beitrag
+
+Prüfe die tatsächlichen Datenbankmigrationen, die Medienspeicher-Bindung und die Erreichbarkeit der Rückkehradresse. Gleiche die Adresse mit dem Eintrag beim Anbieter ab. Der lokale Check kennt weder die Gültigkeit der App-Schlüssel noch den Prüfstatus beim Anbieter oder die Identität des angemeldeten Benutzers. Für die kontogebundenen Dienste simuliert er die konfigurierte Inhaberkennung. Melde dich anschließend im gehosteten Takt an und prüfe das angezeigte Zielkonto. Öffne mit einem Entwurf die Versandprüfung. Erst nach deiner ausdrücklichen Bestätigung wird ein Upload oder eine Veröffentlichung angestoßen.

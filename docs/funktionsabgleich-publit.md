@@ -6,7 +6,7 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 
 | Funktion | Stand | Takt und offene Möglichkeiten |
 | --- | --- | --- |
-| Kalender, Queue und Inhaltsübersicht | Vorhanden | Tages-, Wochen- und Monatsansicht, Suche, Filter, Queue, Entwürfe, Archiv, Varianten und Terminwahl. |
+| Kalender, Queue und Inhaltsübersicht | Vorhanden | Tages-, Wochen- und Monatsansicht, Suche, Filter, Queue, Entwürfe, Archiv, Varianten und Terminwahl. Aus dem Editor führt **Zum Versand** direkt zu den Kanälen des gespeicherten Beitrags. |
 | Import und Backlog | Teilweise | Ausgewählte Ordner und Dateien importieren, Ideen weiterverwenden, CSV und JSON verarbeiten. Automatische Ordnerüberwachung, fortlaufende Übernahme und Publit.si-Ordnerstatus fehlen. |
 | Medienbibliothek und Vorschau | Teilweise | [Medien je Kanal](../README.md#medien-je-kanal) auswählen und prüfen. Ein Entwurf kann gleichzeitig Text, ein Video und eine Bildreihe auf unterschiedlichen Kanälen verwenden. [Auch über die API](automation-media.md). Story- und Karussellvorschauen für die jeweiligen nativen Formate fehlen teilweise. |
 | Posting-Zeiten und Ziele | Teilweise | Kanalzeiten, freie Slots, Mindestabstände und Auslastung sind sichtbar. Freie Termine lassen sich aus ausgewählten Entwürfen nach Vorschau füllen. Tagesziele und Empfehlungen nach Wochentag und Uhrzeit fehlen. |
@@ -16,7 +16,7 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 | Veröffentlichungsbelege und Fehlerstatus | Vorhanden | Versandverlauf für bestätigte Veröffentlichungen bei Meta, Bluesky, LinkedIn, Threads, Reddit, TikTok und Pinterest, fällige Aufträge und manuelle Belege. Unklare Anbieterantworten bleiben zur Prüfung markiert. |
 | Benachrichtigungen und Protokolle | Teilweise | Status, Belege und Fehler erscheinen im Planer. Ein Benachrichtigungszentrum und ein kanalübergreifendes Verbindungs- und Laufzeitprotokoll fehlen. |
 | Export, Sicherung und Wiederherstellung | Teilweise | Planungsdaten lassen sich exportieren und importieren, Kalendertermine per ICS exportieren. Eine vollständige, wiederherstellbare Sicherung mit Medien, Projektkonfiguration und Belegen fehlt. |
-| Installation und Wartung | Teilweise | Lokale Entwicklung und gehostete Worker sind dokumentiert, das KI-Modell ist austauschbar. Publit.si-spezifische lokale Hintergrunddienste, Start nach Anmeldung, Aufwecken des Rechners und ein Einrichtungsassistent für alle Kanäle fehlen. |
+| Installation und Wartung | Teilweise | Lokale Entwicklung und gehostete Worker sind dokumentiert, das KI-Modell ist austauschbar. Der [lokale Einrichtungscheck](konten-check.md) erzeugt Rückkehradressen und prüft die Anmelde- und Versandeinstellungen aller elf Dienste. Ein grafischer Einrichtungsassistent, lokale Hintergrunddienste, Start nach Anmeldung und Aufwecken des Rechners fehlen. |
 
 ## Studio, Automatisierung und Auswertung
 

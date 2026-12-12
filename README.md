@@ -105,6 +105,17 @@ Bei Mastodon führt **Versand prüfen** durch die getrennten Freigaben für Prof
 
 **Einmalig für den Betreiber** müssen die gehosteten Datenbankmigrationen bis einschließlich `0031_tiktok_publications` in Reihenfolge angewendet werden. Für jeden gewünschten Dienst müssen die verlinkten Einstellungen, Schlüssel und Anbieterfreigaben vorliegen. Kontoverbindungen laufen über den authentifizierten Planer-Worker. Richte auf dem Scheduler und dem API-Worker nur die für ihre Aufgaben benötigten Zugriffe ein. Der lokale Entwicklungsserver unterstützt diese Anmeldungen nicht.
 
+### Einrichtung lokal prüfen
+
+Für die Registrierung der Anbieter-Apps kannst du die Rückkehradressen vorab erzeugen. Ersetze die Beispieldomain durch den HTTPS-Ursprung deines Planers.
+
+```sh
+npm run check:setup -- --callbacks https://planner.example facebook instagram
+npm run check:setup -- --file .dev.vars --require-delivery facebook instagram
+```
+
+Der zweite Befehl prüft die Worker-Einstellungen mit leerem lokalem Speicher. Ohne Kanalauswahl prüft er alle elf Dienste. Er gibt die Namen fehlender Einstellungen aus und unterscheidet Anmeldung, Upload und Versand. Eine tatsächliche Kontoverbindung und Freigabe beim Anbieter stehen separat an. [Einrichtungscheck und Ergebnisse](docs/konten-check.md)
+
 ## Facebook und Instagram einrichten
 
 Wähle im gehosteten Planer **Verbindungen → Mit Facebook verbinden** und erteile die Berechtigungen bei Facebook. Takt übernimmt eine einzelne passende Seite automatisch. Bei mehreren Seiten wählst du die gewünschte Seite und siehst das verknüpfte Instagram-Profikonto direkt daneben. Ab acht Seiten kannst du nach Namen oder Instagram-Konto suchen. Die Auswahl ist bis fünf Minuten nach Beginn der Anmeldung gültig und lässt sich im selben Browser wieder öffnen. Du brauchst weder Seiten-IDs noch Zugangstoken einzugeben.
