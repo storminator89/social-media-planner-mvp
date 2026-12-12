@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import test from 'node:test';
+import {createAutomationHandler} from '../../modules/automation/http.mjs';
 import {PlannerRepository} from '../../modules/data/repository.mjs';
 import {D1TestAdapter} from '../data/support.mjs';
 import {createProviderFixture,fixtureResponse} from '../oauth/linkedin-provider-fixture.mjs';
@@ -103,7 +105,7 @@ async function harness(t,{includeLinkedIn=false,loseReply=false,lifetime=5183944
     }
   }
   t.mock.method(Date,'now',clock);
-  t.mock.method(globalThis,'fetch',async request=>{
+  const network=t.mock.method(globalThis,'fetch',async request=>{
     try{return await transport(request);}
     catch(error){
       if(!loseReply||error.message!=='Simulated lost reply '+token)errors.push(error.message);
@@ -116,6 +118,10 @@ async function harness(t,{includeLinkedIn=false,loseReply=false,lifetime=5183944
     time=timestamp;
     return runner.scheduled({scheduledTime:time},env);
   };
+  function redact(raw,headers,path){
+    const serialized=raw+JSON.stringify([...headers]);
+    for(const value of secrets)assert.ok(!serialized.includes(value),'Credential leak at '+path.split('?')[0]);
+  }
   async function call(path,body,{owner='alice',headers={},site=origin}={}){
     const response=await worker.fetch(new Request(site+path,{
       method:body===undefined?'GET':'POST',
@@ -124,9 +130,7 @@ async function harness(t,{includeLinkedIn=false,loseReply=false,lifetime=5183944
       body:body===undefined?undefined:JSON.stringify(body)
     }),env);
     const raw=await response.text();
-    for(const value of secrets){
-      assert.ok(!raw.includes(value)&&!JSON.stringify([...response.headers]).includes(value),'Credential leak at '+path.split('?')[0]);
-    }
+    redact(raw,response.headers,path);
     return {status:response.status,headers:response.headers,data:raw?JSON.parse(raw):null};
   }
   async function read(...args){
@@ -176,7 +180,7 @@ async function harness(t,{includeLinkedIn=false,loseReply=false,lifetime=5183944
     assert.equal(writes.length,0);
     return {receipt,...source};
   }
-  return {env,writes,li,tick,call,read,link,plan,disconnect,schedule,scheduler,
+  return {env,writes,li,tick,call,read,link,plan,disconnect,schedule,scheduler,repository,redact,network,
     status:id=>read(threads+'status?id='+id),setTime:value=>time=value};
 }
 
@@ -403,4 +407,322 @@ test('site ID isolates status, cancellation, history, heartbeat and duplicate gu
   assert.equal((await h.status(receipt.id)).state,'scheduled');
   assert.deepEqual((await h.read(history)).receipts.map(row=>row.id),[receipt.id]);
   assert.equal(h.writes.length,0);
+});
+
+// Exercise the isolated API artifact against the same encrypted grants and planner DB as the Sites Worker.
+const apiOrigin='https://api.example';
+const postPath='/api/v1/posts';
+const channelsPath='/api/v1/channels';
+const apiKey='a1'.repeat(32);
+const apiBody={mode:'publish',text,channels:[{id:'threads'}]};
+const scheduledBody={...apiBody,mode:'schedule',scheduledAt:new Date(due).toISOString(),timezone};
+
+async function automation(t,options){
+  const h=await harness(t,options);
+  const {default:worker}=await import('../../dist/automation/index.js?test='+encodeURIComponent(t.name));
+  const config={TAKT_AUTOMATION_TOKEN_SHA256:createHash('sha256').update(apiKey).digest('hex'),
+    TAKT_AUTOMATION_OWNER_ID:'alice',TAKT_AUTOMATION_SITE_ORIGIN:origin,
+    TAKT_AUTOMATION_PUBLISH_ENABLED:'true',TAKT_SOCIAL_AUTOMATION_ENABLED:'true'};
+  const changes=()=>h.env.DB.sql.prepare('SELECT total_changes() AS n').get().n;
+  async function api(path,{body,key,env,credential=apiKey}={}){
+    const headers={'oai-authenticated-user-id':'bob',Authorization:'Bearer '+credential};
+    if(key)headers['Idempotency-Key']=key;
+    if(body)headers['Content-Type']='application/json';
+    const calls=h.network.mock.callCount(),prior=changes();
+    const response=await worker.fetch(new Request(apiOrigin+path,{
+      method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined
+    }),{...h.env,...config,...env});
+    const raw=await response.text();
+    h.redact(raw,response.headers,path);
+    assert.ok(!raw.includes(apiKey));
+    assert.equal(h.network.mock.callCount(),calls,'the API worker must not contact a provider');
+    if(!body)assert.equal(changes(),prior,'API GET must not change planner, grant or publication records');
+    return {status:response.status,headers:response.headers,data:JSON.parse(raw)};
+  }
+  async function availability(env){
+    const result=await api(channelsPath,{env});
+    assert.equal(result.status,200);
+    return Object.fromEntries(result.data.channels.map(item=>[item.provider,item.canPublish]));
+  }
+  return {...h,api,availability};
+}
+
+test('automation API requires explicit authorization, a grant and a live scheduler before storing any post',async t=>{
+  const h=await automation(t);
+  const request={key:'gated-job',body:apiBody};
+  assert.equal((await h.api(postPath,{...request,credential:'0'.repeat(64)})).status,401);
+  assert.equal((await h.availability()).threads,false);
+  await h.link();
+  assert.equal((await h.availability()).threads,false);
+  assert.ok((await h.api(postPath,request)).status>=400,'lacking heartbeat');
+  await h.tick(now,h.scheduler);
+  assert.equal((await h.availability()).threads,true);
+  for(const env of [{TAKT_SOCIAL_AUTOMATION_ENABLED:undefined},{TAKT_AUTOMATION_PUBLISH_ENABLED:'false'},
+      {TAKT_SOCIAL_SCHEDULING_ENABLED:'false'},{TAKT_THREADS_PUBLISHING_ENABLED:'false'},
+      {TAKT_AUTOMATION_OWNER_ID:'bob'},{TAKT_AUTOMATION_SITE_ORIGIN:'https://another.example'}]){
+    assert.equal((await h.availability(env)).threads,false);
+    assert.ok((await h.api(postPath,{...request,env})).status>=400);
+  }
+  h.setTime(now+6*minute);
+  assert.equal((await h.availability()).threads,false);
+  assert.ok((await h.api(postPath,request)).status>=400,'stale heartbeat');
+  assert.equal((await h.repository.load('alice')).posts.length,0);
+  assert.equal((await h.repository.load('bob')).posts.length,0);
+  assert.equal((await h.read(history)).receipts.length,0);
+  assert.deepEqual(h.writes,[]);
+});
+
+test('API schedule rejects a grant expiring before its target slot',async t=>{
+  const h=await automation(t,{lifetime:300});
+  await h.link();
+  await h.tick(now);
+  const result=await h.api(postPath,{key:'short-grant',body:scheduledBody});
+  assert.equal(result.status,409);
+  assert.equal(result.data.error.code,'SOCIAL_TARGET_UNAVAILABLE');
+  assert.equal((await h.repository.load('alice')).posts.length,0);
+  assert.equal((await h.read(history)).receipts.length,0);
+  await h.tick(due);
+  assert.deepEqual(h.writes,[]);
+});
+
+test('API mixed publish shares planner receipts and dispatches each channel once on the next cron',async t=>{
+  const h=await automation(t,{includeLinkedIn:true});
+  await h.link();
+  await h.link('linkedin');
+  await h.tick(now,h.scheduler);
+  const available=await h.availability();
+  assert.equal(available.threads,true);
+  assert.equal(available.linkedin,true);
+  assert.equal(available.facebook,false);
+  const linkedText='Nur für LinkedIn';
+  const body={...apiBody,channels:[{id:'threads'},{id:'linkedin',text:linkedText}]};
+  const request={key:'two-channel-push',body};
+  const queued=await h.api(postPath,request);
+  assert.equal(queued.status,202,JSON.stringify(queued.data));
+  const location=queued.headers.get('Location');
+  assert.equal(location,postPath+'/'+queued.data.id);
+  assert.equal(queued.headers.get('Retry-After'),'15');
+  assert.equal(queued.data.state,'scheduled');
+  const ids=queued.data.publications.map(item=>item.id).sort();
+  assert.equal(new Set(ids).size,2);
+  assert.ok(ids.every(id=>/^[A-Za-z0-9_-]{43}$/.test(id)));
+  assert.deepEqual((await h.read(history)).receipts.map(item=>item.id).sort(),ids);
+  assert.deepEqual((await h.api(location)).data,queued.data);
+  assert.deepEqual((await h.api(postPath,request)).data,queued.data);
+  assert.equal((await h.api(postPath,{...request,body:{...body,text:'Anderer Text'}})).status,409);
+  assert.equal((await h.api(location,{env:{TAKT_AUTOMATION_OWNER_ID:'bob'}})).status,404);
+  assert.equal((await h.repository.load('alice')).posts.length,1);
+  assert.equal((await h.repository.load('bob')).posts.length,0);
+  assert.deepEqual(h.writes,[],'the API never sends from a POST or GET');
+  await h.tick(now+minute,h.scheduler);
+  const result=await h.api(location);
+  assert.equal(result.status,200);
+  assert.equal(result.data.state,'published');
+  assert.equal(result.headers.get('Retry-After'),null);
+  assert.deepEqual(Object.fromEntries(result.data.publications.map(item=>[item.provider,item.remoteId])),
+    {threads:'17999999999999999',linkedin:'urn:li:share:7456123901234567890'});
+  assert.deepEqual(result.data.publications.map(item=>item.id).sort(),ids);
+  assert.deepEqual((await h.api(postPath,request)).data,result.data);
+  await h.tick(now+2*minute);
+  assert.deepEqual(h.writes.sort((a,b)=>a.provider.localeCompare(b.provider)),
+    [{provider:'linkedin',text:linkedText},{provider:'threads',text}]);
+});
+
+test('API does not silently drop owned attachments from LinkedIn and Threads text publications',async t=>{
+  const h=await automation(t,{includeLinkedIn:true});
+  await h.link();
+  await h.link('linkedin');
+  await h.tick(now);
+  await h.repository.addMedia('alice',{id:'picture',key:'alice/picture',filename:'foto.jpg',mimeType:'image/jpeg',size:1024,altText:'Foto'});
+  for(const provider of ['threads','linkedin']){
+    const body={...scheduledBody,channels:[{id:provider,mediaIds:['picture']}]};
+    const result=await h.api(postPath,{key:'image-'+provider,body});
+    assert.equal(result.status,422,JSON.stringify(result.data));
+    assert.equal(result.data.error.code,'INVALID_SOCIAL_POST');
+  }
+  assert.equal((await h.repository.load('alice')).posts.length,0);
+  assert.equal((await h.read(history)).receipts.length,0);
+  await h.tick(due);
+  assert.deepEqual(h.writes,[]);
+});
+
+for(const action of ['deliver','cancel','disconnect','edit']){
+  test('API scheduled post retains its original receipt and idempotency key after '+action,async t=>{
+    const h=await automation(t);
+    const grant=await h.link();
+    await h.tick(now);
+    const request={key:'scheduled-'+action,body:scheduledBody};
+    const created=await h.api(postPath,request);
+    assert.equal(created.status,202,JSON.stringify(created.data));
+    assert.equal(created.data.state,'scheduled');
+    const location=created.headers.get('Location');
+    const [{id}]=created.data.publications;
+    assert.equal((await h.status(id)).scheduledAt,scheduledBody.scheduledAt);
+    await h.tick(due-1);
+    assert.deepEqual(h.writes,[]);
+    if(action==='edit'){
+      const planner=await h.repository.load('alice');
+      planner.posts[0].body='Nicht freigegebene Änderung';
+      await h.repository.save('alice',planner);
+    }else if(action==='cancel')assert.equal((await h.read(threads+'cancel',confirm(id))).state,'cancelled');
+    else if(action==='disconnect')await h.disconnect(grant);
+    const replay=await h.api(postPath,request);
+    assert.equal(replay.data.id,created.data.id);
+    assert.equal(replay.data.publications[0].id,id);
+    assert.equal(replay.data.planner.sourceMatches,action!=='edit');
+    await h.tick(due,h.scheduler);
+    const latest=await h.api(location);
+    assert.equal(latest.status,200);
+    const state=action==='deliver'?'published':action==='cancel'?'cancelled':'blocked';
+    assert.equal(latest.data.state,state);
+    assert.equal(latest.data.publications[0].remoteId,action==='deliver'?'17999999999999999':undefined);
+    assert.deepEqual((await h.api(postPath,request)).data,latest.data);
+    await h.tick(due+minute);
+    assert.equal((await h.read(history)).receipts.length,1);
+    assert.equal((await h.repository.load('alice')).posts.length,1);
+    assert.deepEqual(h.writes,action==='deliver'?[{provider:'threads',text}]:[]);
+  });
+}
+
+test('API survives concurrent retries and never resends an ambiguous provider write',async t=>{
+  const h=await automation(t,{loseReply:true});
+  await h.link();
+  await h.tick(now);
+  const request={key:'concurrent-request',body:apiBody};
+  const responses=await Promise.all([h.api(postPath,request),h.api(postPath,request)]);
+  for(const result of responses)assert.equal(result.status,202,JSON.stringify(result.data));
+  const [a,b]=responses;
+  assert.equal(a.data.id,b.data.id);
+  assert.equal(a.data.publications[0].id,b.data.publications[0].id);
+  await h.tick(now+minute,h.scheduler);
+  const status=await h.api(a.headers.get('Location'));
+  assert.equal(status.data.state,'unconfirmed');
+  assert.equal(status.data.publications[0].remoteId,undefined);
+  assert.deepEqual((await h.api(postPath,request)).data,status.data);
+  await h.tick(now+2*minute);
+  assert.equal((await h.repository.load('alice')).posts.length,1);
+  assert.equal((await h.read(history)).receipts.length,1);
+  assert.deepEqual(h.writes,[{provider:'threads',text}]);
+});
+
+test('API GET reports an atomic planner and job commit after lost acknowledgement, same-key retry cannot duplicate it',async t=>{
+  const h=await automation(t);
+  await h.link();
+  await h.tick(now);
+  const {DB}=h.env;
+  const batch=DB.batch.bind(DB);
+  let interrupted=false;
+  DB.batch=async statements=>{
+    const result=await batch(statements);
+    if(!interrupted&&DB.sql.prepare('SELECT 1 FROM planner_automation_requests LIMIT 1').get()){
+      interrupted=true;
+      throw Error('Simulated planner commit acknowledgement loss');
+    }
+    return result;
+  };
+  const request={key:'recover-committed-post',body:apiBody};
+  const lost=await h.api(postPath,request);
+  assert.equal(lost.status,503);
+  assert.equal(interrupted,true);
+  const [{id}]=(await h.repository.load('alice')).posts;
+  const location=postPath+'/'+id;
+  const result=await h.api(location);
+  assert.equal(result.status,200);
+  assert.equal(result.data.state,'scheduled');
+  assert.equal((await h.read(history)).receipts.length,1);
+  assert.equal(h.writes.length,0);
+  const retry=await h.api(postPath,request);
+  assert.equal(retry.status,202);
+  assert.equal(retry.data.id,id);
+  assert.equal(retry.data.publications[0].id,result.data.publications[0].id);
+  await h.tick(now+minute,h.scheduler);
+  assert.equal((await h.api(location)).data.state,'published');
+  assert.equal((await h.repository.load('alice')).posts.length,1);
+  assert.deepEqual(h.writes,[{provider:'threads',text}]);
+});
+
+test('API rolls back planner, idempotency key and all channel jobs when one insert fails',async t=>{
+  const h=await automation(t,{includeLinkedIn:true});
+  await h.link();
+  await h.link('linkedin');
+  await h.tick(now);
+  const sql=h.env.DB.sql;
+  sql.exec(`CREATE TRIGGER reject_second_provider BEFORE INSERT ON social_publications
+    WHEN NEW.provider='linkedin' BEGIN SELECT RAISE(ABORT,'simulated job write failure'); END`);
+  const request={key:'atomic-batch',body:{...scheduledBody,channels:[{id:'threads'},{id:'linkedin'}]}};
+  const failed=await h.api(postPath,request);
+  assert.ok(failed.status>=400);
+  assert.equal((await h.repository.load('alice')).posts.length,0);
+  assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM planner_automation_requests').get().n,0);
+  assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM social_publications').get().n,0);
+  assert.equal(h.writes.length,0);
+  sql.exec('DROP TRIGGER reject_second_provider');
+  const retry=await h.api(postPath,request);
+  assert.equal(retry.status,202);
+  assert.equal((await h.read(history)).receipts.length,2);
+  assert.equal((await h.repository.load('alice')).posts.length,1);
+});
+
+test('API duplicate content under another key does not queue a second public write',async t=>{
+  const h=await automation(t);
+  await h.link();
+  await h.tick(now);
+  const approved=await h.api(postPath,{key:'original',body:apiBody});
+  const duplicate=await h.api(postPath,{key:'another-key',body:apiBody});
+  assert.equal(approved.status,202);
+  assert.equal(duplicate.data.state,'blocked');
+  await h.tick(now+minute);
+  assert.equal((await h.api(approved.headers.get('Location'))).data.state,'published');
+  assert.equal((await h.api(duplicate.headers.get('Location'))).data.state,'blocked');
+  assert.deepEqual(h.writes,[{provider:'threads',text}]);
+});
+
+test('one API request can mix Meta and text channels, with a separate status per target',async t=>{
+  const h=await harness(t,{includeLinkedIn:true});
+  await h.link();
+  await h.link('linkedin');
+  await h.tick(now);
+  const config={...h.env,TAKT_AUTOMATION_TOKEN_SHA256:createHash('sha256').update(apiKey).digest('hex'),
+    TAKT_AUTOMATION_OWNER_ID:'alice',TAKT_AUTOMATION_SITE_ORIGIN:origin,
+    TAKT_AUTOMATION_PUBLISH_ENABLED:'true',TAKT_SOCIAL_AUTOMATION_ENABLED:'true'};
+  const metaJobs=new Map();
+  const worker=createAutomationHandler({clock:()=>now,createPublisher:()=>({
+    async preflight(){return {enabled:true,runnerReady:true,providers:{facebook:true,instagram:true}};},
+    async publish({provider,publicationId,mediaId}){
+      assert.ok(provider==='facebook'||provider==='instagram');
+      assert.equal(mediaId,provider==='instagram'?'photo':null);
+      const result={status:200,body:{state:'scheduled',scheduledAt:scheduledBody.scheduledAt}};
+      metaJobs.set(publicationId,result);
+      return result;
+    },
+    async status({publicationId}){
+      assert.match(publicationId,/^[a-f0-9]{64}$/);
+      return metaJobs.get(publicationId)??{status:404};
+    }
+  })});
+  const headers={Authorization:'Bearer '+apiKey};
+  await h.repository.addMedia('alice',{id:'photo',key:'alice/photo',filename:'foto.jpg',mimeType:'image/jpeg',size:1024,altText:'Foto'});
+  const request=new Request(apiOrigin+postPath,{method:'POST',
+    headers:{...headers,'Content-Type':'application/json','Idempotency-Key':'mixed-four'},
+    body:JSON.stringify({...scheduledBody,channels:[{id:'threads'},{id:'facebook'},{id:'instagram',mediaIds:['photo']},{id:'linkedin'}]})});
+  const submitted=await worker.fetch(request,config);
+  assert.equal(submitted.status,202);
+  const queued=await submitted.json();
+  assert.equal(queued.state,'scheduled');
+  assert.equal(queued.publications.length,4);
+  assert.equal(metaJobs.size,2);
+  assert.equal(h.writes.length,0);
+  const specification=await worker.fetch(new Request(apiOrigin+'/api/v1/openapi.json'),config);
+  const schema=(await specification.json()).components.schemas.Publication.properties;
+  for(const entry of queued.publications){
+    assert.ok(schema.provider.enum.includes(entry.provider));
+    assert.match(entry.id,new RegExp(schema.id.pattern));
+  }
+  await h.tick(due);
+  const updated=await worker.fetch(new Request(apiOrigin+submitted.headers.get('Location'),{headers}),config);
+  const result=await updated.json();
+  assert.equal(result.state,'partial');
+  assert.deepEqual(result.publications.map(item=>item.state),['published','scheduled','scheduled','published']);
+  assert.equal(metaJobs.size,2);
+  assert.equal(h.writes.length,2);
 });

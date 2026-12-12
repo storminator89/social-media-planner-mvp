@@ -18,7 +18,7 @@
   <main>
     <div class="page-heading takt-scene-banner">
       <h1>Beiträge per API</h1>
-      <a class="button subtle" href="https://github.com/storminator89/social-media-planner-mvp/blob/codex/takt-kanal-integrationen/README.md#automations-api"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#settings"></use></svg>Einrichtung</a>
+      <a class="button subtle" href="https://github.com/storminator89/social-media-planner-mvp/blob/codex/takt-workflow/README.md#automations-api" referrerpolicy="no-referrer"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#settings"></use></svg>Einrichtung</a>
     </div>
     <p class="api-context">Setze in deiner Automation <code>TAKT_API_URL</code> auf deinen HTTPS-API-Host und <code>TAKT_API_TOKEN</code> auf den API-Schlüssel.</p>
     <details class="api-card api-workspace" id="api-workspace" hidden>
@@ -41,20 +41,37 @@
       </header>
       <pre><code id="api-channels-code">curl --fail-with-body "$TAKT_API_URL/api/v1/channels" \
   -H "Authorization: Bearer $TAKT_API_TOKEN"</code></pre>
+      <p class="api-hint">Für <code>publish</code> und <code>schedule</code> muss jeder gewählte Kanal <code>canPublish: true</code> melden.</p>
     </section>
     <section class="api-card" aria-labelledby="api-post-title">
       <header>
         <h2 id="api-post-title">Beitrag übergeben</h2>
         <button class="button quiet" type="button" data-copy="api-post-code" aria-label="Beitragsbeispiel kopieren" hidden>Kopieren</button>
       </header>
+      <div class="mode-detail" id="api-targets" role="group" aria-label="Beispielkanäle, Mehrfachauswahl" hidden>
+        <button class="button" type="button" data-channel="facebook" aria-pressed="true">Facebook</button>
+        <button class="button" type="button" data-channel="instagram" aria-pressed="false">Instagram</button>
+        <button class="button" type="button" data-channel="linkedin" aria-pressed="false">LinkedIn</button>
+        <button class="button" type="button" data-channel="threads" aria-pressed="false">Threads</button>
+      </div>
       <fieldset id="api-modes" hidden>
         <legend class="sr-only">Beitragsmodus</legend>
         <label><input type="radio" name="mode" value="draft" checked><span><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#file"></use></svg>Entwurf</span></label>
-        <label><input type="radio" name="mode" value="plan"><span><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#calendar"></use></svg>Kalendertermin</span></label>
-        <label><input type="radio" name="mode" value="schedule"><span><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#clock"></use></svg>Terminiert senden</span></label>
-        <label><input type="radio" name="mode" value="publish"><span><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#send"></use></svg>Jetzt senden</span></label>
+        <label><input type="radio" name="mode" value="plan"><span><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#calendar"></use></svg>Kalender</span></label>
+        <label><input type="radio" name="mode" value="schedule"><span><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#clock"></use></svg>Zum Termin</span></label>
+        <label><input type="radio" name="mode" value="publish"><span><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#send"></use></svg>Sofort</span></label>
       </fieldset>
       <p class="mode-detail" id="api-mode-detail" role="status">Legt einen Entwurf im Planer an.</p>
+      <details class="api-workspace" id="api-media" hidden>
+        <summary>JPG hochladen · bis 2 MiB</summary>
+        <pre><code id="api-media-code">curl --fail-with-body "$TAKT_API_URL/api/v1/media" \
+  -H "Authorization: Bearer $TAKT_API_TOKEN" \
+  -H "Content-Type: image/jpeg" \
+  -H "X-Planner-File-Name: studio.jpg" \
+  -H "X-Planner-Alt-Text: Ein%20Blick%20ins%20Studio" \
+  --data-binary @studio.jpg</code></pre>
+        <button class="button quiet" type="button" data-copy="api-media-code" aria-label="Upload-Beispiel kopieren" hidden>Kopieren</button>
+      </details>
       <pre><code id="api-post-code">curl --include --fail-with-body "$TAKT_API_URL/api/v1/posts" \
   -H "Authorization: Bearer $TAKT_API_TOKEN" \
   -H "Content-Type: application/json" \
@@ -65,6 +82,29 @@
     "channels": [{"id": "facebook"}]
   }'</code></pre>
       <p class="api-hint">Verwende bei Wiederholungen denselben <code>Idempotency-Key</code> und für jeden neuen Beitrag einen neuen.</p>
+      <details class="api-workspace" id="api-send-setup" hidden>
+        <summary>Versand einrichten</summary>
+        <p class="api-hint"><a href="/#connections">Konten verbinden</a>. API-Worker und Scheduler benötigen die Anbieter-Konfiguration, den Schlüsselbund und dieselbe Datenbank wie der Planer.</p>
+        <dl>
+          <div><dt>API-Worker</dt><dd><code>TAKT_AUTOMATION_PUBLISH_ENABLED=true</code></dd></div>
+          <div id="api-social-setup">
+            <dt>LinkedIn und Threads</dt>
+            <dd><span>API-Worker</span></dd>
+            <dd><code>TAKT_SOCIAL_AUTOMATION_ENABLED=true</code></dd>
+            <dd><span>Planer, API-Worker und Scheduler</span></dd>
+            <dd><code>TAKT_SOCIAL_SCHEDULING_ENABLED=true</code></dd>
+            <dd id="api-linkedin-setup"><code>TAKT_LINKEDIN_PUBLISHING_ENABLED=true</code></dd>
+            <dd id="api-threads-setup"><code>TAKT_THREADS_PUBLISHING_ENABLED=true</code></dd>
+          </div>
+          <div id="api-meta-setup">
+            <dt>Meta · Planer, API-Worker und Scheduler</dt>
+            <dd><code>TAKT_META_ENABLED=true</code></dd>
+            <dd><code>TAKT_META_PUBLISHING_ENABLED=true</code></dd>
+            <dd><code>TAKT_META_SCHEDULING_ENABLED=true</code></dd>
+            <dd id="api-instagram-setup"><span>Nach Prüfung der befristeten Medienlinks<br><code>TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED=true</code></span></dd>
+          </div>
+        </dl>
+      </details>
     </section>
     <section class="api-card" aria-labelledby="api-status-title">
       <header>

@@ -162,7 +162,7 @@ function assertSameRequest(receipt,requestDigest) {
   if(receipt.request_digest !== requestDigest) error(409,'IDEMPOTENCY_CONFLICT','Dieser Idempotency-Key gehört bereits zu einer anderen Anfrage.');
 }
 
-function appendStatements(repo,{owner,keyHash,requestDigest,postDigest,post,mode,targets,additional,expectedRevision}) {
+function appendStatements(repo,{owner,keyHash,requestDigest,postDigest,post,mode,targets,additional,expectedRevision,jobs}) {
   const token = crypto.randomUUID();
   const guard = 'EXISTS (SELECT 1 FROM planner_profiles WHERE owner_id=? AND write_token=?)';
   const now = post.createdAt;
@@ -185,6 +185,8 @@ function appendStatements(repo,{owner,keyHash,requestDigest,postDigest,post,mode
     insert('planner_variants',variantColumns,[owner,variant.id,post.id,variant.channelId,variant.body,variant.inheritsBody ? 1 : 0,
       variant.format,variant.status,variant.scheduledAt,variant.timezone,null,null,'',JSON.stringify(variant.mediaIds)]);
   }
+  // Server-only job builders use the same revision and owner guard as the planner inserts.
+  for(const build of jobs) statements.push(build({repo,guard,token,sourceRevision:expectedRevision+1}));
   // The key is committed alongside the post. Its lifetime is that of the owner,
   // so an edited or deleted post cannot be recreated by replaying a request.
   insert('planner_automation_requests',ledgerColumns,[owner,keyHash,requestDigest,post.id,postDigest,mode,now,post.scheduledAt,JSON.stringify(targets)]);
@@ -210,14 +212,16 @@ export async function createAutomationPost(env,{owner,idempotencyKey,input,clock
     const {channels,additional} = plannerChannels(snapshot);
     const post = canonicalPost(id,normalized,snapshot,channels,clock());
     const targets = normalized.channels.map(({id:channelId}) => ({channelId,provider:channelId}));
+    let jobs=[];
     if(beforeCreate) {
       const mediaIds = new Set(post.variants.flatMap(variant => variant.mediaIds));
       const media = snapshot.media.filter(asset => mediaIds.has(asset.id)).map(({id,mimeType,size}) => ({id,mimeType,size}));
-      await beforeCreate({input:structuredClone(normalized),targets:structuredClone(targets),scheduledAt:post.scheduledAt,media});
+      const plans=await beforeCreate({input:structuredClone(normalized),targets:structuredClone(targets),scheduledAt:post.scheduledAt,media,post:structuredClone(post)});
+      if(Array.isArray(plans)) jobs=plans;
     }
     const postDigest = await fingerprint(post);
     const statements = appendStatements(repo,{owner,keyHash,requestDigest,postDigest,post,mode:normalized.mode,targets,additional,
-      expectedRevision:snapshot.revision});
+      expectedRevision:snapshot.revision,jobs});
     const result = await env.DB.batch(statements);
     const receipt = result.at(-1)?.results?.[0];
     if(!receipt) continue;

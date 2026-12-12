@@ -19,7 +19,17 @@ test('draft creation uses draft mode and preserves channel/label search controls
  context.query='missing';context.render();const empty=JSON.parse($('#content').innerHTML);assert.equal(empty.title,'Keine passenden Entwürfe');assert.equal(empty.action,'clear-filters');
 });
 test('navigating out clears the library CSS scope and ideas filter visibility',()=>{
- const {context,$}=harness('ideas');context.view='connections';context.render();assert.equal(context.document.body.dataset.editorialView,'');assert.equal($('.create-post').hidden,true);
+ const {context,$}=harness('ideas');
+ context.journal={phase:'ready',readyProviders:['linkedin']};
+ context.journalRequest=3;
+ context.view='connections';
+ context.render();
+ assert.equal(context.journal.phase,'idle');
+ assert.equal(context.journal.readyProviders,undefined);
+ assert.equal(context.journalRequest,4);
+ context.render();
+ assert.equal(context.journalRequest,4);
+ assert.equal(context.document.body.dataset.editorialView,'');assert.equal($('.create-post').hidden,true);
 });
 test('library additions are bundled by normal stylesheet entry and do not invent sort controls',()=>{
  const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8');assert.match(html,/href="\.\/editorial-library\.css"/);assert.doesNotMatch(html,/class="bottom-note"|id="page-description"/);assert.equal((html.match(/id="idea-label-filter-wrap"/g)||[]).length,1);const css=readFileSync(new URL('../../public/editorial-library.css',import.meta.url),'utf8');assert.match(css,/@media\(max-width:760px\)/);assert.match(css,/\.view-tabs\{display:grid/);assert.doesNotMatch(html,/id="draft-sort"|id="draft-view-toggle"/);

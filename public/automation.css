@@ -99,12 +99,15 @@ h2 { margin: 0; font-size: 1.125rem; line-height: 1.25; }
 .api-hint { margin: .55rem 0 0; }
 .api-hint:has(+ pre) { margin: 0 0 .45rem; }
 .mode-detail { margin: .55rem 0 .45rem; }
-#api-modes { display: flex; flex-wrap: wrap; gap: .35rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+#api-targets, #api-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; min-width: 0; }
+#api-targets .button { padding-inline: .5rem; }
+#api-modes { margin: 0; padding: 0; border: 0; }
 #api-modes label { position: relative; }
 #api-modes input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
 #api-modes span {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: .35rem;
   min-height: 44px;
   padding: .35rem .65rem;
@@ -121,15 +124,18 @@ h2 { margin: 0; font-size: 1.125rem; line-height: 1.25; }
 .api-workspace summary::-webkit-details-marker { display: none; }
 .api-workspace .api-chevron { margin-inline-start: auto; }
 .api-workspace[open] .api-chevron { transform: rotate(180deg); }
+.api-workspace summary { cursor: pointer; }
 .api-workspace dl { margin: .15rem 0 .45rem; }
 .api-workspace dl > div { border-top: 1px solid var(--line); padding-block-start: .45rem; }
 .api-workspace dt { color: var(--muted); font-size: .84rem; }
 .api-workspace dd { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem; margin: 0; overflow-wrap: anywhere; }
 .api-workspace code { min-width: 0; }
 
+@media (max-width: 640px) {
+  #api-targets, #api-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 460px) {
-  #api-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #api-modes span { font-size: .8rem; }
+  #api-targets .button, #api-modes span { font-size: .8rem; padding-inline: .35rem; }
   .api-card pre { font-size: .78rem; }
 }
 @media (forced-colors: active) {

@@ -1,3 +1,4 @@
+import {createSocialAutomation,isTextProvider} from './social-publish.mjs';
 import {handlePlannerRequest} from '../data/api.mjs';
 import {LIMITS,PlannerError} from '../data/domain.mjs';
 import {metaMediaLimit} from '../data/planner-targets.mjs';
@@ -104,21 +105,24 @@ async function publishingReadiness(config,publisher) {
   return publisher.preflight({siteOrigin:config.siteOrigin,owner:config.owner});
 }
 
-async function checkPublishing(config,publisher,clock,{input,targets,scheduledAt,media}) {
+async function checkPublishing(config,publisher,clock,{input,targets,scheduledAt,media,post}) {
   if(!publishingModes.has(input.mode)) return;
-  requireCondition(targets.every(target=>metaProviders.has(target.provider)),422,'PUBLISH_CHANNEL_UNSUPPORTED',
-    'Automatischer Versand über diese API ist für Facebook und Instagram verfügbar.');
+  requireCondition(targets.every(target=>metaProviders.has(target.provider)||isTextProvider(target.provider)),422,'PUBLISH_CHANNEL_UNSUPPORTED',
+    'Automatischer Versand über diese API ist für Facebook, Instagram, LinkedIn und Threads verfügbar.');
   requireCondition(config.publishEnabled,503,'AUTOMATION_PUBLISH_DISABLED','Automatischer API-Versand ist nicht aktiviert.');
   if(input.mode === 'schedule') {
     const delay = Date.parse(scheduledAt) - clock();
     requireCondition(delay >= 60000 && delay <= 30*86400000,400,'INVALID_SCHEDULE',
       'Der Versandtermin muss 1 Minute bis 30 Tage in der Zukunft liegen.');
   }
+  const jobs = await config.social.prepare(post);
+  if (!targets.some(target=>metaProviders.has(target.provider))) return jobs;
   const readiness = await publishingReadiness(config,publisher);
   requireCondition(readiness.enabled && readiness.runnerReady,503,'META_SCHEDULING_UNAVAILABLE',
     'Der Meta-Versand oder Termin-Worker ist noch nicht verfügbar.');
   const assets = new Map(media.map(asset=>[asset.id,asset]));
   for(const target of input.channels) {
+    if (isTextProvider(target.id)) continue;
     requireCondition(readiness.providers[target.id],409,'META_TARGET_UNAVAILABLE',
       'Das gewählte Meta-Ziel ist nicht versandbereit.');
     const asset = assets.get(target.mediaIds[0]);
@@ -128,6 +132,7 @@ async function checkPublishing(config,publisher,clock,{input,targets,scheduledAt
     requireCondition(valid && (!asset || asset.size > 0 && asset.size <= metaMediaLimit(asset.mimeType)),
       422,'INVALID_META_POST','Facebook akzeptiert Text und bis zu ein JPG oder PNG. Instagram akzeptiert ein JPG oder MP4-Reel. Bilder bis 2 MiB, Reels bis 8 MiB.');
   }
+  return jobs;
 }
 
 function projectedPublication(result,target,id) {
@@ -164,7 +169,7 @@ async function describePost(config,publisher,operation,submit) {
   const deliver = publishingModes.has(operation.mode);
   const stage = operation.post?.stage ?? 'deleted';
   const publications = deliver ? await Promise.all(operation.targets.map(target=>
-    publicationFor(config,publisher,operation,target,submit)
+    isTextProvider(target.provider)?config.social.status(operation,target):publicationFor(config,publisher,operation,target,submit)
   )) : [];
   const states = publications.map(target=>target.state);
   let state = stage;
@@ -213,13 +218,14 @@ export function createAutomationHandler({clock=Date.now,createPublisher=createMe
         if(request.method !== method) return fail(405,'METHOD_NOT_ALLOWED','Methode nicht erlaubt.',{Allow:method});
         if(url.pathname === prefix+'/media') return await uploadMedia(request,env,config);
         const publisher = createPublisher(env,{clock});
+        config.social = createSocialAutomation(env,config,clock);
         if(url.pathname === prefix+'/channels') {
-          const [channels,readiness] = await Promise.all([
-            listAutomationChannels(env,{owner:config.owner}),publishingReadiness(config,publisher)
+          const [channels,readiness,social] = await Promise.all([
+            listAutomationChannels(env,{owner:config.owner}),publishingReadiness(config,publisher),config.social.channels()
           ]);
           return json({channels:channels.map(channel=>({...channel,canPublish:Boolean(channel.enabled &&
-            readiness.enabled && readiness.runnerReady && readiness.providers[channel.provider])})),
-          publication:{enabled:readiness.enabled,runnerReady:readiness.runnerReady}});
+            (isTextProvider(channel.provider)?social[channel.provider]:readiness.enabled && readiness.runnerReady && readiness.providers[channel.provider]))})),
+          publication:{enabled:readiness.enabled||config.social.enabled,runnerReady:readiness.runnerReady||Object.values(social).some(Boolean)}});
         }
         if(postPath) {
           const operation = await getAutomationPost(env,{owner:config.owner,id:postPath[1]});

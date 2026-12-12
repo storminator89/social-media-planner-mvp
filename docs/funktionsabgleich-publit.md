@@ -25,7 +25,7 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 | KI-Studio und Kurzvideos | Teilweise | Briefing, Szenen, kanalbezogene Captions, optionale KI-Bilder, Browser-Rendering, MP4- oder WebM-Export und Entwurfsübergabe. Spezialwerkzeuge für generierte Videoclips, automatische Sprachspuren und Untertitel sind offen. |
 | KI im Beitragseditor | Teilweise | Texte und Hashtags überarbeiten und erste Kommentare vorschlagen. Das Kommentar-Postfach kann eine Antwort auf den ausgewählten Kommentar entwerfen. |
 | Wiederkehrende Studio-Rezepte | Teilweise | Lokale FFmpeg- und KI-Rezepte, Wiederaufnahme und Entwurfsübergabe. Ein grafischer Aufgabenplaner mit laufender Überwachung und Benachrichtigungen fehlt. |
-| Schnittstelle für Beiträge | Vorhanden | Authentifizierte API mit OpenAPI, Upload, Entwurf, Kalenderplanung, Meta-Terminfreigabe und kanalweisem Ergebnis. |
+| Schnittstelle für Beiträge | Vorhanden | Authentifizierte API mit OpenAPI, Upload, Entwurf, Kalenderplanung, Terminfreigabe für Facebook, Instagram, LinkedIn und Threads und kanalweisem Ergebnis. |
 | MCP für lokale Werkzeuge | Teilweise | Kanalliste, Medien und Text als Shorts-Entwurf übergeben, Beitragsstatus abfragen. Werkzeuge für Recherche, Kommentar-Postfach und weitergehende Auswertungen fehlen. |
 | Analyse und Wochenlernen | Teilweise | Planungsstatistik, aktuelle Beitragsleistung für bestätigte Facebook- und Instagram-Beiträge und KI-Übergabe. Reichweite, Aufrufe, Follower-Entwicklung, historische Zeitreihen und automatisches Wochenlernen fehlen. |
 | Kommentare | Teilweise | Facebook- und Instagram-Postfach für bestätigte Takt-Beiträge, Antworten im Verlauf, optionale KI-Entwürfe und bestätigter Versand. Threads, YouTube und automatischer Eingang per Webhook sind offen. |
@@ -39,10 +39,10 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 | Instagram | [Direkter Instagram Login](instagram-login.md) für Business und Creator oder Anmeldung über Facebook. JPEG im Feed oder MP4 als Reel, sofort, per Termin oder per API. Likes zu bestätigten Beiträgen, Kommentar-Postfach über Facebook. | Karussells, Stories und erweiterte Medien-Insights. |
 | YouTube | Google-Login und bestätigter Video-Upload für einen zugelassenen Kanal. Studio-Shorts können als Datei dorthin übernommen werden. | Terminierter Upload direkt aus der Queue und Leistungsdaten im Planer. |
 | Mastodon | Profil bei kanoa.de verbinden und Textversand separat freigeben. | Medien veröffentlichen und Terminversand. |
-| LinkedIn | Öffentliche Textbeiträge mit persönlichem Profil, sofort oder zum Termin. | Unternehmensseiten, Medien und Kennzahlen. |
+| LinkedIn | Öffentliche Textbeiträge mit persönlichem Profil, sofort, zum Termin oder per API. | Unternehmensseiten, Medien und Kennzahlen. |
 | X | Profil nach Freigabe der API-Kosten. Manuelle Veröffentlichung. | Nativer Versand, Versandplanung und Kennzahlen. |
 | Bluesky | [Anmeldung bei Bluesky](bluesky-login.md) für dort gehostete Konten. Direkter Versand von Text, anklickbaren URLs und bis zu vier Bildern mit Vorschau, Alternativtext und Beleg. | Videos, Terminversand und weitere Konten. |
-| Threads | Profil verbinden und Text sofort oder zum Termin veröffentlichen. | Medien, Kommentar-Postfach und Kennzahlen. |
+| Threads | Profil verbinden und Text sofort, zum Termin oder per API veröffentlichen. | Medien, Kommentar-Postfach und Kennzahlen. |
 | TikTok | Profil verbinden, planen und manuell an TikTok Studio übergeben. | Nativer Versand, Browserhilfe und Kennzahlen. |
 | Reddit | Profil verbinden, planen, Titel und Text kopieren und den offiziellen Editor öffnen. | Nativer Versand, Recherche und Community-Regeln. |
 | Pinterest | Profil verbinden, Planung und manuelle Übergabe mit optionalem Titel und Hinweisen zur Pin-Erstellung. | Nativer Versand und Kennzahlen. |

@@ -111,6 +111,8 @@ export const automationOpenAPI = {
               examples: {
                 draft: {value: {mode: 'draft', text: 'Ein Blick ins Studio', channels: [{id: 'facebook'}]}},
                 publish: {value: {mode: 'publish', text: 'Ein Blick ins Studio', channels: [{id: 'facebook'}]}},
+                textChannels: {value: {mode: 'publish', text: 'Samstag ab 10 Uhr im Studio.',
+                  channels: [{id: 'linkedin'}, {id: 'threads', text: 'Samstag ab 10 Uhr!'}]}},
                 schedule: {value: {
                   mode: 'schedule',
                   text: 'Ein Blick ins Studio',
@@ -172,7 +174,7 @@ export const automationOpenAPI = {
         properties: {
           mode: {
             ...mode,
-            description: 'Draft saves for editing, plan stores a calendar time, schedule sets a Meta publication time, and publish requests the next scheduler run.',
+            description: 'Draft saves for editing, plan stores a calendar time, schedule sets an authorized publication time, and publish requests the next scheduler run.',
           },
           text: {type: 'string', maxLength: LIMITS.body, description: 'Base text inherited by channels with no text override.'},
           title: {type: 'string', maxLength: 200},
@@ -183,7 +185,7 @@ export const automationOpenAPI = {
             type: 'array',
             maxItems: CHANNELS.length,
             items: ref('ChannelContent'),
-            description: 'Use unique channel IDs. Meta publication supports Facebook and Instagram.',
+            description: 'Use unique channel IDs. The publish and schedule modes support Facebook, Instagram, LinkedIn and Threads. LinkedIn and Threads only accept text. Check canPublish for each channel before submitting.',
           },
         },
         allOf: [
@@ -275,9 +277,9 @@ export const automationOpenAPI = {
         type: 'object',
         required: ['id', 'channelId', 'provider', 'state'],
         properties: {
-          id: {type: 'string', pattern: '^[a-f0-9]{64}$'},
+          id: {type: 'string', pattern: '^(?:[a-f0-9]{64}|[A-Za-z0-9_-]{43})$'},
           channelId: id,
-          provider: {type: 'string', enum: ['facebook', 'instagram']},
+          provider: {type: 'string', enum: ['facebook', 'instagram', 'linkedin', 'threads']},
           state: {
             type: 'string',
             enum: publicationStates,

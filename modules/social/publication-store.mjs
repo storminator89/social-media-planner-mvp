@@ -49,8 +49,12 @@ const duplicate = `EXISTS (SELECT 1 FROM social_publications AS other
 export function canSchedule(db,row,now,expiresAtMs) {
   if (row.due_at_ms==null || row.due_at_ms<now+minute || row.due_at_ms>now+30*day ||
       expiresAtMs<=row.due_at_ms) return false;
+  return scheduleFresh(db,row.site_origin,row.site_id,row.provider,now);
+}
+
+export function scheduleFresh(db,siteOrigin,siteId,provider,now) {
   return statement(db,`SELECT 1 FROM social_schedule_heartbeats WHERE site_origin=? AND site_id=? AND provider=?
-    AND last_seen_at_ms BETWEEN ? AND ?`,row.site_origin,row.site_id,row.provider,now-reviewTTL,now).first().then(Boolean);
+    AND last_seen_at_ms BETWEEN ? AND ?`,siteOrigin,siteId,provider,now-reviewTTL,now).first().then(Boolean);
 }
 
 function slot(variant) {

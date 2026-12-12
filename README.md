@@ -152,18 +152,18 @@ Facebook sendet der Scheduler zur fälligen UTC-Zeit direkt an die Pages API. F�
 
 ## Automations-API
 
-Die Automations-API verwendet denselben Arbeitsbereich wie Takt. API-Beiträge erscheinen im Editor, im Kalender oder bei den Entwürfen. Facebook- und Instagram-Aufträge nutzen den bestehenden Scheduler und Versandverlauf.
+Die Automations-API verwendet denselben Arbeitsbereich wie Takt. API-Beiträge erscheinen im Editor, im Kalender oder bei den Entwürfen. Facebook, Instagram, LinkedIn und Threads nutzen den gemeinsamen Scheduler und Versandverlauf.
 
 | Modus | Wirkung |
 | --- | --- |
 | `draft` | Als Entwurf speichern |
 | `plan` | Zum angegebenen Termin in den Kalender übernehmen |
-| `schedule` | Facebook oder Instagram zum angegebenen Termin veröffentlichen |
-| `publish` | Facebook oder Instagram zum nächstmöglichen Scheduler-Lauf freigeben |
+| `schedule` | Zu einem festgelegten Termin auf den freigeschalteten Kanälen veröffentlichen |
+| `publish` | Auf den freigeschalteten Kanälen beim nächsten Scheduler-Lauf veröffentlichen |
 
 ### Einrichtung
 
-1. Wende die Migrationen `0018_automation_requests`, `0019_meta_immediate_jobs` und `0020_meta_reels` nach den bisherigen Migrationen an. `npm run build` erzeugt `dist/automation/index.js`. Veröffentliche dieses Artefakt als eigenen Worker auf einer HTTPS-Domain und binde dieselbe Datenbank `DB` sowie für Medien denselben Bucket `BUCKET`. Der Planer-Worker verwendet Sites Dispatch.
+1. Wende die Datenbankmigrationen in Reihenfolge bis einschließlich `0028_social_publications` an. `npm run build` erzeugt `dist/automation/index.js`. Veröffentliche dieses Artefakt als eigenen Worker auf einer HTTPS-Domain und binde dieselbe Datenbank `DB` sowie für Medien denselben Bucket `BUCKET`. Der Planer-Worker verwendet Sites Dispatch.
 2. Öffne in Takt **Einstellungen → API**. Übernimm die angezeigte Arbeitsbereichs-ID als `TAKT_AUTOMATION_OWNER_ID` und den Planer-Origin als `TAKT_AUTOMATION_SITE_ORIGIN`.
 3. Erzeuge einen Schlüssel und hinterlege den ausgegebenen SHA-256-Wert als `TAKT_AUTOMATION_TOKEN_SHA256`. Verwende den ursprünglichen Schlüssel im `Authorization`-Header deiner Automation.
 
@@ -172,8 +172,9 @@ Die Automations-API verwendet denselben Arbeitsbereich wie Takt. API-Beiträge e
    printf '%s' "$TAKT_API_TOKEN" | openssl dgst -sha256 -r | cut -d ' ' -f 1
    ```
 
-4. Für `publish` und `schedule` setze `TAKT_AUTOMATION_PUBLISH_ENABLED=true`. Der API-Worker braucht dieselbe Meta-Konfiguration und dieselben Meta-Secrets wie der Planer. Richte den [Meta-Scheduler](#meta-versand-zum-kalendertermin) ein und prüfe seine Verbindung.
+4. Für `publish` und `schedule` setze `TAKT_AUTOMATION_PUBLISH_ENABLED=true`. Für Facebook oder Instagram braucht der API-Worker dieselbe Konfiguration und dieselben Secrets für die jeweiligen Dienste wie der Planer. Richte den [Scheduler](#meta-versand-zum-kalendertermin) ein und prüfe seine Verbindung.
 5. Für Instagram muss Meta das JPEG oder MP4 über einen befristeten HTTPS-Link abrufen können. Bei privaten Planern setze `TAKT_AUTOMATION_API_ORIGIN` auf die exakte HTTPS-Adresse des API-Workers ohne abschließenden Schrägstrich. Hinterlege denselben Wert auf dem API-Worker und dem Scheduler. Der API-Worker liefert die befristeten Medienlinks seiner API-Aufträge aus. Aktiviere nach Prüfung des Abrufs `TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED=true` auf beiden Workern.
+6. Für [LinkedIn und Threads](#linkedin-und-threads-direkt-veröffentlichen) aktiviere auf dem API-Worker zusätzlich `TAKT_SOCIAL_AUTOMATION_ENABLED=true` und `TAKT_SOCIAL_SCHEDULING_ENABLED=true`. Hinterlege für jeden verwendeten Dienst dieselbe App-Konfiguration, den Schlüsselbund und die Anbieterfreigabe wie auf dem Planer und dem Scheduler. `TAKT_AUTOMATION_SITE_ORIGIN` muss mit der Planer-Adresse der jeweiligen Verbindung übereinstimmen. Prüfe `canPublish` je Kanal über `GET /api/v1/channels`. Die Aktivierung erteilt dem Inhaber des API-Schlüssels das Recht, ohne weitere Rückfrage auf den freigegebenen Konten zu veröffentlichen.
 
 Lokal kannst du `draft`, `plan` und den Upload unter `http://127.0.0.1:3000` testen. Starte dazu `npm run dev` mit `TAKT_AUTOMATION_TOKEN_SHA256` aus Schritt 3.
 
@@ -204,7 +205,18 @@ curl -fsS "$TAKT_API_URL/api/v1/posts/$TAKT_POST_ID" \
   -H "Authorization: Bearer $TAKT_API_TOKEN"
 ```
 
-`plan` und `schedule` erfordern `scheduledAt` als RFC-3339-Zeit mit UTC oder Offset auf die volle Minute, zum Beispiel `2027-01-15T10:00:00+01:00`. Optional legt `timezone` die Anzeigezeitzone fest, etwa `Europe/Berlin`. Der Meta-Scheduler nimmt Termine von 1 Minute bis 30 Tage im Voraus an.
+So erhält LinkedIn den gemeinsamen Text und Threads eine kürzere Fassung. Beide Ziele akzeptieren hier ausschließlich Text. Die Freigabe muss bis zum geplanten Versand gelten.
+
+```sh
+curl -fsS "$TAKT_API_URL/api/v1/posts" \
+  -H "Authorization: Bearer $TAKT_API_TOKEN" \
+  -H 'Idempotency-Key: kampagne-002-text' \
+  --json '{"mode":"publish","text":"Unser Studio öffnet am Samstag um 10 Uhr.","channels":[{"id":"linkedin"},{"id":"threads","text":"Samstag ab 10 Uhr im Studio!"}]}'
+```
+
+Der API-Worker legt LinkedIn- und Threads-Aufträge gemeinsam mit dem Planerbeitrag und dem Idempotenzschlüssel in einer Datenbanktransaktion an. Erst der Scheduler sendet. Auch bei gemischten Anfragen mit Facebook oder Instagram liefert `publications` den Stand je Kanal. Einzelne Kanäle können unterschiedliche Ergebnisse haben. Bei `partial` prüfe jedes Ergebnis einzeln.
+
+`plan` und `schedule` erfordern `scheduledAt` als RFC-3339-Zeit mit UTC oder Offset auf die volle Minute, zum Beispiel `2027-01-15T10:00:00+01:00`. Optional legt `timezone` die Anzeigezeitzone fest, etwa `Europe/Berlin`. Der Scheduler nimmt Termine von 1 Minute bis 30 Tage im Voraus an.
 
 ```sh
 curl -fsS "$TAKT_API_URL/api/v1/media" \
