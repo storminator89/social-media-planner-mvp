@@ -134,13 +134,17 @@ async function callback(stage,readiness,{state=planner,remember=true,initial,dur
  runInNewContext(source,{
   location,window:{...browser,location,addEventListener:(event,handler)=>{windowEvents[event]=handler;}},
   history:{replaceState:(_,__,url)=>{history.push(url);location.href=new URL(url,origin).href;}},
-  document,AbortController,URL,parseHandoff,takeMastodonDraft,mastodonDraftHash:ref=>mastodonDraftHash(ref,clock),
+  document,AbortController,URL,parseHandoff,takeMastodonDraft,rememberMastodonDraft,mastodonDraftHash:ref=>mastodonDraftHash(ref,clock),
   savedMastodonText,boundedPlannerRead,CHANNELS:[],createPlannerClient:()=>({}),
   createTaktStore:()=>({load:async()=>{reads++;await duringRead?.(context);return state;}}),
   fetch:response,setProfileLinked(){},
   boundedMastodonRequest:async path=>({response:await response(path),value:readiness})
  });
  await new Promise(setImmediate);
+ if(stage==='profile'&&actions.length){
+  assert.deepEqual([...browser.items.keys()],['takt.mastodon.profile-linked']);
+  assert.deepEqual(takeMastodonDraft(browser,'handoff',new URL(actions[0],origin),clock),{...reference,expiresAtMs:clock+300000});
+ }
  assert.equal(browser.items.size,0);
  assert.deepEqual(calls,['/api/providers/mastodon/'+(stage==='profile'?'oauth':'publishing')+'/readiness']);
  return {actions,history,transfer:!get('planner-transfer').hidden,get,reads};

@@ -1,5 +1,6 @@
 import {configuration,createMastodonPublishingFlow,INSTANCE,CALLBACK,SCOPE} from './publishing-oauth.mjs';
 import {handlePublishingOAuth} from './publishing-oauth-router.mjs';
+import {canRetryMastodon} from './oauth-start.mjs';
 import {createMastodonCipher} from './cipher.mjs';
 import {MastodonStore} from './store.mjs';
 import {MastodonPublishingGrantStore} from './publishing-grant-store.mjs';
@@ -49,9 +50,9 @@ export async function handleHostedPublishing(request,env={}, {clock=Date.now,fet
    const result=await readMastodonReceipts(env.DB,cipher,context,id,current?Number(revision):null);
    return result?json(result):json({error:'NOT_FOUND'},404);
   }
-  const store=new MastodonPublishingGrantStore(env.DB,cipher,context);
   const profileStore=new MastodonStore(env.DB,cipher,{provider:'mastodon',siteId:config.siteId,ownerId:owner,instance:INSTANCE,callback:config.siteOrigin+'/api/providers/mastodon/oauth/callback',scope:'profile'});
   const profileRow=await profileStore.read(),profile=profileRow?.value;
+  const store=new MastodonPublishingGrantStore(env.DB,cipher,context,profileRow?.version);
   if(u.pathname.includes('/oauth/')&&profile?.phase!=='linked')return json({error:'PROFILE_CONNECTION_REQUIRED'},409);
   const oauth=await handlePublishingOAuth(request,env,{owner,config,store,transport:createKanoaSitesTransport({fetchImpl}),clock});if(oauth)return oauth;
   if(u.search||request.headers.get('Sec-Fetch-Site')==='cross-site'||request.headers.has('Origin')&&request.headers.get('Origin')!==config.siteOrigin)return json({error:'REQUEST_REJECTED'},403);
@@ -61,9 +62,10 @@ export async function handleHostedPublishing(request,env={}, {clock=Date.now,fet
   const canRecover=!!row&&!['revoked','recovered'].includes(v.phase);
   if(u.pathname===prefix+'readiness'){
    if(request.method!=='GET')return json({error:'METHOD_NOT_ALLOWED'},405);
-   const available=enabled&&(!row||['revoked','recovered'].includes(v.phase));
+   const available=enabled&&(!row||['revoked','recovered'].includes(v.phase)||
+     profile?.phase==='linked'&&canRetryMastodon(row,clock(),profileRow.version));
    const profileRequired=available&&env.TAKT_MASTODON_ENABLED==='true'&&
-     (!profile||['revoked','recovered'].includes(profile.phase));
+     (!profile||['revoked','recovered'].includes(profile.phase)||canRetryMastodon(profileRow,clock()));
    return json({phase:v?.phase||(enabled?'not_connected':'not_configured'),account:profile?.acct,
      ...(profileRequired?{profileRequired:true}:{}),canStart:available&&profile?.phase==='linked',
      canPublish:!!linked,canRevoke,canRecover,recoveryPending:v?.phase==='recovery_pending',

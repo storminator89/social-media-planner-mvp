@@ -1,4 +1,5 @@
 import {preflightFailure} from './diagnostics.mjs';
+import {canRetryMastodon,remainingCookieSeconds} from './oauth-start.mjs';
 import {configuration,createMastodonFlow,INSTANCE,CALLBACK,SCOPE} from './oauth.mjs';
 import {createMastodonCipher} from './cipher.mjs';
 import {MastodonStore} from './store.mjs';
@@ -6,7 +7,7 @@ import {trustedRequestOwner,boundedJSON,OAUTH_HTTP_HEADERS,randomBrowserBinding,
 const prefix='/api/providers/mastodon/oauth/';
 const json=(value,status=200,extra={})=>new Response(JSON.stringify(value),{status,headers:{...OAUTH_HTTP_HEADERS,'Content-Type':'application/json',...extra}});
 const fail=(status=503)=>json({error:{code:'MASTODON_UNAVAILABLE',message:'Verbindung nicht bestätigt. Nicht automatisch wiederholen.'}},status);
-const cookie=(h,v)=>`__Host-takt-mastodon-${h}=${v}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${v?300:0}`;
+const cookie=(h,v,seconds=0)=>`__Host-takt-mastodon-${h}=${v}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${seconds}`;
 export async function handleMastodonOAuth(request,env={}, {transport,authorizeAction,requireExplicitConsent=false,clock=Date.now,httpOptions}={}){
  const u=new URL(request.url);if(![prefix+'readiness',prefix+'start',CALLBACK].includes(u.pathname))return null;
  const callback=u.pathname===CALLBACK,readiness=u.pathname===prefix+'readiness';
@@ -20,7 +21,14 @@ export async function handleMastodonOAuth(request,env={}, {transport,authorizeAc
  let stateHash;
  const redirect=outcome=>new Response(null,{status:303,headers:{...OAUTH_HTTP_HEADERS,Location:config.siteOrigin+'/mastodon.html?outcome='+outcome,...(stateHash?{'Set-Cookie':cookie(stateHash,'')}:{})}});
  try{
-  if(readiness){if(u.search)return fail(400);const row=await store.read();return json({provider:'mastodon',phase:row?.value.phase||'not_connected',recoveryVersion:row?.version??null,canStart:!row||['revoked','recovered'].includes(row.value.phase),canPublish:false,instance:INSTANCE,scope:SCOPE,...(row?.value.phase==='linked'?{account:row.value.acct,verifiedAtMs:row.value.verifiedAtMs}:{})});}
+  if(readiness){
+   if(u.search)return fail(400);
+   const row=await store.read();
+   const canStart=!row||['revoked','recovered'].includes(row.value.phase)||canRetryMastodon(row,clock());
+   return json({provider:'mastodon',phase:row?.value.phase||'not_connected',recoveryVersion:row?.version??null,
+    canStart,canPublish:false,instance:INSTANCE,scope:SCOPE,
+    ...(row?.value.phase==='linked'?{account:row.value.acct,verifiedAtMs:row.value.verifiedAtMs}:{})});
+  }
   const flow=createMastodonFlow({config,store,transport,authorizeAction,clock,httpOptions});
   if(callback){
    if(request.url.length>8192||u.hash)return redirect('unconfirmed');
@@ -35,7 +43,7 @@ export async function handleMastodonOAuth(request,env={}, {transport,authorizeAc
   if(!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get('Content-Type')||''))return fail(415);
   if(!validStartBody(await boundedJSON(request),requireExplicitConsent))return fail(400);
   const binding=randomBrowserBinding(),result=await flow.begin(binding);stateHash=await hashOAuthState(new URL(result.authorizationUrl).searchParams.get('state'));
-  return json(result,200,{'Set-Cookie':cookie(stateHash,binding)});
+  return json(result,200,{'Set-Cookie':cookie(stateHash,binding,remainingCookieSeconds(result.expiresAtMs,clock()))});
  }catch(error){return callback?redirect('unconfirmed'):preflightFailure(error)?json(preflightFailure(error),503):fail();}
 }
 

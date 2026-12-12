@@ -1,10 +1,20 @@
 /** Read-only profile readiness. Never grants access or infers publishing rights. */
 const PHASES=new Set(['recovered','recovery_pending','verification_pending','revocation_pending','revoked','not_configured','not_connected','pending','registration_outcome_unknown','authorization_outcome_unknown','exchange_outcome_unknown','declined','linked']);
 export const isMastodonAccount=value=>typeof value==='string'&&/^[A-Za-z0-9_]{1,100}$/.test(value);
+const inactiveFlags=value=>['canRevoke','expired','accountMismatch','recoveryPending','recoveryReady']
+ .every(key=>value[key]===undefined||value[key]===false);
+export function retryableMastodonProfile(v){
+ return v?.phase==='declined'&&v.canStart===true&&inactiveFlags(v);
+}
+export function requiresMastodonProfile(v){
+ return v?.profileRequired===true&&v.canStart===false&&v.canPublish===false&&
+  ['not_connected','recovered','revoked'].includes(v.phase)&&inactiveFlags(v)&&
+  (v.canRecover===undefined||v.canRecover===false);
+}
 export function normalizeMastodonStatus(v){
- if(!v||v.provider!=='mastodon'||v.canPublish!==false||v.scope!=='profile'||v.instance!=='https://kanoa.de'||!PHASES.has(v.phase)||typeof v.canStart!=='boolean'||v.canStart!==(['not_connected','revoked','recovered'].includes(v.phase)))throw Error('Status nicht bestätigt');
+ if(!v||v.provider!=='mastodon'||v.canPublish!==false||v.scope!=='profile'||v.instance!=='https://kanoa.de'||!PHASES.has(v.phase)||typeof v.canStart!=='boolean'||v.canStart!==(['not_connected','revoked','recovered'].includes(v.phase)||retryableMastodonProfile(v)))throw Error('Status nicht bestätigt');
  const account=v.phase==='linked'&&isMastodonAccount(v.account)?{account:v.account}:{};
- return {phase:v.phase,verifiedAtMs:Number.isSafeInteger(v.verifiedAtMs)?v.verifiedAtMs:null,...account};
+ return {phase:v.phase,verifiedAtMs:Number.isSafeInteger(v.verifiedAtMs)?v.verifiedAtMs:null,...account,...(retryableMastodonProfile(v)?{canStart:true}:{})};
 }
 export function mastodonStatusCopy({phase='idle',state=null}={}){
  if(phase==='loading')return ['Wird geprüft','unknown'];

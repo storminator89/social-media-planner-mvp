@@ -1,5 +1,5 @@
 import {accountPlanButton,renderConnectionCard} from './connection-card.js';
-import {isMastodonAccount,mastodonStatusCopy} from './mastodon-status.js';
+import {isMastodonAccount,mastodonStatusCopy,retryableMastodonProfile} from './mastodon-status.js';
 import {isProviderSiteOrigin} from './provider-setup.js';
 import {actionIcon} from './takt-icons.js';
 
@@ -11,7 +11,7 @@ const opaque = /^[A-Za-z0-9_-]{43}$/;
 const failed = () => Error('Mastodon-Anmeldung unklar. Prüfe den Profilstatus.');
 
 export function canStartMastodonProfile(mastodon) {
-  return mastodon?.phase === 'ready' && availablePhases.includes(mastodon.state?.phase);
+  return mastodon?.phase === 'ready' && (availablePhases.includes(mastodon.state?.phase) || retryableMastodonProfile(mastodon.state));
 }
 
 function linkedAccount(mastodon) {
@@ -133,6 +133,13 @@ export function startMastodonProfile(options={}) {
 }
 
 const flags = ['canRevoke','canRecover','recoveryPending','recoveryReady','accountMismatch','expired','profileRequired'];
+// Only an explicitly declined authorization may coexist with a recovery option.
+export function allowsMastodonWriteLogin(value) {
+  const retry = value?.phase==='declined' && value.canRecover===true;
+  return value?.canStart===true && value.canPublish===false && isMastodonAccount(value.account) &&
+    (retry || availablePhases.includes(value.phase)) && flags.every(key =>
+      retry && key==='canRecover' || value[key]===undefined || value[key]===false);
+}
 export async function readMastodonPublishing(mastodon,options={}) {
   const account = linkedAccount(mastodon);
   if (!account || options.signal?.aborted) return;
@@ -142,7 +149,7 @@ export async function readMastodonPublishing(mastodon,options={}) {
     if (value?.account !== account || typeof value.phase !== 'string' ||
         typeof value.canPublish !== 'boolean' || typeof value.canStart !== 'boolean' ||
         value.canStart && value.canPublish || flags.some(key=>key in value && typeof value[key]!=='boolean')) throw failed();
-    if (value.canStart && availablePhases.includes(value.phase) && !flags.some(key=>value[key])) {
+    if (allowsMastodonWriteLogin(value)) {
       return {phase:'available',account};
     }
     if (value.phase==='linked' && value.canPublish && !value.profileRequired && !value.accountMismatch &&

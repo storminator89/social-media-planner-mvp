@@ -1,5 +1,5 @@
-import {normalizeMastodonStatus} from './mastodon-status.js';
-import {startMastodonProfile,mastodonAuthorizationURL,profileDisclosure} from './mastodon-account.js';
+import {normalizeMastodonStatus,requiresMastodonProfile} from './mastodon-status.js';
+import {startMastodonProfile,mastodonAuthorizationURL,profileDisclosure,allowsMastodonWriteLogin} from './mastodon-account.js';
 import {boundedMastodonRequest} from './mastodon-request.js';
 import {readMastodonReceipt,mastodonVisibility} from './mastodon-receipt.js';
 import {createActionIcon} from './takt-icons.js';
@@ -93,8 +93,8 @@ function resetProfile(){
  profilePanel?.remove();
  profilePanel=null;
 }
-function authorize(stage,href){
- rememberMastodonDraft(window,stage,transferReference);
+function authorize(stage,href,draft=transferReference){
+ rememberMastodonDraft(window,stage,draft);
  try{location.assign(href);}
  catch(error){rememberMastodonDraft(window,stage,null);throw error;}
 }
@@ -158,7 +158,8 @@ async function load(){
  try{
   const v=await api('readiness');
   if(current!==generation)return;
-  if(typeof v.canStart!=='boolean'||typeof v.canPublish!=='boolean'||v.canStart&&v.canPublish)throw Error();
+  if(typeof v.canStart!=='boolean'||typeof v.canPublish!=='boolean'||v.canStart&&!allowsMastodonWriteLogin(v))throw Error();
+  if(!v.canStart||v.phase!=='declined')retryDraft=null;
   // Publishing readiness verifies that the profile and write grant share a subject.
   if(v.canPublish&&(v.phase!=='linked'||typeof v.account!=='string'||!/^[A-Za-z0-9_]{1,100}$/.test(v.account)||
      [v.expired,v.accountMismatch,v.profileRequired,v.recoveryPending,v.recoveryReady].some(flag=>flag!==undefined&&flag!==false)))throw Error();
@@ -168,8 +169,13 @@ async function load(){
   showAccess(v);
   $('connect').hidden=!v.canStart;
   $('composer').hidden=!v.canPublish||locked;
-  $('status').textContent=locked?confirmedResult||'Versand offen. Prüfe deinen Beitrag bei kanoa.de.':v.canPublish?(v.account?'Schreibzugriff · @'+v.account:'Schreibzugriff bereit.'):v.canStart?(typeof v.account==='string'&&/^[A-Za-z0-9_]{1,100}$/.test(v.account)?'Profil · @'+v.account:'Schreibzugriff fehlt.'):v.accountMismatch?'Der Schreibzugriff gehört zu einem anderen Konto.':v.expired?'Schreibzugriff abgelaufen.':v.phase==='not_configured'?'Veröffentlichen ist noch nicht eingerichtet.':'Verbindung offen. Prüfe deine Freigaben bei kanoa.de.';
-  if(transferReference&&!locked&&v.profileRequired===true&&!v.canStart&&!v.canPublish)await offerProfile(current);
+  $('status').textContent=locked?confirmedResult||'Versand offen. Prüfe deinen Beitrag bei kanoa.de.':
+   v.canPublish?'Schreibzugriff · @'+v.account:
+   v.canStart?(v.phase==='declined'?'Schreibzugriff abgelehnt. ':'')+'Profil · @'+v.account:
+   v.accountMismatch?'Der Schreibzugriff gehört zu einem anderen Konto.':
+   v.expired?'Schreibzugriff abgelaufen.':v.phase==='not_configured'?'Veröffentlichen ist noch nicht eingerichtet.':
+   'Verbindung offen. Prüfe deine Freigaben bei kanoa.de.';
+  if(transferReference&&!locked&&v.profileRequired===true&&requiresMastodonProfile(v))await offerProfile(current);
   if(draft&&v.canPublish&&!locked&&location.href===url.origin+url.pathname){
    const hash=mastodonDraftHash(draft);
    if(hash){
@@ -181,7 +187,7 @@ async function load(){
   }
  }catch{
   if(current!==generation)return;
-  returnDraft=null;
+  returnDraft=retryDraft=null;
   ready=null;
   resetProfile();
   $('status').textContent='Status nicht verfügbar.';
@@ -193,11 +199,12 @@ $('confirm-connect').onclick=async()=>{
  if(busy||!ready?.canStart||$('consent').hidden)return;
  busy=true;
  buttons();
- const current=generation;
+ const current=generation,draft=retryDraft;
  try{
   const v=await api('oauth/start',{consent:'kanoa-publishing-v1'});
   if(current!==generation)return;
-  authorize('publishing',mastodonAuthorizationURL(v,location.origin,'publishing'));
+  if(draft&&(draft!==retryDraft||document.hidden||window.opener||location.href!==url.origin+url.pathname))throw Error();
+  authorize('publishing',mastodonAuthorizationURL(v,location.origin,'publishing'),draft??transferReference);
  }catch{
   if(current!==generation)return;
   ready=null;
@@ -206,7 +213,7 @@ $('confirm-connect').onclick=async()=>{
   $('status').textContent='Ausgang unklar. Prüfe Status und Freigaben bei kanoa.de.';
   busy=false;
   buttons();
- }
+ }finally{if(current===generation)retryDraft=null;}
 };
 for(const id of ['text','visibility','spoiler','sensitive']){
  $(id).addEventListener('input',editorChanged);
@@ -295,16 +302,20 @@ $('publish').onclick=async()=>{
   }
  }finally{busy=false;buttons();}
 };
-window.addEventListener('pagehide',()=>{returnDraft=null;resetProfile();cancelTransfer();clearReview();ready=null;resetAccess();$('consent').hidden=true;});window.addEventListener('pageshow',event=>{if(event?.persisted===false)return;busy=false;void load();});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!busy){if(!$('revoke-confirmation').hidden)$('cancel-revoke').onclick();else if(!$('consent').hidden)$('cancel-connect').onclick();else if(!$('review').hidden)void $('cancel-review').onclick();}});
-let returnDraft='sessionStorage' in window?takeMastodonDraft(window,'publishing',url,Date.now(),id=>{
+window.addEventListener('pagehide',()=>{returnDraft=retryDraft=null;resetProfile();cancelTransfer();clearReview();ready=null;resetAccess();$('consent').hidden=true;});window.addEventListener('pageshow',event=>{if(event?.persisted===false)return;busy=false;void load();});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!busy){if(!$('revoke-confirmation').hidden)$('cancel-revoke').onclick();else if(!$('consent').hidden)$('cancel-connect').onclick();else if(!$('review').hidden)void $('cancel-review').onclick();}});
+let retryDraft=null;
+const fromProfile=!!url.hash&&!url.search;
+const returned='sessionStorage' in window?takeMastodonDraft(window,fromProfile?'handoff':'publishing',url,Date.now(),(id,draft)=>{
+ retryDraft=draft;
  const back=$('mastodon-back');
  back.href='/#queue?post='+id;
  back.querySelector('span').textContent='Zurück zum Beitrag';
 }):null;
+let returnDraft=fromProfile?null:returned;
 if(url.search)history.replaceState(null,'',url.pathname);
 
 function resetAccess(){$('access').hidden=true;$('revoke-confirmation').hidden=true;$('manual-revocation').checked=false;}
-function showAccess(v){$('access').hidden=!(v.canRevoke||v.canRecover);$('access').open=!v.canPublish&&(v.canRevoke||v.canRecover);$('revoke').hidden=!v.canRevoke;$('recovery').hidden=!v.canRecover;$('manual-label').hidden=!v.recoveryPending;($('recover').querySelector?.('.takt-button-label')??$('recover')).textContent=v.recoveryPending?'Manuellen Widerruf bestätigen':'Versuch zuerst lokal sperren';$('recovery-status').textContent=v.recoveryPending?(v.recoveryReady?'Wartezeit beendet. Bestätige erst nach dem manuellen Widerruf.':'Versuch lokal gesperrt. Warte mindestens eine Minute, prüfe deine Test-Apps und aktualisiere dann den Status.'):'Zuerst sperrst du den lokalen Versuch. Nach mindestens einer Minute bestätigst du den manuellen Widerruf bei kanoa.de. Es wird nichts automatisch wiederholt.';}
+function showAccess(v){$('access').hidden=!(v.canRevoke||v.canRecover);$('access').open=!v.canStart&&!v.canPublish&&(v.canRevoke||v.canRecover);$('revoke').hidden=!v.canRevoke;$('recovery').hidden=!v.canRecover;$('manual-label').hidden=!v.recoveryPending;($('recover').querySelector?.('.takt-button-label')??$('recover')).textContent=v.recoveryPending?'Manuellen Widerruf bestätigen':'Versuch zuerst lokal sperren';$('recovery-status').textContent=v.recoveryPending?(v.recoveryReady?'Wartezeit beendet. Bestätige erst nach dem manuellen Widerruf.':'Versuch lokal gesperrt. Warte mindestens eine Minute, prüfe deine Test-Apps und aktualisiere dann den Status.'):'Zuerst sperrst du den lokalen Versuch. Nach mindestens einer Minute bestätigst du den manuellen Widerruf bei kanoa.de. Es wird nichts automatisch wiederholt.';}
 $('manual-revocation').addEventListener('change',buttons);
 $('revoke').onclick=()=>{if(busy||!ready?.canRevoke)return;clearReview();$('revoke-confirmation').hidden=false;$('cancel-revoke').focus();};
 $('cancel-revoke').onclick=()=>{$('revoke-confirmation').hidden=true;$('revoke').focus();};
@@ -312,7 +323,7 @@ $('confirm-revoke').onclick=async()=>{if(busy||!ready?.canRevoke||$('revoke-conf
 $('recover').onclick=async()=>{if(busy||!ready?.canRecover||ready.recoveryPending&&(!ready.recoveryReady||!$('manual-revocation').checked))return;busy=true;clearReview();buttons();try{const v=await api('recover',{consent:ready.recoveryPending?'confirmed-manual-kanoa-publishing-revocation-v1':'fence-kanoa-publishing-v1'});if(!['recovery_pending','recovered'].includes(v.phase))throw Error();$('status').textContent=v.phase==='recovery_pending'?'Versuch lokal gesperrt. Warte mindestens eine Minute, widerrufe die separate Test-App bei kanoa.de und prüfe danach den Status.':'Lokaler Versuch nach deiner Bestätigung zurückgesetzt. Der externe Widerruf wurde nicht unabhängig geprüft. Status prüfen, um fortzufahren.';}catch{$('status').textContent='Wiederherstellung nicht bestätigt. Bitte Status und separate Test-App bei kanoa.de prüfen. Kein automatischer Wiederholungsversuch.';}finally{ready=null;resetAccess();$('composer').hidden=true;$('connect').hidden=true;busy=false;buttons();}};
 
 let transferReference=null;
-try{transferReference=url.search?null:parseHandoff(location.hash);if(transferReference)$('planner-transfer').hidden=false;}catch(error){$('planner-transfer').hidden=false;$('planner-transfer-status').textContent=error.message;}
+try{transferReference=url.search?null:returned??parseHandoff(location.hash);if(transferReference)$('planner-transfer').hidden=false;}catch(error){$('planner-transfer').hidden=false;$('planner-transfer-status').textContent=error.message;}
 const keepInput='Eigene Eingaben bleiben erhalten.';
 function cancelTransfer(message=''){
  if(!transferBusy)return;
@@ -332,7 +343,7 @@ function editorChanged(){
  if(ready?.canPublish)clearReview();
 }
 function abandonReference(){
- returnDraft=null;
+ returnDraft=retryDraft=null;
  cancelTransfer();
  if(transferReference&&!locked)clearReview();
  loadedText=null;
@@ -343,7 +354,7 @@ window.addEventListener('hashchange',abandonReference);
 window.addEventListener('popstate',abandonReference);
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){
-  returnDraft=null;
+  returnDraft=retryDraft=null;
   if(automatic)cancelTransfer();
  }
 });

@@ -20,13 +20,14 @@ const grants=[
 ];
 
 function provider(mismatch) {
-  const calls=[],challenges=new Map();
+  const calls=[],challenges=new Map(),states=new Set();
+  let verified=0;
   async function send(request) {
     assert.equal(request.headers.get('Cookie'),null);
     assert.equal(request.headers.get('oai-authenticated-user-id'),null);
     const url=new URL(request.url);
     assert.equal(url.origin,instance);
-    const grant=grants[Math.floor(calls.length/4)];
+    const grant=grants[verified];
     assert.ok(grant,'Unexpected request after authorisation');
     const {name,scope,oauth}=grant,callback=origin+oauth+'callback';
     const reply=payload=>fixtureResponse(request.url,payload);
@@ -57,15 +58,19 @@ function provider(mismatch) {
       }
       case 'GET /api/v1/accounts/verify_credentials':
         assert.equal(request.headers.get('authorization'),'Bearer token-'+name);
+        verified++;
         return reply(mismatch && name==='publishing'?{id:'99874',acct:'atelier_sued'}:{id:'47890123456789012',acct:'atelier_nord'});
       default:assert.fail('Unexpected Mastodon request '+path);
     }
   }
   async function authorize(route,url) {
-    const {name,scope,oauth}=grants[challenges.size];
+    const {name,scope,oauth}=grants[verified];
     const params=url.searchParams,state=params.get('state'),challenge=params.get('code_challenge');
     assert.match(state,/^[a-zA-Z0-9_-]{43}$/);
     assert.match(challenge,/^[a-zA-Z0-9_-]{43}$/);
+    assert.ok(!states.has(state),'Each attempt needs fresh OAuth state');
+    assert.notEqual(challenges.get(name),challenge,'A retry needs a new PKCE verifier');
+    states.add(state);
     const expected={response_type:'code',client_id:'client-'+name,
       redirect_uri:origin+oauth+'callback',scope,state,code_challenge:challenge,code_challenge_method:'S256'};
     // Publishing may reuse the Mastodon session, but still requires the separate approval below.
@@ -82,10 +87,10 @@ function provider(mismatch) {
   return {calls,send,authorize};
 }
 
-async function check(browser,width,{mismatch=false,connections=false,profilePage=false,disableBeforeClick=false,changed=false,edit,decline}={}) {
+async function check(browser,width,{mismatch=false,connections=false,profilePage=false,disableBeforeClick=false,changed=false,edit,decline,retry=[],expired=false}={}) {
   const DB=new D1TestAdapter(),context=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'});
   const page=await context.newPage(),errors=[],writes=[],remote=provider(mismatch);
-  const publishingReadiness=base+'publishing/readiness',checks=[],documents=[];
+  const publishingReadiness=base+'publishing/readiness',checks=[],documents=[],deadlines=[];
   const plannerPath='/api/planner/state';
   let holdCheck=null,holdPlanner=null,plannerReads=0,profilePublishingReads=0;
   context.setDefaultTimeout(9000);
@@ -125,14 +130,11 @@ async function check(browser,width,{mismatch=false,connections=false,profilePage
       }
       const response=await worker.fetch(new Request(url,{method:request.method(),
         headers:{...await request.allHeaders(),'oai-authenticated-user-id':owner},body:request.postDataBuffer()}),env);
-      if (grants.some(grant=>url.pathname===grant.oauth+'start')) {
-        assert.equal(response.status,200,errors.join('\n')||'Unexpected Mastodon registration result');
-      }
       if (response.status===303) {
         const grant=grants.find(item=>url.pathname===item.oauth+'callback');
         assert.ok(grant);
         const location=response.headers.get('Location');
-        const outcome=decline===grant.name?'cancelled':'linked';
+        const outcome=url.searchParams.get('error')==='access_denied'?'cancelled':'linked';
         assert.equal(location,origin+grant.landing+'?outcome='+outcome,errors.join('\n')||'Unexpected callback result');
         // Keep the landing navigation interceptable by Playwright.
         return route.fulfill({status:200,contentType:'text/html',headers:{'set-cookie':response.headers.get('set-cookie')},
@@ -140,6 +142,12 @@ async function check(browser,width,{mismatch=false,connections=false,profilePage
       }
       const body=Buffer.from(await response.arrayBuffer());
       if (url.pathname.startsWith(base)) assert.doesNotMatch(body.toString(),/(?:token|private)-(?:profile|publishing)/);
+      if (grants.some(grant=>url.pathname===grant.oauth+'start')) {
+        assert.equal(response.status,200,errors.join('\n')||'Unexpected Mastodon registration result');
+        const {expiresAtMs}=JSON.parse(body);
+        assert.ok(Number.isSafeInteger(expiresAtMs));
+        deadlines.push(expiresAtMs);
+      }
       if (transferRead&&holdPlanner)await holdPlanner.promise;
       if ((connections||profilePage) && url.pathname===publishingReadiness) {
         assert.equal(request.method(),'GET');
@@ -153,7 +161,10 @@ async function check(browser,width,{mismatch=false,connections=false,profilePage
 
     const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
     const transfer=page.locator('#planner-transfer-load'),text=page.locator('#text');
-    const expected=grants.map(({oauth,name})=>[oauth+'start',{consent:'kanoa-'+name+'-v1'}]);
+    const expected=grants.flatMap(({oauth,name})=>{
+      const start=[oauth+'start',{consent:'kanoa-'+name+'-v1'}];
+      return retry.includes(name)?[start,start]:[start];
+    });
     if (connections||profilePage) {
       const accounts=origin+'/#connections';
       const location=profilePage?origin+'/mastodon.html':accounts;
@@ -269,18 +280,42 @@ async function check(browser,width,{mismatch=false,connections=false,profilePage
     await page.goto(origin+'/#queue');
     await page.locator('#queue-status').selectOption('draft');
     const delivery=page.locator('a[data-queue-delivery-channel="mastodon"]');
-    async function declineGrant() {
-      const index=grants.findIndex(grant=>grant.name===decline);
-      const landing=origin+grants[index].landing;
+    const profileAttempts=retry.includes('profile')?2:1;
+    // One discovery per attempt, a single app registration, exchange and verification.
+    const profileCalls=profileAttempts+3;
+    const began=Date.now()-60000;
+    async function declineGrant(name) {
+      const profile=name==='profile';
+      const landing=origin+grants.find(grant=>grant.name===name).landing;
+      const attempts=profile?1:profileAttempts+1;
+      const before=(profile?0:profileCalls)+2;
       const back=page.getByRole('link',{name:'Zurück zum Beitrag',exact:true});
-      await page.locator('#decline-'+decline).click();
+      await page.locator('#decline-'+name).click();
       await back.waitFor();
       assert.equal(page.url(),landing);
       assert.equal(await back.getAttribute('href'),'/#queue?post=atelier');
       assert.equal(plannerReads,0);
-      assert.deepEqual(writes,expected.slice(0,index+1));
-      assert.equal(remote.calls.length,index*4+2,'Denied grant must not exchange a token');
+      assert.deepEqual(writes,expected.slice(0,attempts));
+      assert.equal(remote.calls.length,before,'Denied grant must not exchange a token');
       await fits();
+      if(retry.includes(name)) {
+        await page.locator('#status',{hasText:profile?'Profilzugriff abgelehnt':'Schreibzugriff abgelehnt'}).waitFor();
+        if(expired&&profile)await page.clock.setFixedTime(new Date(began+60000));
+        await page.locator('#start').click();
+        const confirm=page.locator(profile?'#confirm':'#confirm-connect');
+        await confirm.waitFor();
+        assert.deepEqual(writes,expected.slice(0,attempts));
+        assert.equal(remote.calls.length,before);
+        await fits();
+        await confirm.click();
+        await page.locator('#allow-'+name).waitFor();
+        assert.equal(context.pages().length,1);
+        assert.deepEqual(writes,expected.slice(0,attempts+1));
+        assert.equal(deadlines[attempts],deadlines[attempts-1],'Retry must not renew the original authorization deadline');
+        assert.deepEqual(remote.calls.slice(before),['GET /.well-known/oauth-authorization-server']);
+        assert.equal(plannerReads,0);
+        return;
+      }
       await back.click();
       await page.locator('#content [data-post-id="atelier"]:focus').waitFor();
       await delivery.waitFor();
@@ -295,8 +330,8 @@ async function check(browser,width,{mismatch=false,connections=false,profilePage
       await page.waitForURL(landing);
       assert.equal(await back.count(),0);
       assert.equal(plannerReads,0);
-      assert.deepEqual(writes,expected.slice(0,index+1));
-      assert.equal(remote.calls.length,index*4+2);
+      assert.deepEqual(writes,expected.slice(0,attempts));
+      assert.equal(remote.calls.length,before);
       assert.deepEqual(errors,[]);
       console.log(width,'Mastodon',decline,'denial returns to the focused draft once without a new login or post');
     }
@@ -308,8 +343,10 @@ async function check(browser,width,{mismatch=false,connections=false,profilePage
     assert.deepEqual(writes,[]);
     assert.deepEqual(remote.calls,[]);
     await fits();
+    if(expired)await page.clock.setFixedTime(new Date(began));
     await page.locator('#connect-profile').click();
-    if(decline==='profile') return await declineGrant();
+    if(decline==='profile') return await declineGrant('profile');
+    if(retry.includes('profile')) await declineGrant('profile');
     await page.locator('#allow-profile').click();
     await page.waitForURL(origin+href);
     await page.locator('#start:enabled').waitFor();
@@ -321,14 +358,34 @@ async function check(browser,width,{mismatch=false,connections=false,profilePage
     await page.locator('#confirm-connect').waitFor();
     await fits();
     await page.locator('#cancel-connect').click();
-    assert.deepEqual(writes,expected.slice(0,1));
-    assert.equal(remote.calls.length,4);
+    assert.deepEqual(writes,expected.slice(0,profileAttempts));
+    assert.equal(remote.calls.length,profileCalls);
     await page.locator('#start').click();
     await page.locator('#confirm-connect').click();
-    if(decline==='publishing') return await declineGrant();
+    if(decline==='publishing') return await declineGrant('publishing');
+    if(retry.includes('publishing')) await declineGrant('publishing');
     const allow=page.locator('#allow-publishing');
     await allow.waitFor();
     assert.equal(plannerReads,0);
+    if(expired) {
+      // The Worker still approves this second grant. Only the original tab hint
+      // for transferring the planner text has reached its five-minute limit.
+      await page.clock.setFixedTime(new Date(began+5*60000));
+      await allow.click();
+      await page.locator('#status',{hasText:'Schreibzugriff · @atelier_nord'}).waitFor();
+      assert.equal(page.url(),origin+publisher);
+      assert.equal(context.pages().length,1);
+      assert.equal(await text.inputValue(),'');
+      assert.ok(await transfer.isHidden());
+      assert.ok(await page.locator('#publish').isDisabled());
+      assert.ok(await page.locator('#review').isHidden());
+      assert.equal(plannerReads,0);
+      assert.deepEqual(writes,expected);
+      assert.equal(remote.calls.length,8+retry.length);
+      assert.deepEqual(errors,[]);
+      console.log(width,'Mastodon retries across both grants do not extend the planner deadline');
+      return;
+    }
     if(changed)await saveNewVersion();
     const localInput='Meine aktuelle Eingabe';
     if(edit){
@@ -375,7 +432,7 @@ async function check(browser,width,{mismatch=false,connections=false,profilePage
     assert.equal(await page.locator('#publish').isEnabled(),false);
     assert.equal(await page.locator('#review').isVisible(),false);
     assert.deepEqual(writes,expected);
-    assert.equal(remote.calls.length,8);
+    assert.equal(remote.calls.length,8+retry.length);
     await fits();
     if(edit||changed){
       assert.deepEqual(errors,[]);
@@ -412,9 +469,9 @@ async function check(browser,width,{mismatch=false,connections=false,profilePage
       assert.equal(await text.inputValue(),'');
     }
     assert.deepEqual(writes,expected);
-    assert.equal(remote.calls.length,8);
+    assert.equal(remote.calls.length,8+retry.length);
     assert.deepEqual(errors,[]);
-    console.log(width,'Mastodon imports once after consent, requires a click for a direct link and never previews or sends');
+    console.log(width,'Mastodon',retry.length?'retry '+retry.join('+'):'login','imports once after consent, requires a click for a direct link and never previews or sends');
   } finally { await context.close(); DB.sql.close(); }
 }
 
@@ -422,6 +479,11 @@ const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMI
   args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
 try {
   for(const decline of ['profile','publishing']) await check(browser,390,{decline});
+  await check(browser,320,{retry:['profile']});
+  await check(browser,1440,{retry:['publishing']});
+  await check(browser,390,{retry:['profile','publishing']});
+  await check(browser,390,{retry:['profile','publishing'],expired:true});
+  await check(browser,390,{retry:['publishing'],changed:true});
   for (const width of [320,390,1440]) await check(browser,width,{profilePage:true});
   await check(browser,390,{profilePage:true,disableBeforeClick:true});
   for (const width of [320,390,1440]) await check(browser,width);

@@ -8,7 +8,7 @@ Beginne in der **Queue** bei einem gespeicherten Mastodon-Text mit **Versand pr�
 2. Nach der Schreibfreigabe lädt Takt den unveränderten Kanaltext in den leeren Editor. Die Sichtbarkeit ist **Nur Follower**. Eigene Eingaben bleiben erhalten. Öffnest du die Versandansicht ohne erneute Anmeldung, wähle **Gespeicherten Text laden**. Prüfe Sichtbarkeit, Inhalt und gegebenenfalls die Inhaltswarnung.
 3. **Vorschau öffnen** zeigt das Konto und den Text. Erst **Jetzt veröffentlichen** sendet den Beitrag.
 
-Brichst du die Profil- oder Schreibfreigabe aus der Queue ab, führt dich **Zurück zum Beitrag** zum gespeicherten Eintrag. Den nächsten Anmeldeversuch startest du selbst. Der ursprüngliche Tab merkt sich je Anmeldung fünf Minuten lang nur die Kennung und Revision des Beitrags. Wenn der Tab-Speicher deaktiviert ist, öffne den Entwurf nach der Anmeldung erneut. Stimmt das Konto nicht überein, bleibt der Versand gesperrt. Nach Änderungen des Planerstands öffnest du die aktuelle Variante erneut aus der Queue.
+Brichst du die Profil- oder Schreibfreigabe aus der Queue ab, führt dich **Zurück zum Beitrag** zum gespeicherten Eintrag. Hat kanoa.de den Abbruch eindeutig bestätigt, kannst du die Freigabe innerhalb der ursprünglichen fünf Minuten erneut starten. Takt verwendet dafür die bereits registrierte App und fordert eine neue Bestätigung an. Ein zweiter Versuch verlängert die Frist nicht. Bei einer unklaren Antwort oder nach Ablauf prüfe den Status und nutze bei Bedarf die Wiederherstellung. Der ursprüngliche Tab merkt sich für die Rückkehr fünf Minuten lang nur die Kennung und Revision des Beitrags. Diese Frist läuft über beide Freigaben hinweg. Wenn der Tab-Speicher deaktiviert ist, öffne den Entwurf nach der Anmeldung erneut. Stimmt das Konto nicht überein, bleibt der Versand gesperrt. Nach Änderungen des Planerstands öffnest du die aktuelle Variante erneut aus der Queue.
 
 Takt unterstützt aktuell Text mit bis zu 500 Zeichen einschließlich Inhaltswarnung. Für Medien verwende die manuelle Übergabe. Ein Kalendertermin löst hier keinen automatischen Versand aus.
 
@@ -24,6 +24,8 @@ Wenn du den übernommenen Kanaltext unverändert freigibst, speichert Takt den B
 Die Zuordnung beginnt mit der neuen Migration. Freie Beiträge und frühere Sendungen ohne gespeicherten Planerbezug bleiben eigenständig. Der Schutz gegen eine Wiederholung desselben Versands bleibt bestehen.
 
 ## Einmalige Einrichtung auf dem Planer-Worker
+
+Ältere abgelehnte Schreibfreigaben ohne eindeutige Zuordnung zum Profil erfordern weiterhin die manuelle Wiederherstellung. Das gilt auch, wenn das Profil zwischenzeitlich neu verbunden wurde.
 
 Die Integration verwendet die feste Instanz `https://kanoa.de` und einen über Sites Dispatch angemeldeten Inhaber. Takt registriert die beiden Apps bei der jeweiligen Freigabe. Du brauchst weder persönliche Token noch eine vorab manuell registrierte Mastodon-App.
 

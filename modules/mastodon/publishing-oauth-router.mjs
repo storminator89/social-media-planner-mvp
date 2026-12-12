@@ -1,9 +1,10 @@
 import {createMastodonPublishingFlow,INSTANCE,CALLBACK,SCOPE} from './publishing-oauth.mjs';
+import {remainingCookieSeconds} from './oauth-start.mjs';
 import {trustedRequestOwner,boundedJSON,OAUTH_HTTP_HEADERS,randomBrowserBinding,hashOAuthState} from '../oauth/http-primitives.mjs';
 const START='/api/providers/mastodon/publishing/oauth/start';
 const json=(value,status=200,extra={})=>new Response(JSON.stringify(value),{status,headers:{...OAUTH_HTTP_HEADERS,'Content-Type':'application/json',...extra}});
 const fail=(status=503)=>json({error:'PUBLISHING_OAUTH_UNCONFIRMED'},status);
-const cookie=(hash,binding)=>`__Host-takt-publishing-${hash}=${binding}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${binding?300:0}`;
+const cookie=(hash,binding,seconds=0)=>`__Host-takt-publishing-${hash}=${binding}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${seconds}`;
 /** Server-owned context only. Start consent is a deliberate browser action;
  * callback exchanges only the one-use browser-bound grant from that action.
  * Agent use still requires separate action-time authorization. */
@@ -42,6 +43,6 @@ export async function handlePublishingOAuth(request,env={}, {owner,config,store,
   startApproved=true;
   const binding=randomBrowserBinding(),result=await flow.begin(binding);
   stateHash=await hashOAuthState(new URL(result.authorizationUrl).searchParams.get('state'));
-  return json(result,200,{'Set-Cookie':cookie(stateHash,binding)});
+  return json(result,200,{'Set-Cookie':cookie(stateHash,binding,remainingCookieSeconds(result.expiresAtMs,clock()))});
  }catch{return callback?redirect('unconfirmed'):fail();}
 }

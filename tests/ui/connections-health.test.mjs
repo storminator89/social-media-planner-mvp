@@ -13,6 +13,25 @@ const facebook={schemaVersion:1,provider:'meta',stage:'linked',canStart:false,ca
     revision:4,expiresAtMs:NOW+60000,pageId:'1234',pageName:'Atelier',instagramAccountId:null,instagramUsername:null}};
 const upgrade={...facebook,instagramUpgradeEnabled:true};
 
+test('Mastodon shows a second profile login only for a server-confirmed retry',()=>{
+  const profile=(state,login={})=>({mastodon:{phase:'ready',state},mastodonLogin:login});
+  const retry=profile({phase:'declined',canStart:true});
+  const available=render('login',retry);
+  assert.deepEqual(ids(available),['mastodon']);
+  assert.match(available,/data-mastodon-start/);
+  assert.doesNotMatch(available,/data-mastodon-publishing-start/);
+  assert.ok(!ids(render('attention',retry)).includes('mastodon'));
+  for(const unavailable of [
+    profile({phase:'declined'}),profile({phase:'declined',canStart:false}),
+    profile({phase:'declined',canStart:'true'}),profile({phase:'pending',canStart:true}),
+    profile({phase:'declined',canStart:true},{error:true}),
+    profile({phase:'exchange_outcome_unknown',canStart:true})
+  ]){
+    assert.ok(!ids(render('login',unavailable)).includes('mastodon'));
+    assert.ok(ids(render('attention',unavailable)).includes('mastodon'));
+  }
+});
+
 test('connection filters use status from the hosted site only, never URL or HTML input',()=>{
   const local=render('login',{siteOrigin:'http://localhost:3000'});
   assert.equal(ids(local).length,5);

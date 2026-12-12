@@ -1,4 +1,5 @@
 import {actionIcon} from './takt-icons.js';
+import {canStartMastodonProfile} from './mastodon-account.js';
 
 // Count visible account rows, not publishing destinations. One Meta login may
 // cover a Page and its Instagram account. A profile alone grants no write access.
@@ -27,7 +28,7 @@ export function mastodonGroup(profile,login){
   if(profile?.phase==='ready'){
     const stage=profile.state?.phase;
     if(stage==='linked'&&['blocked','error'].includes(login?.publishing?.phase))return 'attention';
-    if(['revoked','recovered','not_connected'].includes(stage))return 'login';
+    if(canStartMastodonProfile(profile))return 'login';
   }
   return connectionGroup(profile?.phase,profile?.state?.phase,false);
 }

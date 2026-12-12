@@ -1,3 +1,4 @@
+import {retryableMastodonProfile,requiresMastodonProfile} from './mastodon-status.js';
 // Read-only planning context. Never create grants, reviews, posts or credentials.
 let generation=0;
 export function clearMastodonPlanningStatus(){generation++;}
@@ -9,7 +10,7 @@ const isHandle=value=>typeof value==='string'&&/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99
 function planningStatus(profile,publishing){
  const validProfile=profile?.provider==='mastodon'&&profile.instance==='https://kanoa.de'&&profile.scope==='profile'&&
   profile.canPublish===false&&phases.has(profile.phase)&&optionalFlag(profile.canStart)&&
-  (!profile.canStart||loginPhases.has(profile.phase));
+  (!profile.canStart||loginPhases.has(profile.phase)||retryableMastodonProfile(profile));
  const linked=validProfile&&profile.phase==='linked';
  const profileText=!validProfile?'Profilstatus nicht verfügbar.':linked?'Profilzugriff bestätigt.':profile.phase==='not_configured'?'Profilzugriff nicht eingerichtet.':'Profilzugriff unbestätigt.';
  const validPublishing=phases.has(publishing?.phase)&&typeof publishing.canPublish==='boolean'&&typeof publishing.canStart==='boolean'&&
@@ -28,7 +29,9 @@ function planningStatus(profile,publishing){
   else if(matches&&publishing.expired)composer={state:'renew'};
   else if(account)composer={state:'profile',label:'@'+account};
   else if(!linked&&publishing.phase==='not_configured')composer={state:'setup'};
-  else if(!linked&&profile.canStart===true)composer={state:'login'};
+  else if(retryableMastodonProfile(profile)){
+   if(requiresMastodonProfile(publishing))composer={state:'login'};
+  }else if(!linked&&profile.canStart===true)composer={state:'login'};
   else if(!linked&&profile.canStart===false)composer={state:'manual'};
  }
  return {composer,summary,detail:`${profileText}${account?' Konto: @'+account+'.':''} ${publishingText} Nur Planung. Versand prüft eigene Grenzen; keine automatische Medienübernahme.`};
