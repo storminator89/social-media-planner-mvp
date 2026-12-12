@@ -16,25 +16,28 @@
     <a class="button quiet" href="/#insights"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#chevron-left"></use></svg>Statistik</a>
   </header>
   <main>
-    <div class="performance-heading takt-scene-banner">
+    <div class="performance-heading">
       <h1>Beitragsleistung</h1>
       <div class="performance-actions">
         <a class="button subtle" href="/comments.html"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#inbox"></use></svg>Kommentare</a>
-        <a class="button subtle" href="/studio.html#analysis" id="performance-analysis" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#sparkles"></use></svg>KI-Analyse</a>
+        <a class="button primary" href="/studio.html#analysis" id="performance-analysis" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#sparkles"></use></svg>KI-Analyse</a>
       </div>
     </div>
     <div class="performance-toolbar">
-      <label>Kanal<select id="performance-provider"><option value="instagram">Instagram</option><option value="facebook">Facebook</option></select></label>
-      <label>Zeitraum<select id="performance-period"><option value="7">Letzte 7 Tage</option><option value="30" selected>Letzte 30 Tage</option><option value="90">Letzte 90 Tage</option></select></label>
+      <select id="performance-provider" aria-label="Kanal"><option value="all">Alle Kanäle</option></select>
+      <select aria-label="Zeitraum" id="performance-period"><option value="7">Letzte 7 Tage</option><option value="30" selected>Letzte 30 Tage</option><option value="90">Letzte 90 Tage</option></select>
+      <select id="performance-mode" aria-label="Ansicht" hidden><option value="metrics">Interaktionen</option><option value="history">Versand</option></select>
       <button type="button" class="icon-button" id="performance-refresh" title="Aktualisieren" aria-label="Aktualisieren"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#refresh"></use></svg></button>
     </div>
+    <div id="performance-filters" role="group" aria-label="Versandstatus" hidden></div>
     <p id="performance-status" role="status">Beiträge werden geladen …</p>
     <a class="button subtle" id="performance-connect" href="/meta.html" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#link"></use></svg>Konto verbinden</a>
-    <ol class="performance-posts" id="performance-posts" aria-label="Veröffentlichte Beiträge" role="list"></ol>
+    <div id="performance-summary" role="group" aria-label="Beiträge sortieren" hidden></div>
+    <ol class="performance-posts" id="performance-posts" aria-label="Beiträge und Versandstatus" role="list"></ol>
   </main>
   <template id="performance-post">
     <li class="performance-post">
-      <div class="performance-post-title"><time></time><h2></h2></div>
+      <div class="performance-post-title"><span class="network"></span><div><time></time><h2></h2></div></div>
       <dl>
         <div><dt data-reaction-label><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#heart"></use></svg><span></span></dt><dd data-metric="reactions"></dd></div>
         <div><dt><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#message"></use></svg>Kommentare</dt><dd data-metric="comments"></dd></div>

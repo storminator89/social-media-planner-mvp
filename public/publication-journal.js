@@ -338,7 +338,7 @@ export function journalRows(state,{manual = [],meta = [],bluesky = [],mastodon =
     const post = posts.get(row.postId);
     const channelId = row.channelId ?? row.provider;
     const name = channels.get(channelId)?.name ?? CHANNELS.find(item => item.id === channelId)?.name ?? channelId;
-    const fallbackTitle = row.postId ? 'Entfernter Planungsbeitrag' : row.targetLabel;
+    const fallbackTitle = row.postId ? 'Entfernter Planungsbeitrag' : row.targetLabel || name;
     const title = post ? post.title?.trim() || displayTitle(post) : fallbackTitle;
     return {...row,post,channelId,channelName:name,title};
   }).filter(row => {

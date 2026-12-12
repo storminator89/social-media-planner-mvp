@@ -5,26 +5,64 @@ body { margin: 0; }
 .performance-topbar, main { width: min(100% - 2rem, 58rem); margin-inline: auto; }
 .performance-topbar { display: flex; align-items: center; justify-content: space-between; min-height: 4.25rem; }
 main { padding-block: .75rem 3rem; }
-.performance-heading { display: flex; align-items: end; flex-wrap: wrap; justify-content: space-between; gap: .7rem; min-height: 8rem; padding: 1.15rem; }
-.performance-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
-h1 { margin: 0; font-size: clamp(1.55rem, 5vw, 2.25rem); letter-spacing: -.035em; }
-.performance-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: .55rem; margin-block: 1.15rem .8rem; }
-.performance-toolbar label { min-width: 7rem; display: grid; gap: .3rem; color: #615b70; font-size: .78rem; font-weight: 650; }
-.performance-toolbar select { min-height: 44px; padding: .5rem; border: 1px solid #d7d1e0; border-radius: .55rem; background: white; color: #252334; font: inherit; font-size: .88rem; }
-#performance-status { margin-block: .65rem; color: #615b70; font-size: .88rem; }
-.performance-posts { display: grid; gap: .55rem; list-style: none; margin: 0; padding: 0; }
-.performance-post { display: grid; grid-template-columns: minmax(0,1fr) minmax(16rem,26rem) auto; align-items: center; gap: .85rem; padding: .8rem; border: 1px solid #dfdae8; border-radius: .65rem; background: white; }
-.performance-post-title { min-width: 0; }
-.performance-post time { color: #615b70; font-size: .78rem; }
-.performance-post h2 { margin: .25rem 0 0; overflow-wrap: anywhere; font-size: 1rem; line-height: 1.35; }
-.performance-post dl { display: flex; flex-wrap: wrap; gap: .6rem 1rem; margin: 0; }
-.performance-post dl > div { flex: 1 1 4.5rem; }
-.performance-post dt { display: flex; gap: .25rem; align-items: center; color: #615b70; font-size: .72rem; white-space: nowrap; }
-.performance-post dt .takt-icon { width: .9rem; height: .9rem; }
-.performance-post dd { margin: .2rem 0 0; font-size: 1.15rem; font-variant-numeric: tabular-nums; font-weight: 700; }
-.performance-post dd[data-unavailable] { color: #615b70; }
-@media (max-width: 620px) {
-  .performance-post { grid-template-columns: minmax(0,1fr) auto; gap: .65rem; }
-  .performance-post dl { grid-column: 1 / -1; grid-row: 2; }
-  .performance-post > a { grid-column: 2; grid-row: 1; }
+.performance-heading,.performance-actions,.performance-toolbar,.performance-post-title,
+#performance-summary span,#performance-filters span,.performance-post dt {
+  display:flex;align-items:center;gap:.55rem;
+}
+.performance-heading {justify-content:space-between;flex-wrap:wrap;margin:1.25rem 0 1.6rem;gap:1rem}
+h1 {margin:0;font-size:clamp(1.7rem,5vw,2.2rem);letter-spacing:-.045em}
+.performance-actions {flex-wrap:wrap}
+.performance-toolbar {margin-bottom:1rem;flex-wrap:wrap}
+.performance-toolbar select {height:44px;padding:0 .65rem;font:600 .85rem system-ui;color:inherit;background:white;border:1px solid #dfdae8;border-radius:.65rem}
+#performance-refresh {margin-left:auto}
+#performance-status {color:#625d73;font-size:.88rem}
+#performance-status:empty {display:none}
+#performance-summary,#performance-filters {display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:.6rem;margin-bottom:1.5rem}
+main button:not(.icon-button) {position:relative;text-align:left;background:white;color:#625b72;font:550 .82rem system-ui;border:1px solid #e6e2eb;border-radius:1rem;padding:1rem;cursor:pointer;min-width:0}
+main button[aria-pressed=true] {color:#513e7e;background:#eee8fb;border-color:#ddd2f4}
+main button:hover:enabled {border-color:#a89bc6}
+main button:disabled {cursor:default}
+main button strong {display:block;margin-top:.4rem;font-size:1.9rem;letter-spacing:-.04em;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+main button[data-sort]>svg {position:absolute;right:1rem;bottom:1.45rem}
+main button span svg {flex:none}
+.performance-posts {list-style:none;padding:0;margin:0;background:white;border-radius:1rem}
+.performance-posts:not(:empty) {border:1px solid #e6e2eb}
+.performance-post {display:grid;grid-template-columns:minmax(0,1fr) minmax(18rem,40%) 44px;align-items:center;gap:1rem;padding:1.2rem 1rem}
+.performance-post + li {border-top:1px solid #efecf3}
+.performance-post-title {gap:.85rem;overflow-wrap:anywhere}
+.network {display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:13px;background:#f2eff8;color:#594679}
+.network svg {width:21px;height:21px}
+time {font-size:.77rem;color:#686278}
+h2 {margin:.2rem 0 0;font-size:.94rem;font-weight:580;line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.performance-post dl {display:flex;margin:0;gap:.6rem}
+.performance-post dl div {flex:1}
+.performance-post dt {font-size:.73rem;color:#625b72;gap:.25rem}
+.performance-post dt svg {width:14px;height:14px}
+.performance-post dd {margin:.25rem 0 0;font-size:1.13rem;font-weight:630;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+[data-unavailable] {color:#746e81}
+.delivery {grid-template-columns:minmax(0,1fr) auto 44px}
+.badge {font-size:.78rem;font-weight:600;padding:.33rem .65rem;border-radius:.6rem}
+.published {color:#13634d;background:#e6f6ef}
+.failed {color:#a72944;background:#fff0f2}
+.open {color:#8e530c;background:#fff4df}
+@media(max-width:760px){
+  #performance-filters,#performance-summary {grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #performance-summary button:nth-child(3):last-child {grid-column:span 2}
+  .performance-post {grid-template-columns:minmax(0,1fr) 44px;gap:.7rem;padding:.9rem}
+  .performance-post dl,.badge {grid-column:1/-1;grid-row:2}
+  .badge {justify-self:start;margin-left:calc(40px + .85rem)}
+  .performance-post>a {grid-column:2;grid-row:1}
+  main button:not(.icon-button) {padding:.75rem;font-size:.77rem}
+  main button strong {font-size:1.55rem}
+  main button[data-sort]>svg {display:none}
+  .performance-toolbar {gap:.3rem}
+  .performance-toolbar select {padding:0 .25rem;font-size:.78rem;min-width:0}
+  .performance-actions .button {padding:.5rem;font-size:.8rem}
+  .performance-heading {margin:.4rem 0 1rem}
+}
+@media(max-width:540px){
+  .performance-toolbar {display:grid;grid-template-columns:1fr 1fr auto}
+  #performance-refresh {grid-area:1/3}
+  #performance-mode {grid-column:span 2}
+  .performance-post dl {flex-wrap:wrap}
 }
