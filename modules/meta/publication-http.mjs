@@ -4,7 +4,7 @@ import {mediaRange} from '../data/api.mjs';
 import {META_TEXT_LIMITS,metaMediaLimit,metaMediaSupported} from '../data/planner-targets.mjs';
 import {boundedJSON, OAUTH_HTTP_HEADERS, trustedRequestOwner} from '../oauth/http-primitives.mjs';
 import {createDeadline} from '../oauth/x/http.mjs';
-import {isMetaOwner} from './oauth-contract.mjs';
+import {hasMetaMediaStorage,isMetaOwner} from './oauth-contract.mjs';
 import {getMetaConnection} from './oauth-store.mjs';
 import {createInstagramPublisher, exactMediaOrigin, InstagramPublishError} from './instagram-publish.mjs';
 import {publishFacebookPagePost, FacebookPublishError} from './facebook-publish.mjs';
@@ -82,7 +82,7 @@ function mediaKind(asset) {
 }
 
 async function loadAsset(env, owner, id, type, filename = null, kind = null) {
-  if (!env.BUCKET?.get) return null;
+  if (!hasMetaMediaStorage(env)) return null;
   const row = await new PlannerRepository(env.DB).getMedia(owner, id);
   if (!row || !metaMediaSupported(type,row.mime_type) || !Number.isSafeInteger(row.byte_size) ||
       row.byte_size < 1 || row.byte_size > metaMediaLimit(row.mime_type) ||
@@ -424,6 +424,7 @@ export async function scheduleMetaPublicationReview(env,{siteOrigin,owner,id,clo
   if (!schedulingEnabled(env) || !await scheduleAvailability(env.DB,siteOrigin,now)) return fail(503,'META_SCHEDULING_UNAVAILABLE');
   if (row.status!=='review') return fail(409,'META_SCHEDULE_CONFLICT');
   if (row.expires_at_ms<=now) return fail(409,'META_REVIEW_EXPIRED');
+  if (row.media_id && !hasMetaMediaStorage(env)) return fail(400,'META_MEDIA_UNAVAILABLE');
   const conflict=await knownScheduleConflict(env.DB,row);
   if (conflict) return fail(409,conflict);
   const interactive=!automation && !immediate;

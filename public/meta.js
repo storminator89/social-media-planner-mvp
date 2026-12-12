@@ -12,6 +12,7 @@ const OAUTH = '/api/providers/meta/oauth/';
 const INSTAGRAM_OAUTH = '/api/providers/instagram/oauth/';
 const PUBLISHING = '/api/providers/meta/publishing/';
 const PLATFORM = {facebook:'Facebook', instagram:'Instagram'};
+const missingStorage = 'Instagram · Medienspeicher fehlt';
 const ID = /^[A-Za-z0-9_-]{1,100}$/;
 const ACCOUNT_ID = /^\d{1,40}$/;
 const RECEIPT_ID = /^[a-f0-9]{64}$/;
@@ -318,7 +319,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui.platform.hidden = ui['platform-label'].hidden = !!platform;
     ui.platform.options[0].disabled = direct;
     ui.platform.options[1].disabled = !instagramAvailable;
-    ui.platform.options[1].textContent = account?.instagramAccountId && !instagramAvailable ?
+    ui.platform.options[1].textContent = readiness?.instagramMediaUnavailable ? missingStorage : account?.instagramAccountId && !instagramAvailable ?
       'Instagram · Medienabruf deaktiviert' : 'Instagram-Profikonto';
     if (platform) ui.platform.value = platform;
     else if (preselectInstagram && instagramAvailable) {
@@ -326,7 +327,8 @@ export function initMetaPage(documentTarget = document, browser = window) {
       preselectInstagram = false;
     }
     else if (!instagramAvailable) ui.platform.value = 'facebook';
-    ui.editor.hidden = !readyToPublish() || !!preview || !!receiptId;
+    ui.editor.hidden = !readyToPublish() || !!preview || !!receiptId ||
+      !!readiness?.instagramMediaUnavailable && needsInstagram();
     const accountLabel = [!direct && account?.pageName,platform !== 'facebook' && account?.instagramUsername && '@'+account.instagramUsername].filter(Boolean).join(' · ');
     const copy = {
       not_configured:direct ? 'Instagram-Einrichtung fehlt.' : 'Meta-Einrichtung fehlt.', ready:'Bereit zum Verbinden.',
@@ -343,7 +345,8 @@ export function initMetaPage(documentTarget = document, browser = window) {
     }
     else if (stage === 'linked' || selection || outcome === 'linked') loginMessage();
     else if (outcome === 'choose' && stage) loginMessage(errors.META_SELECTION_EXPIRED);
-    if (!receiptId) ui['publish-status'].textContent = readyToPublish() ? '' :
+    if (!receiptId) ui['publish-status'].textContent = readiness?.instagramMediaUnavailable && (direct || needsInstagram()) ? missingStorage :
+      readyToPublish() ? '' :
       stage === 'linked' ? errors.META_PUBLISHING_DISABLED : 'Verbinde zuerst ein Konto.';
     refreshFields();
   }
@@ -420,6 +423,14 @@ export function initMetaPage(documentTarget = document, browser = window) {
     const reference = readMetaHandoff(handoff);
     const saved = savedMetaPost(state,reference);
     if (lockedPlatform() && saved.provider !== lockedPlatform()) throw Error('Öffne den Beitrag erneut im passenden Kanal.');
+    if (saved.provider === 'instagram' && readiness.instagramMediaUnavailable) {
+      ui.accounts.open = true;
+      ui.editor.hidden = true;
+      ui['open-facebook'].hidden = direct;
+      linkBackToPost(reference.id,documentTarget);
+      ui['publish-status'].textContent = missingStorage;
+      return;
+    }
     if (saved.provider === 'instagram' && !readiness.connection?.instagramAccountId) {
       ui.accounts.open = true;
       if (canUpgrade() || readiness.instagramUpgradePending) {

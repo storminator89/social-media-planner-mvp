@@ -3,7 +3,7 @@ import {readComposerSocial} from './composer-accounts-social.js';
 import {readComposerVideo} from './composer-accounts-video.js';
 import {isProviderSiteOrigin} from './provider-setup.js';
 
-const labels={loading:'Prüfung …',setup:'Einrichtung',unknown:'Ungeprüft',login:'Login offen',
+const labels={loading:'Prüfung …',setup:'Einrichtung',storage:'Speicher fehlt',unknown:'Ungeprüft',login:'Login offen',
   choose:'Seite wählen',afterFacebook:'Nach Facebook-Versand',manual:'Manuell',renew:'Abgelaufen',profile:'Nur Profil',ready:'Verbunden'};
 const scopes={youtube:'Video-Upload',tiktok:'TikTok-Postfach'};
 const linked=state=>state==='ready'||state==='profile';
@@ -21,9 +21,9 @@ export function accountHint(id,summary,time){
   if(id==='x'&&state==='ready')state='manual';
   const label=linked(state)&&typeof summary.label==='string'?summary.label.trim():'';
   if(label&&(!label.isWellFormed()||label.length>255||/[<>\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]/u.test(label)))return accountHint(id,null,time);
-  const title=state==='ready'?scopes[id]??'Versand freigegeben':
+  const title=state==='storage'?'Medienspeicher fehlt':state==='ready'?scopes[id]??'Versand freigegeben':
     id==='x'&&state==='manual'?'X-Editor':labels[state];
-  const text=state==='ready'?label||scopes[id]||labels.ready:title;
+  const text=state==='storage'?labels.storage:state==='ready'?label||scopes[id]||labels.ready:title;
   return {state,text,label,description:[label,title].filter(Boolean).join(' · ')};
 }
 

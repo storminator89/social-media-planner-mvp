@@ -147,6 +147,66 @@ test('due-now API acceptance persists one job and Facebook is sent once by the n
   assert.equal(h.requests.length,1);
 });
 
+test('Meta preflight checks media storage for both Instagram routes and leaves Facebook text enabled', async t => {
+  const h = fixture(t);
+  const bucket = h.env.BUCKET;
+  for (const direct of [false,true]) {
+    if (direct) {
+      h.env.TAKT_SITE_ORIGIN = siteOrigin;
+      h.env.TAKT_META_CONFIGURATION = JSON.stringify({...JSON.parse(h.env.TAKT_META_CONFIGURATION),instagramAccountId:null});
+      h.env.TAKT_INSTAGRAM_LOGIN_ENABLED = 'true';
+    }
+    let granted = false;
+    const adapter = createMetaAutomationPublisher(h.env,{clock:h.clock,loadConnection:async (_env,{provider}) =>
+      provider==='instagram' ? granted ? {instagramAccountId:'789'} : null : h.connection});
+    assert.equal((await adapter.preflight(principal)).providers.instagram,!direct);
+    granted = true;
+    for (const binding of [undefined,{}, {get:true}, bucket]) {
+      h.env.BUCKET = binding;
+      assert.deepEqual((await adapter.preflight(principal)).providers,{facebook:true,instagram:binding===bucket});
+    }
+  }
+  assert.equal(h.requests.length,0);
+});
+
+test('missing media storage rejects new and previously reviewed jobs, preserves receipts and Facebook text', async t => {
+  const h = fixture(t);
+  await h.image('cover');
+  const photo = plannedPost('photo','instagram',plannedFor,{mediaId:'cover'});
+  const text = plannedPost('text','facebook',dueNow);
+  const saved = await h.save([photo,text]);
+  const command = input(photo,saved.revision,1,'schedule');
+  const {provider,mediaId,source} = command;
+  const preview = {provider,mediaId,source,text:photo.body};
+  const review = await h.native('preview',preview);
+  assert.equal(review.body.state,'review');
+  // The missing heartbeat leaves a valid, unarmed API review for the next attempt.
+  assert.equal((await h.adapter.publish(command)).body.error.code,'META_SCHEDULING_UNAVAILABLE');
+  await h.tick();
+  const bucket = h.env.BUCKET;
+  h.env.BUCKET = {get:true};
+  const unavailable = {status:400,body:{error:{code:'META_MEDIA_UNAVAILABLE'}}};
+  assert.deepEqual(await h.native('preview',preview),unavailable);
+  for (const action of ['schedule','submit']) {
+    assert.deepEqual(await h.native(action,{id:review.body.id,confirm:true}),unavailable);
+  }
+  assert.deepEqual(await h.adapter.publish(command),unavailable);
+  assert.equal(h.DB.sql.prepare('SELECT COUNT(*) AS n FROM meta_scheduled_publications').get().n,0);
+  assert.equal(h.requests.length,0);
+  h.env.BUCKET = bucket;
+  const accepted = await h.adapter.publish(command);
+  assert.equal(accepted.body.state,'scheduled');
+  delete h.env.BUCKET;
+  assert.deepEqual(await h.adapter.publish(command),accepted);
+  assert.deepEqual(await h.adapter.status(command),accepted);
+  const facebook = input(text,saved.revision,2);
+  assert.equal((await h.adapter.publish(facebook)).body.state,'scheduled');
+  await h.tick();
+  assert.equal((await h.adapter.status(facebook)).body.state,'published');
+  assert.equal(h.requests.length,1);
+  assert.equal(h.requests[0].url,'https://graph.facebook.com/v26.0/123/feed');
+});
+
 test('one API request schedules Instagram and cron completes its container without a client poll', async t => {
   const h = fixture(t,{graph(request) {
     switch (new URL(request.url).pathname) {

@@ -30,10 +30,16 @@ export function queueLoginProviders(state,journal) {
 // Only local, authenticated status reads. No authorization attempts or API costs on queue load.
 export async function readQueueLogins(providers,options) {
   const groups=[[meta,readQueueMetaLogins],[video,readQueueVideoLogins],[social,readQueueSocialLogins]];
-  const reads=groups.filter(([ids])=>ids.some(id=>providers.includes(id))).map(([,read])=>read(options,providers));
+  // Keep the diagnostics separate from the authorization routes. A cancelled
+  // refresh must not leave the next Queue with a stale setup warning.
+  const issues=new Map();
+  const checks=typeof options.onIssue==='function'?{...options,onIssue:(id,issue)=>issues.set(id,issue)}:options;
+  const reads=groups.filter(([ids])=>ids.some(id=>providers.includes(id))).map(([,read])=>read(checks,providers));
   const results=await Promise.allSettled(reads);
   if(options.signal?.aborted) return {};
-  return Object.assign({},...results.filter(result=>result.status==='fulfilled').map(result=>result.value));
+  const routes=Object.assign({},...results.filter(result=>result.status==='fulfilled').map(result=>result.value));
+  for(const [id,issue] of issues)if(!Object.hasOwn(routes,id))options.onIssue(id,issue);
+  return routes;
 }
 
 export async function startQueueLogin({provider,route},options) {

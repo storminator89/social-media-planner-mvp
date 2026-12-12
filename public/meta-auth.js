@@ -39,6 +39,12 @@ export function readMetaReadiness(value) {
     value.directInstagram !== undefined && typeof value.directInstagram !== 'boolean') throw invalid();
   const {stage,canStart,canDisconnect,publishingEnabled,instagramPublishingEnabled} = value;
   const status = {stage,canStart,canDisconnect,publishingEnabled,instagramPublishingEnabled};
+  if (value.instagramMediaUnavailable !== undefined) {
+    if (value.instagramMediaUnavailable !== true || !publishingEnabled || value.directInstagram ||
+        instagramPublishingEnabled || value.instagramDiscoveryEnabled || value.instagramUpgradeEnabled ||
+        value.instagramUpgradePending) throw invalid();
+    status.instagramMediaUnavailable = true;
+  }
   if (value.accountSelection) status.accountSelection = true;
   if (value.instagramDiscoveryEnabled) status.instagramDiscoveryEnabled = true;
   if (value.directInstagram) status.directInstagram = true;
@@ -79,6 +85,10 @@ export function readInstagramReadiness(value) {
   const canDisconnect = stage === 'linked' || stage === 'expired';
   const status = {stage,canStart:stage === 'ready' || stage === 'expired',canDisconnect,publishingEnabled,
     instagramPublishingEnabled:publishingEnabled};
+  if (value.mediaUnavailable !== undefined) {
+    if (value.mediaUnavailable !== true || publishingEnabled || stage === 'not_configured') throw invalid();
+    status.instagramMediaUnavailable = true;
+  }
   if (!canDisconnect) {
     if (connection !== null || stage === 'not_configured' && publishingEnabled) throw invalid();
     return {...status,connection:null};

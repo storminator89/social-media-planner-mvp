@@ -43,6 +43,20 @@ Im JSON-Ergebnis enthält `channels` pro Dienst die Felder `id`, `login`, `deliv
 - Mit `--require-delivery` müssen alle gewählten Dienste zusätzlich einen Versand oder Upload unterstützen. Wähle dafür die gewünschten Dienste einzeln aus. X erfüllt diese Bedingung auch mit Profilzugriff nicht.
 - Exitcode `1` weist auf fehlende oder unpassende Einstellungen hin. Exitcode `2` steht für ungültige Argumente, eine nicht lesbare Datei oder einen Fehler der lokalen Prüfumgebung.
 
+## Medienspeicher
+
+Wenn **Verbindungen → Prüfen** bei einem Konto **Medienspeicher fehlt** anzeigt, prüfe die Bindung `BUCKET` des gehosteten Workers. Die Kontoverbindung bleibt erhalten. Der Editor lässt die betroffenen Kanäle bei **Verbundene hinzufügen** aus. Du kannst sie zum Planen weiterhin einzeln auswählen.
+
+| Kanal | Benötigte Funktion |
+| --- | --- |
+| Instagram direkt oder über Facebook, Pinterest, TikTok | `BUCKET.get` liest die gespeicherten Medien. Für TikTok braucht auch der separate Medien-Worker Zugriff auf die Datei. |
+| YouTube | `BUCKET.put` legt die private Videokopie ab. `BUCKET.get` liest sie zur Prüfung vor dem Upload. |
+| Facebook | Für einen Textbeitrag reicht die Kontofreigabe. Bilder benötigen zusätzlich `BUCKET.get`. |
+
+Prüfe die Bindung auch in den eingesetzten Diensten für Terminversand und API. Verwende den bisherigen Speicher mit den hochgeladenen Dateien. Wähle anschließend **Status aktualisieren** und öffne die Queue erneut. Bereits freigegebene Pins können innerhalb ihres gültigen Versandfensters automatisch weiterlaufen. Prüfe den Versandverlauf, bevor du manuell einen weiteren Beitrag anlegst.
+
+Takt erkennt die verfügbaren Funktionen ohne Testdatei oder Schreibzugriff. Ob sich eine bestimmte Datei tatsächlich lesen lässt, zeigt die Versandprüfung. Der lokale Befehl `check:setup` verwendet einen simulierten Speicher.
+
 ## Vor dem ersten echten Beitrag
 
 Prüfe die tatsächlichen Datenbankmigrationen, die Medienspeicher-Bindung und die Erreichbarkeit der Rückkehradresse. Gleiche die Adresse mit dem Eintrag beim Anbieter ab. Der lokale Check kennt weder die Gültigkeit der App-Schlüssel noch den Prüfstatus beim Anbieter oder die Identität des angemeldeten Benutzers. Für die kontogebundenen Dienste simuliert er die konfigurierte Inhaberkennung. Melde dich anschließend im gehosteten Takt an und prüfe das angezeigte Zielkonto. Öffne mit einem Entwurf die Versandprüfung. Erst nach deiner ausdrücklichen Bestätigung wird ein Upload oder eine Veröffentlichung angestoßen.

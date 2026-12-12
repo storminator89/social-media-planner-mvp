@@ -41,7 +41,8 @@ export function connectionList(cards,filter,hosted,loading){
   const selected=hosted&&filterIds.includes(filter)?filter:'all';
   const rows=cards.filter(row=>row.html);
   // Linked profiles can still offer Instagram access or Mastodon write consent.
-  const visible=id=>id==='all'?rows:rows.filter(row=>row.group===id||id==='login'&&row.alsoLogin);
+  const visible=id=>id==='all'?rows:rows.filter(row=>row.group===id||id==='login'&&row.alsoLogin||
+    id==='attention'&&row.alsoAttention);
   const current=visible(selected);
   const buttons=hosted?filters.map(([id,label,icon])=>{
     const count=visible(id).length;

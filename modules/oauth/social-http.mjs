@@ -1,6 +1,6 @@
 import {directInstagramEnabled} from '../instagram/direct-config.mjs';
 import {INSTAGRAM_API_VERSION} from '../instagram/contract.mjs';
-import {tiktokUploadEnabled} from '../social/tiktok-config.mjs';
+import {tiktokUploadConfigured} from '../social/tiktok-config.mjs';
 import {boundedJSON,hashOAuthState,OAuthHttpError,OAUTH_HTTP_HEADERS,randomBrowserBinding,trustedRequestOwner} from './http-primitives.mjs';
 import {createTokenCipherFromRuntime,textId} from '../providers/token-cipher.mjs';
 import {SOCIAL_PROVIDERS,THREADS_WRITE_SCOPE,PINTEREST_WRITE_SCOPE,REDDIT_WRITE_SCOPE,TIKTOK_UPLOAD_SCOPE,exchangeSocialCode,refreshSocialGrant,socialAuthorizationURL,validateRedditUserAgent,validTikTokScopes} from './social-providers.mjs';
@@ -53,11 +53,21 @@ function parseCallback(url,request,provider,tiktokUpload){
 }
 
 function writeScope(env,provider){
-  if(provider==='tiktok'&&tiktokUploadEnabled(env))return TIKTOK_UPLOAD_SCOPE;
+  if(provider==='tiktok'&&tiktokUploadConfigured(env))return TIKTOK_UPLOAD_SCOPE;
   if(provider==='threads'&&env?.TAKT_THREADS_PUBLISHING_ENABLED==='true')return THREADS_WRITE_SCOPE;
   if(provider==='pinterest'&&env?.TAKT_PINTEREST_PUBLISHING_ENABLED==='true')return PINTEREST_WRITE_SCOPE;
   if(provider==='reddit'&&env?.TAKT_REDDIT_PUBLISHING_ENABLED==='true')return REDDIT_WRITE_SCOPE;
   return null;
+}
+
+// A storage outage must not change the OAuth scope, fingerprint or stored account.
+// Only the publishing capability depends on being able to read private media.
+function publishingStorageReady(env,provider){
+  return !['pinterest','instagram','tiktok'].includes(provider)||typeof env?.BUCKET?.get==='function';
+}
+function publishingFlags(env,provider,flags){
+  return flags.publishingEnabled&&!publishingStorageReady(env,provider)
+    ?{publishingEnabled:false,mediaUnavailable:true}:flags;
 }
 
 async function runtime(env,url,provider,owner,transport,clock){
@@ -133,7 +143,7 @@ async function runtime(env,url,provider,owner,transport,clock){
           if(env.TAKT_SITE_ID!==siteId||env.TAKT_SITE_ORIGIN!==url.origin||env[prefix+'_CLIENT_ID']!==clientId||
              (provider==='reddit'&&env.TAKT_REDDIT_USER_AGENT!==redditUserAgent)||
              (permissions.tiktokUpload&&env.TAKT_TIKTOK_MEDIA_ORIGIN!==mediaOrigin)||
-             writeScope(env,provider)!==publishingScope)return null;
+             writeScope(env,provider)!==publishingScope||!publishingStorageReady(env,provider))return null;
           const live=await current();
           if(!live||live.connection_id!==row.connection_id||live.revision!==row.revision||
               live.access_envelope!==row.access_envelope||live.expires_at_ms<=now(clock))return null;
@@ -222,13 +232,13 @@ async function runtime(env,url,provider,owner,transport,clock){
 }
 
 async function publishingReady(provider,env,siteOrigin){
-  if(!writeScope(env,provider)||!siteOrigin||siteOrigin!==env.TAKT_SITE_ORIGIN)return false;
+  if(!writeScope(env,provider)||!publishingStorageReady(env,provider)||!siteOrigin||siteOrigin!==env.TAKT_SITE_ORIGIN)return false;
   try{return !!await runtime(env,new URL(siteOrigin),provider,null,undefined,Date.now);}
   catch{return false;}
 }
 
 async function getPublishingGrant(provider,env,{owner,siteOrigin,clock=Date.now}){
-  if(!writeScope(env,provider)||!textId(owner)||!siteOrigin||siteOrigin!==env.TAKT_SITE_ORIGIN)return null;
+  if(!writeScope(env,provider)||!publishingStorageReady(env,provider)||!textId(owner)||!siteOrigin||siteOrigin!==env.TAKT_SITE_ORIGIN)return null;
   const service=await runtime(env,new URL(siteOrigin),provider,owner,undefined,clock);
   return service?service.publishingGrant():null;
 }
@@ -245,8 +255,7 @@ export const getTikTokPublishingGrant=(env,options)=>getPublishingGrant('tiktok'
 // A read can advertise a renewal action, but must never spend a rotating refresh token.
 export async function renewablePublisher(provider,env,{owner,siteOrigin,clock=Date.now,transport}){
   if(!['pinterest','reddit','tiktok'].includes(provider)||!writeScope(env,provider)||typeof transport!=='function'||
-     !textId(owner)||!siteOrigin||siteOrigin!==env.TAKT_SITE_ORIGIN||
-     (provider==='pinterest'&&!env.BUCKET?.get))return null;
+     !textId(owner)||!siteOrigin||siteOrigin!==env.TAKT_SITE_ORIGIN||!publishingStorageReady(env,provider))return null;
   const service=await runtime(env,new URL(siteOrigin),provider,owner,transport,clock);
   const status=await service?.status();
   if(status?.stage!=='expired'||!status.connection?.canRefresh)return null;
@@ -280,14 +289,14 @@ export async function handleSocialOAuth(request,env,{transport,clock=Date.now}={
       const service=typeof transport==='function'&&await runtime(env,url,'instagram',owner,transport,clock);
       if(!service)return reply({provider:'instagram',stage:'not_configured',connection:null,publishingEnabled:false});
       const publishingEnabled=env.TAKT_META_ENABLED==='true'&&env.TAKT_META_PUBLISHING_ENABLED==='true'&&env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED==='true';
-      return reply({...await service.status(),publishingEnabled});
+      return reply({...await service.status(),...publishingFlags(env,'instagram',{publishingEnabled})});
     }
     if(readiness){
       const providers=await Promise.all(SOCIAL_PROVIDERS.map(async provider=>{
         const flags=writeScope(env,provider)?{publishingEnabled:true}:{};
         const service=await runtime(env,url,provider,owner,transport,clock);
         if(!service||typeof transport!=='function')return {provider,stage:'not_configured',connection:null,...flags};
-        try{return {...await service.status(),...flags};}
+        try{return {...await service.status(),...publishingFlags(env,provider,flags)};}
         catch{return {provider,stage:'unavailable',connection:null,...flags};}
       }));
       return reply({providers});

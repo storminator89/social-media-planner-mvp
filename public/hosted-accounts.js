@@ -67,6 +67,10 @@ export function renderMetaAccount({phase,readiness,upgradeError} = {}) {
     tone = 'setup';
     primary = link('Einrichtung','settings');
   }
+  if (readiness?.instagramMediaUnavailable && !busy && !notice) {
+    notice = '<p class="connection-description">Instagram · Medienspeicher fehlt</p>';
+    if (phase === 'ready') tone = 'setup';
+  }
   const pageOnly=readiness?.directInstagram||readiness?.stage==='linked'&&!account.instagramAccountId;
   return renderConnectionCard({id:'instagram',name:pageOnly?'Facebook':'Facebook & Instagram',
     icon:pageOnly?'facebook':'meta',tone,label,primary,busy,notice});

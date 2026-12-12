@@ -28,6 +28,7 @@ export function normalizeYouTubeReadiness(value){
  const selectChannel=selectionAtGoogle(value);
  const fields=['schemaVersion','provider','stage','capabilities','targetConfirmed','expectedChannelId','requiredScopes','blockerCodes','authorizationUrl','connection','canDisconnect','uploadPolicy'];
  if(selectChannel)fields.push('channelSelection');
+ if(value?.mediaUnavailable===true)fields.push('mediaUnavailable');
  if(!ytExact(value,fields)||value.schemaVersion!==1||value.provider!=='youtube'||!['not_configured','ready','linked','expired','disconnected','error'].includes(value.stage)||typeof value.targetConfirmed!=='boolean'||!ytScopes(value.requiredScopes)||value.authorizationUrl!==null||typeof value.canDisconnect!=='boolean')throw invalid();
  const c=value.capabilities,keys=['initiation','callback','tokenExchange','accountVerification','mediaIngest','privateUpload','publishing'];
  if(!ytExact(c,keys)||keys.some(k=>typeof c[k]!=='boolean')||c.publishing&&(!c.privateUpload||value.blockerCodes?.includes('PUBLISHING_DISABLED')))throw invalid();
@@ -35,6 +36,8 @@ export function normalizeYouTubeReadiness(value){
  if(!ytExact(p,Object.keys(YOUTUBE_UPLOAD_POLICY))||p.maxBytes!==8388608||p.maxFiles!==20||!Array.isArray(p.mimeTypes)||p.mimeTypes.length!==2||new Set(p.mimeTypes).size!==2||p.mimeTypes.some(m=>!['video/mp4','video/webm'].includes(m))||p.refresh!==false||typeof p.reconnect!=='boolean'||p.background!==false||p.privacy!=='explicit_choice'||p.notifySubscribers!==false)throw invalid();
  if(value.expectedChannelId!==null&&!channelId(value.expectedChannelId)||value.targetConfirmed&&!channelId(value.expectedChannelId))throw invalid();
  if(!Array.isArray(value.blockerCodes)||value.blockerCodes.length>Object.keys(YOUTUBE_BLOCKERS).length||new Set(value.blockerCodes).size!==value.blockerCodes.length||value.blockerCodes.some(code=>!Object.hasOwn(YOUTUBE_BLOCKERS,code)))throw invalid();
+ if(value.mediaUnavailable&&(!['ready','linked','expired','disconnected'].includes(value.stage)||
+    !value.blockerCodes.includes('PRIVATE_UPLOAD_DISABLED')||c.privateUpload||c.mediaIngest||c.publishing))throw invalid();
  let connection=null;
  if(value.connection!==null){const x=value.connection;if(!ytExact(x,['id','revision','status','expiresAtMs','channelId'])||!connectionId(x.id)||!ytInteger(x.revision)||!['linked','expired','disconnected'].includes(x.status)||!channelId(x.channelId)||x.channelId!==value.expectedChannelId||(x.expiresAtMs!==null&&!ytInteger(x.expiresAtMs))||(x.status==='disconnected')!==(x.expiresAtMs===null))throw invalid();connection={...x};}
  if(['ready','not_configured'].includes(value.stage)&&connection!==null||['linked','expired','disconnected'].includes(value.stage)&&connection?.status!==value.stage)throw invalid();
@@ -44,7 +47,7 @@ export function normalizeYouTubeReadiness(value){
     ['initiation','callback','tokenExchange','accountVerification'].some(k=>!c[k])||
     value.blockerCodes.some(k=>!['CONNECTION_EXPIRED','CONNECTION_REMOVED','PRIVATE_UPLOAD_DISABLED','PUBLISHING_DISABLED','TOKEN_REFRESH_UNAVAILABLE'].includes(k))))throw invalid();
  if(value.stage==='linked'&&!value.targetConfirmed||(c.mediaIngest||c.privateUpload)&&value.stage!=='linked'||c.privateUpload&&!c.mediaIngest||c.privateUpload&&value.blockerCodes.includes('PRIVATE_UPLOAD_DISABLED'))throw invalid();
- return {schemaVersion:1,provider:'youtube',stage:value.stage,capabilities:{...c},targetConfirmed:value.targetConfirmed,expectedChannelId:value.expectedChannelId,...(selectChannel?{channelSelection:'google'}:{}),requiredScopes:[...YOUTUBE_SCOPES],blockerCodes:[...value.blockerCodes],authorizationUrl:null,connection,canDisconnect:value.canDisconnect,uploadPolicy:{...YOUTUBE_UPLOAD_POLICY,reconnect:p.reconnect,mimeTypes:[...YOUTUBE_UPLOAD_POLICY.mimeTypes]}};
+ return {schemaVersion:1,provider:'youtube',stage:value.stage,...(value.mediaUnavailable?{mediaUnavailable:true}:{}),capabilities:{...c},targetConfirmed:value.targetConfirmed,expectedChannelId:value.expectedChannelId,...(selectChannel?{channelSelection:'google'}:{}),requiredScopes:[...YOUTUBE_SCOPES],blockerCodes:[...value.blockerCodes],authorizationUrl:null,connection,canDisconnect:value.canDisconnect,uploadPolicy:{...YOUTUBE_UPLOAD_POLICY,reconnect:p.reconnect,mimeTypes:[...YOUTUBE_UPLOAD_POLICY.mimeTypes]}};
 }
 export function createYouTubeConnectionClient({fetcher=globalThis.fetch.bind(globalThis),timeoutMs=10000,now=()=>Date.now(),siteOrigin=globalThis.location?.origin}={}){
   async function request(path,{method='GET',body,signal,json=true}={}){
@@ -110,6 +113,10 @@ const STATUS=Object.freeze({
 export function youTubeStatusCopy({phase='idle',readiness=null}={}){
  if(phase==='loading')return {label:'Wird geladen',className:'unknown',description:'YouTube-Status wird abgerufen.'};
  if(phase!=='ready'||!readiness)return STATUS.error;
+ if(readiness.mediaUnavailable && STATUS[readiness.stage]){
+   const status=STATUS[readiness.stage];
+   return {...status,label:status.label+' · Medienspeicher fehlt',className:'setup'};
+ }
  if(selectionAtGoogle(readiness))return {label:'Kanal bei Google auswählen',className:'approval',description:'Wähle bei der Anmeldung deinen YouTube-Kanal aus.'};
  return STATUS[readiness.stage]||STATUS.error;
 }
@@ -222,8 +229,8 @@ export function renderYouTubeConnection({phase='idle',readiness=null,operation='
  const controls=(primary===history?'':history)+disconnect;
  const options=`${stage&&readiness.expectedChannelId?`<p class="youtube-target"><strong>Zielkanal</strong> ${escape(readiness.expectedChannelId)}${linked?` · Zugriff bis ${escape(new Date(readiness.connection.expiresAtMs).toLocaleString('de-DE'))}`:''}</p>`:''}
    ${controls?`<div class="account-actions">${controls}</div>`:''}
-   ${renderProviderSetup(YOUTUBE_SETUP_DATA,{siteOrigin,expandedDetails:setupExpanded,showSteps:!stage||stage==='not_configured',diagnostics:stage?readiness.blockerCodes.map(code=>YOUTUBE_BLOCKERS[code]):[]})}`;
- const notice=`${showStart?'<p class="connection-description">Die Google-Freigabe startet keinen Upload. Zugriff läuft ab und wird nicht automatisch erneuert.</p>':linked&&!showUpload?'<p class="connection-description">Uploads sind noch nicht freigegeben.</p>':''}
+   ${renderProviderSetup(YOUTUBE_SETUP_DATA,{siteOrigin,expandedDetails:setupExpanded,showSteps:!stage||stage==='not_configured',diagnostics:stage?readiness.blockerCodes.map(code=>code==='PRIVATE_UPLOAD_DISABLED'&&readiness.mediaUnavailable?'Medienspeicher fehlt.':YOUTUBE_BLOCKERS[code]):[]})}`;
+ const notice=`${showStart?'<p class="connection-description">Die Google-Freigabe startet keinen Upload. Zugriff läuft ab und wird nicht automatisch erneuert.</p>':linked&&!showUpload&&!readiness.mediaUnavailable?'<p class="connection-description">Uploads sind noch nicht freigegeben.</p>':''}
    ${confirm?`<div class="youtube-confirm" role="group" aria-labelledby="youtube-disconnect-title"><h3 id="youtube-disconnect-title">Zugriff aus diesem Planer entfernen?</h3><p>Bereits gesendete Anfragen können bei Google weiterlaufen. Videos bleiben erhalten. Die Freigabe widerrufst du bei Google.</p><div><button type="button" class="button subtle" data-youtube-disconnect-cancel>Zugriff behalten</button><button type="button" class="button danger" data-youtube-disconnect-confirm>${actionIcon('logout')}Zugriff jetzt entfernen</button></div></div>`:''}
    <div class="youtube-feedback ${phase==='error'?'has-error':''}" role="${phase==='error'?'alert':'status'}" aria-live="polite">${escape(message)}</div>`;
  return renderConnectionCard({id:'youtube',name:'YouTube',tone:status.className,label:status.label,busy:phase==='loading'||busy,className:'youtube-connection-card',primary,notice,options,open:expanded,optionsLabel:primary?'Optionen':'Einrichtung'});

@@ -46,6 +46,13 @@ test('reads only three same-origin readiness endpoints and exposes no raw IDs or
   assert.deepEqual(result,{linkedin:ready,youtube:ready,x:xProfile});
 });
 
+test('missing YouTube media storage is distinct from profile-only approval',async()=>{
+  for(const stage of ['linked','ready']){
+    const data={...youtube(stage,false),mediaUnavailable:true};
+    assert.deepEqual((await read({youtube:data})).youtube,{state:'storage'});
+  }
+});
+
 test('profile-only access differs from private or public upload and from publishing',async()=>{
   const unnamed=x();
   delete unnamed.connection.username;

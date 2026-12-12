@@ -207,12 +207,50 @@ test('expired Pinterest permissions allow explicit queue renewal only with stora
   assert.deepEqual(expired.readyProviders,[]);
   assert.deepEqual(expired.renewableProviders,[{provider:'pinterest',connectionId:grant.id,revision:grant.revision}]);
   const bucket=h.env.BUCKET;
-  delete h.env.BUCKET;
-  assert.equal((await h.read(history)).renewableProviders,undefined);
+  for(const storage of [undefined,{get:true}]) {
+    h.env.BUCKET=storage;
+    assert.equal((await h.read(history)).renewableProviders,undefined);
+    const data=await h.read('/api/providers/social/readiness');
+    assert.deepEqual(data.providers.find(p=>p.provider==='pinterest'),{provider:'pinterest',stage:'expired',
+      connection:{...grant,canRefresh:true},publishingEnabled:false,mediaUnavailable:true});
+  }
   h.env.BUCKET=bucket;
   h.env.TAKT_PINTEREST_PUBLISHING_ENABLED='false';
   assert.equal((await h.read(history)).renewableProviders,undefined);
   assert.equal(h.network.mock.callCount(),calls);
+});
+
+test('Pinterest cannot list boards, preview, approve, schedule or run a Pin without readable storage',async t=>{
+  const h=await harness(t);
+  const grant=await h.link();
+  const bucket=h.env.BUCKET;
+  const {id,source}=await h.schedule();
+  const review=await h.read('preview',direct);
+  const calls=h.network.mock.callCount();
+  for(const storage of [undefined,{get:'disabled'}]) {
+    h.env.BUCKET=storage;
+    assert.deepEqual(await h.read('readiness'),{ready:false,targetLabel:null});
+    for (const [action,body] of [['boards'],['source',{source}],['preview',direct]]) {
+      assert.equal((await h.call(action,body)).data.error.code,'SOCIAL_DISABLED');
+    }
+    for (const action of ['publish','schedule']) assert.equal((await h.call(action,confirm(review.id))).status,409);
+    await h.tick(due,h.scheduler);
+    await h.tick(due);
+    assert.equal((await h.status(id)).state,'scheduled');
+    const journal=await h.read(history);
+    assert.deepEqual(journal.readyProviders,[]);
+    assert.equal(journal.receipts[0].id,id);
+  }
+  assert.equal(h.network.mock.callCount(),calls);
+  assert.deepEqual(h.writes,[]);
+  h.env.BUCKET=bucket;
+  await h.tick(due+minute,h.scheduler);
+  assert.deepEqual(h.writes,[payload]);
+  delete h.env.BUCKET;
+  await h.disconnect(grant);
+  const sent=await h.status(id);
+  assert.equal(sent.state,'published');
+  assert.deepEqual((await h.read(history)).receipts,[{...sent,sourceMatches:true}]);
 });
 
 test('direct pin approval sends the exact image and metadata once and keeps its receipt after disconnect',async t=>{

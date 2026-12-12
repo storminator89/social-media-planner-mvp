@@ -21,7 +21,8 @@ function setup(t,{enabled=true}={}) {
   const DB=new D1TestAdapter();
   t.after(()=>DB.sql.close());
   DB.sql.exec(readFileSync(new URL('../../drizzle/0025_social_oauth.sql',import.meta.url),'utf8'));
-  const env={DB,TAKT_SITE_ID:'test-site',TAKT_SITE_ORIGIN:origin,TAKT_PINTEREST_CLIENT_ID:'1777',
+  const env={DB,BUCKET:{get(){throw Error('OAuth must not read media');}},
+    TAKT_SITE_ID:'test-site',TAKT_SITE_ORIGIN:origin,TAKT_PINTEREST_CLIENT_ID:'1777',
     TAKT_PINTEREST_CLIENT_SECRET:secret,TAKT_PINTEREST_PUBLISHING_ENABLED:String(enabled),
     TAKT_SOCIAL_KEYRING_JSON:JSON.stringify({activeKeyId:'k1',keys:{k1:Buffer.alloc(32,32).toString('base64')}})};
   let time=start;
@@ -117,6 +118,37 @@ test('Pinterest publishing requires fresh OAuth consent bound to app, owner, sit
   h.env.TAKT_PINTEREST_CLIENT_SECRET='';
   assert.equal(await pinterestPublishingReady(h.env,origin),false);
   assert.equal((await h.status()).stage,'not_configured');
+});
+
+test('Pinterest keeps OAuth scopes and credentials when private media cannot be read',async t=>{
+  const h=setup(t),bucket=h.env.BUCKET;
+  const unavailable={provider:'pinterest',stage:'ready',connection:null,publishingEnabled:false,mediaUnavailable:true};
+  delete h.env.BUCKET;
+  h.env.TAKT_PINTEREST_PUBLISHING_ENABLED='false';
+  assert.deepEqual(await h.status(),{provider:'pinterest',stage:'ready',connection:null});
+  h.env.TAKT_PINTEREST_PUBLISHING_ENABLED='true';
+  assert.deepEqual(await h.status(),unavailable);
+  const attempt=await h.begin();
+  assert.equal(attempt.auth.searchParams.get('scope'),scope);
+  assert.equal(await attempt.callback(),'linked');
+  const {connection}=await h.status();
+  assert.equal(connection.label,'@studio');
+  h.env.BUCKET=bucket;
+  assert.deepEqual(await h.status(),{provider:'pinterest',stage:'linked',connection,publishingEnabled:true});
+  const target=await h.target();
+  assert.equal(target.connectionId,connection.id);
+  for(const storage of [undefined,{}, {get:true}]) {
+    h.env.BUCKET=storage;
+    assert.deepEqual(await h.status(),{...unavailable,stage:'linked',connection});
+    assert.equal(await pinterestPublishingReady(h.env,origin),false);
+    assert.equal(await h.target(),null);
+    await assert.rejects(target.boards(),/PINTEREST_BOARD_UNAVAILABLE/);
+    await assert.rejects(target.send(approved),/PINTEREST_SEND_BLOCKED/);
+  }
+  assert.equal((await h.action('disconnect',target)).status,204);
+  assert.deepEqual(await h.status(),unavailable);
+  assert.equal(h.calls.length,2);
+  assert.deepEqual(h.writes,[]);
 });
 
 test('missing, extra or duplicate scopes cannot authorize a Pin, including on refresh',async t=>{

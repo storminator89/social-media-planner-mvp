@@ -338,7 +338,7 @@
 }
 .composer-channel-label small[data-account-state=ready] {color:#217055}
 .composer-channel-label small[data-account-state=ready]::before {content:'✓ ';font-weight:700}
-.composer-channel-label small:is([data-account-state=renew],[data-account-state=choose]) {color:var(--composer-warning)}
+.composer-channel-label small:is([data-account-state=renew],[data-account-state=choose],[data-account-state=storage]) {color:var(--composer-warning)}
 #preview-account-label {font-size:13px;overflow-wrap:anywhere;min-width:0;color:var(--composer-muted)}
 @media(max-width:760px) {
   .composer-dialog .channel-choice:has(small[data-account-state]) {padding-block:5px}

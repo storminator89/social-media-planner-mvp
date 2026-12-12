@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {D1TestAdapter} from '../data/support.mjs';
+import {D1TestAdapter,R2TestAdapter} from '../data/support.mjs';
 import {handleMetaOAuth} from '../../modules/meta/oauth-http.mjs';
 import {getMetaConnection} from '../../modules/meta/oauth-store.mjs';
 import {createSitesHandler} from '../../worker/handler.mjs';
@@ -30,7 +30,7 @@ function harness(t,{targets=config,graphResponse,routed=false,discover=false}={}
   DB.sql.exec(readFileSync(new URL('../../drizzle/0013_meta_oauth.sql',import.meta.url),'utf8'));
   if(discover)DB.sql.exec(readFileSync(new URL('../../drizzle/0024_meta_oauth_targets.sql',import.meta.url),'utf8'));
   const {pageId,instagramAccountId,...appConfig}=targets;
-  const env={DB,TAKT_META_ENABLED:'true',TAKT_META_CONFIGURATION:JSON.stringify(discover?appConfig:targets),TAKT_META_APP_SECRET:appSecret,
+  const env={DB,BUCKET:new R2TestAdapter(),TAKT_META_ENABLED:'true',TAKT_META_CONFIGURATION:JSON.stringify(discover?appConfig:targets),TAKT_META_APP_SECRET:appSecret,
     TAKT_META_KEYRING_JSON:JSON.stringify({activeKeyId:'k1',keys:{k1:Buffer.alloc(32,27).toString('base64')}})};
   let time=today;
   const clock=()=>time;
@@ -433,6 +433,9 @@ test('Instagram discovery for the Queue requires both publishing switches and Fa
   for(const key of ['TAKT_META_PUBLISHING_ENABLED','TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED']){
     h.env[key]='false';
     assert.equal((await h.ready()).instagramDiscoveryEnabled,undefined);
+    delete h.env.BUCKET;
+    assert.equal((await h.ready()).instagramMediaUnavailable,undefined);
+    h.env.BUCKET=new R2TestAdapter();
     h.env[key]='true';
   }
   h.env.TAKT_SITE_ORIGIN=origin;
@@ -440,7 +443,40 @@ test('Instagram discovery for the Queue requires both publishing switches and Fa
   const ready=await h.ready();
   assert.equal(ready.directInstagram,true);
   assert.equal(ready.instagramDiscoveryEnabled,undefined);
+  delete h.env.BUCKET;
+  assert.equal((await h.ready()).instagramMediaUnavailable,undefined);
   assert.equal(h.calls.length,0);
+});
+
+test('Meta flags missing media storage independently of login, verified targets and disconnect',async t=>{
+  for(const h of [harness(t),discovery(t,{pages:[page]})]){
+    h.env.TAKT_META_PUBLISHING_ENABLED='true';
+    h.env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED='true';
+    const bucket=h.env.BUCKET;
+    delete h.env.BUCKET;
+    const ready=await h.ready();
+    assert.equal(ready.canStart,true);
+    assert.equal(ready.publishingEnabled,true);
+    assert.equal(ready.instagramPublishingEnabled,false);
+    assert.equal(ready.instagramDiscoveryEnabled,undefined);
+    assert.equal(ready.instagramMediaUnavailable,true);
+    assert.equal(location(await h.complete(await h.start())),origin+'/meta.html?meta=linked');
+    h.env.BUCKET={get:true};
+    const linked=await h.ready();
+    assert.equal(linked.stage,'linked');
+    assert.equal(linked.publishingEnabled,true);
+    assert.equal(linked.connection.instagramAccountId,config.instagramAccountId);
+    assert.equal(linked.instagramPublishingEnabled,false);
+    assert.equal(linked.instagramMediaUnavailable,true);
+    h.env.BUCKET=bucket;
+    const restored=await h.ready();
+    assert.equal(restored.instagramPublishingEnabled,true);
+    assert.equal(restored.instagramMediaUnavailable,undefined);
+    assert.deepEqual(restored.connection,linked.connection);
+    delete h.env.BUCKET;
+    assert.equal((await h.post('/disconnect',{connectionId:linked.connection.id,revision:linked.connection.revision})).status,204);
+    assert.equal((await h.ready()).connection,null);
+  }
 });
 
 test('discovery installs the only eligible Page and Instagram pair without operator-supplied IDs',async t=>{
@@ -769,6 +805,23 @@ test('Instagram upgrade excludes pinned Pages, direct login, missing publication
   }
   assert.equal(h.calls.length,0);
   await h.unchanged();
+});
+
+test('missing media storage excludes Instagram upgrades but preserves the Facebook grant',async t=>{
+  const h=await facebookOnly(t);
+  const attempt=await h.start(h.upgrade);
+  h.env.BUCKET={get:'invalid'};
+  const status=await h.ready();
+  assert.equal(status.instagramUpgradeEnabled,undefined);
+  assert.equal(status.instagramUpgradePending,undefined);
+  assert.equal(status.instagramMediaUnavailable,true);
+  await assertMetaConflict(await h.post('/start',h.upgrade),'META_INSTAGRAM_UNAVAILABLE');
+  assert.equal(location(await h.complete(attempt)),origin+'/meta.html?meta=failed');
+  await h.unchanged();
+  assert.equal(h.calls.length,0);
+  const pinned=await facebookOnly(t,{pinned:true});
+  delete pinned.env.BUCKET;
+  assert.equal((await pinned.ready()).instagramMediaUnavailable,undefined);
 });
 
 test('Instagram upgrade stays bound to its owner and browser, cancellation and timeout keep the Page usable',async t=>{

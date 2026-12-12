@@ -7,6 +7,7 @@ const fallback=()=>({linkedin:{state:'unknown'},youtube:{state:'unknown'},x:{sta
 
 function account(status,offersLogin,time){
   if(status?.stage==='not_configured')return {state:'setup'};
+  if(status?.mediaUnavailable)return {state:'storage'};
   if(status?.stage==='expired')return {state:'renew'};
   if(status&&offersLogin(status))return {state:'login'};
   if(status?.stage!=='linked')return {state:'unknown'};

@@ -7,6 +7,7 @@ const unknown=()=>({facebook:{state:'unknown'},instagram:{state:'unknown'}});
 function summary(account,instagram,time,selection) {
   if (!account || selection===null) return {state:'unknown'};
   if (account.stage==='not_configured') return {state:'setup'};
+  if (instagram && account.instagramMediaUnavailable) return {state:'storage'};
   if (selection?.expiresAtMs>time) {
     const available=!instagram||selection.targets.some(page=>page.instagramAccountId);
     return {state:available?'choose':'setup'};
@@ -16,7 +17,7 @@ function summary(account,instagram,time,selection) {
   if (instagram && !connection?.instagramAccountId) {
     if (account.instagramUpgradeEnabled && connection.expiresAtMs>time) return {state:'login'};
     if (account.instagramUpgradePending && connection.expiresAtMs>time) return {state:'afterFacebook'};
-    const available=account.canStart && (account.accountSelection || account.instagramPublishingEnabled || account.direct);
+    const available=account.canStart && (account.instagramDiscoveryEnabled || account.instagramPublishingEnabled || account.direct);
     return {state:available?'login':'setup'};
   }
   if (stage==='ready') return {state:'login'};

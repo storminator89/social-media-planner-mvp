@@ -83,10 +83,12 @@ Die Werkzeuge übergeben Entwürfe zur Prüfung. Den Veröffentlichungstermin un
 Öffne **Verbindungen → Anmelden** und wähle den gewünschten Dienst. Bestätige den Zugriff beim Anbieter. Takt prüft das zurückgegebene Konto und speichert die Freigabe verschlüsselt auf dem Server. Die Anmeldung veröffentlicht nichts.
 
 - **Verbunden** zeigt bestätigte Konten. Bei einem reinen Profilzugriff ist für Beiträge noch eine separate Freigabe nötig.
-- **Prüfen** zeigt abgelaufene Zugriffe, eine offene Seitenauswahl und nicht erreichbare Dienste. Du kannst direkt in der Zeile die Verbindung erneuern oder den Status prüfen.
+- **Prüfen** zeigt abgelaufene Zugriffe, eine offene Seitenauswahl, fehlenden Medienspeicher und nicht erreichbare Dienste. Du kannst direkt in der Zeile die Verbindung erneuern oder den Status prüfen.
 - **Alle** enthält auch die manuelle Übergabe und die Einrichtung. Eine gemeinsame Facebook- und Instagram-Anmeldung zählt als eine Verbindung.
 
 Im gehosteten **Editor** siehst du die Freigabe und, sofern verfügbar, den Kontonamen direkt am Kanal. Mit **Verbundene hinzufügen** ergänzt du alle weiteren Kanäle mit aktiver Versand- oder Uploadfreigabe. Deine bisherige Auswahl und deine Textvarianten bleiben erhalten.
+
+Zeigt die Queue **Konto einrichten**, **Nur Profil** oder **Speicher fehlt**, öffnet die Schaltfläche das betroffene Konto. Über das Kopiersymbol bleibt die manuelle Übergabe möglich. Bei **Speicher fehlt** kannst du weiter planen. Lass den [Medienspeicher prüfen](docs/konten-check.md#medienspeicher) und aktualisiere danach den Status. Die Kontoverbindung bleibt erhalten.
 
 Wähle im **Editor** die Kanäle und schreibe deinen Beitrag. **Zum Versand** speichert einen Entwurf und öffnet die passenden Aktionen in der Queue. Sobald du im Kalender einen Termin auswählst oder im Editor Datum oder Uhrzeit einträgst, erscheint **Planen & prüfen**. Damit speicherst du den Termin und gelangst direkt zur Versandprüfung. Jeder Kanal braucht eine eigene Freigabe.
 

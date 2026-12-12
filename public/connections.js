@@ -102,11 +102,13 @@ export function renderConnections({phase='idle',state=null,expanded=[],linkedin,
     const [render,snapshot,offersLogin]=providers[id]||[];
     if(render)return {
       html:render(snapshot,options),
-      group:connectionGroup(snapshot?.phase,snapshot?.readiness?.stage,offersLogin(snapshot?.readiness))
+      group:connectionGroup(snapshot?.phase,snapshot?.readiness?.stage,offersLogin(snapshot?.readiness)),
+      alsoAttention:snapshot?.readiness?.mediaUnavailable===true
     };
     if(hosted){
       const group=connectionGroup(meta?.phase,meta?.readiness?.stage,meta?.readiness?.canStart);
-      return {html:renderMetaAccount(meta),group,alsoLogin:group==='linked'&&meta.readiness.instagramUpgradeEnabled===true};
+      return {html:renderMetaAccount(meta),group,alsoLogin:group==='linked'&&meta.readiness.instagramUpgradeEnabled===true,
+        alsoAttention:meta?.readiness?.instagramMediaUnavailable===true};
     }
     const provider=phase==='ready'?state?.providers.find(item=>item.provider===id):null;
     return {html:renderProviderCard(definition,provider,{...options,loading})};
@@ -115,7 +117,8 @@ export function renderConnections({phase='idle',state=null,expanded=[],linkedin,
   if(hosted){
     const options={siteOrigin,expanded};
     const instagram=renderInstagramOAuth(social,options);
-    if(instagram)cards.splice(1,0,{html:instagram,group:socialGroup(social.instagram,'instagram')});
+    if(instagram)cards.splice(1,0,{html:instagram,group:socialGroup(social.instagram,'instagram'),
+      alsoAttention:social.instagram.accounts?.instagram?.mediaUnavailable===true});
     else if(meta?.readiness?.directInstagram){
       const pending=social?.instagram?.phase==='loading';
       const setup=socialGroup(social?.instagram,'instagram')==='setup';
@@ -133,7 +136,8 @@ export function renderConnections({phase='idle',state=null,expanded=[],linkedin,
     const pinned=skyGroup==='setup'?bluesky:{phase:skyGroup==='loading'?'loading':'error'};
     cards.push({html:oauth||renderBlueskyAccount(pinned),group:oauth?skyGroup:
       connectionGroup(pinned?.phase,pinned?.handle?'linked':'not_configured')});
-    for(const id of socialIds)cards.push({html:renderSocialAccount(id,social,options),group:socialGroup(social,id)});
+    for(const id of socialIds)cards.push({html:renderSocialAccount(id,social,options),group:socialGroup(social,id),
+      alsoAttention:social?.accounts?.[id]?.mediaUnavailable===true});
   }else cards.push({html:renderMastodonPlaceholder(profile)});
   const list=connectionList(cards,filter,hosted,loading);
   return `<div class="connections-intro">

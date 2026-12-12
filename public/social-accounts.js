@@ -38,6 +38,8 @@ export const socialFocusSelectors = Object.freeze([...socialIds,...directIds].fl
 const invalid = () => Error('Kontostatus nicht bestätigt.');
 const escape = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const positive = value => Number.isSafeInteger(value) && value > 0;
+// Missing storage blocks delivery without changing the configured OAuth scopes.
+const requestsPublishingScope = account => account.publishingEnabled === true || account.mediaUnavailable === true;
 const renewable = (id,publishingEnabled) => ['tiktok','pinterest'].includes(id) || id === 'reddit' && publishingEnabled === true;
 const renewablePublisher = id => ['pinterest','reddit','tiktok'].includes(id);
 const blueskyHandle = /^@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -51,11 +53,16 @@ function readAccounts(data,ids) {
   }
   if (!Array.isArray(data?.providers) || data.providers.length !== ids.length) throw invalid();
   const accounts = {};
-  for (const {provider,stage,connection,publishingEnabled} of data.providers) {
+  for (const row of data.providers) {
+    const {provider,stage,connection,publishingEnabled} = row;
     if (!ids.includes(provider) || Object.hasOwn(accounts,provider)) throw invalid();
     if (!direct && publishingEnabled !== undefined &&
         (typeof publishingEnabled !== 'boolean' || publishingEnabled && !providers[provider].publisher)) throw invalid();
-    const posting = direct || publishingEnabled ? {publishingEnabled} : {};
+    const mediaUnavailable = Object.hasOwn(row,'mediaUnavailable');
+    if (mediaUnavailable && (row.mediaUnavailable !== true || publishingEnabled !== false ||
+        !['pinterest','tiktok','instagram'].includes(provider) || direct && !['ready','linked','expired'].includes(stage))) throw invalid();
+    const posting = direct || publishingEnabled || mediaUnavailable ? {publishingEnabled} : {};
+    if (mediaUnavailable) posting.mediaUnavailable = true;
     if (['not_configured','ready','unavailable'].includes(stage) && connection === null) {
       accounts[provider] = {stage,connection:null,...posting};
       continue;
@@ -67,7 +74,7 @@ function readAccounts(data,ids) {
     if (provider === 'bluesky' && (label.length > 254 || !blueskyHandle.test(label))) throw invalid();
     if (provider === 'instagram' && (!/^@[A-Za-z0-9._]{1,30}$/.test(label) ||
         typeof connection.subject !== 'string' || !/^[1-9][0-9]{0,30}$/.test(connection.subject))) throw invalid();
-    if (canRefresh && (!renewable(provider,publishingEnabled) || publishingEnabled && stage !== 'expired')) throw invalid();
+    if (canRefresh && (!renewable(provider,publishingEnabled) || requestsPublishingScope(posting) && stage !== 'expired')) throw invalid();
     accounts[provider] = {stage,connection:{id,label,revision,expiresAtMs,canRefresh},...posting};
   }
   return accounts;
@@ -232,12 +239,16 @@ function renderAccount(id,{phase,accounts,operation,feedback},{expanded = [],sit
     const disconnect = button(id,'disconnect','logout','Trennen','subtle',!!operation);
     if (account.stage === 'linked') {
       label = 'Verbunden · '+account.connection.label;
-      if (!posting) label += ' · ' + (profileLabel ?? (direct ? 'Versand deaktiviert' : 'Manueller Versand'));
+      if (!posting && !account.mediaUnavailable) label += ' · ' + (profileLabel ?? (direct ? 'Versand deaktiviert' : 'Manueller Versand'));
       tone = 'linked';
       if (posting && !action) primary = `<a class="button subtle" href="${publisher}">${actionIcon('send')}${openLabel}</a>`;
       if (!operation) primary += accountPlanButton(id,{compact:posting});
     }
     options = `<div class="account-actions">${disconnect}</div>`;
+  }
+  if (account?.mediaUnavailable && (account.stage === 'ready' || account.connection)) {
+    label = (account.connection ? label + ' · ' : '') + 'Medienspeicher fehlt';
+    tone = 'setup';
   }
   if (action === 'confirm') {
     notice = `<div class="account-row-body" role="group" aria-labelledby="social-question-${id}">
@@ -344,7 +355,7 @@ function createGroup(group,returned,{siteOrigin,windowTarget,fetcher,now,navigat
     feedback = null;
     emit();
     try {
-      const url = await requestSocialLogin(id,{siteOrigin,fetcher,signal,now},accounts[id].publishingEnabled);
+      const url = await requestSocialLogin(id,{siteOrigin,fetcher,signal,now},requestsPublishingScope(accounts[id]));
       if (signal.aborted) return;
       navigate(url);
     } catch {

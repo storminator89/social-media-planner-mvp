@@ -27,6 +27,8 @@ export const isMetaConnectionId=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0
 export const isMetaOwner=value=>typeof value==='string'&&value.trim()===value&&value.isWellFormed()&&value.length>0&&value.length<=256&&!/[\x00-\x1f\x7f]/u.test(value);
 export const isMetaOpaque=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value);
 export const isMetaCode=value=>typeof value==='string'&&/^[\x21-\x7e]{1,4096}$/.test(value);
+// Storage affects delivery only. A binding change must never invalidate an OAuth grant.
+export const hasMetaMediaStorage=env=>typeof env.BUCKET?.get==='function';
 const isMetaVersion=value=>typeof value==='string'&&/^v(?:25|26|27)\.0$/.test(value);
 const isVersionLabel=value=>typeof value==='string'&&/^[A-Za-z0-9._-]{1,128}$/.test(value);
 const isAppSecret=value=>typeof value==='string'&&/^[A-Za-z0-9._~-]{16,128}$/.test(value);

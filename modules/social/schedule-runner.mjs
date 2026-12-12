@@ -7,7 +7,6 @@ import {finish,lateWindow,heartbeatTable,publicationTable} from './publication-s
 async function runChannel(env,provider,{clock,transport}) {
   const {siteId,siteOrigin}=socialSite(env,provider);
   if (!siteOrigin || !siteId) return;
-  if (provider==='pinterest' && !env.BUCKET?.get) return;
   const ready={linkedin:linkedInPublishingReady,threads:threadsPublishingReady,pinterest:pinterestPublishingReady}[provider];
   if (!await ready(env,siteOrigin)) return;
   const db=env.DB;

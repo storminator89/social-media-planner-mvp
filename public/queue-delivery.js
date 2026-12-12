@@ -78,7 +78,7 @@ export function queuedRenewal(state,journal,button,getStoredMediaSize) {
   const [choice]=postHandoff(post,state.channels,state.revision,{channelId,readyProviders:renewalProviders,getStoredMediaSize});
   if (!choice || choice.id!==channelId || !renewalProviders.includes(choice.provider)) return null;
   const grant=journal?.renewableProviders?.find(item=>item.provider===choice.provider);
-  if (!grant || journal.readyProviders?.includes(choice.provider)) return null;
+  if (!grant || accountIssue(journal,choice.provider) || journal.readyProviders?.includes(choice.provider)) return null;
   const row=latestDeliveries(journal).get(publicationVariantKey(queueRenew,channelId))?.row;
   if (row && !allowsReview(row)) {
     // Renewal may resume an upload status check, never start a second transfer.
@@ -98,6 +98,38 @@ function allowsReview(row) {
   if (earlierDelivery(row)) return true;
   if (!['cancelled','expired','rejected','blocked'].includes(row.state)) return false;
   return row.source==='social' || row.sourceMatches===false && ['meta','schedule','bluesky'].includes(row.source);
+}
+
+const issueLabels={setup:'Konto einrichten',profile:'Nur Profil',storage:'Speicher fehlt'};
+const accountProviders=new Set([...socialProviders,'facebook','instagram','bluesky','youtube']);
+function accountIssue(journal,provider) {
+  const issues=journal?.accountIssues;
+  if (!issues || !accountProviders.has(provider) || !Object.hasOwn(issues,provider)) return null;
+  const issue=issues[provider];
+  return typeof issue==='string' && Object.hasOwn(issueLabels,issue) ? issue : null;
+}
+
+function reviewProvider(state,journal,post,channelId,current) {
+  if (!post || !['scheduled','draft'].includes(post.status) || !post.channels.includes(channelId) ||
+      post.planningStatus?.kind==='review' || current && !allowsReview(current) ||
+      journal?.phase && journal.phase!=='ready' || journal?.plannerState && journal.plannerState!==state ||
+      post.scheduleBinding && inspectScheduleBinding(post,state.channels).state==='needs_review') return null;
+  const channel=state.channels.find(item=>item.id===channelId);
+  if (!channel || channel.enabled===false) return null;
+  const provider=channel.platform??channelId;
+  return accountProviders.has(provider) ? provider : null;
+}
+
+// Account navigation is local only. Resolve its destination from the saved
+// channel again so a stale control cannot obscure a newly arrived receipt.
+export function queuedAccount(state,journal,button) {
+  const {queueAccount:postId,queueDeliveryChannel:channelId,revision}=button?.dataset??{};
+  if (!postId || !channelId || !Number.isSafeInteger(state.revision) || state.revision<0 ||
+      revision!==String(state.revision)) return null;
+  const post=state.posts.find(item=>item.id===postId);
+  const current=latestDeliveries(journal).get(publicationVariantKey(postId,channelId))?.row;
+  const provider=reviewProvider(state,journal,post,channelId,current);
+  return accountIssue(journal,provider) ? provider : null;
 }
 
 function mastodonHistoryReady(state,journal) {
@@ -122,20 +154,16 @@ export function canHandoffMastodon(state,journal,postId) {
 // A configured login is a path to review, never a publishing grant. Derive the
 // destination from the saved variant again on click and after the OAuth return.
 function loginSelection(state,journal,post,channelId,current,getStoredMediaSize,afterLogin=false) {
-  if (!journal?.loginRoutes || !post || post.planningStatus?.kind==='review' || current && !allowsReview(current) ||
-      journal.phase && journal.phase!=='ready' || journal.plannerState && journal.plannerState!==state) return null;
-  const channel=state.channels.find(item=>item.id===channelId);
-  if (!channel || channel.enabled===false) return null;
-  const provider=channel.platform??channelId;
-  const social=socialProviders.includes(provider);
-  if ((!social && !['facebook','instagram','bluesky','youtube'].includes(provider)) ||
+  if (!journal?.loginRoutes) return null;
+  const provider=reviewProvider(state,journal,post,channelId,current);
+  if (!provider || accountIssue(journal,provider) ||
       !Object.hasOwn(journal.loginRoutes,provider) || journal.renewableProviders?.some(item=>item.provider===provider)) return null;
+  const social=socialProviders.includes(provider);
   const route=journal.loginRoutes[provider];
   if (afterLogin) {
     if (route!=='linked' || social && !journal.readyProviders?.includes(provider)) return null;
   } else if (journal.readyProviders?.includes(provider) || route!=='start' && !(provider==='instagram' && (route==='instagram'||isInstagramUpgrade(route)))) return null;
   if (journal.historyCoverage ? !canCheckDue(provider,journal.historyCoverage,journal.youtube) : journal.historyPartial || journal.errors?.length) return null;
-  if (post.scheduleBinding && inspectScheduleBinding(post,state.channels).state==='needs_review') return null;
   const [choice]=postHandoff(post,state.channels,state.revision,{
     channelId,metaEnabled:true,blueskyEnabled:true,youtubeEnabled:true,readyProviders:[provider],getStoredMediaSize
   });
@@ -191,32 +219,34 @@ export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,yout
       // Closed attempts remain in the journal. Keep the variant available for a new explicit review.
       const closed = current && !earlier && allowsReview(current);
       const result = current && !allowsReview(current) ? states[current.state] : null;
-      const native = nativePublicationHandoff(choice);
-      const login = hosted && (choice.provider!=='youtube' || youtubeEnabled) &&
+      const issue = hosted && accountIssue(journal,choice.provider);
+      const account = issue && reviewProvider(state,journal,post,choice.id,current);
+      const native = issue ? null : nativePublicationHandoff(choice);
+      const login = hosted && !issue && (choice.provider!=='youtube' || youtubeEnabled) &&
         loginSelection(state,journal,post,choice.id,current,getStoredMediaSize);
       const href = result ? publicationRecordHref(current) : login?.href ?? native?.href;
       const xQuick = !result && choice.xQuick;
-      const renew = renewable.includes(choice.provider) && (result ? renewableReceipt(current,choice) : choice.socialHref);
-      const upload = choice.youtubeHref || choice.provider==='tiktok' && choice.socialHref;
+      const renew = !issue && renewable.includes(choice.provider) && (result ? renewableReceipt(current,choice) : choice.socialHref);
+      const upload = !issue && (choice.youtubeHref || choice.provider==='tiktok' && choice.socialHref);
       const timed = hosted && timedProviders.has(choice.provider) && !!(native || login);
-      const manualTime = planned && !result && !timed ? 'Kein Terminversand' : '';
+      const manualTime = planned && !result && !timed && !account ? 'Kein Terminversand' : '';
       const prepare = xQuick ? 'Text in X öffnen' : upload ? 'Upload prüfen' :
         native ? planned && timed ? 'Terminversand prüfen' : 'Versand prüfen' : 'Übergabe';
-      const label = login ? loginLabel(login) : renew ? [result?.label,'Erneuern & prüfen'].filter(Boolean).join(' · ') :
+      const label = account ? issueLabels[issue] : login ? loginLabel(login) : renew ? [result?.label,'Erneuern & prüfen'].filter(Boolean).join(' · ') :
         current?.source === 'manual' ? 'Manuell bestätigt' : result?.label ?? prepare;
       const reason = closed ? states[current.state].label : null;
       const destination = current && !(earlier && ['youtube','mastodon'].includes(current.source)) && publicationDestination(current);
       const previous = earlier ? (current.state==='uploaded' ? 'Frühere Fassung hochgeladen' : 'Frühere Fassung veröffentlicht') :
         current?.sourceMatches===false && (closed || ['youtube','mastodon'].includes(current.source)) && 'Frühere Fassung';
-      const accessibleLabel = [title,choice.name,label,manualTime,destination,previous || reason].filter(Boolean).join(' · ');
+      const accessibleLabel = [title,choice.name,label,account && issue!=='setup' && 'Konto prüfen',manualTime,destination,previous || reason].filter(Boolean).join(' · ');
       const style = result ? ` queue-delivery-${current.state}` : '';
       const attributes = `class="queue-delivery-action${style}" data-queue-delivery-channel="${esc(choice.id)}" aria-label="${esc(accessibleLabel)}"`;
       const note = [previous ? 'Frühere Fassung' : reason,label,destination].filter(Boolean).join(' · ');
-      const icon = renew ? 'refresh' : result?.icon ?? (login || xQuick ? 'link' : native ? 'send' : 'chevron-right');
+      const icon = account ? 'settings' : renew ? 'refresh' : result?.icon ?? (login || xQuick ? 'link' : native ? 'send' : 'chevron-right');
       const timing = manualTime ? '<small class="queue-manual-time">'+manualTime+'</small>' : '';
       const content = `${actionIcon(channelIconName(choice.provider))}<span><strong>${esc(choice.name)}</strong><small>${esc(note)}</small>${timing}</span>${actionIcon(icon)}`;
-      if(!href && !xQuick)return `<button type="button" ${attributes} data-queue-handoff="${esc(post.id)}">${content}</button>`;
-      const action = login ? 'data-queue-connect' : renew ? 'data-queue-renew' : xQuick ? 'data-queue-x' : null;
+      if(!href && !xQuick && !account)return `<button type="button" ${attributes} data-queue-handoff="${esc(post.id)}">${content}</button>`;
+      const action = account ? 'data-queue-account' : login ? 'data-queue-connect' : renew ? 'data-queue-renew' : xQuick ? 'data-queue-x' : null;
       const link = action
         ? `<button type="button" ${attributes} ${action}="${esc(post.id)}" data-revision="${state.revision}">${content}</button>`
         : `<a ${attributes} href="${esc(href)}"${!result && choice.youtubeHref ? ' data-youtube-planner' : ''}>${content}</a>`;

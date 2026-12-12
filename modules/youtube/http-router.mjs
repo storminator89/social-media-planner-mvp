@@ -39,6 +39,10 @@ async function ownerConfiguration(db,owner,config){
    fail(503,'CONNECTION_STATE_UNKNOWN');
  return resolved;
 }
+// Every upload stores a private copy, then reads it back to verify each chunk.
+function uploadStorageReady(bucket){
+ return typeof bucket?.put==='function'&&typeof bucket?.get==='function';
+}
 function readiness(meta,settings,hasBucket,config){
  const stage={not_connected:'ready',identity_verified:'linked',expired:'expired',disconnected:'disconnected'}[meta?.state];if(!stage||meta.provider!=='youtube'||meta.canPublish!==false||meta.canRefresh!==false)fail(503,'CONNECTION_STATE_UNKNOWN');
  // Report installation blockers before login. Actual upload capabilities still require a verified channel.
@@ -48,7 +52,9 @@ function readiness(meta,settings,hasBucket,config){
  const target=choosing?{targetConfirmed:false,expectedChannelId:null,channelSelection:'google'}:
    {targetConfirmed:true,expectedChannelId:config.expectedChannelId};
  const connection=stage==='ready'?null:{id:meta.connectionId,revision:meta.revision,status:stage,expiresAtMs:meta.expiresAtMs,channelId:meta.channelId};
- return{schemaVersion:1,provider:'youtube',stage,capabilities:{initiation:['ready','expired','disconnected'].includes(stage),callback:true,tokenExchange:true,accountVerification:true,mediaIngest:upload,privateUpload:upload,publishing:upload&&settings.publicUploads},...target,requiredScopes:YOUTUBE_REQUIRED_SCOPES,authorizationUrl:null,connection,canDisconnect:['linked','expired'].includes(stage),uploadPolicy:{...policy,reconnect:true},blockerCodes:[...(stage==='expired'?['CONNECTION_EXPIRED']:stage==='disconnected'?['CONNECTION_REMOVED']:[]),...(!uploadEnabled?['PRIVATE_UPLOAD_DISABLED']:[]),'TOKEN_REFRESH_UNAVAILABLE',...(!settings.publicUploads?['PUBLISHING_DISABLED']:[])]};
+ return{schemaVersion:1,provider:'youtube',stage,
+  ...(settings.privateUploads&&!hasBucket?{mediaUnavailable:true}:{}),
+  capabilities:{initiation:['ready','expired','disconnected'].includes(stage),callback:true,tokenExchange:true,accountVerification:true,mediaIngest:upload,privateUpload:upload,publishing:upload&&settings.publicUploads},...target,requiredScopes:YOUTUBE_REQUIRED_SCOPES,authorizationUrl:null,connection,canDisconnect:['linked','expired'].includes(stage),uploadPolicy:{...policy,reconnect:true},blockerCodes:[...(stage==='expired'?['CONNECTION_EXPIRED']:stage==='disconnected'?['CONNECTION_REMOVED']:[]),...(!uploadEnabled?['PRIVATE_UPLOAD_DISABLED']:[]),'TOKEN_REFRESH_UNAVAILABLE',...(!settings.publicUploads?['PUBLISHING_DISABLED']:[])]};
 }
 function sameAttempt(b,owner,hash,c){return b&&b.ownerId===owner&&b.siteId===c.siteId&&b.configFingerprint===c.configFingerprint&&b.contextFingerprint===c.contextFingerprint&&b.expectedChannelId===c.expectedChannelId&&b.stateHash===hash;}
 function planInput(op){return{operationId:op.operationId,channelId:op.channelId,media:{...op.media},title:op.metadata.snippet.title,description:op.metadata.snippet.description,tags:[...op.metadata.snippet.tags],categoryId:op.metadata.snippet.categoryId,privacyStatus:op.metadata.status.privacyStatus,madeForKids:op.metadata.status.selfDeclaredMadeForKids,containsSyntheticMedia:op.metadata.status.containsSyntheticMedia};}
@@ -73,7 +79,7 @@ export async function handleYouTube(request,env={}, {transport,clock=Date.now,re
   config=await b.run(()=>ownerConfiguration(env.DB,owner,config));
   const cipher=await b.run(()=>createYouTubeCipherFromRuntime({TAKT_TOKEN_KEYRING_JSON:settings.keyringSource})),store=new YouTubeCredentialStore(env.DB,{siteId:config.siteId,provider:'youtube',configFingerprint:config.configFingerprint,contextFingerprint:config.contextFingerprint,expectedChannelId:config.expectedChannelId,cipher,clock});
   const createFlow=beforeExchange=>createYouTubeConfidentialWebFlow(env.DB,config,{clientSecret:settings.clientSecret,transport,operatingContract:settings.operatingContract,beforeExchange,cipher,clock});
-  if(path===YOUTUBE_READINESS_PATH){if(request.method!=='GET')return failure(405,'METHOD_NOT_ALLOWED');return json(readiness(await b.run(()=>store.getMetadata(owner)),settings,!!env.BUCKET,config));}
+  if(path===YOUTUBE_READINESS_PATH){if(request.method!=='GET')return failure(405,'METHOD_NOT_ALLOWED');return json(readiness(await b.run(()=>store.getMetadata(owner)),settings,uploadStorageReady(env.BUCKET),config));}
   if(path===START){
    post(request,config);
    const body=await b.run(()=>boundedJSON(request)),relink=Object.hasOwn(body,'expectedRevision');
@@ -117,7 +123,7 @@ export async function handleYouTube(request,env={}, {transport,clock=Date.now,re
   const match=path.match(/^\/api\/providers\/youtube\/uploads\/([A-Za-z0-9_-]{1,100})(?:\/(start|chunk|probe|inspect|cancel))?$/);
   if(match&&!match[2]&&request.method==='GET')return json({schemaVersion:1,upload:await b.run(()=>repo.getUpload(owner,match[1]))});
   if(match?.[2]==='cancel'){post(request,config);const body=fields(await b.run(()=>boundedJSON(request)),['expectedRevision']);return json({schemaVersion:1,upload:await b.run(()=>repo.cancelUpload(owner,{operationId:match[1],expectedRevision:body.expectedRevision}))});}
-  if(!settings.privateUploads||meta.state!=='identity_verified'||!env.BUCKET)return failure(409,'PRIVATE_UPLOAD_DISABLED');
+  if(!settings.privateUploads||meta.state!=='identity_verified'||!uploadStorageReady(env.BUCKET))return failure(409,'PRIVATE_UPLOAD_DISABLED');
   if(path===MEDIA){post(request,config,{raw:true});return json({schemaVersion:1,media:await b.run(()=>storeYouTubeMedia({request,bucket:env.BUCKET,repository:repo,owner,siteId:config.siteId,budget:b}))},201);}
   if(path===UPLOADS+'/prepare'){
    post(request,config);

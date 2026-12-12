@@ -29,6 +29,14 @@ function harness({accounts={},bluesky=linked('bluesky'),legacy={ready:false},ove
   return {calls,read:options=>readComposerSocial({fetcher,now:()=>time,...options})};
 }
 
+test('missing media storage never promotes Pinterest or TikTok to a sendable account',async()=>{
+  const accounts=Object.fromEntries(['pinterest','tiktok'].map(id=>[id,{...linked(id),publishingEnabled:false,mediaUnavailable:true}]));
+  const {read}=harness({accounts});
+  assert.deepEqual(await read(),{
+    bluesky:summary('bluesky'),pinterest:{state:'storage'},threads:summary('threads'),reddit:summary('reddit'),tiktok:{state:'storage'}
+  });
+});
+
 test('reads only the two same-origin status endpoints and exposes only display fields',async()=>{
   const {calls,read}=harness({accounts:{pinterest:{...linked('pinterest'),publishingEnabled:false}}});
   assert.deepEqual(await read(),{

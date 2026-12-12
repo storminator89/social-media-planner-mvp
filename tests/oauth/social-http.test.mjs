@@ -206,12 +206,19 @@ test('TikTok requires separate upload consent tied to one owner and verified med
   const first=h.stored('tiktok');
   assert.equal(await grant(),null);
   for(const patch of [{TAKT_TIKTOK_UPLOAD_ENABLED:'false'},{TAKT_TIKTOK_MEDIA_ORIGIN:'http://videos.example'},
-    {TAKT_TIKTOK_MEDIA_ORIGIN:undefined},{BUCKET:null}]) {
+    {TAKT_TIKTOK_MEDIA_ORIGIN:undefined}]) {
     Object.assign(h.env,uploadConfig,patch);
     assert.equal(await tiktokPublishingReady(h.env,origin),false);
     assert.equal((await h.status('tiktok')).stage,'linked');
     assert.equal(await grant(),null);
   }
+  // Selecting upload permissions must never reuse the former profile-only grant,
+  // even when a missing media store makes the upload temporarily unavailable.
+  Object.assign(h.env,uploadConfig,{BUCKET:null});
+  assert.equal(await tiktokPublishingReady(h.env,origin),false);
+  assert.deepEqual(await h.status('tiktok'),{provider:'tiktok',stage:'ready',connection:null,
+    publishingEnabled:false,mediaUnavailable:true});
+  assert.equal(await grant(),null);
   Object.assign(h.env,uploadConfig);
   assert.equal(await tiktokPublishingReady(h.env,origin),true);
   assert.deepEqual(await h.status('tiktok'),{provider:'tiktok',stage:'ready',connection:null,publishingEnabled:true});

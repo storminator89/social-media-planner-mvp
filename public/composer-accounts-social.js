@@ -18,6 +18,7 @@ async function readBluesky({fetcher,signal}) {
 function summary(account,time) {
   if (account?.pinnedLabel) return {state:'ready',label:account.pinnedLabel};
   if (account?.stage==='not_configured') return {state:'setup'};
+  if (account?.mediaUnavailable) return {state:'storage'};
   if (account?.stage==='ready') return {state:'login'};
   if (account?.stage==='expired') return {state:'renew'};
   if (account?.stage!=='linked') return {state:'unknown'};

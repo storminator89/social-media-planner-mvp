@@ -76,7 +76,7 @@ export async function pinterestTarget(env,{owner,siteOrigin,transport,clock=Date
   function checkTime() {
     const now = clock();
     if (!Number.isSafeInteger(now) || now < 0 || now >= expiresAtMs ||
-        env.TAKT_PINTEREST_PUBLISHING_ENABLED !== 'true') throw blocked();
+        env.TAKT_PINTEREST_PUBLISHING_ENABLED !== 'true' || typeof env.BUCKET?.get !== 'function') throw blocked();
   }
   async function access(deadline) {
     const token = await deadline.run(grant.readAccess());

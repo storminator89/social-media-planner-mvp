@@ -41,6 +41,23 @@ test('only public Page and profile labels survive a paired login and a change of
   assert.deepEqual(h.calls.map(c=>c.path),[fb,fb,ig,fb,ig,fb]);
 });
 
+test('a Page picker alone does not grant Instagram discovery, media storage gates only Instagram',async()=>{
+  const h=harness({...ready,accountSelection:true});
+  assert.deepEqual(await h.read(),{facebook:login,instagram:setup});
+  const storage={state:'storage'};
+  h.replies[fb]={...linked,instagramPublishingEnabled:false,instagramMediaUnavailable:true};
+  assert.deepEqual(await h.read(),{facebook:facebookReady,instagram:storage});
+  h.replies[fb]={...linked,directInstagram:true};
+  h.replies[ig]={...instagram,publishingEnabled:false,mediaUnavailable:true};
+  assert.deepEqual(await h.read(),{facebook:facebookReady,instagram:storage});
+  h.replies[ig]={...instagram,mediaUnavailable:true};
+  assert.deepEqual(await h.read(),{facebook:facebookReady,instagram:unknown});
+  h.replies[fb]={...linked,instagramMediaUnavailable:true};
+  assert.deepEqual(await h.read(),{facebook:unknown,instagram:unknown});
+  h.replies[fb]=linked;
+  assert.deepEqual(await h.read(),{facebook:facebookReady,instagram:viaPage});
+});
+
 test('profile-only access is distinct from publishing and all expired labels are removed',async()=>{
   const h=harness({...linked,publishingEnabled:false,instagramPublishingEnabled:false});
   assert.deepEqual(await h.read(),{facebook:{...facebookReady,state:'profile'},instagram:{...viaPage,state:'profile'}});

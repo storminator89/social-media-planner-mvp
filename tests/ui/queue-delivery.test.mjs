@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {CHANNELS} from '../../public/model.js';
-import {queueDeliveryRenderer,openQueuedX,queuedRenewal,queuedLogin,queuedLoginReview} from '../../public/queue-delivery.js';
+import {queueDeliveryRenderer,openQueuedX,queuedAccount,queuedRenewal,queuedLogin,queuedLoginReview} from '../../public/queue-delivery.js';
 import {editorialHandoff,nativePublicationHandoff,openXComposer} from '../../public/editorial-handoff.js';
 import {readSocialRoute} from '../../public/social-publish.js';
 import {validSocialText} from '../../public/social-text.js';
@@ -534,6 +534,72 @@ function loginFixture(provider,route='start') {
   const review=(extra={})=>queuedLoginReview(state,{...linked,...extra},ref,getStoredMediaSize);
   return {state,post,journal,linked,ref,button,social,render,select,review,getStoredMediaSize};
 }
+
+test('known account blockers replace hosted login, renewal and review without losing manual handoff',()=>{
+  for (const [provider,issue] of [['facebook','setup'],['instagram','storage'],['linkedin','profile'],['bluesky','setup'],
+      ['threads','profile'],['tiktok','storage'],['pinterest','storage'],['reddit','setup'],['youtube','storage']]) {
+    const {state,journal,linked,render,select,review,getStoredMediaSize}=loginFixture(provider);
+    const expected={setup:'Konto einrichten',profile:'Nur Profil',storage:'Speicher fehlt'}[issue];
+    const accountIssues={[provider]:issue};
+    const button={dataset:{queueAccount:'beitrag',queueDeliveryChannel:provider,revision:'17',provider:'other'}};
+    for (const scenario of [{},journal,linked,{renewableProviders:[{provider}]}]) {
+      const info={...scenario,phase:'ready',plannerState:state,accountIssues};
+      const html=render({journal:info});
+      assert.match(html,/data-queue-account="beitrag" data-revision="17"/);
+      assert.match(html,/data-queue-handoff="beitrag"[^>]+data-queue-manual/);
+      assert.ok(html.includes('data-queue-delivery-channel="'+provider+'"') && html.includes(expected));
+      assert.doesNotMatch(html,/<a |#planner|youtube-planner|data-queue-renew|data-queue-connect|Upload prüfen|Versand prüfen/);
+      assert.equal(queuedAccount(state,info,button),provider);
+      assert.doesNotMatch(render({hosted:false,journal:info}),/data-queue-account|Konto einrichten|Nur Profil|Speicher fehlt/);
+      assert.equal(queuedRenewal(state,info,{dataset:{...button.dataset,queueRenew:'beitrag'}},getStoredMediaSize),null);
+    }
+    assert.equal(select({accountIssues}),null);
+    assert.equal(review({accountIssues}),null);
+  }
+});
+
+test('local account navigation rechecks the saved channel, planner and outstanding receipts',()=>{
+  const {state,post,render}=loginFixture('instagram');
+  const journal={phase:'ready',plannerState:state,accountIssues:{instagram:'storage'}};
+  const button={dataset:{queueAccount:post.id,queueDeliveryChannel:'instagram',revision:'17'}};
+  const target=(info=journal,patch={})=>queuedAccount(state,info,{dataset:{...button.dataset,...patch}});
+  for(const patch of [{queueAccount:'unknown'},{queueDeliveryChannel:'threads'},{revision:'016'},{revision:17}])
+    assert.equal(target(journal,patch),null);
+  for (const patch of [{phase:'loading'},{plannerState:{...state}},{accountIssues:{}},
+      ...[{},['setup'],'constructor','other'].map(ag=>({accountIssues:{instagram:ag}})),
+      {manual:[{postId:post.id,channelId:'instagram',confirmedAt:timestamp}]},{meta:[instagram]},
+      {meta:[{...instagram,state:'unconfirmed',sourceMatches:false}]}]) {
+    const info={...journal,...patch};
+    assert.equal(target(info),null);
+    assert.doesNotMatch(render({journal:info}),/data-queue-account/);
+  }
+  const existing=render({journal:{...journal,meta:[instagram]}});
+  assert.ok(existing.includes('#receipt='+metaId));
+  assert.doesNotMatch(existing,/Speicher fehlt|data-queue-manual/);
+  assert.equal(target({...journal,meta:[{...instagram,sourceMatches:false}]}),'instagram');
+  for (const patch of [{status:'archived'},{planningStatus:{kind:'review'}},{channels:[]},{scheduleBinding:{schemaVersion:0}}]){
+    state.posts=[{...post,...patch}];
+    assert.equal(target(),null);
+    assert.doesNotMatch(render({journal}),/data-queue-account/);
+  }
+  state.posts=[post];
+  state.channels=[{id:'instagram',enabled:false}];
+  assert.equal(target(),null);
+  assert.doesNotMatch(render({journal}),/data-queue-account/);
+  state.channels=[{id:'instagram',platform:'threads'}];
+  assert.equal(target(),null);
+  assert.equal(target({...journal,accountIssues:{threads:'profile'}}),'threads');
+});
+
+test('account issues stay local to the affected provider of a multi-channel draft',()=>{
+  const journal={accountIssues:{instagram:'storage',linkedin:'setup'},loginRoutes:{threads:'start'},readyProviders:['reddit']};
+  const html=queueDeliveryRenderer(plan,{hosted:true,journal})(plan.posts[0]);
+  assert.equal((html.match(/data-queue-account=/g)??[]).length,2);
+  assert.match(html,/data-queue-delivery-channel="instagram"[^>]+data-queue-account=/);
+  assert.match(html,/data-queue-delivery-channel="threads"[^>]+data-queue-connect=/);
+  assert.match(html,/data-queue-delivery-channel="facebook"[^>]+href="\/meta\.html#planner=/);
+  assert.match(html,/href="\/reddit-publish\.html#planner=beitrag/);
+});
 
 for (const [provider,path,route='start'] of [
   ['instagram','/meta.html','instagram'],['instagram','/meta.html'],['facebook','/meta.html'],

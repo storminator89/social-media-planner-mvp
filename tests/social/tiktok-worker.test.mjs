@@ -310,6 +310,32 @@ test('TikTok only receives the confirmed private video URL and reports inbox del
   assert.equal(h.cancels.length,0);
 });
 
+test('TikTok keeps the upload account through a storage outage without enabling video delivery or relay',async t=>{
+  const h=await harness(t);
+  const bucket=h.env.BUCKET;
+  delete h.env.BUCKET;
+  const connection=await h.link();
+  const blocked={provider:'tiktok',stage:'linked',connection,publishingEnabled:false,mediaUnavailable:true};
+  assert.deepEqual(await h.account(),blocked);
+  assert.equal((await h.call('preview',direct)).data.error.code,'SOCIAL_DISABLED');
+  h.env.BUCKET=bucket;
+  assert.deepEqual(await h.account(),{provider:'tiktok',stage:'linked',connection,publishingEnabled:true});
+  const receipt=await h.start();
+  const calls=h.network.mock.callCount();
+  h.env.BUCKET={get:true};
+  assert.deepEqual(await h.account(),blocked);
+  assert.equal((await h.read('readiness')).ready,false);
+  assert.deepEqual((await h.read(history)).readyProviders,[]);
+  assert.deepEqual(await h.status(receipt.id),receipt);
+  await unavailable(h,h.uploads[0]);
+  h.setTime(connection.expiresAtMs);
+  assert.deepEqual(await h.account(),{...blocked,stage:'expired',connection:{...connection,canRefresh:true}});
+  assert.equal((await h.read(history)).renewableProviders,undefined);
+  await h.update('disconnect',connection);
+  assert.equal((await h.account()).stage,'ready');
+  assert.equal(h.network.mock.callCount(),calls);
+});
+
 test('TikTok media handles HEAD, GET, byte ranges, content identity, origin restrictions and expiry',async t=>{
   const h=await harness(t);
   await h.link();

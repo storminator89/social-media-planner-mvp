@@ -11,7 +11,7 @@ const unavailable = () => Error('Kontofreigabe nicht verfügbar.');
 function status(readiness,now) {
   const {stage,capabilities,provider,connection,blockerCodes} = readiness;
   const service = services[provider];
-  if (!Number.isSafeInteger(now) || now < 0 || blockerCodes.includes(service.blocker)) return;
+  if (!Number.isSafeInteger(now) || now < 0 || readiness.mediaUnavailable || blockerCodes.includes(service.blocker)) return;
   if (stage !== 'linked') {
     if (service.offersLogin(readiness)) return 'start';
     return;
@@ -23,7 +23,7 @@ function status(readiness,now) {
       blockerCodes.every(code => ['TOKEN_REFRESH_UNAVAILABLE','PUBLISHING_DISABLED'].includes(code))) return 'linked';
 }
 
-export async function readQueueVideoLogins({fetcher,signal,siteOrigin,now=Date.now},providers) {
+export async function readQueueVideoLogins({fetcher,signal,siteOrigin,now=Date.now,onIssue},providers) {
   if (!isProviderSiteOrigin(siteOrigin) || signal?.aborted || !Array.isArray(providers)) return {};
   const requested = Object.keys(services).filter(id => providers.includes(id));
   const results = await Promise.allSettled(requested.map(id =>
@@ -31,10 +31,15 @@ export async function readQueueVideoLogins({fetcher,signal,siteOrigin,now=Date.n
   if (signal?.aborted) return {};
   const available = {};
   const time = now();
+  if (!Number.isSafeInteger(time) || time < 0) return {};
   for (const result of results) {
     if (result.status !== 'fulfilled') continue;
     const action = status(result.value,time);
-    if (action) available[result.value.provider] = action;
+    const {provider,stage,blockerCodes} = result.value;
+    if (action) available[provider] = action;
+    else if (stage === 'not_configured') onIssue?.(provider,'setup');
+    else if (result.value.mediaUnavailable) onIssue?.(provider,'storage');
+    else if (stage !== 'error' && blockerCodes.includes(services[provider].blocker)) onIssue?.(provider,'profile');
   }
   return available;
 }

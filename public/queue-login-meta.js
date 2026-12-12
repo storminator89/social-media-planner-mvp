@@ -23,7 +23,7 @@ async function facebookAvailable(meta,request) {
 }
 
 export async function readQueueMetaLogins(
-    {fetcher = globalThis.fetch,signal = new AbortController().signal,siteOrigin,now = Date.now}, providers) {
+    {fetcher = globalThis.fetch,signal = new AbortController().signal,siteOrigin,now = Date.now,onIssue}, providers) {
   signal.throwIfAborted();
   if (!isProviderSiteOrigin(siteOrigin) || siteOrigin.length > 253 || siteOrigin.endsWith('.local') ||
       siteOrigin.endsWith('.') || !Array.isArray(providers)) return {};
@@ -55,6 +55,17 @@ export async function readQueueMetaLogins(
   if (direct?.publishingEnabled) {
     if (direct.canStart) result.instagram = 'instagram';
     if (direct.stage === 'linked' && direct.connection.expiresAtMs > time) result.instagram = 'linked';
+  }
+  if (facebook && meta && !meta.publishingEnabled) onIssue?.('facebook',meta.stage === 'not_configured' ? 'setup' : 'profile');
+  if (instagram && !throughFacebook && !direct?.publishingEnabled) {
+    const account = meta && !meta.directInstagram ? meta : direct;
+    if (account && !account.instagramUpgradePending) {
+      if (account.instagramMediaUnavailable) onIssue?.('instagram','storage');
+      else if (account.stage === 'not_configured') {
+        // A disabled direct endpoint alone says nothing about a failed Page check.
+        if (meta) onIssue?.('instagram','setup');
+      } else onIssue?.('instagram',direct || account.connection?.instagramAccountId ? 'profile' : 'setup');
+    }
   }
   return result;
 }

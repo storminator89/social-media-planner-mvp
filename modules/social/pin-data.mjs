@@ -8,7 +8,7 @@ const invalidMedia=()=>new OAuthHttpError(409,'PIN_MEDIA_INVALID');
 const changed=()=>new OAuthHttpError(409,'SOCIAL_SOURCE_CHANGED');
 
 async function readImage(env,owner,id) {
-  if (!env.BUCKET?.get || typeof id!=='string' || !/^[A-Za-z0-9_-]{1,100}$/.test(id)) throw invalidMedia();
+  if (typeof env.BUCKET?.get!=='function' || typeof id!=='string' || !/^[A-Za-z0-9_-]{1,100}$/.test(id)) throw invalidMedia();
   const entry=await new PlannerRepository(env.DB).getMedia(owner,id);
   if (!entry || !pinterestImageType(entry.mime_type) || !Number.isSafeInteger(entry.byte_size) ||
       entry.byte_size<1 || entry.byte_size>PINTEREST_MAX_IMAGE_BYTES) throw invalidMedia();

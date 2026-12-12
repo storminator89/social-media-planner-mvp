@@ -506,6 +506,97 @@ test('Reddit expiry hides publishing, then offers one verified renewal and keeps
 
 const pinterestLink='[href="/pinterest-publish.html"]';
 const pinterestCard=h=>h.html().split('</article>').find(card=>card.includes('data-account-row="pinterest"'));
+const missingStorage = {publishingEnabled:false,mediaUnavailable:true};
+
+test('only media-dependent services may flag a missing store alongside disabled publishing',async()=>{
+  for (const mediaUnavailable of [false,null,1,'true',{},[]]) {
+    const invalid = {publishingEnabled:false,mediaUnavailable};
+    assert.throws(()=>readSocialAccounts(readiness({pinterest:invalid})));
+    const h = harness({instagram:{...instagramReady,...invalid}});
+    await h.controller.refresh();
+    assert.equal(h.controller.snapshot.instagram.phase,'error');
+    assert.equal(h.instagram(),'');
+    assert.match(h.html(),/threads-start/);
+    h.controller.hide();
+  }
+  for (const response of [
+    readiness({pinterest:{mediaUnavailable:true}}),
+    readiness({pinterest:{publishingEnabled:true,mediaUnavailable:true}}),
+    readiness({pinterest:{...missingStorage,stage:'linked',connection:{...connection,canRefresh:true}}}),
+    ...['threads','reddit'].map(id=>readiness({[id]:missingStorage}))
+  ]) assert.throws(()=>readSocialAccounts(response));
+  const h = harness({instagram:{...instagramReady,mediaUnavailable:true},bluesky:{...blueskyReady,...missingStorage}});
+  await h.controller.refresh();
+  assert.equal(h.controller.snapshot.instagram.phase,'error');
+  assert.equal(h.controller.snapshot.bluesky.phase,'error');
+  assert.deepEqual(h.posts(),[]);
+  h.controller.hide();
+  for (const stage of ['not_configured','unavailable']) {
+    const accounts = readSocialAccounts(readiness({pinterest:{stage,...missingStorage},tiktok:{stage,...missingStorage}}));
+    for (const id of ['pinterest','tiktok']) assert.deepEqual(accounts[id],{stage,connection:null,...missingStorage});
+    assert.equal(accounts.threads.stage,'ready');
+  }
+});
+
+for (const [id,full] of [
+  ['pinterest','user_accounts:read,boards:read,boards:write,pins:read,pins:write'],
+  ['tiktok','user.info.basic,video.upload'],
+  ['instagram','instagram_business_basic,instagram_business_content_publish']
+]) {
+  const direct = id === 'instagram';
+  const grant = direct ? instagramLabel : connection;
+  const card = h => direct ? h.instagram() : h.html().split('</article>').find(row=>row.includes('data-account-row="'+id+'"'));
+  const setup = status => direct ? {instagram:{...instagramReady,...status}} : {response:readiness({[id]:status})};
+  test(id+' still requires its exact writable scopes when media storage is missing',async()=>{
+    const profile = full.split(',')[0], scopes = [full,profile,full+',extra'];
+    if (id === 'tiktok') scopes.push(profile+',video.publish');
+    for (const stage of ['ready','expired']) for (const scope of scopes) {
+      const payload = direct ? instagramAuthorization() : authorize(id);
+      const url = new URL(payload.authorizationUrl);
+      url.searchParams.set('scope',scope);
+      const h = harness({...setup({...missingStorage,stage,connection:stage==='ready'?null:grant}),
+        post:()=>Response.json({...payload,authorizationUrl:url.href})});
+      await h.controller.refresh();
+      assert.match(card(h),/connection-status setup[^<]*Medienspeicher fehlt/);
+      assert.doesNotMatch(card(h),/Nur Profil|Versand|<a /);
+      assert.ok(card(h).includes('data-social-action="'+id+'-start"'));
+      assert.deepEqual(h.posts(),[]);
+      h.click(id+'-start');
+      await flush();
+      assert.deepEqual(h.posts().map(p=>[p.url,p.body]),[[endpoint(id)+'start','{}']]);
+      assert.deepEqual(h.navigations,scope===full?[url.href]:[]);
+      h.controller.hide();
+    }
+  });
+
+  test(id+' keeps planning and disconnect available after login without storage but never offers delivery',async t=>{
+    const data = setup({...missingStorage,stage:'linked',connection:grant});
+    const h = harness({...data,href:siteOrigin+'/?'+id+'=linked#connections',post:()=>{
+      const row = direct ? data.instagram : data.response.providers.find(p=>p.provider===id);
+      Object.assign(row,{stage:'ready',connection:null});
+      return new Response(null,{status:204});
+    }});
+    t.after(()=>h.controller.hide());
+    await h.controller.refresh();
+    const state = h.controller.snapshot;
+    const account = (direct ? state.instagram : state).accounts[id];
+    assert.equal(account.mediaUnavailable,true);
+    assert.equal(account.publishingEnabled,false);
+    assert.match(card(h),/connection-status setup/);
+    assert.ok(card(h).includes('Verbunden · '+grant.label+' · Medienspeicher fehlt'));
+    assert.ok(card(h).includes('data-account-plan="'+id+'"'));
+    assert.ok(card(h).includes('data-social-action="'+id+'-disconnect"'));
+    assert.doesNotMatch(card(h),/Nur Profil|Versand|<a /);
+    assert.deepEqual(h.posts(),[]);
+    h.click(id+'-disconnect');
+    h.click(id+'-confirm');
+    await flush();
+    assert.deepEqual(h.posts().map(p=>[p.url,JSON.parse(p.body)]),
+      [[endpoint(id)+'disconnect',{connectionId:grant.id,revision:grant.revision}]]);
+    assert.ok(card(h).includes('data-social-action="'+id+'-start"'));
+    assert.deepEqual(h.navigations,[]);
+  });
+}
 
 test('Pinterest callback alone cannot activate the publisher, including on an expired or profile-only return',async()=>{
   for(const status of [
@@ -563,6 +654,27 @@ test('Pinterest refresh checks current access again before exposing the publishe
 const expiredWriter = {stage:'expired',publishingEnabled:true,connection:{...connection,expiresAtMs:now-1,canRefresh:true}};
 const renewedWriter = {stage:'linked',publishingEnabled:true,connection:{...connection,revision:5}};
 const previous = {connectionId:connection.id,revision:connection.revision};
+
+for (const id of ['pinterest','tiktok']) test(id+' renews access without opening a publisher when storage is missing',async()=>{
+  for (const restored of [false,true]) {
+    const response = readiness({[id]:{...expiredWriter,...missingStorage}});
+    const h = harness({response,post:()=>{
+      response.providers = readiness({[id]:restored ? renewedWriter : {...renewedWriter,...missingStorage}}).providers;
+      return new Response(null,{status:204});
+    }});
+    await h.controller.refresh();
+    assert.match(h.html(),/Zugriff erneuern/);
+    assert.doesNotMatch(h.html(),/Erneuern &amp; öffnen/);
+    h.click(id+'-refresh');
+    await flush();
+    assert.deepEqual(h.posts().map(p=>[p.url,JSON.parse(p.body)]),[[endpoint(id)+'refresh',previous]]);
+    assert.deepEqual(h.navigations,[]);
+    assert.ok(h.html().includes('data-account-plan="'+id+'"'));
+    assert.equal(h.html().includes('Medienspeicher fehlt'),!restored);
+    assert.equal(/pinterest-publish|tiktok-upload/.test(h.html()),restored);
+    h.controller.hide();
+  }
+});
 
 test('TikTok inbox access offers a draft upload only after a linked response with the right grant',async()=>{
   const uploaded='/tiktok-upload.html';

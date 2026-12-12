@@ -90,6 +90,17 @@ test('a concurrent successful login blocks starting from a stale button',async()
   assert.deepEqual(calls.map(c=>c.method),['GET','GET']);
 });
 
+test('missing media storage keeps pin and inbox actions out of the Queue without blocking unrelated channels',async()=>{
+  const missing = {publishingEnabled:false,mediaUnavailable:true};
+  const ids = ['pinterest','tiktok','threads'];
+  for (const stage of [{},linked,expired,renewable]) {
+    const {calls,options} = harness({pinterest:{...stage,...missing},tiktok:{...stage,...missing},threads:linked});
+    assert.deepEqual(await readQueueSocialLogins(options,ids),{threads:'linked'});
+    for (const provider of ['pinterest','tiktok']) await assert.rejects(startQueueSocialLogin(provider,options));
+    assert.ok(calls.every(c=>c.method==='GET' && c.path===shared));
+  }
+});
+
 test('the two endpoints fail independently and a malformed account is never verified',async()=>{
   const ids = ['reddit','bluesky'];
   for (const failure of [()=>{throw Error('offline');},()=>Response.json({},{status:503}),

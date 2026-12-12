@@ -261,6 +261,31 @@ function assertPinned(dto,channelId,stage='linked'){
   assert.equal(dto.capabilities.publishing,false);
 }
 
+test('YouTube reports a missing media binding without blocking Google selection, disconnect or reauthorization',async t=>{
+  const c=await googleSelectionSetup(t);
+  delete c.env.BUCKET;
+  const initial=await readiness(c);
+  assert.equal(initial.stage,'ready');
+  assert.equal(initial.channelSelection,'google');
+  assert.equal(initial.mediaUnavailable,true);
+  assert.ok(initial.blockerCodes.includes('PRIVATE_UPLOAD_DISABLED'));
+  const connected=await linked(c);
+  assert.equal(connected.connection.channelId,SELECTED_CHANNEL);
+  assert.equal(connected.mediaUnavailable,true);
+  assert.equal(connected.capabilities.privateUpload,false);
+  assert.equal(connected.canDisconnect,true);
+  await disconnect(c);
+  const inactive=await readiness(c);
+  assert.equal(inactive.stage,'disconnected');
+  assert.equal(inactive.mediaUnavailable,true);
+  assert.equal(outcome(await callback(c,await begin(c,'alice',inactive.connection))),'linked');
+  c.env.TAKT_YOUTUBE_PRIVATE_UPLOAD_ENABLED='false';
+  const profile=await readiness(c);
+  assert.equal(Object.hasOwn(profile,'mediaUnavailable'),false);
+  assert.ok(profile.blockerCodes.includes('PRIVATE_UPLOAD_DISABLED'));
+  assert.equal(c.uploadCalls.length,0);
+});
+
 test('Google selection needs explicit runtime approval and never accepts a channel supplied by the browser',async t=>{
   const c=await setup(t);
   const fixed=await readiness(c);
@@ -492,6 +517,50 @@ function receipt(c,u,state,sourceMatches=true){
   return {id:u.operationId,provider:'youtube',postId:c.source.postId,channelId:c.source.channelId,
     privacyStatus:u.operation.metadata.status.privacyStatus,state,sourceMatches,recordedAt:new Date(c.clock()).toISOString()};
 }
+
+test('YouTube requires both get and put before ingest, preparation, approval or resume, while receipts stay readable',async t=>{
+  const c=await plannerSetup(t);
+  c.env.TAKT_YOUTUBE_PUBLIC_UPLOAD_ENABLED='true';
+  const active=await readiness(c);
+  assert.equal(active.capabilities.publishing,true);
+  assert.equal(Object.hasOwn(active,'mediaUnavailable'),false);
+  const u=await plannerUpload(c);
+  let io=0;
+  const unexpected=()=>{io++;throw Error('Storage must not be used');};
+  const unavailable=[{}, {get:unexpected}, {put:unexpected}, {put:unexpected,get:true}, {get:unexpected,put:'put'}];
+  for(const bucket of unavailable){
+    c.env.BUCKET=bucket;
+    const status=await readiness(c);
+    assert.equal(status.mediaUnavailable,true);
+    assert.deepEqual(status.connection,active.connection);
+    assert.ok(status.blockerCodes.includes('PRIVATE_UPLOAD_DISABLED'));
+    for(const key of ['mediaIngest','privateUpload','publishing'])assert.equal(status.capabilities[key],false);
+    const ingest=await c.handler.fetch(request(ROOT+'/media',{method:'POST',headers:clipHeaders,body:videoBytes(16)}),c.env);
+    for(const r of [ingest,await prepareFromPlanner(c)]){
+      assert.equal(r.status,409);
+      assert.equal((await r.json()).error.code,'PRIVATE_UPLOAD_DISABLED');
+    }
+    const blocked=await start(c,u);
+    assert.equal(blocked.response.status,409);
+    assert.equal(blocked.error.error.code,'PRIVATE_UPLOAD_DISABLED');
+    assert.deepEqual(await readUpload(c,u.operationId),u);
+  }
+  assert.equal(c.uploadCalls.length,0);
+  assert.equal(c.DB.sql.prepare('SELECT count(*) n FROM planner_youtube_media').get().n,1);
+  c.env.BUCKET=c.BUCKET;
+  assert.deepEqual(await readiness(c),active);
+  c.uploadReplies.push(req=>emptyResponse(req.url,200,{Location:SESSION}));
+  const {upload}=await start(c,u);
+  assert.equal(upload.state,'session_ready');
+  for(const bucket of unavailable){
+    c.env.BUCKET=bucket;
+    assert.equal((await step(c,upload,'chunk')).response.status,409);
+    await expectReceipts(c,[receipt(c,u,'processing')]);
+    assert.deepEqual(await readUpload(c,u.operationId),upload);
+  }
+  assert.equal(io,0);
+  assert.equal(c.uploadCalls.length,1);
+});
 
 for(const visibility of ['private','unlisted','public'])test('YouTube planner receipts identify only the attempted '+visibility+' upload and never claim publication',async t=>{
   const c=await plannerSetup(t);

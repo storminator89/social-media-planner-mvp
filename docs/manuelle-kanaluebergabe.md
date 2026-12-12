@@ -28,6 +28,8 @@ Bei Mastodon wählst du **Versand prüfen**. Takt benötigt bei kanoa.de getrenn
 
 ## Manuelle Übergabe
 
+**Konto einrichten**, **Nur Profil** und **Speicher fehlt** öffnen in der Queue direkt den passenden Eintrag unter **Verbindungen**. Das Kopiersymbol daneben öffnet die manuelle Übergabe. Bei einem fehlenden [Medienspeicher](konten-check.md#medienspeicher) kannst du das Konto verbunden lassen.
+
 - X öffnet auf Wunsch den offiziellen Editor mit dem Kanaltext. Das funktioniert ohne kostenpflichtigen API-Zugang. [X-Übergabe](x-login.md)
 - YouTube bietet Titel und Beschreibung zum Kopieren und die Datei zum Herunterladen an. Bei freigeschaltetem Upload lässt sich das Video im Planer prüfen. [YouTube-Upload](youtube-login.md)
 - Threads öffnet den offiziellen Beitragseditor nach dem Login. [Threads](https://www.threads.com/intent/post)

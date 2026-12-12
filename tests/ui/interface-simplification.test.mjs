@@ -15,7 +15,10 @@ test('global tools remain discoverable without enclosing recovery warnings',()=>
  for(const id of ['planning-clock-notice','workspace-status','workspace-missing-media','form-errors','composer-file-drop-error','schedule-binding-status','media-editor'])assert.deepEqual(inDetails(id),[],id);
 });
 test('primary composing controls and save buttons stay outside advanced disclosures',()=>{
- for(const id of ['composer-channels','post-text','character-hint','add-media','add-video','choose-saved-image','post-date','post-time','save-draft','schedule-post','mastodon-handoff'])assert.deepEqual(inDetails(id),[],id);
+ assert.doesNotMatch(html,/id="mastodon-handoff"/);
+ assert.doesNotMatch(app,/case'mastodon-handoff'/);
+ assert.equal((html.match(/id="review-delivery"/g)||[]).length,1);
+ for(const id of ['composer-channels','post-text','character-hint','add-media','add-video','choose-saved-image','post-date','post-time','save-draft','schedule-post','review-delivery'])assert.deepEqual(inDetails(id),[],id);
  assert.deepEqual(inDetails('post-tags'),['composer-actions']);
  assert.deepEqual(inDetails('add-media-batch'),['composer-actions']);
  assert.deepEqual(inDetails('continue-composer'),['composer-actions']);

@@ -195,6 +195,30 @@ test('direct Instagram verifies owner, browser and exact account and keeps crede
   assert.equal(h.env.DB.sql.prepare("SELECT access_envelope FROM planner_social_credentials WHERE provider='instagram'").get().access_envelope,null);
 });
 
+test('direct Instagram preserves the account and publishing permission across storage outages',async t=>{
+  const h=harness(t);
+  const bucket=h.env.BUCKET;
+  const unavailable={provider:'instagram',stage:'ready',connection:null,publishingEnabled:false,mediaUnavailable:true};
+  delete h.env.BUCKET;
+  assert.deepEqual(await h.status(),unavailable);
+  h.env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED='false';
+  assert.deepEqual(await h.status(),{provider:'instagram',stage:'ready',connection:null,publishingEnabled:false});
+  h.env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED='true';
+  const connection=await h.link();
+  for(const storage of [null,{}, {get:true}]) {
+    h.env.BUCKET=storage;
+    assert.deepEqual(await h.status(),{...unavailable,stage:'linked',connection});
+  }
+  h.env.BUCKET=bucket;
+  assert.deepEqual(await h.status(),{provider:'instagram',stage:'linked',connection,publishingEnabled:true});
+  h.env.BUCKET={get:'broken'};
+  h.setTime(connection.expiresAtMs);
+  assert.deepEqual(await h.status(),{...unavailable,stage:'expired',connection});
+  assert.equal((await h.disconnect(connection)).status,204);
+  assert.deepEqual(await h.status(),unavailable);
+  assert.equal(h.calls.length,3);
+});
+
 test('cancelled, replayed and expired Instagram callbacks make no provider request',async t=>{
   const h=harness(t);
   const attempt=await h.start();
@@ -321,5 +345,10 @@ test('native scheduler publishes only the approved Instagram variant at its due 
   assert.equal(receipt.remoteId,'4567');
   assert.equal(receipt.targetLabel,'@studio.nord');
   await h.tick(due+120000);
+  const history=await h.read(publishing+'history');
+  delete h.env.BUCKET;
+  assert.equal((await h.status()).mediaUnavailable,true);
+  assert.deepEqual(await h.read(status),receipt);
+  assert.deepEqual(await h.read(publishing+'history'),history);
   assert.equal(h.calls.length,6);
 });

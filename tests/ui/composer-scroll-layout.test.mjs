@@ -21,7 +21,7 @@ test('secondary composer actions scroll with the editor, never expand the fixed 
   assert.equal(withinClass(id,'composer-editor'),true,id);
   assert.equal(withinClass(id,'composer-footer'),false,id);
  }
- for(const id of ['save-draft','schedule-post','mastodon-handoff'])assert.equal(withinClass(id,'composer-footer'),true,id);
+ for(const id of ['save-draft','schedule-post','review-delivery'])assert.equal(withinClass(id,'composer-footer'),true,id);
  assert.equal(withinClass('queue-panel','composer-options'),true);
  assert.ok(html.indexOf('id="composer-actions"')<html.indexOf('id="form-errors"'));
  assert.equal((html.match(/id="composer-actions"/g)||[]).length,1);

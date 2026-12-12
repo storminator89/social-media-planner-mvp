@@ -5,9 +5,7 @@ import {pinRequest} from './pin-data.mjs';
 import {claim,finish,lateWindow,sameGrant} from './publication-store.mjs';
 
 export const socialTargets = Object.freeze({linkedin:linkedInTarget,threads:threadsTarget});
-export const publishingTargets = Object.freeze({...socialTargets,
-  pinterest:(env,scope)=>env.BUCKET?.get?pinterestTarget(env,scope):null
-});
+export const publishingTargets = Object.freeze({...socialTargets,pinterest:pinterestTarget});
 export function validSocialPost(provider,text) {
   return provider==='linkedin'?validLinkedInPost(text):provider==='threads'&&validThreadsPost(text);
 }

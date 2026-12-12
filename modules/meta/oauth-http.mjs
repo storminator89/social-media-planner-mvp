@@ -1,6 +1,6 @@
 import {directInstagramEnabled} from '../instagram/direct-config.mjs';
 import {OAUTH_HTTP_HEADERS,OAuthHttpError,boundedJSON,hashOAuthState,randomBrowserBinding,trustedRequestOwner} from '../oauth/http-primitives.mjs';
-import {META_OAUTH_CALLBACK_PATH as CALLBACK_PATH,META_OAUTH_DISCONNECT_PATH,META_OAUTH_READINESS_PATH,META_OAUTH_START_PATH,META_OAUTH_TARGETS_PATH,META_OAUTH_TTL_MS,MetaOAuthError,failMetaOAuth,isMetaCode,isMetaConnectionId,isMetaId,isMetaOpaque,metaAuthorizationURL,resolveMetaOAuthRuntime} from './oauth-contract.mjs';
+import {META_OAUTH_CALLBACK_PATH as CALLBACK_PATH,META_OAUTH_DISCONNECT_PATH,META_OAUTH_READINESS_PATH,META_OAUTH_START_PATH,META_OAUTH_TARGETS_PATH,META_OAUTH_TTL_MS,MetaOAuthError,failMetaOAuth,hasMetaMediaStorage,isMetaCode,isMetaConnectionId,isMetaId,isMetaOpaque,metaAuthorizationURL,resolveMetaOAuthRuntime} from './oauth-contract.mjs';
 import {exchangeMetaCode,exchangeMetaTarget,isMetaSelection} from './oauth-graph.mjs';
 import {createMetaOAuthStore} from './oauth-store.mjs';
 
@@ -72,15 +72,18 @@ export async function handleMetaOAuth(request,env,{transport,clock=Date.now}={})
     if(!runtime)return isReadiness?json({...unavailable,...direct}):failure('META_NOT_CONFIGURED',503);
     const {config}=runtime;
     const publishingEnabled=env.TAKT_META_PUBLISHING_ENABLED==='true';
-    const instagramEnabled=publishingEnabled&&env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED==='true';
+    const instagramConfigured=publishingEnabled&&env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED==='true'&&
+      !config.directInstagram&&(config.discoverPages||!!config.instagramAccountId);
+    const instagramEnabled=instagramConfigured&&hasMetaMediaStorage(env);
     const store=createMetaOAuthStore(runtime,owner,clock,{instagramEnabled});
     if(isReadiness){
       const state=await store.readiness();
       const instagram=config.discoverPages?state.connection?.instagramAccountId:config.instagramAccountId;
       // Discovery may offer login before we know which Pages have a professional profile.
       // Only a confirmed account can be used for a publication.
-      const canDiscoverInstagram=instagramEnabled&&config.discoverPages&&!config.directInstagram&&state.canStart;
+      const canDiscoverInstagram=instagramEnabled&&config.discoverPages&&state.canStart;
       return json({...readinessBase,...state,...direct,publishingEnabled,...(config.discoverPages?{accountSelection:true}:{}),
+        ...(instagramConfigured&&!instagramEnabled?{instagramMediaUnavailable:true}:{}),
         ...(canDiscoverInstagram?{instagramDiscoveryEnabled:true}:{}),
         instagramPublishingEnabled:instagramEnabled&&!!instagram});
     }

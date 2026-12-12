@@ -57,6 +57,12 @@ export function editorialHandoff(state, postId, options) {
   const choices = postHandoff(post,state.channels,state.revision,options);
   // Do not offer a fresh native send while an approved, uncertain or confirmed send owns the same variant.
   for (const choice of choices) {
+    if (options?.accountIssues?.[choice.provider]) {
+      delete choice.metaHref;
+      delete choice.blueskyHref;
+      delete choice.youtubeHref;
+      delete choice.socialHref;
+    }
     if (choice.provider === 'mastodon') {
       const current = options?.mastodon?.find(row => row.provider === 'mastodon' && row.postId === postId &&
         row.channelId === choice.id && (row.state === 'unconfirmed' || row.state === 'published' && row.sourceMatches === true));
