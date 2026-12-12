@@ -76,7 +76,24 @@ export function readSocialResult(data,provider,expectedId = null,now = Date.now(
       (postId === null ? channelId !== null : !matches(postId,idPattern) || !matches(channelId,idPattern)) ||
       state === 'scheduled' && (!scheduledAt || postId === null) ||
       remoteUrl !== null && (state !== 'published' || !validSocialURL(provider,remoteUrl))) throw invalid();
-  return {...base,postId,channelId,recordedAt,remoteUrl};
+  if(data.failureReason!==undefined&&(provider!=='linkedin'||state!=='rejected'||typeof data.failureReason!=='string'||
+     !/^(?:(?:registration|upload|post)(?:[45]\d{2})?|destination|grant|duplicate)$/.test(data.failureReason)))throw invalid();
+  return {...base,postId,channelId,recordedAt,remoteUrl,...(data.failureReason?{failureReason:data.failureReason}:{})};
+}
+
+export function linkedInFailure(reason){
+  const [,step,status]=/^([a-z]+)([45]\d{2})?$/.exec(reason??'')??[];
+  const messages={
+    registration:'Die Bildregistrierung bei LinkedIn ist fehlgeschlagen.',
+    destination:'Takt konnte die LinkedIn-Uploadadresse nicht bestätigen.',
+    upload:'Das Bild konnte nicht hochgeladen werden.',
+    grant:'Die Kontofreigabe konnte nach dem Upload nicht bestätigt werden.',
+    duplicate:'LinkedIn meldet einen doppelten Beitrag. Bitte im Profil prüfen.',
+    post:'LinkedIn hat den Beitrag nach dem Bildupload abgelehnt.'
+  };
+  if(!Object.hasOwn(messages,step))return '';
+  const hint={401:'Bitte LinkedIn erneut verbinden.',403:'LinkedIn verweigert den Zugriff.',429:'Bitte später erneut versuchen.'};
+  return messages[step]+(status?' (HTTP '+status+')':'')+(hint[status]?' '+hint[status]:'');
 }
 
 export function socialErrorMessage(code) {
@@ -200,6 +217,9 @@ function mount() {
     account(targetLabel);
     get('result').replaceChildren(createActionIcon(icon),label);
     get('result').dataset.tone = tone;
+    const detail=get('failure-detail');
+    detail.textContent=linkedInFailure(data.failureReason);
+    detail.hidden=!detail.textContent;
     const scheduled = state === 'scheduled';
     showSocialTime(get('when'),scheduled ? data.scheduledAt : data.recordedAt,scheduled ? data.timezone : undefined);
     get('warning').hidden = state !== 'unconfirmed';

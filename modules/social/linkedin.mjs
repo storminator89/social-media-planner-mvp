@@ -101,26 +101,37 @@ export async function linkedInTarget(env,{owner,siteOrigin,transport,clock=Date.
     finally{deadline.close();}
   }
 
-  async function upload(image,headers,deadline){
+  async function upload(image,headers,deadline,stage){
+    stage.name='registration';
     const registration=await createHTTP(transport)('https://api.linkedin.com/v2/assets?action=registerUpload',{
       method:'POST',headers:{...headers,'Content-Type':'application/json','X-Restli-Protocol-Version':'2.0.0'},
       body:JSON.stringify({registerUploadRequest:{owner:'urn:li:person:'+subject,
         recipes:['urn:li:digitalmediaRecipe:feedshare-image'],
+        supportedUploadMechanism:['SYNCHRONOUS_UPLOAD'],
         serviceRelationships:[{relationshipType:'OWNER',identifier:'urn:li:userGeneratedContent'}]}})
     },deadline);
+    if(![200,201].includes(registration.status)||registration.body.error){
+      stage.status=registration.status;
+      throw withheld();
+    }
     const value=registration.body.value;
     const asset=value?.asset;
     const url=value?.uploadMechanism?.['com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest']?.uploadUrl;
-    if(![200,201].includes(registration.status)||registration.body.error||typeof asset!=='string'||
+    if(typeof asset!=='string'||
        !/^urn:li:digitalmediaAsset:[A-Za-z0-9_-]{1,200}$/.test(asset)||typeof url!=='string'||url.length>8192)throw withheld();
     // Never forward the member credential to arbitrary URLs or redirected uploads.
+    stage.name='destination';
     const dest=new URL(url);
-    if(dest.origin!=='https://api.linkedin.com'||dest.username||dest.password||dest.hash||
-       !dest.pathname.startsWith('/mediaUpload/'+asset.split(':').pop()+'/'))throw withheld();
+    const prefix=dest.origin==='https://api.linkedin.com'?'/mediaUpload/':
+      dest.origin==='https://www.linkedin.com'?'/dms-uploads/':null;
+    if(!prefix||dest.username||dest.password||dest.hash||
+       !dest.pathname.startsWith(prefix+asset.split(':').pop()+'/'))throw withheld();
+    stage.name='upload';
     const authorization=await currentHeaders(deadline);
     const request=new Request(dest.href,{method:'PUT',redirect:'manual',signal:deadline.signal,
       headers:{...authorization,'Content-Type':image.type},body:image.bytes});
     const result=await deadline.run(transport(request));
+    stage.status=result.status;
     await deadline.run(result.body?.cancel());
     if(result.redirected||result.url!==dest.href||![200,201,204].includes(result.status))throw withheld();
     return asset;
@@ -136,10 +147,16 @@ export async function linkedInTarget(env,{owner,siteOrigin,transport,clock=Date.
       let headers=await currentHeaders(deadline),asset;
       if(image){
         if(await beforeSend()!==true)throw withheld();
+        const stage={};
         try{
-          asset=await upload(image,headers,deadline);
+          asset=await upload(image,headers,deadline,stage);
+          stage.name='grant';
+          stage.status=null;
           headers=await currentHeaders(deadline);
-        }catch{return {state:'rejected'};}
+        }catch{
+          const status=Number.isInteger(stage.status)&&stage.status>=400&&stage.status<=599?String(stage.status):'';
+          return {state:'rejected',reason:stage.name+status};
+        }
       }
       // createHTTP constructs a redirect-safe Request, checks origin, enforces
       // the deadline and strictly reads at most 64 KiB, including on errors.
@@ -160,7 +177,11 @@ export async function linkedInTarget(env,{owner,siteOrigin,transport,clock=Date.
         if(remoteId)return {state:'published',remoteId,remoteUrl:'https://www.linkedin.com/feed/update/'+remoteId+'/'};
       }
       if(header===null&&body.id===undefined&&body.success!==true&&(body.status===undefined||body.status===status)&&
-         [400,401,403,409,422,429].includes(status))return {state:'rejected'};
+         [400,401,403,409,422,429].includes(status)){
+        if(!image)return {state:'rejected'};
+        const duplicate=status===422&&typeof body.message==='string'&&/duplicate|already exists/i.test(body.message);
+        return {state:'rejected',reason:duplicate?'duplicate':'post'+status};
+      }
       return unconfirmed();
     }catch{
       // Once the request has left the Worker, never infer failure or retry on timeout.

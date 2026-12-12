@@ -205,10 +205,12 @@ export async function claim(db,row,target,now,action,ticketHash=null) {
   return changed(result);
 }
 
-export async function finish(db,row,from,state,now,remoteId=null) {
-  return changed(await statement(db,`UPDATE ${publicationTable(row.provider)} SET state=?,recorded_at_ms=?,remote_id=?
+export async function finish(db,row,from,state,now,remoteId=null,reason=null) {
+  const diagnostic=row.provider==='linkedin'&&state==='rejected'&&typeof reason==='string'&&
+    /^(?:(?:registration|upload|post)(?:[45]\d{2})?|destination|grant|duplicate)$/.test(reason);
+  return changed(await statement(db,`UPDATE ${publicationTable(row.provider)} SET state=?,recorded_at_ms=?,remote_id=?${diagnostic?',failure_reason=?':''}
     WHERE id=? AND site_origin=? AND owner_id=? AND state=?`,
-    state,now,remoteId,row.id,row.site_origin,row.owner_id,from).run());
+    state,now,remoteId,...(diagnostic?[reason]:[]),row.id,row.site_origin,row.owner_id,from).run());
 }
 
 export function receipt(row) {
@@ -224,6 +226,7 @@ export function receipt(row) {
     recordedAt:iso(row.recorded_at_ms),targetLabel:row.target_label,postId:row.source_post_id,channelId:row.source_channel_id,
     scheduledAt:row.scheduled_at,timezone:row.timezone,remoteUrl:url,...(pin?{boardName:row.board_name}:{}),
     ...(reddit?{community:row.community}:{}),
+    ...(row.provider==='linkedin'&&row.state==='rejected'&&row.failure_reason?{failureReason:row.failure_reason}:{}),
     ...(Object.hasOwn(row,'source_matches')?{sourceMatches:row.source_matches===null?null:row.source_matches===1}:{})};
 }
 

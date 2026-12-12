@@ -93,12 +93,16 @@ async function harness(t,{includeLinkedIn=false,loseReply=false,lifetime=5183944
       }
       case 'POST https://api.linkedin.com/v2/assets':{
         assert.equal(url.search,'?action=registerUpload');
-        assert.equal((await request.json()).registerUploadRequest.owner,'urn:li:person:'+li.subject);
+        const {registerUploadRequest}=await request.json();
+        assert.equal(registerUploadRequest.owner,'urn:li:person:'+li.subject);
+        assert.deepEqual(registerUploadRequest.supportedUploadMechanism,['SYNCHRONOUS_UPLOAD']);
         images.push('register');
+        if(li.registrationFailure)return fixtureResponse(request.url,{message:'hidden'},{status:403});
         return reply({value:{asset:'urn:li:digitalmediaAsset:abc',uploadMechanism:{
           'com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest':{
             uploadUrl:li.uploadUrl??'https://api.linkedin.com/mediaUpload/abc/feedshare-uploadedImage/0?ticket=1'}}}});
       }
+      case 'PUT https://www.linkedin.com/dms-uploads/abc/feedshare-uploadedImage/0':
       case 'PUT https://api.linkedin.com/mediaUpload/abc/feedshare-uploadedImage/0':{
         assert.equal(request.headers.get('Authorization'),'Bearer '+li.accessToken);
         assert.equal(request.headers.get('Content-Type'),'image/png');
@@ -116,6 +120,7 @@ async function harness(t,{includeLinkedIn=false,loseReply=false,lifetime=5183944
           assert.equal(content.shareMediaCategory,'IMAGE');
           assert.equal(content.media[0].media,'urn:li:digitalmediaAsset:abc');
           images.push('post');
+          if(li.duplicate)return fixtureResponse(request.url,{message:'Content is a duplicate of '+token},{status:422});
         }
         writes.push({provider:'linkedin',text:post.specificContent['com.linkedin.ugc.ShareContent'].shareCommentary.text});
         return fixtureResponse(request.url,{}, {status:201,headers:{'X-RestLi-Id':'urn:li:share:7456123901234567890'}});
@@ -841,7 +846,7 @@ test('one API request can mix Meta and text channels, with a separate status per
   assert.equal(h.writes.length,2);
 });
 
-for(const mode of ['success','failed upload','foreign host','changed bytes'])test('LinkedIn saved image · '+mode,async t=>{
+for(const mode of ['success','dms','failed upload','foreign host','changed bytes','registration','wrong asset','duplicate'])test('LinkedIn saved image · '+mode,async t=>{
   const h=await harness(t,{includeLinkedIn:true});
   await h.link('linkedin');
   h.env.BUCKET=new R2TestAdapter();
@@ -851,6 +856,11 @@ for(const mode of ['success','failed upload','foreign host','changed bytes'])tes
   const review=await h.read(linkedin+'preview',source);
   assert.deepEqual(review.image,{id:'picture',type:'image/png',alt:'Atelier'});
   assert.deepEqual(h.images,[]);
+  const success=mode==='success'||mode==='dms';
+  if(mode==='dms')h.li.uploadUrl='https://www.linkedin.com/dms-uploads/abc/feedshare-uploadedImage/0?sync=1&ticket=2';
+  if(mode==='wrong asset')h.li.uploadUrl='https://www.linkedin.com/dms-uploads/xyz/feedshare-uploadedImage/0';
+  if(mode==='registration')h.li.registrationFailure=true;
+  if(mode==='duplicate')h.li.duplicate=true;
   if(mode==='foreign host')h.li.uploadUrl='https://other.example/mediaUpload/abc/file';
   if(mode==='failed upload')h.li.uploadStatus=403;
   if(mode==='changed bytes'){
@@ -862,9 +872,11 @@ for(const mode of ['success','failed upload','foreign host','changed bytes'])tes
   }
   for(let i=0;i<2;i++){
     const receipt=await h.read(linkedin+'publish',confirm(review.id));
-    assert.equal(receipt.state,mode==='success'?'published':'rejected');
+    assert.equal(receipt.state,success?'published':'rejected');
+    assert.equal(receipt.failureReason,{'failed upload':'upload403','foreign host':'destination','wrong asset':'destination',
+      registration:'registration403',duplicate:'duplicate'}[mode]);
   }
-  assert.deepEqual(h.images,mode==='success'?['register','upload','post']:mode==='foreign host'?['register']:['register','upload']);
-  assert.equal(h.writes.length,mode==='success'?1:0);
+  assert.deepEqual(h.images,success||mode==='duplicate'?['register','upload','post']:mode==='failed upload'?['register','upload']:['register']);
+  assert.equal(h.writes.length,success?1:0);
   assert.equal((await h.read(history)).receipts[0].sourceMatches,true);
 });

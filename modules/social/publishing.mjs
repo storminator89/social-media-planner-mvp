@@ -43,7 +43,7 @@ export async function dispatch(db,row,target,clock,env,submission=null) {
   if (claimed) {
     const state=outcome?.state==='published' && outcome.remoteId?'published':
       outcome?.state==='rejected'?'rejected':'unconfirmed';
-    await finish(db,row,'sending',state,now,state==='published'?outcome.remoteId:null);
+    await finish(db,row,'sending',state,now,state==='published'?outcome.remoteId:null,outcome?.reason);
   } else if (planned) {
     await finish(db,row,'scheduled',now>=row.due_at_ms+lateWindow?'expired':'blocked',now);
   }
