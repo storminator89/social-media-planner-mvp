@@ -1,3 +1,4 @@
+import {prepareDraftSeries} from '../workflows/draft-series.mjs';
 import {prepareDateShift} from '../workflows/date-shift.mjs';
 import {normalizeMediaItems,normalizeChannelMediaItems,allReferencedMediaItems} from '../workflows/media-items.mjs';
 import {prepareDraftReplace} from '../workflows/draft-replace.mjs';
@@ -110,6 +111,21 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       : definitions.slice(0,LIMITS.channels);
     const uiChannels=loadedChannels.map(c=>{if(!Object.hasOwn(c,'postingSchedule'))error('Posting-Zeiten fehlen.','STATE_SCHEMA_CHANGED');return{...structuredClone(c),postingSchedule:scheduling(()=>normalizePostingSchedule(c.postingSchedule))};});
     return{schemaVersion:3,revision:state.revision,channels:uiChannels,settings:{timezone:currentZone},posts};
+  }
+  function stageBatch({next,entries,skipped},series=false){
+    for(const entry of entries){
+      const source=next.posts.find(post=>post.id===entry.postId);
+      for(const variant of source.variants){
+        const limit=channels.find(channel=>channel.id===variant.channelId)?.limit;
+        if(limit&&Array.from(variant.body).length>limit)error('Ein ausgewählter Kanaltext ist zu lang.','BATCH_CONTENT_REQUIRED');
+        if(variant.mediaIds.some(id=>!snapshot.media.find(media=>media.id===id)?.altText?.trim()))error('Ergänze den Alternativtext des gespeicherten Bilds.','BATCH_CONTENT_REQUIRED');
+      }
+    }
+    const intended={schemaVersion:DATA_SCHEMA_VERSION,revision:next.revision,settings:next.settings,channels:next.channels,posts:next.posts};
+    if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>1024*1024)error('Die Stapelplanung überschreitet die Speichergrenze.','BATCH_LIMIT',413);
+    const preview={token:crypto.randomUUID(),revision:snapshot.revision,entries,...(skipped?{skipped}:{}),...(series?{series:true}:{})};
+    batchPreview={preview:structuredClone(preview),intended,source:structuredClone(snapshot)};
+    return preview;
   }
   const requiresReload=()=>replaceNeedsReload||shiftNeedsReload||labelsNeedsReload||swapNeedsReload||returnNeedsReload||batchNeedsReload||splitNeedsReload||importNeedsReload||priorityNeedsReload||reflowNeedsReload;
   return{
@@ -340,19 +356,18 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       if(ui?.revision!==snapshot.revision)error('Die Planung wurde inzwischen geändert. Bitte neu laden.','REVISION_CONFLICT',409);
       if(!sameData(ui,toUI(snapshot)))error('Speichere deine Änderungen vor der Stapelplanung.','BATCH_STATE_CHANGED');
       const {next,entries,skipped}=scheduling(()=>prepareDraftBatch(snapshot,{postIds,allowPartial}));
-      for(const entry of entries){
-        const source=next.posts.find(post=>post.id===entry.postId);
-        for(const variant of source.variants){
-          const limit=channels.find(channel=>channel.id===variant.channelId)?.limit;
-          if(limit&&Array.from(variant.body).length>limit)error('Ein ausgewählter Kanaltext ist zu lang.','BATCH_CONTENT_REQUIRED');
-          if(variant.mediaIds.some(id=>!snapshot.media.find(media=>media.id===id)?.altText?.trim()))error('Ergänze den Alternativtext des gespeicherten Bilds.','BATCH_CONTENT_REQUIRED');
-        }
-      }
-      const intended={schemaVersion:DATA_SCHEMA_VERSION,revision:next.revision,settings:next.settings,channels:next.channels,posts:next.posts};
-      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>1024*1024)error('Die Stapelplanung überschreitet die Speichergrenze.','BATCH_LIMIT',413);
-      const preview={token:crypto.randomUUID(),revision:snapshot.revision,entries,...(skipped?{skipped}:{})};
-      batchPreview={preview:structuredClone(preview),intended,source:structuredClone(snapshot)};
-      return preview;
+      return stageBatch({next,entries,skipped});
+    },
+    previewDraftSeries(ui,options){
+      if(busy)error('Speicherung läuft noch.','BUSY');
+      batchPreview=null;
+      if(requiresReload()||!snapshot||!sameData(ui,toUI(snapshot)))error('Planung geändert. Bitte neu laden.','BATCH_STATE_CHANGED');
+      const plan=scheduling(()=>prepareDraftSeries(snapshot,options));
+      scheduling(()=>validateState(plan.next));
+      return stageBatch(plan,true);
+    },
+    cancelDraftSeries(preview){
+      if(!busy&&batchPreview?.preview.series&&batchPreview.preview.token===preview?.token)batchPreview=null;
     },
     async scheduleDraftBatch(ui,preview){
       if(busy)error('Speicherung läuft noch.','BUSY');
@@ -360,6 +375,8 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       const pending=batchPreview;batchPreview=null;
       if(!pending||!sameData(preview,pending.preview))error('Prüfe die Termine erneut.','BATCH_PREVIEW_CHANGED');
       if(!pending.preview.entries.length)error('Für die Auswahl ist kein Termin frei.','BATCH_NO_SLOT');
+      if(pending.preview.series&&pending.preview.entries.some(e=>Date.parse(e.instant)<=Date.now()))
+        error('Ein Termin ist inzwischen vergangen. Vorschau aktualisieren.','SERIES_PAST');
       if(!snapshot||ui?.revision!==snapshot.revision||!sameData(snapshot,pending.source)||!sameData(ui,toUI(snapshot)))error('Die Planung wurde inzwischen geändert. Prüfe die Termine erneut.','BATCH_STATE_CHANGED');
       const intended=pending.intended;
       scheduling(()=>validateScheduleChanges(intended,snapshot));

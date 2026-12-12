@@ -55,6 +55,7 @@ import {splitDraftEligible,prepareDraftSplit,draftSplitMatches} from './channel-
 import {editorSets} from './channel-sets.js';
 import {editorSlotCheck} from './slot-check.js';
 import {defaultSlot,clockValue,installLaunchpad} from './launchpad.js';
+import {seriesButton,installSeries} from './series-ui.js';
 import {draftShelf,connectDraftShelf} from './calendar-drafts.js';
 import {createCalendarRescheduler} from './calendar-reschedule-ui.js';
 import {savedImageCatalog,resolveSavedImage,decodeSavedImage} from './saved-images.js';
@@ -453,6 +454,7 @@ function render(){
   draftLabelsUI?.checkState();
   draftReplaceUI?.checkState();
   archiveDraftsUI?.checkState();
+  const series=typeof store!=='undefined'&&typeof store.previewDraftSeries==='function'&&plannerLoaded&&!localFallback?seriesButton():'';
   const draftFocus=view==='drafts'&&document.activeElement?.dataset?.draftOccurrence?document.activeElement:null;
   const planningRenderedAt=String(Date.now());
   const expandedActions=new Set($$('details[data-ui-actions][open]').map(el=>el.dataset.uiActions));
@@ -494,7 +496,7 @@ function render(){
     $('.create-post span:last-child').textContent='Beitrag erstellen';
     $('#calendar-toolbar').hidden=true;
     $('#post-filter-summary').hidden=true;
-    $('#content').innerHTML=renderHomeOverview(state,new Date(),{available:plannerLoaded,expanded:homeExpanded,icon});
+    $('#content').innerHTML=renderHomeOverview(state,new Date(),{available:plannerLoaded,expanded:homeExpanded,icon,series});
     $('#content').dataset.planningRenderedAt=planningRenderedAt;
     if(plannerLoaded&&!localFallback&&config.storageMode==='server')void homeActions.show($('#home-actions'),state);
     return;
@@ -588,7 +590,7 @@ function render(){
       </article>`;
       const recent=[...posts].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
       const cards=draftGrouping==='labels'?renderDraftGroups(recent,renderDraft):`<div class="draft-grid">${recent.map(renderDraft).join('')}</div>`;
-      $('#content').innerHTML=`<div class="draft-section-head"><span>${posts.length} ${posts.length===1?'Entwurf':'Entwürfe'}</span><details class="ui-disclosure" data-ui-actions="drafts" ${expandedActions.has('drafts')?'open':''}><summary>Mehrere bearbeiten</summary><div class="ui-disclosure-body"><button type="button" class="button subtle" data-action="batch-drafts">${icon("calendar")}Entwürfe einplanen</button><button type="button" class="button subtle" data-action="replace-drafts">${icon("edit")}Text ersetzen</button><button type="button" class="button subtle" data-action="label-drafts">${icon("tag")}Labels bearbeiten</button><button type="button" class="button subtle" data-action="archive-drafts">${icon("archive")}Entwürfe archivieren</button></div></details></div>${cards}`;
+      $('#content').innerHTML=`<div class="draft-section-head"><span>${posts.length} ${posts.length===1?'Entwurf':'Entwürfe'}</span>${series}<details class="ui-disclosure" data-ui-actions="drafts" ${expandedActions.has('drafts')?'open':''}><summary>Mehrere bearbeiten</summary><div class="ui-disclosure-body"><button type="button" class="button subtle" data-action="batch-drafts">${icon("calendar")}Entwürfe einplanen</button><button type="button" class="button subtle" data-action="replace-drafts">${icon("edit")}Text ersetzen</button><button type="button" class="button subtle" data-action="label-drafts">${icon("tag")}Labels bearbeiten</button><button type="button" class="button subtle" data-action="archive-drafts">${icon("archive")}Entwürfe archivieren</button></div></details></div>${cards}`;
     }
   }
   else if(view==='list')$('#content').innerHTML=summary+renderCalendarSummary(posts)+renderAgenda(visiblePosts);
@@ -597,7 +599,7 @@ function render(){
     const calendar=range==='day'
       ?renderDayPlan(visiblePosts,slots,{day:dateKey(anchor),zone:currentZone(),renderPost:postCard,renderSlot:renderSlotButton})
       :range==='month'?renderMonth(posts):renderWeek(posts,slots);
-    const shelf=plannerLoaded&&!filtered?draftShelf(state.posts,cover):'';
+    const shelf=plannerLoaded&&!filtered?draftShelf(state.posts,cover,series):'';
     $('#content').innerHTML=summary+renderCalendarSummary(posts)+calendar+shelf;
   }
   $('#jump-date').value=dateKey(anchor);
@@ -2636,6 +2638,46 @@ archiveDraftsUI=createArchiveDraftsUI({
   onSaved:saved=>{state=normalizeState(saved);render();queuePanel?.invalidate();},fallbackFocus:()=>$('#content [data-action="archive-drafts"]')||$('#main')
 });
 window.addEventListener('beforeunload',event=>{if(archiveDraftsUI?.pending){event.preventDefault();event.returnValue='';}});
+
+function seriesReady(){
+  return !saving&&!workspacePlannerReading&&!workspaceRestoring&&!mediaLoading&&!splitPending&&
+    !workspaceUI?.controller.snapshot.pendingWrite&&!store.mutationRequiresReload;
+}
+async function seriesWrite(source,review,reverse){
+  if(!seriesReady()||source!==state||source.revision!==store.plannerRevision)throw Object.assign(Error(),{status:409});
+  saving=true;
+  try{
+    if(!reverse)return normalizeState(await store.scheduleDraftBatch(source,review));
+    if(source.revision!==review.revision+1)throw Object.assign(Error(),{status:409});
+    const postIds=review.entries.map(entry=>entry.postId);
+    const restore=store.previewReturnDrafts(source,{postIds});
+    return normalizeState(await store.returnDrafts(source,restore));
+  }finally{saving=false}
+}
+installSeries($('#content'),{
+  context(){
+    if(!plannerLoaded||localFallback||typeof store.previewDraftSeries!=='function'||!['home','drafts','calendar'].includes(view)||document.querySelector('dialog[open]'))return;
+    if(!seriesReady()){
+      notify(store.mutationRequiresReload?'Planung neu laden und prüfen.':'Bitte warte, bis die Speicherung abgeschlossen ist.');return;
+    }
+    const today=dateKey(zonedNow(currentZone()));
+    const from=view==='calendar'?dateKey(anchor):today;
+    const posts=view==='drafts'?filterPosts(state.posts,{channel,query,tag:postTag,status:'draft'}):state.posts.filter(p=>p.status==='draft');
+    posts.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
+    return {state,posts,today,start:from<today?today:from};
+  },
+  preview:(source,options)=>store.previewDraftSeries(source,options),
+  cancel:preview=>store.cancelDraftSeries(preview),cover,
+  commit:(source,review)=>seriesWrite(source,review,false),
+  undo:(source,review)=>seriesWrite(source,review,true),
+  changed(updated){state=updated;render();queuePanel?.invalidate()},
+  edit:id=>openComposer(id),
+  calendar(day,one){
+    channel='all';query='';postTag='';calendarStatus='all';$('#search').value='';
+    anchor=new Date(day+'T12:00');range=one?'day':'week';
+    goView('calendar');$('#period-title').focus();
+  }
+});
 
 draftBatchUI=createDraftBatchUI({
   dialog:$('#draft-batch-dialog'),getState:()=>state,getContext:()=>({view,channel,query,postTag,revision:store.plannerRevision}),

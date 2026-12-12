@@ -52,7 +52,7 @@ function nextWeek(model, zone, now) {
  </div>`;
 }
 
-export function renderHomeOverview(state,now=new Date(),{available=true,expanded=new Set(),icon=actionIcon}={}){
+export function renderHomeOverview(state,now=new Date(),{available=true,expanded=new Set(),icon=actionIcon,series=""}={}){
  if(!available)return '<p class="home-unavailable" role="status">Planung nicht verfügbar. Lade die Seite erneut.</p>';
  const model=homeOverview(state,now),zone=state.settings.timezone;
  const [next,...upcoming]=model.upcoming;
@@ -100,6 +100,7 @@ export function renderHomeOverview(state,now=new Date(),{available=true,expanded
       <span class="home-section-icon" aria-hidden="true">${icon(symbol)}</span>
       <h2 id="home-${key}">${title}</h2>
       ${shown.length<posts.length?`<span class="home-count">${shown.length} von ${posts.length}</span>`:''}
+      ${key==='drafts'?series:''}
     </div>
     <ul class="home-posts" id="home-posts-${key}">${shown.map(row).join('')}</ul>
     ${posts.length>3||view?`<div class="home-section-actions">

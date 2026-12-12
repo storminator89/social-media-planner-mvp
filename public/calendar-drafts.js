@@ -5,11 +5,11 @@ import {queueCalendarDay} from './channel-queue.js';
 const type='application/x-takt-draft';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-export function draftShelf(posts,cover){
+export function draftShelf(posts,cover,series=''){
   const drafts=posts.filter(p=>p.status==='draft').sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''));
   if(!drafts.length)return '';
   return `<section class="draft-shelf" aria-label="Entwürfe einplanen">
-    <button class="deck-title" type="button" data-home-view="drafts">Entwürfe (${drafts.length}) ${actionIcon('arrow-right')}</button>
+    <header><button class="deck-title" type="button" data-home-view="drafts">Entwürfe (${drafts.length}) ${actionIcon('arrow-right')}</button>${series}</header>
     <div>${drafts.slice(0,3).map(post=>{
       const title=esc(post.title?.trim()||displayTitle(post));
       return `<button type="button" class="shelf-item" draggable="true" data-plan-draft="${esc(post.id)}"
