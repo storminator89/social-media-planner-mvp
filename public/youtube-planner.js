@@ -1,5 +1,5 @@
 import {createYouTubeConnectionClient} from './youtube-connection.js';
-import {validateYouTubeFile,YT_MAX_BYTES} from './youtube-upload-data.js';
+import {normalizeYouTubePlannerSource,validateYouTubeFile,YT_MAX_BYTES} from './youtube-upload-data.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 
 const validId=value=>typeof value==='string' && /^[A-Za-z0-9_-]{1,100}$/.test(value);
@@ -66,11 +66,12 @@ async function readFile(response,media,signal) {
 
 export async function loadYoutubePlannerVideo(ref,{signal,fetcher=globalThis.fetch.bind(globalThis),
   client=createYouTubeConnectionClient({fetcher}),now=Date.now}={}) {
-  if (!ref) throw changed();
+  let source;
+  try { source=normalizeYouTubePlannerSource(ref); } catch { throw changed(); }
   const request={...options,signal};
   const response=await fetcher('/api/planner/state',request);
   if (response.status!==200 || response.redirected || !/^application\/json(?:\s*;|$)/i.test(response.headers.get('Content-Type'))) throw changed();
-  const {media,title,description}=youtubePlannerSource(await response.json(),ref);
+  const {media,title,description}=youtubePlannerSource(await response.json(),source);
   signal.throwIfAborted();
   const readiness=await client.load({signal}).catch(()=>{throw account();});
   const valid=()=>readiness?.stage==='linked' && readiness.targetConfirmed && readiness.capabilities?.privateUpload &&
@@ -81,5 +82,5 @@ export async function loadYoutubePlannerVideo(ref,{signal,fetcher=globalThis.fet
   const file=await readFile(await fetcher(media.url,request),media,signal);
   signal.throwIfAborted();
   if (!valid()) throw account();
-  return {readiness,draft:{file,title,description}};
+  return {readiness,draft:{file,title,description,source}};
 }

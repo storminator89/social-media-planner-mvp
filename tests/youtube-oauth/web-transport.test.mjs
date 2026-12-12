@@ -248,14 +248,22 @@ test('total deadline includes a stalled streaming body and cancels it', async t 
 });
 
 test('one deadline is shared across stages, not reset for JWKS or userinfo', async t => {
-  const c = await setup(t, {deadlineMs: 90}), original = c.provider.transport;
-  const delayed = async request => {await new Promise(r => setTimeout(r, 55)); return original(request);};
+  // Charge the same monotonic time for both responses. A loaded CI host must
+  // not move the failure into the token exchange before verification starts.
+  const c = await setup(t, {deadlineMs: 900}), original = c.provider.transport;
+  const wallTime = performance.now.bind(performance);
+  let elapsed = 0;
+  t.mock.method(performance, 'now', () => elapsed);
+  const delayed = async request => {
+    const response = await original(request);
+    elapsed += 550;
+    return response;
+  };
   const flow = createYouTubeConfidentialWebFlow(c.db, c.config, {...c.dependencies, transport: delayed});
-  const start = performance.now(), result = await flow.completeCallback(c.context);
+  const start = wallTime(), result = await flow.completeCallback(c.context);
   assert.equal(result.status, 'verification_failed'); assert.equal(result.code, 'DEADLINE_EXCEEDED');
-  assert.ok(performance.now() - start < 1000);
-  await new Promise(r => setTimeout(r, 80));
-  assert.ok(!c.provider.requests.some(r => r.url === YOUTUBE_USERINFO_ENDPOINT));
+  assert.ok(wallTime() - start < 1000);
+  assert.deepEqual(c.provider.requests.map(r=>r.url),[GOOGLE_TOKEN_ENDPOINT,YOUTUBE_JWKS_ENDPOINT]);
 });
 
 test('late successful exchange response never advances after deadline', async t => {

@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import {PlannerRepository} from '../modules/data/repository.mjs';
 import {D1TestAdapter,R2TestAdapter} from './data/support.mjs';
 import {createProviderFixture as linkedinFixture} from './oauth/linkedin-provider-fixture.mjs';
-import {createProviderFixture as youtubeFixture} from './youtube-oauth/youtube-provider-fixture.mjs';
+import {createProviderFixture as youtubeFixture,fixtureResponse} from './youtube-oauth/youtube-provider-fixture.mjs';
 
 const {chromium}=await import(process.env.SOCIAL_QA_PLAYWRIGHT||'/opt/codex/cua_node/lib/node_modules/playwright/index.mjs');
 const {default:worker}=await import(process.env.SOCIAL_QA_WORKER||'../dist/server/index.js');
@@ -14,6 +14,7 @@ const owner='alice',siteOrigin='https://planner.example',siteId='fixture-site',t
 const linkedinText='Das neue Atelier öffnet am Samstag.',description='Ein Rundgang 🌿\nHinter den Kulissen';
 const title='Das Atelier',filename='Rundgang.webm',postId='atelier';
 const oauth=id=>'/api/providers/'+id+'/oauth/';
+const youtube='/api/providers/youtube/',uploads=youtube+'uploads/';
 const code='fixture-code';
 
 async function seed({DB,BUCKET}) {
@@ -27,12 +28,105 @@ async function seed({DB,BUCKET}) {
   const scheduledAt=new Date(Math.floor(Date.now()/60000)*60000+86400000).toISOString();
   const variant=(channelId,body,mediaIds)=>({id:channelId+'-item',channelId,body,inheritsBody:false,
     format:'post',status:'planned',scheduledAt,timezone,mediaIds});
-  return repo.save(owner,{schemaVersion:3,revision:0,settings:{timezone},
+  const {revision}=await repo.save(owner,{schemaVersion:3,revision:0,settings:{timezone},
     channels:[{id:'youtube',platform:'youtube',name:'YouTube',postingSchedule:null},
       {id:'linkedin',platform:'linkedin',name:'LinkedIn',postingSchedule:null}],
     posts:[variant('linkedin',linkedinText,[]),variant('youtube',description,['clip'])].map(item=>({
       id:postId+'-'+item.channelId,title,body:'Gemeinsamer Text',stage:'planned',scheduleBinding:null,timezone,scheduledAt,
       variants:[item]}))});
+  return {revision,bytes};
+}
+
+async function approvePrivateUpload(page,dialog,fixture,{revision,bytes}){
+  const endpoint='https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable';
+  const start=endpoint+'&part=snippet%2Cstatus%2CprocessingDetails&notifySubscribers=false';
+  const session=endpoint+'&upload_id=fixture-session',videoId='a1B2c3D4e5F';
+  const channelId=fixture.options.channels.items[0].id;
+  fixture.overrides.set(start,()=>fixtureResponse(start,{}, {headers:{Location:session}}));
+  fixture.overrides.set(session,()=>fixtureResponse(session,{id:videoId,snippet:{channelId},status:{privacyStatus:'private'}},{status:201}));
+  const before=fixture.requests.length;
+  await dialog.locator('[data-yt=ingest]').click();
+  await dialog.locator('.youtube-saved').waitFor();
+  await dialog.locator('#youtube-category-choice').selectOption('22');
+  await dialog.locator('#youtube-plan-visibility').selectOption('private');
+  for(const name of ['madeForKids','containsSyntheticMedia'])await dialog.locator('input[name="'+name+'"][value=no]').check();
+  const [prepare]=await Promise.all([page.waitForResponse(siteOrigin+uploads+'prepare'),dialog.locator('[data-yt=prepare]').click()]);
+  assert.equal(prepare.status(),201);
+  assert.deepEqual(prepare.request().postDataJSON().source,{postId:postId+'-youtube',channelId:'youtube',revision});
+  const {upload:plan}=await prepare.json();
+  assert.equal(plan.state,'prepared');
+  assert.equal(plan.operation.channelId,channelId);
+  await dialog.locator('.youtube-operation .youtube-plan').waitFor();
+  assert.equal(await dialog.locator('.youtube-receipt-details').count(),0);
+  const approve=dialog.locator('[data-yt=start]');
+  assert.ok(await approve.isDisabled());
+  await dialog.locator('#youtube-visibility').selectOption('private');
+  assert.ok(await approve.isDisabled());
+  await dialog.locator('[data-yt-consent=communityGuidelines]').click();
+  assert.ok(await approve.isEnabled());
+  assert.equal(fixture.requests.length,before);
+  const [chunk]=await Promise.all([page.waitForResponse(siteOrigin+uploads+plan.operationId+'/chunk'),approve.click()]);
+  const {upload}=await chunk.json();
+  assert.equal(upload.operationId,plan.operationId);
+  assert.equal(upload.state,'upload_accepted');
+  assert.equal(upload.videoId,videoId);
+  const sent=fixture.requests.slice(before);
+  assert.deepEqual(sent.map(r=>r.method),['GET','POST','PUT']);
+  const metadata=await sent[1].json();
+  assert.equal(metadata.status.privacyStatus,'private');
+  assert.equal(metadata.snippet.title,title);
+  assert.equal(metadata.snippet.description,description);
+  assert.deepEqual(Buffer.from(await sent[2].arrayBuffer()),bytes);
+  await dialog.locator('[data-yt=inspect]').waitFor();
+  return upload;
+}
+
+async function checkReceipt(page,dialog,upload,viaJournal){
+  await dialog.locator('[data-yt=close]').click();
+  await dialog.waitFor({state:'hidden'});
+  const href='#youtube-upload='+upload.operationId;
+  const delivery=page.locator('a[data-queue-delivery-channel=youtube]',{hasText:'Hochgeladen'});
+  await delivery.waitFor();
+  assert.equal(await delivery.getAttribute('href'),href);
+  if(viaJournal){
+    await page.reload();
+    await delivery.waitFor();
+    assert.equal(await delivery.getAttribute('href'),href);
+  }
+  assert.doesNotMatch(await delivery.innerText(),/veröffentlicht/i);
+  assert.equal(await page.locator('.queue-delivery-published[data-queue-delivery-channel=youtube]').count(),0);
+  await page.locator('[data-queue-mode=journal]').click();
+  const row=page.locator('.journal-row',{hasText:'YouTube'});
+  const receipt=row.getByRole('link',{name:'Upload-Status'});
+  assert.equal(await receipt.getAttribute('href'),href);
+  assert.match(await row.locator('.journal-state').textContent(),/Hochgeladen/);
+  assert.match(await row.innerText(),/Privat/);
+  assert.doesNotMatch(await row.innerText(),/veröffentlicht/i);
+  assert.equal(await row.getByRole('link',{name:'Original'}).count(),0);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await page.locator('#journal-filter').selectOption('published');
+  await row.waitFor({state:'hidden'});
+  await page.locator('#journal-filter').selectOption('uploaded');
+  await receipt.waitFor();
+  if(!viaJournal)await page.locator('[data-queue-mode=plan]').click();
+  const [read]=await Promise.all([page.waitForResponse(siteOrigin+uploads+upload.operationId),(viaJournal?receipt:delivery).click()]);
+  assert.equal(read.request().method(),'GET');
+  assert.deepEqual((await read.json()).upload,upload);
+  await dialog.locator('.youtube-operation [data-yt=inspect]').waitFor();
+  const details=dialog.locator('.youtube-receipt-details');
+  assert.equal(await details.evaluate(node=>node.open),false);
+  await details.locator(':scope > summary').click();
+  assert.ok((await details.locator('.youtube-plan').innerText()).includes(upload.fingerprint));
+  assert.equal(await dialog.locator('[data-yt=start],[data-yt=ingest],[data-yt=prepare],.youtube-history').count(),0);
+  assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+  if(viaJournal){
+    // A copied receipt link must also work without any cached upload state.
+    await page.goto('about:blank');
+    const [fresh]=await Promise.all([page.waitForResponse(siteOrigin+uploads+upload.operationId),page.goto(siteOrigin+'/'+href)]);
+    assert.deepEqual((await fresh.json()).upload,upload);
+    await dialog.locator('.youtube-operation [data-yt=inspect]').waitFor();
+    assert.equal(await details.evaluate(node=>node.open),false);
+  }
 }
 
 const loginHost={'www.linkedin.com':'linkedin','accounts.google.com':'youtube'};
@@ -70,7 +164,7 @@ async function checkQueue(DB,context,width,googleSelection) {
     TAKT_YOUTUBE_ENABLED:'true',TAKT_YOUTUBE_PRIVATE_UPLOAD_ENABLED:'true',TAKT_YOUTUBE_CLIENT_SECRET:provider.youtube.clientSecret,
     TAKT_YOUTUBE_CONFIGURATION:configuration('youtube',{accountType:'channel',...target,
       reviewedGoogleWebContract:true,reviewedCloudUploadContract:true})};
-  const {revision}=await seed(env);
+  const {revision,bytes}=await seed(env);
   const errors=[],writes=[],callbacks=[],videoReads=[],youtubeReadiness=[];
   const page=await context.newPage();
   page.setDefaultTimeout(8500);
@@ -159,9 +253,18 @@ async function checkQueue(DB,context,width,googleSelection) {
   await fits();
   assert.equal(context.pages().length,1);
   assert.deepEqual(writes,[oauth('linkedin')+'start',preview,oauth('youtube')+'start']);
+  const prior=writes.length;
+  const upload=await approvePrivateUpload(page,dialog,provider.youtube,{revision,bytes});
+  const providerCalls=provider.youtube.requests.length;
+  await checkReceipt(page,dialog,upload,googleSelection);
+  assert.deepEqual(writes.slice(prior),[youtube+'media',uploads+'prepare',uploads+upload.operationId+'/start',uploads+upload.operationId+'/chunk']);
+  assert.equal(provider.youtube.requests.length,providerCalls);
+  assert.deepEqual(videoReads,['youtube']);
+  assert.equal(context.pages().length,1);
+  await fits();
   assert.deepEqual(errors,[]);
-  console.log(width,'px LinkedIn and Google OAuth returned exact variants without sending or uploading, channel',
-    googleSelection?'selected through Google':'configured in advance');
+  console.log(width,'px LinkedIn and Google OAuth restored exact variants, then one approved mock private upload and read-only receipt via',
+    googleSelection?'journal (Google selection)':'queue (preconfigured channel)');
 }
 
 try {

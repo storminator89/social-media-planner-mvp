@@ -397,7 +397,7 @@ test('social history failures remove stale readiness and suppress false due noti
   const ctx=vm.createContext({state:socialPlan,journalRequest:0,journal,renderJournalChange(){},loadQueueRoutes(){},
     config:{enableHostedProviderCallbacks:true},manualPublications:{list:async()=>[]},
     loadMetaSchedule:async()=>schedule([]),loadBlueskyHistory:async()=>({receipts:[]}),loadMetaHistory:async()=>({receipts:[]}),
-    loadSocialHistory:async()=>{throw Error('offline');}});
+    loadYouTubeHistory:async()=>({receipts:[],hasMore:false}),loadSocialHistory:async()=>{throw Error('offline');}});
   vm.runInContext(source,ctx);
   await ctx.refreshJournal({keepKnown:true});
   assert.equal(ctx.journal.readyProviders.length,0);

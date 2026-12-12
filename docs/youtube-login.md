@@ -13,12 +13,20 @@ Der erste bestätigte Kanal bleibt mit deinem Takt-Konto auf dieser Site verknü
 3. Eine im Uploadbereich eindeutig identische Datei wählt Takt anhand von Dateigröße, Format und SHA-256-Prüfsumme aus. Eine neue Datei musst du im Uploadbereich zuerst speichern.
 4. Prüfe den Zielkanal und ergänze die Angaben für YouTube. Die Plattform begrenzt den Titel auf 100 Zeichen und die Beschreibung auf 5.000 UTF-8-Bytes. Wähle die Sichtbarkeit, Zielgruppe, Kategorie und die Angabe zu synthetischen Inhalten. Bestätige den geprüften Upload separat.
 
-Der Kalendertermin dient der Planung. Den tatsächlichen Upload startest du im Dialog. Öffne bei unklarem Ausgang den Uploadverlauf. Die Queue erfasst den Beleg für YouTube derzeit manuell. Ohne Freigabe für die Upload-API kannst du das Video in der Übergabe herunterladen und in YouTube Studio veröffentlichen.
+Der Kalendertermin dient der Planung. Den tatsächlichen Upload startest du im Dialog. Ohne Freigabe für die Upload-API kannst du das Video in der Übergabe herunterladen und in YouTube Studio veröffentlichen.
+
+## Upload wiederfinden
+
+Nach der Übertragung öffnest du den Beleg direkt am Beitrag in der **Queue** oder unter **Versandverlauf → Hochgeladen → Upload-Status**. Die Ansicht zeigt die gewählte Sichtbarkeit. **Hochgeladen** bestätigt, dass YouTube die vollständige Videodatei angenommen hat. Die Verarbeitung und die tatsächliche öffentliche Sichtbarkeit können noch offen sein. Mit **Videozustand prüfen** fragst du beides bei YouTube ab.
+
+Bei **Ausgang offen** prüfe zuerst den gespeicherten Vorgang und YouTube Studio. Ein Klick auf den Beleg sendet keine Datei. Auch eine abgelaufene Verbindung erlaubt das Lesen des gespeicherten Status. Für eine neue Abfrage bei YouTube brauchst du die aktive Freigabe.
+
+Takt ordnet nur neue Uploads aus gespeicherten Beiträgen zu. Vor der Bestätigung prüft der Server die Fassung und vergleicht die Videodateien per SHA-256. Ändert sich der Beitrag vor dem Start, öffne ihn erneut. Spätere Änderungen an Titel, Kanaltext oder Datei kennzeichnen den Beleg als **Frühere Fassung**. Ältere und separat gestartete Uploads findest du weiter unter **Verbindungen → YouTube → Uploadverlauf**.
 
 ## Einmalig für den Betreiber
 
 1. In Google Cloud die **YouTube Data API v3** aktivieren. Den [OAuth-Webclient](https://developers.google.com/identity/protocols/oauth2/web-server) mit der exakten HTTPS-Weiterleitungsadresse aus `redirectUri` registrieren. Die Berechtigungen `openid`, `https://www.googleapis.com/auth/youtube.upload` und `https://www.googleapis.com/auth/youtube.readonly` konfigurieren. Im Testmodus die Google-Konten als Testnutzer eintragen, für den Produktivbetrieb die erforderlichen Prüfungen abschließen.
-2. Die Site braucht die vertrauenswürdige Nutzeridentität des Hosts und die Datenbankbindung `DB` mit allen Migrationen einschließlich `0006_youtube_lifecycle` und `0011_youtube_policy_ack`.
+2. Die Site braucht die vertrauenswürdige Nutzeridentität des Hosts und die Datenbankbindung `DB` mit den gehosteten Migrationen bis einschließlich `0032_youtube_planner_receipts`. Diese Migration ergänzt die Zuordnung zum Planer. Bestehende Uploads bleiben erhalten.
 3. Für die Auswahl bei Google im Worker `TAKT_YOUTUBE_ENABLED=true` und `TAKT_YOUTUBE_CONFIGURATION` als JSON-String setzen. Im Beispiel Site-ID, Origin, Client-ID und Callback ersetzen. Bestätige erst nach Prüfung des Hosts und des Google-Webclients, dass jeder berechtigte Nutzer seinen eigenen Kanal bei der ersten Anmeldung festlegen darf.
 
 ```json

@@ -8,7 +8,7 @@ import {manualPublicationURL} from './manual-publication.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 import {actionIcon,channelIconName} from './takt-icons.js';
 
-export const JOURNAL_FILTERS = Object.freeze({all:'Alle',scheduled:'Geplant',waiting:'Zur Übergabe',processing:'In Verarbeitung',published:'Veröffentlicht',attention:'Zu prüfen'});
+export const JOURNAL_FILTERS = Object.freeze({all:'Alle',scheduled:'Geplant',waiting:'Zur Übergabe',processing:'In Verarbeitung',uploaded:'Hochgeladen',published:'Veröffentlicht',attention:'Zu prüfen'});
 const metaStates = ['processing','published','rejected','unconfirmed'];
 const scheduleStates = ['scheduled',...metaStates,'cancelled','expired','blocked'];
 const attentionStates = ['rejected','unconfirmed','expired','blocked'];
@@ -26,6 +26,7 @@ const isCode = value => value == null || typeof value === 'string' && /^[A-Z][A-
 const metaPath = '/api/providers/meta/publishing/';
 const blueskyPath = '/api/providers/bluesky/publishing/';
 const opaqueReceiptId = /^[A-Za-z0-9_-]{43}$/;
+const youtubePrivacy = Object.freeze({private:'Privat',unlisted:'Nicht gelistet',public:'Öffentlich'});
 const blueskyURL = /^https:\/\/bsky\.app\/profile\/did:plc:[2-7a-z]{24}\/post\/[234567a-z]{13}$/;
 export const socialProviders = Object.freeze(Object.keys(socialPublishPaths));
 export const renewalProviders = Object.freeze(['pinterest','reddit','tiktok']);
@@ -44,6 +45,7 @@ function validTikTokReceipt({state,scheduledAt,timezone,remoteUrl,targetLabel}) 
     targetLabel === targetLabel.trim() && Array.from(targetLabel).length <= 120 && targetLabel.isWellFormed();
 }
 export function publicationDestination(row) {
+  if (row.provider === 'youtube' && Object.hasOwn(youtubePrivacy,row.privacyStatus)) return 'Gewählt · ' + youtubePrivacy[row.privacyStatus];
   if (row.provider === 'tiktok') return row.targetLabel;
   if (row.provider === 'reddit' && row.community) return 'r/' + row.community;
   if (row.provider === 'pinterest') return row.boardName;
@@ -99,6 +101,41 @@ export async function loadBlueskyHistory() {
   const {response,value} = await boundedRequest(blueskyPath + 'history',requestOptions);
   if (!response.ok) throw Error('Der Bluesky-Verlauf konnte nicht geladen werden.');
   return readBlueskyHistory(value);
+}
+
+function exactRecord(value,fields) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) &&
+    Reflect.ownKeys(value).length === fields.length && fields.every(field => {
+      const property = Object.getOwnPropertyDescriptor(value,field);
+      return property?.enumerable && Object.hasOwn(property,'value');
+    });
+}
+
+export function readYouTubeHistory(input) {
+  if (!exactRecord(input,['schemaVersion','receipts','hasMore']) || input.schemaVersion !== 1 ||
+      typeof input.hasMore !== 'boolean' || !Array.isArray(input.receipts) || input.receipts.length > 100 ||
+      Reflect.ownKeys(input.receipts).length !== input.receipts.length + 1) throw Error('Ungültiger YouTube-Verlauf.');
+  const fields = ['id','provider','postId','channelId','state','privacyStatus','sourceMatches','recordedAt'];
+  const ids = new Set();
+  const receipts = Array.from({length:input.receipts.length},(_,index) => {
+    const row = Object.getOwnPropertyDescriptor(input.receipts,index)?.value;
+    if (!exactRecord(row,fields) || typeof row.id !== 'string' || !opaqueReceiptId.test(row.id) || ids.has(row.id) ||
+        row.provider !== 'youtube' || !isId(row.postId) || !isId(row.channelId) ||
+        !['uploaded','unconfirmed','processing','blocked'].includes(row.state) ||
+        typeof row.privacyStatus !== 'string' || !Object.hasOwn(youtubePrivacy,row.privacyStatus) ||
+        typeof row.sourceMatches !== 'boolean' || !isInstant(row.recordedAt)) throw Error('Ungültiger YouTube-Beleg.');
+    ids.add(row.id);
+    return {...row};
+  });
+  return {receipts,hasMore:input.hasMore};
+}
+
+export async function loadYouTubeHistory() {
+  const {response,value} = await boundedRequest('/api/providers/youtube/planner/receipts',{...requestOptions,method:'GET'});
+  if (response.status !== 200 || response.redirected || !/^application\/json(?:\s*;|$)/i.test(response.headers.get('Content-Type') ?? '')) {
+    throw Error('Der YouTube-Verlauf konnte nicht geladen werden.');
+  }
+  return readYouTubeHistory(value);
 }
 
 export function readSocialHistory(input) {
@@ -167,7 +204,7 @@ export async function loadMetaSchedule() {
   return readMetaSchedule(value);
 }
 
-export function publicationRecords({manual = [],meta = [],bluesky = [],social = [],schedule = null} = {}) {
+export function publicationRecords({manual = [],meta = [],bluesky = [],social = [],youtube = [],schedule = null} = {}) {
   const jobs = schedule?.jobs ?? [];
   const jobIds = new Set(jobs.map(job => job.id));
   const receiptsById = new Map(meta.map(receipt => [receipt.id,receipt]));
@@ -175,6 +212,7 @@ export function publicationRecords({manual = [],meta = [],bluesky = [],social = 
     ...manual.map(receipt => ({...receipt,source:'manual',state:'published',recordedAt:receipt.confirmedAt})),
     ...bluesky.map(receipt => ({...receipt,source:'bluesky'})),
     ...social.map(receipt => ({...receipt,source:'social'})),
+    ...youtube.map(receipt => ({...receipt,source:'youtube'})),
     ...meta.filter(receipt => !jobIds.has(receipt.id)).map(receipt => ({...receipt,source:'meta'})),
     ...jobs.map(job => {
       const receipt = receiptsById.get(job.id);
@@ -187,6 +225,9 @@ export function publicationRecords({manual = [],meta = [],bluesky = [],social = 
 }
 
 export function publicationRecordHref(row) {
+  if (row.source === 'youtube' && row.provider === 'youtube' && typeof row.id === 'string' && opaqueReceiptId.test(row.id)) {
+    return '#youtube-upload=' + row.id;
+  }
   if ((row.source === 'meta' || row.source === 'schedule') && typeof row.id === 'string' && receiptPattern.test(row.id)) {
     return `/meta.html#receipt=${row.id}`;
   }
@@ -200,20 +241,23 @@ export function publicationRecordHref(row) {
   return null;
 }
 
-export function canCheckDue(provider,coverage) {
+export function canCheckDue(provider,coverage,youtube) {
   if (!coverage.manual) return false;
+  // Manual-only installations have no upload history. Once present it must be complete.
+  if (provider === 'youtube' && (youtube !== undefined || Object.hasOwn(coverage,'youtube'))) return coverage.youtube === true;
   if (['instagram','facebook'].includes(provider)) return coverage.meta && coverage.schedule;
   if (provider === 'bluesky') return coverage.bluesky;
   if (socialProviders.includes(provider)) return coverage.social;
   return true;
 }
 
-export function journalRows(state,{manual = [],meta = [],bluesky = [],social = [],schedule = null,dueAvailable = true,
+export function journalRows(state,{manual = [],meta = [],bluesky = [],social = [],youtube,schedule = null,dueAvailable = true,
   historyCoverage = null,channel = 'all',tag = '',query = '',now = Date.now()} = {}) {
   const posts = new Map(state.posts.map(post => [post.id,post]));
   const channels = new Map(state.channels.map(item => [item.id,item]));
-  const rows = publicationRecords({manual,meta,bluesky,social,schedule});
+  const rows = publicationRecords({manual,meta,bluesky,social,youtube,schedule});
   const tracked = new Set(rows.filter(row => row.postId && (
+    row.source === 'youtube' ? row.state !== 'uploaded' || row.sourceMatches :
     row.state === 'scheduled' || row.state === 'inbox' || metaStates.includes(row.state) && (row.state !== 'published' || row.sourceMatches !== false)
   )).map(row => publicationVariantKey(row.postId,row.channelId)));
   if (dueAvailable && (historyCoverage || !schedule?.hasMore)) {
@@ -223,7 +267,7 @@ export function journalRows(state,{manual = [],meta = [],bluesky = [],social = [
       if (!timing || Date.parse(timing.instant) > now) continue;
       for (const channelId of post.channels) {
         const provider = channels.get(channelId)?.platform ?? channelId;
-        if (historyCoverage && !canCheckDue(provider,historyCoverage)) continue;
+        if (historyCoverage && !canCheckDue(provider,historyCoverage,youtube)) continue;
         if (!tracked.has(publicationVariantKey(post.id,channelId))) rows.push({
           postId:post.id,channelId,source:'planner',state:'waiting',recordedAt:timing.instant
         });
@@ -240,14 +284,16 @@ export function journalRows(state,{manual = [],meta = [],bluesky = [],social = [
     return {...row,post,channelId,channelName:name,title};
   }).filter(row => {
     if (channel !== 'all' && channel !== row.channelId || tag && !row.post?.tags.includes(tag)) return false;
-    const video = row.provider === 'tiktok' && row.post?.mediaItems?.find(item=>item.type.startsWith('video/'));
+    const media = row.post?.channelMediaItems?.[row.channelId] ?? row.post?.mediaItems;
+    const video = ['tiktok','youtube'].includes(row.provider) && Array.isArray(media) && media.find(item=>item.type.startsWith('video/'));
     const haystack = [row.title,row.channelName,row.targetLabel,publicationDestination(row),row.remoteId,statusLabels[row.state],video?.name,...(row.post?.tags ?? []),row.post && effectiveText(row.post,row.channelId)]
       .join(' ').toLocaleLowerCase('de-DE');
     return terms.every(term => haystack.includes(term));
   }).sort((a,b) => (b.recordedAt ?? '').localeCompare(a.recordedAt ?? '') || a.title.localeCompare(b.title,'de-DE'));
   const matches = (filter,row) => filter === 'all' || (filter === 'attention' ? attentionStates.includes(row.state) :
     filter === 'waiting' ? awaitingUser(row) : row.state === filter);
-  const counts = Object.fromEntries(Object.keys(JOURNAL_FILTERS).map(key => [key,visible.filter(row => matches(key,row)).length]));
+  const filters = Object.keys(JOURNAL_FILTERS).filter(key => key !== 'uploaded' || youtube !== undefined);
+  const counts = Object.fromEntries(filters.map(key => [key,visible.filter(row => matches(key,row)).length]));
   return {visible,counts,matches};
 }
 
@@ -259,18 +305,18 @@ export function renderQueueModes(mode) {
 }
 
 const statusLabels = {
-  inbox:'Im TikTok-Postfach',
+  inbox:'Im TikTok-Postfach',uploaded:'Hochgeladen',
   waiting:'Übergabe offen',scheduled:'Versand geplant',processing:'In Verarbeitung',published:'Veröffentlicht',
   unconfirmed:'Ausgang offen',rejected:'Versand abgelehnt',cancelled:'Versand storniert',expired:'Versandfrist abgelaufen',blocked:'Versand blockiert'
 };
 const statusIcons = {
-  inbox:'inbox',
+  inbox:'inbox',uploaded:'video',
   waiting:'send',scheduled:'calendar',processing:'clock',published:'circle-check',
   unconfirmed:'eye',rejected:'x',cancelled:'x',expired:'clock',blocked:'alert'
 };
 const emptyLabels = {
   all:'Keine Versandeinträge.',scheduled:'Keine geplanten Sendungen.',waiting:'Keine offenen Übergaben.',
-  processing:'Keine Beiträge in Verarbeitung.',published:'Keine bestätigten Veröffentlichungen.',attention:'Keine Einträge zur Prüfung.'
+  processing:'Keine Beiträge in Verarbeitung.',uploaded:'Keine bestätigten Uploads.',published:'Keine bestätigten Veröffentlichungen.',attention:'Keine Einträge zur Prüfung.'
 };
 const jobNotes = {
   META_SCHEDULE_SOURCE_CHANGED:'Beitrag oder Termin geändert.',
@@ -292,7 +338,7 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
   const partial = historyPartial || schedule?.hasMore;
   const dueAvailable = phase === 'ready' && (historyCoverage !== null || !errors.length && !partial);
   const {visible,counts,matches} = journalRows(state,{...options,manual,meta,schedule,dueAvailable,historyCoverage,now});
-  const rows = visible.filter(row => (!loading || row.state === 'published') && matches(filter,row));
+  const rows = visible.filter(row => (!loading || row.state === 'published' || row.state === 'uploaded') && matches(filter,row));
   if (filter === 'all') rows.sort((a,b) => journalPriority(a) - journalPriority(b));
   if (filter === 'scheduled') rows.sort((a,b) => a.scheduledAt.localeCompare(b.scheduledAt));
   const formats = new Map();
@@ -317,7 +363,7 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
     const label = row.state === 'published' && previous ? 'Frühere Fassung veröffentlicht' : statusLabels[row.state];
     const target = row.targetLabel && row.targetLabel !== row.title && row.targetLabel !== row.channelName ? row.targetLabel : null;
     const destination = row.provider === 'tiktok' ? null : publicationDestination(row);
-    const detail = jobNotes[row.reason] || jobWarnings[row.warning] ||
+    const detail = row.source === 'youtube' && row.state === 'unconfirmed' ? 'Prüfe den Upload zuerst in YouTube Studio.' : jobNotes[row.reason] || jobWarnings[row.warning] ||
       (row.state === 'unconfirmed' ? 'Prüfe den Beitrag auf der Plattform, bevor du erneut sendest.' :
         scheduled && row.state === 'scheduled' && Date.parse(timestamp) <= now ? 'Fällig, Ausführung ausstehend.' : '');
     const title = editable
@@ -326,7 +372,7 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
     const receiptHref = publicationRecordHref(row);
     const platform = row.provider ?? state.channels.find(channel=>channel.id===row.channelId)?.platform ?? row.channelId;
     const channelIcon = CHANNELS.some(channel=>channel.id===platform) ? actionIcon(channelIconName(platform))+' ' : '';
-    const receiptLabel = scheduled ? 'Versandtermin' : row.provider === 'tiktok' ? 'Upload-Status' : row.source === 'social' ? 'Versandbeleg' :
+    const receiptLabel = scheduled ? 'Versandtermin' : ['tiktok','youtube'].includes(row.provider) ? 'Upload-Status' : row.source === 'social' ? 'Versandbeleg' :
       row.source === 'bluesky' ? 'Bluesky-Beleg' : 'Meta-Beleg';
     const actions = loading ? '' : [
       handoff ? `<button type="button" class="button ${waiting ? 'primary' : 'quiet'}" data-journal-handoff="${esc(row.postId)}" data-journal-channel="${esc(row.channelId)}">${actionIcon(waiting ? 'send' : 'circle-check')}${waiting ? 'Übergabe öffnen' : 'Bestätigung'}</button>` : '',
@@ -357,7 +403,7 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
       ${modeControls}
       <div class="queue-toolbar-actions">
         <select class="queue-filter-select" name="journal-filter" id="journal-filter" data-journal-filter="${esc(filter)}" aria-label="Versandstatus">
-          ${Object.entries(JOURNAL_FILTERS).map(([key,label]) => `<option value="${key}"${key === filter ? ' selected' : ''}>${label}${countsAvailable ? ` · ${counts[key]}` : ''}</option>`).join('')}
+          ${Object.keys(counts).map(key => `<option value="${key}"${key === filter ? ' selected' : ''}>${JOURNAL_FILTERS[key]}${countsAvailable ? ` · ${counts[key]}` : ''}</option>`).join('')}
         </select>
         <button type="button" class="icon-button" data-journal-refresh aria-label="Versandverlauf aktualisieren" title="Aktualisieren" aria-disabled="${loading}">${actionIcon('refresh')}</button>
       </div>

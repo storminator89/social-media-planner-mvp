@@ -105,7 +105,7 @@ Bei Mastodon führt **Versand prüfen** durch die getrennten Freigaben für Prof
 | [Reddit](docs/reddit-login.md) | Profil oder zusätzlich Schreibzugriff | Titel und optionaler Text mit Regeln und Flair, nach Bestätigung |
 | [TikTok](docs/tiktok-login.md) | TikTok Login mit optionaler Upload-Freigabe | Video ins Postfach, Abschluss in TikTok |
 
-**Einmalig für den Betreiber** müssen die gehosteten Datenbankmigrationen bis einschließlich `0031_tiktok_publications` in Reihenfolge angewendet werden. Für jeden gewünschten Dienst müssen die verlinkten Einstellungen, Schlüssel und Anbieterfreigaben vorliegen. Kontoverbindungen laufen über den authentifizierten Planer-Worker. Richte auf dem Scheduler und dem API-Worker nur die für ihre Aufgaben benötigten Zugriffe ein. Der lokale Entwicklungsserver unterstützt diese Anmeldungen nicht.
+**Einmalig für den Betreiber** müssen die gehosteten Datenbankmigrationen bis einschließlich `0032_youtube_planner_receipts` in Reihenfolge angewendet werden. Für jeden gewünschten Dienst müssen die verlinkten Einstellungen, Schlüssel und Anbieterfreigaben vorliegen. Kontoverbindungen laufen über den authentifizierten Planer-Worker. Richte auf dem Scheduler und dem API-Worker nur die für ihre Aufgaben benötigten Zugriffe ein. Der lokale Entwicklungsserver unterstützt diese Anmeldungen nicht.
 
 ### Einrichtung lokal prüfen
 
@@ -172,6 +172,8 @@ In **Verbindungen → Versand öffnen** erstellst du einen Textbeitrag. Bei eine
 - Öffne bei **Ausgang offen** den Beleg und prüfe das Profil beim Anbieter. Takt wiederholt den öffentlichen Schreibversuch in diesem Fall nicht. Ein bestätigter LinkedIn-Beitrag enthält einen Link zum Original. Die numerische Threads-ID allein ergibt keinen verlässlichen öffentlichen Link.
 
 ## Übergaben und Versandbelege
+
+Für neue [YouTube-Uploads aus dem Planer](docs/youtube-login.md#upload-wiederfinden) führt die Queue direkt zum gespeicherten Vorgang. **Versandverlauf → Hochgeladen** zeigt von YouTube angenommene Videos separat. Bei einer geänderten Variante bleibt der frühere Beleg erhalten. Die Sichtbarkeit prüfst du über **Videozustand prüfen**.
 
 Öffne den Kanal in der **Queue** oder in der **Übergabe** der Inhaltsübersicht. Dort kannst du Beitragstext und Alternativtexte kopieren, Bilder prüfen und Mediendateien herunterladen. Nach dem Posten auf der Plattform kannst du die Veröffentlichung für diesen Kanal bestätigen und den Originalbeitrag verlinken. Eine versehentliche Bestätigung kannst du in Takt entfernen.
 

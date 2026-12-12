@@ -6,6 +6,8 @@ import {queueDeliveryRenderer,openQueuedX,queuedRenewal,queuedLogin,queuedLoginR
 import {consumeQueueLogin,forgetQueueLogin,queueLoginProviders,readQueueLogins,rememberQueueLogin,startQueueLogin} from './queue-login.js';
 import {renewSocialPublisher} from './social-accounts.js';
 import {youtubePlannerReference,loadYoutubePlannerVideo} from './youtube-planner.js';
+import {createYouTubeConnectionClient} from './youtube-connection.js';
+import {loadYouTubeHistory} from './publication-journal.js';
 import {preparePlanningExport} from './planning-export.js';
 import {createCalendarFile} from './calendar-export.js';
 import {renderDraftGroups,restoreDraftCardFocus} from './draft-groups.js';
@@ -160,7 +162,7 @@ function updateSaveAvailability(){
 }
 function setComposerBusy(busy){if(busy){savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});}if($('#workspace-status'))$('#workspace-status').inert=busy;const form=$('#composer-form');form.setAttribute('aria-busy',String(busy));if(busy){for(const control of $$('#composer-form button, #composer-form input, #composer-form textarea, #composer-form select')){disabledDuringCommit.set(control,control.disabled);control.disabled=true;}}else{for(const [control,disabled] of disabledDuringCommit)control.disabled=disabled;disabledDuringCommit.clear();updateSaveAvailability();}}
 function currentZone(){return state?.settings?.timezone||config.timezone||defaultTimeZone()}
-function cover(post,extra='',playable=false){const items=post.channelMediaItems?.[typeof channel!=='undefined'&&channel!=='all'?channel:post.channels?.[0]]||post.mediaItems||[],first=items[0];const src=mediaSource(first);if(src&&isVideoMedia(first)&&!playable)return `<div class="cover ${extra}" role="img" aria-label="${esc(first.alt||first.name)}"><span class="video-card-label">▶ Video · ${esc(first.name)}</span></div>`;if(src&&isVideoMedia(first))return `<div class="cover ${extra}"><video class="cover-image" src="${esc(src)}" controls playsinline preload="metadata" aria-label="${esc(first.alt||first.name)}"></video></div>`;if(src)return `<div class="cover ${extra}"><img class="cover-image" src="${esc(src)}" alt="${esc(first.alt)}" loading="lazy">${items.length>1?`<span class="media-count">${items.length} Bilder</span>`:''}</div>`;return post.cover&&!post.channelMediaItems?`<div class="cover cover-${post.cover} ${extra}" role="img" aria-label="Abstrakte Demo-Illustration"></div>`:''}
+function cover(post,extra='',playable=false){const items=post.channelMediaItems?.[typeof channel!=='undefined'&&channel!=='all'?channel:post.channels?.[0]]||post.mediaItems||[],first=items[0];const src=mediaSource(first);if(src&&isVideoMedia(first)&&!playable&&extra==='agenda-cover')return `<div class="cover agenda-cover agenda-video" role="img" aria-label="${esc(first.alt||first.name)}" title="Video · ${esc(first.name)}">${icon('video')}</div>`;if(src&&isVideoMedia(first)&&!playable)return `<div class="cover ${extra}" role="img" aria-label="${esc(first.alt||first.name)}"><span class="video-card-label">▶ Video · ${esc(first.name)}</span></div>`;if(src&&isVideoMedia(first))return `<div class="cover ${extra}"><video class="cover-image" src="${esc(src)}" controls playsinline preload="metadata" aria-label="${esc(first.alt||first.name)}"></video></div>`;if(src)return `<div class="cover ${extra}"><img class="cover-image" src="${esc(src)}" alt="${esc(first.alt)}" loading="lazy">${items.length>1?`<span class="media-count">${items.length} Bilder</span>`:''}</div>`;return post.cover&&!post.channelMediaItems?`<div class="cover cover-${post.cover} ${extra}" role="img" aria-label="Abstrakte Demo-Illustration"></div>`:''}
 function scheduleNeedsReview(post){return !!post.scheduleBinding&&inspectScheduleBinding(post,state.channels).state==='needs_review';}
 function badge(post){const status=planningStatus(post,{needsReview:scheduleNeedsReview(post)});return `<span class="status ${status.kind}" title="Planungsstatus · kein Veröffentlichungsnachweis">${status.label}</span>`}
 function shownTime(post){return post.calendarTime||calendarTime(post,currentZone())}
@@ -1367,27 +1369,30 @@ async function refreshJournal({keepKnown=false}={}) {
   journal={...prior,phase:'loading',plannerState,errors:[]};
   renderJournalChange();
   const hosted=config.enableHostedProviderCallbacks===true;
-  const [manualResult,metaResult,scheduleResult,blueskyResult,socialResult]=await Promise.allSettled([
+  const [manualResult,metaResult,scheduleResult,blueskyResult,socialResult,youtubeResult]=await Promise.allSettled([
     manualPublications.list(),hosted?loadMetaHistory():null,hosted?loadMetaSchedule():null,
-    hosted?loadBlueskyHistory():null,hosted?loadSocialHistory():null
+    hosted?loadBlueskyHistory():null,hosted?loadSocialHistory():null,hosted?loadYouTubeHistory():null
   ]);
   if (generation!==journalRequest) return;
   journal={phase:'ready',plannerState,manual:manualResult.value??[],meta:metaResult.value?.receipts??[],
     bluesky:blueskyResult.value?.receipts??[],schedule:scheduleResult.value??null,
+    youtube:youtubeResult.value?.receipts??[],
     social:socialResult.value?.receipts??[],readyProviders:socialResult.value?.readyProviders??[],
     renewableProviders:socialResult.value?.renewableProviders??[],
-    historyPartial:metaResult.value?.hasMore===true||blueskyResult.value?.hasMore===true||socialResult.value?.hasMore===true,
+    historyPartial:[metaResult,blueskyResult,socialResult,youtubeResult].some(result=>result.value?.hasMore===true),
     historyCoverage:{
       manual:manualResult.status==='fulfilled',
       meta:metaResult.status==='fulfilled'&&!metaResult.value?.hasMore,
       bluesky:blueskyResult.status==='fulfilled'&&!blueskyResult.value?.hasMore,
       social:socialResult.status==='fulfilled'&&!socialResult.value?.hasMore,
+      youtube:youtubeResult.status==='fulfilled'&&!youtubeResult.value?.hasMore,
       schedule:scheduleResult.status==='fulfilled'&&!scheduleResult.value?.hasMore
     },errors:[]};
   if (manualResult.status==='rejected') journal.errors.push('Manuelle Veröffentlichungen');
   if (metaResult.status==='rejected') journal.errors.push('Meta-Verlauf');
   if (scheduleResult.status==='rejected') journal.errors.push('Geplanter Meta-Versand');
   if (blueskyResult.status==='rejected') journal.errors.push('Bluesky-Verlauf');
+  if (youtubeResult.status==='rejected') journal.errors.push('YouTube-Uploads');
   if (socialResult.status==='rejected') journal.errors.push('Verlauf für LinkedIn, Threads, Pinterest, Reddit und TikTok');
   renderJournalChange();
   if (hosted) void loadQueueRoutes(journal);
@@ -1487,6 +1492,34 @@ function openEditorialHandoff(postId,initialChannelId) {
 }
 
 let loadingYoutubeVideo=null;
+function youtubeReceiptId(hash){
+  return /^#youtube-upload=([A-Za-z0-9_-]{43})$/.exec(hash)?.[1];
+}
+async function openYoutubeReceipt(id){
+  if(!id||!plannerLoaded||saving||loadingYoutubeVideo||config.enableHostedProviderCallbacks!==true||
+     document.querySelector('dialog[open]')||view!=='queue')return;
+  const controller=loadingYoutubeVideo=new AbortController();
+  const cancel=()=>controller.abort();
+  window.addEventListener('pagehide',cancel,{once:true});
+  window.addEventListener('hashchange',cancel,{once:true});
+  try{
+    const readiness=await createYouTubeConnectionClient().load({signal:controller.signal});
+    if(controller.signal.aborted||document.hidden||view!=='queue'||saving||document.querySelector('dialog[open]'))return;
+    if(!await connectionsPanel.showYoutubeReceipt(readiness,id)&&!document.querySelector('dialog[open]'))throw Error();
+  }catch{
+    if(view==='queue'&&!controller.signal.aborted)notify('YouTube-Upload nicht verfügbar.');
+  }finally{
+    window.removeEventListener('pagehide',cancel);
+    window.removeEventListener('hashchange',cancel);
+    if(loadingYoutubeVideo===controller)loadingYoutubeVideo=null;
+  }
+}
+// A completed upload may already be durable even if the last response was lost.
+// Reload the ledger after closing, without repeating any upload request.
+document.addEventListener('close',event=>{
+  if(view==='queue'&&event.target.matches?.('dialog.youtube-upload-dialog')&&!event.target.open&&
+     plannerLoaded&&config.enableHostedProviderCallbacks===true)void refreshJournal({keepKnown:true});
+},true);
 async function openYoutubePlanner(hash) {
   const info=$('#info-dialog');
   if (!plannerLoaded || saving || loadingYoutubeVideo || config.enableHostedProviderCallbacks!==true ||
@@ -1528,9 +1561,11 @@ async function openYoutubePlanner(hash) {
 }
 
 function activateYoutubePlanner(event) {
-  const link=event.target.closest('a[data-youtube-planner]');
+  const link=event.target.closest('a[data-youtube-planner],a[href^="#youtube-upload="]');
   if (!link || event.defaultPrevented || event.button!==0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
+  const id=youtubeReceiptId(link.hash);
+  if(id)return void openYoutubeReceipt(id);
   void openYoutubePlanner(link.hash);
 }
 $('#review-delivery').addEventListener('click',reviewDelivery);
@@ -1566,11 +1601,13 @@ $('#connections-panel').addEventListener('click',event=>{
 });
 
 function openYoutubeReference() {
-  if (!location.hash.startsWith('#youtube-planner=') || location.search ||
+  const id=youtubeReceiptId(location.hash);
+  if ((!id&&!location.hash.startsWith('#youtube-planner=')) || location.search ||
       !plannerLoaded || config.enableHostedProviderCallbacks!==true || document.querySelector('dialog[open]')) return;
   const hash=location.hash;
   history.replaceState(history.state,'','#queue');
   if(view!=='queue') goView('queue');
+  if(id)return void openYoutubeReceipt(id);
   void openYoutubePlanner(hash);
 }
 
@@ -1743,7 +1780,7 @@ if(queuePostLink){
   queueStatus=queueStatusForPost(queuePostLink);
 }
 const initialYoutubeReference=config.enableHostedProviderCallbacks===true && !location.search &&
-  location.hash.startsWith('#youtube-planner=') ? location.hash : null;
+  (location.hash.startsWith('#youtube-planner=')||youtubeReceiptId(location.hash)) ? location.hash : null;
 if(initialYoutubeReference)view='queue';
 if(studioDraftLink)view='drafts';
 if(Object.hasOwn(plannerViews,location.hash.slice(1)))view=location.hash.slice(1);
@@ -1767,7 +1804,13 @@ range=loadCalendarRange();
 if(range==='day')anchor=zonedNow(currentZone());
 render();
 window.addEventListener('hashchange',openYoutubeReference);
-if(initialYoutubeReference)void openYoutubePlanner(initialYoutubeReference);
+// render() normalizes the fragment to #queue. Resolve a copied link from the
+// captured initial value, including when the page loaded in a new tab.
+if(initialYoutubeReference){
+  const receipt=youtubeReceiptId(initialYoutubeReference);
+  if(receipt)void openYoutubeReceipt(receipt);
+  else void openYoutubePlanner(initialYoutubeReference);
+}
 if(queuePostLink && plannerLoaded){
   const row=$('#content [data-post-id="'+queuePostLink+'"]');
   if(row){

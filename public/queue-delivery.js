@@ -10,6 +10,7 @@ const states = {
   processing:{label:'In Verarbeitung',icon:'clock',rank:4},
   inbox:{label:'Im TikTok-Postfach',icon:'inbox',rank:4},
   unconfirmed:{label:'Ausgang offen',icon:'eye',rank:4},
+  uploaded:{label:'Hochgeladen',icon:'video',rank:3},
   published:{label:'Veröffentlicht',icon:'circle-check',rank:3},
   blocked:{label:'Versand blockiert',icon:'alert',rank:2},
   rejected:{label:'Versand abgelehnt',icon:'alert',rank:2},
@@ -17,12 +18,12 @@ const states = {
   cancelled:{label:'Versand storniert',icon:'x',rank:2},
 };
 
-function earlierPublication(row) {
-  return row.state === 'published' && row.sourceMatches === false;
+function earlierDelivery(row) {
+  return ['published','uploaded'].includes(row.state) && row.sourceMatches === false;
 }
 
 function deliveryRank(row) {
-  return earlierPublication(row) ? 1 : states[row.state].rank;
+  return earlierDelivery(row) ? 1 : states[row.state].rank;
 }
 
 function latestDeliveries(journal) {
@@ -43,12 +44,13 @@ function latestDeliveries(journal) {
 // Use the very same receipt as the visible button, never a superseded destination.
 export function queueDestinationMatch(journal,channel,query) {
   const needle = query.trim().toLocaleLowerCase('de');
-  if (!needle || !journal?.social?.length) return null;
+  if (!needle || !journal?.social?.length && !journal?.youtube?.length) return null;
   const matches = new Set();
   for (const [key,{row}] of latestDeliveries(journal)) {
     if (channel !== 'all' && channel !== row.channelId) continue;
     const destination=publicationDestination(row);
-    const terms=row.provider==='tiktok'?[states[row.state].label,destination].join(' '):destination;
+    if (row.provider==='youtube' && earlierDelivery(row)) continue;
+    const terms=['tiktok','youtube'].includes(row.provider)?[states[row.state].label,destination].join(' '):destination;
     if (terms?.toLocaleLowerCase('de').includes(needle)) matches.add(key);
   }
   return post => post.channels.some(id => matches.has(publicationVariantKey(post.id,id)));
@@ -91,7 +93,7 @@ function renewableReceipt(row,choice) {
 }
 
 function allowsReview(row) {
-  return earlierPublication(row) || row.source==='social' && ['cancelled','expired','rejected','blocked'].includes(row.state);
+  return earlierDelivery(row) || row.source==='social' && ['cancelled','expired','rejected','blocked'].includes(row.state);
 }
 
 // A configured login is a path to review, never a publishing grant. Derive the
@@ -109,7 +111,7 @@ function loginSelection(state,journal,post,channelId,current,getStoredMediaSize,
   if (afterLogin) {
     if (route!=='linked' || social && !journal.readyProviders?.includes(provider)) return null;
   } else if (journal.readyProviders?.includes(provider) || route!=='start' && !(provider==='instagram' && route==='instagram')) return null;
-  if (journal.historyCoverage ? !canCheckDue(provider,journal.historyCoverage) : journal.historyPartial || journal.errors?.length) return null;
+  if (journal.historyCoverage ? !canCheckDue(provider,journal.historyCoverage,journal.youtube) : journal.historyPartial || journal.errors?.length) return null;
   if (post.scheduleBinding && inspectScheduleBinding(post,state.channels).state==='needs_review') return null;
   const [choice]=postHandoff(post,state.channels,state.revision,{
     channelId,metaEnabled:true,blueskyEnabled:true,youtubeEnabled:true,readyProviders:[provider],getStoredMediaSize
@@ -145,13 +147,14 @@ export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,yout
   const records = latestDeliveries(journal);
   const renewable=hosted?(journal?.renewableProviders??[]).map(item=>item.provider):[];
   const options = {channelId:channel,metaEnabled:hosted,blueskyEnabled:hosted,mastodonEnabled:hosted,
-    youtubeEnabled:hosted && youtubeEnabled,readyProviders:hosted ? [...(journal?.readyProviders??[]),...renewable] : [],getStoredMediaSize};
+    youtubeEnabled:hosted && youtubeEnabled && (!journal?.historyCoverage || canCheckDue('youtube',journal.historyCoverage,journal.youtube)),
+    readyProviders:hosted ? [...(journal?.readyProviders??[]),...renewable] : [],getStoredMediaSize};
   return post => {
     if (post.planningStatus?.kind === 'review') return '';
     const title = post.title?.trim() || displayTitle(post);
     return postHandoff(post,state.channels,state.revision,options).map(choice => {
       const current = records.get(publicationVariantKey(post.id,choice.id))?.row;
-      const earlier = current && earlierPublication(current);
+      const earlier = current && earlierDelivery(current);
       // Closed attempts remain in the journal. Keep the variant available for a new explicit review.
       const closed = current && !earlier && allowsReview(current);
       const result = current && !allowsReview(current) ? states[current.state] : null;
@@ -166,11 +169,13 @@ export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,yout
       const label = login ? loginLabel(login) : renew ? [result?.label,'Erneuern & prüfen'].filter(Boolean).join(' · ') :
         current?.source === 'manual' ? 'Manuell bestätigt' : result?.label ?? prepare;
       const reason = closed ? states[current.state].label : null;
-      const destination = current && publicationDestination(current);
-      const accessibleLabel = [title,choice.name,label,destination,earlier ? 'Frühere Fassung veröffentlicht' : reason].filter(Boolean).join(' · ');
+      const destination = current && !(earlier && current.source==='youtube') && publicationDestination(current);
+      const previous = earlier ? (current.state==='uploaded' ? 'Frühere Fassung hochgeladen' : 'Frühere Fassung veröffentlicht') :
+        current?.source==='youtube' && current.sourceMatches===false && 'Frühere Fassung';
+      const accessibleLabel = [title,choice.name,label,destination,previous || reason].filter(Boolean).join(' · ');
       const style = result ? ` queue-delivery-${current.state}` : '';
       const attributes = `class="queue-delivery-action${style}" data-queue-delivery-channel="${esc(choice.id)}" aria-label="${esc(accessibleLabel)}"`;
-      const note = [earlier ? 'Frühere Fassung' : reason,label,destination].filter(Boolean).join(' · ');
+      const note = [previous ? 'Frühere Fassung' : reason,label,destination].filter(Boolean).join(' · ');
       const icon = renew ? 'refresh' : result?.icon ?? (login || xQuick ? 'link' : native ? 'send' : 'chevron-right');
       const content = `${actionIcon(channelIconName(choice.provider))}<span><strong>${esc(choice.name)}</strong><small>${esc(note)}</small></span>${actionIcon(icon)}`;
       if(!href && !xQuick)return `<button type="button" ${attributes} data-queue-handoff="${esc(post.id)}">${content}</button>`;

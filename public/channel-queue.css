@@ -245,3 +245,12 @@ body[data-planner-view="queue"] .view-tabs {max-width:100%;overflow-x:auto}
   .queue-delivery-pair .queue-delivery-action {gap:4px;padding-inline:5px}
   .queue-delivery-pair .queue-delivery-action > .takt-icon:last-child {display:none}
 }
+
+.agenda-post .agenda-cover.agenda-video {
+  display:grid;
+  place-items:center;
+  color:var(--purple-dark);
+  background:var(--purple-light);
+}
+.agenda-video .takt-icon {width:20px;height:20px}
+.queue-delivery-uploaded small,.queue-delivery-uploaded > .takt-icon:last-child {color:#226655}

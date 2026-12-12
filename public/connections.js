@@ -242,7 +242,7 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   function keydown(event){if(event.key==='Escape'&&socialController?.cancelDisconnect()){event.preventDefault();return;}if(event.key==='Escape'&&x.operation.startsWith('confirm')){event.preventDefault();const action=x.operation.slice(7);xController.cancelAction();focus(`[data-x-action="${action}"]`);}else if(event.key==='Escape'&&youtube.operation==='confirmDisconnect'){event.preventDefault();youtubeController.cancelDisconnect();focus('[data-youtube-disconnect]');}else if(event.key==='Escape'&&linkedin.operation==='confirmDisconnect'){event.preventDefault();linkedinController.cancelDisconnect();focus('[data-linkedin-disconnect]');}}
   function toggle(event){const details=event.target;if(disposed||!visible||!container.contains(details)||!details.matches?.('details[data-setup-key]'))return;if(details.open)setupExpanded.add(details.dataset.setupKey);else setupExpanded.delete(details.dataset.setupKey);}
   function hide(){clearHosted();mastodonReader.hide();mastodon=mastodonReader.snapshot;visible=false;generation++;setupActions.invalidate();phase='idle';state=null;checkedAt=null;linkedinController.hide();linkedin=linkedinController.snapshot;youtubeController.hide();youtube=youtubeController.snapshot;xController.hide();x=xController.snapshot;uploadUI?.hide();container.hidden=true;}
-  function show(){if(disposed)return;visible=true;container.hidden=false;linkedinController.show();youtubeController.show();xController.show();if(phase==='idle'||(phase!=='loading'&&checkedAt&&now()-Date.parse(checkedAt)>60000))void refresh();else render();}
+  function show(){if(disposed)return;if(!visible)uploadUI?.hide();visible=true;container.hidden=false;linkedinController.show();youtubeController.show();xController.show();if(phase==='idle'||(phase!=='loading'&&checkedAt&&now()-Date.parse(checkedAt)>60000))void refresh();else render();}
   function pagehide(){restoreAfterPageShow=visible;hide();}
   function pageshow(){if(restoreAfterPageShow){restoreAfterPageShow=false;show();}}
   function recheckExpiry(){if(documentTarget?.visibilityState==='hidden'){uploadUI?.hide();return;}hosted?.checkExpiry();socialController?.checkExpiry();linkedinController.checkExpiry();youtubeController.checkExpiry();xController.checkExpiry();}
@@ -250,12 +250,18 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   windowTarget?.addEventListener('pagehide',pagehide);windowTarget?.addEventListener('pageshow',pageshow);windowTarget?.addEventListener('focus',recheckExpiry);documentTarget?.addEventListener?.('visibilitychange',recheckExpiry);
   return {
     show,hide,refresh,
-    // Both entry points share one controller, including its locks on uncertain writes.
+    // Queue and account entry points share one controller, including its locks on uncertain writes.
     async showPlannerUpload(readiness,draft){
-      if(disposed||visible||!hosted)return false;
+      if(disposed||visible||!hosted||uploadUI?.snapshot.open)return false;
       if(!uploadUI)uploadUI=createYouTubeUploadUI({documentTarget,client:youtubeUploadClient,now});
       uploadUI.setReadiness({phase:'ready',readiness});
       return uploadUI.showPlanner(draft);
+    },
+    async showYoutubeReceipt(readiness,id){
+      if(disposed||visible||!hosted||uploadUI?.snapshot.open)return false;
+      if(!uploadUI)uploadUI=createYouTubeUploadUI({documentTarget,client:youtubeUploadClient,now});
+      uploadUI.setReadiness({phase:'ready',readiness});
+      return uploadUI.showReceipt(id);
     },
     destroy(){clearHosted();mastodonReader.destroy();disposed=true;visible=false;generation++;setupActions.destroy();linkedinController.destroy();youtubeController.destroy();xController.destroy();uploadUI?.destroy();container.removeEventListener('click',click);container.removeEventListener('toggle',toggle,true);container.removeEventListener('keydown',keydown);windowTarget?.removeEventListener('pagehide',pagehide);windowTarget?.removeEventListener('pageshow',pageshow);windowTarget?.removeEventListener('focus',recheckExpiry);documentTarget?.removeEventListener?.('visibilitychange',recheckExpiry);},
     get visible(){return visible;}

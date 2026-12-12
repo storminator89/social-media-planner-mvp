@@ -424,3 +424,232 @@ test('turning on Google selection preserves the previously pinned channel and it
   c.env.TAKT_YOUTUBE_CONFIGURATION=JSON.stringify(config());
   assert.deepEqual(await readiness(c),inactive);
 });
+
+const RECEIPTS=ROOT+'/planner/receipts';
+const clip=readFileSync(new URL('./video-still/fixtures/source-av.mp4',import.meta.url));
+const clipHeaders={'Content-Type':'video/mp4','X-Planner-File-Name':'Studio.mp4'};
+
+async function ingestClip(c,body=clip,owner='alice'){
+  const r=await c.handler.fetch(request(ROOT+'/media',{owner,method:'POST',headers:clipHeaders,body}),c.env);
+  assert.equal(r.status,201);
+  return (await r.json()).media;
+}
+
+async function plannerSetup(t){
+  const c=await setup(t);
+  await linked(c);
+  const added=await c.handler.fetch(request('/api/planner/media',{method:'POST',headers:clipHeaders,body:clip}),c.env);
+  assert.equal(added.status,201);
+  const item=await added.json();
+  const privateVideo=await c.handler.fetch(request(item.url),c.env);
+  assert.equal(privateVideo.status,200);
+  assert.equal((await c.handler.fetch(request(item.url,{owner:'bob'}),c.env)).status,404);
+  c.video=await ingestClip(c,new Uint8Array(await privateVideo.arrayBuffer()));
+  const timezone='Europe/Berlin',channelId='studio-youtube';
+  const post=id=>({id,createdAt:new Date(c.clock()).toISOString(),title:metadata().title,body:'Shared caption',
+    stage:'draft',scheduleBinding:null,timezone,
+    variants:[{id:id+'-variant',channelId,body:metadata().description,inheritsBody:false,
+      status:'draft',format:'post',timezone,mediaIds:[item.id]}]});
+  c.plan={schemaVersion:3,revision:0,settings:{timezone},
+    channels:[{id:channelId,platform:'youtube',name:'YouTube',postingSchedule:null}],
+    posts:[post('studio'),post('twin')]};
+  c.save=async()=>{
+    const r=await c.handler.fetch(request('/api/planner/state',{method:'PUT',body:c.plan,
+      headers:{Origin:BASE,'X-Planner-Request':'1','Content-Type':'application/json'}}),c.env);
+    assert.equal(r.status,200);
+    c.plan.revision=(await r.json()).revision;
+  };
+  await c.save();
+  c.source={postId:'studio',channelId,revision:c.plan.revision};
+  return c;
+}
+
+function prepareFromPlanner(c,{source=c.source,mediaId=c.video.mediaId,owner='alice',privacyStatus='private'}={}){
+  return c.handler.fetch(request(ROOT+'/uploads/prepare',{owner,method:'POST',
+    body:{source,mediaId,metadata:{...metadata(),privacyStatus}}}),c.env);
+}
+
+async function plannerUpload(c,privacyStatus='private'){
+  const r=await prepareFromPlanner(c,{privacyStatus});
+  assert.equal(r.status,201);
+  const {upload}=await r.json();
+  normalizeYouTubeUpload(upload);
+  assert.equal(upload.state,'prepared');
+  return upload;
+}
+
+async function expectReceipts(c,receipts=[],owner='alice'){
+  const calls=c.provider.requests.length+c.uploadCalls.length;
+  const r=await c.handler.fetch(request(RECEIPTS,{owner}),c.env);
+  assert.equal(r.status,200);
+  assert.match(r.headers.get('Cache-Control'),/no-store/);
+  assert.deepEqual(await r.json(),{schemaVersion:1,receipts,hasMore:false});
+  assert.equal(c.provider.requests.length+c.uploadCalls.length,calls);
+}
+
+function receipt(c,u,state,sourceMatches=true){
+  assert.match(u.operationId,/^[A-Za-z0-9_-]{43}$/);
+  return {id:u.operationId,provider:'youtube',postId:c.source.postId,channelId:c.source.channelId,
+    privacyStatus:u.operation.metadata.status.privacyStatus,state,sourceMatches,recordedAt:new Date(c.clock()).toISOString()};
+}
+
+for(const visibility of ['private','unlisted','public'])test('YouTube planner receipts identify only the attempted '+visibility+' upload and never claim publication',async t=>{
+  const c=await plannerSetup(t);
+  if(visibility!=='private')c.env.TAKT_YOUTUBE_PUBLIC_UPLOAD_ENABLED='true';
+  await expectReceipts(c);
+  const u=await plannerUpload(c,visibility);
+  await expectReceipts(c);
+  c.uploadReplies.push(req=>emptyResponse(req.url,200,{Location:SESSION}));
+  const session=await step(c,u,'start',{expectedRevision:u.revision,fingerprint:u.fingerprint,
+    intent:'upload_'+visibility,privacyStatus:visibility,communityGuidelines:'youtube-guidelines-v1'});
+  assert.equal(session.upload.state,'session_ready');
+  await expectReceipts(c,[receipt(c,u,'processing')]);
+  c.uploadReplies.push(fixtureResponse(SESSION,{id:VIDEO,snippet:{channelId:CHANNEL},status:{privacyStatus:visibility}},{status:201}));
+  assert.equal((await step(c,session.upload,'chunk')).upload.state,'upload_accepted');
+  const uploaded=receipt(c,u,'uploaded');
+  await expectReceipts(c,[uploaded]);
+  // The twin has identical bytes, title and description. A duplicate request must not relabel the first attempt.
+  const twin=await prepareFromPlanner(c,{privacyStatus:visibility,source:{...c.source,postId:'twin'}});
+  assert.equal(twin.status,409);
+  await expectReceipts(c,[uploaded]);
+  c.plan.posts[1].title='Only the twin changed';
+  await c.save();
+  await expectReceipts(c,[uploaded]);
+  c.plan.posts[0].variants[0].body='Edited after upload';
+  await c.save();
+  await expectReceipts(c,[{...uploaded,sourceMatches:false}]);
+  assert.deepEqual(c.uploadCalls.map(req=>req.method),['POST','PUT']);
+});
+
+test('YouTube planner receipts require an authentic current owner source and identical private video bytes',async t=>{
+  const c=await plannerSetup(t);
+  for(const source of [null,{...c.source,owner:'alice'},{...c.source,revision:'1'},{...c.source,channelId:'../youtube'}]){
+    assert.equal((await prepareFromPlanner(c,{source})).status,400);
+  }
+  for(const source of [{...c.source,postId:'missing'},{...c.source,channelId:'missing'}]){
+    assert.equal((await prepareFromPlanner(c,{source})).status,409);
+  }
+  const different=Buffer.from(clip);
+  different[different.length-1]^=1;
+  const other=await ingestClip(c,different);
+  assert.notEqual(other.sha256,c.video.sha256);
+  assert.equal((await prepareFromPlanner(c,{mediaId:other.mediaId})).status,409);
+  c.plan.posts[1].title='New revision';
+  await c.save();
+  assert.equal((await prepareFromPlanner(c)).status,409);
+  assert.equal(c.DB.sql.prepare('SELECT count(*) n FROM planner_youtube_uploads').get().n,0);
+  await expectReceipts(c);
+  assert.equal(c.uploadCalls.length,0);
+});
+
+test('YouTube planner receipts isolate signed-in owners even when both grants and video bytes match',async t=>{
+  const c=await plannerSetup(t),u=await plannerUpload(c);
+  c.uploadReplies.push(Error('lost'));
+  assert.equal((await start(c,u)).upload.state,'unknown');
+  const pending=receipt(c,u,'unconfirmed');
+  await expectReceipts(c,[pending]);
+  assert.equal((await c.handler.fetch(request(RECEIPTS,{owner:null}),c.env)).status,401);
+  assert.equal(outcome(await callback(c,await begin(c,'bob'),{owner:'bob'})),'linked');
+  const bob=await ingestClip(c,clip,'bob');
+  assert.equal(bob.sha256,c.video.sha256);
+  const denied=await prepareFromPlanner(c,{owner:'bob',mediaId:bob.mediaId});
+  assert.equal(denied.status,409);
+  const message=await denied.text();
+  for(const value of [u.operationId,c.video.mediaId,c.video.sha256,metadata().title,c.provider.accessToken]){
+    assert.equal(message.includes(value),false);
+  }
+  await expectReceipts(c,[],'bob');
+  await expectReceipts(c,[pending]);
+  const unknown=await readUpload(c,u.operationId);
+  assert.equal((await step(c,unknown,'cancel',{expectedRevision:unknown.revision})).upload.state,'cancelled');
+  await expectReceipts(c,[pending]);
+  assert.equal(c.uploadCalls.length,1);
+});
+
+test('YouTube planner receipts omit clean cancellations and standalone operations even with the same planner video',async t=>{
+  const c=await plannerSetup(t),u=await plannerUpload(c);
+  assert.equal((await step(c,u,'cancel',{expectedRevision:u.revision})).upload.state,'cancelled');
+  await expectReceipts(c);
+  const r=await c.handler.fetch(request(ROOT+'/uploads/prepare',{method:'POST',
+    body:{mediaId:c.video.mediaId,metadata:{...metadata(),tags:['standalone']}}}),c.env);
+  assert.equal(r.status,201);
+  const {upload}=await r.json();
+  c.uploadReplies.push(req=>emptyResponse(req.url,200,{Location:SESSION}));
+  const session=await start(c,upload);
+  c.uploadReplies.push(fixtureResponse(SESSION,{id:VIDEO,snippet:{channelId:CHANNEL},status:{privacyStatus:'private'}},{status:201}));
+  assert.equal((await step(c,session.upload,'chunk')).upload.state,'upload_accepted');
+  await expectReceipts(c);
+});
+
+test('YouTube planner receipts report a denied upload without exposing provider diagnostics',async t=>{
+  const c=await plannerSetup(t),u=await plannerUpload(c);
+  c.uploadReplies.push(req=>emptyResponse(req.url,200,{Location:SESSION}));
+  const session=await start(c,u);
+  c.uploadReplies.push(fixtureResponse(SESSION,{error:{message:'private Google diagnostics'}},{status:403}));
+  assert.equal((await step(c,session.upload,'chunk')).upload.state,'blocked');
+  await expectReceipts(c,[receipt(c,u,'blocked')]);
+});
+
+test('YouTube planner receipts reject a simultaneous edit during private source verification',async t=>{
+  const c=await plannerSetup(t),get=c.BUCKET.get.bind(c.BUCKET);
+  let edited=false;
+  c.BUCKET.get=async(key,options)=>{
+    const object=await get(key,options);
+    if(!edited&&key.startsWith('planner-media/')){
+      edited=true;
+      c.plan.posts[0].title='Changed concurrently';
+      await c.save();
+    }
+    return object;
+  };
+  const result=await prepareFromPlanner(c);
+  assert.equal(edited,true);
+  assert.equal(result.status,409);
+  assert.equal(c.DB.sql.prepare('SELECT count(*) n FROM planner_youtube_uploads').get().n,0);
+  await expectReceipts(c);
+  assert.equal(c.uploadCalls.length,0);
+});
+
+test('YouTube planner receipts never start a prepared video after an edit to its source',async t=>{
+  const c=await plannerSetup(t),u=await plannerUpload(c);
+  c.plan.posts[0].variants[0].body='Changed before confirmation';
+  await c.save();
+  assert.equal((await start(c,u)).response.status,409);
+  await expectReceipts(c);
+  assert.equal(c.uploadCalls.length,0);
+});
+
+test('YouTube planner receipts remain empty when disabled and never expose an old receipt from another configuration',async t=>{
+  const c=await plannerSetup(t),u=await plannerUpload(c);
+  c.uploadReplies.push(Error('lost'));
+  assert.equal((await start(c,u)).upload.state,'unknown');
+  const pending=receipt(c,u,'unconfirmed');
+  await expectReceipts(c,[pending]);
+  c.env.TAKT_YOUTUBE_ENABLED='false';
+  await expectReceipts(c);
+  c.env.TAKT_YOUTUBE_ENABLED='true';
+  c.env.TAKT_YOUTUBE_CONFIGURATION=JSON.stringify({...config(),siteId:'alternate'});
+  await expectReceipts(c);
+  c.env.TAKT_YOUTUBE_CONFIGURATION=JSON.stringify(config());
+  await expectReceipts(c,[pending]);
+});
+
+test('YouTube receipts keep account warnings and remain readable after disconnect without contacting Google',async t=>{
+  const c=await plannerSetup(t),u=await plannerUpload(c);
+  c.uploadReplies.push(req=>emptyResponse(req.url,200,{Location:SESSION}));
+  const session=await start(c,u);
+  c.uploadReplies.push(fixtureResponse(SESSION,{id:VIDEO,snippet:{channelId:CHANNEL},status:{privacyStatus:'private'}},{status:201}));
+  const accepted=(await step(c,session.upload,'chunk')).upload;
+  await expectReceipts(c,[receipt(c,u,'uploaded')]);
+  c.uploadReplies.push(req=>fixtureResponse(req.url,{items:[
+    {id:VIDEO,snippet:{channelId:CHANNEL},status:{privacyStatus:'public',uploadStatus:'processed'}}
+  ]}));
+  const result=await step(c,accepted,'inspect');
+  assert.equal(result.upload.outcomeCode,'UNEXPECTED_PROVIDER_VISIBILITY');
+  const warning=receipt(c,u,'unconfirmed');
+  await expectReceipts(c,[warning]);
+  await disconnect(c);
+  await expectReceipts(c,[warning]);
+  assert.equal((await readUpload(c,u.operationId)).outcomeCode,'UNEXPECTED_PROVIDER_VISIBILITY');
+  assert.deepEqual(c.uploadCalls.map(req=>req.method),['POST','PUT','GET']);
+});

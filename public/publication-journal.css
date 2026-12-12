@@ -112,3 +112,4 @@
 @media (max-width:520px) {
   .queue-toolbar-actions {flex-basis:100%;justify-content:space-between;margin-inline-start:0}
 }
+.journal-state-uploaded {color:#226655}
