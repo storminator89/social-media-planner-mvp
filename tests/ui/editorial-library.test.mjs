@@ -1,3 +1,4 @@
+import {calendarActivity,renderActivity,activitySummary} from '../../public/calendar-activity.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -8,7 +9,7 @@ const renderer=source.slice(source.indexOf('function render(){'),source.indexOf(
 function harness(view){
  const fields=new Map();
  const $=selector=>{if(!fields.has(selector))fields.set(selector,{hidden:false,dataset:{},classList:{toggle(){}},setAttribute(name,value){this[name]=value;},replaceChildren(child){this.child=child;}});return fields.get(selector);};
- const context=vm.createContext({draftGrouping:'none',dateShiftUI:null,draftLabelsUI:null,draftReplaceUI:null,archiveDraftsUI:null,queueSwapUI:null,queuePriorityUI:null,queueReflowUI:null,returnDraftsUI:null,view,$,$$:()=>[],document:{body:{dataset:{}}},history:{replaceState(){}},renderPostLabelFilter(){},renderPlanningChannelControls(){},connectionsPanel:{show(){},hide(){}},state:{posts:[],channels:[]},CHANNELS:[],channel:'all',query:'',ideaTag:'',postTag:'',calendarStatus:'all',range:'week',anchor:new Date('2026-11-09'),currentZone:()=> 'Europe/Berlin',visiblePeriod:()=>({start:new Date('2026-11-09'),end:new Date('2026-11-15')}),dateLabel:()=> '15. November',dateKey:()=> '2026-11-09',filterPosts,relevantPosts:()=>[],periodPosts:posts=>posts,renderIdeas:()=>'<label>Test filter</label>',emptyState:(title,action,label)=>JSON.stringify({title,action,label}),renderHomeOverview:()=>'<div>Overview</div>'});
+ const context=vm.createContext({calendarActivity,renderActivity,activitySummary,activitySnapshot:null,activityRequest:null,refreshCalendarActivity(){},draftGrouping:'none',dateShiftUI:null,draftLabelsUI:null,draftReplaceUI:null,archiveDraftsUI:null,queueSwapUI:null,queuePriorityUI:null,queueReflowUI:null,returnDraftsUI:null,view,$,$$:()=>[],document:{body:{dataset:{}}},history:{replaceState(){}},renderPostLabelFilter(){},renderPlanningChannelControls(){},connectionsPanel:{show(){},hide(){}},state:{posts:[],channels:[]},CHANNELS:[],channel:'all',query:'',ideaTag:'',postTag:'',calendarStatus:'all',range:'week',anchor:new Date('2026-11-09'),currentZone:()=> 'Europe/Berlin',visiblePeriod:()=>({start:new Date('2026-11-09'),end:new Date('2026-11-15')}),dateLabel:()=> '15. November',dateKey:()=> '2026-11-09',filterPosts,relevantPosts:()=>[],periodPosts:posts=>posts,renderIdeas:()=>'<label>Test filter</label>',emptyState:(title,action,label)=>JSON.stringify({title,action,label}),renderHomeOverview:()=>'<div>Overview</div>'});
  vm.runInContext(renderer,context);context.render();return {context,$};
 }
 test('ideas library keeps label filtering, focused heading and existing creation action',()=>{

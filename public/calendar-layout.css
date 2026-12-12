@@ -428,3 +428,35 @@
   }
 
 }
+
+/* Confirmed events and attempts are read-only, distinct from draggable plans. */
+.activity-published {--event:#146348;--paper:#edf9f3}
+.activity-failed {--event:#a62e42;--paper:#fff1f3}
+.activity-pending {--event:#89510b;--paper:#fff6e6}
+.activity-other {--event:#44547a;--paper:#f0f4fc}
+.activity-plan {--event:var(--purple-dark);--paper:var(--purple-light)}
+.activity-summary {
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+  padding:8px 14px;border-bottom:1px solid var(--line);font-size:13px;
+}
+.activity-summary > span {color:var(--event,var(--muted));background:var(--paper);padding:5px 10px;border-radius:8px}
+.activity-summary .button {margin-left:auto;min-height:36px;font-size:13px}
+.calendar-activity {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:7px;align-items:center;
+  width:100%;min-width:0;text-align:left;text-decoration:none;
+  padding:11px;border:1px solid color-mix(in srgb,var(--event) 17%,white);
+  border-left:3px solid var(--event);border-radius:11px;background:var(--paper);
+  color:var(--event);font-size:12px;line-height:1.4;overflow-wrap:anywhere;
+}
+.calendar-activity:is(:hover,:focus-visible) {outline:2px solid var(--event);outline-offset:-2px}
+.calendar-activity strong {font-size:14px;font-weight:600;color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.calendar-activity span {display:flex;align-items:center;gap:5px;font-weight:600;min-width:0}
+.activity-time bdi {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calendar-activity .takt-icon {width:15px;height:15px;flex:none}
+.calendar-activity.activity-month {gap:3px;padding:5px;margin-top:3px;font-size:11px}
+.activity-month strong {-webkit-line-clamp:1;font-size:12px}
+.activity-month .activity-state {display:block}
+.activity-month .activity-state svg {display:none}
+@media(min-width:761px){
+  .activity-list {grid-template-columns:minmax(130px,1fr) minmax(0,4fr) minmax(140px,1fr);padding:14px}
+}
