@@ -134,8 +134,15 @@ async function check(width) {
     assert.ok((await dialog.innerText()).includes(filename));
     assert.equal(await dialog.locator('#youtube-media').inputValue(),'');
     assert.equal(await dialog.locator('[data-yt="ingest"]').isEnabled(),true);
-    await dialog.locator('[data-yt="close"]').click();
-    await dialog.waitFor({state:'hidden'});
+    // Closing a review triggers a fresh queue snapshot. Keep the grant active
+    // through that read, then revoke it between rendering and activating the link.
+    async function closeReview(){
+      const refreshed=page.waitForResponse(response=>response.url()===ORIGIN+base+'oauth/readiness');
+      await dialog.locator('[data-yt="close"]').click();
+      await dialog.waitFor({state:'hidden'});
+      assert.equal((await (await refreshed).json()).stage,'linked');
+    }
+    await closeReview();
 
     // No connected YouTube account. Offer the account picker before reading video bytes.
     linked=false;
@@ -151,6 +158,23 @@ async function check(width) {
     await setup.click();
     await page.waitForURL(ORIGIN+'/#connections');
     await page.locator('#connection-youtube').waitFor();
+
+    // A known missing upload grant leads to the YouTube card immediately.
+    // The manual alternative remains accessible without reading the video.
+    await page.goto('about:blank');
+    reads.length=0;
+    await page.goto(ORIGIN+'/#queue');
+    const account=page.locator('button[data-queue-account=flowers][data-queue-delivery-channel=youtube]');
+    await account.waitFor();
+    assert.match(await account.innerText(),/Nur Profil/);
+    assert.equal(await youtube.count(),0);
+    assert.equal(await page.locator('[data-queue-handoff=flowers][data-queue-manual]').isVisible(),true);
+    await account.click();
+    await page.waitForURL(ORIGIN+'/#connections');
+    await page.locator('[data-account-row=youtube] [data-youtube-start]:focus').waitFor();
+    assert.ok(!reads.includes('/api/planner/media/clip'));
+    assert.ok(!reads.includes(base+'media'));
+    assert.deepEqual(writes,[]);
     linked=true;
 
     // Reload from a direct link. Identical bytes under a different filename match the stored video.
@@ -161,7 +185,7 @@ async function check(width) {
     assert.equal(page.url(),ORIGIN+'/#queue');
     assert.equal(await dialog.locator('#youtube-media').inputValue(),video.mediaId);
     assert.equal(await dialog.locator('[data-yt="ingest"]:enabled').count(),0);
-    await dialog.locator('[data-yt="close"]').click();
+    await closeReview();
 
     // A changed revision and a different signed-in workspace must not reach the private video.
     const unavailable=page.locator('#info-dialog[open] #info-title',{hasText:'Video nicht verfügbar'});
