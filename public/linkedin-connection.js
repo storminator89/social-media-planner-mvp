@@ -133,7 +133,23 @@ const canDisconnect=s=>s.phase==='ready'&&s.readiness?.canDisconnect===true&&['l
 const initial=()=>({phase:'idle',readiness:null,operation:'idle',message:'',checkedAt:null});
 
 /** Inject navigation for tests. Every side effect requires a visible, explicit action. */
-export function createLinkedInConnectionController({siteOrigin=globalThis.location?.origin,now=()=>Date.now(),client=createLinkedInConnectionClient({siteOrigin,now}),returnOutcome=null,onChange=()=>{},navigate=url=>globalThis.top.location.assign(url),setTimer=globalThis.setTimeout,clearTimer=globalThis.clearTimeout}={}){
+const loginIssues={
+  exchange:'LinkedIn hat den Anmeldecode abgelehnt. Bitte Client ID, Secret und Rückkehradresse prüfen.',
+  scopes:'LinkedIn hat die Rechte für Profil und Beiträge nicht bestätigt. Bitte beide Produkte in der App prüfen.',
+  token:'LinkedIn hat keinen gültigen Zugang mit Laufzeit geliefert.',
+  identity:'LinkedIn hat keinen lesbaren Identitätsnachweis geliefert. Bitte OpenID Connect prüfen.',
+  nonce:'Der LinkedIn-Identitätsnachweis passt nicht zur Anmeldung (Nonce).',
+  signature:'Die LinkedIn-Signatur konnte nicht geprüft werden.',
+  issuer:'Der Aussteller des LinkedIn-Nachweises stimmt nicht überein.',
+  audience:'Der LinkedIn-Nachweis gehört zu einer anderen App.',
+  time:'Der LinkedIn-Nachweis ist zeitlich ungültig.',
+  profile:'Das LinkedIn-Profil konnte nicht bestätigt werden.',
+  network:'LinkedIn hat nicht rechtzeitig geantwortet. Bitte erneut verbinden.',
+  session:'Bitte die Anmeldung im selben Browser wiederholen und Cookies erlauben.',
+  storage:'Die Speicherung des Zugangs ist unbestätigt. Bitte Status aktualisieren.',
+  verification:'Takt konnte die LinkedIn-Antwort nicht verifizieren.'
+};
+export function createLinkedInConnectionController({siteOrigin=globalThis.location?.origin,now=()=>Date.now(),client=createLinkedInConnectionClient({siteOrigin,now}),returnOutcome=null,returnReason=null,onChange=()=>{},navigate=url=>globalThis.top.location.assign(url),setTimer=globalThis.setTimeout,clearTimer=globalThis.clearTimeout}={}){
   let state=initial(),visible=false,disposed=false,generation=0,controller=null,expiryTimer=null;
   const MAX_TIMER_DELAY=2147483647;
   const expiredMessage='Der zuletzt bestätigte LinkedIn-Zugriff ist abgelaufen. Bitte den Serverstatus erneut prüfen.';
@@ -174,7 +190,7 @@ export function createLinkedInConnectionController({siteOrigin=globalThis.locati
       if(expired&&readiness.connection?.id===expired.id&&(readiness.connection.revision<expired.revision||
         readiness.stage==='linked'&&readiness.connection.revision===expired.revision))throw invalid();
       if(returnOutcome&&readiness.stage!=='linked'){
-        state.message=returnOutcome==='cancelled'?'Anmeldung abgebrochen.':'Verbindung nicht bestätigt.';
+        state.message=returnOutcome==='cancelled'?'Anmeldung abgebrochen.':Object.hasOwn(loginIssues,returnReason)?loginIssues[returnReason]:'Verbindung nicht bestätigt.';
       }
       returnOutcome=null;
       state={...state,phase:'ready',readiness,checkedAt};scheduleExpiry(checkedAt);

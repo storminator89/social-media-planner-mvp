@@ -5,7 +5,9 @@ export async function followLanding(response,fetchLanding,{provider,owner='alice
  assert.equal(response.status,303);
  const url=new URL(response.headers.get('Location'));
  assert.equal(url.pathname,'/');assert.equal(url.hash,'#connections');
- assert.match(url.search,new RegExp('^\\?'+provider+'=(linked|cancelled|failed|unconfirmed)$'));
+ if(provider==='linkedin'&&url.searchParams.has('reason')){
+  assert.match(url.search,/^\?linkedin=(failed|unconfirmed)&reason=(exchange|scopes|token|identity|nonce|signature|issuer|audience|time|profile|network|session|storage|verification)$/);
+ }else assert.match(url.search,new RegExp('^\\?'+provider+'=(linked|cancelled|failed|unconfirmed)$'));
  url.hash=''; // Browser fragments never reach HTTP.
  const landing=await fetchLanding(new Request(url,{headers:{...landingHeaders,...(owner?{'oai-authenticated-user-id':owner}:{})}}));
  assert.equal(landing.status,owner?200:401);

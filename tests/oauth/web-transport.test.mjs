@@ -151,7 +151,7 @@ test('userinfo subject mismatch or missing sub cannot bind account', async t => 
   }
 });
 
-for (const scope of [undefined, '', 'openid profile', 'openid profile w_member_social email', 'openid profile w_member_social w_member_social', 'openid%20profile%20w_member_social', 'openid,profile,w_member_social', ['openid', 'profile', 'w_member_social'], 'openid  profile w_member_social']) {
+for (const scope of [undefined, '', 'openid profile', 'openid profile w_member_social email', 'openid profile w_member_social w_member_social', 'openid%20profile%20w_member_social', 'openid,profile w_member_social', 'openid,,profile,w_member_social', ['openid', 'profile', 'w_member_social'], 'openid  profile w_member_social']) {
   test('strict explicit scope contract rejects ' + JSON.stringify(scope), async t => {
     await runFailure(t, c => { c.provider.options.token.scope = scope; }, {code: 'GRANTED_SCOPES_INVALID', calls: 1});
   });
@@ -162,7 +162,7 @@ test('returned scope ordering is irrelevant but result ordering is fixed', async
   assert.equal((await c.flow.completeCallback(c.context)).status, 'identity_verified');
 });
 
-for (const patch of [{token_type: undefined}, {token_type: 'MAC'}, {expires_in: '3600'}, {expires_in: 0}, {expires_in: -1}, {expires_in: 31536001}, {access_token: 'line\nbreak'}, {access_token: 'x'.repeat(8193)}, {access_token: ''}, {error: 'mixed-error'}]) {
+for (const patch of [{token_type: null}, {token_type: ''}, {token_type: 'MAC'}, {expires_in: '3600'}, {expires_in: 0}, {expires_in: -1}, {expires_in: 31536001}, {access_token: 'line\nbreak'}, {access_token: 'x'.repeat(8193)}, {access_token: ''}, {error: 'mixed-error'}]) {
   test('token response rejects invalid shape ' + Object.keys(patch).join(), async t => {
     await runFailure(t, c => { c.provider.options.token = patch; }, {code: 'TOKEN_RESPONSE_INVALID', calls: 1});
   });

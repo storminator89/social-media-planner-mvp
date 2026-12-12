@@ -247,8 +247,8 @@ async function sha256(text, deadline) {
 function validateScopes(scope) {
   // RFC 6749 permits omitted scope when unchanged. This stricter local contract
   // requires explicit returned evidence and rejects omissions rather than guessing.
-  if (typeof scope !== 'string' || scope.length > 256 || !/^[a-z_]+(?: [a-z_]+)*$/.test(scope)) reject('GRANTED_SCOPES_INVALID');
-  const scopes = scope.split(' ');
+  if (typeof scope !== 'string' || scope.length > 256 || !/^[a-z_]+(?:(?: [a-z_]+)+|(?:, ?[a-z_]+)+)$/.test(scope)) reject('GRANTED_SCOPES_INVALID');
+  const scopes = scope.split(/, ?| /);
   if (scopes.length !== LINKEDIN_REQUIRED_SCOPES.length || new Set(scopes).size !== scopes.length ||
       scopes.some(value => !LINKEDIN_REQUIRED_SCOPES.includes(value))) reject('GRANTED_SCOPES_INVALID');
   return LINKEDIN_REQUIRED_SCOPES;
@@ -258,7 +258,9 @@ function validateTokenResponse(body) {
   if (own(body, 'error')) reject('TOKEN_RESPONSE_INVALID');
   if (typeof body.access_token !== 'string' || body.access_token.length > 8192 ||
       !/^[A-Za-z0-9\-._~+/]+=*$/.test(body.access_token)) reject('TOKEN_RESPONSE_INVALID');
-  if (typeof body.token_type !== 'string' || body.token_type.toLowerCase() !== 'bearer') reject('TOKEN_RESPONSE_INVALID');
+  // LinkedIn's authorization-code response can omit token_type. Only use
+  // Bearer at the pinned endpoints and reject any conflicting declaration.
+  if (own(body,'token_type') && (typeof body.token_type !== 'string' || body.token_type.toLowerCase() !== 'bearer')) reject('TOKEN_RESPONSE_INVALID');
   if (!Number.isSafeInteger(body.expires_in) || body.expires_in <= 0 || body.expires_in > 31536000) reject('TOKEN_RESPONSE_INVALID');
   if (typeof body.id_token !== 'string' || body.id_token.length > 16384) reject('ID_TOKEN_INVALID');
   const grantedScopes = validateScopes(body.scope);

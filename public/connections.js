@@ -31,6 +31,11 @@ export function connectionReturnTarget(browser,siteOrigin){
   try{
     const url=new URL(browser.location.href);
     if(url.origin!==siteOrigin||url.pathname!=='/'||url.hash!=='#connections')return null;
+    const issue=/^\?linkedin=(failed|unconfirmed)&reason=(exchange|scopes|token|identity|nonce|signature|issuer|audience|time|profile|network|session|storage|verification)$/.exec(url.search);
+    if(issue){
+      browser.history.replaceState(browser.history.state,'','/#connections');
+      return {provider:'linkedin',outcome:issue[1],reason:issue[2]};
+    }
     const match=/^\?(linkedin|youtube|x|bluesky|threads|tiktok|pinterest|reddit)=(linked|failed|cancelled|unconfirmed)$/.exec(url.search);
     if(!match)return null;
     if(match[1]==='linkedin')browser.history.replaceState(browser.history.state,'','/#connections');
@@ -218,7 +223,7 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
     if(filter==='login'&&next.phase==='error'&&['starting','navigating'].includes(before?.operation))filter='attention';
   }
   const linkedinController=createLinkedInConnectionController({
-    client:linkedinClient,now,siteOrigin,returnOutcome:returned?.provider==='linkedin'?returned.outcome:null,
+    client:linkedinClient,now,siteOrigin,returnReason:returned?.reason,returnOutcome:returned?.provider==='linkedin'?returned.outcome:null,
     navigate:queueReturn?url=>navigateLogin('linkedin',url,!linkedin.readiness.blockerCodes.includes('PUBLISHING_DISABLED')):navigate,
     onChange:next=>{revealLoginFailure(linkedin,next);linkedin=next;render();}
   });

@@ -35,6 +35,22 @@ function metadataDTO(meta,publishingEnabled){
 
 /** Only native server env, Dispatch owner and an explicitly composed provider
  * transport are accepted. This is account linking, never a replacement Site login. */
+// Expose only fixed categories on the private setup. Provider text, authorization
+// codes and identifying data never enter the landing URL or logs.
+function privateFailure(config,stateHash,outcome,code){
+ const response=callbackRedirect(config,outcome,stateHash);
+ const reason={
+   PROVIDER_EXCHANGE_REJECTED:'exchange',GRANTED_SCOPES_INVALID:'scopes',
+   TOKEN_RESPONSE_INVALID:'token',ID_TOKEN_INVALID:'identity',ID_TOKEN_NONCE_INVALID:'nonce',
+   JWKS_INVALID:'signature',ID_TOKEN_HEADER_INVALID:'signature',ID_TOKEN_SIGNATURE_INVALID:'signature',
+   ID_TOKEN_ISSUER_INVALID:'issuer',ID_TOKEN_AUDIENCE_INVALID:'audience',ID_TOKEN_TIME_INVALID:'time',
+   USERINFO_SUBJECT_INVALID:'profile',TRANSPORT_OUTCOME_UNKNOWN:'network',DEADLINE_EXCEEDED:'network',
+   SESSION_INVALID:'session',STORE_FAILED:'storage'
+ }[code] ?? 'verification';
+ response.headers.set('Location',config.siteOrigin+'/?linkedin='+outcome+'&reason='+reason+'#connections');
+ return response;
+}
+
 export async function handleLinkedInOAuth(request,env={}, {transport,clock=Date.now,requestTimeoutMs=15000}={}){
  const url=new URL(request.url);if(!routePaths.has(url.pathname))return null;
  const isCallback=url.pathname===LINKEDIN_CALLBACK_PATH&&request.method==='GET';
@@ -58,6 +74,8 @@ export async function handleLinkedInOAuth(request,env={}, {transport,clock=Date.
  // Configuration pins the externally registered Site origin, not request Host/Origin.
  if(url.origin!==config.siteOrigin)return failure(403,'SITE_ORIGIN_MISMATCH');
  let stateHash=null,owner;
+ const declined=(code,outcome='failed')=>env.TAKT_LINKEDIN_SETUP_OWNER
+   ?privateFailure(config,stateHash,outcome,code):callbackRedirect(config,outcome,stateHash);
  if(isCallback){
   // Parse without side effects so a known per-attempt cookie can be cleared on failure.
   try{const parsed=parseLinkedInCallback(config,request.url);stateHash=await hashOAuthState(parsed.state);}catch{return callbackRedirect(config,'failed');}
@@ -93,16 +111,16 @@ export async function handleLinkedInOAuth(request,env={}, {transport,clock=Date.
    return json({authorizationUrl:linkedInAuthorizationURL(config,attempt),expiresAtMs:attempt.expiresAtMs},200,{'Set-Cookie':browserBindingCookie(hash,binding)});
   }
   if(isCallback){
-   const binding=readBrowserBinding(request,stateHash);if(!binding)return callbackRedirect(config,'failed',stateHash);
+   const binding=readBrowserBinding(request,stateHash);if(!binding)return declined('SESSION_INVALID');
    let ticket=null;
    const flow=createFlow(async binding=>{if(!sameAttempt(binding,owner,stateHash,config))return false;ticket=await budget.run(()=>vault.getInstallTicket(owner,stateHash));return true;});
    const verified=await budget.run(()=>flow.completeCallback({trustedOwner:owner,callbackUrl:request.url,browserBinding:binding}));
    if(verified.status==='provider_denied')return callbackRedirect(config,'cancelled',stateHash);
-   if(verified.status!=='identity_verified'||!ticket||!sameAttempt(verified.attemptBinding,owner,stateHash,config))return callbackRedirect(config,verified.status?.includes('unknown')?'unconfirmed':'failed',stateHash);
+   if(verified.status!=='identity_verified'||!ticket||!sameAttempt(verified.attemptBinding,owner,stateHash,config))return declined(verified.code,verified.status?.includes('unknown')?'unconfirmed':'failed');
    // This is the sole token intake: a result returned by the closed, validating flow.
    // No token/grant/subject/connection fields from Browser JSON ever reach the store.
    const meta=await budget.run(()=>vault.commitGrant(owner,{ticket,attemptBinding:verified.attemptBinding,grant:{accessToken:verified.accessToken,tokenType:'Bearer',subject:verified.identity.subject,scopes:[...verified.grantedScopes],expiresAtMs:verified.expiresAtMs}}));
-   if(meta.state!=='identity_verified')return callbackRedirect(config,'unconfirmed',stateHash);
+   if(meta.state!=='identity_verified')return declined('STORE_FAILED','unconfirmed');
    return callbackRedirect(config,'linked',stateHash);
   }
   if(url.pathname===LINKEDIN_DISCONNECT_PATH){
@@ -113,7 +131,7 @@ export async function handleLinkedInOAuth(request,env={}, {transport,clock=Date.
   }
   return failure(405,'METHOD_NOT_ALLOWED');
  }catch(error){
-  if(isCallback)return callbackRedirect(config,'unconfirmed',stateHash);
+  if(isCallback)return declined('STORE_FAILED','unconfirmed');
   if(error instanceof OAuthHttpError)return failure(error.status,error.code);
   // Do not expose SQL, crypto, provider or runtime-secret exception messages.
   if(error?.status===409)return failure(409,'CONNECTION_STATE_CHANGED');

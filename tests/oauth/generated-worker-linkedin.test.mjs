@@ -112,3 +112,25 @@ test('private LinkedIn setup is owner-only, encrypted and supports signed login 
   assert.equal((await (await c.request(root+'/oauth/readiness')).json()).capabilities.publishing,true);
   assert.equal((await write()).status,409);
 });
+
+test('LinkedIn token without type and comma-delimited scopes still requires signed identity and userinfo',async t=>{
+  const c=await setup(t);
+  c.env.TAKT_LINKEDIN_SETUP_OWNER='alice';
+  c.provider.options.token={token_type:undefined,scope:'w_member_social,openid,profile'};
+  const attempt=await c.begin();
+  assert.equal(outcome(await c.complete(attempt)),'linked');
+  assert.equal(c.provider.requests.length,3);
+});
+
+test('private callback reports only a fixed failure reason and refuses a mismatched nonce',async t=>{
+  const c=await setup(t);
+  c.env.TAKT_LINKEDIN_SETUP_OWNER='alice';
+  c.provider.options.token={token_type:undefined,scope:'openid, profile, w_member_social'};
+  const attempt=await c.begin();
+  c.provider.options.claims.nonce=randomBytes(32).toString('base64url');
+  const response=await c.complete(attempt);
+  const target=response.headers.get('Location');
+  assert.equal(target,origin+'/?linkedin=failed&reason=nonce#connections');
+  assert.equal(c.provider.requests.length,2);
+  assert.equal((await c.request('/?linkedin=failed&reason=nonce',{headers:{'Sec-Fetch-Site':'cross-site','Sec-Fetch-Mode':'navigate','Sec-Fetch-Dest':'document'}})).status,200);
+});
