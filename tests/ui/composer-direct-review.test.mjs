@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {CHANNELS} from '../../public/model.js';
-import {createComposerReview,createComposerAccountReview} from '../../public/composer-review.js';
+import {createComposerReview,createComposerAccountReview,createComposerImmediateReview} from '../../public/composer-review.js';
 
 function setup(providers=['threads'],options={}) {
   const browser=Object.assign(new EventTarget(),{document:new EventTarget()});
@@ -12,7 +12,7 @@ function setup(providers=['threads'],options={}) {
     return options.response?.()??Response.json({revision:9});
   };
   if(options.routes)ticket.routes=options.routes;
-  const create=options.routes?createComposerAccountReview:createComposerReview;
+  const create=options.routes?createComposerAccountReview:options.immediate?createComposerImmediateReview:createComposerReview;
   const instance=create(ticket,{browser,fetcher,timeoutMs:options.timeoutMs});
   const post={id:'post',title:'Morgen',text:'Neues aus der Werkstatt',mediaItems:[],channels:[...providers],status:'draft'};
   if(providers.length>1){
@@ -204,4 +204,25 @@ test('a chooser requires a pending login and routes for every selected account',
     assert.equal(createComposerAccountReview({providers,routes}),null);
   }
   assert.equal(pending({threads:'start'}).instance,null);
+});
+
+test('draft review cannot be triggered by an old appointment, a subset or an ambiguous delivery',async()=>{
+  for (const change of [
+    null,h=>h.post.channels.pop(),h=>h.post.channels.push('x'),h=>h.post.status='scheduled',
+    h=>h.post.scheduledAt='2030-07-26T14:30',h=>h.post.calendarTime={instant:'future'},
+    h=>h.journal.historyCoverage.social=false,h=>h.journal.loginRoutes.threads='start',
+    h=>h.journal.manual.push({postId:'post',channelId:'threads'}),
+    h=>h.ticket.verify=async()=>false,h=>h.ticket.verify=async()=>{h.post.status='scheduled';return true;},
+    h=>h.browser.dispatchEvent(new Event('input'))
+  ]){
+    const h=setup(['linkedin','threads'],{immediate:true});
+    Object.assign(h.post,{scheduledAt:null,scheduledInstant:null,scheduleBinding:null,status:'draft'});
+    h.args.openImmediate=count=>h.actions.push(['draft',count]);
+    change?.(h);
+    assert.equal(await h.open(),!change,String(change));
+    assert.deepEqual(h.actions,change?[]:[['draft',2]]);
+    assert.equal(await h.open(),false);
+    assert.ok(h.reads.every(({path})=>path==='/api/planner/revision'));
+  }
+  assert.equal(setup(['linkedin'],{immediate:true}).instance,null);
 });

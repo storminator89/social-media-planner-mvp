@@ -1,10 +1,10 @@
-import {createComposerConnection,createComposerReview,createComposerAccountReview,loginSupportsMedia} from './composer-review.js';
+import {createComposerConnection,createComposerReview,createComposerAccountReview,createComposerImmediateReview,loginSupportsMedia} from './composer-review.js';
 import {createComposerLogin} from './composer-login.js';
 import {createComposerAccounts} from './composer-accounts.js';
-import {batchCandidates,createBatchCandidateReader,batchConnections,createBatchConnectionsReader} from './queue-batch-candidates.js';
+import {batchCandidates,createBatchCandidateReader,batchConnections,createBatchConnectionsReader,immediateCandidates,createImmediateReader} from './queue-batch-candidates.js';
 import {batchConnectionsButton,openBatchConnections} from './queue-batch-connections.js';
 import {captureBatchConnection,startBatchConnection} from './queue-batch-login.js';
-import {batchShortcut,openBatchSchedule} from './queue-batch.js';
+import {batchShortcut,openBatchSchedule,immediateShortcut,openBatchImmediate} from './queue-batch.js';
 import {actionIcon as icon,channelIconName} from './takt-icons.js';
 import {imageOnlyPlanningAllowed} from './image-only-planning.js';
 import {effectiveMediaItems} from './workflows/media-items.mjs';
@@ -1300,8 +1300,9 @@ function updateDeliveryAction(selected) {
   if(caption.textContent!==label)caption.textContent=label;
   button.hidden=!plannerLoaded||!selected.length;
   button.disabled=saving||mediaLoading||!!savedAltEdit;
-  const direct=(scheduled||selected.length===1)&&composerAccounts?.captureReview(selected);
-  button.title=direct?(selected.length===1?'Speichern und Vorschau öffnen':'Termin speichern und gemeinsam prüfen'):
+  const direct=composerAccounts?.captureReview(selected);
+  button.title=direct?(selected.length===1?'Speichern und Vorschau öffnen':
+    scheduled?'Termin speichern und gemeinsam prüfen':'Entwurf speichern und Sofortversand prüfen'):
     scheduled&&batchAccountOffer(selected)?'Termin speichern und fehlende Konten anzeigen':
     scheduled?'Termin speichern und Versand prüfen':'Als Entwurf speichern und Versand prüfen';
   button.setAttribute('aria-label',label+' · '+button.title);
@@ -1374,9 +1375,10 @@ async function reviewDelivery() {
   if(deliveryBlocked())return notify('Prüfe die Arbeitsfassung und die Kanalauswahl.');
   const status=deliveryStatus();
   const ids=editorPost().channels;
-  const ticket=(ids.length===1||status==='scheduled')&&composerAccounts?.captureReview(ids);
+  const ticket=composerAccounts?.captureReview(ids);
   const accounts=!ticket&&status==='scheduled'&&batchAccountOffer(ids);
-  const review=ticket?createComposerReview(ticket):accounts?createComposerAccountReview(accounts):null;
+  const review=ticket&&ids.length>1&&status==='draft'?createComposerImmediateReview(ticket):
+    ticket?createComposerReview(ticket):accounts?createComposerAccountReview(accounts):null;
   try{return await saveForReview(status,review);}
   finally{review?.cancel();}
 }
@@ -1442,6 +1444,7 @@ function openSavedDelivery(id,review) {
       connectBatchPost(id,String(plan.revision));
       return $('#batch-connections').open;
     },
+    openImmediate:count=>reviewBatchPost(id,String(plan.revision),count,'immediate'),
     openBatch:count=>reviewBatchPost(id,String(plan.revision),count)
   });
 }
@@ -1475,9 +1478,12 @@ function currentQueueDeliveryRenderer() {
   const options={getStoredMediaSize:store.getStoredMediaSize};
   const candidates=createBatchCandidateReader(state,journal,options);
   const accounts=createBatchConnectionsReader(state,journal,options);
+  const immediate=createImmediateReader(state,journal,options);
   return post=>{
     const buttons=single(post);
-    if(!buttons||post.status!=='scheduled'||post.channels.length<2)return buttons;
+    if(!buttons||post.channels.length<2)return buttons;
+    if(post.status==='draft'&&!store.mutationRequiresReload)return immediateShortcut(immediate(post.id))+buttons;
+    if(post.status!=='scheduled')return buttons;
     const ready=candidates(post.id);
     const connect=ready.length===post.channels.length||window.opener||store.mutationRequiresReload
       ?'':batchConnectionsButton(accounts(post.id));
@@ -1534,25 +1540,28 @@ function reviewBatch(button){
   reviewBatchPost(postId,revision);
 }
 
-function reviewBatchPost(postId,revision,expectedCount=null){
+function reviewBatchPost(postId,revision,expectedCount=null,mode='schedule'){
   const plan=state,original=journal;
+  const immediate=mode==='immediate';
+  const read=immediate?immediateCandidates:batchCandidates;
   const current=()=>batchQueueCurrent(plan,original,revision);
   if(!current()||document.querySelector('dialog[open]'))return;
-  const candidates=()=>batchCandidates(plan,original,postId,{getStoredMediaSize:store.getStoredMediaSize});
+  const candidates=()=>read(plan,original,postId,{getStoredMediaSize:store.getStoredMediaSize});
   const items=candidates();
   if(expectedCount!==null&&items.length!==expectedCount)return;
   if(items.length<2){
     renderQueueDeliveryChange();
-    return notify('Prüfe den Termin und die einzelnen Kanäle.');
+    return notify(immediate?'Prüfe den Entwurf und die einzelnen Kanäle.':'Prüfe den Termin und die einzelnen Kanäle.');
   }
   const key=JSON.stringify(items);
-  openBatchSchedule($('#batch-schedule'),items,{
+  const show=immediate?openBatchImmediate:openBatchSchedule;
+  show($('#batch-schedule'),items,{
     current:()=>current()&&JSON.stringify(candidates())===key,
     onClose:changed=>{
       if(changed)void refreshJournal({keepKnown:true});
       if(view==='queue'&&queueMode==='plan'){
         const group=$$('[data-queue-delivery-post]').find(node=>node.dataset.queueDeliveryPost===postId);
-        const focus=group?.querySelector(changed?'.queue-delivery-action':'[data-queue-batch]')??group?.querySelector('.queue-delivery-action');
+        const focus=group?.querySelector(changed?'.queue-delivery-action':immediate?'[data-queue-now]':'[data-queue-batch]')??group?.querySelector('.queue-delivery-action');
         focus?.focus({preventScroll:true});
       }
     }
@@ -1576,12 +1585,12 @@ function renderQueueDeliveryChange() {
     const html=renderDelivery(post);
     if(group.innerHTML===html)continue;
     const focusChannel=group.contains(active)?active.dataset.queueDeliveryChannel:null;
-    const batch=group.contains(active)&&(active.dataset.queueBatch||active.dataset.queueAccounts);
+    const batch=group.contains(active)&&(active.dataset.queueBatch||active.dataset.queueAccounts||active.dataset.queueNow);
     const accounts=group.contains(active)&&active.dataset.queueAccounts;
     const manual=focusChannel&&active.hasAttribute('data-queue-manual');
     group.innerHTML=html;
-    if(batch)(group.querySelector(accounts?'[data-queue-accounts]':'[data-queue-batch]')??
-      group.querySelector('[data-queue-accounts],[data-queue-batch],.queue-delivery-action'))?.focus({preventScroll:true});
+    if(batch)(group.querySelector(accounts?'[data-queue-accounts]':active.dataset.queueNow?'[data-queue-now]':'[data-queue-batch]')??
+      group.querySelector('[data-queue-accounts],[data-queue-batch],[data-queue-now],.queue-delivery-action'))?.focus({preventScroll:true});
     if(focusChannel){
       const choices=[...group.querySelectorAll('[data-queue-delivery-channel]')].filter(item=>item.dataset.queueDeliveryChannel===focusChannel);
       (choices.find(item=>item.hasAttribute('data-queue-manual')===manual)??choices[0])?.focus();
@@ -1969,6 +1978,8 @@ $('#content').addEventListener('click',event=>{
     } else if (journalHandoff) openEditorialHandoff(journalHandoff,journalChannel);
   } else if (button.dataset.queueAccounts) {
     if(button.isConnected)connectBatchPost(button.dataset.queueAccounts,button.dataset.revision);
+  } else if (button.dataset.queueNow) {
+    if(button.isConnected)reviewBatchPost(button.dataset.queueNow,button.dataset.revision,null,'immediate');
   } else if (button.dataset.queueBatch) {
     reviewBatch(button);
   } else if ((button.dataset.queueConnect || button.dataset.queueRenew) && queueDeliveryChannel && !saving) {

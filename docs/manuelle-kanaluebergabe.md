@@ -21,10 +21,20 @@ Wähle bei einem Textentwurf ohne Termin mit **X** als einzigem Ziel **Speichern
 **Zum Versand** speichert einen Entwurf. Die vorgeschlagene Uhrzeit allein löst keine Planung aus. Wählst du ein Datum, eine Uhrzeit oder einen freien Termin, speichert **Planen & prüfen** den Beitrag mit diesem Termin. Bei einem bereits geplanten Beitrag behält diese Aktion die Planung einschließlich deiner Änderungen bei. **Als Entwurf speichern** bleibt separat verfügbar. Wenn Takt einen Konflikt meldet, bleibt der Editor mit deiner Eingabe offen. Bei einer erfolgreichen Speicherung prüft Takt den Versandverlauf, die aktuelle Kontofreigabe und den Versionsstand des Beitrags.
 
 - **Ein Kanal** öffnet die passende Prüfung für Facebook, Instagram, LinkedIn, Threads, YouTube, Pinterest, Reddit, TikTok, Bluesky mit Anbieteranmeldung oder Mastodon. Die jeweilige Freigabe muss im Editor bereits bestätigt sein und das Format muss passen. Mastodon übernimmt den Text bei übereinstimmenden Freigaben mit der Sichtbarkeit „Nur Follower“.
-- **Ein gemeinsamer Termin** öffnet die Prüfung für alle ausgewählten Kanäle, wenn jeder davon die Voraussetzungen erfüllt. Ohne Termin wählst du den nächsten Kanal in der Queue.
+- **Mehrere Kanäle** öffnen bei passenden Konten entweder den Sofortversand für den Entwurf oder die gemeinsame Terminprüfung. Sind nur einzelne Ziele bereit, wählst du sie in der Queue.
 - **Manuelle Wahl** bleibt bei X, bei Bluesky mit App-Passwort und bei unklaren Konten oder Belegen erhalten. Auch wenn du während der Prüfung weiterarbeitest oder den Tab wechselst, öffnet sich keine verspätete Vorschau.
 
 Die Prüfung sendet keinen Beitrag und startet keine Anmeldung. Für die manuelle Übergabe öffne den gewünschten Kanal in der **Queue** oder wähle **Übergabe** in der Inhaltsübersicht. Dort stehen der gespeicherte Kanaltext, die Bildvorschauen, die kopierbaren Alternativtexte und die Dateidownloads bereit. Für Reddit und Pinterest gibt es zusätzlich einen Titel aus dem gespeicherten Titel oder der ersten Textzeile.
+
+## Sofortversand für mehrere Kanäle
+
+1. Wähle für den Entwurf zwei bis fünf verbundene Kanäle aus Facebook, Instagram, LinkedIn, Threads und Pinterest. **Zum Versand** speichert alle Varianten und öffnet die Vorschau. Unter **Queue → Alle Kanäle** kannst du mit **Sofortversand für 2 Kanäle prüfen** auch die bereiten Kanäle eines größeren Entwurfs öffnen.
+2. Prüfe je Kanal Zielkonto, Text und Medien. Für Pinterest wählst du die öffentliche Pinnwand aus. Entferne das Häkchen bei Kanälen, die du später bearbeiten möchtest.
+3. **Jetzt veröffentlichen** übermittelt die ausgewählten Varianten. Jeder Kanal erhält einen eigenen Beleg. Die anderen Kanäle bleiben unberührt.
+4. Bei Instagram startet zuerst die Medienverarbeitung. Öffne **Im Beleg fortfahren** und bestätige dort mit **Jetzt veröffentlichen**. Bei einer zwischenzeitlichen Änderung im Planer prüfst du den aktuellen Entwurf erneut.
+5. Bei **Ausgang offen** prüfe zuerst den Beleg und den **Versandverlauf**. Der Anbieter kann den Beitrag schon erhalten haben. Takt wiederholt den Versand nicht automatisch.
+
+Ein geplanter Beitrag behält seinen Termin, auch wenn der Zeitdienst ausfällt. Die gemeinsame Sofortfreigabe erscheint ausschließlich für Entwürfe ohne Termin.
 
 ## Terminversand prüfen
 

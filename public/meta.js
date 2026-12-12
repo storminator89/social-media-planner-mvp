@@ -136,9 +136,10 @@ const errors = {
   SIGN_IN_REQUIRED:'Melde dich im Planer an.'
 };
 const preClaimErrors = new Set(['META_DUPLICATE','META_REVIEW_EXPIRED','META_CONNECTION_REQUIRED','META_CONNECTION_CHANGED',
-  'META_MEDIA_UNAVAILABLE','META_PUBLISHING_DISABLED','META_INSTAGRAM_MEDIA_DISABLED']);
+  'META_MEDIA_UNAVAILABLE','META_PUBLISHING_DISABLED','META_INSTAGRAM_MEDIA_DISABLED',
+  'META_SOURCE_CHANGED','META_ALREADY_MANUALLY_PUBLISHED']);
 const preScheduleErrors = new Set([...preClaimErrors,...Object.keys(scheduleErrors),'META_SCHEDULE_SOURCE_CHANGED',
-  'META_SCHEDULE_CONFLICT','META_ALREADY_MANUALLY_PUBLISHED']);
+  'META_SCHEDULE_CONFLICT']);
 const terminalStates = new Set(['published','rejected','cancelled','expired','blocked']);
 
 async function request(path, data, {empty = false} = {}) {
@@ -695,7 +696,18 @@ export function initMetaPage(documentTarget = document, browser = window) {
     showReceipt();
     ui['receipt-detail'].textContent = 'Status wird abgerufen …';
     try {
-      receipt = readMetaReceipt(await request(PUBLISHING + 'status?id=' + encodeURIComponent(receiptId)),receiptId,{statusRead:true});
+      const data = await request(PUBLISHING + 'status?id=' + encodeURIComponent(receiptId));
+      receipt = readMetaReceipt(data,receiptId,{statusRead:true});
+      // Receipt links carry no platform. Only the authenticated receipt can
+      // switch a Page view to the direct Instagram account (or back).
+      if (!direct && readiness?.directInstagram && data.provider === 'instagram' ||
+          direct && data.provider === 'facebook') {
+        direct = data.provider === 'instagram';
+        readiness = null;
+        pending = false;
+        browser.history.replaceState(null,'',pagePath() + '#receipt=' + receiptId);
+        await load();
+      }
     } catch {
       receipt = null;
       publishError('Versandstatus nicht verfügbar.');

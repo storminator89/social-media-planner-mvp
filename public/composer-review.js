@@ -3,7 +3,7 @@ import {composerReviewHref,composerReviewHistoryReady,composerLoginSelection,com
 import {openXComposer} from './editorial-handoff.js';
 import {startQueueLogin,rememberQueueLogin,forgetQueueLogin} from './queue-login.js';
 import {rememberMastodonReview} from './mastodon-review-intent.js';
-import {batchCandidates,batchConnections} from './queue-batch-candidates.js';
+import {batchCandidates,batchConnections,immediateCandidates} from './queue-batch-candidates.js';
 import {CHANNELS,BLUESKY_MAX_IMAGES,blueskyImageType,metaMediaSupported,pinterestImageType} from './data-client/planner-targets.mjs';
 
 // The editor can contain unsaved files. Check their type here, then check
@@ -52,6 +52,11 @@ export function createComposerReview(ticket,options) {
   return createTransition(ticket,'review',options);
 }
 
+export function createComposerImmediateReview(ticket,options) {
+  if (!Array.isArray(ticket?.providers) || ticket.providers.length<2 || ticket.routes) return null;
+  return createTransition(ticket,'immediate',options);
+}
+
 // This transition only opens a local account chooser. Each OAuth redirect
 // requires its own, later click on the corresponding provider.
 export function createComposerAccountReview(ticket,options) {
@@ -80,7 +85,7 @@ function createTransition(ticket,mode,{browser=globalThis.window,fetcher=globalT
     if (!Array.isArray(selection) || selection.length<2 || selection.length>CHANNELS.length) return null;
     selection=Object.freeze([...selection]);
   }
-  const local=mode==='review' || mode==='accounts';
+  const local=mode==='review' || mode==='accounts' || mode==='immediate';
   const providers=local?ticket?.providers:[ticket?.provider];
   if ((mode!=='review' && browser.opener) || (!local && (!ticket?.route || !ticket.provider))) return null;
   if (!Array.isArray(providers) || !providers.length || providers.length>5 ||
@@ -98,7 +103,7 @@ function createTransition(ticket,mode,{browser=globalThis.window,fetcher=globalT
   }
   browser.document.addEventListener('visibilitychange',cancel,{capture:true,signal});
   let used=false;
-  async function open({state,postId,history,current,getStoredMediaSize,openSingle,openBatch,openAccounts,onChanged,onLoginBlocked,onPlanUnavailable,onXExpired}) {
+  async function open({state,postId,history,current,getStoredMediaSize,openSingle,openBatch,openImmediate,openAccounts,onChanged,onLoginBlocked,onPlanUnavailable,onXExpired}) {
     if (used || signal.aborted) return false;
     used=true;
     try {
@@ -110,7 +115,7 @@ function createTransition(ticket,mode,{browser=globalThis.window,fetcher=globalT
       if (!active()) return false;
       const post=state.posts.find(item=>item.id===postId);
       if ((!selection && !matches(post?.channels,providers)) || !['draft','scheduled'].includes(post.status) ||
-          providers.length>1 && post.status!=='scheduled') return false;
+          providers.length>1 && post.status!==(mode==='immediate'?'draft':'scheduled')) return false;
       const snapshot=await Promise.race([history,stopped]);
       if (!snapshot?.batchLoaded || !active(snapshot)) return false;
       const confirmed=async()=>{
@@ -181,10 +186,12 @@ function createTransition(ticket,mode,{browser=globalThis.window,fetcher=globalT
           return false;
         }
       } else {
-        const items=batchCandidates(state,snapshot,postId,{getStoredMediaSize});
+        const read=mode==='immediate'?immediateCandidates:batchCandidates;
+        const items=read(state,snapshot,postId,{getStoredMediaSize});
         if (!matches(items.map(item=>item.channelId),providers) ||
             !refs.every(ref=>composerReviewHistoryReady(state,snapshot,ref))) return false;
-        openBatch(items.length);
+        if (mode==='immediate') openImmediate(items.length);
+        else openBatch(items.length);
       }
       return true;
     } catch {

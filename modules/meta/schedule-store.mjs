@@ -23,10 +23,14 @@ function savedVariantJoin(review) {
     JOIN planner_channels AS c ON c.owner_id=v.owner_id AND c.id=v.channel_id`;
 }
 
-function matchesReview(review) {
-  return `p.stage='planned' AND v.status='planned' AND v.format='post' AND c.platform=${review}.provider
+function matchesContent(review) {
+  return `v.format='post' AND c.platform=${review}.provider
     AND (CASE WHEN v.inherits_body=1 THEN p.body ELSE v.body END)=${review}.post_text
     AND v.media_ids_json=(CASE WHEN ${review}.media_id IS NULL THEN '[]' ELSE json_array(${review}.media_id) END)`;
+}
+
+function matchesReview(review) {
+  return `p.stage='planned' AND v.status='planned' AND ${matchesContent(review)}`;
 }
 
 function noManualReceipt(review) {
@@ -42,6 +46,17 @@ function confirmedMetaReceiptExists(review) {
     AND confirmed.target_id=${review}.target_id AND confirmed.fingerprint=${review}.fingerprint
     AND confirmed.status='published' AND confirmed.remote_id IS NOT NULL)`;
 }
+
+// Unlike an armed schedule, every interactive write requires the exact
+// planner revision the user reviewed, including Instagram's final publish.
+export const immediateSourceGuard = `EXISTS (
+    SELECT 1 FROM planner_profiles AS profile ${savedVariantJoin('meta_publications')}
+    WHERE profile.owner_id=meta_publications.owner_id AND profile.revision=meta_publications.source_revision
+      AND c.enabled=1 AND p.cover IS NULL AND v.published_at IS NULL AND v.published_url IS NULL
+      AND ((p.stage='draft' AND v.status IN ('draft','ready') AND p.scheduled_at IS NULL AND v.scheduled_at IS NULL)
+        OR (p.stage='planned' AND v.status='planned'))
+      AND ${matchesContent('meta_publications')})
+    AND ${noManualReceipt('meta_publications')} AND NOT ${confirmedMetaReceiptExists('meta_publications')}`;
 
 const reviewedSource = `FROM meta_publications AS r ${savedVariantJoin('r')}
   JOIN planner_profiles AS profile ON profile.owner_id=r.owner_id AND profile.revision=r.source_revision

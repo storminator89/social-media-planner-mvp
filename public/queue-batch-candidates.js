@@ -22,13 +22,23 @@ function eligibleTime(post,state,now) {
     inspectScheduleBinding(post,state.channels).state==='current';
 }
 
-function connected(journal,provider) {
+function draftEligible(post) {
+  // Time zone preferences also exist on drafts. No saved appointment or
+  // leftover calendar slot may ever enter the immediate publishing flow.
+  return post.status==='draft' && (!post.planningStatus || post.planningStatus.kind==='draft') &&
+    post.scheduledAt==null && post.scheduledInstant==null && post.scheduleBinding==null &&
+    post.calendarTime==null && post.slot==null &&
+    (post.attachments==null || Array.isArray(post.attachments) && !post.attachments.length);
+}
+
+function connected(journal,provider,immediate=false) {
   if (journal.accountIssues?.[provider] || journal.renewableProviders?.some(item=>item.provider===provider) ||
       canCheckDue(provider,journal.historyCoverage)!==true) return false;
   if (meta.includes(provider)) {
     const {schedule}=journal;
     return journal.loginRoutes?.[provider]==='linked' && Array.isArray(journal.meta) &&
-      schedule?.enabled===true && schedule.runnerReady===true && !schedule.hasMore && Array.isArray(schedule.jobs);
+      (immediate || schedule?.enabled===true && schedule.runnerReady===true) &&
+      schedule?.hasMore===false && Array.isArray(schedule.jobs);
   }
   return social.includes(provider) && Array.isArray(journal.social) && Array.isArray(journal.readyProviders) &&
     journal.readyProviders.includes(provider) && (!journal.loginRoutes?.[provider] || journal.loginRoutes[provider]==='linked');
@@ -50,25 +60,25 @@ function clearHistory(journal,latest,postId,channelId,provider) {
 
 // Index the current snapshot once per Queue render, not once per visible post.
 // The click handler and the final check always create a fresh reader.
-function createReader(state,journal,{now=Date.now(),channel='all',getStoredMediaSize},connections) {
+function createReader(state,journal,{now=Date.now(),channel='all',getStoredMediaSize},mode) {
   const unavailable=()=>[];
   if (channel!=='all' || !Number.isSafeInteger(state?.revision) || state.revision<0 ||
       journal?.phase!=='ready' || journal.plannerState!==state ||
       journal.historyCoverage?.manual!==true || !Array.isArray(journal.manual)) return unavailable;
   try {
-    if (connections && journal.batchLoaded===false) return unavailable;
+    if (mode!=='schedule' && journal.batchLoaded===false) return unavailable;
     if (new Set(state.channels.map(item=>item.id)).size!==state.channels.length) return unavailable;
     const posts=new Map();
     for (const post of state.posts) posts.set(post.id,posts.has(post.id)?null:post);
     const latest=latestDeliveries(journal);
-    return postId=>readCandidates(state,journal,posts.get(postId),latest,now,getStoredMediaSize,connections);
+    return postId=>readCandidates(state,journal,posts.get(postId),latest,now,getStoredMediaSize,mode);
   } catch {
     return unavailable;
   }
 }
 
 export function createBatchCandidateReader(state,journal,options={}) {
-  return createReader(state,journal,options,false);
+  return createReader(state,journal,options,'schedule');
 }
 
 export function batchCandidates(state,journal,postId,options) {
@@ -76,11 +86,19 @@ export function batchCandidates(state,journal,postId,options) {
 }
 
 export function createBatchConnectionsReader(state,journal,options={}) {
-  return createReader(state,journal,options,true);
+  return createReader(state,journal,options,'connections');
 }
 
 export function batchConnections(state,journal,postId,options) {
   return createBatchConnectionsReader(state,journal,options)(postId);
+}
+
+export function createImmediateReader(state,journal,options={}) {
+  return createReader(state,journal,options,'immediate');
+}
+
+export function immediateCandidates(state,journal,postId,options) {
+  return createImmediateReader(state,journal,options)(postId);
 }
 
 function jointSelection(state,journal,post) {
@@ -117,12 +135,14 @@ function connectionRoute(state,journal,post,ref,now,size) {
 }
 
 // Each server preview still verifies the saved variant, grant and appointment.
-function readCandidates(state,journal,post,latest,now,getStoredMediaSize,connections) {
+function readCandidates(state,journal,post,latest,now,getStoredMediaSize,mode) {
+  const immediate=mode==='immediate',connections=mode==='connections';
   try {
     const postId=post?.id;
     if (!validId(postId) || post.cover || Object.hasOwn(post,'media') || post.publishedAt || post.publishedUrl ||
         !Array.isArray(post.channels) || post.channels.length<2 || !post.channels.every(validId) ||
-        new Set(post.channels).size!==post.channels.length || !eligibleTime(post,state,now)) return [];
+        new Set(post.channels).size!==post.channels.length ||
+        (immediate ? !draftEligible(post) : !eligibleTime(post,state,now))) return [];
     if (connections && !jointSelection(state,journal,post)) return [];
     // Keep the exact size checked by postHandoff for the Pin review.
     const sizes=new Map();
@@ -135,11 +155,13 @@ function readCandidates(state,journal,post,latest,now,getStoredMediaSize,connect
     for (const {id:channelId,provider,text,files,metaHref,socialHref} of choices) {
       // Never pick an account by order if multiple channels map to one provider.
       if (!(metaHref || socialHref) || choices.filter(item=>item.provider===provider).length!==1 ||
-          (!connections && !connected(journal,provider)) || !clearHistory(journal,latest,postId,channelId,provider)) continue;
+          (!connections && !connected(journal,provider,immediate)) || !clearHistory(journal,latest,postId,channelId,provider)) continue;
+      if (immediate && (!joint.has(provider) || !composerReviewHistoryReady(state,journal,
+          {postId,provider,channelId,revision:state.revision}))) continue;
       const media=files[0]??null;
       if (media && (!media.name.trim() || !media.name.isWellFormed() || !media.alt.isWellFormed() ||
           /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(media.name))) continue;
-      if (metaHref && media && (getStoredMediaSize || connections)) {
+      if (metaHref && media && (getStoredMediaSize || connections || immediate)) {
         const bytes=size(media.id);
         if (!Number.isSafeInteger(bytes) || bytes<1 || bytes>metaMediaLimit(media.type)) continue;
       }
@@ -156,7 +178,7 @@ function readCandidates(state,journal,post,latest,now,getStoredMediaSize,connect
       }
       candidates.push({provider,postId,channelId,revision:state.revision,text,media,
         ...(pin?{title:post.title,imageSize:size(media.id)}:{}),
-        scheduledAt:post.scheduledInstant,timezone:post.timeZone});
+        ...(immediate?{mode:'immediate',scheduledAt:null,timezone:null}:{scheduledAt:post.scheduledInstant,timezone:post.timeZone})});
     }
     if (connections && candidates.length!==post.channels.length) return [];
     return candidates.length>=2?candidates:[];

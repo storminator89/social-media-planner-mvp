@@ -50,6 +50,8 @@
 }
 #batch-schedule header {border-bottom:1px solid var(--line);align-items:flex-start}
 #batch-schedule h2 {margin:0 0 7px;font-size:21px;line-height:1.25;letter-spacing:-.04em;outline:none}
+#batch-schedule h2:only-child {margin:0}
+#batch-schedule header>div:has(h2:only-child) {align-self:center}
 #batch-schedule time,#batch-schedule summary,#batch-schedule a {
   display:flex;
   align-items:center;
@@ -164,12 +166,28 @@
 }
 .batch-outcome [data-message]:not(:empty) {padding:6px 0}
 #batch-schedule a {min-height:36px;gap:3px}
-#batch-schedule [data-state=scheduled] .batch-outcome {color:#116246}
-#batch-schedule [data-state=scheduled] .batch-account>.takt-icon {background:#e5f6ef;color:#116246}
+#batch-schedule :is([data-state=scheduled],[data-state=published]) .batch-outcome {color:#116246}
+#batch-schedule :is([data-state=scheduled],[data-state=published]) .batch-account>.takt-icon {background:#e5f6ef;color:#116246}
+#batch-schedule [data-state=processing] .batch-outcome {color:var(--purple-dark)}
+#batch-schedule [data-state=processing] a {min-height:44px;text-decoration:underline;text-underline-offset:3px}
 #batch-schedule :is([data-state=unconfirmed],[data-state=blocked]) .batch-outcome {color:#923e1c}
 #batch-schedule :is([data-state=unconfirmed],[data-state=blocked]) .batch-account>.takt-icon {background:#fff0e4;color:#923e1c}
-#batch-schedule :is([data-state=scheduled],[data-state=unconfirmed],[data-state=blocked],[data-state=skipped]) .batch-preview {display:none}
+#batch-schedule :is([data-state=scheduled],[data-state=published],[data-state=processing],[data-state=unconfirmed],[data-state=blocked],[data-state=skipped]) .batch-preview {display:none}
 #batch-schedule footer {border-top:1px solid var(--line);padding-block:14px}
+#batch-instagram-note {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  flex-basis:100%;
+  margin:0;
+  padding:9px 11px;
+  border-radius:9px;
+  background:#f3f0fa;
+  color:var(--purple-dark);
+  font-size:13px;
+  line-height:1.4;
+  font-weight:600;
+}
 #batch-count {color:var(--muted);font-size:13px;font-weight:600}
 #batch-schedule footer button {min-height:44px}
 @media (max-width:520px) {
@@ -184,11 +202,13 @@
   .batch-preview,.batch-outcome,.batch-pin {margin-inline-start:45px}
   #batch-pin-board {font-size:16px}
   #batch-schedule footer {justify-content:center;gap:8px;padding-block:12px}
+  #batch-count {text-align:center;line-height:1.4;text-wrap:balance}
   #batch-schedule footer button {width:100%;justify-content:center}
 }
 @media (max-height:500px){
   #batch-schedule {max-height:calc(100dvh - 8px)}
   #batch-schedule header,#batch-schedule footer {padding-block:5px}
   #batch-schedule h2 {font-size:16px;margin-bottom:3px}
+  #batch-instagram-note {font-size:12px;padding:4px 8px}
   #batch-schedule footer button {width:auto;min-height:38px}
 }

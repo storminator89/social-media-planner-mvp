@@ -9,14 +9,19 @@ const endpoint = provider => '/api/providers/'+provider+'/publishing/';
 const blocked = message => ({state:'blocked',message});
 const uncertain = () => ({state:'unconfirmed',message:'Freigabe unklar. Prüfe den Versandverlauf.'});
 const invalid = () => Error('SOCIAL_SOURCE_CHANGED');
-const same = (snapshot,item) => Object.keys(snapshot).every(key => snapshot[key] === item?.[key]);
+const same = (snapshot,item) => Object.keys(snapshot).every(key => snapshot[key] === item?.[key]) &&
+  (!snapshot.mode || Object.keys(item).length === Object.keys(snapshot).length);
 
-function snapshot({provider,postId,channelId,revision,text,media,scheduledAt,timezone}) {
+function snapshot(item,immediate) {
+  const {provider,postId,channelId,revision,text,media,scheduledAt,timezone,mode} = item;
   if (!['threads','linkedin'].includes(provider) || !validId(postId) || !validId(channelId) ||
-      !Number.isSafeInteger(revision) || revision < 0 || media !== null || !scheduledAt) throw invalid();
+      !Number.isSafeInteger(revision) || revision < 0 || media !== null ||
+      (immediate ? mode !== 'immediate' || scheduledAt !== null || timezone !== null : mode !== undefined || !scheduledAt)) throw invalid();
   checkSocialSlot(scheduledAt,timezone);
   if (!validSocialText(provider,text)) throw Error('SOCIAL_TEXT_INVALID');
-  return {provider,postId,channelId,revision,text,media,scheduledAt,timezone};
+  const slot = {provider,postId,channelId,revision,text,media,scheduledAt,timezone,mode};
+  if (!same(slot,item)) throw invalid();
+  return slot;
 }
 
 function windowIssue(scheduledAt,time) {
@@ -35,9 +40,12 @@ function readResult(value,provider,id,time) {
   return data;
 }
 
-export async function previewSocialSlot(item,{fetcher=globalThis.fetch,now=Date.now,signal}={}) {
+export const previewSocialSlot = (item,options) => preview(item,false,options);
+export const previewSocialNow = (item,options) => preview(item,true,options);
+
+async function preview(item,immediate,{fetcher=globalThis.fetch,now=Date.now,signal}={}) {
   try {
-    const slot = snapshot(item);
+    const slot = snapshot(item,immediate);
     const {provider,postId,channelId,revision} = slot;
     const {status,value} = await batchRequest(endpoint(provider)+'preview',
       {source:{postId,channelId,revision}},{fetcher,signal});
@@ -51,45 +59,53 @@ export async function previewSocialSlot(item,{fetcher=globalThis.fetch,now=Date.
         targetLabel !== targetLabel.trim() || !targetLabel.isWellFormed() ||
         /[<>\x80-\x9f\u2028\u2029]|https?:\/\/|(?:access_token|refresh_token|client_secret)=|^Bearer\s/i.test(targetLabel) ||
         provider === 'threads' && !/^@[A-Za-z0-9._]{1,30}$/.test(targetLabel)) throw invalid();
-    const reason = data.canSchedule ? windowIssue(slot.scheduledAt,time) : data.scheduleIssue ?? 'unavailable';
+    const reason = immediate ? null : data.canSchedule ? windowIssue(slot.scheduledAt,time) : data.scheduleIssue ?? 'unavailable';
     const review = Object.freeze({id,targetLabel,expiresAtMs,...(reason ? {issue:scheduleIssueMessage(reason)} : {})});
-    reviews.set(review,{slot});
+    reviews.set(review,{slot,immediate,signal});
     return review;
   } catch (error) {
     throw Error(socialErrorMessage(error?.message));
   }
 }
 
-async function schedule(slot,review,fetcher) {
+async function commit({slot,immediate},review,fetcher) {
   try {
-    const {status,value} = await batchRequest(endpoint(slot.provider)+'schedule',{id:review.id,confirm:true},{fetcher});
+    const action = immediate ? 'publish' : 'schedule';
+    const {status,value} = await batchRequest(endpoint(slot.provider)+action,{id:review.id,confirm:true},
+      immediate ? {fetcher,immediate:true,timeoutMs:35000} : {fetcher});
     const code = value?.error?.code;
     // Missing receipts, duplicates and unexpected responses cannot rule out an existing approval.
-    if (status === 409 && ['SOCIAL_SOURCE_CHANGED','SOCIAL_REVIEW_EXPIRED','SOCIAL_SCHEDULE_UNAVAILABLE'].includes(code)
+    if (status === 409 && (['SOCIAL_SOURCE_CHANGED','SOCIAL_REVIEW_EXPIRED'].includes(code) || !immediate && code === 'SOCIAL_SCHEDULE_UNAVAILABLE')
         && Object.keys(value).length === 1)
       return blocked(socialErrorMessage(code));
     if (status !== 200) return uncertain();
     const receipt = readResult(value,slot.provider,review.id);
-    if (receipt.state !== 'scheduled' || !matchesSlot(receipt,slot) || receipt.targetLabel !== review.targetLabel ||
+    if (!matchesSlot(receipt,slot) || receipt.targetLabel !== review.targetLabel ||
         receipt.postId !== slot.postId || receipt.channelId !== slot.channelId)
       return uncertain();
-    return {state:'scheduled'};
+    if (immediate && receipt.state === 'rejected') return blocked('Versand abgelehnt. Prüfe Konto und Beitrag.');
+    const state = immediate ? 'published' : 'scheduled';
+    return receipt.state === state ? {state} : uncertain();
   } catch { return uncertain(); }
 }
 
-export async function approveSocialSlot(item,review,{fetcher=globalThis.fetch,now=Date.now}={}) {
+export const approveSocialSlot = (item,review,options) => approve(item,review,false,options);
+export const publishSocialNow = (item,review,options) => approve(item,review,true,options);
+
+async function approve(item,review,immediate,{fetcher=globalThis.fetch,now=Date.now,signal}={}) {
   const entry = reviews.get(review);
   try {
-    if (!entry || !same(entry.slot,item)) return blocked(socialErrorMessage('SOCIAL_SOURCE_CHANGED'));
+    if (entry?.immediate !== immediate || !same(entry.slot,item)) return blocked(socialErrorMessage('SOCIAL_SOURCE_CHANGED'));
     if (entry.result) return entry.result;
+    if (immediate && (signal?.aborted || entry.signal?.aborted)) return blocked(socialErrorMessage('SOCIAL_SOURCE_CHANGED'));
     if (review.issue) return blocked(review.issue);
     const time = now();
     if (!Number.isSafeInteger(time) || time < 0 || time >= review.expiresAtMs)
       return blocked(socialErrorMessage('SOCIAL_REVIEW_EXPIRED'));
-    const reason = windowIssue(entry.slot.scheduledAt,time);
+    const reason = !immediate && windowIssue(entry.slot.scheduledAt,time);
     if (reason) return blocked(scheduleIssueMessage(reason));
   } catch { return blocked(socialErrorMessage('SOCIAL_UNAVAILABLE')); }
   // Share the first result even if the request times out or the response is lost.
-  entry.result = Promise.resolve().then(() => schedule(entry.slot,review,fetcher));
+  entry.result = Promise.resolve().then(() => commit(entry,review,fetcher));
   return entry.result;
 }

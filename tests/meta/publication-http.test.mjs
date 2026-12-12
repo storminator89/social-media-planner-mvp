@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {D1TestAdapter, R2TestAdapter, png} from '../data/support.mjs';
 import {PlannerRepository} from '../../modules/data/repository.mjs';
+import {confirmManualPublication} from '../../modules/data/manual-publication.mjs';
 import {handleMetaMedia, handleMetaPublication} from '../../modules/meta/publication-http.mjs';
 
 const origin = 'https://planner.example';
@@ -165,6 +166,164 @@ test('Meta history links only the exact owned saved variant and reports when its
   assert.equal((await h.send('status?id='+review.id)).data.state,'published');
   assert.equal((await h.send('preview',input)).status,503);
   assert.equal(graphWrites,1);
+});
+
+async function savedReview(h,{provider='facebook',mediaId=null,inherit=false,stage='draft'}={}) {
+  const repo=new PlannerRepository(h.env.DB);
+  const text='  Text für '+provider+'\n';
+  const saved=await repo.save('alice',{schemaVersion:3,revision:0,settings:{timezone:'Europe/Berlin'},
+    channels:[{id:'studio',platform:provider,name:'Studio',postingSchedule:null}],
+    posts:[{id:'winter',body:inherit?text:'Anderer Haupttext',stage,scheduleBinding:null,
+      scheduledAt:stage==='planned'?new Date(now+600000).toISOString():null,
+      variants:[{id:'winter-studio',channelId:'studio',format:'post',status:stage,body:text,
+        inheritsBody:inherit,mediaIds:mediaId?[mediaId]:[]}]}]});
+  const source={postId:'winter',channelId:'studio',revision:saved.revision};
+  const input={provider,text,mediaId,source};
+  const review=await h.send('preview',input);
+  assert.equal(review.data.state,'review');
+  return {repo,saved,input,id:review.data.id};
+}
+
+const changed={status:409,data:{error:{code:'META_SOURCE_CHANGED'}}};
+
+test('a saved draft needs a new review after any planner edit, but a completed claim stays idempotent',async t=>{
+  const requests=[];
+  const h=harness({fetch:async request=>{
+    requests.push(request);
+    return graphResponse(request,{id:'123_987'});
+  }});
+  t.after(()=>h.env.DB.sql.close());
+  const {repo,saved,input,id}=await savedReview(h);
+  saved.channels[0].name='Anderer interner Kanalname';
+  const newer=await repo.save('alice',saved);
+  assert.deepEqual(await h.send('submit',confirm(id)),changed);
+  assert.equal((await h.send('status?id='+id)).data.state,'review');
+  assert.deepEqual((await h.send('history')).data.receipts,[]);
+  assert.equal(requests.length,0);
+  input.source.revision=newer.revision;
+  const {data:review}=await h.send('preview',input);
+  assert.equal((await h.send('submit',confirm(review.id))).data.state,'published');
+  h.move(300001);
+  const duplicate=await h.send('preview',input);
+  assert.equal((await h.send('submit',confirm(duplicate.data.id))).data.error.code,'META_DUPLICATE');
+  await repo.save('alice',{...newer,posts:[]});
+  assert.equal((await h.send('submit',confirm(review.id))).data.state,'published');
+  assert.equal(requests.length,1);
+  assert.equal((await requests[0].formData()).get('message'),input.text);
+});
+
+test('a saved manual claim rechecks the exact owner, active workflow, inherited or overridden text and media',async t=>{
+  for(const sql of [
+    "DELETE FROM planner_posts WHERE owner_id='alice'",
+    "UPDATE planner_posts SET stage='archived' WHERE owner_id='alice'",
+    "UPDATE planner_posts SET cover='sunrise' WHERE owner_id='alice'",
+    "UPDATE planner_posts SET body='Geändert' WHERE owner_id='alice'",
+    "UPDATE planner_channels SET enabled=0 WHERE owner_id='alice'",
+    "UPDATE planner_channels SET platform='threads' WHERE owner_id='alice'",
+    "UPDATE planner_variants SET id='other' WHERE owner_id='alice'",
+    "UPDATE planner_variants SET format='story' WHERE owner_id='alice'",
+    "UPDATE planner_variants SET status='published' WHERE owner_id='alice'",
+    "UPDATE planner_variants SET status='failed' WHERE owner_id='alice'",
+    "UPDATE planner_variants SET body='Geändert' WHERE owner_id='alice'",
+    "UPDATE planner_variants SET media_ids_json='[\"other\"]' WHERE owner_id='alice'",
+    "UPDATE meta_publications SET source_variant_id=NULL WHERE owner_id='alice'"
+  ]){
+    let writes=0;
+    const h=harness({fetch:async request=>{writes++;return graphResponse(request,{id:'123_987'});}});
+    t.after(()=>h.env.DB.sql.close());
+    const {id,repo,saved}=await savedReview(h,{inherit:sql.includes('planner_posts SET body')});
+    // The second owner has the original same IDs, text and revision.
+    await repo.save('bob',{...saved,revision:0});
+    h.env.DB.sql.exec(sql);
+    assert.deepEqual(await h.send('submit',confirm(id)),changed,sql);
+    assert.equal(writes,0,sql);
+  }
+});
+
+test('a concurrent save, target change or manual receipt during media loading wins the Facebook and Instagram claims',async t=>{
+  for(const provider of ['facebook','instagram'])for(const race of ['edit','receipt','target']){
+    const calls=[];
+    const h=harness({fetch:async request=>{calls.push(request);return graphResponse(request,{id:'765'});}});
+    t.after(()=>h.env.DB.sql.close());
+    await h.image('photo',jpeg,'image/jpeg');
+    const {id,repo,saved}=await savedReview(h,{provider,mediaId:'photo'});
+    const get=h.env.BUCKET.get.bind(h.env.BUCKET);
+    let raced=false;
+    h.env.BUCKET.get=async key=>{
+      const object=await get(key);
+      if(race==='edit'){
+        saved.posts[0].variants[0].body='Nach der Vorschau geändert';
+        await repo.save('alice',saved);
+      }else if(race==='target'){
+        h.env.DB.sql.exec("UPDATE planner_meta_credentials SET page_id='987',instagram_account_id='654'");
+        Object.assign(h.connection,{pageId:'987',instagramAccountId:'654'});
+      }else{
+        await confirmManualPublication(h.env.DB,'alice',{postId:'winter',channelId:'studio',
+          expectedPlannerRevision:saved.revision,url:null},h.clock);
+      }
+      raced=true;
+      return object;
+    };
+    const result=await h.send('submit',confirm(id));
+    assert.equal(raced,true);
+    const code={edit:'META_SOURCE_CHANGED',target:'META_CONNECTION_CHANGED',receipt:'META_ALREADY_MANUALLY_PUBLISHED'}[race];
+    assert.deepEqual(result,{status:409,data:{error:{code}}});
+    assert.equal(calls.length,0);
+    assert.equal((await h.send('status?id='+id)).data.state,'review');
+    assert.equal(h.env.DB.sql.prepare('SELECT media_ticket_hash FROM meta_publications WHERE id=?').get(id).media_ticket_hash,null);
+  }
+});
+
+test('Instagram retires an unclaimed stale container before polling or atomically after the final poll',async t=>{
+  for(const race of ['deleted','unrelated','editDuringPoll']){
+    let mediaURL,polls=0,publishes=0;
+    const h=harness({fetch:async request=>{
+      if(new URL(request.url).pathname.endsWith('/media')){
+        mediaURL=(await request.formData()).get('image_url');
+        return graphResponse(request,{id:'765'});
+      }
+      if(request.method==='GET'){
+        polls++;
+        if(race==='editDuringPoll'){
+          saved.posts[0].body='Neuer Text';
+          await repo.save('alice',saved);
+        }
+        return graphResponse(request,{id:'765',status_code:'FINISHED'});
+      }
+      publishes++;
+      return graphResponse(request,{id:'876'});
+    }});
+    t.after(()=>h.env.DB.sql.close());
+    await h.image('photo',jpeg,'image/jpeg');
+    const {id,repo,saved,input}=await savedReview(h,{provider:'instagram',mediaId:'photo',inherit:true});
+    assert.equal((await h.send('submit',confirm(id))).data.state,'processing');
+    assert.equal((await handleMetaMedia(new Request(mediaURL),h.env,{clock:h.clock})).status,200);
+    if(race==='deleted')await repo.save('alice',{...saved,posts:[]});
+    if(race==='unrelated'){
+      saved.channels[0].name='Studio 2';
+      input.source.revision=(await repo.save('alice',saved)).revision;
+    }
+    assert.deepEqual(await h.send('advance',confirm(id)),changed);
+    assert.deepEqual((await h.send('advance',confirm(id))).data,{id,provider:'instagram',state:'rejected'});
+    assert.equal((await h.send('history')).data.receipts[0].sourceMatches,false);
+    assert.equal((await handleMetaMedia(new Request(mediaURL),h.env,{clock:h.clock})).status,404);
+    assert.equal(polls,race==='editDuringPoll'?1:0);
+    assert.equal(publishes,0);
+    if(race==='unrelated'){
+      const fresh=await h.send('preview',input);
+      assert.equal((await h.send('submit',confirm(fresh.data.id))).data.state,'processing');
+      assert.equal((await h.send('advance',confirm(fresh.data.id))).data.state,'published');
+      assert.equal(publishes,1);
+    }
+  }
+});
+
+test('explicit immediate publication of a current planned variant remains available without arming a job',async t=>{
+  const h=harness({fetch:async request=>graphResponse(request,{id:'123_987'})});
+  t.after(()=>h.env.DB.sql.close());
+  const {id}=await savedReview(h,{stage:'planned'});
+  assert.equal((await h.send('submit',confirm(id))).data.state,'published');
+  assert.deepEqual((await h.send('schedule')).data.jobs,[]);
 });
 
 test('history includes standalone attempts, keeps unknown legacy timestamps and excludes reviews', async () => {

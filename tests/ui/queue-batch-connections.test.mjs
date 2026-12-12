@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {batchCandidates,batchConnections,createBatchConnectionsReader} from '../../public/queue-batch-candidates.js';
+import {batchCandidates,batchConnections,createBatchConnectionsReader,immediateCandidates} from '../../public/queue-batch-candidates.js';
 
 const now=Date.parse('2026-10-24T12:00:00.000Z');
 const postId='winter',scheduledAt='2026-10-26T14:00:00.000Z',timezone='Europe/Berlin';
@@ -215,4 +215,66 @@ test('invalid saved material prevents any shortcut, including before the first a
   f.journal.loginRoutes.instagram='linked';
   assert.deepEqual(f.read({getStoredMediaSize:undefined}),[]);
   assert.deepEqual(f.read({getStoredMediaSize(){throw Error('offline');}}),[]);
+});
+
+function draft(channels=all){
+  const h=fixture(channels);
+  Object.assign(h.post,{status:'draft',scheduledAt:null,scheduledInstant:null,scheduleBinding:null});
+  h.journal.readyProviders=['linkedin','threads','pinterest'];
+  h.journal.loginRoutes={facebook:'linked',instagram:'linked'};
+  // Delivery history matters even when the background scheduler is disabled.
+  Object.assign(h.journal.schedule,{enabled:false,runnerReady:false});
+  return {...h,immediate:(opts={})=>immediateCandidates(h.state,h.journal,postId,{...options,...opts})};
+}
+
+test('the draft chooser has an explicit mode, exact per-channel media and no scheduling dependencies',()=>{
+  const {immediate,state,journal,read}=draft();
+  assert.deepEqual(read(),[]);
+  assert.deepEqual(batchCandidates(state,journal,postId,options),[]);
+  const rows=immediate();
+  assert.deepEqual(rows.map(row=>row.provider),all);
+  for(const item of rows){
+    assert.equal(item.mode,'immediate');
+    assert.equal(item.scheduledAt,null);
+    assert.equal(item.timezone,null);
+    assert.equal(item.revision,8);
+    assert.equal(item.postId,postId);
+    assert.equal(item.channelId,item.provider);
+    assert.deepEqual(item.media,['instagram','pinterest'].includes(item.provider)?photo:null);
+  }
+  assert.equal(rows.find(row=>row.provider==='pinterest').imageSize,2048);
+  assert.equal(rows.find(row=>row.provider==='threads').text,'Schnee im Garten');
+  assert.deepEqual(immediate({channel:'facebook'}),[]);
+});
+
+test('a calendar slot, a stale schedule or incomplete manual history cannot turn into a draft publication',()=>{
+  const planned=fixture();
+  assert.deepEqual(immediateCandidates(planned.state,planned.journal,postId,options),[]);
+  for(const change of [
+    h=>h.post.scheduledInstant=scheduledAt,h=>h.post.scheduledAt='2026-10-26T15:00',
+    h=>h.post.calendarTime={instant:scheduledAt},h=>h.post.scheduleBinding={},
+    h=>h.post.slot=1,h=>h.post.status='idea',h=>h.post.status='scheduled',
+    h=>h.post.attachments=['media'],h=>h.post.publishedUrl='https://example.org',
+    h=>h.post.planningStatus={kind:'review'},h=>h.journal.batchLoaded=false,
+    h=>h.journal.historyCoverage.manual=false,h=>h.state.posts.push({...h.post})
+  ]){
+    const h=draft();
+    change(h);
+    assert.deepEqual(h.immediate(),[],String(change));
+  }
+});
+
+test('blocked, unpublished and already attempted variants keep their individual review path',()=>{
+  const {journal,immediate}=draft();
+  journal.historyCoverage.schedule=false;
+  assert.deepEqual(immediate().map(item=>item.provider),['linkedin','pinterest','threads']);
+  journal.manual.push({postId,channelId:'threads',confirmedAt:scheduledAt});
+  assert.deepEqual(immediate().map(item=>item.provider),['linkedin','pinterest']);
+  journal.social.push(receipt('linkedin','unconfirmed'));
+  assert.deepEqual(immediate(),[]);
+  journal.historyCoverage.schedule=true;
+  journal.accountIssues={instagram:'profile'};
+  assert.deepEqual(immediate().map(item=>item.provider),['pinterest','facebook']);
+  journal.meta.push(receipt('facebook','published'));
+  assert.deepEqual(immediate(),[]);
 });

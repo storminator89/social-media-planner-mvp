@@ -64,19 +64,23 @@ export async function readBatchBoards(bookmark=null,{previousPage,signal,fetcher
   }
 }
 
-function snapshot({provider,postId,channelId,revision,title,text,media,imageSize,scheduledAt,timezone,link}) {
+const draftFields = new Set(['provider','postId','channelId','revision','title','text','media','imageSize','scheduledAt','timezone','link','mode']);
+
+function snapshot(item,immediate) {
+  const {provider,postId,channelId,revision,title,text,media,imageSize,scheduledAt,timezone,link,mode} = item;
   if (provider !== 'pinterest' || !validId(postId) || !validId(channelId) || !Number.isSafeInteger(revision) ||
-      revision < 0 || !scheduledAt || link != null) throw changed();
+      revision < 0 || link != null || (immediate ? mode !== 'immediate' || scheduledAt !== null || timezone !== null ||
+      Object.keys(item).some(key => !draftFields.has(key)) : mode !== undefined || !scheduledAt)) throw changed();
   checkPinSlot(scheduledAt,timezone);
   const [file] = normalizeMediaItems([media]);
   const image = readPinImage({...file,size:imageSize});
   if (!image || !image.name.trim() || !image.name.isWellFormed() ||
       /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(image.name)) throw Error('PIN_MEDIA_INVALID');
   if (!validPinField(title,100) || !validPinField(text,800) || !validPinField(image.alt,500)) throw Error('PIN_FIELDS_INVALID');
-  return {source:{postId,channelId,revision},title,description:text,image,scheduledAt,timezone};
+  return {source:{postId,channelId,revision},title,description:text,image,scheduledAt,timezone,immediate};
 }
 
-const matches = (slot,item) => JSON.stringify(slot) === JSON.stringify(snapshot(item));
+const matches = (slot,item) => JSON.stringify(slot) === JSON.stringify(snapshot(item,slot.immediate));
 const sameTime = (slot,data) => data.scheduledAt === slot.scheduledAt && data.timezone === slot.timezone;
 function timing(slot,time,account) {
   if (scheduleTooSoon(slot.scheduledAt,time)) return 'too_soon';
@@ -85,12 +89,15 @@ function timing(slot,time,account) {
   if (due >= account.expiresAtMs) return 'access_expires';
 }
 
-export async function previewPinSlot(item,{board,signal,fetcher=globalThis.fetch,now=Date.now}={}) {
+export const previewPinSlot = (item,options) => preview(item,false,options);
+export const previewPinNow = (item,options) => preview(item,true,options);
+
+async function preview(item,immediate,{board,signal,fetcher=globalThis.fetch,now=Date.now}={}) {
   try {
     const account = owners.get(board);
     if (!account) throw invalidBoard();
     if (!active(account,now())) throw Error('SOCIAL_DISABLED');
-    const slot = snapshot(item);
+    const slot = snapshot(item,immediate);
     const {source,title,description,image} = slot;
     const options = {signal,fetcher,now};
     // The standalone editor may overwrite title and alt text. A batch can
@@ -112,7 +119,7 @@ export async function previewPinSlot(item,{board,signal,fetcher=globalThis.fetch
     const time = now();
     if (!active(account,time) || time >= expiresAtMs) throw Error('SOCIAL_REVIEW_EXPIRED');
     if (signal?.aborted || !matches(slot,item)) throw changed();
-    const reason = data.canSchedule ? timing(slot,time,account) : data.scheduleIssue ?? 'unavailable';
+    const reason = immediate ? null : data.canSchedule ? timing(slot,time,account) : data.scheduleIssue ?? 'unavailable';
     const review = Object.freeze({id,targetLabel,expiresAtMs,board,...(reason ? {issue:scheduleIssueMessage(reason)} : {})});
     reviews.set(review,{slot,account,signal});
     return review;
@@ -121,34 +128,41 @@ export async function previewPinSlot(item,{board,signal,fetcher=globalThis.fetch
   }
 }
 
-async function schedule(slot,review,fetcher) {
+async function commit(slot,review,fetcher) {
   try {
-    const {status,value} = await batchRequest(endpoint+'schedule',{id:review.id,confirm:true},{fetcher});
+    const action = slot.immediate ? 'publish' : 'schedule';
+    const {status,value} = await batchRequest(endpoint+action,{id:review.id,confirm:true},
+      slot.immediate ? {fetcher,immediate:true,timeoutMs:35000} : {fetcher});
     const code = value?.error?.code;
-    if (status === 409 && ['SOCIAL_SOURCE_CHANGED','SOCIAL_REVIEW_EXPIRED','SOCIAL_SCHEDULE_UNAVAILABLE',
-      'PIN_BOARD_INVALID','PIN_MEDIA_INVALID'].includes(code) && Object.keys(value).length === 1) return blocked(pinErrorMessage(code));
+    if (status === 409 && (['SOCIAL_SOURCE_CHANGED','SOCIAL_REVIEW_EXPIRED','PIN_BOARD_INVALID','PIN_MEDIA_INVALID'].includes(code) ||
+        !slot.immediate && code === 'SOCIAL_SCHEDULE_UNAVAILABLE') && Object.keys(value).length === 1) return blocked(pinErrorMessage(code));
     if (status !== 200) return unknown();
     const receipt = readPinResult(value,review.id);
-    if (receipt.state !== 'scheduled' || !sameTime(slot,receipt) || receipt.targetLabel !== review.targetLabel ||
+    if (!sameTime(slot,receipt) || receipt.targetLabel !== review.targetLabel ||
         receipt.boardName !== review.board.name || receipt.postId !== slot.source.postId ||
         receipt.channelId !== slot.source.channelId || !same(receipt,value)) return unknown();
-    return {state:'scheduled'};
+    if (slot.immediate && receipt.state === 'rejected') return blocked('Versand abgelehnt. Prüfe Konto und Beitrag.');
+    const state = slot.immediate ? 'published' : 'scheduled';
+    return receipt.state === state ? {state} : unknown();
   } catch { return unknown(); }
 }
 
-export async function approvePinSlot(item,review,{fetcher=globalThis.fetch,now=Date.now}={}) {
+export const approvePinSlot = (item,review,options) => approve(item,review,false,options);
+export const publishPinNow = (item,review,options) => approve(item,review,true,options);
+
+async function approve(item,review,immediate,{fetcher=globalThis.fetch,now=Date.now,signal}={}) {
   const entry = reviews.get(review);
   try {
-    if (!entry || !matches(entry.slot,item)) return blocked(pinErrorMessage('SOCIAL_SOURCE_CHANGED'));
+    if (entry?.slot.immediate !== immediate || !matches(entry.slot,item)) return blocked(pinErrorMessage('SOCIAL_SOURCE_CHANGED'));
     if (entry.result) return entry.result;
-    if (entry.signal?.aborted) return blocked(pinErrorMessage('PIN_BOARD_INVALID'));
+    if (entry.signal?.aborted || immediate && signal?.aborted) return blocked(pinErrorMessage('PIN_BOARD_INVALID'));
     if (review.issue) return blocked(review.issue);
     const time = now();
     if (!active(entry.account,time) || time >= review.expiresAtMs) return blocked(pinErrorMessage('SOCIAL_REVIEW_EXPIRED'));
-    const reason = timing(entry.slot,time,entry.account);
+    const reason = !immediate && timing(entry.slot,time,entry.account);
     if (reason) return blocked(scheduleIssueMessage(reason));
   } catch { return blocked(pinErrorMessage('SOCIAL_SOURCE_CHANGED')); }
-  // Keep the first outcome, including a lost response. Never fall back to publish.
-  entry.result = Promise.resolve().then(() => schedule(entry.slot,review,fetcher));
+  // Keep the first outcome, including a lost response. Never switch modes.
+  entry.result = Promise.resolve().then(() => commit(entry.slot,review,fetcher));
   return entry.result;
 }

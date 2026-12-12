@@ -97,6 +97,7 @@ Zeigt die Queue **Konto einrichten**, **Nur Profil** oder **Speicher fehlt**, ö
 Wähle im **Editor** die Kanäle und schreibe deinen Beitrag. **Zum Versand** speichert einen Entwurf. Mit Datum und Uhrzeit speichert **Planen & prüfen** den Termin.
 
 - Für ein verbundenes Konto öffnet Takt nach dem Speichern direkt die passende Versand- oder Uploadprüfung, sofern die Freigabe und das Beitragsformat passen.
+- Für einen Entwurf mit zwei bis fünf verbundenen Konten öffnet **Zum Versand** die gemeinsame Vorschau für Facebook, Instagram, LinkedIn, Threads und Pinterest. Wähle die Ziele und bestätige mit **Jetzt veröffentlichen**. Instagram benötigt nach der Verarbeitung eine weitere Bestätigung im Beleg. [Sofortversand und Belege](docs/manuelle-kanaluebergabe.md#sofortversand-für-mehrere-kanäle)
 - Bei einem Termin für zwei bis fünf geeignete Kanäle öffnet **Planen & prüfen** direkt die gemeinsame Vorschau. Fehlen noch Anmeldungen, zeigt Takt vorher die passenden Konten.
 - Fehlt eine Freigabe oder ändert sich der gespeicherte Stand, findest du den Beitrag in der **Queue**. Dort kannst du auch einzelne Ziele prüfen.
 - Bei **Mastodon** kannst du das Profil und anschließend den Schreibzugriff direkt aus dem Editor einrichten. Für ein bereits bestätigtes Profil öffnet Takt gleich die Prüfung des Schreibzugriffs.

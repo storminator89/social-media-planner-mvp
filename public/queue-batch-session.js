@@ -1,19 +1,43 @@
 import {scheduleTooSoon} from './schedule-feedback.js';
 import {publicationRecordHref} from './publication-journal.js';
 import {solePinBoard} from './pinterest-publish.js';
+import {isTimeZone} from './model.js';
 
 const providers=['facebook','instagram','linkedin','threads','pinterest'];
-const outcomes=['scheduled','blocked','unconfirmed'];
 const stale='Beitrag oder Konto geändert. Bitte erneut prüfen.';
+const validId=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(value);
+
+// Both the entry point and every saved variant have to agree on the operation.
+// In particular, a missing or invalid schedule never implies immediate delivery.
+export function validBatchItems(items,mode){
+  if(!Array.isArray(items)||items.length<2||items.length>providers.length)return false;
+  const first=items[0];
+  if(!validId(first?.postId)||!Number.isSafeInteger(first.revision)||first.revision<0)return false;
+  if(mode==='immediate'){
+    if(first.scheduledAt!==null||first.timezone!==null)return false;
+  }else if(mode!=='schedule'||typeof first.scheduledAt!=='string'||
+    new Date(first.scheduledAt).toJSON()!==first.scheduledAt||!isTimeZone(first.timezone))return false;
+  const seen=new Set(),channels=new Set();
+  for(const item of items){
+    if(!providers.includes(item?.provider)||seen.has(item.provider)||!validId(item.channelId)||channels.has(item.channelId)||
+      item.postId!==first.postId||item.revision!==first.revision||item.scheduledAt!==first.scheduledAt||
+      item.timezone!==first.timezone||item.mode!==(mode==='immediate'?'immediate':undefined))return false;
+    seen.add(item.provider);
+    channels.add(item.channelId);
+  }
+  return true;
+}
+
+function receiptLink(provider,mode,id){
+  const source=['facebook','instagram'].includes(provider)?(mode==='immediate'?'meta':'schedule'):'social';
+  return publicationRecordHref({provider,source,id});
+}
 
 // The UI never serializes a review or reconstructs one from a checkbox.
 // The adapters keep their own per-review bindings and verify the server replies.
-export function createBatchSession(items,{preview,approve,readBoards,current,onChange,now=Date.now}){
-  if(!Array.isArray(items)||items.length<2||items.length>providers.length||
-     new Set(items.map(item=>item.provider)).size!==items.length||
-     items.some(item=>!providers.includes(item.provider)||item.postId!==items[0].postId||
-       item.revision!==items[0].revision||item.scheduledAt!==items[0].scheduledAt||
-       item.timezone!==items[0].timezone))throw Error('Kanalwahl ungültig.');
+export function createBatchSession(items,{mode='schedule',preview,approve,readBoards,current,onChange,now=Date.now}){
+  if(!validBatchItems(items,mode))throw Error('Kanalwahl ungültig.');
+  const immediate=mode==='immediate', {scheduledAt}=items[0];
   const rows=items.map(item=>({item,state:'loading',selected:false}));
   const controller=new AbortController();
   const {signal}=controller;
@@ -32,8 +56,9 @@ export function createBatchSession(items,{preview,approve,readBoards,current,onC
   const block=(row,message)=>Object.assign(row,{state:'blocked',selected:false,message});
 
   function invalidReason(time){
-    if(scheduleTooSoon(items[0].scheduledAt,time))return 'Weniger als eine Minute Vorlauf.';
-    return current()?null:stale;
+    if(!Number.isSafeInteger(time)||time<0||!validBatchItems(items,mode)||!current())return stale;
+    if(!immediate&&scheduleTooSoon(scheduledAt,time))return 'Weniger als eine Minute Vorlauf.';
+    return null;
   }
 
   function recheck(){
@@ -41,7 +66,7 @@ export function createBatchSession(items,{preview,approve,readBoards,current,onC
     clearTimeout(timer);
     const time=now();
     const reason=invalidReason(time);
-    let valid=true,next=Date.parse(items[0].scheduledAt)-60000+1;
+    let valid=true,next=immediate?Infinity:Date.parse(scheduledAt)-60000+1;
     for(const row of rows){
       if(row.state!=='ready'&&!(reason&&row===pin&&['loading','choose'].includes(row.state)))continue;
       if(reason||row.review.expiresAtMs<=time){
@@ -62,7 +87,8 @@ export function createBatchSession(items,{preview,approve,readBoards,current,onC
     try{
       const review=await preview(row.item,{signal:requestSignal,now,...(board&&{board})});
       if(requestSignal.aborted)return;
-      if(!review?.targetLabel||!Number.isSafeInteger(review.expiresAtMs))throw Error();
+      if(!review?.targetLabel||!Number.isSafeInteger(review.expiresAtMs)||
+        !receiptLink(row.item.provider,mode,review.id))throw Error();
       if(board&&(review.targetLabel!==picker.targetLabel||review.board?.id!==board.id||review.board.name!==board.name))
         throw Error('Konto oder Pinnwand geändert. Bitte erneut prüfen.');
       row.review=review;
@@ -167,14 +193,18 @@ export function createBatchSession(items,{preview,approve,readBoards,current,onC
     draw();
     await Promise.all(selected.map(async row=>{
       const {provider}=row.item;
-      const source=['facebook','instagram'].includes(provider)?'schedule':'social';
       // A receipt URL remains available if an accepted write loses its response.
-      const href=publicationRecordHref({provider,source,id:row.review.id});
+      const href=receiptLink(provider,mode,row.review.id);
       let result;
       try{result=await approve(row.item,row.review,{now});}catch{/* Do not repeat an ambiguous request. */}
-      row.state=outcomes.includes(result?.state)?result.state:'unconfirmed';
-      if(row.state==='blocked')row.message=result.message||'Termin nicht freigegeben.';
-      else row.href=href;
+      const state=result?.state;
+      const accepted=immediate?state==='published'||provider==='instagram'&&state==='processing':state==='scheduled';
+      row.state=accepted||state==='blocked'?state:'unconfirmed';
+      if(row.state==='blocked')row.message=result.message||(immediate?'Versand blockiert.':'Termin nicht freigegeben.');
+      else {
+        row.href=href;
+        if(row.state==='published'&&result.message)row.message=result.message;
+      }
       draw();
     }));
     phase='done';

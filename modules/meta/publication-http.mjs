@@ -9,7 +9,7 @@ import {getMetaConnection} from './oauth-store.mjs';
 import {createInstagramPublisher, exactMediaOrigin, InstagramPublishError} from './instagram-publish.mjs';
 import {publishFacebookPagePost, FacebookPublishError} from './facebook-publish.mjs';
 import {metaPublicationState,readMetaPublicationHistory,resolveMetaPublicationSource,validMetaPublicationSource} from './publication-history.mjs';
-import {armScheduleJob,assessSchedule,cancelScheduleJob,finishScheduleJob,hasConfirmedScheduleReceipt,hasManualScheduleReceipt,listScheduleJobs,readScheduleJob,reserveSchedulePoll,reviewSchedule,scheduleAvailability,scheduleClaimGuard,scheduleReceipt} from './schedule-store.mjs';
+import {armScheduleJob,assessSchedule,cancelScheduleJob,finishScheduleJob,hasConfirmedScheduleReceipt,hasManualScheduleReceipt,immediateSourceGuard,listScheduleJobs,readScheduleJob,reserveSchedulePoll,reviewSchedule,scheduleAvailability,scheduleClaimGuard,scheduleReceipt} from './schedule-store.mjs';
 
 const route = '/api/providers/meta/publishing/';
 export const META_MEDIA_PREFIX = '/api/providers/meta/media/';
@@ -63,7 +63,35 @@ function responseFor(row, {job = null, schedule = null, scheduleIssue = null} = 
     });
   }
   const state = metaPublicationState(status);
-  return json({id, provider, state, ...(remote_id ? {remoteId: remote_id} : {}), ...(warning ? {warning} : {})});
+  return json({id, provider, state, ...(remote_id ? {remoteId: remote_id} : {}), ...(warning && state==='published' ? {warning} : {})});
+}
+
+// Partial references are never standalone posts. Check before reading media
+// or polling Instagram, then repeat the same predicate in the write claim.
+const plannerSource = row => row.source_post_id!=null || row.source_variant_id!=null ||
+  row.source_channel_id!=null || row.source_revision!=null;
+
+function currentSource(db,row) {
+  return db.prepare(`SELECT 1 FROM meta_publications WHERE id=? AND site_origin=? AND owner_id=?
+    AND ${immediateSourceGuard}`).bind(row.id,row.site_origin,row.owner_id).first();
+}
+
+async function sourceRefusal(env,row,now) {
+  // The Instagram container exists, but no publish claim was taken. Keep a
+  // receipt and revoke the media ticket instead of trapping it in processing.
+  if (row.status==='processing') {
+    const retired=await env.DB.prepare(`UPDATE meta_publications SET status='rejected',warning='META_SOURCE_CHANGED',
+        media_ticket_hash=NULL,media_ticket_expires_at_ms=NULL,recorded_at_ms=?
+      WHERE id=? AND site_origin=? AND owner_id=? AND status='processing' AND automation_review=0
+        AND provider='instagram' AND NOT (${immediateSourceGuard})
+        AND NOT EXISTS (SELECT 1 FROM meta_scheduled_publications AS job WHERE job.id=meta_publications.id)`)
+      .bind(now,row.id,row.site_origin,row.owner_id).run();
+    if (retired?.success===false || retired?.meta?.changes!==1) {
+      const current=await reviewRow(env,row.site_origin,row.owner_id,row.id);
+      return current && current.status!=='processing' ? responseFor(current) : fail(503,'META_REQUEST_UNCONFIRMED');
+    }
+  }
+  return fail(409,await knownScheduleConflict(env.DB,row) ?? 'META_SOURCE_CHANGED');
 }
 
 export function validateCompose(body) {
@@ -135,10 +163,15 @@ async function transition(env, row, from, to, {externalId = null, containerId = 
       AND existing.status IN ('preparing','processing','sending','unconfirmed','published')
       AND (existing.status<>'published' OR existing.expires_at_ms>?))` : '';
   const checks = firstWrite ? [...(job ? [] : [now]),row.site_origin,row.owner_id,row.provider,row.target_id,row.fingerprint,now] : [];
+  const savedClaim = !job && connection && (firstWrite || to==='sending') && plannerSource(row);
+  const targetCheck = savedClaim ? ` AND meta_publications.target_id=CASE WHEN meta_publications.provider='facebook'
+    THEN credential.page_id ELSE credential.instagram_account_id END` : '';
   const liveCredential = connection ? ` AND EXISTS (SELECT 1 FROM ${metaGrantTable(connection)} AS credential
-    WHERE credential.site_id=? AND credential.owner_id=? AND credential.connection_id=? AND credential.revision=? AND credential.expires_at_ms>?)` : '';
+    WHERE credential.site_id=? AND credential.owner_id=? AND credential.connection_id=? AND credential.revision=?
+      AND credential.expires_at_ms>?${targetCheck})` : '';
   const credentialChecks = connection ? [connection.siteId,row.owner_id,row.connection_id,row.connection_revision,now] : [];
   const scheduledClaim = job && connection ? scheduleClaimGuard(job,now) : {sql:'',values:[]};
+  const sourceClaim = savedClaim ? ` AND automation_review=0 AND ${immediateSourceGuard}` : '';
   const manualClaim = !job && connection ? ` AND NOT EXISTS (SELECT 1 FROM meta_scheduled_publications AS scheduled
     JOIN meta_publications AS reviewed ON reviewed.id=scheduled.id
     WHERE scheduled.site_origin=meta_publications.site_origin AND scheduled.owner_id=meta_publications.owner_id
@@ -151,10 +184,10 @@ async function transition(env, row, from, to, {externalId = null, containerId = 
     'UPDATE meta_publications SET status=?, remote_id=COALESCE(?,remote_id), container_id=COALESCE(?,container_id), ' +
     'media_ticket_hash=COALESCE(?,media_ticket_hash), media_ticket_expires_at_ms=COALESCE(?,media_ticket_expires_at_ms), warning=?, recorded_at_ms=? ' +
     ', expires_at_ms=MAX(expires_at_ms,?) WHERE id=? AND site_origin=? AND owner_id=? AND status=?' +
-    freshness + deduplication + liveCredential + scheduledClaim.sql + manualClaim
+    freshness + deduplication + liveCredential + scheduledClaim.sql + manualClaim + sourceClaim
   ).bind(to,externalId,containerId,ticketHash,ticketExpiry,warning,now,firstWrite ? now+reviewWindow : 0,
     row.id,row.site_origin,row.owner_id,from,...checks,...credentialChecks,...scheduledClaim.values,...(manualClaim ? [now] : [])).run();
-  return result?.meta?.changes === 1;
+  return result?.success!==false && result?.meta?.changes === 1;
 }
 
 export function metaAutomationMediaOrigin(env) {
@@ -511,15 +544,18 @@ export async function handleMetaPublication(request, env, {
     if ((action === 'submit' && row.status !== 'review') || (action === 'advance' && row.status !== 'processing')) return responseFor(row);
     if (action === 'submit' && row.expires_at_ms <= clock()) return fail(409,'META_REVIEW_EXPIRED');
 
-    const effect = await executePublication(env,row,connection,{action,transport,clock});
+    const ready=!plannerSource(row) || await currentSource(env.DB,row);
+    const effect = ready ? await executePublication(env,row,connection,{action,transport,clock}) : {claimFailed:true};
     if (effect.code) return fail(effect.status,effect.code);
     const current=await reviewRow(env,url.origin,owner,row.id);
     if (!current) return fail(404,'REVIEW_NOT_FOUND');
     const armed = await readScheduleJob(env.DB,url.origin,owner,row.id);
     if (armed) return responseFor(current,{job:armed});
     if (!effect.claimFailed || current.status!==row.status) return responseFor(current);
+    if (!ready || plannerSource(row) && !await currentSource(env.DB,row)) return await sourceRefusal(env,row,clock());
     const live=await loadConnection(env,{owner,siteOrigin:url.origin,clock,provider:row.provider});
-    if (!live || live.connectionId!==row.connection_id || live.revision!==row.connection_revision || action==='advance') {
+    if (!live || live.connectionId!==row.connection_id || live.revision!==row.connection_revision ||
+        targetInfo(live,row.provider).id!==row.target_id || action==='advance') {
       return fail(409,'META_CONNECTION_CHANGED');
     }
     return clock()>=current.expires_at_ms ? fail(409,'META_REVIEW_EXPIRED') : fail(409,'META_DUPLICATE');
