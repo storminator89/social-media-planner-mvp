@@ -1,6 +1,6 @@
 import {metaAuthorizationURL,readMetaReadiness,readMetaTargets} from './meta-auth.js';
 import {actionIcon} from './takt-icons.js';
-import {renderConnectionCard} from './connection-card.js';
+import {accountPlanButton,renderConnectionCard} from './connection-card.js';
 
 const metaPath = '/api/providers/meta/oauth/';
 const blueskyPath = '/api/providers/bluesky/publishing/readiness';
@@ -32,7 +32,13 @@ export function renderMetaAccount({phase,readiness} = {}) {
     label = [account.pageName,account.instagramUsername && '@'+account.instagramUsername,
       !readiness.publishingEnabled && 'Versand deaktiviert'].filter(Boolean).join(' · ');
     tone = 'linked';
-    primary = readiness.publishingEnabled ? link('Beitrag erstellen','plus') : link('Verwalten','settings');
+    primary = '';
+    if (phase === 'ready') {
+      const paired = !readiness.directInstagram && account.instagramAccountId && account.instagramUsername;
+      primary = readiness.publishingEnabled ? link('Versand öffnen','send') : link('Verwalten','settings');
+      primary += accountPlanButton('facebook',{compact:true,icon:paired?'facebook':'edit'});
+      if (paired) primary += accountPlanButton('instagram',{compact:true,icon:'instagram'});
+    }
   } else if (readiness?.stage === 'not_configured') {
     label = 'Einrichtung erforderlich';
     tone = 'setup';
@@ -46,7 +52,8 @@ export function renderBlueskyAccount({phase,handle} = {}) {
   const needsSetup = phase === 'ready' && !handle;
   const label = handle ? '@'+handle+' · Eingerichtet' : needsSetup ? 'Einrichtung erforderlich' :
     phase === 'loading' ? 'Wird geprüft …' : 'Status nicht verfügbar';
-  const primary = `<a class="button subtle" href="/bluesky-publish.html">${actionIcon(needsSetup?'settings':'send')}${needsSetup?'Einrichtung':'Versand öffnen'}</a>`;
+  const plan = phase === 'ready' && isHandle(handle) ? accountPlanButton('bluesky',{compact:true}) : '';
+  const primary = phase === 'loading' ? '' : `<a class="button subtle" href="/bluesky-publish.html">${actionIcon(needsSetup?'settings':'send')}${needsSetup?'Einrichtung':'Versand öffnen'}</a>${plan}`;
   return renderConnectionCard({id:'bluesky',name:'Bluesky',tone:needsSetup?'setup':'neutral',label,primary,busy:phase==='loading'});
 }
 

@@ -1,7 +1,7 @@
 import {renderProviderSetup} from './provider-setup.js';
 import {YOUTUBE_SETUP_DATA} from './youtube-setup.js';
 import {actionIcon} from './takt-icons.js';
-import {renderConnectionCard} from './connection-card.js';
+import {accountPlanButton,renderConnectionCard} from './connection-card.js';
 /** YouTube connection. Server-issued evidence only; no credential storage. */
 import {YOUTUBE_SCOPES,ytExact,ytInteger,ytScopes,validateYouTubeAuthorization,youtubeUIError} from './youtube-auth.js';
 export {validateYouTubeAuthorization};
@@ -199,10 +199,11 @@ export function renderYouTubeConnection({phase='idle',readiness=null,operation='
  const showUpload=linked&&readiness.capabilities.privateUpload,showStart=phase==='ready'&&allowLogin(readiness);
  const showDisconnect=readiness?.canDisconnect&&['linked','expired'].includes(stage);
  const confirm=operation==='confirmDisconnect';
- const history=`<button type="button" class="button subtle" data-youtube-history>${actionIcon('clock')}Uploadverlauf</button>`;
+ const plan=linked&&operation==='idle'?accountPlanButton('youtube',{compact:showUpload}):'';
+ const history=`<button type="button" class="button subtle" data-youtube-history${busy||confirm||phase==='loading'?' disabled':''}>${actionIcon('clock')}Uploadverlauf</button>`;
  const primary=showStart?`<button type="button" class="button primary" data-youtube-start ${canStart(state)?'':'disabled'}>${actionIcon('link')}${busy?'Weiter zu Google …':stage==='ready'?'Kanal verknüpfen':'Erneut verbinden'}</button>`:
-   showUpload?`<button type="button" class="button primary" data-youtube-upload ${operation==='idle'?'':'disabled'}>${actionIcon('video')}Video vorbereiten</button>`:
-   ['linked','expired','disconnected'].includes(stage)?history:'';
+   showUpload?`<button type="button" class="button primary" data-youtube-upload ${operation==='idle'?'':'disabled'}>${actionIcon('video')}Video vorbereiten</button>${plan}`:
+   linked?plan:['expired','disconnected'].includes(stage)?history:'';
  const disconnect=showDisconnect?`<button type="button" class="button subtle" data-youtube-disconnect ${canDisconnect(state)?'':'disabled'}>${actionIcon('logout')}Zugriff im Planer entfernen</button>`:'';
  const controls=(primary===history?'':history)+disconnect;
  const options=`${stage&&readiness.expectedChannelId?`<p class="youtube-target"><strong>Zielkanal</strong> ${escape(readiness.expectedChannelId)}${linked?` · Zugriff bis ${escape(new Date(readiness.connection.expiresAtMs).toLocaleString('de-DE'))}`:''}</p>`:''}

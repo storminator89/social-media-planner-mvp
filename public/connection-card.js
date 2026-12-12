@@ -1,6 +1,16 @@
 import {actionIcon} from './takt-icons.js';
+import {CHANNELS} from './data-client/planner-targets.mjs';
 
 const escape=value=>String(value).replace(/[&<>"']/g,character=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
+
+// Open the planner with one channel selected. No credential or publishing action.
+export function accountPlanButton(id,{compact=false,icon='edit',manual=false}={}){
+  const channel=CHANNELS.find(item=>item.id===id);
+  if(!channel)return '';
+  const text=manual?'Beitrag planen':'Beitrag erstellen';
+  const label=escape(text+' · '+channel.name);
+  return `<button type="button" class="${compact?'icon-button':'button subtle'} account-plan" data-account-plan="${id}" aria-label="${label}" title="${label}">${actionIcon(icon)}${compact?'':text}</button>`;
+}
 
 export function renderConnectionCard({id,name,icon=id,siteLabel='',tone,label,primary='',options='',optionsLabel='Einrichtung',open=false,notice='',className='',busy=false}){
   const optionsId=`connection-${id}-options`;

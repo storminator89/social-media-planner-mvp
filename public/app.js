@@ -134,7 +134,12 @@ const connectionsPanel=createConnectionsPanel({
 let ideaReuseUI=null,ideaReuseNavigation=0;
 let editingIdeaId=null,initialIdeaEditor='',ideaReturnFocus=null,ideaTag='',postTag='',composerIdeaFingerprint=null;
 const disabledDuringCommit=new Map();
-function updateSaveAvailability(){for(const selector of ['#save-draft','#schedule-post'])$(selector).disabled=saving||mediaLoading||!!savedAltEdit;}
+function updateSaveAvailability(){
+  for(const selector of ['#save-draft','#schedule-post','#review-delivery']){
+    const button=$(selector);
+    if(button)button.disabled=saving||mediaLoading||!!savedAltEdit;
+  }
+}
 function setComposerBusy(busy){if(busy){savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});}if($('#workspace-status'))$('#workspace-status').inert=busy;const form=$('#composer-form');form.setAttribute('aria-busy',String(busy));if(busy){for(const control of $$('#composer-form button, #composer-form input, #composer-form textarea, #composer-form select')){disabledDuringCommit.set(control,control.disabled);control.disabled=true;}}else{for(const [control,disabled] of disabledDuringCommit)control.disabled=disabled;disabledDuringCommit.clear();updateSaveAvailability();}}
 function currentZone(){return state?.settings?.timezone||config.timezone||defaultTimeZone()}
 function cover(post,extra='',playable=false){const items=post.channelMediaItems?.[typeof channel!=='undefined'&&channel!=='all'?channel:post.channels?.[0]]||post.mediaItems||[],first=items[0];const src=mediaSource(first);if(src&&isVideoMedia(first)&&!playable)return `<div class="cover ${extra}" role="img" aria-label="${esc(first.alt||first.name)}"><span class="video-card-label">▶ Video · ${esc(first.name)}</span></div>`;if(src&&isVideoMedia(first))return `<div class="cover ${extra}"><video class="cover-image" src="${esc(src)}" controls playsinline preload="metadata" aria-label="${esc(first.alt||first.name)}"></video></div>`;if(src)return `<div class="cover ${extra}"><img class="cover-image" src="${esc(src)}" alt="${esc(first.alt)}" loading="lazy">${items.length>1?`<span class="media-count">${items.length} Bilder</span>`:''}</div>`;return post.cover&&!post.channelMediaItems?`<div class="cover cover-${post.cover} ${extra}" role="img" aria-label="Abstrakte Demo-Illustration"></div>`:''}
@@ -541,6 +546,7 @@ function renderPreview(preferredChannel=null){
   if(typeof updateChannelMediaAvailability==='function')updateChannelMediaAvailability();
   queuePanel?.invalidate();
   const post=editorPost(),selected=post.channels,choice=$('#preview-channel'),previous=preferredChannel||choice.value;
+  if(typeof updateDeliveryAction==='function')updateDeliveryAction(selected);
   if(typeof syncComposerTitle==='function')syncComposerTitle(selected);
   const mastodonSelected=selected.includes('mastodon');
   $('#mastodon-planning-status').hidden=!mastodonSelected;
@@ -660,13 +666,15 @@ function continueSavedPostMatches(post){
   const sameVariants=(a={},b={})=>a!==null&&b!==null&&!Array.isArray(a)&&!Array.isArray(b)&&typeof a==='object'&&typeof b==='object'&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(id=>Object.hasOwn(b,id)&&typeof a[id]==='string'&&a[id]===b[id]);
   return !!saved&&JSON.stringify(saved.channelMediaItems??null)===JSON.stringify(post.channelMediaItems??null)&&sameChannels(saved.channels,post.channels)&&sameVariants(saved.variantTexts,post.variantTexts)&&saved.mediaItems?.length===post.mediaItems.length&&post.mediaItems.every((item,index)=>{const actual=saved.mediaItems[index];return actual.alt===item.alt&&(!item.id||actual.id===item.id);})&&(!post.scheduledInstant||saved.scheduledInstant===post.scheduledInstant)&&['scheduleBinding','title','tags','text','status','scheduledAt','timeZone','cover'].every(key=>JSON.stringify(saved[key]??null)===JSON.stringify(post[key]??null));
 }
-async function savePost(status){
+async function savePost(status,{delivery=false}={}){
   if(typeof channelMediaUI!=='undefined'&&channelMediaUI?.isOpen)return;
   if(saving||mediaLoading||savedAltEdit)return;
   try{const check=originalPreservationController().status(state,state.posts.find(p=>p.id===editingId));if(check.kind==='blocked'){notify(check.message);return;}}catch{/* Ordinary Save remains available when tab storage is disabled and preservation could not start. */}
-  const continueAfterSave=status==='scheduled'&&!!$('#continue-composer')?.checked;
-  if(continueAfterSave&&continueComposerBlocked())return;
-  const submittedGeneration=continueAfterSave?composerGeneration:null;
+  const continueAfterSave=!delivery&&status==='scheduled'&&!!$('#continue-composer')?.checked;
+  const advancing=continueAfterSave||delivery;
+  const blocked=()=>delivery?deliveryBlocked():continueComposerBlocked();
+  if(advancing&&blocked())return;
+  const submittedGeneration=advancing?composerGeneration:null;
   if(composerMissingMedia){$('#form-errors').hidden=false;$('#form-errors').textContent='Das Bild aus der Arbeitsfassung fehlt. Wähle es erneut aus oder bestätige bewusst, ohne dieses Bild weiterzuarbeiten.';focusComposerErrors($('#form-errors'));return;}
   const previous=state.posts.find(p=>p.id===editingId),now=new Date().toISOString();
   let initial;try{initial=JSON.parse(initialEditor)}catch{initial={}}
@@ -676,17 +684,34 @@ async function savePost(status){
   const errors=validatePost(post);
   if(errors.length){$('#form-errors').hidden=false;$('#form-errors').innerHTML=`<ul>${errors.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`;focusComposerErrors($('#form-errors'),{errors,post});return;}
   workspaceUI?.beforePostSave();const submittedEditor=editorSnapshot();saving=true;setComposerBusy(true);let success=false;
-  try { let posts;if(composerIdeaFingerprint){posts=commitIdeaDraft(state.posts,post,{sourceFingerprint:composerIdeaFingerprint,now,allowedChannels:CHANNELS.map(c=>c.id)});}else{posts=state.posts.filter(p=>p.id!==post.id);posts.push(post);}success=await persist({...state,posts},{requireReceipt:continueAfterSave});if(success)composerIdeaFingerprint=null;}catch(error){$('#form-errors').hidden=false;$('#form-errors').textContent=error.message;notify(error.message);}
+  try { let posts;if(composerIdeaFingerprint){posts=commitIdeaDraft(state.posts,post,{sourceFingerprint:composerIdeaFingerprint,now,allowedChannels:CHANNELS.map(c=>c.id)});}else{posts=state.posts.filter(p=>p.id!==post.id);posts.push(post);}success=await persist({...state,posts},{requireReceipt:advancing});if(success)composerIdeaFingerprint=null;}catch(error){$('#form-errors').hidden=false;$('#form-errors').textContent=error.message;notify(error.message);}
   finally { saving=false;setComposerBusy(false); }
   if(!success)focusComposerErrors($('#form-errors'));
   if(success){
     composerRestoredWorkspace=false;
-    if(continueAfterSave&&(composerGeneration!==submittedGeneration||continueComposerBlocked()||!continueSavedPostMatches(post))){
+    if(advancing&&(composerGeneration!==submittedGeneration||blocked()||!continueSavedPostMatches(post))){
       if(composerGeneration===submittedGeneration){editingId=post.id;initialEditor=submittedEditor;workspaceUI?.retainNewerInput?.();}
-      notify('Der Speichervorgang ist beendet. Bitte den gespeicherten Stand prüfen; der nächste Beitrag wurde nicht geöffnet.');return;
+      notify(delivery?'Bitte prüfe den gespeicherten Stand vor dem Versand.':'Der Speichervorgang ist beendet. Bitte den gespeicherten Stand prüfen; der nächste Beitrag wurde nicht geöffnet.');return;
     }
     // Defense in depth for delayed events: never close over an unsubmitted edit.
     if(editorSnapshot()!==submittedEditor){editingId=post.id;initialEditor=submittedEditor;workspaceUI?.retainNewerInput?.();notify('Die gesendete Fassung wurde gespeichert. Neuere Änderungen sind noch offen.');return;}
+    let workspaceCompleted=false;
+    saving=true;setComposerBusy(true);try{workspaceCompleted=await workspaceUI?.afterPostSave();}catch{workspaceCompleted=false;}finally{saving=false;setComposerBusy(false);}
+    if(advancing&&composerGeneration!==submittedGeneration){notify('Der Beitrag ist gespeichert. Der neuere Editor bleibt unverändert.');return;}
+    if(workspaceCompleted===false||(advancing&&workspaceCompleted!==true)){
+      editingId=post.id;initialEditor=submittedEditor;if(editorSnapshot()!==submittedEditor)workspaceUI?.retainNewerInput?.();
+      notify('Der Beitrag ist gespeichert. Das Schließen der Arbeitsfassung ist noch nicht bestätigt. Bitte die Sicherung prüfen; den Beitrag nicht erneut speichern.');return;
+    }
+    if(editorSnapshot()!==submittedEditor){editingId=post.id;initialEditor=submittedEditor;workspaceUI?.retainNewerInput?.();notify('Der Beitrag ist gespeichert. Neuere Eingaben bleiben geöffnet und wurden nicht verworfen.');return;}
+    if(delivery){
+      if(blocked()||!continueSavedPostMatches(post)){
+        editingId=post.id;initialEditor=submittedEditor;
+        notify('Prüfe den gespeicherten Beitrag vor dem Versand.');return;
+      }
+      closeComposer();
+      openSavedDelivery(post.id);
+      return;
+    }
     const fromAccount=view==='connections' && !previous && post.channels.length>0;
     if(fromAccount || previous?.status==='idea'||(status==='draft'&&!post.channels.length)){
       channel=fromAccount && post.channels.length===1 ? post.channels[0] : 'all';
@@ -698,14 +723,6 @@ async function savePost(status){
       queueMode='plan';
       queueStatus=status==='draft'?'draft':'planned';
     }
-    let workspaceCompleted=false;
-    saving=true;setComposerBusy(true);try{workspaceCompleted=await workspaceUI?.afterPostSave();}catch{workspaceCompleted=false;}finally{saving=false;setComposerBusy(false);}
-    if(continueAfterSave&&composerGeneration!==submittedGeneration){notify('Der Beitrag ist gespeichert. Der neuere Editor bleibt unverändert.');return;}
-    if(workspaceCompleted===false||(continueAfterSave&&workspaceCompleted!==true)){
-      editingId=post.id;initialEditor=submittedEditor;if(editorSnapshot()!==submittedEditor)workspaceUI?.retainNewerInput?.();
-      notify('Der Beitrag ist gespeichert. Das Schließen der Arbeitsfassung ist noch nicht bestätigt. Bitte die Sicherung prüfen; den Beitrag nicht erneut speichern.');return;
-    }
-    if(editorSnapshot()!==submittedEditor){editingId=post.id;initialEditor=submittedEditor;workspaceUI?.retainNewerInput?.();notify('Der Beitrag ist gespeichert. Neuere Eingaben bleiben geöffnet und wurden nicht verworfen.');return;}
     if(continueAfterSave){
       if(composerGeneration!==submittedGeneration||continueComposerBlocked()||!$('#continue-composer').checked){editingId=post.id;initialEditor=submittedEditor;notify('Der Beitrag ist gespeichert. Der Editor bleibt geöffnet.');return;}
       closeComposer();render();openComposer(null,null,false,{channels:[...post.channels],timeZone:post.timeZone});
@@ -1192,6 +1209,62 @@ function dismissFilterMenu(){
 
 function goView(next,queueDay=null){ideaReuseNavigation++;const fromMore=$('#more-dialog').open;if(fromMore)$('#more-dialog').close();queueCalendarReturnDay=queueDay;const changed=view!==next;view=next;render();if(changed||fromMore)$('#page-title').focus();}
 
+function updateDeliveryAction(selected) {
+  const button=$('#review-delivery');
+  const scheduled=state.posts.some(post=>post.id===editingId&&post.status==='scheduled');
+  button.hidden=!plannerLoaded||!selected.length;
+  button.disabled=saving||mediaLoading||!!savedAltEdit;
+  button.title=scheduled?'Termin speichern und Versand prüfen':'Als Entwurf speichern und Versand prüfen';
+  button.setAttribute('aria-label','Zum Versand · '+button.title);
+}
+
+function deliveryBlocked() {
+  return !plannerLoaded||!$('#composer').open||workspacePlannerReading||workspaceRestoring||
+    splitPending||splitNeedsReload||imageStudio.hasPendingWork||store.mutationRequiresReload||
+    !!document.querySelector('dialog[open]:not(#composer)')||!$('#composer-channels input:checked');
+}
+
+// Persist through the usual revision-checked save. A planned post must keep its
+// appointment and the "continue writing" preference must not take over this path.
+async function reviewDelivery() {
+  if(saving||mediaLoading||savedAltEdit)return;
+  if(deliveryBlocked())return notify('Prüfe die Arbeitsfassung und die Kanalauswahl.');
+  if(workspaceUI?.controller.snapshot.phase==='saving'){
+    const generation=composerGeneration,editor=editorSnapshot();
+    saving=true;
+    setComposerBusy(true);
+    let confirmed;
+    try {confirmed=await workspaceUI.waitForAutosave();}
+    finally {saving=false;setComposerBusy(false);}
+    if(generation!==composerGeneration||deliveryBlocked()||editor!==editorSnapshot())return;
+    if(!confirmed)return notify('Prüfe zuerst die Sicherung der Arbeitsfassung.');
+  }
+  if(workspaceUI?.controller.snapshot.pendingWrite)return notify('Prüfe zuerst die Sicherung der Arbeitsfassung.');
+  const previous=state.posts.find(post=>post.id===editingId);
+  return savePost(previous?.status==='scheduled'?'scheduled':'draft',{delivery:true});
+}
+
+function queueStatusForPost(id) {
+  const post=state.posts.find(item=>item.id===id);
+  return post?planningStatus(post,{needsReview:scheduleNeedsReview(post)}).kind:'planned';
+}
+
+function openSavedDelivery(id) {
+  queueMode='plan';
+  queueStatus=queueStatusForPost(id);
+  channel='all';
+  query=postTag=$('#search').value='';
+  goView('queue');
+  const group=$$('[data-queue-delivery-post]').find(node=>node.dataset.queueDeliveryPost===id);
+  if(group)group.dataset.reviewing='';
+  const action=group?.querySelector('.queue-delivery-action');
+  const target=action??$$('#content [data-post-id]').find(node=>node.dataset.postId===id);
+  target?.focus({preventScroll:true});
+  target?.scrollIntoView({block:'center',behavior:'instant'});
+  notify(queueStatus==='review'?'Bitte prüfe zuerst den Termin.':
+    queueStatus==='draft'?'Entwurf gespeichert.':'Termin gespeichert.');
+}
+
 function currentQueueDeliveryRenderer() {
   return queueDeliveryRenderer(state,{channel,hosted:config.enableHostedProviderCallbacks===true,
     journal:journal.plannerState===state?journal:undefined,getStoredMediaSize:store.getStoredMediaSize});
@@ -1434,6 +1507,7 @@ function activateYoutubePlanner(event) {
   event.preventDefault();
   void openYoutubePlanner(link.hash);
 }
+$('#review-delivery').addEventListener('click',reviewDelivery);
 $('#post-title').addEventListener('input',event=>{
   if (saving || !composerLabelState) return;
   composerLabelState.title=event.target.value;
@@ -1629,7 +1703,7 @@ const studioDraftLink=/^#drafts\?post=(studio-[A-Za-z0-9_-]{1,93})$/.exec(locati
 const queuePostLink=/^#queue\?post=([A-Za-z0-9_-]{1,100})$/.exec(location.hash)?.[1];
 if(queuePostLink){
   view='queue';
-  queueStatus=state.posts.find(post=>post.id===queuePostLink)?.status==='draft'?'draft':'planned';
+  queueStatus=queueStatusForPost(queuePostLink);
 }
 const initialYoutubeReference=config.enableHostedProviderCallbacks===true && !location.search &&
   location.hash.startsWith('#youtube-planner=') ? location.hash : null;
@@ -1638,7 +1712,7 @@ if(studioDraftLink)view='drafts';
 if(Object.hasOwn(plannerViews,location.hash.slice(1)))view=location.hash.slice(1);
 if(returningToQueue && plannerLoaded){
   view='queue';
-  queueStatus=state.posts.find(post=>post.id===returningToQueue.postId)?.status==='draft'?'draft':'planned';
+  queueStatus=queueStatusForPost(returningToQueue.postId);
 }
 anchor=zonedNow(currentZone());
 const upcoming=calendarPosts(state.posts.filter(p=>p.status==='scheduled'),currentZone()).find(p=>p.calendarTime.local.slice(0,10)>=dateKey(zonedNow(currentZone())));if(upcoming)anchor=new Date(`${upcoming.calendarTime.local.slice(0,10)}T12:00`);

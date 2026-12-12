@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSocialAccounts,renderSocialAccounts,renderBlueskyOAuth,renderInstagramOAuth,validateInstagramAuthorization,socialIds,socialFocusSelectors,readSocialAccounts,renewSocialPublisher} from '../../public/social-accounts.js';
+import {accountPlanButton} from '../../public/connection-card.js';
+import {normalizeXReadiness,renderXConnection} from '../../public/x-connection.js';
 
 const siteOrigin = 'https://planner.example';
 const now = 1796000000000;
@@ -458,7 +460,7 @@ test('Reddit uses manual planning until a writable account is confirmed, even af
     await h.controller.refresh();
     assert.doesNotMatch(h.html(),/reddit-publish/);
     assert.equal(h.html().includes('data-account-plan="reddit"'),manual);
-    if(manual)assert.match(h.html(),/Beitrag planen/);
+    if(manual)assert.match(h.html(),status.stage==='not_configured'?/Beitrag planen/:/Beitrag erstellen/);
     assert.deepEqual(h.posts(),[]);
     h.controller.hide();
   }
@@ -477,11 +479,11 @@ test('Reddit expiry hides publishing, then offers one verified renewal and keeps
   const link='[href="/reddit-publish.html"]';
   assert.ok(socialFocusSelectors.includes(link));
   assert.match(h.html(),/href="\/reddit-publish\.html".*Versand öffnen/);
-  assert.doesNotMatch(h.html(),/data-account-plan="reddit"/);
+  assert.match(h.html(),/data-account-plan="reddit"/);
   h.advance(61000);
   Object.assign(account,{stage:'expired',connection:{...linked,canRefresh:true}});
   assert.equal(h.controller.checkExpiry(),true);
-  assert.doesNotMatch(h.html(),/reddit-publish/);
+  assert.doesNotMatch(h.html(),/reddit-publish|data-account-plan="reddit"/);
   await flush();
   assert.equal(h.posts().length,0);
   assert.match(h.html(),/reddit-refresh/);
@@ -552,7 +554,7 @@ test('Pinterest refresh checks current access again before exposing the publishe
     assert.deepEqual(JSON.parse(h.posts()[0].body),{connectionId:connection.id,revision:4});
     assert.deepEqual(h.navigations,enabled?['/pinterest-publish.html']:[]);
     assert.equal(pinterestCard(h).includes('href="/pinterest-publish.html"'),enabled);
-    assert.equal(h.focus.at(-1),enabled?pinterestLink:'[data-social-action="pinterest-disconnect"]');
+    assert.equal(h.focus.at(-1),enabled?pinterestLink:'[data-account-plan="pinterest"]');
     if(!enabled)assert.doesNotMatch(pinterestCard(h),/Versand/);
     h.controller.hide();
   }
@@ -574,7 +576,7 @@ test('TikTok inbox access offers a draft upload only after a linked response wit
   ]) {
     const h=harness({href:siteOrigin+'/?tiktok=linked#connections',response:readiness({tiktok})});
     await h.controller.refresh();
-    assert.equal(h.html().includes('data-account-plan="tiktok"'),manual);
+    assert.equal(h.html().includes('data-account-plan="tiktok"'),manual||active);
     assert.equal(h.html().includes('href="'+uploaded+'"'),active);
     assert.equal(h.html().includes('Upload öffnen'),active);
     assert.deepEqual(h.posts(),[]);
@@ -604,7 +606,7 @@ test('TikTok renews once and opens only a confirmed inbox editor, with manual pl
     assert.equal(h.posts()[0].url,endpoint('tiktok')+'refresh');
     assert.deepEqual(JSON.parse(h.posts()[0].body),previous);
     assert.deepEqual(h.navigations,enabled?['/tiktok-upload.html']:[]);
-    assert.equal(h.html().includes('data-account-plan="tiktok"'),!enabled);
+    assert.match(h.html(),/data-account-plan="tiktok"/);
     assert.equal(h.html().includes('tiktok-upload.html'),enabled);
     h.controller.hide();
   }
@@ -799,4 +801,68 @@ test('a malformed or misplaced posting flag cannot create a publisher link or re
     assert.equal(h.posts().length,0);
     h.controller.hide();
   }
+});
+
+test('shared composer buttons use the planner channel, never an account label or provider operation',()=>{
+  assert.equal(accountPlanButton('instagram-direct'),'');
+  assert.equal(accountPlanButton('x" onclick="x'),'');
+  for(const [id,name] of [['facebook','Facebook'],['instagram','Instagram']]){
+    const button=accountPlanButton(id,{compact:true,icon:id});
+    assert.ok(button.includes('aria-label="Beitrag erstellen · '+name+'"'));
+    assert.ok(button.includes('title="Beitrag erstellen · '+name+'"'));
+    assert.ok(button.includes('takt-icons.svg#'+id+'"'));
+    assert.doesNotMatch(button,/data-social-action|data-action|data-meta-start|<a /);
+  }
+});
+
+for(const provider of [...socialIds,'instagram','bluesky']) test(provider+' offers one local draft from a connected card with or without publishing rights',async()=>{
+  for(const publishingEnabled of [true,false]){
+    const grant=provider==='instagram'?instagramLabel:provider==='bluesky'?{...connection,label:'@studio.bsky.social'}:connection;
+    const linked={provider,stage:'linked',connection:grant,publishingEnabled};
+    const h=harness({response:readiness({[provider]:linked}),[provider]:linked});
+    const card=()=>provider==='instagram'?h.instagram():provider==='bluesky'?h.bluesky():
+      h.html().split('</article>').find(row=>row.includes('data-account-row="'+provider+'"'));
+    const control='data-account-plan="'+provider+'"';
+    await h.controller.refresh();
+    assert.equal(card().split(control).length-1,1);
+    const primary=card().split('data-account-toggle=')[0];
+    assert.ok(primary.includes(control));
+    assert.match(primary,/<button type="button" class="[^"]*account-plan"[^>]+aria-label="Beitrag erstellen · /);
+    assert.equal(primary.includes('<a '),publishingEnabled);
+    assert.equal(primary.includes('icon-button account-plan'),publishingEnabled);
+    assert.match(primary,/connection-status linked/);
+    assert.ok(card().includes('data-social-action="'+provider+'-disconnect"'));
+    h.click(provider+'-disconnect');
+    assert.doesNotMatch(card(),/data-account-plan|<a /);
+    h.click(provider+'-cancel');
+    assert.ok(card().includes(control));
+    h.advance(61000);
+    h.controller.checkExpiry();
+    assert.ok(!card()?.includes(control));
+    await flush();
+    assert.deepEqual(h.posts(),[]);
+    assert.deepEqual(h.navigations,[]);
+    h.controller.hide();
+  }
+});
+
+test('X draft is available for linked profiles with or without a handle, and unavailable during a change',()=>{
+  const base={schemaVersion:1,provider:'x',stage:'linked',connected:true,canPublish:false,canStart:false,
+    canRefresh:false,canDisconnect:true,connection:{id:'local-x',revision:2,expiresAtMs:now+60000},
+    blockerCodes:['PUBLISHING_DISABLED']};
+  const profile={...base,profileOnly:true,offlineAccess:false};
+  for(const status of [base,profile,{...profile,connection:{...profile.connection,username:'studio'}}]){
+    const snapshot={phase:'ready',readiness:normalizeXReadiness(status)};
+    const card=renderXConnection(snapshot);
+    assert.equal(card.split('data-account-plan="x"').length-1,1);
+    assert.match(card,/Beitrag erstellen · X/);
+    assert.match(card,/data-x-action="disconnect"/);
+    assert.doesNotMatch(card,/data-x-action="start"|tweet\.write|x\.com\/intent/);
+    for(const operation of ['confirmdisconnect','disconnecting','renewing','navigating']){
+      assert.doesNotMatch(renderXConnection({...snapshot,operation}),/data-account-plan/);
+    }
+    assert.doesNotMatch(renderXConnection({...snapshot,phase:'loading'}),/data-account-plan/);
+  }
+  const manual=normalizeXReadiness({...base,stage:'not_configured',connected:false,canDisconnect:false,connection:null});
+  assert.match(renderXConnection({phase:'ready',readiness:manual}),/data-account-plan="x".*Beitrag planen/);
 });

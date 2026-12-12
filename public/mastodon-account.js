@@ -1,4 +1,4 @@
-import {renderConnectionCard} from './connection-card.js';
+import {accountPlanButton,renderConnectionCard} from './connection-card.js';
 import {mastodonStatusCopy} from './mastodon-status.js';
 import {isProviderSiteOrigin} from './provider-setup.js';
 import {actionIcon} from './takt-icons.js';
@@ -24,7 +24,8 @@ export function renderHostedMastodon({mastodon,expanded=false,busy=false,error=f
   } else if (error) {
     notice = '<p class="connection-description" role="alert">Anmeldung unklar. Prüfe zuerst den Profilstatus.</p>';
   } else if (phase === 'linked') {
-    primary = `<a class="button subtle" href="/mastodon-publish.html">${actionIcon('send')}Versand öffnen</a>`;
+    primary = `<a class="button subtle" href="/mastodon-publish.html">${actionIcon('send')}Versand öffnen</a>` +
+      accountPlanButton('mastodon',{compact:true});
     options = `<p class="connection-description">Für Beiträge brauchst du eine eigene Freigabe.</p>${profile('Profilzugriff verwalten','settings')}`;
   } else if (phase === 'not_configured') {
     primary = profile('Einrichtung','settings');

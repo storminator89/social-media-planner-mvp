@@ -56,6 +56,41 @@ test('pending page picker wins over a second login until expiry',async()=>{
   flow.controller.hide();
 });
 
+test('one planning button per linked Meta target, including an Instagram profile connected through Facebook',()=>{
+  const account={...page,id:'conn1',revision:1,expiresAtMs:deadline};
+  const linked={...ready,stage:'linked',canStart:false,canDisconnect:true,connection:account};
+  const paired={...linked,instagramPublishingEnabled:true,
+    connection:{...account,instagramAccountId:'8822',instagramUsername:'stadtgarten'}};
+  const render=(readiness,phase='ready')=>renderMetaAccount({phase,readiness});
+  const plans=card=>[...card.matchAll(/data-account-plan="([a-z]+)"/g)].map(([,target])=>target);
+  assert.deepEqual(plans(render(linked)),['facebook']);
+  assert.deepEqual(plans(render({...paired,directInstagram:true})),['facebook']);
+  const card=render(paired);
+  assert.deepEqual(plans(card),['facebook','instagram']);
+  assert.match(card,/href="\/meta\.html".*Versand öffnen/);
+  for(const [provider,name] of [['facebook','Facebook'],['instagram','Instagram']]){
+    const button=card.match(new RegExp('<button[^>]*data-account-plan="'+provider+'"[^>]*>.*?</button>'))?.[0];
+    assert.match(button,/type="button"/);
+    assert.ok(button.includes('Beitrag erstellen · '+name));
+    assert.ok(button.includes('takt-icons.svg#'+provider));
+  }
+  const disabled=render({...paired,publishingEnabled:false,instagramPublishingEnabled:false});
+  assert.deepEqual(plans(disabled),['facebook','instagram']);
+  assert.match(disabled,/Versand deaktiviert.*[\s\S]*Verwalten/);
+  assert.doesNotMatch(disabled,/Versand öffnen/);
+  for (const phase of ['loading','starting','choose','error']) assert.deepEqual(plans(render(paired,phase)),[]);
+  for (const data of [ready,{...linked,stage:'expired',canStart:true}]) assert.deepEqual(plans(render(data)),[]);
+});
+
+test('the configured Bluesky fallback offers planning only after a confirmed handle',()=>{
+  const card=renderBlueskyAccount({phase:'ready',handle:'stadtgarten.bsky.social'});
+  assert.match(card,/data-account-plan="bluesky"/);
+  assert.match(card,/href="\/bluesky-publish\.html"/);
+  for (const status of [{phase:'loading',handle:'stadtgarten.bsky.social'},{phase:'ready',handle:null},{phase:'error'}]) {
+    assert.doesNotMatch(renderBlueskyAccount(status),/data-account-plan/);
+  }
+});
+
 test('invalid redirects and responses arriving after leaving connections never navigate',async()=>{
   for(const url of [authorizationUrl.replace('www.facebook.com','www.facebook.com.invalid'),
       authorizationUrl.replace('planner.example','other.example'),authorizationUrl+'&state=other']){

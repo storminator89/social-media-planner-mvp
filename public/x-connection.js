@@ -1,7 +1,7 @@
 import {renderProviderSetup} from './provider-setup.js';
 import {X_SETUP_DATA} from './x-setup.js';
 import {actionIcon} from './takt-icons.js';
-import {renderConnectionCard} from './connection-card.js';
+import {accountPlanButton,renderConnectionCard} from './connection-card.js';
 const invalid=()=>new Error('X-Status konnte nicht sicher geprüft werden.');
 const integer=v=>Number.isSafeInteger(v)&&v>=0;
 const connectionId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
@@ -112,7 +112,7 @@ export function renderXConnection({phase='idle',readiness=null,operation='idle',
  const confirmations={start:['X-Konto freigeben?','Bei X werden tweet.read, users.read und tweet.write angefragt. tweet.write erteilt Schreibzugriff bei X. Der Versand in Takt bleibt gesperrt. offline.access braucht eine eigene Freigabe. Auch API-Aufrufe können Kosten verursachen.','Weiter zur X-Freigabe'],renew:['X-Zugriff einmal erneuern?','Takt sendet eine einzige Erneuerungsanfrage. Fahre mit genehmigtem API-Zugang und Kostenlimit fort.','Jetzt einmal erneuern'],disconnect:['Zugriff aus Takt entfernen?','Bereits gesendete Anfragen können weiterlaufen. Die X-Freigabe wird nicht widerrufen und Beiträge bleiben erhalten.','Zugriff jetzt entfernen']};
  const c=confirmations[action];
  const primary=known&&readiness.canStart?button('start',profile?'Mit X verbinden':'Konto verknüpfen'):
-   idle && (stage==='not_configured' || account)?`<button type="button" class="button subtle" data-account-plan="x">${actionIcon('edit')}Beitrag planen</button>`:'';
+   idle && (stage==='not_configured' || stage==='linked'&&readiness.connected)?accountPlanButton('x',{manual:stage==='not_configured'}):'';
  const controls=[];
  if(known&&readiness.canRefresh)controls.push(button('renew','Zugriff einmal erneuern'));
  if(known&&readiness.canDisconnect)controls.push(button('disconnect','Zugriff im Planer entfernen'));

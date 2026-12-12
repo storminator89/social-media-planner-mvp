@@ -1,5 +1,7 @@
 # Beiträge an einen Kanal übergeben
 
+**Zum Versand** im Editor speichert den Beitrag und springt in die Queue direkt zu seinen Kanälen. Ein neuer Beitrag bleibt dabei ein Entwurf. Ein bestehender Kalendertermin behält seine Planung einschließlich deiner Änderungen. Wenn Takt einen Konflikt meldet, bleibt der Editor mit deiner Eingabe offen. Bis zur Auswahl eines Kanals startet weder eine Anmeldung noch eine Übertragung an einen Anbieter.
+
 Wähle die Kanäle im Editor und speichere den Entwurf oder einen Kalendertermin. Öffne anschließend den gewünschten Kanal in der **Queue** oder wähle **Übergabe** in der Inhaltsübersicht. Dort stehen der gespeicherte Kanaltext, die Bildvorschauen, die kopierbaren Alternativtexte und die Dateidownloads bereit. Für Reddit und Pinterest gibt es zusätzlich einen Titel aus dem gespeicherten Titel oder der ersten Textzeile.
 
 ## Mit einem gespeicherten Beitrag anmelden

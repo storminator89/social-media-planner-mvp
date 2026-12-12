@@ -14,7 +14,7 @@ import {actionIcon} from './takt-icons.js';
 import {createSocialAccounts,renderSocialAccounts,renderInstagramOAuth,renderBlueskyOAuth,socialIds,socialFocusSelectors} from './social-accounts.js';
 import {canStartMastodonProfile,renderHostedMastodon,startMastodonProfile} from './mastodon-account.js';
 import {createHostedAccounts,renderMetaAccount,renderBlueskyAccount} from './hosted-accounts.js';
-import {renderConnectionCard} from './connection-card.js';
+import {accountPlanButton,renderConnectionCard} from './connection-card.js';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const PROVIDERS=Object.freeze([
   {id:'instagram',name:'Instagram'},
@@ -84,7 +84,7 @@ export function renderMastodonPlaceholder({expanded=false,mastodon}={}){
   const profile=`<a class="button subtle" href="/mastodon.html">${actionIcon('link')}Profilzugriff verwalten</a>`;
   const options=`<p class="connection-description">Diese Freigabe erlaubt nur Profilzugriff. Für Beiträge brauchst du eine eigene Freigabe.</p>
     ${mastodon?.phase==='ready'&&mastodon.state?.verifiedAtMs?`<p class="connection-description">Profil zuletzt bestätigt ${escape(new Date(mastodon.state.verifiedAtMs).toLocaleString('de-DE'))}.</p>`:''}`;
-  const primary=profile;
+  const primary=profile+(tone==='linked'?accountPlanButton('mastodon',{compact:true}):'');
   return renderConnectionCard({id:'mastodon',name:'Mastodon',siteLabel:'kanoa.de',tone,label,primary,options,optionsLabel:'Berechtigungen',open:expanded});
 }
 export function renderConnections({phase='idle',state=null,expanded=[],linkedin,youtube,x,siteOrigin=null,setupExpanded=[],mastodon,meta,bluesky,social,mastodonLogin}={}){
@@ -143,7 +143,7 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   const xController=createXConnectionController({returnOutcome:consumeXReturn(windowTarget),client:xClient,navigate,now,siteOrigin,onChange:next=>{x=next;render();}});
   x=xController.snapshot;
   const toggleSelector=id=>`[data-account-toggle="${id}"]`;
-  const focusable=[...['x','reddit','tiktok'].map(id=>'[data-account-plan="'+id+'"]'),...socialFocusSelectors,'[href="/social-publish.html?provider=linkedin"]','[data-mastodon-start]',...accountIds.map(toggleSelector),...['start','renew','disconnect'].flatMap(action=>[`[data-x-action="${action}"]`,`[data-x-confirm="${action}"]`]),'[data-x-cancel]','[data-connection-refresh]','[data-meta-start]','[href="/mastodon-publish.html"]','[href="/meta.html"]','[href="/mastodon.html"]','[href="/bluesky-publish.html"]','[data-linkedin-start]','[data-linkedin-disconnect]','[data-linkedin-disconnect-cancel]','[data-linkedin-disconnect-confirm]','[data-youtube-start]','[data-youtube-disconnect]','[data-youtube-disconnect-cancel]','[data-youtube-disconnect-confirm]','[data-youtube-upload]','[data-youtube-history]',...['linkedin','youtube'].map(id=>`[data-provider-setup-copy="${id}"]`),...PROVIDERS.map(({id})=>`[data-setup-key="setup-${id}-technical"] > summary`),...['linkedin','youtube'].map(id=>`#setup-${id}-callback-value`)];
+  const focusable=[...['facebook',...accountIds].map(id=>'[data-account-plan="'+id+'"]'),...socialFocusSelectors,'[href="/social-publish.html?provider=linkedin"]','[data-mastodon-start]',...accountIds.map(toggleSelector),...['start','renew','disconnect'].flatMap(action=>[`[data-x-action="${action}"]`,`[data-x-confirm="${action}"]`]),'[data-x-cancel]','[data-connection-refresh]','[data-meta-start]','[href="/mastodon-publish.html"]','[href="/meta.html"]','[href="/mastodon.html"]','[href="/bluesky-publish.html"]','[data-linkedin-start]','[data-linkedin-disconnect]','[data-linkedin-disconnect-cancel]','[data-linkedin-disconnect-confirm]','[data-youtube-start]','[data-youtube-disconnect]','[data-youtube-disconnect-cancel]','[data-youtube-disconnect-confirm]','[data-youtube-upload]','[data-youtube-history]',...['linkedin','youtube'].map(id=>`[data-provider-setup-copy="${id}"]`),...PROVIDERS.map(({id})=>`[data-setup-key="setup-${id}-technical"] > summary`),...['linkedin','youtube'].map(id=>`#setup-${id}-callback-value`)];
   function focus(selector){const element=container.querySelector?.(selector);if(!element||element.disabled||container.hidden||element.closest?.('[hidden]'))return false;element.focus();return true;}
   function render(){
     if(disposed)return;

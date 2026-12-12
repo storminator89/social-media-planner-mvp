@@ -86,6 +86,10 @@ test('hosted account button reaches the real registration endpoint, then opens s
   assert.deepEqual(calls.slice(2),['/oauth/token','/api/v1/accounts/verify_credentials']);
   const card = renderHostedMastodon({mastodon:await status(),expanded:true});
   assert.match(card,/Profil verbunden/);
+  assert.match(card,/data-account-plan="mastodon"/);
+  for(const state of [{busy:true},{error:true}]) {
+    assert.doesNotMatch(renderHostedMastodon({mastodon:snapshot('linked'),...state}),/data-account-plan/);
+  }
   assert.match(card,/href="\/mastodon-publish.html".*Versand öffnen/);
   assert.match(card,/href="\/mastodon.html".*Profilzugriff verwalten/);
   assert.match(card,/eigene Freigabe/);

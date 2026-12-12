@@ -104,6 +104,14 @@
 }
 
 .account-controls {justify-content: flex-end;}
+.account-row:has(.account-plan) {grid-template-columns: minmax(0, 1fr) minmax(0, max-content);}
+.account-controls .account-plan.icon-button {
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--purple-dark);
+  background: var(--purple-light);
+}
+.account-controls .account-plan.icon-button:hover {background: var(--purple-dark); color: #fff;}
 .account-controls > .account-toggle.icon-button {color: var(--muted);}
 .account-toggle.button[aria-expanded="true"] > svg {transform: rotate(180deg);}
 
@@ -174,8 +182,11 @@
   .account-row-body {padding-inline: var(--account-gutter);}
 }
 
-@media (max-width: 440px) {
-  .account-row:has(.account-toggle.icon-button, .button.primary) {grid-template-columns: minmax(0, 1fr); gap: 8px;}
-  .account-row:has(.account-toggle.icon-button, .button.primary) .account-controls {justify-content: flex-start; margin-inline-start: 34px;}
+@media (max-width: 510px) {
+  .account-row:has(.account-toggle.icon-button, .button.primary, .account-plan) {grid-template-columns: minmax(0, 1fr); gap: 8px;}
+  .account-row:has(.account-toggle.icon-button, .button.primary, .account-plan) .account-controls {justify-content: flex-start; margin-inline-start: 34px;}
   .account-actions > .button {flex: 1 1 12rem;}
+}
+@media (max-width: 370px) {
+  .account-row:has(.account-plan.icon-button) .account-controls {margin-inline-start: 0; gap: 4px;}
 }

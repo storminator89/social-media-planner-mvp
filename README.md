@@ -79,6 +79,10 @@ Die Werkzeuge übergeben Entwürfe zur Prüfung. Den Veröffentlichungstermin un
 
 ## Konten verbinden
 
+Im **Editor** wählst du die Kanäle, schreibst den Beitrag und klickst auf **Zum Versand**. Takt speichert einen Entwurf und zeigt dir in der Queue direkt die Aktionen für diesen Beitrag. Bei einem bereits geplanten Beitrag speichert Takt auch den im Editor gewählten Termin. Du gibst jeden Kanal separat frei.
+
+Für ein bereits verbundenes Konto kannst du unter **Verbindungen** mit dem Stift oder **Beitrag erstellen** beginnen. Bei einer gemeinsamen Facebook- und Instagram-Verbindung wählst du das jeweilige Netzwerksymbol. Der Kanal ist im Editor bereits ausgewählt.
+
 **Aus einem Beitrag heraus** wählst du in der Queue **Verbinden & prüfen**. Melde dich beim Anbieter an und erlaube den Zugriff. Takt öffnet anschließend dieselbe gespeicherte Kanalvariante zur Prüfung. Bei Instagram zeigt die Schaltfläche, ob du dich direkt oder über Facebook anmeldest. Das funktioniert bei eingerichteter Versandfreigabe für Facebook, Instagram, LinkedIn, YouTube, Bluesky, Threads, Pinterest, Reddit und TikTok. [Anmeldung und Rückkehr zum Beitrag](docs/manuelle-kanaluebergabe.md)
 
 Bei Mastodon führt **Versand prüfen** durch die getrennten Freigaben für Profil und Beiträge auf kanoa.de. Bei X öffnet **Text in X öffnen** direkt den kostenlosen Editor des Anbieters.

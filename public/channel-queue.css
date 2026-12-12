@@ -191,6 +191,10 @@ body[data-planner-view="queue"] .view-tabs {max-width:100%;overflow-x:auto}
 .queue-delivery-manual > .takt-icon {width:15px;height:15px}
 .queue-delivery-action:hover,.queue-delivery-manual:hover {border-color:var(--purple);background:var(--purple-light)}
 .queue-delivery-action:focus-visible,.queue-delivery-manual:focus-visible {outline:2px solid var(--purple);outline-offset:2px;z-index:1}
+.queue-delivery-actions[data-reviewing]:focus-within {
+  border-radius:10px;
+  box-shadow:0 0 0 4px var(--purple-light);
+}
 .queue-delivery-action > .takt-icon {width:15px;height:15px;flex:none;color:var(--purple-dark)}
 .queue-delivery-action > .takt-icon:last-child {width:13px;height:13px;margin-inline-start:auto;color:var(--muted)}
 .queue-delivery-action > span {min-width:0}

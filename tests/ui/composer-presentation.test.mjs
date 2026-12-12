@@ -13,7 +13,19 @@ test('composer retains v13 planning controls and single-image contract',()=>{
  assert.doesNotMatch(html,/10 Anhänge|20 MiB/);
  assert.match(html,/mastodon-publish\.html/);
 });
-test('only confirmed quiet status may collapse, warnings remain visible',()=>{
+test('routine autosave keeps a stable status line with the current state and optional tools',()=>{
+ for(const [phase,message,title] of [['dirty','Änderungen noch nicht gesichert.','Änderungen offen'],['saving','Arbeitsfassung wird separat gesichert …','Sicherung läuft']]){
+   const snapshot={phase,message,activeEditor:true,valid:true,workspace:{}};
+   const html=renderWorkspaceStatus(snapshot,{available:true});
+   assert.ok(html.includes('<summary>'+title+'</summary>'));
+   assert.ok(html.includes('role="status">'+message+'</span>'));
+   assert.equal(html.includes('data-workspace-action="save"'),phase==='dirty');
+   assert.doesNotMatch(html,/Arbeitsfassung gesichert/);
+   assert.doesNotMatch(renderWorkspaceStatus(snapshot,{available:true,omitted:true}),/<details/);
+   assert.doesNotMatch(renderWorkspaceStatus({...snapshot,canReconcile:true},{available:true}),/<details/);
+ }
+});
+test('workspace recovery warnings remain visible',()=>{
  for(const phase of ['dirty','saving','uncertain','checking','conflict','paused','error','invalid','closed','closing','local_only']){
   const output=renderWorkspaceStatus({phase,message:'Prüfung nötig',canReconcile:true},{available:true});
   assert.doesNotMatch(output,/<details/);assert.match(output,/Prüfung nötig/);assert.match(output,/data-workspace-severity="attention"/);

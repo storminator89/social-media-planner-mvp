@@ -5,6 +5,22 @@ const harness=(options={})=>{let calls=0;const controller=createYouTubeConnectio
 test('YouTube readiness preserves strict scopes and the exact small private-upload policy',()=>{for(const stage of ['not_configured','ready','linked','expired','disconnected','error'])assert.deepEqual(normalizeYouTubeReadiness(readiness(stage)),readiness(stage));});
 test('YouTube rejects expanded data, secrets, altered upload limits and incoherent capabilities',()=>{for(const mutate of [v=>v.accessToken='SECRET',v=>v.uploadPolicy.maxBytes++,v=>v.uploadPolicy.maxFiles=200,v=>v.uploadPolicy.privacy='public',v=>v.uploadPolicy.background=true,v=>v.uploadPolicy.refresh=true,v=>v.uploadPolicy.notifySubscribers=true,v=>v.uploadPolicy.mimeTypes=['video/mp4','image/png'],v=>v.capabilities.publishing=true,v=>v.connection.channelId='UC'+'B'.repeat(22),v=>v.expectedChannelId=null,v=>v.requiredScopes.push('email'),v=>v.blockerCodes.push('RAW_SECRET'),v=>v.connection.token='secret']){const v=readiness();mutate(v);assert.throws(()=>normalizeYouTubeReadiness(v));}const v=readiness('ready');v.capabilities.privateUpload=true;assert.throws(()=>normalizeYouTubeReadiness(v));});
 test('linked alone never enables media ingestion or private upload',()=>{const html=renderYouTubeConnection(snapshot('linked',false));assert.match(html,/Uploads sind noch nicht freigegeben/);assert.match(html,/data-youtube-history>/);assert.doesNotMatch(html,/data-youtube-upload|type="password"|access_token|refresh_token/);});
+test('linked YouTube planning and separately authorized video uploads share one card',()=>{
+ for(const permitted of [true,false]){
+   const state=snapshot('linked',permitted);
+   const html=renderYouTubeConnection(state);
+   assert.equal((html.match(/data-account-plan="youtube"/g)||[]).length,1);
+   assert.equal((html.match(/data-youtube-history/g)||[]).length,1);
+   assert.equal(html.includes('data-youtube-upload'),permitted);
+   for(const operation of ['starting','disconnecting','confirmDisconnect','navigating']){
+     const busy=renderYouTubeConnection({...state,operation});
+     assert.doesNotMatch(busy,/data-account-plan|data-youtube-history>/);
+   }
+ }
+ for(const stage of ['ready','expired','disconnected','not_configured','error']){
+   assert.doesNotMatch(renderYouTubeConnection(snapshot(stage)),/data-account-plan/);
+ }
+});
 test('YouTube UI discloses expiry limits before authorization and offers no premature upload',()=>{const html=renderYouTubeConnection(snapshot('ready'));assert.match(html,/läuft ab und wird nicht automatisch erneuert/);assert.match(html,/Nach Ablauf bei Google erneut verbinden/);assert.match(html,/keinen Upload/);assert.match(html,/data-youtube-start >/);assert.doesNotMatch(html,/data-youtube-upload/);});
 test('YouTube setup separates immediate visibility approval from scheduling in YouTube Studio',()=>{
  const restricted=snapshot(),enabled=snapshot();

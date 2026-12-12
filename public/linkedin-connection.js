@@ -1,7 +1,7 @@
 import {renderProviderSetup} from './provider-setup.js';
 import {LINKEDIN_SETUP_DATA} from './linkedin-setup.js';
 import {actionIcon} from './takt-icons.js';
-import {renderConnectionCard} from './connection-card.js';
+import {accountPlanButton,renderConnectionCard} from './connection-card.js';
 /** Personal LinkedIn connection controls. Publication review happens on a separate page. */
 const SCOPES=Object.freeze(['openid','profile','w_member_social']);
 const STAGES=new Set(['not_configured','ready','linked','expired','disconnected','error']);
@@ -218,8 +218,10 @@ export function renderLinkedInConnection({phase='idle',readiness=null,operation=
   const stage=phase==='ready'?readiness?.stage:null;
   const showDisconnect=phase==='ready'&&readiness?.canDisconnect===true&&['linked','expired'].includes(readiness.stage);
   let primary=phase==='ready'&&offersLogin(readiness)?`<button type="button" class="button primary" data-linkedin-start ${canStart(state)?'':'disabled'}>${actionIcon('link')}${busy?'Weiter zu LinkedIn …':stage==='ready'?'Mit LinkedIn verbinden':'Erneut verbinden'}</button>`:'';
-  if(stage==='linked'&&readiness.capabilities?.publishing===true&&operation==='idle'){
-    primary=`<a class="button subtle" href="/social-publish.html?provider=linkedin">${actionIcon('send')}Versand öffnen</a>`;
+  if(stage==='linked'&&operation==='idle'){
+    const publish=readiness.capabilities?.publishing===true;
+    if(publish) primary=`<a class="button subtle" href="/social-publish.html?provider=linkedin">${actionIcon('send')}Versand öffnen</a>`;
+    primary+=accountPlanButton('linkedin',{compact:publish});
   }
   const options=`${showDisconnect?`<div class="account-actions"><button type="button" class="button subtle" data-linkedin-disconnect ${canDisconnect(state)?'':'disabled'}>${actionIcon('logout')}${operation==='disconnecting'?'Zugriff wird entfernt …':'Zugriff im Planer entfernen'}</button></div>`:''}
     ${renderProviderSetup(LINKEDIN_SETUP_DATA,{siteOrigin,expandedDetails:setupExpanded,showSteps:!stage||stage==='not_configured',diagnostics:stage?(readiness.blockerCodes||[]).map(code=>LINKEDIN_BLOCKERS[code]):[]})}`;

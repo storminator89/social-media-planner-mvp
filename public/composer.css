@@ -182,6 +182,18 @@
 
 /* Long German split action wraps without narrowing the save controls. */
 .composer-dialog .composer-footer{flex-wrap:wrap}
+#review-delivery {
+  min-height:46px;
+  color:var(--purple-dark);
+  background:var(--purple-light);
+  gap:7px;
+}
+#review-delivery:hover {border-color:var(--purple-dark)}
+#review-delivery svg {display:block;width:16px;height:16px}
+@media (max-width:760px) {
+  #review-delivery {margin-inline-start:auto;min-height:44px;font-size:13px;padding-inline:8px}
+  .composer-dialog .composer-footer:has(#review-delivery:not([hidden])) #edit-composer-schedule {min-width:0;padding-inline:4px}
+}
 #split-draft{white-space:normal;overflow-wrap:anywhere}
 #channel-split-channels{overflow-wrap:anywhere}
 @media(max-width:600px){#split-draft{order:3;width:100%}}

@@ -23,6 +23,7 @@ if (!browser) {
   const files=[
     'tests/data/channel-media.test.mjs','tests/data/video-media.test.mjs',
     'tests/workspaces/channel-video.test.mjs','tests/workspaces/channel-media.test.mjs',
+    'tests/ui/continue-composer.test.mjs','tests/ui/composer-presentation.test.mjs','tests/ui/workspace-lifecycle.test.mjs',
     ...entries('tests').filter(path=>/^tests\/(?:instagram-|mastodon-|oauth-|provider-|x-ui|youtube-).*\.test\.mjs$/.test(path)),
     ...suites.flatMap(dir=>entries('tests/'+dir)).filter(path=>path.endsWith('.test.mjs')),
     ...entries('tests/ui').filter(path=>/^tests\/ui\/(?:channel-media-|channel-workspace|channel-queue|channel-text-review|connections|facebook-|hosted-accounts|image-only-planning|linkedin-|manual-publication|mastodon-|meta\.|pinterest-|planner-search|preview-empty-channel|provider-|publication-journal|queue-|reddit-|social-|studio-drafts|tiktok-|workspace-channel-video|youtube-).*\.test\.mjs$/.test(path))

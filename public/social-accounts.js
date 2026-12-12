@@ -1,4 +1,4 @@
-import {renderConnectionCard} from './connection-card.js';
+import {accountPlanButton,renderConnectionCard} from './connection-card.js';
 import {isProviderSiteOrigin} from './provider-setup.js';
 import {actionIcon} from './takt-icons.js';
 
@@ -202,15 +202,16 @@ function renderAccount(id,{phase,accounts,operation,feedback},{expanded = [],sit
   const card = direct?.card ?? id;
   const account = phase === 'ready' ? accounts?.[id] : null;
   const posting = publisher && account?.publishingEnabled === true;
-  const manual = ['tiktok','reddit'].includes(id) && (!posting || account?.stage === 'not_configured');
   if (direct && !['ready','linked','expired'].includes(account?.stage)) return '';
   const action = operation?.id === id ? operation.kind : null;
   const busy = phase === 'loading' || ['start','disconnect','refresh'].includes(action);
   let label = phase === 'loading' ? 'Wird geprüft …' : 'Status nicht verfügbar';
   let tone = 'unknown', primary = '', options = '', notice = '';
   if (account?.stage === 'not_configured') {
+    const manual = ['tiktok','reddit'].includes(id);
     label = manual ? 'Manuelle Übergabe' : 'Einrichtung erforderlich';
     tone = manual ? 'neutral' : 'setup';
+    if (manual && !operation) primary = accountPlanButton(id,{manual:true});
     options = setup(id,siteOrigin);
   }
   if (account?.stage === 'ready' || account?.stage === 'expired') {
@@ -229,15 +230,10 @@ function renderAccount(id,{phase,accounts,operation,feedback},{expanded = [],sit
       label = 'Verbunden · '+account.connection.label;
       if (!posting) label += ' · ' + (profileLabel ?? (direct ? 'Versand deaktiviert' : 'Manueller Versand'));
       tone = 'linked';
-      if (posting) {
-        if (!action) primary = `<a class="button subtle" href="${publisher}">${actionIcon('send')}${openLabel}</a>`;
-        options = `<div class="account-actions">${disconnect}</div>`;
-      } else primary = disconnect;
-    } else options = `<div class="account-actions">${disconnect}</div>`;
-  }
-  if (manual && ['linked','not_configured'].includes(account?.stage) && (!action || action==='confirm')) {
-    if (primary) options = `<div class="account-actions">${primary}</div>`;
-    primary = `<button type="button" class="button subtle" data-account-plan="${id}" ${operation?'disabled':''}>${actionIcon('edit')}Beitrag planen</button>`;
+      if (posting && !action) primary = `<a class="button subtle" href="${publisher}">${actionIcon('send')}${openLabel}</a>`;
+      if (!operation) primary += accountPlanButton(id,{compact:posting});
+    }
+    options = `<div class="account-actions">${disconnect}</div>`;
   }
   if (action === 'confirm') {
     notice = `<div class="account-row-body" role="group" aria-labelledby="social-question-${id}">
@@ -391,7 +387,8 @@ function createGroup(group,returned,{siteOrigin,windowTarget,fetcher,now,navigat
       if (publisher && !signal.aborted && account.connection.expiresAtMs > now()) {
         try { navigate(publisher); } catch { /* The same editor remains available as a link. */ }
       }
-    } else focus(selector(id,account.stage === 'linked'?'disconnect':'start'));
+    } else if (account.stage === 'linked') focus('[data-account-plan="'+id+'"]');
+    else focus(selector(id,'start'));
   }
   async function updateConnection(id,kind) {
     const {signal} = active;
@@ -412,7 +409,7 @@ function createGroup(group,returned,{siteOrigin,windowTarget,fetcher,now,navigat
     const account = accounts[id];
     if (kind === 'refresh' && account.stage === 'linked' && account.publishingEnabled) {
       focus('[href="'+providers[id].publisher+'"]');
-    } else if (account.stage === 'linked' && !account.publishingEnabled && ['reddit','tiktok'].includes(id)) {
+    } else if (account.stage === 'linked' && !account.publishingEnabled) {
       focus('[data-account-plan="'+id+'"]');
     } else focus(selector(id,account.stage === 'linked'?'disconnect':'start'));
   }

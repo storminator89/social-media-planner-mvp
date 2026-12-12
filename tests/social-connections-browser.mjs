@@ -16,6 +16,50 @@ const keyring=JSON.stringify({activeKeyId:'k1',keys:{k1:Buffer.alloc(32,27).toSt
 const graph='https://graph.threads.com';
 const account='17841405793187219';
 const scopes=['threads_basic','threads_content_publish'];
+
+// Extra account states do not require a separate provider handshake per card.
+// LinkedIn and Threads below still exercise the complete Worker OAuth routes.
+function connectedCards(direct) {
+  const grant={id:'a2ed2a4d-69d3-427b-908c-ff00e44c5bf1',revision:1,expiresAtMs:Date.now()+3600000};
+  const linked=(provider,label,extra={})=>({provider,stage:'linked',publishingEnabled:true,connection:{...grant,label,...extra}});
+  return new Map([
+    [base+'meta/oauth/readiness',{schemaVersion:1,provider:'meta',stage:'linked',canStart:false,canDisconnect:true,
+      publishingEnabled:true,instagramPublishingEnabled:!direct,directInstagram:direct,connection:{...grant,
+        pageId:'8765',pageName:'Atelier für Druck und Illustration',instagramAccountId:direct?null:account,
+        instagramUsername:direct?null:'studio.nord'}}],
+    [base+'instagram/oauth/readiness',direct?linked('instagram','@studio.direkt',{subject:account}):
+      {provider:'instagram',stage:'not_configured',publishingEnabled:false,connection:null}],
+    [base+'social/readiness',{providers:[linked('pinterest','@atelier'),linked('reddit','u/atelier'),
+      {provider:'threads',stage:'ready',connection:null},{provider:'tiktok',stage:'not_configured',connection:null}]}]
+  ]);
+}
+
+async function checkPlanning(page,id,{manual=false}={}) {
+  const plan=page.locator('#connections-panel button[data-account-plan="'+id+'"]');
+  await plan.waitFor();
+  assert.equal(await plan.count(),1);
+  assert.equal(await plan.getAttribute('type'),'button');
+  assert.ok((await plan.getAttribute('aria-label'))?.toLowerCase().includes(id),id+' accessible button label');
+  assert.equal(await plan.evaluate((button,manual)=>{
+    const card=button.closest('.connection-card');
+    const box=button.getBoundingClientRect();
+    return !!card.querySelector('.connection-status.linked')===!manual && !card.querySelector('[aria-expanded="true"]') &&
+      card.scrollWidth<=card.clientWidth && button.scrollWidth<=button.clientWidth && box.left>=0 && box.right<=innerWidth &&
+      box.width>=44 && box.height>=44 && button.closest('.account-controls').clientHeight<=Math.ceil(box.height);
+  },manual),true,id+' planning control should fit inside the closed account card');
+  await plan.click();
+  const editor=page.locator('#composer[open]');
+  await editor.waitFor();
+  assert.deepEqual(await editor.locator('#composer-channels input:checked').evaluateAll(fields=>fields.map(field=>field.value)),[id]);
+  assert.equal(await editor.locator('#post-text').inputValue(),'');
+  assert.equal(await editor.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await editor.locator('[data-action=close-composer]').click();
+  await editor.waitFor({state:'hidden'});
+  assert.equal(page.url(),siteOrigin+'/#connections');
+  assert.equal(page.context().pages().length,1);
+}
+
 try{
  for(const width of [320,390,1440]){
   const DB=new D1TestAdapter();
@@ -30,6 +74,7 @@ try{
    TAKT_SOCIAL_KEYRING_JSON:keyring,TAKT_THREADS_CLIENT_ID:'92817365',TAKT_THREADS_CLIENT_SECRET:'fixture-social-app-secret',
    TAKT_THREADS_PUBLISHING_ENABLED:'true'};
   const calls=[],writes=[],errors=[],external=[],posts=[];
+  let cards=new Map();
   globalThis.fetch=async req=>{
     const url=new URL(req.url);
     calls.push(url.pathname);
@@ -72,6 +117,7 @@ try{
     }
     if(url.origin!==siteOrigin){external.push(url.href);return route.abort();}
     if(req.method()!=='GET')writes.push(url.pathname);
+    else if(cards.has(url.pathname))return route.fulfill({json:cards.get(url.pathname)});
     const r=await app.fetch(new Request(url,{method:req.method(),headers:{...await req.allHeaders(),'oai-authenticated-user-id':'alice'},body:req.postDataBuffer()}),env);
     if(r.status===303){
       const location=new URL(r.headers.get('Location'));
@@ -94,6 +140,9 @@ try{
       assert.equal(await publisher.getAttribute('href'),'/social-publish.html?provider='+id);
       assert.equal(await card.evaluate(node=>node.scrollWidth<=node.clientWidth),true);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+      const beforePlan=[writes.length,calls.length,posts.length];
+      await checkPlanning(page,id);
+      assert.deepEqual([writes.length,calls.length,posts.length],beforePlan);
       const text='Testbeitrag für '+name+' · Äpfel & Birnen 🥝';
       const before=posts.length;
       await publisher.click();
@@ -123,7 +172,17 @@ try{
       await card.locator(id==='threads'?'[data-social-action="threads-confirm"]':'[data-linkedin-disconnect-confirm]').click();
       await card.getByText(id==='threads'?'Mit Threads verbinden':'Erneut verbinden').waitFor();
       assert.equal(await publisher.count(),0);
+      assert.equal(await card.locator('[data-account-plan]').count(),0);
     }
+    cards=connectedCards(false);
+    await page.reload();
+    for(const id of ['facebook','instagram','pinterest','reddit'])await checkPlanning(page,id);
+    await checkPlanning(page,'tiktok',{manual:true});
+    cards=connectedCards(true);
+    await page.reload();
+    await page.locator('[data-account-row="instagram-direct"] [data-account-plan="instagram"]').waitFor();
+    await checkPlanning(page,'instagram');
+    await checkPlanning(page,'facebook');
     assert.deepEqual(errors,[]);
     assert.deepEqual(external,[]);
     assert.deepEqual(writes,['threads','linkedin'].flatMap(id=>[
@@ -133,6 +192,7 @@ try{
     assert.equal(li.requests.length,4);
     assert.equal(calls.length,10);
     console.log(width,'LinkedIn and Threads login, preview, mock publication, receipt reload, focus and disconnect passed');
+    console.log(width,'Connected account planning, both Instagram logins and manual TikTok opened only the selected channel');
   }finally{await ctx.close(); DB.sql.close();}
  }
 }finally{globalThis.fetch=nativeFetch; await browser.close();}

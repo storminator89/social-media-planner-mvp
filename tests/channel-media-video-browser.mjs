@@ -175,9 +175,18 @@ async function check(browser,width,files) {
     assert.equal(await page.locator('#preview-cover img,#preview-cover video').count(),0);
     const edited=captions.linkedin+' Jetzt anmelden.';
     await page.locator('#post-text').fill(edited);
-    await page.locator('#save-draft').click();
+    await page.locator(width===390?'#review-delivery':'#save-draft').click();
     await page.locator('#composer').waitFor({state:'hidden'});
     await verify(2,'first',edited);
+    if(width===390){
+      assert.equal(page.url(),ORIGIN+'/#queue');
+      assert.equal(await page.locator('#queue-status').inputValue(),'draft');
+      const actions=page.locator('[data-queue-delivery-post=atelier]');
+      assert.equal(await actions.locator('.queue-delivery-action').count(),4);
+      assert.equal(await actions.evaluate(el=>el.contains(document.activeElement)),true);
+      assert.deepEqual(writes.filter(path=>path.startsWith('/api/providers/')),[]);
+      await page.goto(ORIGIN+'/#drafts');
+    }
 
     // Re-open across a page load so that the persisted variant map is the only source.
     await page.reload();
