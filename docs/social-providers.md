@@ -1,5 +1,7 @@
 # Threads, TikTok, Pinterest und Reddit verbinden
 
+Für gespeicherte Varianten mit freigeschaltetem Versand oder Upload wählst du in der Queue **Verbinden & prüfen**. Nach der Anmeldung kehrst du zur passenden Fassung zurück. [Voraussetzungen und Rückkehr zum Beitrag](manuelle-kanaluebergabe.md)
+
 Wähle unter **Verbindungen** den gewünschten Dienst, melde dich dort an und erlaube den Profilzugriff. Takt zeigt den Namen erst nach einer erfolgreichen Abfrage beim Anbieter. Für Threads kannst du den Versand von Textbeiträgen freigeben, für [Pinterest den Versand von Bild-Pins](pinterest-login.md). Bei [Reddit](reddit-login.md) kannst du einen Textbeitrag nach Prüfung der Community-Regeln senden. Für [TikTok](tiktok-login.md) lässt sich ein Video nach Zustimmung ins Postfach übertragen. Der letzte Schritt erfolgt in TikTok.
 
 ## Einmalige Einrichtung je Installation

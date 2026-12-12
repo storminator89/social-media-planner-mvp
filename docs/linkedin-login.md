@@ -1,5 +1,7 @@
 # Persönliches LinkedIn-Konto verbinden
 
+Bei einem gespeicherten LinkedIn-Text wählst du in der Queue **Verbinden & prüfen**. Ist die App für den Versand eingerichtet, öffnet sich nach der Anmeldung die Vorschau mit deinem persönlichen Profil und dem gespeicherten LinkedIn-Text.
+
 In **Verbindungen** auf **Mit LinkedIn verbinden** klicken und die Freigabe bei LinkedIn bestätigen. Nach Ablauf oder lokaler Trennung startet **Erneut verbinden** denselben Dialog. Die bisherige Verbindung bleibt bei Abbruch unverändert. Eine erfolgreiche Freigabe erhält eine neue Verbindungs-ID.
 
 Takt prüft die Identität des persönlichen Profils. Der Zugang wird nicht automatisch verlängert. Zum vollständigen Widerruf die App zusätzlich in den LinkedIn-Einstellungen entfernen.

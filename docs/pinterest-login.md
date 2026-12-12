@@ -1,5 +1,7 @@
 # Pinterest verbinden und Bild-Pins veröffentlichen
 
+Für einen gespeicherten Bild-Pin mit freigeschaltetem Versand wählst du in der Queue **Verbinden & prüfen**. Nach der Anmeldung lädt Takt das Bild und öffnet die Auswahl der Pinnwand.
+
 Unter **Verbindungen → Pinterest** wählst du **Mit Pinterest verbinden**. Melde dich auf Pinterest an und bestätige den Zugriff. Zurück in Takt siehst du dein Konto. Wenn die Installation den Direktversand unterstützt, öffnet **Versand öffnen** den Pin-Editor. Du musst kein persönliches Token kopieren.
 
 ## Einen Pin vorbereiten

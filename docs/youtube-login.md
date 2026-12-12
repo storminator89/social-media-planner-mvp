@@ -1,6 +1,8 @@
 # YouTube mit Google verbinden
 
-In **Kanäle → YouTube** auf **Kanal verknüpfen** klicken und bei Google den freigegebenen Kanal auswählen. Nach Ablauf oder Trennung öffnet **Erneut verbinden** denselben Google-Dialog. Für Nutzer sind weder Schlüssel noch eine Kanal-ID erforderlich.
+Wähle bei einem gespeicherten Video in der Queue **Verbinden & prüfen**. Bei eingerichtetem Upload öffnet Takt nach dem Google-Login die gespeicherte Fassung. Du legst die Sichtbarkeit selbst fest und bestätigst den Upload.
+
+In **Verbindungen → YouTube** auf **Kanal verknüpfen** klicken und bei Google den freigegebenen Kanal auswählen. Nach Ablauf oder Trennung öffnet **Erneut verbinden** denselben Google-Dialog. Für Nutzer sind weder Schlüssel noch eine Kanal-ID erforderlich.
 
 ## Video aus der Queue übernehmen
 

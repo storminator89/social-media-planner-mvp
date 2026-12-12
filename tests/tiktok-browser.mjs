@@ -100,7 +100,7 @@ function provider(env) {
   return {send,grants,pulls,checks};
 }
 
-async function check(browser,width,fixture) {
+async function check(browser,width,fixture,{queueLogin=false}={}) {
   offset=0;
   const {video,bytes}=fixture;
   const DB=new D1TestAdapter();
@@ -161,6 +161,43 @@ async function check(browser,width,fixture) {
       if (process.env.SOCIAL_QA_SCREENSHOTS) await page.screenshot({
         path:join(process.env.SOCIAL_QA_SCREENSHOTS,'takt-tiktok-'+width+'-'+step+'.png'),fullPage:true});
     }
+    const planner='/tiktok-upload.html#planner=licht&channel=tiktok&revision='+revision;
+    if (queueLogin) {
+      // Start from an unlinked, saved video. Granting access should open its review only.
+      await page.goto(origin+'/#queue');
+      const connect=page.locator('[data-queue-connect=licht][data-queue-delivery-channel=tiktok]');
+      await connect.waitFor();
+      assert.equal(await connect.getAttribute('data-revision'),String(revision));
+      assert.match(await connect.innerText(),/Verbinden & prüfen/);
+      assert.deepEqual(writes,[]);
+      await fits();
+      await capture('connect');
+      await connect.click();
+      await page.locator('#allow').waitFor();
+      assert.deepEqual(grants,[]);
+      assert.deepEqual(writes,[oauth+'start']);
+      const [preview]=await Promise.all([page.waitForResponse(origin+publishing+'preview'),page.locator('#allow').click()]);
+      assert.deepEqual(preview.request().postDataJSON(),{source:{postId:'licht',channelId:'tiktok',revision}});
+      assert.deepEqual((await preview.json()).video,video);
+      await page.locator('#review').waitFor();
+      assert.equal(context.pages().length,1);
+      assert.equal(page.url(),origin+planner);
+      assert.equal(await page.locator('#target').textContent(),account);
+      assert.equal(await page.locator('#filename').textContent(),video.name);
+      assert.equal(await page.locator('#caption').textContent(),caption);
+      assert.equal(await page.locator('#consent').isChecked(),false);
+      assert.equal(await page.locator('#upload').isDisabled(),true);
+      await fits();
+      await page.locator('#queue').click();
+      await page.locator('a[data-queue-delivery-channel=tiktok][href="'+planner+'"]').waitFor();
+      assert.deepEqual(grants,['authorization_code']);
+      assert.deepEqual(writes,[oauth+'start',publishing+'preview']);
+      assert.deepEqual(pulls,[]);
+      assert.deepEqual(checks,[]);
+      assert.deepEqual(errors,[]);
+      console.log(width,video.type,'TikTok login from Queue, same video reviewed, no upload');
+      return;
+    }
     const card=page.locator('.connection-card[aria-labelledby="connection-tiktok"]');
     await page.goto(origin+'/#connections');
     await card.getByText('Profil und Upload ins TikTok-Postfach').waitFor();
@@ -192,7 +229,6 @@ async function check(browser,width,fixture) {
     const delivery=page.locator('a[data-queue-delivery-channel="tiktok"]');
     const renewal=page.locator('button[data-queue-renew="licht"][data-queue-delivery-channel="tiktok"]');
     const action=renew?renewal:delivery;
-    const planner='/tiktok-upload.html#planner=licht&channel=tiktok&revision='+revision;
     await action.waitFor();
     if (renew) assert.match(await action.innerText(),/Erneuern & prüfen/);
     else assert.equal(await delivery.getAttribute('href'),planner);
@@ -364,5 +400,8 @@ async function check(browser,width,fixture) {
 const mp4=clip('mp4'),webm=clip('webm');
 const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',
   args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
-try { for (const width of [320,390,1440]) await check(browser,width,width===390?webm:mp4); }
+try {
+  await check(browser,390,webm,{queueLogin:true});
+  for (const width of [320,390,1440]) await check(browser,width,width===390?webm:mp4);
+}
 finally { globalThis.fetch=realFetch; await browser.close(); }

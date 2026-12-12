@@ -1,5 +1,7 @@
 # Reddit verbinden und Textbeiträge veröffentlichen
 
+Für einen gespeicherten Textbeitrag wählst du in der Queue **Verbinden & prüfen**. Bei freigeschaltetem Versand übernimmt Takt nach der Anmeldung Titel und Text. Die Community wählst du anschließend selbst.
+
 Unter **Verbindungen → Mit Reddit verbinden** meldest du dich auf Reddit an und bestätigst die angezeigten Rechte. Zurück in Takt siehst du dein Konto als `u/name`. Du brauchst kein Passwort oder Token in den Planer einzutragen.
 
 ## Einen Beitrag senden

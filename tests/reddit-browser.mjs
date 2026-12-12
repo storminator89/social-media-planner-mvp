@@ -75,7 +75,7 @@ async function reddit(request,env,grants,submissions) {
   }
 }
 
-async function check(browser,width) {
+async function check(browser,width,{queueLogin=false}={}) {
   offset=0;
   const DB=new D1TestAdapter();
   const context=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'});
@@ -125,6 +125,43 @@ async function check(browser,width) {
     });
 
     const fits=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+    const planner='/reddit-publish.html#planner=garten&channel=reddit&revision='+revision;
+    async function checkEditor() {
+      await page.locator('#editor').waitFor();
+      assert.equal(page.url(),origin+planner);
+      assert.equal(await page.locator('#target').textContent(),'u/studio');
+      assert.equal(await page.locator('#title').inputValue(),title);
+      assert.equal(await page.locator('#text').inputValue(),text);
+      assert.equal(await page.locator('#text').isEditable(),false);
+      assert.equal(await page.locator('#community').inputValue(),'');
+      assert.equal(await page.locator('#preview').isDisabled(),true);
+      assert.equal(await page.locator('#publish').isDisabled(),true);
+    }
+
+    if (queueLogin) {
+      await page.goto(origin+'/#queue');
+      const connect=page.locator('[data-queue-connect="garten"][data-queue-delivery-channel="reddit"]');
+      await connect.waitFor();
+      assert.equal(await connect.getAttribute('data-revision'),String(revision));
+      assert.match(await connect.innerText(),/Verbinden & prüfen/);
+      assert.deepEqual(writes,[]);
+      await fits();
+      await connect.click();
+      await page.locator('#allow').waitFor();
+      assert.deepEqual(grants,[]);
+      const [source]=await Promise.all([page.waitForResponse(origin+publishing+'source'),page.locator('#allow').click()]);
+      assert.deepEqual(source.request().postDataJSON(),{source:{postId:'garten',channelId:'reddit',revision}});
+      await checkEditor();
+      await fits();
+      assert.equal(context.pages().length,1);
+      assert.deepEqual(grants,['authorization_code']);
+      assert.deepEqual(writes,[oauth+'start',publishing+'source']);
+      assert.deepEqual(submissions,[]);
+      assert.deepEqual(errors,[]);
+      console.log(width,'Reddit login from Queue returns to saved title and channel text without a submission');
+      return;
+    }
+
     const card=page.locator('.connection-card[aria-labelledby="connection-reddit"]');
     await page.goto(origin+'/#connections');
     await card.getByText('Profil und Textbeiträge').waitFor();
@@ -142,7 +179,6 @@ async function check(browser,width) {
     }
     await page.goto(origin+'/#queue');
     const delivery=page.locator('a[data-queue-delivery-channel="reddit"]');
-    const planner='/reddit-publish.html#planner=garten&channel=reddit&revision='+revision;
     await page.getByText(title,{exact:true}).click();
     await page.locator('#composer[open]').waitFor();
     assert.equal(await page.locator('#post-title').inputValue(),title);
@@ -160,13 +196,7 @@ async function check(browser,width) {
     await fits();
     const [readiness]=await Promise.all([page.waitForResponse(origin+publishing+'readiness'),action.click()]);
     assert.deepEqual(await readiness.json(),{ready:true,targetLabel:'u/studio'});
-    await page.locator('#editor').waitFor();
-    assert.equal(page.url(),origin+planner);
-    assert.equal(await page.locator('#target').textContent(),'u/studio');
-    assert.equal(await page.locator('#title').inputValue(),title);
-    assert.equal(await page.locator('#text').inputValue(),text);
-    assert.equal(await page.locator('#text').isEditable(),false);
-    assert.equal(await page.locator('#preview').isDisabled(),true);
+    await checkEditor();
     await page.locator('#community').fill('r/Garten');
     await page.locator('#lookup').click();
     await page.locator('#flair').waitFor();
@@ -238,5 +268,8 @@ async function check(browser,width) {
 
 const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',
   args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
-try { for (const width of [320,390,1440]) await check(browser,width); }
+try {
+  await check(browser,390,{queueLogin:true});
+  for (const width of [320,390,1440]) await check(browser,width);
+}
 finally { globalThis.fetch=realFetch; await browser.close(); }

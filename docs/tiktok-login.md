@@ -1,5 +1,7 @@
 # Videos ins TikTok-Postfach übertragen
 
+Für ein gespeichertes Video wählst du in der Queue **Verbinden & prüfen**. Bei freigeschalteter Videoübergabe kehrst du nach der Anmeldung zur Vorschau zurück. Du entscheidest dort, ob das Video ins TikTok-Postfach übertragen wird.
+
 Wähle **Verbindungen → Mit TikTok verbinden**, melde dich bei TikTok an und bestätige den Zugriff. Bei freigeschalteter Videoübergabe öffnest du über **Upload öffnen** die Mediathek. In der Queue führt **Upload prüfen** direkt zum gespeicherten Video.
 
 Im **Studio** kannst du einen Short für TikTok rendern und mit Videobeschreibung als Entwurf speichern. Bei passender Freigabe und unverändertem Entwurf öffnet **TikTok-Upload prüfen** direkt die Vorschau. Eine Caption ist für ein einzelnes Video optional.

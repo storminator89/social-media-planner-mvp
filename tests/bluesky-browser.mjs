@@ -144,7 +144,7 @@ function provider() {
   return {serve,actions,posts,get state(){return state;}};
 }
 
-async function check(browser,width) {
+async function check(browser,width,{queueLogin=false}={}) {
   offset=0;
   const DB=new D1TestAdapter(),BUCKET=new R2TestAdapter();
   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
@@ -158,7 +158,7 @@ async function check(browser,width) {
       try { return await service.serve(request); }
       catch (error) { errors.push(error.message); throw error; }
     };
-    const recovery=width===390;
+    const recovery=width===390 && !queueLogin;
     const page=await context.newPage();
     page.on('pageerror',error=>errors.push(error.message));
     await context.route('**/*',async route=>{
@@ -187,19 +187,38 @@ async function check(browser,width) {
 
     const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
     const card=page.locator('.connection-card[aria-labelledby="connection-bluesky"]');
-    await page.goto(site+'/#connections');
-    await card.getByText('Mit Bluesky verbinden').click();
-    await page.locator('#allow').click();
-    await card.getByText('Verbunden · @'+handle).waitFor();
-    assert.equal(page.url(),site+'/#connections');
-    assert.equal(await card.getByRole('link',{name:'Versand öffnen'}).getAttribute('href'),'/bluesky-publish.html');
-    await fits();
-
-    await page.goto(site+'/#queue');
     const delivery=page.locator('a[data-queue-delivery-channel="bluesky"]');
     const planner='/bluesky-publish.html#planner=garten&channel=bluesky&revision='+revision;
-    assert.equal(await delivery.getAttribute('href'),planner);
-    await delivery.click();
+    if (queueLogin) {
+      await page.goto(site+'/#queue');
+      const connect=page.locator('[data-queue-connect="garten"][data-queue-delivery-channel="bluesky"]');
+      await connect.waitFor();
+      assert.equal(await connect.getAttribute('data-revision'),String(revision));
+      assert.match(await connect.innerText(),/Verbinden & prüfen/);
+      assert.deepEqual(writes,[]);
+      assert.deepEqual(service.actions,[]);
+      await fits();
+      await connect.click();
+      await page.locator('#allow').waitFor();
+      assert.deepEqual(writes,[oauth+'start']);
+      assert.deepEqual(service.actions,['par']);
+      const [preview]=await Promise.all([
+        page.waitForResponse(site+publishing+'preview'),page.locator('#allow').click()
+      ]);
+      assert.deepEqual(preview.request().postDataJSON(),{source:{postId:'garten',channelId:'bluesky',revision}});
+    } else {
+      await page.goto(site+'/#connections');
+      await card.getByText('Mit Bluesky verbinden').click();
+      await page.locator('#allow').click();
+      await card.getByText('Verbunden · @'+handle).waitFor();
+      assert.equal(page.url(),site+'/#connections');
+      assert.equal(await card.getByRole('link',{name:'Versand öffnen'}).getAttribute('href'),'/bluesky-publish.html');
+      await fits();
+
+      await page.goto(site+'/#queue');
+      assert.equal(await delivery.getAttribute('href'),planner);
+      await delivery.click();
+    }
     await page.locator('#bluesky-review').waitFor();
     assert.equal(page.url(),site+planner);
     assert.equal(await page.locator('#bluesky-target').textContent(),'@'+handle+' · Öffentlich');
@@ -209,6 +228,19 @@ async function check(browser,width) {
     await photo.evaluate(element=>element.decode());
     assert.deepEqual(service.actions,['par','authorization_code']);
     await fits();
+    if (queueLogin) {
+      assert.equal(context.pages().length,1);
+      assert.equal(await page.locator('#bluesky-send').isEnabled(),true);
+      await page.locator('#bluesky-edit').click();
+      await page.locator('#bluesky-editor').waitFor();
+      assert.equal(await page.locator('#bluesky-text').inputValue(),text);
+      assert.equal(await page.locator('#bluesky-selection img').getAttribute('alt'),alt);
+      assert.deepEqual(writes,[oauth+'start',publishing+'preview']);
+      assert.deepEqual(service.posts,[]);
+      assert.deepEqual(errors,[]);
+      console.log(width,'Bluesky queue login restores the saved review and editable variant without sending');
+      return;
+    }
     if (recovery) offset=125000;
     await page.locator('#bluesky-send').evaluate(button=>{button.click();button.click();});
     if (recovery) {
@@ -255,5 +287,8 @@ async function check(browser,width) {
 
 const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',
   args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
-try { for (const width of [320,390,1440]) await check(browser,width); }
+try {
+  await check(browser,390,{queueLogin:true});
+  for (const width of [320,390,1440]) await check(browser,width);
+}
 finally { globalThis.fetch=realFetch; await browser.close(); }

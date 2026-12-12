@@ -24,7 +24,60 @@ const {default:worker}=await import(process.env.SOCIAL_QA_WORKER||'../dist/serve
 const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',
   args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
 
-async function check(width) {
+async function reviewFromQueue(page,repository,writes,pins,fits) {
+  // The first variant has neither the Pin's saved image nor its description.
+  const postId='harvest',channelId='pinterest';
+  const {revision}=await repository.save(owner,{schemaVersion:3,revision:0,settings:{timezone:'Europe/Berlin'},
+    channels:[{id:'x',platform:'x',name:'X',postingSchedule:null},
+      {id:channelId,platform:channelId,name:'Pinterest',postingSchedule:null}],
+    posts:[{id:postId,title,body:'Die Ernte beginnt',stage:'draft',scheduleBinding:null,variants:[
+      {id:'harvest-x',channelId:'x',body:'Die Ernte beginnt',inheritsBody:true,format:'post',mediaIds:[]},
+      {id:'harvest-pin',channelId,body:description,inheritsBody:false,format:'post',mediaIds:['fruit']}
+    ]}]});
+  const source={postId,channelId,revision};
+  await page.goto(origin+'/#queue');
+  await page.locator('#queue-status').selectOption('draft');
+  const connect=page.locator('[data-queue-connect="harvest"][data-queue-delivery-channel="pinterest"]');
+  await connect.waitFor();
+  assert.equal(await connect.getAttribute('data-revision'),String(revision));
+  assert.deepEqual(writes,[]);
+  await fits();
+  await connect.click();
+  await page.locator('#allow').waitFor();
+  assert.deepEqual(writes,[oauth+'start']);
+  // Pinterest serves the callback document directly. It must restore the saved
+  // variant in the same tab, without carrying the authorization code forward.
+  const [loaded]=await Promise.all([page.waitForResponse(origin+publishing+'source'),page.locator('#allow').click()]);
+  assert.deepEqual(loaded.request().postDataJSON(),{source});
+  await page.locator('#editor').waitFor();
+  assert.equal(page.url(),origin+'/pinterest-publish.html#planner=harvest&channel=pinterest&revision='+revision);
+  assert.equal(page.context().pages().length,1);
+  assert.equal(await page.locator('#target').textContent(),'@studio');
+  assert.equal(await page.locator('#title').inputValue(),title);
+  assert.equal(await page.locator('#description').inputValue(),description);
+  assert.equal(await page.locator('#description').isEditable(),false);
+  assert.equal(await page.locator('#image').getAttribute('src'),'/api/planner/media/fruit');
+  await page.locator('#image').evaluate(img=>img.decode());
+  assert.equal(await page.locator('#alt').inputValue(),'Obst');
+  assert.equal(await page.locator('#choose-image').isVisible(),false);
+  assert.equal(await page.locator('#preview').isDisabled(),true);
+  assert.deepEqual(writes,[oauth+'start',publishing+'source']);
+  assert.deepEqual(pins,[]);
+  await fits();
+  await page.locator('#choose-board').click();
+  await page.locator('#more').click();
+  await page.locator('#choices').getByText(board.name).click();
+  const [review]=await Promise.all([page.waitForResponse(origin+publishing+'preview'),page.locator('#preview').click()]);
+  assert.deepEqual(review.request().postDataJSON(),{source,boardId:board.id,title,alt:'Obst',link:null});
+  await page.locator('#review').waitFor();
+  assert.equal(await page.locator('#pin-image').getAttribute('src'),'/api/planner/media/fruit');
+  assert.equal(await page.locator('#pin-description').textContent(),description);
+  assert.deepEqual(writes,[oauth+'start',publishing+'source',publishing+'preview']);
+  assert.deepEqual(pins,[]);
+  await fits();
+}
+
+async function check(width,{fromQueue=false}={}) {
   offset=0;
   const DB=new D1TestAdapter();
   const context=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'});
@@ -35,7 +88,8 @@ async function check(width) {
       TAKT_PINTEREST_CLIENT_ID:'92817365',TAKT_PINTEREST_CLIENT_SECRET:'fixture-social-secret',TAKT_PINTEREST_PUBLISHING_ENABLED:'true'};
     const bytes=Buffer.from(image,'base64');
     await env.BUCKET.put(owner+'/fruit',bytes);
-    await new PlannerRepository(DB,{hasBucket:true}).addMedia(owner,{id:'fruit',key:owner+'/fruit',
+    const repository=new PlannerRepository(DB,{hasBucket:true});
+    await repository.addMedia(owner,{id:'fruit',key:owner+'/fruit',
       filename:'Birnen.png',mimeType:'image/png',size:bytes.length,altText:'Obst'});
     const expectedScope=()=>env.TAKT_PINTEREST_PUBLISHING_ENABLED==='true'?scope:'user_accounts:read';
     const errors=[],writes=[],pins=[];
@@ -101,6 +155,13 @@ async function check(width) {
       assert.equal(page.url(),origin+'/#connections');
     }
     const fits=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+    if (fromQueue) {
+      await reviewFromQueue(page,repository,writes,pins,fits);
+      assert.equal(grants,1);
+      assert.deepEqual(errors,[]);
+      console.log(width,'Pinterest Queue login, saved Pin image and explicit review without publication passed');
+      return;
+    }
     await page.goto(origin+'/#connections');
     await card.getByText('Profil und Pins').waitFor();
     await login();
@@ -183,5 +244,9 @@ async function check(width) {
   } finally { await context.close(); DB.sql.close(); }
 }
 
-try { for (const width of [320,390,1440]) await check(width); }
-finally { globalThis.fetch=realFetch; await browser.close(); }
+try {
+  for (const width of [320,390,1440]) {
+    await check(width);
+    await check(width,{fromQueue:true});
+  }
+} finally { globalThis.fetch=realFetch; await browser.close(); }
