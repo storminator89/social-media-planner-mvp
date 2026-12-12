@@ -52,6 +52,8 @@ import {createQueueSwapUI} from './queue-swap-ui.js';
 import {createQueuePriorityUI} from './queue-priority-ui.js';
 import {createQueueReflowUI} from './queue-reflow-ui.js';
 import {splitDraftEligible,prepareDraftSplit,draftSplitMatches} from './channel-draft-split.js';
+import {editorSets} from './channel-sets.js';
+import {editorSlotCheck} from './slot-check.js';
 import {defaultSlot,clockValue,installLaunchpad} from './launchpad.js';
 import {draftShelf,connectDraftShelf} from './calendar-drafts.js';
 import {createCalendarRescheduler} from './calendar-reschedule-ui.js';
@@ -1072,7 +1074,13 @@ async function confirmDraftSplit(token){
 }
 function showInfo(title,html){$('#info-title').textContent=title;$('#info-content').innerHTML=html;hydrateIcons($('#info-content'));if(!$('#info-dialog').open)$('#info-dialog').showModal()}
 function showChannels(){showInfo('Deine Planungsziele',`${CHANNELS.map(c=>`<div class="info-channel">${platform(c.id)}<span><strong>${c.name}</strong><small>${esc(c.handle)}</small></span><span class="demo-chip">${c.id==='mastodon'?'Planungsziel':'Beispielprofil'}</span></div>`).join('')}`)}
-function showSettings(){const cloud=config.storageMode==='server'&&!localFallback;showInfo('Einstellungen',`${cloud?'':'<p role="status">Speicher nicht verfügbar.</p>'}<label for="settings-timezone">Zeitzone</label><select id="settings-timezone" class="settings-zone" aria-label="Standardzeitzone"></select><div class="settings-actions"><button class="button subtle" data-action="connections">${icon("link")}Verbindungen ansehen</button><button class="button subtle" data-action="save-timezone">Zeitzone speichern</button><a class="button subtle" href="/automation.html">${icon("send")}MCP &amp; API</a></div><details class="settings-transfer"><summary>Import und Export</summary><div class="settings-actions"><button class="button subtle" data-action="export">${icon('download')}Planung exportieren</button><button class="button subtle" data-action="import-planning">${icon("folder")}Planung importieren</button></div></details>`);populateZoneSelect($('#settings-timezone'),currentZone())}
+function showSettings(){const cloud=config.storageMode==='server'&&!localFallback;showInfo('Einstellungen',`${cloud?'':'<p role="status">Speicher nicht verfügbar.</p>'}<label for="settings-timezone">Zeitzone</label><select id="settings-timezone" class="settings-zone" aria-label="Standardzeitzone"></select>${defaultTimeZone()!==currentZone()&&isTimeZone(defaultTimeZone())?`<button type="button" class="button quiet" id="device-zone">${icon("clock")}Gerätezeit · ${esc(defaultTimeZone())}</button>`:''}<div class="settings-actions"><button class="button subtle" data-action="connections">${icon("link")}Verbindungen ansehen</button><button class="button subtle" data-action="save-timezone">Zeitzone speichern</button><a class="button subtle" href="/automation.html">${icon("send")}MCP &amp; API</a></div><details class="settings-transfer"><summary>Import und Export</summary><div class="settings-actions"><button class="button subtle" data-action="export">${icon('download')}Planung exportieren</button><button class="button subtle" data-action="import-planning">${icon("folder")}Planung importieren</button></div></details>`);populateZoneSelect($('#settings-timezone'),currentZone());
+ const device=$('#device-zone');
+ if(device)device.onclick=()=>{
+   $('#settings-timezone').value=defaultTimeZone();
+   $('#settings-timezone').focus();
+ };
+}
 function showHelp(){showInfo('Tastenkürzel',`<ul class="keyboard-list"><li>Neuen Beitrag öffnen <kbd>N</kbd></li><li>Suche in dieser Ansicht <kbd>/</kbd></li><li>Schnellsuche <kbd>Strg</kbd> + <kbd>K</kbd> oder <kbd>⌘</kbd> + <kbd>K</kbd></li><li>Kalender: Tag, Woche, Monat <kbd>D</kbd> <kbd>W</kbd> <kbd>M</kbd></li><li>Heute <kbd>T</kbd> · Zeitraum wechseln <kbd>←</kbd> <kbd>→</kbd></li><li>Dialog schließen <kbd>Esc</kbd></li></ul>`)}
 function exportData(){
  const prepared=preparePlanningExport(state),filename=`takt-planung-${dateKey(new Date())}.json`;
@@ -2476,6 +2484,12 @@ $('#composer').addEventListener('close',()=>{if(!$('#composer').open){savedTextP
 $('#choose-saved-image').addEventListener('click',()=>openSavedImages());
 $('#composer').addEventListener('close',()=>savedImagePicker.close({force:true}));
 
+const editorTimeLocked=()=>saving||mediaLoading||workspaceRestoring||workspacePlannerReading||
+  composerTiming.snapshot.scheduleBinding||composerTiming.snapshot.needsReplan;
+editorSlotCheck({posts:()=>state.posts,editing:()=>editingId,locked:editorTimeLocked});
+if(plannerLoaded&&!localFallback&&config.storageMode==='server'){
+  editorSets({locked:()=>editorTimeLocked()||!!composerChannelMedia});
+}
 let padSession=null;
 const homePad=installLaunchpad($('#content'),currentZone,seed=>{
   if(view!=='home'||calendarRescheduleBusy())return false;
@@ -2492,7 +2506,7 @@ const homePad=installLaunchpad($('#content'),currentZone,seed=>{
   if(action==='image')$('#add-media').click();
   if(action==='ai')$('#open-composer-ai').click();
   return true;
-});
+},{posts:()=>state.posts,enabled:plannerLoaded&&!localFallback&&config.storageMode==='server'});
 installDraftViewer($('#content'),{
   drafts:()=>{
     if(!plannerLoaded)return [];

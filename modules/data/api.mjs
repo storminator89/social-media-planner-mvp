@@ -1,3 +1,4 @@
+import {deskDocument} from './desk.mjs';
 import {PlannerRepository} from './repository.mjs';
 import {PlannerError,LIMITS,validId,resolveLocalTime} from './domain.mjs';
 import {MANUAL_PUBLICATION_PATH,confirmManualPublication,listManualPublications,removeManualPublication} from './manual-publication.mjs';
@@ -69,6 +70,14 @@ export async function handlePlannerRequest(request,env,{clock=Date.now}={}){
   const url=new URL(request.url);if(url.pathname!==PREFIX&&!url.pathname.startsWith(PREFIX+'/'))return null;
   try{
     const owner=principal(request);if(!['GET','HEAD'].includes(request.method))mutationGuard(request);
+    if(url.pathname===PREFIX+'/desk/sets'||url.pathname===PREFIX+'/desk/pad'){
+      if(url.search)throw new PlannerError(400,'INVALID_REQUEST','Keine Abfrageparameter erwartet.');
+      if(!['GET','PUT'].includes(request.method))throw new PlannerError(405,'METHOD_NOT_ALLOWED','Nur Lesen und Speichern möglich.');
+      if(request.headers.has('Origin')&&request.headers.get('Origin')!==url.origin||request.headers.get('Sec-Fetch-Site')==='cross-site')
+        throw new PlannerError(403,'CROSS_ORIGIN_REQUEST','Nur aus dem Planer verfügbar.');
+      const body=request.method==='PUT'?await bodyJSON(request,1024*1024):undefined;
+      return json(await deskDocument(env.DB,owner,url.pathname.split('/').pop(),body));
+    }
     if(url.pathname===MANUAL_PUBLICATION_PATH)return await manualPublication(request,url,env,owner,clock);
     const repo=new PlannerRepository(env.DB,{hasBucket:!!env.BUCKET});
     const path=url.pathname.slice(PREFIX.length);

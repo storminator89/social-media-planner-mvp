@@ -246,6 +246,13 @@
       "when": 1794070000026,
       "tag": "0035_linkedin_failure",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1794070000027,
+      "tag": "0036_planner_desk",
+      "breakpoints": true
     }
   ]
 }

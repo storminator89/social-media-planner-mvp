@@ -53,6 +53,7 @@
   <script type="module" src="./poster.js"></script>
   <script type="module" src="./comment-alerts.js"></script>
   <link rel="stylesheet" href="./panorama.css">
+  <link rel="stylesheet" href="./desk.css">
   <script type="module" src="./panorama.js"></script>
 </head>
 <body>
@@ -190,6 +191,11 @@
           <fieldset class="channel-picker" aria-label="Kanäle">
             <legend><span>Kanäle</span><button type="button" class="button quiet" id="add-ready-channels" hidden title="Alle weiteren Kanäle mit Versand- oder Uploadfreigabe auswählen"><span data-icon="plus"></span>Verbundene hinzufügen <span data-ready-count></span></button></legend>
             <div id="composer-channels"></div>
+            <div class="editor-sets" hidden>
+              <select aria-label="Kanäle aus Set hinzufügen" title="Kanäle aus Set hinzufügen"></select>
+              <button type="button" data-set-clock title="Uhrzeit übernehmen"><span data-icon="clock"></span><span class="preset-at"></span></button>
+              <button type="button" data-set-sign title="Signatur einfügen"><span data-icon="edit"></span>Signatur</button>
+            </div>
             <button type="button" class="button subtle" id="composer-login" hidden><span data-icon="link"></span><span id="composer-login-label"></span></button>
             <small id="composer-x-note" hidden>X erhält den Text über die URL. Erst auf X veröffentlichen.</small>
           </fieldset>
@@ -295,6 +301,7 @@
               <div><label for="post-time">Uhrzeit</label><input id="post-time" type="time" value="10:00"></div>
             </div>
             <div id="schedule-timezone" class="composer-zone"><label for="post-zone">Zeitzone</label><select id="post-zone"></select></div>
+            <div class="slot-advice" role="status" hidden></div>
             <div id="schedule-binding-status" class="schedule-binding-status" role="status"></div>
             <button type="button" class="button quiet composer-find-time" data-action="find-posting-time"><span data-icon="search"></span>Freie Zeiten</button>
           </section>

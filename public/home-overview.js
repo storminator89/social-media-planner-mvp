@@ -127,7 +127,12 @@ export function renderHomeOverview(state,now=new Date(),{available=true,expanded
  ].join('');
  return `<div class="home-overview">
    ${launchpad(nextWeek(model,zone,now),zone)}
-   <div class="landing-body">
+   <div class="landing-body${!state.posts.length?' first-run':''}">
+   ${state.posts.length?'':`<section class="first-steps" aria-label="Erste Schritte">
+     <button type="button" data-action="settings"><span>${icon('clock')}</span><span>Zeitzone<strong>${esc(zone)}</strong></span>${icon('chevron-right')}</button>
+     <button type="button" data-setup-set><span>${icon('layers')}</span><span>Kanäle &amp; Signatur<strong data-set-title>Kanalset anlegen</strong></span>${icon('chevron-right')}</button>
+     <button type="button" data-home-view="connections"><span>${icon('link')}</span><span>Verbindungen<strong>Konten verwalten</strong></span>${icon('chevron-right')}</button>
+   </section>`}
    ${next||!model.drafts.length?`<section class="deck-hero" aria-labelledby="home-next-post">
      ${feature}
      <div class="deck-actions">
