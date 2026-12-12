@@ -545,7 +545,8 @@ test('recent style examples are opt-in, live, published, distinct, owner and sit
   const {read,write,add}=knowledgeFixture(config);
   for(let i=1;i<=7;i++)add(i,'Beitrag '+i);
   add(8,'Beitrag 7');add(9,'Geheim','bob');add(10,'Entwurf','alice','review');add(11,'Fremd','alice','published','https://other.example');
-  assert.deepEqual((await read()).examples.map(x=>x.excerpt),[7,6,5,4,3].map(i=>'Beitrag '+i));
+  const history=await handleAIRequest(request(knowledgePath+'/examples',{method:'GET'}),config);
+  assert.deepEqual((await history.json()).examples.map(x=>x.excerpt),[7,6,5,4,3].map(i=>'Beitrag '+i));
   const capture=async(req)=>{
     let body;
     await handleAIRequest(req,config,{async transport(out){body=await out.json();return Response.json({},{status:503})}});
@@ -565,4 +566,32 @@ test('recent style examples are opt-in, live, published, distinct, owner and sit
   assert.equal(speech.input,'Willkommen');
   await write((await read()).version,{...notes,history:false});
   assert.doesNotMatch((await capture(request())).input,/Beitrag 7/);
+});
+
+test('knowledge loads and saves without publication access, and partial history keeps working',async()=>{
+  const {config,connect}=accountTest();
+  await connect();
+  const {add,read,write}=knowledgeFixture(config);
+  add(1,'Veröffentlicht');
+  let calls=0;
+  const prepare=config.DB.prepare.bind(config.DB);
+  config.DB.prepare=sql=>{
+    if(sql.includes('_publications'))calls++;
+    if(sql.includes('pinterest_publications'))throw Error('Unavailable');
+    return prepare(sql);
+  };
+  const initial=await read();
+  assert.equal((await write(initial.version)).status,200);
+  assert.deepEqual((await read()).notes,notes);
+  assert.equal(calls,0);
+  const path=knowledgePath+'/examples';
+  assert.equal((await handleAIRequest(request(path),config)).status,405);
+  const history=await handleAIRequest(request(path,{method:'GET'}),config);
+  assert.deepEqual(await history.json(),{partial:true,examples:[{channel:'facebook',excerpt:'Veröffentlicht'}]});
+  let input;
+  await handleAIRequest(request(),config,{async transport(req){
+    input=(await req.json()).input;return Response.json({},{status:503});
+  }});
+  assert.match(input,/Beispielfirma/);
+  assert.match(input,/Veröffentlicht/);
 });
