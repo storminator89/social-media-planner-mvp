@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {planDates,planDrafts,proposalTime} from '../../public/ai-plan.js';
+import {planDates,planDrafts,proposalTime,channelBatches} from '../../public/ai-plan.js';
 import {normalizeAIInput,parseAIResult} from '../../modules/ai/contracts.mjs';
 
 const zone='Europe/Berlin',now=new Date('2026-12-12T13:00Z');
@@ -36,4 +36,27 @@ test('AI may provide copy only for the exact requested number of posts',()=>{
   assert.equal(read([posts[0]]),null);
   assert.equal(read([posts[0],posts[0]]),null);
   assert.equal(read([posts[0],{...posts[1],status:'scheduled'}]),null);
+});
+
+test('AI channel copies only fill missing variants of selected drafts in groups of five',()=>{
+  const items=rows.map((r,i)=>({...r,selected:true,variantTexts:i===1?{linkedin:'Handgeschrieben'}:{}}));
+  const jobs=channelBatches(items,['linkedin','x']);
+  assert.deepEqual(jobs.map(j=>[j.id,j.batch.length]),[['linkedin',5],['x',5],['x',1]]);
+  assert.ok(!jobs[0].batch.includes(items[1]));
+  items[2].selected=false;
+  assert.ok(channelBatches(items,['x']).every(j=>!j.batch.includes(items[2])));
+  const [draft]=planDrafts([items[1]],['linkedin','x'],zone,[],now);
+  assert.deepEqual(draft.variantTexts,{linkedin:'Handgeschrieben'});
+  assert.equal(draft.status,'draft');
+  assert.throws(()=>planDrafts([{...items[1],variantTexts:{x:'a'.repeat(281)}}],['x'],zone,[],now),/280/);
+  const input={kind:'adapt',count:1,prompt:'Anpassen',channels:['linkedin']};
+  assert.ok(normalizeAIInput(input));
+  assert.equal(normalizeAIInput({...input,channels:['x','linkedin']}),null);
+  assert.equal(parseAIResult('{"posts":[]}',input),null);
+});
+
+test('plan cannot silently omit a requested image or attach one with no alt text',()=>{
+  const make=extras=>planDrafts([{...rows[1],wantsImage:true,...extras}],['facebook'],zone,[],now);
+  assert.throws(()=>make({}),/Bild erstellen/);
+  assert.throws(()=>make({media:{id:'pic'},alt:'  '}),/Alternativtext/);
 });

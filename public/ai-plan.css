@@ -41,3 +41,22 @@ dialog.redplan {width:min(670px,96vw);max-width:96vw;max-height:92dvh;padding:0;
   .redplan .rp-brief,.redplan .rp-results {grid-template-columns:minmax(0,1fr)}
   .redplan footer span {min-width:100%}
 }
+.redplan .rp-batch {display:grid;gap:12px;min-width:0}
+.redplan .rp-batch>div,.redplan .rp-versions,.redplan .rp-copy-actions,.redplan .rp-image {display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.redplan .rp-batch button,.redplan .rp-versions button,.redplan .rp-copy-actions button {min-height:32px;font-size:13px;padding:6px 10px}
+.redplan .rp-batch button[data-create-images] {background:#433486;color:white}
+.redplan .rp-art {border-radius:14px;background:#f7f6fc;padding:12px}
+.redplan .rp-art select {width:auto;max-width:100%;margin:0;font-size:13px;padding:6px}
+.redplan .rp-versions {margin:12px 0 7px}
+.redplan .rp-copy-actions {margin:4px 0}
+.redplan .rp-copy-actions small {margin-left:auto}
+.redplan .rp-image img {width:105px;height:110px;border-radius:12px;object-fit:contain;background:#f5f4fa}
+.redplan .rp-image label {flex:1 1 155px;min-width:0}
+.redplan .rp-image {margin-top:10px}
+.redplan .rp-results article>label {display:inline-flex;align-items:center;cursor:pointer}
+.redplan .rp-results article {padding-bottom:4px}
+.redplan article>.rp-versions {justify-content:flex-start}
+.redplan article>.rp-copy-actions {justify-content:flex-end}
+.redplan article>.rp-image {scroll-margin-block:130px}
+.redplan .rp-art {scroll-margin-block:110px}
+.redplan .rp-results {padding-bottom:32px}
