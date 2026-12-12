@@ -25,5 +25,5 @@ export const LINKEDIN_SETUP_DATA=freeze({
     }
   ],
   callbackPath:'/api/providers/linkedin/oauth/callback',
-  limitations:['Keine Veröffentlichung aus Takt in dieser Stufe.','Der tatsächliche Ablauf des Access-Tokens gilt. Refresh und erneutes Verbinden sind hier noch nicht verfügbar.','Lokales Trennen entfernt den Zugriff aus Takt, widerruft aber nicht automatisch die LinkedIn-Freigabe.']
+  limitations:['Keine Veröffentlichung aus Takt in dieser Stufe.','Nach Ablauf kannst du dich erneut bei LinkedIn anmelden. Eine automatische Erneuerung ist noch nicht verfügbar.','Lokales Trennen entfernt den Zugriff aus Takt, widerruft aber nicht automatisch die LinkedIn-Freigabe.']
 });

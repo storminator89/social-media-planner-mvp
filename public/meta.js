@@ -2,11 +2,13 @@ import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
 import {isSavedImage} from './saved-images.js';
 import {metaMediaLimit,metaMediaSupported} from './data-client/planner-targets.mjs';
 import {metaHandoffReference,metaPublicationSource,readMetaHandoff,savedMetaPost} from './meta-handoff.js';
-import {readMetaReadiness,readMetaTargets,metaAuthorizationURL} from './meta-auth.js';
-export {readMetaReadiness,readMetaTargets,metaAuthorizationURL};
+import {readMetaReadiness,readMetaTargets,metaAuthorizationURL,readInstagramReadiness} from './meta-auth.js';
+import {validateInstagramAuthorization} from './social-accounts.js';
+export {readMetaReadiness,readMetaTargets,metaAuthorizationURL,readInstagramReadiness};
 
 const OAUTH = '/api/providers/meta/oauth/';
-const LOGIN_POST = 'takt.meta.login-post';
+const INSTAGRAM_OAUTH = '/api/providers/instagram/oauth/';
+const loginPost = direct => direct ? 'takt.instagram.login-post' : 'takt.meta.login-post';
 const LOGIN_TTL = 5 * 60 * 1000;
 const PUBLISHING = '/api/providers/meta/publishing/';
 const LIMIT = {facebook:5000, instagram:2200};
@@ -142,20 +144,20 @@ async function request(path, data, {empty = false} = {}) {
   return value;
 }
 
-// Keep only the original post reference in this tab while Facebook handles login.
-function rememberPost(browser,handoff) {
+// Keep only the original post reference in this tab while the provider handles login.
+function rememberPost(browser,handoff,direct) {
   try {
-    browser.sessionStorage.removeItem(LOGIN_POST);
+    browser.sessionStorage.removeItem(loginPost(direct));
     if (!handoff) return;
     const reference = readMetaHandoff(handoff);
-    browser.sessionStorage.setItem(LOGIN_POST,JSON.stringify({...reference,expiresAtMs:Date.now()+LOGIN_TTL}));
+    browser.sessionStorage.setItem(loginPost(direct),JSON.stringify({...reference,expiresAtMs:Date.now()+LOGIN_TTL}));
   } catch { /* Login also works with storage disabled. */ }
 }
 
-function restorePost(browser,url,outcome) {
+function restorePost(browser,url,outcome,direct) {
   try {
-    const saved = browser.sessionStorage.getItem(LOGIN_POST);
-    browser.sessionStorage.removeItem(LOGIN_POST);
+    const saved = browser.sessionStorage.getItem(loginPost(direct));
+    browser.sessionStorage.removeItem(loginPost(direct));
     if (!saved || url.hash || !['choose','linked'].includes(outcome)) return;
     const {id,channelId,revision,expiresAtMs} = JSON.parse(saved);
     const now = Date.now();
@@ -172,10 +174,15 @@ export function initMetaPage(documentTarget = document, browser = window) {
   let timer, accountStage, selectionTimer, selection = null;
   const readyToPublish = () => readiness?.stage === 'linked' && readiness.publishingEnabled;
   const url = new URL(browser.location.href);
-  let outcome = url.searchParams.get('meta');
-  // Facebook can append this empty fragment to an OAuth return.
-  if (outcome && url.hash === '#_=_') url.hash = '';
-  if (outcome) restorePost(browser,url,outcome);
+  const instagramOutcome = url.searchParams.get('instagram');
+  const returningToInstagram = ['linked','failed','cancelled'].includes(instagramOutcome);
+  let direct = url.searchParams.get('channel') === 'instagram' || returningToInstagram;
+  let outcome = direct ? (returningToInstagram ? instagramOutcome : null) : url.searchParams.get('meta');
+  const pagePath = () => url.pathname + (direct ? '?channel=instagram' : '');
+  const lockedPlatform = () => direct ? 'instagram' : readiness?.directInstagram ? 'facebook' : null;
+  // Both login providers can append an empty fragment on return.
+  if (outcome && (url.hash === '#_=_' || url.hash === '#_')) url.hash = '';
+  if (outcome) restorePost(browser,url,outcome,direct);
   const fragment = /^#receipt=([a-f0-9]{64})$/.exec(url.hash);
   if (fragment) receiptId = fragment[1];
   let handoff = url.hash.startsWith('#planner=') && !receiptId ? url.hash : null;
@@ -185,14 +192,14 @@ export function initMetaPage(documentTarget = document, browser = window) {
     no_targets:'Keine passende Seite. Gib eine Facebook-Seite frei, auf der du Beiträge erstellen darfst.',
     permissions:errors.META_SCOPES_MISSING,
     cancelled:'Freigabe abgebrochen.',
-    failed:'Freigabe nicht bestätigt. Prüfe deine Meta-Einrichtung.'
+    failed:direct ? 'Freigabe nicht bestätigt. Melde dich erneut bei Instagram an.' : 'Freigabe nicht bestätigt. Prüfe deine Meta-Einrichtung.'
   };
   function loginMessage(message = '') {
     ui.return.textContent = message;
     ui.return.hidden = !message;
   }
   if (Object.hasOwn(outcomeCopy,outcome)) loginMessage(outcomeCopy[outcome]);
-  if (url.search) browser.history.replaceState(null,'',url.pathname + url.hash);
+  if (url.search) browser.history.replaceState(null,'',pagePath() + url.hash);
 
   function publishError(message = '') {
     ui['publish-error'].textContent = message;
@@ -200,7 +207,8 @@ export function initMetaPage(documentTarget = document, browser = window) {
   }
   function updateButtons() {
     const locked = pending || navigating;
-    for (const name of ['ask-connect','refresh','ask-disconnect','targets','disconnect','platform','text','image','prepare','send','edit','check-status','advance','new-post','schedule','ask-cancel-schedule','keep-schedule','cancel-schedule']) ui[name].disabled = locked;
+    for (const name of ['ask-connect','refresh','ask-disconnect','targets','disconnect','text','image','prepare','send','edit','check-status','advance','new-post','schedule','ask-cancel-schedule','keep-schedule','cancel-schedule']) ui[name].disabled = locked;
+    ui.platform.disabled = locked || !!lockedPlatform();
     ui['cancel-disconnect'].disabled = locked;
     ui.image.disabled = locked || ui.image.options.length < 2;
     ui.send.disabled = locked || !preview || preview.expiresAtMs <= Date.now();
@@ -263,7 +271,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
       const button = ui.target.content.firstElementChild.cloneNode(true);
       const [page,instagram] = button.querySelectorAll('bdi');
       page.textContent = duplicateNames.has(pageName) ? pageName + ' · ' + pageId : pageName;
-      if (instagramUsername) instagram.textContent = '@' + instagramUsername;
+      if (instagramUsername && !readiness.directInstagram) instagram.textContent = '@' + instagramUsername;
       else instagram.parentElement.remove();
       button.onclick = () => void finishSelection({pageId});
       ui['target-list'].append(button);
@@ -286,23 +294,37 @@ export function initMetaPage(documentTarget = document, browser = window) {
       if (restoreFocus) ui.accounts.querySelector('summary').focus();
       accountStage = stage;
     }
+    const platform = lockedPlatform();
+    const login = direct ? 'instagram' : 'facebook';
+    const name = PLATFORM[login];
+    ui.heading.textContent = platform ? PLATFORM[platform] : 'Facebook & Instagram';
+    documentTarget.title = 'Takt · ' + ui.heading.textContent;
+    ui['connect-label'].textContent = 'Mit ' + name + ' verbinden';
+    ui['ask-connect'].querySelector('use').setAttribute('href','./takt-icons.svg#' + login);
+    ui['disconnect-provider'].textContent = name;
     ui.publication.hidden = stage !== 'linked' && !receiptId;
     ui.setup.hidden = stage !== 'not_configured';
     ui['ask-connect'].hidden = !readiness?.canStart || !!selection;
     ui['ask-disconnect'].hidden = !readiness?.canDisconnect;
     ui.account.hidden = !account || !!selection;
     renderTargets();
+    ui['page-label'].hidden = ui['page-name'].hidden = direct;
+    ui['instagram-label'].hidden = ui['instagram-name'].hidden = platform === 'facebook';
     ui['page-name'].textContent = account?.pageName ?? '';
     ui['instagram-name'].textContent = account?.instagramUsername ? '@' + account.instagramUsername : 'Kein Profikonto';
-    const instagramAvailable = !!account?.instagramAccountId && readiness.instagramPublishingEnabled;
+    const instagramAvailable = platform !== 'facebook' && !!account?.instagramAccountId && readiness.instagramPublishingEnabled;
+    ui.platform.hidden = ui['platform-label'].hidden = !!platform;
+    ui.platform.options[0].disabled = direct;
     ui.platform.options[1].disabled = !instagramAvailable;
     ui.platform.options[1].textContent = account?.instagramAccountId && !instagramAvailable ?
       'Instagram · Medienabruf deaktiviert' : 'Instagram-Profikonto';
-    if (!instagramAvailable) ui.platform.value = 'facebook';
+    if (platform) ui.platform.value = platform;
+    else if (!instagramAvailable) ui.platform.value = 'facebook';
     ui.editor.hidden = !readyToPublish() || !!preview || !!receiptId;
+    const accountLabel = [!direct && account?.pageName,platform !== 'facebook' && account?.instagramUsername && '@'+account.instagramUsername].filter(Boolean).join(' · ');
     const copy = {
-      not_configured:'Meta-Einrichtung fehlt.', ready:'Bereit zum Verbinden.',
-      linked:'Verbunden · ' + account?.pageName + (account?.instagramUsername ? ' · @' + account.instagramUsername : ''), expired:'Freigabe abgelaufen.'
+      not_configured:direct ? 'Instagram-Einrichtung fehlt.' : 'Meta-Einrichtung fehlt.', ready:'Bereit zum Verbinden.',
+      linked:'Verbunden · ' + accountLabel, expired:'Freigabe abgelaufen.'
     };
     ui['connection-status'].textContent = selection ? 'Facebook-Seite wählen' : copy[stage] || 'Status nicht verfügbar.';
     ui['connection-status'].dataset.stage = selection ? 'choose' : stage || '';
@@ -362,6 +384,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     handoff = null;
     const reference = readMetaHandoff(url.hash);
     const saved = savedMetaPost(state,reference);
+    if (lockedPlatform() && saved.provider !== lockedPlatform()) throw Error('Öffne den Beitrag erneut im passenden Kanal.');
     if (saved.provider === 'instagram' && !readiness.instagramPublishingEnabled) throw Error(errors.META_INSTAGRAM_MEDIA_DISABLED);
     const media = mediaOptions.get(saved.mediaId);
     if (saved.mediaId && !metaMediaSupported(saved.provider,media?.type)) throw Error(errors.META_MEDIA_UNAVAILABLE);
@@ -387,7 +410,14 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui['connection-status'].textContent = 'Verbindung wird geprüft …';
     ui['connection-status'].dataset.stage = '';
     try {
-      readiness = readMetaReadiness(await request(OAUTH + 'readiness'));
+      if (!direct) {
+        readiness = readMetaReadiness(await request(OAUTH + 'readiness'));
+        if (readiness.directInstagram && handoff && readMetaHandoff(handoff).channelId === 'instagram') {
+          direct = true;
+          browser.history.replaceState(null,'',pagePath() + url.hash);
+        }
+      }
+      if (direct) readiness = readInstagramReadiness(await request(INSTAGRAM_OAUTH + 'readiness'));
       if (readiness.stage === 'linked' && readiness.connection.expiresAtMs <= Date.now()) {
         readiness = {...readiness,stage:'expired',canStart:true};
       }
@@ -421,7 +451,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
       catalogAvailable = false;
       renderConnection();
       ui['connection-status'].textContent = error.code ? error.message : error.status === 404 ?
-        'Meta-Verbindung hier nicht verfügbar.' : 'Verbindung konnte nicht geprüft werden.';
+        'Kontoverbindung hier nicht verfügbar.' : 'Verbindung konnte nicht geprüft werden.';
     } finally {
       pending = false;
       outcome = null;
@@ -452,7 +482,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     event.preventDefault();
     if (pending || !readyToPublish() || receiptId) return;
     publishError();
-    const provider = ui.platform.value;
+    const provider = lockedPlatform() || ui.platform.value;
     const text = ui.text.value;
     const media = mediaOptions.get(ui.image.value);
     if (!Object.hasOwn(PLATFORM,provider)) return;
@@ -463,7 +493,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     }
     if (provider === 'instagram' && (!readiness.instagramPublishingEnabled || !metaMediaSupported(provider,media?.type))) {
       publishError(!readiness.instagramPublishingEnabled ? errors.META_INSTAGRAM_MEDIA_DISABLED : errors.INSTAGRAM_MEDIA_REQUIRED);
-      (ui.image.disabled ? ui.platform : ui.image).focus();
+      (ui.image.disabled ? ui.platform.hidden ? ui.text : ui.platform : ui.image).focus();
       return;
     }
     if (ui.image.value && !metaMediaSupported(provider,media?.type) || !text.trim() && !media) {
@@ -515,7 +545,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     publishError();
     if (start) {
       receiptId = preview.id;
-      browser.history.replaceState(null,'',url.pathname + '#receipt=' + receiptId);
+      browser.history.replaceState(null,'',pagePath() + '#receipt=' + receiptId);
       forgetPreview();
     }
     pending = true;
@@ -528,7 +558,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     } catch (error) {
       if (start && (scheduling ? preScheduleErrors : preClaimErrors).has(error.code)) {
         receiptId = null;
-        browser.history.replaceState(null,'',url.pathname);
+        browser.history.replaceState(null,'',pagePath());
         renderConnection();
       }
       publishError(error.code ? error.message : 'Versandstatus unklar. Prüfe den Beitrag auf der Plattform.');
@@ -600,11 +630,12 @@ export function initMetaPage(documentTarget = document, browser = window) {
     if (pending || navigating || selection || !readiness?.canStart) return;
     pending = true;
     loginMessage();
-    ui['connection-status'].textContent = 'Weiter zu Facebook …';
+    ui['connection-status'].textContent = direct ? 'Weiter zu Instagram …' : 'Weiter zu Facebook …';
     updateButtons();
     try {
-      const location = metaAuthorizationURL(await request(OAUTH + 'start',{}),url.origin);
-      rememberPost(browser,handoff);
+      const location = direct ? validateInstagramAuthorization(await request(INSTAGRAM_OAUTH + 'start',{}),url.origin)
+        : metaAuthorizationURL(await request(OAUTH + 'start',{}),url.origin);
+      rememberPost(browser,handoff,direct);
       navigating = true;
       browser.top.location.href = location;
     } catch (error) {
@@ -622,7 +653,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     pending = true;
     updateButtons();
     try {
-      await request(OAUTH + 'disconnect',{connectionId,revision},{empty:true});
+      await request((direct ? INSTAGRAM_OAUTH : OAUTH) + 'disconnect',{connectionId,revision},{empty:true});
       pending = false;
       ui['disconnect-confirm'].close();
       await load();
@@ -660,7 +691,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
       ui.image.value = '';
     }
     receipt = null;
-    browser.history.replaceState(null,'',url.pathname);
+    browser.history.replaceState(null,'',pagePath());
     ui.receipt.hidden = true;
     publishError();
     renderConnection();
@@ -670,7 +701,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
   browser.addEventListener('pageshow', event => {
     if (event.persisted && navigating) {
       navigating = false;
-      rememberPost(browser,null);
+      rememberPost(browser,null,direct);
       void load();
     }
   });

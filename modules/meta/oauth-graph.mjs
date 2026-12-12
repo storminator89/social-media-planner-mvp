@@ -91,7 +91,7 @@ async function findPage(read,token,{pageId,commentsEnabled}){
 async function discoverPages(read,session,config){
   if(!includesScopes(session.grant,config.scopes))failMetaOAuth('META_SCOPES_MISSING');
   const igScopes=metaInstagramScopes(config.commentsEnabled);
-  const tryInstagram=includesScopes(session.grant,igScopes);
+  const tryInstagram=!config.directInstagram&&includesScopes(session.grant,igScopes);
   const fields=tryInstagram?'id,name,tasks,instagram_business_account{id,username}':'id,name,tasks';
   const targets=[],cursors=new Set(),ids=new Set();
   let after;

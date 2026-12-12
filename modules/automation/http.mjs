@@ -3,6 +3,7 @@ import {LIMITS,PlannerError} from '../data/domain.mjs';
 import {metaMediaLimit} from '../data/planner-targets.mjs';
 import {boundedJSON,OAuthHttpError} from '../oauth/http-primitives.mjs';
 import {createMetaAutomationPublisher,validateMetaAutomationPayload} from '../meta/automation-publish.mjs';
+import {BLUESKY_METADATA_PATH,serveBlueskyMetadata} from '../bluesky/client-metadata.mjs';
 import {handleMetaMedia,META_MEDIA_PREFIX,metaAutomationMediaOrigin} from '../meta/publication-http.mjs';
 import {createAutomationPost,getAutomationPost,listAutomationChannels} from './post-service.mjs';
 import {automationOpenAPI} from './openapi.mjs';
@@ -184,6 +185,7 @@ export function createAutomationHandler({clock=Date.now,createPublisher=createMe
   return {
     async fetch(request,env={}) {
       const url = new URL(request.url);
+      if(url.pathname===BLUESKY_METADATA_PATH&&request.method==='GET')return serveBlueskyMetadata(request,env);
       if(url.pathname.startsWith(META_MEDIA_PREFIX)) {
         const config = configFor(env,false);
         if(config && url.origin === metaAutomationMediaOrigin(env)) {

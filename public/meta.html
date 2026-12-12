@@ -15,13 +15,13 @@
     <a class="back-link" href="/#connections"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chevron-left"></use></svg>Konten</a>
   </header>
   <main>
-    <div class="page-heading takt-scene-banner"><h1>Facebook &amp; Instagram</h1></div>
+    <div class="page-heading takt-scene-banner"><h1 id="meta-heading">Facebook &amp; Instagram</h1></div>
     <section class="card publication" id="meta-publication" aria-label="Beitrag" hidden>
       <p id="meta-publish-status" class="status" role="status"></p>
       <p id="meta-publish-error" class="field-error" role="alert" hidden></p>
       <form id="meta-editor" aria-labelledby="meta-editor-title" novalidate hidden>
         <h2 id="meta-editor-title">Beitrag</h2>
-        <label for="meta-platform">Ziel</label>
+        <label for="meta-platform" id="meta-platform-label">Ziel</label>
         <select id="meta-platform">
           <option value="facebook">Facebook-Seite</option>
           <option value="instagram">Instagram-Profikonto</option>
@@ -81,8 +81,8 @@
       <div class="account-settings">
         <p id="meta-return" role="status" hidden></p>
         <dl id="meta-account" hidden>
-          <dt>Facebook</dt><dd id="meta-page-name"></dd>
-          <dt>Instagram</dt><dd id="meta-instagram-name"></dd>
+          <dt id="meta-page-label">Facebook</dt><dd id="meta-page-name"></dd>
+          <dt id="meta-instagram-label">Instagram</dt><dd id="meta-instagram-name"></dd>
         </dl>
         <fieldset id="meta-targets" aria-label="Facebook-Seite wählen" hidden>
           <input type="search" id="meta-target-search" aria-label="Seite oder Instagram-Konto suchen" placeholder="Seite oder @Konto suchen" autocomplete="off" hidden>
@@ -100,7 +100,7 @@
           </button>
         </template>
         <div class="actions" id="meta-connection-actions">
-          <button type="button" class="button primary" id="meta-ask-connect" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#facebook"></use></svg>Mit Facebook verbinden</button>
+          <button type="button" class="button primary" id="meta-ask-connect" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#facebook"></use></svg><span id="meta-connect-label">Mit Facebook verbinden</span></button>
           <button type="button" class="button subtle" id="meta-refresh"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#refresh"></use></svg>Status prüfen</button>
           <a class="button quiet" id="meta-setup" href="https://github.com/storminator89/social-media-planner-mvp/blob/main/README.md#facebook-und-instagram-einrichten" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#settings"></use></svg>Einrichtung</a>
           <button type="button" class="button danger" id="meta-ask-disconnect" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#logout"></use></svg>Trennen</button>
@@ -108,7 +108,7 @@
       </div>
       <dialog id="meta-disconnect-confirm" aria-labelledby="meta-disconnect-title">
         <h2 id="meta-disconnect-title">Verbindung in Takt trennen?</h2>
-        <p>Damit entfernst du den gespeicherten Zugriff aus Takt. Die App-Berechtigungen verwaltest du bei Facebook.</p>
+        <p>Damit entfernst du den gespeicherten Zugriff aus Takt. Die App-Berechtigungen verwaltest du bei <span id="meta-disconnect-provider">Facebook</span>.</p>
         <div class="actions">
           <button type="button" class="button subtle" id="meta-cancel-disconnect" autofocus><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#x"></use></svg>Abbrechen</button>
           <button type="button" class="button danger" id="meta-disconnect"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#logout"></use></svg>Jetzt trennen</button>

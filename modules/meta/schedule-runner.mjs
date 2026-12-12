@@ -1,3 +1,4 @@
+import {directInstagramReady} from '../oauth/social-http.mjs';
 import {metaNow,resolveMetaOAuthRuntime} from './oauth-contract.mjs';
 import {runScheduledPublicationAttempt} from './publication-http.mjs';
 import {finishScheduleJob,listDueScheduleJobs,markScheduleHeartbeat} from './schedule-store.mjs';
@@ -17,20 +18,20 @@ export async function runScheduledMetaPublications(env, {
 } = {}) {
   if (env?.TAKT_META_ENABLED !== 'true' || env.TAKT_META_PUBLISHING_ENABLED !== 'true' ||
       env.TAKT_META_SCHEDULING_ENABLED !== 'true') return;
-  const siteOrigin = configuredSiteOrigin(env.TAKT_META_CONFIGURATION);
+  const siteOrigin = configuredSiteOrigin(env.TAKT_META_CONFIGURATION) ?? env.TAKT_SITE_ORIGIN;
   const runtime = await resolveMetaOAuthRuntime(env,siteOrigin);
-  if (!runtime) return;
+  if (!runtime && !await directInstagramReady(env,siteOrigin)) return;
 
   const now = metaNow(clock);
-  const due = await listDueScheduleJobs(runtime.db,runtime.config.siteOrigin,now);
-  await markScheduleHeartbeat(runtime.db,runtime.config.siteOrigin,now);
+  const due = await listDueScheduleJobs(env.DB,siteOrigin,now);
+  await markScheduleHeartbeat(env.DB,siteOrigin,now);
   let incomplete = false;
   for (const job of due) {
     try {
       // Start-time checks use the current clock, including after earlier jobs in this batch.
       const current = metaNow(clock);
       if (current >= job.deadline_at_ms) {
-        await finishScheduleJob(runtime.db,job,{state:'expired',reason:'META_SCHEDULE_MISSED',now:current});
+        await finishScheduleJob(env.DB,job,{state:'expired',reason:'META_SCHEDULE_MISSED',now:current});
       } else {
         await runAttempt(env,job,{transport,clock,loadConnection});
       }

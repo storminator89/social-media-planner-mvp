@@ -1,3 +1,4 @@
+import {metaGrantTable} from '../instagram/direct-config.mjs';
 import {PlannerRepository} from '../data/repository.mjs';
 import {mediaRange} from '../data/api.mjs';
 import {metaMediaLimit,metaMediaSupported} from '../data/planner-targets.mjs';
@@ -134,7 +135,7 @@ async function transition(env, row, from, to, {externalId = null, containerId = 
       AND existing.status IN ('preparing','processing','sending','unconfirmed','published')
       AND (existing.status<>'published' OR existing.expires_at_ms>?))` : '';
   const checks = firstWrite ? [...(job ? [] : [now]),row.site_origin,row.owner_id,row.provider,row.target_id,row.fingerprint,now] : [];
-  const liveCredential = connection ? ` AND EXISTS (SELECT 1 FROM planner_meta_credentials AS credential
+  const liveCredential = connection ? ` AND EXISTS (SELECT 1 FROM ${metaGrantTable(connection)} AS credential
     WHERE credential.site_id=? AND credential.owner_id=? AND credential.connection_id=? AND credential.revision=? AND credential.expires_at_ms>?)` : '';
   const credentialChecks = connection ? [connection.siteId,row.owner_id,row.connection_id,row.connection_revision,now] : [];
   const scheduledClaim = job && connection ? scheduleClaimGuard(job,now) : {sql:'',values:[]};
@@ -224,8 +225,10 @@ async function executePublication(env,row,connection,{action,transport,clock,job
   const relayOwner = env.TAKT_AUTOMATION_OWNER_ID;
   const relayOrigin = !relayOwner || relayOwner === owner ? metaAutomationMediaOrigin(env) : null;
   const mediaOrigin = relayOrigin ?? connection.siteOrigin;
-  const instagram = createInstagramPublisher({enabled:true,mediaOrigin,fetchImpl:transport,
-    apiVersion:connection.apiVersion,appSecret:env.TAKT_META_APP_SECRET});
+  const direct=connection.instagramLogin===true;
+  const instagram = createInstagramPublisher({enabled:true,mediaOrigin,fetchImpl:transport,instagramLogin:direct,
+    apiVersion:connection.apiVersion,appSecret:direct?env.TAKT_INSTAGRAM_CLIENT_SECRET:env.TAKT_META_APP_SECRET});
+  const instagramToken=direct?connection.userAccessToken:connection.pageAccessToken;
   if (action === 'submit') {
     const asset = await loadAsset(env,owner,row.media_id,'instagram',row.media_name,reel?'reel':'image');
     const bytes = asset && await assetBytes(env,asset);
@@ -235,7 +238,7 @@ async function executePublication(env,row,connection,{action,transport,clock,job
     const now = clock();
     if (!await transition(env,row,'review','preparing',{ticketHash,ticketExpiry:now+mediaWindow,now,connection,job})) return {claimFailed:true};
     try {
-      const {containerId} = await instagram.createContainer({accountId:row.target_id,pageAccessToken:connection.pageAccessToken,
+      const {containerId} = await instagram.createContainer({accountId:row.target_id,pageAccessToken:instagramToken,
         caption:row.post_text,[reel?'videoPath':'imagePath']:META_MEDIA_PREFIX + ticket});
       await transition(env,row,'preparing','processing',{containerId,now:clock()});
     } catch (error) {
@@ -243,7 +246,7 @@ async function executePublication(env,row,connection,{action,transport,clock,job
     }
     return {};
   }
-  const result = await instagram.getContainerStatus({containerId:row.container_id,pageAccessToken:connection.pageAccessToken});
+  const result = await instagram.getContainerStatus({containerId:row.container_id,pageAccessToken:instagramToken});
   if (result.status === 'IN_PROGRESS') return {};
   if (result.status !== 'FINISHED') {
     await transition(env,row,'processing',result.status === 'PUBLISHED' ? 'unconfirmed' : 'rejected',{now:clock(),connection,job});
@@ -251,7 +254,7 @@ async function executePublication(env,row,connection,{action,transport,clock,job
   }
   if (!await transition(env,row,'processing','sending',{now:clock(),connection,job})) return {claimFailed:true};
   try {
-    const published = await instagram.publishContainer({accountId:row.target_id,containerId:row.container_id,pageAccessToken:connection.pageAccessToken});
+    const published = await instagram.publishContainer({accountId:row.target_id,containerId:row.container_id,pageAccessToken:instagramToken});
     await transition(env,row,'sending','published',{externalId:published.remoteId,warning:published.warning,now:clock()});
   } catch (error) {
     await transition(env,row,'sending',error instanceof InstagramPublishError && !error.outcomeUnknown ? 'rejected' : 'unconfirmed',{now:clock()});
@@ -274,7 +277,7 @@ export async function runScheduledPublicationAttempt(env,job,{transport,clock=Da
   if (row.status==='processing' && row.recorded_at_ms+processingWindow<=now) {
     await block('META_INSTAGRAM_PROCESSING_TIMEOUT'); return;
   }
-  const connection=await loadConnection(env,{owner:job.owner_id,siteOrigin:job.site_origin,clock});
+  const connection=await loadConnection(env,{owner:job.owner_id,siteOrigin:job.site_origin,clock,provider:row.provider});
   if (!connection || connection.connectionId!==row.connection_id || connection.revision!==row.connection_revision ||
       targetInfo(connection,row.provider).id!==row.target_id) { await block('META_CONNECTION_CHANGED'); return; }
   const eligible=async()=>{
@@ -292,7 +295,7 @@ export async function runScheduledPublicationAttempt(env,job,{transport,clock=Da
   const latest=await reviewRow(env,job.site_origin,job.owner_id,job.id);
   if (latest?.status!==row.status) return;
   if (job.deadline_at_ms<=clock()) { await block('META_SCHEDULE_MISSED','expired'); return; }
-  const live=await loadConnection(env,{owner:job.owner_id,siteOrigin:job.site_origin,clock});
+  const live=await loadConnection(env,{owner:job.owner_id,siteOrigin:job.site_origin,clock,provider:row.provider});
   if (!live || live.connectionId!==row.connection_id || live.revision!==row.connection_revision) { await block('META_CONNECTION_CHANGED'); return; }
   if (!await eligible()) { await block(await reason()); return; }
   if (row.status==='review') await block('META_DUPLICATE');
@@ -323,7 +326,7 @@ async function refreshAutomationReview(env,row,body,{siteOrigin,owner,clock,load
     WHERE id=? AND site_origin=? AND owner_id=? AND status='review' AND automation_review=1
       AND source_revision=? AND source_variant_id=? AND fingerprint=? AND connection_id=? AND connection_revision=?
       AND EXISTS (SELECT 1 FROM planner_profiles WHERE owner_id=? AND revision=?)
-      AND EXISTS (SELECT 1 FROM planner_meta_credentials WHERE site_id=? AND owner_id=? AND connection_id=? AND revision=? AND expires_at_ms>?)
+      AND EXISTS (SELECT 1 FROM ${metaGrantTable(connection)} WHERE site_id=? AND owner_id=? AND connection_id=? AND revision=? AND expires_at_ms>?)
       AND NOT EXISTS (SELECT 1 FROM meta_scheduled_publications AS job WHERE job.id=meta_publications.id)`)
     .bind(source.revision,now+reviewWindow,row.id,siteOrigin,owner,
       row.source_revision,source.variantId,row.fingerprint,row.connection_id,row.connection_revision,
@@ -356,7 +359,7 @@ export async function prepareMetaPublicationReview(env,{siteOrigin,owner,body,cl
     if (previous) return existingReceipt(previous);
   }
   if (!publishingAvailable(env)) return fail(503,'META_PUBLISHING_DISABLED');
-  const connection = await loadConnection(env,{owner,siteOrigin,clock});
+  const connection = await loadConnection(env,{owner,siteOrigin,clock,provider:body.provider});
   if (!connection) return fail(409,'META_CONNECTION_REQUIRED');
   if (body.provider === 'instagram' && env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED !== 'true') return fail(503,'META_INSTAGRAM_MEDIA_DISABLED');
   const target = targetInfo(connection,body.provider);
@@ -396,7 +399,7 @@ export async function prepareMetaPublicationReview(env,{siteOrigin,owner,body,cl
 }
 
 async function liveReviewConnection(env,row,{siteOrigin,owner,clock,loadConnection}) {
-  const connection=await loadConnection(env,{owner,siteOrigin,clock});
+  const connection=await loadConnection(env,{owner,siteOrigin,clock,provider:row.provider});
   if (!connection) return {failure:fail(409,'META_CONNECTION_REQUIRED')};
   if (row.provider === 'instagram' && env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED !== 'true') return {failure:fail(503,'META_INSTAGRAM_MEDIA_DISABLED')};
   const currentTarget = targetInfo(connection,row.provider);
@@ -501,7 +504,7 @@ export async function handleMetaPublication(request, env, {
     const armed = await readScheduleJob(env.DB,url.origin,owner,row.id);
     if (armed) return responseFor(current,{job:armed});
     if (!effect.claimFailed || current.status!==row.status) return responseFor(current);
-    const live=await loadConnection(env,{owner,siteOrigin:url.origin,clock});
+    const live=await loadConnection(env,{owner,siteOrigin:url.origin,clock,provider:row.provider});
     if (!live || live.connectionId!==row.connection_id || live.revision!==row.connection_revision || action==='advance') {
       return fail(409,'META_CONNECTION_CHANGED');
     }

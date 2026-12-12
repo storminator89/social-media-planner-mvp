@@ -155,6 +155,8 @@ export async function handleMetaComments(request,env,{clock=Date.now,transport,l
     }
     const scope = {siteOrigin:url.origin,owner,provider,clock};
     const connection = await loadConnection(env,scope);
+    // The standalone grant requests publishing and profile access only.
+    if(connection?.instagramLogin)return failure(503,'META_COMMENTS_DISABLED');
     const targetId = provider==='instagram' ? connection?.instagramAccountId : connection?.pageId;
     if (!isMetaId(targetId) || !/^v(?:25|26|27)\.0$/.test(connection.apiVersion)) return failure(409,'META_CONNECTION_REQUIRED');
     scope.targetId = targetId;

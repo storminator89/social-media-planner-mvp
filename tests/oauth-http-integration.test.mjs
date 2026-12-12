@@ -11,7 +11,7 @@ const base='https://planner.example',root='/api/providers/linkedin',ready=root+'
 const configuration=()=>({siteId:'fixture-site',siteOrigin:base,clientId:'fixture-client',redirectUri:base+callback,accountType:'personal',appConfigVersion:'v1',expectedIssuer:'https://www.linkedin.com/oauth',reviewedSiteIdentity:true,reviewedNonceContract:true,approvedPersonalAccount:true});
 function request(path,{owner='alice',method='GET',body,headers={}}={}){return new Request(base+path,{method,headers:{...(owner?{'oai-authenticated-user-id':owner}:{}),...(method==='POST'?{Origin:base,'X-Planner-Request':'1','Content-Type':'application/json'}:{}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});}
 async function setup(t){const DB=new D1TestAdapter();t.after(()=>DB.sql.close());let now=1794000000000;const clock=()=>now,provider=await createProviderFixture({clock});const env={DB,TAKT_LINKEDIN_ENABLED:'true',TAKT_LINKEDIN_CONFIGURATION:JSON.stringify(configuration()),TAKT_LINKEDIN_CLIENT_SECRET:provider.clientSecret,TAKT_TOKEN_KEYRING_JSON:JSON.stringify({activeKeyId:'fixture-v1',keys:{'fixture-v1':randomBytes(32).toString('base64')}})};const handler=createSitesHandler({assets:landingAssets,oauthTransport:provider.transport,clock});checkCallbackLandings(handler,'linkedin',()=>provider.requests.length);return{DB,provider,env,handler,setTime:value=>now=value,clock};}
-async function begin(c,owner='alice'){const response=await c.handler.fetch(request(start,{owner,method:'POST',body:{accountType:'personal'}}),c.env);assert.equal(response.status,200);const data=await response.json(),url=new URL(data.authorizationUrl);return{state:url.searchParams.get('state'),nonce:url.searchParams.get('nonce'),cookie:response.headers.get('Set-Cookie').split(';')[0],expiresAtMs:data.expiresAtMs,url};}
+async function begin(c,owner='alice',connection=null){const response=await c.handler.fetch(request(start,{owner,method:'POST',body:{accountType:'personal',...connection&&{connectionId:connection.id,expectedRevision:connection.revision}}}),c.env);assert.equal(response.status,200);const data=await response.json(),url=new URL(data.authorizationUrl);return{state:url.searchParams.get('state'),nonce:url.searchParams.get('nonce'),cookie:response.headers.get('Set-Cookie').split(';')[0],expiresAtMs:data.expiresAtMs,url};}
 async function complete(c,attempt,{owner='alice',cookie=attempt.cookie,extraQuery='',headers={}}={}){c.provider.setNonce(attempt.nonce);return c.handler.fetch(request(callback+'?state='+attempt.state+'&code=fixture-code'+extraQuery,{owner,headers:{Cookie:cookie,'Sec-Fetch-Site':'cross-site',...headers}}),c.env);}
 const outcome=response=>new URL(response.headers.get('Location')).searchParams.get('linkedin');
 const read=async(c,owner='alice')=>{const r=await c.handler.fetch(request(ready,{owner}),c.env);assert.equal(r.status,200);return normalizeLinkedInReadiness(await r.json());};
@@ -23,13 +23,80 @@ test('missing session and foreign owner do not claim state or exchange and never
 test('per-attempt cookies cannot be swapped or duplicated, with legitimate attempt still usable',async t=>{const c=await setup(t),a=await begin(c),b=await begin(c);for(const cookie of [b.cookie,a.cookie+'; '+a.cookie]){assert.equal(outcome(await complete(c,a,{cookie})),'failed');assert.equal(c.provider.requests.length,0);}assert.equal(outcome(await complete(c,a,{cookie:a.cookie+'; '+b.cookie})),'linked');});
 test('same-owner B token cannot be installed through A callback, while correctly bound B remains usable',async t=>{const c=await setup(t),a=await begin(c),b=await begin(c);c.provider.options.claims.nonce=b.nonce;assert.equal(outcome(await complete(c,a)),'failed');assert.equal(c.DB.sql.prepare("SELECT COUNT(*) n FROM planner_provider_credentials WHERE lifecycle='active'").get().n,0);delete c.provider.options.claims.nonce;assert.equal(outcome(await complete(c,b)),'linked');const active=c.DB.sql.prepare('SELECT lifecycle,subject FROM planner_provider_credentials').get();assert.equal(active.lifecycle,'active');assert.equal(active.subject,c.provider.subject);});
 test('two pending same-owner attempts are first-writer-wins and second callback cannot repeat provider exchange',async t=>{const c=await setup(t),a=await begin(c),b=await begin(c);assert.equal(outcome(await complete(c,a)),'linked');const before=c.provider.requests.length;assert.equal(outcome(await complete(c,b)),'unconfirmed');assert.equal(c.provider.requests.length,before);assert.equal(c.DB.sql.prepare('SELECT COUNT(*) n FROM planner_provider_credentials').get().n,1);assert.equal((await c.handler.fetch(request(start,{method:'POST',body:{accountType:'personal'}}),c.env)).status,409);});
-test('disconnect removes ciphertext and fences a delayed callback without claiming provider-side revocation',async t=>{const c=await setup(t),a=await begin(c),b=await begin(c);assert.equal(outcome(await complete(c,a)),'linked');const meta=await read(c);const r=await c.handler.fetch(request(root+'/disconnect',{method:'POST',body:{connectionId:meta.connection.id,expectedRevision:meta.connection.revision}}),c.env);assert.equal(r.status,204);assert.equal(c.provider.requests.length,3);const row=c.DB.sql.prepare('SELECT lifecycle,ciphertext,subject,auth_epoch FROM planner_provider_credentials').get();assert.equal(row.lifecycle,'disconnected');assert.equal(row.ciphertext,null);assert.equal(row.subject,null);assert.equal(row.auth_epoch,2);assert.equal(outcome(await complete(c,b)),'unconfirmed');assert.equal(c.provider.requests.length,3);const after=await read(c);assert.equal(after.stage,'disconnected');assert.equal(after.capabilities.initiation,false);assert.equal(after.canDisconnect,false);});
+test('disconnect removes ciphertext and fences a delayed callback without claiming provider-side revocation',async t=>{const c=await setup(t),a=await begin(c),b=await begin(c);assert.equal(outcome(await complete(c,a)),'linked');const meta=await read(c);const r=await c.handler.fetch(request(root+'/disconnect',{method:'POST',body:{connectionId:meta.connection.id,expectedRevision:meta.connection.revision}}),c.env);assert.equal(r.status,204);assert.equal(c.provider.requests.length,3);const row=c.DB.sql.prepare('SELECT lifecycle,ciphertext,subject,auth_epoch FROM planner_provider_credentials').get();assert.equal(row.lifecycle,'disconnected');assert.equal(row.ciphertext,null);assert.equal(row.subject,null);assert.equal(row.auth_epoch,2);assert.equal(outcome(await complete(c,b)),'unconfirmed');assert.equal(c.provider.requests.length,3);const after=await read(c);assert.equal(after.stage,'disconnected');assert.equal(after.capabilities.initiation,true);assert.equal(after.canDisconnect,false);});
 test('lost install response returns unconfirmed, does not repeat exchange, and status is determined by actual readback',async t=>{const c=await setup(t),attempt=await begin(c),prepare=c.DB.prepare.bind(c.DB),batch=c.DB.batch.bind(c.DB);c.DB.prepare=sql=>Object.assign(prepare(sql),{_query:sql});let losses=0;c.DB.batch=async statements=>{const result=await batch(statements);if(statements.some(s=>s._query?.startsWith("UPDATE planner_provider_credentials SET lifecycle='active'"))){losses++;throw new Error('private post-commit loss');}return result;};const response=await complete(c,attempt);assert.equal(outcome(response),'unconfirmed');assert.equal(losses,1);assert.equal(c.provider.requests.length,3);assert.equal((await read(c)).stage,'linked');assert.equal(outcome(await complete(c,attempt)),'failed');assert.equal(c.provider.requests.length,3);});
 test('unknown code-exchange outcome consumes attempt and never auto-retries or installs credentials',async t=>{const c=await setup(t),attempt=await begin(c);c.provider.overrides.set(LINKEDIN_TOKEN_ENDPOINT,()=>{throw new Error('private provider error')});const response=await complete(c,attempt);assert.equal(outcome(response),'unconfirmed');assert.equal(c.provider.requests.length,1);assert.equal(c.DB.sql.prepare("SELECT COUNT(*) n FROM planner_provider_credentials WHERE lifecycle='active'").get().n,0);assert.equal(outcome(await complete(c,attempt)),'failed');assert.equal(c.provider.requests.length,1);});
 test('missing key or damaged ciphertext never reports a usable linked account',async t=>{const c=await setup(t),attempt=await begin(c);assert.equal(outcome(await complete(c,attempt)),'linked');const good=c.env.TAKT_TOKEN_KEYRING_JSON;c.env.TAKT_TOKEN_KEYRING_JSON=JSON.stringify({activeKeyId:'other',keys:{other:randomBytes(32).toString('base64')}});assert.equal((await c.handler.fetch(request(ready),c.env)).status,503);c.env.TAKT_TOKEN_KEYRING_JSON=good;c.DB.sql.prepare("UPDATE planner_provider_credentials SET ciphertext='broken'").run();assert.equal((await c.handler.fetch(request(ready),c.env)).status,503);});
 test('unknown query fields never get past parser into state claim or transport',async t=>{const c=await setup(t),attempt=await begin(c);assert.equal(outcome(await complete(c,attempt,{extraQuery:'&owner=bob'})),'failed');assert.equal(c.provider.requests.length,0);assert.equal(c.DB.sql.prepare('SELECT consumed_at_ms FROM planner_oauth_states').get().consumed_at_ms,null);});
 test('callback exception cannot bypass protection on planner or ordinary provider writes',async t=>{const c=await setup(t);for(const path of ['/api/planner/state','/api/providers/status',start,root+'/disconnect']){const response=await c.handler.fetch(request(path,{method:'POST',body:{},headers:{Origin:'https://evil.example','Sec-Fetch-Site':'cross-site'}}),c.env);assert.equal(response.status,403);}const reserved=await c.handler.fetch(request('/callback?state=fixture&code=fixture',{headers:{'Sec-Fetch-Site':'cross-site'}}),c.env);assert.equal(reserved.status,404);assert.equal(c.provider.requests.length,0);});
-test('expired connection exposes no publishing/refresh/reconnect capability but permits local removal',async t=>{const c=await setup(t),attempt=await begin(c);assert.equal(outcome(await complete(c,attempt)),'linked');c.setTime(c.clock()+3600001);const meta=await read(c);assert.equal(meta.stage,'expired');assert.equal(meta.canDisconnect,true);assert.equal(meta.capabilities.initiation,false);assert.equal(meta.capabilities.publishing,false);assert.equal((await c.handler.fetch(request(start,{method:'POST',body:{accountType:'personal'}}),c.env)).status,409);});
+const remove=async(c,connection)=>c.handler.fetch(request(root+'/disconnect',{method:'POST',
+  body:{connectionId:connection.id,expectedRevision:connection.revision}}),c.env);
+
+for(const stage of ['expired','disconnected']){
+  test('explicit personal re-login after '+stage+' needs a fresh grant and the displayed revision',async t=>{
+    const c=await setup(t);
+    assert.equal(outcome(await complete(c,await begin(c))),'linked');
+    const active=(await read(c)).connection;
+    const retry=body=>c.handler.fetch(request(start,{method:'POST',body:{accountType:'personal',
+      connectionId:active.id,expectedRevision:active.revision,...body}}),c.env);
+    assert.equal((await retry()).status,409);
+    if(stage==='expired')c.setTime(active.expiresAtMs);
+    else assert.equal((await remove(c,active)).status,204);
+    const previous=await read(c);
+    assert.equal(previous.stage,stage);
+    assert.equal(previous.canDisconnect,stage==='expired');
+    assert.equal(previous.capabilities.initiation,true);
+    assert.equal(previous.capabilities.publishing,false);
+    assert.equal((await c.handler.fetch(request(start,{method:'POST',body:{accountType:'personal'}}),c.env)).status,409);
+    assert.equal((await retry({expectedRevision:previous.connection.revision+1})).status,409);
+    assert.equal((await retry({connectionId:'foreign'})).status,409);
+    const attempt=await begin(c,'alice',previous.connection);
+    const other=await begin(c,'alice',previous.connection);
+    assert.deepEqual(await read(c),previous);
+    assert.equal(outcome(await complete(c,attempt)),'linked');
+    const current=await read(c);
+    assert.equal(current.stage,'linked');
+    assert.notEqual(current.connection.id,active.id);
+    assert.equal(current.connection.revision,previous.connection.revision+1);
+    assert.equal(current.capabilities.publishing,false);
+    const calls=c.provider.requests.length;
+    assert.equal(outcome(await complete(c,other)),'unconfirmed');
+    assert.equal(outcome(await complete(c,attempt)),'failed');
+    assert.equal(c.provider.requests.length,calls);
+    assert.equal((await remove(c,active)).status,409);
+    assert.deepEqual(await read(c),current);
+  });
+}
+
+test('re-login denial retains the expired credential and a disconnect invalidates a delayed login',async t=>{
+  const c=await setup(t);
+  assert.equal(outcome(await complete(c,await begin(c))),'linked');
+  c.setTime((await read(c)).connection.expiresAtMs);
+  const old=await read(c);
+  const attempt=await begin(c,'alice',old.connection);
+  const response=await c.handler.fetch(request(callback+'?state='+attempt.state+'&error=access_denied',
+    {headers:{Cookie:attempt.cookie,'Sec-Fetch-Site':'cross-site'}}),c.env);
+  assert.equal(outcome(response),'cancelled');
+  assert.deepEqual(await read(c),old);
+  const delayed=await begin(c,'alice',old.connection);
+  assert.equal((await remove(c,old.connection)).status,204);
+  const calls=c.provider.requests.length;
+  assert.equal(outcome(await complete(c,delayed)),'unconfirmed');
+  assert.equal(c.provider.requests.length,calls);
+  assert.equal((await read(c)).stage,'disconnected');
+});
+
+test('app changes cannot consume or replace a pending reconnect',async t=>{
+  const c=await setup(t);
+  assert.equal(outcome(await complete(c,await begin(c))),'linked');
+  assert.equal((await remove(c,(await read(c)).connection)).status,204);
+  const before=await read(c),attempt=await begin(c,'alice',before.connection);
+  c.env.TAKT_LINKEDIN_CONFIGURATION=JSON.stringify({...configuration(),clientId:'other-app'});
+  assert.equal(outcome(await complete(c,attempt)),'failed');
+  assert.equal(c.provider.requests.length,3);
+  c.env.TAKT_LINKEDIN_CONFIGURATION=JSON.stringify(configuration());
+  assert.deepEqual(await read(c),before);
+});
 
 test('planner save stays separate from the provider publication controls',async()=>{
  const {readFile}=await import('node:fs/promises');

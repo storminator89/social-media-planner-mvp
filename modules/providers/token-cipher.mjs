@@ -37,7 +37,7 @@ export function validateAccessToken(value){if(typeof value!=='string'||value.len
 export function isTokenCipher(value){return handles.has(value);}
 export async function createTokenCipherFromRuntime(env,{provider='linkedin'}={}){
   // Snapshot every caller-supplied value before the first await.
-  if(provider!=='linkedin'&&provider!=='meta')fail('CIPHER_CONTEXT_INVALID');
+  if(!['linkedin','meta','threads','tiktok','pinterest','reddit','instagram'].includes(provider))fail('CIPHER_CONTEXT_INVALID');
   const raw=env?.TAKT_TOKEN_KEYRING_JSON;if(typeof raw!=='string'||!raw||raw.length>8192)fail('TOKEN_KEYRING_UNAVAILABLE',503);
   let cfg;try{cfg=JSON.parse(raw);}catch{fail('TOKEN_KEYRING_INVALID',503);}
   if(!exact(cfg,['activeKeyId','keys'])||!keyId(cfg.activeKeyId)||!cfg.keys||typeof cfg.keys!=='object'||Array.isArray(cfg.keys))fail('TOKEN_KEYRING_INVALID',503);

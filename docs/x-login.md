@@ -1,0 +1,47 @@
+# X verbinden
+
+In **Verbindungen → Mit X verbinden** öffnet sich die Freigabe bei X direkt. Nach dem Login prüft Takt die Konto-ID mit `GET /2/users/me`. Bei Erfolg erscheint der von X gelieferte Benutzername. Der Standardzugang hat Leserechte. Veröffentlichungen sind gesperrt.
+
+## Einmalige Einrichtung durch den Betreiber
+
+1. Prüfe [API-Preise und Zugangsbedingungen](https://docs.x.com/x-api/getting-started/pricing) und richte das freigegebene Kostenlimit beim Anbieter ein. Bereits eine Kontoprüfung kann Gebühren verursachen. Takt kauft keine Credits, verwaltet kein Guthaben und setzt selbst kein Kostenlimit.
+2. Registriere eine vertrauliche Web-App für [OAuth 2.0 mit PKCE](https://docs.x.com/fundamentals/authentication/oauth-2-0/authorization-code) mit Leserechten und der exakten HTTPS-Rückrufadresse aus der Konfiguration unten. Benötigt werden `tweet.read` und `users.read`.
+3. Wende die gehosteten Datenbankmigrationen einschließlich `0027_x_oauth` an. `DB` muss die Tabelle `x_oauth_aggregates` enthalten. Hinterlege das OAuth-Client-Secret als Worker-Secret `TAKT_X_CLIENT_SECRET` und einen eigenen AES-256-Schlüssel als `TAKT_X_KEYRING_JSON` im Format `{"activeKeyId":"current","keys":{"current":"<32 zufällige Bytes in Base64>"}}`.
+4. Setze `TAKT_X_ENABLED=true`. Hinterlege die zwei folgenden JSON-Objekte jeweils als Zeichenkette auf dem Server. Ersetze die Beispieldaten durch die echte Site und die registrierte App.
+
+### TAKT_X_CONFIGURATION
+
+```json
+{
+  "siteId": "my-takt-site",
+  "siteOrigin": "https://planner.example.com",
+  "clientId": "registered_client_id",
+  "redirectUri": "https://planner.example.com/api/providers/x/oauth/callback",
+  "appConfigVersion": "1",
+  "offlineAccess": false
+}
+```
+
+### TAKT_X_ACCESS_POLICY
+
+Trage die vertrauenswürdige Sites-Benutzer-ID des Arbeitsbereichs als `ownerId` ein. Der angemeldete Betreiber findet sie unter `/api/automation/setup`. Die Freigabe gilt für diese Site, App, Konfigurationsversion und diesen Benutzer. Setze `apiCostsApproved` erst nach ausdrücklicher Freigabe der API-Kosten auf `true`. Bei fehlender oder abweichender Freigabe bleibt der Login geschlossen.
+
+```json
+{
+  "ownerId": "sites-user-id",
+  "siteId": "my-takt-site",
+  "clientId": "registered_client_id",
+  "appConfigVersion": "1",
+  "profileAccess": true,
+  "storeCredentials": true,
+  "apiCostsApproved": true,
+  "offlineAccess": false
+}
+```
+
+## Zugriff verwalten
+
+- Takt bindet die Freigabe an den angemeldeten Benutzer, den Browser und ein fünf Minuten gültiges Einmalverfahren. Zugangsdaten speichert der Server verschlüsselt.
+- Mit `offlineAccess: false` erscheint nach Ablauf die Schaltfläche **Mit X verbinden** erneut. Für die manuelle Erneuerung setze vor der ersten Anmeldung in **beiden** Objekten `offlineAccess` auf `true`. Dann fragt X zusätzlich nach `offline.access`. Eine Erneuerung erfordert eine Bestätigung und eine erneute Kontoprüfung.
+- **Zugriff im Planer entfernen** löscht die lokale Freigabe und ermöglicht einen neuen Login. Widerrufe die App-Berechtigung bei Bedarf zusätzlich in X. Trenne das Konto vor dem Abschalten der Serverfreigabe. Bereits gespeicherte Daten sind an die konkrete Konfiguration gebunden. Änderungen an Client, Rechten oder Konfigurationsversion erfordern eine geplante Migration oder das Entfernen der bisherigen Daten durch den Betreiber.
+- Das Aktualisieren der Kontenliste liest ausschließlich den gespeicherten Status. Nach unklaren Aktionen gibt es keine automatischen Wiederholungen.

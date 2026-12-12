@@ -1,3 +1,4 @@
+import {providerRequest} from './provider-request.mjs';
 import {createOfflineYouTubeFlow} from './youtube-flow.mjs';
 import {YouTubeDataError} from '../providers/youtube-cipher.mjs';
 import {
@@ -205,7 +206,7 @@ async function readJSON(response, url, limit, deadline) {
 
 async function requestJSON(transport, url, init, kind, deadline) {
   deadline.check();
-  const request = new Request(url, {
+  const request = providerRequest(url, {
     ...init, redirect: 'error', credentials: 'omit', cache: 'no-store',
     referrerPolicy: 'no-referrer', signal: deadline.signal
   });

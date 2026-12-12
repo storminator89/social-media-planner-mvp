@@ -11,7 +11,7 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 | Medienbibliothek und Vorschau | Teilweise | Bilder und Videos suchen, prüfen, wiederverwenden und je Kanal auswählen. Kanalspezifische Funktionen wie Story- und Karussellvorschauen für die jeweiligen nativen Formate fehlen teilweise. |
 | Posting-Zeiten und Ziele | Teilweise | Kanalzeiten, freie Slots, Mindestabstände und Auslastung sind sichtbar. Freie Termine lassen sich aus ausgewählten Entwürfen nach Vorschau füllen. Tagesziele und Empfehlungen nach Wochentag und Uhrzeit fehlen. |
 | Tastenkürzel | Teilweise | Barrierefreie Tastaturnavigation und native Bedienelemente. Eine vollständige globale Kürzelübersicht und eigene Kürzel fehlen. |
-| Projekte, Konten und Team | Teilweise | Gehostete Planungsdaten sind je angemeldetem Arbeitsbereich isoliert. Facebook Login erkennt freigegebene Seiten und zugehörige Instagram-Profikonten. Pro Arbeitsbereich ist eine Seite mit optionalem Instagram-Konto aktiv. Projekte mit jeweils mehreren aktiven Konten desselben Netzwerks und gemeinsamer Rechteverwaltung fehlen im Planer. |
+| Projekte, Konten und Team | Teilweise | Gehostete Planungsdaten sind je angemeldetem Arbeitsbereich isoliert. [Anmeldewege für elf Dienste](../README.md#konten-verbinden). Facebook erkennt die freigegebenen Seiten, Instagram-Profikonten lassen sich auch direkt anmelden. Projekte mit jeweils mehreren aktiven Konten desselben Netzwerks und gemeinsamer Rechteverwaltung fehlen im Planer. |
 | Vorlagen | Teilweise | Eigene Textbausteine, Hashtags und übertragbare Studio-Rezepte. Projektübergreifend synchronisierte Vorlagen und weitere Aufgabenprofile fehlen. |
 | Veröffentlichungsbelege und Fehlerstatus | Vorhanden | Versandverlauf für bestätigte Meta- und Bluesky-Veröffentlichungen, fällige Aufträge und manuelle Belege. Unklare Anbieterantworten bleiben zur Prüfung markiert. |
 | Benachrichtigungen und Protokolle | Teilweise | Status, Belege und Fehler erscheinen im Planer. Ein Benachrichtigungszentrum und ein kanalübergreifendes Verbindungs- und Laufzeitprotokoll fehlen. |
@@ -35,16 +35,16 @@ Der Vergleich folgt der öffentlichen Publit.si-Dokumentation und den Bedienwege
 
 | Kanal | Native Möglichkeiten in Takt | Offene Formate oder Schritte |
 | --- | --- | --- |
-| Facebook | Seitenbeiträge mit Text und einem JPEG oder PNG. Direkt, per Termin oder per API freigeben. Reaktionen, Teilungszahlen und Kommentar-Postfach zu bestätigten Beiträgen. | Karussells, Stories, native Videos und Reels. |
-| Instagram | Einzelnes JPEG im Feed oder MP4 als Reel. Direkt, per Termin oder per API freigeben. Likes und Kommentar-Postfach zu bestätigten Beiträgen. | Karussells, Stories und erweiterte Medien-Insights. |
-| YouTube | Gehosteter, bestätigter Video-Upload über die YouTube-Verbindungsseite. Studio-Shorts können als Datei dorthin übernommen werden. | Terminierter Upload direkt aus der Queue und Leistungsdaten im Planer. |
-| Mastodon | Freigabepflichtiger Textversand in entsprechend konfigurierten Installationen. | Medien veröffentlichen und Terminversand. |
-| LinkedIn und X | Kontoverbindung je nach Installation und manuelle Übergabe. | Nativer Versand, Versandplanung und Kennzahlen. |
-| Bluesky | Direkter Versand von Text, anklickbaren URLs und bis zu vier Bildern mit Vorschau, Alternativtext und Beleg. | Videos, Terminversand und weitere Konten. |
-| Threads | Planung und manuelle Übergabe zum offiziellen Dienst. | Verbindung, nativer Versand, Kommentar-Postfach und Kennzahlen. |
-| TikTok | Planung und manuelle Übergabe an TikTok Studio. | Nativer Versand, Browserhilfe und Kennzahlen. |
-| Reddit | Planung, Titel und Text kopieren und den offiziellen Editor öffnen. | Recherche und Community-Regeln. |
-| Pinterest | Planung und manuelle Übergabe mit optionalem Titel und Hinweisen zur Pin-Erstellung. | Nativer Versand und Kennzahlen. |
+| Facebook | Automatische Seitenerkennung und Auswahl bei mehreren Zielen. Seitenbeiträge mit Text und einem JPEG oder PNG. Direkt, per Termin oder per API freigeben. Reaktionen, Teilungszahlen und Kommentar-Postfach zu bestätigten Beiträgen. | Karussells, Stories, native Videos und Reels. |
+| Instagram | [Direkter Instagram Login](instagram-login.md) für Business und Creator oder Anmeldung über Facebook. JPEG im Feed oder MP4 als Reel, sofort, per Termin oder per API. Likes zu bestätigten Beiträgen, Kommentar-Postfach über Facebook. | Karussells, Stories und erweiterte Medien-Insights. |
+| YouTube | Google-Login und bestätigter Video-Upload für einen zugelassenen Kanal. Studio-Shorts können als Datei dorthin übernommen werden. | Terminierter Upload direkt aus der Queue und Leistungsdaten im Planer. |
+| Mastodon | Profil bei kanoa.de verbinden und Textversand separat freigeben. | Medien veröffentlichen und Terminversand. |
+| LinkedIn und X | Persönliches LinkedIn-Profil, X nach Freigabe der API-Kosten. Manuelle Veröffentlichung. | Nativer Versand, Versandplanung und Kennzahlen. |
+| Bluesky | [Anmeldung bei Bluesky](bluesky-login.md) für dort gehostete Konten. Direkter Versand von Text, anklickbaren URLs und bis zu vier Bildern mit Vorschau, Alternativtext und Beleg. | Videos, Terminversand und weitere Konten. |
+| Threads | Profil verbinden, planen und manuell zum offiziellen Dienst übergeben. | Nativer Versand, Kommentar-Postfach und Kennzahlen. |
+| TikTok | Profil verbinden, planen und manuell an TikTok Studio übergeben. | Nativer Versand, Browserhilfe und Kennzahlen. |
+| Reddit | Profil verbinden, planen, Titel und Text kopieren und den offiziellen Editor öffnen. | Nativer Versand, Recherche und Community-Regeln. |
+| Pinterest | Profil verbinden, Planung und manuelle Übergabe mit optionalem Titel und Hinweisen zur Pin-Erstellung. | Nativer Versand und Kennzahlen. |
 | Blog | Offenes Veröffentlichungsziel. | Markdown-Entwürfe auf eigenen GitHub-Branches übergeben und Google-Search-Console-Zahlen abrufen. |
 
 ## Technische Prüfung

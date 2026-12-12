@@ -1,3 +1,5 @@
+import {directInstagramEnabled} from '../instagram/direct-config.mjs';
+import {getDirectInstagramConnection} from '../oauth/social-http.mjs';
 import {hashOAuthState,randomBrowserBinding} from '../oauth/http-primitives.mjs';
 import {META_OAUTH_TTL_MS,failMetaOAuth,isMetaConnectionId,isMetaId,isMetaOwner,isMetaPageName,isMetaUsername,metaFingerprint,metaNow,resolveMetaOAuthRuntime} from './oauth-contract.mjs';
 import {isMetaCodeResult,isMetaSelection} from './oauth-graph.mjs';
@@ -198,8 +200,9 @@ export function createMetaOAuthStore({db,cipher,config},owner,clock){
 }
 
 // For hosted server code after the Worker has verified the Sites owner.
-export async function getMetaConnection(env,{owner,siteOrigin,clock=Date.now}={}){
+export async function getMetaConnection(env,{owner,siteOrigin,clock=Date.now,provider}={}){
   if(!isMetaOwner(owner))return null;
+  if(provider==='instagram'&&directInstagramEnabled(env))return getDirectInstagramConnection(env,{owner,siteOrigin,clock});
   const runtime=await resolveMetaOAuthRuntime(env,siteOrigin);
   return runtime?createMetaOAuthStore(runtime,owner,clock).getConnection():null;
 }

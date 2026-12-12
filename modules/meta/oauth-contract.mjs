@@ -1,3 +1,4 @@
+import {directInstagramEnabled} from '../instagram/direct-config.mjs';
 import {createTokenCipherFromRuntime,dataSnapshot} from '../providers/token-cipher.mjs';
 
 const root='/api/providers/meta/oauth';
@@ -69,6 +70,7 @@ export async function resolveMetaOAuthRuntime(env,siteOrigin){
        config.redirectUri!==siteOrigin+META_OAUTH_CALLBACK_PATH||!isMetaId(config.appId)||!isMetaId(config.loginConfigId)||
        !isVersionLabel(config.appConfigVersion)||!isMetaVersion(config.apiVersion)||(!discoverPages&&!isMetaId(config.pageId))||
        (config.instagramAccountId!==null&&(discoverPages||!isMetaId(config.instagramAccountId))))return null;
+    const directInstagram=directInstagramEnabled(env);
     const commentsEnabled=env.TAKT_META_COMMENTS_ENABLED==='true';
     const scopes=Object.freeze([
       ...facebookScopes,...(commentsEnabled?['pages_read_user_content','pages_manage_engagement']:[]),
@@ -76,10 +78,10 @@ export async function resolveMetaOAuthRuntime(env,siteOrigin){
     ]);
     const [contextFingerprint,configFingerprint,cipher]=await Promise.all([
       metaFingerprint(['takt-meta-facebook-login',1,config.siteId,config.siteOrigin,config.redirectUri,config.pageId,config.instagramAccountId]),
-      metaFingerprint(['takt-meta-facebook-login',1,...keys.map(key=>config[key]),scopes]),
+      metaFingerprint(['takt-meta-facebook-login',1,...keys.map(key=>config[key]),scopes,...(discoverPages&&directInstagram?['facebook-only']:[])]),
       createTokenCipherFromRuntime({TAKT_TOKEN_KEYRING_JSON:keyringSource},{provider:'meta'})
     ]);
-    const runtime={config:Object.freeze({...config,scopes,commentsEnabled,contextFingerprint,configFingerprint,discoverPages}),db,cipher};
+    const runtime={config:Object.freeze({...config,scopes,commentsEnabled,contextFingerprint,configFingerprint,discoverPages,directInstagram}),db,cipher};
     Object.defineProperty(runtime,'appSecret',{value:appSecret});
     return Object.freeze(runtime);
   }catch{return null;}

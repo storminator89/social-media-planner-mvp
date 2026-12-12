@@ -1,3 +1,4 @@
+import {metaGrantTable} from '../instagram/direct-config.mjs';
 import {timezone as validateTimezone} from '../data/domain.mjs';
 import {metaPublicationState} from './publication-history.mjs';
 
@@ -144,7 +145,7 @@ export async function armScheduleJob(db, {row, connection, now, immediate = fals
     (id,site_origin,owner_id,scheduled_at,scheduled_at_ms,deadline_at_ms,timezone,state,created_at_ms,updated_at_ms${dispatchColumn})
     SELECT r.id,r.site_origin,r.owner_id,v.scheduled_at,?,?,v.timezone,'active',?,?${dispatchValue} ${reviewedSource}
     AND v.scheduled_at=? AND v.timezone=? AND r.connection_id=? AND r.connection_revision=?
-    AND EXISTS (SELECT 1 FROM planner_meta_credentials AS credential WHERE credential.site_id=?
+    AND EXISTS (SELECT 1 FROM ${metaGrantTable(connection)} AS credential WHERE credential.site_id=?
       AND credential.owner_id=r.owner_id AND credential.connection_id=r.connection_id AND credential.revision=r.connection_revision
       AND credential.expires_at_ms>? AND r.target_id=(CASE WHEN r.provider='facebook' THEN credential.page_id ELSE credential.instagram_account_id END))
     AND NOT EXISTS (SELECT 1 FROM meta_scheduled_publications AS job

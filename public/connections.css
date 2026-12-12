@@ -175,7 +175,7 @@
 }
 
 @media (max-width: 440px) {
-  .account-row:has(.account-toggle.icon-button, [data-meta-start]) {grid-template-columns: minmax(0, 1fr); gap: 8px;}
-  .account-row:has(.account-toggle.icon-button, [data-meta-start]) .account-controls {justify-content: flex-start; margin-inline-start: 34px;}
+  .account-row:has(.account-toggle.icon-button, .button.primary) {grid-template-columns: minmax(0, 1fr); gap: 8px;}
+  .account-row:has(.account-toggle.icon-button, .button.primary) .account-controls {justify-content: flex-start; margin-inline-start: 34px;}
   .account-actions > .button {flex: 1 1 12rem;}
 }

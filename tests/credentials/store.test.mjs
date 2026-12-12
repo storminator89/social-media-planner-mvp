@@ -37,3 +37,25 @@ test('factory rejects no key, invalid identity or unsupported provider',async()=
 test('JSON-escaping maximum token characters are rejected before active installation',async()=>{for(const char of ['"','\\'])for(const length of [8192,16384]){const s=await setup(),p=await s.begin();await s.ticket(p);const ticket=await s.checkout(p);await reject(s.store.commitGrant('alice',{ticket,attemptBinding:s.binding(p),grant:grant({accessToken:char.repeat(length)})}),'TOKEN_INVALID');assert.equal(row(s).lifecycle,'empty');assert.equal(row(s).ciphertext,null);assert.equal((await s.store.getMetadata('alice')).state,'not_connected');}});
 test('commit rechecks state snapshot after checkout, including expiry and action binding',async()=>{for(const column of ['context_fingerprint','config_fingerprint','expires_at_ms']){const s=await setup(),p=await s.begin();await s.ticket(p);const ticket=await s.checkout(p);s.db.sql.prepare(`UPDATE planner_oauth_states SET ${column}=?`).run(column==='expires_at_ms'?p.expiresAtMs+1:hash('changed'));await reject(s.store.commitGrant('alice',{ticket,grant:grant(),attemptBinding:s.binding(p)}),'INSTALL_FENCE_CHANGED');assert.equal(row(s).lifecycle,'empty');}});
 for(const phase of ['prepare','bind'])test(`synchronous ${phase} failure after valid checkout is redacted`,async()=>{const s=await setup(),p=await s.begin();await s.ticket(p);const ticket=await s.checkout(p);const prepare=s.db.prepare.bind(s.db);s.db.prepare=phase==='prepare'?()=>{throw Error('SYNTHETIC_PRIVATE_ADAPTER_DETAIL');}:(...args)=>{const statement=prepare(...args);statement.bind=()=>{throw Error('SYNTHETIC_PRIVATE_ADAPTER_DETAIL');};return statement;};await assert.rejects(s.store.commitGrant('alice',{ticket,grant:grant(),attemptBinding:s.binding(p)}),e=>e.code==='STORE_UNAVAILABLE'&&e.status===503&&e.message==='STORE_UNAVAILABLE'&&!e.cause&&!String(e.stack).includes('SYNTHETIC_PRIVATE_ADAPTER_DETAIL'));assert.equal(row(s).lifecycle,'empty');assert.equal(row(s).ciphertext,null);s.db.prepare=prepare;await reject(s.store.commitGrant('alice',{ticket,grant:grant(),attemptBinding:s.binding(p)}),'INSTALL_TICKET_INVALID');});
+
+test('disconnect after a relink checkout blocks its delayed grant even after a second authorization',async()=>{
+  const s=await installed();
+  s.setNow(grant().expiresAtMs);
+  const target={connectionId:s.info.connectionId,expectedRevision:1};
+  const attempt=await s.begin();
+  const ticketInput={stateHash:attempt.hash,expiresAtMs:attempt.expiresAtMs};
+  await reject(s.store.createInstallTicket('alice',ticketInput,{...target,expectedRevision:2}),'INSTALL_NOT_AVAILABLE');
+  await s.store.createInstallTicket('alice',ticketInput,target);
+  const ticket=await s.checkout(attempt);
+  const removed=await s.store.disconnect('alice',target.connectionId,target.expectedRevision);
+  const next=await s.begin();
+  await s.store.createInstallTicket('alice',{stateHash:next.hash,expiresAtMs:next.expiresAtMs},
+    {connectionId:removed.connectionId,expectedRevision:removed.revision});
+  const freshGrant=grant({expiresAtMs:s.getNow()+600000,subject:'new-profile'});
+  const connected=await s.store.commitGrant('alice',{ticket:await s.checkout(next),attemptBinding:s.binding(next),grant:freshGrant});
+  assert.notEqual(connected.connectionId,target.connectionId);
+  await reject(s.store.commitGrant('alice',{ticket,attemptBinding:s.binding(attempt),
+    grant:grant({expiresAtMs:s.getNow()+600000})}),'INSTALL_FENCE_CHANGED');
+  assert.deepEqual(await s.store.getMetadata('alice'),connected);
+  assert.equal(row(s).subject,'new-profile');
+});

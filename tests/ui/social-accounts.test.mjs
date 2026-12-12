@@ -1,0 +1,403 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createSocialAccounts,renderSocialAccounts,renderBlueskyOAuth,renderInstagramOAuth,validateInstagramAuthorization,socialIds,socialFocusSelectors} from '../../public/social-accounts.js';
+
+const siteOrigin = 'https://planner.example';
+const now = 1796000000000;
+const endpoint = id => '/api/providers/'+id+'/oauth/';
+const connection = {id:'eb64d661-f732-41e6-bb58-87e0505c6319',revision:4,label:'@studio',expiresAtMs:now+60000};
+const approved = {
+  threads:['https://threads.com/oauth/authorize','threads_basic'],
+  tiktok:['https://www.tiktok.com/v2/auth/authorize/','user.info.basic'],
+  pinterest:['https://www.pinterest.com/oauth/','user_accounts:read'],
+  reddit:['https://www.reddit.com/api/v1/authorize','identity']
+};
+function authorize(id) {
+  const [base,scope] = approved[id];
+  const params = new URLSearchParams({[id==='tiktok'?'client_key':'client_id']:'example123',
+    scope,response_type:'code',redirect_uri:siteOrigin+endpoint(id)+'callback',state:'B'.repeat(43)});
+  if (id === 'reddit') params.set('duration','temporary');
+  return {authorizationUrl:base+'?'+params,expiresAtMs:now+300000};
+}
+const readiness = (patch = {}) => ({providers:socialIds.map(provider=>({provider,stage:'ready',connection:null,...patch[provider]}))});
+const flush = () => new Promise(resolve=>setImmediate(resolve));
+
+function harness({response=readiness(),post,bluesky,instagram,href=siteOrigin+'/#connections',origin=siteOrigin}={}) {
+  const calls = [], writes = [], navigations = [], history = [], focus = [], events = [];
+  const windowTarget = {
+    location:{href},
+    history:{replaceState:(_state,_title,href)=>history.push(href)},
+    document:{querySelector:name=>({focus:()=>focus.push(name)})},
+    navigator:{clipboard:{writeText:async text=>writes.push(text)}}
+  };
+  let clock = now;
+  const controller = createSocialAccounts({siteOrigin:origin,windowTarget,now:()=>clock,
+    navigate:url=>navigations.push(url),onChange:state=>events.push(state),
+    fetcher:async (url,options)=>{
+      calls.push({url,...options});
+      if (url === '/api/providers/social/readiness') return typeof response === 'function' ? response() : Response.json(response);
+      if (bluesky && url === endpoint('bluesky')+'readiness') return Response.json(bluesky);
+      if (instagram && url === endpoint('instagram')+'readiness') return Response.json(instagram);
+      if (options.method === 'POST') return post ? post(url,options) : Response.json(authorize(url.split('/')[3]));
+      return Response.json({},{status:404});
+    }});
+  const click = value => controller.click({closest:sel=>sel === '[data-social-action]' ? {dataset:{socialAction:value}} : null});
+  return {controller,click,calls,writes,navigations,history,focus,events,advance:ms=>clock+=ms,
+    bluesky:()=>renderBlueskyOAuth(controller.snapshot,{siteOrigin:origin}),
+    instagram:(expanded=[])=>renderInstagramOAuth(controller.snapshot,{siteOrigin:origin,expanded}),
+    html:()=>renderSocialAccounts(controller.snapshot,{siteOrigin:origin}),posts:()=>calls.filter(c=>c.method==='POST')};
+}
+
+for (const id of Object.keys(approved)) test(id+' starts once on an explicit click at its official profile endpoint',async t=>{
+  const h = harness();
+  t.after(()=>h.controller.hide());
+  h.click(id+'-start');
+  assert.equal(h.calls.length,0);
+  await h.controller.refresh();
+  assert.equal(h.posts().length,0);
+  assert.match(h.html(),new RegExp('data-social-action="'+id+'-start"'));
+  assert.ok(socialFocusSelectors.includes('[data-social-action="'+id+'-start"]'));
+  h.click(id+'-start');
+  h.click(id+'-start');
+  await flush();
+  assert.equal(h.posts().length,1);
+  const post = h.posts()[0];
+  assert.equal(post.url,endpoint(id)+'start');
+  assert.equal(post.body,'{}');
+  assert.equal(post.redirect,'error');
+  assert.equal(post.credentials,'same-origin');
+  assert.equal(post.cache,'no-store');
+  assert.equal(post.headers['X-Planner-Request'],'1');
+  assert.equal(post.headers['Content-Type'],'application/json');
+  assert.deepEqual(h.navigations,[authorize(id).authorizationUrl]);
+});
+
+test('authorization rejects lookalikes, alternate redirects, scope changes, duplicate keys and expired URLs',async()=>{
+  for (const mutate of [
+    url=>url.replace('threads.com','threads.com.example.net'),
+    url=>url.replace('planner.example','other.example'),
+    url=>url.replace('threads_basic','threads_basic+threads_content_publish'),
+    url=>url.replace('/authorize?','/bad?'),
+    url=>url.replace('response_type=code','response_type=token'),
+    url=>url.replace('state=','extra='),
+    url=>url+'&state='+'A'.repeat(43),
+    url=>url+'#private',
+    url=>url+'\n'
+  ]) {
+    const payload = authorize('threads');
+    const h = harness({post:()=>Response.json({...payload,authorizationUrl:mutate(payload.authorizationUrl)})});
+    await h.controller.refresh();
+    h.click('threads-start');
+    await flush();
+    assert.deepEqual(h.navigations,[]);
+    assert.match(h.html(),/Anmeldung fehlgeschlagen/);
+    h.controller.hide();
+  }
+  const h = harness({post:()=>Response.json({...authorize('reddit'),expiresAtMs:now})});
+  await h.controller.refresh();
+  h.click('reddit-start');
+  await flush();
+  assert.deepEqual(h.navigations,[]);
+});
+
+test('configuration stays folded, callbacks are exact, clipboard actions do not start an authorization',async()=>{
+  const h = harness({response:readiness(Object.fromEntries(socialIds.map(id=>[id,{stage:'not_configured'}])))});
+  await h.controller.refresh();
+  assert.equal((h.html().match(/aria-expanded="false"/g)||[]).length,4);
+  assert.equal((h.html().match(/rel="noopener noreferrer"/g)||[]).length,4);
+  assert.doesNotMatch(h.html(),/type="password"|-start"/);
+  for (const id of socialIds) {
+    h.click(id+'-start');
+    h.click(id+'-copy');
+    await flush();
+    assert.equal(h.writes.at(-1),siteOrigin+endpoint(id)+'callback');
+    assert.ok(h.html().includes('value="'+h.writes.at(-1)+'"'));
+  }
+  assert.equal(h.posts().length,0);
+  const local = harness({origin:'http://127.0.0.1:8080'});
+  await local.controller.refresh();
+  assert.equal(local.html(),'');
+  assert.equal(local.calls.length,0);
+});
+
+test('callback hints only clear exact returns, and linked hints cannot grant access',async()=>{
+  const h = harness({href:siteOrigin+'/?threads=linked#connections'});
+  assert.deepEqual(h.history,['/#connections']);
+  await h.controller.refresh();
+  assert.match(h.html(),/Verbindung nicht bestätigt/);
+  assert.doesNotMatch(h.html(),/Verbunden ·/);
+  assert.equal(h.posts().length,0);
+  for (const query of ['x=failed','reddit=linked&x=failed','threads=failed&threads=linked','pinterest=untrusted']) {
+    assert.deepEqual(harness({href:siteOrigin+'/?'+query+'#connections'}).history,[]);
+  }
+});
+
+test('readiness rejects duplicate identities, invalid revisions and malformed stages',async()=>{
+  for (const response of [
+    readiness({reddit:{provider:'tiktok'}}),
+    readiness({tiktok:{stage:'linked'}}),
+    readiness({threads:{stage:'linked',connection:{...connection,revision:0}}}),
+    readiness({pinterest:{stage:'linked',connection:{...connection,canRefresh:'yes'}}}),
+    readiness({reddit:{stage:'ready',connection}})
+  ]) {
+    const h = harness({response});
+    await h.controller.refresh();
+    h.click('threads-start');
+    assert.equal(h.controller.snapshot.phase,'error');
+    assert.doesNotMatch(h.html(),/data-social-action|@studio/);
+    assert.deepEqual(h.posts(),[]);
+  }
+});
+
+test('disconnect is confirmed for one account and revision and then reconciled from the server',async()=>{
+  const response = readiness({threads:{stage:'linked',connection:{...connection,label:'<b>Studio</b>',secret:'hidden-value'}}});
+  const h = harness({response,post:()=>{
+    response.providers = readiness().providers;
+    return new Response(null,{status:204});
+  }});
+  await h.controller.refresh();
+  assert.match(h.html(),/Verbunden · &lt;b&gt;Studio&lt;\/b&gt; · Manueller Versand/);
+  assert.doesNotMatch(JSON.stringify(h.controller.snapshot),/hidden-value/);
+  h.click('threads-confirm');
+  h.click('threads-disconnect');
+  assert.equal(h.focus.at(-1),'[data-social-action="threads-cancel"]');
+  assert.equal(h.controller.cancelDisconnect(),true);
+  assert.equal(h.focus.at(-1),'[data-social-action="threads-disconnect"]');
+  h.click('threads-disconnect');
+  h.click('reddit-confirm');
+  assert.equal(h.posts().length,0);
+  h.click('threads-confirm');
+  h.click('threads-confirm');
+  await flush();
+  assert.equal(h.posts().length,1);
+  assert.equal(h.posts()[0].url,endpoint('threads')+'disconnect');
+  assert.deepEqual(JSON.parse(h.posts()[0].body),{connectionId:connection.id,revision:4});
+  assert.equal(h.controller.snapshot.accounts.threads.stage,'ready');
+  assert.equal(h.focus.at(-1),'[data-social-action="threads-start"]');
+});
+
+test('expired access can be renewed once by click, failure falls back to fresh login',async()=>{
+  for (const success of [true,false]) {
+    const response = readiness({tiktok:{stage:'linked',connection:{...connection,canRefresh:true}}});
+    const h = harness({response,post:()=>{
+      if (!success) return Response.json({reason:'PRIVATE'},{status:502});
+      response.providers.find(p=>p.provider==='tiktok').connection = {...connection,revision:5,expiresAtMs:now+120000};
+      return new Response(null,{status:204});
+    }});
+    await h.controller.refresh();
+    h.advance(61000);
+    response.providers.find(p=>p.provider==='tiktok').stage = success ? 'linked' : 'expired';
+    assert.equal(h.controller.checkExpiry(),true);
+    h.click('tiktok-start');
+    assert.equal(h.posts().length,0);
+    assert.match(h.html(),/Zugriff erneuern/);
+    h.click('tiktok-refresh');
+    await flush();
+    assert.equal(h.posts().length,1);
+    assert.equal(h.posts()[0].url,endpoint('tiktok')+'refresh');
+    assert.deepEqual(JSON.parse(h.posts()[0].body),{connectionId:connection.id,revision:4});
+    assert.match(h.html(),success?/Verbunden · @studio/:/Erneut verbinden/);
+    assert.doesNotMatch(h.html(),/PRIVATE/);
+    h.controller.hide();
+  }
+});
+
+test('late responses after hiding cannot restore data or navigate, even when fetch ignores abort',async()=>{
+  let finish;
+  const hold = () => new Promise(resolve=>finish=resolve);
+  const h = harness({response:hold});
+  const load = h.controller.refresh();
+  const emitted = h.events.length;
+  h.controller.hide();
+  finish(Response.json(readiness()));
+  await load;
+  assert.equal(h.controller.snapshot.phase,'idle');
+  assert.equal(h.events.length,emitted);
+  const second = harness({post:hold});
+  await second.controller.refresh();
+  second.click('tiktok-start');
+  second.controller.hide();
+  assert.equal(second.posts()[0].signal.aborted,true);
+  finish(Response.json(authorize('tiktok')));
+  await flush();
+  assert.deepEqual(second.navigations,[]);
+  assert.equal(second.controller.snapshot.phase,'idle');
+});
+
+test('one unavailable provider does not block the rest, expiry checks for refresh rights without writing',async()=>{
+  const response = readiness({threads:{stage:'unavailable'},pinterest:{stage:'linked',connection}});
+  const h = harness({response});
+  await h.controller.refresh();
+  assert.equal(h.controller.snapshot.accounts.threads.stage,'unavailable');
+  assert.match(h.html(),/reddit-start/);
+  assert.doesNotMatch(h.html(),/threads-start/);
+  h.advance(61000);
+  Object.assign(response.providers.find(p=>p.provider==='pinterest'),{stage:'expired',connection:{...connection,canRefresh:true}});
+  h.controller.checkExpiry();
+  await flush();
+  assert.equal(h.posts().length,0);
+  assert.match(h.html(),/pinterest-refresh/);
+  h.controller.hide();
+});
+
+const blueskyReady = {provider:'bluesky',stage:'ready',connection:null,publishingEnabled:true};
+function pushedAuthorization(client=siteOrigin+'/bluesky-client-metadata.json',requestUri='urn:ietf:params:oauth:request_uri:request_1') {
+  const params = new URLSearchParams({client_id:client,request_uri:requestUri});
+  return {authorizationUrl:'https://bsky.social/oauth/authorize?'+params,expiresAtMs:now+60000};
+}
+
+test('Bluesky authorizes via its fixed PAR endpoint even when the profile-only service is unavailable',async()=>{
+  for (const origin of [siteOrigin,'https://api.example']) {
+    const data = pushedAuthorization(origin+'/bluesky-client-metadata.json');
+    const h = harness({response:{},bluesky:blueskyReady,post:()=>Response.json(data)});
+    await h.controller.refresh();
+    assert.equal(h.controller.snapshot.phase,'error');
+    assert.match(h.bluesky(),/Mit Bluesky verbinden/);
+    h.click('bluesky-start');
+    await flush();
+    assert.deepEqual(h.navigations,[data.authorizationUrl]);
+    assert.equal(h.posts()[0].url,endpoint('bluesky')+'start');
+    assert.equal(h.posts()[0].body,'{}');
+    h.controller.hide();
+  }
+});
+
+test('Bluesky rejects non-PAR requests, alternate hosts, unsafe client identifiers and extra parameters',async()=>{
+  const {authorizationUrl} = pushedAuthorization();
+  for (const payload of [
+    pushedAuthorization('https://user:pass@planner.example/bluesky-client-metadata.json'),
+    pushedAuthorization('https://127.0.0.1/bluesky-client-metadata.json'),
+    pushedAuthorization(siteOrigin+'/bluesky-client-metadata.json?next=x'),
+    pushedAuthorization(siteOrigin+'/other.json'),
+    pushedAuthorization(undefined,'https://api.example/request'),
+    {...pushedAuthorization(),authorizationUrl:authorizationUrl+'&scope=anything'},
+    {...pushedAuthorization(),authorizationUrl:authorizationUrl.replace('bsky.social','bsky.social.example.net')}
+  ]) {
+    const h = harness({bluesky:blueskyReady,post:()=>Response.json(payload)});
+    await h.controller.refresh();
+    h.click('bluesky-start');
+    await flush();
+    assert.equal(h.navigations.length,0);
+    h.controller.hide();
+  }
+});
+
+test('Bluesky publisher remains separate from profile-only login, with fallback for preconfigured direct publishing',async()=>{
+  const bluesky = {...blueskyReady,stage:'linked',connection:{...connection,label:'@studio.bsky.social'}};
+  const h = harness({bluesky,post:()=>{
+    Object.assign(bluesky,blueskyReady);
+    return new Response(null,{status:204});
+  }});
+  await h.controller.refresh();
+  assert.match(h.bluesky(),/href="\/bluesky-publish.html"/);
+  assert.match(h.bluesky(),/@studio.bsky.social/);
+  bluesky.publishingEnabled = false;
+  await h.controller.refresh();
+  assert.doesNotMatch(h.bluesky(),/bluesky-publish.html/);
+  h.click('bluesky-disconnect');
+  h.click('bluesky-confirm');
+  await flush();
+  assert.equal(h.posts()[0].url,endpoint('bluesky')+'disconnect');
+  assert.deepEqual(JSON.parse(h.posts()[0].body),{connectionId:connection.id,revision:4});
+  assert.match(h.bluesky(),/bluesky-start/);
+  bluesky.stage = 'not_configured';
+  await h.controller.refresh();
+  assert.equal(h.bluesky(),'');
+  h.controller.hide();
+});
+
+const instagramReady = {provider:'instagram',stage:'ready',connection:null,publishingEnabled:true};
+const instagramLabel = {...connection,label:'@studio.nord',subject:'12345678901234567'};
+
+function instagramAuthorization(changes={}) {
+  const params = new URLSearchParams({
+    client_id:'823910',response_type:'code',redirect_uri:siteOrigin+endpoint('instagram')+'callback',
+    state:'z'.repeat(43),scope:'instagram_business_basic,instagram_business_content_publish',enable_fb_login:'false',...changes
+  });
+  return {authorizationUrl:'https://www.instagram.com/oauth/authorize?'+params,expiresAtMs:now+300000};
+}
+
+test('direct Instagram login uses one click and stays independent of Meta, Bluesky and profile status',async()=>{
+  const data = instagramAuthorization();
+  const h = harness({response:{},instagram:instagramReady,post:()=>Response.json(data),href:siteOrigin+'/?instagram=linked#connections'});
+  assert.deepEqual(h.history,[]);
+  await h.controller.refresh();
+  assert.equal(h.controller.snapshot.phase,'error');
+  assert.match(h.instagram(),/data-account-row="instagram-direct"/);
+  assert.match(h.instagram(),/takt-icons.svg#instagram/);
+  assert.match(h.instagram(),/Mit Instagram verbinden/);
+  assert.doesNotMatch(h.instagram(),/Facebook|Verbunden ·/);
+  assert.equal(h.posts().length,0);
+  h.click('instagram-start');
+  h.click('instagram-start');
+  await flush();
+  assert.deepEqual(h.posts().map(p=>[p.url,p.body]),[[endpoint('instagram')+'start','{}']]);
+  assert.deepEqual(h.navigations,[data.authorizationUrl]);
+  h.controller.hide();
+});
+
+test('direct Instagram validation permits only the agreed account, scopes, HTTPS callback and login mode',()=>{
+  const valid = instagramAuthorization();
+  assert.equal(validateInstagramAuthorization(valid,siteOrigin,now),valid.authorizationUrl);
+  const replace = (before,after)=>({...valid,authorizationUrl:valid.authorizationUrl.replace(before,after)});
+  for (const payload of [
+    replace('instagram.com','instagram.com.invalid'),replace('www.instagram.com','www.facebook.com'),
+    replace('/authorize?','/authorize/?'),replace('enable_fb_login=false','enable_fb_login=false&enable_fb_login=true'),
+    instagramAuthorization({client_id:'ABC'}),instagramAuthorization({client_id:'0123456'}),
+    instagramAuthorization({state:'invalid'}),instagramAuthorization({scope:'instagram_business_basic'}),
+    instagramAuthorization({enable_fb_login:true}),instagramAuthorization({response_type:'token'}),
+    instagramAuthorization({redirect_uri:siteOrigin+endpoint('meta')+'callback'}),instagramAuthorization({force_reauth:true}),
+    instagramAuthorization({scope:'instagram_business_basic,instagram_business_content_publish,instagram_business_manage_comments'}),
+    {...valid,expiresAtMs:now}
+  ]) assert.throws(()=>validateInstagramAuthorization(payload,siteOrigin,now));
+  const local = 'http://localhost:3000';
+  assert.throws(()=>validateInstagramAuthorization(instagramAuthorization({redirect_uri:local+endpoint('instagram')+'callback'}),local,now));
+});
+
+test('Instagram login stays hidden without positive readiness, including the legacy status contract',async()=>{
+  for (const instagram of [
+    undefined,
+    {schemaVersion:1,provider:'instagram',stage:'not_configured',canPublish:false,connection:null},
+    {...instagramReady,stage:'not_configured'},
+    {...instagramReady,stage:'unavailable'},
+    {...instagramReady,stage:'linked',connection:{...instagramLabel,subject:'bad'}},
+    {...instagramReady,stage:'linked',connection:{...instagramLabel,label:'invalid'}},
+    {...instagramReady,provider:'bluesky'}
+  ]) {
+    const h = harness({instagram});
+    await h.controller.refresh();
+    assert.equal(h.instagram(),'');
+    h.click('instagram-start');
+    assert.equal(h.posts().length,0);
+    assert.match(h.html(),/threads-start/);
+    h.controller.hide();
+  }
+});
+
+test('direct Instagram shows the dedicated composer only when enabled and disconnects its own grant',async()=>{
+  const instagram = {...instagramReady,stage:'linked',connection:instagramLabel};
+  const h = harness({instagram,post:()=>{
+    Object.assign(instagram,instagramReady);
+    return new Response(null,{status:204});
+  }});
+  await h.controller.refresh();
+  assert.match(h.instagram(),/href="\/meta\.html\?channel=instagram"/);
+  assert.match(h.instagram(),/@studio.nord/);
+  assert.match(h.instagram(['instagram-direct']),/data-account-toggle="instagram-direct"[^>]+aria-expanded="true"/);
+  assert.doesNotMatch(h.instagram(),/12345678901234567|Manueller Versand/);
+  instagram.publishingEnabled = false;
+  await h.controller.refresh();
+  assert.doesNotMatch(h.instagram(),/meta\.html/);
+  assert.match(h.instagram(),/Versand deaktiviert/);
+  h.advance(61000);
+  h.controller.checkExpiry();
+  assert.match(h.instagram(),/Erneut verbinden/);
+  assert.equal(h.posts().length,0);
+  h.click('instagram-disconnect');
+  h.click('instagram-confirm');
+  await flush();
+  assert.equal(h.posts()[0].url,endpoint('instagram')+'disconnect');
+  assert.deepEqual(JSON.parse(h.posts()[0].body),{connectionId:connection.id,revision:4});
+  assert.match(h.instagram(),/instagram-start/);
+  h.controller.hide();
+});

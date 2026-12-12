@@ -2,9 +2,8 @@ import {INSTAGRAM_SCOPES,INSTAGRAM_API_VERSION} from './contract.mjs';
 export const INSTAGRAM_READINESS_PATH='/api/providers/instagram/oauth/readiness';
 const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Vary':'oai-authenticated-user-id'};
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers});
-/** Deliberately no start/callback route until reviewed state, credential lifecycle
- * and authorization-code injection protection are integrated. Env flags alone
- * cannot turn protocol implementation into a live account connection. */
+/** Legacy readiness for installations without direct Instagram Login.
+ * The hosted OAuth router handles explicitly configured accounts first. */
 export async function handleInstagramOAuth(request){
  const url=new URL(request.url);if(url.pathname!==INSTAGRAM_READINESS_PATH)return null;
  const owner=request.headers.get('oai-authenticated-user-id');

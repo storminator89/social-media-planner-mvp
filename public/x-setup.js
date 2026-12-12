@@ -24,9 +24,9 @@ export const X_SETUP_DATA=freeze({
       title:'Sichere Anbindung fertigstellen',
       description:'Die X-App und der geschützte Rückweg zum Planer müssen eingerichtet und geprüft werden. Dieser Schritt muss vor der Kontofreigabe abgeschlossen sein.',
       details:[
-        'Vorgesehen ist eine serverseitige Web-App mit OAuth 2.0 und PKCE S256. Die bei X registrierte Rücksprungadresse muss exakt zum geprüften Planer passen.',
-        'OAuth-Kern, verschlüsselte Speicherung und geschützte Serverrouten sind lokal vorbereitet. Die freigegebene Live-Konfiguration, Prüfung auf dem echten Host fehlen noch. Die Browser-Bedienung ist vorbereitet und bleibt ohne diese Voraussetzungen gesperrt.',
-        'Die vorbereitete X-Rücksprungroute ist ohne freigegebene Live-Einrichtung nicht aktiv. Client-Secrets und Tokens gehören ausschließlich in eine freigegebene sichere Serverablage, nicht in diese Ansicht oder einen Chat.'
+        'Registriere eine serverseitige Web-App mit OAuth 2.0 und PKCE S256. Die bei X registrierte Rücksprungadresse muss exakt zum geprüften Planer passen.',
+        'Der Betreiber gibt die App, den Arbeitsbereich, die verschlüsselte Speicherung und mögliche API-Kosten auf dem Server frei.',
+        'Client-Secrets und Tokens bleiben auf dem Server.'
       ],
       links:[{label:'Offizielle X-OAuth-Anleitung lesen',url:'https://docs.x.com/fundamentals/authentication/oauth-2-0/authorization-code'}]
     },
@@ -35,8 +35,8 @@ export const X_SETUP_DATA=freeze({
       title:'Konto bewusst bei X freigeben',
       description:'Erst nach technischer Prüfung und Kostenfreigabe wird der offizielle X-Anmeldeweg freigeschaltet. Prüfe dort Konto, App und Berechtigungen.',
       details:[
-        'Der vorbereitete Ablauf sieht tweet.read, users.read und tweet.write vor. tweet.write erlaubt der App auf X das Schreiben von Beiträgen; Versand aus diesem Planer bleibt trotzdem gesondert gesperrt.',
-        'offline.access für dauerhaften Zugriff und Erneuerung wäre eine zusätzliche bewusste Freigabe. Es wird nicht automatisch mit angefordert.',
+        'Der Standardzugang verwendet tweet.read und users.read zur Kontoprüfung. Bei einer individuellen Serverintegration können weitere Rechte angefragt werden. Prüfe die angezeigten Rechte bei X.',
+        'Der Betreiber kann offline.access für eine manuelle Erneuerung anfordern. Dieses Recht wird dir bei X angezeigt.',
         'Eine Verbindung darf erst nach erfolgreicher serverseitiger Kontoprüfung und geprüftem Lesen der gespeicherten Verbindung erscheinen. Abbruch oder unklarer Ausgang ist keine bestätigte Verbindung.'
       ],
       links:[]

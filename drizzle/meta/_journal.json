@@ -169,6 +169,27 @@
       "when": 1794070000015,
       "tag": "0024_meta_oauth_targets",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1794070000016,
+      "tag": "0025_social_oauth",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1794070000017,
+      "tag": "0026_bluesky_oauth",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1794070000018,
+      "tag": "0027_x_oauth",
+      "breakpoints": true
     }
   ]
 }

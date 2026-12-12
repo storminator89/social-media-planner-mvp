@@ -74,9 +74,12 @@ function matchesEmbed(embed,images) {
     embed.images.every((item,index) => item?.alt === images[index].alt && matchesBlueskyBlob(item.image,images[index]));
 }
 
-export function createBlueskyPublisher(transport,config) {
+export function createBlueskyPublisher(transport,config,oauth = null) {
   const request = createHTTP(transport,{requestCache:false,requestRedirect:'manual'});
   async function rpc(method,endpoint,{token,body,query,contentType='application/json'}={}) {
+    if (oauth && method === 'POST') {
+      return oauth.post(token,endpoint,contentType,contentType === 'application/json' ? JSON.stringify(body) : body);
+    }
     const deadline = createDeadline(8000);
     try {
       const url = new URL(config.pds + '/xrpc/' + endpoint);
@@ -91,6 +94,7 @@ export function createBlueskyPublisher(transport,config) {
 
   return {
     async signIn() {
+      if (oauth) return oauth.signIn();
       const {status,body} = await rpc('POST','com.atproto.server.createSession',{body:{identifier:config.did,password:config.password}});
       if (status !== 200 || body.did !== config.did || body.handle !== config.handle || body.active === false ||
           typeof body.accessJwt !== 'string' || body.accessJwt.length > 4096 || !tokenPattern.test(body.accessJwt)) return null;

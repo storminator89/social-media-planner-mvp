@@ -58,7 +58,7 @@ export const YOUTUBE_SETUP_DATA = freeze({
     }
   ],
   limitations: [
-    'Die Tokenlaufzeit begrenzt den Zugriff. Kein automatisches Erneuern, erneutes Verbinden oder Hintergrundversand.',
+    'Nach Ablauf bei Google erneut verbinden. Kein automatischer Hintergrundversand.',
     'Bestätige die Sichtbarkeit vor jedem Upload. Öffentliche und nicht gelistete Uploads benötigen zusätzlich eine Serverfreigabe. Veröffentlichungstermine legst du in YouTube Studio fest.',
     'MP4 oder WebM bis 8 MiB je Datei, bis zu 20 gespeicherte Dateien. Uploads lösen keine Abonnenten-Benachrichtigung aus.'
   ]

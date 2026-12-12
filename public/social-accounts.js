@@ -1,0 +1,362 @@
+import {renderConnectionCard} from './connection-card.js';
+import {isProviderSiteOrigin} from './provider-setup.js';
+import {actionIcon} from './takt-icons.js';
+
+// These four grants are profile-only. Bluesky uses its own pushed authorization protocol.
+const providers = {
+  threads:{name:'Threads',authorize:'https://threads.com/oauth/authorize',scope:'threads_basic',dashboard:'https://developers.facebook.com/apps/'},
+  tiktok:{name:'TikTok',authorize:'https://www.tiktok.com/v2/auth/authorize/',scope:'user.info.basic',dashboard:'https://developers.tiktok.com/apps/'},
+  pinterest:{name:'Pinterest',authorize:'https://www.pinterest.com/oauth/',scope:'user_accounts:read',dashboard:'https://developers.pinterest.com/apps/'},
+  reddit:{name:'Reddit',authorize:'https://www.reddit.com/api/v1/authorize',scope:'identity',dashboard:'https://www.reddit.com/prefs/apps/'}
+};
+export const socialIds = Object.freeze(Object.keys(providers));
+const directProviders = {
+  bluesky:{name:'Bluesky',card:'bluesky',authorize:'https://bsky.social/oauth/authorize',publisher:'/bluesky-publish.html'},
+  instagram:{name:'Instagram',card:'instagram-direct',authorize:'https://www.instagram.com/oauth/authorize',
+    scope:'instagram_business_basic,instagram_business_content_publish',publisher:'/meta.html?channel=instagram'}
+};
+const directIds = Object.keys(directProviders);
+// Instagram returns to its composer. Leave the planner URL untouched for that provider.
+const returnIds = [...socialIds,'bluesky'];
+const path = id => '/api/providers/' + id + '/oauth/';
+const callback = (id,origin) => origin + path(id) + 'callback';
+const selector = (id,action) => `[data-social-action="${id}-${action}"]`;
+export const socialFocusSelectors = Object.freeze([...socialIds,...directIds].flatMap(id => [
+  ...['start','refresh','disconnect','cancel','confirm','copy'].map(action => selector(id,action)),
+  ...(directProviders[id] ? ['[href="'+directProviders[id].publisher+'"]'] : ['#social-callback-' + id, '#social-dashboard-' + id])
+]));
+const invalid = () => Error('Kontostatus nicht bestätigt.');
+const escape = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const positive = value => Number.isSafeInteger(value) && value > 0;
+const blueskyHandle = /^@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+function readAccounts(data,ids) {
+  const direct = ids.length === 1;
+  if (direct) {
+    if (typeof data?.publishingEnabled !== 'boolean') throw invalid();
+    data = {providers:[data]};
+  }
+  if (!Array.isArray(data?.providers) || data.providers.length !== ids.length) throw invalid();
+  const accounts = {};
+  for (const {provider,stage,connection,publishingEnabled} of data.providers) {
+    if (!ids.includes(provider) || Object.hasOwn(accounts,provider)) throw invalid();
+    if (['not_configured','ready','unavailable'].includes(stage) && connection === null) {
+      accounts[provider] = {stage,connection:null};
+      continue;
+    }
+    if (!['linked','expired'].includes(stage) || !connection) throw invalid();
+    const {id,label,revision,expiresAtMs,canRefresh = false} = connection;
+    if (typeof canRefresh !== 'boolean' || typeof id !== 'string' || !uuid.test(id) || typeof label !== 'string' || !label.trim() || label.length > 255 ||
+        /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(label) || !positive(revision) || !positive(expiresAtMs)) throw invalid();
+    if (provider === 'bluesky' && (label.length > 254 || !blueskyHandle.test(label))) throw invalid();
+    if (provider === 'instagram' && (!/^@[A-Za-z0-9._]{1,30}$/.test(label) ||
+        typeof connection.subject !== 'string' || !/^[1-9][0-9]{0,30}$/.test(connection.subject))) throw invalid();
+    if (canRefresh && !['tiktok','pinterest'].includes(provider)) throw invalid();
+    accounts[provider] = {stage,connection:{id,label,revision,expiresAtMs,canRefresh}};
+    if (direct) accounts[provider].publishingEnabled = publishingEnabled;
+  }
+  return accounts;
+}
+
+function authorizationURL(id,payload,siteOrigin,now) {
+  const {authorizationUrl,expiresAtMs} = payload;
+  const {authorize,scope} = providers[id] ?? directProviders[id];
+  if (!positive(expiresAtMs) || expiresAtMs <= now || expiresAtMs > now + 600000 ||
+      typeof authorizationUrl !== 'string' || authorizationUrl.length > 4096 ||
+      !authorizationUrl.startsWith(authorize+'?') || /[\u0000-\u0020\u007f#]/.test(authorizationUrl)) throw invalid();
+  const params = new URL(authorizationUrl).searchParams;
+  if (id === 'bluesky') {
+    // All scopes, state and redirect parameters are on the server in a PAR request.
+    const client = params.get('client_id');
+    const origin = new URL(client).origin;
+    if (params.size !== 2 || !isProviderSiteOrigin(origin) || origin.length > 253 || origin.endsWith('.') || origin.endsWith('.local') ||
+        client !== origin+'/bluesky-client-metadata.json' ||
+        !/^urn:ietf:params:oauth:request_uri:[A-Za-z0-9._~-]{1,512}$/.test(params.get('request_uri') ?? '')) throw invalid();
+    return authorizationUrl;
+  }
+  const expected = {scope,redirect_uri:callback(id,siteOrigin),response_type:'code'};
+  if (id === 'reddit') expected.duration = 'temporary';
+  if (id === 'instagram') expected.enable_fb_login = 'false';
+  const client = params.get(id === 'tiktok' ? 'client_key' : 'client_id');
+  const clientPattern = id === 'instagram' ? /^[1-9][0-9]{0,30}$/ : /^[A-Za-z0-9_-]{1,256}$/;
+  if (params.size !== Object.keys(expected).length + 2 ||
+      !Object.entries(expected).every(([key,value]) => params.get(key) === value) ||
+      !clientPattern.test(client ?? '') || !/^[A-Za-z0-9_-]{43}$/.test(params.get('state') ?? '')) throw invalid();
+  return authorizationUrl;
+}
+
+export function validateInstagramAuthorization(payload,siteOrigin,nowMs=Date.now()) {
+  if (!isProviderSiteOrigin(siteOrigin) || siteOrigin.endsWith('.local') || siteOrigin.endsWith('.') ||
+      !Number.isSafeInteger(nowMs) || nowMs < 0 || !payload) throw invalid();
+  return authorizationURL('instagram',payload,siteOrigin,nowMs);
+}
+
+// The return query is a navigation hint. Only a fresh readiness response can establish a grant.
+function consumeReturn(browser,siteOrigin) {
+  try {
+    const url = new URL(browser.location.href);
+    const match = /^\?([a-z]+)=(linked|failed|cancelled)$/.exec(url.search);
+    if (!match || !returnIds.includes(match[1]) || url.origin !== siteOrigin || url.pathname !== '/' || url.hash !== '#connections') return;
+    browser.history.replaceState(browser.history.state,'','/#connections');
+    return {id:match[1],outcome:match[2]};
+  } catch { /* Readiness is still available when history is inaccessible. */ }
+}
+
+function button(id,action,icon,label,style='subtle',disabled=false) {
+  return `<button type="button" class="button ${style}" data-social-action="${id}-${action}"${disabled?' disabled':''}>${actionIcon(icon)}${label}</button>`;
+}
+
+function setup(id,siteOrigin) {
+  const {name,dashboard} = providers[id];
+  const address = escape(callback(id,siteOrigin));
+  return `<section class="provider-setup" aria-label="${name} einrichten">
+    <label for="social-callback-${id}">Rückkehradresse für ${name}</label>
+    <input id="social-callback-${id}" readonly spellcheck="false" autocomplete="off" value="${address}">
+    <div class="account-actions">
+      ${button(id,'copy','copy','Adresse kopieren')}
+      <a id="social-dashboard-${id}" class="button subtle" href="${dashboard}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${actionIcon('settings')}App einrichten<span class="sr-only"> (neuer Tab)</span></a>
+    </div>
+  </section>`;
+}
+
+function renderAccount(id,{phase,accounts,operation,feedback},{expanded = [],siteOrigin}) {
+  const direct = directProviders[id];
+  const name = (direct ?? providers[id]).name;
+  const card = direct?.card ?? id;
+  const account = phase === 'ready' ? accounts?.[id] : null;
+  if (direct && !['ready','linked','expired'].includes(account?.stage)) return '';
+  const action = operation?.id === id ? operation.kind : null;
+  const busy = phase === 'loading' || ['start','disconnect','refresh'].includes(action);
+  let label = phase === 'loading' ? 'Wird geprüft …' : 'Status nicht verfügbar';
+  let tone = 'unknown', primary = '', options = '', notice = '';
+  if (account?.stage === 'not_configured') {
+    label = 'Einrichtung erforderlich';
+    tone = 'setup';
+    options = setup(id,siteOrigin);
+  }
+  if (account?.stage === 'ready' || account?.stage === 'expired') {
+    const expired = account.stage === 'expired';
+    label = expired ? 'Freigabe abgelaufen' : direct ? 'Bereit zum Verbinden' : 'Profilzugriff · Manueller Versand';
+    tone = expired ? 'setup' : 'approval';
+    primary = expired && account.connection.canRefresh ?
+      button(id,'refresh','refresh',action === 'refresh' ? 'Wird erneuert …' : 'Zugriff erneuern','primary',!!operation) :
+      button(id,'start','link',action === 'start' ? 'Weiterleitung …' : expired ? 'Erneut verbinden' : 'Mit '+name+' verbinden','primary',!!operation);
+  }
+  if (account?.connection) {
+    const disconnect = button(id,'disconnect','logout','Trennen','subtle',!!operation);
+    if (account.stage === 'linked') {
+      label = 'Verbunden · '+account.connection.label;
+      if (!direct) label += ' · Manueller Versand';
+      else if (!account.publishingEnabled) label += ' · Versand deaktiviert';
+      tone = 'linked';
+      if (direct && account.publishingEnabled) {
+        primary = `<a class="button subtle" href="${direct.publisher}">${actionIcon('send')}Versand öffnen</a>`;
+        options = `<div class="account-actions">${disconnect}</div>`;
+      } else primary = disconnect;
+    } else options = `<div class="account-actions">${disconnect}</div>`;
+  }
+  if (action === 'confirm') {
+    notice = `<div class="account-row-body" role="group" aria-labelledby="social-question-${id}">
+      <p class="connection-description" id="social-question-${id}">${name} in Takt trennen?</p>
+      <div class="account-actions">${button(id,'cancel','x','Abbrechen')}${button(id,'confirm','logout','Jetzt trennen','danger')}</div>
+    </div>`;
+  }
+  if (feedback?.id === id) notice += `<p class="connection-description" role="${feedback.error?'alert':'status'}">${escape(feedback.text)}</p>`;
+  return renderConnectionCard({id:card,icon:id,name,label,tone,busy,primary,notice,options,open:expanded.includes(card),
+    optionsLabel:account?.connection?'Zugriff verwalten':'Einrichtung'});
+}
+
+export function renderSocialAccounts(snapshot = {},options = {}) {
+  if (!isProviderSiteOrigin(options.siteOrigin)) return '';
+  return socialIds.map(id => renderAccount(id,snapshot,options)).join('');
+}
+
+export function renderBlueskyOAuth(snapshot = {},options = {}) {
+  if (!isProviderSiteOrigin(options.siteOrigin)) return '';
+  return renderAccount('bluesky',snapshot.bluesky ?? {},options);
+}
+
+export function renderInstagramOAuth(snapshot = {},options = {}) {
+  if (!isProviderSiteOrigin(options.siteOrigin)) return '';
+  return renderAccount('instagram',snapshot.instagram ?? {},options);
+}
+
+function createGroup(ids,readinessPath,returned,{siteOrigin,windowTarget,fetcher,now,navigate,onChange}) {
+  let phase = 'idle', accounts = {}, operation = null, feedback = null, active, timer;
+  const snapshot = () => structuredClone({phase,accounts,operation,feedback});
+  const emit = () => onChange();
+  const focus = name => windowTarget?.document?.querySelector?.(name)?.focus?.();
+  function hide() {
+    active?.abort();
+    active = null;
+    clearTimeout(timer);
+    phase = 'idle';
+    accounts = {};
+    operation = feedback = null;
+  }
+  function checkExpiry(recheck = true) {
+    clearTimeout(timer);
+    let next = Infinity, changed = false, reload = false;
+    const currentTime = now();
+    for (const [provider,account] of Object.entries(accounts)) {
+      if (account.stage !== 'linked') continue;
+      if (account.connection.expiresAtMs <= currentTime) {
+        account.stage = 'expired';
+        if (!account.connection.canRefresh && ['tiktok','pinterest'].includes(provider)) reload = true;
+        changed = true;
+      } else next = Math.min(next,account.connection.expiresAtMs);
+    }
+    if (next !== Infinity) {
+      timer = setTimeout(checkExpiry,Math.min(next-currentTime,2147483647));
+      timer.unref?.();
+    }
+    // A grant can acquire a refresh action only when the server confirms expiry.
+    if (reload && recheck && !operation) void refresh();
+    else if (changed) emit();
+    return changed;
+  }
+  async function request(path,signal,body,empty=false) {
+    const headers = {Accept:'application/json','X-Planner-Request':'1'};
+    if (body) headers['Content-Type'] = 'application/json';
+    const deadline = AbortSignal.any([signal,AbortSignal.timeout(body?20000:10000)]);
+    const response = await fetcher(path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,
+      credentials:'same-origin',cache:'no-store',redirect:'error',signal:deadline});
+    if (deadline.aborted || !response.ok || response.redirected) throw invalid();
+    if (empty && response.status === 204) return;
+    if (empty || !/^application\/json(?:\s*;|$)/i.test(response.headers.get('Content-Type') || '')) throw invalid();
+    const value = await response.json();
+    if (deadline.aborted) throw invalid();
+    return value;
+  }
+  async function refresh(after = null) {
+    if (!isProviderSiteOrigin(siteOrigin) || phase === 'loading' || operation) return;
+    hide();
+    active = new AbortController();
+    const {signal} = active;
+    phase = 'loading';
+    emit();
+    try {
+      const data = await request(readinessPath,signal);
+      if (signal.aborted) return;
+      accounts = readAccounts(data,ids);
+      phase = 'ready';
+      if (after) {
+        const {id,kind} = after;
+        const account = accounts[id];
+        if (kind === 'refresh' && account.stage === 'expired') {
+          account.connection.canRefresh = false;
+          feedback = {id,text:'Bitte melde dich erneut an.',error:true};
+        } else if (kind === 'disconnect' && account.connection) {
+          feedback = {id,text:'Trennung nicht bestätigt. Prüfe den Status.',error:true};
+        }
+      }
+      if (returned && accounts[returned.id].stage !== 'linked') {
+        const {id,outcome} = returned;
+        feedback = outcome === 'cancelled' ? {id,text:'Anmeldung abgebrochen.'} : {id,text:'Verbindung nicht bestätigt.',error:true};
+      }
+      returned = null;
+      if (checkExpiry(false)) return;
+    } catch {
+      if (signal.aborted) return;
+      phase = 'error';
+    }
+    emit();
+  }
+  async function start(id) {
+    const {signal} = active;
+    operation = {id,kind:'start'};
+    feedback = null;
+    emit();
+    try {
+      const data = await request(path(id)+'start',signal,{});
+      if (signal.aborted) return;
+      navigate(id === 'instagram' ? validateInstagramAuthorization(data,siteOrigin,now()) : authorizationURL(id,data,siteOrigin,now()));
+    } catch {
+      if (signal.aborted) return;
+      operation = null;
+      feedback = {id,text:'Anmeldung fehlgeschlagen. Prüfe den Status.',error:true};
+      emit();
+      focus(selector(id,'start'));
+    }
+  }
+  function cancelDisconnect() {
+    if (operation?.kind !== 'confirm') return false;
+    const {id} = operation;
+    operation = null;
+    emit();
+    focus(selector(id,'disconnect'));
+    return true;
+  }
+  async function updateConnection(id,kind) {
+    const {signal} = active;
+    const {id:connectionId,revision} = accounts[id].connection;
+    operation = {id,kind};
+    feedback = null;
+    emit();
+    try {
+      await request(path(id)+kind,signal,{connectionId,revision},true);
+    } catch { /* Reconcile with a read only. The server may have completed the action. */ }
+    if (signal.aborted) return;
+    operation = null;
+    await refresh({id,kind});
+    if (phase === 'ready') focus(selector(id,accounts[id].stage === 'linked'?'disconnect':'start'));
+  }
+  async function copy(id) {
+    const {signal} = active;
+    try {
+      await windowTarget.navigator.clipboard.writeText(callback(id,siteOrigin));
+      if (signal.aborted || operation) return;
+      feedback = {id,text:'Rückkehradresse kopiert.'};
+    } catch {
+      if (signal.aborted || operation) return;
+      feedback = {id,text:'Markiere und kopiere die Adresse im Feld.'};
+    }
+    emit();
+  }
+  function click(target) {
+    const value = target?.closest?.('[data-social-action]')?.dataset?.socialAction;
+    if (typeof value !== 'string' || !/^[a-z]+-(?:start|refresh|disconnect|confirm|cancel|copy)$/.test(value)) return false;
+    const [id,action] = value.split('-');
+    if (!ids.includes(id)) return false;
+    if (!active || phase !== 'ready') return true;
+    if (checkExpiry() && phase !== 'ready') return true;
+    const account = accounts[id];
+    if (operation) {
+      if (operation.kind === 'confirm' && operation.id === id) {
+        if (action === 'cancel') cancelDisconnect();
+        if (action === 'confirm') void updateConnection(id,'disconnect');
+      }
+    } else if (action === 'copy' && account.stage === 'not_configured') void copy(id);
+    else if (action === 'refresh' && account.stage === 'expired' && account.connection.canRefresh) void updateConnection(id,'refresh');
+    else if (action === 'start' && (account.stage === 'ready' || account.stage === 'expired' && !account.connection.canRefresh)) void start(id);
+    else if (action === 'disconnect' && account.connection) {
+      operation = {id,kind:'confirm'};
+      feedback = null;
+      emit();
+      focus(selector(id,'cancel'));
+    }
+    return true;
+  }
+  return {refresh,hide,checkExpiry,click,cancelDisconnect,get snapshot() { return snapshot(); }};
+}
+
+// Read the profile service, Bluesky and Instagram independently so one failure cannot disable the others.
+export function createSocialAccounts({siteOrigin = globalThis.location?.origin,windowTarget = globalThis.window,
+  fetcher = globalThis.fetch.bind(globalThis),now = Date.now,navigate = url => { windowTarget.top.location.href = url; },onChange = () => {}} = {}) {
+  const returned = consumeReturn(windowTarget,siteOrigin);
+  const options = {siteOrigin,windowTarget,fetcher,now,navigate,onChange:()=>onChange(snapshot())};
+  const social = createGroup(socialIds,'/api/providers/social/readiness',socialIds.includes(returned?.id)?returned:null,options);
+  const bluesky = createGroup(['bluesky'],path('bluesky')+'readiness',returned?.id==='bluesky'?returned:null,options);
+  const instagram = createGroup(['instagram'],path('instagram')+'readiness',null,options);
+  const groups = [social,bluesky,instagram];
+  const snapshot = () => ({...social.snapshot,bluesky:bluesky.snapshot,instagram:instagram.snapshot});
+  return {
+    refresh:() => Promise.all(groups.map(group => group.refresh())),
+    hide() { for (const group of groups) group.hide(); },
+    checkExpiry:() => groups.map(group => group.checkExpiry()).includes(true),
+    click:target => groups.some(group => group.click(target)),
+    cancelDisconnect:() => groups.some(group => group.cancelDisconnect()),
+    get snapshot() { return snapshot(); }
+  };
+}

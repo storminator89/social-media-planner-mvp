@@ -1,37 +1,80 @@
-// Local Chromium QA. Only the X readiness endpoint is mocked for enabled states.
-// All external requests are blocked; no grants, provider requests or posts.
-import {chromium} from '/opt/codex/cua_node/lib/node_modules/playwright/index.mjs';
+// Build the Worker before running. Browser and Worker traffic both stay inside fixtures.
+import {fileURLToPath} from 'node:url';
+const {chromium}=await import(process.env.X_QA_PLAYWRIGHT||'/opt/codex/cua_node/lib/node_modules/playwright/index.mjs');
 import assert from 'node:assert/strict';
-import {writeFile} from 'node:fs/promises';
-const base=process.env.X_UI_BASE||'http://127.0.0.1:3217';
-const browser=await chromium.launch({headless:true,executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
-const results=[];
-try{for(const width of [1440,390]){
- const context=await browser.newContext({viewport:{width,height:1000}}),page=await context.newPage(),errors=[],writes=[],external=[];
- page.on('pageerror',e=>errors.push(e.message));
- await context.route('**/*',route=>{const r=route.request();if(!r.url().startsWith(base+'/')){external.push(r.url());return route.abort();}if(r.method()!=='GET')writes.push(r.url());return route.continue();});
- await page.goto(base+'/#connections');
- await page.locator('.x-connection-card').waitFor();
- await page.getByText('Verbinden noch nicht verfügbar',{exact:true}).waitFor();
- assert.equal(await page.locator('[data-x-action="start"]').isDisabled(),true);
- assert.equal(await page.locator('.x-connection-card').evaluate(e=>e.scrollWidth<=e.clientWidth),true);
- await page.locator('.x-connection-card > details > summary').click();
- await page.locator('[data-connection-refresh]').click();
- await page.getByText('Verbinden noch nicht verfügbar',{exact:true}).waitFor();
- assert.equal(await page.locator('.x-connection-card > details').getAttribute('open'),'');
- await page.locator('.x-connection-card').screenshot({path:`docs/qa/x-ui/closed-${width}.png`});
- let stage='not_connected',renewals=0;
- const fixture=()=>({schemaVersion:1,provider:'x',stage,connected:stage==='linked',canPublish:false,canStart:stage==='not_connected',canRefresh:stage==='linked',canDisconnect:['linked','disconnected','outcome_unknown'].includes(stage)&&stage!=='disconnected',connection:stage==='not_connected'?null:{id:'fixture_connection',revision:1,expiresAtMs:stage==='disconnected'?null:Date.now()+60000},blockerCodes:['PUBLISHING_DISABLED']});
- await context.route('**/api/providers/x/oauth/readiness',r=>r.fulfill({json:fixture()}));
- await context.route('**/api/providers/x/refresh',r=>{renewals++;stage='outcome_unknown';return r.fulfill({status:503,json:{error:'fixture uncertainty'}});});
- await page.locator('[data-connection-refresh]').click();await page.locator('[data-x-action="start"]:enabled').waitFor();
- await page.locator('[data-x-action="start"]').click();assert.equal(await page.locator('[data-x-cancel]').evaluate(e=>e===document.activeElement),true);
- await page.keyboard.press('Escape');assert.equal(await page.locator('[data-x-action="start"]').evaluate(e=>e===document.activeElement),true);
- await page.locator('[data-x-action="start"]').click();await page.locator('[data-x-cancel]').click();assert.equal(await page.locator('[data-x-confirm]').count(),0);
- stage='linked';await page.locator('[data-connection-refresh]').click();await page.locator('[data-x-action="renew"]:enabled').waitFor();
- await page.locator('[data-x-action="renew"]').click();await page.locator('[data-x-confirm="renew"]').click();await page.getByText('Ausgang unklar',{exact:true}).waitFor();assert.equal(renewals,1);assert.equal(await page.locator('[data-x-action="renew"]').count(),0);
- await page.locator('[data-x-action="disconnect"]').click();await page.locator('.x-connection-card').screenshot({path:`docs/qa/x-ui/confirm-${width}.png`});await page.keyboard.press('Escape');
- await page.locator('.connections-footer [data-view="calendar"]').click();
- await page.locator(width===390?'.mobile-nav [data-view="connections"]':'.sidebar [data-view="connections"]').click();await page.getByText('Ausgang unklar',{exact:true}).waitFor();
- assert.equal(await page.locator('.x-connection-card').evaluate(e=>e.scrollWidth<=e.clientWidth),true);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.equal(writes.length,0);results.push({width,passed:true,checks:['real local closed readiness','disabled connect','expanded help retained','confirm focus','Escape/cancel restores focus','single mocked refresh with uncertain readback','navigation rechecks','no overflow','no external requests or real writes']});await context.close();
-}await writeFile('docs/qa/x-ui/browser-results.json',JSON.stringify(results,null,2));console.log(results);}finally{await browser.close();}
+import {readFileSync} from 'node:fs';
+import {D1TestAdapter} from './data/support.mjs';
+import {input,OWNER,callback,grantBody,response} from './x/support.mjs';
+const {default:app}=await import(process.env.X_QA_WORKER||'../dist/server/index.js');
+const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
+const {siteOrigin,clientId,siteId,appConfigVersion,offlineAccess}=input;
+const root=fileURLToPath(new URL('../',import.meta.url));
+const entries=JSON.parse(readFileSync(root+'drizzle/meta/_journal.json')).entries.slice(8);
+try {
+  for(const width of [320,390,1440]){
+    const DB=new D1TestAdapter();
+    for(const entry of entries)DB.sql.exec(readFileSync(root+'drizzle/'+entry.tag+'.sql','utf-8'));
+    const env={DB,TAKT_X_ENABLED:'true',TAKT_X_CONFIGURATION:JSON.stringify(input),
+      TAKT_X_ACCESS_POLICY:JSON.stringify({siteId,clientId,appConfigVersion,offlineAccess,ownerId:OWNER,profileAccess:true,storeCredentials:true,apiCostsApproved:true}),
+      TAKT_X_CLIENT_SECRET:'fixture-secret',TAKT_X_KEYRING_JSON:JSON.stringify({activeKeyId:'k',keys:{k:Buffer.alloc(32,9).toString('base64')}})};
+    const policy=env.TAKT_X_ACCESS_POLICY;
+    delete env.TAKT_X_ACCESS_POLICY;
+    const calls=[],writes=[],errors=[],external=[];
+    globalThis.fetch=async req=>{
+      calls.push(req.url);
+      if(req.url==='https://api.x.com/2/users/me')return response(req.url,{data:{id:'7654',username:'studio_nord'}});
+      if(req.url==='https://api.x.com/2/oauth2/token')return response(req.url,grantBody({scope:'tweet.read users.read offline.access'}));
+      throw Error('Unexpected request');
+    };
+    const context=await browser.newContext({viewport:{width,height:1000},serviceWorkers:'block'}),page=await context.newPage();
+    page.setDefaultTimeout(5600);
+    page.on('pageerror',e=>errors.push(e.message));
+    await context.route('**/*',async route=>{
+      const req=route.request(),url=new URL(req.url());
+      if(url.origin==='https://x.com'&&url.pathname==='/i/oauth2/authorize'){
+        assert.equal(url.searchParams.get('scope'),'tweet.read users.read offline.access');
+        return route.fulfill({status:200,contentType:'text/html',body:'<a href="'+callback(url.href)+'" id="allow">Allow</a>'});
+      }
+      if(url.origin!==siteOrigin){external.push(url.href);return route.abort();}
+      if(req.method()!=='GET')writes.push(url.pathname);
+      const r=await app.fetch(new Request(url,{method:req.method(),headers:{...await req.allHeaders(),'oai-authenticated-user-id':OWNER},body:req.postDataBuffer()}),env);
+      // A fulfilled redirect otherwise bypasses Playwright's request interception.
+      if (r.status===303) {
+        assert.equal(r.headers.get('Location'),siteOrigin+'/?x=linked#connections');
+        return route.fulfill({status:200,contentType:'text/html',body:'<script>location.replace("/?x=linked#connections")</script>'});
+      }
+      return route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
+    });
+    try{
+      await page.goto(siteOrigin+'/#connections');
+      const card=page.locator('.x-connection-card');
+      await card.locator('.connection-status',{hasText:'Einrichtung erforderlich'}).waitFor();
+      assert.equal(await card.locator('[data-x-action]').count(),0);
+      env.TAKT_X_ACCESS_POLICY=policy;
+      await page.locator('[data-connection-refresh][aria-disabled="false"]').click();
+      await card.getByText('Mit X verbinden').waitFor();
+      assert.equal(calls.length,0);
+      assert.equal(await card.evaluate(e=>e.scrollWidth<=e.clientWidth),true);
+      if(process.env.X_QA_SCREENSHOTS)await card.screenshot({path:process.env.X_QA_SCREENSHOTS+'/x-login-'+width+'.png'});
+      await card.getByText('Mit X verbinden').click();
+      await page.locator('#allow').click();
+      await card.getByText('@studio_nord · Nur Profil').waitFor();
+      assert.equal(calls.length,2);
+      await card.locator('[data-account-toggle="x"]').click();
+      await card.locator('[data-x-action="renew"]').click();
+      await card.locator('[data-x-confirm="renew"]').click();
+      await card.getByText('@studio_nord · Nur Profil').waitFor();
+      assert.equal(calls.length,4);
+      await card.locator('[data-x-action="disconnect"]').click();
+      await page.keyboard.press('Escape');
+      assert.equal(await card.locator('[data-x-action="disconnect"]').evaluate(e=>e===document.activeElement),true);
+      await card.locator('[data-x-action="disconnect"]').click();
+      await card.locator('[data-x-confirm="disconnect"]').click();
+      await card.getByText('Mit X verbinden').waitFor();
+      assert.deepEqual(errors,[]);
+      assert.deepEqual(external,[]);
+      assert.deepEqual(writes,['/api/providers/x/oauth/start','/api/providers/x/refresh','/api/providers/x/disconnect']);
+      console.log(width,'X login, renewal and disconnect passed');
+    }finally{await context.close();DB.sql.close();}
+  }
+}finally{await browser.close();}

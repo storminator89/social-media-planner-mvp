@@ -1,6 +1,5 @@
 // Run with Node and local Chromium/Playwright. All provider endpoints are mocked.
 import assert from 'node:assert/strict';
-import {createServer} from 'node:http';
 import {readFile,mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 
@@ -9,16 +8,10 @@ const publicFiles = new Map([
   ['meta.html','text/html'],['meta.js','text/javascript'],['meta.css','text/css'],['takt-controls.css','text/css'],['takt-icons.svg','image/svg+xml'],
   ['takt-scenes.css','text/css'],['art/scene-connections.webp','image/webp'],
   ['mastodon-request.js','text/javascript'],['saved-images.js','text/javascript'],['meta-handoff.js','text/javascript'],
-  ['meta-auth.js','text/javascript'],['data-client/planner-targets.mjs','text/javascript']
+  ['meta-auth.js','text/javascript'],['data-client/planner-targets.mjs','text/javascript'],
+  ['social-accounts.js','text/javascript'],['connection-card.js','text/javascript'],['provider-setup.js','text/javascript'],['takt-icons.js','text/javascript']
 ]);
-const staticServer = createServer(async (req,res) => {
-  const file = new URL(req.url,'http://127.0.0.1').pathname.slice(1);
-  if (req.method !== 'GET' || !publicFiles.has(file)) { res.writeHead(404).end(); return; }
-  const body = await readFile(new URL('../public/'+file,import.meta.url));
-  res.writeHead(200,{'Content-Type':publicFiles.get(file),'Cache-Control':'no-store'}).end(body);
-});
-await new Promise(resolve => staticServer.listen(0,'127.0.0.1',resolve));
-const base = `http://127.0.0.1:${staticServer.address().port}`;
+const base = 'https://planner.example';
 const screenshots = process.env.META_QA_SCREENSHOTS;
 if (screenshots) await mkdir(screenshots,{recursive:true});
 const browser = await chromium.launch({headless:true,executablePath:process.env.META_QA_CHROMIUM || '/usr/bin/chromium',args:['--no-sandbox']});
@@ -38,6 +31,11 @@ try {
     const auth = new URL('https://www.facebook.com/v26.0/dialog/oauth');
     auth.search = new URLSearchParams({client_id:'13',config_id:'42',redirect_uri:base+'/api/providers/meta/oauth/callback',response_type:'code',state:'a'.repeat(43)});
     let auto = false, loginResult = null, choices = [], selectionError = null;
+    const instagram = new URL('https://www.instagram.com/oauth/authorize');
+    instagram.search = new URLSearchParams({client_id:'13',redirect_uri:base+'/api/providers/instagram/oauth/callback',
+      response_type:'code',state:'i'.repeat(43),scope:'instagram_business_basic,instagram_business_content_publish',enable_fb_login:'false'});
+    let direct = false, igStage = 'ready', rejectLogin = false, facebookChecks = 0;
+    const igAccount = {id:'2170fa4f-9f98-4988-afc7-c9417e941826',revision:7,subject:'901',label:'@direkt',expiresAtMs:Date.now()+600000};
     const media = (id,mimeType,filename) => ({id,mimeType,filename,size:image.length,altText:'Testbild',url:'/api/planner/media/'+id});
     const mediaItems = [media('jpeg','image/jpeg','Pressefoto.jpg'),media('png','image/png','Plakat.png'),
       media('webp','image/webp','WebP.webp'),{...media('external','image/jpeg','Fremdbild.jpg'),url:'https://remote.invalid/photo.jpg'}];
@@ -45,24 +43,46 @@ try {
     const plan = {scheduledAt:new Date(Date.now()+3600000).toISOString(),timezone:'Europe/Berlin'};
     let schedulingAvailable = false, wrongSchedule = false, staleSchedule = false;
     page.on('pageerror',error => errors.push(error.message));
-    await context.route('**/*',route => {
+    await context.route('**/*',async route => {
       const request = route.request(), url = new URL(request.url());
+      // Playwright routes only the first URL in an HTTP redirect chain. Keep the
+      // return navigation interceptable too, without making any network calls.
+      const returnToPlanner = query => route.fulfill({contentType:'text/html',
+        body:`<meta http-equiv="refresh" content="0;url=${base}/meta.html?${query}${query.startsWith('instagram=') ? '#_' : '#_=_'}">`});
+      if (direct && url.href === instagram.href) {
+        igStage = 'linked';
+        return returnToPlanner('instagram=linked');
+      }
       if (loginResult && url.href === auth.href) {
         stage = loginResult === 'linked' ? 'linked' : 'ready';
         choices = loginResult === 'choose' ? accounts : [];
-        return route.fulfill({status:303,headers:{Location:base+'/meta.html?meta='+loginResult+'#_=_'}});
+        return returnToPlanner('meta='+loginResult);
       }
       if (url.origin !== base) { external.push(url.href); return route.abort(); }
-      if (!url.pathname.startsWith('/api/')) return route.continue();
+      if (!url.pathname.startsWith('/api/')) {
+        const file = url.pathname.slice(1);
+        if (request.method() !== 'GET' || !publicFiles.has(file)) return route.fulfill({status:404});
+        return route.fulfill({body:await readFile(new URL('../public/'+file,import.meta.url)),contentType:publicFiles.get(file)});
+      }
       if (request.method() === 'POST') writes.push([url.pathname,request.postDataJSON()]);
       assert.equal(request.headers()['x-planner-request'],url.pathname.includes('/planner/media/') ? undefined : '1');
       const json = (body,status=200) => route.fulfill({json:body,status});
-      if (url.pathname === '/api/planner/state') return json({media:mediaItems,revision:12,channels:[{id:'facebook',platform:'facebook'}],
+      if (url.pathname === '/api/planner/state') return json({media:mediaItems,revision:12,channels:[{id:'facebook',platform:'facebook'},{id:'instagram',platform:'instagram'}],
         posts:[{id:'saved-post',stage:'draft',variants:[{channelId:'facebook',body:'  Text aus dem Planer\n',format:'post',mediaIds:['png']}]},
+          {id:'direct-post',stage:'draft',variants:[{channelId:'instagram',body:'Instagram aus dem Planer',format:'post',mediaIds:['jpeg']}]},
           {id:'planned-post',stage:'planned',...plan,variants:[{channelId:'facebook',body:'Kalenderbeitrag',format:'post',mediaIds:['png'],status:'planned',...plan}]}]});
       if (url.pathname === '/api/planner/media/jpeg' || url.pathname === '/api/planner/media/png') return route.fulfill({body:image,contentType:'image/png'});
+      if (url.pathname === '/api/providers/instagram/oauth/readiness') return json({provider:'instagram',stage:igStage,publishingEnabled:true,
+        connection:igStage === 'ready' ? null : igAccount});
+      if (url.pathname === '/api/providers/instagram/oauth/start') return json({authorizationUrl:rejectLogin ? auth.href : instagram.href,expiresAtMs:Date.now()+60000});
+      if (url.pathname === '/api/providers/instagram/oauth/disconnect') {
+        igStage = 'ready';
+        return route.fulfill({status:204});
+      }
+      if (url.pathname.endsWith('/oauth/readiness')) facebookChecks++;
       if (url.pathname.endsWith('/oauth/readiness')) return json({schemaVersion:1,provider:'meta',stage,publishingEnabled,
         ...auto&&{accountSelection:true},
+        ...direct&&{directInstagram:true},
         instagramPublishingEnabled:publishingEnabled&&instagramPublishingEnabled&&!noInstagram,
         canStart:stage==='ready'||stage==='expired',canDisconnect:stage==='linked'||stage==='expired',
         connection:['linked','expired'].includes(stage)?{...connection,...noInstagram&&{instagramAccountId:null,instagramUsername:null}}:null});
@@ -79,7 +99,8 @@ try {
         const body = request.postDataJSON();
         const id = (previews.size + 1).toString(16).padStart(64,'0');
         const item = mediaItems.find(item => item.id === body.mediaId);
-        const target = body.provider === 'facebook' ? {id:connection.pageId,label:connection.pageName} : {id:connection.instagramAccountId,label:'@'+connection.instagramUsername};
+        const target = body.provider === 'facebook' ? {id:connection.pageId,label:connection.pageName} : direct ?
+          {id:igAccount.subject,label:igAccount.label} : {id:connection.instagramAccountId,label:'@'+connection.instagramUsername};
         if (wrongTarget) target.id = '900';
         const preview = {id,provider:body.provider,text:body.text,media:item ? {id:item.id,name:item.filename} : null,
           target,expiresAtMs:Date.now()+60000,state:'review'};
@@ -410,6 +431,69 @@ try {
     await click('disconnect');
     await text('connection-status','Bereit zum Verbinden');
     assert.deepEqual(writes.at(-1),['/api/providers/meta/oauth/disconnect',{connectionId:connection.id,revision:4}]);
+
+    direct = true;
+    rejectPublish = false;
+    stage = 'linked';
+    await page.goto(base+'/meta.html?qa=split');
+    await text('connection-status','Verbunden · Studio Nord Seite');
+    assert.equal(await at('heading').textContent(),'Facebook');
+    assert.equal(await at('platform').inputValue(),'facebook');
+    assert.equal(await at('platform').isDisabled(),true);
+    assert.doesNotMatch(await at('connection-status').textContent(),/@studio.nord/);
+    const beforeDirect = facebookChecks;
+    for (const [result,message] of [['failed','Melde dich erneut bei Instagram an'],['cancelled','Freigabe abgebrochen']]) {
+      await page.goto(base+'/meta.html?instagram='+result);
+      await text('return',message);
+      await text('ask-connect','Mit Instagram verbinden');
+      assert.equal(new URL(page.url()).search,'?channel=instagram');
+    }
+    rejectLogin = true;
+    await click('ask-connect');
+    await text('connection-status','Weiterleitung fehlgeschlagen');
+    assert.equal(facebookChecks,beforeDirect);
+    rejectLogin = false;
+    const instagramPost = '#planner=direct-post&channel=instagram&revision=12';
+    await page.goto(base+'/meta.html'+instagramPost);
+    await text('ask-connect','Mit Instagram verbinden');
+    assert.equal(facebookChecks,beforeDirect+1);
+    assert.equal(new URL(page.url()).search,'?channel=instagram');
+    await click('ask-connect');
+    await text('publish-status','Kanalvariante übernommen');
+    assert.equal(new URL(page.url()).hash,instagramPost);
+    assert.equal(new URL(page.url()).search,'?channel=instagram');
+    assert.deepEqual(writes.at(-1),['/api/providers/instagram/oauth/start',{}]);
+    assert.equal(await at('heading').textContent(),'Instagram');
+    await text('connection-status','Verbunden · @direkt');
+    assert.equal(await at('platform').inputValue(),'instagram');
+    assert.equal(await at('platform').isDisabled(),true);
+    assert.equal(await at('platform').isHidden(),true);
+    assert.equal(await at('text').inputValue(),'Instagram aus dem Planer');
+    assert.doesNotMatch(await page.locator('body').innerText(),/Facebook|undefined/);
+    assert.equal(sends().length,4);
+    if (screenshots) await page.screenshot({path:join(screenshots,`direct-instagram-${width}.png`)});
+    await click('prepare');
+    await text('review-target','Instagram · @direkt');
+    assert.deepEqual(writes.at(-1),['/api/providers/meta/publishing/preview',{provider:'instagram',text:'Instagram aus dem Planer',mediaId:'jpeg',
+      source:{postId:'direct-post',channelId:'instagram',revision:12}}]);
+    await click('send');
+    await text('receipt-detail','Meta verarbeitet');
+    await page.reload();
+    await text('receipt-detail','Meta verarbeitet');
+    assert.equal(new URL(page.url()).search,'?channel=instagram');
+    await click('advance');
+    await text('receipt-detail','Veröffentlicht');
+    await click('new-post');
+    assert.equal(new URL(page.url()).search,'?channel=instagram');
+    await click('ask-disconnect');
+    await text('disconnect-confirm','bei Instagram');
+    assert.equal(await at('page-name').isHidden(),true);
+    assert.equal(await at('page-label').isHidden(),true);
+    await click('disconnect');
+    await text('ask-connect','Mit Instagram verbinden');
+    assert.deepEqual(writes.at(-1),['/api/providers/instagram/oauth/disconnect',{connectionId:igAccount.id,revision:igAccount.revision}]);
+    assert.equal(facebookChecks,beforeDirect+1);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
     assert.deepEqual(errors,[]);
     assert.deepEqual(external,[]);
     results.push({width,mockedActions:writes.length,sends:sends().length,external:external.length,overflow:false});
@@ -418,5 +502,4 @@ try {
   console.log(results);
 } finally {
   await browser.close();
-  await new Promise(resolve => staticServer.close(resolve));
 }

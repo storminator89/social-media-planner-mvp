@@ -85,7 +85,15 @@ export function createLinkedInConnectionClient({fetcher=globalThis.fetch.bind(gl
   }
   return {
     async load({signal}={}){return normalizeLinkedInReadiness(await request('/api/providers/linkedin/oauth/readiness',{signal}));},
-    async start({signal}={}){return validateLinkedInAuthorization(await request('/api/providers/linkedin/oauth/start',{method:'POST',body:{accountType:'personal'},signal}),{now,siteOrigin});},
+    async start({signal,connection}={}){
+      const body={accountType:'personal'};
+      if(connection){
+        if(!connectionId(connection.id)||!integer(connection.revision)||connection.revision<1)throw invalid();
+        body.connectionId=connection.id;
+        body.expectedRevision=connection.revision;
+      }
+      return validateLinkedInAuthorization(await request('/api/providers/linkedin/oauth/start',{method:'POST',body,signal}),{now,siteOrigin});
+    },
     async disconnect({connectionId:id,expectedRevision},{signal}={}){
       if(!connectionId(id)||!integer(expectedRevision))throw invalid();
       await request('/api/providers/linkedin/disconnect',{method:'POST',body:{connectionId:id,expectedRevision},signal,json:false});
@@ -97,7 +105,7 @@ const STATUS=Object.freeze({
   not_configured:{label:'Einrichtung erforderlich',className:'setup',description:'Die LinkedIn-Verknüpfung ist noch nicht freigeschaltet.'},
   ready:{label:'Bereit zur Kontofreigabe',className:'approval',description:'Dein persönliches LinkedIn-Konto kann über die offizielle LinkedIn-Freigabe verknüpft werden.'},
   linked:{label:'Verbunden · Versand gesperrt',className:'linked',description:'Der Server bestätigt eine Verknüpfung mit einem persönlichen LinkedIn-Konto. Es wird nichts versendet.'},
-  expired:{label:'Zugriff abgelaufen',className:'setup',description:'Der gespeicherte Zugriff ist abgelaufen. Erneutes Verbinden ist noch nicht verfügbar.'},
+  expired:{label:'Zugriff abgelaufen',className:'setup',description:'Melde dich erneut bei LinkedIn an.'},
   disconnected:{label:'Zugriff im Planer entfernt',className:'neutral',description:'Der gespeicherte Zugriff wurde aus diesem Planer entfernt. Ein Widerruf bei LinkedIn ist damit nicht bestätigt.'},
   error:{label:'Status unbekannt',className:'unknown',description:'Der aktuelle LinkedIn-Status kann nicht zuverlässig bestätigt werden. Alle Aktionen bleiben gesperrt.'}
 });
@@ -106,12 +114,19 @@ export function linkedInStatusCopy({phase='idle',readiness=null}={}){
   if(phase!=='ready'||!readiness)return STATUS.error;
   return STATUS[readiness.stage]||STATUS.error;
 }
-const canStart=s=>s.phase==='ready'&&s.readiness?.stage==='ready'&&s.operation==='idle';
+function offersLogin(readiness){
+  if(readiness?.stage==='ready')return true;
+  if(!['expired','disconnected'].includes(readiness?.stage)||!readiness.targetConfirmed||!readiness.connection?.revision)return false;
+  const reason=readiness.stage==='expired'?'CONNECTION_EXPIRED':'CONNECTION_REMOVED';
+  return ['initiation','callback','tokenExchange','accountVerification'].every(key=>readiness.capabilities[key])&&
+    readiness.blockerCodes.every(code=>code===reason||code==='PUBLISHING_DISABLED');
+}
+const canStart=s=>s.phase==='ready'&&offersLogin(s.readiness)&&s.operation==='idle';
 const canDisconnect=s=>s.phase==='ready'&&s.readiness?.canDisconnect===true&&['linked','expired'].includes(s.readiness.stage)&&s.operation==='idle';
 const initial=()=>({phase:'idle',readiness:null,operation:'idle',message:'',checkedAt:null});
 
 /** Inject navigation for tests. Every side effect requires a visible, explicit action. */
-export function createLinkedInConnectionController({siteOrigin=globalThis.location?.origin,now=()=>Date.now(),client=createLinkedInConnectionClient({siteOrigin,now}),onChange=()=>{},navigate=url=>globalThis.top.location.assign(url),setTimer=globalThis.setTimeout,clearTimer=globalThis.clearTimeout}={}){
+export function createLinkedInConnectionController({siteOrigin=globalThis.location?.origin,now=()=>Date.now(),client=createLinkedInConnectionClient({siteOrigin,now}),returnOutcome=null,onChange=()=>{},navigate=url=>globalThis.top.location.assign(url),setTimer=globalThis.setTimeout,clearTimer=globalThis.clearTimeout}={}){
   let state=initial(),visible=false,disposed=false,generation=0,controller=null,expiryTimer=null;
   const MAX_TIMER_DELAY=2147483647;
   const snapshot=()=>structuredClone(state);
@@ -145,6 +160,10 @@ export function createLinkedInConnectionController({siteOrigin=globalThis.locati
       if(!current(request))return;
       // An already elapsed credential cannot be presented as a live connection.
       if(readiness.stage==='linked'&&readiness.connection.expiresAtMs!==null&&readiness.connection.expiresAtMs<=now())throw invalid();
+      if(returnOutcome&&readiness.stage!=='linked'){
+        state.message=returnOutcome==='cancelled'?'Anmeldung abgebrochen.':'Verbindung nicht bestätigt.';
+      }
+      returnOutcome=null;
       state={...state,phase:'ready',readiness,checkedAt:now()};scheduleExpiry();
     }catch{if(!current(request))return;state={...initial(),phase:'error',message:message||'LinkedIn-Status konnte nicht geprüft werden. Bitte erneut laden.'};}
     emit();
@@ -153,7 +172,7 @@ export function createLinkedInConnectionController({siteOrigin=globalThis.locati
     if(!visible||disposed||checkExpiry()||!canStart(state))return;
     const request=begin();state={...state,operation:'starting',message:'Die offizielle LinkedIn-Freigabe wird vorbereitet. Versand bleibt gesperrt.'};emit();
     try{
-      const result=await client.start({signal:request.signal});
+      const result=await client.start({signal:request.signal,connection:state.readiness.connection});
       if(!current(request))return;
       const validated=validateLinkedInAuthorization(result,{now,siteOrigin});
       state={...state,operation:'navigating',message:'Du wirst zur offiziellen LinkedIn-Freigabe weitergeleitet. Versand bleibt gesperrt.'};emit();
@@ -192,11 +211,11 @@ export function renderLinkedInConnection({phase='idle',readiness=null,operation=
   const error=phase==='error',busy=['starting','disconnecting','navigating'].includes(operation),confirm=operation==='confirmDisconnect';
   const stage=phase==='ready'?readiness?.stage:null;
   const showDisconnect=phase==='ready'&&readiness?.canDisconnect===true&&['linked','expired'].includes(readiness.stage);
-  const primary=stage==='ready'?`<button type="button" class="button primary" data-linkedin-start ${canStart(state)?'':'disabled'}>${actionIcon('link')}${busy?'Weiterleitung wird vorbereitet …':'Konto verknüpfen'}</button>`:'';
+  const primary=phase==='ready'&&offersLogin(readiness)?`<button type="button" class="button primary" data-linkedin-start ${canStart(state)?'':'disabled'}>${actionIcon('link')}${busy?'Weiter zu LinkedIn …':stage==='ready'?'Mit LinkedIn verbinden':'Erneut verbinden'}</button>`:'';
   const options=`${showDisconnect?`<div class="account-actions"><button type="button" class="button subtle" data-linkedin-disconnect ${canDisconnect(state)?'':'disabled'}>${actionIcon('logout')}${operation==='disconnecting'?'Zugriff wird entfernt …':'Zugriff im Planer entfernen'}</button></div>`:''}
     ${renderProviderSetup(LINKEDIN_SETUP_DATA,{siteOrigin,expandedDetails:setupExpanded,showSteps:!stage||stage==='not_configured',diagnostics:stage?(readiness.blockerCodes||[]).map(code=>LINKEDIN_BLOCKERS[code]):[]})}`;
-  const notice=`${['expired','disconnected'].includes(stage)&&!confirm?'<p class="connection-description">Erneutes Verbinden ist noch nicht verfügbar.</p>':''}
-    ${confirm?`<div class="linkedin-confirm" role="group" aria-labelledby="linkedin-disconnect-title"><h3 id="linkedin-disconnect-title">Gespeicherten Zugriff entfernen?</h3><p>Der Zugriff wird aus Takt entfernt. Ein Widerruf der Freigabe bei LinkedIn ist damit nicht bestätigt. Erneutes Verbinden ist noch nicht verfügbar.</p><div><button type="button" class="button subtle" data-linkedin-disconnect-cancel>Zugriff behalten</button><button type="button" class="button danger" data-linkedin-disconnect-confirm>${actionIcon('logout')}Zugriff jetzt entfernen</button></div></div>`:''}
+  const notice=`
+    ${confirm?`<div class="linkedin-confirm" role="group" aria-labelledby="linkedin-disconnect-title"><h3 id="linkedin-disconnect-title">Gespeicherten Zugriff entfernen?</h3><p>Der Zugriff wird aus Takt entfernt. Ein Widerruf der Freigabe bei LinkedIn ist damit nicht bestätigt.</p><div><button type="button" class="button subtle" data-linkedin-disconnect-cancel>Zugriff behalten</button><button type="button" class="button danger" data-linkedin-disconnect-confirm>${actionIcon('logout')}Zugriff jetzt entfernen</button></div></div>`:''}
     <div class="linkedin-feedback ${error?'has-error':''}" role="${error?'alert':'status'}" aria-live="polite">${escape(message)}</div>`;
   return renderConnectionCard({id:'linkedin',name:'LinkedIn',tone:status.className,label:status.label,busy:phase==='loading'||busy,className:'linkedin-connection-card',primary,notice,options,open:expanded,optionsLabel:showDisconnect?'Zugriff verwalten':primary?'Optionen':'Einrichtung'});
 }

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {normalizeLinkedInReadiness,validateLinkedInAuthorization,createLinkedInConnectionClient,createLinkedInConnectionController,linkedInStatusCopy,renderLinkedInConnection,LINKEDIN_BLOCKERS} from '../../public/linkedin-connection.js';
-import {renderConnections,createConnectionsPanel,PROVIDERS} from '../../public/connections.js';
+import {renderConnections,createConnectionsPanel,PROVIDERS,connectionReturnTarget} from '../../public/connections.js';
 
 const NOW=1794052800000;
 const SITE_ORIGIN='https://planner.example';
@@ -151,8 +151,8 @@ test('blocked card offers fixed help links without tokens or enabled starts',()=
   for(const stage of ['not_configured','expired','disconnected','error']){const html=renderLinkedInConnection(readySnapshot(stage));assert.match(html,/Persönliches Konto wählen/);assert.match(html,/Keine Veröffentlichung aus Takt/);assert.doesNotMatch(html,/<(?:input|form)\b|data-publish|data-linkedin-start/);assertSetupHelpLinks(html);}
   const html=renderLinkedInConnection(readySnapshot('ready'));assert.match(html,/data-linkedin-start >/);assert.doesNotMatch(html,/data-linkedin-start disabled/);
 });
-test('disconnect disclosure does not claim provider revocation and names absent reconnect',()=>{
-  const html=renderLinkedInConnection({...readySnapshot('linked'),operation:'confirmDisconnect'});assert.match(html,/role="group" aria-labelledby="linkedin-disconnect-title"/);assert.match(html,/Ein Widerruf der Freigabe bei LinkedIn ist damit nicht bestätigt/);assert.match(html,/Erneutes Verbinden ist noch nicht verfügbar/);assert.match(html,/data-linkedin-disconnect-cancel/);assert.match(html,/data-linkedin-disconnect-confirm/);
+test('disconnect distinguishes removal from provider revocation without claiming reconnect is unavailable',()=>{
+  const html=renderLinkedInConnection({...readySnapshot('linked'),operation:'confirmDisconnect'});assert.match(html,/role="group" aria-labelledby="linkedin-disconnect-title"/);assert.match(html,/Ein Widerruf der Freigabe bei LinkedIn ist damit nicht bestätigt/);assert.doesNotMatch(html,/Erneutes Verbinden ist noch nicht verfügbar/);assert.match(html,/data-linkedin-disconnect-cancel/);assert.match(html,/data-linkedin-disconnect-confirm/);
 });
 test('blocker labels are finite, human-readable, and server status data never enters the DOM',()=>{
   const v=readiness();v.blockerCodes=Object.keys(LINKEDIN_BLOCKERS);const html=renderLinkedInConnection({phase:'ready',readiness:normalizeLinkedInReadiness(v)});for(const code of v.blockerCodes)assert.doesNotMatch(html,new RegExp(code));assert.doesNotMatch(renderLinkedInConnection(readySnapshot('linked')),/connection-123|expiresAtMs|revision|accessToken|refreshToken/);
@@ -279,4 +279,49 @@ test('blocked, ready, expired and disconnected states do not create expiry timer
   for(const stage of ['not_configured','ready','expired','disconnected','error']){
     const clock=fakeClock(),h=controllerHarness({stage,now:clock.now,setTimer:clock.setTimer,clearTimer:clock.clearTimer});h.controller.show();await flush();assert.equal(clock.pending,0);h.controller.destroy();
   }
+});
+
+for(const stage of ['disconnected','expired']){
+  test('one explicit click starts a revision-bound '+stage+' LinkedIn reconnect',async()=>{
+    const dto=readiness(stage);
+    dto.blockerCodes=dto.blockerCodes.filter(code=>code!=='RECONNECT_UNAVAILABLE');
+    const calls=[];
+    const client=createLinkedInConnectionClient({siteOrigin:SITE_ORIGIN,now,fetcher:async(path,options)=>{
+      calls.push({path,body:options.body&&JSON.parse(options.body)});
+      return response(path.endsWith('readiness')?dto:authorization());
+    }});
+    const h=controllerHarness({client});
+    h.controller.show();
+    await flush();
+    assert.equal(calls.length,1);
+    assert.match(renderLinkedInConnection(h.controller.snapshot),/data-linkedin-start >.*Erneut verbinden/);
+    await Promise.all([h.controller.start(),h.controller.start()]);
+    assert.equal(calls.length,2);
+    assert.deepEqual(calls[1],{path:'/api/providers/linkedin/oauth/start',body:{accountType:'personal',connectionId:'connection-123',expectedRevision:2}});
+    assert.deepEqual(h.navigations,[authorization().authorizationUrl]);
+    h.controller.destroy();
+    dto.capabilities.initiation=false;
+    assert.doesNotMatch(renderLinkedInConnection({...readySnapshot(stage),readiness:dto}),/data-linkedin-start/);
+  });
+}
+
+test('LinkedIn return brings the user to the right account without trusting a success query',async()=>{
+  const changes=[];
+  const browser={location:{href:SITE_ORIGIN+'/?linkedin=linked#connections'},history:{replaceState(...args){changes.push(args.at(-1));}}};
+  const result=connectionReturnTarget(browser,SITE_ORIGIN);
+  assert.deepEqual(result,{provider:'linkedin',outcome:'linked'});
+  assert.deepEqual(changes,['/#connections']);
+  const h=controllerHarness({stage:'ready',returnOutcome:result.outcome});
+  h.controller.show();
+  await flush();
+  assert.equal(h.controller.snapshot.readiness.stage,'ready');
+  assert.equal(h.controller.snapshot.message,'Verbindung nicht bestätigt.');
+  await h.controller.refresh();
+  assert.equal(h.controller.snapshot.message,'');
+  h.controller.destroy();
+  for(const path of ['/?linkedin=linked&linkedin=failed#connections','/?unknown=linked#connections','/?linkedin=cancelled#queue']){
+    browser.location.href=SITE_ORIGIN+path;
+    assert.equal(connectionReturnTarget(browser,SITE_ORIGIN),null);
+  }
+  assert.equal(changes.length,1);
 });

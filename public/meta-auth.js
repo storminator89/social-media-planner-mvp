@@ -32,10 +32,12 @@ export function readMetaReadiness(value) {
     !['not_configured','ready','linked','expired'].includes(value.stage) ||
     typeof value.canStart !== 'boolean' || typeof value.canDisconnect !== 'boolean' || typeof value.publishingEnabled !== 'boolean' ||
     typeof value.instagramPublishingEnabled !== 'boolean' || value.instagramPublishingEnabled && !value.publishingEnabled ||
-    value.accountSelection !== undefined && typeof value.accountSelection !== 'boolean') throw invalid();
+    value.accountSelection !== undefined && typeof value.accountSelection !== 'boolean' ||
+    value.directInstagram !== undefined && typeof value.directInstagram !== 'boolean') throw invalid();
   const {stage,canStart,canDisconnect,publishingEnabled,instagramPublishingEnabled} = value;
   const status = {stage,canStart,canDisconnect,publishingEnabled,instagramPublishingEnabled};
   if (value.accountSelection) status.accountSelection = true;
+  if (value.directInstagram) status.directInstagram = true;
   if (value.connection === null) {
     if (['linked','expired'].includes(stage) || canDisconnect || canStart !== (stage === 'ready') || stage === 'not_configured' && publishingEnabled) throw invalid();
     return {...status,connection:null};
@@ -46,6 +48,27 @@ export function readMetaReadiness(value) {
     !timestamp(account.expiresAtMs) || !account.instagramAccountId && instagramPublishingEnabled) throw invalid();
   const {id,revision,pageId,pageName,instagramAccountId,instagramUsername,expiresAtMs} = account;
   return {...status,connection:{id,revision,pageId,pageName,instagramAccountId,instagramUsername,expiresAtMs}};
+}
+
+export function readInstagramReadiness(value) {
+  if (!object(value) || value.provider !== 'instagram' ||
+      !['not_configured','ready','expired','linked'].includes(value.stage)) throw invalid();
+  const {stage,connection} = value;
+  // The disabled legacy route reports canPublish instead.
+  const publishingEnabled = value.publishingEnabled ?? (stage === 'not_configured' ? value.canPublish : undefined);
+  if (typeof publishingEnabled !== 'boolean') throw invalid();
+  const canDisconnect = stage === 'linked' || stage === 'expired';
+  const status = {stage,canStart:stage === 'ready' || stage === 'expired',canDisconnect,publishingEnabled,
+    instagramPublishingEnabled:publishingEnabled};
+  if (!canDisconnect) {
+    if (connection !== null || stage === 'not_configured' && publishingEnabled) throw invalid();
+    return {...status,connection:null};
+  }
+  if (!object(connection) || !string(connection.id,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/) ||
+      !timestamp(connection.revision) || !timestamp(connection.expiresAtMs) || !string(connection.label,/^@[A-Za-z0-9._]{1,30}$/) ||
+      !string(connection.subject,/^[1-9][0-9]{0,30}$/)) throw invalid();
+  const {id,revision,expiresAtMs,subject,label} = connection;
+  return {...status,connection:{id,revision,expiresAtMs,instagramAccountId:subject,instagramUsername:label.slice(1)}};
 }
 
 export function metaAuthorizationURL(value, origin, now = Date.now()) {

@@ -27,10 +27,10 @@ async function readPerformance(request,deadline,connection,{provider,targetId,pr
   const base = {id:remoteId,date:new Date(row.recorded_at_ms).toISOString(),title:metaPostTitle(row.post_text)};
   let data;
   try {
-    const url = new URL(`${META_GRAPH_ORIGIN}/${connection.apiVersion}/${remoteId}`);
+    const url = new URL(`${connection.instagramLogin?'https://graph.instagram.com':META_GRAPH_ORIGIN}/${connection.apiVersion}/${remoteId}`);
     url.search = new URLSearchParams({fields:fields[provider],appsecret_proof:proof});
     const {status,body} = await request(url.href,{method:'GET',headers:{
-      Accept:'application/json','Cache-Control':'no-store',Authorization:`Bearer ${connection.pageAccessToken}`,
+      Accept:'application/json','Cache-Control':'no-store',Authorization:`Bearer ${connection.instagramLogin?connection.userAccessToken:connection.pageAccessToken}`,
     }},deadline);
     if (status === 200 && body.id === remoteId && !Object.hasOwn(body,'error')) data = body;
   } catch { /* An unavailable post cannot supply counts. */ }
@@ -56,7 +56,7 @@ export async function handleMetaPerformance(request,env,{clock=Date.now,transpor
     return failure(400,'INVALID_REQUEST');
   }
   if (env.TAKT_META_ENABLED !== 'true' || typeof transport !== 'function') return failure(503,'META_UNAVAILABLE');
-  const scope = {owner,siteOrigin:url.origin,clock};
+  const scope = {owner,siteOrigin:url.origin,clock,provider};
   const connection = await loadConnection(env,scope);
   const targetId = provider === 'facebook' ? connection?.pageId : connection?.instagramAccountId;
   if (!isMetaId(targetId) || !/^v(?:25|26|27)\.0$/.test(connection.apiVersion)) {
@@ -72,7 +72,9 @@ export async function handleMetaPerformance(request,env,{clock=Date.now,transpor
     const deadline = createDeadline(12000);
     try {
       const readGraph = createHTTP(transport,{requestCache:false,requestRedirect:'manual'});
-      const proof = await deadline.run(metaAppSecretProof(env.TAKT_META_APP_SECRET,connection.pageAccessToken));
+      const proof = await deadline.run(metaAppSecretProof(
+        connection.instagramLogin?env.TAKT_INSTAGRAM_CLIENT_SECRET:env.TAKT_META_APP_SECRET,
+        connection.instagramLogin?connection.userAccessToken:connection.pageAccessToken));
       for (let start=0; start<rows.length; start+=4) {
         posts.push(...await Promise.all(rows.slice(start,start+4).map(row =>
           readPerformance(readGraph,deadline,connection,{provider,targetId,proof,row}))));

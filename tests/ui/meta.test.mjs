@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {readMetaReadiness,readMetaTargets,metaAuthorizationURL,metaSavedMedia,readMetaSchedule,readMetaReceipt} from '../../public/meta.js';
+import {readMetaReadiness,readMetaTargets,metaAuthorizationURL,metaSavedMedia,readMetaSchedule,readMetaReceipt,readInstagramReadiness} from '../../public/meta.js';
 import {renderConnections} from '../../public/connections.js';
 import {metaHandoffReference,metaPublicationSource,readMetaHandoff,savedMetaPost} from '../../public/meta-handoff.js';
 
@@ -24,6 +24,8 @@ test('Connections displays the Meta area only on the hosted site without reusing
 });
 
 test('readiness only accepts server-confirmed account fields and consistent stage flags',() => {
+  assert.equal(readMetaReadiness({...linked(),directInstagram:true}).directInstagram,true);
+  assert.throws(() => readMetaReadiness({...linked(),directInstagram:1}));
   assert.equal(readMetaReadiness({...linked(),accountSelection:true}).accountSelection,true);
   assert.throws(() => readMetaReadiness({...linked(),accountSelection:'true'}));
   for (const stage of ['linked','expired']) {
@@ -44,6 +46,24 @@ test('readiness only accepts server-confirmed account fields and consistent stag
   pageOnly.connection.instagramAccountId = null;
   pageOnly.connection.instagramUsername = null;
   assert.equal(readMetaReadiness(pageOnly).connection.instagramAccountId,null);
+});
+
+test('direct Instagram accepts only the confirmed handle and numeric account ID without a Facebook Page', () => {
+  const {id,revision,expiresAtMs} = linked().connection;
+  const connection = {id,revision,expiresAtMs,label:'@studio.nord',subject:'1234567890123456789',secret:'hidden'};
+  const data = {stage:'linked',provider:'instagram',connection,publishingEnabled:true};
+  assert.deepEqual(readInstagramReadiness(data),{stage:'linked',publishingEnabled:true,instagramPublishingEnabled:true,canDisconnect:true,canStart:false,
+    connection:{id,revision,expiresAtMs,instagramAccountId:connection.subject,instagramUsername:'studio.nord'}});
+  assert.equal(readInstagramReadiness({...data,stage:'expired'}).canStart,true);
+  assert.equal(readInstagramReadiness({...data,stage:'ready',connection:null}).canStart,true);
+  assert.equal(readInstagramReadiness({...data,stage:'not_configured',connection:null,publishingEnabled:false}).canStart,false);
+  assert.equal(readInstagramReadiness({stage:'not_configured',provider:'instagram',connection:null,canPublish:false}).canStart,false);
+  for (const patch of [{stage:'ready'},{provider:'meta'},{publishingEnabled:'true'},{connection:null}]) {
+    assert.throws(() => readInstagramReadiness({...data,...patch}));
+  }
+  for (const patch of [{id:'malformed'},{revision:0},{expiresAtMs:null},{label:'studio.nord'},{subject:'-1'},{subject:123}]) {
+    assert.throws(() => readInstagramReadiness({...data,connection:{...connection,...patch}}));
+  }
 });
 
 test('Meta picker accepts only unique page pairs, no implicit single choice or private fields', () => {

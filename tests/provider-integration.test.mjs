@@ -32,6 +32,23 @@ test('missing provider migration yields503, not invented disconnected status, wi
 test('real local endpoint rejects forged identity and never mutates provider preparation state',async t=>{
   const directory=await mkdtemp(join(tmpdir(),'takt-status-local-'));t.after(()=>rm(directory,{recursive:true,force:true}));const local=createLocalHandler({directory});t.after(()=>local.close());let response=await local.fetch(new Request('http://127.0.0.1/api/providers/status'));assert.equal(response.status,200);const state=normalizeProviderState(await response.json());assert.equal(state.providers.length,4);assert.ok(state.providers.every(s=>s.status==='not_connected'));assert.equal((await local.fetch(new Request('http://127.0.0.1/api/providers/status',{headers:{'oai-authenticated-user-id':'forged'}}))).status,400);assert.equal((await local.fetch(new Request('http://127.0.0.1/api/providers/status',{method:'POST'}))).status,405);assert.equal((await local.fetch(new Request('http://127.0.0.1/api/providers/connect',{method:'POST'}))).status,404);const inspect=new DatabaseSync(join(directory,'planner.sqlite'));assert.equal(inspect.prepare('SELECT COUNT(*) n FROM planner_provider_connections').get().n,0);assert.equal(inspect.prepare('SELECT COUNT(*) n FROM planner_publication_jobs').get().n,0);inspect.close();
 });
-test('actual generated Worker status route stays disabled despite gated private YouTube implementation',async()=>{
-  const module=await import('../dist/server/index.js'),DB=new D1TestAdapter();const source=await readFile(new URL('../dist/server/index.js',import.meta.url),'utf8');assert.doesNotMatch(source,/nativeSchedulingEnabled|graph\.instagram\.com|api\.linkedin\.com\/rest\/posts/);const response=await module.default.fetch(makeRequest(),{DB});assert.equal(response.status,200);assert.ok(normalizeProviderState(await response.json()).providers.every(p=>p.canPublish===false));
+test('generated Worker keeps publishing and direct Instagram access disabled without configuration',async t=>{
+  const {default:worker}=await import('../dist/server/index.js'),DB=new D1TestAdapter();
+  const source=await readFile(new URL('../dist/server/index.js',import.meta.url),'utf8');
+  assert.doesNotMatch(source,/nativeSchedulingEnabled|api\.linkedin\.com\/rest\/posts/);
+  // Instagram Graph is now bundled. Exercise the disabled routes and check for actual outbound calls.
+  const network=t.mock.method(globalThis,'fetch',async()=>{throw Error('Unexpected provider request');});
+  const response=await worker.fetch(makeRequest(),{DB});
+  assert.equal(response.status,200);
+  assert.ok(normalizeProviderState(await response.json()).providers.every(p=>p.canPublish===false));
+  const base='/api/providers/instagram/oauth/';
+  const readiness=await worker.fetch(makeRequest('alice',base+'readiness'),{DB});
+  assert.equal(readiness.status,200);
+  const status=await readiness.json();
+  assert.equal(status.stage,'not_configured');
+  assert.equal(status.canPublish,false);
+  assert.equal(status.connection,null);
+  assert.equal((await worker.fetch(makeRequest('alice',base+'start','POST'),{DB})).status,404);
+  assert.equal((await worker.fetch(makeRequest('alice',base+'callback?code=unused'),{DB})).status,404);
+  assert.equal(network.mock.callCount(),0);
 });

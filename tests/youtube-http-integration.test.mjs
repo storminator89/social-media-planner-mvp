@@ -14,7 +14,7 @@ function applyHostedMigrations(DB){
   for(const {tag} of hostedMigrations.slice(1))DB.sql.exec(readFileSync(new URL('../drizzle/'+tag+'.sql',import.meta.url),'utf8'));
 }
 async function setup(t){const DB=new D1TestAdapter({through:1}),BUCKET=new R2TestAdapter();t.after(()=>DB.sql.close());applyHostedMigrations(DB);let time=1794000000000;const clock=()=>time,provider=await createProviderFixture({clock}),uploadCalls=[],uploadReplies=[];const transport=async req=>{if(req.url.startsWith('https://www.googleapis.com/upload/')||req.url.startsWith('https://www.googleapis.com/youtube/v3/videos?')){uploadCalls.push(req.clone());const value=uploadReplies.shift();if(typeof value==='function')return value(req);if(value instanceof Error)throw value;assert.ok(value instanceof Response,'Unexpected upload transport');if(!value.url)Object.defineProperty(value,'url',{value:req.url});return value;}return provider.transport(req);};const env={DB,BUCKET,TAKT_YOUTUBE_ENABLED:'true',TAKT_YOUTUBE_PRIVATE_UPLOAD_ENABLED:'true',TAKT_YOUTUBE_CONFIGURATION:JSON.stringify(config()),TAKT_YOUTUBE_CLIENT_SECRET:provider.clientSecret,TAKT_TOKEN_KEYRING_JSON:JSON.stringify({activeKeyId:'fixture',keys:{fixture:randomBytes(32).toString('base64')}})};const handler=createSitesHandler({assets:landingAssets,oauthTransport:transport,clock});checkCallbackLandings(handler,'youtube',()=>provider.requests.length);return{DB,BUCKET,provider,env,handler,transport,clock,setTime:v=>time=v,uploadCalls,uploadReplies};}
-async function begin(c,owner='alice'){const r=await c.handler.fetch(request(START,{owner,method:'POST',body:{accountType:'channel'}}),c.env);assert.equal(r.status,200);const result=await r.json(),url=new URL(result.authorizationUrl),attempt={state:url.searchParams.get('state'),nonce:url.searchParams.get('nonce'),codeChallenge:url.searchParams.get('code_challenge'),expiresAtMs:result.expiresAtMs};return{...attempt,url,cookie:r.headers.get('Set-Cookie').split(';')[0]};}
+async function begin(c,owner='alice',connection){const r=await c.handler.fetch(request(START,{owner,method:'POST',body:{accountType:'channel',...(connection?{connectionId:connection.id,expectedRevision:connection.revision}:{})}}),c.env);assert.equal(r.status,200);const result=await r.json(),url=new URL(result.authorizationUrl),attempt={state:url.searchParams.get('state'),nonce:url.searchParams.get('nonce'),codeChallenge:url.searchParams.get('code_challenge'),expiresAtMs:result.expiresAtMs};return{...attempt,url,cookie:r.headers.get('Set-Cookie').split(';')[0]};}
 async function callback(c,a,{owner='alice',cookie=a.cookie,code='fixture-code',extra=''}={}){c.provider.setAttempt(a,code);return c.handler.fetch(request(CALLBACK+'?state='+a.state+'&code='+code+'&iss=https%3A%2F%2Faccounts.google.com'+extra,{owner,headers:{Cookie:cookie,'Sec-Fetch-Site':'cross-site'}}),c.env);}
 const outcome=r=>new URL(r.headers.get('Location')).searchParams.get('youtube');
 async function readiness(c,owner='alice'){const r=await c.handler.fetch(request(READY,{owner}),c.env);assert.equal(r.status,200);const value=await r.json();normalizeYouTubeReadiness(value);return value;}
@@ -39,7 +39,7 @@ test('unknown upload requires same-session probe; no automatic new start or chun
 test('unknown start without session has only manual reconciliation and no second POST',async t=>{const c=await setup(t);await linked(c);const u=await prepare(c,await media(c));c.uploadReplies.push(Error('lost'));const result=await start(c,u);assert.equal(result.upload.state,'unknown');assert.equal(result.upload.nextAction,'manual_reconciliation_no_reupload');assert.equal((await start(c,result.upload)).response.status,409);assert.equal((await step(c,result.upload,'probe')).upload.state,'unknown');assert.equal(c.uploadCalls.length,1);});
 test('tampered R2 bytes are never transmitted; owner cannot access other operation or media',async t=>{const c=await setup(t),{u,m}=await started(c);const key=c.DB.sql.prepare('SELECT object_key FROM planner_youtube_media').get().object_key;c.BUCKET.data.get(key).value[15]=99;await step(c,u,'chunk');assert.equal(c.uploadCalls.length,1);const r=await c.handler.fetch(request(ROOT+'/uploads/'+u.operationId,{owner:'bob'}),c.env);assert.ok([404,409].includes(r.status));assert.equal(JSON.stringify(await r.json()).includes(m.sha256),false);});
 test('token expiry stops new bytes while own history remains readable',async t=>{const c=await setup(t),{u}=await started(c);c.setTime(c.clock()+3600001);const dto=await readiness(c);assert.equal(dto.stage,'expired');assert.equal(dto.capabilities.privateUpload,false);assert.equal((await step(c,u,'chunk')).response.status,409);const history=await c.handler.fetch(request(ROOT+'/uploads'),c.env);assert.equal(history.status,200);assert.equal((await history.json()).uploads[0].operationId,u.operationId);assert.equal(c.uploadCalls.length,1);});
-test('disconnect fences late media result but cannot undo request already transmitted',async t=>{const c=await setup(t),{u}=await started(c),meta=await readiness(c);c.uploadReplies.push(async req=>{assert.equal((await c.handler.fetch(request(ROOT+'/disconnect',{method:'POST',body:{connectionId:meta.connection.id,expectedRevision:meta.connection.revision}}),c.env)).status,204);return emptyResponse(req.url,308,{Range:'bytes=0-1048575'});});const result=await step(c,u,'chunk');assert.notEqual(result.upload.state,'session_ready');const dto=await readiness(c);assert.equal(dto.stage,'disconnected');assert.equal(dto.connection.channelId,CHANNEL);assert.equal(dto.capabilities.initiation,false);assert.equal((await step(c,result.upload,'chunk')).response.status,409);const history=await c.handler.fetch(request(ROOT+'/uploads'),c.env);assert.equal(history.status,200);assert.equal((await history.json()).uploads.length,1);});
+test('disconnect fences late media result but cannot undo request already transmitted',async t=>{const c=await setup(t),{u}=await started(c),meta=await readiness(c);c.uploadReplies.push(async req=>{assert.equal((await c.handler.fetch(request(ROOT+'/disconnect',{method:'POST',body:{connectionId:meta.connection.id,expectedRevision:meta.connection.revision}}),c.env)).status,204);return emptyResponse(req.url,308,{Range:'bytes=0-1048575'});});const result=await step(c,u,'chunk');assert.notEqual(result.upload.state,'session_ready');const dto=await readiness(c);assert.equal(dto.stage,'disconnected');assert.equal(dto.connection.channelId,CHANNEL);assert.equal(dto.capabilities.initiation,true);assert.equal(dto.uploadPolicy.reconnect,true);assert.equal((await step(c,result.upload,'chunk')).response.status,409);const history=await c.handler.fetch(request(ROOT+'/uploads'),c.env);assert.equal(history.status,200);assert.equal((await history.json()).uploads.length,1);});
 test('late R2 read after whole step deadline cannot make a provider write',async t=>{const c=await setup(t),{u}=await started(c);const get=c.BUCKET.get.bind(c.BUCKET);let release;c.BUCKET.get=key=>new Promise(resolve=>{release=async()=>resolve(await get(key));});const pending=handleYouTube(request(ROOT+'/uploads/'+u.operationId+'/chunk',{method:'POST',body:{}}),c.env,{transport:c.transport,clock:c.clock,requestTimeoutMs:1000,uploadStepMs:20});const response=await pending;assert.equal(response.status,200);if(release)await release();await new Promise(r=>setTimeout(r,30));assert.equal(c.uploadCalls.length,1);});
 
 async function disconnect(c){const meta=await readiness(c);const r=await c.handler.fetch(request(ROOT+'/disconnect',{method:'POST',body:{connectionId:meta.connection.id,expectedRevision:meta.connection.revision}}),c.env);assert.equal(r.status,204);}
@@ -78,4 +78,123 @@ test('YouTube consent denial follows actual303 cancelled result without provider
  const c=await setup(t),a=await begin(c);
  const result=await c.handler.fetch(request(CALLBACK+'?state='+a.state+'&error=access_denied&iss=https%3A%2F%2Faccounts.google.com',{headers:{Cookie:a.cookie,'Sec-Fetch-Site':'cross-site'}}),c.env);
  assert.equal(outcome(result),'cancelled');assert.equal(c.provider.requests.length,0);assert.equal((await readiness(c)).stage,'ready');
+});
+
+test('YouTube reauthorization binds the exact disconnected revision and retires previous upload approvals',async t=>{
+  const c=await setup(t);
+  const old=await linked(c),{id,revision}=old.connection;
+  const m=await media(c),previous=await prepare(c,m);
+  const rawStart=body=>c.handler.fetch(request(START,{method:'POST',body:{accountType:'channel',...body}}),c.env);
+  assert.equal((await rawStart({connectionId:id,expectedRevision:revision})).status,409);
+  assert.equal((await c.handler.fetch(request(ROOT+'/disconnect',{method:'POST',body:{connectionId:id,expectedRevision:revision}}),c.env)).status,204);
+  const disconnected=await readiness(c);
+  assert.equal(disconnected.stage,'disconnected');
+  assert.equal(disconnected.uploadPolicy.reconnect,true);
+  for(const body of [{},{connectionId:id,expectedRevision:revision},{connectionId:'wrong',expectedRevision:disconnected.connection.revision}]){
+    assert.equal((await rawStart(body)).status,409);
+  }
+  const attempt=await begin(c,'alice',disconnected.connection);
+  assert.equal(outcome(await callback(c,attempt,{owner:'bob'})),'failed');
+  assert.equal(outcome(await callback(c,attempt)),'linked');
+  const current=await readiness(c);
+  assert.equal(current.connection.revision,revision+2);
+  assert.equal(current.connection.id,id);
+  assert.equal(current.connection.channelId,CHANNEL);
+  assert.equal(outcome(await callback(c,attempt)),'failed');
+  assert.equal((await start(c,previous)).response.status,409);
+  const replacement=await prepare(c,m);
+  assert.equal(replacement.state,'prepared');
+  assert.notEqual(replacement.operationId,previous.operationId);
+  assert.equal(c.uploadCalls.length,0);
+});
+
+test('YouTube expired grant can be reauthorized once and competing callbacks cannot supersede it',async t=>{
+  const c=await setup(t);
+  const initial=await linked(c);
+  c.setTime(initial.connection.expiresAtMs);
+  const expired=await readiness(c);
+  assert.equal(expired.stage,'expired');
+  assert.equal(expired.capabilities.initiation,true);
+  assert.equal(expired.capabilities.privateUpload,false);
+  const first=await begin(c,'alice',expired.connection);
+  const second=await begin(c,'alice',expired.connection);
+  assert.notEqual(first.nonce,second.nonce);
+  assert.equal(outcome(await callback(c,first)),'linked');
+  const before=c.provider.requests.length;
+  assert.notEqual(outcome(await callback(c,second)),'linked');
+  assert.equal(c.provider.requests.length,before);
+  const linkedAgain=await readiness(c);
+  assert.equal(linkedAgain.connection.revision,expired.connection.revision+1);
+  assert.ok(linkedAgain.connection.expiresAtMs>expired.connection.expiresAtMs);
+  assert.equal(c.uploadCalls.length,0);
+});
+
+test('YouTube reauthorization rejects a changed channel and a disconnect during reauthorization',async t=>{
+  const c=await setup(t);
+  const initial=await linked(c);
+  c.setTime(initial.connection.expiresAtMs);
+  const {connection}=await readiness(c);
+  const wrong=await begin(c,'alice',connection);
+  c.provider.options.channels={items:[{id:'UC'+'B'.repeat(22)}]};
+  assert.notEqual(outcome(await callback(c,wrong)),'linked');
+  assert.equal((await readiness(c)).stage,'expired');
+  c.provider.options.channels={items:[{id:CHANNEL}]};
+  const next=await begin(c,'alice',connection);
+  const body={connectionId:connection.id,expectedRevision:connection.revision};
+  assert.equal((await c.handler.fetch(request(ROOT+'/disconnect',{method:'POST',body}),c.env)).status,204);
+  assert.notEqual(outcome(await callback(c,next)),'linked');
+  assert.equal((await readiness(c)).stage,'disconnected');
+  assert.equal(c.uploadCalls.length,0);
+});
+
+test('reauthorization never resumes or duplicates a previous YouTube session, even after cancellation',async t=>{
+  const c=await setup(t),{u,m}=await started(c),before=await readiness(c);
+  c.setTime(before.connection.expiresAtMs);
+  const expired=await readiness(c);
+  assert.equal(outcome(await callback(c,await begin(c,'alice',expired.connection))),'linked');
+  const count=c.uploadCalls.length;
+  await step(c,u,'chunk');
+  const duplicate=()=>c.handler.fetch(request(ROOT+'/uploads/prepare',{method:'POST',body:{mediaId:m.mediaId,metadata:metadata()}}),c.env);
+  assert.equal((await duplicate()).status,409);
+  const cancelled=await step(c,u,'cancel',{expectedRevision:u.revision});
+  assert.equal(cancelled.upload.state,'cancelled');
+  assert.equal((await duplicate()).status,409);
+  assert.equal(c.uploadCalls.length,count);
+});
+
+test('cancelled unknown YouTube initiation stays blocked after reconnect without a saved session',async t=>{
+  const c=await setup(t);
+  await linked(c);
+  const m=await media(c,16),u=await prepare(c,m);
+  c.uploadReplies.push(Error('unknown'));
+  const {upload}=await start(c,u);
+  assert.equal(upload.state,'unknown');
+  assert.equal((await step(c,upload,'cancel',{expectedRevision:upload.revision})).response.status,200);
+  await disconnect(c);
+  const {connection}=await readiness(c);
+  assert.equal(outcome(await callback(c,await begin(c,'alice',connection))),'linked');
+  const duplicate=await c.handler.fetch(request(ROOT+'/uploads/prepare',{method:'POST',body:{mediaId:m.mediaId,metadata:metadata()}}),c.env);
+  assert.equal(duplicate.status,409);
+  assert.equal(c.uploadCalls.length,1);
+});
+
+test('older Worker options permit Google login and 308 upload progress without following redirects',async t=>{
+ const NativeRequest=globalThis.Request;
+ t.after(()=>{globalThis.Request=NativeRequest;});
+ globalThis.Request=class extends NativeRequest {
+  constructor(url,init={}) {
+   if(init.redirect==='error'||'cache' in init)throw new TypeError('Unsupported Request options');
+   super(url,init);
+  }
+ };
+ const c=await setup(t),{u}=await started(c);
+ c.uploadReplies.push(emptyResponse(SESSION,308,{Range:'bytes=0-1048575'}));
+ const result=await step(c,u,'chunk');
+ assert.equal(result.upload.uploadedBytes,1048576);
+ assert.equal(c.uploadCalls.length,2);
+ assert.ok(c.provider.requests.length>0);
+ for(const request of [...c.provider.requests,...c.uploadCalls]){
+   assert.equal(request.redirect,'manual');
+   assert.match(request.headers.get('Cache-Control'),/no-store/);
+ }
 });

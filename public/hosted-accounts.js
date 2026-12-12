@@ -38,7 +38,8 @@ export function renderMetaAccount({phase,readiness} = {}) {
     tone = 'setup';
     primary = link('Einrichtung','settings');
   }
-  return renderConnectionCard({id:'instagram',name:'Facebook & Instagram',icon:'meta',tone,label,primary,busy});
+  return renderConnectionCard({id:'instagram',name:readiness?.directInstagram?'Facebook':'Facebook & Instagram',
+    icon:readiness?.directInstagram?'facebook':'meta',tone,label,primary,busy});
 }
 
 export function renderBlueskyAccount({phase,handle} = {}) {

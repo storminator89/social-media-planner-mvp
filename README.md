@@ -71,11 +71,27 @@ Richte die [Automations-API](#automations-api) ein und übergib `TAKT_API_URL`, 
 
 Die Werkzeuge übergeben Entwürfe zur Prüfung. Den Veröffentlichungstermin und den Versand entscheidest du anschließend in Takt. [Publit.si Studio-Referenz](https://publit.si/docs/guide/studio) · [MCP-Transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 
+## Konten verbinden
+
+Öffne im gehosteten Takt **Verbindungen**, wähle den Dienst und bestätige den Zugriff beim Anbieter. Takt prüft das zurückgegebene Konto. Du musst im Planer keine Social-Media-Passwörter, Kontokennungen oder Token eingeben. Die Anmeldung veröffentlicht nichts.
+
+| Dienst | Anmeldung und Kontotyp | Versand nach Freischaltung |
+| --- | --- | --- |
+| [Facebook](#facebook-und-instagram-einrichten) | Facebook Login, automatische Auswahl bei einer passenden Seite | Text und Bild, sofort oder geplant |
+| [Instagram](docs/instagram-login.md) | Business oder Creator direkt bei Instagram oder über eine verknüpfte Facebook-Seite | Bild und Reel, sofort oder geplant |
+| [Bluesky](docs/bluesky-login.md) | Von Bluesky gehostetes Konto | Text und bis zu vier Bilder |
+| [YouTube](docs/youtube-login.md) | Google-Login für den zugelassenen Kanal | Video-Upload mit separater Freigabe |
+| Mastodon | Profil bei kanoa.de | Text nach zusätzlicher Schreibfreigabe |
+| [LinkedIn](docs/linkedin-login.md) und [X](docs/x-login.md) | Persönliches LinkedIn-Profil bzw. X-Konto mit Kostenfreigabe durch den Betreiber | Manuell |
+| [Threads, TikTok, Pinterest und Reddit](docs/social-providers.md) | Profilzugriff | Manuell im jeweiligen Editor |
+
+**Einmalig für den Betreiber** müssen die gehosteten Datenbankmigrationen bis einschließlich `0027_x_oauth` in Reihenfolge angewendet werden. Für jeden gewünschten Dienst müssen die verlinkten Einstellungen, Schlüssel und Anbieterfreigaben vorliegen. Kontoverbindungen laufen über den authentifizierten Planer-Worker. Richte auf dem Scheduler und dem API-Worker nur die für ihre Aufgaben benötigten Zugriffe ein. Der lokale Entwicklungsserver unterstützt diese Anmeldungen nicht.
+
 ## Facebook und Instagram einrichten
 
 Wähle im gehosteten Planer **Verbindungen → Mit Facebook verbinden** und erteile die Berechtigungen bei Facebook. Takt übernimmt eine einzelne passende Seite automatisch. Bei mehreren Seiten wählst du die gewünschte Seite und siehst das verknüpfte Instagram-Profikonto direkt daneben. Ab acht Seiten kannst du nach Namen oder Instagram-Konto suchen. Die Auswahl ist bis fünf Minuten nach Beginn der Anmeldung gültig und lässt sich im selben Browser wieder öffnen. Du brauchst weder Seiten-IDs noch Zugangstoken einzugeben.
 
-Für Instagram ist in diesem Ablauf ein verknüpftes Profikonto erforderlich. Bei einer reinen Facebook-Freigabe bleibt die Seite auch ohne Instagram nutzbar. Ein zuvor geöffneter Beitrag wird nach der Rückkehr im selben Tab erneut aus dem Planer geladen, sofern die Version noch stimmt und der Browser Sitzungsspeicher erlaubt. Die Kontoverbindung veröffentlicht nichts.
+Über Facebook kannst du ein verknüpftes Instagram-Profikonto mitverwenden. Bei aktiviertem [Instagram Login](docs/instagram-login.md) verbindest du dein Profikonto unabhängig von Facebook. Das Instagram-Kommentarpostfach benötigt die Verbindung über Facebook. Bei einer reinen Facebook-Freigabe bleibt die Seite auch ohne Instagram nutzbar. Ein zuvor geöffneter Beitrag wird nach der Rückkehr im selben Tab erneut aus dem Planer geladen, sofern die Version noch stimmt und der Browser Sitzungsspeicher erlaubt. Die Kontoverbindung veröffentlicht nichts.
 
 Die **Manuelle Übergabe** in der Inhaltsübersicht übernimmt auf Wunsch eine gespeicherte Kanalvariante in die Versandansicht. Die Vorschau und beide Versandfreigaben erfolgen dort. Facebook unterstützt Seitenbeiträge mit Text und optional einem JPG oder PNG. Instagram unterstützt einen Feed-Beitrag mit einem JPG oder ein Reel mit einem MP4. Takt erlaubt ein Bild bis 2 MiB oder ein Reel bis 8 MiB aus der eigenen Medienbibliothek. Verwende für ein Reel vorzugsweise ein vertikales MP4 mit H.264. Meta prüft bei der Medienverarbeitung seine Bild- und Videovorgaben. Beiträge im Kalender haben weiterhin einen eigenen Planungsstatus.
 
@@ -101,9 +117,9 @@ Wende `0021_meta_comment_replies` an und aktiviere `TAKT_META_COMMENTS_ENABLED=t
 
 ## Bluesky und weitere Kanäle
 
-Öffne **Verbindungen → Bluesky**, um einen Beitrag mit bis zu vier Bildern vorzubereiten. Aus der Queue führt **Versand prüfen** direkt zur Vorschau der gespeicherten Bluesky-Variante. Bilder erscheinen mit ihren Alternativtexten. URLs im Begleittext werden anklickbar. Der Versandverlauf verlinkt auf den bestätigten Beitrag. [Bluesky einrichten](docs/bluesky.md)
+Öffne **Verbindungen → Bluesky**, um einen Beitrag mit bis zu vier Bildern vorzubereiten. Aus der Queue führt **Versand prüfen** direkt zur Vorschau der gespeicherten Bluesky-Variante. Bilder erscheinen mit ihren Alternativtexten. URLs im Begleittext werden anklickbar. Der Versandverlauf verlinkt auf den bestätigten Beitrag. [Mit Bluesky verbinden](docs/bluesky-login.md) · [Bestehende Konfiguration mit App-Passwort](docs/bluesky.md)
 
-Für **Threads, TikTok, Pinterest und Reddit** kannst du planen und die Kanalvariante zur manuellen Veröffentlichung übergeben. Takt stellt Texte, Medien und je nach Kanal einen Titel bereit. Nach dem Posten kannst du die Veröffentlichung je Kanal bestätigen. [Manuelle Kanalübergabe](docs/manuelle-kanaluebergabe.md)
+Für **Threads, TikTok, Pinterest und Reddit** kannst du [dein Profil verbinden](docs/social-providers.md), planen und die Kanalvariante zur manuellen Veröffentlichung übergeben. Takt stellt Texte, Medien und je nach Kanal einen Titel bereit. Nach dem Posten kannst du die Veröffentlichung je Kanal bestätigen. [Manuelle Kanalübergabe](docs/manuelle-kanaluebergabe.md)
 
 ## Übergaben und Versandbelege
 

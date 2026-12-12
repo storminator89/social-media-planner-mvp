@@ -1,3 +1,4 @@
+import {directInstagramEnabled} from '../instagram/direct-config.mjs';
 import {OAUTH_HTTP_HEADERS,OAuthHttpError,boundedJSON,hashOAuthState,randomBrowserBinding,trustedRequestOwner} from '../oauth/http-primitives.mjs';
 import {META_OAUTH_CALLBACK_PATH as CALLBACK_PATH,META_OAUTH_DISCONNECT_PATH,META_OAUTH_READINESS_PATH,META_OAUTH_START_PATH,META_OAUTH_TARGETS_PATH,META_OAUTH_TTL_MS,MetaOAuthError,failMetaOAuth,isMetaCode,isMetaConnectionId,isMetaId,isMetaOpaque,metaAuthorizationURL,resolveMetaOAuthRuntime} from './oauth-contract.mjs';
 import {exchangeMetaCode,exchangeMetaTarget,isMetaSelection} from './oauth-graph.mjs';
@@ -66,14 +67,15 @@ export async function handleMetaOAuth(request,env,{transport,clock=Date.now}={})
     if((isReadiness||isTargets)&&(url.search||url.hash))return failure('INVALID_REQUEST',400);
     if(request.method==='POST')sameOriginPost(request,url);
     runtime=typeof transport==='function'?await resolveMetaOAuthRuntime(env,url.origin):null;
-    if(!runtime)return isReadiness?json(unavailable):failure('META_NOT_CONFIGURED',503);
+    const direct=directInstagramEnabled(env)&&env.TAKT_SITE_ORIGIN===url.origin?{directInstagram:true}:{};
+    if(!runtime)return isReadiness?json({...unavailable,...direct}):failure('META_NOT_CONFIGURED',503);
     const {config}=runtime;
     const store=createMetaOAuthStore(runtime,owner,clock);
     if(isReadiness){
       const publishingEnabled=env.TAKT_META_PUBLISHING_ENABLED==='true';
       const state=await store.readiness();
       const instagram=config.discoverPages?state.connection?.instagramAccountId:config.instagramAccountId;
-      return json({...readinessBase,...state,publishingEnabled,...(config.discoverPages?{accountSelection:true}:{}),
+      return json({...readinessBase,...state,...direct,publishingEnabled,...(config.discoverPages?{accountSelection:true}:{}),
         instagramPublishingEnabled:publishingEnabled&&env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED==='true'&&!!instagram});
     }
     if(isTargets){

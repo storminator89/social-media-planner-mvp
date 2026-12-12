@@ -37,3 +37,21 @@ test('factory rejects no key, invalid identity or unsupported provider',async()=
 test('JSON-escaping maximum token characters are rejected before active installation',async()=>{for(const char of ['"','\\'])for(const length of [8192,16384]){const s=await setup(),p=await s.begin();await s.ticket(p);const ticket=await s.checkout(p);await reject(s.store.commitGrant('alice',{ticket,attemptBinding:s.binding(p),grant:grant({accessToken:char.repeat(length)})}),'TOKEN_INVALID');assert.equal(row(s).lifecycle,'empty');assert.equal(row(s).ciphertext,null);assert.equal((await s.store.getMetadata('alice')).state,'not_connected');}});
 test('commit rechecks state snapshot after checkout, including expiry and action binding',async()=>{for(const column of ['context_fingerprint','config_fingerprint','expires_at_ms']){const s=await setup(),p=await s.begin();await s.ticket(p);const ticket=await s.checkout(p);s.db.sql.prepare(`UPDATE planner_youtube_oauth_states SET ${column}=?`).run(column==='expires_at_ms'?p.expiresAtMs+1:hash('changed'));await reject(s.store.commitGrant('alice',{ticket,grant:grant(),attemptBinding:s.binding(p)}),'INSTALL_FENCE_CHANGED');assert.equal(row(s).lifecycle,'empty');}});
 for(const phase of ['prepare','bind'])test(`synchronous ${phase} failure after valid checkout is redacted`,async()=>{const s=await setup(),p=await s.begin();await s.ticket(p);const ticket=await s.checkout(p);const prepare=s.db.prepare.bind(s.db);s.db.prepare=phase==='prepare'?()=>{throw Error('SYNTHETIC_PRIVATE_ADAPTER_DETAIL');}:(...args)=>{const statement=prepare(...args);statement.bind=()=>{throw Error('SYNTHETIC_PRIVATE_ADAPTER_DETAIL');};return statement;};await assert.rejects(s.store.commitGrant('alice',{ticket,grant:grant(),attemptBinding:s.binding(p)}),e=>e.code==='STORE_UNAVAILABLE'&&e.status===503&&e.message==='STORE_UNAVAILABLE'&&!e.cause&&!String(e.stack).includes('SYNTHETIC_PRIVATE_ADAPTER_DETAIL'));assert.equal(row(s).lifecycle,'empty');assert.equal(row(s).ciphertext,null);s.db.prepare=prepare;await reject(s.store.commitGrant('alice',{ticket,grant:grant(),attemptBinding:s.binding(p)}),'INSTALL_TICKET_INVALID');});
+test('expired YouTube grant requires explicit epoch and revision, disconnect after checkout fences late reauthorization',async()=>{
+  const s=await installed();
+  const m=await s.store.getMetadata('alice');
+  const reauthorize={connectionId:m.connectionId,expectedRevision:m.revision,authEpoch:m.authEpoch};
+  const ticketFor=(p,ctx)=>s.store.createInstallTicket('alice',{stateHash:p.hash,expiresAtMs:p.expiresAtMs,reauthorize:ctx});
+  await reject(ticketFor(await s.begin(),reauthorize),'INSTALL_NOT_AVAILABLE');
+  s.setNow(m.expiresAtMs);
+  const p=await s.begin();
+  await reject(s.store.createInstallTicket('alice',{stateHash:p.hash,expiresAtMs:p.expiresAtMs}),'INSTALL_NOT_AVAILABLE');
+  await reject(ticketFor(p,{...reauthorize,authEpoch:m.authEpoch+1}),'INSTALL_NOT_AVAILABLE');
+  await reject(ticketFor(p,{...reauthorize,expectedRevision:m.revision+1}),'INSTALL_NOT_AVAILABLE');
+  await ticketFor(p,reauthorize);
+  const ticket=await s.checkout(p);
+  await s.store.disconnect('alice',m.connectionId,m.revision);
+  await reject(s.store.commitGrant('alice',{ticket,attemptBinding:s.binding(p),grant:grant({expiresAtMs:s.clock()+100000})}),'INSTALL_FENCE_CHANGED');
+  assert.equal(row(s).ciphertext,null);
+  assert.equal(row(s).auth_epoch,m.authEpoch+1);
+});

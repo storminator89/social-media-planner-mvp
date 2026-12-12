@@ -31,14 +31,14 @@ export function exactMediaOrigin(value) {
   }
 }
 
-/** Server-only Facebook Login publisher. The caller must pass the version and App
+/** Server-only publisher for either supported Instagram login. The caller must pass the version and App
  * Secret from server configuration and the IG account and Page token from its
- * verified server credential store. It must also reserve
+ * verified server credential store, or the direct Instagram user token. It must also reserve
  * each write in durable storage before calling this adapter and publish only a
  * FINISHED container for the same attempt. An uncertain write must not be replayed.
  */
 export function createInstagramPublisher({enabled, mediaOrigin, fetchImpl, apiVersion = INSTAGRAM_API_VERSION,
-  appSecret, timeoutMs = 10000} = {}) {
+  appSecret, instagramLogin = false, timeoutMs = 10000} = {}) {
   if (enabled !== true) throw new InstagramPublishError('INSTAGRAM_PUBLISH_DISABLED', null);
   if (!exactMediaOrigin(mediaOrigin) || typeof fetchImpl !== 'function' ||
       typeof apiVersion !== 'string' || !graphVersion.test(apiVersion) ||
@@ -47,7 +47,7 @@ export function createInstagramPublisher({enabled, mediaOrigin, fetchImpl, apiVe
     throw new InstagramPublishError('INSTAGRAM_PUBLISH_CONFIG_INVALID', null);
   }
 
-  const graphRoot = `${META_GRAPH_ORIGIN}/${apiVersion}`;
+  const graphRoot = `${instagramLogin === true ? 'https://graph.instagram.com' : META_GRAPH_ORIGIN}/${apiVersion}`;
   const request = createHTTP(fetchImpl, {requestCache: false, requestRedirect: 'manual'});
 
   async function exchange(stage, path, token, form) {

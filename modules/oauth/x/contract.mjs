@@ -24,13 +24,15 @@ export const verifier=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{86}$/.test
 export const token=value=>typeof value==='string'&&value.length<=8192&&/^[A-Za-z0-9\-._~+/]+=*$/.test(value);
 export function now(clock){let value;try{value=clock();}catch{fail('CLOCK_INVALID');}if(!Number.isSafeInteger(value)||value<0||value>Number.MAX_SAFE_INTEGER-31536000000)fail('CLOCK_INVALID');return value;}
 export function assertConfiguration(config){if(!configurations.has(config))fail('INVALID_SERVER_CONFIGURATION');return config;}
-export async function createXOAuthConfiguration(input){
+export async function createXOAuthConfiguration(input,{profileOnly=false}={}){
   const value=snapshot(input,['siteId','siteOrigin','clientId','redirectUri','appConfigVersion','offlineAccess'],'INVALID_SERVER_CONFIGURATION');
   if(!textId(value.siteId)||!textId(value.appConfigVersion)||typeof value.clientId!=='string'||!/^[A-Za-z0-9_-]{8,256}$/.test(value.clientId)||typeof value.offlineAccess!=='boolean')fail('INVALID_SERVER_CONFIGURATION');
   let origin;try{origin=new URL(value.siteOrigin);}catch{fail('INVALID_SERVER_CONFIGURATION');}
   if(origin.protocol!=='https:'||origin.origin!==value.siteOrigin||origin.username||origin.password||origin.port||!origin.hostname.includes('.')||/^[\d.]+$/.test(origin.hostname)||/(?:^|\.)(?:localhost|local|internal|test|invalid)$/.test(origin.hostname)||value.redirectUri!==`${value.siteOrigin}/api/providers/x/oauth/callback`)fail('INVALID_SERVER_CONFIGURATION');
-  const scopes=Object.freeze([...X_SCOPES,...(value.offlineAccess?['offline.access']:[])]);
+  const requested=profileOnly?['tweet.read','users.read']:X_SCOPES;
+  const scopes=Object.freeze([...requested,...(value.offlineAccess?['offline.access']:[])]);
   const config={...value,provider:'x',flowVersion:'x-confidential-pkce-v1',scopes};
+  if(profileOnly)config.profileOnly=true;
   config.configFingerprint=await hash(JSON.stringify(config));
   freeze(config);configurations.add(config);return config;
 }

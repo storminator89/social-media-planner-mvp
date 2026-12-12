@@ -23,7 +23,7 @@ function metadataDTO(meta){
  const stages={not_connected:'ready',identity_verified:'linked',expired:'expired',disconnected:'disconnected'};const stage=stages[meta?.state];
  if(!stage||meta.provider!=='linkedin'||meta.canPublish!==false||meta.canRefresh!==false)throw new Error('Invalid internal connection metadata');
  const hasConnection=stage!=='ready';if(hasConnection&&(typeof meta.connectionId!=='string'||!meta.connectionId||!Number.isSafeInteger(meta.revision)||meta.revision<0||!(meta.expiresAtMs===null||Number.isSafeInteger(meta.expiresAtMs)&&meta.expiresAtMs>=0)))throw new Error('Invalid internal connection metadata');
- return{schemaVersion:1,provider:'linkedin',stage,capabilities:{initiation:stage==='ready',callback:true,tokenExchange:true,accountVerification:true,publishing:false},targetConfirmed:true,requiredScopes:LINKEDIN_REQUIRED_SCOPES,blockerCodes:stage==='expired'?['CONNECTION_EXPIRED','RECONNECT_UNAVAILABLE','PUBLISHING_DISABLED']:stage==='disconnected'?['CONNECTION_REMOVED','RECONNECT_UNAVAILABLE','PUBLISHING_DISABLED']:['PUBLISHING_DISABLED'],authorizationUrl:null,connection:hasConnection?{id:meta.connectionId,revision:meta.revision,status:stage,expiresAtMs:meta.expiresAtMs}:null,canDisconnect:stage==='linked'||stage==='expired'};
+ return{schemaVersion:1,provider:'linkedin',stage,capabilities:{initiation:['ready','expired','disconnected'].includes(stage),callback:true,tokenExchange:true,accountVerification:true,publishing:false},targetConfirmed:true,requiredScopes:LINKEDIN_REQUIRED_SCOPES,blockerCodes:stage==='expired'?['CONNECTION_EXPIRED','PUBLISHING_DISABLED']:stage==='disconnected'?['CONNECTION_REMOVED','PUBLISHING_DISABLED']:['PUBLISHING_DISABLED'],authorizationUrl:null,connection:hasConnection?{id:meta.connectionId,revision:meta.revision,status:stage,expiresAtMs:meta.expiresAtMs}:null,canDisconnect:stage==='linked'||stage==='expired'};
 }
 
 /** Only native server env, Dispatch owner and an explicitly composed provider
@@ -61,11 +61,19 @@ export async function handleLinkedInOAuth(request,env={}, {transport,clock=Date.
  try{
   if(url.pathname===LINKEDIN_READINESS_PATH){if(request.method!=='GET')return failure(405,'METHOD_NOT_ALLOWED');return json(metadataDTO(await budget.run(()=>vault.getMetadata(owner))));}
   if(url.pathname===LINKEDIN_START_PATH){
-   assertSameOriginPost(request,config);const body=await budget.run(()=>boundedJSON(request));if(!strictFields(body,['accountType'])||body.accountType!=='personal')return failure(400,'INVALID_REQUEST');
-   const before=await budget.run(()=>vault.getMetadata(owner));if(before.state!=='not_connected')return failure(409,'RECONNECT_UNAVAILABLE');
+   assertSameOriginPost(request,config);
+   const body=await budget.run(()=>boundedJSON(request));
+   const reconnect=strictFields(body,['accountType','connectionId','expectedRevision']);
+   if(body.accountType!=='personal'||(reconnect?
+      typeof body.connectionId!=='string'||!Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<1:
+      !strictFields(body,['accountType'])))return failure(400,'INVALID_REQUEST');
+   const before=await budget.run(()=>vault.getMetadata(owner));
+   if(reconnect?(!['expired','disconnected'].includes(before.state)||body.connectionId!==before.connectionId||
+      body.expectedRevision!==before.revision):before.state!=='not_connected')return failure(409,'CONNECTION_STATE_CHANGED');
+   const target=reconnect?{connectionId:before.connectionId,expectedRevision:before.revision}:null;
    const flow=createFlow(async()=>false),binding=randomBrowserBinding(),attempt=await budget.run(()=>flow.begin(owner,binding)),hash=await hashOAuthState(attempt.state);
    // If this fails, the unexposed state simply expires. Never send an OAuth URL first.
-   await budget.run(()=>vault.createInstallTicket(owner,{stateHash:hash,expiresAtMs:attempt.expiresAtMs}));
+   await budget.run(()=>vault.createInstallTicket(owner,{stateHash:hash,expiresAtMs:attempt.expiresAtMs},target));
    return json({authorizationUrl:linkedInAuthorizationURL(config,attempt),expiresAtMs:attempt.expiresAtMs},200,{'Set-Cookie':browserBindingCookie(hash,binding)});
   }
   if(isCallback){

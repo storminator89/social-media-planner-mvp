@@ -5,6 +5,7 @@ import {handleMetaPerformance} from '../modules/meta/performance-http.mjs';
 import {handleMetaComments} from '../modules/meta/comments-http.mjs';
 import {runScheduledMetaPublications} from '../modules/meta/schedule-runner.mjs';
 import {handleHostedMastodon} from '../modules/mastodon/hosted.mjs';
+import {handleSocialOAuth,SOCIAL_CALLBACKS} from '../modules/oauth/social-http.mjs';
 import {handleXOAuth,X_CALLBACK_PATH} from '../modules/oauth/x/http-router.mjs';
 import {handleInstagramOAuth} from '../modules/instagram/http-router.mjs';
 import {handleHostedWorkspaces} from '../modules/workspaces/runtime.mjs';
@@ -15,6 +16,8 @@ import {LINKEDIN_CALLBACK_PATH} from '../modules/oauth/linkedin-contract.mjs';
 import {handleProviderStatus} from '../modules/providers/status-api.mjs';
 import { handlePlannerRequest } from '../modules/data/api.mjs';
 import {handleAIRequest} from '../modules/ai/http.mjs';
+import {handleBlueskyOAuth} from '../modules/bluesky/oauth-http.mjs';
+import {BLUESKY_CALLBACK_PATH,BLUESKY_METADATA_PATH} from '../modules/bluesky/client-metadata.mjs';
 import {handleBlueskyPublishing} from '../modules/bluesky/publishing-http.mjs';
 
 const SECURITY = Object.freeze({
@@ -44,6 +47,24 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
       // configuration, matching Dispatch identity, per-attempt cookie and state.
       if(url.pathname==='/api/providers/mastodon/publishing/oauth/callback'&&request.method==='GET'){return secure(await handleHostedPublishing(request,env,{clock}));}
       if(url.pathname==='/api/providers/mastodon/oauth/callback'&&request.method==='GET'){return secure(await handleHostedMastodon(request,env,{clock}));}
+      if((url.pathname===BLUESKY_METADATA_PATH||url.pathname===BLUESKY_CALLBACK_PATH)&&request.method==='GET'){
+        return secure(await handleBlueskyOAuth(request,env,{transport:oauthTransport,clock}));
+      }
+      if(SOCIAL_CALLBACKS.includes(url.pathname)&&request.method==='GET'){
+        const result=await handleSocialOAuth(request,env,{transport:oauthTransport,clock});
+        if(!result)return error(404,'NOT_FOUND','Endpunkt nicht vorhanden.');
+        if(url.pathname!=='/api/providers/pinterest/oauth/callback'||result.status!==303)return secure(result);
+        // Pinterest requires its registered callback to serve the destination without a secondary redirect.
+        const outcome=new URL(result.headers.get('Location')).searchParams.get('pinterest');
+        const index=assets['/index.html']?.body;
+        if(!index||!['linked','failed','cancelled'].includes(outcome))return error(503,'RETURN_UNAVAILABLE','Verbindungen erneut öffnen.');
+        const script=`<script src="/pinterest-return.js" data-outcome="${outcome}"></script>`;
+        const body=index.replaceAll('href="./','href="/').replaceAll('src="./','src="/')
+          .replace('<head>','<head>'+script);
+        const headers=new Headers({...SECURITY,'Content-Type':'text/html; charset=utf-8'});
+        if(result.headers.has('Set-Cookie'))headers.set('Set-Cookie',result.headers.get('Set-Cookie'));
+        return new Response(body,{headers});
+      }
       if(url.pathname===LINKEDIN_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleLinkedInOAuth(request,env,{transport:oauthTransport,clock}));}catch{return error(503,'OAUTH_UNAVAILABLE','Die Kontoverbindung ist nicht verfügbar.');}}
       if(url.pathname===X_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleXOAuth(request,env,{transport:oauthTransport,authorizeAction:xAuthorizeAction,clock}));}catch{return error(503,'X_OAUTH_UNAVAILABLE','Die X-Verbindung ist nicht verfügbar.');}}
       if(url.pathname===YOUTUBE_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleYouTube(request,env,{transport:oauthTransport,clock}));}catch{return error(503,'YOUTUBE_UNAVAILABLE','Die YouTube-Verbindung ist nicht verfügbar.');}}
@@ -58,8 +79,8 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
       // reads readiness; the outcome query is not evidence of a connection.
       // Match only the exact root query emitted by these callback routers.
       // Fragments are browser-only; never use them as authorization evidence.
-      const rootOAuthResult=url.pathname==='/'&&/^\?(linkedin|youtube|x)=(linked|cancelled|failed|unconfirmed)$/.test(url.search);
-      const metaOAuthResult=url.pathname==='/meta.html'&&/^\?meta=(linked|cancelled|failed|choose|permissions|no_targets)$/.test(url.search);
+      const rootOAuthResult=url.pathname==='/'&&/^\?(linkedin|youtube|x|bluesky|threads|tiktok|pinterest|reddit)=(linked|cancelled|failed|unconfirmed)$/.test(url.search);
+      const metaOAuthResult=url.pathname==='/meta.html'&&/^\?(?:meta=(?:linked|cancelled|failed|choose|permissions|no_targets)|instagram=(?:linked|failed|cancelled))$/.test(url.search);
       const oauthReturnDocument=request.method==='GET'&&(rootOAuthResult||metaOAuthResult||['/mastodon.html','/mastodon-publish.html'].includes(url.pathname))&&
         request.headers.get('Sec-Fetch-Mode')==='navigate'&&request.headers.get('Sec-Fetch-Dest')==='document';
       if((request.headers.get('Sec-Fetch-Site')==='cross-site'&&!oauthReturnDocument)||(request.headers.has('Origin')&&request.headers.get('Origin')!==url.origin))return error(403,'CROSS_ORIGIN_REQUEST','Diese Anfrage ist nicht erlaubt.');
@@ -77,6 +98,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
           return secure(Response.json({ownerId:request.headers.get('oai-authenticated-user-id'),siteOrigin:url.origin}));
         }
         const ai=await handleAIRequest(request,env,{transport:aiTransport});if(ai)return secure(ai);
+        const blueskyOAuth=await handleBlueskyOAuth(request,env,{transport:oauthTransport,clock});if(blueskyOAuth)return secure(blueskyOAuth);
         const bluesky=await handleBlueskyPublishing(request,env,{transport:oauthTransport,clock});if(bluesky)return secure(bluesky);
         const publishing=await handleHostedPublishing(request,env,{clock});if(publishing)return secure(publishing);
         const mastodon=await handleHostedMastodon(request,env,{clock});if(mastodon)return secure(mastodon);
@@ -84,6 +106,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
         const performance=await handleMetaPerformance(request,env,{transport:oauthTransport,clock});if(performance)return secure(performance);
         const metaComments=await handleMetaComments(request,env,{transport:oauthTransport,clock});if(metaComments)return secure(metaComments);
         const metaPublication=await handleMetaPublication(request,env,{transport:oauthTransport,clock});if(metaPublication)return secure(metaPublication);
+        const social=await handleSocialOAuth(request,env,{transport:oauthTransport,clock});if(social)return secure(social);
         const instagram=await handleInstagramOAuth(request);if(instagram)return secure(instagram);
         const x=await handleXOAuth(request,env,{transport:oauthTransport,authorizeAction:xAuthorizeAction,clock});if(x)return secure(x);
         const youtube=await handleYouTube(request,env,{transport:oauthTransport,clock});if(youtube)return secure(youtube);

@@ -1,3 +1,4 @@
+import {providerRequest} from '../provider-request.mjs';
 import {fail,own,XOAuthError} from './contract.mjs';
 function wellFormed(text) {
   for (let i = 0; i < text.length; i++) {
@@ -45,7 +46,7 @@ function cancelBody(body) {
 // JSON.parse alone silently overwrites duplicate members. This bounded parser
 // rejects duplicates after escape decoding at EVERY nesting level, invalid UTF-8
 // (handled before this call), unpaired surrogates and pathological nesting.
-function parseUniqueJSON(text) {
+function parseUniqueJSON(text,stringIds) {
   let at = 0, nodes = 0;
   const bad = () => fail('RESPONSE_MALFORMED');
   function space() { while (at < text.length && /[\x20\t\r\n]/.test(text[at])) at++; }
@@ -64,7 +65,7 @@ function parseUniqueJSON(text) {
     }
     bad();
   }
-  function value(depth) {
+  function value(depth,field) {
     if (++nodes > 4096 || depth > 16) bad();
     space();
     if (text[at] === '"') return string();
@@ -75,7 +76,7 @@ function parseUniqueJSON(text) {
       while (at < text.length) {
         space(); const key = string(); space();
         if (own(result, key) || text[at++] !== ':') bad();
-        result[key] = value(depth + 1); space();
+        result[key] = value(depth + 1,key); space();
         const end = text[at++];
         if (end === '}') return result;
         if (end !== ',') bad();
@@ -98,14 +99,20 @@ function parseUniqueJSON(text) {
     }
     const number = text.slice(at).match(/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/);
     if (!number || !Number.isFinite(Number(number[0]))) bad();
-    at += number[0].length; return Number(number[0]);
+    at += number[0].length;
+    // Some provider IDs are transmitted as JSON integers outside JS's safe range.
+    if (stringIds.includes(field)) {
+      if (!/^[0-9]+$/.test(number[0])) bad();
+      return number[0];
+    }
+    return Number(number[0]);
   }
   const result = value(0); space();
   if (at !== text.length || !result || Array.isArray(result) || typeof result !== 'object') bad();
   return result;
 }
 
-async function readJSON(response, url, limit, deadline, allowEmpty = false) {
+async function readJSON(response, url, limit, deadline, allowEmpty, stringIds) {
   let reader;
   try {
     if (!(response instanceof Response) || response.url !== url || response.redirected !== false ||
@@ -142,7 +149,7 @@ async function readJSON(response, url, limit, deadline, allowEmpty = false) {
     try { text = new TextDecoder('utf-8', {fatal: true, ignoreBOM: true}).decode(bytes); }
     catch { fail('RESPONSE_MALFORMED'); }
     deadline.check();
-    return parseUniqueJSON(text);
+    return parseUniqueJSON(text,stringIds);
   } catch (error) {
     if (reader) { try { Promise.resolve(reader.cancel()).catch(() => {}); } catch {} }
     else cancelBody(response?.body);
@@ -154,12 +161,12 @@ async function readJSON(response, url, limit, deadline, allowEmpty = false) {
 
 
 /** Explicit server-owned native transport only. No global fetch fallback. */
-export function createHTTP(transport,{requestCache=true,requestRedirect='error'}={}){
+export function createHTTP(transport,{requestCache=true,requestRedirect='error',stringIds=[]}={}){
   if(typeof transport!=='function')fail('TRANSPORT_REQUIRED');
   return async function request(url,init,deadline,{allowEmpty=false}={}){
     deadline.check();
     let request;
-    try{request=new Request(url,{...init,redirect:requestRedirect,credentials:'omit',...(requestCache?{cache:'no-store'}:{}),referrerPolicy:'no-referrer',signal:deadline.signal});}
+    try{request=providerRequest(url,{...init,redirect:requestRedirect,credentials:'omit',...(requestCache?{cache:'no-store'}:{}),referrerPolicy:'no-referrer',signal:deadline.signal});}
     catch{fail('REQUEST_CONSTRUCTION_FAILED');}
     let response;
     try{
@@ -169,6 +176,6 @@ export function createHTTP(transport,{requestCache=true,requestRedirect='error'}
     }catch(error){if(error instanceof XOAuthError)throw error;fail('TRANSPORT_OUTCOME_UNKNOWN');}
     // RFC 7009 allows an empty revocation response, but still verify origin,
     // headers, streamed length and the shared deadline before accepting it.
-    return {status: response.status, body: await readJSON(response,url,65536,deadline,allowEmpty)};
+    return {status: response.status, body: await readJSON(response,url,65536,deadline,allowEmpty,stringIds)};
   };
 }
