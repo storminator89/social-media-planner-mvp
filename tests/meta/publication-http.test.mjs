@@ -540,3 +540,48 @@ test('an ambiguous write stays unconfirmed across requests and prevents replay',
   assert.equal((await h.send('status?id='+review.id)).data.state,'unconfirmed');
   assert.equal(requests,1);
 });
+
+test('edit an existing Page post with a verified readback, without republishing or changing its receipt',async()=>{
+  let message='Original',posts=0,updates=0;
+  const h=harness({fetch:async request=>{
+    const url=new URL(request.url);
+    if(url.pathname.endsWith('/feed')){posts++;return graphResponse(request,{id:'123_987'});}
+    assert.equal(url.pathname,'/v26.0/123_987');
+    assert.equal(request.headers.get('Authorization'),'Bearer test-token');
+    if(request.method==='POST'){
+      const form=await request.formData();
+      assert.match(form.get('appsecret_proof'),/^[a-f0-9]{64}$/);
+      updates++;
+      message=form.get('message');
+      throw Error('lost write response');
+    }
+    return graphResponse(request,{id:'123_987',message,updated_time:'2026-12-01T11:00:00Z'});
+  }});
+  const {id}=await preview(h,'facebook',message);
+  const current='current?id='+id;
+  h.env.TAKT_META_APP_SECRET='simulated_app_secret_only';
+  assert.equal((await h.send(current)).status,404);
+  await h.send('submit',confirm(id));
+  assert.equal((await h.send(current,undefined,{owner:'bob'})).status,404);
+  const {version}= (await h.send(current)).data;
+  assert.match(version,/^[a-f0-9]{64}$/);
+  const input={id,version,confirm:true,text:'Korrektur 🌿'};
+  for(const patch of [{confirm:false},{text:' '},{text:'a'.repeat(5001)},{remoteId:'123_456'}])
+    assert.equal((await h.send('update',{...input,...patch})).status,400);
+  assert.equal((await h.send('update',input,{requestOrigin:'https://other.example'})).status,403);
+  h.connection.pageId='999';
+  assert.equal((await h.send('update',input)).status,409);
+  h.connection.pageId='123';
+  message='Extern geändert';
+  assert.equal((await h.send('update',input)).data.error.code,'FACEBOOK_EDIT_CONFLICT');
+  assert.equal(updates,0);
+  input.version=(await h.send(current)).data.version;
+  for(let i=0;i<2;i++){
+    const result=await h.send('update',input);
+    assert.equal(result.data.text,input.text);
+    assert.equal(result.data.remoteId,'123_987');
+  }
+  assert.equal((await h.send('published?id='+id)).data.text,'Original');
+  assert.equal(updates,1);
+  assert.equal(posts,1);
+});

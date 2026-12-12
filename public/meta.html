@@ -71,6 +71,7 @@
         </article>
         <dl id="meta-receipt-schedule" hidden><dt>Termin</dt><dd><time id="meta-receipt-time"></time></dd></dl>
         <div class="actions">
+          <button type="button" class="button primary" id="meta-change" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./takt-icons.svg#edit"></use></svg>Text bearbeiten</button>
           <a class="button subtle" id="meta-original" hidden target="_blank" rel="noopener noreferrer"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./takt-icons.svg#link"></use></svg>Auf Facebook öffnen</a>
           <button type="button" class="button subtle" id="meta-check-status"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#refresh"></use></svg>Status abrufen</button>
           <button type="button" class="button primary" id="meta-advance" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#send"></use></svg>Jetzt veröffentlichen</button>
@@ -87,6 +88,18 @@
           <button type="button" class="button subtle" id="meta-comments-next" hidden>Mehr Kommentare</button>
           <a id="meta-comments-more" hidden target="_blank" rel="noopener noreferrer">Alle auf Facebook ansehen</a>
         </section>
+        <p id="meta-live-status" role="status" class="status"></p>
+        <dialog id="meta-change-dialog" aria-labelledby="meta-change-title">
+          <h3 id="meta-change-title">Facebook-Beitrag bearbeiten</h3>
+          <p id="meta-change-page"></p>
+          <textarea id="meta-change-text" rows="10" aria-label="Beitragstext auf Facebook"></textarea>
+          <div class="status" id="meta-change-count"></div>
+          <p id="meta-change-note" role="status"></p>
+          <div class="actions">
+            <button type="button" class="button subtle" id="meta-change-close">Abbrechen</button>
+            <button type="button" class="button primary" id="meta-change-send" disabled>Auf Facebook aktualisieren</button>
+          </div>
+        </dialog>
         <dialog id="meta-cancel-schedule-dialog" aria-labelledby="meta-cancel-schedule-title">
           <h3 id="meta-cancel-schedule-title">Versand abbrechen?</h3>
           <p>Der Abbruch greift bis zum Start der Veröffentlichung.</p>

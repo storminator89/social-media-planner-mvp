@@ -101,6 +101,10 @@ const scheduleErrors = {
   META_SCHEDULE_ACCESS_EXPIRES:scheduleIssueMessage('access_expires')
 };
 const errors = {
+  FACEBOOK_EDIT_CONFLICT:'Der Beitrag wurde zwischenzeitlich geändert. Sichere deinen Entwurf und rufe den Status neu ab.',
+  FACEBOOK_EDIT_DENIED:'Facebook hat die Änderung abgelehnt. Prüfe den Seitenzugriff und ob der Beitrag bearbeitbar ist.',
+  FACEBOOK_READ_FAILED:'Der aktuelle Facebook-Text ist nicht verfügbar.',
+  FACEBOOK_EDIT_UNCONFIRMED:'Änderung nicht bestätigt. Bitte Status erneut abrufen.',
   META_REPLY_PERMISSION:'Facebook benötigt pages_manage_engagement. Gib das Recht in der Meta-App frei und verbinde die Seite erneut.',
   META_COMMENT_CHANGED:'Der Kommentar wurde geändert oder erlaubt keine Antwort. Aktualisiere den Beitrag.',
   META_COMMENT_PERMISSION:'Facebook hat den Zugriff auf Kommentare verweigert. Prüfe pages_read_user_content in der Meta-App und verbinde die Seite erneut.',
@@ -258,7 +262,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     const locked = pending || navigating;
     ui['instagram-upgrade'].hidden = !canUpgrade();
     ui['instagram-upgrade'].disabled = ui['open-facebook'].disabled = locked;
-    for (const name of ['ask-connect','refresh','ask-disconnect','targets','disconnect','text','image','prepare','send','edit','check-status','advance','new-post','schedule','ask-cancel-schedule','keep-schedule','cancel-schedule']) ui[name].disabled = locked;
+    for (const name of ['change','ask-connect','refresh','ask-disconnect','targets','disconnect','text','image','prepare','send','edit','check-status','advance','new-post','schedule','ask-cancel-schedule','keep-schedule','cancel-schedule']) ui[name].disabled = locked;
     ui.platform.disabled = locked || !!lockedPlatform();
     ui['cancel-disconnect'].disabled = locked;
     ui.image.disabled = locked || ui.image.options.length < 2;
@@ -448,6 +452,54 @@ export function initMetaPage(documentTarget = document, browser = window) {
   }
   ui['published-image'].onerror = ui['published-video'].onerror = mediaError;
 
+  let livePost=null, updating=false;
+  const dialog=ui['change-dialog'], input=ui['change-text'], save=ui['change-send'];
+  const validLive=(post,id,remoteId)=>post?.id===id && post.remoteId===remoteId &&
+    string(post.version,RECEIPT_ID) && typeof post.text==='string';
+  input.oninput=()=>{
+    const count=[...input.value].length;
+    ui['change-count'].textContent=count+' / '+META_TEXT_LIMITS.facebook;
+    save.disabled=updating || !livePost || !input.value.trim() || input.value===livePost.text || count>META_TEXT_LIMITS.facebook;
+  };
+  ui.change.onclick=()=>{
+    if(pending || !livePost || livePost.id!==receiptId)return;
+    input.value=livePost.text;
+    ui['change-page'].textContent=ui['published-name'].textContent;
+    ui['change-note'].textContent='';
+    input.oninput();
+    dialog.showModal();
+    input.focus();
+  };
+  dialog.addEventListener('cancel',e=>{if(updating)e.preventDefault();});
+  ui['change-close'].onclick=()=>{if(!updating)dialog.close();};
+  save.onclick=async()=>{
+    if(!livePost || updating || save.disabled || !dialog.open)return;
+    const {id,remoteId,version}=livePost;
+    updating=input.disabled=save.disabled=ui['change-close'].disabled=true;
+    ui['change-note'].textContent='Facebook wird aktualisiert …';
+    try {
+      const updated=await request(PUBLISHING+'update',{id,version,text:input.value,confirm:true});
+      if(!validLive(updated,id,remoteId) || updated.text!==input.value || receiptId!==id)throw invalid();
+      livePost=updated;
+      ui['published-text'].textContent=updated.text;
+      ui['live-status'].textContent='Auf Facebook aktualisiert.';
+      if(ui['published-image'].dataset.preview==='link'){
+        setMedia(...publishedMedia,null);
+        ui['published-note'].textContent='';
+      }
+      if(ui['published-media'].hidden && /https?:\/\//i.test(updated.text))showLink(remoteId);
+      dialog.close();
+    } catch(error) {
+      ui['change-note'].textContent=error.code?error.message:errors.FACEBOOK_EDIT_UNCONFIRMED;
+    } finally {
+      updating=input.disabled=ui['change-close'].disabled=false;
+    }
+  };
+  function showLink(remoteId){
+    ui['published-image'].dataset.preview='link';
+    setMedia(...publishedMedia,{type:'image/jpeg',url:'/api/providers/meta/comments/picture?provider=facebook&postId='+encodeURIComponent(remoteId),alt:'Vorschaubild des Facebook-Beitrags'});
+    ui['published-note'].textContent='Linkvorschau';
+  }
   async function loadPublished(id,remoteId,provider,version) {
     const note = ui['published-note'];
     note.textContent = 'Beitrag wird geladen …';
@@ -465,11 +517,29 @@ export function initMetaPage(documentTarget = document, browser = window) {
       note.textContent = data.mediaMissing ? 'Medium nicht mehr verfügbar.' : '';
       delete ui['published-image'].dataset.preview;
       if (!media && provider==='facebook' && (/https?:\/\//i.test(data.text) || data.mediaMissing)) {
-        ui['published-image'].dataset.preview='link';
-        setMedia(...publishedMedia,{type:'image/jpeg',url:'/api/providers/meta/comments/picture?provider=facebook&postId='+encodeURIComponent(remoteId),alt:'Vorschaubild des Facebook-Beitrags'});
-        note.textContent='Linkvorschau';
+        showLink(remoteId);
       } else if (media && string(media.id,ID) && metaMediaSupported(provider,media.type)) {
         setMedia(...publishedMedia,{...media,url:'/api/planner/media/' + media.id});
+      }
+      if(provider==='facebook'){
+        ui['live-status'].textContent='Gespeicherter Versandstand';
+        if(!readyToPublish())return;
+        try {
+          const post=await request(PUBLISHING+'current?id='+id);
+          if(version!==viewVersion)return;
+          if(!validLive(post,id,remoteId))throw invalid();
+          livePost=post;
+          ui.change.hidden=false;
+          ui['published-text'].textContent=post.text;
+          ui['live-status'].textContent='';
+          if(!media && post.text!==data.text){
+            setMedia(...publishedMedia,null);
+            note.textContent='';
+            if(/https?:\/\//i.test(post.text))showLink(remoteId);
+          }
+        } catch {
+          if(version===viewVersion)ui['live-status'].textContent='Gespeicherter Versandstand · Facebook-Text nicht abrufbar.';
+        }
       }
     } catch {
       if (version === viewVersion) note.textContent = 'Vorschau nicht verfügbar. Bitte Status erneut abrufen.';
@@ -523,6 +593,9 @@ export function initMetaPage(documentTarget = document, browser = window) {
   browser.addEventListener('takt-comments',event=>updateComments?.(event.detail));
   function showPublished(id,remoteId) {
     updateComments=null;
+    livePost=null;
+    ui.change.hidden=true;
+    ui['live-status'].textContent='';
     const version = ++viewVersion;
     const href = facebookPostUrl(remoteId);
     const provider = href ? 'facebook' : 'instagram';

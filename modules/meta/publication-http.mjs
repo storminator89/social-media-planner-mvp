@@ -3,7 +3,9 @@ import {PlannerRepository} from '../data/repository.mjs';
 import {mediaRange} from '../data/api.mjs';
 import {META_TEXT_LIMITS,metaMediaLimit,metaMediaSupported} from '../data/planner-targets.mjs';
 import {boundedJSON, OAUTH_HTTP_HEADERS, trustedRequestOwner} from '../oauth/http-primitives.mjs';
-import {createDeadline} from '../oauth/x/http.mjs';
+import {isMetaPostId} from './confirmed-posts.mjs';
+import {META_GRAPH_ORIGIN,metaAppSecretProof} from './oauth-contract.mjs';
+import {createDeadline,createHTTP} from '../oauth/x/http.mjs';
 import {hasMetaMediaStorage,isMetaOwner} from './oauth-contract.mjs';
 import {getMetaConnection} from './oauth-store.mjs';
 import {createInstagramPublisher, exactMediaOrigin, InstagramPublishError} from './instagram-publish.mjs';
@@ -475,13 +477,60 @@ export async function scheduleMetaPublicationReview(env,{siteOrigin,owner,id,clo
   return fail(409,'META_SCHEDULE_CONFLICT');
 }
 
+// Published snapshots remain immutable. Read and edit the Page post by its
+// confirmed Graph ID, never by a client-supplied destination or draft ID.
+async function facebookMessage(env,{scope,id,body,loadConnection,transport}) {
+  const row=await reviewRow(env,scope.siteOrigin,scope.owner,id);
+  if(row?.status!=='published' || row.provider!=='facebook' || !isMetaPostId('facebook',row.target_id,row.remote_id))
+    return fail(404,'REVIEW_NOT_FOUND');
+  const connection=await loadConnection(env,scope);
+  if(!connection || connection.pageId!==row.target_id || !/^v(?:25|26|27)\.0$/.test(connection.apiVersion))
+    return fail(409,'META_CONNECTION_REQUIRED');
+  const deadline=createDeadline(12000);
+  let attempted=false;
+  try {
+    const send=createHTTP(transport,{requestCache:false,requestRedirect:'manual'});
+    const proof=await metaAppSecretProof(env.TAKT_META_APP_SECRET,connection.pageAccessToken);
+    const endpoint=META_GRAPH_ORIGIN+'/'+connection.apiVersion+'/'+row.remote_id;
+    const headers={Accept:'application/json',Authorization:'Bearer '+connection.pageAccessToken,'Cache-Control':'no-store'};
+    async function read() {
+      const query=new URLSearchParams({fields:'id,message,updated_time',appsecret_proof:proof});
+      const {status,body:data}=await send(endpoint+'?'+query,{method:'GET',headers},deadline);
+      if(status!==200 || data.error || data.id!==row.remote_id ||
+         data.message!==undefined && typeof data.message!=='string')throw Error('Read failed');
+      const text=data.message ?? '';
+      if(!text && !row.media_id)throw Error('No message');
+      const version=await hash(JSON.stringify([id,row.remote_id,connection.connectionId,connection.revision,text,data.updated_time]));
+      return {id,remoteId:row.remote_id,text,version};
+    }
+    const current=await read();
+    if(!body)return json(current);
+    if(current.text===body.text)return json(current);
+    if(current.version!==body.version)return fail(409,'FACEBOOK_EDIT_CONFLICT');
+    const active=await loadConnection(env,scope);
+    if(active?.connectionId!==connection.connectionId || active.revision!==connection.revision || active.pageId!==row.target_id)
+      return fail(409,'META_CONNECTION_CHANGED');
+    attempted=true;
+    // A lost response must never replay a write. Re-read the same post.
+    const result=await send(endpoint,{method:'POST',headers,
+      body:new URLSearchParams({message:body.text,appsecret_proof:proof})},deadline).catch(()=>null);
+    if([400,401,403].includes(result?.status) && result.body.error)
+      return fail(403,'FACEBOOK_EDIT_DENIED');
+    const latest=await read();
+    if(latest.text!==body.text)return fail(502,'FACEBOOK_EDIT_UNCONFIRMED');
+    return json(latest);
+  } catch {
+    return fail(503,attempted?'FACEBOOK_EDIT_UNCONFIRMED':'FACEBOOK_READ_FAILED');
+  } finally {deadline.close();}
+}
+
 export async function handleMetaPublication(request, env, {
   transport = request => globalThis.fetch(request), clock = Date.now, loadConnection = getMetaConnection
 } = {}) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith(route)) return null;
   const action = url.pathname.slice(route.length);
-  if (!['preview','submit','advance','status','published','history','schedule','cancel'].includes(action)) return fail(404, 'NOT_FOUND');
+  if (!['preview','submit','advance','status','published','current','update','history','schedule','cancel'].includes(action)) return fail(404, 'NOT_FOUND');
   let owner;
   try {
     owner = trustedRequestOwner(request);
@@ -490,7 +539,7 @@ export async function handleMetaPublication(request, env, {
   }
   const publishingEnabled = publishingAvailable(env);
   const enabled = schedulingEnabled(env);
-  const read = action === 'published' || action === 'status' || action === 'history' || action === 'schedule' && request.method === 'GET';
+  const read = action === 'current' || action === 'published' || action === 'status' || action === 'history' || action === 'schedule' && request.method === 'GET';
   if (!read && action !== 'cancel' && !publishingEnabled) return fail(503, 'META_PUBLISHING_DISABLED');
   if (request.method !== (read ? 'GET' : 'POST')) return fail(405,'METHOD_NOT_ALLOWED');
   if (request.headers.get('Sec-Fetch-Site') === 'cross-site' ||
@@ -511,6 +560,10 @@ export async function handleMetaPublication(request, env, {
     if (read) {
       const id=url.searchParams.get('id');
       if ([...url.searchParams].length !== 1 || !keyPattern.test(word(id))) return fail(400,'INVALID_REVIEW');
+      if (action === 'current') {
+        if (!publishingEnabled) return fail(503,'META_PUBLISHING_DISABLED');
+        return await facebookMessage(env,{scope:{owner,siteOrigin:url.origin,clock,provider:'facebook'},id,loadConnection,transport});
+      }
       if (action === 'published') {
         // Use the immutable send record even after edits, disconnects or a new Page selection.
         const row = await reviewRow(env,url.origin,owner,id);
@@ -533,6 +586,14 @@ export async function handleMetaPublication(request, env, {
       body = await boundedJSON(request, 24 * 1024);
     } catch (error) {
       return fail(error.status || 400,'INVALID_REQUEST');
+    }
+    if (action === 'update') {
+      if(!body || Object.keys(body).sort().join(',')!=='confirm,id,text,version' || body.confirm!==true ||
+         typeof body.id!=='string' || !keyPattern.test(body.id) || typeof body.version!=='string' || !keyPattern.test(body.version) ||
+         typeof body.text!=='string' || !body.text.trim() || !body.text.isWellFormed() ||
+         !validateCompose({provider:'facebook',text:body.text,mediaId:null}))
+        return fail(400,'INVALID_CONFIRMATION');
+      return await facebookMessage(env,{scope:{owner,siteOrigin:url.origin,clock,provider:'facebook'},id:body.id,body,loadConnection,transport});
     }
     if (action === 'preview') return await prepareMetaPublicationReview(env,{siteOrigin:url.origin,owner,body,clock,loadConnection});
 

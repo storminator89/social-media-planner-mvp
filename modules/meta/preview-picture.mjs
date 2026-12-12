@@ -45,7 +45,8 @@ export async function previewPicture({readGraph,postId,text,origin,transport,dea
     return file && new Response(file,{headers:{...OAUTH_HTTP_HEADERS,'Content-Type':file.type}});
   };
   try {
-    const post=await readGraph(postId,'',{params:{fields:'id,full_picture'}});
+    const post=await readGraph(postId,'',{params:{fields:'id,message,full_picture'}});
+    if(post.id===postId && typeof post.message==='string')text=post.message;
     if(post.id===postId && post.full_picture){
       const url=new URL(post.full_picture);
       if(url.protocol==='https:' && !url.username && !url.password && !url.port &&

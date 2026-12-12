@@ -158,3 +158,6 @@ dd { margin: 0; font-weight: 650; }
   border-radius:.6rem; font-size:.9rem; color:var(--ink);
 }
 #meta-comments-list .button.quiet { color:var(--accent); min-height:2rem; padding:.2rem 0; }
+#meta-change-dialog { width:min(38rem,calc(100% - 2rem)); }
+#meta-change-count { text-align:right; font-size:.85rem; }
+#meta-live-status:not(:empty) { margin-top:.75rem; }
