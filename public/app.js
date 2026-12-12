@@ -54,6 +54,7 @@ import {renderChannelQueue,renderQueueDeliveryGroup,channelQueue,queueCalendarDa
 import {createImageStudio} from './image-studio.js';
 import {installVisualEditor,updateVisualPresentation} from './visual-editor.js';
 import {renderHomeOverview} from './home-overview.js';
+import {createHomeActions} from './home-actions.js';
 import {createPlannerImportUI} from './planner-import-ui.js';
 import {handoffReference,savedMastodonText} from './mastodon-handoff.js';
 import {focusComposerErrors} from './composer-feedback.js';
@@ -133,6 +134,10 @@ if(returningToQueue){
 const connectionsPanel=createConnectionsPanel({
   container:document.querySelector('#connections-panel'),
   siteOrigin:config.enableHostedProviderCallbacks===true?window.location.origin:null
+});
+const homeActions=createHomeActions({
+  siteOrigin:config.enableHostedProviderCallbacks===true?window.location.origin:null,
+  readJournal:readJournalSnapshot,onOpen:openHomeTask
 });
 const composerAccounts=createComposerAccounts({
   root:$('#composer-channels'),bulk:$('#add-ready-channels'),preview:$('#preview-account-label'),
@@ -376,6 +381,7 @@ function render(){
     const navigation=$('#nav-library');
     if(navigation)navigation.open=true;
   }
+  if(document.body.dataset.plannerView==='home'&&view!=='home')homeActions.hide();
   document.body.dataset.plannerView=view;
   document.body.dataset.editorialView=['ideas','drafts'].includes(view)?view:'';
   $('#idea-label-filter-wrap').hidden=view!=='ideas';
@@ -405,7 +411,17 @@ function render(){
     if(journal.phase!=='idle'){journalRequest++;journal={phase:'idle'};}
     return;
   }
-  if(view==='home'){$('#page-title').textContent='Übersicht';$('.create-post').dataset.action='new-post';$('.create-post span:last-child').textContent='Beitrag erstellen';$('#calendar-toolbar').hidden=true;$('#post-filter-summary').hidden=true;$('#content').innerHTML=renderHomeOverview(state,new Date(),{available:plannerLoaded,expanded:homeExpanded,icon});$('#content').dataset.planningRenderedAt=planningRenderedAt;return;}
+  if(view==='home'){
+    $('#page-title').textContent='Übersicht';
+    $('.create-post').dataset.action='new-post';
+    $('.create-post span:last-child').textContent='Beitrag erstellen';
+    $('#calendar-toolbar').hidden=true;
+    $('#post-filter-summary').hidden=true;
+    $('#content').innerHTML=renderHomeOverview(state,new Date(),{available:plannerLoaded,expanded:homeExpanded,icon});
+    $('#content').dataset.planningRenderedAt=planningRenderedAt;
+    if(plannerLoaded&&!localFallback&&config.storageMode==='server')void homeActions.show($('#home-actions'),state);
+    return;
+  }
   if(view==='backlog'){
     $('#page-title').textContent=plannerViews.backlog;
     $('.create-post').dataset.action='new-post';
@@ -1277,7 +1293,7 @@ function queueStatusForPost(id) {
   return post?planningStatus(post,{needsReview:scheduleNeedsReview(post)}).kind:'planned';
 }
 
-function openSavedDelivery(id) {
+function focusDelivery(id,channelId=null) {
   queueMode='plan';
   queueStatus=queueStatusForPost(id);
   channel='all';
@@ -1285,12 +1301,39 @@ function openSavedDelivery(id) {
   goView('queue');
   const group=$$('[data-queue-delivery-post]').find(node=>node.dataset.queueDeliveryPost===id);
   if(group)group.dataset.reviewing='';
-  const action=group?.querySelector('.queue-delivery-action');
+  const action=channelId
+    ?[...group?.querySelectorAll('.queue-delivery-action')??[]].find(node=>node.dataset.queueDeliveryChannel===channelId)
+    :group?.querySelector('.queue-delivery-action');
   const target=action??$$('#content [data-post-id]').find(node=>node.dataset.postId===id);
   target?.focus({preventScroll:true});
   target?.scrollIntoView({block:'center',behavior:'instant'});
+}
+
+function openSavedDelivery(id) {
+  focusDelivery(id);
   notify(queueStatus==='review'?'Bitte prüfe zuerst den Termin.':
     queueStatus==='draft'?'Entwurf gespeichert.':'Termin gespeichert.');
+}
+
+function openHomeTask(task) {
+  if(view!=='home'||!plannerLoaded||saving||workspacePlannerReading||document.querySelector('dialog[open]'))return;
+  if(task.kind==='account'){
+    goView('connections');
+    connectionsPanel.focusAccount(task.accountId);
+    return;
+  }
+  // The full queue must recheck all receipts, even after a prior visit.
+  journalRequest++;
+  journal={phase:'idle'};
+  if(task.kind==='journal'){
+    channel='all';
+    query=postTag=$('#search').value='';
+    journalFilter='all';
+    queueMode='journal';
+    goView('queue');
+  }else if(state.posts.some(post=>post.id===task.postId&&post.channels.includes(task.channelId))){
+    focusDelivery(task.postId,task.channelId);
+  }
 }
 
 function currentQueueDeliveryRenderer() {
@@ -1386,13 +1429,25 @@ async function refreshJournal({keepKnown=false}={}) {
   const prior=keepKnown&&journal.plannerState===plannerState?journal:{};
   journal={...prior,phase:'loading',plannerState,errors:[]};
   renderJournalChange();
-  const hosted=config.enableHostedProviderCallbacks===true;
-  const [manualResult,metaResult,scheduleResult,blueskyResult,socialResult,youtubeResult]=await Promise.allSettled([
-    manualPublications.list(),hosted?loadMetaHistory():null,hosted?loadMetaSchedule():null,
-    hosted?loadBlueskyHistory():null,hosted?loadSocialHistory():null,hosted?loadYouTubeHistory():null
-  ]);
+  const snapshot=await readJournalSnapshot(plannerState);
   if (generation!==journalRequest) return;
-  journal={phase:'ready',plannerState,manual:manualResult.value??[],meta:metaResult.value?.receipts??[],
+  journal=snapshot;
+  renderJournalChange();
+  if (config.enableHostedProviderCallbacks===true) void loadQueueRoutes(journal);
+}
+
+// Home asks only for the histories used by active posts. Keep that partial
+// snapshot separate from the complete Queue, including its delivery controls.
+async function readJournalSnapshot(plannerState,providers=null) {
+  const hosted=config.enableHostedProviderCallbacks===true;
+  const needs=id=>hosted&&(!providers||providers.includes(id));
+  const meta=needs('facebook')||needs('instagram');
+  const social=hosted&&(!providers||socialProviders.some(needs));
+  const [manualResult,metaResult,scheduleResult,blueskyResult,socialResult,youtubeResult]=await Promise.allSettled([
+    manualPublications.list(),meta?loadMetaHistory():null,meta?loadMetaSchedule():null,
+    needs('bluesky')?loadBlueskyHistory():null,social?loadSocialHistory():null,needs('youtube')?loadYouTubeHistory():null
+  ]);
+  const snapshot={phase:'ready',plannerState,manual:manualResult.value??[],meta:metaResult.value?.receipts??[],
     bluesky:blueskyResult.value?.receipts??[],schedule:scheduleResult.value??null,
     youtube:youtubeResult.value?.receipts??[],
     social:socialResult.value?.receipts??[],readyProviders:socialResult.value?.readyProviders??[],
@@ -1406,14 +1461,13 @@ async function refreshJournal({keepKnown=false}={}) {
       youtube:youtubeResult.status==='fulfilled'&&!youtubeResult.value?.hasMore,
       schedule:scheduleResult.status==='fulfilled'&&!scheduleResult.value?.hasMore
     },errors:[]};
-  if (manualResult.status==='rejected') journal.errors.push('Manuelle Veröffentlichungen');
-  if (metaResult.status==='rejected') journal.errors.push('Meta-Verlauf');
-  if (scheduleResult.status==='rejected') journal.errors.push('Geplanter Meta-Versand');
-  if (blueskyResult.status==='rejected') journal.errors.push('Bluesky-Verlauf');
-  if (youtubeResult.status==='rejected') journal.errors.push('YouTube-Uploads');
-  if (socialResult.status==='rejected') journal.errors.push('Verlauf für LinkedIn, Threads, Pinterest, Reddit und TikTok');
-  renderJournalChange();
-  if (hosted) void loadQueueRoutes(journal);
+  if (manualResult.status==='rejected') snapshot.errors.push('Manuelle Veröffentlichungen');
+  if (metaResult.status==='rejected') snapshot.errors.push('Meta-Verlauf');
+  if (scheduleResult.status==='rejected') snapshot.errors.push('Geplanter Meta-Versand');
+  if (blueskyResult.status==='rejected') snapshot.errors.push('Bluesky-Verlauf');
+  if (youtubeResult.status==='rejected') snapshot.errors.push('YouTube-Uploads');
+  if (socialResult.status==='rejected') snapshot.errors.push('Verlauf für LinkedIn, Threads, Pinterest, Reddit und TikTok');
+  return snapshot;
 }
 
 let renewingQueue=false;
@@ -1583,6 +1637,7 @@ function activateYoutubePlanner(event) {
   if (!link || event.defaultPrevented || event.button!==0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   const id=youtubeReceiptId(link.hash);
+  if(id&&view==='home')goView('queue');
   if(id)return void openYoutubeReceipt(id);
   void openYoutubePlanner(link.hash);
 }
@@ -1610,6 +1665,9 @@ $('#post-title').addEventListener('keydown',event=>{
   }
 });
 $('#content').addEventListener('click',activateYoutubePlanner);
+$('#content').addEventListener('click',event=>{
+  if(view==='home'&&plannerLoaded)homeActions.click(event,state);
+});
 $('#info-content').addEventListener('click',activateYoutubePlanner);
 $('#connections-panel').addEventListener('click',event=>{
   const target=event.target.closest('button[data-account-plan]')?.dataset.accountPlan;
@@ -1660,6 +1718,7 @@ $('#content').addEventListener('click',event=>{
 });
 
 window.addEventListener('pageshow',event=>{
+  if(event.persisted&&view==='home'&&plannerLoaded)void homeActions.refresh();
   if(event.persisted&&view==='queue'&&plannerLoaded){
     forgetQueueLogin(window);
     void refreshJournal({keepKnown:true});

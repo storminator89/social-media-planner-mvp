@@ -256,10 +256,14 @@ export function journalRows(state,{manual = [],meta = [],bluesky = [],social = [
   const posts = new Map(state.posts.map(post => [post.id,post]));
   const channels = new Map(state.channels.map(item => [item.id,item]));
   const rows = publicationRecords({manual,meta,bluesky,social,youtube,schedule});
-  const tracked = new Set(rows.filter(row => row.postId && (
-    row.source === 'youtube' ? row.state !== 'uploaded' || row.sourceMatches :
-    row.state === 'scheduled' || row.state === 'inbox' || metaStates.includes(row.state) && (row.state !== 'published' || row.sourceMatches !== false)
-  )).map(row => publicationVariantKey(row.postId,row.channelId)));
+  const tracked = new Set(rows.filter(row => {
+    if (!row.postId) return false;
+    // A definitive outcome belongs to its original variant. Pending or
+    // uncertain attempts still prevent duplicate handoffs after an edit.
+    if (row.source === 'youtube') return row.state !== 'uploaded' || row.sourceMatches !== false;
+    if (row.state === 'published' || row.state === 'rejected') return row.sourceMatches !== false;
+    return ['scheduled','processing','inbox','unconfirmed'].includes(row.state);
+  }).map(row => publicationVariantKey(row.postId,row.channelId)));
   if (dueAvailable && (historyCoverage || !schedule?.hasMore)) {
     for (const post of state.posts) {
       if (post.status !== 'scheduled' || post.scheduleBinding && inspectScheduleBinding(post,state.channels).state === 'needs_review') continue;

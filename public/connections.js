@@ -153,7 +153,7 @@ export function createProviderStatusClient({fetcher=globalThis.fetch.bind(global
 export function createConnectionsPanel({container,client=createProviderStatusClient(),linkedinClient,youtubeClient,xClient,youtubeUploadClient,mastodonFetcher,hostedFetcher,navigate,now=()=>Date.now(),siteOrigin=globalThis.location?.origin,windowTarget=globalThis.window}={}){
   let phase='idle',state=null,checkedAt=null,visible=false,generation=0,disposed=false,linkedin,youtube,x,uploadUI=null,restoreAfterPageShow=false;
   const expanded=new Set(),setupExpanded=new Set();
-  let returned=connectionReturnTarget(windowTarget,siteOrigin);
+  let returned=connectionReturnTarget(windowTarget,siteOrigin),pendingFocus=null,checkingGrant=false;
   let mastodon,accounts={},social,mastodonRequest,mastodonLogin={},filter='all';
   const hosted=isProviderSiteOrigin(siteOrigin)?createHostedAccounts({
     siteOrigin,windowTarget,fetcher:hostedFetcher,now,navigate,onChange:next=>{
@@ -167,8 +167,9 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   }):null;
   const mastodonReader=createMastodonStatusReader({fetcher:mastodonFetcher,onChange:next=>{
     mastodon=next;
+    checkingGrant=!!hosted&&next.state?.phase==='linked';
     render();
-    if(hosted&&next.state?.phase==='linked')void checkMastodonGrant(next);
+    if(checkingGrant)void checkMastodonGrant(next);
   }});
   mastodon=mastodonReader.snapshot;
   const setupActions=createProviderSetupActions({container,siteOrigin,visible:()=>visible&&!disposed});
@@ -187,6 +188,43 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   focusable.push(...filterIds.map(filterSelector),'[data-connection-reset]','[data-mastodon-publishing-start]','[data-meta-instagram-start]');
   focusable.push(...socialIds.map(id=>'[data-connection-recheck="'+id+'"]'));
   function focus(selector){const element=container.querySelector?.(selector);if(!element||element.disabled||container.hidden||element.closest?.('[hidden]'))return false;element.focus();return true;}
+  function cancelAccountFocus(){
+    pendingFocus?.controller.abort();
+    pendingFocus=null;
+  }
+  function focusAccount(accountId){
+    cancelAccountFocus();
+    if(!visible||disposed||container.hidden||documentTarget?.visibilityState==='hidden')return;
+    returned=null;
+    const controller=new AbortController();
+    pendingFocus={id:accountIds.includes(accountId)?accountId:null,controller};
+    if(filter!=='all'){filter='all';render();}
+    else applyAccountFocus();
+    if(!pendingFocus)return;
+    // Listen in capture so the click that opened the panel cannot cancel its own request.
+    const options={capture:true,passive:true,signal:controller.signal};
+    for(const type of ['pointerdown','click','keydown','wheel','touchstart','focusin']){
+      documentTarget?.addEventListener?.(type,cancelAccountFocus,options);
+    }
+    windowTarget?.addEventListener?.('blur',cancelAccountFocus,{signal:controller.signal});
+  }
+  function applyAccountFocus(){
+    // Every readiness update replaces the rows. Wait for the final controls, including
+    // the separate Mastodon write grant, without initiating another refresh.
+    if(!pendingFocus||phase==='loading'||checkingGrant||
+       [linkedin,youtube,x,mastodon].some(snapshot=>snapshot?.phase==='loading'))return;
+    const {id}=pendingFocus;
+    cancelAccountFocus();
+    if(!visible||disposed||container.hidden||documentTarget?.visibilityState==='hidden'||
+       documentTarget?.querySelector?.('dialog[open]'))return;
+    const row=id&&container.querySelector?.('[data-account-row="'+id+'"]');
+    const control=row?.querySelector?.('button:enabled:not([aria-disabled="true"]):not([data-account-plan]),a[href]:not([aria-disabled="true"])')
+      ??row?.querySelector?.('button[data-account-plan]:enabled');
+    const target=control??container.querySelector?.(hosted?filterSelector('all'):'[data-connection-refresh]');
+    if(!target||target.closest?.('[hidden]'))return;
+    target.focus({preventScroll:true});
+    (control?row:target).scrollIntoView?.({block:'center',behavior:'instant'});
+  }
   function render(){
     if(disposed)return;
     const active=(container.ownerDocument||globalThis.document)?.activeElement;
@@ -194,7 +232,8 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
     const activeAccount=active?.closest?.('.connection-card')?.querySelector?.('[data-account-row]')?.dataset?.accountRow;
     container.innerHTML=renderConnections({phase,state,filter,expanded:[...expanded],linkedin,youtube,x,siteOrigin,setupExpanded:[...setupExpanded],mastodon,mastodonLogin,social,...accounts});
     container.setAttribute('aria-busy',String(phase==='loading'||linkedin.phase==='loading'||youtube.phase==='loading'||x.phase==='loading'));
-    if(restore&&!focus(restore)&&!(accountIds.includes(activeAccount)&&focus(toggleSelector(activeAccount))))focus(filterSelector(filter));
+    if(!pendingFocus&&restore&&!focus(restore)&&!(accountIds.includes(activeAccount)&&focus(toggleSelector(activeAccount))))focus(filterSelector(filter));
+    applyAccountFocus();
     if(returned&&visible&&phase==='ready'){
       const row=container.querySelector?.(`[data-account-row="${returned.provider}"]`);
       returned=null;
@@ -229,8 +268,9 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
     mastodonRequest=new AbortController();
     const {signal}=mastodonRequest;
     const publishing=await readMastodonPublishing(profile,{fetcher:mastodonFetcher,signal,siteOrigin});
-    if(disposed||!visible||signal.aborted||profile!==mastodon||!publishing)return;
-    mastodonLogin={publishing};
+    if(disposed||!visible||signal.aborted||profile!==mastodon)return;
+    checkingGrant=false;
+    if(publishing)mastodonLogin={publishing};
     render();
   }
   async function connectMastodon(write=false){
@@ -267,6 +307,7 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   }
   function click(event){
     if(!visible||disposed)return;
+    cancelAccountFocus();
     const target=event.target;
     const next=target.closest?.('[data-connection-reset]')?'all':target.closest?.('[data-connection-filter]')?.dataset?.connectionFilter;
     if(hosted&&filterIds.includes(next)){
@@ -314,15 +355,15 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
   }
   function keydown(event){if(event.key==='Escape'&&socialController?.cancelDisconnect()){event.preventDefault();return;}if(event.key==='Escape'&&x.operation.startsWith('confirm')){event.preventDefault();const action=x.operation.slice(7);xController.cancelAction();focus(`[data-x-action="${action}"]`);}else if(event.key==='Escape'&&youtube.operation==='confirmDisconnect'){event.preventDefault();youtubeController.cancelDisconnect();focus('[data-youtube-disconnect]');}else if(event.key==='Escape'&&linkedin.operation==='confirmDisconnect'){event.preventDefault();linkedinController.cancelDisconnect();focus('[data-linkedin-disconnect]');}}
   function toggle(event){const details=event.target;if(disposed||!visible||!container.contains(details)||!details.matches?.('details[data-setup-key]'))return;if(details.open)setupExpanded.add(details.dataset.setupKey);else setupExpanded.delete(details.dataset.setupKey);}
-  function hide(){filter='all';clearHosted();mastodonReader.hide();mastodon=mastodonReader.snapshot;visible=false;generation++;setupActions.invalidate();phase='idle';state=null;checkedAt=null;linkedinController.hide();linkedin=linkedinController.snapshot;youtubeController.hide();youtube=youtubeController.snapshot;xController.hide();x=xController.snapshot;uploadUI?.hide();container.hidden=true;}
+  function hide(){cancelAccountFocus();checkingGrant=false;filter='all';clearHosted();mastodonReader.hide();mastodon=mastodonReader.snapshot;visible=false;generation++;setupActions.invalidate();phase='idle';state=null;checkedAt=null;linkedinController.hide();linkedin=linkedinController.snapshot;youtubeController.hide();youtube=youtubeController.snapshot;xController.hide();x=xController.snapshot;uploadUI?.hide();container.hidden=true;}
   function show(){if(disposed)return;if(!visible)uploadUI?.hide();visible=true;container.hidden=false;linkedinController.show();youtubeController.show();xController.show();if(phase==='idle'||(phase!=='loading'&&checkedAt&&now()-Date.parse(checkedAt)>60000))void refresh();else render();}
   function pagehide(){restoreAfterPageShow=visible;hide();}
   function pageshow(){if(restoreAfterPageShow){restoreAfterPageShow=false;show();}}
-  function recheckExpiry(){if(documentTarget?.visibilityState==='hidden'){uploadUI?.hide();return;}hosted?.checkExpiry();socialController?.checkExpiry();linkedinController.checkExpiry();youtubeController.checkExpiry();xController.checkExpiry();}
+  function recheckExpiry(){if(documentTarget?.visibilityState==='hidden'){cancelAccountFocus();uploadUI?.hide();return;}hosted?.checkExpiry();socialController?.checkExpiry();linkedinController.checkExpiry();youtubeController.checkExpiry();xController.checkExpiry();}
   container.addEventListener('click',click);container.addEventListener('toggle',toggle,true);container.addEventListener('keydown',keydown);
   windowTarget?.addEventListener('pagehide',pagehide);windowTarget?.addEventListener('pageshow',pageshow);windowTarget?.addEventListener('focus',recheckExpiry);documentTarget?.addEventListener?.('visibilitychange',recheckExpiry);
   return {
-    show,hide,refresh,
+    show,hide,refresh,focusAccount,
     // Queue and account entry points share one controller, including its locks on uncertain writes.
     async showPlannerUpload(readiness,draft){
       if(disposed||visible||!hosted||uploadUI?.snapshot.open)return false;
@@ -336,7 +377,7 @@ export function createConnectionsPanel({container,client=createProviderStatusCli
       uploadUI.setReadiness({phase:'ready',readiness});
       return uploadUI.showReceipt(id);
     },
-    destroy(){clearHosted();mastodonReader.destroy();disposed=true;visible=false;generation++;setupActions.destroy();linkedinController.destroy();youtubeController.destroy();xController.destroy();uploadUI?.destroy();container.removeEventListener('click',click);container.removeEventListener('toggle',toggle,true);container.removeEventListener('keydown',keydown);windowTarget?.removeEventListener('pagehide',pagehide);windowTarget?.removeEventListener('pageshow',pageshow);windowTarget?.removeEventListener('focus',recheckExpiry);documentTarget?.removeEventListener?.('visibilitychange',recheckExpiry);},
+    destroy(){cancelAccountFocus();clearHosted();mastodonReader.destroy();disposed=true;visible=false;generation++;setupActions.destroy();linkedinController.destroy();youtubeController.destroy();xController.destroy();uploadUI?.destroy();container.removeEventListener('click',click);container.removeEventListener('toggle',toggle,true);container.removeEventListener('keydown',keydown);windowTarget?.removeEventListener('pagehide',pagehide);windowTarget?.removeEventListener('pageshow',pageshow);windowTarget?.removeEventListener('focus',recheckExpiry);documentTarget?.removeEventListener?.('visibilitychange',recheckExpiry);},
     get visible(){return visible;}
   };
 }

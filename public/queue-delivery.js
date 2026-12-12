@@ -26,7 +26,7 @@ function deliveryRank(row) {
   return earlierDelivery(row) ? 1 : states[row.state].rank;
 }
 
-function latestDeliveries(journal) {
+export function latestDeliveries(journal) {
   const records = new Map();
   for (const row of publicationRecords(journal??{})) {
     if (!row.postId || !row.channelId || !Object.hasOwn(states,row.state)) continue;
@@ -93,7 +93,9 @@ function renewableReceipt(row,choice) {
 }
 
 function allowsReview(row) {
-  return earlierDelivery(row) || row.source==='social' && ['cancelled','expired','rejected','blocked'].includes(row.state);
+  if (earlierDelivery(row)) return true;
+  if (!['cancelled','expired','rejected','blocked'].includes(row.state)) return false;
+  return row.source==='social' || row.sourceMatches===false && ['meta','schedule','bluesky'].includes(row.source);
 }
 
 // A configured login is a path to review, never a publishing grant. Derive the
@@ -171,7 +173,7 @@ export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,yout
       const reason = closed ? states[current.state].label : null;
       const destination = current && !(earlier && current.source==='youtube') && publicationDestination(current);
       const previous = earlier ? (current.state==='uploaded' ? 'Frühere Fassung hochgeladen' : 'Frühere Fassung veröffentlicht') :
-        current?.source==='youtube' && current.sourceMatches===false && 'Frühere Fassung';
+        current?.sourceMatches===false && (closed || current.source==='youtube') && 'Frühere Fassung';
       const accessibleLabel = [title,choice.name,label,destination,previous || reason].filter(Boolean).join(' · ');
       const style = result ? ` queue-delivery-${current.state}` : '';
       const attributes = `class="queue-delivery-action${style}" data-queue-delivery-channel="${esc(choice.id)}" aria-label="${esc(accessibleLabel)}"`;

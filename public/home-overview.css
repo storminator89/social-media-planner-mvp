@@ -269,3 +269,133 @@ body[data-planner-view="home"] .planner-panel {
   .home-feature-clock, .home-feature-empty .home-feature-clock { background: Canvas; }
   .home-feature-clock strong, .home-feature-zone { color: CanvasText; }
 }
+
+#home-actions {
+  min-width: 0;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.home-actions-heading, .home-actions-heading h2, .home-action-tools, .home-task-filters,
+.home-task-action, .home-incomplete {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.home-actions-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 8px 12px 8px 20px;
+}
+
+.home-actions-heading h2 {
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: -.02em;
+}
+
+.home-actions-heading h2 .takt-icon, .home-task-action, .home-task-logo {color: var(--purple-dark);}
+.home-actions-heading h2 span {
+  padding: 3px 7px;
+  border-radius: 7px;
+  color: var(--purple-dark);
+  background: var(--purple-light);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-action-tools {gap: 2px; margin-inline-start: auto;}
+.home-action-tools .button, .home-task-more.button {font-size: 13px;}
+.home-action-tools [aria-disabled=true] {opacity: .6; cursor: wait;}
+.home-task-filters {
+  flex-wrap: wrap;
+  padding: 0 16px 10px;
+  gap: 5px;
+}
+.home-task-filters button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: .8125rem;
+  font-weight: 600;
+  color: #585568;
+}
+.home-task-filters span {margin-inline-start: 4px; font-variant-numeric: tabular-nums;}
+.home-task-filters button:hover, .home-task-filters [aria-pressed=true] {
+  background: var(--purple-light);
+  color: var(--purple-dark);
+}
+
+#home-task-list {margin: 0; padding: 0; list-style: none;}
+#home-task-list li {border-top: 1px solid var(--line);}
+.home-task {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 14px 20px;
+  min-height: 60px;
+  width: 100%;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.home-task-logo {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--purple-light);
+}
+.home-task-logo .takt-icon {width: 20px; height: 20px;}
+.home-task[data-home-task="attention"] .home-task-logo {color: #992e47; background: #ffedf1;}
+.home-task[data-home-task="account"] .home-task-logo {color: #8c4a19; background: #fff1dd;}
+.home-task-copy {display: grid; gap: 3px; min-width: 0;}
+.home-task-copy strong {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.home-task-copy small {
+  color: #656276;
+  font-size: .8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.home-task-action {font-size: .8125rem; font-weight: 650;}
+.home-task:hover {background: #f8f7fd;}
+.home-task:focus-visible {outline: 2px solid var(--purple); outline-offset: -3px;}
+.home-task-more.button {width: 100%; border-top: 1px solid var(--line); border-radius: 0;}
+.home-incomplete {
+  margin: 0;
+  padding: 12px 20px;
+  color: #794310;
+  background: #fff6ea;
+  font-size: .8125rem;
+  font-weight: 560;
+}
+
+@media (max-width: 600px) {
+  .home-actions-heading {padding: 6px 6px 6px 14px;}
+  .home-task {padding: 13px 14px; gap: 10px;}
+  .home-task-filters {padding-inline: 8px;}
+  .home-task-filters button {flex-grow: 1; padding-inline: 6px;}
+  .home-task-action span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

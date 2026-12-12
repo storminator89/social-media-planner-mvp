@@ -195,6 +195,25 @@ test('actual channel receipts replace preparation without treating a different v
   assert.doesNotMatch(attention,/data-queue-handoff|data-queue-manual/);
 });
 
+test('edited variants after a closed rejection can be reviewed, unresolved attempts remain locked',()=>{
+  for (const channel of ['instagram','facebook','bluesky']) {
+    const source=channel==='bluesky'?'bluesky':'meta';
+    const row={...instagram,channelId:channel,provider:channel,id:source==='meta'?metaId:bskyId};
+    function render(state,sourceMatches) {
+      const journal={[source]:[{...row,state,sourceMatches}]};
+      return queueDeliveryRenderer(plan,{hosted:true,journal,channel})(plan.posts[0]);
+    }
+    const next=render('rejected',false);
+    assert.match(next,/Frühere Fassung/);
+    assert.match(next,/#planner=beitrag/);
+    assert.doesNotMatch(next,/#receipt=/);
+    for(const html of [render('rejected',true),render('unconfirmed',false),render('processing',false)]) {
+      assert.match(html,/#receipt=/);
+      assert.doesNotMatch(html,/#planner=|data-queue-manual/);
+    }
+  }
+});
+
 test('unbound receipts are never assigned to a matching platform by name', () => {
   const journal = {meta:[{...instagram,postId:null,channelId:null}]};
   const html = queueDeliveryRenderer(plan,{hosted:true,journal,channel:'instagram'})(plan.posts[0]);

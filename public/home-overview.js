@@ -82,6 +82,7 @@ export function renderHomeOverview(state,now=new Date(),{available=true,expanded
        <button type="button" class="button ${next?'quiet':'subtle'}" data-home-view="calendar">${next?'Kalender':'Kalender öffnen'}${icon('chevron-right')}</button>
      </div>
    </section>
+   <section id="home-actions" aria-labelledby="home-actions-title" hidden></section>
    ${sections?`<div class="home-sections">${sections}</div>`:''}
    <div class="home-shortcuts" role="group" aria-label="Schnellzugriff">
      <button type="button" class="button quiet" data-view="backlog">Inhaltsübersicht</button>
