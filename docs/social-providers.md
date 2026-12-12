@@ -1,6 +1,6 @@
 # Threads, TikTok, Pinterest und Reddit verbinden
 
-Wähle unter **Verbindungen** den gewünschten Dienst, melde dich dort an und erlaube den Profilzugriff. Takt zeigt den Namen erst nach einer erfolgreichen Abfrage beim Anbieter. Bei Threads kannst du zusätzlich den Versand von Textbeiträgen freigeben. TikTok, Pinterest und Reddit verwenden die manuelle Übergabe an den jeweiligen Editor.
+Wähle unter **Verbindungen** den gewünschten Dienst, melde dich dort an und erlaube den Profilzugriff. Takt zeigt den Namen erst nach einer erfolgreichen Abfrage beim Anbieter. Für Threads kannst du den Versand von Textbeiträgen freigeben, für [Pinterest den Versand von Bild-Pins](pinterest-login.md). Bei TikTok und Reddit übernimmt der jeweilige Editor den letzten Schritt.
 
 ## Einmalige Einrichtung je Installation
 
@@ -13,7 +13,7 @@ Wähle unter **Verbindungen** den gewünschten Dienst, melde dich dort an und er
 | --- | --- | --- | --- |
 | [Threads](https://developers.facebook.com/apps/) | `TAKT_THREADS_CLIENT_ID` und `TAKT_THREADS_CLIENT_SECRET` | `/api/providers/threads/oauth/callback` | `threads_basic`, optional `threads_content_publish` |
 | [TikTok](https://developers.tiktok.com/apps/) | `TAKT_TIKTOK_CLIENT_ID` und `TAKT_TIKTOK_CLIENT_SECRET` | `/api/providers/tiktok/oauth/callback` | `user.info.basic` |
-| [Pinterest](https://developers.pinterest.com/apps/) | `TAKT_PINTEREST_CLIENT_ID` und `TAKT_PINTEREST_CLIENT_SECRET` | `/api/providers/pinterest/oauth/callback` | `user_accounts:read` |
+| [Pinterest](https://developers.pinterest.com/apps/) | `TAKT_PINTEREST_CLIENT_ID` und `TAKT_PINTEREST_CLIENT_SECRET` | `/api/providers/pinterest/oauth/callback` | `user_accounts:read`, für Pins zusätzlich `boards:read`, `boards:write`, `pins:read` und `pins:write` |
 | [Reddit](https://www.reddit.com/prefs/apps/) | `TAKT_REDDIT_CLIENT_ID` und `TAKT_REDDIT_CLIENT_SECRET` | `/api/providers/reddit/oauth/callback` | `identity` |
 
 ### Besonderheiten der Dienste
@@ -25,7 +25,7 @@ Wähle unter **Verbindungen** den gewünschten Dienst, melde dich dort an und er
 
 ## Threads direkt veröffentlichen
 
-1. Spiele die gehosteten Migrationen bis einschließlich `0028_social_publications` ein. Aktiviere in der Threads-App die [Berechtigung für Veröffentlichungen](https://developers.facebook.com/documentation/threads/create-posts/). Bis zur Genehmigung des erweiterten Zugriffs durch Meta können nur die eingetragenen Threads-Tester der App veröffentlichen.
+1. Spiele die gehosteten Migrationen bis einschließlich `0029_pinterest_publications` ein. Aktiviere in der Threads-App die [Berechtigung für Veröffentlichungen](https://developers.facebook.com/documentation/threads/create-posts/). Bis zur Genehmigung des erweiterten Zugriffs durch Meta können nur die eingetragenen Threads-Tester der App veröffentlichen.
 2. Setze `TAKT_THREADS_PUBLISHING_ENABLED=true`. Verbinde das Konto anschließend unter **Verbindungen → Mit Threads verbinden** erneut. Ein bereits genehmigter reiner Profilzugriff erlaubt keinen Versand. Takt prüft die Konto-ID, die Gültigkeit und beide tatsächlich erteilten Berechtigungen über die [Debug Token API](https://developers.facebook.com/documentation/threads/troubleshooting/debug-access-token/). Schließe auch die Abfrageparameter von `GET /v1.0/debug_token` von Protokollen und Tracing aus. Sie enthalten das [App-Token](https://developers.facebook.com/documentation/threads/get-started/app-access-tokens/) und das Benutzertoken.
 3. Wähle **Versand öffnen** oder die Threads-Variante aus der Queue. Prüfe Konto und Text in der **Vorschau** und wähle **Jetzt veröffentlichen**. Threads erlaubt [500 Zeichen pro Textbeitrag](https://developers.facebook.com/documentation/threads/posts/). Emojis zählen mit der Länge ihrer UTF-8-Darstellung in Bytes. Medien erfordern weiterhin die manuelle Übergabe.
 4. Für den Terminversand benötigen Planer und Scheduler dieselbe Site-ID, denselben Planer-Origin, dieselbe Datenbank und die gleiche Threads-Konfiguration einschließlich Schlüsselbund. Aktiviere `TAKT_SOCIAL_SCHEDULING_ENABLED=true` auf beiden Workern. Sobald der Scheduler regelmäßig läuft, erscheint für passende gespeicherte Termine **Zum Termin veröffentlichen**. Das Konto muss bis zum geplanten Versand gültig sein.

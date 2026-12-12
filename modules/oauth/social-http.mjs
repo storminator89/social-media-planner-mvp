@@ -2,7 +2,7 @@ import {directInstagramEnabled} from '../instagram/direct-config.mjs';
 import {INSTAGRAM_API_VERSION} from '../instagram/contract.mjs';
 import {boundedJSON,hashOAuthState,OAuthHttpError,OAUTH_HTTP_HEADERS,randomBrowserBinding,trustedRequestOwner} from './http-primitives.mjs';
 import {createTokenCipherFromRuntime,textId} from '../providers/token-cipher.mjs';
-import {SOCIAL_PROVIDERS,THREADS_WRITE_SCOPE,exchangeSocialCode,refreshSocialGrant,socialAuthorizationURL,validateRedditUserAgent} from './social-providers.mjs';
+import {SOCIAL_PROVIDERS,THREADS_WRITE_SCOPE,PINTEREST_WRITE_SCOPE,exchangeSocialCode,refreshSocialGrant,socialAuthorizationURL,validateRedditUserAgent} from './social-providers.mjs';
 
 const READY='/api/providers/social/readiness';
 const TTL=300000;
@@ -48,6 +48,12 @@ function parseCallback(url,request,provider){
   return {state,code};
 }
 
+function writeScope(env,provider){
+  if(provider==='threads'&&env?.TAKT_THREADS_PUBLISHING_ENABLED==='true')return THREADS_WRITE_SCOPE;
+  if(provider==='pinterest'&&env?.TAKT_PINTEREST_PUBLISHING_ENABLED==='true')return PINTEREST_WRITE_SCOPE;
+  return null;
+}
+
 async function runtime(env,url,provider,owner,transport,clock){
   const siteId=env.TAKT_SITE_ID;
   if(!env.DB?.prepare||!textId(siteId)||url.origin!==env.TAKT_SITE_ORIGIN||
@@ -60,8 +66,9 @@ async function runtime(env,url,provider,owner,transport,clock){
      provider==='reddit'&&!validateRedditUserAgent(redditUserAgent))return null;
   const redirectUri=url.origin+route(provider,'callback');
   // Keep the existing profile-only fingerprint. A write grant needs a new, independently verified login.
-  const threadsPublishing=provider==='threads'&&env.TAKT_THREADS_PUBLISHING_ENABLED==='true';
-  const configFingerprint=await digest(['takt-social',1,provider,siteId,redirectUri,clientId,...(threadsPublishing?[THREADS_WRITE_SCOPE]:[])]);
+  const publishingScope=writeScope(env,provider);
+  const permissions={threadsPublishing:publishingScope===THREADS_WRITE_SCOPE,pinterestPublishing:publishingScope===PINTEREST_WRITE_SCOPE};
+  const configFingerprint=await digest(['takt-social',1,provider,siteId,redirectUri,clientId,...(publishingScope?[publishingScope]:[])]);
   let cipher;
   try{cipher=await createTokenCipherFromRuntime({TAKT_TOKEN_KEYRING_JSON:env.TAKT_SOCIAL_KEYRING_JSON},{provider});}
   catch{return null;}
@@ -70,7 +77,7 @@ async function runtime(env,url,provider,owner,transport,clock){
   const credentials='planner_social_credentials';
   const scope='site_id=? AND owner_id=? AND provider=?';
   const revision=`COALESCE((SELECT revision FROM ${credentials} WHERE ${scope}),0)`;
-  const client={provider,clientId,clientSecret,redirectUri,redditUserAgent,transport,clock,threadsPublishing};
+  const client={provider,clientId,clientSecret,redirectUri,redditUserAgent,transport,clock,...permissions};
 
   async function binding(row,purpose){
     const contextFingerprint=await digest([configFingerprint,purpose,row.label,row.subject,row.expires_at_ms]);
@@ -105,8 +112,8 @@ async function runtime(env,url,provider,owner,transport,clock){
     return query(`SELECT * FROM ${credentials} WHERE ${scope} AND config_fingerprint=? AND connection_id IS NOT NULL`,...keys,configFingerprint).first();
   }
   return {
-    async threadsGrant(){
-      if(!threadsPublishing)return null;
+    async publishingGrant(){
+      if(!publishingScope)return null;
       const row=await current();
       if(!row||row.expires_at_ms<=now(clock))return null;
       await open(row,'access');
@@ -114,6 +121,8 @@ async function runtime(env,url,provider,owner,transport,clock){
       return Object.freeze({siteId,connectionId:row.connection_id,revision:row.revision,
         subject:row.subject,label:row.label,expiresAtMs:row.expires_at_ms,
         async readAccess(){
+          if(env.TAKT_SITE_ID!==siteId||env.TAKT_SITE_ORIGIN!==url.origin||env[prefix+'_CLIENT_ID']!==clientId||
+             writeScope(env,provider)!==publishingScope)return null;
           const live=await current();
           if(!live||live.connection_id!==row.connection_id||live.revision!==row.revision||
               live.access_envelope!==row.access_envelope||live.expires_at_ms<=now(clock))return null;
@@ -152,7 +161,7 @@ async function runtime(env,url,provider,owner,transport,clock){
         AND NOT EXISTS(SELECT 1 FROM ${credentials} WHERE ${scope} AND config_fingerprint=? AND expires_at_ms>?)`,
         ...keys,stateHash,browserHash,configFingerprint,...keys,time,expiresAtMs,...keys,...keys,configFingerprint,time).run();
       if(inserted?.meta?.changes!==1)return fail('LOGIN_UNAVAILABLE',409);
-      const authorizationUrl=socialAuthorizationURL({provider,clientId,redirectUri,state,threadsPublishing});
+      const authorizationUrl=socialAuthorizationURL({provider,clientId,redirectUri,state,...permissions});
       return reply({authorizationUrl,expiresAtMs},200,{'Set-Cookie':bindingCookie('__Host-takt-'+provider+'-'+stateHash,binding)});
     },
     async callback(request){
@@ -201,17 +210,22 @@ async function runtime(env,url,provider,owner,transport,clock){
   };
 }
 
-export async function threadsPublishingReady(env,siteOrigin){
-  if(env?.TAKT_THREADS_PUBLISHING_ENABLED!=='true'||!siteOrigin||siteOrigin!==env.TAKT_SITE_ORIGIN)return false;
-  try{return !!await runtime(env,new URL(siteOrigin),'threads',null,undefined,Date.now);}
+async function publishingReady(provider,env,siteOrigin){
+  if(!writeScope(env,provider)||!siteOrigin||siteOrigin!==env.TAKT_SITE_ORIGIN)return false;
+  try{return !!await runtime(env,new URL(siteOrigin),provider,null,undefined,Date.now);}
   catch{return false;}
 }
 
-export async function getThreadsPublishingGrant(env,{owner,siteOrigin,clock=Date.now}){
-  if(env?.TAKT_THREADS_PUBLISHING_ENABLED!=='true'||!textId(owner)||!siteOrigin||siteOrigin!==env.TAKT_SITE_ORIGIN)return null;
-  const service=await runtime(env,new URL(siteOrigin),'threads',owner,undefined,clock);
-  return service?service.threadsGrant():null;
+async function getPublishingGrant(provider,env,{owner,siteOrigin,clock=Date.now}){
+  if(!writeScope(env,provider)||!textId(owner)||!siteOrigin||siteOrigin!==env.TAKT_SITE_ORIGIN)return null;
+  const service=await runtime(env,new URL(siteOrigin),provider,owner,undefined,clock);
+  return service?service.publishingGrant():null;
 }
+
+export const threadsPublishingReady=(env,siteOrigin)=>publishingReady('threads',env,siteOrigin);
+export const pinterestPublishingReady=(env,siteOrigin)=>publishingReady('pinterest',env,siteOrigin);
+export const getThreadsPublishingGrant=(env,options)=>getPublishingGrant('threads',env,options);
+export const getPinterestPublishingGrant=(env,options)=>getPublishingGrant('pinterest',env,options);
 
 export async function directInstagramReady(env,siteOrigin){
   if(!directInstagramEnabled(env)||!siteOrigin||siteOrigin!==env.TAKT_SITE_ORIGIN)return false;
@@ -244,7 +258,7 @@ export async function handleSocialOAuth(request,env,{transport,clock=Date.now}={
     }
     if(readiness){
       const providers=await Promise.all(SOCIAL_PROVIDERS.map(async provider=>{
-        const flags=provider==='threads'&&env.TAKT_THREADS_PUBLISHING_ENABLED==='true'?{publishingEnabled:true}:{};
+        const flags=writeScope(env,provider)?{publishingEnabled:true}:{};
         const service=await runtime(env,url,provider,owner,transport,clock);
         if(!service||typeof transport!=='function')return {provider,stage:'not_configured',connection:null,...flags};
         try{return {...await service.status(),...flags};}

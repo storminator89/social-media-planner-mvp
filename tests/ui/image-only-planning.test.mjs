@@ -8,6 +8,20 @@ const now=new Date('2030-01-01T00:00:00Z');
 const image=(id='one',extra={})=>({id,url:'/api/planner/media/'+id,name:'image.png',type:'image/png',alt:'Blue square',...extra});
 const post=(patch={})=>({...createDemoState(now).posts[0],id:'image-plan',channels:['mastodon'],text:'',variantTexts:{},status:'scheduled',scheduledAt:'2030-04-06T09:00',scheduledInstant:null,scheduleBinding:null,timeZone:'Europe/Berlin',cover:null,mediaItems:[image()],...patch});
 test('Mastodon image-only editorial plan accepted without claiming publishing',()=>{const p=post();assert.deepEqual(validatePost(p,now),[]);assert.equal(imageOnlyPlanningAllowed(p,'mastodon'),true);assert.match(channelTextReview(p,CHANNELS).items[0].reason,/nur Planung/);assert.equal(channelTextReview(p,CHANNELS).problemCount,0);assert.throws(()=>savedMastodonText({revision:1,posts:[p]},{id:p.id,revision:1}),/nur Text/);});
+test('Pinterest accepts a single described JPEG or PNG and counts up to 800 description code points',()=>{
+  const pin=post({channels:['pinterest']});
+  for(const type of ['image/png','image/jpeg']){
+    const planned={...pin,mediaItems:[image('pin',{type})]};
+    assert.deepEqual(validatePost(planned,now),[]);
+    assert.equal(channelTextReview(planned,CHANNELS).items[0].reason,'Bildbeitrag ohne Text');
+  }
+  for(const patch of [{mediaItems:[]},{mediaItems:[image(),image('two')]},{mediaItems:[image('pin',{type:'image/webp'})]},
+    {mediaItems:[image('pin',{alt:''})]},{cover:'nature'}]){
+    assert.equal(imageOnlyPlanningAllowed({...pin,...patch},'pinterest'),false);
+  }
+  assert.deepEqual(validatePost({...pin,text:'🌿'.repeat(800)},now),[]);
+  assert.match(validatePost({...pin,text:'🌿'.repeat(801)},now).join(' '),/maximal 800/);
+});
 test('Bluesky plans up to four described images without a caption',()=>{
   const mediaItems = Array.from({length:4},(_,index) => image(`photo-${index}`));
   const draft = post({channels:['bluesky'],mediaItems});

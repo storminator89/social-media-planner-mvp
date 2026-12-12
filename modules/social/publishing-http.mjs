@@ -1,9 +1,11 @@
 import {boundedJSON,OAuthHttpError,OAUTH_HTTP_HEADERS, trustedRequestOwner} from '../oauth/http-primitives.mjs';
 import {canSchedule,claim,conflicts,finish,getPublication,history,insertReview,receipt,sameGrant,savedVariant} from './publication-store.mjs';
-import {dispatch,socialSite,socialTargets,validSocialPost} from './publishing.mjs';
+import {dispatch,socialSite,publishingTargets,validSocialPost} from './publishing.mjs';
+import {pinSource,preparePin,reviewedPin,pinRequest} from './pin-data.mjs';
+import {validPinBookmark} from './pinterest.mjs';
 
 const historyPath='/api/providers/social/publishing/history';
-const path=/^\/api\/providers\/(linkedin|threads)\/publishing\/(readiness|status|preview|publish|schedule|cancel)$/;
+const path=/^\/api\/providers\/(linkedin|threads|pinterest)\/publishing\/(readiness|status|preview|publish|schedule|cancel|boards|source)$/;
 const isReceipt=id=>typeof id==='string' && /^[A-Za-z0-9_-]{43}$/.test(id);
 const isId=id=>typeof id==='string' && /^[A-Za-z0-9_-]{1,100}$/.test(id);
 const keys=value=>Object.keys(value).sort().join(',');
@@ -18,24 +20,30 @@ async function review(env,row,target,clock) {
   const now=clock();
   if (!sameGrant(row,target) || row.review_until_ms<=now) return expired();
   const available=env.TAKT_SOCIAL_SCHEDULING_ENABLED==='true' && await canSchedule(env.DB,row,now,target.expiresAtMs);
-  return reply({id:row.id,state:'review',provider:row.provider,text:row.post_text,targetLabel:row.target_label,
+  const content=row.provider==='pinterest'?{pin:reviewedPin(row)}:{text:row.post_text};
+  return reply({id:row.id,state:'review',provider:row.provider,...content,targetLabel:row.target_label,
     expiresAtMs:row.review_until_ms,scheduledAt:row.scheduled_at,timezone:row.timezone,canSchedule:available});
 }
 
-async function preview(env,scope,target,body) {
+async function preview(env,scope,target,body,action) {
   if (!target) return disabled();
-  if (!['source','text'].includes(keys(body))) return invalid();
+  const pinterest=scope.provider==='pinterest';
+  const schemas=action==='source'?['source']:pinterest?
+    ['alt,boardId,link,source,title','alt,boardId,description,link,mediaId,title']:['source','text'];
+  if (!schemas.includes(keys(body))) return invalid();
   const source=body.source;
   if (Object.hasOwn(body,'source') && (!source || keys(source)!=='channelId,postId,revision' ||
       !isId(source.postId) || !isId(source.channelId) || !Number.isSafeInteger(source.revision) || source.revision<0)) return invalid();
   const variant=source?await savedVariant(env.DB,scope,source):null;
   if (source && !variant) return fail('SOCIAL_SOURCE_CHANGED');
-  const text=variant?variant.text:body.text;
-  if (!validSocialPost(scope.provider,text)) return fail('SOCIAL_TEXT_INVALID',400);
+  if (action==='source') return reply(await pinSource(env,scope.owner,variant));
+  const pin=pinterest?await preparePin(env,scope.owner,target,body,variant):null;
+  const text=pin?pin.description:variant?variant.text:body.text;
+  if (!pin && !validSocialPost(scope.provider,text)) return fail('SOCIAL_TEXT_INVALID',400);
   const label=target.verifyLabel?await target.verifyLabel():target.label;
   const now=scope.clock();
   if (target.expiresAtMs<=now) return disabled();
-  const row=await insertReview(env.DB,scope,target,label,text,source,variant,now);
+  const row=await insertReview(env.DB,scope,target,label,text,source,variant,now,pin);
   if (!row) return fail('SOCIAL_REVIEW_LIMIT',429);
   return review(env,row,target,scope.clock);
 }
@@ -43,12 +51,16 @@ async function preview(env,scope,target,body) {
 async function handleAction(env,scope,action,body) {
   const {provider,clock}=scope;
   const db=env.DB;
-  const load=()=>socialTargets[provider](env,scope);
+  const load=()=>publishingTargets[provider](env,scope);
   if (action==='readiness') {
     const target=await load();
     return reply({ready:!!target,targetLabel:target?.label??null});
   }
-  if (action==='preview') return preview(env,scope,await load(),body);
+  if (action==='boards') {
+    const target=await load();
+    return target?reply(await target.boards(body.bookmark)):disabled();
+  }
+  if (action==='preview' || action==='source') return preview(env,scope,await load(),body,action);
   if (!isReceipt(body.id) || action!=='status' && (keys(body)!=='confirm,id' || body.confirm!==true)) return invalid();
   const row=await getPublication(db,scope,body.id);
   if (!row) return missing();
@@ -62,15 +74,23 @@ async function handleAction(env,scope,action,body) {
   if (row.review_until_ms<=clock()) return expired();
   const target=await load();
   if (!sameGrant(row,target)) return expired();
-  if (action==='status') return review(env,row,target,clock);
+  if (action==='status') {
+    if (provider==='pinterest') await pinRequest(env,row);
+    return review(env,row,target,clock);
+  }
   const now=clock();
   if (now>=row.review_until_ms) return expired();
   if (action==='schedule') {
     if (env.TAKT_SOCIAL_SCHEDULING_ENABLED!=='true'||!await canSchedule(db,row,now,target.expiresAtMs))
       return fail('SOCIAL_SCHEDULE_UNAVAILABLE');
+    if (provider==='pinterest') {
+      await pinRequest(env,row);
+      if ((await target.board(row.board_id)).name!==row.board_name) return fail('PIN_BOARD_INVALID');
+      if (!await canSchedule(db,row,clock(),target.expiresAtMs)) return fail('SOCIAL_SCHEDULE_UNAVAILABLE');
+    }
     await claim(db,row,target,clock(),'schedule');
   } else {
-    await dispatch(db,row,target,clock);
+    await dispatch(db,row,target,clock,env);
   }
   const current=await getPublication(db,scope,row.id);
   if (!current) return missing();
@@ -85,16 +105,19 @@ export async function handleSocialPublishing(request,env,{transport,clock=Date.n
   const match=path.exec(url.pathname);
   if (!match && !journal) return null;
   const [,provider,action]=match??[null,null,'history'];
-  const write=!['readiness','status','history'].includes(action);
+  if (provider!=='pinterest' && ['boards','source'].includes(action)) return null;
+  const write=!['readiness','status','history','boards'].includes(action);
   if (request.method!==(write?'POST':'GET')) return fail('METHOD_NOT_ALLOWED',405);
   const origin=request.headers.get('Origin');
   if (['cross-site','same-site'].includes(request.headers.get('Sec-Fetch-Site')) || origin && origin!==url.origin ||
       write && (origin!==url.origin || request.headers.get('X-Planner-Request')!=='1')) return fail('CROSS_ORIGIN_REQUEST',403);
-  if (url.hash || (action==='status'?url.searchParams.size!==1:url.search)) return invalid();
+  const bookmark=url.searchParams.get('bookmark');
+  if (url.hash || (action==='status'?url.searchParams.size!==1:action==='boards'?
+      url.search && (url.searchParams.size!==1 || !validPinBookmark(bookmark)):url.search)) return invalid();
   if (write && !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get('Content-Type')??'')) return fail('JSON_REQUIRED',415);
   try {
     const owner=trustedRequestOwner(request);
-    const providers=Object.keys(socialTargets);
+    const providers=Object.keys(publishingTargets);
     const sites={};
     for (const id of providers) {
       const site=socialSite(env,id);
@@ -103,12 +126,14 @@ export async function handleSocialPublishing(request,env,{transport,clock=Date.n
     const scope={provider,owner,siteOrigin:url.origin,siteId:sites[provider],transport,clock};
     if (journal) {
       const result=await history(env.DB,{...scope,sites});
-      const accounts=await Promise.allSettled(providers.map(id=>socialTargets[id](env,{...scope,provider:id})));
+      const accounts=await Promise.allSettled(providers.map(id=>publishingTargets[id](env,{...scope,provider:id})));
       return reply({...result,readyProviders:providers.filter((_,i)=>!!accounts[i].value)});
     }
-    const body=write?await boundedJSON(request,25000):{id:url.searchParams.get('id')};
+    const body=write?await boundedJSON(request,25000):{id:url.searchParams.get('id'),bookmark};
     return await handleAction(env,scope,action,body);
   } catch (error) {
-    return error instanceof OAuthHttpError?fail(error.code,error.status):fail('SOCIAL_UNAVAILABLE',503);
+    if (error instanceof OAuthHttpError) return fail(error.code,error.status);
+    if (error?.message==='PINTEREST_BOARD_UNAVAILABLE' || error?.code==='PIN_BOARD_INVALID') return fail('PIN_BOARD_INVALID');
+    return fail('SOCIAL_UNAVAILABLE',503);
   }
 }

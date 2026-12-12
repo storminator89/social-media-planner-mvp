@@ -402,24 +402,28 @@ test('direct Instagram shows the dedicated composer only when enabled and discon
   h.controller.hide();
 });
 
-test('Threads requests exactly the operator-approved scope when posting is enabled, including reconnect',async()=>{
-  const scope='threads_basic,threads_content_publish';
+for (const [id,scope,label,extra] of [
+  ['threads','threads_basic,threads_content_publish','Profil und Beiträge','threads_manage_replies'],
+  ['pinterest','user_accounts:read,boards:read,boards:write,pins:read,pins:write','Profil und Pins','ads:read']
+]) test(id+' requests exactly the operator-approved scope when posting is enabled, including reconnect',async()=>{
+  const profile=approved[id][1];
   for(const [enabled,requested,accept] of [
-    [true,scope,true],[true,'threads_basic',false],[false,scope,false],
-    [true,scope+',threads_manage_replies',false],[true,'threads_content_publish',false]
+    [true,scope,true],[true,profile,false],[false,scope,false],[false,profile,true],
+    [true,scope+','+extra,false],[true,scope.split(',').reverse().join(','),false],
+    ...scope.split(',').map((_,i,all)=>[true,all.toSpliced(i,1).join(','),false])
   ]){
     for(const expired of [false,true]){
-      const payload=authorize('threads');
+      const payload=authorize(id);
       const url=new URL(payload.authorizationUrl);
       url.searchParams.set('scope',requested);
       const h=harness({
-        response:readiness({threads:{publishingEnabled:enabled,...expired&&{stage:'expired',connection}}}),
+        response:readiness({[id]:{publishingEnabled:enabled,...expired&&{stage:'expired',connection}}}),
         post:()=>Response.json({...payload,authorizationUrl:url.href})
       });
       await h.controller.refresh();
-      if(enabled&&!expired)assert.match(h.html(),/Profil und Beiträge/);
-      assert.doesNotMatch(h.html(),/social-publish\.html/);
-      h.click('threads-start');
+      if(enabled&&!expired)assert.ok(h.html().includes(label));
+      assert.doesNotMatch(h.html(),/(?:social|pinterest)-publish\.html/);
+      h.click(id+'-start');
       await flush();
       assert.equal(h.posts().length,1);
       assert.deepEqual(h.navigations,accept?[url.href]:[]);
@@ -427,6 +431,93 @@ test('Threads requests exactly the operator-approved scope when posting is enabl
       h.controller.hide();
     }
   }
+});
+
+const pinterestLink='[href="/pinterest-publish.html"]';
+const pinterestCard=h=>h.html().split('</article>').find(card=>card.includes('data-account-row="pinterest"'));
+
+test('Pinterest callback alone cannot activate the publisher, including on an expired or profile-only return',async()=>{
+  for(const status of [
+    {stage:'ready',publishingEnabled:true},
+    {stage:'unavailable',publishingEnabled:true},
+    {stage:'not_configured',publishingEnabled:true},
+    {stage:'expired',connection,publishingEnabled:true},
+    {stage:'linked',connection:{...connection,expiresAtMs:now},publishingEnabled:true},
+    {stage:'linked',connection}
+  ]){
+    const h=harness({href:siteOrigin+'/?pinterest=linked#connections',response:readiness({pinterest:status})});
+    assert.deepEqual(h.history,['/#connections']);
+    await h.controller.refresh();
+    const card=pinterestCard(h);
+    assert.doesNotMatch(card,/Versand|pinterest-publish/);
+    if(!status.publishingEnabled)assert.match(card,/Verbunden · @studio · Nur Profilzugriff/);
+    if(status.stage==='ready')assert.match(card,/Verbindung nicht bestätigt/);
+    assert.deepEqual(h.posts(),[]);
+    h.controller.hide();
+  }
+});
+
+test('Pinterest refresh checks current access again before exposing the publisher',async()=>{
+  for(const enabled of [false,true]){
+    const response=readiness({pinterest:{stage:'linked',connection,publishingEnabled:true}});
+    const account=response.providers.find(p=>p.provider==='pinterest');
+    const h=harness({response,post:()=>{
+      Object.assign(account,{stage:'linked',publishingEnabled:enabled,connection:{...connection,revision:5,expiresAtMs:now+120000}});
+      return new Response(null,{status:204});
+    }});
+    await h.controller.refresh();
+    assert.match(pinterestCard(h),/Versand öffnen/);
+    h.advance(61000);
+    Object.assign(account,{stage:'expired',connection:{...connection,canRefresh:true}});
+    assert.equal(h.controller.checkExpiry(),true);
+    assert.doesNotMatch(pinterestCard(h),/Versand|pinterest-publish/);
+    await flush();
+    assert.match(pinterestCard(h),/Zugriff erneuern/);
+    h.click('pinterest-start');
+    h.click('pinterest-refresh');
+    h.click('pinterest-refresh');
+    assert.doesNotMatch(pinterestCard(h),/Versand|pinterest-publish/);
+    await flush();
+    assert.equal(h.posts().length,1);
+    assert.equal(h.posts()[0].url,endpoint('pinterest')+'refresh');
+    assert.deepEqual(JSON.parse(h.posts()[0].body),{connectionId:connection.id,revision:4});
+    assert.equal(pinterestCard(h).includes('href="/pinterest-publish.html"'),enabled);
+    assert.equal(h.focus.at(-1),enabled?pinterestLink:'[data-social-action="pinterest-disconnect"]');
+    if(!enabled)assert.doesNotMatch(pinterestCard(h),/Versand/);
+    h.controller.hide();
+  }
+});
+
+test('Pinterest writable return opens its own publisher and disconnect needs explicit confirmation',async t=>{
+  const response=readiness({pinterest:{stage:'linked',connection,publishingEnabled:true}});
+  const h=harness({response,href:siteOrigin+'/?pinterest=linked#connections',post:()=>{
+    response.providers=readiness({pinterest:{publishingEnabled:true}}).providers;
+    return new Response(null,{status:204});
+  }});
+  t.after(()=>h.controller.hide());
+  await h.controller.refresh();
+  assert.deepEqual(h.history,['/#connections']);
+  assert.ok(socialFocusSelectors.includes(pinterestLink));
+  assert.match(pinterestCard(h),/href="\/pinterest-publish\.html".*Versand öffnen/);
+  assert.doesNotMatch(pinterestCard(h),/Manueller Versand|Nur Profilzugriff/);
+  h.click('pinterest-confirm');
+  h.click('pinterest-disconnect');
+  assert.equal(h.focus.at(-1),'[data-social-action="pinterest-cancel"]');
+  assert.doesNotMatch(pinterestCard(h),/Versand|pinterest-publish/);
+  h.click('threads-confirm');
+  h.click('pinterest-cancel');
+  assert.deepEqual(h.posts(),[]);
+  assert.equal(h.focus.at(-1),'[data-social-action="pinterest-disconnect"]');
+  assert.match(pinterestCard(h),/Versand öffnen/);
+  h.click('pinterest-disconnect');
+  h.click('pinterest-confirm');
+  h.click('pinterest-confirm');
+  await flush();
+  assert.equal(h.posts().length,1);
+  assert.equal(h.posts()[0].url,endpoint('pinterest')+'disconnect');
+  assert.deepEqual(JSON.parse(h.posts()[0].body),{connectionId:connection.id,revision:4});
+  assert.doesNotMatch(pinterestCard(h),/Versand|pinterest-publish/);
+  assert.equal(h.focus.at(-1),'[data-social-action="pinterest-start"]');
 });
 
 test('Threads review is linked only to the active writable account, with access management kept available',async t=>{
@@ -459,12 +550,12 @@ test('Threads review is linked only to the active writable account, with access 
 });
 
 test('a malformed or misplaced posting flag cannot create a publisher link or request broader access',async()=>{
-  for(const [id,publishingEnabled] of [['threads','true'],['reddit',true],['pinterest',true],['tiktok',true]]){
+  for(const [id,publishingEnabled] of [['threads','true'],['reddit',true],['pinterest','true'],['tiktok',true]]){
     const h=harness({response:readiness({[id]:{publishingEnabled}})});
     await h.controller.refresh();
     h.click('threads-start');
     assert.equal(h.controller.snapshot.phase,'error');
-    assert.doesNotMatch(h.html(),/social-publish\.html/);
+    assert.doesNotMatch(h.html(),/(?:social|pinterest)-publish\.html/);
     assert.equal(h.posts().length,0);
     h.controller.hide();
   }

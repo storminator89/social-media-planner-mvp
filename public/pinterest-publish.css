@@ -1,0 +1,51 @@
+body { --platform: #bd1533; --platform-bg: #ffeff2; }
+main { max-width: 57rem; }
+.page-heading.takt-scene-banner { min-height: 6rem; padding-block: 1rem; }
+#account > div, .pin-layout > *, #choices span, #selection { min-width: 0; overflow-wrap: anywhere; }
+#avatar { font-weight: 700; }
+.pin-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 4fr); gap: 1.5rem; }
+#editor .actions { justify-content: flex-end; }
+#preview { min-width: 11rem; }
+#choose-board { width: 100%; text-align: left; }
+#choose-board > [data-icon] { margin-inline-start: auto; }
+#choose-board > .takt-icon { color: var(--accent); }
+input { font: inherit; width: 100%; min-width: 0; padding: .6rem .65rem; border: 1px solid var(--border); border-radius: .625rem; color: inherit; background: #fdfcff; }
+textarea { min-height: 4rem; }
+textarea:read-only { color: var(--muted); background: #f7f6fb; }
+label, #saved, #pin-link, .dialog-header { display: flex; align-items: center; gap: .45rem; }
+label { font-size: .9rem; flex-wrap: wrap; }
+.count, .optional, #saved { color: var(--muted); font-size: .78rem; font-weight: 500; }
+.count { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.count[data-invalid="true"], #link-error { color: #8c203c; }
+#saved { gap: .2rem; }
+#saved .takt-icon { width: .9rem; height: .9rem; }
+.media { display: grid; min-height: 18rem; border-radius: 1rem; background: #f5f2fb; }
+#image, #choose-image { grid-area: 1 / 1; }
+#image, #pin-image { width: 100%; max-height: 23rem; background: #f5f2fb; border-radius: 1rem; object-fit: contain; }
+#image { height: 18rem; }
+#choose-image { place-self: end center; margin: .75rem; }
+#image[hidden] + #choose-image { margin: 0; place-self: stretch; flex-direction: column; border: 2px dashed #c9bfdc; background: transparent; color: var(--accent); border-radius: 1rem; }
+#image[hidden] + #choose-image:hover { background: var(--purple-light); }
+#image[hidden] + #choose-image .takt-icon { width: 2rem; height: 2rem; }
+#pin-description, #pin-alt p { white-space: pre-wrap; }
+#pin-link { align-items: flex-start; font-size: .9rem; color: var(--accent); }
+#pin-link .takt-icon { margin-top: .13rem; }
+#pin-alt { font-size: .9rem; color: var(--muted); }
+summary { cursor: pointer; padding-block: .55rem; }
+.dialog-header { justify-content: space-between; margin-block-end: .6rem; }
+.dialog-header h2 { margin: 0; }
+#choices { display: grid; gap: .4rem; margin: .5rem -.3rem 0; padding: .3rem; max-height: 43vh; overflow-y: auto; }
+#choices .button { justify-content: flex-start; text-align: start; }
+#choices[data-mode="images"] { grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
+#choices[data-mode="images"] .button { flex-direction: column; padding: .4rem; }
+#choices img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: .4rem; }
+#choices span { width: 100%; }
+#picker-status:empty { margin: 0; }
+#more, #reload { width: 100%; margin-top: .5rem; }
+@media (max-width: 39rem) {
+  .pin-layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .media { min-height: 7rem; }
+  #image { height: 12rem; }
+  #pin-image { max-height: 16rem; }
+  #preview { width: 100%; }
+}

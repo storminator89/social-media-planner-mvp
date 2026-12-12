@@ -3,9 +3,10 @@ import {effectiveText} from './variants.js';
 import {canSendMetaMedia,metaHandoffReference} from './meta-handoff.js';
 import {blueskyHandoffReference,canSendBluesky} from './bluesky-handoff.js';
 import {mastodonHandoffURL} from './mastodon-handoff.js';
-import {validSocialText} from './social-text.js';
+import {socialPublishPaths,validSocialText} from './social-text.js';
+import {isSavedImage} from './saved-images.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
-import {CHANNELS} from './data-client/planner-targets.mjs';
+import {CHANNELS,PINTEREST_MAX_IMAGE_BYTES,pinterestImageType} from './data-client/planner-targets.mjs';
 import {createManualPublicationClient,manualPublicationURL} from './manual-publication.js';
 import {createActionIcon} from './takt-icons.js';
 
@@ -34,17 +35,23 @@ export function editorialHandoff(state, postId, options) {
 }
 
 const isPlannerId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(value);
-function socialHandoff(provider,readyProviders,post,channel,revision,items,text,channels) {
-  if (!['linkedin','threads'].includes(provider) || !Array.isArray(readyProviders) || !readyProviders.includes(provider) ||
-      post.cover || items.length || !isPlannerId(post.id) || !isPlannerId(channel) ||
-      !Number.isSafeInteger(revision) || revision < 0 || !validSocialText(provider,text) ||
+function socialHandoff(provider,readyProviders,post,channel,revision,items,text,channels,getStoredMediaSize) {
+  if (!Object.hasOwn(socialPublishPaths,provider) || !Array.isArray(readyProviders) || !readyProviders.includes(provider) ||
+      post.cover || !isPlannerId(post.id) || !isPlannerId(channel) ||
+      !Number.isSafeInteger(revision) || revision < 0 ||
       post.planningStatus?.kind === 'review' || post.scheduleBinding && inspectScheduleBinding(post,channels).state === 'needs_review') return null;
+  if (provider === 'pinterest') {
+    if (items.length !== 1 || !isSavedImage(items[0]) || !pinterestImageType(items[0].type) ||
+        /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]/u.test(text)) return null;
+    const bytes = getStoredMediaSize?.(items[0].id);
+    if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > PINTEREST_MAX_IMAGE_BYTES) return null;
+  } else if (items.length || !validSocialText(provider,text)) return null;
   const hash = new URLSearchParams({planner:post.id,channel,revision:String(revision)});
-  return '/social-publish.html?provider=' + provider + '#' + hash;
+  return socialPublishPaths[provider] + '#' + hash;
 }
 
 export function postHandoff(post, channels, revision, {
-  metaEnabled = false, blueskyEnabled = false, mastodonEnabled = false, readyProviders = [], channelId = 'all'
+  metaEnabled = false, blueskyEnabled = false, mastodonEnabled = false, readyProviders = [], channelId = 'all', getStoredMediaSize
 } = {}) {
   if (!post || !['scheduled', 'draft'].includes(post.status)) return [];
   const targets = new Map(channels.map(item => [item.id, item]));
@@ -59,7 +66,7 @@ export function postHandoff(post, channels, revision, {
     const limit = CHANNELS.find(item => item.id === provider)?.limit;
     const validText = length <= limit && (items.length > 0 || !!text.trim());
     const mastodonHref = mastodonEnabled && id === 'mastodon' && provider === 'mastodon' && mastodonHandoffURL(post,revision);
-    const socialHref = channel.enabled !== false && validText && socialHandoff(provider,readyProviders,post,id,revision,items,text,channels);
+    const socialHref = channel.enabled !== false && validText && socialHandoff(provider,readyProviders,post,id,revision,items,text,channels,getStoredMediaSize);
     return {
       id,
       provider,
@@ -83,7 +90,10 @@ export function nativePublicationHandoff(choice) {
   if (choice.metaHref) return {href:choice.metaHref,label:'Versand in Meta prüfen'};
   if (choice.blueskyHref) return {href:choice.blueskyHref,label:'Bluesky-Versand prüfen'};
   if (choice.mastodonHref) return {href:choice.mastodonHref,label:'Mastodon-Versand prüfen'};
-  if (choice.socialHref) return {href:choice.socialHref,label:choice.provider === 'linkedin' ? 'LinkedIn-Versand prüfen' : 'Threads-Versand prüfen'};
+  if (choice.socialHref) {
+    const name = CHANNELS.find(item => item.id === choice.provider)?.name;
+    return {href:choice.socialHref,label:name + '-Versand prüfen'};
+  }
   return null;
 }
 

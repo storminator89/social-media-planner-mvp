@@ -24,7 +24,7 @@ Der lokale Server ist ausschließlich für Entwicklung auf Loopback gedacht. Er 
 - **Medienbibliothek** für referenzierte Bilder und Videos mit Vorschau und Suche nach Dateiname, Beschreibung und Ursprungsbeitrag. Gespeicherte Bilder lassen sich direkt in einen neuen Beitrag übernehmen.
 - **Planungsstatistik** für die nächsten 7, 30 oder 90 Tage. Sie zählt geplante Termine, belegte Tage und Kanäle. Ein Klick auf einen ausgewerteten Tag öffnet seinen Kalender.
 - **Inhaltsübersicht** mit Listen- und Kartenansicht, Statuszählern sowie Suche und Filtern. Öffne Beiträge direkt, wähle einen Termin für einen Entwurf oder kopiere Kanaltext und Mediendateien über die manuelle Übergabe.
-- **Queue** mit Statusfiltern und Aktionen je Kanal. Öffne aus einem Termin oder Entwurf die Versandansicht, die manuelle Übergabe oder einen vorhandenen Beleg. Der **Versandverlauf** zeigt fällige Übergaben, manuelle Bestätigungen sowie Belege von Meta, Bluesky, LinkedIn und Threads.
+- **Queue** mit Statusfiltern und Aktionen je Kanal. Öffne aus einem Termin oder Entwurf die Versandansicht, die manuelle Übergabe oder einen vorhandenen Beleg. Der **Versandverlauf** zeigt fällige Übergaben, manuelle Bestätigungen sowie Belege von Meta, Bluesky, LinkedIn, Threads und Pinterest.
 - **Freie Termine füllen** öffnet die Sammelplanung aus Queue oder Kalender. Wähle die sichtbaren Entwürfe aus, bestimme ihre Reihenfolge und prüfe die vorgeschlagenen Zeiten. Takt speichert die ausgewählten, zuweisbaren Termine in einem Schritt. Entwürfe ohne passenden Termin bleiben zur Bearbeitung verfügbar.
 - **Schnellsuche** mit `Strg+K` oder `⌘K` öffnet Beiträge, gespeicherte Medien und Werkzeuge. Ein Kanaltreffer öffnet seine Queue.
 - **Belegung der Posting-Zeiten** zeigt je Kanal die angebotenen, belegten, freien und durch Mindestabstände blockierten Zeiten. Freie Termine führen zum entsprechenden Kalendertag.
@@ -85,9 +85,10 @@ Die Werkzeuge übergeben Entwürfe zur Prüfung. Den Veröffentlichungstermin un
 | [LinkedIn](docs/linkedin-login.md) | Persönliches Profil | Text, sofort oder geplant |
 | [Threads](docs/social-providers.md#threads-direkt-veröffentlichen) | Profil mit optionaler Schreibfreigabe | Text, sofort oder geplant |
 | [X](docs/x-login.md) | X-Konto mit Kostenfreigabe durch den Betreiber | Manuell |
-| [TikTok, Pinterest und Reddit](docs/social-providers.md) | Profilzugriff | Manuell im jeweiligen Editor |
+| [Pinterest](docs/pinterest-login.md) | Profil mit optionaler Freigabe für Pinnwände und Pins | Bild auf eigener öffentlicher Pinnwand, sofort oder geplant |
+| [TikTok und Reddit](docs/social-providers.md) | Profilzugriff | Manuell im jeweiligen Editor |
 
-**Einmalig für den Betreiber** müssen die gehosteten Datenbankmigrationen bis einschließlich `0028_social_publications` in Reihenfolge angewendet werden. Für jeden gewünschten Dienst müssen die verlinkten Einstellungen, Schlüssel und Anbieterfreigaben vorliegen. Kontoverbindungen laufen über den authentifizierten Planer-Worker. Richte auf dem Scheduler und dem API-Worker nur die für ihre Aufgaben benötigten Zugriffe ein. Der lokale Entwicklungsserver unterstützt diese Anmeldungen nicht.
+**Einmalig für den Betreiber** müssen die gehosteten Datenbankmigrationen bis einschließlich `0029_pinterest_publications` in Reihenfolge angewendet werden. Für jeden gewünschten Dienst müssen die verlinkten Einstellungen, Schlüssel und Anbieterfreigaben vorliegen. Kontoverbindungen laufen über den authentifizierten Planer-Worker. Richte auf dem Scheduler und dem API-Worker nur die für ihre Aufgaben benötigten Zugriffe ein. Der lokale Entwicklungsserver unterstützt diese Anmeldungen nicht.
 
 ## Facebook und Instagram einrichten
 
@@ -121,7 +122,9 @@ Wende `0021_meta_comment_replies` an und aktiviere `TAKT_META_COMMENTS_ENABLED=t
 
 Öffne **Verbindungen → Bluesky**, um einen Beitrag mit bis zu vier Bildern vorzubereiten. Aus der Queue führt **Versand prüfen** direkt zur Vorschau der gespeicherten Bluesky-Variante. Bilder erscheinen mit ihren Alternativtexten. URLs im Begleittext werden anklickbar. Der Versandverlauf verlinkt auf den bestätigten Beitrag. [Mit Bluesky verbinden](docs/bluesky-login.md) · [Bestehende Konfiguration mit App-Passwort](docs/bluesky.md)
 
-Für **Threads, TikTok, Pinterest und Reddit** kannst du [dein Profil verbinden](docs/social-providers.md), planen und die Kanalvariante zur manuellen Veröffentlichung übergeben. Takt stellt Texte, Medien und je nach Kanal einen Titel bereit. Nach dem Posten kannst du die Veröffentlichung je Kanal bestätigen. [Manuelle Kanalübergabe](docs/manuelle-kanaluebergabe.md)
+Für **[Pinterest](docs/pinterest-login.md)** öffnest du den Versand über **Verbindungen** oder über **Versand prüfen** in der Queue. Wähle eine eigene öffentliche Pinnwand, prüfe das Bild und ergänze bei Bedarf Titel, Alternativtext und Link. Ein geplanter Pin lässt sich bis zum Versand im Verlauf stoppen. Der Beleg verlinkt auf den veröffentlichten Pin.
+
+Für **TikTok und Reddit** kannst du [dein Profil verbinden](docs/social-providers.md), planen und die Kanalvariante zur manuellen Veröffentlichung übergeben. Takt stellt Texte, Medien und je nach Kanal einen Titel bereit. Nach dem Posten kannst du die Veröffentlichung je Kanal bestätigen. [Manuelle Kanalübergabe](docs/manuelle-kanaluebergabe.md)
 
 ## LinkedIn und Threads direkt veröffentlichen
 
@@ -163,7 +166,7 @@ Die Automations-API verwendet denselben Arbeitsbereich wie Takt. API-Beiträge e
 
 ### Einrichtung
 
-1. Wende die Datenbankmigrationen in Reihenfolge bis einschließlich `0028_social_publications` an. `npm run build` erzeugt `dist/automation/index.js`. Veröffentliche dieses Artefakt als eigenen Worker auf einer HTTPS-Domain und binde dieselbe Datenbank `DB` sowie für Medien denselben Bucket `BUCKET`. Der Planer-Worker verwendet Sites Dispatch.
+1. Wende die Datenbankmigrationen in Reihenfolge bis einschließlich `0029_pinterest_publications` an. `npm run build` erzeugt `dist/automation/index.js`. Veröffentliche dieses Artefakt als eigenen Worker auf einer HTTPS-Domain und binde dieselbe Datenbank `DB` sowie für Medien denselben Bucket `BUCKET`. Der Planer-Worker verwendet Sites Dispatch.
 2. Öffne in Takt **Einstellungen → API**. Übernimm die angezeigte Arbeitsbereichs-ID als `TAKT_AUTOMATION_OWNER_ID` und den Planer-Origin als `TAKT_AUTOMATION_SITE_ORIGIN`.
 3. Erzeuge einen Schlüssel und hinterlege den ausgegebenen SHA-256-Wert als `TAKT_AUTOMATION_TOKEN_SHA256`. Verwende den ursprünglichen Schlüssel im `Authorization`-Header deiner Automation.
 

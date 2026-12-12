@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import {CHANNELS} from '../../public/model.js';
 import {queueDeliveryRenderer} from '../../public/queue-delivery.js';
 import {editorialHandoff,nativePublicationHandoff} from '../../public/editorial-handoff.js';
+import {createTaktStore} from '../../public/data-client/takt-adapter.mjs';
 
 const photo = {id:'photo',url:'/api/planner/media/photo',name:'Morning.jpg',type:'image/jpeg',alt:'Ein heller Morgen'};
 const channels = ['facebook','instagram','bluesky','mastodon','linkedin','tiktok','threads','pinterest','reddit'];
@@ -118,4 +119,65 @@ test('open and confirmed social receipts override new actions, ended attempts al
   assert.match(render('published',{sourceMatches:false}),/Frühere Fassung veröffentlicht[^>]+provider=threads#planner=/);
   assert.match(render('unconfirmed',{sourceMatches:false}),/Ausgang offen[^>]+provider=threads#receipt=/);
   assert.doesNotMatch(render('published',{postId:null,channelId:null,sourceMatches:null}),/#receipt=/);
+});
+
+test('Pinterest checks the saved variant, allows editable title and alt, and leaves manual tools available',async()=>{
+  const readyProviders=['pinterest'],channel='pinterest';
+  const pin={...photo,id:'pin',url:'/api/planner/media/pin',type:'image/png',alt:'',name:'Pin.png'};
+  const post={...plan.posts[0],title:'🌿'.repeat(120),channelMediaItems:{...plan.posts[0].channelMediaItems,pinterest:[pin]}};
+  const state={...plan,posts:[post]};
+  const maxBytes=2*1024*1024;
+  const stored=[{id:'photo',size:maxBytes+1},{id:'pin',size:maxBytes}];
+  const store=createTaktStore({channels:CHANNELS,timezone:'UTC',client:{load:async()=>({schemaVersion:3,revision:0,channels:[],posts:[],media:stored})}});
+  const {getStoredMediaSize}=store;
+  assert.equal(getStoredMediaSize('pin'),null);
+  await store.load();
+  assert.equal(getStoredMediaSize('pin'),maxBytes);
+  assert.equal(getStoredMediaSize('missing'),null);
+  const render=(options={},value=post)=>queueDeliveryRenderer(state,{hosted:true,journal:{readyProviders},channel,getStoredMediaSize,...options})(value);
+  const [choice]=editorialHandoff(state,post.id,{channelId:channel,readyProviders,getStoredMediaSize});
+  assert.equal(choice.title,'🌿'.repeat(100));
+  assert.equal(choice.text,'Eigener Pin-Text');
+  assert.deepEqual(choice.files,[pin]);
+  assert.deepEqual(nativePublicationHandoff(choice),{
+    label:'Pinterest-Versand prüfen',href:'/pinterest-publish.html#planner=beitrag&channel=pinterest&revision=17'
+  });
+  assert.match(render(),/href="\/pinterest-publish\.html#planner=beitrag&amp;channel=pinterest&amp;revision=17"/);
+  assert.match(render(),/data-queue-manual/);
+  assert.doesNotMatch(render(),/Eigener Pin-Text|social-publish/);
+  const draft={id:'pinpost',channels:['pinterest'],text:'',status:'draft',mediaItems:[{...pin,type:'image/jpeg',alt:'x'.repeat(501)}]};
+  assert.match(render({},draft),/pinterest-publish/);
+  assert.match(render({},{...draft,text:'🌿'.repeat(800)}),/pinterest-publish/);
+  for(const options of [{hosted:false},{journal:undefined},{journal:{readyProviders:['threads']}},{getStoredMediaSize:undefined},
+    ...[0,-1,1.5,maxBytes+1,null,'3'].map(size=>({getStoredMediaSize:()=>size}))]){
+    assert.doesNotMatch(render(options),/pinterest-publish/);
+    assert.match(render(options),/data-queue-handoff="beitrag"/);
+  }
+  for(const patch of [{mediaItems:[]},{mediaItems:[pin,photo]},{mediaItems:[{...pin,type:'image/webp'}]},
+    {mediaItems:[{type:'image/png',name:'Pin.png',alt:'Halbmond',dataUrl:'data:image/png;base64,QUJD'}]},
+    {text:'🌿'.repeat(801)},{text:'\u0000'},{text:'\ud800'},{cover:'nature'},{scheduleBinding:{schemaVersion:0}}]){
+    const html=render({},{...draft,...patch});
+    assert.doesNotMatch(html,/pinterest-publish/);
+    assert.match(html,/data-queue-handoff="pinpost"/);
+  }
+});
+
+test('Pinterest active and confirmed deliveries link to their receipt and suppress a second review',()=>{
+  const readyProviders=['pinterest'],channel='pinterest',getStoredMediaSize=()=>12345;
+  const row={provider:channel,channelId:channel,id:'p'.repeat(43),postId:'beitrag',sourceMatches:true,recordedAt:timestamp,boardName:'Ideen <Winter>'};
+  const render=(attempt)=>queueDeliveryRenderer(plan,{hosted:true,channel,getStoredMediaSize,
+    journal:{readyProviders,social:[attempt]}})(plan.posts[0]);
+  for(const state of ['scheduled','unconfirmed','published']){
+    const attempt={...row,state};
+    const html=render(attempt);
+    assert.ok(html.includes('/pinterest-publish.html#receipt='+row.id));
+    assert.match(html,/Ideen &lt;Winter&gt;/);
+    assert.doesNotMatch(html,/planner=|<Winter>|data-queue-manual/);
+    const [choice]=editorialHandoff(plan,'beitrag',{readyProviders,channelId:channel,social:[attempt],getStoredMediaSize});
+    assert.equal(nativePublicationHandoff(choice),null);
+  }
+  assert.match(render({...row,state:'unconfirmed',sourceMatches:false}),/pinterest-publish\.html#receipt=/);
+  for(const state of ['published','cancelled','blocked','expired','rejected']){
+    assert.match(render({...row,state,sourceMatches:false}),/pinterest-publish\.html#planner=/);
+  }
 });

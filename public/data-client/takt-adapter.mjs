@@ -114,6 +114,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
     get timezone(){return currentZone;},
     get mutationRequiresReload(){return requiresReload();},
     get plannerRevision(){return snapshot?.revision??null;},
+    getStoredMediaSize(id){return snapshot?.media.find(item=>item.id===id)?.size??null;},
     async load(){if(busy)error('Speicherung läuft noch.','BUSY');busy=true;try{pruneDeleted();const loaded=await client.load();if(requiresReload()){const verified=scheduling(()=>validateState(loaded));if(!Number.isSafeInteger(loaded.revision)||loaded.revision<0||!snapshotBookkeepingValid(loaded)||!sameData(splitReceipt(loaded),splitReceipt({...verified,media:loaded.media})))error('Ladeantwort nicht bestätigt.','INVALID_RESPONSE');}currentZone=loaded.revision===0?timezone:loaded.settings.timezone;const state=toUI(loaded);
       const restoreCandidates=await Promise.all([...deletedPosts.values()].filter(item=>item.post.scheduleBinding&&item.expiresAt>Date.now()).map(async item=>({post:item.post,digest:await scheduleRestoreDigest(item.post),expiresAt:item.expiresAt})));
       if(pendingDelete&&pendingDelete.expiresAt>Date.now())restoreCandidates.push(...pendingDelete.candidates.map(candidate=>({...candidate,expiresAt:pendingDelete.expiresAt})));

@@ -38,10 +38,10 @@ function latestDeliveries(journal) {
   return records;
 }
 
-export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,journal} = {}) {
+export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,journal,getStoredMediaSize} = {}) {
   const records = latestDeliveries(journal);
   const options = {channelId:channel,metaEnabled:hosted,blueskyEnabled:hosted,mastodonEnabled:hosted,
-    readyProviders:hosted ? journal?.readyProviders : []};
+    readyProviders:hosted ? journal?.readyProviders : [],getStoredMediaSize};
   return post => {
     if (post.planningStatus?.kind === 'review') return '';
     const title = post.title?.trim() || displayTitle(post);
@@ -55,10 +55,11 @@ export function queueDeliveryRenderer(state,{channel = 'all',hosted = false,jour
       const href = result ? publicationRecordHref(current) : native?.href;
       const label = current?.source === 'manual' ? 'Manuell bestätigt' : result?.label ?? (native ? 'Versand prüfen' : 'Übergabe');
       const reason = closed ? states[current.state].label : null;
-      const accessibleLabel = [title,choice.name,label,earlier ? 'Frühere Fassung veröffentlicht' : reason].filter(Boolean).join(' · ');
+      const board = result && current.provider === 'pinterest' ? current.boardName : null;
+      const accessibleLabel = [title,choice.name,label,board,earlier ? 'Frühere Fassung veröffentlicht' : reason].filter(Boolean).join(' · ');
       const style = result ? ` queue-delivery-${current.state}` : '';
       const attributes = `class="queue-delivery-action${style}" data-queue-delivery-channel="${esc(choice.id)}" aria-label="${esc(accessibleLabel)}"`;
-      const note = earlier ? 'Frühere Fassung · ' + label : reason ? reason + ' · ' + label : label;
+      const note = earlier ? 'Frühere Fassung · ' + label : reason ? reason + ' · ' + label : board ? label + ' · ' + board : label;
       const content = `${actionIcon(choice.provider)}<span><strong>${esc(choice.name)}</strong><small>${esc(note)}</small></span>${actionIcon(result?.icon ?? (native ? 'send' : 'chevron-right'))}`;
       if(!href)return `<button type="button" ${attributes} data-queue-handoff="${esc(post.id)}">${content}</button>`;
       const link = `<a ${attributes} href="${esc(href)}">${content}</a>`;

@@ -2,12 +2,14 @@ import {renderConnectionCard} from './connection-card.js';
 import {isProviderSiteOrigin} from './provider-setup.js';
 import {actionIcon} from './takt-icons.js';
 
-// The shared readiness service returns profile access and, when opted into, Threads posting.
+// The shared readiness service defaults to profile access. Publishing needs a separate opt-in.
 const providers = {
   threads:{name:'Threads',authorize:'https://threads.com/oauth/authorize',scope:'threads_basic',dashboard:'https://developers.facebook.com/apps/',
     publishingScope:'threads_basic,threads_content_publish',publisher:'/social-publish.html?provider=threads'},
   tiktok:{name:'TikTok',authorize:'https://www.tiktok.com/v2/auth/authorize/',scope:'user.info.basic',dashboard:'https://developers.tiktok.com/apps/'},
-  pinterest:{name:'Pinterest',authorize:'https://www.pinterest.com/oauth/',scope:'user_accounts:read',dashboard:'https://developers.pinterest.com/apps/'},
+  pinterest:{name:'Pinterest',authorize:'https://www.pinterest.com/oauth/',scope:'user_accounts:read',dashboard:'https://developers.pinterest.com/apps/',
+    publishingScope:'user_accounts:read,boards:read,boards:write,pins:read,pins:write',publisher:'/pinterest-publish.html',
+    publishingLabel:'Profil und Pins',profileLabel:'Nur Profilzugriff'},
   reddit:{name:'Reddit',authorize:'https://www.reddit.com/api/v1/authorize',scope:'identity',dashboard:'https://www.reddit.com/prefs/apps/'}
 };
 export const socialIds = Object.freeze(Object.keys(providers));
@@ -129,7 +131,7 @@ function setup(id,siteOrigin) {
 
 function renderAccount(id,{phase,accounts,operation,feedback},{expanded = [],siteOrigin}) {
   const direct = directProviders[id];
-  const {name,publisher} = direct ?? providers[id];
+  const {name,publisher,publishingLabel='Profil und Beiträge',profileLabel} = direct ?? providers[id];
   const card = direct?.card ?? id;
   const account = phase === 'ready' ? accounts?.[id] : null;
   const posting = publisher && account?.publishingEnabled === true;
@@ -146,7 +148,7 @@ function renderAccount(id,{phase,accounts,operation,feedback},{expanded = [],sit
   if (account?.stage === 'ready' || account?.stage === 'expired') {
     const expired = account.stage === 'expired';
     label = expired ? 'Freigabe abgelaufen' : direct ? 'Bereit zum Verbinden' :
-      posting ? 'Profil und Beiträge' : 'Profilzugriff · Manueller Versand';
+      posting ? publishingLabel : profileLabel ?? 'Profilzugriff · Manueller Versand';
     tone = expired ? 'setup' : 'approval';
     primary = expired && account.connection.canRefresh ?
       button(id,'refresh','refresh',action === 'refresh' ? 'Wird erneuert …' : 'Zugriff erneuern','primary',!!operation) :
@@ -156,7 +158,7 @@ function renderAccount(id,{phase,accounts,operation,feedback},{expanded = [],sit
     const disconnect = button(id,'disconnect','logout','Trennen','subtle',!!operation);
     if (account.stage === 'linked') {
       label = 'Verbunden · '+account.connection.label;
-      if (!posting) label += direct ? ' · Versand deaktiviert' : ' · Manueller Versand';
+      if (!posting) label += ' · ' + (profileLabel ?? (direct ? 'Versand deaktiviert' : 'Manueller Versand'));
       tone = 'linked';
       if (posting) {
         if (!action) primary = `<a class="button subtle" href="${publisher}">${actionIcon('send')}Versand öffnen</a>`;
@@ -309,7 +311,11 @@ function createGroup(ids,readinessPath,returned,{siteOrigin,windowTarget,fetcher
     if (signal.aborted) return;
     operation = null;
     await refresh({id,kind});
-    if (phase === 'ready') focus(selector(id,accounts[id].stage === 'linked'?'disconnect':'start'));
+    if (phase !== 'ready') return;
+    const account = accounts[id];
+    if (kind === 'refresh' && account.stage === 'linked' && account.publishingEnabled) {
+      focus('[href="'+providers[id].publisher+'"]');
+    } else focus(selector(id,account.stage === 'linked'?'disconnect':'start'));
   }
   async function copy(id) {
     const {signal} = active;

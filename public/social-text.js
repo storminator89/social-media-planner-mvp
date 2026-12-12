@@ -1,4 +1,9 @@
 export const socialTextLimits = Object.freeze({linkedin:3000,threads:500});
+export const socialPublishPaths = Object.freeze({
+  linkedin:'/social-publish.html?provider=linkedin',
+  threads:'/social-publish.html?provider=threads',
+  pinterest:'/pinterest-publish.html'
+});
 const encoder = new TextEncoder();
 let segmenter;
 
@@ -24,6 +29,7 @@ export function validSocialText(provider,text) {
 }
 
 const remotePatterns = {
+  pinterest:/^https:\/\/www\.pinterest\.com\/pin\/[1-9]\d{0,31}\/$/,
   linkedin:/^https:\/\/www\.linkedin\.com\/feed\/update\/urn:li:(?:share|ugcPost):[1-9]\d{0,19}\/$/,
   threads:/^https:\/\/www\.threads\.com\/@[a-zA-Z0-9._]{1,30}\/post\/[a-zA-Z0-9_-]{1,100}$/
 };

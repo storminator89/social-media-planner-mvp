@@ -1,15 +1,20 @@
 import {linkedInTarget,validLinkedInPost} from './linkedin.mjs';
 import {threadsTarget,validThreadsPost} from './threads.mjs';
+import {pinterestTarget} from './pinterest.mjs';
+import {pinRequest} from './pin-data.mjs';
 import {claim,finish,lateWindow,sameGrant} from './publication-store.mjs';
 
 export const socialTargets = Object.freeze({linkedin:linkedInTarget,threads:threadsTarget});
+export const publishingTargets = Object.freeze({...socialTargets,
+  pinterest:(env,scope)=>env.BUCKET?.get?pinterestTarget(env,scope):null
+});
 export function validSocialPost(provider,text) {
   return provider==='linkedin'?validLinkedInPost(text):provider==='threads'&&validThreadsPost(text);
 }
 
 // The provider only calls beforeSend after validating its request and loading the credential.
 // No request is made unless that callback owns the single durable claim.
-export async function dispatch(db,row,target,clock) {
+export async function dispatch(db,row,target,clock,env) {
   const planned=row.state==='scheduled';
   let claimed=false;
   async function beforeSend() {
@@ -19,10 +24,15 @@ export async function dispatch(db,row,target,clock) {
     return claimed;
   }
   let outcome;
-  if (sameGrant(row,target) && validSocialPost(row.provider,row.post_text)) {
+  const pin=row.provider==='pinterest';
+  if (sameGrant(row,target) && (pin || validSocialPost(row.provider,row.post_text))) {
     try {
-      outcome=await target.send({text:row.post_text,beforeSend});
-    } catch { /* No retry, even if a transport result is lost. */ }
+      const request=pin?await pinRequest(env,row):{text:row.post_text};
+      outcome=await target.send({...request,beforeSend});
+    } catch (error) {
+      // Only a failed preflight is safe to surface as a correctable error.
+      if (pin && !planned && !claimed && (error?.code==='PIN_BOARD_INVALID' || error?.message!=='PINTEREST_SEND_BLOCKED')) throw error;
+    }
   }
   const now=clock();
   if (claimed) {

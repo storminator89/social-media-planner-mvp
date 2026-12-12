@@ -297,6 +297,34 @@ test('LinkedIn originals and Threads slots retain receipt links when the account
   assert.equal(cancelled.counts.waiting,1);
 });
 
+test('Pinterest history keeps the board searchable and links only to a validated Pin and its own receipt',()=>{
+  const pin={...linkedin,id:'p'.repeat(43),provider:'pinterest',channelId:'pinterest',boardName:'Design <Nord> & Ideen',
+    targetLabel:'@studio',remoteUrl:'https://www.pinterest.com/pin/9812345678901234567/'};
+  const state={...plan,channels:[{id:'pinterest',name:'Pinterest'}],posts:[{...plan.posts[0],channels:['pinterest']}]};
+  const data={readyProviders:['linkedin','pinterest','threads'],receipts:[linkedin,pin,threads],hasMore:false};
+  const {receipts:social}=readSocialHistory(data);
+  assert.deepEqual(social,data.receipts);
+  const html=renderPublicationJournal(state,{phase:'ready',social,now,query:'ideen design'});
+  assert.ok(html.includes('href="/pinterest-publish.html#receipt='+pin.id+'"'));
+  assert.ok(html.includes('href="'+pin.remoteUrl+'" target="_blank" rel="noopener noreferrer"'));
+  assert.match(html,/@studio<\/span>\s+<span>Design &lt;Nord&gt; &amp; Ideen<\/span>/);
+  assert.doesNotMatch(html,/<Nord>|social-publish|data-journal-channel/);
+  assert.equal(journalRows(state,{social:[],now,historyCoverage:{manual:true,social:false}}).counts.waiting,0);
+  assert.equal(journalRows(state,{social:[],now,historyCoverage:{manual:true,social:true}}).counts.waiting,1);
+  const slot={...pin,state:'scheduled',remoteUrl:null,scheduledAt:future,timezone:'Europe/Berlin',boardName:'🌿'.repeat(200)};
+  const scheduled=readSocialHistory({...data,readyProviders:[],receipts:[slot]});
+  assert.deepEqual(scheduled.receipts,[slot]);
+  const pending=renderPublicationJournal(state,{phase:'ready',social:scheduled.receipts,now});
+  assert.match(pending,/Versandtermin/);
+  assert.doesNotMatch(pending,/Original|data-journal-channel/);
+  for(const patch of [
+    ...[null,undefined,123,' ',' ungekürzt','Brett\nA','A\u202eB','\ud800','🌿'.repeat(201)].map(boardName=>({boardName})),
+    ...[linkedin.remoteUrl,pin.remoteUrl+'?code=x',pin.remoteUrl.replace('www.',''),pin.remoteUrl.replace('com/','com.example/'),
+      pin.remoteUrl.replace(/\d+/,'001'),pin.remoteUrl.replace(/\d+/,'1'.repeat(33))].map(remoteUrl=>({remoteUrl})),
+    {id:'x'.repeat(44)},{state:'unconfirmed'}
+  ])assert.throws(()=>readSocialHistory({...data,receipts:[{...pin,...patch}]}));
+});
+
 test('social history failures remove stale readiness and suppress false due notices only for the affected providers',async()=>{
   const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
   const source=app.slice(app.indexOf('async function refreshJournal('),app.indexOf('\nfunction openEditorialHandoff('));
@@ -310,7 +338,7 @@ test('social history failures remove stale readiness and suppress false due noti
   assert.equal(ctx.journal.readyProviders.length,0);
   assert.equal(ctx.journal.historyCoverage.social,false);
   const html=renderPublicationJournal(socialPlan,{...ctx.journal,now,filter:'waiting'});
-  assert.match(html,/LinkedIn- und Threads-Verlauf konnte nicht geladen werden/);
+  assert.match(html,/Verlauf für LinkedIn, Threads und Pinterest konnte nicht geladen werden/);
   assert.match(html,/data-journal-channel="mastodon"/);
   assert.doesNotMatch(html,/data-journal-channel="(?:linkedin|threads)"/);
   ctx.loadSocialHistory=async()=>({readyProviders:['threads'],receipts:[linkedin],hasMore:true});

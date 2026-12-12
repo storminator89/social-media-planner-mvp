@@ -1,6 +1,6 @@
 import {PlannerRepository} from '../data/repository.mjs';
 import {PlannerError,LIMITS,instant,timezone,validId,validateState} from '../data/domain.mjs';
-import {ADDITIONAL_BUILT_IN_CHANNELS,CHANNELS,blueskyCaptionOptionalMedia,metaCaptionOptionalMedia} from '../data/planner-targets.mjs';
+import {ADDITIONAL_BUILT_IN_CHANNELS,CHANNELS,blueskyCaptionOptionalMedia,metaCaptionOptionalMedia,pinterestCaptionOptionalMedia} from '../data/planner-targets.mjs';
 import {normalizeIdeaTags} from '../workflows/ideas.mjs';
 import {normalizeMediaItems} from '../workflows/media-items.mjs';
 
@@ -122,6 +122,7 @@ function canonicalPost(id,input,snapshot,channels,at) {
   const maySend = input.mode === 'schedule' || input.mode === 'publish';
   const imageOnly = (channel,items) => maySend && metaCaptionOptionalMedia(channel.id,items) ||
     channel.id === 'bluesky' && blueskyCaptionOptionalMedia(items) ||
+    channel.id === 'pinterest' && pinterestCaptionOptionalMedia(items) ||
     channel.id === 'mastodon' && items.length > 0 && items.every(item => item.type.startsWith('image/'));
   if(!input.text.trim() && !input.channels.some(channel => channel.text?.trim()) &&
      !(lists.length && lists.every((items,index) => planned ? imageOnly(input.channels[index],items)

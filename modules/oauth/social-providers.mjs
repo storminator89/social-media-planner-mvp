@@ -32,6 +32,8 @@ const providers = {
 };
 export const SOCIAL_PROVIDERS = Object.freeze(Object.keys(providers));
 export const THREADS_WRITE_SCOPE = 'threads_basic,threads_content_publish';
+// Pinterest v5 lists all four board/pin scopes on pins/create. Profile verification also needs user_accounts:read.
+export const PINTEREST_WRITE_SCOPE = 'user_accounts:read,boards:read,boards:write,pins:read,pins:write';
 // Instagram has its own publishing-aware login route. It is not a profile-only card.
 const instagram = {
   authorize:'https://www.instagram.com/oauth/authorize',
@@ -48,18 +50,21 @@ function reject() { throw Error('Die Kontoverbindung konnte nicht bestätigt wer
 const matches = (value,pattern) => typeof value === 'string' && pattern.test(value);
 const decimalId = value => matches(value,/^[1-9][0-9]{0,39}$/);
 
-function client(provider,clientId,redirectUri) {
+function client(provider,clientId,redirectUri,{threadsPublishing,pinterestPublishing}) {
   if (provider === 'instagram') {
     if (!matches(clientId,/^[1-9][0-9]{0,30}$/)) reject();
   } else if (!SOCIAL_PROVIDERS.includes(provider) || !matches(clientId,/^[A-Za-z0-9_-]{1,256}$/)) reject();
   let uri;
   try { uri = new URL(redirectUri); } catch { reject(); }
   if (uri.protocol !== 'https:' || redirectUri !== uri.origin+'/api/providers/'+provider+'/oauth/callback') reject();
+  if (provider === 'threads' && threadsPublishing === true) return {...providers.threads,scope:THREADS_WRITE_SCOPE};
+  if (provider === 'pinterest' && pinterestPublishing === true) return {...providers.pinterest,scope:PINTEREST_WRITE_SCOPE};
   return provider === 'instagram' ? instagram : providers[provider];
 }
 
-export function socialAuthorizationURL({provider,clientId,redirectUri,state,threadsPublishing=false}) {
-  const {authorize,scope} = client(provider,clientId,redirectUri);
+export function socialAuthorizationURL(input) {
+  const {provider,clientId,redirectUri,state} = input;
+  const {authorize,scope} = client(provider,clientId,redirectUri,input);
   if (!matches(state,/^[A-Za-z0-9_-]{43}$/)) reject();
   const url = new URL(authorize);
   url.search = new URLSearchParams({
@@ -68,7 +73,6 @@ export function socialAuthorizationURL({provider,clientId,redirectUri,state,thre
   });
   if (provider === 'reddit') url.searchParams.set('duration','temporary');
   if (provider === 'instagram') url.searchParams.set('enable_fb_login','false');
-  if (provider === 'threads' && threadsPublishing === true) url.searchParams.set('scope',THREADS_WRITE_SCOPE);
   return url.href;
 }
 
@@ -138,6 +142,15 @@ function identity(provider,profile,accountId) {
   return {subject,label:'@'+profile.username};
 }
 
+function grantedScopes(actual,expected) {
+  if (actual === expected) return true;
+  if (expected !== PINTEREST_WRITE_SCOPE || typeof actual !== 'string' || actual.length > 256) return false;
+  // Pinterest accepts spaces or commas, and may return scopes in a different order.
+  const scopes = actual.split(/, ?| /);
+  const required = expected.split(',');
+  return scopes.length === required.length && required.every(scope=>scopes.includes(scope));
+}
+
 async function tokens({provider,clientId,clientSecret,redirectUri,code,refreshToken},config,request,refresh) {
   const params = refresh
     ? {grant_type:'refresh_token',refresh_token:validateAccessToken(refreshToken)}
@@ -170,7 +183,7 @@ async function tokens({provider,clientId,clientSecret,redirectUri,code,refreshTo
     }
   }
   const grant = await request(config.token,{method:'POST',headers,body:new URLSearchParams(params)});
-  if (grant.scope !== config.scope || (grant.response_type !== undefined && grant.response_type !== params.grant_type)) reject();
+  if (!grantedScopes(grant.scope,config.scope) || (grant.response_type !== undefined && grant.response_type !== params.grant_type)) reject();
   if (provider === 'tiktok' && !matches(grant.open_id,/^[A-Za-z0-9._-]{1,200}$/)) reject();
   return {grant,accountId:grant.open_id};
 }
@@ -179,7 +192,7 @@ async function verify(input,refresh) {
   const deadline = createDeadline(12000);
   try {
     const {provider,clientId,clientSecret,redirectUri,code,refreshToken,redditUserAgent,transport,clock=Date.now} = input;
-    const config = client(provider,clientId,redirectUri);
+    const config = client(provider,clientId,redirectUri,input);
     const renewable = provider === 'tiktok' || provider === 'pinterest';
     if (!matches(clientSecret,/^[\x21-\x7e]{1,4096}$/)) reject();
     if (refresh ? !renewable : !matches(code,/^[\x21-\x7e]{1,4096}$/)) reject();

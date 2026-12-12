@@ -32,7 +32,7 @@ import {readFolderDraft} from './folder-draft.js';
 import {backlogStages, renderBacklog} from './editorial-backlog.js';
 import {editorialHandoff, mountEditorialHandoff} from './editorial-handoff.js';
 import {createManualPublicationClient} from './manual-publication.js';
-import {JOURNAL_FILTERS,loadBlueskyHistory,loadMetaHistory,loadMetaSchedule,loadSocialHistory,renderPublicationJournal,renderQueueModes} from './publication-journal.js';
+import {JOURNAL_FILTERS,loadBlueskyHistory,loadMetaHistory,loadMetaSchedule,loadSocialHistory,renderPublicationJournal,renderQueueModes,socialProviders} from './publication-journal.js';
 import {createQueueSwapUI} from './queue-swap-ui.js';
 import {createQueuePriorityUI} from './queue-priority-ui.js';
 import {createQueueReflowUI} from './queue-reflow-ui.js';
@@ -1153,7 +1153,7 @@ function goView(next){ideaReuseNavigation++;const fromMore=$('#more-dialog').ope
 
 function currentQueueDeliveryRenderer() {
   return queueDeliveryRenderer(state,{channel,hosted:config.enableHostedProviderCallbacks===true,
-    journal:journal.plannerState===state?journal:undefined});
+    journal:journal.plannerState===state?journal:undefined,getStoredMediaSize:store.getStoredMediaSize});
 }
 
 function renderQueueDeliveryChange() {
@@ -1218,7 +1218,7 @@ async function refreshJournal({keepKnown=false}={}) {
   if (metaResult.status==='rejected') journal.errors.push('Meta-Verlauf');
   if (scheduleResult.status==='rejected') journal.errors.push('Geplanter Meta-Versand');
   if (blueskyResult.status==='rejected') journal.errors.push('Bluesky-Verlauf');
-  if (socialResult.status==='rejected') journal.errors.push('LinkedIn- und Threads-Verlauf');
+  if (socialResult.status==='rejected') journal.errors.push('Verlauf für LinkedIn, Threads und Pinterest');
   renderJournalChange();
 }
 
@@ -1228,7 +1228,7 @@ function openEditorialHandoff(postId,initialChannelId) {
   const snapshot=state;
   const known=hosted&&journal.plannerState===state&&journal.phase==='ready';
   const options={metaEnabled:hosted,blueskyEnabled:hosted,mastodonEnabled:hosted,
-    readyProviders:known?journal.readyProviders:[],social:known?journal.social:[]};
+    readyProviders:known?journal.readyProviders:[],social:known?journal.social:[],getStoredMediaSize:store.getStoredMediaSize};
   const choices=editorialHandoff(snapshot,postId,options);
   if (!choices.length) return;
   const revision=store.plannerRevision??state.revision;
@@ -1246,7 +1246,7 @@ function openEditorialHandoff(postId,initialChannelId) {
   });
   // The content library can open a handoff without visiting the queue first.
   // Keep the manual tools usable while the server checks the connected accounts.
-  if(hosted&&!known&&choices.some(choice=>['linkedin','threads'].includes(choice.provider))){
+  if(hosted&&!known&&choices.some(choice=>socialProviders.includes(choice.provider))){
     void loadSocialHistory().then(({readyProviders,receipts})=>{
       if(state===snapshot&&$('#info-dialog').open)updateNative(editorialHandoff(snapshot,postId,{...options,readyProviders,social:receipts}));
     }).catch(()=>{}); // No verified readiness, so only the manual handoff remains.

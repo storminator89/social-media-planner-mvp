@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Takt · Pinterest</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/meta.css">
+  <link rel="stylesheet" href="/takt-controls.css">
+  <link rel="stylesheet" href="/takt-scenes.css">
+  <link rel="stylesheet" href="/social-publish.css">
+  <link rel="stylesheet" href="/pinterest-publish.css">
+  <script type="module" src="/pinterest-publish.js"></script>
+</head>
+<body class="takt-scene--insights">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Takt Übersicht"><span aria-hidden="true"><i></i><i></i><i></i></span>takt.</a>
+    <a class="back-link" href="/#connections" data-icon="chevron-left">Konten</a>
+  </header>
+  <main>
+    <div class="page-heading takt-scene-banner"><h1 id="heading" data-icon="pinterest">Pinterest</h1></div>
+    <article class="card" aria-labelledby="heading">
+      <div id="account" hidden>
+        <span id="avatar" aria-hidden="true"></span>
+        <div><strong id="target" dir="auto"></strong><p class="hint" id="destination" dir="auto"></p></div>
+      </div>
+      <p class="status" id="progress" role="status">Konto wird geprüft …</p>
+      <p id="error" class="field-error" role="alert" hidden></p>
+      <div id="recovery" class="actions" hidden>
+        <a id="connect" class="button primary" href="/#connections" data-icon="link" hidden>Konto verbinden</a>
+        <button id="retry" type="button" class="button" data-icon="refresh" hidden>Erneut prüfen</button>
+      </div>
+      <form id="editor" autocomplete="off" hidden>
+        <div class="pin-layout">
+          <div>
+            <div class="media">
+              <img id="image" alt="" hidden>
+              <button type="button" class="button" id="choose-image" data-icon="image-plus" aria-haspopup="dialog">
+                <span>Bild wählen</span>
+              </button>
+            </div>
+            <label for="alt">Alt-Text <span class="count" id="alt-count"></span></label>
+            <textarea id="alt" rows="2" dir="auto" aria-describedby="alt-count"></textarea>
+          </div>
+          <div>
+            <button type="button" id="choose-board" class="button" data-icon="grid" aria-haspopup="dialog">
+              <span id="selection" dir="auto">Pinnwand wählen</span><span data-icon="chevron-down"></span>
+            </button>
+            <label for="title">Titel <span class="count" id="title-count"></span></label>
+            <input id="title" type="text" dir="auto" aria-describedby="title-count">
+            <label for="description">Beschreibung <span id="saved" data-icon="lock" hidden>Planer</span><span class="count" id="description-count"></span></label>
+            <textarea id="description" rows="4" dir="auto" aria-describedby="description-count"></textarea>
+            <label for="link">Ziellink <span class="optional">optional</span></label>
+            <input id="link" type="url" placeholder="https://" spellcheck="false" aria-describedby="link-error">
+            <p class="hint" id="link-error" hidden>Gib einen gültigen HTTPS-Link ein.</p>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="submit" class="button primary" id="preview" data-icon="eye" disabled>Vorschau</button>
+        </div>
+      </form>
+      <section id="review" aria-label="Vorschau" hidden>
+        <div class="pin-layout">
+          <img id="pin-image" alt="">
+          <div>
+            <h2 tabindex="-1" id="pin-title" dir="auto"></h2>
+            <p id="pin-description" dir="auto"></p>
+            <p id="pin-link" data-icon="link" hidden><bdi dir="ltr"></bdi></p>
+            <details id="pin-alt"><summary>Alt-Text</summary><p dir="auto"></p></details>
+            <p id="slot" class="time" data-icon="calendar" hidden><time></time></p>
+            <p id="unavailable" class="hint" hidden>Für diesen Termin ist kein automatischer Versand möglich.</p>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" class="button" id="edit" data-icon="edit">Bearbeiten</button>
+          <button type="button" class="button primary" id="publish" data-icon="send">Jetzt veröffentlichen</button>
+          <button type="button" class="button primary" id="schedule" data-icon="calendar" hidden>Zum Termin veröffentlichen</button>
+        </div>
+      </section>
+      <section id="outcome" hidden aria-labelledby="result">
+        <h2 tabindex="-1" id="result"></h2>
+        <p id="when" class="time" data-icon="clock" hidden><time></time></p>
+        <p id="warning" class="hint" hidden>Prüfe den Pin auf Pinterest, bevor du erneut veröffentlichst.</p>
+        <div class="actions" id="controls">
+          <a id="remote" class="button primary" target="_blank" rel="noopener noreferrer" data-icon="link" hidden>Pin öffnen</a>
+          <button type="button" class="button" id="check" data-icon="refresh">Status prüfen</button>
+          <button type="button" class="button danger" id="cancel" data-icon="x" hidden>Termin stoppen</button>
+          <a id="new" href="/pinterest-publish.html" class="button" data-icon="plus" hidden>Neuer Pin</a>
+        </div>
+        <div id="confirmation" role="group" aria-labelledby="question" hidden>
+          <p id="question">Geplante Veröffentlichung stoppen?</p>
+          <div class="actions">
+            <button type="button" class="button" id="keep" data-icon="calendar">Termin behalten</button>
+            <button type="button" class="button danger" id="stop" data-icon="stop">Ja, stoppen</button>
+          </div>
+        </div>
+      </section>
+    </article>
+    <a class="back-link" id="queue" href="/#queue" data-icon="arrow-left">Zur Queue</a>
+  </main>
+
+  <dialog id="picker" aria-labelledby="picker-heading">
+    <div class="dialog-header">
+      <h2 id="picker-heading"></h2>
+      <button class="icon-button" id="close" type="button" data-icon="x" aria-label="Schließen"></button>
+    </div>
+    <input id="search" type="search" aria-label="Auswahl durchsuchen" placeholder="Suchen" autocomplete="off" autofocus>
+    <div id="choices"></div>
+    <p class="hint" id="picker-status" role="status"></p>
+    <button id="more" class="button" type="button" data-icon="plus" hidden>Mehr laden</button>
+    <button id="reload" class="button" type="button" data-icon="refresh" hidden>Erneut laden</button>
+    <a id="library" class="back-link" href="/#media" data-icon="image" hidden>Zur Mediathek</a>
+  </dialog>
+</body>
+</html>

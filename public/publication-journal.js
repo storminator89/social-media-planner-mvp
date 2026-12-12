@@ -1,4 +1,4 @@
-import {validSocialURL} from './social-text.js';
+import {socialPublishPaths,validSocialURL} from './social-text.js';
 import {calendarTime} from './calendar-model.js';
 import {CHANNELS,displayTitle,isTimeZone} from './model.js';
 import {effectiveText} from './variants.js';
@@ -25,7 +25,9 @@ const metaPath = '/api/providers/meta/publishing/';
 const blueskyPath = '/api/providers/bluesky/publishing/';
 const opaqueReceiptId = /^[A-Za-z0-9_-]{43}$/;
 const blueskyURL = /^https:\/\/bsky\.app\/profile\/did:plc:[2-7a-z]{24}\/post\/[234567a-z]{13}$/;
-const socialProviders = ['linkedin','threads'];
+export const socialProviders = Object.freeze(Object.keys(socialPublishPaths));
+const isBoardName = value => typeof value === 'string' && value.trim() && value === value.trim() &&
+  Array.from(value).length <= 200 && !/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069\ud800-\udfff]/u.test(value);
 const socialStates = ['scheduled','published','rejected','blocked','unconfirmed','cancelled','expired'];
 const isSocialOriginal = row => row.state === 'published' && validSocialURL(row.provider,row.remoteUrl);
 const requestOptions = {credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json','X-Planner-Request':'1'}};
@@ -87,16 +89,17 @@ export function readSocialHistory(input) {
       !Array.isArray(receipts) || receipts.length > 200 || typeof hasMore !== 'boolean') throw Error('Ungültiger Versandverlauf.');
   const ids = new Set();
   const history = receipts.map(row => {
-    const {id,provider,state,postId,channelId,sourceMatches,recordedAt,targetLabel,remoteUrl,scheduledAt,timezone} = row ?? {};
+    const {id,provider,state,postId,channelId,sourceMatches,recordedAt,targetLabel,remoteUrl,scheduledAt,timezone,boardName} = row ?? {};
     if (typeof id !== 'string' || !opaqueReceiptId.test(id) || ids.has(id) || !socialProviders.includes(provider) ||
         !socialStates.includes(state) || !isInstant(recordedAt) || typeof targetLabel !== 'string' ||
         !targetLabel.trim() || targetLabel.length > 255 || /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(targetLabel) ||
-        (remoteUrl !== null && !isSocialOriginal(row)) ||
+        (provider === 'pinterest' && !isBoardName(boardName)) || (remoteUrl !== null && !isSocialOriginal(row)) ||
         (postId === null ? channelId !== null || sourceMatches !== null : !isId(postId) || !isId(channelId) || typeof sourceMatches !== 'boolean') ||
         (scheduledAt === null ? timezone !== null || ['scheduled','cancelled','expired'].includes(state) :
           !isInstant(scheduledAt) || !isTimeZone(timezone) || postId === null)) throw Error('Ungültiger Versandbeleg.');
     ids.add(id);
-    return {id,provider,state,postId,channelId,sourceMatches,recordedAt,targetLabel,remoteUrl,scheduledAt,timezone};
+    return {id,provider,state,postId,channelId,sourceMatches,recordedAt,targetLabel,remoteUrl,scheduledAt,timezone,
+      ...(provider === 'pinterest' ? {boardName} : {})};
   });
   return {readyProviders:[...readyProviders],receipts:history,hasMore};
 }
@@ -104,7 +107,7 @@ export function readSocialHistory(input) {
 export async function loadSocialHistory() {
   const {response,value} = await boundedRequest('/api/providers/social/publishing/history',requestOptions);
   if (!response.ok || response.redirected || !/^application\/json(?:\s*;|$)/i.test(response.headers.get('Content-Type') ?? '')) {
-    throw Error('Der LinkedIn- und Threads-Verlauf konnte nicht geladen werden.');
+    throw Error('Der Verlauf für LinkedIn, Threads und Pinterest konnte nicht geladen werden.');
   }
   return readSocialHistory(value);
 }
@@ -160,7 +163,7 @@ export function publicationRecordHref(row) {
   }
   if (row.source === 'social' && socialProviders.includes(row.provider) &&
       typeof row.id === 'string' && opaqueReceiptId.test(row.id)) {
-    return '/social-publish.html?provider=' + row.provider + '#receipt=' + row.id;
+    return socialPublishPaths[row.provider] + '#receipt=' + row.id;
   }
   return null;
 }
@@ -205,7 +208,7 @@ export function journalRows(state,{manual = [],meta = [],bluesky = [],social = [
     return {...row,post,channelId,channelName:name,title};
   }).filter(row => {
     if (channel !== 'all' && channel !== row.channelId || tag && !row.post?.tags.includes(tag)) return false;
-    const haystack = [row.title,row.channelName,row.targetLabel,row.remoteId,...(row.post?.tags ?? []),row.post && effectiveText(row.post,row.channelId)]
+    const haystack = [row.title,row.channelName,row.targetLabel,row.boardName,row.remoteId,...(row.post?.tags ?? []),row.post && effectiveText(row.post,row.channelId)]
       .join(' ').toLocaleLowerCase('de-DE');
     return terms.every(term => haystack.includes(term));
   }).sort((a,b) => (b.recordedAt ?? '').localeCompare(a.recordedAt ?? '') || a.title.localeCompare(b.title,'de-DE'));
@@ -295,6 +298,7 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
       <div class="journal-copy">
         <div class="journal-row-head"><h2>${title}</h2><span class="journal-state journal-state-${row.state}">${actionIcon(statusIcons[row.state])}${esc(label)}</span></div>
         <div class="journal-details"><span>${esc(row.channelName)}</span>${target ? `<span>${esc(target)}</span>` : ''}
+          ${row.provider === 'pinterest' && row.boardName ? `<span>${esc(row.boardName)}</span>` : ''}
           ${isInstant(timestamp) ? `<time datetime="${esc(timestamp)}">${esc(formatted(timestamp,timeZone))}${scheduled ? ` · ${esc(timeZone)}` : ''}</time>` : ''}
           ${row.source === 'manual' ? '<span>Manuell bestätigt</span>' : ''}${previous && row.state !== 'published' ? '<span>Frühere Fassung</span>' : ''}
         </div>${detail ? `<p>${esc(detail)}</p>` : ''}

@@ -6,7 +6,7 @@ export const CHANNELS = [
   { id: 'mastodon', name: 'Mastodon', handle: 'kanoa.de · Planungsziel', limit: 500, color: '#6364ff', abbreviation: 'm' },
   { id: 'threads', name: 'Threads', handle: '', limit: 500, color: '#24242a', abbreviation: 'th' },
   { id: 'tiktok', name: 'TikTok', handle: '', limit: 2200, color: '#24464c', abbreviation: 'tt' },
-  { id: 'pinterest', name: 'Pinterest', handle: '', limit: 500, color: '#bd1533', abbreviation: 'pi' },
+  { id: 'pinterest', name: 'Pinterest', handle: '', limit: 800, color: '#bd1533', abbreviation: 'pi' },
   { id: 'reddit', name: 'Reddit', handle: '', limit: 20000, color: '#ba380e', abbreviation: 'rd' }
 ];
 
@@ -15,6 +15,12 @@ export const ADDITIONAL_BUILT_IN_CHANNELS = Object.freeze(['facebook','mastodon'
 export const BLUESKY_MAX_IMAGES = 4;
 export const BLUESKY_MAX_IMAGE_BYTES = 2_000_000;
 export const blueskyImageType = type => ['image/jpeg','image/png','image/webp'].includes(type);
+export const PINTEREST_MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+export const pinterestImageType = type => type === 'image/jpeg' || type === 'image/png';
+
+export function pinterestCaptionOptionalMedia(items) {
+  return items.length===1 && pinterestImageType(items[0].type) && typeof items[0].alt==='string' && !!items[0].alt.trim();
+}
 
 export function blueskyCaptionOptionalMedia(items) {
   return items.length > 0 && items.length <= BLUESKY_MAX_IMAGES &&
