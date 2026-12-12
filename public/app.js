@@ -1,3 +1,4 @@
+import {openAIPlan,proposalTime,proposalLabel} from './ai-plan.js';
 import {takePost,describeImage} from './ai-gallery.js';
 import {openAIDesk,registerAIComposer,openPlannerAI} from './ai-desk.js';
 import {calendarActivity,renderActivity,activitySummary} from './calendar-activity.js';
@@ -259,7 +260,13 @@ function downloadCalendar(){
 }
 function postLabelDescription(post){return `${scheduleNeedsReview(post)?', Termin prüfen':''}${post.tags?.length?`, Labels: ${post.tags.join(', ')}`:''}`}
 function postLabels(post){const tags=post.tags||[];return tags.length?`<span class="post-labels" aria-label="Redaktionelle Labels: ${esc(tags.join(', '))}">${tags.slice(0,2).map(tag=>`<span title="${esc(tag)}">${esc(tag)}</span>`).join('')}${tags.length>2?`<span>+${tags.length-2}</span>`:''}</span>`:''}
+function proposalCard(post){
+  const names=post.channels.map(id=>CHANNELS.find(c=>c.id===id)?.name).join(' · ');
+  return `<button type="button" data-proposal="${esc(post.id)}"><small>${esc(post.calendarTime.local.slice(11,16))} · Entwurf</small>
+    <strong>${esc(post.title||displayTitle(post))}</strong><small>${esc(names)}</small></button>`;
+}
 function postCard(post,occurrence=null,editedAt=null){
+  if(post.suggested)return proposalCard(post);
   if(post.status==='activity')return renderActivity(post);
   const draft=post.status==='draft',original=draft&&isPreservedOriginalCopy(post.id),title=draft&&post.title?.trim();
   const clock=draft?'':shownTime(post)?.local.slice(11,16);
@@ -328,7 +335,7 @@ function renderMobileWeek(posts,start,slots=[]){
     </section>`;
   }).join('');
 }
-function renderMonth(posts){const monthStart=new Date(anchor.getFullYear(),anchor.getMonth(),1),start=startOfWeek(monthStart);const monthEnd=new Date(anchor.getFullYear(),anchor.getMonth()+1,0);const cells=Math.ceil((((monthStart.getDay()+6)%7)+monthEnd.getDate())/7)*7;const today=dateKey(zonedNow(currentZone()));return `<div class="desktop-month"><div class="month-grid" aria-label="Monatsübersicht">${days.map(d=>`<div class="month-weekday">${d.slice(0,2)}</div>`).join('')}${Array.from({length:cells},(_,i)=>{const day=addDays(start,i),key=dateKey(day),entries=posts.filter(p=>p.calendarTime?.local.startsWith(key));return `<section class="month-cell ${day.getMonth()!==anchor.getMonth()?'muted':''} ${key===today?'is-today':''}" aria-label="${dateLabel(day,{day:'numeric',month:'long'})}" data-calendar-day="${key}"><span class="month-day-number">${day.getDate()}</span><button class="icon-button month-add" data-new-date="${key}" aria-label="Beitrag für ${dateLabel(day,{day:'numeric',month:'long'})} erstellen">${icon('plus')}</button>${entries.map(p=>p.status==='activity'?renderActivity(p,'month'):`<div class="calendar-post-wrap month-post-wrap"><button class="month-post" draggable="true" data-calendar-post="${esc(p.id)}" data-post-id="${esc(p.id)}" aria-label="${esc(displayTitle(p))}, ${esc(p.calendarTime.local.slice(11,16))} Uhr ${esc(currentZone())}, ${planningStatus(p,{needsReview:scheduleNeedsReview(p)}).label}${esc(postLabelDescription(p))}" title="${esc(displayTitle(p))} · ${planningStatus(p,{needsReview:scheduleNeedsReview(p)}).label}">${scheduleNeedsReview(p)?'<span class="schedule-review-badge" aria-label="Termin prüfen">!</span>':''}${platform(p.channels[0],'tiny')}<span>${esc(p.calendarTime.local.slice(11,16))} ${esc(displayTitle(p))}</span></button><button type="button" class="calendar-reschedule" data-reschedule-post="${esc(p.id)}" aria-label="${esc(displayTitle(p))} verschieben">Verschieben</button></div>`).join('')}</section>`}).join('')}</div></div><div class="mobile-month">${renderAgenda(periodPosts(posts))}</div>`}
+function renderMonth(posts){const monthStart=new Date(anchor.getFullYear(),anchor.getMonth(),1),start=startOfWeek(monthStart);const monthEnd=new Date(anchor.getFullYear(),anchor.getMonth()+1,0);const cells=Math.ceil((((monthStart.getDay()+6)%7)+monthEnd.getDate())/7)*7;const today=dateKey(zonedNow(currentZone()));return `<div class="desktop-month"><div class="month-grid" aria-label="Monatsübersicht">${days.map(d=>`<div class="month-weekday">${d.slice(0,2)}</div>`).join('')}${Array.from({length:cells},(_,i)=>{const day=addDays(start,i),key=dateKey(day),entries=posts.filter(p=>p.calendarTime?.local.startsWith(key));return `<section class="month-cell ${day.getMonth()!==anchor.getMonth()?'muted':''} ${key===today?'is-today':''}" aria-label="${dateLabel(day,{day:'numeric',month:'long'})}" data-calendar-day="${key}"><span class="month-day-number">${day.getDate()}</span><button class="icon-button month-add" data-new-date="${key}" aria-label="Beitrag für ${dateLabel(day,{day:'numeric',month:'long'})} erstellen">${icon('plus')}</button>${entries.map(p=>p.suggested?proposalCard(p):p.status==='activity'?renderActivity(p,'month'):`<div class="calendar-post-wrap month-post-wrap"><button class="month-post" draggable="true" data-calendar-post="${esc(p.id)}" data-post-id="${esc(p.id)}" aria-label="${esc(displayTitle(p))}, ${esc(p.calendarTime.local.slice(11,16))} Uhr ${esc(currentZone())}, ${planningStatus(p,{needsReview:scheduleNeedsReview(p)}).label}${esc(postLabelDescription(p))}" title="${esc(displayTitle(p))} · ${planningStatus(p,{needsReview:scheduleNeedsReview(p)}).label}">${scheduleNeedsReview(p)?'<span class="schedule-review-badge" aria-label="Termin prüfen">!</span>':''}${platform(p.channels[0],'tiny')}<span>${esc(p.calendarTime.local.slice(11,16))} ${esc(displayTitle(p))}</span></button><button type="button" class="calendar-reschedule" data-reschedule-post="${esc(p.id)}" aria-label="${esc(displayTitle(p))} verschieben">Verschieben</button></div>`).join('')}</section>`}).join('')}</div></div><div class="mobile-month">${renderAgenda(periodPosts(posts))}</div>`}
 function renderAgenda(posts,{renderDelivery=()=>''}={}){
   const isQueue=view==='queue';
   const isCalendar=view==='calendar';
@@ -348,6 +355,7 @@ function renderAgenda(posts,{renderDelivery=()=>''}={}){
     const heading=`<h3 class="agenda-day">${dateLabel(date,{weekday:'long',day:'numeric',month:'long',...(isQueue?{year:'numeric'}:{})})}<span>${entries.length} ${entries.length===1?'Beitrag':'Beiträge'}</span></h3>`;
     const jump=isQueue&&queueCalendarDay(key)?`<button type="button" class="button subtle queue-calendar-jump" data-action="queue-calendar" data-queue-day="${esc(key)}" aria-label="${esc(dateLabel(date,{day:'numeric',month:'long',year:'numeric'}))} im Kalender öffnen">${icon('calendar')}Im Kalender</button>`:'';
     const rows=entries.map(post=>{
+      if(post.suggested)return proposalCard(post);
       if(post.status==='activity')return renderActivity(post,'list');
       const delivery=isQueue?renderDelivery(post):'';
       const names=delivery?'':post.channels.map(id=>CHANNELS.find(c=>c.id===id)?.name).filter(Boolean).join(' · ');
@@ -477,6 +485,7 @@ function render(){
   const searchValue=view==='media'?mediaQuery:query;
   if($('#search').value!==searchValue)$('#search').value=searchValue;
   renderPostLabelFilter();renderPlanningChannelControls();
+  $('#ai-plan').hidden=!plannerLoaded||!['home','drafts','calendar','list'].includes(view);
   $('.overview').hidden=true;$('.view-tabs').hidden=!calendarView;$('.view-toolbar').hidden=connections||['home','insights'].includes(view);$('.planner-panel').hidden=connections;$('.create-post').hidden=connections||['media','insights'].includes(view);
   if(connections)connectionsPanel.show();else connectionsPanel.hide();
   const ideas=state.posts.filter(p=>p.status==='idea').length;$('#idea-count').textContent=ideas;$('#idea-count').hidden=ideas===0;
@@ -571,13 +580,20 @@ function render(){
   const posts=calendarView?calendarActivity(state,activitySnapshot,plans,{
     zone:currentZone(),channel,query,tag:postTag,status:calendarStatus
   }):plans;
+  const suggestions=calendarView&&calendarStatus==='all'?filterPosts(state.posts,{channel,query,tag:postTag,status:'draft'})
+    .map(p=>({...p,suggested:true,calendarTime:proposalTime(p,currentZone())})).filter(p=>p.calendarTime):[];
+  const displayPosts=suggestions.length?[...posts,...suggestions].sort((a,b)=>a.calendarTime.local.localeCompare(b.calendarTime.local)):posts;
+  const displayPeriod=calendarView?periodPosts(displayPosts):[];
+  const upcoming=suggestions.map(p=>p.calendarTime.local.slice(0,10)).filter(day=>day>dateKey(p.end)).sort()[0];
+  const jumpSuggestion=upcoming&&!displayPeriod.some(p=>p.suggested)?
+    `<button class="button subtle rp-jump" data-jump-proposal="${esc(upcoming)}">${icon('calendar')}Nächster Entwurf · ${dateLabel(new Date(upcoming+'T12:00'),{day:'numeric',month:'short'})}${icon('arrow-right')}</button>`:'';
   const visiblePosts=calendarView?periodPosts(posts):[];
   const summary=calendarView?activitySummary(visiblePosts,activitySnapshot):'';
   const calendarExport=$('#export-calendar');
   if(calendarExport)calendarExport.disabled=!calendarView||!plannerLoaded||!visiblePosts.some(p=>p.status==='scheduled');
   const filtered=!!query||channel!=='all'||postTag!==''||(view!=='drafts'&&calendarStatus!=='all');
   $('#post-filter-summary').hidden=['ideas','connections'].includes(view)||!filtered||(view==='drafts'&&posts.length===0);
-  const count=view==='drafts'?posts.length:visiblePosts.length;
+  const count=view==='drafts'?posts.length:displayPeriod.length;
   $('#post-filter-result').textContent=`${count} Treffer${postTag!==''?` · ${postTag}`:''}`;
   if(view==='ideas')$('#content').innerHTML=renderIdeas();
   else if(view==='drafts'){
@@ -595,14 +611,14 @@ function render(){
       $('#content').innerHTML=`<div class="draft-section-head"><span>${posts.length} ${posts.length===1?'Entwurf':'Entwürfe'}</span>${series}<details class="ui-disclosure" data-ui-actions="drafts" ${expandedActions.has('drafts')?'open':''}><summary>Mehrere bearbeiten</summary><div class="ui-disclosure-body"><button type="button" class="button subtle" data-action="batch-drafts">${icon("calendar")}Entwürfe einplanen</button><button type="button" class="button subtle" data-action="replace-drafts">${icon("edit")}Text ersetzen</button><button type="button" class="button subtle" data-action="label-drafts">${icon("tag")}Labels bearbeiten</button><button type="button" class="button subtle" data-action="archive-drafts">${icon("archive")}Entwürfe archivieren</button></div></details></div>${cards}`;
     }
   }
-  else if(view==='list')$('#content').innerHTML=summary+renderCalendarSummary(posts)+renderAgenda(visiblePosts);
+  else if(view==='list')$('#content').innerHTML=summary+renderCalendarSummary(posts)+renderAgenda(displayPeriod);
   else{
     const slots=range!=='month'&&state.channels.some(c=>c.postingSchedule?.slots?.length)?calendarSlots(state,p,{channel}):[];
     const calendar=range==='day'
-      ?renderDayPlan(visiblePosts,slots,{day:dateKey(anchor),zone:currentZone(),renderPost:postCard,renderSlot:renderSlotButton})
-      :range==='month'?renderMonth(posts):renderWeek(posts,slots);
-    const shelf=plannerLoaded&&!filtered?draftShelf(state.posts,cover,series):'';
-    $('#content').innerHTML=summary+renderCalendarSummary(posts)+calendar+shelf;
+      ?renderDayPlan(displayPeriod,slots,{day:dateKey(anchor),zone:currentZone(),renderPost:postCard,renderSlot:renderSlotButton})
+      :range==='month'?renderMonth(displayPosts):renderWeek(displayPosts,slots);
+    const shelf=plannerLoaded&&!filtered?draftShelf(state.posts.filter(p=>!p.tags?.some(proposalLabel)),cover,series):'';
+    $('#content').innerHTML=summary+renderCalendarSummary(posts)+jumpSuggestion+calendar+shelf;
   }
   $('#jump-date').value=dateKey(anchor);
   if(view==='ideas')$('#idea-label-filter-wrap').replaceChildren($('#content .idea-label-filter'));
@@ -843,6 +859,7 @@ async function savePost(status,{delivery=false,review=null,variantMedia=null}={}
   let initial;try{initial=JSON.parse(initialEditor)}catch{initial={}}
   let tags;try{tags=editedPostLabels(composerLabelState?.tags??previous?.tags,currentComposerRawTags(),composerLabelState?.baseline??initial.tags);}catch(error){$('#composer-actions').open=true;$('#form-errors').hidden=false;$('#form-errors').textContent=error.message;focusComposerErrors($('#form-errors'));return;}
   let timing;try{timing=composerTiming.forSave({status,local:`${$('#post-date').value}T${$('#post-time').value}`,zone:$('#post-zone').value,channels:$$('#composer-channels input:checked').map(i=>i.value)});}catch(error){$('#form-errors').hidden=false;$('#form-errors').textContent=error.message;focusComposerErrors($('#form-errors'));return;}
+  if(status==='scheduled'&&previous?.status==='draft')tags=tags.filter(tag=>!proposalLabel(tag));
   const post={...timing,id:editingId||crypto.randomUUID(),title:composerLabelState?.title??previous?.title??'',tags,text:composerBaseText,variantTexts:selectedVariantTexts(composerVariantTexts,$$('#composer-channels input:checked').map(i=>i.value)),channels:$$('#composer-channels input:checked').map(i=>i.value),status,scheduledAt:status==='scheduled'&&$('#post-date').value&&$('#post-time').value?`${$('#post-date').value}T${$('#post-time').value}`:null,timeZone:$('#post-zone').value,mediaItems:typeof composerChannelMedia!=='undefined'&&composerChannelMedia?structuredClone(composerChannelMedia[$$('#composer-channels input:checked')[0]?.value]||[]):composerImages.items,...(typeof composerChannelMedia!=='undefined'&&composerChannelMedia?{channelMediaItems:structuredClone(composerChannelMedia)}:{}),cover:composerCover,createdAt:previous?.createdAt||now,updatedAt:now};
   const errors=validatePost(post);
   if(errors.length){$('#form-errors').hidden=false;$('#form-errors').innerHTML=`<ul>${errors.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`;focusComposerErrors($('#form-errors'),{errors,post});return;}
@@ -2571,6 +2588,35 @@ function applyCaption(text){
   field.value=text;
   field.dispatchEvent(new Event('input',{bubbles:true}));
 }
+$('#ai-plan').onclick=()=>{
+  if(calendarRescheduleBusy())return;
+  const revision=state.revision,zone=currentZone();
+  openAIPlan({zone,channels:state.channels,channel,posts:state.posts,
+    setup:()=>openAIDesk({mode:'settings',source:'',target:null}),
+    async commit(drafts){
+      if(saving||workspacePlannerReading||revision!==state.revision||zone!==currentZone())
+        throw Error('Planung geändert. Bitte den aktuellen Stand prüfen.');
+      const first=drafts.map(p=>proposalTime(p,zone).local).sort()[0];
+      saving=true;
+      try{
+        const ok=await persist({...state,posts:[...state.posts,...drafts]},{requireReceipt:config.storageMode==='server'&&!localFallback});
+        if(!ok||!drafts.every(d=>state.posts.some(p=>p.id===d.id&&p.status==='draft')))
+          throw Error('Speicherung nicht bestätigt. Bitte vor erneutem Speichern den Stand prüfen.');
+        anchor=new Date(first.slice(0,10)+'T12:00');range='week';channel='all';postTag='';query='';calendarStatus='all';
+        goView('calendar');notify(drafts.length+' Entwürfe im Kalender · kein Versand');
+      }finally{saving=false}
+    }
+  });
+};
+$('#content').addEventListener('click',event=>{
+  const jump=event.target.closest('[data-jump-proposal]')?.dataset.jumpProposal;
+  if(jump&&!calendarRescheduleBusy()){anchor=new Date(jump+'T12:00');render();return}
+  const id=event.target.closest('[data-proposal]')?.dataset.proposal;
+  if(!id||calendarRescheduleBusy())return;
+  const post=state.posts.find(p=>p.id===id);
+  const appointment=proposalTime(post,currentZone());
+  if(appointment)openComposer(id,appointment.local.slice(0,10),false,{timeZone:currentZone(),appointment});
+});
 registerAIComposer(()=>{
   const start=view;
   const fromHome=start==='home';

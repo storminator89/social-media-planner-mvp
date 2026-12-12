@@ -1,0 +1,43 @@
+#ai-plan[hidden],.redplan [hidden]{display:none!important}
+dialog.redplan {width:min(670px,96vw);max-width:96vw;max-height:92dvh;padding:0;margin:auto;overflow:auto;border:0;border-radius:22px;background:#fff;color:#21203a;box-shadow:0 24px 80px #15102a47}
+.redplan::backdrop {background:#100e2d88;backdrop-filter:blur(4px)}
+.redplan * {box-sizing:border-box}
+.redplan svg {width:18px;height:18px}
+.redplan :is(header,footer,.rp-settings,.rp-channels,.rp-days,article>div,h2,button) {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.redplan header,.redplan footer {background:white;padding:16px 24px;position:sticky;z-index:1}
+.redplan header {top:0;border-bottom:1px solid #eeedf4;justify-content:space-between}
+.redplan h2 {margin:0;font-size:22px;letter-spacing:-.03em}
+.redplan h2 svg {color:#7662cf;width:24px;height:24px}
+.redplan footer {bottom:0;border-top:1px solid #eeedf4}
+.redplan [role=status] {flex:1 1 144px;font-size:13px;color:#625f7d}
+.redplan :is(.rp-brief,.rp-results) {display:grid;gap:18px;padding:22px 24px}
+.redplan fieldset {border:0;padding:0;margin:0;min-width:0}
+.redplan label,.redplan legend {font-size:14px;font-weight:650;color:#484566}
+.redplan legend {padding:0 0 8px}
+.redplan :is(input:not([type=checkbox]),textarea,select) {border:1px solid #dcdbe8;border-radius:11px;width:100%;font:inherit;font-weight:450;line-height:1.55;color:#242239;background:#fafafe;padding:10px;display:block;margin:4px 0 0;min-width:0}
+.redplan textarea {resize:vertical;font-size:16px}
+.redplan button {background:#f5f4fa;color:#4b476d;cursor:pointer;border:none;font:inherit;font-size:14px;font-weight:600;min-height:38px;border-radius:12px;padding:8px 12px;justify-content:center}
+.redplan button:hover {background:#e8e4fa}
+.redplan button[aria-pressed=true] {background:#e9e5ff;color:#4d37af;box-shadow:inset 0 0 0 1px #afa5ed}
+.redplan button[data-next] {background:#211f39;color:white;padding:12px 18px;border-radius:24px}
+.redplan [disabled],.redplan .skipped {opacity:.55}
+.redplan .rp-dates {display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:12px}
+.redplan .rp-days button {flex:1;padding:6px}
+.redplan .rp-settings,.redplan article>div {justify-content:space-between}
+.redplan .rp-settings select,.redplan article input[type=datetime-local] {width:auto;max-width:100%;font-size:14px}
+.redplan input[type=checkbox] {width:17px;height:17px;vertical-align:middle;accent-color:#6045b1;margin:0 7px 0 0}
+.redplan article {border-top:1px solid #eeedf4;padding-top:12px;min-width:0}
+.redplan article input[type=text] {font-weight:650}
+.redplan article small {display:block;text-align:right;color:#625f7d}
+.redplan article .over {color:#a12739}
+#content button[data-proposal] {display:grid;gap:4px;width:100%;text-align:left;background:#f2efff;color:#392f70;border:1px dashed #c1b6ee;border-radius:12px;padding:10px;overflow-wrap:anywhere;cursor:pointer;font:inherit;font-size:14px}
+#content button[data-proposal]:hover {background:#e6dfff}
+@media(max-width:550px){
+  .redplan :is(header,footer,.rp-brief,.rp-results) {padding:13px}
+  .redplan .rp-dates {grid-template-columns:1fr 1fr}
+  .redplan .rp-dates label:first-child {grid-column:span 2}
+  .redplan .rp-days {gap:3px}
+  .redplan .rp-days button {padding:3px}
+  .redplan .rp-brief,.redplan .rp-results {grid-template-columns:minmax(0,1fr)}
+  .redplan footer span {min-width:100%}
+}
