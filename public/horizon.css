@@ -169,7 +169,7 @@ body[data-planner-view=home] .app-shell {background:linear-gradient(to bottom,va
 }
 .clock-digits input {
   font:inherit;letter-spacing:inherit;font-variant-numeric:tabular-nums;background:none;
-  color:inherit;width:1.28em;min-width:0;height:1.15em;min-height:0;
+  color:inherit;width:1.55em;min-width:0;height:1.15em;min-height:0;
   padding:0;border:0;text-align:center;box-shadow:none;
 }
 .clock-digits input:focus {background:#fff7;border:0;box-shadow:none;outline:2px solid var(--sea);outline-offset:0;border-radius:10px}
@@ -313,7 +313,6 @@ body[data-planner-view=home] .app-shell {background:linear-gradient(to bottom,va
 }
 .clock-digits input[data-hour] {text-align:right}
 .clock-digits input[data-minute] {text-align:left}
-.clock-digits input {width:1.26em}
 body[data-planner-view=home] #workspace-tools>summary [data-icon] {color:white}
 .launch-draft img {pointer-events:none}
 .launch-draft [data-watch]:active {cursor:grabbing}
