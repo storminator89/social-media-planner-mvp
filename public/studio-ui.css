@@ -85,7 +85,7 @@ body #studio-preview #studio-render:has(+ #studio-download:not([hidden])) {color
 body #studio-preview #studio-save-options .button {line-height:1.28;text-align:center;padding:11px 12px}
 body #studio-preview #studio-save-options .studio-actions {gap:8px}
 body #studio-preview :is(.button.quiet,.button.subtle) {color:white;background:#ffffff15;border-color:#ffffff21}
-body #studio-preview .button.primary {color:#261d33;background:linear-gradient(112deg,#ffedc7,#ffcb97);border-color:transparent}
+body #studio-preview .button.primary {color:#261d33;background:#ffdfb4 linear-gradient(112deg,#ffedc7,#ffcb97);border-color:transparent}
 body #studio-preview .button:disabled {opacity:.68}
 body #studio-preview .button:not(:disabled):hover {filter:brightness(1.09)}
 body #studio-preview .studio-note {color:#dbdcf0;line-height:1.5;font-size:.87rem}

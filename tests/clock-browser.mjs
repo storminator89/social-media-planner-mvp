@@ -50,6 +50,13 @@ async function check(width,mode){
       },day);
     }
     await light(false);
+    const plan=page.locator('.pad-actions [data-launch=plan]');
+    // The hover style replaces the gradient. Keep an opaque base even
+    // before the pointer enters so interpolation cannot start at transparent.
+    const opaque=()=>plan.evaluate(el=>!getComputedStyle(el).backgroundColor.startsWith('rgba('));
+    assert.ok(await opaque());
+    await plan.hover();
+    assert.ok(await opaque());
     const {x,y,width:w,height:h}=await dial.boundingBox();
     await page.mouse.move(x+6,y+h/2);
     await page.mouse.down();

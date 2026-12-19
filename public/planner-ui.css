@@ -51,7 +51,9 @@ body .clock-ring:hover .clock-sweep::before,body .clock-ring:focus-visible .cloc
 body .clock-ring:active .clock-sweep::before {scale:1.13}
 body .launch .rail-day {background:#10112e85;border-color:#fff3}
 body .launch .rail-day:has([aria-pressed=true]) {box-shadow:0 8px 18px #09092525;border-color:#ffe4b9}
-body .launch .home-week-day[aria-pressed=true] {background:linear-gradient(112deg,#fff7e2,#ffdfb6)}
+body .launch .home-week-day[aria-pressed=true],body .launch .home-week-day[aria-pressed=true]:hover {
+  background:#ffedcf linear-gradient(112deg,#fff7e2,#ffdfb6)
+}
 body .launch .rail-open {opacity:.9}
 body .launch .home-week-day strong {font-variant-numeric:tabular-nums}
 body .landing-body .deck-hero {background:linear-gradient(103deg,#fff 55%,#fdfaff);box-shadow:var(--glow);gap:20px}
@@ -108,7 +110,7 @@ body .landing-body .home-section .home-post-copy small {font-size:.875rem}
   body .clock-ring::before,body .clock-ring::after {animation:orbit-in .8s var(--settle)}
   body .clock-core::before {animation:clock-halo .7s ease-out}
   body .clock-sweep::before {transition:scale .18s var(--snap),box-shadow .24s}
-  body .launch :is(.write-pad,.rail-day,.home-week-day),body .deck-launch :is(a,button),body .landing-body .deck-metrics button {
+  body .launch :is(.write-pad,.rail-day),body .deck-launch :is(a,button),body .landing-body .deck-metrics button {
     transition:border-color .2s,box-shadow .24s,background-color .2s,color .2s,translate .22s var(--settle);
   }
   body .launch .calendar-drop-target {animation:drop-settle .3s var(--settle)}
