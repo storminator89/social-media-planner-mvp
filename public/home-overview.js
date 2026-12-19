@@ -122,8 +122,8 @@ export function renderHomeOverview(state,now=new Date(),{available=true,expanded
  const counts=[['calendar','Geplant',model.upcoming.length],['drafts','Entwürfe',model.drafts.length],['ideas','Ideen',state.posts.filter(p=>p.status==='idea').length]];
  const sections=[
   section({key:'review',title:'Termine prüfen',symbol:'clock',posts:model.review}),
-  section({key:'upcoming',title:'Weitere Termine',symbol:'calendar',posts:upcoming}),
   section({key:'drafts',title:'Entwürfe',symbol:'file',posts:model.drafts,view:'drafts',link:'Entwürfe öffnen'}),
+  section({key:'upcoming',title:'Weitere Termine',symbol:'calendar',posts:upcoming}),
   section({key:'overdue',title:'Vergangene Termine',symbol:'clock',posts:model.overdue})
  ].join('');
  return `<div class="home-overview">

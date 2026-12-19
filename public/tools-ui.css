@@ -1,3 +1,4 @@
+@import url('./publishing-ui.css');
 /* Publishing tools use the same wide masthead, even on a narrow form. */
 body.satellite main>.panoramic :is(h1[data-icon],h1:has(svg)) {
   display:flex;align-items:center;gap:12px;

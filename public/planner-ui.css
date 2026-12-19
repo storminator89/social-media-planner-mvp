@@ -768,3 +768,51 @@ body #main .backlog-grid .backlog-entry:has(.backlog-disclosure[open]) {z-index:
   #main .connection-active .account-controls {gap:5px}
   #main .connection-active .account-controls .button {padding-inline:9px}
 }
+
+/* Drafts are their own row. Never nest a three-column tile grid inside
+   one of the compact upcoming/past activity columns. */
+body .landing-body .home-sections {
+  grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:21px;
+}
+body .landing-body .home-section:is(.home-section-drafts,.home-section-review) {grid-column:1/-1}
+body .landing-body .home-section-drafts {box-shadow:none}
+body .landing-body .home-sections:not(:has(.home-section-overdue)) .home-section-upcoming,
+body .landing-body .home-sections:not(:has(.home-section-upcoming)) .home-section-overdue {grid-column:1/-1}
+body .home-section-drafts .home-posts {grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+body .home-section-drafts .home-posts:has(>li:nth-child(2):last-child) {grid-template-columns:repeat(2,minmax(0,1fr))}
+body .home-section-drafts .home-posts:has(>li:only-child) {grid-template-columns:minmax(0,1fr)}
+body .landing-body .launch-draft {border-radius:20px;box-shadow:var(--glow)}
+body .landing-body .launch-draft .home-post {border-radius:19px 19px 0 0;border:0}
+body .landing-body .launch-draft .home-post .deck-thumb {max-height:210px}
+body .landing-body .launch-draft .draft-controls {gap:6px;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:8px 12px}
+body .landing-body .draft-controls button {min-height:44px;font-size:.93rem;gap:7px;border-radius:13px;padding:0 12px}
+body .landing-body .draft-controls [data-fit-draft] {background:var(--purple-light)}
+body .landing-body .draft-controls [data-fit-draft]:hover {background:#e2deff;color:#352991}
+@media(min-width:761px) {
+  body .landing-body .launch-draft:only-child {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+  body .landing-body .launch-draft:only-child .home-post {grid-template-columns:152px minmax(0,1fr);padding:0;gap:7px;align-items:center;border-radius:19px}
+  body .landing-body .launch-draft:only-child .home-post-copy {padding-block:15px}
+  body .landing-body .launch-draft:only-child .deck-thumb {height:112px;aspect-ratio:auto}
+  body .landing-body .launch-draft:only-child .draft-controls {border:0}
+}
+@media(max-width:940px){
+  body .landing-body .home-sections {grid-template-columns:minmax(0,1fr)}
+  body .home-section-drafts .home-posts {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:600px){
+  body .home-section-drafts .home-posts,body .home-section-drafts .home-posts:has(>li:nth-child(2):last-child) {grid-template-columns:minmax(0,1fr)}
+  body .landing-body .home-sections {gap:16px}
+}
+
+/* Move the light and its reflection into the gap before the toolbar. */
+@media(max-width:1130px) {
+  body #main .panoramic:has(#ai-plan:not([hidden])) .sky-landscape i {left:clamp(32%,calc(96% - 494px),54%)}
+  body #main .panoramic:has(#ai-plan:not([hidden])) .sky-detail svg {display:none}
+}
+@media(min-width:541px) and (max-width:760px) {
+  body #main .panoramic:has(#ai-plan:not([hidden])) .sky-landscape i {left:clamp(29%,calc(96.5% - 367px),46%)}
+}
+@media(max-width:540px) {
+  body #main .panoramic:has(.create-post:not([hidden])) .sky-landscape i {left:min(61%,calc(96.5% - 132px))}
+  body #main .panoramic:has(#ai-plan:not([hidden])) .sky-landscape i {left:clamp(38%,calc(96.5% - 230px),54%);top:53%}
+}

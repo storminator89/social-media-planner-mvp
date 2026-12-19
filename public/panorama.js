@@ -208,6 +208,7 @@ if(heading){
     installPlanTimeline(document.getElementById('content'));
     dialogScenes();
   }else{
+    if (heading.classList.contains('page-heading') && file !== 'automation') root.classList.add('publisher-view');
     standaloneNav();
     const cover=document.querySelector('#studio-cover');
     if(cover&&typeof ResizeObserver!=='undefined'){

@@ -1,0 +1,202 @@
+/* Publishing surfaces keep a legible reading width and reserve extra room
+   only when an image, a second column or a conversation needs it. */
+body.publisher-view {--border:var(--line);--surface:#fff;--accent:var(--purple)}
+body.publisher-view>main {width:min(92%,720px);max-width:none;padding-inline:0;margin-inline:auto}
+body.publisher-view:is([data-tool=pinterest-publish],[data-tool=reddit-publish],[data-tool=tiktok-upload])>main {width:min(92%,930px)}
+body.publisher-view>main:has(#recovery:not([hidden])) {width:min(92%,680px)}
+body.publisher-view main>.panoramic :is(.provider-icon,#heading .takt-icon,h1>svg) {
+  flex:none;color:var(--apricot);width:clamp(26px,3vw,39px);height:clamp(26px,3vw,39px);
+  filter:drop-shadow(0 1px 5px #0e102e66);
+}
+body.publisher-view main>.panoramic {gap:12px}
+body.publisher-view main>.panoramic h1#heading {gap:14px}
+body.publisher-view main>.panoramic h1 {min-width:0;line-height:1.13}
+body.publisher-view main>:is(.card,.profile-card,.publication):not(details),body.publisher-view main dialog {
+  border-radius:23px;border:1px solid var(--line);background:white;
+  padding:clamp(19px,2.2vw,29px);box-shadow:var(--glow);
+}
+body.publisher-view main dialog[open] {box-shadow:0 40px 130px -30px #03031c80,0 4px 16px #0f102412}
+body.publisher-view main .card+.card {margin-top:16px}
+body.publisher-view main .card .panel {box-shadow:none;background:none;border:0}
+body.publisher-view main :is(h2,h3) {font-size:1.18rem;line-height:1.38;color:var(--ink);font-weight:680;letter-spacing:-.03em}
+body.publisher-view main label:not(.button,.target,.selection,:has(input[type=checkbox],input[type=radio])) {
+  font-size:.94rem;color:var(--ink);font-weight:620;line-height:1.5;
+}
+body.publisher-view main :is(input[type=text],input[type=search],input[type=url],input[type=password],select,textarea) {
+  appearance:none;border-radius:14px;background-color:#f8f9fd;color:var(--ink);border:1px solid #e0e3ef;
+  padding:12px 14px;min-width:0;max-width:100%;font-family:inherit;font-weight:450;line-height:1.5;font-size:1rem;
+}
+body.publisher-view main select {display:block;width:100%;padding-right:36px;text-overflow:ellipsis;cursor:pointer}
+body.publisher-view main textarea {line-height:1.62}
+body.publisher-view main :is(input[type=text],input[type=password],textarea):not([readonly]):focus {background-color:white}
+body.publisher-view main .hint,body.publisher-view main .field-hint {font-size:.84rem;line-height:1.55}
+body.publisher-view main :is(.status,.hint,.field-error) {overflow-wrap:anywhere}
+body.publisher-view main .field-error:not(:empty) {padding:12px 15px;line-height:1.57;border-radius:14px}
+body.publisher-view main .actions {gap:10px}
+body.publisher-view main .actions>.button {font-size:.92rem;line-height:1.35;padding:10px 16px;min-height:46px}
+body.publisher-view main :is(#counter,.count,#bluesky-limit,#meta-change-count) {font-variant-numeric:tabular-nums;font-weight:550;letter-spacing:-.01em}
+body.publisher-view main #account {
+  min-width:0;display:flex;align-items:center;gap:12px;
+  padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line);
+}
+body.publisher-view main #account>div {min-width:0}
+body.publisher-view main #avatar {border-radius:16px;width:48px;height:48px;font-weight:680;line-height:1}
+body.publisher-view main #target {font-size:1.08rem;line-height:1.45;letter-spacing:-.025em;font-weight:670}
+body.publisher-view main :is(#result,.time):not(:empty) {padding:12px 15px;border-radius:14px;font-size:.95rem;background-color:#f2f1ff}
+body.publisher-view main #result[data-tone=error] {background-color:#ffedf1}
+body.publisher-view main #result[data-tone=success] {background-color:#e2f6ec}
+body.publisher-view main :is(#result[data-tone=pending],#slot.has-issue) {background-color:#fff5e3}
+body.publisher-view main #slot.has-issue {border-radius:14px 14px 0 0;padding-bottom:0}
+body.publisher-view main #unavailable {border-radius:0 0 14px 14px}
+body.publisher-view main #review .post-text {font-size:1.02rem;line-height:1.63;white-space:pre-wrap;overflow-wrap:anywhere}
+body.publisher-view main>.back-link,body.publisher-view main nav>.back-link {color:var(--purple-dark);font-weight:620}
+body.publisher-view main>.back-link {min-height:44px;display:inline-flex;align-items:center;gap:8px;padding:8px 4px}
+
+/* Access states avoid scattering a single account action on an empty page. */
+body.publisher-view main>.card:has(#recovery:not([hidden]),#bluesky-setup:not([hidden])),
+body.publisher-view main>.linkedin-access:not(:has(form:not([hidden]),#review:not([hidden]))) {
+  text-align:center;padding-block:clamp(28px,4vw,47px);
+}
+body.publisher-view main>.card:has(#recovery:not([hidden]),#bluesky-setup:not([hidden]))::before,
+body.publisher-view main>.linkedin-access:not(:has(form:not([hidden]),#review:not([hidden])))::before,
+body.publisher-view main>.connection:only-of-type .account-settings:has(#meta-setup:not([hidden]))::before {
+  content:'';display:block;margin:0 auto 15px;
+  width:clamp(142px,17vw,195px);aspect-ratio:220/132;background:url('./art/access-state.svg') center/contain no-repeat;
+}
+body.publisher-view main>.card:has(#recovery:not([hidden])) #error {background:transparent;padding:0 6px}
+body.publisher-view main #recovery:not([hidden]) {justify-content:center;margin:20px auto 0}
+body.publisher-view main .linkedin-access>.actions {justify-content:center}
+body.publisher-view main .linkedin-access #feedback {font-size:1.04rem;line-height:1.6;text-wrap:balance;color:var(--ink);margin-bottom:20px}
+body.publisher-view main .linkedin-access #remove-pages {color:#9e2c47;border-color:transparent;background:transparent}
+body.publisher-view main .linkedin-access #remove-pages:hover {background:#fff0f3}
+body.publisher-view main #bluesky-setup {background:var(--night);color:white}
+body.publisher-view main .linkedin-callback {align-items:center}
+body.publisher-view main .linkedin-callback input[readonly] {font-size:.84rem;min-height:48px;color:var(--muted);font-family:ui-monospace,monospace}
+body.publisher-view main .linkedin-access form+.actions {border-top:1px solid var(--line);padding-top:16px}
+body.publisher-view main .linkedin-access:not(:has(form:not([hidden])))>.actions {padding-top:0;border:0}
+body.publisher-view main .linkedin-setup-heading {padding-bottom:15px;border-bottom:1px solid var(--line)}
+body.publisher-view main #sender {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+body.publisher-view main #sender label {grid-column:1/-1;margin:0}
+body.publisher-view main #sender #author {border-radius:14px;background-color:#f0f6ff;color:#115387;font-weight:600}
+body.publisher-view main #sender .button {background:var(--bg);border:0;border-radius:14px;color:var(--ink);min-height:48px}
+body.publisher-view main #meta-accounts {border-radius:21px;box-shadow:var(--glow)}
+body.publisher-view main #meta-accounts summary {padding:16px 21px}
+body.publisher-view main #meta-accounts .account-settings {padding:20px}
+body.publisher-view main #meta-accounts #meta-account {gap:10px 24px;margin:0}
+body.publisher-view main #meta-connection-status[data-stage=linked] {color:#176247;font-weight:600}
+body.publisher-view #meta-connection-actions {gap:8px;align-items:center}
+body.publisher-view #meta-connection-actions:has(#meta-setup:not([hidden])) {display:flex;justify-content:center}
+body.publisher-view main #meta-setup {background:var(--purple-light)}
+body.publisher-view main #meta-editor :is(select,label) {min-width:0}
+body.publisher-view main #meta-editor .actions {justify-content:flex-end;margin-top:18px}
+body.publisher-view main #meta-editor-title {font-size:1.28rem}
+body.publisher-view main #meta-change-dialog {width:min(92%,660px)}
+body.publisher-view main #meta-change-dialog .actions {justify-content:flex-end}
+body.publisher-view main #meta-change-note:empty {display:none}
+body.publisher-view main #meta-change-page {color:var(--muted)}
+body.publisher-view main #meta-change-count {margin-top:5px;font-size:.81rem}
+body.publisher-view main #meta-published {
+  border-radius:17px;border:1px solid var(--line);box-shadow:var(--glow);
+  padding:clamp(15px,2vw,20px);background:white;
+}
+body.publisher-view main #meta-published header svg {border-radius:15px;color:#1860bc;background:#e8f1ff}
+body.publisher-view main #meta-published header svg:has(use[href$="#instagram"]) {background:#ffedf3;color:#b11d59}
+body.publisher-view main #meta-published-date {font-size:.85rem;line-height:1.6}
+body.publisher-view main #meta-published-text {line-height:1.64}
+body.publisher-view main #meta-published-media {background:var(--bg);border-radius:14px}
+body.publisher-view main #meta-receipt:has(#meta-published:not([hidden])) #meta-receipt-detail {
+  font-size:.9rem;font-weight:610;background:#e4f6ed;color:#146649;width:fit-content;
+  border-radius:14px;padding:7px 12px;margin:12px 0;
+}
+body.publisher-view main #meta-comments .comment-tools {gap:6px}
+body.publisher-view main #meta-comments .button {min-height:43px;padding:9px 13px;font-size:.88rem}
+body.publisher-view main #meta-comments-list>.inbox-comment,body.publisher-view main #meta-comments-list>li {
+  padding:14px 16px;background:var(--bg);border:0;border-radius:14px;margin-top:12px;
+}
+body.publisher-view main #meta-comments-list time {font-size:.79rem}
+body.publisher-view main #meta-comments-list textarea {background:white}
+body.publisher-view main #meta-comments-list p {line-height:1.56;margin-top:6px}
+body.publisher-view main #meta-comments-list .button.quiet {color:#44399a;background:#e7e5ff;padding:7px 12px;margin-top:8px}
+body.publisher-view main #meta-live-status:not(:empty) {font-size:.9rem;line-height:1.5}
+@media(min-width:945px) {
+  body.publisher-view main:has(#meta-receipt:not([hidden]) #meta-published:not([hidden])) {width:min(92%,1110px)}
+  body.publisher-view main #meta-receipt:has(#meta-published:not([hidden])) {
+    display:grid;grid-template-columns:minmax(0,1.34fr) minmax(0,1fr);
+    gap:0 clamp(20px,2.4vw,36px);grid-template-rows:repeat(6,max-content) 1fr;align-items:start;
+  }
+  body.publisher-view main #meta-published {grid-column:1;grid-row:1/8;margin:0}
+  body.publisher-view main #meta-receipt:has(#meta-published:not([hidden]))>:not(#meta-published,dialog) {grid-column:2;min-width:0}
+  body.publisher-view main #meta-receipt:has(#meta-published:not([hidden]))>.actions {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;
+  }
+  body.publisher-view main #meta-receipt:has(#meta-published:not([hidden]))>.actions .button {font-size:.865rem;padding-inline:9px;white-space:normal;border-radius:14px}
+  body.publisher-view main #meta-receipt:has(#meta-published:not([hidden])) .comment-tools h3 {flex:1 1 100%;font-size:1.04rem}
+  body.publisher-view main #meta-comments .comment-tools .button {padding-inline:10px}
+  body.publisher-view main #meta-comments-list time {margin-left:7px}
+}
+body.publisher-view main :is(.profile-card,#bluesky-history) {border-radius:20px;box-shadow:var(--glow)}
+body.publisher-view main .profile-card :is(.provider-heading,.publishing-access) h2 {font-size:1.09rem}
+body.publisher-view main .profile-card #instance {border-radius:10px;background:var(--purple-light)}
+body.publisher-view main .profile-card .status-panel {align-items:center;gap:12px;padding:12px 15px;background:#f6f7fc;border-radius:16px}
+body.publisher-view main .status-panel #refresh {background:white;color:var(--purple-dark);border:1px solid var(--line);border-radius:13px;font-size:.88rem}
+body.publisher-view main .publish-options {border-radius:14px;background:var(--bg);padding:4px 14px}
+body.publisher-view main .publish-options summary {min-height:44px}
+body.publisher-view main #bluesky-message:has(+*) {line-height:1.56}
+body.publisher-view main #bluesky-message:has(~ #bluesky-editor:not([hidden])) {font-weight:655;color:#135c9a}
+body.publisher-view main #bluesky-history {padding-block:8px}
+body.publisher-view main #bluesky-history>summary {min-height:46px;color:var(--ink)}
+body.publisher-view main #bluesky-chooser>summary {background:#e8f3ff;color:#18527f;border:0;border-radius:13px}
+body.publisher-view main #choose-image {border-color:#b2b5dc;border-radius:17px;background:#f6f6fe;min-height:155px}
+body.publisher-view main #choose-image:hover {border-color:#8175d9;background:#eeedff}
+body.publisher-view main #choose-board {border-radius:14px;color:var(--ink);background:var(--bg);border-color:transparent;padding:12px 14px}
+body.publisher-view main #choices .button {border-radius:14px}
+body.publisher-view main #videos .button {border-radius:15px;min-height:62px;padding:12px}
+body.publisher-view[data-tool=tiktok-upload] main #review {border-radius:17px;overflow:hidden}
+body.publisher-view[data-tool=tiktok-upload] main #picker:has(#empty:not([hidden])) {text-align:center;padding:12px 0}
+body.publisher-view[data-tool=tiktok-upload] main #picker:has(#empty:not([hidden]))::before {
+  content:'';background:url('./art/media-state.svg') center/contain no-repeat;display:block;margin:0 auto;width:154px;aspect-ratio:220/132;
+}
+body.publisher-view[data-tool=tiktok-upload] main #library {display:inline-flex;align-items:center;gap:8px;background:var(--purple-light);padding:10px 15px;min-height:44px;border-radius:15px;margin-top:12px}
+body.publisher-view[data-tool=reddit-publish] main .picker input {min-height:46px;padding:11px 12px;border:1px solid var(--line);border-radius:14px;background:var(--bg);font:inherit}
+body.publisher-view[data-tool=reddit-publish] main #lookup {min-height:46px;border-radius:14px}
+@media(max-width:680px) {
+  body.publisher-view main>.panoramic {gap:9px}
+  body.publisher-view main>.panoramic h1#heading {gap:10px}
+  body.publisher-view main>.panoramic #meta-heading {font-size:clamp(1.35rem,6.45vw,1.96rem)}
+  body.publisher-view main>:is(.card,.profile-card,.publication):not(details),body.publisher-view main dialog {padding:17px;border-radius:20px}
+  body.publisher-view main #sender {grid-template-columns:minmax(0,1fr);gap:8px}
+  body.publisher-view main #sender .button {justify-self:start;min-height:44px;background:white;color:var(--purple-dark);padding:8px}
+  body.publisher-view main #meta-accounts .account-settings,body.publisher-view main #meta-accounts summary {padding:15px}
+  body.publisher-view main #meta-accounts #meta-account {gap:8px 12px}
+  body.publisher-view main #meta-editor .actions .button,body.publisher-view main #recovery .button {flex:1}
+  body.publisher-view main #meta-receipt>.actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  body.publisher-view main #meta-receipt>.actions .button {padding-inline:6px;border-radius:13px;font-size:.83rem;white-space:normal}
+  body.publisher-view main #meta-comments .comment-tools h3 {flex-basis:100%}
+  body.publisher-view main #meta-comments .comment-tools .button {padding-inline:9px}
+  body.publisher-view main .linkedin-setup-heading .button {min-height:44px}
+  body.publisher-view main .profile-card .status-panel {padding:12px}
+  body.publisher-view main #meta-published {padding:13px}
+}
+@media(max-width:370px) {
+  body.publisher-view main .linkedin-callback {flex-wrap:wrap}
+  body.publisher-view main #meta-receipt>.actions {grid-template-columns:minmax(0,1fr)}
+  body.publisher-view main #meta-accounts #meta-account {grid-template-columns:minmax(0,1fr);gap:3px}
+  body.publisher-view main #meta-accounts #meta-account dd {margin-bottom:9px}
+  body.publisher-view main #meta-connection-actions {display:flex;flex-wrap:wrap}
+  body.publisher-view main #meta-connection-actions .button {flex:1 1 100%}
+  body.publisher-view main #meta-comments-list time {display:block;margin-left:0}
+  body.publisher-view main #meta-comments .comment-tools .button {flex:auto}
+}
+@media(prefers-reduced-motion:no-preference) {
+  body.publisher-view main :is(#editor,#review,#meta-review,#meta-receipt,#meta-editor,#meta-comments, .linkedin-access form,#meta-comments-list form):not([hidden]),
+  body.publisher-view main details[open]>.account-settings {animation:change-tab .25s var(--settle)}
+  body.publisher-view main #meta-published-media:not([hidden]),body.publisher-view main .card::before {animation:light-in .32s var(--settle)}
+}
+@media(forced-colors:active) {
+  body.publisher-view main .card::before {display:none!important}
+}
+body.publisher-view[data-tool=reddit-publish] main #lookup {flex:none;white-space:nowrap;word-break:normal;overflow-wrap:normal}
+body.publisher-view[data-tool=reddit-publish] main #community {flex:1;min-width:0}
+body.publisher-view main .linkedin-access:not(:has(#send-page:not([hidden]), #login:not([hidden]), #pages:not([hidden]),form:not([hidden]))) #accounts {
+  background:var(--night);color:white;
+}
