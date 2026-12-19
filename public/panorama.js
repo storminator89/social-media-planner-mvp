@@ -1,5 +1,6 @@
 import {installPlanTimeline} from './plan-timeline.js';
 import {installMotion} from './motion.js';
+import {installComposerShelf} from './composer-shelf.js';
 import {decorateSky} from './scenery.js';
 import {installAIDesk} from './ai-desk.js';
 import {attachLandscape} from './horizon.js';
@@ -203,6 +204,7 @@ if(heading){
     channels.before(...tools.map(entry=>link(entry)));
     document.querySelector('#more-manage').parentNode.append(...tools.map(entry=>link(entry)));
     installLens();
+    installComposerShelf();
     installPlanTimeline(document.getElementById('content'));
     dialogScenes();
   }else{

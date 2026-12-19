@@ -1,3 +1,6 @@
+@import url('./takt-ui.css');
+@import url('./tools-ui.css');
+
 .publish-page .status-panel { margin-top: 0; }
 .publish-page #status[data-preview-ready] {
   position: absolute;

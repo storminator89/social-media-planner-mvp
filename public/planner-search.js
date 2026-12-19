@@ -66,8 +66,29 @@ const pages = Object.freeze({
   comments: {href:'/comments.html',title:'Kommentare',keywords:'Postfach Antworten Meta'},
   meta: {href:'/meta.html',title:'Facebook & Instagram',keywords:'Meta Konto verbinden Reels veröffentlichen'},
   bluesky: {href:'/bluesky-publish.html',title:'Bluesky veröffentlichen',keywords:'Bluesky Konto verbinden Beitrag senden'},
+  status: {href:'/post-groups.html',title:'Kanalstatus',keywords:'Status offene Ziele Übergaben'},
+  linkedin: {href:'/social-publish.html?provider=linkedin',title:'LinkedIn veröffentlichen',keywords:'Versand schreiben Beitrag senden'},
+  company: {href:'/linkedin.html',title:'LinkedIn-Konten',keywords:'Unternehmensseite Profil Einrichtung verwalten'},
+  mastodon: {href:'/mastodon-publish.html',title:'Mastodon veröffentlichen',keywords:'Versand Beitrag senden'},
+  instance: {href:'/mastodon.html',title:'Mastodon einrichten',keywords:'Instanz Server Zugang'},
+  pinterest: {href:'/pinterest-publish.html',title:'Pinterest veröffentlichen',keywords:'Pin Pinnwand Versand'},
+  reddit: {href:'/reddit-publish.html',title:'Reddit veröffentlichen',keywords:'Subreddit Community Versand'},
+  threads: {href:'/social-publish.html?provider=threads',title:'Threads veröffentlichen',keywords:'Versand Beitrag senden'},
   tiktok: {href:'/tiktok-upload.html',title:'TikTok-Upload',keywords:'Tik Tok Video Postfach Entwurf hochladen'},
 });
+
+const viewIcons = {home:'grid',calendar:'calendar',list:'list',queue:'layers',backlog:'copy',
+  ideas:'edit',drafts:'file',media:'image',archive:'archive',insights:'chart',connections:'link'};
+const pageIcons = {status:'layers',automation:'settings',performance:'heart',comments:'inbox',
+  company:'linkedin',instance:'mastodon'};
+const commandIcons = {'new-post':'plus','new-idea':'edit',studio:'sparkles',filter:'filter',post:'file',idea:'edit'};
+
+function resultIcon(item) {
+  if(item.kind==='view')return viewIcons[item.view];
+  if(item.kind==='page')return pageIcons[item.page]??item.page;
+  if(item.kind==='media')return item.detail==='Video'?'video':'image';
+  return commandIcons[item.kind]??'file';
+}
 
 export const plannerSearchPage = id => Object.hasOwn(pages,id) ? pages[id].href : null;
 
@@ -169,6 +190,9 @@ export function createPlannerSearch({dialog, launcher, getState, isAvailable, is
         const channel = state.channels.find(value => value.id === item.id);
         title.className = 'search-channel';
         title.prepend(createActionIcon(channelIconName(channel.platform ?? channel.id)));
+      } else {
+        title.className = 'search-choice';
+        title.prepend(createActionIcon(resultIcon(item)));
       }
       row.append(title);
       if (item.detail) {

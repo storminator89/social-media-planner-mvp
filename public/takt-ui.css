@@ -216,3 +216,150 @@ body #main :is(.empty-state .empty-state-label,.editorial-empty h2,.insights-emp
 @media(forced-colors:active){
   body :is(.empty-state,.editorial-empty,.insights-empty,.queue-empty,.journal-empty,.performance-state,div.empty)::before {display:none!important}
 }
+
+/* Creative tools use the same keyboard, focus and selection affordances in every entry point. */
+body :is(main,dialog) select:is(.ai-picker,.brand-picker):not([multiple],[size]) {
+  appearance:none;padding-inline-end:34px;text-overflow:ellipsis;max-width:100%;
+}
+body :is(.ai-desk,.knowledge,.redplan) :is(input,textarea,select):not([type=checkbox],[type=radio],[readonly]) {
+  font-family:inherit;line-height:1.45;
+}
+body dialog.ai-desk {
+  --aid-ink:var(--night);--aid-ink2:#474b67;--aid-accent:var(--purple-dark);--aid-sub:var(--muted);
+  width:min(660px,95vw);max-height:94dvh;border-radius:26px;
+}
+body dialog.ai-desk:has(.aid-create.has-result:not([hidden])) {width:min(1010px,95vw)}
+body dialog.ai-desk .info-head {
+  position:sticky;top:0;z-index:5;isolation:isolate;color:white;border:0;
+  background:linear-gradient(112deg,#161836 12%,#302856 75%,#484274);min-height:68px;
+}
+body dialog.ai-desk .info-head button {
+  min-height:42px;width:auto;min-width:42px;box-shadow:none;border:1px solid #ffffff2e;
+  color:white;background:#12133266;border-radius:24px;
+}
+body dialog.ai-desk .info-head button:is(:hover,[aria-pressed=true]) {color:var(--night);background:var(--apricot)}
+body .ai-desk .info-head h2 {text-shadow:none;font-size:1.4rem;letter-spacing:-.03em}
+body .ai-desk .aid-tabs {padding:5px;border-radius:24px;margin:0 0 15px;background:#f4f5f9}
+body .ai-desk .aid-tabs button {border-radius:24px;min-height:43px;letter-spacing:-.01em}
+body .ai-desk .aid-tabs [aria-pressed=true] {background:white;color:var(--night);box-shadow:0 1px 5px #22235014,0 6px 12px -6px #22235019}
+body .ai-desk .aid-tabs [aria-pressed=true] svg {color:var(--purple)}
+body .ai-desk .aid-context {margin:0 0 15px;gap:8px}
+body .ai-desk .aid-context button {min-height:40px;padding-inline:12px}
+body .ai-desk .aid-tools {gap:6px}
+body .ai-desk .aid-tools button {border-radius:22px;min-height:40px;background:#f4f5fa;color:#464962;padding:7px 13px}
+body .ai-desk .aid-tools button[aria-pressed=true] {background:#e8e5ff;color:var(--purple-dark)}
+body .ai-desk :is(.aid-in,.aid-config,.aid-result) label {font-size:.92rem;font-weight:625;color:#363956}
+body .ai-desk :is(textarea,input,select):not(.brand-picker,[type=checkbox],[type=radio]) {
+  background-color:#fafbfe;border:1px solid #dde1ed;border-radius:14px;min-height:46px;color:var(--ink);
+}
+body .ai-desk :is(textarea,input,select):not([readonly]):focus {background-color:white}
+body .ai-desk textarea {padding:14px 15px;line-height:1.55;scroll-margin-block:82px}
+body .ai-desk .aid-create.has-result {align-items:start;gap:20px}
+body .ai-desk .aid-result {border-radius:20px;padding:15px;background:#f4f5fb;border:1px solid #e8e9f4}
+body .ai-desk .aid-result textarea {background:white}
+body .ai-desk .aid-result img {border-radius:14px;box-shadow:var(--glow)}
+body .ai-desk .aid-result .aid-gallery {padding:7px 9px;border-radius:11px;background:#e4f6ed;color:#146149;font-size:.84rem}
+body .ai-desk .aid-result .aid-row {gap:7px}
+body .ai-desk .aid-result .aid-row :is(button,a) {min-height:42px;justify-content:center}
+body .ai-desk .aid-result .aid-row [data-cmd]:not(.solid) {background:white}
+body .ai-desk .aid-submit {padding-top:2px;gap:9px}
+body .ai-desk .aid-submit select.ai-picker {max-width:100%;border:0;background-color:var(--purple-light);color:var(--purple-dark);font-size:.925rem}
+body .ai-desk .solid {min-height:46px;border-radius:24px;box-shadow:var(--glow)}
+body .ai-desk [data-cmd=generate] {min-height:48px}
+body .ai-desk .aid-note {padding:14px 20px;line-height:1.48}
+body .ai-desk .aid-foot:has(.aid-note.bad) {background:#fff1f2;color:#8e2639}
+body .ai-desk .aid-config .aid-link {background:#f5f6fb;border:0;border-radius:17px;padding:12px 14px}
+body .ai-desk .aid-config .aid-models {gap:14px}
+@media(max-width:740px) {
+  body dialog.ai-desk {max-width:96vw;max-height:96dvh;border-radius:20px}
+  body dialog.ai-desk .info-head {min-height:60px;padding:9px 13px}
+  body dialog.ai-desk .info-head h2 {font-size:1.21rem;gap:6px}
+  body dialog.ai-desk .info-head button {min-width:40px;min-height:40px}
+  body .ai-desk .aid-inner {padding:12px}
+  body .ai-desk .aid-tabs {padding:4px;gap:2px;border-radius:18px;margin-bottom:10px}
+  body .ai-desk .aid-tabs button {border-radius:15px;min-height:54px;padding-inline:3px}
+  body .ai-desk .aid-tools button {font-size:.83rem;padding:6px 10px}
+  body .ai-desk .aid-context {margin-bottom:10px}
+  body .ai-desk .aid-create.has-result {gap:14px}
+  body .ai-desk .aid-result {padding:11px;scroll-margin-top:70px}
+}
+@media(max-width:420px) {
+  body dialog.ai-desk .info-head {gap:5px}
+  body .ai-desk .aid-tabs button {font-size:.785rem}
+  body .ai-desk .info-head [data-knowledge] {padding-inline:7px}
+  body .ai-desk .aid-context select.brand-picker {max-width:calc(100% - 104px)}
+  body .ai-desk .aid-model {font-size:.89rem}
+}
+@media(max-width:360px) {
+  body dialog.ai-desk .info-head h2 {font-size:1.05rem}
+  body dialog.ai-desk .info-head button[data-knowledge] {font-size:0;gap:0;justify-content:center;padding:0}
+  body dialog.ai-desk .aid-tabs button {font-size:.73rem}
+}
+
+/* A compact initial brand form grows into a two-pane writing surface. */
+body dialog.knowledge {
+  width:min(940px,96vw);height:fit-content;max-height:94dvh;
+  color:var(--ink);border-radius:24px;
+}
+body dialog.knowledge:has(.kn-body[hidden]) {height:fit-content;min-height:0;max-width:min(595px,95vw)}
+body dialog.knowledge:has(.kn-body[hidden]) .kn-new {
+  padding:22px 24px;gap:12px;border:0;justify-content:flex-end;
+}
+body dialog.knowledge:has(.kn-body[hidden]) input[aria-label=Markenname] {
+  flex:1 1 100%;min-height:50px;min-width:0;font-size:1.04rem;background:#fafbfe;
+}
+body .knowledge .kn-new button {justify-content:center;min-height:44px;border-radius:22px;padding-inline:18px}
+body .knowledge .kn-new [type=submit]:hover {background:#353064;color:white}
+body .knowledge>header {padding:15px 20px 15px 24px;gap:10px}
+body .knowledge header #kn-title {font-size:1.35rem;letter-spacing:-.03em}
+body .knowledge :is([data-rename],[data-close]) {width:42px;height:42px;justify-content:center;padding:0;border-radius:50%;background:#f4f5fa;flex-shrink:0}
+body .knowledge .kn-brand {min-width:0;gap:6px;margin-right:2px}
+body .knowledge .kn-brand button {min-height:40px;padding-inline:11px}
+body .knowledge .kn-brand select.brand-picker {max-width:230px;min-height:40px;background-color:#f5f6fb;border:0;border-radius:13px;font-size:.925rem;color:var(--ink)}
+body .knowledge .kn-body:not([hidden])>nav {background:#f5f6fa;padding:18px 12px;gap:6px}
+body .knowledge nav [data-section] {border-radius:13px;letter-spacing:-.01em;min-height:44px}
+body .knowledge nav [aria-pressed=true] {color:var(--night);background:white;box-shadow:0 2px 6px #26254312}
+body .knowledge nav [aria-pressed=true] svg {color:var(--purple)}
+body .knowledge nav [data-section] small:not(:empty) {padding:3px 6px;border-radius:8px;background:#e8eaf3;line-height:1.35;min-width:19px;color:var(--muted)}
+body .knowledge .kn-heading h3 {font-size:1.33rem}
+body .knowledge .kn-heading .kn-mode {padding:4px;background:var(--bg);border-radius:25px}
+body .knowledge .kn-mode button {font-size:.87rem;min-height:38px;border-radius:22px}
+body .knowledge .kn-editor {border-radius:18px;border:1px solid #dfe1ee}
+body .knowledge .kn-editor .kn-tools {padding:6px 9px;background:#f8f9fd}
+body .knowledge .kn-tools button {border-radius:10px;min-width:40px;min-height:40px}
+body .knowledge .kn-tools button:hover {background:#e8e7f7}
+body dialog.knowledge .kn-editor textarea:focus-visible {border:0;outline:0;box-shadow:none}
+body .knowledge .kn-editor :is(textarea,.kn-preview) {padding:21px 22px;line-height:1.68;color:var(--ink)}
+body .knowledge .kn-preview :is(h2,h3,h4,ul,ol,blockquote,p)+:is(h2,h3,h4,ul,ol,blockquote,p) {margin-top:.7em}
+body .knowledge .kn-preview :is(h3,h4) {letter-spacing:-.022em;line-height:1.35}
+body .knowledge .kn-preview blockquote {color:#423987;font-style:normal;padding:11px 15px;border-radius:14px;background:#f2f1ff}
+body .knowledge .kn-doc-row {gap:7px}
+body .knowledge .kn-doc-row [data-search],body .knowledge .kn-doc-row [data-title] {font-size:1rem;background:#f7f8fb;min-height:44px;border-radius:13px}
+body .knowledge .kn-doc-row button {min-height:42px;justify-content:center;background:#f4f5fa}
+body .knowledge .kn-doc-row [data-add] {color:white;background:var(--night)}
+body .knowledge .kn-list button {min-height:41px;border-radius:12px}
+body .knowledge .kn-list:not(:has(button)) {max-height:none;justify-content:center;gap:8px;padding:12px 0}
+body .knowledge .kn-list:not(:has(button)):has(p)::before {
+  content:'';background:center/contain no-repeat url('./art/archive-state.svg');height:105px;width:100%;
+}
+body .knowledge .kn-list p {font-size:.915rem;line-height:1.5;color:var(--muted)}
+body .knowledge .kn-history label {border-radius:13px;background:#f5f6fb;min-height:52px;padding:14px}
+body .knowledge .kn-posts article {margin:9px 0;padding:16px;border:1px solid var(--line);border-radius:17px}
+body .knowledge>footer {padding:14px 22px;z-index:2}
+body .knowledge>footer [data-save] {min-height:46px;justify-content:center;flex-shrink:0}
+@media(max-width:720px) {
+  body dialog.knowledge {border-radius:19px}
+  body .knowledge>header {padding:11px 13px;gap:8px}
+  body .knowledge .kn-brand {gap:6px}
+  body .knowledge .kn-brand .brand-picker {flex:1;min-width:0}
+  body .knowledge .kn-brand select.brand-picker {max-width:100%}
+  body .knowledge .kn-body:not([hidden])>nav {padding:8px;gap:4px}
+  body .knowledge nav [data-section] {min-height:39px;font-size:.84rem;justify-content:center;padding-inline:10px}
+  body .knowledge .kn-heading h3 {font-size:1.09rem}
+  body .knowledge .kn-mode button {font-size:.82rem;padding-inline:9px}
+  body .knowledge .kn-heading {flex-wrap:wrap}
+  body .knowledge .kn-editor .kn-tools {padding:4px;justify-content:space-between}
+  body .knowledge .kn-tools button {padding:5px}
+  body .knowledge .kn-editor :is(textarea,.kn-preview) {padding:14px}
+  body .knowledge>footer {padding:12px;gap:8px}
+}
