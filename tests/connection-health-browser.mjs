@@ -14,9 +14,10 @@ const migrations=JSON.parse(readFileSync(new URL('../drizzle/meta/_journal.json'
 const siteOrigin='https://planner.example',siteId='fixture-site',api='/api/providers/';
 const all=['instagram','linkedin','youtube','x','mastodon','bluesky','threads','tiktok','pinterest','reddit'];
 const login=['linkedin','threads'];
-const initial={all,linked:['instagram','pinterest'],login,attention:['reddit','tiktok']};
-const choosing={all,linked:['pinterest','reddit'],login,attention:['instagram']};
-const separate={all:[...all,'instagram-direct'],linked:['instagram','instagram-direct','pinterest','reddit'],login,attention:[]};
+const setup=['youtube','mastodon','bluesky'];
+const initial={all,linked:['instagram','pinterest'],login,setup,manual:['x'],attention:['reddit','tiktok']};
+const choosing={all,linked:['pinterest','reddit'],login,setup,manual:['x','tiktok'],attention:['instagram']};
+const separate={all:[...all,'instagram-direct'],linked:['instagram','instagram-direct','pinterest','reddit'],login,setup,manual:['x','tiktok'],attention:[]};
 
 function readiness({direct=false,choose=false,issues=false}={}){
   const expiresAtMs=Date.now()+3600000;
@@ -86,11 +87,15 @@ async function check(context,DB,width){
   const focused=locator=>locator.evaluate(element=>element===document.activeElement);
   async function verify(selected,groups){
     await page.locator('#connections-panel[aria-busy=false] [data-connection-refresh][aria-disabled=false]').waitFor();
-    assert.equal(await panel.locator('[data-connection-filter]').count(),4);
+    assert.equal(await panel.locator('[data-connection-filter]').count(),Object.keys(groups).length);
     for(const [id,rows] of Object.entries(groups)){
       const button=filter(id);
       assert.equal(await button.getAttribute('aria-pressed'),String(selected===id));
       assert.equal(await button.locator('span').textContent(),String(rows.length),id+' count');
+      if (!rows.length && id!==selected && id!=='linked') {
+        assert.ok(await button.isHidden(),id+' stays out of the way when empty');
+        continue;
+      }
       assert.equal(await button.evaluate(el=>{
         const box=el.getBoundingClientRect();
         return el.scrollWidth<=el.clientWidth&&box.height>=44&&box.left>=0&&box.right<=innerWidth;
@@ -183,6 +188,8 @@ async function check(context,DB,width){
     await page.evaluate(()=>document.fonts.ready);
     await page.screenshot({path:join(screenshots,'takt-account-health-'+width+'.png'),animations:'disabled',fullPage:true});
   }
+  await select('setup',initial);
+  await select('manual',initial);
   await select('linked',initial);
   assert.equal(await panel.locator('[data-account-row=instagram] [data-account-plan]').count(),2);
   // Switching away cancels an unconfirmed disconnect. Returning must never offer a stale confirmation.

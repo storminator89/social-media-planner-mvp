@@ -62,8 +62,12 @@ async function graph(request,{direct,choose,provider,code}){
     case '/access_token':return reply({access_token:userToken,token_type:'bearer',expires_in:5183944});
     case '/v27.0/me':return reply({user_id:'17841405793187219',username:'direkt.nord'});
     case '/v26.0/oauth/access_token':
-      if(params.has('code'))assert.equal(params.get('code'),code);
-      return reply({token_type:'bearer',access_token:params.has('code')?short:userToken,expires_in:5183944});
+      if(params.has('code')){
+        assert.equal(params.get('code'),code);
+        return reply({token_type:'bearer',access_token:short,expires_in:3600});
+      }
+      assert.equal(params.get('fb_exchange_token'),short);
+      return reply({token_type:'bearer',access_token:userToken,expires_in:5183944});
     case '/v26.0/debug_token':{
       const data={app_id:'213456',is_valid:true};
       if(params.get('input_token')===pageToken)return reply({data:{...data,type:'PAGE',profile_id:account.id,expires_at:0}});

@@ -6,7 +6,7 @@ export function readPostGroups(input){
  const data=validateState(input),channels=new Map(data.channels.map(c=>[c.id,c]));
  if(!Array.isArray(input.media)||input.media.length>100||input.media.some(m=>!m||typeof m.id!=='string'||typeof m.filename!=='string'||m.filename.length>1000)||new Set(input.media.map(m=>m.id)).size!==input.media.length)throw Error('Invalid media');
  const media=new Map(input.media.map(m=>[m.id,m]));
- return {revision:data.revision,posts:data.posts.filter(p=>p.variants.length).map(p=>({id:p.id,title:p.title||Array.from((p.body||p.variants.find(v=>v.body)?.body||'Beitrag').replace(/\s+/g,' ').trim()).slice(0,80).join(''),archived:p.stage==='archived',variants:p.variants.map(v=>({id:v.id,channel:channels.get(v.channelId).name,status:v.status,body:v.body,format:v.format,scheduledAt:v.scheduledAt,timezone:v.timezone,publishedAt:v.publishedAt,publishedUrl:v.publishedUrl,statusNote:v.statusNote,media:v.mediaIds.map(id=>({id,name:media.get(id)?.filename||'Medium nicht verfügbar'}))}))}))};
+ return {revision:data.revision,posts:data.posts.filter(p=>p.variants.length).map(p=>({id:p.id,title:p.title||Array.from((p.body||p.variants.find(v=>v.body)?.body||'Beitrag').replace(/\s+/g,' ').trim()).slice(0,80).join(''),archived:p.stage==='archived',variants:p.variants.map(v=>({id:v.id,platform:channels.get(v.channelId).platform,channel:channels.get(v.channelId).name,status:v.status,body:v.body,format:v.format,scheduledAt:v.scheduledAt,timezone:v.timezone,publishedAt:v.publishedAt,publishedUrl:v.publishedUrl,statusNote:v.statusNote,media:v.mediaIds.map(id=>({id,name:media.get(id)?.filename||'Medium nicht verfügbar'}))}))}))};
 }
 /** Pure view projection: never changes canonical data or write permissions. */
 export function filterPostGroups(data,{query='',status=''}={}){
@@ -23,7 +23,7 @@ function renderVariant(variant){
  const {channel,status,format,body,scheduledAt,timezone,statusNote,publishedAt,publishedUrl,media}=variant;
  return `<details class="variant">
   <summary>
-    <span class="channel">${escape(channel)}</span>
+    <span class="channel"><span class="network" data-channel="${escape(variant.platform)}"></span>${escape(channel)}</span>
     <span class="badge ${escape(status)}">${escape(statuses[status])}</span>
     <span class="timing">${time(scheduledAt,timezone)}</span>
     <span class="chevron" aria-hidden="true"></span>

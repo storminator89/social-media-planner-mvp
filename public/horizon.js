@@ -1,3 +1,4 @@
+import {drawShore} from './scenery.js';
 // A small, deterministic landscape. All layers share a vanishing point with
 // the clock. Rendering happens on size or time changes, never on a timer.
 const palettes=[
@@ -20,21 +21,19 @@ function sky(time){
   const [a,start]=palettes[index-1], [b,end]=palettes[index];
   return start.map((c,i)=>mix(c,end[i],(time-a)/(b-a)));
 }
-export function attachLandscape(canvas,dial,{panorama=false}={}){
-  const ctx=canvas.getContext('2d',{alpha:false});
-  if(!ctx)return {paint(){},destroy(){}};
-  let frame=0,minute=0,signature='';
-  function draw(){
-    const area=canvas.getBoundingClientRect(),face=dial.getBoundingClientRect();
-    const key=[area.width,area.height,face.left,face.top-area.top,minute].join('/');
-    if(!area.width||!area.height||!face.width||signature===key)return;
-    signature=key;
-    const scale=Math.min(1.65,devicePixelRatio,2450/area.width);
-    const w=canvas.width=Math.round(area.width*scale),h=canvas.height=Math.round(area.height*scale);
-    const x0=(face.left-area.left+face.width/2)*scale;
-    const y0=(face.top-area.top+face.height/2)*scale;
+function buffer(width,height){
+  if(typeof document==='undefined')return new OffscreenCanvas(width,height);
+  const surface=document.createElement('canvas');
+  surface.width=width;
+  surface.height=height;
+  return surface;
+}
+
+// Shared by the clock worker and the synchronous fallback for static headers.
+export function paintLandscape(ctx,{w,h,scale,x0,y0,radius,minute,panorama,scene}){
+    const canvas=ctx.canvas;
+    canvas.width=w;canvas.height=h;
     const water=Math.max(y0+h*.14,h*.675);
-    const radius=face.width*scale*.41;
     const time=minute/60,p=sky(time);
     const night=Math.max(0,Math.min(1,(Math.abs(time-12)-5)/3));
     let seed=panorama?127+Math.floor(time)*19:127;
@@ -153,11 +152,16 @@ export function attachLandscape(canvas,dial,{panorama=false}={}){
       }
       ctx.restore();
     }
+    if(scene)drawShore(ctx,{width:w,height:h,water,center:x0,palette:p,night,scene});
     // Reflect the entire painting in thin horizontal bands, then break the
     // reflection with wind and glints. The clock itself is a separate control.
+    // Take one snapshot of the skyline. Reading the destination canvas for
+    // every ripple forces some browsers to copy the entire image per line.
+    const reflection=buffer(w,Math.ceil(water));
+    reflection.getContext('2d',{alpha:false}).drawImage(canvas,0,0);
     for(let y=Math.ceil(water);y<h;y++){
       const depth=(y-water)/h,dx=(rand()-.5)*(3+depth*42)*scale;
-      ctx.drawImage(canvas,0,Math.max(0,Math.floor(water-(y-water)*1.5-rand()*3)),w,1,dx,y,w,1);
+      ctx.drawImage(reflection,0,Math.max(0,Math.floor(water-(y-water)*1.5-rand()*3)),w,1,dx,y,w,1);
       ctx.fillStyle=p[7]+'47';ctx.fillRect(0,y,w,1);
     }
     for(let i=0;i<1700;i++){
@@ -172,13 +176,84 @@ export function attachLandscape(canvas,dial,{panorama=false}={}){
       texture.data[i]=texture.data[i+1]=texture.data[i+2]=v;
       texture.data[i+3]=rand()*12;
     }
-    const tile=document.createElement('canvas');
-    tile.width=tile.height=160;
+    const tile=buffer(160,160);
     tile.getContext('2d').putImageData(texture,0,0);
     ctx.fillStyle=ctx.createPattern(tile,'repeat');ctx.fillRect(0,0,w,h);
+}
+
+export function attachLandscape(canvas,dial,{panorama=false,transition}={}){
+  const ctx=canvas.getContext('2d',{alpha:false});
+  if(!ctx)return {paint(){},destroy(){}};
+  let frame=0,minute=0,signature='';
+  // Only spin up a worker when the clock changes. While a frame is being
+  // painted, replace the pending time instead of queuing pointer events.
+  let worker,active,latest,timer;
+  let local=typeof Worker!=='function'||typeof OffscreenCanvas!=='function';
+  function stop(){
+    clearTimeout(timer);
+    worker?.terminate();
+    worker=active=null;
+  }
+  function fallback(){
+    stop();
+    local=true;
+    if(latest)paintLandscape(ctx,latest);
+  }
+  function received({data}){
+    clearTimeout(timer);
+    if(!latest||!active){data.close();return}
+    if(data.width===latest.w&&data.height===latest.h){
+      if(canvas.width!==data.width)canvas.width=data.width;
+      if(canvas.height!==data.height)canvas.height=data.height;
+      ctx.drawImage(data,0,0);
+    }
+    data.close();
+    const more=latest!==active;
+    active=null;
+    if(more)submit();
+    else timer=setTimeout(stop,6000);
+  }
+  function submit(){
+    if(active)return;
+    clearTimeout(timer);
+    if(local){
+      timer=setTimeout(()=>paintLandscape(ctx,latest),90);
+      return;
+    }
+    try{
+      if(!worker){
+        worker=new Worker(new URL('./horizon-worker.js',import.meta.url),{type:'module'});
+        worker.onerror=event=>{event.preventDefault();fallback()};
+        worker.onmessage=received;
+        worker.onmessageerror=fallback;
+      }
+      active=latest;
+      worker.postMessage(active);
+      timer=setTimeout(fallback,4500);
+    }catch{fallback()}
+  }
+  function draw(){
+    const area=canvas.getBoundingClientRect(),face=dial.getBoundingClientRect();
+    const scene=canvas.parentElement?.dataset.scene;
+    const key=[area.width,area.height,face.width,face.left-area.left,face.top-area.top,minute,scene].join('/');
+    if(!area.width||!area.height||!face.width||signature===key)return;
+    signature=key;
+    const scale=Math.min(1.65,devicePixelRatio,2450/area.width);
+    const w=Math.round(area.width*scale),h=Math.round(area.height*scale);
+    const x0=(face.left-area.left+face.width/2)*scale;
+    const y0=(face.top-area.top+face.height/2)*scale;
+    const radius=face.width*scale*.41;
+    const previous=latest;
+    latest={w,h,scale,x0,y0,radius,minute,panorama,scene};
+    if(previous&&panorama&&(previous.minute!==minute||previous.scene!==scene))transition?.(canvas);
+    if(!previous||panorama){paintLandscape(ctx,latest);return}
+    submit();
   }
   function paint(value=minute){minute=value;cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}
   const observer=new ResizeObserver(()=>paint());
   observer.observe(canvas);observer.observe(dial);
-  return {paint,destroy(){observer.disconnect();cancelAnimationFrame(frame)}};
+  return {paint,destroy(){
+    observer.disconnect();cancelAnimationFrame(frame);
+    stop();latest=null;
+  }};
 }

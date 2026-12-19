@@ -28,6 +28,7 @@ function showHistory() {
     if(filter!=='all'&&filter!==row.group)continue;
     const card=nodes.post.content.cloneNode(true);
     card.querySelector('li').classList.add('delivery');
+    card.querySelector('.network').dataset.channel=row.channel;
     card.querySelector('.network').innerHTML=actionIcon(channelIconName(row.channel));
     const time=card.querySelector('time');
     time.dateTime=row.date;
@@ -96,6 +97,9 @@ function renderPosts(data) {
   if (sort !== 'date' && !posts.some(p=>Number.isFinite(p.metrics[sort]))) sort = 'date';
   posts.sort((a,b)=>sort === 'date' ? Date.parse(b.date)-Date.parse(a.date) : (b.metrics[sort] ?? -1)-(a.metrics[sort] ?? -1));
   renderSummary(posts,metricKeys,labels);
+  const maxima = Object.fromEntries(metricKeys.map(key=>[key,
+    Math.max(0,...posts.map(post=>post.metrics[key]).filter(Number.isFinite))
+  ]));
   const fragment = document.createDocumentFragment();
   let hasMetrics = false;
   const context = [`${names[provider]}, bestätigte Veröffentlichungen der letzten ${days} Tage`,
@@ -103,6 +107,7 @@ function renderPosts(data) {
   for (const [index,post] of posts.entries()) {
     const card = nodes.post.content.cloneNode(true);
     const time = card.querySelector('time');
+    card.querySelector('.network').dataset.channel = provider;
     card.querySelector('.network').innerHTML = actionIcon(provider);
     time.dateTime = post.date;
     time.textContent = dateFormat.format(new Date(post.date));
@@ -121,6 +126,15 @@ function renderPosts(data) {
       } else {
         hasMetrics = true;
         cell.textContent = numberFormat.format(value);
+        // Give each metric its own scale. Unreported values have no mark.
+        if (maxima[metric] && posts.length > 1) {
+          const meter = document.createElement('meter');
+          meter.setAttribute('aria-hidden','true');
+          meter.max = maxima[metric];
+          meter.value = value;
+          cell.title = labels[metric] + ' · Höchstwert in der Auswahl: ' + numberFormat.format(meter.max);
+          cell.append(meter);
+        }
       }
       summary.push(`${labels[metric]} ${value ?? 'nicht verfügbar'}`);
     }

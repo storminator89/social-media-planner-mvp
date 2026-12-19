@@ -1,3 +1,4 @@
+import {verifyModalKeys} from './planner-keys.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -36,5 +37,5 @@ test('app integrates private methods, excludes other busy work/dialogs and warns
  assert.match(app,/function render\(\)\{\s*queuePriorityUI\?\.checkState\(\);\s*queueReflowUI\?\.checkState\(\)/);
 });
 test('minimal accessible markup includes no new route or explanatory prose and keyboard guard respects modal',()=>{
- assert.match(html,/href="\.\/queue-reflow.css"/);const dialog=html.match(/<dialog id="queue-reflow-dialog"[\s\S]*?<\/dialog>/)[0];assert.match(dialog,/aria-labelledby="queue-reflow-title"/);assert.match(dialog,/>Queue neu einplanen<\/h2>/);assert.match(dialog,/data-reflow-confirm disabled><span[^>]*aria-hidden="true"[^>]*><\/span><span data-control-label>Termine übernehmen<\/span>/);assert.match(dialog,/data-reflow-unchanged/);assert.match(dialog,/data-reflow-close><span[^>]*aria-hidden="true"[^>]*><\/span><span data-control-label>Abbrechen<\/span>/);assert.doesNotMatch(dialog,/veröffentlichen|Versand|API|\bhref=/i);assert.match(app,/\|\|\$\('#queue-reflow-dialog'\)\.open\|\|/);
+ assert.match(html,/href="\.\/queue-reflow.css"/);const dialog=html.match(/<dialog id="queue-reflow-dialog"[\s\S]*?<\/dialog>/)[0];assert.match(dialog,/aria-labelledby="queue-reflow-title"/);assert.match(dialog,/>Queue neu einplanen<\/h2>/);assert.match(dialog,/data-reflow-confirm disabled><span[^>]*aria-hidden="true"[^>]*><\/span><span data-control-label>Termine übernehmen<\/span>/);assert.match(dialog,/data-reflow-unchanged/);assert.match(dialog,/data-reflow-close><span[^>]*aria-hidden="true"[^>]*><\/span><span data-control-label>Abbrechen<\/span>/);assert.doesNotMatch(dialog,/veröffentlichen|Versand|API|\bhref=/i);verifyModalKeys('queue-reflow-dialog');
 });

@@ -49,18 +49,23 @@ export function connectionList(cards,filter,hosted,loading){
   const current=visible(selected);
   const buttons=hosted?filters.map(([id,label,icon])=>{
     const count=visible(id).length;
-    return `<button type="button" data-connection-filter="${id}" aria-pressed="${selected===id}"${!count&&id!=='all'&&selected!==id?' hidden':''}${id==='attention'&&count?' class="needs-check"':''}>${actionIcon(icon)}${label}<span>${count}</span></button>`;
+    const hide=!count&&id!=='all'&&id!=='linked'&&selected!==id;
+    return `<button type="button" data-connection-filter="${id}" aria-pressed="${selected===id}"${hide?' hidden':''}${id==='attention'&&count?' class="needs-check"':''}>${actionIcon(icon)}${label}<span>${count}</span></button>`;
   }).join(''):'';
   const pending=loading||rows.some(row=>row.group==='loading');
   const message=pending?'Konten werden geprüft …':
     ({setup:'Keine Einrichtung offen.',manual:'Keine manuellen Kanäle.',attention:'Keine offenen Prüfungen.',linked:'Noch kein Konto verbunden.',login:'Keine neue Anmeldung verfügbar.'})[selected];
+  const connect=selected==='linked'&&!pending;
   const empty=`<div class="connection-empty"><span role="status">${message}</span>
-    <button type="button" class="button subtle" data-connection-reset>${actionIcon('layers')}Alle anzeigen</button></div>`;
+    <button type="button" class="button ${connect?'primary':'subtle'}" data-connection-reset>${connect?actionIcon('link')+'Konto auswählen':actionIcon('layers')+'Alle anzeigen'}</button></div>`;
+  // Only identify sections when there is more than one group to distinguish.
   const section=(items,kind,title)=>items.length?
-    `<div class="connection-${kind}" role="group" aria-label="${title}">${items.map(row=>row.html).join('')}</div>`:'';
+    `<div class="connection-${kind}" role="group" aria-label="${title}">
+      ${items.length===current.length?'':`<div class="account-group-title" aria-hidden="true">${title}</div>`}
+      ${items.map(row=>row.html).join('')}</div>`:'';
   const catalog=current.filter(row=>row.group!=='linked'&&row.group!=='manual');
   const manual=current.filter(row=>row.group==='manual');
-  const groups=section(catalog,'catalog','Weitere Kanäle')+section(manual,'manual','Manuelle Übergabe');
+  const groups=section(catalog,'catalog',current.some(row=>row.group==='linked')?'Weitere Kanäle':'Kontoverbindungen')+section(manual,'manual','Manuelle Übergabe');
   const content=hosted?
     section(current.filter(row=>row.group==='linked'),'active','Verbundene Konten')+
     (groups?'<div class="connection-directory">'+groups+'</div>':''):

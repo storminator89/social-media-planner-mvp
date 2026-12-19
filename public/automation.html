@@ -11,6 +11,8 @@
   <script type="module" src="/automation.js"></script>
   <link rel="stylesheet" href="./panorama.css">
   <script type="module" src="./panorama.js"></script>
+  <link rel="stylesheet" href="./takt-ui.css">
+  <link rel="stylesheet" href="./tools-ui.css">
 </head>
 <body class="takt-scene--connections">
   <header class="api-topbar">
@@ -22,6 +24,8 @@
       <h1>MCP &amp; API</h1>
       <a class="button subtle" href="https://github.com/storminator89/social-media-planner-mvp/blob/codex/takt-workflow/README.md#automations-api" referrerpolicy="no-referrer"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#settings"></use></svg>Einrichtung</a>
     </div>
+    <div class="api-layout">
+    <div class="api-access">
     <section class="api-card" id="mcp" aria-labelledby="mcp-title">
       <header>
         <h2 id="mcp-title">Takt MCP</h2>
@@ -33,7 +37,12 @@
       </div>
       <p class="api-hint">ChatGPT &amp; Codex · Takt im Plugin-Menü verbinden</p>
       <form id="mcp-upload">
-        <label class="mcp-picker"><span id="mcp-name">Bild oder Video wählen</span><input id="mcp-file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" aria-label="Bild oder Video wählen" required></label>
+        <label class="mcp-picker">
+          <span id="mcp-preview" aria-hidden="true"></span>
+          <svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./takt-icons.svg#image-plus"></use></svg>
+          <span id="mcp-name">Bild oder Video wählen</span>
+          <input id="mcp-file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" aria-label="Bild oder Video wählen" required>
+        </label>
         <input id="mcp-alt" type="text" placeholder="Medienbeschreibung" aria-label="Medienbeschreibung" required maxlength="2000">
         <button class="button primary" type="submit"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./takt-icons.svg#image-plus"></use></svg>Hochladen</button>
       </form>
@@ -67,6 +76,8 @@
   -H "Authorization: Bearer $TAKT_API_TOKEN"</code></pre>
       <p class="api-hint">Für <code>publish</code> und <code>schedule</code> muss jeder gewählte Kanal <code>canPublish: true</code> melden.</p>
     </section>
+    </div>
+    <div class="api-examples">
     <section class="api-card" aria-labelledby="api-post-title">
       <header>
         <h2 id="api-post-title">Beitrag übergeben</h2>
@@ -191,6 +202,8 @@
   -H "Authorization: Bearer $TAKT_API_TOKEN"</code></pre>
     </section>
     <p class="sr-only" id="api-copy-status" role="status"></p>
+    </div>
+    </div>
   </main>
 </body>
 </html>

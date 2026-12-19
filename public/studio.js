@@ -4,7 +4,9 @@ import {openAIDesk} from './ai-desk.js';
 import {channelIconName,createActionIcon} from './takt-icons.js';
 import {CHANNELS} from './model.js';
 import {createTaktStore} from './data-client/takt-adapter.mjs';
-import {drawShortPreview, renderShort, shortRenderCapability} from './short-renderer.js';
+import {channelDisclosure} from './composer-shelf.js';
+import {scenePlayer} from './scene-player.js';
+import {shortPreviewPainter, renderShort, shortRenderCapability} from './short-renderer.js';
 import {loadStudioChannels, newStudioDraftId, saveStudioDraft, studioTikTokHandoff, studioVideoCaptionOptional} from './studio-drafts.js';
 
 const byId = id => document.getElementById(id);
@@ -14,7 +16,7 @@ const maxScenes = 8;
 const maxMediaSize = 20 * 1024 * 1024;
 const sceneAssetTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm']);
 const tasks = {
-  caption: ['Thema und Stichpunkte', 'Schreibe eine Caption aus den Stichpunkten.'],
+  caption: ['Thema und Stichpunkte', 'Schreibe einen Beitrag aus den Stichpunkten.'],
   improve: ['Ausgangstext', 'Verbessere den Text. Erhalte Bedeutung und Fakten.'],
   hashtags: ['Beitragstext oder Thema', 'Schlage passende, konkrete Hashtags vor.'],
   first_comment: ['Beitragstext', 'Entwirf den ersten Kommentar zum Beitrag.'],
@@ -38,6 +40,15 @@ let reviewVersion = 0;
 let automaticAlt = '';
 let saveWasUncertain = false;
 let noticeTimer;
+const updateChannelCount = channelDisclosure(byId('studio-channels'),document.querySelector('.studio-platforms legend span'));
+let drawPreview;
+const player = scenePlayer(byId('studio-player'), {
+  onScene(index) {
+    sceneIndex = index;
+    showStoryboard({fromPlayer:true});
+  },
+  paint: paintFrame
+});
 const selected = new Set();
 const channelTexts = new Map();
 
@@ -82,21 +93,38 @@ function totalSeconds() {
 
 function updateControls() {
   const busy = Boolean(activeOperation);
+  byId('studio-player').inert = busy;
+  if (busy) player.pause();
   const captionReady = value('studio-caption').trim() || [...selected].some(channel => channelTexts.get(channel)?.trim()) ||
     studioVideoCaptionOptional([...selected],value('studio-title'));
   const altReady = value('studio-alt').trim();
-  const draftReady = rendered && !savedId && selected.size && altReady && captionReady;
+  const missing = !selected.size ? ['studio-channels','Kanal wählen'] :
+    !captionReady ? ['studio-caption','Beitragstext ergänzen'] : !altReady ? ['studio-alt','Videobeschreibung ergänzen'] : null;
   byId('studio-generate').disabled = busy || !aiEnabled || !value('studio-prompt').trim();
   byId('studio-text-generate').disabled = busy || !aiEnabled || !value('studio-text-source').trim();
   byId('studio-generate-cancel').hidden = activeOperation?.name !== 'storyboard';
   byId('studio-text-cancel').hidden = activeOperation?.name !== 'text';
   byId('studio-manual').disabled = busy;
   byId('studio-manual').hidden = Boolean(scenes.length);
+  const durationInvalid = Boolean(scenes.length) && !byId('studio-scene-seconds').validity.valid;
   byId('studio-render').disabled = busy || !shortRenderCapability({audio: Boolean(audio)}).supported || !scenes.length ||
-    !byId('studio-scene-seconds').validity.valid || totalSeconds() > 60;
-  byId('studio-save').disabled = busy || !draftReady;
-  byId('studio-save-guidance').textContent = savedId || !rendered ? '' : !selected.size ? 'Wähle einen Kanal.' :
-    !captionReady ? 'Ergänze die Caption oder einen Kanaltext.' : !altReady ? 'Ergänze die Videobeschreibung.' : '';
+    durationInvalid || totalSeconds() > 60;
+  byId('studio-save').disabled = busy || durationInvalid || !rendered || Boolean(savedId || missing);
+  const renderButton = byId('studio-render');
+  const renderIcon = rendered ? 'refresh' : 'play';
+  if (renderButton.dataset.icon !== renderIcon) {
+    renderButton.dataset.icon = renderIcon;
+    renderButton.querySelector('svg').replaceWith(createActionIcon(renderIcon));
+    renderButton.querySelector('span').textContent = renderButton.title = rendered ? 'Neu erstellen' : 'Video erstellen';
+  }
+  const next = byId('studio-save-guidance');
+  next.hidden = Boolean(savedId || !rendered || !missing);
+  next.disabled = busy;
+  if (!next.hidden) {
+    next.setAttribute('aria-controls',missing[0]);
+    next.querySelector('span').textContent = missing[1];
+  }
+  byId('studio-save').hidden = !next.hidden || Boolean(savedId);
   byId('studio-recipe').disabled = busy || !value('studio-prompt').trim() || !selected.size;
   byId('studio-scene-add').disabled = busy || scenes.length >= maxScenes || totalSeconds() >= 60;
   byId('studio-scene-delete').disabled = busy || scenes.length < 2;
@@ -128,6 +156,7 @@ function updateControls() {
 
 function chooseTab(panel, {focus = false, changeHash = true} = {}) {
   const text = panel === 'text';
+  if (text) player.pause();
   const shortTab = byId('studio-tab-short');
   const textTab = byId('studio-tab-text');
   for (const [tab, selected] of [[shortTab, !text], [textTab, text]]) {
@@ -178,10 +207,15 @@ function channelList(list) {
     checkbox.disabled = !channel.enabled;
     checkbox.checked = channel.enabled && selected.has(channel.id);
     const icon = createActionIcon(channelIconName(channel.platform ?? channel.id));
-    label.append(checkbox, icon, document.createTextNode(channel.name));
+    const platform = CHANNELS.find(item => item.id === (channel.platform ?? channel.id));
+    if (platform) icon.style.color = platform.color;
+    const name = document.createElement('span');
+    name.textContent = label.title = channel.name;
+    label.append(checkbox, icon, name);
     return label;
   });
   byId('studio-channels').replaceChildren(...controls);
+  updateChannelCount();
   updateControls();
 }
 
@@ -214,7 +248,7 @@ function showChannelTexts() {
     const input = document.createElement('textarea');
     input.rows = 2;
     input.maxLength = 4000;
-    input.placeholder = 'Basis-Caption übernehmen';
+    input.placeholder = 'Basistext übernehmen';
     input.value = channelTexts.get(channel.id) ?? '';
     input.addEventListener('input', () => {
       channelTexts.set(channel.id, input.value);
@@ -277,7 +311,9 @@ function storyboard() {
 function showPreviewAsset(file) {
   if (previewAsset?.file === file) return previewAsset.ready ? previewAsset.element : undefined;
   if (previewAsset) {
+    previewAsset.element.pause?.();
     previewAsset.element.removeAttribute('src');
+    previewAsset.element.load?.();
     URL.revokeObjectURL(previewAsset.url);
     previewAsset = null;
   }
@@ -294,23 +330,48 @@ function showPreviewAsset(file) {
   element.addEventListener(video ? 'loadeddata' : 'load', () => {
     if (previewAsset !== asset) return;
     asset.ready = true;
-    paintPreview();
+    player.repaint();
   }, {once: true});
+  if (video) element.addEventListener('seeked', () => {
+    if (previewAsset === asset && element.paused) player.repaint();
+  });
   element.src = asset.url;
+}
+
+function paintFrame({index, local, progress}, playing) {
+  const image = showPreviewAsset(scenes[index].image ?? null);
+  if (image?.tagName === 'VIDEO') {
+    // Match the export, including the last frame of footage shorter than a scene.
+    const seek = Math.min(local, Math.max(0,image.duration - .04));
+    if (!playing) image.pause();
+    if (Number.isFinite(seek) && Math.abs(image.currentTime - seek) > (playing ? .25 : .04)) {
+      image.currentTime = seek;
+    }
+    if (playing && image.paused && local < image.duration && !previewAsset.blocked) {
+      const current = previewAsset;
+      image.play().catch(() => { if (image.paused) current.blocked = true; });
+    }
+  }
+  drawPreview(index, image, progress);
 }
 
 function paintPreview() {
   const canvas = byId('studio-canvas');
   byId('studio-cover').hidden = scenes.length !== 0;
   canvas.hidden = !scenes.length || Boolean(rendered);
-  const image = showPreviewAsset(canvas.hidden ? null : scenes[sceneIndex].image ?? null);
-  if (canvas.hidden) return;
-  drawShortPreview(canvas, {
+  if (canvas.hidden) {
+    player.reset([]);
+    showPreviewAsset(null);
+    drawPreview = null;
+    return;
+  }
+  drawPreview = shortPreviewPainter(canvas, {
     title: value('studio-title').trim() || 'Short',
     scenes: scenes.map(({heading, text}, index) => ({
-      heading: heading.trim() || 'Szene ' + (index + 1), text: text.trim(), seconds: 1
+      heading: heading.trim() || (text.trim() ? '' : 'Szene ' + (index + 1)), text: text.trim(), seconds: 1
     }))
-  }, {sceneIndex, brandColor: value('studio-color'), image});
+  }, value('studio-color'));
+  player.reset(scenes, sceneIndex);
 }
 
 function showSceneLengths() {
@@ -337,7 +398,7 @@ function showAssetNames() {
   byId('studio-audio-clear').hidden = !audio;
 }
 
-function showStoryboard() {
+function showStoryboard({fromPlayer=false}={}) {
   byId('studio-storyboard').hidden = !scenes.length;
   byId('studio-scene-list').replaceChildren(...scenes.map((_scene, index) => sceneButton(index)));
   const current = scenes[sceneIndex];
@@ -348,7 +409,7 @@ function showStoryboard() {
   }
   showAssetNames();
   showSceneLengths();
-  paintPreview();
+  if (!fromPlayer) paintPreview();
   updateControls();
 }
 
@@ -431,7 +492,7 @@ async function createStoryboard(event) {
   event.preventDefault();
   const prompt = value('studio-prompt').trim();
   if (!prompt || !aiEnabled) return;
-  if (scenes.length && !window.confirm('Storyboard, Caption und Szenenmedien ersetzen?')) return;
+  if (scenes.length && !window.confirm('Storyboard, Beitragstext und Szenenmedien ersetzen?')) return;
   const controller = begin('storyboard');
   if (!controller) return;
   let generated = false;
@@ -575,6 +636,8 @@ async function makeVideo() {
       images: scenes.map(scene => scene.image ?? null), audio, brandColor: value('studio-color'),
       signal: controller.signal, onProgress: progress => { byId('studio-progress').value = progress * 100; }
     });
+    const renderBox = byId('studio-render').getBoundingClientRect();
+    const watching = !document.hidden && renderBox.height && renderBox.bottom > 0 && renderBox.top < innerHeight;
     const url = URL.createObjectURL(result.file);
     rendered = {...result, url};
     byId('studio-video').src = url;
@@ -590,6 +653,16 @@ async function makeVideo() {
       automaticAlt = [draft.title, ...draft.scenes.flatMap(({heading, text}) => [heading, text])].filter(Boolean).join('. ').slice(0, 2000);
       setValue('studio-alt', automaticAlt);
     }
+    // Short screens may lose the top of the player when the export form
+    // appears. Keep it in sight only while the user is still watching.
+    if (watching) requestAnimationFrame(() => {
+      if (rendered?.url !== url || document.hidden) return;
+      const preview = byId('studio-preview');
+      const bounds = preview.getBoundingClientRect();
+      const top = document.querySelector('.sky-bar')?.getBoundingClientRect().bottom || 0;
+      if (bounds.height && (bounds.top < top || bounds.bottom > innerHeight))
+        preview.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    });
   } catch (error) {
     byId('studio-render-note').textContent = controller.signal.aborted ? 'Rendern abgebrochen.' : error.message;
   } finally {
@@ -735,6 +808,12 @@ byId('studio-channels').addEventListener('change', event => {
 for (const id of ['studio-caption', 'studio-tags', 'studio-alt']) byId(id).addEventListener('input', invalidateSave);
 for (const id of ['studio-prompt', 'studio-text-source', 'studio-text-result']) byId(id).addEventListener('input', updateControls);
 byId('studio-render').addEventListener('click', makeVideo);
+byId('studio-save-guidance').addEventListener('click', event => {
+  const id = event.currentTarget.getAttribute('aria-controls');
+  const target = id === 'studio-channels' ? byId(id).querySelector('input:enabled') || byId('channel-details') : byId(id);
+  target.focus({preventScroll:true});
+  byId(id).scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+});
 byId('studio-render-cancel').addEventListener('click', () => activeOperation?.controller.abort());
 byId('studio-save').addEventListener('click', saveDraft);
 byId('studio-recipe').addEventListener('click', exportRecipe);
@@ -750,6 +829,8 @@ byId('studio-copy').addEventListener('click', async () => {
   }
 });
 byId('studio-accept').addEventListener('click', () => {
+  if (value('studio-caption').trim() && value('studio-caption') !== value('studio-text-result') &&
+      !window.confirm('Bisherigen Beitragstext ersetzen?')) return;
   setValue('studio-caption', value('studio-text-result'));
   invalidateSave();
   chooseTab('short');

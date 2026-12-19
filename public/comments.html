@@ -13,6 +13,8 @@
   <script type="module" src="./comment-alerts.js"></script>
   <link rel="stylesheet" href="./panorama.css">
   <script type="module" src="./panorama.js"></script>
+  <link rel="stylesheet" href="./takt-ui.css">
+  <link rel="stylesheet" href="./tools-ui.css">
 </head>
 <body class="takt-scene--insights">
   <header class="performance-topbar">
@@ -21,14 +23,19 @@
   </header>
   <main>
     <div class="performance-heading takt-scene-banner"><h1>Kommentare</h1></div>
-    <div class="performance-toolbar">
-      <label>Kanal<select id="inbox-provider"><option value="instagram">Instagram</option><option value="facebook">Facebook</option></select></label>
+    <div class="performance-toolbar inbox-toolbar">
+      <select id="inbox-provider" aria-label="Kanal"><option value="instagram">Instagram</option><option value="facebook">Facebook</option></select>
+      <label id="inbox-search" hidden>
+        <svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./takt-icons.svg#search"></use></svg>
+        <input type="search" id="inbox-query" aria-label="Geladene Kommentare nach Text, Name oder Beitrag durchsuchen" placeholder="Kommentare durchsuchen" autocomplete="off" maxlength="160">
+      </label>
       <button type="button" class="button subtle" data-comment-alerts aria-pressed="false"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./takt-icons.svg#inbox"></use></svg><span>Benachrichtigen</span></button>
       <button type="button" class="icon-button" id="inbox-refresh" title="Aktualisieren" aria-label="Aktualisieren"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#refresh"></use></svg></button>
     </div>
     <p id="inbox-status" role="status">Kommentare werden geladen …</p>
     <a href="/meta.html" class="button subtle" id="inbox-connect" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#link"></use></svg>Konto verbinden</a>
-    <div id="inbox-posts" aria-label="Kommentare nach Beitrag"></div>
+    <p id="inbox-count" role="status" hidden></p>
+    <div id="inbox-posts" role="region" aria-label="Kommentare nach Beitrag"></div>
   </main>
   <dialog id="inbox-dialog" aria-labelledby="inbox-title">
     <h2 id="inbox-title">Antwort schreiben</h2>
@@ -46,10 +53,12 @@
     </form>
   </dialog>
   <template id="inbox-post">
-    <section class="inbox-post"><h2></h2><ul class="inbox-list" role="list"></ul><p class="inbox-status" hidden>Weitere Kommentare auf der Plattform</p></section>
+    <section class="inbox-post">
+      <header><span class="network"></span><h2></h2><span class="inbox-total"></span></header><ul class="inbox-list" role="list"></ul><p class="inbox-status" hidden>Weitere Kommentare auf der Plattform</p></section>
   </template>
   <template id="inbox-comment">
     <li class="inbox-comment">
+      <span class="inbox-initials" aria-hidden="true"></span>
       <div class="inbox-byline"><strong></strong><time></time></div>
       <p class="inbox-message"></p>
       <div class="inbox-actions">

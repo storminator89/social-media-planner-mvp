@@ -268,8 +268,13 @@ async function check(browser,width,{editor,mismatch=false,connections=false,prof
       assert.equal(await disclosure.isVisible(),false);
       if(!profilePage) assert.equal(await row.locator('a[href="/mastodon-publish.html"]').isVisible(),true);
       if(!profilePage&&width===390){
-        await loginFilter.click();
-        assert.equal(await loginFilter.getAttribute('aria-pressed'),'true');
+        assert.equal(await loginFilter.locator('span').innerText(),'0');
+        assert.ok(await loginFilter.isHidden());
+        const linkedFilter=page.locator('button[data-connection-filter="linked"]');
+        await linkedFilter.click();
+        assert.equal(await linkedFilter.getAttribute('aria-pressed'),'true');
+        assert.ok(await row.locator('a[href="/mastodon-publish.html"]').isVisible());
+        await page.locator('button[data-connection-filter="setup"]').click();
         assert.equal(await row.count(),0);
       }
       assert.equal(context.pages().length,1);

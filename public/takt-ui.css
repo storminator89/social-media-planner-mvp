@@ -1,0 +1,433 @@
+/* Shared type, controls and interaction states across the planner and tools. */
+html:root {
+  --night:#171935;--ink:#1d203b;--muted:#595f77;--line:#e1e4ee;--bg:#f4f5fa;
+  --haze:var(--bg);--sea:var(--night);--purple:#5246bb;--purple-dark:#403593;
+  --purple-light:#efedff;--apricot:#ffdcaa;--dawn:#fff3dd;--paper:#fff;
+  --control-ink:var(--ink);--control-muted:var(--muted);--control-accent:var(--purple);
+  --control-accent-hover:var(--purple-dark);--control-tint:var(--purple-light);
+  --control-border:var(--line);--control-radius:13px;
+  --glow:0 2px 3px #11163303,0 6px 22px -10px #24204814;
+  --float:0 14px 36px -16px #22235032,0 3px 7px -4px #2223501a;
+  --settle:cubic-bezier(.22,.85,.23,1);
+  --snap:cubic-bezier(.21,.88,.25,1.22);
+  --focus-ring:0 0 0 4px #6457df20;
+  accent-color:var(--purple);
+  scroll-padding-top:calc(var(--nav-height) + 10px);
+}
+body {font-optical-sizing:auto}
+body :where(button,select,a,summary,input,textarea) {touch-action:manipulation}
+body :where(button,summary,a,select) { -webkit-tap-highlight-color:transparent }
+body :where(h1,h2,h3) {text-wrap:balance}
+body :where(h2,h3) {letter-spacing:-.025em}
+body :where(button,a,summary) > svg {flex-shrink:0}
+body :where(textarea,input):not([readonly]) {caret-color:var(--purple-dark)}
+body :where(input,textarea,select,button,a,summary,[tabindex]):focus-visible {outline:3px solid #6559d5;outline-offset:3px}
+body :where(dialog,textarea,pre,.orbit-menu,.ui-disclosure-body) {scrollbar-width:thin;scrollbar-color:#9696b564 transparent}
+body :where(dialog,textarea,.ui-disclosure-body,.orbit-menu) {overscroll-behavior:contain}
+body :where(dialog,main) :where(input,textarea)::placeholder {opacity:1;color:#696e86}
+body :where(dialog,main) select:not([multiple],[size]) {
+  appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' width='16' height='16' viewBox='0 0 20 20'%3E%3Cpath d='m5 8 5 5 5-5' stroke='%23434660' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position:right 11px center;background-size:16px;background-repeat:no-repeat;
+  padding-inline-end:34px;
+}
+body :is(.button,.icon-button):not(.primary,.danger,[disabled],[aria-disabled=true]):focus-visible {outline-color:#574bc3}
+body :is(dialog,main) .button.primary:not(.create-post):not(:disabled,[aria-disabled=true]) {
+  box-shadow:0 2px 4px #10142e13,inset 0 1px #ffffff12;
+}
+body :is(dialog,main) :is(input,textarea,select):not([type=checkbox],[type=radio],[type=range],[type=file],[readonly]):focus-visible:not(.pad-edit textarea,.clock-digits input) {
+  border-color:#766ae0;box-shadow:var(--focus-ring);outline:1px solid #766ae0;outline-offset:0;
+}
+body dialog:not(.screening) {box-shadow:0 40px 130px -30px #03031c80,0 4px 16px #0f102412}
+body dialog::backdrop {background:#0b0d27a3;backdrop-filter:blur(8px) saturate(.8)}
+body dialog :where(h2,h3) {line-height:1.28}
+body dialog :where(h2) {letter-spacing:-.035em}
+body dialog :where(header,.info-head) :where([aria-label=Schließen],[data-close]) {flex:none}
+body:has(dialog[open]:modal) {overflow:hidden}
+body .brand-mark,body .sky-bar>.brand>span {isolation:isolate}
+body :is(.brand-mark,.sky-bar>.brand>span) i {transform-origin:center}
+body :is(.main-nav,.sky-nav,.mobile-nav) {isolation:isolate}
+body :is(.main-nav,.sky-nav) {position:relative}
+body .nav-glide {position:absolute;z-index:-1;pointer-events:none;background:#fff3d837;transform-origin:left center}
+body .app-shell .sidebar,body .main-shell .topbar,body.satellite .sky-bar {
+  box-shadow:inset 0 -1px #ffffff12;
+}
+body .sidebar .main-nav>.nav-item.active,body .sidebar .nav-library:has(.active)>summary,
+body .sky-nav>.nav-item[aria-current],body .sky-more:has([aria-current]:not(.compact-route))>summary {
+  color:var(--night);background:var(--dawn);box-shadow:0 2px 8px #0f0b2517;
+}
+body .sidebar .nav-item.active .nav-count {background:#22152d18;color:#251834}
+body .sidebar .main-nav .nav-library>summary svg {color:inherit}
+body .sidebar .main-nav .orbit-menu,body.satellite .sky-more .orbit-menu {
+  background:linear-gradient(145deg,#222345f7,#12132dfc);border-color:#ffffff30;
+  box-shadow:0 30px 60px -16px #0c0b3259,0 2px 12px #07092114;
+}
+body .main-nav .orbit-menu :is(.nav-item,.sidebar-channel-filter>summary),
+body .sky-more .orbit-menu .nav-item {min-width:0;overflow-wrap:anywhere}
+body .orbit-menu .nav-item svg {width:19px;height:19px}
+body .orbit-menu .nav-item:is(:focus-visible,[aria-current=page],.active) {color:var(--apricot)}
+body .sky-bar>.brand {gap:9px}
+body .topbar-right .aid-launch,body .sky-bar .aid-launch {
+  background:linear-gradient(112deg,#fccba020,#e7d3ff14);border-color:#ffdcb64a;
+}
+body .topbar-right .aid-launch:hover,body .sky-bar .aid-launch:hover {background:#ffdcb62b}
+body #main .panoramic #ai-plan,body[data-planner-view=home] #ai-plan {
+  min-height:44px;background:#1a193dbf;backdrop-filter:blur(16px);
+  border-radius:28px;border-color:#ffffff4d;color:#fff4de;padding-inline:16px;box-shadow:0 3px 16px #1011270d;
+}
+body #main .panoramic #ai-plan svg,body[data-planner-view=home] #ai-plan svg {color:var(--apricot)}
+body #main .panoramic #ai-plan:hover,body[data-planner-view=home] #ai-plan:hover {background:#29254c}
+body[data-planner-view] #main .panoramic .create-post[data-action],
+body.satellite main .panoramic .button.primary,
+body .launch .pad-actions [data-launch=plan] {
+  background:#ffdfb4 linear-gradient(116deg,#ffedc7,#ffcb97);
+  color:#291d35;box-shadow:inset 0 1px #fff3d5,0 4px 16px #190e2d18;
+}
+body .panoramic #page-title,body.satellite main .panoramic h1 {font-feature-settings:'ss01'}
+body[data-planner-view] #main .panoramic #page-title:focus:not(:focus-visible),
+body[data-planner-view] #main .panoramic #page-title:focus-visible {outline:none}
+body[data-planner-view] #main .panoramic #page-title:focus-visible {text-decoration:underline;text-underline-offset:.18em;text-decoration-color:var(--apricot);text-decoration-thickness:2px}
+body .panoramic h1:focus-visible {outline-color:var(--dawn)}
+body.satellite main .panoramic :is(.provider-icon,h1 svg,h1[data-icon]::before){
+  color:#ffe3b7;filter:drop-shadow(0 2px 6px #05042955);
+}
+.sky-landscape .sky-outgoing {position:absolute;inset:0;pointer-events:none}
+body .sky-landscape .sky-detail {position:absolute;inset:0;pointer-events:none}
+.sky-detail svg {position:absolute;width:37px;top:44%;left:44%;overflow:visible}
+[data-scene=sail] .sky-detail svg {top:calc(71% - 25px);left:calc(54% - 75px);width:29px}
+[data-scene=balloon] .sky-detail svg {width:clamp(23px,2.1vw,39px);left:46%;top:37%}
+[data-scene=stars] .sky-detail svg {width:68px;left:40%;top:36%}
+.sky-detail::after,.sky-detail::before {
+  content:"";position:absolute;left:54%;width:18px;height:1px;top:73%;
+  box-shadow:-16px 3px #fff8cc,4px 7px #fff5cd,17px 13px #ffe2af,-23px 15px #fff5ce,-5px 16px #fff8bf;
+  opacity:.22;transform-origin:left;
+}
+.sky-detail::after {top:76%;left:51.5%;width:12px}
+body .panoramic .sky-landscape::after {
+  background:linear-gradient(90deg,#090b2b9e,transparent 46%,transparent 60%,#1113336e),
+    linear-gradient(#10132d70,transparent 48%,transparent 74%,#0d103359);
+}
+body .panoramic .sky-landscape>i::after {
+  content:"";position:absolute;inset:-10%;border-radius:50%;border:1px solid #fff4d033;
+  mask-image:linear-gradient(50deg,#000 0%,transparent 45%,#000 85%);
+}
+@media(min-width:761px){
+  body[data-planner-view]:not([data-planner-view=home]) #main .panoramic,
+  body.satellite > main > .panoramic {
+    min-height:clamp(130px,10.6vw,172px);padding-block:20px;
+  }
+  body .sky-bar>.sky-nav {gap:4px}
+}
+@media(max-width:1000px){
+  body #main .panoramic #ai-plan {padding-inline:13px}
+}
+@media(max-width:760px){
+  body .sky-detail svg {display:none}
+  body .sky-detail::after,body .sky-detail::before {left:60%}
+  body .panoramic .sky-landscape::after {background:linear-gradient(90deg,#10102e99,transparent 70%),linear-gradient(transparent 65%,#0b092945)}
+  body .mobile-nav {padding-block:6px max(6px,env(safe-area-inset-bottom));box-shadow:0 -4px 22px #15163812,inset 0 1px #ffffff14}
+  body .mobile-nav button.active {background:#ffe5bd18;color:#ffdaab}
+  body .mobile-nav button {font-weight:550}
+  body .mobile-nav button.active svg {stroke-width:2}
+  body .mobile-nav button:focus-visible {outline-color:var(--apricot)}
+}
+@media(max-width:540px){
+  body #main .panoramic #ai-plan {font-size:.875rem;gap:6px;padding-inline:12px}
+  body #main .panoramic #ai-plan svg {height:17px;width:17px}
+  body .sky-detail::after,body .sky-detail::before {left:67%}
+}
+@media(max-width:374px){
+  body #main .panoramic #ai-plan {width:44px;min-width:44px;font-size:0;gap:0;padding:0}
+}
+
+/* Motion is finite. Moving the pointer, switching tabs or opening a dialog
+   should never start a continuous render loop or postpone input. */
+@media(prefers-reduced-motion:no-preference){
+  @keyframes sheet-in {from {opacity:0;translate:0 12px;scale:.99}to {opacity:1;translate:0;scale:1}}
+  @keyframes menu-in {from {opacity:0;translate:0 -4px;scale:.985}to {opacity:1;translate:0;scale:1}}
+  @keyframes fade-in {from {opacity:0}to {opacity:1}}
+  @keyframes light-in {from {scale:.78;opacity:0}to {scale:1;opacity:1}}
+  @keyframes glint {0%,100% {opacity:.22;scale:1}50% {opacity:.62;scale:1.55 1;translate:-5px}}
+  @keyframes sail {from {translate:-15px 1px;rotate:-3deg}45% {rotate:1deg}to {translate:0;rotate:0deg}}
+  @keyframes float-up {from {translate:8px 11px;rotate:4deg}to {translate:0;rotate:0deg}}
+  @keyframes trace {from {stroke-dashoffset:130}to {stroke-dashoffset:0}}
+  @keyframes beat {0%,100% {scale:1}45% {scale:1 1.35}}
+  @keyframes change-tab {from {opacity:.42;translate:0 4px}to {opacity:1;translate:0}}
+  .sky-detail {animation:fade-in .32s ease-out}
+  .sky-detail::before {animation:glint 1.7s ease-in-out 2}
+  .sky-detail::after {animation:glint 2s .3s ease-in-out 2}
+  [data-scene=sail] .sky-detail svg {animation:sail 4.5s cubic-bezier(.15,.55,.3,1)}
+  [data-scene=balloon] .sky-detail svg {animation:float-up 3.8s var(--settle)}
+  [data-scene=stars] .sky-detail svg path:first-child {stroke-dasharray:130;animation:trace 1.6s ease-out}
+  .panoramic .sky-landscape>i::after {animation:light-in .9s var(--settle)}
+  :is(.brand,.mobile-brand):hover i {animation:beat .45s var(--settle)}
+  :is(.brand,.mobile-brand):hover i:nth-child(2) {animation-delay:.06s}
+  :is(.brand,.mobile-brand):hover i:nth-child(3) {animation-delay:.12s}
+  body dialog[open]:not(.screening) {animation:sheet-in .26s var(--settle)}
+  body dialog[open]::backdrop {animation:fade-in .2s ease-out}
+  body details[open] > :is(.orbit-menu,.ui-disclosure-body,.connection-popover) {transform-origin:top right;animation:menu-in .19s var(--settle)}
+  body :is(.studio,[role=dialog],dialog) [role=tabpanel]:not([hidden]) {animation:change-tab .24s var(--settle)}
+  :where(.app-shell,body.satellite,dialog) :is(.button,.icon-button,.nav-item,summary,.aid-launch,.mobile-nav button,.view-tab,.segmented button,.pad-actions button,.pad-platforms button,#network-lens button) {
+    transition:background-color .17s,color .17s,border-color .17s,box-shadow .24s,scale .19s var(--snap),translate .2s var(--settle);
+  }
+  :where(.app-shell,body.satellite,dialog) :is(.button,.icon-button,.nav-item,.aid-launch,.mobile-nav button,.view-tab,.segmented button,.pad-actions button,.pad-platforms button,#network-lens button):active:not(:disabled) {scale:.965}
+  :where(button,summary,a) > :is(svg,[data-icon]) {transition:rotate .25s var(--settle),scale .22s var(--snap)}
+  :where(main,dialog) :where(input,textarea,select,.search-field) {transition:box-shadow .16s,background-color .16s,border-color .16s}
+  /* When foreground and background swap, cross-fading both makes the
+     label vanish halfway through. Move the marker, keep ink readable. */
+  body :is(.main-nav,.sky-nav,.mobile-nav)>.nav-item,
+  body :is(.main-nav,.sky-nav) .nav-library>summary,
+  body .mobile-nav button,body .launch .pad-platforms button,body .launch .home-week-day {
+    transition:border-color .17s,box-shadow .22s,scale .19s var(--snap),translate .2s var(--settle);
+  }
+  .brand:hover i {will-change:scale}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  body :is(main,dialog) .button.primary:not(:disabled,[aria-disabled=true]):hover,
+  body .launch .pad-actions [data-launch=plan]:hover {translate:0 -1px;box-shadow:0 5px 15px -4px #18183636}
+  body :is(.create-post,.pad-actions [data-launch=plan],.aid-launch,#ai-plan):hover>svg {rotate:-10deg;scale:1.08}
+  :is(#network-lens,.pad-platforms) button:hover>svg {scale:1.12}
+}
+@media(prefers-reduced-motion:reduce){
+  html:root {scroll-behavior:auto}
+  body :is(button,summary,a,input,dialog,.sky-detail,svg,.takt-art,.post-card,.view-tab,.landing-body img,.studio-preview-frame),
+  body dialog::backdrop {transition:none!important;animation:none!important}
+}
+@media(forced-colors:active){
+  .sky-detail,.nav-glide {display:none}
+  body :where(dialog,main) select:not([multiple],[size]) {appearance:auto;background:none}
+  body :is([aria-pressed=true],[aria-current=page],.nav-item.active,.mobile-nav button.active) {outline:2px solid Highlight;outline-offset:-3px}
+}
+
+/* Each empty workspace gets a single transparent illustration. */
+body[data-planner-view=ideas] {--state-art:url('./art/ideas-state.svg')}
+body[data-planner-view=archive],body[data-planner-view=backlog] {--state-art:url('./art/archive-state.svg')}
+body[data-planner-view=media] {--state-art:url('./art/media-state.svg')}
+body[data-planner-view=queue],body[data-planner-view=drafts],body[data-tool=post-groups] {--state-art:url('./art/send-state.svg')}
+body[data-planner-view=insights],body[data-tool=performance] {--state-art:url('./art/report-state.svg')}
+body[data-tool=comments] {--state-art:url('./art/comments-state.svg')}
+body :is(.empty-state,.editorial-empty,.insights-empty,.queue-empty,.journal-empty):not(:has(.empty-icon))::before,
+body[data-tool=post-groups] div.empty::before,
+body.satellite main:not(:has(:is(#performance-posts,#inbox-posts)>*)) .performance-state::before {
+  content:"";display:block;width:178px;max-width:90%;aspect-ratio:220/132;margin-inline:auto;
+  background:var(--state-art,url('./art/calendar-state.svg')) center/contain no-repeat;pointer-events:none;
+}
+body #main :is(.empty-state,.editorial-empty,.insights-empty,.queue-empty,.journal-empty)>:is(.takt-art,.takt-icon,.archive-empty-icon),
+body.satellite .performance-state>.takt-icon,body[data-tool=post-groups] div.empty>.takt-art {display:none}
+body #main :is(.editorial-empty,.queue-empty,.journal-empty,.insights-empty,.empty-state) {text-align:center;gap:14px;padding-block:36px}
+body #main :is(.empty-state .empty-state-label,.editorial-empty h2,.insights-empty h2,.queue-empty p,.journal-empty p) {
+  color:var(--ink);font-size:clamp(1.05rem,1.9vw,1.33rem);font-weight:650;letter-spacing:-.03em;line-height:1.35;margin:0;
+}
+@media(prefers-reduced-motion:no-preference) {
+  body :is(.empty-state,.editorial-empty,.insights-empty,.queue-empty,.journal-empty,.performance-state,div.empty)::before {animation:light-in .46s var(--settle)}
+}
+@media(forced-colors:active){
+  body :is(.empty-state,.editorial-empty,.insights-empty,.queue-empty,.journal-empty,.performance-state,div.empty)::before {display:none!important}
+}
+
+/* Creative tools use the same keyboard, focus and selection affordances in every entry point. */
+body :is(main,dialog) select:is(.ai-picker,.brand-picker):not([multiple],[size]) {
+  appearance:none;padding-inline-end:34px;text-overflow:ellipsis;max-width:100%;
+}
+body :is(.ai-desk,.knowledge,.redplan) :is(input,textarea,select):not([type=checkbox],[type=radio],[readonly]) {
+  font-family:inherit;line-height:1.45;
+}
+body dialog.ai-desk {
+  --aid-ink:var(--night);--aid-ink2:#474b67;--aid-accent:var(--purple-dark);--aid-sub:var(--muted);
+  width:min(660px,95vw);max-height:94dvh;border-radius:26px;
+}
+body dialog.ai-desk:has(.aid-create.has-result:not([hidden])) {width:min(1010px,95vw)}
+body dialog.ai-desk .info-head {
+  position:sticky;top:0;z-index:5;isolation:isolate;color:white;border:0;
+  background:linear-gradient(112deg,#161836 12%,#302856 75%,#484274);min-height:68px;
+}
+body dialog.ai-desk .info-head button {
+  min-height:42px;width:auto;min-width:42px;box-shadow:none;border:1px solid #ffffff2e;
+  color:white;background:#12133266;border-radius:24px;
+}
+body dialog.ai-desk .info-head button:is(:hover,[aria-pressed=true]) {color:var(--night);background:var(--apricot)}
+body .ai-desk .info-head h2 {text-shadow:none;font-size:1.4rem;letter-spacing:-.03em}
+body .ai-desk .aid-tabs {padding:5px;border-radius:24px;margin:0 0 15px;background:#f4f5f9}
+body .ai-desk .aid-tabs button {border-radius:24px;min-height:43px;letter-spacing:-.01em}
+body .ai-desk .aid-tabs [aria-pressed=true] {background:white;color:var(--night);box-shadow:0 1px 5px #22235014,0 6px 12px -6px #22235019}
+body .ai-desk .aid-tabs [aria-pressed=true] svg {color:var(--purple)}
+body .ai-desk .aid-context {margin:0 0 15px;gap:8px}
+body .ai-desk .aid-context button {min-height:40px;padding-inline:12px}
+body .ai-desk .aid-tools {gap:6px}
+body .ai-desk .aid-tools button {border-radius:22px;min-height:40px;background:#f4f5fa;color:#464962;padding:7px 13px}
+body .ai-desk .aid-tools button[aria-pressed=true] {background:#e8e5ff;color:var(--purple-dark)}
+body .ai-desk :is(.aid-in,.aid-config,.aid-result) label {font-size:.92rem;font-weight:625;color:#363956}
+body .ai-desk :is(textarea,input,select):not(.brand-picker,[type=checkbox],[type=radio]) {
+  background-color:#fafbfe;border:1px solid #dde1ed;border-radius:14px;min-height:46px;color:var(--ink);
+}
+body .ai-desk :is(textarea,input,select):not([readonly]):focus {background-color:white}
+body .ai-desk textarea {padding:14px 15px;line-height:1.55;scroll-margin-block:82px}
+body .ai-desk .aid-create.has-result {align-items:start;gap:20px}
+body .ai-desk .aid-result {border-radius:20px;padding:15px;background:#f4f5fb;border:1px solid #e8e9f4}
+body .ai-desk .aid-result textarea {background:white}
+body .ai-desk .aid-result img {border-radius:14px;box-shadow:var(--glow)}
+body .ai-desk .aid-result .aid-gallery {padding:7px 9px;border-radius:11px;background:#e4f6ed;color:#146149;font-size:.84rem}
+body .ai-desk .aid-result .aid-row {gap:7px}
+body .ai-desk .aid-result .aid-row :is(button,a) {min-height:42px;justify-content:center}
+body .ai-desk .aid-result .aid-row [data-cmd]:not(.solid) {background:white}
+body .ai-desk .aid-submit {padding-top:2px;gap:9px}
+body .ai-desk .aid-submit select.ai-picker {max-width:100%;border:0;background-color:var(--purple-light);color:var(--purple-dark);font-size:.925rem}
+body .ai-desk .solid {min-height:46px;border-radius:24px;box-shadow:var(--glow)}
+body .ai-desk [data-cmd=generate] {min-height:48px}
+body .ai-desk .aid-note {padding:14px 20px;line-height:1.48}
+body .ai-desk .aid-foot:has(.aid-note.bad) {background:#fff1f2;color:#8e2639}
+body .ai-desk .aid-config .aid-link {background:#f5f6fb;border:0;border-radius:17px;padding:12px 14px}
+body .ai-desk .aid-config .aid-models {gap:14px}
+@media(max-width:740px) {
+  body dialog.ai-desk {max-width:96vw;max-height:96dvh;border-radius:20px}
+  body dialog.ai-desk .info-head {min-height:60px;padding:9px 13px}
+  body dialog.ai-desk .info-head h2 {font-size:1.21rem;gap:6px}
+  body dialog.ai-desk .info-head button {min-width:40px;min-height:40px}
+  body .ai-desk .aid-inner {padding:12px}
+  body .ai-desk .aid-tabs {padding:4px;gap:2px;border-radius:18px;margin-bottom:10px}
+  body .ai-desk .aid-tabs button {border-radius:15px;min-height:54px;padding-inline:3px}
+  body .ai-desk .aid-tools button {font-size:.83rem;padding:6px 10px}
+  body .ai-desk .aid-context {margin-bottom:10px}
+  body .ai-desk .aid-create.has-result {gap:14px}
+  body .ai-desk .aid-result {padding:11px;scroll-margin-top:70px}
+}
+@media(max-width:420px) {
+  body dialog.ai-desk .info-head {gap:5px}
+  body .ai-desk .aid-tabs button {font-size:.785rem}
+  body .ai-desk .info-head [data-knowledge] {padding-inline:7px}
+  body .ai-desk .aid-context select.brand-picker {max-width:calc(100% - 104px)}
+  body .ai-desk .aid-model {font-size:.89rem}
+}
+@media(max-width:360px) {
+  body dialog.ai-desk .info-head h2 {font-size:1.05rem}
+  body dialog.ai-desk .info-head button[data-knowledge] {font-size:0;gap:0;justify-content:center;padding:0}
+  body dialog.ai-desk .aid-tabs button {font-size:.73rem}
+}
+
+/* A compact initial brand form grows into a two-pane writing surface. */
+body dialog.knowledge {
+  width:min(940px,96vw);height:fit-content;max-height:94dvh;
+  color:var(--ink);border-radius:24px;
+}
+body dialog.knowledge:has(.kn-body[hidden]) {height:fit-content;min-height:0;max-width:min(595px,95vw)}
+body dialog.knowledge:has(.kn-body[hidden]) .kn-new {
+  padding:22px 24px;gap:12px;border:0;justify-content:flex-end;
+}
+body dialog.knowledge:has(.kn-body[hidden]) input[aria-label=Markenname] {
+  flex:1 1 100%;min-height:50px;min-width:0;font-size:1.04rem;background:#fafbfe;
+}
+body .knowledge .kn-new button {justify-content:center;min-height:44px;border-radius:22px;padding-inline:18px}
+body .knowledge .kn-new [type=submit]:hover {background:#353064;color:white}
+body .knowledge>header {padding:15px 20px 15px 24px;gap:10px}
+body .knowledge header #kn-title {font-size:1.35rem;letter-spacing:-.03em}
+body .knowledge :is([data-rename],[data-close]) {width:42px;height:42px;justify-content:center;padding:0;border-radius:50%;background:#f4f5fa;flex-shrink:0}
+body .knowledge .kn-brand {min-width:0;gap:6px;margin-right:2px}
+body .knowledge .kn-brand button {min-height:40px;padding-inline:11px}
+body .knowledge .kn-brand select.brand-picker {max-width:230px;min-height:40px;background-color:#f5f6fb;border:0;border-radius:13px;font-size:.925rem;color:var(--ink)}
+body .knowledge .kn-body:not([hidden])>nav {background:#f5f6fa;padding:18px 12px;gap:6px}
+body .knowledge nav [data-section] {border-radius:13px;letter-spacing:-.01em;min-height:44px}
+body .knowledge nav [aria-pressed=true] {color:var(--night);background:white;box-shadow:0 2px 6px #26254312}
+body .knowledge nav [aria-pressed=true] svg {color:var(--purple)}
+body .knowledge nav [data-section] small:not(:empty) {padding:3px 6px;border-radius:8px;background:#e8eaf3;line-height:1.35;min-width:19px;color:var(--muted)}
+body .knowledge .kn-heading h3 {font-size:1.33rem}
+body .knowledge .kn-heading .kn-mode {padding:4px;background:var(--bg);border-radius:25px}
+body .knowledge .kn-mode button {font-size:.87rem;min-height:38px;border-radius:22px}
+body .knowledge .kn-editor {border-radius:18px;border:1px solid #dfe1ee}
+body .knowledge .kn-editor .kn-tools {padding:6px 9px;background:#f8f9fd}
+body .knowledge .kn-tools button {border-radius:10px;min-width:40px;min-height:40px}
+body .knowledge .kn-tools button:hover {background:#e8e7f7}
+body dialog.knowledge .kn-editor textarea:focus-visible {border:0;outline:0;box-shadow:none}
+body .knowledge .kn-editor :is(textarea,.kn-preview) {padding:21px 22px;line-height:1.68;color:var(--ink)}
+body .knowledge .kn-preview :is(h2,h3,h4,ul,ol,blockquote,p)+:is(h2,h3,h4,ul,ol,blockquote,p) {margin-top:.7em}
+body .knowledge .kn-preview :is(h3,h4) {letter-spacing:-.022em;line-height:1.35}
+body .knowledge .kn-preview blockquote {color:#423987;font-style:normal;padding:11px 15px;border-radius:14px;background:#f2f1ff}
+body .knowledge .kn-doc-row {gap:7px}
+body .knowledge .kn-doc-row [data-search],body .knowledge .kn-doc-row [data-title] {font-size:1rem;background:#f7f8fb;min-height:44px;border-radius:13px}
+body .knowledge .kn-doc-row button {min-height:42px;justify-content:center;background:#f4f5fa}
+body .knowledge .kn-doc-row [data-add] {color:white;background:var(--night)}
+body .knowledge .kn-list button {min-height:41px;border-radius:12px}
+body .knowledge .kn-list:not(:has(button)) {max-height:none;justify-content:center;gap:8px;padding:12px 0}
+body .knowledge .kn-list:not(:has(button)):has(p)::before {
+  content:'';background:center/contain no-repeat url('./art/archive-state.svg');height:105px;width:100%;
+}
+body .knowledge .kn-list p {font-size:.915rem;line-height:1.5;color:var(--muted)}
+body .knowledge .kn-history label {border-radius:13px;background:#f5f6fb;min-height:52px;padding:14px}
+body .knowledge .kn-posts article {margin:9px 0;padding:16px;border:1px solid var(--line);border-radius:17px}
+body .knowledge>footer {padding:14px 22px;z-index:2}
+body .knowledge>footer [data-save] {min-height:46px;justify-content:center;flex-shrink:0}
+@media(max-width:720px) {
+  body dialog.knowledge {border-radius:19px}
+  body .knowledge>header {padding:11px 13px;gap:8px}
+  body .knowledge .kn-brand {gap:6px}
+  body .knowledge .kn-brand .brand-picker {flex:1;min-width:0}
+  body .knowledge .kn-brand select.brand-picker {max-width:100%}
+  body .knowledge .kn-body:not([hidden])>nav {padding:8px;gap:4px}
+  body .knowledge nav [data-section] {min-height:39px;font-size:.84rem;justify-content:center;padding-inline:10px}
+  body .knowledge .kn-heading h3 {font-size:1.09rem}
+  body .knowledge .kn-mode button {font-size:.82rem;padding-inline:9px}
+  body .knowledge .kn-heading {flex-wrap:wrap}
+  body .knowledge .kn-editor .kn-tools {padding:4px;justify-content:space-between}
+  body .knowledge .kn-tools button {padding:5px}
+  body .knowledge .kn-editor :is(textarea,.kn-preview) {padding:14px}
+  body .knowledge>footer {padding:12px;gap:8px}
+}
+
+/* Shared channel names and count toggle. */
+#channel-details {
+  display:inline-flex;align-items:center;gap:8px;
+  min-height:40px;padding:3px 4px 3px 0;font:inherit;letter-spacing:-.02em;color:var(--ink);
+  cursor:pointer;background:none;border:0;border-radius:10px;
+}
+#channel-details:hover {color:var(--purple)}
+#channel-details>span:not([hidden]) {
+  display:grid;place-items:center;min-width:24px;min-height:24px;padding:2px 6px;
+  border-radius:17px;font-size:.83rem;font-weight:680;line-height:1;background:var(--purple-light);color:var(--purple-dark)
+}
+#channel-details>svg {width:15px;height:15px;color:var(--muted)}
+#channel-details[aria-expanded=true]>svg {rotate:180deg}
+
+/* Both pickers size their tiles to the editor pane, not the viewport. */
+#composer .channel-picker,body .studio-platforms {container-type:inline-size}
+#composer #composer-channels:not(.compact),body #studio-channels:not(.compact) {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5rem),1fr));gap:7px;
+}
+@container (min-width:32rem){
+  #composer #composer-channels:not(.compact),body #studio-channels:not(.compact) {grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+#composer #composer-channels .channel-choice,body #studio-channels .studio-channel {
+  position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  text-align:center;min-width:0;font-size:.765rem;font-weight:580;overflow-wrap:anywhere;
+}
+#composer #composer-channels .composer-channel-label {display:block;max-width:100%;min-width:0}
+#composer #composer-channels:not(.compact) .channel-choice {min-height:54px;padding:8px 3px;gap:4px;border-radius:12px}
+#composer #composer-channels:not(.compact) .channel-choice .platform-icon,
+#composer #composer-channels:not(.compact) .channel-choice svg,body #studio-channels .studio-channel svg {width:19px;height:19px}
+
+/* The native target covers the full channel tile in both editors. */
+#composer #composer-channels .channel-choice input,body #studio-channels .studio-channel input {
+  position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:inherit;opacity:0;z-index:1;
+}
+#composer #composer-channels .channel-choice:has(:checked)::after,body #studio-channels .studio-channel:has(:checked)::after {
+  content:'';position:absolute;top:0;right:0;width:16px;height:16px;
+  border-radius:50%;box-shadow:0 0 0 2px white;
+  background:var(--purple) center/12px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='white' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3.2 3.3L13 5'/%3E%3C/svg%3E");
+  pointer-events:none;
+}
+@media(forced-colors:active){
+  #composer #composer-channels .channel-choice input,body #studio-channels .studio-channel input {opacity:1;inset:1px 1px auto auto;width:16px;height:16px}
+  #composer #composer-channels .channel-choice:has(:checked)::after,body #studio-channels .studio-channel:has(:checked)::after {display:none}
+}
+
+/* Align shortcuts as combinations rather than distributing individual keys. */
+#info-dialog:has(.keyboard-list) {width:min(460px,calc(100% - 24px))}
+#info-dialog:has(.keyboard-list) #info-content {padding:10px clamp(14px,4vw,25px) 17px}
+#info-content .keyboard-list {margin:0}
+#info-content .keyboard-list+h3 {margin:16px 0 3px;color:var(--purple-dark);font-size:.875rem}
+#info-content .keyboard-list li {align-items:center;gap:8px;min-height:45px;padding:8px 0;color:var(--ink);font-size:.91rem;line-height:1.28;border-color:var(--line)}
+#info-content .keyboard-list li:last-child {border-bottom:0}
+#info-content .keyboard-list li>span:last-child {display:flex;gap:4px;flex-shrink:0}
+#info-content .keyboard-list kbd {
+  background:#f6f7fb;color:#363559;border-color:#d6d9e8;
+  font-family:inherit;font-size:.84rem;font-weight:620;line-height:1.1;
+  padding:5px 7px;min-width:28px;text-align:center;border-radius:7px;
+}

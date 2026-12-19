@@ -62,10 +62,9 @@ html body {background:var(--haze)}
 body[data-planner-view=home] :is(.app-shell .sidebar,.main-shell .topbar) {background:transparent}
 body[data-planner-view=home] #main {max-width:none;padding:0;margin:0}
 body[data-planner-view=home] #main .page-heading {position:absolute;z-index:3;top:calc(var(--nav-height) + 10px);right:22px}
-body[data-planner-view=home] #main .page-identity,body[data-planner-view=home] #main .create-post {
+body[data-planner-view=home] #main .page-identity {
   position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px;min-width:0;min-height:0;padding:0;
 }
-body[data-planner-view=home] #main .create-post {display:none}
 body[data-planner-view=home] #workspace-tools>summary {width:42px;min-height:42px;justify-content:center;border-radius:50%;background:#15163670;color:white;border-color:#ffffff30;padding:0}
 body[data-planner-view=home] #workspace-tools>summary :is(.workspace-tools-label,[data-icon=chevron-down]),body[data-planner-view=home] #workspace-tools>summary::after {display:none}
 body[data-planner-view=home] .planner-panel {border-radius:0}

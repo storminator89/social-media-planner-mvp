@@ -1,3 +1,4 @@
+import {verifyModalKeys} from './planner-keys.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createPlannerImportUI} from '../../public/planner-import-ui.js';
 import {createDemoState} from '../../public/model.js';
@@ -17,9 +18,7 @@ test('invalid UTF8 and oversize files rejected before preview',async()=>{for(con
 
 // Exercise the actual global shortcut handler with focus on the dialog close button.
 test('import dialog blocks global new-post and search shortcuts',async()=>{
- const {readFileSync}=await import('node:fs'),{runInNewContext}=await import('node:vm');const source=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');const start=source.indexOf("document.addEventListener('keydown',e=>{if(e.ctrlKey");const end=source.indexOf(";window.addEventListener('beforeunload'",start);let handler,calls=0;
- runInNewContext(source.slice(start,end),{document:{activeElement:{tagName:'BUTTON'},addEventListener:(name,fn)=>handler=fn},$:id=>({open:id==='#planner-import-dialog',focus:()=>calls++}),view:'calendar',openComposer:()=>calls++,openIdea:()=>calls++});
- for(const key of ['n','/'])handler({key,preventDefault(){calls++;}});assert.equal(calls,0);
+ verifyModalKeys('planner-import-dialog');
 });
 
 test('late failure from an older selected file cannot erase a newer verified preview',async()=>{

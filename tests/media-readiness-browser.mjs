@@ -177,6 +177,12 @@ async function check(browser,width,direct) {
     await hint('facebook').filter({hasText:'Atelier Nord'}).waitFor();
     assert.equal(await hint('facebook').getAttribute('data-account-state'),'ready');
     assert.match(await hint('facebook').getAttribute('aria-label'),/Versand freigegeben/);
+    const details=editor.locator('#channel-details');
+    assert.equal(await details.getAttribute('aria-expanded'),'false');
+    await hint('instagram').filter({hasText:'Speicher fehlt'}).waitFor();
+    assert.match(await hint('instagram').evaluate(el=>el.closest('label').title),/Medienspeicher fehlt/);
+    await details.click();
+    assert.equal(await details.getAttribute('aria-expanded'),'true');
     for(const [id] of affected){
       const notice=hint(id);
       await notice.filter({hasText:'Speicher fehlt'}).waitFor();
@@ -184,6 +190,7 @@ async function check(browser,width,direct) {
       assert.match(await notice.getAttribute('aria-label'),/Medienspeicher fehlt/);
       assert.ok(await notice.evaluate(el=>el.scrollWidth<=el.clientWidth),id+' warning must fit');
     }
+    await details.click();
     assert.deepEqual(await checked(),['facebook']);
     // Add all ready accounts to an existing manual selection.
     await editor.locator('#composer-channels input[value=x]').check();

@@ -1,3 +1,4 @@
+import {defaultPostChannels} from '../../public/composer-shelf.js';
 import {preservationContext} from './preservation-context.mjs';
 import {createComposerMedia} from '../../public/composer-media.js';
 import test from 'node:test';
@@ -29,7 +30,14 @@ test('idea can explicitly become a channel-less text draft, never a channel-less
 test('all-channels search finds channel-less drafts while individual channel filter excludes them',()=>{assert.equal(filterPosts([draft()],{status:'draft',query:'später',tag:'A, B'}).length,1);assert.equal(filterPosts([draft()],{status:'draft',channel:'instagram'}).length,0)});
 test('draft timing clears schedule even if editor contains a date',()=>{const timing=createEditorTiming();timing.open(draft());assert.deepEqual(timing.forSave({status:'draft',local:'2099-01-15T10:00',zone:'Europe/Berlin',channels:[]}),{scheduleBinding:null,scheduledInstant:null})});
 const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
-test('actual composer defaults preserve existing channels; only all-channel new draft starts without one',()=>{const expression=app.match(/const channels=(.*?);renderComposerChannels/)?.[1];assert.ok(expression);for(const [post,channel,draft,expected] of [[null,'all',true,[]],[null,'all',false,['instagram']],[null,'bluesky',true,['bluesky']],[{channels:[]},'instagram',false,[]],[{channels:['linkedin']},'all',true,['linkedin']]])assert.equal(JSON.stringify(vm.runInNewContext(expression,{post,channel,draft,continuation:null})),JSON.stringify(expected));});
+test('a new post uses the current channel only when the project supports it',()=>{
+  assert.deepEqual(defaultPostChannels(CHANNELS,'all',true),[]);
+  assert.deepEqual(defaultPostChannels(CHANNELS,'all',false),['instagram']);
+  assert.deepEqual(defaultPostChannels(CHANNELS,'bluesky',true),['bluesky']);
+  assert.deepEqual(defaultPostChannels([{id:'youtube'}],'all',false),[]);
+  assert.deepEqual(defaultPostChannels([{id:'instagram',enabled:false}],'instagram',false),[]);
+  assert.match(app,/continuation\?\.channels\|\|post\?\.channels\|\|defaultPostChannels/);
+});
 test('save restores all-channel visibility and cards label missing channel without added prose',()=>{assert.match(app,/previous\?\.status==='idea'\|\|\(status==='draft'&&!post\.channels\.length\)/);assert.match(app,/post.status==='draft'&&!post.channels.length\?'<span class="draft-continue">Ohne Kanal<\/span>'/);});
 
 function actualFunction(name){const start=app.search(new RegExp(`(?:async )?function ${name}\\(`));assert.ok(start>=0,name);const next=app.slice(start+1).search(/\n(?:async )?function /);return app.slice(start,next<0?undefined:start+1+next);}

@@ -1,5 +1,6 @@
 import {showModels, modelHeader} from './ai-model.js';
 import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
+import {createActionIcon} from './takt-icons.js';
 
 const root = '/api/providers/meta/comments';
 const nodes = Object.fromEntries([...document.querySelectorAll('[id^="inbox-"]')]
@@ -55,6 +56,11 @@ function writeReply(post,comment,provider,refreshThread) {
 function renderComment(post,comment,provider,canPublish) {
   const card = nodes.comment.content.cloneNode(true);
   displayComment(card,comment);
+  const initials = card.querySelector('.inbox-initials');
+  const words = comment.author?.trim().split(/\s+/u) || [];
+  const letters = words.length > 1 ? [words[0],words.at(-1)] : words;
+  initials.textContent = letters.map(word=>Array.from(word)[0]).join('').toLocaleUpperCase('de-DE') || '?';
+  initials.dataset.tone = String(initials.textContent.codePointAt(0) % 4);
   const thread = card.querySelector('details');
   const status = thread.querySelector('[role="status"]');
   const list = thread.querySelector('ul');
@@ -89,15 +95,45 @@ function renderComment(post,comment,provider,canPublish) {
   return card;
 }
 
+// Match the loaded top-level comments. Toggling visibility keeps open threads
+// and their existing reply handlers intact, without extra provider requests.
+function filterInbox() {
+  const clean = value => value.normalize('NFC').toLocaleLowerCase('de-DE');
+  const query = clean(nodes.query.value.trim());
+  let matches = 0;
+  for (const post of nodes.posts.children) {
+    const all = !query || clean(post.querySelector('h2').textContent).includes(query);
+    let count = 0;
+    for (const comment of post.querySelectorAll('.inbox-comment')) {
+      comment.hidden = !all && !['.inbox-byline strong','.inbox-message'].some(selector=>
+        clean(comment.querySelector(selector).textContent).includes(query));
+      if (!comment.hidden) count++;
+    }
+    const total = post.querySelector('.inbox-total');
+    total.textContent = String(count);
+    total.setAttribute('aria-label',count === 1 ? '1 Kommentar' : count + ' Kommentare');
+    post.hidden = count === 0;
+    matches += count;
+  }
+  nodes.count.hidden = !query || nodes.search.hidden;
+  nodes.count.textContent = !query ? '' : !matches ? 'Keine passenden Kommentare.' : matches + ' Treffer';
+}
+nodes.query.addEventListener('input', filterInbox);
+
 function renderInbox({posts,hasMore,provider,canPublish}) {
   const cards = posts.filter(post => post.comments?.length).map(post => {
     const card = nodes.post.content.cloneNode(true);
+    const network = card.querySelector('.network');
+    network.dataset.channel = provider;
+    network.append(createActionIcon(provider));
     card.querySelector('h2').textContent = post.title || defaultPost;
     card.querySelector('ul').replaceChildren(...post.comments.map(comment => renderComment(post,comment,provider,canPublish)));
     card.querySelector('.inbox-post > .inbox-status').hidden = !post.hasMore;
     return card;
   });
   nodes.posts.replaceChildren(...cards);
+  nodes.search.hidden = !cards.length;
+  filterInbox();
   const unavailable = posts.filter(post => post.comments === null).length;
   nodes.status.textContent = unavailable
     ? `Kommentare für ${unavailable} ${unavailable===1?'Beitrag':'Beiträge'} nicht verfügbar.`
@@ -110,6 +146,9 @@ async function load() {
   const provider = nodes.provider.value;
   nodes.refresh.disabled = true;
   nodes.connect.hidden = true;
+  if (nodes.search.dataset.channel !== provider) nodes.query.value = '';
+  nodes.search.dataset.channel = provider;
+  nodes.count.hidden = nodes.search.hidden = true;
   nodes.posts.replaceChildren();
   nodes.status.textContent = 'Kommentare werden geladen …';
   try {

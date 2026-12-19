@@ -8,18 +8,51 @@ element('url').textContent=address.href;
 if(['localhost','127.0.0.1','[::1]'].includes(address.hostname)){
   element('url').parentElement.nextElementSibling.textContent='Lokale API · Bearer-Schlüssel erforderlich';
 }
-element('file').addEventListener('change',()=>{
-  element('name').textContent=element('file').files[0]?.name||'Bild oder Video wählen';
+const fileInput=element('file');
+const preview=element('preview');
+const picker=fileInput.closest('.mcp-picker');
+const maxBytes=20*1024*1024;
+const fileHint='JPG, PNG, WebP, MP4 oder WebM · bis 20 MiB';
+let previewUrl;
+function clearPreview(){
+  preview.replaceChildren();
+  if(previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl=undefined;
+}
+function previewFile(file){
+  clearPreview();
+  if(!file?.size || file.size>maxBytes || !fileInput.accept.split(',').includes(file.type)) return;
+  const video=file.type.startsWith('video/');
+  const media=document.createElement(video?'video':'img');
+  if(video){
+    media.muted=true;
+    media.playsInline=true;
+    media.preload='metadata';
+  } else media.alt='';
+  previewUrl=URL.createObjectURL(file);
+  media.addEventListener('error',()=>{if(media.parentNode===preview) clearPreview();},{once:true});
+  media.src=previewUrl;
+  preview.append(media);
+}
+// The native input covers the drop area. Choosing or dropping a file only
+// renders a local object URL, the existing explicit submit uploads it.
+fileInput.addEventListener('dragover',()=>picker.classList.add('dragging'));
+for(const name of ['drop','dragleave','dragend'])fileInput.addEventListener(name,()=>picker.classList.remove('dragging'));
+fileInput.addEventListener('change',()=>{
+  const file=fileInput.files[0];
+  previewFile(file);
+  element('name').textContent=file?.name||'Bild oder Video wählen';
   element('ready').hidden=true;
-  status.textContent='JPG, PNG, WebP, MP4 oder WebM · bis 20 MiB';
+  status.textContent=file&&(!file.size||file.size>maxBytes)?'Bitte eine Datei bis 20 MiB wählen.':fileHint;
 });
+form.addEventListener('reset',clearPreview);
 form.addEventListener('submit',async event=>{
   event.preventDefault();
   const file=element('file').files[0];
   const alt=element('alt').value.trim();
   element('ready').hidden=true;
   if(!file||!alt){status.textContent='Datei und Beschreibung fehlen.';return;}
-  if(!file.size||file.size>20*1024*1024){status.textContent='Bitte eine Datei bis 20 MiB wählen.';return;}
+  if(!file.size||file.size>maxBytes){status.textContent='Bitte eine Datei bis 20 MiB wählen.';return;}
   for(const field of form.elements)field.disabled=true;
   status.textContent='Wird hochgeladen …';
   try{

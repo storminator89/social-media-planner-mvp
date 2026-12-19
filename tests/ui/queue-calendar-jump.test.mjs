@@ -1,3 +1,4 @@
+import {plannerKey} from '../../public/planner-keys.js';
 import {proposalLabel,proposalTime} from '../../public/ai-plan.js';
 import {calendarActivity,renderActivity,activitySummary} from '../../public/calendar-activity.js';
 import {plannerViews} from '../../public/planner-search.js';
@@ -141,8 +142,13 @@ test('XSS-shaped titles, labels and IDs remain inert; day action contains only v
 for(const view of ['calendar','list'])for(const range of ['week','month'])test(`unchanged ${view}/${range} rendering has no Queue jump or extra headings`,t=>{const h=harness(t);h.c.view=view;h.c.range=range;h.c.anchor=new Date('2027-01-01T12:00');h.c.calendarStatus='all';h.c.render();assert.doesNotMatch(h.html,/queue-calendar|queue-day-heading/);noNestedButtons(h.html);});
 test('narrow month and week agenda renderers keep their established paths',t=>{const h=harness(t);h.c.view='calendar';h.c.anchor=new Date('2027-01-01T12:00');const posts=h.c.relevantPosts();for(const out of [h.c.renderMobileWeek(posts,startOfWeek(h.c.anchor)),h.c.renderAgenda(posts,true),h.c.renderMonth(posts),h.c.renderWeek(posts)])assert.doesNotMatch(out,/queue-calendar|queue-day-heading/);});
 test('Escape/Enter/Space do not create a post through the global keyboard shortcut',async t=>{
-  const h=harness(t);await h.click(h.dayButton('2027-01-01'));const line=app.split('\n').find(l=>l.startsWith("$('#composer-form').addEventListener"));const start=line.indexOf("document.addEventListener('keydown'");const end=line.indexOf(";window.addEventListener('beforeunload'",start);
-  let handler;h.c.document.addEventListener=(name,fn)=>{if(name==='keydown')handler=fn};vm.runInContext(line.slice(start,end),h.c);for(const key of ['Escape','Enter',' ']){handler({key,preventDefault:()=>assert.fail('Unexpected key interception')});assert.equal(h.c.view,'calendar');assert.equal(h.doc.activeElement,h.$('#period-title'));}
+  const h=harness(t);await h.click(h.dayButton('2027-01-01'));
+  h.doc.activeElement.closest=()=>null;
+  for(const key of ['Escape','Enter',' ']){
+    const unexpected=()=>assert.fail('Unexpected key interception');
+    plannerKey({key,preventDefault:unexpected},h.doc,h.c.view,unexpected,unexpected);
+    assert.equal(h.c.view,'calendar');assert.equal(h.doc.activeElement,h.$('#period-title'));
+  }
 });
 
 test('hard reload restores only the existing route, not transient jump day or filters',async t=>{

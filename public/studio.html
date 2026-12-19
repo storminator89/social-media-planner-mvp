@@ -11,6 +11,9 @@
   <script type="module" src="/studio.js"></script>
   <link rel="stylesheet" href="./panorama.css">
   <script type="module" src="./panorama.js"></script>
+  <link rel="stylesheet" href="./takt-ui.css">
+  <link rel="stylesheet" href="./tools-ui.css">
+  <link rel="stylesheet" href="./studio-ui.css">
 </head>
 <body class="takt-scene--flow">
   <header class="studio-topbar">
@@ -34,7 +37,7 @@
             <label class="studio-heading-label" for="studio-prompt">Deine Idee</label>
             <textarea id="studio-prompt" rows="3" maxlength="2000" placeholder="Thema, Zielgruppe und eine Sache, die hängen bleiben soll"></textarea>
             <fieldset class="studio-platforms">
-              <legend>Kanäle</legend>
+              <legend><span>Kanäle</span></legend>
               <div id="studio-channels" class="studio-channel-list" role="group" aria-label="Kanäle"></div>
             </fieldset>
           <select hidden class="ai-picker" id="story-model" aria-label="Storyboard-Modell"></select>
@@ -108,7 +111,7 @@
 
           <section class="studio-card studio-post" aria-labelledby="studio-post-title">
             <h2 id="studio-post-title">Beitrag</h2>
-            <label class="studio-field" for="studio-caption">Caption<textarea id="studio-caption" rows="3" maxlength="4000"></textarea></label>
+            <label class="studio-field" for="studio-caption">Beitragstext<textarea id="studio-caption" rows="3" maxlength="4000"></textarea></label>
             <details class="studio-details studio-post-details" id="studio-channel-details" hidden>
               <summary data-icon="file">Eigene Kanaltexte<span data-trailing-icon="chevron-down"></span></summary>
               <div class="studio-details-body studio-channel-texts" id="studio-channel-texts"></div>
@@ -127,22 +130,33 @@
             <canvas id="studio-canvas" width="720" height="1280" role="img" aria-label="Vorschau der ausgewählten Szene" hidden></canvas>
             <video id="studio-video" controls playsinline preload="metadata" aria-label="Gerendertes Kurzvideo" hidden></video>
           </div>
+          <div class="scene-player" id="studio-player" role="group" aria-label="Szenenvorschau ohne Ton" hidden>
+            <button type="button" class="icon-button" aria-label="Szenen ohne Ton abspielen"></button>
+            <div class="scene-readout">
+              <span class="scene-number"></span>
+              <span><time>00:00</time> / <span class="scene-duration"></span></span>
+            </div>
+            <div class="scene-seek">
+              <div class="scene-ticks" aria-hidden="true"></div>
+              <input type="range" min="0" step="0.05" value="0" aria-label="Position der Szenenvorschau">
+            </div>
+          </div>
           <div class="studio-progress" id="studio-progress-box" hidden>
             <progress id="studio-progress" max="100" value="0" aria-label="Video wird gerendert"></progress>
             <button type="button" class="button quiet" id="studio-render-cancel" data-icon="x">Abbrechen</button>
           </div>
           <div class="studio-preview-actions">
-            <button type="button" class="button primary" id="studio-render" data-icon="play" disabled>Short rendern</button>
-            <a class="button quiet" id="studio-download" data-icon="download" download hidden>Video laden</a>
+            <button type="button" class="button primary" id="studio-render" data-icon="play" disabled><span>Video erstellen</span></button>
+            <a class="button quiet" id="studio-download" data-icon="download" download hidden>Herunterladen</a>
           </div>
           <div class="studio-save-options" id="studio-save-options" hidden>
             <label class="studio-field" for="studio-alt">Videobeschreibung<textarea id="studio-alt" rows="2" maxlength="2000"></textarea></label>
             <div class="studio-actions">
-              <button type="button" class="button subtle" id="studio-save" data-icon="archive">Als Entwurf speichern</button>
+              <button type="button" class="button primary" id="studio-save-guidance" data-icon="arrow-right" hidden><span></span></button>
+              <button type="button" class="button primary" id="studio-save" data-icon="archive">Als Entwurf speichern</button>
               <a class="button primary" id="studio-open-draft" data-icon="arrow-right" href="/#drafts" hidden>Entwurf öffnen</a>
               <a class="button subtle" id="studio-tiktok-upload" data-icon="tiktok" hidden>TikTok-Upload prüfen</a>
             </div>
-            <p class="studio-note" id="studio-save-guidance"></p>
           </div>
           <p class="studio-note" id="studio-render-note" role="status"></p>
         </aside>
@@ -154,7 +168,7 @@
         <h2>Schreibhilfe</h2>
         <label class="studio-field" for="studio-text-mode">Aufgabe
           <select id="studio-text-mode">
-            <option value="caption">Caption schreiben</option>
+            <option value="caption">Beitrag schreiben</option>
             <option value="improve">Text verbessern</option>
             <option value="hashtags">Hashtags vorschlagen</option>
             <option value="first_comment">Ersten Kommentar schreiben</option>
@@ -176,7 +190,7 @@
         <textarea id="studio-text-result" rows="10" maxlength="4000" placeholder="Hier erscheint der Textvorschlag"></textarea>
         <div class="studio-actions">
           <button type="button" class="button quiet" id="studio-copy" data-icon="copy" disabled>Kopieren</button>
-          <button type="button" class="button subtle" id="studio-accept" data-icon="check" disabled>Als Caption übernehmen</button>
+          <button type="button" class="button subtle" id="studio-accept" data-icon="check" disabled>Als Beitragstext übernehmen</button>
         </div>
       </section>
     </section>

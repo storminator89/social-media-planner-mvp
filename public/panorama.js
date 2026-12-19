@@ -1,6 +1,10 @@
+import {installPlanTimeline} from './plan-timeline.js';
+import {installMotion,dissolveSky} from './motion.js';
+import {installComposerShelf} from './composer-shelf.js';
+import {decorateSky} from './scenery.js';
 import {installAIDesk} from './ai-desk.js';
 import {attachLandscape} from './horizon.js';
-import {actionIcon as icon,channelIconName} from './takt-icons.js';
+import {actionIcon as icon,createActionIcon,channelIconName} from './takt-icons.js';
 
 // All links are same-origin. Keep the planner's existing view buttons so that
 // switching sections doesn't discard unfinished input in the launchpad.
@@ -18,13 +22,21 @@ const tools=[
   ['automation.html#mcp','MCP & API','settings']
 ];
 const sceneTimes={
-  calendar:1080,list:1080,drafts:385,queue:1205,backlog:962,media:1098,archive:10,
+  calendar:1080,list:1080,drafts:411,queue:1215,backlog:940,media:1010,archive:10,
   ideas:460,connections:1118,insights:1310,studio:1145,comments:430,performance:1300,
-  'post-groups':1185,automation:1355
+  'post-groups':1185,automation:1355,linkedin:855,meta:975,'pinterest-publish':1085,
+  mastodon:380,'mastodon-publish':410,'social-publish':1098,'reddit-publish':475,
+  'bluesky-publish':780,'tiktok-upload':1250
+};
+const motifs={
+  calendar:'sail',list:'sail',drafts:'balloon',queue:'bridge',backlog:'town',media:'sail',
+  ideas:'balloon',archive:'town',connections:'beacon',insights:'stars',studio:'stars',
+  comments:'town',performance:'stars','post-groups':'bridge',automation:'stars'
 };
 const file=location.pathname.split('/').pop().replace(/\.html$/,'');
 const planner=document.getElementById('main');
 const root=document.body;
+if(!planner)root.dataset.tool=file;
 const heading=document.querySelector('main > :is(.page-heading,.performance-heading,.studio-heading,.page-header)');
 
 function link([key,text,glyph],withIcon=true){
@@ -82,11 +94,38 @@ function standaloneNav(){
 // including keyboard changes, resets, and navigation from the queue.
 function installLens(){
   const select=document.querySelector('#channel-filter');
-  const strip=document.querySelector('#network-lens');
+  const rail=document.querySelector('#network-lens');
+  const strip=document.createElement('div');
+  strip.className='lens-track';
+  const step=(direction,title)=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='lens-step';
+    button.setAttribute('aria-label',title);
+    button.title=title;
+    button.innerHTML=icon(direction===1?'chevron-right':'chevron-left');
+    button.onclick=()=>strip.scrollBy({left:direction*Math.max(44,strip.clientWidth-48),
+      behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    return button;
+  };
+  const back=step(-1,'Vorherige Kanäle'),more=step(1,'Weitere Kanäle');
+  rail.replaceChildren(back,strip,more);
+  const edges=()=>{
+    back.disabled=strip.scrollLeft<1;
+    more.disabled=strip.scrollLeft+strip.clientWidth>=strip.scrollWidth-1;
+  };
+  const fit=()=>{
+    if(!rail.clientWidth)return;
+    back.hidden=more.hidden=strip.scrollWidth<=rail.clientWidth+1;
+    edges();
+  };
+  strip.addEventListener('scroll',edges,{passive:true});
+  if(typeof ResizeObserver==='function')new ResizeObserver(fit).observe(rail);
+  else window.addEventListener('resize',fit);
   let keys='';
   const update=()=>{
-    strip.hidden=!['calendar','list','drafts','backlog','queue','archive'].includes(root.dataset.plannerView);
-    if(strip.hidden)return;
+    rail.hidden=!['calendar','list','drafts','backlog','queue','archive'].includes(root.dataset.plannerView);
+    if(rail.hidden)return;
     const items=[...select.options];
     const signature=JSON.stringify(items.map(item=>[item.value,item.label]));
     if(signature!==keys){
@@ -102,6 +141,7 @@ function installLens(){
         return item;
       }));
     }
+    fit();
     for(const button of strip.children){
       const on=button.value===select.value;
       if(on&&button.getAttribute('aria-pressed')!=='true'){
@@ -111,7 +151,17 @@ function installLens(){
       }
       button.setAttribute('aria-pressed',String(on));
     }
+    edges();
   };
+  strip.addEventListener('keydown',event=>{
+    if(event.altKey||event.metaKey||event.ctrlKey||event.shiftKey)return;
+    const target={ArrowLeft:event.target.previousElementSibling,ArrowRight:event.target.nextElementSibling,
+      Home:strip.firstElementChild,End:strip.lastElementChild}[event.key];
+    if(!target?.focus)return;
+    event.preventDefault();
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'nearest',inline:'nearest'});
+  });
   strip.addEventListener('click',event=>{
     const button=event.target.closest('button');
     if(!button)return;
@@ -177,8 +227,9 @@ function mountScenes(){
     if(!landscape){
       heading.prepend(backdrop);
       if(typeof ResizeObserver==='undefined')return;
-      landscape=attachLandscape(canvas,dial,{panorama:true});
+      landscape=attachLandscape(canvas,dial,{panorama:true,transition:dissolveSky});
     }
+    decorateSky(backdrop,motifs[view]||'beacon');
     landscape.paint(sceneTimes[view]??sceneTimes.connections);
   }
   if(planner)new MutationObserver(paint).observe(root,{attributes:true,attributeFilter:['data-planner-view']});
@@ -191,9 +242,17 @@ if(heading){
     channels.before(...tools.map(entry=>link(entry)));
     document.querySelector('#more-manage').parentNode.append(...tools.map(entry=>link(entry)));
     installLens();
+    installComposerShelf();
+    installPlanTimeline(document.getElementById('content'));
     dialogScenes();
   }else{
+    if (heading.classList.contains('page-heading') && file !== 'automation') root.classList.add('publisher-view');
     standaloneNav();
+    if(file==='mastodon-publish'){
+      const mark=createActionIcon('mastodon');
+      mark.classList.add('provider-icon');
+      heading.querySelector('h1').before(mark);
+    }
     const cover=document.querySelector('#studio-cover');
     if(cover&&typeof ResizeObserver!=='undefined'){
       const backdrop=createBackdrop();
@@ -205,3 +264,4 @@ if(heading){
 }
 
 installAIDesk();
+installMotion();

@@ -290,6 +290,12 @@ export function initMetaPage(documentTarget = document, browser = window) {
   }
   function refreshFields() {
     const platform = ui.platform.value;
+    const account = readiness?.connection;
+    const sender = platform === 'instagram' ?
+      (account?.instagramUsername && '@' + account.instagramUsername) : account?.pageName;
+    ui['sender-name'].textContent = sender || PLATFORM[platform];
+    ui['editor-title'].dataset.platform = platform;
+    ui['editor-title'].querySelector('use').setAttribute('href','./takt-icons.svg#' + platform);
     const imageId = ui.image.value;
     const placeholder = documentTarget.createElement('option');
     placeholder.value = '';
@@ -355,6 +361,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     const login = direct ? 'instagram' : 'facebook';
     const name = PLATFORM[login];
     ui.heading.textContent = platform ? PLATFORM[platform] : 'Facebook & Instagram';
+    ui.heading.previousElementSibling?.querySelector('use')?.setAttribute('href','./takt-icons.svg#' + (platform || 'meta'));
     documentTarget.title = 'Takt · ' + ui.heading.textContent;
     ui['connect-label'].textContent = needsInstagram() ? 'Instagram über Facebook verbinden' : 'Mit ' + name + ' verbinden';
     ui['ask-connect'].querySelector('use').setAttribute('href','./takt-icons.svg#' + login);

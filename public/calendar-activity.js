@@ -46,7 +46,7 @@ export function renderActivity(entry,mode='card'){
   </${href?'a':'button'}>`;
 }
 
-export function activitySummary(entries,snapshot){
+export function activitySummary(entries,snapshot,canShift=false){
   const counts=new Map();
   for(const entry of entries){
     const kind=entry.activity?.kind??'plan';
@@ -57,5 +57,7 @@ export function activitySummary(entries,snapshot){
     `<span class="activity-${id}"><b>${counts.get(id)}</b> ${name}</span>`).join('');
   const note=snapshot?.errors?.length||snapshot?.historyPartial||snapshot?.schedule?.hasMore?'Verlauf unvollständig':!snapshot?'Verlauf lädt …':'';
   return `<div class="activity-summary">${totals}${note?`<span role="status">${note}</span>`:''}
-    <button class="button quiet" type="button" data-calendar-journal>${actionIcon('list')}Verlauf</button></div>`;
+    <div class="activity-tools">
+      ${canShift?`<button class="button quiet" type="button" data-action="date-shift" title="Termine verschieben">${actionIcon('calendar')}Termine verschieben</button>`:''}
+      <button class="button quiet" type="button" data-calendar-journal>${actionIcon('list')}Verlauf</button></div></div>`;
 }

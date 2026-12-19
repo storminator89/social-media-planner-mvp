@@ -1,3 +1,4 @@
+import {verifyModalKeys} from './planner-keys.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -87,7 +88,7 @@ test('disconnected opener falls back to a stable focus target',t=>{
 });
 test('actual app wiring is filtered, loaded-only, blocks shortcuts and unload while pending, and uses dedicated intent',()=>{
  const source=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8'),html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8'),css=readFileSync(new URL('../../public/draft-batch.css',import.meta.url),'utf8');
- assert.match(source,/case'batch-drafts':draftBatchUI\?\.open\(relevantPosts\(\)/);assert.match(source,/store\.previewDraftBatch\(ui,options\)/);assert.match(source,/store\.scheduleDraftBatch\(ui,preview\)/);assert.match(source,/canOpen:\(\)=>plannerLoaded&&!localFallback&&!saving/);assert.match(source,/beforeunload[^\n]*draftBatchUI\?\.pending/);assert.match(source,/keydown[^\n]*draft-batch-dialog/);assert.match(html,/id="draft-batch-dialog"[^>]*aria-labelledby="draft-batch-title"/);assert.match(css,/100dvh/);assert.match(css,/overflow-wrap:anywhere/);assert.match(css,/min-height:44px/);
+ assert.match(source,/case'batch-drafts':draftBatchUI\?\.open\(relevantPosts\(\)/);assert.match(source,/store\.previewDraftBatch\(ui,options\)/);assert.match(source,/store\.scheduleDraftBatch\(ui,preview\)/);assert.match(source,/canOpen:\(\)=>plannerLoaded&&!localFallback&&!saving/);assert.match(source,/beforeunload[^\n]*draftBatchUI\?\.pending/);verifyModalKeys('draft-batch-dialog');assert.match(html,/id="draft-batch-dialog"[^>]*aria-labelledby="draft-batch-title"/);assert.match(css,/100dvh/);assert.match(css,/overflow-wrap:anywhere/);assert.match(css,/min-height:44px/);
 });
 
 

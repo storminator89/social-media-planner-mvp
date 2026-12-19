@@ -242,6 +242,15 @@ async function check(browser,width,files) {
     await yt.locator('[data-yt=close]').click();
     assert.equal(profileChecks,0);
     await review.click();
+    // Personal and company authors share this page. Never let a saved
+    // channel silently pick the personal profile on the user's behalf.
+    const author=page.locator('#author');
+    await author.waitFor();
+    assert.equal(await author.inputValue(),'');
+    assert.equal(await page.locator('#preview').isDisabled(),true);
+    assert.equal(profileChecks,0);
+    await author.selectOption('member');
+    await page.locator('#preview').click();
     await page.locator('#review').waitFor();
     assert.equal(await page.locator('#target').textContent(),'Nora Winter');
     assert.equal(await page.locator('#body').textContent(),edited);

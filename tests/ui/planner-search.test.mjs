@@ -114,3 +114,22 @@ test('quick search finds a saved channel-only video, a channel filter and hosted
   assert.equal(searchPlanner(data,'Kommentare').some(item=>item.page==='comments'),false);
   assert.equal(plannerSearchPage('//external.test'),null);
 });
+
+test('search offers direct publishing and account pages only on hosted installations', () => {
+  const commands = {
+    'Kanalstatus':'/post-groups.html',
+    'LinkedIn veröffentlichen':'/social-publish.html?provider=linkedin',
+    'Unternehmensseite':'/linkedin.html',
+    'Mastodon veröffentlichen':'/mastodon-publish.html',
+    'Mastodon einrichten':'/mastodon.html',
+    'Pinterest veröffentlichen':'/pinterest-publish.html',
+    'Reddit veröffentlichen':'/reddit-publish.html',
+    'Threads veröffentlichen':'/social-publish.html?provider=threads'
+  };
+  for (const [phrase, href] of Object.entries(commands)) {
+    const pages = hosted => searchPlanner(state([]),phrase,{hosted})
+      .filter(item => item.kind === 'page').map(item => plannerSearchPage(item.page));
+    assert.deepEqual(pages(true), [href]);
+    assert.deepEqual(pages(false), []);
+  }
+});
