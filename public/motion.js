@@ -8,12 +8,31 @@ function animate(el,frames,duration=320,delay=0){
   const animation=el.animate(frames,{duration,easing:ease,delay,fill:'backwards'});
   playing.add(animation);
   animation.oncancel=animation.onfinish=()=>playing.delete(animation);
+  return animation;
 }
 function cancel(){
   for(const animation of playing)animation.cancel();
   playing.clear();
 }
 reduced.addEventListener('change',cancel);
+
+// Capture just the illustration, never post content or controls. One static
+// frame covers the new landscape as it paints, then the compositor fades it.
+export function dissolveSky(canvas){
+  if(reduced.matches||document.hidden||!canvas.animate||!canvas.isConnected)return;
+  const layer=document.createElement('canvas');
+  layer.className='sky-outgoing';
+  layer.width=canvas.width;
+  layer.height=canvas.height;
+  const buffer=layer.getContext('2d',{alpha:false});
+  if(!buffer)return;
+  buffer.drawImage(canvas,0,0);
+  canvas.after(layer);
+  const clear=()=>layer.remove();
+  const transition=animate(layer,[{opacity:1},{opacity:0}],440);
+  if(transition)transition.finished.then(clear,clear);
+  else clear();
+}
 
 function reveal(el,delay=0,distance=9){
   animate(el,[{opacity:.32,translate:'0 '+distance+'px'},{opacity:1,translate:'0 0'}],330,delay);

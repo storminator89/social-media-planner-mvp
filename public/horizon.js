@@ -181,7 +181,7 @@ export function paintLandscape(ctx,{w,h,scale,x0,y0,radius,minute,panorama,scene
     ctx.fillStyle=ctx.createPattern(tile,'repeat');ctx.fillRect(0,0,w,h);
 }
 
-export function attachLandscape(canvas,dial,{panorama=false}={}){
+export function attachLandscape(canvas,dial,{panorama=false,transition}={}){
   const ctx=canvas.getContext('2d',{alpha:false});
   if(!ctx)return {paint(){},destroy(){}};
   let frame=0,minute=0,signature='';
@@ -245,6 +245,7 @@ export function attachLandscape(canvas,dial,{panorama=false}={}){
     const radius=face.width*scale*.41;
     const previous=latest;
     latest={w,h,scale,x0,y0,radius,minute,panorama,scene};
+    if(previous&&panorama&&(previous.minute!==minute||previous.scene!==scene))transition?.(canvas);
     if(!previous||panorama){paintLandscape(ctx,latest);return}
     submit();
   }

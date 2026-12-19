@@ -91,6 +91,7 @@ body .panoramic h1:focus-visible {outline-color:var(--dawn)}
 body.satellite main .panoramic :is(.provider-icon,h1 svg,h1[data-icon]::before){
   color:#ffe3b7;filter:drop-shadow(0 2px 6px #05042955);
 }
+.sky-landscape .sky-outgoing {position:absolute;inset:0;pointer-events:none}
 body .sky-landscape .sky-detail {position:absolute;inset:0;pointer-events:none}
 .sky-detail svg {position:absolute;width:37px;top:44%;left:44%;overflow:visible}
 [data-scene=sail] .sky-detail svg {top:calc(71% - 25px);left:calc(54% - 75px);width:29px}
@@ -152,6 +153,7 @@ body .panoramic .sky-landscape>i::after {
   @keyframes trace {from {stroke-dashoffset:130}to {stroke-dashoffset:0}}
   @keyframes beat {0%,100% {scale:1}45% {scale:1 1.35}}
   @keyframes change-tab {from {opacity:.42;translate:0 4px}to {opacity:1;translate:0}}
+  .sky-detail {animation:fade-in .32s ease-out}
   .sky-detail::before {animation:glint 1.7s ease-in-out 2}
   .sky-detail::after {animation:glint 2s .3s ease-in-out 2}
   [data-scene=sail] .sky-detail svg {animation:sail 4.5s cubic-bezier(.15,.55,.3,1)}

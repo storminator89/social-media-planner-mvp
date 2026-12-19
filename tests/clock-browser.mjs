@@ -84,6 +84,25 @@ async function check(width,mode){
     else assert.ok(workers>=1);
     await page.locator((width<600?'.mobile-nav':'.main-nav')+' [data-view=calendar]').click();
     await page.locator('[data-planner-view=calendar]').waitFor();
+    await page.waitForFunction(()=>document.querySelector('.panoramic .sky-landscape canvas')?.width>300);
+    await page.evaluate(()=>{
+      window.scenesDrawn=0;
+      const observer=new MutationObserver(records=>{
+        for(const record of records)for(const node of record.addedNodes){
+          if(node.matches?.('canvas.sky-outgoing'))window.scenesDrawn++;
+        }
+      });
+      observer.observe(document.querySelector('.panoramic .sky-landscape'),{childList:true});
+    });
+    const nav=width<600?'.mobile-nav':'.main-nav';
+    await page.locator(nav+' [data-view=queue]').click();
+    await page.locator('[data-planner-view=queue]').waitFor();
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    assert.equal(await page.evaluate(()=>window.scenesDrawn),width<600?0:1);
+    await page.locator(nav+' [data-view=backlog]').click();
+    await page.locator('[data-planner-view=backlog]').waitFor();
+    await page.locator('.sky-outgoing').waitFor({state:'detached'});
+    assert.equal(await page.locator('.panoramic .sky-landscape canvas').count(),1);
     assert.deepEqual(errors,[]);
     console.log(width,mode,'time, uncut digits, stable drag, daylight and keyboard wrap passed');
   }finally{await context.close();DB.sql.close()}

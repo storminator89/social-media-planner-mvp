@@ -1,5 +1,5 @@
 import {installPlanTimeline} from './plan-timeline.js';
-import {installMotion} from './motion.js';
+import {installMotion,dissolveSky} from './motion.js';
 import {installComposerShelf} from './composer-shelf.js';
 import {decorateSky} from './scenery.js';
 import {installAIDesk} from './ai-desk.js';
@@ -227,7 +227,7 @@ function mountScenes(){
     if(!landscape){
       heading.prepend(backdrop);
       if(typeof ResizeObserver==='undefined')return;
-      landscape=attachLandscape(canvas,dial,{panorama:true});
+      landscape=attachLandscape(canvas,dial,{panorama:true,transition:dissolveSky});
     }
     decorateSky(backdrop,motifs[view]||'beacon');
     landscape.paint(sceneTimes[view]??sceneTimes.connections);
