@@ -98,7 +98,7 @@ export function quickText(initial={}){
 }
 
 export function installLaunchpad(root,zone,proceed,{posts=()=>[],enabled=true}={}){
-  let copy=quickText(),slot,stage,landscape,handedOff;
+  let copy=quickText(),slot,stage,landscape,handedOff,dragging=false;
   const find=s=>stage.querySelector(s);
   let active='',started=false,edited=false,restored=false,hadText=false,resetTime=false,slots,advice,checkTimer;
   const sets=channelSets({
@@ -194,7 +194,7 @@ export function installLaunchpad(root,zone,proceed,{posts=()=>[],enabled=true}={
   }
   function queueCheck(){
     clearTimeout(checkTimer);
-    checkTimer=setTimeout(showAdvice,110);
+    if(!dragging)checkTimer=setTimeout(showAdvice,110);
   }
   function comparePad(){
     const pair=backup.comparison;
@@ -311,6 +311,7 @@ export function installLaunchpad(root,zone,proceed,{posts=()=>[],enabled=true}={
     const next=root.querySelector('.launch');
     if(next===stage)return;
     landscape?.destroy();
+    dragging=false;
     stage=next;
     if(!stage)return;
     if(!slot||!hasDay(slot.day)){
@@ -330,13 +331,19 @@ export function installLaunchpad(root,zone,proceed,{posts=()=>[],enabled=true}={
     controls();time(slot.minute);
     const track=event=>{
       const r=ring.getBoundingClientRect();
-      time(dialMinute(event.clientX-r.left-r.width/2,event.clientY-r.top-r.height/2));changed();
+      const minute=dialMinute(event.clientX-r.left-r.width/2,event.clientY-r.top-r.height/2);
+      if(minute===slot.minute)return;
+      time(minute);
+      changed();
     };
     ring.onpointerdown=event=>{
       if(!event.isPrimary||event.button!==0)return;
+      clearTimeout(checkTimer);
       ring.setPointerCapture(event.pointerId);
+      dragging=true;
       track(event);
     };
+    ring.onlostpointercapture=()=>{dragging=false;queueCheck()};
     ring.onpointermove=event=>{if(ring.hasPointerCapture(event.pointerId))track(event)};
     ring.onkeydown=event=>{
       const delta={ArrowLeft:-15,ArrowRight:15,ArrowDown:-15,ArrowUp:15,PageDown:-60,PageUp:60,Home:-slot.minute,End:1425-slot.minute};
