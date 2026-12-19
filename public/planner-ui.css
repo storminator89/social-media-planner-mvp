@@ -301,6 +301,14 @@ body #main #jump-date {font-size:.9rem;background-color:#f6f7fb;border-color:tra
   #main .activity-tools .button[data-action=date-shift] svg {width:19px;height:19px}
   body #main .calendar-options .segmented button {padding-inline:7px}
 }
+@media(max-width:370px) {
+  body #main .calendar-toolbar {padding-inline:8px}
+  body #main .calendar-options {grid-template-columns: minmax(118px,43%) minmax(0,1fr);gap:4px}
+  body #main .calendar-options .segmented {padding:2px;gap:0}
+  body #main .calendar-options .segmented button {font-size:.8125rem;padding-inline:1px;min-height:44px}
+  body #main .calendar-options #jump-date {font-size:.875rem;padding-inline:4px;margin:0}
+  body #main .calendar-period #today {padding-inline:9px}
+}
 
 /* Planning volume. Every bar leads to its actual local calendar day. */
 #main .planning-insights {gap:18px}
@@ -735,7 +743,7 @@ body #main .backlog-grid .backlog-entry:has(.backlog-disclosure[open]) {z-index:
 #main .connection-active .connection-card-heading h2 {font-size:1.15rem;font-weight:680}
 #main .connection-active .connection-card-heading .connection-status {font-size:.925rem;line-height:1.4}
 #main .connection-active .connection-card-heading :is(.company-link,.button) {border:1px solid var(--line);border-radius:23px;background:white;min-height:40px}
-#main .connection-active .account-controls {gap:8px}
+#main .connection-active .account-controls {gap:8px;padding:0;border:0}
 #main .connection-active .account-controls>:is(.button,.icon-button) {min-height:44px;border-radius:26px}
 #main .connection-active .account-controls .account-plan {background:var(--purple-light);color:var(--purple-dark);border:0}
 #main .connection-active .account-controls .account-plan:hover {background:#dfdcfc}
@@ -792,6 +800,9 @@ body #main .backlog-grid .backlog-entry:has(.backlog-disclosure[open]) {z-index:
 @container accounts (max-width:370px){
   #main .connection-active .account-controls {gap:5px}
   #main .connection-active .account-controls .button {padding-inline:9px}
+  #main .connections-view .connection-filters:has(button:nth-child(5 of :not([hidden]))) {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #main .connection-filters:has(button:nth-child(5 of :not([hidden]))) button {flex-direction:column-reverse;gap:3px;padding-block:6px;border-radius:14px}
+  #main .connection-filters:has(button:nth-child(5 of :not([hidden]))) button svg {display:none}
 }
 
 /* Drafts are their own row. Never nest a three-column tile grid inside

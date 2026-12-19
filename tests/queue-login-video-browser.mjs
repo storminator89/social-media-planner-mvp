@@ -235,7 +235,14 @@ async function checkQueue(DB,context,width,googleSelection,editor) {
     if (url.origin!==siteOrigin) { errors.push(url.origin); return route.abort(); }
     if (request.method()!=='GET') writes.push(url.pathname);
     if (url.pathname===oauth('youtube')+'start') assert.deepEqual(request.postDataJSON(),{accountType:'channel'});
-    if (url.pathname==='/api/planner/media/clip') videoReads.push(callbacks.at(-1));
+    if (url.pathname==='/api/planner/media/clip') {
+      // The visible draft card can decode a poster from local media. Track
+      // every queue read and every request for the bytes for upload.
+      if (draft && !callbacks.length && request.resourceType()==='media') {
+        assert.equal(request.method(),'GET');
+        assert.equal(page.url(),siteOrigin+'/#drafts');
+      } else videoReads.push(callbacks.at(-1));
+    }
     const result=await worker.fetch(new Request(url,{method:request.method(),headers:{
       ...await request.allHeaders(),'oai-authenticated-user-id':owner},body:request.postDataBuffer()}),env);
     if (result.status===303) {
@@ -291,7 +298,9 @@ async function checkQueue(DB,context,width,googleSelection,editor) {
   assert.deepEqual(checkedWrites(),expected);
   assert.equal(provider.linkedin.requests.length,0);
   const preview='/api/providers/linkedin/publishing/preview';
-  const [response]=await Promise.all([page.waitForResponse(siteOrigin+preview),page.locator('#allow').click()]);
+  await page.locator('#allow').click();
+  await page.locator('#author').selectOption('member');
+  const [response]=await Promise.all([page.waitForResponse(siteOrigin+preview),page.locator('#preview').click()]);
   assert.deepEqual(response.request().postDataJSON(),{source:{postId:postId+'-linkedin',channelId:'linkedin',revision:reviewRevision}});
   await page.locator('#review').waitFor();
   assert.equal(await page.locator('#target').textContent(),provider.linkedin.options.userinfo.name);

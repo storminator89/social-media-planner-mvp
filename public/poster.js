@@ -51,6 +51,9 @@ function drain(){
     const src=node.dataset.posterSrc;
     if(!/^\/api\/planner\/media\/[A-Za-z0-9_-]+$/.test(src))continue;
     if(cache.has(src)){display(node,src,cache.get(src));continue}
+    // Queue entries are status rows. Reuse an existing preview, but don't
+    // request the original file before a deliberate edit or upload review.
+    if(document.body.dataset.plannerView==='queue')continue;
     if(!pending.has(src)){
       running++;
       pending.set(src,frame(src).then(poster=>{

@@ -138,8 +138,8 @@ body .sidebar .orbit-menu .sidebar-channels {grid-template-columns:1fr 1fr}
   .sky-bar>.brand i {width:5px;height:20px}
   .sky-bar>.brand i:nth-child(2) {height:16px}
   .sky-bar>.brand i:nth-child(3) {height:12px}
-  body .sky-bar>a:last-child {order:1;font-size:.875rem;padding:0 4px;margin-left:auto}
-  .sky-nav {order:2}
+  body .sky-bar>a:last-child {order:1;font-size:.875rem;padding:0 4px;margin-left:auto;min-width:0}
+  .sky-nav {order:2;flex:none}
   .sky-nav>.nav-item {display:none}
   .sky-nav .sky-more>summary {font-size:.875rem;padding:0 9px}
   .sky-more .orbit-menu .compact-route {display:flex}
@@ -386,6 +386,9 @@ body #more-dialog .more-group :is(button,a):is(:hover,.active) {background:var(-
   #main .draft-tile .tile-preview,#main .draft-tile .draft-continue {font-size:.81rem}
   #main .draft-tile .post-card-footer {padding-inline:102px 11px}
   body .sky-bar>.brand span {display:none}
+  body.satellite .sky-bar {gap:5px}
+  body.satellite .sky-bar>a:last-child {padding-inline:1px;gap:4px}
+  body.satellite .sky-nav .sky-more>summary {gap:4px;padding-inline:5px}
 }
 @media(prefers-reduced-motion:reduce) {
   #main .library-media-preview img,#main .draft-tile .post-card {transition:none}

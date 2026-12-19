@@ -143,7 +143,13 @@ async function checkAppointment(page,env,id,saved,writes,posts){
   const delivery=page.locator('a[data-queue-delivery-channel="'+id+'"][href="'+href+'"]');
   await delivery.waitFor();
   const path=base+id+'/publishing/preview';
-  const [preview]=await Promise.all([page.waitForResponse(siteOrigin+path),delivery.click()]);
+  const [preview]=await Promise.all([page.waitForResponse(siteOrigin+path),(async()=>{
+    await delivery.click();
+    if (id==='linkedin') {
+      await page.locator('#author').selectOption('member');
+      await page.locator('#preview').click();
+    }
+  })()]);
   assert.deepEqual(preview.request().postDataJSON(),{source});
   await page.locator('#review').waitFor();
   assert.equal(page.url(),siteOrigin+href);
@@ -249,6 +255,7 @@ try{
       const before=posts.length;
       await publisher.click();
       await page.locator('#text').fill(text);
+      if (id==='linkedin') await page.locator('#author').selectOption('member');
       await page.locator('#preview').click();
       await page.locator('#review').waitFor();
       assert.equal(await page.locator('#target').textContent(),id==='threads'?'@studio':'Nora Winter');
