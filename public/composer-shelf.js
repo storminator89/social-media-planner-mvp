@@ -7,6 +7,29 @@ export function installComposerShelf(){
   const tabs=document.getElementById('variant-tabs');
   const label=channels?.closest('fieldset')?.querySelector('legend > span:first-child');
   if(!channels||!tabs||!label)return;
+  const updateCount = channelDisclosure(channels,label);
+  function sync(){
+    updateCount();
+    for(const hint of channels.querySelectorAll('[data-composer-account]')){
+      const channel=hint.dataset.composerAccount;
+      const name=hint.previousElementSibling.textContent;
+      const description=hint.getAttribute('aria-label')||'';
+      const link=hint.closest('label');
+      link.title=description?name+' · '+description:name;
+      const tab=document.getElementById('text-tab-'+channel);
+      if(!tab)continue;
+      tab.title=link.title;
+      tab.setAttribute('aria-describedby',hint.id);
+      tab.dataset.accountState=hint.dataset.accountState||'';
+      tab.dataset.accountHint=hint.hidden?'':hint.textContent;
+    }
+  }
+  const changes=new MutationObserver(sync);
+  changes.observe(channels,{childList:true,subtree:true,attributes:true,attributeFilter:['data-account-state','hidden']});
+  changes.observe(tabs,{childList:true});
+  sync();
+}
+export function channelDisclosure(channels,label){
   const toggle=document.createElement('button');
   toggle.type='button';
   toggle.id='channel-details';
@@ -24,25 +47,10 @@ export function installComposerShelf(){
     const count=channels.querySelectorAll('input:checked').length;
     number.textContent=count||'';
     number.hidden=!count;
-    for(const hint of channels.querySelectorAll('[data-composer-account]')){
-      const channel=hint.dataset.composerAccount;
-      const name=hint.previousElementSibling.textContent;
-      const description=hint.getAttribute('aria-label')||'';
-      const link=hint.closest('label');
-      link.title=description?name+' · '+description:name;
-      const tab=document.getElementById('text-tab-'+channel);
-      if(!tab)continue;
-      tab.title=link.title;
-      tab.setAttribute('aria-describedby',hint.id);
-      tab.dataset.accountState=hint.dataset.accountState||'';
-      tab.dataset.accountHint=hint.hidden?'':hint.textContent;
-    }
   }
   toggle.onclick=()=>expand(toggle.getAttribute('aria-expanded')!=='true');
   expand(false);
-  const changes=new MutationObserver(sync);
-  changes.observe(channels,{childList:true,subtree:true,attributes:true,attributeFilter:['data-account-state','hidden']});
-  changes.observe(tabs,{childList:true});
   channels.addEventListener('change',sync);
   sync();
+  return sync;
 }

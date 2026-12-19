@@ -13,6 +13,7 @@
   <script type="module" src="./panorama.js"></script>
   <link rel="stylesheet" href="./takt-ui.css">
   <link rel="stylesheet" href="./tools-ui.css">
+  <link rel="stylesheet" href="./studio-ui.css">
 </head>
 <body class="takt-scene--flow">
   <header class="studio-topbar">
@@ -36,7 +37,7 @@
             <label class="studio-heading-label" for="studio-prompt">Deine Idee</label>
             <textarea id="studio-prompt" rows="3" maxlength="2000" placeholder="Thema, Zielgruppe und eine Sache, die hängen bleiben soll"></textarea>
             <fieldset class="studio-platforms">
-              <legend>Kanäle</legend>
+              <legend><span>Kanäle</span></legend>
               <div id="studio-channels" class="studio-channel-list" role="group" aria-label="Kanäle"></div>
             </fieldset>
           <select hidden class="ai-picker" id="story-model" aria-label="Storyboard-Modell"></select>
@@ -128,6 +129,17 @@
             <div class="studio-cover" id="studio-cover" aria-hidden="true"></div>
             <canvas id="studio-canvas" width="720" height="1280" role="img" aria-label="Vorschau der ausgewählten Szene" hidden></canvas>
             <video id="studio-video" controls playsinline preload="metadata" aria-label="Gerendertes Kurzvideo" hidden></video>
+          </div>
+          <div class="scene-player" id="studio-player" role="group" aria-label="Szenenvorschau ohne Ton" hidden>
+            <button type="button" class="icon-button" aria-label="Szenen ohne Ton abspielen"></button>
+            <div class="scene-readout">
+              <span class="scene-number"></span>
+              <span><time>00:00</time> / <span class="scene-duration"></span></span>
+            </div>
+            <div class="scene-seek">
+              <div class="scene-ticks" aria-hidden="true"></div>
+              <input type="range" min="0" step="0.05" value="0" aria-label="Position der Szenenvorschau">
+            </div>
           </div>
           <div class="studio-progress" id="studio-progress-box" hidden>
             <progress id="studio-progress" max="100" value="0" aria-label="Video wird gerendert"></progress>

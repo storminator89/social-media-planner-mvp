@@ -4,7 +4,9 @@ import {openAIDesk} from './ai-desk.js';
 import {channelIconName,createActionIcon} from './takt-icons.js';
 import {CHANNELS} from './model.js';
 import {createTaktStore} from './data-client/takt-adapter.mjs';
-import {drawShortPreview, renderShort, shortRenderCapability} from './short-renderer.js';
+import {channelDisclosure} from './composer-shelf.js';
+import {scenePlayer} from './scene-player.js';
+import {shortPreviewPainter, renderShort, shortRenderCapability} from './short-renderer.js';
 import {loadStudioChannels, newStudioDraftId, saveStudioDraft, studioTikTokHandoff, studioVideoCaptionOptional} from './studio-drafts.js';
 
 const byId = id => document.getElementById(id);
@@ -38,6 +40,15 @@ let reviewVersion = 0;
 let automaticAlt = '';
 let saveWasUncertain = false;
 let noticeTimer;
+const updateChannelCount = channelDisclosure(byId('studio-channels'),document.querySelector('.studio-platforms legend span'));
+let drawPreview;
+const player = scenePlayer(byId('studio-player'), {
+  onScene(index) {
+    sceneIndex = index;
+    showStoryboard({fromPlayer:true});
+  },
+  paint: paintFrame
+});
 const selected = new Set();
 const channelTexts = new Map();
 
@@ -82,6 +93,8 @@ function totalSeconds() {
 
 function updateControls() {
   const busy = Boolean(activeOperation);
+  byId('studio-player').inert = busy;
+  if (busy) player.pause();
   const captionReady = value('studio-caption').trim() || [...selected].some(channel => channelTexts.get(channel)?.trim()) ||
     studioVideoCaptionOptional([...selected],value('studio-title'));
   const altReady = value('studio-alt').trim();
@@ -128,6 +141,7 @@ function updateControls() {
 
 function chooseTab(panel, {focus = false, changeHash = true} = {}) {
   const text = panel === 'text';
+  if (text) player.pause();
   const shortTab = byId('studio-tab-short');
   const textTab = byId('studio-tab-text');
   for (const [tab, selected] of [[shortTab, !text], [textTab, text]]) {
@@ -178,10 +192,15 @@ function channelList(list) {
     checkbox.disabled = !channel.enabled;
     checkbox.checked = channel.enabled && selected.has(channel.id);
     const icon = createActionIcon(channelIconName(channel.platform ?? channel.id));
-    label.append(checkbox, icon, document.createTextNode(channel.name));
+    const platform = CHANNELS.find(item => item.id === (channel.platform ?? channel.id));
+    if (platform) icon.style.color = platform.color;
+    const name = document.createElement('span');
+    name.textContent = label.title = channel.name;
+    label.append(checkbox, icon, name);
     return label;
   });
   byId('studio-channels').replaceChildren(...controls);
+  updateChannelCount();
   updateControls();
 }
 
@@ -277,7 +296,9 @@ function storyboard() {
 function showPreviewAsset(file) {
   if (previewAsset?.file === file) return previewAsset.ready ? previewAsset.element : undefined;
   if (previewAsset) {
+    previewAsset.element.pause?.();
     previewAsset.element.removeAttribute('src');
+    previewAsset.element.load?.();
     URL.revokeObjectURL(previewAsset.url);
     previewAsset = null;
   }
@@ -294,23 +315,48 @@ function showPreviewAsset(file) {
   element.addEventListener(video ? 'loadeddata' : 'load', () => {
     if (previewAsset !== asset) return;
     asset.ready = true;
-    paintPreview();
+    player.repaint();
   }, {once: true});
+  if (video) element.addEventListener('seeked', () => {
+    if (previewAsset === asset && element.paused) player.repaint();
+  });
   element.src = asset.url;
+}
+
+function paintFrame({index, local, progress}, playing) {
+  const image = showPreviewAsset(scenes[index].image ?? null);
+  if (image?.tagName === 'VIDEO') {
+    // Match the export, including the last frame of footage shorter than a scene.
+    const seek = Math.min(local, Math.max(0,image.duration - .04));
+    if (!playing) image.pause();
+    if (Number.isFinite(seek) && Math.abs(image.currentTime - seek) > (playing ? .25 : .04)) {
+      image.currentTime = seek;
+    }
+    if (playing && image.paused && local < image.duration && !previewAsset.blocked) {
+      const current = previewAsset;
+      image.play().catch(() => { if (image.paused) current.blocked = true; });
+    }
+  }
+  drawPreview(index, image, progress);
 }
 
 function paintPreview() {
   const canvas = byId('studio-canvas');
   byId('studio-cover').hidden = scenes.length !== 0;
   canvas.hidden = !scenes.length || Boolean(rendered);
-  const image = showPreviewAsset(canvas.hidden ? null : scenes[sceneIndex].image ?? null);
-  if (canvas.hidden) return;
-  drawShortPreview(canvas, {
+  if (canvas.hidden) {
+    player.reset([]);
+    showPreviewAsset(null);
+    drawPreview = null;
+    return;
+  }
+  drawPreview = shortPreviewPainter(canvas, {
     title: value('studio-title').trim() || 'Short',
     scenes: scenes.map(({heading, text}, index) => ({
-      heading: heading.trim() || 'Szene ' + (index + 1), text: text.trim(), seconds: 1
+      heading: heading.trim() || (text.trim() ? '' : 'Szene ' + (index + 1)), text: text.trim(), seconds: 1
     }))
-  }, {sceneIndex, brandColor: value('studio-color'), image});
+  }, value('studio-color'));
+  player.reset(scenes, sceneIndex);
 }
 
 function showSceneLengths() {
@@ -337,7 +383,7 @@ function showAssetNames() {
   byId('studio-audio-clear').hidden = !audio;
 }
 
-function showStoryboard() {
+function showStoryboard({fromPlayer=false}={}) {
   byId('studio-storyboard').hidden = !scenes.length;
   byId('studio-scene-list').replaceChildren(...scenes.map((_scene, index) => sceneButton(index)));
   const current = scenes[sceneIndex];
@@ -348,7 +394,7 @@ function showStoryboard() {
   }
   showAssetNames();
   showSceneLengths();
-  paintPreview();
+  if (!fromPlayer) paintPreview();
   updateControls();
 }
 

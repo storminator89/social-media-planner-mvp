@@ -206,12 +206,21 @@ function accentColor(value) {
   return typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value) ? value : '#b5a4ff';
 }
 
-export function drawShortPreview(canvas,storyboard,{sceneIndex=0,brandColor,image}={}) {
+// Text layout is the expensive part. Measure it once per edit, then draw
+// as many frames as needed using the same painter as the exported video.
+export function shortPreviewPainter(canvas,storyboard,brandColor) {
   const normalized = normalizeStoryboard(storyboard);
-  if(!Number.isInteger(sceneIndex) || !normalized.scenes[sceneIndex]) throw new Error('Diese Szene ist nicht vorhanden.');
   const context = setCanvas(canvas);
-  paintFrame(context,makeSceneLayouts(context,normalized)[sceneIndex],
-    {accent:accentColor(brandColor),image,moment:0,progress:.4,index:sceneIndex,count:normalized.scenes.length});
+  const layouts = makeSceneLayouts(context,normalized);
+  const accent = accentColor(brandColor);
+  return (sceneIndex,image,moment=0,progress=moment) => {
+    if(!Number.isInteger(sceneIndex) || !layouts[sceneIndex]) throw new Error('Diese Szene ist nicht vorhanden.');
+    paintFrame(context,layouts[sceneIndex], {accent,image,moment,progress,index:sceneIndex,count:layouts.length});
+  };
+}
+
+export function drawShortPreview(canvas,storyboard,{sceneIndex=0,brandColor,image}={}) {
+  shortPreviewPainter(canvas,storyboard,brandColor)(sceneIndex,image,0,.4);
 }
 
 function cancelled() {

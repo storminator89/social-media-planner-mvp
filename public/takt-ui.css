@@ -363,3 +363,17 @@ body .knowledge>footer [data-save] {min-height:46px;justify-content:center;flex-
   body .knowledge .kn-editor :is(textarea,.kn-preview) {padding:14px}
   body .knowledge>footer {padding:12px;gap:8px}
 }
+
+/* Shared channel names and count toggle. */
+#channel-details {
+  display:inline-flex;align-items:center;gap:8px;
+  min-height:40px;padding:3px 4px 3px 0;font:inherit;letter-spacing:-.02em;color:var(--ink);
+  cursor:pointer;background:none;border:0;border-radius:10px;
+}
+#channel-details:hover {color:var(--purple)}
+#channel-details>span:not([hidden]) {
+  display:grid;place-items:center;min-width:24px;min-height:24px;padding:2px 6px;
+  border-radius:17px;font-size:.83rem;font-weight:680;line-height:1;background:var(--purple-light);color:var(--purple-dark)
+}
+#channel-details>svg {width:15px;height:15px;color:var(--muted)}
+#channel-details[aria-expanded=true]>svg {rotate:180deg}
