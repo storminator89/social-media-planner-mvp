@@ -1,3 +1,4 @@
+import {verifyModalKeys} from './planner-keys.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -58,10 +59,5 @@ test('start shows real overdue and review work, without an empty overdue card',(
  assert.match(renderHomeOverview(state,new Date('2026-11-10T10:00:00Z')),/id="home-overdue"/);assert.match(renderHomeOverview(state,new Date('2026-11-10T10:00:00Z')),/Termin vergangen/);
 });
 test('More blocks global N and search shortcuts until dismissed',()=>{
- const fields=new Map(),events=[],$=id=>{if(!fields.has(id))fields.set(id,{open:id==='#more-dialog',focus(){events.push('search')}});return fields.get(id);};let handler;
- const c=vm.createContext({$,view:'home',document:{activeElement:{tagName:'BUTTON'},addEventListener:(event,fn)=>handler=fn},openComposer(){events.push('composer')},openIdea(){events.push('idea')}});
- const start=app.indexOf("document.addEventListener('keydown',e=>");const end=app.indexOf(";window.addEventListener('beforeunload'",start);
- vm.runInContext(app.slice(start,end),c);
- for(const key of ['n','/'])handler({key,preventDefault(){events.push('prevent')}});assert.deepEqual(events,[]);
- $('#more-dialog').open=false;handler({key:'n',preventDefault(){events.push('prevent')}});assert.deepEqual(events,['prevent','composer']);
+ verifyModalKeys('more-dialog');
 });
