@@ -1,3 +1,4 @@
+import {showGalleryPreview} from './gallery-viewer.js';
 import {openAIPlan,proposalTime,proposalLabel} from './ai-plan.js';
 import {takePost,describeImage} from './ai-gallery.js';
 import {openAIDesk,registerAIComposer,openPlannerAI} from './ai-desk.js';
@@ -541,7 +542,26 @@ function render(){
     $('#search').placeholder='Archiv durchsuchen';$('#search').setAttribute('aria-label','Archiv durchsuchen');
     if(!plannerLoaded){$('#content').innerHTML='<p class="home-unavailable" role="status">Planung nicht verfügbar.</p>';return;}
     const archived=filterPosts(state.posts,{channel,query,tag:postTag,status:'archived'}).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
-    $('#content').innerHTML=archived.length?`<div class="draft-grid">${archived.map(p=>`<article class="post-card archive-card"><strong>${esc(displayTitle(p))}</strong><p class="post-card-text">${esc(p.text)}</p>${stack(p.channels)}${postLabels(p)}<button type="button" class="button subtle" data-action="copy-archive" data-archive-id="${esc(p.id)}">${icon("copy")}Als neuen Entwurf übernehmen</button></article>`).join('')}</div>`:query||channel!=='all'||postTag!==''?emptyState('Keine passenden Beiträge','clear-filters','Filter zurücksetzen'):emptyState('Archiv leer',null);
+    const formatter=new Intl.DateTimeFormat('de-DE',{timeZone:currentZone(),day:'numeric',month:'short',year:'numeric'});
+    const archiveCard=post=>{
+      const title=displayTitle(post);
+      const text=post.text?.trim()||'';
+      const firstLine=text.split('\n',1)[0];
+      const body=firstLine.trim()===title?text.slice(firstLine.length).trim():text;
+      const updated=Number.isFinite(Date.parse(post.updatedAt))?formatter.format(new Date(post.updatedAt)):'';
+      return `<article class="post-card archive-card">
+        <div class="post-card-head">
+          <span class="post-time" title="Zuletzt bearbeitet · ${esc(currentZone())}">${icon('archive')}${esc(updated)}</span>
+          ${stack(post.channels)}
+        </div>
+        ${cover(post)}
+        <strong>${esc(title)}</strong>
+        ${body?`<p class="post-card-text">${esc(body)}</p>`:''}
+        ${postLabels(post)}
+        <button type="button" class="button subtle" data-action="copy-archive" data-archive-id="${esc(post.id)}">${icon("copy")}Als neuen Entwurf übernehmen</button>
+      </article>`;
+    };
+    $('#content').innerHTML=archived.length?`<div class="draft-grid">${archived.map(archiveCard).join('')}</div>`:query||channel!=='all'||postTag!==''?emptyState('Keine passenden Beiträge','clear-filters','Filter zurücksetzen'):emptyState('Archiv leer',null);
     return;
   }
   if(view==='queue'){
@@ -2223,7 +2243,8 @@ async function libraryAction(button){
     return;
   }
   if(saving||workspacePlannerReading||document.querySelector('dialog[open]'))return;
-  const item=editorialMedia(galleryState()).find(item=>item.id===(button.dataset.libraryPreview||button.dataset.libraryCopy));
+  const items=editorialMedia(galleryState());
+  const item=items.find(item=>item.id===(button.dataset.libraryPreview||button.dataset.libraryCopy));
   if(!item)return;
   if(button.dataset.libraryCopy&&item.kind==='image'){
     if(!item.media.alt)return completeGalleryImage(item.media);
@@ -2231,10 +2252,12 @@ async function libraryAction(button){
     catch(error){notify(error.message);}
     return;
   }
-  const {name,url,alt}=item.media;
-  const preview=item.kind==='image'?`<img src="${esc(url)}" alt="${esc(alt)}">`
-    :`<video controls playsinline preload="metadata" src="${esc(url)}" aria-label="${esc(alt||name)}"></video>`;
-  showInfo(name,`<div class="library-large-preview">${preview}<p>${esc(alt)}</p></div>`);
+  const byId=new Map(items.map(item=>[item.id,item]));
+  const visible=$$('#content [data-library-preview]').map(el=>byId.get(el.dataset.libraryPreview)).filter(Boolean);
+  showGalleryPreview({
+    items:visible,selected:item.id,dialog:$('#info-dialog'),showInfo,
+    plan:id=>$$('#content [data-library-copy]').find(el=>el.dataset.libraryCopy===id)?.click()
+  });
 }
 
 async function importDraftFolder(files){
