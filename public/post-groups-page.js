@@ -1,3 +1,4 @@
+import {createActionIcon,channelIconName} from './takt-icons.js';
 import {createPostGroupsReader,renderPostGroups,filterPostGroups} from './post-groups.js';
 const groups=document.querySelector('#groups'),status=document.querySelector('#status');
 const filters=document.querySelector('#filters'),query=document.querySelector('#query'),state=document.querySelector('#state'),reset=document.querySelector('#reset'),count=document.querySelector('#count');
@@ -7,6 +8,9 @@ function render(){
  const filtered=!!query.value.trim()||!!state.value;
  const view=filterPostGroups(current,{query:query.value,status:state.value});
  groups.innerHTML=renderPostGroups(view,{filtered});
+ for(const mark of groups.querySelectorAll('.network[data-channel]')){
+  mark.append(createActionIcon(channelIconName(mark.dataset.channel)));
+ }
  const total=current.posts.reduce((n,p)=>n+p.variants.length,0),shown=view.posts.reduce((n,p)=>n+p.variants.length,0);
  count.textContent=`${shown} / ${total} Kanalbeiträge`;
  reset.hidden=!filtered;
