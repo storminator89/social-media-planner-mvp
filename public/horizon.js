@@ -1,3 +1,4 @@
+import {drawShore} from './scenery.js';
 // A small, deterministic landscape. All layers share a vanishing point with
 // the clock. Rendering happens on size or time changes, never on a timer.
 const palettes=[
@@ -26,7 +27,8 @@ export function attachLandscape(canvas,dial,{panorama=false}={}){
   let frame=0,minute=0,signature='';
   function draw(){
     const area=canvas.getBoundingClientRect(),face=dial.getBoundingClientRect();
-    const key=[area.width,area.height,face.left,face.top-area.top,minute].join('/');
+    const scene=canvas.parentElement?.dataset.scene;
+    const key=[area.width,area.height,face.width,face.left-area.left,face.top-area.top,minute,scene].join('/');
     if(!area.width||!area.height||!face.width||signature===key)return;
     signature=key;
     const scale=Math.min(1.65,devicePixelRatio,2450/area.width);
@@ -153,6 +155,7 @@ export function attachLandscape(canvas,dial,{panorama=false}={}){
       }
       ctx.restore();
     }
+    if(scene)drawShore(ctx,{width:w,height:h,water,center:x0,palette:p,night,scene});
     // Reflect the entire painting in thin horizontal bands, then break the
     // reflection with wind and glints. The clock itself is a separate control.
     for(let y=Math.ceil(water);y<h;y++){

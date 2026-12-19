@@ -1,0 +1,10 @@
+/* Publishing tools use the same wide masthead, even on a narrow form. */
+body.satellite main>.panoramic :is(h1[data-icon],h1:has(svg)) {
+  display:flex;align-items:center;gap:12px;
+}
+body.satellite main>.panoramic h1[data-icon]::before {
+  background-color:#ffdfb4;
+}
+body.satellite main>.panoramic :is(.provider-icon,h1 svg) {
+  color:#ffe3b7;flex:none;
+}

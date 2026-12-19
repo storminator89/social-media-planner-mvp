@@ -1,0 +1,192 @@
+/* Shared type, controls and interaction states across the planner and tools. */
+html:root {
+  --night:#171935;--ink:#1d203b;--muted:#595f77;--line:#e1e4ee;--bg:#f4f5fa;
+  --haze:var(--bg);--sea:var(--night);--purple:#5246bb;--purple-dark:#403593;
+  --purple-light:#efedff;--apricot:#ffdcaa;--dawn:#fff3dd;--paper:#fff;
+  --control-ink:var(--ink);--control-muted:var(--muted);--control-accent:var(--purple);
+  --control-accent-hover:var(--purple-dark);--control-tint:var(--purple-light);
+  --control-border:var(--line);--control-radius:13px;
+  --glow:0 2px 3px #11163303,0 6px 22px -10px #24204814;
+  --float:0 14px 36px -16px #22235032,0 3px 7px -4px #2223501a;
+  --settle:cubic-bezier(.22,.85,.23,1);
+  --snap:cubic-bezier(.21,.88,.25,1.22);
+  --focus-ring:0 0 0 4px #6457df20;
+  accent-color:var(--purple);
+  scroll-padding-top:calc(var(--nav-height) + 10px);
+}
+body {font-optical-sizing:auto}
+body :where(button,select,a,summary,input,textarea) {touch-action:manipulation}
+body :where(button,summary,a,select) { -webkit-tap-highlight-color:transparent }
+body :where(h1,h2,h3) {text-wrap:balance}
+body :where(h2,h3) {letter-spacing:-.025em}
+body :where(button,a,summary) > svg {flex-shrink:0}
+body :where(textarea,input):not([readonly]) {caret-color:var(--purple-dark)}
+body :where(input,textarea,select,button,a,summary,[tabindex]):focus-visible {outline:3px solid #6559d5;outline-offset:3px}
+body :where(dialog,textarea,pre,.orbit-menu,.ui-disclosure-body) {scrollbar-width:thin;scrollbar-color:#9696b564 transparent}
+body :where(dialog,textarea,.ui-disclosure-body,.orbit-menu) {overscroll-behavior:contain}
+body :where(dialog,main) :where(input,textarea)::placeholder {opacity:1;color:#696e86}
+body :where(dialog,main) select:not([multiple],[size]) {
+  appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' width='16' height='16' viewBox='0 0 20 20'%3E%3Cpath d='m5 8 5 5 5-5' stroke='%23434660' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position:right 11px center;background-size:16px;background-repeat:no-repeat;
+  padding-inline-end:34px;
+}
+body :is(.button,.icon-button):not(.primary,.danger,[disabled],[aria-disabled=true]):focus-visible {outline-color:#574bc3}
+body :is(dialog,main) .button.primary:not(.create-post):not(:disabled,[aria-disabled=true]) {
+  box-shadow:0 2px 4px #10142e13,inset 0 1px #ffffff12;
+}
+body :is(dialog,main) :is(input,textarea,select):not([type=checkbox],[type=radio],[type=range],[type=file],[readonly]):focus-visible:not(.pad-edit textarea,.clock-digits input) {
+  border-color:#766ae0;box-shadow:var(--focus-ring);outline:1px solid #766ae0;outline-offset:0;
+}
+body dialog:not(.screening) {box-shadow:0 40px 130px -30px #03031c80,0 4px 16px #0f102412}
+body dialog::backdrop {background:#0b0d27a3;backdrop-filter:blur(8px) saturate(.8)}
+body dialog :where(h2,h3) {line-height:1.28}
+body dialog :where(h2) {letter-spacing:-.035em}
+body dialog :where(header,.info-head) :where([aria-label=Schließen],[data-close]) {flex:none}
+body:has(dialog[open]:modal) {overflow:hidden}
+body .brand-mark,body .sky-bar>.brand>span {isolation:isolate}
+body :is(.brand-mark,.sky-bar>.brand>span) i {transform-origin:center}
+body :is(.main-nav,.sky-nav,.mobile-nav) {isolation:isolate}
+body :is(.main-nav,.sky-nav) {position:relative}
+body .nav-glide {position:absolute;z-index:-1;pointer-events:none;background:#fff3d837;transform-origin:left center}
+body .app-shell .sidebar,body .main-shell .topbar,body.satellite .sky-bar {
+  box-shadow:inset 0 -1px #ffffff12;
+}
+body .sidebar .main-nav>.nav-item.active,body .sidebar .nav-library:has(.active)>summary,
+body .sky-nav>.nav-item[aria-current],body .sky-more:has([aria-current]:not(.compact-route))>summary {
+  color:var(--night);background:var(--dawn);box-shadow:0 2px 8px #0f0b2517;
+}
+body .sidebar .nav-item.active .nav-count {background:#22152d18;color:#251834}
+body .sidebar .main-nav .nav-library>summary svg {color:inherit}
+body .sidebar .main-nav .orbit-menu,body.satellite .sky-more .orbit-menu {
+  background:linear-gradient(145deg,#222345f7,#12132dfc);border-color:#ffffff30;
+  box-shadow:0 30px 60px -16px #0c0b3259,0 2px 12px #07092114;
+}
+body .main-nav .orbit-menu :is(.nav-item,.sidebar-channel-filter>summary),
+body .sky-more .orbit-menu .nav-item {min-width:0;overflow-wrap:anywhere}
+body .orbit-menu .nav-item svg {width:19px;height:19px}
+body .orbit-menu .nav-item:is(:focus-visible,[aria-current=page],.active) {color:var(--apricot)}
+body .sky-bar>.brand {gap:9px}
+body .topbar-right .aid-launch,body .sky-bar .aid-launch {
+  background:linear-gradient(112deg,#fccba020,#e7d3ff14);border-color:#ffdcb64a;
+}
+body .topbar-right .aid-launch:hover,body .sky-bar .aid-launch:hover {background:#ffdcb62b}
+body #main .panoramic #ai-plan,body[data-planner-view=home] #ai-plan {
+  min-height:44px;background:#1a193dbf;backdrop-filter:blur(16px);
+  border-radius:28px;border-color:#ffffff4d;color:#fff4de;padding-inline:16px;box-shadow:0 3px 16px #1011270d;
+}
+body #main .panoramic #ai-plan svg,body[data-planner-view=home] #ai-plan svg {color:var(--apricot)}
+body #main .panoramic #ai-plan:hover,body[data-planner-view=home] #ai-plan:hover {background:#29254c}
+body[data-planner-view] #main .panoramic .create-post[data-action],
+body.satellite main .panoramic .button.primary,
+body .launch .pad-actions [data-launch=plan] {
+  background:linear-gradient(116deg,#ffedc7,#ffcb97);
+  color:#291d35;box-shadow:inset 0 1px #fff3d5,0 4px 16px #190e2d18;
+}
+body .panoramic #page-title,body.satellite main .panoramic h1 {font-feature-settings:'ss01'}
+body[data-planner-view] #main .panoramic #page-title:focus:not(:focus-visible),
+body[data-planner-view] #main .panoramic #page-title:focus-visible {outline:none}
+body[data-planner-view] #main .panoramic #page-title:focus-visible {text-decoration:underline;text-underline-offset:.18em;text-decoration-color:var(--apricot);text-decoration-thickness:2px}
+body .panoramic h1:focus-visible {outline-color:var(--dawn)}
+body.satellite main .panoramic :is(.provider-icon,h1 svg,h1[data-icon]::before){
+  color:#ffe3b7;filter:drop-shadow(0 2px 6px #05042955);
+}
+body .sky-landscape .sky-detail {position:absolute;inset:0;pointer-events:none}
+.sky-detail svg {position:absolute;width:37px;top:44%;left:44%;overflow:visible}
+[data-scene=sail] .sky-detail svg {top:calc(71% - 25px);left:calc(54% - 75px);width:29px}
+[data-scene=balloon] .sky-detail svg {width:clamp(23px,2.1vw,39px);left:46%;top:37%}
+[data-scene=stars] .sky-detail svg {width:68px;left:40%;top:36%}
+.sky-detail::after,.sky-detail::before {
+  content:"";position:absolute;left:54%;width:18px;height:1px;top:73%;
+  box-shadow:-16px 3px #fff8cc,4px 7px #fff5cd,17px 13px #ffe2af,-23px 15px #fff5ce,-5px 16px #fff8bf;
+  opacity:.22;transform-origin:left;
+}
+.sky-detail::after {top:76%;left:51.5%;width:12px}
+body .panoramic .sky-landscape::after {
+  background:linear-gradient(90deg,#090b2b9e,transparent 46%,transparent 60%,#1113336e),
+    linear-gradient(#10132d70,transparent 48%,transparent 74%,#0d103359);
+}
+body .panoramic .sky-landscape>i::after {
+  content:"";position:absolute;inset:-10%;border-radius:50%;border:1px solid #fff4d033;
+  mask-image:linear-gradient(50deg,#000 0%,transparent 45%,#000 85%);
+}
+@media(min-width:761px){
+  body[data-planner-view]:not([data-planner-view=home]) #main .panoramic,
+  body.satellite > main > .panoramic {
+    min-height:clamp(130px,10.6vw,172px);padding-block:20px;
+  }
+  body .sky-bar>.sky-nav {gap:4px}
+}
+@media(max-width:1000px){
+  body #main .panoramic #ai-plan {padding-inline:13px}
+}
+@media(max-width:760px){
+  body .sky-detail svg {display:none}
+  body .sky-detail::after,body .sky-detail::before {left:60%}
+  body .panoramic .sky-landscape::after {background:linear-gradient(90deg,#10102e99,transparent 70%),linear-gradient(transparent 65%,#0b092945)}
+  body .mobile-nav {padding-block:6px max(6px,env(safe-area-inset-bottom));box-shadow:0 -4px 22px #15163812,inset 0 1px #ffffff14}
+  body .mobile-nav button.active {background:#ffe5bd18;color:#ffdaab}
+  body .mobile-nav button {font-weight:550}
+  body .mobile-nav button.active svg {stroke-width:2}
+  body .mobile-nav button:focus-visible {outline-color:var(--apricot)}
+}
+@media(max-width:540px){
+  body #main .panoramic #ai-plan {font-size:.875rem;gap:6px;padding-inline:12px}
+  body #main .panoramic #ai-plan svg {height:17px;width:17px}
+  body .sky-detail::after,body .sky-detail::before {left:67%}
+}
+@media(max-width:374px){
+  body #main .panoramic #ai-plan {width:44px;min-width:44px;font-size:0;gap:0;padding:0}
+}
+
+/* Motion is finite. Moving the pointer, switching tabs or opening a dialog
+   should never start a continuous render loop or postpone input. */
+@media(prefers-reduced-motion:no-preference){
+  @keyframes sheet-in {from {opacity:0;translate:0 12px;scale:.99}to {opacity:1;translate:0;scale:1}}
+  @keyframes menu-in {from {opacity:0;translate:0 -4px;scale:.985}to {opacity:1;translate:0;scale:1}}
+  @keyframes fade-in {from {opacity:0}to {opacity:1}}
+  @keyframes light-in {from {scale:.78;opacity:0}to {scale:1;opacity:1}}
+  @keyframes glint {0%,100% {opacity:.22;scale:1}50% {opacity:.62;scale:1.55 1;translate:-5px}}
+  @keyframes sail {from {translate:-15px 1px;rotate:-3deg}45% {rotate:1deg}to {translate:0;rotate:0deg}}
+  @keyframes float-up {from {translate:8px 11px;rotate:4deg}to {translate:0;rotate:0deg}}
+  @keyframes trace {from {stroke-dashoffset:130}to {stroke-dashoffset:0}}
+  @keyframes beat {0%,100% {scale:1}45% {scale:1 1.35}}
+  @keyframes change-tab {from {opacity:.42;translate:0 4px}to {opacity:1;translate:0}}
+  .sky-detail::before {animation:glint 1.7s ease-in-out 2}
+  .sky-detail::after {animation:glint 2s .3s ease-in-out 2}
+  [data-scene=sail] .sky-detail svg {animation:sail 4.5s cubic-bezier(.15,.55,.3,1)}
+  [data-scene=balloon] .sky-detail svg {animation:float-up 3.8s var(--settle)}
+  [data-scene=stars] .sky-detail svg path:first-child {stroke-dasharray:130;animation:trace 1.6s ease-out}
+  .panoramic .sky-landscape>i::after {animation:light-in .9s var(--settle)}
+  :is(.brand,.mobile-brand):hover i {animation:beat .45s var(--settle)}
+  :is(.brand,.mobile-brand):hover i:nth-child(2) {animation-delay:.06s}
+  :is(.brand,.mobile-brand):hover i:nth-child(3) {animation-delay:.12s}
+  body dialog[open]:not(.screening) {animation:sheet-in .26s var(--settle)}
+  body dialog[open]::backdrop {animation:fade-in .2s ease-out}
+  body details[open] > :is(.orbit-menu,.ui-disclosure-body,.connection-popover) {transform-origin:top right;animation:menu-in .19s var(--settle)}
+  body :is(.studio,[role=dialog],dialog) [role=tabpanel]:not([hidden]) {animation:change-tab .24s var(--settle)}
+  :where(.app-shell,body.satellite,dialog) :is(.button,.icon-button,.nav-item,summary,.aid-launch,.mobile-nav button,.view-tab,.segmented button,.pad-actions button,.pad-platforms button,#network-lens button) {
+    transition:background-color .17s,color .17s,border-color .17s,box-shadow .24s,scale .19s var(--snap),translate .2s var(--settle);
+  }
+  :where(.app-shell,body.satellite,dialog) :is(.button,.icon-button,.nav-item,.aid-launch,.mobile-nav button,.view-tab,.segmented button,.pad-actions button,.pad-platforms button,#network-lens button):active:not(:disabled) {scale:.965}
+  :where(button,summary,a) > :is(svg,[data-icon]) {transition:rotate .25s var(--settle),scale .22s var(--snap)}
+  :where(main,dialog) :where(input,textarea,select,.search-field) {transition:box-shadow .16s,background-color .16s,border-color .16s}
+  .main-nav>.nav-item,.mobile-nav button {transition-duration:.22s}
+  .brand:hover i {will-change:scale}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  body :is(main,dialog) .button.primary:not(:disabled,[aria-disabled=true]):hover,
+  body .launch .pad-actions [data-launch=plan]:hover {translate:0 -1px;box-shadow:0 5px 15px -4px #18183636}
+  body :is(.create-post,.pad-actions [data-launch=plan],.aid-launch,#ai-plan):hover>svg {rotate:-10deg;scale:1.08}
+  :is(#network-lens,.pad-platforms) button:hover>svg {scale:1.12}
+}
+@media(prefers-reduced-motion:reduce){
+  html:root {scroll-behavior:auto}
+  body :is(button,summary,a,input,dialog,.sky-detail,svg,.takt-art,.post-card,.view-tab,.landing-body img,.studio-preview-frame),
+  body dialog::backdrop {transition:none!important;animation:none!important}
+}
+@media(forced-colors:active){
+  .sky-detail,.nav-glide {display:none}
+  body :where(dialog,main) select:not([multiple],[size]) {appearance:auto;background:none}
+  body :is([aria-pressed=true],[aria-current=page],.nav-item.active,.mobile-nav button.active) {outline:2px solid Highlight;outline-offset:-3px}
+}

@@ -1,0 +1,109 @@
+/* The quick editor and its time control share one landscape. */
+body[data-planner-view=home] #main .page-heading {
+  right:max(3vw,(100vw - 1510px)/2);top:calc(var(--nav-height) + 14px);
+}
+body[data-planner-view=home] #main .page-actions {gap:8px;align-items:center}
+body[data-planner-view=home] #workspace-tools>summary {height:44px;width:44px;background:#15163699;border-color:#fff4;backdrop-filter:blur(14px)}
+body[data-planner-view=home] #main #workspace-tools>.ui-disclosure-body {right:0}
+body .write-pad {
+  background:linear-gradient(125deg,#151734da,#2423489e 75%,#3630559e);
+  border:1px solid #ffffff50;box-shadow:0 20px 58px -22px #0907258f,inset 0 1px #fff2;
+  backdrop-filter:blur(30px) saturate(115%);
+}
+body .write-pad:focus-within {border-color:#ffeccebf;box-shadow:0 16px 70px #100f3633,0 0 0 4px #ffdbb210}
+body .write-pad .pad-edit textarea {caret-color:var(--apricot)}
+body .write-pad .pad-edit textarea::placeholder {color:#fffcf8}
+body .launch .desk-switch {border:1px solid #fff2}
+body .launch .desk-bar {margin-bottom:16px}
+body .launch .pad-platforms button {background:#fff1;border-color:#ffffff21;color:#f7f5ff}
+body .launch .pad-platforms button:hover {background:#ffffff24;border-color:#fff5}
+body .launch .pad-platforms button[aria-pressed=true] {
+  background:var(--dawn);color:#281c38;border-color:#ffdaab;box-shadow:0 2px 6px #19123640;
+}
+body .launch .pad-actions [data-launch=ai] {color:var(--apricot);background:#ffd6b016}
+body .launch .pad-actions [data-launch=ai]:hover {background:#ffe5c830}
+body .launch .pad-actions [data-launch=draft]:not(:disabled) {background:#ffffff12;border:1px solid #ffffff30}
+body .launch .pad-actions [data-launch=draft]:not(:disabled):hover {background:#fff2}
+body .launch .pad-actions {gap:7px}
+body .launch .pad-info {font-size:.875rem}
+body .launch .clock-core {box-shadow:inset 0 2px 20px #fffceb90,0 0 30px #fff0a85e,0 0 80px #ff993e70}
+body .clock-core::before {
+  content:"";pointer-events:none;position:absolute;inset:4px;border-radius:inherit;
+  background:linear-gradient(155deg,#ffffff33,transparent 46%);border:1px solid #ffffff31;
+}
+body .clock-core :is(button,input) {position:relative}
+body .launch .clock-ring {cursor:grab}
+body .launch .clock-ring:active {cursor:grabbing}
+body .launch .clock-ring:focus-visible {outline-color:#fff6e2;outline-offset:6px}
+body .launch .clock-core :is(button,input):focus-visible {outline:2px solid #171935;outline-offset:2px}
+body .launch .clock-core input {caret-color:currentColor}
+body .clock-ring:hover .clock-sweep::before,body .clock-ring:focus-visible .clock-sweep::before {
+  box-shadow:0 0 0 9px #fff7dd36,0 0 24px #fff4bee6;
+}
+body .clock-ring:active .clock-sweep::before {scale:1.13}
+body .launch .rail-day {background:#10112e85;border-color:#fff3}
+body .launch .rail-day:has([aria-pressed=true]) {box-shadow:0 8px 18px #09092525;border-color:#ffe4b9}
+body .launch .home-week-day[aria-pressed=true] {background:linear-gradient(112deg,#fff7e2,#ffdfb6)}
+body .launch .rail-open {opacity:.9}
+body .launch .home-week-day strong {font-variant-numeric:tabular-nums}
+body .landing-body .deck-hero {background:linear-gradient(103deg,#fff 55%,#fdfaff);box-shadow:var(--glow);gap:20px}
+body .landing-body .deck-metrics {gap:6px}
+body .landing-body .deck-metrics button {padding:5px 13px;border-radius:14px;gap:8px;color:var(--muted)}
+body .landing-body .deck-metrics button:hover {background:#e8e8f4;color:var(--night)}
+body .deck-metrics button strong {color:var(--ink);font-variant-numeric:tabular-nums}
+body .landing-body .deck-launch :is(a,button) {box-shadow:var(--glow);font-size:.9rem}
+body .landing-body .deck-launch :is(a,button):hover {box-shadow:var(--float)}
+body .landing-body .deck-time strong {font-variant-numeric:tabular-nums;font-size:1.08rem}
+body .landing-body .deck-targets {gap:12px}
+body .landing-body .deck-hero .deck-actions .button {border-radius:24px;padding-inline:18px}
+body .landing-body .home-section,body #home-actions {box-shadow:var(--glow)}
+body .landing-body :is(.home-section-head,.home-actions-head) h2 {font-size:1.08rem}
+body .landing-body .home-post-copy strong {font-size:1rem}
+body .landing-body .home-section .home-post-copy small {font-size:.875rem}
+@media(min-width:761px){
+  body .launch-inner {padding-top:clamp(60px,4.7vw,85px);row-gap:clamp(32px,3vw,54px)}
+  body .launch .pad-platforms {justify-content:space-between}
+  body .launch .pad-platforms button {width:clamp(39px,7cqw,45px);height:clamp(39px,7cqw,45px)}
+  body .clock-core .clock-zone {font-size:.875rem}
+  body .landing-body .deck-week {justify-self:start}
+}
+@container(max-width:503px){
+  body .launch .pad-platforms {justify-content:center}
+}
+@media(max-width:760px){
+  body[data-planner-view=home] .topbar {padding-inline:3.5vw;z-index:15}
+  body[data-planner-view=home] #main .page-heading {
+    display:flex;top:calc(var(--nav-height) + 16px);left:3.5vw;right:3.5vw;
+    justify-content:space-between;width:auto;z-index:7;pointer-events:none;
+  }
+  body[data-planner-view=home] #main .page-actions {width:100%;justify-content:space-between;flex-wrap:nowrap}
+  body[data-planner-view=home] #main .page-actions > * {pointer-events:auto}
+  body[data-planner-view=home] #main #workspace-tools>.ui-disclosure-body {left:0;right:auto;width:min(311px,91vw)}
+  body[data-planner-view=home] #main #ai-plan {flex-direction:column;gap:4px;padding:8px 5px;width:58px;font-size:.75rem;border-radius:17px}
+  body .launch-inner {padding-top:18px;gap:18px}
+  body .launch .rail-day {border-radius:13px}
+  body .launch .pad-actions {gap:3px}
+  body .landing-body .deck-metrics {width:100%;justify-content:space-between;gap:2px}
+  body .landing-body .deck-metrics button {font-size:.875rem;gap:6px;padding:4px 7px}
+  body .landing-body .deck-hero {gap:14px}
+}
+@media(max-width:360px) {
+  body[data-planner-view=home] #main #ai-plan {width:44px;font-size:0;gap:0;border-radius:50%}
+  body .landing-body .deck-metrics button {font-size:.82rem;padding-inline:3px;gap:4px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  @keyframes clock-halo {from {scale:.88;opacity:0}to {scale:1;opacity:1}}
+  @keyframes orbit-in {from {rotate:-24deg;opacity:0}to {rotate:0deg;opacity:1}}
+  @keyframes drop-settle {0% {scale:1}55% {scale:1.02}100% {scale:1}}
+  body .clock-ring::before,body .clock-ring::after {animation:orbit-in .8s var(--settle)}
+  body .clock-core::before {animation:clock-halo .7s ease-out}
+  body .clock-sweep::before {transition:scale .18s var(--snap),box-shadow .24s}
+  body .launch :is(.write-pad,.rail-day,.home-week-day),body .deck-launch :is(a,button),body .landing-body .deck-metrics button {
+    transition:border-color .2s,box-shadow .24s,background-color .2s,color .2s,translate .22s var(--settle);
+  }
+  body .launch .calendar-drop-target {animation:drop-settle .3s var(--settle)}
+  body .launch .pad-tabs:not([hidden]) {animation:change-tab .19s var(--settle)}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  body .launch .rail-day:not(.calendar-drop-target):hover,body .deck-launch :is(a,button):hover {translate:0 -2px}
+}

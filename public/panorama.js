@@ -1,3 +1,5 @@
+import {installMotion} from './motion.js';
+import {decorateSky} from './scenery.js';
 import {installAIDesk} from './ai-desk.js';
 import {attachLandscape} from './horizon.js';
 import {actionIcon as icon,channelIconName} from './takt-icons.js';
@@ -18,13 +20,21 @@ const tools=[
   ['automation.html#mcp','MCP & API','settings']
 ];
 const sceneTimes={
-  calendar:1080,list:1080,drafts:385,queue:1205,backlog:962,media:1098,archive:10,
+  calendar:1080,list:1080,drafts:411,queue:1215,backlog:940,media:1010,archive:10,
   ideas:460,connections:1118,insights:1310,studio:1145,comments:430,performance:1300,
-  'post-groups':1185,automation:1355
+  'post-groups':1185,automation:1355,linkedin:855,meta:975,'pinterest-publish':1085,
+  mastodon:380,'mastodon-publish':410,'social-publish':1098,'reddit-publish':475,
+  'bluesky-publish':780,'tiktok-upload':1250
+};
+const motifs={
+  calendar:'sail',list:'sail',drafts:'balloon',queue:'bridge',backlog:'town',media:'sail',
+  ideas:'balloon',archive:'town',connections:'beacon',insights:'stars',studio:'stars',
+  comments:'town',performance:'stars','post-groups':'bridge',automation:'stars'
 };
 const file=location.pathname.split('/').pop().replace(/\.html$/,'');
 const planner=document.getElementById('main');
 const root=document.body;
+if(!planner)root.dataset.tool=file;
 const heading=document.querySelector('main > :is(.page-heading,.performance-heading,.studio-heading,.page-header)');
 
 function link([key,text,glyph],withIcon=true){
@@ -179,6 +189,7 @@ function mountScenes(){
       if(typeof ResizeObserver==='undefined')return;
       landscape=attachLandscape(canvas,dial,{panorama:true});
     }
+    decorateSky(backdrop,motifs[view]||'beacon');
     landscape.paint(sceneTimes[view]??sceneTimes.connections);
   }
   if(planner)new MutationObserver(paint).observe(root,{attributes:true,attributeFilter:['data-planner-view']});
@@ -205,3 +216,4 @@ if(heading){
 }
 
 installAIDesk();
+installMotion();
