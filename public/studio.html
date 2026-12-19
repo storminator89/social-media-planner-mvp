@@ -111,7 +111,7 @@
 
           <section class="studio-card studio-post" aria-labelledby="studio-post-title">
             <h2 id="studio-post-title">Beitrag</h2>
-            <label class="studio-field" for="studio-caption">Caption<textarea id="studio-caption" rows="3" maxlength="4000"></textarea></label>
+            <label class="studio-field" for="studio-caption">Beitragstext<textarea id="studio-caption" rows="3" maxlength="4000"></textarea></label>
             <details class="studio-details studio-post-details" id="studio-channel-details" hidden>
               <summary data-icon="file">Eigene Kanaltexte<span data-trailing-icon="chevron-down"></span></summary>
               <div class="studio-details-body studio-channel-texts" id="studio-channel-texts"></div>
@@ -146,17 +146,17 @@
             <button type="button" class="button quiet" id="studio-render-cancel" data-icon="x">Abbrechen</button>
           </div>
           <div class="studio-preview-actions">
-            <button type="button" class="button primary" id="studio-render" data-icon="play" disabled>Short rendern</button>
-            <a class="button quiet" id="studio-download" data-icon="download" download hidden>Video laden</a>
+            <button type="button" class="button primary" id="studio-render" data-icon="play" disabled><span>Video erstellen</span></button>
+            <a class="button quiet" id="studio-download" data-icon="download" download hidden>Herunterladen</a>
           </div>
           <div class="studio-save-options" id="studio-save-options" hidden>
             <label class="studio-field" for="studio-alt">Videobeschreibung<textarea id="studio-alt" rows="2" maxlength="2000"></textarea></label>
             <div class="studio-actions">
-              <button type="button" class="button subtle" id="studio-save" data-icon="archive">Als Entwurf speichern</button>
+              <button type="button" class="button primary" id="studio-save-guidance" data-icon="arrow-right" hidden><span></span></button>
+              <button type="button" class="button primary" id="studio-save" data-icon="archive">Als Entwurf speichern</button>
               <a class="button primary" id="studio-open-draft" data-icon="arrow-right" href="/#drafts" hidden>Entwurf öffnen</a>
               <a class="button subtle" id="studio-tiktok-upload" data-icon="tiktok" hidden>TikTok-Upload prüfen</a>
             </div>
-            <p class="studio-note" id="studio-save-guidance"></p>
           </div>
           <p class="studio-note" id="studio-render-note" role="status"></p>
         </aside>
@@ -168,7 +168,7 @@
         <h2>Schreibhilfe</h2>
         <label class="studio-field" for="studio-text-mode">Aufgabe
           <select id="studio-text-mode">
-            <option value="caption">Caption schreiben</option>
+            <option value="caption">Beitrag schreiben</option>
             <option value="improve">Text verbessern</option>
             <option value="hashtags">Hashtags vorschlagen</option>
             <option value="first_comment">Ersten Kommentar schreiben</option>
@@ -190,7 +190,7 @@
         <textarea id="studio-text-result" rows="10" maxlength="4000" placeholder="Hier erscheint der Textvorschlag"></textarea>
         <div class="studio-actions">
           <button type="button" class="button quiet" id="studio-copy" data-icon="copy" disabled>Kopieren</button>
-          <button type="button" class="button subtle" id="studio-accept" data-icon="check" disabled>Als Caption übernehmen</button>
+          <button type="button" class="button subtle" id="studio-accept" data-icon="check" disabled>Als Beitragstext übernehmen</button>
         </div>
       </section>
     </section>

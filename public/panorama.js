@@ -94,11 +94,38 @@ function standaloneNav(){
 // including keyboard changes, resets, and navigation from the queue.
 function installLens(){
   const select=document.querySelector('#channel-filter');
-  const strip=document.querySelector('#network-lens');
+  const rail=document.querySelector('#network-lens');
+  const strip=document.createElement('div');
+  strip.className='lens-track';
+  const step=(direction,title)=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='lens-step';
+    button.setAttribute('aria-label',title);
+    button.title=title;
+    button.innerHTML=icon(direction===1?'chevron-right':'chevron-left');
+    button.onclick=()=>strip.scrollBy({left:direction*Math.max(44,strip.clientWidth-48),
+      behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    return button;
+  };
+  const back=step(-1,'Vorherige Kanäle'),more=step(1,'Weitere Kanäle');
+  rail.replaceChildren(back,strip,more);
+  const edges=()=>{
+    back.disabled=strip.scrollLeft<1;
+    more.disabled=strip.scrollLeft+strip.clientWidth>=strip.scrollWidth-1;
+  };
+  const fit=()=>{
+    if(!rail.clientWidth)return;
+    back.hidden=more.hidden=strip.scrollWidth<=rail.clientWidth+1;
+    edges();
+  };
+  strip.addEventListener('scroll',edges,{passive:true});
+  if(typeof ResizeObserver==='function')new ResizeObserver(fit).observe(rail);
+  else window.addEventListener('resize',fit);
   let keys='';
   const update=()=>{
-    strip.hidden=!['calendar','list','drafts','backlog','queue','archive'].includes(root.dataset.plannerView);
-    if(strip.hidden)return;
+    rail.hidden=!['calendar','list','drafts','backlog','queue','archive'].includes(root.dataset.plannerView);
+    if(rail.hidden)return;
     const items=[...select.options];
     const signature=JSON.stringify(items.map(item=>[item.value,item.label]));
     if(signature!==keys){
@@ -114,6 +141,7 @@ function installLens(){
         return item;
       }));
     }
+    fit();
     for(const button of strip.children){
       const on=button.value===select.value;
       if(on&&button.getAttribute('aria-pressed')!=='true'){
@@ -123,7 +151,17 @@ function installLens(){
       }
       button.setAttribute('aria-pressed',String(on));
     }
+    edges();
   };
+  strip.addEventListener('keydown',event=>{
+    if(event.altKey||event.metaKey||event.ctrlKey||event.shiftKey)return;
+    const target={ArrowLeft:event.target.previousElementSibling,ArrowRight:event.target.nextElementSibling,
+      Home:strip.firstElementChild,End:strip.lastElementChild}[event.key];
+    if(!target?.focus)return;
+    event.preventDefault();
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'nearest',inline:'nearest'});
+  });
   strip.addEventListener('click',event=>{
     const button=event.target.closest('button');
     if(!button)return;

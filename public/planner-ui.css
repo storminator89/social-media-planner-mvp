@@ -3,6 +3,14 @@ body[data-planner-view=home] #main .page-heading {
   right:max(3vw,(100vw - 1510px)/2);top:calc(var(--nav-height) + 14px);
 }
 body[data-planner-view=home] #main .page-actions {gap:8px;align-items:center}
+body[data-planner-view=home] #main .page-actions .create-post {
+  display:inline-flex;position:static;inset:auto;min-width:44px;min-height:44px;height:44px;
+  justify-content:center;gap:6px;border-radius:26px;color:white;background:#15163699;
+  border:1px solid #fff4;backdrop-filter:blur(14px);padding:0 15px;font-size:.885rem;box-shadow:none;
+}
+body[data-planner-view=home] #main .page-actions .create-post:hover {background:#29254c}
+body[data-planner-view=home] #main .page-actions .create-post svg {color:var(--apricot)}
+body[data-planner-view=home] #main .page-actions .create-post:focus-visible {outline-color:var(--dawn)}
 body[data-planner-view=home] #workspace-tools>summary {height:44px;width:44px;background:#15163699;border-color:#fff4;backdrop-filter:blur(14px)}
 body[data-planner-view=home] #main #workspace-tools>.ui-disclosure-body {right:0}
 body .write-pad {
@@ -78,6 +86,8 @@ body .landing-body .home-section .home-post-copy small {font-size:.875rem}
   }
   body[data-planner-view=home] #main .page-actions {width:100%;justify-content:space-between;flex-wrap:nowrap}
   body[data-planner-view=home] #main .page-actions > * {pointer-events:auto}
+  body[data-planner-view=home] #main .page-actions .create-post {position:absolute;inset:calc(100% + 10px) 0 auto auto;width:44px;padding:0;gap:0}
+  body[data-planner-view=home] #main .page-actions .create-post span:last-child {display:inline;position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
   body[data-planner-view=home] #main #workspace-tools>.ui-disclosure-body {left:0;right:auto;width:min(311px,91vw)}
   body[data-planner-view=home] #main #ai-plan {flex-direction:column;gap:4px;padding:8px 5px;width:58px;font-size:.75rem;border-radius:17px}
   body .launch-inner {padding-top:18px;gap:18px}
@@ -149,7 +159,19 @@ body #main :is(.view-tabs,.segmented,.backlog-layout,.queue-modes) :is(button,.v
 body #main :is(.view-tabs,.segmented,.backlog-layout,.queue-modes) :is(.active,.selected,[aria-pressed=true]) {
   color:white;background:var(--night);box-shadow:0 2px 6px #17193515;
 }
-body #network-lens {gap:4px;padding-block:4px;scrollbar-color:#d3d5e4 transparent}
+body #network-lens {gap:4px;padding:0;overflow:visible}
+body #network-lens .lens-track {
+  position:relative;display:flex;align-items:center;gap:inherit;min-width:0;padding:4px 3px;overflow-x:auto;
+  scroll-padding-inline:5px;scrollbar-width:none;overscroll-behavior-inline:contain;
+}
+body #network-lens .lens-step {flex:none;width:36px;height:40px;border-radius:20px;background:#f4f4fa;color:var(--purple-dark)}
+body #network-lens .lens-step:disabled {background:none;opacity:.42;cursor:default}
+body #network-lens .lens-step[hidden] {display:none}
+body #network-lens .lens-step svg {width:17px}
+body #network-lens .lens-track:has(+.lens-step:enabled) {mask-image:linear-gradient(to left,transparent,#000 17px)}
+body #network-lens :enabled+.lens-track {mask-image:linear-gradient(to right,transparent,#000 17px)}
+body #network-lens :enabled+.lens-track:has(+.lens-step:enabled) {mask-image:linear-gradient(to right,transparent,#000 17px,#000 calc(100% - 17px),transparent)}
+body #network-lens .lens-track:focus-within {mask-image:none!important}
 body #network-lens button {border:0;box-shadow:none;background:transparent;color:#545873;width:40px;height:40px}
 body #network-lens button:hover {background:#f2f2f9;color:var(--purple-dark)}
 body #network-lens button[aria-pressed=true] {background:var(--purple-light);color:var(--purple-dark);box-shadow:inset 0 0 0 1px #e2defe}
@@ -698,6 +720,9 @@ body #main .backlog-grid .backlog-entry:has(.backlog-disclosure[open]) {z-index:
 #main .connection-filters button {gap:7px;min-height:44px;font-size:.92rem;font-weight:625;padding-inline:14px}
 #main .connection-filters button span {font-size:.82rem;border-radius:20px;min-width:21px}
 #main .connection-filters button[aria-pressed=false]:hover {background:#f5f4fb}
+#main .connection-empty {flex-direction:column;gap:14px;padding-block:clamp(28px,5vw,62px);box-shadow:var(--glow);border-radius:22px}
+#main .connection-empty [role=status] {font-size:1.04rem;font-weight:650;color:var(--ink);text-align:center}
+#main .connection-empty:has(.primary)::before {content:'';width:166px;aspect-ratio:220/132;background:url('./art/access-state.svg') center/contain no-repeat}
 #main .connections-intro :is([data-account-guide],[data-connection-refresh]) {box-shadow:none;background:var(--bg);border-color:transparent}
 #main .connection-grid {gap:20px}
 #main .connection-active .account-group-title {font-size:1.04rem;letter-spacing:-.025em;font-weight:680;color:var(--ink);margin:7px 0 -3px}
@@ -815,4 +840,7 @@ body .landing-body .draft-controls [data-fit-draft]:hover {background:#e2deff;co
 @media(max-width:540px) {
   body #main .panoramic:has(.create-post:not([hidden])) .sky-landscape i {left:min(61%,calc(96.5% - 132px))}
   body #main .panoramic:has(#ai-plan:not([hidden])) .sky-landscape i {left:clamp(38%,calc(96.5% - 230px),54%);top:53%}
+}
+@media(max-width:420px) {
+  body[data-planner-view=list] #main .panoramic:has(#ai-plan:not([hidden])) .sky-landscape i {left:44%;top:24%;width:34px}
 }

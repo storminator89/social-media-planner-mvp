@@ -393,7 +393,6 @@ body #more-dialog .more-group :is(button,a):is(:hover,.active) {background:var(-
 }
 
 body.satellite {scroll-padding-top:var(--nav-height)}
-body.satellite main :is([id],h1,h2) {scroll-margin-top:calc(var(--nav-height) + 10px)}
 body.satellite .studio-preview {top:calc(var(--nav-height) + 16px)}
 body.satellite .studio-cover {position:relative;isolation:isolate}
 body.satellite .studio-cover .sky-landscape {inset:0;width:100%;transform:none}

@@ -29,6 +29,9 @@ async function check(width) {
       const request=route.request(),url=new URL(request.url());
       if(url.origin!==origin) {errors.push(url.origin); return route.abort();}
       if(url.pathname.startsWith('/api/providers/mastodon/')) {
+        // The calendar reads past deliveries when opening or updating a post.
+        if(request.method()==='GET'&&!url.search&&url.pathname==='/api/providers/mastodon/publishing/history')
+          return route.fulfill({json:{receipts:[],hasMore:false}});
         if(request.method()!=='GET'||url.search||![profilePath,publishingPath].includes(url.pathname)) {
           errors.push(request.method()+' '+url.pathname);
           return route.abort();

@@ -75,8 +75,16 @@ body #studio-preview .studio-preview-frame {
   border:0;background:#191c39;border-radius:18px;
   box-shadow:0 0 0 1px #ffffff42,0 12px 22px -6px #0809219c;
 }
-body #studio-preview .studio-preview-actions {gap:8px}
+body #studio-preview .studio-preview-actions {gap:8px;container:preview-actions / inline-size}
 body #studio-preview .studio-preview-actions .button {flex:1}
+body #studio-preview .studio-preview-actions:has(#studio-download:not([hidden])) .button {flex:1 1 auto;padding-inline:10px;font-size:.88rem}
+body #studio-preview #studio-render:has(+ #studio-download:not([hidden])) {color:#eeeeff;border-color:#ffffff30;background:transparent}
+@container preview-actions (max-width:305px) {
+  body #studio-preview .studio-preview-actions #studio-render[data-icon=refresh] {flex:0 0 44px;padding:0;gap:0;justify-content:center}
+  body #studio-preview #studio-render[data-icon=refresh] span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+body #studio-preview #studio-save-options .button {line-height:1.28;text-align:center;padding:11px 12px}
+body #studio-preview #studio-save-options .studio-actions {gap:8px}
 body #studio-preview :is(.button.quiet,.button.subtle) {color:white;background:#ffffff15;border-color:#ffffff21}
 body #studio-preview .button.primary {color:#261d33;background:linear-gradient(112deg,#ffedc7,#ffcb97);border-color:transparent}
 body #studio-preview .button:disabled {opacity:.68}
@@ -123,6 +131,11 @@ body .studio .studio-writing-output textarea {flex:1;min-height:260px;background
 body .studio .studio-writing-output #studio-accept:enabled {color:white;background:var(--night)}
 @media(min-width:801px) {
   body .studio .studio-layout {grid-template-columns:minmax(0,1.9fr) minmax(308px,1fr);gap:20px}
+  body #studio-preview:has(.studio-save-options:not([hidden])) .studio-preview-frame {
+    width:min(100%,clamp(152px,calc((100dvh - 524px) * .5625),278px));margin-block:12px
+  }
+}
+@media(min-width:801px) and (max-height:769px) {
   body #studio-preview:has(.studio-save-options:not([hidden])) {position:static}
 }
 @media(min-width:801px) and (max-width:1070px) {
@@ -138,6 +151,9 @@ body .studio .studio-writing-output #studio-accept:enabled {color:white;backgrou
   body .studio .studio-tabs .button {flex:auto;font-size:.92rem;padding-inline:12px}
   body #studio-brief .studio-brief-foot {margin-top:14px;padding-top:13px}
   body #studio-preview .studio-preview-frame {width:min(252px,88%)}
+  body #studio-preview:has(.studio-save-options:not([hidden])) .studio-preview-frame {
+    width:min(88%,clamp(148px,calc((100dvh - 452px) * .5625),252px));margin-block:10px
+  }
   body #studio-channels {grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:6px}
   body .studio .studio-card :is(h2,.studio-heading-label) {font-size:1.13rem}
   body .studio .studio-card select:is(.ai-picker,.brand-picker) {font-size:.87rem}
