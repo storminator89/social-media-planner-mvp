@@ -13,13 +13,13 @@ export function showGalleryPreview({items, selected, dialog, showInfo, plan}){
         <span role="status" data-position></span>
         <button type="button" class="icon-button" data-next aria-label="Nächste Datei">${actionIcon('chevron-right')}</button>
       </div>
-      <button type="button" class="button primary" data-plan-image>${actionIcon('plus')}Beitrag planen</button>
+      <button type="button" class="button primary" data-gallery-plan>${actionIcon('plus')}Beitrag planen</button>
     </div>
     <p data-gallery-alt></p>
   </section>`);
   const viewer=dialog.querySelector('.gallery-viewer');
   const frame=viewer.querySelector('.gallery-frame');
-  const attach=viewer.querySelector('[data-plan-image]');
+  const attach=viewer.querySelector('[data-gallery-plan]');
   const note=viewer.querySelector('[data-gallery-alt]');
   const current=viewer.querySelector('[data-position]');
   const lifetime=new AbortController();
@@ -31,7 +31,8 @@ export function showGalleryPreview({items, selected, dialog, showInfo, plan}){
   function display(step){
     stop();
     index=(index+step+items.length)%items.length;
-    const {media,kind}=items[index];
+    const {media,kind,canPlan}=items[index];
+    frame.style.setProperty('--slide',step*15+'px');
     const image=kind==='image';
     const element=document.createElement(image?'img':'video');
     if(image)element.alt=media.alt;
@@ -51,16 +52,30 @@ export function showGalleryPreview({items, selected, dialog, showInfo, plan}){
     frame.replaceChildren(element);
     dialog.querySelector('#info-title').textContent=media.name;
     current.textContent=(index+1)+' / '+items.length;
-    attach.hidden=!image;
+    attach.hidden=!canPlan;
     attach.disabled=false;
     note.textContent=media.alt;
     note.hidden=!media.alt;
-    if(document.activeElement===attach&&!image)viewer.querySelector('[data-next]').focus();
+    if(document.activeElement===attach&&!canPlan)viewer.querySelector('[data-next]').focus();
   }
+  // Do not steal native video scrubbing, vertical scrolling or pinch zoom.
+  let start;
+  frame.onpointerdown=e=>{
+    start=null;
+    if(e.pointerType!=='touch'||!e.isPrimary||items.length<2||e.target.closest('video'))return;
+    start={id:e.pointerId,x:e.clientX,y:e.clientY};
+  };
+  frame.onpointercancel=()=>{start=null};
+  frame.onpointerup=e=>{
+    if(start?.id!==e.pointerId)return;
+    const dx=e.clientX-start.x,dy=e.clientY-start.y;
+    start=null;
+    if(Math.abs(dx)>=45&&Math.abs(dx)>Math.abs(dy)*1.6)display(dx<0?1:-1);
+  };
   viewer.querySelector('[data-previous]').onclick=()=>display(-1);
   viewer.querySelector('[data-next]').onclick=()=>display(1);
   attach.onclick=()=>{
-    if(!viewer.isConnected||items[index].kind!=='image')return;
+    if(!viewer.isConnected||!items[index].canPlan)return;
     dialog.close();
     plan(items[index].id);
   };

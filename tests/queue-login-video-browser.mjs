@@ -201,6 +201,34 @@ function consent(route,url,id,provider) {
 const nativeFetch=globalThis.fetch;
 const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMIUM||'/usr/bin/chromium',
   args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
+// A new draft from the media library must neither modify the source post nor
+// repeat the previous upload. Check both the card and the full preview.
+async function reuseFromLibrary(page,repo,width){
+  const before=await repo.load(owner);
+  await page.goto(siteOrigin+'/#media');
+  if(width===390){
+    await page.locator('[data-library-preview="clip"]').click();
+    assert.equal(await page.locator('.gallery-frame video').getAttribute('src'),'/api/planner/media/clip');
+    await page.locator('[data-gallery-plan]').click();
+  }else await page.locator('[data-library-copy="clip"]').click();
+  const editor=page.locator('#composer[open]');
+  assert.equal(await editor.locator('#preview-cover video').getAttribute('src'),'/api/planner/media/clip');
+  assert.equal(await editor.locator('#media-alt').inputValue(),title);
+  assert.deepEqual(await editor.locator('#composer-channels input:checked').evaluateAll(nodes=>nodes.map(item=>item.value)),['youtube']);
+  const caption='Noch ein Blick in unser Atelier.';
+  await editor.locator('#post-text').fill(caption);
+  await editor.locator('#save-draft').click();
+  await editor.waitFor({state:'hidden'});
+  const snapshot=await repo.load(owner);
+  const {posts}=snapshot;
+  const draft=posts.find(p=>p.body===caption);
+  assert.equal(posts.length,before.posts.length+1);
+  assert.equal(draft.stage,'draft');
+  assert.deepEqual(draft.variants[0].mediaIds,['clip']);
+  // D1 timestamps all posts with the same snapshot revision.
+  for(const post of before.posts)assert.deepEqual(posts.find(p=>p.id===post.id),{...post,updatedAt:snapshot.updatedAt});
+}
+
 async function checkQueue(DB,context,width,googleSelection,editor) {
   const provider={linkedin:await linkedinFixture(),youtube:await youtubeFixture()};
   provider.linkedin.options.userinfo.name='Nora Winter';
@@ -359,6 +387,11 @@ async function checkQueue(DB,context,width,googleSelection,editor) {
   assert.deepEqual(videoReads,['youtube']);
   assert.equal(context.pages().length,1);
   await fits();
+  assert.deepEqual(errors,[]);
+  const afterReceipt=writes.length;
+  await reuseFromLibrary(page,repo,width);
+  assert.deepEqual(writes.slice(afterReceipt).filter(path=>!path.startsWith('/api/planner/workspaces/')),[planner]);
+  assert.equal(provider.youtube.requests.length,providerCalls);
   assert.deepEqual(errors,[]);
   console.log(width,'px LinkedIn and Google OAuth restored exact variants, then one approved mock private upload and read-only receipt via',
     googleSelection?'journal (Google selection)':'queue (preconfigured channel)');

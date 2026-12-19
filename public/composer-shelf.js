@@ -1,5 +1,12 @@
 import {actionIcon} from './takt-icons.js';
 
+// Older projects can have a smaller set of configured channels.
+export function defaultPostChannels(channels, filter, draft) {
+  if (filter === 'all' && draft) return [];
+  const target = filter === 'all' ? 'instagram' : filter;
+  return channels.some(c => c.id === target && c.enabled !== false) ? [target] : [];
+}
+
 // Keep the original inputs and their order. The compact view mirrors each
 // live account hint on the corresponding text tab, including expiry changes.
 export function installComposerShelf(){

@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {calendarSlots, selectCalendarSlot, renderDayPlan, loadCalendarRange, rememberCalendarRange} from '../../public/calendar-appointments.js';
 import {searchPlanner} from '../../public/planner-search.js';
-import {editorialMedia, planningInsights, renderMediaLibrary, renderPlanningInsights} from '../../public/editorial-dashboard.js';
+import {editorialMedia, videoDraftChannels, planningInsights, renderMediaLibrary, renderPlanningInsights} from '../../public/editorial-dashboard.js';
 import {proposeCalendarReschedule} from '../../public/calendar-reschedule.js';
 import {readFolderDraft} from '../../public/folder-draft.js';
 
@@ -105,11 +105,54 @@ test('media library deduplicates owned images and ignores off-origin assets', ()
   assert.doesNotMatch(renderMediaLibrary(state,{query:'x'}),/data-library-copy=/);
 });
 
+test('the library can plan a described, unambiguous video from the post or a channel variant', () => {
+  const film = {id:'film', url:'/api/planner/media/film', type:'video/mp4', name:'Film.mp4', alt:'Blick auf die Stadt'};
+  const state = fixture();
+  state.posts[0].channels.push('youtube');
+  state.posts[0].channelMediaItems = {instagram:[image], youtube:[film]};
+  const html = () => renderMediaLibrary(state,{kind:'video'});
+  assert.match(html(),/data-library-copy="film"/);
+  state.posts[1].mediaItems = [{...film}];
+  assert.equal(editorialMedia(state).find(item=>item.id==='film').usageCount,2);
+  assert.match(html(),/aria-label="Beitrag planen mit Film.mp4"/);
+  state.posts[1].mediaItems[0].alt = 'Andere Beschreibung';
+  assert.doesNotMatch(html(),/data-library-copy=/);
+  assert.match(html(),/data-library-preview="film"/);
+  state.posts[0].channelMediaItems.youtube = [];
+  state.posts[1].mediaItems[0].alt = '  ';
+  assert.match(html(),/data-library-preview="film"/);
+  assert.doesNotMatch(html(),/data-library-copy=/);
+  for (const invalid of [{name:'a'.repeat(256)}, {url:'https://example.test/film'}, {alt:'a'.repeat(2001)}, {dataUrl:'data:video/mp4;base64,QQ=='}]) {
+    state.posts[1].mediaItems = [{...film,...invalid}];
+    assert.doesNotMatch(html(),/data-library-(?:copy|preview)=/);
+  }
+});
+
+test('a new video draft only suggests a single enabled, supported channel that used this clip', () => {
+  const film = {id:'film',type:'video/webm'};
+  const state = fixture();
+  state.channels.push(channel('youtube',[]),channel('tiktok',[]));
+  const first = state.posts[0];
+  first.mediaItems = [film];
+  assert.deepEqual(videoDraftChannels(state,film),[]);
+  first.channels = ['instagram','youtube','tiktok'];
+  first.channelMediaItems = {instagram:[film], youtube:[film], tiktok:[image]};
+  assert.deepEqual(videoDraftChannels(state,film),['youtube']);
+  first.channelMediaItems.tiktok = [film];
+  assert.deepEqual(videoDraftChannels(state,film),[]);
+  state.channels.find(c=>c.id==='youtube').enabled = false;
+  assert.deepEqual(videoDraftChannels(state,film),['tiktok']);
+  film.type = 'video/mp4';
+  assert.deepEqual(videoDraftChannels(state,film),[]);
+  state.channels = state.channels.filter(c=>c.id!=='tiktok');
+  assert.deepEqual(videoDraftChannels(state,film),['instagram']);
+});
+
 test('the library exposes media actions and distinguishes an empty catalog from a search mismatch', () => {
   const state = fixture();
   const full = renderMediaLibrary(state);
   assert.match(full,/data-library-preview="photo" aria-label="[^"]+ ansehen"/);
-  assert.match(full,/data-library-copy="photo"><svg[^>]*aria-hidden="true"[^>]*>[^\n]*<\/svg>Beitrag mit diesem Bild/);
+  assert.match(full,/data-library-copy="photo"><svg[^>]*aria-hidden="true"[^>]*>[^\n]*<\/svg>Beitrag planen/);
   assert.match(full,/data-library-kind="all" aria-pressed="true" class="button selected"><svg/);
   assert.match(full,/data-library-kind="image" aria-pressed="false" class="button"><svg/);
   assert.match(full,/role="status">1 Datei/);

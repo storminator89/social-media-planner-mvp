@@ -1,4 +1,4 @@
-import {addDays, dateKey, displayTitle, zonedNow} from './model.js';
+import {addDays, dateKey, displayTitle, zonedNow, normalizeMediaItems} from './model.js';
 import {calendarSlots} from './calendar-appointments.js';
 import {calendarPosts, periodSummary} from './calendar-model.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
@@ -21,24 +21,42 @@ export function editorialMedia(state, {available = true} = {}) {
   const videos = new Map();
   for (const post of state.posts) {
     const attached = [...(post.mediaItems ?? []), ...Object.values(post.channelMediaItems ?? {}).flat()];
-    for (const media of attached) {
-      if (!media || !['video/mp4', 'video/webm'].includes(media.type) || !/^[A-Za-z0-9_-]{1,100}$/.test(media.id ?? '') ||
-          media.url !== '/api/planner/media/' + media.id || Object.hasOwn(media, 'dataUrl') ||
-          typeof media.name !== 'string' || typeof media.alt !== 'string') continue;
+    for (const source of attached) {
+      if(!source || !['video/mp4','video/webm'].includes(source.type) || Object.hasOwn(source,'dataUrl')) continue;
+      let media;
+      try{[media]=normalizeMediaItems([source])}catch{continue}
       const title = post.title?.trim() || displayTitle(post);
       const entry = videos.get(media.id);
       if (entry) {
+        if(entry.media.type!==media.type||entry.media.alt!==media.alt||entry.media.name!==media.name)
+          entry.canPlan=false;
         entry.postIds.add(post.id);
         entry.sourceTitles.add(title);
       } else {
-        videos.set(media.id, {id: media.id, kind: 'video', media, postIds: new Set([post.id]), sourceTitles: new Set([title])});
+        videos.set(media.id, {id: media.id, kind: 'video', media, canPlan:!!media.alt.trim(), postIds: new Set([post.id]), sourceTitles: new Set([title])});
       }
     }
   }
   return [
-    ...images.items.map(item => ({...item, kind: 'image'})),
+    ...images.items.map(item => ({...item, kind: 'image', canPlan:true})),
     ...[...videos.values()].map(item => ({...item, usageCount: item.postIds.size, sourceTitles: [...item.sourceTitles]}))
   ].sort((a, b) => Number(!!a.usageCount)-Number(!!b.usageCount) || a.media.name.localeCompare(b.media.name, 'de') || a.id.localeCompare(b.id));
+}
+
+// A single previous destination can be suggested. When the same clip was
+// used on several networks the user chooses the targets for the new post.
+export function videoDraftChannels(state, media) {
+  const available = new Set(state.channels.filter(c => c.enabled).map(c => c.id));
+  const candidates = new Set();
+  for (const post of state.posts) {
+    for (const target of post.channels) {
+      if (!available.has(target)) continue;
+      if (target !== 'youtube' && target !== 'tiktok' && !(target === 'instagram' && media.type === 'video/mp4')) continue;
+      const items = post.channelMediaItems ? post.channelMediaItems[target] : post.mediaItems;
+      if (items?.some(item => item.id === media.id && item.type === media.type)) candidates.add(target);
+    }
+  }
+  return candidates.size === 1 ? [...candidates] : [];
 }
 
 export function renderMediaLibrary(state, {available = true, query = '', kind = 'all'} = {}) {
@@ -56,7 +74,7 @@ export function renderMediaLibrary(state, {available = true, query = '', kind = 
     image: {label: 'Bilder', icon: 'image'},
     video: {label: 'Videos', icon: 'video'},
   };
-  const cards = filtered.map(({id, media, kind, usageCount, sourceTitles}) => {
+  const cards = filtered.map(({id, media, kind, usageCount, sourceTitles, canPlan}) => {
     const generated=media.name.startsWith('Takt-KI-')&&media.type==='image/png';
     const title=generated?(media.alt.trim()||'KI-Bild'):media.name;
     const match = words.length ? editorialMatchContext(words, [media.name], [
@@ -73,7 +91,7 @@ export function renderMediaLibrary(state, {available = true, query = '', kind = 
         <small title="${escape(sourceTitles.join(' · '))}">${usageCount ? usageCount+(usageCount===1?' Beitrag':' Beiträge') : 'Noch ungenutzt'}</small>
       </div>
       ${match ? `<p class="editorial-match"><strong>${escape(match.label)}</strong> · ${escape(match.text)}</p>` : ''}
-      ${kind === 'image' ? `<button type="button" class="button subtle" data-library-copy="${escape(id)}">${actionIcon('plus')}Beitrag mit diesem Bild</button>` : ''}
+      ${canPlan ? `<button type="button" class="button subtle" aria-label="Beitrag planen mit ${escape(media.name)}" data-library-copy="${escape(id)}">${actionIcon('plus')}Beitrag planen</button>` : ''}
     </div>
   </article>`;
   });
