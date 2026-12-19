@@ -4,7 +4,7 @@ import {installComposerShelf} from './composer-shelf.js';
 import {decorateSky} from './scenery.js';
 import {installAIDesk} from './ai-desk.js';
 import {attachLandscape} from './horizon.js';
-import {actionIcon as icon,channelIconName} from './takt-icons.js';
+import {actionIcon as icon,createActionIcon,channelIconName} from './takt-icons.js';
 
 // All links are same-origin. Keep the planner's existing view buttons so that
 // switching sections doesn't discard unfinished input in the launchpad.
@@ -248,6 +248,11 @@ if(heading){
   }else{
     if (heading.classList.contains('page-heading') && file !== 'automation') root.classList.add('publisher-view');
     standaloneNav();
+    if(file==='mastodon-publish'){
+      const mark=createActionIcon('mastodon');
+      mark.classList.add('provider-icon');
+      heading.querySelector('h1').before(mark);
+    }
     const cover=document.querySelector('#studio-cover');
     if(cover&&typeof ResizeObserver!=='undefined'){
       const backdrop=createBackdrop();

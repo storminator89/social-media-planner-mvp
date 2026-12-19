@@ -89,7 +89,31 @@ body.publisher-view #meta-connection-actions:has(#meta-setup:not([hidden])) {dis
 body.publisher-view main #meta-setup {background:var(--purple-light)}
 body.publisher-view main #meta-editor :is(select,label) {min-width:0}
 body.publisher-view main #meta-editor .actions {justify-content:flex-end;margin-top:18px}
-body.publisher-view main #meta-editor-title {font-size:1.28rem}
+body.publisher-view #meta-editor .meta-sender {
+  position:relative;display:flex;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;gap:12px;padding-bottom:16px;margin-bottom:17px;border-bottom:1px solid var(--line);
+}
+body.publisher-view .meta-sender .sender-label {
+  position:absolute;width:1px;height:1px;overflow:hidden;padding:0;margin:-1px;clip-path:inset(50%);white-space:nowrap;
+}
+body.publisher-view main #meta-editor-title {
+  display:flex;align-items:center;gap:11px;min-width:0;flex:1 1 200px;
+  margin:0;font-size:1.17rem;line-height:1.32;letter-spacing:-.02em;
+}
+body.publisher-view main #meta-sender-name {min-width:0;overflow-wrap:anywhere}
+body.publisher-view main #meta-editor-title svg {
+  box-sizing:border-box;width:44px;height:44px;flex:none;padding:10px;
+  border-radius:15px;color:#1864de;background:#eaf2ff;
+}
+body.publisher-view main #meta-editor-title[data-platform=instagram] svg {color:#b12368;background:#fff0f6}
+body.publisher-view main #meta-editor #meta-platform {width:auto;max-width:100%;font-size:.92rem;font-weight:600}
+@media(max-width:565px) {
+  body.publisher-view main #meta-editor #meta-platform {width:100%}
+  body.publisher-view main #meta-editor-title {font-size:1.09rem}
+}
+@media(max-width:390px) {
+  body.publisher-view[data-tool=mastodon-publish] main h1#page-title {font-size:clamp(1.38rem,6.6vw,1.67rem)}
+}
 body.publisher-view main #meta-change-dialog {width:min(92%,660px)}
 body.publisher-view main #meta-change-dialog .actions {justify-content:flex-end}
 body.publisher-view main #meta-change-note:empty {display:none}

@@ -442,6 +442,7 @@ try {
     assert.equal(await at('platform').inputValue(),'facebook');
     assert.equal(await at('text').inputValue(),'');
     assert.equal(await at('image').inputValue(),'');
+    await text('sender-name','Studio Nord Seite');
     await at('text').fill('Neuer Facebook-Text');
     page.once('dialog',dialog=>dialog.dismiss());
     await click('instagram-upgrade');
@@ -565,6 +566,8 @@ try {
 
     await click('new-post');
     await at('platform').selectOption('instagram');
+    await text('sender-name','@studio.nord');
+    assert.equal(await at('editor-title').locator('use').getAttribute('href'),'./takt-icons.svg#instagram');
     assert.deepEqual(await at('image').locator('option').allTextContents(),['Bild oder Reel auswählen','Pressefoto.jpg']);
     await click('prepare');
     await text('publish-error','JPG oder ein MP4-Reel');

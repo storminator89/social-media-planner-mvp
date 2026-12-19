@@ -25,12 +25,17 @@
       <p id="meta-publish-status" class="status" role="status"></p>
       <p id="meta-publish-error" class="field-error" role="alert" hidden></p>
       <form id="meta-editor" aria-labelledby="meta-editor-title" novalidate hidden>
-        <h2 id="meta-editor-title">Beitrag</h2>
-        <label for="meta-platform" id="meta-platform-label">Ziel</label>
-        <select id="meta-platform">
-          <option value="facebook">Facebook-Seite</option>
-          <option value="instagram">Instagram-Profikonto</option>
-        </select>
+        <div class="meta-sender">
+          <h2 id="meta-editor-title">
+            <svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./takt-icons.svg#facebook"></use></svg>
+            <span class="sender-label">Beitrag von </span><bdi id="meta-sender-name" aria-live="polite">Facebook</bdi>
+          </h2>
+          <label for="meta-platform" id="meta-platform-label" class="sender-label">Ziel</label>
+          <select id="meta-platform">
+            <option value="facebook">Facebook-Seite</option>
+            <option value="instagram">Instagram-Profikonto</option>
+          </select>
+        </div>
         <label for="meta-text">Beitragstext</label>
         <textarea id="meta-text" rows="6" aria-describedby="meta-text-hint"></textarea>
         <p class="hint" id="meta-text-hint"></p>
