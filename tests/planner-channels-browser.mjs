@@ -45,6 +45,16 @@ async function check(width) {
 
     await page.goto(origin+'/#calendar');
     await page.locator('#sidebar-channels [data-channel=youtube]').waitFor({state:'attached'});
+    // The global new-post shortcut must never stack another window on a
+    // dialog, including dynamically created ones whose focus is on a button.
+    await page.keyboard.press('Control+Shift+k');
+    await page.locator('.ai-desk[open]').waitFor();
+    await page.locator('.ai-desk button:visible').first().focus();
+    await page.keyboard.press('n');
+    assert.equal(await page.locator('dialog[open]').count(),1);
+    assert.equal(await page.locator('#composer').isVisible(),false);
+    await page.keyboard.press('Escape');
+    await page.locator('.ai-desk[open]').waitFor({state:'hidden'});
     if (width>760) {
       await page.locator('#nav-library > summary').click();
       await page.locator('#planning-goals-title').click();

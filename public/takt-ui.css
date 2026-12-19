@@ -377,3 +377,49 @@ body .knowledge>footer [data-save] {min-height:46px;justify-content:center;flex-
 }
 #channel-details>svg {width:15px;height:15px;color:var(--muted)}
 #channel-details[aria-expanded=true]>svg {rotate:180deg}
+
+/* Both pickers size their tiles to the editor pane, not the viewport. */
+#composer .channel-picker,body .studio-platforms {container-type:inline-size}
+#composer #composer-channels:not(.compact),body #studio-channels:not(.compact) {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5rem),1fr));gap:7px;
+}
+@container (min-width:32rem){
+  #composer #composer-channels:not(.compact),body #studio-channels:not(.compact) {grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+#composer #composer-channels .channel-choice,body #studio-channels .studio-channel {
+  position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  text-align:center;min-width:0;font-size:.765rem;font-weight:580;overflow-wrap:anywhere;
+}
+#composer #composer-channels .composer-channel-label {display:block;max-width:100%;min-width:0}
+#composer #composer-channels:not(.compact) .channel-choice {min-height:54px;padding:8px 3px;gap:4px;border-radius:12px}
+#composer #composer-channels:not(.compact) .channel-choice .platform-icon,
+#composer #composer-channels:not(.compact) .channel-choice svg,body #studio-channels .studio-channel svg {width:19px;height:19px}
+
+/* The native target covers the full channel tile in both editors. */
+#composer #composer-channels .channel-choice input,body #studio-channels .studio-channel input {
+  position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:inherit;opacity:0;z-index:1;
+}
+#composer #composer-channels .channel-choice:has(:checked)::after,body #studio-channels .studio-channel:has(:checked)::after {
+  content:'';position:absolute;top:0;right:0;width:16px;height:16px;
+  border-radius:50%;box-shadow:0 0 0 2px white;
+  background:var(--purple) center/12px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='white' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3.2 3.3L13 5'/%3E%3C/svg%3E");
+  pointer-events:none;
+}
+@media(forced-colors:active){
+  #composer #composer-channels .channel-choice input,body #studio-channels .studio-channel input {opacity:1;inset:1px 1px auto auto;width:16px;height:16px}
+  #composer #composer-channels .channel-choice:has(:checked)::after,body #studio-channels .studio-channel:has(:checked)::after {display:none}
+}
+
+/* Align shortcuts as combinations rather than distributing individual keys. */
+#info-dialog:has(.keyboard-list) {width:min(460px,calc(100% - 24px))}
+#info-dialog:has(.keyboard-list) #info-content {padding:10px clamp(14px,4vw,25px) 17px}
+#info-content .keyboard-list {margin:0}
+#info-content .keyboard-list+h3 {margin:16px 0 3px;color:var(--purple-dark);font-size:.875rem}
+#info-content .keyboard-list li {align-items:center;gap:8px;min-height:45px;padding:8px 0;color:var(--ink);font-size:.91rem;line-height:1.28;border-color:var(--line)}
+#info-content .keyboard-list li:last-child {border-bottom:0}
+#info-content .keyboard-list li>span:last-child {display:flex;gap:4px;flex-shrink:0}
+#info-content .keyboard-list kbd {
+  background:#f6f7fb;color:#363559;border-color:#d6d9e8;
+  font-family:inherit;font-size:.84rem;font-weight:620;line-height:1.1;
+  padding:5px 7px;min-width:28px;text-align:center;border-radius:7px;
+}

@@ -35,13 +35,6 @@
 }
 #composer #composer-channels.compact .composer-channel-label small {white-space:normal;overflow-wrap:anywhere}
 #composer #composer-channels.compact .platform-icon,#composer #composer-channels.compact .platform-icon svg {width:21px;height:21px}
-#composer #composer-channels .channel-choice input {width:15px;height:15px;opacity:0}
-#composer #composer-channels .channel-choice:has(:checked)::after {
-  content:'';position:absolute;top:0;right:0;width:16px;height:16px;
-  border-radius:50%;box-shadow:0 0 0 2px white;
-  background:var(--purple) center/12px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='white' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3.2 3.3L13 5'/%3E%3C/svg%3E");
-  pointer-events:none;
-}
 #composer #composer-channels.compact .channel-choice:not(:has(:checked)):has([data-account-state=ready])::before {
   position:absolute;right:4px;bottom:4px;content:'';background:#1b8863;height:7px;width:7px;border-radius:50%;
 }
@@ -63,10 +56,7 @@
   #composer #composer-channels.compact .platform-icon svg {width:19px;height:19px}
   #composer #composer-brand {max-width:50%;font-size:.77rem}
 }
-@media(forced-colors:active){
-  #composer #composer-channels .channel-choice input {opacity:1;right:1px;top:1px}
-  #composer #composer-channels .channel-choice:has(:checked)::after {display:none}
-}
+
 
 /* Account context stays beside its text, including a long page name. */
 #composer #variant-tabs {

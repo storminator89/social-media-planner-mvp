@@ -26,7 +26,6 @@ body .studio-platforms legend {margin-bottom:8px}
 body #studio-channels {gap:7px}
 body #studio-channels .studio-channel {border-radius:14px;min-height:61px;gap:6px;line-height:1.2}
 body #studio-channels .studio-channel:has(:checked) {background:#eeedff;color:#41369c;border-color:#a29be5}
-body #studio-channels .studio-channel input {width:13px;height:13px;top:6px;right:6px}
 body .studio-details.studio-card {padding-block:8px}
 body .studio-details summary {font-size:.97rem}
 body .studio-details summary>svg {color:var(--purple)}
@@ -192,7 +191,6 @@ body #studio-brief .studio-platforms legend {margin-bottom:2px}
 body #studio-channels.compact {display:flex;flex-wrap:wrap;gap:7px}
 body #studio-channels.compact .studio-channel {min-height:46px;flex:0 0 calc((100% - 28px)/5);padding:0}
 body #studio-channels.compact .studio-channel span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-body #studio-channels.compact input {inset:-1px -1px auto auto;accent-color:var(--purple)}
 body #studio-channels.compact .studio-channel svg {width:21px;height:21px}
 @container (min-width:32.5rem) {
   body #studio-channels.compact .studio-channel {flex:1 0 41px}
