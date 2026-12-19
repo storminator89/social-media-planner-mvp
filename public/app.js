@@ -76,7 +76,7 @@ import {createHomeActions} from './home-actions.js';
 import {createPlannerImportUI} from './planner-import-ui.js';
 import {focusComposerErrors} from './composer-feedback.js';
 import {installComposerAI} from './composer-ai.js';
-import { calendarPosts, calendarTime, planningStatus, periodSummary } from './calendar-model.js';
+import { calendarPosts, calendarTime, planningStatus } from './calendar-model.js';
 import {refreshMastodonPlanningStatus,clearMastodonPlanningStatus} from './mastodon-planning.js';
 import {createWorkspaceUI} from './workspace-ui.js';
 import {workspaceRestoreDecision,workspaceRestoreMedia} from './workspace-restore.js';
@@ -232,13 +232,10 @@ function scheduleNeedsReview(post){return !!post.scheduleBinding&&inspectSchedul
 function badge(post){const status=planningStatus(post,{needsReview:scheduleNeedsReview(post)});return `<span class="status ${status.kind}" title="Planungsstatus · kein Veröffentlichungsnachweis">${status.label}</span>`}
 function shownTime(post){return post.calendarTime||calendarTime(post,currentZone())}
 function calendarContext(post){const t=shownTime(post);return t&&t.sourceZone!==currentZone()?`<span class="calendar-source-time">Original: ${esc(t.sourceLocal.slice(0,10))} · ${esc(t.sourceLocal.slice(11))} ${esc(t.sourceZone)}</span>`:''}
-function renderCalendarSummary(posts){
-  const period=visiblePeriod();
-  const summary=periodSummary(posts,dateKey(period.start),dateKey(period.end));
-  const canShift=periodPosts(posts).filter(post=>post.status!=='activity'&&!dateShiftProblem(post)&&state.channels.some(item=>item.id===post.channels[0]&&item.enabled)).length>=2;
-  if(!summary.count||!canShift)return '';
-  const count=summary.count===1?'1 Beitrag':`${summary.count} Beiträge`;
-  return `<div class="calendar-brief"><p><strong>${count}</strong></p>${canShift?`<button type="button" class="button quiet" data-action="date-shift">${icon('calendar')}Termine verschieben</button>`:''}</div>`;
+function renderCalendarSummary(visiblePosts){
+  const canShift=visiblePosts.filter(post=>post.status!=='activity'&&!dateShiftProblem(post)&&
+    state.channels.some(item=>item.id===post.channels[0]&&item.enabled)).length>=2;
+  return activitySummary(visiblePosts,activitySnapshot,canShift);
 }
 function downloadCalendar(){
   if(!plannerLoaded||!['calendar','list'].includes(view))return;
@@ -588,7 +585,7 @@ function render(){
   const jumpSuggestion=upcoming&&!displayPeriod.some(p=>p.suggested)?
     `<button class="button subtle rp-jump" data-jump-proposal="${esc(upcoming)}">${icon('calendar')}Nächster Entwurf · ${dateLabel(new Date(upcoming+'T12:00'),{day:'numeric',month:'short'})}${icon('arrow-right')}</button>`:'';
   const visiblePosts=calendarView?periodPosts(posts):[];
-  const summary=calendarView?activitySummary(visiblePosts,activitySnapshot):'';
+  const summary=calendarView?renderCalendarSummary(visiblePosts):'';
   const calendarExport=$('#export-calendar');
   if(calendarExport)calendarExport.disabled=!calendarView||!plannerLoaded||!visiblePosts.some(p=>p.status==='scheduled');
   const filtered=!!query||channel!=='all'||postTag!==''||(view!=='drafts'&&calendarStatus!=='all');
@@ -611,14 +608,14 @@ function render(){
       $('#content').innerHTML=`<div class="draft-section-head"><span>${posts.length} ${posts.length===1?'Entwurf':'Entwürfe'}</span>${series}<details class="ui-disclosure" data-ui-actions="drafts" ${expandedActions.has('drafts')?'open':''}><summary>Mehrere bearbeiten</summary><div class="ui-disclosure-body"><button type="button" class="button subtle" data-action="batch-drafts">${icon("calendar")}Entwürfe einplanen</button><button type="button" class="button subtle" data-action="replace-drafts">${icon("edit")}Text ersetzen</button><button type="button" class="button subtle" data-action="label-drafts">${icon("tag")}Labels bearbeiten</button><button type="button" class="button subtle" data-action="archive-drafts">${icon("archive")}Entwürfe archivieren</button></div></details></div>${cards}`;
     }
   }
-  else if(view==='list')$('#content').innerHTML=summary+renderCalendarSummary(posts)+renderAgenda(displayPeriod);
+  else if(view==='list')$('#content').innerHTML=summary+renderAgenda(displayPeriod);
   else{
     const slots=range!=='month'&&state.channels.some(c=>c.postingSchedule?.slots?.length)?calendarSlots(state,p,{channel}):[];
     const calendar=range==='day'
       ?renderDayPlan(displayPeriod,slots,{day:dateKey(anchor),zone:currentZone(),renderPost:postCard,renderSlot:renderSlotButton})
       :range==='month'?renderMonth(displayPosts):renderWeek(displayPosts,slots);
     const shelf=plannerLoaded&&!filtered?draftShelf(state.posts.filter(p=>!p.tags?.some(proposalLabel)),cover,series):'';
-    $('#content').innerHTML=summary+renderCalendarSummary(posts)+jumpSuggestion+calendar+shelf;
+    $('#content').innerHTML=summary+jumpSuggestion+calendar+shelf;
   }
   $('#jump-date').value=dateKey(anchor);
   if(view==='ideas')$('#idea-label-filter-wrap').replaceChildren($('#content .idea-label-filter'));

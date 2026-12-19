@@ -232,3 +232,25 @@ test('folder preparation uses a single video, rejects multiple folders and disca
   await assert.rejects(readFolderDraft([video, folderFile('post.md','Other','text/plain','Anders')]), /genau einen/);
   assert.equal(await readFolderDraft([video],{current:()=>false,prepareVideo:()=>assert.fail('stale job')}), null);
 });
+
+test('media library keeps reset available even when search is active without saved files',()=>{
+  const state={...fixture(),posts:[]};
+  assert.match(renderMediaLibrary(state),/class="library-media-toolbar" hidden/);
+  assert.match(renderMediaLibrary(state,{query:'test'}),/data-action="library-reset"/);
+  assert.match(renderMediaLibrary(state,{kind:'video'}),/data-action="library-reset"/);
+});
+
+test('planning chart groups future appointments by local day and keeps empty dates navigable', () => {
+  const state = fixture();
+  state.settings.timezone = 'Asia/Tokyo';
+  state.posts.push(post('late', '23:15'), post('past', '08:00'), post('unfinished', '12:00', {status: 'draft'}));
+  const report = planningInsights(state, 7, now);
+  assert.deepEqual(report.timeline.map(item => item.count), [2, 1, 0, 0, 0, 0, 0]);
+  assert.equal(report.timeline.reduce((sum, item) => sum + item.count, 0), report.count);
+  assert.equal(report.timeline[1].day, '2027-01-12');
+  assert.equal(report.busiest.length, 2);
+  const html = renderPlanningInsights(state, {days: 7, now});
+  assert.equal(html.match(/data-caption=/g)?.length, 7);
+  assert.match(html, /data-insight-day="2027-01-17" data-caption="[^"]*Keine Termine"/);
+  assert.equal(html.match(/tabindex="0"/g)?.length, 1);
+});

@@ -74,6 +74,11 @@ export function installMotion(){
   }
   new MutationObserver(change).observe(root,{attributes:true,attributeFilter:['data-planner-view']});
   change();
+  root.addEventListener('click',event=>{
+    if(reduced.matches)return;
+    const control=event.target.closest('#previous,#next,#today,[data-range],[data-queue-mode],[data-backlog-layout],[data-backlog-stage],[data-library-kind]');
+    if(control)transitionEntries(control);
+  },{capture:true});
   // Only react to an actual selection. Keyboard input gets the same feedback.
   root.addEventListener('click',event=>{
     if(reduced.matches)return;
@@ -83,6 +88,28 @@ export function installMotion(){
       animate(hit.querySelector('svg,strong')||hit,[{scale:'.84'},{scale:'1.09',offset:.55},{scale:'1'}],260);
     }else if(hit.matches('[data-action=refresh],[data-refresh],[data-reload],#refresh,.refresh-button')){
       animate(hit.querySelector('svg'),[{rotate:'0deg'},{rotate:'360deg'}],490);
+    }
+  });
+}
+
+// Wait one frame for the synchronous calendar render. Move the entries, while
+// controls and focus remain anchored even on a quick series of page changes.
+function transitionEntries(control){
+  const calendar=control.matches('#previous,#next,#today,[data-range]');
+  const container=document.querySelector('#content');
+  if(!container)return;
+  const before=container.firstElementChild;
+  requestAnimationFrame(()=>{
+    if(!container.isConnected||before===container.firstElementChild||reduced.matches)return;
+    const items=Array.from(container.querySelectorAll(calendar
+      ? '.day-column,.month-grid,.month-touch-grid,.day-plan,.agenda-list'
+      : '.backlog-entry,.journal-row,.queue-planned-card,.library-media-card'));
+    const direction=control.id==='previous'?-1:control.id==='next'?1:0;
+    for(const [i,item] of items.slice(0,8).entries()){
+      if(item.getBoundingClientRect().top>innerHeight)continue;
+      const origin=direction ? (direction*13)+'px 0' : '0 6px';
+      const order=direction<0?Math.min(items.length,8)-i-1:i;
+      animate(item,[{opacity:.52,translate:origin},{opacity:1,translate:'0 0'}],245,order*15);
     }
   });
 }

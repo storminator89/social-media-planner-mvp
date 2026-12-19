@@ -4,7 +4,7 @@ import {calendarPosts, periodSummary} from './calendar-model.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 import {withCivilTimeCache} from './workflows/workflows.mjs';
 import {savedImageCatalog} from './saved-images.js';
-import {actionIcon} from './takt-icons.js';
+import {actionIcon, channelIconName} from './takt-icons.js';
 import {editorialMatchContext, editorialSearchWords, foldSearchText} from './editorial-search-context.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -77,16 +77,18 @@ export function renderMediaLibrary(state, {available = true, query = '', kind = 
     </div>
   </article>`;
   });
-  return `<div class="library-media-toolbar">
+  const canReset = Boolean(items.length || words.length || kind !== 'all');
+  return `<div class="library-media-toolbar"${canReset ? '' : ' hidden'}>
     <div class="segmented" role="group" aria-label="Medientyp">
       ${Object.entries(kinds).map(([key, item]) => `<button type="button" data-library-kind="${key}" aria-pressed="${kind === key}" class="button${kind === key ? ' selected' : ''}">${actionIcon(item.icon)}${item.label}</button>`).join('')}
     </div>
     <button class="button subtle" type="button" data-new-ai-image>${actionIcon('sparkles')}KI-Bild erstellen</button>
     <p role="status"${filtered.length ? '' : ' class="sr-only"'}>${filtered.length} ${filtered.length === 1 ? 'Datei' : 'Dateien'}</p>
   </div>${cards.length ? `<div class="library-media-grid">${cards.join('')}</div>` :
-    `<div class="editorial-empty editorial-empty--media${items.length ? ' editorial-empty-filtered' : ''}">
-      <h2>${items.length ? 'Keine passenden Medien' : 'Noch keine gespeicherten Medien'}</h2>
-      <button type="button" class="button ${items.length ? 'subtle' : 'primary'}" data-action="${items.length ? 'library-reset' : 'new-post'}">${actionIcon(items.length ? 'refresh' : 'plus')}${items.length ? 'Filter zurücksetzen' : 'Beitrag erstellen'}</button>
+    `<div class="editorial-empty editorial-empty--media${canReset ? ' editorial-empty-filtered' : ''}">
+      <h2>${canReset ? 'Keine passenden Medien' : 'Noch keine gespeicherten Medien'}</h2>
+      <button type="button" class="button ${canReset ? 'subtle' : 'primary'}" data-action="${canReset ? 'library-reset' : 'new-post'}">${actionIcon(canReset ? 'refresh' : 'plus')}${canReset ? 'Filter zurücksetzen' : 'Beitrag erstellen'}</button>
+      ${canReset?'':'<button class="button subtle" type="button" data-new-ai-image>'+actionIcon('sparkles')+'KI-Bild erstellen</button>'}
     </div>`}`;
 }
 
@@ -138,6 +140,15 @@ export function planningInsights(state, days, now = new Date()) {
   });
   const summary = periodSummary(rows, start, end);
   const review = rows.filter(post => inspectScheduleBinding(post,state.channels).state === 'needs_review').length;
+  const dailyCounts = new Map();
+  for (const post of rows) {
+    const key = post.calendarTime.local.slice(0, 10);
+    dailyCounts.set(key, (dailyCounts.get(key) || 0) + 1);
+  }
+  const timeline = Array.from({length: days}, (_, offset) => {
+    const date = addDays(today, offset), day = dateKey(date);
+    return {day, date, count: dailyCounts.get(day) || 0};
+  });
   return {
     ...summary, review, zone,
     drafts: state.posts.filter(post => post.status === 'draft').length,
@@ -145,27 +156,26 @@ export function planningInsights(state, days, now = new Date()) {
     channels: state.channels.map(channel => ({
       name: channel.name, count: rows.filter(post => post.channels.includes(channel.id)).length
     })),
-    busiest: Array.from({length: days}, (_, offset) => {
-      const date = addDays(today, offset), key = dateKey(date);
-      return {day: key, date, count: rows.filter(post => post.calendarTime.local.startsWith(key)).length};
-    }).filter(row => row.count).sort((a, b) => b.count - a.count || a.day.localeCompare(b.day)).slice(0, 5)
+    timeline,
+    busiest: timeline.filter(row => row.count).sort((a, b) => b.count - a.count || a.day.localeCompare(b.day)).slice(0, 5)
   };
 }
 
-function renderPostingTimeCoverage({coverage, zone}) {
+function renderPostingTimeCoverage({coverage, zone}, channels) {
+  const configured = coverage.filter(row => row.status !== 'empty');
+  const unconfigured = channels.filter((_, index) => coverage[index].status === 'empty');
   const formatTime = new Intl.DateTimeFormat('de-DE', {
     timeZone: zone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
   });
   const statusLabels = {
     disabled: 'Kanal deaktiviert',
     paused: 'Posting-Zeiten pausiert',
-    empty: 'Keine Wochenzeiten eingerichtet',
     active: 'Keine zukünftigen Posting-Zeiten im Zeitraum'
   };
   return `<details class="insights-coverage" ${coverage.some(row => row.offered) ? 'open' : ''}>
     <summary><span>Belegung der Posting-Zeiten</span>${actionIcon('chevron-down')}</summary>
-    ${coverage.length ? `<ul class="insights-coverage-channels" role="list">
-      ${coverage.map(row => `<li>
+    ${configured.length ? `<ul class="insights-coverage-channels" role="list">
+      ${configured.map(row => `<li>
         <h3>${escape(row.name)}</h3>
         ${row.offered ? `<dl>
           <div><dt>Zeiten</dt><dd>${row.offered}</dd></div>
@@ -180,8 +190,43 @@ function renderPostingTimeCoverage({coverage, zone}) {
             }).join('')}
           </ul>` : ''}` : `<p>${statusLabels[row.status]}</p>`}
       </li>`).join('')}
-    </ul>` : '<p>Keine Kanäle eingerichtet.</p>'}
+    </ul>` : ''}
+    ${unconfigured.length ? `<div class="insights-times-setup">
+      <p>${configured.length ? 'Ohne Wochenzeiten: ' + unconfigured.map(channel => escape(channel.name)).join(', ') : 'Noch keine Wochenzeiten'}</p>
+      <button type="button" class="button subtle" data-action="review-posting-times" data-review-channel="${escape(unconfigured[0].id)}">${actionIcon('clock')}Posting-Zeiten einrichten</button>
+    </div>` : ''}
+    ${coverage.length ? '' : '<p>Keine Kanäle eingerichtet.</p>'}
   </details>`;
+}
+
+function renderTimeline({timeline, busiest}) {
+  const format = new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'numeric',month:'short'});
+  const peak = busiest[0]?.count || 1;
+  const caption = item => format.format(item.date) + ' · ' +
+    (item.count ? item.count + (item.count === 1 ? ' Termin' : ' Termine') : 'Keine Termine');
+  return `<section class="plan-timeline" aria-labelledby="timeline-title">
+    <header>
+      <h2 id="timeline-title">Termine pro Tag</h2>
+      <span data-day-caption>${escape(caption(timeline[0]))}</span>
+      <div class="timeline-pager" hidden>
+        <button type="button" data-pan="-1" aria-label="Frühere Tage">${actionIcon('chevron-left')}</button>
+        <button type="button" data-pan="1" aria-label="Spätere Tage">${actionIcon('chevron-right')}</button>
+      </div>
+    </header>
+    <div class="daily-counts" role="group" aria-labelledby="timeline-title">
+      ${timeline.map((item, index) => {
+        const label = escape(caption(item));
+        const short = timeline.length === 7 ? format.format(item.date) : item.date.getDate()+'.';
+        return `<button type="button" data-insight-day="${item.day}" data-caption="${label}"
+          aria-label="${label}, im Kalender öffnen" tabindex="${index ? -1 : 0}"
+          class="${item.count ? 'has-plan' : 'free-day'}${[0,6].includes(item.date.getDay())?' rest-day':''}"
+          style="--level:${100 * item.count / peak}%;--step:${Math.min(index,14)}">
+          <span class="day-total">${item.count||''}</span><span class="day-bar"></span>
+          <span class="day-tick">${escape(short)}</span>
+        </button>`;
+      }).join('')}
+    </div>
+  </section>`;
 }
 
 export function renderPlanningInsights(state, {days = 30, available = true, now = new Date()} = {}) {
@@ -192,31 +237,36 @@ export function renderPlanningInsights(state, {days = 30, available = true, now 
     `Geplante Termine: ${model.count}. Tage mit Terminen: ${model.days}. Zur Prüfung: ${model.review}. Entwürfe gesamt: ${model.drafts}.`,
     ...model.channels.map(item => `${item.name}: ${item.count}`)
   ].join('\n').slice(0, 2000).toWellFormed();
-  const headline = (label, value, total = null) => `<div><dt>${label}</dt><dd>${value}${total === null ? '' : `<small> / ${total}</small>`}</dd></div>`;
+  const rankedChannels = model.channels
+    .map((channel, index) => ({...channel, id: state.channels[index].id}))
+    .filter(channel => channel.count > 0)
+    .sort((a, b) => b.count - a.count);
+  const headline = (icon, label, value, total = null) => `<div><dt>${actionIcon(icon)}${label}</dt><dd>${value}${total === null ? '' : `<small> / ${total}</small>`}</dd></div>`;
   const formatDay = new Intl.DateTimeFormat('de-DE', {weekday: 'short', day: 'numeric', month: 'short'});
   return `<div class="planning-insights">
     <div class="insights-toolbar">
-      <div class="insights-period"><label for="insights-period">Zeitraum</label>
+      <div class="insights-period"><label class="sr-only" for="insights-period">Zeitraum</label>
         <select id="insights-period">${insightPeriods.map(period => `<option value="${period}" ${period === days ? 'selected' : ''}>Nächste ${period} Tage</option>`).join('')}</select>
+        <span>${escape(model.zone)}</span>
       </div>
       <div class="insights-tools">
-        <span>${escape(model.zone)}</span>
         <a href="/performance.html" class="button subtle">${actionIcon('chart')}Beitragsleistung</a>
         <a href="/comments.html" class="button subtle">${actionIcon('inbox')}Kommentare</a>
         <a href="/studio.html#analysis" class="button subtle" data-studio-analysis="${escape(analysisContext)}">${actionIcon('sparkles')}KI-Analyse</a>
       </div>
     </div>
     <dl class="insights-summary">
-      ${headline('Geplante Termine', model.count)}
-      ${headline('Tage mit Terminen', model.days, days)}
-      ${headline('Termine zur Prüfung', model.review)}
-      ${headline('Entwürfe gesamt', model.drafts)}
+      ${headline('calendar', 'Geplant', model.count)}
+      ${headline('clock', 'Belegte Tage', model.days, days)}
+      ${headline('alert', 'Zur Prüfung', model.review)}
+      ${headline('file', 'Entwürfe gesamt', model.drafts)}
     </dl>
-    <div class="insights-columns">
-      <section><h2>Kanäle</h2><ul class="insights-channels" role="list">${model.channels.map(item => `<li>
-        <span>${escape(item.name)}</span><strong>${item.count}</strong>
-        <meter min="0" max="${Math.max(1, model.count)}" value="${item.count}" aria-label="${escape(item.name)}, ${item.count} Termine"></meter>
-      </li>`).join('')}</ul></section>
+    ${model.count ? renderTimeline(model) : ''}
+    ${model.count ? `<div class="insights-columns">
+      <section><h2>Kanäle</h2><ul class="insights-channels" role="list">${rankedChannels.map(item => `<li>
+        <span>${actionIcon(channelIconName(item.id))}${escape(item.name)}</span>
+        <meter min="0" max="${Math.max(1, model.count)}" value="${item.count}" aria-label="${escape(item.name)}, ${item.count} ${item.count===1 ? 'Termin' : 'Termine'}"></meter><strong>${item.count}</strong>
+      </li>`).join('')}</ul>${rankedChannels.length ? '' : '<p class="archive-empty">Kein Kanal gewählt.</p>'}</section>
       <section><h2>Meiste Termine</h2>
         ${model.busiest.length ? `<ul class="insights-days" role="list">${model.busiest.map(day => {
           const label = escape(formatDay.format(day.date));
@@ -226,8 +276,12 @@ export function renderPlanningInsights(state, {days = 30, available = true, now 
           </button></li>`;
         }).join('')}</ul>` : '<p class="archive-empty">Keine Termine im Zeitraum.</p>'}
       </section>
-    </div>
-    ${renderPostingTimeCoverage(model)}
+    </div>` : `<div class="insights-empty">
+      ${actionIcon('calendar')}
+      <h2>Keine Termine im Zeitraum</h2>
+      <button type="button" class="button primary" data-action="new-post">${actionIcon('plus')}Beitrag erstellen</button>
+    </div>`}
+    ${renderPostingTimeCoverage(model, state.channels)}
   </div>`;
 }
 export function stageStudioAnalysis(source) {

@@ -190,3 +190,29 @@ body .panoramic .sky-landscape>i::after {
   body :where(dialog,main) select:not([multiple],[size]) {appearance:auto;background:none}
   body :is([aria-pressed=true],[aria-current=page],.nav-item.active,.mobile-nav button.active) {outline:2px solid Highlight;outline-offset:-3px}
 }
+
+/* Each empty workspace gets a single transparent illustration. */
+body[data-planner-view=ideas] {--state-art:url('./art/ideas-state.svg')}
+body[data-planner-view=archive],body[data-planner-view=backlog] {--state-art:url('./art/archive-state.svg')}
+body[data-planner-view=media] {--state-art:url('./art/media-state.svg')}
+body[data-planner-view=queue],body[data-planner-view=drafts],body[data-tool=post-groups] {--state-art:url('./art/send-state.svg')}
+body[data-planner-view=insights],body[data-tool=performance] {--state-art:url('./art/report-state.svg')}
+body[data-tool=comments] {--state-art:url('./art/comments-state.svg')}
+body :is(.empty-state,.editorial-empty,.insights-empty,.queue-empty,.journal-empty):not(:has(.empty-icon))::before,
+body[data-tool=post-groups] div.empty::before,
+body.satellite main:not(:has(:is(#performance-posts,#inbox-posts)>*)) .performance-state::before {
+  content:"";display:block;width:178px;max-width:90%;aspect-ratio:220/132;margin-inline:auto;
+  background:var(--state-art,url('./art/calendar-state.svg')) center/contain no-repeat;pointer-events:none;
+}
+body #main :is(.empty-state,.editorial-empty,.insights-empty,.queue-empty,.journal-empty)>:is(.takt-art,.takt-icon,.archive-empty-icon),
+body.satellite .performance-state>.takt-icon,body[data-tool=post-groups] div.empty>.takt-art {display:none}
+body #main :is(.editorial-empty,.queue-empty,.journal-empty,.insights-empty,.empty-state) {text-align:center;gap:14px;padding-block:36px}
+body #main :is(.empty-state .empty-state-label,.editorial-empty h2,.insights-empty h2,.queue-empty p,.journal-empty p) {
+  color:var(--ink);font-size:clamp(1.05rem,1.9vw,1.33rem);font-weight:650;letter-spacing:-.03em;line-height:1.35;margin:0;
+}
+@media(prefers-reduced-motion:no-preference) {
+  body :is(.empty-state,.editorial-empty,.insights-empty,.queue-empty,.journal-empty,.performance-state,div.empty)::before {animation:light-in .46s var(--settle)}
+}
+@media(forced-colors:active){
+  body :is(.empty-state,.editorial-empty,.insights-empty,.queue-empty,.journal-empty,.performance-state,div.empty)::before {display:none!important}
+}

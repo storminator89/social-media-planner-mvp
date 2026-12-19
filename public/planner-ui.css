@@ -107,3 +107,267 @@ body .landing-body .home-section .home-post-copy small {font-size:.875rem}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
   body .launch .rail-day:not(.calendar-drop-target):hover,body .deck-launch :is(a,button):hover {translate:0 -2px}
 }
+
+/* Search and scope form a single toolbar, floating above the edge of the scene. */
+body[data-planner-view]:not([data-planner-view=home]) #main:has(.view-toolbar:not([hidden])) .panoramic {
+  margin-bottom:0;padding-bottom:42px;isolation:auto;z-index:auto;
+}
+/* Layer the menu independently of the landscape behind the search field. */
+body #main .panoramic>.sky-landscape {z-index:0}
+body #main .panoramic>.page-identity {position:relative;z-index:1}
+body #main .panoramic>.page-actions {position:relative;z-index:8}
+@media (max-width:760px){
+  body #main .panoramic>.page-actions #workspace-tools {position:static}
+  body #main .panoramic>.page-actions #workspace-tools>.ui-disclosure-body {
+    left:auto;right:0;width:min(320px,92vw);max-height:calc(100dvh - 220px);overflow:auto;
+  }
+}
+body #main .view-toolbar:not([hidden]) {
+  position:relative;z-index:7;isolation:isolate;
+  margin:-24px 0 18px;gap:12px;padding:12px 14px;
+  background:var(--paper);border:1px solid var(--line);border-radius:22px;box-shadow:var(--glow);
+}
+body #main #workspace-global-notice:not([hidden])~.view-toolbar {margin-top:14px}
+body #main .view-toolbar .search-field,body #main .view-toolbar .planning-filters>summary {
+  background:#f6f7fb;border:1px solid transparent;box-shadow:none;
+}
+body #main .view-toolbar .search-field:focus-within {background:white;border-color:#938be0;box-shadow:var(--focus-ring)}
+body #main .view-toolbar .search-field input:is(:focus,:focus-visible) {outline:none;box-shadow:none}
+body #main .view-toolbar .planning-filters[open]>summary,body #main .view-toolbar .planning-filters>summary:hover {background:var(--purple-light)}
+body #main .view-toolbar .search-field input {font-size:.9375rem;color:var(--ink);background:none}
+body #main .view-toolbar .filter-actions {max-width:415px}
+body #main .view-toolbar .filter-actions:only-child,body[data-planner-view=media] #main .view-toolbar .filter-actions {max-width:none}
+body #main :is(.view-tabs,.segmented,.backlog-layout,.queue-modes) {
+  padding:4px;box-shadow:none;border:0;border-radius:26px;background:#f0f1f7;
+}
+body #main :is(.view-tabs,.segmented,.backlog-layout,.queue-modes) :is(.view-tab,button) {
+  padding-inline:15px;min-height:38px;line-height:1.2;font-size:.875rem;
+}
+body #main :is(.view-tabs,.segmented,.backlog-layout,.queue-modes) :is(button,.view-tab):not(.active,.selected,[aria-pressed=true]) {
+  color:#555971;background:transparent;
+}
+body #main :is(.view-tabs,.segmented,.backlog-layout,.queue-modes) :is(.active,.selected,[aria-pressed=true]) {
+  color:white;background:var(--night);box-shadow:0 2px 6px #17193515;
+}
+body #network-lens {gap:4px;padding-block:4px;scrollbar-color:#d3d5e4 transparent}
+body #network-lens button {border:0;box-shadow:none;background:transparent;color:#545873;width:40px;height:40px}
+body #network-lens button:hover {background:#f2f2f9;color:var(--purple-dark)}
+body #network-lens button[aria-pressed=true] {background:var(--purple-light);color:var(--purple-dark);box-shadow:inset 0 0 0 1px #e2defe}
+body #network-lens button[value=all] {width:auto;padding-inline:14px}
+body #network-lens button:is(:hover,[aria-pressed=true]):not([value=all]) {color:var(--platform-ink,var(--purple-dark))}
+:is([value=instagram],[data-network=instagram],[data-provider=instagram]) {--platform-ink:#bd2e70}
+:is([value=facebook],[data-network=facebook],[data-provider=facebook]) {--platform-ink:#1361d3}
+:is([value=linkedin],[data-network=linkedin],[data-provider=linkedin]) {--platform-ink:#0969aa}
+:is([value=mastodon],[data-network=mastodon],[data-provider=mastodon]) {--platform-ink:#5841cf}
+:is([value=youtube],[value=pinterest],[data-network=youtube],[data-network=pinterest]) {--platform-ink:#c52231}
+:is([value=bluesky],[data-network=bluesky]) {--platform-ink:#1474be}
+:is([value=reddit],[data-network=reddit]) {--platform-ink:#b63807}
+:is([value=x],[value=tiktok],[value=threads]) {--platform-ink:#1d1930}
+body #main #planning-filters>.ui-disclosure-body,body #main #workspace-tools>.ui-disclosure-body {
+  box-shadow:0 18px 62px -12px #1113334a,0 1px 5px #11133112;
+}
+body #main #planning-filters>.ui-disclosure-body {padding:16px;gap:14px}
+body #main #workspace-tools>.ui-disclosure-body :is(button,a) {border-radius:12px;font-size:.925rem}
+body #main #workspace-tools>.ui-disclosure-body svg {color:var(--purple)}
+@media(min-width:1051px) and (max-width:1340px){
+  body #main .view-toolbar .filter-actions {flex:1 1 232px}
+  body #main .view-toolbar:not([hidden]) {padding:10px;gap:8px}
+  body #network-lens {gap:2px}
+  body #network-lens button {width:35px;height:38px}
+  body #main .view-tabs .view-tab {padding-inline:10px}
+}
+@media(max-width:1050px){
+  body #main .view-toolbar:not([hidden]) {padding:10px 12px;gap:8px}
+  body #main .view-toolbar #network-lens:not([hidden]) {order:3;flex:1 1 100%;scrollbar-width:none;gap:7px}
+  body #main .view-toolbar .filter-actions {max-width:none}
+}
+@media(max-width:760px){
+  body[data-planner-view]:not([data-planner-view=home]) #main:has(.view-toolbar:not([hidden])) .panoramic {padding-bottom:32px}
+  body #main .view-toolbar:not([hidden]) {margin:-17px 0 13px;border-radius:18px;padding:8px;gap:7px}
+  body #main .view-toolbar .view-tabs .view-tab {font-size:0;padding-inline:0;min-width:39px}
+  body #main .view-toolbar .filter-actions {flex:1 1 130px;gap:5px}
+  body #main .view-toolbar .search-field {padding-inline:10px}
+  body #main .view-toolbar .search-field input {font-size:1rem}
+  body #main .view-toolbar #network-lens:not([hidden]) {gap:4px}
+  body #network-lens button {height:42px;width:42px}
+  body #main :is(.segmented,.backlog-layout,.queue-modes) button {padding-inline:10px}
+}
+@media(max-width:380px){
+  body #main .view-toolbar .search-field>span {display:none}
+  body #main .view-toolbar .search-field {padding-inline:8px}
+  body #main .view-toolbar .search-field input::placeholder {font-size:.875rem}
+}
+
+/* The calendar keeps published events distinct from editable plans. */
+body #main .calendar-toolbar {padding:15px 20px;gap:12px;border:0}
+body #main .calendar-date-summary #period-title {font-size:clamp(1.05rem,1.45vw,1.35rem);letter-spacing:-.035em;font-weight:700;line-height:1.22}
+body #main .calendar-date-summary .timezone-label {font-size:.8125rem}
+body #main .calendar-period #today {font-size:.875rem;border-color:var(--line)}
+body #main #jump-date {font-size:.9rem;background-color:#f6f7fb;border-color:transparent;border-radius:12px}
+#main .activity-summary {
+  font-size:.875rem;gap:6px;padding:8px 18px;background:#fafbfe;
+  border-block:1px solid var(--line);align-items:center;
+}
+#main .activity-summary>span {border-radius:24px;padding:5px 11px;font-weight:550}
+#main .activity-summary>span b {font-weight:730}
+#main .activity-tools {margin-left:auto;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+#main .activity-tools .button {margin:0;gap:6px;font-size:.875rem;min-height:36px;border-radius:20px;padding:6px 12px;color:#444368}
+#main .activity-tools .button:hover {background:#e8e9f4}
+#main .activity-tools .button svg {width:16px;height:16px}
+#main .day-column .day-heading {min-height:66px;padding:10px 12px}
+#main .day-column .day-date {display:flex;flex-flow:row-reverse wrap;gap:8px;align-items:center;justify-content:flex-end}
+#main .day-heading .day-date .day-number {min-width:34px;height:34px;display:grid;place-items:center;font-size:1.25rem;font-weight:680;letter-spacing:-.03em;box-shadow:none}
+#main .day-heading .day-date .day-name {font-size:.9rem;font-weight:600;line-height:1.2}
+#main .day-column .day-create {width:36px;height:36px;min-width:36px;min-height:36px;border-radius:50%;background:#f2f2fa;color:var(--purple-dark)}
+#main .day-column .day-create:hover {background:var(--night);color:white}
+#main .day-column.is-today .day-create {background:#ffe0b6;color:#633f2c}
+#main .day-column.is-today .day-create:hover {background:#ffd096}
+#main .day-column.weekend:not(.is-today) {background:#fafbfe}
+#main .day-cards {padding:9px}
+#main .calendar-post-wrap:not(.month-post-wrap) .post-card {
+  border-radius:14px;box-shadow:0 2px 6px #1c1c3710;
+  background:#fff;border:1px solid #dfe3ef;
+}
+#main .calendar-post-wrap .post-card:has(.status.planned) {background:linear-gradient(150deg,#f3fbf9,#fcfffe);border-color:#cfe7df}
+#main .calendar-post-wrap .post-card:has(.status.past,.status.review) {background:#fffaf2;border-color:#f3e2c6}
+#main .calendar-post-wrap .post-card .post-card-text {font-size:.9rem;line-height:1.46;font-weight:500;letter-spacing:-.008em}
+#main .calendar-post-wrap .post-card .post-card-head {gap:5px;flex-wrap:wrap}
+#main .calendar-post-wrap .post-time {color:var(--ink);font-weight:710;font-size:.9rem;line-height:1.3}
+#main .calendar-post-wrap .post-card-footer .status {font-size:.75rem;font-weight:600;border-radius:8px}
+#main .calendar-post-wrap .calendar-reschedule {border-radius:10px;background:transparent;color:#545979;font-size:.8125rem}
+#main .calendar-post-wrap .calendar-reschedule:hover {background:var(--purple-light);color:var(--purple-dark)}
+#main .calendar-activity {border-radius:14px;padding:12px;gap:10px;line-height:1.4}
+#main .calendar-activity.activity-month {border-radius:8px;padding:6px;gap:3px}
+#main .calendar-activity .activity-time {font-variant-numeric:tabular-nums}
+#main .month-grid .month-cell.is-today {background:#fff5e3}
+#main .month-cell .month-post {border-radius:9px;min-height:34px}
+#main .month-grid .calendar-reschedule {font-size:.75rem}
+#main .calendar-post-wrap:hover .post-card {border-color:#a6a7d6;box-shadow:var(--float)}
+#main .planner-panel .agenda-list .agenda-day {font-size:1rem;font-weight:660;letter-spacing:-.02em}
+#main .agenda-day .agenda-open-day {color:var(--ink);gap:10px}
+#main .agenda-day .agenda-open-day svg {color:var(--purple)}
+#main .agenda-list .agenda-post .agenda-time {color:#302d65;font-size:.97rem;font-weight:700;letter-spacing:-.015em;font-variant-numeric:tabular-nums}
+#main .agenda-post .agenda-body strong {font-size:.98rem;line-height:1.42;font-weight:630}
+#main .agenda-post .agenda-body p {font-size:.855rem;color:var(--muted)}
+#main .agenda-post .agenda-cover {border-radius:9px}
+#main .agenda-list .agenda-post:hover {background:#f6f7fc}
+#main .planner-panel .agenda-list .status {border-radius:20px;padding:5px 10px}
+#main .draft-shelf {background:#fafbff}
+#main .draft-shelf button {border-radius:14px}
+@media(min-width:761px) and (max-width:1150px){
+  #main .day-column .day-heading {padding-inline:6px;gap:2px}
+  #main .day-column .day-date {gap:2px}
+  #main .day-cards {padding:5px}
+  #main .day-column .day-create {width:32px;min-width:32px;height:32px;min-height:32px}
+}
+@media(max-width:760px){
+  body #main .calendar-toolbar {padding:13px 12px;gap:10px}
+  body #main .calendar-options {gap:6px;justify-content:space-between}
+  body #main .calendar-options .segmented button {padding-inline:10px}
+  #main .calendar-options .calendar-jump {min-width:0}
+  #main .activity-summary {padding:6px 10px;gap:4px}
+  #main .activity-summary>span {padding:5px 7px;font-size:.8125rem}
+  #main .activity-tools {gap:1px}
+  #main .activity-tools .button {padding:5px 8px;min-height:42px;font-size:.8125rem}
+  #main .agenda-list .agenda-post .agenda-time {font-size:.89rem}
+  #main .agenda-post .agenda-body strong {font-size:.94rem}
+  #main .calendar-post-wrap .post-card .post-card-text {font-size:.94rem}
+  #main .calendar-post-wrap .calendar-reschedule {font-size:.875rem}
+}
+@media(max-width:410px) {
+  #main .activity-tools .button[data-action=date-shift] {font-size:0;gap:0;min-width:42px;justify-content:center}
+  #main .activity-tools .button[data-action=date-shift] svg {width:19px;height:19px}
+  body #main .calendar-options .segmented button {padding-inline:7px}
+}
+
+/* Planning volume. Every bar leads to its actual local calendar day. */
+#main .planning-insights {gap:18px}
+#main .planning-insights .insights-summary {gap:16px}
+#main .planning-insights .insights-summary>div {
+  display:flex;flex-flow:column;justify-content:space-between;gap:12px;
+  min-height:135px;padding:20px 22px;
+}
+#main .planning-insights .insights-summary>div:first-child {
+  background:radial-gradient(ellipse at 92% 120%,#ee9970,transparent 36%),
+    radial-gradient(ellipse at 80% 130%,#925197,transparent 61%),linear-gradient(130deg,#171932,#35316b);
+}
+#main .insights-summary dt {font-size:.92rem;font-weight:600;gap:9px}
+#main .insights-summary dt svg {width:19px;height:19px}
+#main .insights-summary dd {font-size:clamp(2rem,2.9vw,2.8rem);letter-spacing:-.05em;line-height:1.04}
+#main .insights-summary dd small {font-size:1.18rem;letter-spacing:-.03em}
+#main :is(.insights-columns,.insights-coverage,.plan-timeline) {
+  border-radius:20px;box-shadow:var(--glow);background:white;min-width:0;
+}
+#main .insights-columns {background:transparent;gap:16px;border:0;box-shadow:none}
+#main .insights-columns section {background:white;border:1px solid var(--line);box-shadow:var(--glow);padding:20px 22px;border-radius:20px}
+#main .planning-insights h2 {font-size:1.08rem;font-weight:680;letter-spacing:-.025em;margin:0}
+#main .planning-insights .insights-columns h2 {margin-bottom:14px}
+#main .insights-channels li {min-height:44px;font-variant-numeric:tabular-nums;gap:14px}
+#main .insights-channels li span {font-size:.925rem;font-weight:560}
+#main .insights-channels meter {height:17px}
+#main .insights-channels meter::-webkit-meter-bar {background:#f0f0f8;border:none;border-radius:12px}
+#main .insights-channels meter::-webkit-meter-optimum-value {background:linear-gradient(90deg,#6457c9,#9586e9);border-radius:12px}
+#main .insights-days .button {border-radius:12px}
+#main .insights-days .button:hover {background:#f3f2fb}
+#main .plan-timeline {padding:18px 22px 10px;border:1px solid var(--line);overflow:hidden}
+.plan-timeline header,.timeline-pager,.timeline-pager button {display:flex;align-items:center}
+.plan-timeline header {gap:8px 14px;min-height:36px;margin-bottom:12px;flex-wrap:wrap}
+.plan-timeline [data-day-caption] {margin-left:auto;font-size:.925rem;color:var(--purple-dark);font-weight:600;font-variant-numeric:tabular-nums}
+.plan-timeline .timeline-pager {gap:5px}
+.plan-timeline .timeline-pager[hidden] {display:none}
+.plan-timeline .timeline-pager button {
+  justify-content:center;background:#f1f1f8;color:var(--night);padding:0;
+  width:38px;height:38px;border-radius:50%;border:0;
+}
+.timeline-pager button:enabled:hover {background:var(--purple-light)}
+.timeline-pager button:disabled {opacity:.45}
+.plan-timeline .daily-counts {
+  position:relative;display:flex;overflow-x:auto;min-width:0;
+  scrollbar-color:#cdd0e2 transparent;scrollbar-width:thin;overscroll-behavior-inline:contain;
+  padding-bottom:6px;scroll-snap-type:x proximity;
+}
+.daily-counts button {
+  flex:1 0 34px;display:grid;grid-template-rows:24px 88px 28px;
+  align-items:end;justify-items:center;min-width:34px;
+  border:none;box-shadow:none;padding:0 2px 6px;background:transparent;
+  font-variant-numeric:tabular-nums;scroll-snap-align:start;
+  font-size:.82rem;font-weight:570;color:var(--muted);border-radius:10px;
+}
+.daily-counts button.rest-day {background:#f8f8fc}
+.daily-counts button:hover,.daily-counts button:focus-visible {background:#ebe9fc;color:var(--purple-dark)}
+.daily-counts button:focus-visible {outline-offset:-2px}
+.daily-counts button.has-plan {color:var(--ink)}
+.daily-counts .day-bar {
+  display:block;position:relative;align-self:stretch;width:min(78%,54px);
+  background:linear-gradient(#f6f7fb,#ecedf6);border-radius:8px;
+}
+.daily-counts .day-bar::after {
+  content:"";position:absolute;inset:auto 0 0;height:var(--level);min-height:3px;border-radius:inherit;
+  background:#d5d9ea;
+}
+.daily-counts .has-plan .day-bar::after {background:linear-gradient(#9b8bea,#5544b8)}
+.daily-counts button:is(:hover,:focus-visible) .day-bar::after {background:linear-gradient(#ffca95,#f29566)}
+.daily-counts .day-total {font-size:.86rem;font-weight:680;align-self:center}
+.daily-counts .day-tick {min-width:0;white-space:nowrap;line-height:1.35}
+@media(prefers-reduced-motion:no-preference) {
+  @keyframes grow-bar {from{scale:1 0}to{scale:1}}
+  .daily-counts .has-plan .day-bar::after {transform-origin:bottom;animation:grow-bar .5s var(--settle) calc(22ms * var(--step)) backwards}
+  .daily-counts button {transition:background .16s}
+}
+@media(max-width:760px){
+  #main .planning-insights {gap:12px}
+  #main .planning-insights .insights-summary {gap:10px}
+  #main .planning-insights .insights-summary>div {min-height:103px;padding:14px;border-radius:16px;gap:9px}
+  #main .insights-summary dt {font-size:.875rem;gap:6px}
+  #main .insights-summary dd {font-size:2rem}
+  #main .insights-summary dd small {font-size:1rem}
+  #main .plan-timeline,#main .insights-columns section {padding:14px}
+  #main .plan-timeline {padding-bottom:4px}
+  #main .plan-timeline h2 {font-size:1rem}
+  .plan-timeline header {gap:6px;display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .plan-timeline [data-day-caption] {grid-row:2;grid-column:1;margin:0;font-size:.875rem}
+  .plan-timeline .timeline-pager {grid-column:2;grid-row:1/3}
+  .plan-timeline .timeline-pager button {width:42px;height:42px}
+  .daily-counts button {grid-template-rows:24px 73px 24px;min-width:42px}
+}
+body #main .insights-period #insights-period {padding-inline:13px 35px;border-radius:14px}
