@@ -1,3 +1,4 @@
+import {BROWSER_HEADERS,foreignBrowserRequest} from '../modules/security/http-policy.mjs';
 import {handleXOAuth} from '../modules/oauth/x/http-router.mjs';
 import {handleInstagramOAuth} from '../modules/instagram/http-router.mjs';
 import {EditorWorkspaceRepository} from '../modules/workspaces/workspace-repository.mjs';
@@ -10,7 +11,6 @@ import { readFile, realpath } from 'node:fs/promises';
 import { resolve, sep, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handlePlannerRequest } from '../modules/data/api.mjs';
-import { MANUAL_PUBLICATION_PATH } from '../modules/data/manual-publication.mjs';
 import { createAutomationHandler } from '../modules/automation/http.mjs';
 import { handleAIRequest } from '../modules/ai/http.mjs';
 import { LocalDatabase, LocalBucket } from './storage.mjs';
@@ -18,7 +18,7 @@ import { LocalDatabase, LocalBucket } from './storage.mjs';
 export const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const LOCAL_OWNER = 'local-preview-workspace';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff':'font/woff', '.webp': 'image/webp' };
-const SECURITY = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" };
+const SECURITY = { ...BROWSER_HEADERS, 'Cache-Control':'no-store' };
 const errorResponse = (status, message) => new Response(JSON.stringify({ error: { code: 'LOCAL_PREVIEW_ONLY', message } }), { status, headers: { ...SECURITY, 'Content-Type': 'application/json' } });
 const MASTODON_PROFILE_STATUS = '/api/providers/mastodon/oauth/readiness';
 const MASTODON_PUBLISHING_STATUS = '/api/providers/mastodon/publishing/readiness';
@@ -43,28 +43,25 @@ export function createLocalHandler({ directory = join(ROOT, '.local'), publicDir
     allowLoopbackHttp: true,
     authenticateRequest: () => LOCAL_OWNER
   })]));
-  return {
-    close: () => DB.close(),
+  const app = {
     async fetch(request) {
       const url = new URL(request.url);
       // The preview is a local development tool, never an Internet authentication layer.
       if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return errorResponse(421, 'Nur lokale Entwicklungsaufrufe sind erlaubt.');
-      if (request.headers.get('Origin') && request.headers.get('Origin') !== url.origin) return errorResponse(403, 'Fremde Webseiten dürfen nicht auf die lokale Planung zugreifen.');
+      if (!origins.has(url.origin)) return errorResponse(421, 'Diese lokale Planer-Adresse ist nicht konfiguriert.');
+      if (foreignBrowserRequest(request,url)) return errorResponse(403, 'Fremde Webseiten dürfen nicht auf die lokale Planung zugreifen.');
       if (request.headers.has('oai-authenticated-user-id')) return errorResponse(400, 'Besucheridentität wird im lokalen Prototyp nicht akzeptiert.');
-      if (request.headers.get('Sec-Fetch-Site') === 'cross-site') return errorResponse(403, 'Fremde Webseiten dürfen nicht auf die lokale Planung zugreifen.');
-      if (url.pathname === '/api/automation/setup' && request.method === 'GET' && !url.search && origins.has(url.origin)) {
+      if (url.pathname === '/api/automation/setup' && request.method === 'GET' && !url.search) {
         return Response.json({ownerId:LOCAL_OWNER,siteOrigin:url.origin},{headers:SECURITY});
       }
-      if ((url.pathname.startsWith('/api/v1/') || url.pathname === '/mcp') && origins.has(url.origin)) {
+      if (url.pathname.startsWith('/api/v1/') || url.pathname === '/mcp') {
         return automation.fetch(request,{DB,BUCKET,TAKT_AUTOMATION_OWNER_ID:LOCAL_OWNER,
           TAKT_AUTOMATION_SITE_ORIGIN:url.origin,TAKT_AUTOMATION_TOKEN_SHA256:automationTokenHash});
       }
-      if (url.pathname === MANUAL_PUBLICATION_PATH && !origins.has(url.origin)) return errorResponse(421, 'Diese lokale Planer-Adresse ist nicht konfiguriert.');
       if (url.pathname.startsWith('/api/')) {
         const headers = new Headers(request.headers); headers.set('oai-authenticated-user-id', LOCAL_OWNER);
         const internal = new Request(request, { headers });
         if(url.pathname.startsWith('/api/ai/')){
-          if(!origins.has(url.origin))return errorResponse(421,'Diese lokale Planer-Adresse ist nicht konfiguriert.');
           return await handleAIRequest(internal,aiConfig,{allowLoopbackHttp:true,transport:aiTransport}) ??
             errorResponse(404,'Endpunkt nicht vorhanden.');
         }
@@ -74,8 +71,7 @@ export function createLocalHandler({ directory = join(ROOT, '.local'), publicDir
           if (url.pathname === MASTODON_PROFILE_STATUS) return handleMastodonOAuth(internal);
           return Response.json({ phase: 'not_configured', canStart: false, canPublish: false }, { headers: SECURITY });
         }
-        // The default workspace handler still checks its own exact origin.
-        const workspace = workspaceApis.get(url.origin) ?? workspaceApis.get(siteOrigin);
+        const workspace = workspaceApis.get(url.origin);
         const response = await handleXOAuth(internal) ?? await handleInstagramOAuth(internal) ?? await handleYouTube(internal, {DB, BUCKET}) ?? await handleLinkedInOAuth(internal, {DB, BUCKET}) ?? await handleProviderStatus(internal, { DB, BUCKET }) ?? await workspace(internal) ?? await handlePlannerRequest(internal, { DB, BUCKET }, { clock });
         if (!response) return errorResponse(404, 'Endpunkt nicht vorhanden.');
         // Keep capability labels truthful: this is disk-backed emulation, not deployed D1/R2.
@@ -97,6 +93,15 @@ export function createLocalHandler({ directory = join(ROOT, '.local'), publicDir
         if (!actual.startsWith(base + sep)) return errorResponse(404, 'Datei nicht vorhanden.');
         return new Response(request.method === 'HEAD' ? null : await readFile(actual), { headers: { ...SECURITY, 'Content-Type': TYPES[extname(actual)] } });
       } catch (error) { if (['ENOENT', 'ENOTDIR'].includes(error.code)) return errorResponse(404, 'Datei nicht vorhanden.'); throw error; }
+    }
+  };
+  return {
+    close: () => DB.close(),
+    async fetch(request) {
+      const result=await app.fetch(request);
+      const headers=new Headers(result.headers);
+      for(const [key,value] of Object.entries(SECURITY))if(!headers.has(key))headers.set(key,value);
+      return new Response(result.body,{status:result.status,headers});
     }
   };
 }

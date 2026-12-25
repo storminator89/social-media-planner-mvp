@@ -26,13 +26,10 @@ function install() {
     const box=document.createElement('aside'), link=document.createElement('a'), close=document.createElement('button');
     box.id='comment-notice';
     box.setAttribute('role','status');
-    box.style.cssText='position:fixed;bottom:1rem;right:1rem;z-index:10000;max-width:calc(100vw - 2rem);display:flex;align-items:center;gap:1rem;padding:.8rem 1rem;background:#302744;color:white;border-radius:1rem;box-shadow:0 6px 24px #251d4133';
     link.href=inbox;
     link.textContent='Neue Facebook-Kommentare ansehen';
-    link.style.color='white';
     close.type='button';
     close.textContent='×';
-    close.style.cssText='color:white;background:none;border:0;font-size:1.5rem;cursor:pointer';
     close.setAttribute('aria-label','Hinweis schließen');
     close.onclick=()=>box.remove();
     box.append(link,close);

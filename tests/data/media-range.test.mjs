@@ -16,3 +16,14 @@ for(const local of [false,true]){
 test('invalid single ranges return owner-only 416 without reading object or disclosing key',async t=>{const s=await setup(t);let reads=0;s.env.BUCKET.get=()=>{reads++;assert.fail('Must reject before object read');};for(const Range of ['bytes=257-','bytes=10-1','bytes=-0','bytes=-','bytes=x-y','bytes=1-2x','bytes=9007199254740992-','bytes=0-9007199254740992','bytes=1 -2']){const r=await s.get({Range});assert.equal(r.status,416);security(r);assert.equal(r.headers.get('Content-Range'),'bytes */257');assert.equal(r.headers.get('Content-Length'),'0');assert.equal(await r.text(),'');}assert.equal(reads,0);});
 test('foreign and anonymous ranges reveal neither length nor object existence and never access bucket',async t=>{const s=await setup(t);s.env.BUCKET.get=s.env.BUCKET.head=()=>assert.fail('Ownership must precede bucket access');for(const owner of ['bob',null])for(const method of ['GET','HEAD'])for(const Range of ['bytes=0-1','bytes=999-','bytes=x-y']){const r=await s.get({Range},{owner,method});assert.equal(r.status,owner?404:401);assert.equal(r.headers.get('Content-Range'),null);assert.equal(r.headers.get('Content-Length'),null);assert.equal(r.headers.get('Accept-Ranges'),null);assert.doesNotMatch(await r.text(),/257|planner-media/);}});
 test('range request uses exact R2 offset/length and rejects ignored storage range',async t=>{const s=await setup(t),get=s.env.BUCKET.get.bind(s.env.BUCKET);let received;s.env.BUCKET.get=(key,options)=>{received=options;return get(key,options);};const good=await s.get({Range:'bytes=33-77'});assert.equal(good.status,206);assert.deepEqual(received,{range:{offset:33,length:45}});await good.arrayBuffer();s.env.BUCKET.get=key=>get(key);const bad=await s.get({Range:'bytes=33-77'});assert.equal(bad.status,500);assert.equal(bad.headers.get('Content-Range'),null);assert.doesNotMatch(await bad.text(),/planner-media/);});
+
+test('full GET and HEAD reject mismatched storage metadata',async t=>{
+  const s=await setup(t);
+  for(const name of ['get','head']){
+    const read=s.env.BUCKET[name].bind(s.env.BUCKET);
+    s.env.BUCKET[name]=async key=>({...await read(key),size:original.length-1});
+    const result=await s.get({},{method:name.toUpperCase()});
+    assert.equal(result.status,500);
+    assert.equal((await result.json()).error.code,'INVALID_MEDIA');
+  }
+});

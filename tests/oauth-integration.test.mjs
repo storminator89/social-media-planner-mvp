@@ -66,7 +66,7 @@ test('same factory configuration persists across local restart but does not crea
  const directory=await mkdtemp(join(tmpdir(),'takt-offline-restart-'));t.after(()=>rm(directory,{recursive:true,force:true}));const cfg=await config(),browserBinding=binding(),nonce=await createOfflineNonce();let DB=new LocalDatabase(directory);
  const {state}=await new OAuthStateRepository(DB,{...cfg,clock:()=>2000000}).begin('alice',browserBinding,{nonceFingerprint:nonce.nonceFingerprint});DB.close();DB=new LocalDatabase(directory);
  assert.deepEqual(await new OAuthStateRepository(DB,{...cfg,clock:()=>2000001}).claim('alice',state,browserBinding),{claimed:true,nonceFingerprint:nonce.nonceFingerprint});DB.close();
- const handler=createLocalHandler({directory});t.after(()=>handler.close());const r=await handler.fetch(new Request('http://127.0.0.1/api/providers/linkedin/oauth/callback?state='+state+'&code=test'));assert.equal(r.status,503);
+ const handler=createLocalHandler({directory,siteOrigin:'http://127.0.0.1'});t.after(()=>handler.close());const r=await handler.fetch(new Request('http://127.0.0.1/api/providers/linkedin/oauth/callback?state='+state+'&code=test'));assert.equal(r.status,503);
 });
 
 test('generated HTTP routes never create, claim or disclose offline state, even with callback-shaped queries',async()=>{

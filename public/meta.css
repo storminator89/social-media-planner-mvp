@@ -164,3 +164,14 @@ dd { margin: 0; font-weight: 650; }
 #meta-change-diff { background:var(--purple-light); padding:.85rem; border-radius:.7rem; margin-block:.75rem; }
 #meta-change-current { white-space:pre-wrap; overflow-wrap:anywhere; max-height:22vh; overflow:auto; margin-block:.6rem; }
 #meta-change-dialog .button { white-space:normal; }
+
+/* LinkedIn credentials */
+#setup:not([hidden]), #company:not([hidden]) {display:grid;gap:18px}
+#company h2 {margin:0;font-size:1.15rem}
+#company {margin-bottom:20px;min-width:0}
+#setup label, #company label {display:grid;gap:6px;font-weight:650;min-width:0}
+#setup input, #company input {font:inherit;font-weight:400;width:100%;min-width:0;padding:12px;border:1px solid var(--border);border-radius:10px}
+#setup input[readonly], #company input[readonly] {font-size:14px;background:#f7f6fb}
+#setup .actions {align-items:center}
+#setup a {color:var(--accent)}
+#feedback:empty {display:none}

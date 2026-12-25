@@ -431,3 +431,8 @@ body .knowledge>footer [data-save] {min-height:46px;justify-content:center;flex-
   font-family:inherit;font-size:.84rem;font-weight:620;line-height:1.1;
   padding:5px 7px;min-width:28px;text-align:center;border-radius:7px;
 }
+
+#comment-notice {position:fixed;bottom:1rem;right:1rem;z-index:10000;max-width:calc(100vw - 2rem);display:flex;align-items:center;gap:1rem;padding:.8rem 1rem;background:#302744;color:white;border-radius:1rem;box-shadow:0 6px 24px #251d4133}
+
+#comment-notice button {color:white;background:none;border:0;font-size:1.5rem;cursor:pointer}
+#comment-notice a {color:white}

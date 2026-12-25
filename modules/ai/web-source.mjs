@@ -1,12 +1,12 @@
 // Use only the hosted Worker's public Internet transport. Never forward a
 // browser request, cookies, account credentials or the OpenAI transport.
 const hostname=/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
-const blocked=/(^|\.)(localhost|local|internal|test|invalid|example|home|lan|arpa|onion|nip\.io|sslip\.io|localtest\.me)$/;
+const blocked=/(^|\.)(localhost|localhost6|local|localdomain|internal|corp|intranet|test|invalid|example|home|lan|arpa|onion|nip\.io|sslip\.io|localtest\.me)$/;
 export function publicSource(value){
-  if(typeof value!=='string'||value.length>1024||/[\\\s\u0000-\u001f?#]/.test(value))return null;
+  if(typeof value!=='string'||value.length>1024||!/^https:\/\/[^/@]/i.test(value)||/[\\\s\u0000-\u001f?#]/.test(value))return null;
   let url;
   try{url=new URL(value)}catch{return null}
-  if(url.protocol!=='https:'||url.port||url.username||url.password||!hostname.test(url.hostname)||blocked.test(url.hostname))return null;
+  if(url.protocol!=='https:'||url.port||url.username||url.password||url.hostname.length>253||!hostname.test(url.hostname)||blocked.test(url.hostname))return null;
   if(url.hostname==='github.com'||url.hostname==='www.github.com'){
     const match=url.pathname.match(/^\/([a-z0-9-]{1,39})\/([a-z0-9_.-]{1,100})\/?$/i);
     if(!match)return null;
@@ -67,28 +67,35 @@ async function readText(response){
       if(bytes>limit)throw Error('size');
       text+=decoder.decode(value,{stream:true});
     }
-  }finally{await reader.cancel().catch(()=>{})}
+  }finally{void reader.cancel().catch(()=>{});reader.releaseLock()}
 }
 
 export async function fetchSource(source,origin,transport){
+  // Always derive the network destination from the visible link, even when
+  // a caller hands us an already-parsed source with additional properties.
+  source=publicSource(source?.link);
+  if(!source)throw Error('source');
+  const appHost=new URL(origin).hostname.replace(/^www\./,'');
   const control=new AbortController(),timer=setTimeout(()=>control.abort(),12000);
+  let response;
   try{
-    let response;
     for(let n=0;n<3;n++){
       const target=new URL(source.target);
-      if(target.origin===origin)throw Error('origin');
+      if(target.hostname.replace(/^www\./,'')===appHost)throw Error('origin');
       response=await transport(new Request(target.href,{method:'GET',redirect:'manual',signal:control.signal,
+        credentials:'omit',referrerPolicy:'no-referrer',
         headers:{Accept:source.repo?'application/vnd.github.raw+json':'text/html,text/plain,text/markdown','User-Agent':'Takt-Knowledge/1.0'}}));
       if(response.redirected||response.url&&response.url!==target.href)throw Error('redirect');
       if(response.status===200)break;
-      const location=response.headers.get('location');
-      await response.body?.cancel();
-      if(source.repo||!location||![301,302,303,307,308].includes(response.status))throw Error('status');
+      const status=response.status,location=response.headers.get('location');
+      if(response.body)void response.body.cancel().catch(()=>{});
+      response=null;
+      if(source.repo||!location||![301,302,303,307,308].includes(status))throw Error('status');
       const next=publicSource(new URL(location,target).href);
       if(!next||next.repo||new URL(next.target).hostname.replace(/^www\./,'')!==target.hostname.replace(/^www\./,''))throw Error('redirect');
       source=next;
     }
-    if(response.status!==200)throw Error('redirect');
+    if(response?.status!==200)throw Error('redirect');
     const mime=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
     if(!['text/html','text/markdown','text/plain','application/vnd.github.raw+json'].includes(mime))throw Error('type');
     const text=await readText(response),host=new URL(source.link).hostname;
@@ -97,5 +104,9 @@ export async function fetchSource(source,origin,transport){
     if(!body)throw Error('empty');
     return {url:source.link,title:page.title.replace(/\s+/g,' ').trim().slice(0,80).toWellFormed()||host,
       body:body.slice(0,12000).toWellFormed(),truncated:body.length>12000};
-  }finally{clearTimeout(timer);control.abort()}
+  }finally{
+    clearTimeout(timer);
+    control.abort();
+    if(response?.body&&!response.bodyUsed)void response.body.cancel().catch(()=>{});
+  }
 }

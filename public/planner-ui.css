@@ -859,3 +859,16 @@ body .landing-body .draft-controls [data-fit-draft]:hover {background:#e2deff;co
 @media(max-width:420px) {
   body[data-planner-view=list] #main .panoramic:has(#ai-plan:not([hidden])) .sky-landscape i {left:44%;top:24%;width:34px}
 }
+
+#media-editor [data-demo-cover] {width:52px;height:52px;margin:0;flex-shrink:0}
+.platform-icon[data-platform-color="instagram"] {--platform-color:#b54488}
+.platform-icon[data-platform-color="facebook"] {--platform-color:#1763d8}
+.platform-icon[data-platform-color="linkedin"] {--platform-color:#2866aa}
+.platform-icon[data-platform-color="bluesky"] {--platform-color:#1680d9}
+.platform-icon[data-platform-color="mastodon"] {--platform-color:#6364ff}
+.platform-icon[data-platform-color="threads"] {--platform-color:#24242a}
+.platform-icon[data-platform-color="tiktok"] {--platform-color:#24464c}
+.platform-icon[data-platform-color="pinterest"] {--platform-color:#bd1533}
+.platform-icon[data-platform-color="reddit"] {--platform-color:#ba380e}
+.platform-icon[data-platform-color="x"] {--platform-color:#14171a}
+.platform-icon[data-platform-color="youtube"] {--platform-color:#cd1018}

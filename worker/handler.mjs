@@ -1,3 +1,4 @@
+import {BROWSER_HEADERS,foreignBrowserRequest,validOwnerId} from '../modules/security/http-policy.mjs';
 import {handleMcp} from '../modules/automation/mcp.mjs';
 import {handlePrivateLinkedIn} from '../modules/oauth/linkedin-private.mjs';
 import {handleHostedPublishing} from '../modules/mastodon/publishing-hosted.mjs';
@@ -26,16 +27,21 @@ import {BLUESKY_CALLBACK_PATH,BLUESKY_METADATA_PATH} from '../modules/bluesky/cl
 import {handleBlueskyPublishing} from '../modules/bluesky/publishing-http.mjs';
 
 const SECURITY = Object.freeze({
-  'Cache-Control':'private, no-store',
-  'X-Content-Type-Options':'nosniff',
-  'Referrer-Policy':'no-referrer',
-  'Vary':'oai-authenticated-user-id',
-  'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+  ...BROWSER_HEADERS,
+  'Strict-Transport-Security':'max-age=31536000',
+  'Vary':'oai-authenticated-user-id'
 });
 const reserved = new Set(['/signin-with-chatgpt','/signout-with-chatgpt','/callback']);
 function error(status,code,message){return new Response(JSON.stringify({error:{code,message}}),{status,headers:{...SECURITY,'Content-Type':'application/json; charset=utf-8'}});}
-function validIdentity(request){const owner=request.headers.get('oai-authenticated-user-id');return typeof owner==='string'&&owner.trim().length>0&&owner.length<=256;}
-function secure(response){const headers=new Headers(response.headers);for(const [key,value] of Object.entries(SECURITY)){if(!headers.has(key))headers.set(key,value);}return new Response(response.body,{status:response.status,headers});}
+function secure(response,{publicResource=false}={}){
+  const headers=new Headers(response.headers);
+  for(const [key,value] of Object.entries(SECURITY)){
+    if(publicResource && key==='Cross-Origin-Resource-Policy')continue;
+    if(!headers.has(key))headers.set(key,value);
+  }
+  if(!publicResource && !/\bno-store\b/i.test(headers.get('Cache-Control')))headers.set('Cache-Control','private, no-store');
+  return new Response(response.body,{status:response.status,headers});
+}
 
 /** Hosted-only entry: trust identity solely behind Sites Dispatch, never expose directly. */
 export function createSitesHandler({assets={},providerStatus=handleProviderStatus,oauthTransport,xAuthorizeAction,aiTransport,publicTransport=request=>globalThis.fetch(request),clock=Date.now,runMetaSchedule}={}){
@@ -45,17 +51,19 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
     },
     async fetch(request,env={}){
       const url=new URL(request.url);
-      if(url.pathname.startsWith(TIKTOK_MEDIA_PREFIX))return secure(await handleTikTokMedia(request,env,{clock}));
+      if(url.pathname.startsWith(TIKTOK_MEDIA_PREFIX))return secure(await handleTikTokMedia(request,env,{clock}),{publicResource:true});
       if(url.origin===env.TAKT_TIKTOK_MEDIA_ORIGIN&&url.origin!==env.TAKT_SITE_ORIGIN)return error(404,'NOT_FOUND','Endpunkt nicht vorhanden.');
       // Dispatch owns these endpoints; this Worker must not implement another login flow.
       if(reserved.has(url.pathname))return error(404,'DISPATCH_ROUTE','Dieser Pfad wird vom Sites-Zugang verwaltet.');
-      if(url.pathname.startsWith(META_MEDIA_PREFIX))return secure(await handleMetaMedia(request,env,{clock}));
+      if(url.pathname.startsWith(META_MEDIA_PREFIX))return secure(await handleMetaMedia(request,env,{clock}),{publicResource:true});
+      const owner=request.headers.get('oai-authenticated-user-id');
+      if(owner!==null&&!validOwnerId(owner))return error(401,'SIGN_IN_REQUIRED','Bitte mit ChatGPT anmelden.');
       // Exact provider callback only; the router independently requires full server
       // configuration, matching Dispatch identity, per-attempt cookie and state.
       if(url.pathname==='/api/providers/mastodon/publishing/oauth/callback'&&request.method==='GET'){return secure(await handleHostedPublishing(request,env,{clock}));}
       if(url.pathname==='/api/providers/mastodon/oauth/callback'&&request.method==='GET'){return secure(await handleHostedMastodon(request,env,{clock}));}
       if((url.pathname===BLUESKY_METADATA_PATH||url.pathname===BLUESKY_CALLBACK_PATH)&&request.method==='GET'){
-        return secure(await handleBlueskyOAuth(request,env,{transport:oauthTransport,clock}));
+        return secure(await handleBlueskyOAuth(request,env,{transport:oauthTransport,clock}),{publicResource:url.pathname===BLUESKY_METADATA_PATH});
       }
       if(SOCIAL_CALLBACKS.includes(url.pathname)&&request.method==='GET'){
         const result=await handleSocialOAuth(request,env,{transport:oauthTransport,clock});
@@ -78,7 +86,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
       if(url.pathname===X_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleXOAuth(request,env,{transport:oauthTransport,authorizeAction:xAuthorizeAction,clock}));}catch{return error(503,'X_OAUTH_UNAVAILABLE','Die X-Verbindung ist nicht verfügbar.');}}
       if(url.pathname===YOUTUBE_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleYouTube(request,env,{transport:oauthTransport,clock}));}catch{return error(503,'YOUTUBE_UNAVAILABLE','Die YouTube-Verbindung ist nicht verfügbar.');}}
       if(url.pathname===META_OAUTH_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleMetaOAuth(request,env,{transport:oauthTransport,clock}));}catch{return error(503,'META_UNAVAILABLE','Die Meta-Verbindung ist nicht verfügbar.');}}
-      if(!validIdentity(request)){
+      if(!owner){
         if(url.pathname==='/'&&request.method==='GET')return new Response('<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Takt · Anmelden</title><main><h1>Dein geschützter Planer</h1><p>Melde dich mit ChatGPT an, um deine Planung zu öffnen.</p><a href="/signin-with-chatgpt?return_to=%2F" target="_top">Mit ChatGPT anmelden</a><p>Social-Media-Konten werden dadurch nicht verbunden.</p></main></html>',{status:401,headers:{...SECURITY,'Content-Type':'text/html; charset=utf-8'}});
         return error(401,'SIGN_IN_REQUIRED','Bitte mit ChatGPT anmelden.');
       }
@@ -93,7 +101,14 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
       const metaOAuthResult=url.pathname==='/meta.html'&&/^\?(?:meta=(?:linked|cancelled|failed|choose|permissions|no_targets|no_instagram)|instagram=(?:linked|failed|cancelled))$/.test(url.search);
       const oauthReturnDocument=request.method==='GET'&&(rootOAuthResult||linkedInIssue||metaOAuthResult||['/mastodon.html','/mastodon-publish.html','/linkedin.html'].includes(url.pathname))&&
         request.headers.get('Sec-Fetch-Mode')==='navigate'&&request.headers.get('Sec-Fetch-Dest')==='document';
-      if((request.headers.get('Sec-Fetch-Site')==='cross-site'&&!oauthReturnDocument)||(request.headers.has('Origin')&&request.headers.get('Origin')!==url.origin))return error(403,'CROSS_ORIGIN_REQUEST','Diese Anfrage ist nicht erlaubt.');
+      if(foreignBrowserRequest(request,url,oauthReturnDocument))return error(403,'CROSS_ORIGIN_REQUEST','Diese Anfrage ist nicht erlaubt.');
+      // The private D1 store belongs to exactly one Site. Provider callbacks
+      // and the independent signed media relays are handled above.
+      if(env.TAKT_SITE_ORIGIN && url.origin!==env.TAKT_SITE_ORIGIN &&
+        (url.pathname==='/mcp'||url.pathname.startsWith('/api/planner/')||
+         url.pathname.startsWith('/api/ai/')||url.pathname==='/api/automation/setup')){
+        return error(403,'CROSS_ORIGIN_REQUEST','Diese Planer-Adresse ist nicht freigegeben.');
+      }
       // Fail closed. Hosted schema installation is a deployment step, not a request side effect.
       if(!env.DB?.prepare||!env.DB?.batch)return error(503,'STORAGE_UNAVAILABLE','Der serverseitige Speicher ist noch nicht verfügbar.');
       try{

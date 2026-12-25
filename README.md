@@ -16,6 +16,16 @@ npm run build
 
 Der lokale Server ist ausschließlich für Entwicklung auf Loopback gedacht. Er verwendet einen gemeinsamen Testarbeitsbereich ohne Anmeldung. Keine echten Kundendaten eingeben oder den Entwicklungsserver öffentlich betreiben.
 
+## Sicherer Betrieb
+
+- Den gehosteten Worker nur hinter Sites Dispatch betreiben. Der vorgeschaltete Dienst authentifiziert den Nutzer und setzt `oai-authenticated-user-id`. Der Worker vertraut dieser Kennung. Ein frei erreichbarer Worker ohne diese Vertrauensgrenze ist unsicher.
+- Für `TAKT_SITE_ORIGIN` die exakte HTTPS-Adresse der Site ohne Pfad oder abschließenden Schrägstrich verwenden. Bei einem Domainwechsel auch die Anmelderückleitungen der Anbieter anpassen.
+- Zugangsdaten ausschließlich in den vorgesehenen Server-Secrets oder der geschützten Kontoeinrichtung hinterlegen. Die lokale Vorschau auf einem unterstützten, aktuell gepatchten Node.js betreiben. Bei einem bestehenden lokalen Arbeitsverzeichnis auch die Rechte älterer Medien und Backups prüfen.
+- Skripte und Stylesheets von derselben Site laden. Inline-Skripte, Inline-Styles und das Einbetten in Frames sind gesperrt. Private Antworten werden mit `no-store` ausgeliefert.
+- Der KI-Wissensimport ist für öffentliche HTTPS-Seiten vorgesehen. Der Abruf muss über den öffentlichen Netzwerkzugang des gehosteten Workers erfolgen. Eine URL-Prüfung allein bietet bei einem eigenen Transport keinen Schutz vor Zugriffen auf private Netze.
+
+`npm test` erzeugt den Worker und prüft unter anderem die Zugriffsgrenzen, die Auslieferung privater Medien sowie die Größen- und Zeitlimits beim Einlesen von Anfragen.
+
 ## Redaktioneller Ablauf
 
 - **Übersicht → Offen** zeigt, was bei deinen Entwürfen und Terminen ansteht. Öffne das betroffene Konto, den Beleg oder genau den fälligen Kanal in der Queue. **Verlauf** öffnet alle Versandbelege. Der Server prüft nur Kanäle aus der aktuellen Planung. Bei einem unvollständigen Verlauf bleiben ungesicherte Fälligkeiten ausgeblendet. Die Aktualisierung sendet keine Beiträge.
