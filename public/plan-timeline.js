@@ -18,6 +18,11 @@ export function installPlanTimeline(content){
     if(!current)return;
     const plot=timeline.querySelector('.daily-counts');
     const days=Array.from(plot.children);
+    days.forEach((day,index)=>{
+      const level=Number(day.dataset.level);
+      if(Number.isFinite(level)&&level>=0&&level<=100)day.style.setProperty('--level',level+'%');
+      day.style.setProperty('--step',String(Math.min(index,14)));
+    });
     const caption=timeline.querySelector('[data-day-caption]');
     function describe(day){
       caption.textContent=day.dataset.caption;

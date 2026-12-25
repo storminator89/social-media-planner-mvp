@@ -238,7 +238,7 @@ function renderTimeline({timeline, busiest}) {
         return `<button type="button" data-insight-day="${item.day}" data-caption="${label}"
           aria-label="${label}, im Kalender öffnen" tabindex="${index ? -1 : 0}"
           class="${item.count ? 'has-plan' : 'free-day'}${[0,6].includes(item.date.getDay())?' rest-day':''}"
-          style="--level:${100 * item.count / peak}%;--step:${Math.min(index,14)}">
+          data-level="${100 * item.count / peak}">
           <span class="day-total">${item.count||''}</span><span class="day-bar"></span>
           <span class="day-tick">${escape(short)}</span>
         </button>`;

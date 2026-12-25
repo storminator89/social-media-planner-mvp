@@ -21,7 +21,8 @@ function clients(handler,e,owner='alice'){const fetcher=(path,options={})=>handl
 test('real hosted boundary keeps workspace config explicit and no public identity fallback',async()=>{
  const h=createSitesHandler(),e=env();for(const owner of [null,''])assert.equal((await h.fetch(req(prefix,{owner}),e)).status,401);
  assert.equal((await h.fetch(req(prefix,{owner:null,headers:{'OAI-Sites-Authorization':'Bearer fixture'}}),e)).status,401);
- for(const bad of [{DB:e.DB},{...e,TAKT_SITE_ORIGIN:'http://planner.example'},{...e,TAKT_SITE_ORIGIN:'https://other.example'}])assert.ok([400,503].includes((await h.fetch(req(prefix),bad)).status));
+ assert.equal((await h.fetch(req(prefix),{DB:e.DB})).status,503);
+ for(const TAKT_SITE_ORIGIN of ['http://planner.example','https://other.example'])assert.equal((await h.fetch(req(prefix),{...e,TAKT_SITE_ORIGIN})).status,403);
  assert.equal((await h.fetch(req('/api/planner/state'),{DB:e.DB})).status,200);
  assert.equal((await h.fetch(req(prefix),{...e,DB:new D1TestAdapter({through:6})})).status,503);
 });
@@ -63,7 +64,7 @@ test('real local handler routes the transferred request body, persists after reo
  const client=createWorkspaceClient({fetcher:(path,options={})=>app.fetch(new Request(localOrigin+path,{...options,headers:{...options.headers,Origin:localOrigin}}))});
  const saved=await client.save(input());assert.equal(saved.payload.localMediaOmitted,true);app.close();app=createLocalHandler({directory,siteOrigin:localOrigin});assert.deepEqual((await client.read(saved.workspaceId)).payload,payload());
  assert.equal((await app.fetch(new Request(localOrigin+prefix,{headers:{'oai-authenticated-user-id':'alice'}}))).status,400);
- assert.equal((await app.fetch(new Request('http://localhost:4173'+prefix))).status,400);
+ assert.equal((await app.fetch(new Request('http://localhost:4173'+prefix))).status,421);
 });
 test('development aliases share working copies while keeping writes same-origin',async t=>{
  const directory=await mkdtemp(join(tmpdir(),'takt-workspace-alias-'));
@@ -76,7 +77,7 @@ test('development aliases share working copies while keeping writes same-origin'
  const response=await app.fetch(new Request(primary+prefix));
  assert.equal((await response.json()).workspaces[0].workspaceId,saved.workspaceId);
  assert.equal((await app.fetch(new Request(alias+prefix,{headers:{Origin:primary}}))).status,403);
- assert.equal((await app.fetch(new Request('http://localhost:4174'+prefix))).status,400);
+ assert.equal((await app.fetch(new Request('http://localhost:4174'+prefix))).status,421);
 });
 test('actual generated Worker executes workspace save/CAS/reconciliation in WebAPI-only context',async()=>{
  const source=await readFile(new URL('../dist/server/index.js',import.meta.url),'utf8');const sandbox={Request,Response,Headers,URL,URLSearchParams,TextEncoder,TextDecoder,Uint8Array,ArrayBuffer,crypto,structuredClone,setTimeout,clearTimeout,performance,AbortController,Blob,ReadableStream};

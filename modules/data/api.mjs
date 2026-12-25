@@ -1,8 +1,11 @@
+import {readRequestBytes} from '../security/request-body.mjs';
+import {validOwnerId,foreignBrowserRequest} from '../security/http-policy.mjs';
 import {deskDocument} from './desk.mjs';
 import {PlannerRepository} from './repository.mjs';
 import {PlannerError,LIMITS,validId,resolveLocalTime} from './domain.mjs';
 import {MANUAL_PUBLICATION_PATH,confirmManualPublication,listManualPublications,removeManualPublication} from './manual-publication.mjs';
 import {mastodonPlannerSite} from '../mastodon/planner-source.mjs';
+const MEDIA_TYPES=['image/png','image/jpeg','image/gif','image/webp','video/mp4','video/webm'];
 const PREFIX='/api/planner';
 const HEADERS={'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Vary':'oai-authenticated-user-id'};
 function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:HEADERS});}
@@ -10,22 +13,18 @@ function principal(request){
   // Only deploy behind Sites Dispatch, which owns authentication and injects
   // this header. Never derive ownership from JSON, URL, email, or localStorage.
   const owner=request.headers.get('oai-authenticated-user-id');
-  if(!owner||!owner.trim()||owner.length>256)throw new PlannerError(401,'SIGN_IN_REQUIRED','Bitte mit ChatGPT anmelden.');
+  if(!validOwnerId(owner))throw new PlannerError(401,'SIGN_IN_REQUIRED','Bitte mit ChatGPT anmelden.');
   return owner;
 }
-function mutationGuard(request){
-  const origin=request.headers.get('Origin');
-  if((origin&&origin!==new URL(request.url).origin)||request.headers.get('Sec-Fetch-Site')==='cross-site'||request.headers.get('X-Planner-Request')!=='1')throw new PlannerError(403,'CROSS_ORIGIN_REQUEST','Diese Anfrage ist nicht erlaubt.');
+async function bytes(request,max,timeoutMs=30000){
+  try{return await readRequestBytes(request,max,timeoutMs);}
+  catch(error){
+    if(error.status===413)throw new PlannerError(413,'PAYLOAD_TOO_LARGE','Die Datei oder Anfrage ist zu groß.');
+    if(error.status===408)throw new PlannerError(408,'REQUEST_TIMEOUT','Die Übertragung hat zu lange gedauert.');
+    throw new PlannerError(400,'INVALID_REQUEST','Die Anfrage ist ungültig oder unvollständig.');
+  }
 }
-async function bytes(request,max){
-  const reported=Number(request.headers.get('content-length'));
-  if(Number.isFinite(reported)&&reported>max)throw new PlannerError(413,'PAYLOAD_TOO_LARGE','Die Datei oder Anfrage ist zu groß.');
-  if(!request.body)return new Uint8Array();
-  const reader=request.body.getReader();const parts=[];let size=0;
-  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();throw new PlannerError(413,'PAYLOAD_TOO_LARGE','Die Datei oder Anfrage ist zu groß.');}parts.push(value);}}finally{reader.releaseLock();}
-  const result=new Uint8Array(size);let offset=0;for(const p of parts){result.set(p,offset);offset+=p.length;}return result;
-}
-async function bodyJSON(request,max=LIMITS.jsonBytes){if(request.headers.get('content-type')?.split(';')[0]!=='application/json')throw new PlannerError(415,'JSON_REQUIRED','JSON erwartet.');try{return JSON.parse(new TextDecoder().decode(await bytes(request,max)));}catch(e){if(e instanceof PlannerError)throw e;throw new PlannerError(400,'INVALID_JSON','Ungültiges JSON.');}}
+async function bodyJSON(request,max=LIMITS.jsonBytes){if(request.headers.get('content-type')?.split(';')[0]!=='application/json')throw new PlannerError(415,'JSON_REQUIRED','JSON erwartet.');try{return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(request,max)));}catch(e){if(e instanceof PlannerError)throw e;throw new PlannerError(400,'INVALID_JSON','Ungültiges JSON.');}}
 function namedHeader(request,key,max,fallback=''){let value=request.headers.get(key);if(value==null)return fallback;try{value=decodeURIComponent(value);}catch{throw new PlannerError(400,'INVALID_HEADER','Ungültige Dateiinformation.');}if(value.length>max||/[\u0000-\u001f\u007f]/.test(value))throw new PlannerError(400,'INVALID_HEADER','Ungültige Dateiinformation.');return value;}
 export function validMediaSignature(bytes,mime){
   const at=(arr,index=0)=>arr.every((b,i)=>bytes[index+i]===b);const ascii=(text,index=0)=>at([...text].map(c=>c.charCodeAt(0)),index);
@@ -69,7 +68,11 @@ async function manualPublication(request,url,env,owner,clock){
 export async function handlePlannerRequest(request,env,{clock=Date.now}={}){
   const url=new URL(request.url);if(url.pathname!==PREFIX&&!url.pathname.startsWith(PREFIX+'/'))return null;
   try{
-    const owner=principal(request);if(!['GET','HEAD'].includes(request.method))mutationGuard(request);
+    const owner=principal(request);
+    if(foreignBrowserRequest(request,url) ||
+       (!['GET','HEAD'].includes(request.method)&&request.headers.get('X-Planner-Request')!=='1')){
+      throw new PlannerError(403,'CROSS_ORIGIN_REQUEST','Diese Anfrage ist nicht erlaubt.');
+    }
     if(url.pathname===PREFIX+'/desk/sets'||url.pathname===PREFIX+'/desk/pad'){
       if(url.search)throw new PlannerError(400,'INVALID_REQUEST','Keine Abfrageparameter erwartet.');
       if(!['GET','PUT'].includes(request.method))throw new PlannerError(405,'METHOD_NOT_ALLOWED','Nur Lesen und Speichern möglich.');
@@ -92,9 +95,9 @@ export async function handlePlannerRequest(request,env,{clock=Date.now}={}){
     if(path==='/media'&&request.method==='POST'){
       if(!env.BUCKET)throw new PlannerError(503,'MEDIA_UNAVAILABLE','Medienspeicher ist noch nicht verfügbar.');
       const mimeType=request.headers.get('content-type')?.split(';')[0]??'';
-      if(!['image/png','image/jpeg','image/gif','image/webp','video/mp4','video/webm'].includes(mimeType))throw new PlannerError(415,'UNSUPPORTED_MEDIA','Erlaubt sind PNG, JPEG, GIF, WebP, MP4 und WebM.');
+      if(!MEDIA_TYPES.includes(mimeType))throw new PlannerError(415,'UNSUPPORTED_MEDIA','Erlaubt sind PNG, JPEG, GIF, WebP, MP4 und WebM.');
       const filename=namedHeader(request,'X-Planner-File-Name',255,'Medium');const altText=namedHeader(request,'X-Planner-Alt-Text',2000);
-      const content=await bytes(request,LIMITS.uploadBytes);
+      const content=await bytes(request,LIMITS.uploadBytes,120000);
       if(!content.byteLength||!validMediaSignature(content,mimeType))throw new PlannerError(415,'INVALID_MEDIA','Dateiinhalt und Dateityp passen nicht zusammen.');
       const id=crypto.randomUUID();const key=`planner-media/${crypto.randomUUID()}/${id}`;
       await env.BUCKET.put(key,content,{httpMetadata:{contentType:mimeType}});
@@ -121,6 +124,7 @@ export async function handlePlannerRequest(request,env,{clock=Date.now}={}){
       const media=await repo.getMedia(owner,validId(mediaMatch[1]));
       if(!media)throw new PlannerError(404,'NOT_FOUND','Medium nicht gefunden.');
       // Ownership is established before parsing ranges, reporting length or R2 access.
+      if(!MEDIA_TYPES.includes(media.mime_type))throw new PlannerError(500,'INVALID_MEDIA','Unzulässiger Medientyp.');
       const size=media.byte_size;
       if(!Number.isSafeInteger(size)||size<1||size>LIMITS.uploadBytes)throw new PlannerError(500,'INVALID_MEDIA','Ungültige Mediengröße.');
       const headers={'Content-Type':media.mime_type,'Content-Length':String(size),'Content-Disposition':`inline; filename*=UTF-8''${encodeURIComponent(media.filename)}`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox",'Vary':'oai-authenticated-user-id','Accept-Ranges':'bytes'};
@@ -130,14 +134,15 @@ export async function handlePlannerRequest(request,env,{clock=Date.now}={}){
       if(request.method==='HEAD'){
         const object=typeof env.BUCKET.head==='function'?await env.BUCKET.head(media.object_key):await env.BUCKET.get(media.object_key);
         if(!object)throw new PlannerError(404,'NOT_FOUND','Medium nicht gefunden.');
-        if(object.body)await object.body.cancel();
+        if(object.body)void object.body.cancel().catch(()=>{});
+        if(object.size!==size)throw new PlannerError(500,'INVALID_MEDIA','Mediengröße konnte nicht bestätigt werden.');
         return new Response(null,{headers});
       }
       const object=await env.BUCKET.get(media.object_key,range?{range}:undefined);
       if(!object)throw new PlannerError(404,'NOT_FOUND','Medium nicht gefunden.');
       // Never label an ignored or inconsistent storage range as a partial response.
-      if(range&&(object.size!==size||object.range?.offset!==range.offset||object.range?.length!==range.length)){
-        await object.body?.cancel();throw new PlannerError(500,'INVALID_MEDIA','Medienbereich konnte nicht bestätigt werden.');
+      if(!object.body||object.size!==size||(range?(object.range?.offset!==range.offset||object.range?.length!==range.length):object.range!=null)){
+        void object.body?.cancel().catch(()=>{});throw new PlannerError(500,'INVALID_MEDIA','Medienbereich konnte nicht bestätigt werden.');
       }
       if(range){headers['Content-Length']=String(range.length);headers['Content-Range']=`bytes ${range.offset}-${range.offset+range.length-1}/${size}`;}
       return new Response(object.body,{status:range?206:200,headers});
