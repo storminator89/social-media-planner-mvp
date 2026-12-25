@@ -30,8 +30,12 @@ export function validBlueskyPost(text,hasImages = false) {
 }
 
 export function blueskyRecordKey(now) {
-  const clockId = BigInt(crypto.getRandomValues(new Uint16Array(1))[0] % 1024);
-  const offsetUs = BigInt(crypto.getRandomValues(new Uint32Array(1))[0] % 1000);
+  const random = crypto.getRandomValues(new Uint16Array(2));
+  const clockId = BigInt(random[0] & 1023);
+  // Ten random bits cover 0..1023. Reject the extra values so each
+  // microsecond in this millisecond has the same probability.
+  while ((random[1] & 1023) >= 1000) crypto.getRandomValues(random.subarray(1));
+  const offsetUs = BigInt(random[1] & 1023);
   let timeId = ((BigInt(now)*1000n + offsetUs) << 10n) | clockId;
   let result = '';
   for (let index=0; index<13; index++) {

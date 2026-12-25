@@ -248,7 +248,7 @@ test('a malformed Bluesky handle cannot hide Meta or inject markup, expired gran
     canStart:false,canDisconnect:true,connection:{...page,id:'conn1',revision:1,expiresAtMs:deadline}}});
   await flow.controller.refresh();
   assert.equal(flow.latest().bluesky.phase,'error');
-  assert.doesNotMatch(renderBlueskyAccount(flow.latest().bluesky),/<script>/);
+  assert.doesNotMatch(renderBlueskyAccount(flow.latest().bluesky),/<script\b/i);
   assert.match(renderMetaAccount(flow.latest().meta),/Team &lt;Nord&gt;/);
   await flow.controller.start();
   assert.equal(flow.posts.length,0);

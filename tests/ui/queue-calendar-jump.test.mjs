@@ -60,6 +60,7 @@ function harness(t,{state=fixture(),status='all',channel='all',query='',tag='',s
     vm.runInContext(actual(name,source),c);
   }
   vm.runInContext(source.split('\n').find(l=>l.startsWith("document.addEventListener('click',async")),c);
+  vm.runInContext(source.split('\n').find(l=>l.startsWith('const viewFromHash=')),c);
   vm.runInContext(source.split('\n').find(l=>l.startsWith("window.addEventListener('hashchange'")),c);
   c.render();calls.length=0;
   const click=async button=>handlers.get('click')({detail:0,target:{closest:selector=>selector==='button'?button:null}});
@@ -157,7 +158,7 @@ test('hard reload restores only the existing route, not transient jump day or fi
   const fresh=vm.createContext({proposalLabel,proposalTime,...videoContext(),Date,startOfWeek,addDays,zonedNow,dateKey,calendarPosts,plannerViews,loaded:saved,returningToQueue:null,location:{hash:h.location.hash},config:{}});
   for(const prefix of ['let state,view=',"let calendarStatus=","let queueStatus=","let queueCalendarReturnDay=",'let editingIdeaId='])vm.runInContext(app.split('\n').find(line=>line.startsWith(prefix)),fresh);
   vm.runInContext(actual('currentZone'),fresh);vm.runInContext('state=loaded;',fresh);
-  const start=app.indexOf("if(Object.hasOwn(plannerViews,location.hash.slice(1)))view=");
+  const start=app.indexOf("const viewFromHash=");
   const end=app.indexOf("if(config.storageMode===",start);assert.ok(start>=0&&end>start);vm.runInContext(app.slice(start,end),fresh);
   const reset=JSON.parse(vm.runInContext('JSON.stringify({view,range,day:dateKey(anchor),channel,query,postTag,calendarStatus,queueStatus,queueCalendarReturnDay})',fresh));
   assert.deepEqual(reset,{view:'calendar',range:'week',day:'2027-01-01',channel:'all',query:'',postTag:'',calendarStatus:'all',queueStatus:'planned',queueCalendarReturnDay:null});assert.deepEqual(saved,h.c.state);
@@ -170,3 +171,17 @@ if(process.env.QUEUE_JUMP_BASELINE){const baseline=readFileSync(process.env.QUEU
   for(const view of ['calendar','list'])for(const range of ['week','month'])for(const h of [a,b]){h.c.view=view;h.c.range=range;h.c.calendarStatus='all';h.c.anchor=new Date('2027-01-01T12:00');h.c.render();if(h===b)assert.equal(a.html,b.html,`${view}/${range}`);}
   for(const name of ['renderAgenda','renderMobileWeek','renderMonth','renderWeek']){const rows=a.c.relevantPosts(),args=name==='renderMobileWeek'?[rows,startOfWeek(a.c.anchor)]:name==='renderAgenda'?[rows,true]:[rows];assert.equal(a.c[name](...args),b.c[name](...args),name);}
 });}
+
+test('navigation resolves only exact registered routes, including direct Queue and Home links',()=>{
+  const code=app.split('\n').find(line=>line.startsWith('const viewFromHash='));
+  const location={hash:'#home'};
+  const read=vm.runInNewContext(code+'\nviewFromHash',{plannerViews,location});
+  for(const name of Object.keys(plannerViews)){
+    location.hash='#'+name;
+    assert.equal(read(),name);
+  }
+  for(const hash of ['#unknown','#constructor','#__proto__','#queue/extra','#queue?another=1','#Queue']){
+    location.hash=hash;
+    assert.equal(read(),undefined);
+  }
+});

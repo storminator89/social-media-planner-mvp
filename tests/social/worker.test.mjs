@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createHash} from 'node:crypto';
+import {hash,randomBytes} from 'node:crypto';
 import test from 'node:test';
 import {createAutomationHandler} from '../../modules/automation/http.mjs';
 import {PlannerRepository} from '../../modules/data/repository.mjs';
@@ -544,14 +544,17 @@ test('site ID isolates status, cancellation, history, heartbeat and duplicate gu
 const apiOrigin='https://api.example';
 const postPath='/api/v1/posts';
 const channelsPath='/api/v1/channels';
-const apiKey='a1'.repeat(32);
+// Random bearer token for this test process. The API expects the SHA-256
+// fingerprint of the token's wire representation, never a user's password.
+const apiKey=randomBytes(32).toString('hex');
+const fingerprint=hash('sha256',Buffer.from(apiKey,'ascii'),'hex');
 const apiBody={mode:'publish',text,channels:[{id:'threads'}]};
 const scheduledBody={...apiBody,mode:'schedule',scheduledAt:new Date(due).toISOString(),timezone};
 
 async function automation(t,options){
   const h=await harness(t,options);
   const {default:worker}=await import('../../dist/automation/index.js?test='+encodeURIComponent(t.name));
-  const config={TAKT_AUTOMATION_TOKEN_SHA256:createHash('sha256').update(apiKey).digest('hex'),
+  const config={TAKT_AUTOMATION_TOKEN_SHA256:fingerprint,
     TAKT_AUTOMATION_OWNER_ID:'alice',TAKT_AUTOMATION_SITE_ORIGIN:origin,
     TAKT_AUTOMATION_PUBLISH_ENABLED:'true',TAKT_SOCIAL_AUTOMATION_ENABLED:'true'};
   const changes=()=>h.env.DB.sql.prepare('SELECT total_changes() AS n').get().n;
@@ -813,7 +816,7 @@ test('one API request can mix Meta and text channels, with a separate status per
   await h.link();
   await h.link('linkedin');
   await h.tick(now);
-  const config={...h.env,TAKT_AUTOMATION_TOKEN_SHA256:createHash('sha256').update(apiKey).digest('hex'),
+  const config={...h.env,TAKT_AUTOMATION_TOKEN_SHA256:fingerprint,
     TAKT_AUTOMATION_OWNER_ID:'alice',TAKT_AUTOMATION_SITE_ORIGIN:origin,
     TAKT_AUTOMATION_PUBLISH_ENABLED:'true',TAKT_SOCIAL_AUTOMATION_ENABLED:'true'};
   const metaJobs=new Map();

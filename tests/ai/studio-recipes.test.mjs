@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdtemp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
+import {mkdtemp,mkdir,readFile,rm,symlink,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
@@ -48,4 +48,23 @@ test('recipe retries the same rendered asset and records one confirmed draft for
   assert.equal(JSON.parse(await readFile(join(output,'receipt.json'))).id,'api-same-draft');
   assert.equal((await runStudioRecipe(file,options)).created,0);
   assert.equal(attempts.length,2);
+});
+
+test('recipe input accepts the exact byte limit and rejects oversized and malformed input before rendering',async t=>{
+  const root=await mkdtemp(join(tmpdir(),'takt-recipe-bounds-'));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  const file=join(root,'recipe.json'),options={now:new Date('2026-10-26T08:00:00Z')};
+  const json=JSON.stringify(config);
+  const allowed=json+' '.repeat(32768-Buffer.byteLength(json));
+  await writeFile(file,allowed);
+  assert.equal((await runStudioRecipe(file,options)).state,'not_due');
+  if(process.platform!=='win32'){
+    const alias=join(root,'alias.json');
+    await symlink(file,alias);
+    await assert.rejects(runStudioRecipe(alias,options),{code:'ELOOP'});
+  }
+  await writeFile(file,allowed+' ');
+  await assert.rejects(runStudioRecipe(file,options),/zu groß/);
+  await writeFile(file,Buffer.concat([Buffer.from(json),Buffer.from([255])]));
+  await assert.rejects(runStudioRecipe(file,options),{code:'ERR_ENCODING_INVALID_ENCODED_DATA'});
 });

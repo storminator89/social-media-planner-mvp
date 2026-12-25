@@ -193,10 +193,18 @@ export function initMetaPage(documentTarget = document, browser = window) {
     catch { forgetBatchLogin(browser); return false; }
   }
   if (batchLogin && batchLogin.outcome !== 'choose' && resumeBatch(batchLogin.outcome)) return;
-  const instagramOutcome = url.searchParams.get('instagram');
-  const returningToInstagram = ['linked','failed','cancelled'].includes(instagramOutcome);
-  let direct = url.searchParams.get('channel') === 'instagram' || returningToInstagram;
-  let outcome = direct ? (returningToInstagram ? instagramOutcome : null) : url.searchParams.get('meta');
+  // A return hint only selects UI copy. Resolve to a known constant and
+  // reject duplicate or conflicting provider outcomes before restoring a post.
+  const hint = (name,allowed) => {
+    const values = url.searchParams.getAll(name);
+    return values.length === 1 ? allowed.find(token=>token===values[0]) ?? null : null;
+  };
+  const sharedOutcomes = ['linked','failed','cancelled'];
+  const mixed = url.searchParams.has('instagram') && url.searchParams.has('meta');
+  const instagramOutcome = mixed ? null : hint('instagram',sharedOutcomes);
+  let direct = Boolean(hint('channel',['instagram']) || instagramOutcome);
+  let outcome = mixed ? null : direct ? instagramOutcome :
+    hint('meta',[...sharedOutcomes,'choose','no_targets','no_instagram','permissions']);
   const pagePath = () => url.pathname + (direct ? '?channel=instagram' : '');
   const lockedPlatform = () => direct ? 'instagram' : readiness?.directInstagram ? 'facebook' : null;
   // Both login providers can append an empty fragment on return.
@@ -814,15 +822,15 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui['connection-status'].dataset.stage = '';
     try {
       if (!direct) {
-        readiness = readMetaReadiness(await request(OAUTH + 'readiness',undefined,{onIssue:issue=>{
+        readiness = {...readMetaReadiness(await request(OAUTH + 'readiness',undefined,{onIssue:issue=>{
           if (outcome === 'failed' && Object.hasOwn(loginIssues,issue)) loginMessage(loginIssues[issue]);
-        }}));
+        }})),loginProvider:'meta'};
         if (readiness.directInstagram && handoff && readMetaHandoff(handoff).channelId === 'instagram') {
           direct = true;
           browser.history.replaceState(null,'',pagePath() + url.hash);
         }
       }
-      if (direct) readiness = readInstagramReadiness(await request(INSTAGRAM_OAUTH + 'readiness'));
+      if (direct) readiness = {...readInstagramReadiness(await request(INSTAGRAM_OAUTH + 'readiness')),loginProvider:'instagram'};
       if (readiness.stage === 'linked' && readiness.connection.expiresAtMs <= Date.now()) {
         readiness = {...readiness,stage:'expired',canStart:true};
       }
@@ -1082,6 +1090,9 @@ export function initMetaPage(documentTarget = document, browser = window) {
   ui['instagram-upgrade'].onclick = () => startLogin(true);
   async function startLogin(upgrade) {
     if (pending || navigating || selection || (upgrade ? ui['instagram-upgrade'].hidden : !readiness?.canStart)) return;
+    // Only the verified readiness response may select the login endpoint.
+    const provider = readiness?.loginProvider;
+    if (provider !== (direct ? 'instagram' : 'meta') || (upgrade && provider !== 'meta')) return;
     const retry = !upgrade && retryPost;
     const saved = retry ? retryHandoff() : upgrade && plannerSource ? url.hash : handoff;
     if (upgrade) {
@@ -1102,7 +1113,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     try {
       if (saved) readMetaHandoff(saved);
       const body = upgrade ? instagramUpgradeBody(readiness) : needsInstagram() ? {target:'instagram'} : {};
-      const location = direct ? validateInstagramAuthorization(await request(INSTAGRAM_OAUTH + 'start',{}),url.origin)
+      const location = provider === 'instagram' ? validateInstagramAuthorization(await request(INSTAGRAM_OAUTH + 'start',{}),url.origin)
         : metaAuthorizationURL(await request(OAUTH + 'start',body),url.origin);
       if (upgrade && !canUpgrade()) throw invalid();
       forgetBatchLogin(browser);

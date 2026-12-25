@@ -484,7 +484,7 @@ test('Concurrent Reddit confirmations have one winner and also block normalized 
   await h.link();
   const direct=await h.draft();
   const [a,b]=await Promise.all([h.read('preview',direct),h.read('preview',direct)]);
-  const other=await h.read('preview',{...await h.draft('Pflanzen'),title:'IM   GARTEN',text:text.replace('\n',' ')});
+  const other=await h.read('preview',{...await h.draft('Pflanzen'),title:'IM   GARTEN',text:text.replaceAll('\n',' ')});
   const results=await Promise.all([a,b].map(({id})=>h.call('publish',confirm(id))));
   assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
   assert.equal(results.find(r=>r.status===200).data.state,'published');

@@ -1,12 +1,18 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {lstatSync,mkdtempSync,readFileSync,readdirSync,readlinkSync,rmSync,symlinkSync,writeFileSync} from 'node:fs';
+import {closeSync,constants,fstatSync,mkdtempSync,openSync,readFileSync,readdirSync,readlinkSync,rmSync,symlinkSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseEnv} from 'node:util';
 import {guideContent} from '../../public/account-guide-content.js';
+
+function readTemplate(path){
+  const fd=openSync(path,constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  try {return {stats:fstatSync(fd),body:readFileSync(fd,'utf8')};}
+  finally {closeSync(fd);}
+}
 
 const cli=fileURLToPath(new URL('../../scripts/account-template.mjs',import.meta.url));
 const origin='https://private-setup.example',site='private-site-462',ambient='ambient-secret-3847';
@@ -37,10 +43,9 @@ function invoke(dir,argv,ok=false) {
 
 function create(dir,out,options=[]) {
   const output=invoke(dir,[...args(out),...options],true);
-  const path=join(dir,out),stats=lstatSync(path);
+  const path=join(dir,out),{stats,body}=readTemplate(path);
   assert.ok(stats.isFile());
   assert.equal(stats.mode&0o777,0o600);
-  const body=readFileSync(path,'utf8');
   assert.ok(!body.includes(ambient));
   const env=parseEnv(body);
   assert.equal(env.TAKT_SITE_ID,site);
@@ -137,7 +142,7 @@ test('only canonical public HTTPS origins are allowed and bad values are never e
 test('exclusive creation preserves existing files, symlinks and missing symlink targets',t=>{
   const dir=temporary(t),file=join(dir,'.dev.vars'),sentinel='never-print';
   writeFileSync(file,sentinel,{mode:0o640});
-  const original=lstatSync(file);
+  const original=readTemplate(file).stats;
   invoke(dir,args(file));
   for (const [name,target] of [['.dev.vars.link','.dev.vars'],['.dev.vars.dangling','absent']]) {
     const link=join(dir,name);
@@ -146,8 +151,8 @@ test('exclusive creation preserves existing files, symlinks and missing symlink 
     assert.equal(readlinkSync(link),target);
   }
   assert.deepEqual(readdirSync(dir).sort(),['.dev.vars','.dev.vars.dangling','.dev.vars.link']);
-  assert.equal(readFileSync(file,'utf8'),sentinel);
-  const after=lstatSync(file);
+  const {body,stats:after}=readTemplate(file);
+  assert.equal(body,sentinel);
   for (const key of ['ino','mode','mtimeMs']) assert.equal(after[key],original[key]);
 });
 

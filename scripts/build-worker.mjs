@@ -1,4 +1,5 @@
-import {readFile,readdir,mkdir,writeFile,lstat,realpath} from 'node:fs/promises';
+import {readFile,readdir,mkdir,writeFile,open,realpath} from 'node:fs/promises';
+import {constants} from 'node:fs';
 import {resolve,dirname,relative,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -6,19 +7,25 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.woff':'font/woff', '.webp':'image/webp'};
 const assets={};
 async function walk(directory) {
-  for (const name of (await readdir(directory)).sort()) {
-    const path=resolve(directory,name), stat=await lstat(path);
-    if (stat.isSymbolicLink()) throw new Error('Symlink not allowed in public inventory');
-    if (stat.isDirectory()) {
+  const entries=await readdir(directory,{withFileTypes:true});
+  for (const entry of entries.sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0)) {
+    const path=resolve(directory,entry.name);
+    if (entry.isSymbolicLink()) throw new Error('Symlink not allowed in public inventory');
+    if (entry.isDirectory()) {
       await walk(path);
       continue;
     }
     const extension=extname(path), type=types[extension];
     if (!type) throw new Error('Unsupported public asset');
     const key='/'+relative(resolve(root,'public'),path).split(sep).join('/');
-    assets[key] = ['.webp','.woff'].includes(extension)
-      ? {type,encoding:'base64',body:await readFile(path,'base64')}
-      : {type,body:await readFile(path,'utf8')};
+    if (!entry.isFile()) throw new Error('Unsupported public asset');
+    const file=await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    try {
+      if (!(await file.stat()).isFile()) throw new Error('Unsupported public asset');
+      assets[key] = ['.webp','.woff'].includes(extension)
+        ? {type,encoding:'base64',body:await file.readFile('base64')}
+        : {type,body:await file.readFile('utf8')};
+    } finally { await file.close(); }
   }
 }
 // Restricted named-ESM bundler for this dependency-free source graph. Unsupported

@@ -162,7 +162,10 @@ export function createVideoStillPicker({onImage, isBusy = () => false, fallbackF
    const record = {video, token, inspected, url: null, listeners: [], ready: false, metadata: false, seekTimer: null};
    source = record;
    installVideo(record);
-   record.url = URL.createObjectURL(file);
+   // Decode the exact bytes that passed container inspection. Never read
+   // the file a second time after the asynchronous preflight.
+   const type = inspected.type === 'video/mp4' ? 'video/mp4' : 'video/webm';
+   record.url = URL.createObjectURL(new Blob([buffer], {type}));
    ui.preview.append(video);
    ui.filename.textContent = file.name || 'Lokale Videodatei';
    phase = 'decoding'; status('Lokale Videovorschau wird gelesen …'); render();

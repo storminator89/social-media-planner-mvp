@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import {hash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {createSitesHandler} from '../../worker/handler.mjs';
@@ -15,7 +15,8 @@ const publishing={name:'publishing',app:'Takt – Beiträge',scope:'profile writ
 const grants=[profile,publishing];
 const journal=JSON.parse(readFileSync(new URL('../../drizzle/meta/_journal.json',import.meta.url),'utf8'));
 const initial=Date.parse('2030-05-04T08:30:00Z'),ttl=300000;
-const hash=(value,format)=>createHash('sha256').update(value).digest(format);
+// Verify the protocol's S256 challenge and the state-bound cookie name.
+const digest=(value,format)=>hash('sha256',Buffer.from(value,'ascii'),format);
 const random=/^[A-Za-z0-9_-]{43}$/;
 const consent=grant=>({consent:'kanoa-'+grant.name+'-v1'});
 
@@ -64,7 +65,7 @@ function setup(t,{mismatch=false,bundled=false}={}){
           assert.equal(form.get('client_id'),'client-'+grant.name);
           assert.equal(form.get('client_secret'),'private-'+grant.name);
           assert.equal(form.get('redirect_uri'),origin+grant.oauth+'callback');
-          assert.equal(hash(form.get('code_verifier'),'base64url'),challenge);
+          assert.equal(digest(form.get('code_verifier'),'base64url'),challenge);
           calls.push('exchange '+grant.name);
           return reply({token_type:'bearer',access_token:'token-'+grant.name,scope:grant.scope});
         }
@@ -116,7 +117,7 @@ function setup(t,{mismatch=false,bundled=false}={}){
       code_challenge_method:'S256',...(grant===profile&&{force_login:'true'})});
     const header=result.headers.get('Set-Cookie');
     const [pair]=header.split(';'),[name,binding]=pair.split('=');
-    assert.equal(name,'__Host-takt-'+grant.cookie+'-'+hash(state,'hex'));
+    assert.equal(name,'__Host-takt-'+grant.cookie+'-'+digest(state,'hex'));
     assert.match(binding,random);
     for(const attribute of ['Path=/','Secure','HttpOnly','SameSite=Lax','Max-Age='+Math.ceil((expiresAtMs-now)/1000)])
       assert.ok(header.split('; ').includes(attribute),attribute);

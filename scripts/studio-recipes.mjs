@@ -1,6 +1,7 @@
 import {execFile} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
-import {mkdir,mkdtemp,open,readFile,realpath,rename,rm,stat,unlink,writeFile} from 'node:fs/promises';
+import {constants} from 'node:fs';
+import {mkdir,mkdtemp,open,realpath,rename,rm,stat,unlink,writeFile} from 'node:fs/promises';
 import {extname,isAbsolute,join,relative,resolve,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {promisify} from 'node:util';
@@ -28,9 +29,23 @@ function inside(root,target) {
 }
 
 async function shortJSON(file) {
-  const info = await stat(file);
-  assert(info.isFile() && info.size <= 32*1024,'Die Studio-JSON-Datei ist ungültig oder zu groß.');
-  return JSON.parse(await readFile(file,'utf8'));
+  const limit = 32 * 1024;
+  const message = 'Die Studio-JSON-Datei ist ungültig oder zu groß.';
+  const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    const info = await handle.stat();
+    assert(info.isFile() && info.size <= limit, message);
+    // Keep the bound even if the file grows during the read.
+    const bytes = Buffer.alloc(limit + 1);
+    let used = 0;
+    while (used <= limit) {
+      const {bytesRead} = await handle.read(bytes, used, bytes.length - used, null);
+      if (!bytesRead) break;
+      used += bytesRead;
+    }
+    assert(used <= limit && used === info.size, message);
+    return JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(bytes.subarray(0,used)));
+  } finally { await handle.close(); }
 }
 
 export function normalizeStudioRecipe(value) {

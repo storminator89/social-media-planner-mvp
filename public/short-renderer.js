@@ -276,7 +276,8 @@ async function decodeFootage(file,signal) {
   video.defaultMuted = true;
   video.playsInline = true;
   video.preload = 'auto';
-  const url = URL.createObjectURL(file);
+  const type = file.type === 'video/mp4' ? 'video/mp4' : 'video/webm';
+  const url = URL.createObjectURL(new Blob([file],{type}));
   const dispose = ()=>{
     video.onloadeddata = null;
     video.onerror = null;
