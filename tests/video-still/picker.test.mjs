@@ -130,6 +130,11 @@ test('capture pauses and draws the settled selected time, handing only a PNG to 
  const received = []; const h = harness(async image => { received.push(image); return true; });
  try {
   h.picker.open(); const sourceFile = file(); await h.select(sourceFile);
+  const preview = h.log.find(([action]) => action === 'createURL')[2];
+  assert.ok(preview instanceof Blob);
+  assert.notEqual(preview, sourceFile);
+  assert.equal(preview.type, 'video/mp4');
+  assert.deepEqual(Buffer.from(await preview.arrayBuffer()), bytes);
   h.videos[0].currentTime = 2.5; h.videos[0].paused = false;
   assert.equal(received.length, 0); await h.action('capture');
   assert.equal(received.length, 1); assert.notEqual(received[0], sourceFile);

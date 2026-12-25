@@ -317,7 +317,7 @@ function showPreviewAsset(file) {
     URL.revokeObjectURL(previewAsset.url);
     previewAsset = null;
   }
-  if (!file) return;
+  if (!(file instanceof Blob) || !sceneAssetTypes.has(file.type) || !file.size || file.size > maxMediaSize) return;
   const video = file.type.startsWith('video/');
   const element = document.createElement(video ? 'video' : 'img');
   if (video) {
@@ -325,7 +325,10 @@ function showPreviewAsset(file) {
     element.playsInline = true;
     element.preload = 'auto';
   }
-  const asset = {file, element, url: URL.createObjectURL(file), ready: false};
+  // The display URL always belongs to a media-only Blob. Keep the original
+  // File only for identity checks and export, never as a URL or markup.
+  const media = new Blob([file], {type: file.type});
+  const asset = {file, element, url: URL.createObjectURL(media), ready: false};
   previewAsset = asset;
   element.addEventListener(video ? 'loadeddata' : 'load', () => {
     if (previewAsset !== asset) return;

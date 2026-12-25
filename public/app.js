@@ -275,7 +275,7 @@ function postCard(post,occurrence=null,editedAt=null){
   const content=channel==='all'?post.text:effectiveText(post,channel);
   const variants=variantCount(post);
   const preview=content||(!title?displayTitle(post):'');
-  return `${view==='calendar'?'<div class="calendar-post-wrap">':''}<button class="post-card" data-post-id="${esc(post.id)}" ${typeof occurrence==='string'?`data-draft-occurrence="${esc(occurrence)}" `:''}${view==='calendar'?`draggable="true" data-calendar-post="${esc(post.id)}"`: ''} aria-label="${title?esc(title)+', ':''}${original?'Original-Entwurf, ':''}${esc(displayTitle(post))}, ${draft?'Entwurf'+(updated?', bearbeitet '+esc(updated):''):`geplant ${clock} Uhr, ${currentZone()}`}${esc(postLabelDescription(post))}">
+  return `${view==='calendar'?'<div class="calendar-post-wrap">':''}<button class="post-card" data-post-id="${esc(post.id)}" ${typeof occurrence==='string'?`data-draft-occurrence="${esc(occurrence)}" `:''}${view==='calendar'?`draggable="true" data-calendar-post="${esc(post.id)}"`: ''} aria-label="${title?esc(title)+', ':''}${original?'Original-Entwurf, ':''}${esc(displayTitle(post))}, ${draft?'Entwurf'+(updated?', bearbeitet '+esc(updated):''):`geplant ${esc(clock)} Uhr, ${esc(currentZone())}`}${esc(postLabelDescription(post))}">
     <div class="post-card-head">
       <span class="post-time" title="${draft?'Zuletzt bearbeitet · ':''}${esc(currentZone())}">${icon(draft?'edit':'clock')}${updated?`<time datetime="${esc(post.updatedAt)}">${esc(updated)}</time>`:draft?'Entwurf':esc(clock)}</span>
       ${post.status==='draft'&&!post.channels.length?'<span class="draft-continue">Ohne Kanal</span>':stack(post.channels)}
@@ -721,10 +721,10 @@ function switchTextTarget(target,focusEditor=false){
 }
 function handleTextInput(){if(activeTextTarget==='base')composerBaseText=$('#post-text').value;else composerVariantTexts[activeTextTarget]=$('#post-text').value;renderPreview()}
 function handleChannelChange(event){
-  const input=event.target;if(typeof composerChannelMedia!=='undefined'&&composerChannelMedia){input.checked=!input.checked;return;}if(composerTiming.snapshot.scheduleBinding||composerTiming.snapshot.needsReplan){input.checked=!input.checked;renderTimingStatus();return;}if(!input.checked&&hasTextVariant(editorPost(),input.value)){input.checked=true;const name=CHANNELS.find(c=>c.id===input.value).name;showInfo('Kanalvariante entfernen?',`<p>Für ${esc(name)} hast du einen eigenen Text. Wenn du diesen Kanal entfernst, wird seine Version aus dem Beitrag entfernt. Der Basistext und andere Kanäle bleiben erhalten.</p><div class="settings-actions"><button class="button subtle" data-action="close-info">Kanal behalten</button><button class="button primary" data-action="remove-variant-channel" data-variant-channel="${input.value}">Kanal entfernen</button></div>`);return}
+  const input=event.target;if(typeof composerChannelMedia!=='undefined'&&composerChannelMedia){input.checked=!input.checked;return;}if(composerTiming.snapshot.scheduleBinding||composerTiming.snapshot.needsReplan){input.checked=!input.checked;renderTimingStatus();return;}if(!input.checked&&hasTextVariant(editorPost(),input.value)){input.checked=true;const name=CHANNELS.find(c=>c.id===input.value).name;showInfo('Kanalvariante entfernen?',`<p>Für ${esc(name)} hast du einen eigenen Text. Wenn du diesen Kanal entfernst, wird seine Version aus dem Beitrag entfernt. Der Basistext und andere Kanäle bleiben erhalten.</p><div class="settings-actions"><button class="button subtle" data-action="close-info">Kanal behalten</button><button class="button primary" data-action="remove-variant-channel" data-variant-channel="${esc(input.value)}">Kanal entfernen</button></div>`);return}
   if(activeTextTarget!=='base'&&!editorPost().channels.includes(activeTextTarget))switchTextTarget('base');renderVariantTabs();renderPreview();
 }
-function askResetVariant(){const id=activeTextTarget;if(id==='base'||!hasTextVariant(editorPost(),id))return;const name=CHANNELS.find(c=>c.id===id).name;showInfo('Wieder den Basistext verwenden?',`<p>Der eigene Text für ${esc(name)} wird durch den aktuellen Basistext ersetzt. Spätere Änderungen am Basistext gelten dann wieder für diesen Kanal.</p><div class="settings-actions"><button class="button subtle" data-action="close-info">Eigenen Text behalten</button><button class="button primary" data-action="reset-variant-confirm" data-variant-channel="${id}">Basistext verwenden</button></div>`)}
+function askResetVariant(){const id=activeTextTarget;if(id==='base'||!hasTextVariant(editorPost(),id))return;const name=CHANNELS.find(c=>c.id===id).name;showInfo('Wieder den Basistext verwenden?',`<p>Der eigene Text für ${esc(name)} wird durch den aktuellen Basistext ersetzt. Spätere Änderungen am Basistext gelten dann wieder für diesen Kanal.</p><div class="settings-actions"><button class="button subtle" data-action="close-info">Eigenen Text behalten</button><button class="button primary" data-action="reset-variant-confirm" data-variant-channel="${esc(id)}">Basistext verwenden</button></div>`)}
 function syncComposerTitle(selected) {
   const field=$('#post-title-field'),input=$('#post-title');
   if (!field || !input || !composerLabelState) return;
@@ -741,7 +741,8 @@ function renderPreview(preferredChannel=null){
   const mastodonSelected=selected.includes('mastodon');
   $('#mastodon-planning-status').hidden=!mastodonSelected;
   $('#composer-mastodon-details').hidden=!mastodonSelected;
-  const options=selected.map(id=>`<option value="${id}">${CHANNELS.find(c=>c.id===id).name}</option>`).join('')||'<option value="">Basistext</option>';
+  const options=selected.map(id=>CHANNELS.find(c=>c.id===id)).filter(Boolean)
+    .map(c=>`<option value="${c.id}">${c.name}</option>`).join('')||'<option value="">Basistext</option>';
   if(choice.innerHTML!==options)choice.innerHTML=options;
   if(!saving)choice.disabled=!selected.length;
   choice.hidden=selected.length<2;
@@ -2386,7 +2387,9 @@ const initialYoutubeReference=config.enableHostedProviderCallbacks===true && !lo
   (location.hash.startsWith('#youtube-planner=')||youtubeReceiptId(location.hash)) ? location.hash : null;
 if(initialYoutubeReference)view='queue';
 if(studioDraftLink)view='drafts';
-if(Object.hasOwn(plannerViews,location.hash.slice(1)))view=location.hash.slice(1);
+// Resolve navigation to a registered view. A URL can never supply an arbitrary view ID.
+const viewFromHash=()=>Object.keys(plannerViews).find(id=>location.hash==='#'+id);
+view=viewFromHash()??view;
 if(returningToQueue && plannerLoaded){
   view='queue';
   queueStatus=queueStatusForPost(returningToQueue.postId);
@@ -2402,7 +2405,7 @@ if(!plannerLoaded){
   notice.hidden=false;
 }
 if(config.environmentLabel){const badge=$('.topbar-right .demo-chip');badge.textContent=config.environmentLabel;badge.hidden=false;}
-window.addEventListener('hashchange',()=>{ideaReuseNavigation++;if(Object.hasOwn(plannerViews,location.hash.slice(1))){view=location.hash.slice(1);render();if(queueCalendarReturnDay){if(view==='calendar')$('#period-title').focus();else if(view==='queue')($('#content [data-queue-day="'+queueCalendarReturnDay+'"]')||$('#queue-status')||$('#main')).focus();else queueCalendarReturnDay=null;}}});
+window.addEventListener('hashchange',()=>{ideaReuseNavigation++;const target=viewFromHash();if(target){view=target;render();if(queueCalendarReturnDay){if(view==='calendar')$('#period-title').focus();else if(view==='queue')($('#content [data-queue-day="'+queueCalendarReturnDay+'"]')||$('#queue-status')||$('#main')).focus();else queueCalendarReturnDay=null;}}});
 range=loadCalendarRange();
 if(range==='day')anchor=zonedNow(currentZone());
 render();

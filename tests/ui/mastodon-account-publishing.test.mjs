@@ -77,7 +77,7 @@ test('stale, unavailable, contradictory or changed status never registers an app
     const status=await read(mastodon,{siteOrigin,fetcher});
     assert.equal(allowed(mastodon,status),false);
     const card=render({mastodon,publishing:status});
-    assert.doesNotMatch(card,/data-mastodon-publishing-start|@other|<script>/);
+    assert.doesNotMatch(card,/data-mastodon-publishing-start|@other|<script\b/i);
     assert.match(card,/href="\/mastodon-publish.html"/);
     await assert.rejects(start({...options,fetcher}));
     assert.deepEqual(calls,Array(2).fill(['GET',base+'readiness']));

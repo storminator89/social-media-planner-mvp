@@ -43,7 +43,7 @@ test('backlog exposes real edit and plan actions, and escapes media and content'
   assert.match(grid,/data-backlog-layout="grid" aria-pressed="true"><svg[^>]*aria-hidden="true"[^>]*>[^\n]*<\/svg>Karten/);
   assert.match(grid,/data-backlog-layout="list" aria-pressed="false"/);
   assert.match(grid,/href=|src="\/api\/planner\/media\/media-a"/);
-  assert.doesNotMatch(grid,/<script>/);
+  assert.doesNotMatch(grid,/<script\b/i);
   assert.match(renderBacklog(state,{stage:'archived'}),/data-action="copy-archive"/);
   assert.doesNotMatch(renderBacklog(state,{available:false}),/data-post-id/);
 });

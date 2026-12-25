@@ -1,4 +1,5 @@
 import test from 'node:test';
+import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {draftSequence} from '../../public/draft-viewer.js';
@@ -30,5 +31,26 @@ test('the poster loader receives only distinct, validated video URLs from the pr
   const post={id:'a',title:'Clip',status:'draft',mediaItems:[video,external],channelMediaItems:{instagram:[video]}};
   const html=renderMediaLibrary({posts:[post]},{kind:'video'});
   assert.deepEqual(html.match(/data-poster-src="[^"]*"/g),['data-poster-src="/api/planner/media/clip"']);
-  assert.doesNotMatch(html,/example\.com/);
+  assert.equal(html.includes(new URL(external.url).hostname),false);
+});
+
+test('landscape worker draws only bounded frames from its owning page',()=>{
+  const script=readFileSync(new URL('../../public/horizon-worker.js',import.meta.url),'utf8');
+  const origin='https://planner.example';
+  class DedicatedWorkerGlobalScope {}
+  const self=Object.assign(new DedicatedWorkerGlobalScope(),{location:{origin},postMessage(){}});
+  const draws=[];
+  vm.runInNewContext(script.slice(script.indexOf('const surface=')),{
+    self,DedicatedWorkerGlobalScope,paintLandscape(_ctx,frame){draws.push(frame);},
+    OffscreenCanvas:class{getContext(){return {}}transferToImageBitmap(){return {}}}
+  });
+  const data={w:800,h:600,x0:400,y0:300,scale:1,radius:180,minute:180};
+  self.onmessage({origin:'https://other.example',data});
+  self.onmessage({origin:'null',data});
+  self.onmessage({origin,data:{...data,h:1e6}});
+  self.onmessage({origin,data:{...data,scale:NaN}});
+  assert.equal(draws.length,0);
+  self.onmessage({origin:'',data});
+  self.onmessage({origin,data});
+  assert.deepEqual(draws,[data,data]);
 });

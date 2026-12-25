@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import {hash,randomBytes} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {createAutomationHandler} from '../../modules/automation/http.mjs';
@@ -11,7 +11,11 @@ import {createProviderFixture,fixtureResponse} from '../oauth/linkedin-provider-
 import {landingHeaders} from './oauth-landing-support.mjs';
 
 const origin='https://planner.example',apiOrigin='https://api.example',owner='alice',siteId='pin-test';
-const apiKey='a1'.repeat(32),posts='/api/v1/posts',boards='/api/v1/pinterest/boards';
+// Random bearer token for this test process. The API expects the SHA-256
+// fingerprint of the token's wire representation, never a user's password.
+const apiKey=randomBytes(32).toString('hex');
+const fingerprint=hash('sha256',Buffer.from(apiKey,'ascii'),'hex');
+const posts='/api/v1/posts',boards='/api/v1/pinterest/boards';
 const start=Date.parse('2030-05-04T08:30:18Z'),minute=60000,due=start-start%minute+10*minute;
 const scheduledAt=new Date(due).toISOString(),timezone='Europe/Berlin';
 const keyring=JSON.stringify({activeKeyId:'k1',keys:{k1:Buffer.alloc(32,27).toString('base64')}});
@@ -47,7 +51,7 @@ async function setup(t,{mixed=false,ready=true,loseReply=false,bundled=false}={}
   let time=start,onRead;
   const clock=()=>time;
   const env={DB,BUCKET,TAKT_SITE_ID:siteId,TAKT_SITE_ORIGIN:origin,
-    TAKT_AUTOMATION_TOKEN_SHA256:createHash('sha256').update(apiKey).digest('hex'),
+    TAKT_AUTOMATION_TOKEN_SHA256:fingerprint,
     TAKT_AUTOMATION_OWNER_ID:owner,TAKT_AUTOMATION_SITE_ORIGIN:origin,TAKT_AUTOMATION_PUBLISH_ENABLED:'true',
     TAKT_SOCIAL_AUTOMATION_ENABLED:'true',TAKT_SOCIAL_SCHEDULING_ENABLED:'true',TAKT_SOCIAL_KEYRING_JSON:keyring,
     TAKT_PINTEREST_CLIENT_ID:'91827364',TAKT_PINTEREST_CLIENT_SECRET:'fixture-pin-secret',

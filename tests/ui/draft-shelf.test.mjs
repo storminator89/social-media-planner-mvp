@@ -11,7 +11,7 @@ test('draft shelf only renders the three latest drafts with safe titles and does
   assert.deepEqual([...html.matchAll(/data-plan-draft="(.*?)"/g)].map(m=>m[1]),['d','c','b']);
   assert.equal(posts[0].id,'a');
   assert.match(html,/&lt;script&gt;/);
-  assert.doesNotMatch(html,/<script>|data-calendar-post/);
+  assert.doesNotMatch(html,/<script\b|data-calendar-post/i);
   assert.equal(draftShelf([posts.at(-1)],()=>''),'');
 });
 test('dropping a draft offers an appointment in the workspace zone, rejecting external and stale drops',()=>{

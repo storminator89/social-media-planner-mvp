@@ -4,6 +4,7 @@ import {test} from 'node:test';
 import {D1TestAdapter,R2TestAdapter} from '../data/support.mjs';
 import {PlannerRepository} from '../../modules/data/repository.mjs';
 import {createSitesHandler} from '../../worker/handler.mjs';
+import {blueskyRecordKey} from '../../modules/bluesky/publishing-provider.mjs';
 import {blueskyHandoffReference,readBlueskyHandoff} from '../../public/bluesky-handoff.js';
 
 const origin = 'https://planner.example';
@@ -284,4 +285,22 @@ test('planner handoffs carry only an exact opaque reference',() => {
   assert.deepEqual(readBlueskyHandoff(url.slice(url.indexOf('#'))),source);
   assert.equal(readBlueskyHandoff('#planner=draft1&channel=channel1&revision=4&text=hello'),null);
   assert.equal(blueskyHandoffReference('id?secret','channel1',4),null);
+});
+
+test('record keys resample out-of-range microseconds without changing the clock ID',t=>{
+  const draws=[[37,1023],[1000],[999]];
+  t.mock.method(crypto,'getRandomValues',array=>{
+    const values=draws.shift();
+    assert.equal(array.length,values.length);
+    array.set(values);
+    return array;
+  });
+  const key=blueskyRecordKey(hostTime);
+  assert.match(key,/^[234567a-z]{13}$/);
+  const alphabet='234567abcdefghijklmnopqrstuvwxyz';
+  let raw=0n;
+  for(const char of key)raw=raw*32n+BigInt(alphabet.indexOf(char));
+  assert.equal(raw & 1023n,37n);
+  assert.equal(raw>>10n,BigInt(hostTime)*1000n+999n);
+  assert.equal(draws.length,0);
 });
