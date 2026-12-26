@@ -1,4 +1,5 @@
 import {node,action,iconAction,editorialDialog,field,input,choose} from './editorial-ui.js';
+import {openResults} from './outcomes.js';
 import {brandPicker} from './ai-brands.js';
 import {angles} from './recycling.js';
 import {metricName,metrics,measures,api,campaignRequest} from './campaign-core.js';
@@ -12,8 +13,8 @@ function counter(name,value,min=1){
   element.type='number';element.min=String(min);element.max='1000000';element.step='1';
   return element;
 }
-function campaignStats(data,posts,zone){
-  const {percent,status,count,planned,first,last}=measures(data,posts);
+function campaignStats(data,posts,zone,report){
+  const {percent,status,count,planned,first,last,measured}=measures(data,posts,Date.now(),report);
   const card=node('div','ed-summary');
   const top=node('div','ed-line');
   top.append(node('h3','',data.name),node('span','ed-badge',status));
@@ -22,6 +23,7 @@ function campaignStats(data,posts,zone){
   const progress=node('progress');progress.max=100;progress.value=Math.min(percent,100);progress.setAttribute('aria-label','Zielerreichung');
   const footer=node('div','ed-line');
   footer.append(node('small','',planned+' von '+data.entries.length+' geplant'));
+  if(measured)footer.append(node('small','',measured.entries?'Aus Messlinks der Beiträge':'Manuell erfasst'));
   if(first)footer.append(node('small','',moment(first,zone)+(last!==first?' – '+moment(last,zone):'')));
   card.append(top,node('p','',data.goal),metric,progress,footer);
   return card;
@@ -30,7 +32,7 @@ function campaignStats(data,posts,zone){
 export function openCampaigns({posts,zone,plan,edit,schedule,source=null,selected=null,changed=()=>{}}){
   const ui=editorialDialog('Kampagnen','layers');
   const {main,tools,tab,panel,close,run,message}=ui;
-  let state;
+  let state,report;
   function paint(mode){
     panel([tab('Kampagnen',list,mode==='list'),tab('Content-Recycling',()=>compose(),mode==='new')]);
   }
@@ -46,7 +48,7 @@ export function openCampaigns({posts,zone,plan,edit,schedule,source=null,selecte
       main.append(empty);
     }
     for(const campaign of state.items){
-      const card=campaignStats(campaign,posts,zone);
+      const card=campaignStats(campaign,posts,zone,report);
       card.append(action('Kampagne öffnen',()=>details(campaign),'calendar'));
       main.append(card);
     }
@@ -55,9 +57,10 @@ export function openCampaigns({posts,zone,plan,edit,schedule,source=null,selecte
   }
   function details(campaign){
     paint('list');
-    const card=campaignStats(campaign,posts,zone);
+    const card=campaignStats(campaign,posts,zone,report);
     const bar=node('div','ed-actions');
-    bar.append(action('Ziel & Beiträge',()=>configure(campaign),'edit'),
+    bar.append(action('Website-Erfolg',()=>openResults({posts:posts.filter(p=>campaign.entries.some(e=>e.id===p.id)),zone,
+      subset:campaign.entries.map(e=>e.id),changed:data=>{report=data;details(campaign)}}),'chart'),action('Ziel & Beiträge',()=>configure(campaign),'edit'),
       iconAction('Kampagne entfernen',()=>run(async()=>{
         if(!confirm('Kampagne entfernen? Beiträge und Termine bleiben erhalten.'))return;
         update(await campaignRequest(state,'remove',campaign.id));list();
@@ -114,7 +117,7 @@ export function openCampaigns({posts,zone,plan,edit,schedule,source=null,selecte
     const pair=node('div','ed-pair');
     pair.append(field('Kampagnenname',name),field('Markenwissen',brand));
     const numbers=node('div','ed-numbers');
-    const progress=field('Erreicht',current);
+    const progress=field('Manueller Stand',current);
     metric.onchange=()=>{progress.hidden=metric.value==='planned'};
     metric.onchange();
     numbers.append(field('Ziel messen',metric),field('Zielwert',target),progress);
@@ -232,7 +235,7 @@ export function openCampaigns({posts,zone,plan,edit,schedule,source=null,selecte
   }
   function load(){
     return run(async()=>{
-      state=await campaignRequest();
+      [state,report]=await Promise.all([campaignRequest(),api('results').catch(()=>null)]);
       const item=state.items.find(c=>c.id===selected);
       if(item)details(item);else if(source)compose();else list();
     });

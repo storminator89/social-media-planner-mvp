@@ -87,3 +87,28 @@ Für einen [Bild-Pin per API](pinterest-login.md#bild-pins-per-api) brauchst du 
 Ein angenommener Auftrag liefert die Beitrags-ID `id`, seinen Status je Kanal und den Abrufpfad im Header `Location`. Frage das Ergebnis dort ab und beachte dabei `Retry-After`, falls gesetzt. Bei `unavailable` ist der Versandstatus vorübergehend nicht abrufbar. Wenn ein Kanal `not_armed` meldet und `planner.sourceMatches` wahr ist, kannst du den ursprünglichen POST mit demselben `Idempotency-Key` und denselben Eingaben wiederholen. Abweichende Eingaben mit demselben Schlüssel führen zu HTTP 409. Bei `unconfirmed` prüfe den Versandverlauf, bevor du einen neuen Auftrag erstellst.
 
 Die OpenAPI 3.1-Beschreibung liegt unter `/api/v1/openapi.json`.
+
+## Website-Erfolg messen
+
+Wähle im Editor eines gespeicherten Entwurfs **Weitere Optionen → Messlink**. Prüfe Kanal, Kampagnenname und HTTPS-Zielseite. **Einfügen** setzt den Link ausschließlich in die ausgewählte Kanalversion. Speichere den Entwurf erneut. Bereits geteilte Beiträge ändern sich dadurch nicht. Alternativ kannst du den fertigen Link unter **Beitragsleistung → Website-Erfolg** kopieren.
+
+Der Link führt direkt auf deine Website. Takt setzt `utm_source` auf die Kanal-ID, `utm_medium` auf `social`, `utm_campaign` auf den öffentlichen Kampagnennamen in URL-Schreibweise und `utm_content` auf einen zufälligen Messcode. Vorhandene UTM-Parameter werden ersetzt. Nutze öffentliche Ziele ohne Zugangsdaten und prüfe vor dem Teilen, ob die jeweilige Plattform Links anklickbar macht.
+
+Deine Webanalyse muss die Besucher und Zielaktionen selbst dem jeweiligen `utm_content` zuordnen. Takt installiert keine Tracker. Ohne gemeldete Tageswerte erscheint ein Strich. Ein gemessener Nullwert erscheint als 0.
+
+- **Tageswerte** übernimmt ganze Zahlen für Besuche, Anfragen, Anmeldungen und Verkäufe. Wähle die Zeitzone des Planers auch für die Tagesgrenzen deiner Webanalyse.
+- **CSV-Vorlage** liefert die passenden Messcodes. Importiere höchstens 250 Zeilen in UTF-8 mit den Spalten `day,code,visits,leads,signups,sales`. Kommas und Semikolons sind möglich. Eine erneute Übermittlung ersetzt die vier Zahlen für denselben Tag und Messcode. Der Import wird nur vollständig übernommen.
+- **Kampagnen** verwendet für Geschäftsziele die gemeldeten Werte aller verknüpften Beiträge. Sobald Tageswerte vorliegen, ersetzt ihre Summe den manuellen Stand in der Auswertung. Ein Beitrag in zwei Kampagnen zählt in beiden. Der Einzelbericht zählt jeden Messcode einmal.
+- Bis zu 200 Messlinks und 4.000 Tageswerte pro Arbeitsbereich. Exportiere ältere Zahlen vor dem Löschen. Bereits geteilte Links führen weiterhin zum Ziel.
+
+### Tageswerte vom eigenen Server übertragen
+
+Die manuelle Eingabe und CSV stehen in der Site mit eingerichtetem verschlüsseltem Speicher zur Verfügung. Für die zusätzliche Server-Schnittstelle richte den separaten API-Worker wie oben ein. Er benötigt dieselbe D1-Datenbank, denselben `TAKT_AI_VAULT_KEY`, die gleiche `TAKT_SITE_ID` und den exakten Planer-Origin. Erzeuge unabhängig vom Automationsschlüssel mit dem Verfahren aus Schritt 3 ein zweites Token und hinterlege dessen Hash als `TAKT_RESULTS_TOKEN_SHA256`. Verwende das Original ausschließlich im eigenen Backend. Dieses Token darf nur Messwerte für bestehende Codes des konfigurierten Arbeitsbereichs schreiben.
+
+```sh
+curl -fsS "$TAKT_API_URL/api/v1/results" \
+  -H "Authorization: Bearer $TAKT_RESULTS_TOKEN" \
+  --json '{"rows":[{"day":"2026-12-10","code":"tk_0123456789abcdef0123","visits":124,"leads":5,"signups":8,"sales":1}]}'
+```
+
+Ersetze Datum und Beispielcode. Sende nur Summen, keine personenbezogenen Daten. Jede Zahl darf höchstens 10.000.000 betragen. Das Datum darf höchstens 730 Tage zurückliegen. Eine erfolgreiche Antwort enthält ausschließlich die Anzahl übernommener Zeilen als `accepted`. Bei gleichzeitigen Änderungen prüfe HTTP 409 und übertrage die aktuellen Summen erneut. Der Endpunkt steht in der OpenAPI-Beschreibung des API-Workers.

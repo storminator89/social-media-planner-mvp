@@ -129,3 +129,33 @@ body .inbox-actions [data-done]:focus-visible {outline:2px solid var(--purple)}
 .network[data-channel=x] {color:#1b1b2c}
 #inbox-original {display:inline-flex;font-size:.875rem;font-weight:600;color:#4438a4;margin-bottom:12px}
 #inbox-original[hidden] {display:none}
+
+#inbox-signals {margin-block:14px;min-width:0}
+#inbox-signals [hidden],#inbox-signals[hidden],.inbox-mark[hidden]{display:none!important}
+.inbox-mark,.signal-questions,.signal-picks {display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.signal-picks .ed-button,.signal-questions .ed-button {
+  background:white;color:#413963;border:1px solid var(--line,#ebe9f6);border-radius:16px;
+  min-height:44px;cursor:pointer;padding:9px 13px;font-size:.88rem;font-weight:650;line-height:1.35;max-width:100%;
+}
+.signal-picks .ed-button svg {height:17px;width:17px}
+.signal-picks b {min-width:18px;font-size:.8rem}
+.signal-picks .ed-button:last-child {margin-left:auto;background:#edeaff;color:#554192}
+#inbox-signals .ed-button:is(:hover,[aria-pressed=true]) {background:#29254a;color:white}
+#inbox-signals .ed-button:focus-visible {outline:3px solid #7064d1;outline-offset:3px}
+#inbox-signals .ed-button:disabled {opacity:.55}
+.inbox-mark span {font-weight:620;padding:.2rem .5rem;font-size:.75rem;line-height:1.4;border-radius:20px}
+.signal-interest {background:#daf5e9;color:#125d4e}
+.signal-concern {background:#ffeade;color:#963c19}
+.signal-question {background:#edeaff;color:#43338f}
+.signal-ai {background:#f7f7fb;color:#534c72}
+.signal-questions {margin-top:12px;padding:10px 14px;background:#f1eefc;border-radius:18px;font-size:.87rem}
+.signal-questions a {font-weight:650;color:#514291;padding:10px 7px;text-underline-offset:3px}
+.signal-note:not(:empty) {font-size:.875rem;line-height:1.55;padding:12px 0 0}
+@media (max-width:620px){
+  .signal-picks {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .signal-picks .ed-button {font-size:.83rem;padding:8px;gap:5px;width:100%;justify-content:center}
+  .signal-picks .ed-button svg {display:none}
+}
+@media (max-width:360px) {
+  .signal-picks .ed-button {font-size:.785rem;padding:7px 3px;gap:3px}
+}

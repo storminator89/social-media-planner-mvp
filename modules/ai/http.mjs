@@ -1,4 +1,5 @@
 import {applyLearning,learningSettings} from './post-learning.mjs';
+import {outcomes} from './outcomes.mjs';
 import {campaigns} from './campaigns.mjs';
 import {radar} from './radar.mjs';
 import {weeklyPlan} from './weekly.mjs';
@@ -9,7 +10,7 @@ import {accountVault} from './openai-account.mjs';
 import {openAIAudio} from './openai-audio.mjs';
 import {boundedJSON,OAuthHttpError,trustedRequestOwner} from '../oauth/http-primitives.mjs';
 import {createDeadline} from '../oauth/x/http.mjs';
-import {buildAIMessages,normalizeAIImageInput,normalizeAIInput,parseAIResult} from './contracts.mjs';
+import {triageFormat,buildAIMessages,normalizeAIImageInput,normalizeAIInput,parseAIResult} from './contracts.mjs';
 
 const statusPath = '/api/ai/status';
 const generatePath = '/api/ai/generate';
@@ -221,7 +222,7 @@ function draftResponse(result,input){
 
 function respondText(input,config,transport,timeoutMs,visual){
   const [task,brief]=buildAIMessages(input);
-  const format=['plan','adapt'].includes(input.kind)?{
+  const format=input.kind==='triage'?triageFormat:['plan','adapt'].includes(input.kind)?{
     type:'json_schema',name:'takt_plan',strict:true,
     schema:{type:'object',additionalProperties:false,required:['posts'],properties:{
       posts:{type:'array',items:{type:'object',additionalProperties:false,required:['title','text'],
@@ -305,7 +306,7 @@ function generateImage(prompt,config,transport,timeoutMs,size='1024x1536',qualit
 export async function handleAIRequest(request,env={},options={}) {
   const {transport = outbound=>globalThis.fetch(outbound),allowLoopbackHttp = false,timeoutMs} = options;
   const url = new URL(request.url);
-  const research=new Map([['/api/ai/radar',radar],['/api/ai/campaigns',campaigns]]).get(url.pathname);
+  const research=new Map([['/api/ai/results',outcomes],['/api/ai/radar',radar],['/api/ai/campaigns',campaigns]]).get(url.pathname);
   const weekly=url.pathname==='/api/ai/weekly';
   const status = url.pathname === statusPath;
   const image = url.pathname === imagePath;
@@ -342,10 +343,11 @@ export async function handleAIRequest(request,env={},options={}) {
     if(!read&&!contentType.test(request.headers.get('Content-Type')??''))return error(415,'JSON_REQUIRED','JSON erforderlich.');
     try{
       return await research({env,owner,origin:url.origin,now:performanceScope.clock(),json,error,
-        transport:options.publicTransport,body:read?undefined:await boundedJSON(request,16384,5000)});
+        transport:options.publicTransport,body:read?undefined:await boundedJSON(request,research===outcomes?65536:16384,5000)});
     }catch(cause){
       if(cause instanceof OAuthHttpError)return error(cause.status,cause.code,'Bitte Eingabe prüfen.');
       if(cause instanceof BrandError)return invalidBrand(cause);
+      if(research===outcomes)return error(503,'RESULTS_UNAVAILABLE','Messwerte momentan nicht verfügbar.');
       if(research===campaigns)return error(503,'CAMPAIGNS_UNAVAILABLE','Kampagnen momentan nicht verfügbar.');
       return error(503,'RADAR_UNAVAILABLE','Content Radar momentan nicht verfügbar.');
     }
@@ -429,6 +431,8 @@ export async function handleAIRequest(request,env={},options={}) {
     let context;
     try{
       const choice=request.headers.get('X-Takt-Knowledge');
+      if(body?.kind==='triage'&&(brand!==null||postId!==null||choice!=='off'))
+        return error(400,'INVALID_AI_INPUT','Kommentare ohne zusätzliches Markenwissen prüfen.');
       const styleVersion=request.headers.get('X-Takt-Style-Examples');
       if(styleVersion!==null&&(!brand||url.pathname!==generatePath||body?.kind!=='style'))
         return error(400,'AI_BRAND_REQUIRED','Marke für den Stilvorschlag auswählen.');
@@ -470,7 +474,7 @@ export async function handleAIRequest(request,env={},options={}) {
     const input=normalizeAIInput(vision?{kind:'caption',prompt:'Verfasse ausschließlich einen deutschen Alternativtext für das Bild, maximal 300 Zeichen. Beschreibe sichtbare Inhalte sachlich, ohne Namen oder Eigenschaften zu erfinden.'}:body);
     if(!input)return error(400,'INVALID_AI_INPUT','Bitte prüfe Deinen KI-Auftrag und die Textlängen.');
     if(context)input.reference=context;
-    if(!vision)await applyLearning(input,env,performanceScope,brand);
+    if(!vision&&input.kind!=='triage')await applyLearning(input,env,performanceScope,brand);
     if(profile){
       return await respondText(input,config,transport,timeoutMs??60000,vision?body.image:null);
     }

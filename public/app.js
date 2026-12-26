@@ -1,3 +1,6 @@
+import {communityTopics} from './workflows/community-topics.mjs';
+import {openResults} from './outcomes.js';
+import {insertAttribution} from './outcome-stats.js';
 import {openCampaigns} from './campaigns.js';
 import {calendarBatch} from './campaign-core.js';
 import {showRadarHome} from './content-radar.js';
@@ -842,6 +845,8 @@ function refreshMediaFocus(action=null){
 function editorPost(){return{...(typeof composerLabelState!=='undefined'&&composerLabelState?.title?{title:composerLabelState.title}:{}),...(typeof editingId!=='undefined'&&editingId?{id:editingId}:{}),text:composerBaseText,variantTexts:composerVariantTexts,channels:$$('#composer-channels input:checked').map(i=>i.value),mediaItems:composerImages.items,...(typeof composerCover!=='undefined'&&composerCover?{cover:composerCover}:{}),...(typeof composerChannelMedia!=='undefined'&&composerChannelMedia?{channelMediaItems:composerChannelMedia}:{})}}
 function renderVariantTabs(){
   const post=editorPost();if(activeTextTarget!=='base'&&!post.channels.includes(activeTextTarget))activeTextTarget='base';
+  const tracker=typeof document!=='undefined'&&document.getElementById?.('compose-link');
+  if(tracker)tracker.hidden=!post.id||!post.channels.length;
   const targets=[{id:'base',name:'Basistext'},...post.channels.map(id=>CHANNELS.find(c=>c.id===id))];
   $('#variant-tabs').innerHTML=targets.map(c=>`<button type="button" role="tab" id="text-tab-${c.id}" data-text-target="${c.id}" aria-controls="variant-panel" aria-selected="${c.id===activeTextTarget}" tabindex="${c.id===activeTextTarget?'0':'-1'}" class="variant-tab ${c.id===activeTextTarget?'active':''}" aria-label="${esc(c.name)}${c.id==='base'?'':hasTextVariant(post,c.id)?', eigener Text':', Basistext'}">${c.id==='base'?icon('layers'):platform(c.id,'tiny')}<span>${esc(c.name)}</span>${c.id!=='base'&&hasTextVariant(post,c.id)?'<span class="custom-dot" aria-hidden="true"></span>':''}</button>`).join('');
   $('#variant-panel').setAttribute('aria-labelledby',`text-tab-${activeTextTarget}`);
@@ -2583,6 +2588,7 @@ const initialYoutubeReference=config.enableHostedProviderCallbacks===true && !lo
 if(initialYoutubeReference)view='queue';
 if(studioDraftLink)view='drafts';
 // Resolve navigation to a registered view. A URL can never supply an arbitrary view ID.
+const faqTopic=/^#faq=([a-z]+)$/.exec(location.hash)?.[1];
 const viewFromHash=()=>Object.keys(plannerViews).find(id=>location.hash==='#'+id);
 view=viewFromHash()??view;
 if(returningToQueue && plannerLoaded){
@@ -2606,6 +2612,10 @@ if(range==='day')anchor=zonedNow(currentZone());
 render();
 $('.app-shell').inert=false;
 $('#planner-loading').remove();
+if(plannerLoaded&&Object.hasOwn(communityTopics,faqTopic)){
+  const topic=communityTopics[faqTopic];
+  showCampaigns({title:topic,body:'Häufige Fragen aus der Community zu „'+topic+'“. ',goal:'Häufige Fragen zu „'+topic+'“ beantworten.'});
+}
 window.addEventListener('hashchange',openYoutubeReference);
 // render() normalizes the fragment to #queue. Resolve a copied link from the
 // captured initial value, including when the page loaded in a new tab.
@@ -2766,6 +2776,21 @@ savedImagePicker=createSavedImagePicker({
   fallbackFocus:()=>{if($('#composer').open)$('#choose-saved-image').focus();else $('#main').focus();}
 });
 savedTextPicker=createSavedTextPicker({getCatalog:()=>savedTextCatalog(state,CHANNELS,{available:plannerLoaded&&!localFallback}),canOpen:canChooseSavedText,onChoose:applySavedText,onClose:closeSavedTexts});
+$('#compose-link').onclick=()=>{
+  const saved=state.posts.find(p=>p.id===editingId);
+  if(!saved||saving)return;
+  const current=editorPost(),channels=saved.channels.filter(id=>current.channels.includes(id));
+  openResults({posts:[{...saved,...current,channels}],zone:currentZone(),only:saved.id,
+    channel:channels.includes(activeTextTarget)?activeTextTarget:channels[0],
+    apply:row=>{
+      const post=editorPost();
+      if(saving||post.id!==saved.id||!post.channels.includes(row.channel))throw Error('Beitrag oder Kanäle haben sich geändert.');
+      const text=insertAttribution(effectiveText(post,row.channel),row);
+      const target=CHANNELS.find(c=>c.id===row.channel);
+      if(!target||characterCount(text)>target.limit)throw Error('Der Beitrag ist mit Link zu lang. Bitte zuerst kürzen.');
+      switchTextTarget(row.channel,true);applyCaption(text);
+    }});
+};
 $('#choose-saved-text').addEventListener('click',()=>openSavedTexts());
 postTemplatePicker=createPostTemplatePicker({enableCustom:config.enableLocalPostTemplates===true,canOpen:canChooseSavedText,onChoose:applyComposerText,onClose:closeSavedTexts});
 $('#choose-post-template').addEventListener('click',()=>openSavedTexts('template'));

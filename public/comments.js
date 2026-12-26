@@ -1,3 +1,4 @@
+import {createSignalUI,enrichComment} from './inbox-insights.js';
 import {workKey,completed,setCompleted,sortedPosts} from './inbox-work.js';
 import {trackInbox,markViewed,names,inboxRoot as root,current} from './comment-alerts.js';
 import {brandPicker} from './ai-brands.js';
@@ -35,6 +36,7 @@ nodes.tabs.onclick=event=>{
 const defaultPost = 'Beitrag ohne Text';
 let generation = 0;
 let entries=[];
+const signals=createSignalUI({host:nodes.signals,refresh:filterInbox,entries:()=>entries});
 
 const unreadOnly=()=>nodes.only.getAttribute('aria-pressed')==='true';
 nodes.only.addEventListener('click',()=>{
@@ -192,7 +194,7 @@ function renderComment(post,comment,provider,canPublish,key) {
     complete(key,true);
   }));
   row.querySelector('[data-done]').onclick=()=>complete(key,!completed().has(key));
-  entries.push({row,provider,comment,key});
+  entries.push({...enrichComment(row,comment),provider,key});
   return card;
 }
 
@@ -212,7 +214,9 @@ function filterInbox(){
   const query=clean(nodes.query.value.trim());
   const done=completed(),counts={all:0,open:0,done:0};
   let matches=0,visibleNew=0;
-  for(const {row,comment,key,provider} of entries){
+  const visible=[];
+  for(const entry of entries){
+    const {row,comment,key,provider}=entry;
     const finished=done.has(key);
     const button=row.querySelector('[data-done]');
     button.setAttribute('aria-pressed',String(finished));
@@ -224,8 +228,10 @@ function filterInbox(){
     const title=row.closest('section').querySelector('h2').textContent;
     const pass=(!unreadOnly()||row.dataset.new)&&(!query||[comment.author,comment.text,title,names[provider]].some(v=>clean(v||'').includes(query)));
     const group=finished?'done':'open';
-    if(pass){counts[group]++;counts.all++}
-    row.hidden=!pass||view!=='all'&&view!==group;
+    if(pass&&(view==='all'||view===group))visible.push(entry);
+    const match=pass&&signals.matches(entry);
+    if(match){counts[group]++;counts.all++}
+    row.hidden=!match||view!=='all'&&view!==group;
     if(!row.hidden){matches++;if(row.dataset.new)visibleNew++}
   }
   for(const post of nodes.posts.children){
@@ -237,9 +243,10 @@ function filterInbox(){
     button.setAttribute('aria-pressed',String(button.dataset.view===view));
     button.querySelector('b').textContent=String(counts[button.dataset.view]);
   }
+  signals.update(visible);
   nodes.read.disabled=!visibleNew;
   nodes.count.hidden=!entries.length||(!query&&!!matches);
-  nodes.count.textContent=matches?matches+' Treffer':query||unreadOnly()?'Keine passenden Kommentare.':
+  nodes.count.textContent=matches?matches+' Treffer':query||signals.active||unreadOnly()?'Keine passenden Kommentare.':
     view==='done'?'Noch keine erledigten Gespräche.':'Alles erledigt.';
 }
 nodes.query.addEventListener('input',filterInbox);
@@ -287,6 +294,7 @@ async function renderInbox(){
   const keys=await Promise.all(groups.map(({report,post,comments})=>
     Promise.all(comments.map(comment=>workKey(report.provider,post.id,comment.id)))));
   if(version!==generation)return;
+  const previous=new Map(entries.filter(e=>e.checked).map(e=>[e.key,e]));
   const expanded=new Set(entries.filter(e=>e.row.querySelector('details').open).map(e=>e.key));
   entries=[];
   const cards=groups.map(({report,post,comments},i)=>{
@@ -311,6 +319,7 @@ async function renderInbox(){
     return card;
   });
   nodes.posts.replaceChildren(...cards);
+  signals.restore(previous);
   for(const e of entries)if(expanded.has(e.key))e.row.querySelector('details').open=true;
   nodes.search.hidden=!entries.length;
   const missing=[...reports.values()].some(d=>d.posts.some(p=>p.comments===null));
@@ -334,6 +343,7 @@ async function load(){
   const params=new URLSearchParams(reportQuery(report));
   if(provider==='all')params.delete('provider');else params.set('provider',provider);
   nodes.performance.href='/performance.html?'+params;
+  signals.reset(!!nodes.search.dataset.channel&&nodes.search.dataset.channel!==provider);
   if(nodes.search.dataset.channel!==provider){
     nodes.query.value='';
     nodes.only.setAttribute('aria-pressed','false');
@@ -462,7 +472,7 @@ window.addEventListener('takt-inbox-update',({detail})=>{
 });
 nodes.dialog.addEventListener('close',()=>{activeComment=null;void applyUpdates()});
 nodes.refresh.addEventListener('click',load);
-function refreshAI(){void request('/api/ai/status').then(data => { aiEnabled = data.enabled === true; showModels(nodes.model,data,'text'); updateReply(); }).catch(() => {});}
+function refreshAI(){void request('/api/ai/status').then(data => { aiEnabled = data.enabled === true; signals.configure(data); showModels(nodes.model,data,'text'); updateReply(); }).catch(() => {});}
 document.addEventListener('takt-ai-changed',refreshAI);
 refreshAI();
 void load();
