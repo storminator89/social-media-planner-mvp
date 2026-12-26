@@ -30,13 +30,14 @@ function summary(available,version,profile){
     choices:profile.choices,selected:profile.selected,brand:profile.brand
   }:{})};
 }
-export async function encryptedRecord(env,owner,knowledge=false){
+export async function encryptedRecord(env,owner,kind=false){
   if(!env.DB?.prepare||!env.TAKT_AI_VAULT_KEY)return null;
   const raw=bytes(env.TAKT_AI_VAULT_KEY);
   assert(raw.length===32);
   const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
-  const context=version=>encode(JSON.stringify([knowledge?'takt/knowledge/v1':'takt/openai/v1',owner,version]));
-  const table=knowledge?'ai_knowledge':'openai_profiles';
+  const purpose=kind==='weekly'?'takt/weekly/v1':kind?'takt/knowledge/v1':'takt/openai/v1';
+  const context=version=>encode(JSON.stringify([purpose,owner,version]));
+  const table=kind==='weekly'?'ai_weekly_plans':kind?'ai_knowledge':'openai_profiles';
   const row=await env.DB.prepare(`SELECT version,sealed FROM ${table} WHERE owner_id=?`).bind(owner).first();
   const version=row?.version??b64(await crypto.subtle.digest('SHA-256',context('empty')));
   let profile=null;

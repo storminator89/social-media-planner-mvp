@@ -35,7 +35,7 @@ dialog.redplan {width:min(670px,96vw);max-width:96vw;max-height:92dvh;padding:0;
 @media(max-width:550px){
   .redplan :is(header,footer,.rp-brief,.rp-results) {padding:13px}
   .redplan .rp-dates {grid-template-columns:1fr 1fr}
-  .redplan .rp-dates label:first-child {grid-column:span 2}
+  .redplan .rp-dates label:first-of-type {grid-column:span 2}
   .redplan .rp-days {gap:3px}
   .redplan .rp-days button {padding:3px}
   .redplan .rp-brief,.redplan .rp-results {grid-template-columns:minmax(0,1fr)}
@@ -60,3 +60,40 @@ dialog.redplan {width:min(670px,96vw);max-width:96vw;max-height:92dvh;padding:0;
 .redplan article>.rp-image {scroll-margin-block:130px}
 .redplan .rp-art {scroll-margin-block:110px}
 .redplan .rp-results {padding-bottom:32px}
+.redplan .rp-slot-check {display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.redplan .rp-slot-check span {padding:6px 9px;border-radius:9px;color:#0b6955;background:#ebf9f4;font-size:12px;font-weight:600}
+.redplan .rp-slot-check .rp-unavailable {color:#915300;background:#fff3dc}
+.redplan .rp-weekly {margin:16px 24px 0;background:#f3f1ff;color:#41337e;border-radius:14px;font-size:14px}
+.redplan .rp-weekly summary,#weekly-home>div {display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;list-style:none}
+.redplan .rp-weekly summary svg:last-child {margin-left:auto}
+.redplan .rp-weekly[open] summary svg:last-child {transform:rotate(180deg)}
+.redplan .rp-weekly>div {padding:0 14px 14px}
+.redplan .rp-weekly p {margin:0 0 10px;line-height:1.55;font-size:13px;overflow-wrap:anywhere}
+.redplan .rp-weekly [aria-live]:not(:empty) {display:block;margin-top:8px;font-size:13px}
+.redplan .rp-weekly>div>div {display:flex;gap:7px;flex-wrap:wrap}
+.redplan .rp-weekly button {background:white}
+.redplan .rp-weekly :is([data-review],[data-enable]) {background:#433486;color:white}
+#weekly-home[hidden] {display:none!important}
+#weekly-home>div {cursor:auto;flex-wrap:wrap;background:#efedff;color:#41337e;border-radius:18px;padding:14px 18px;font-size:14px}
+#weekly-home strong {flex:1 1 152px;overflow-wrap:anywhere}
+#weekly-home svg {width:20px;height:20px}
+@media(max-width:540px){
+  .redplan .rp-weekly {margin:12px 13px 0}
+  .redplan .rp-weekly button {min-height:44px}
+  #weekly-home button {width:100%;justify-content:center}
+}
+
+body dialog.redplan .rp-brief .rp-settings select:not([multiple],[size]) {
+  height:44px;min-height:44px;padding:5px 12px;line-height:1.35;appearance:auto;
+  margin:0;min-width:0;max-width:100%;font-size:14px;cursor:pointer;background-image:none
+}
+.redplan .rp-settings {justify-content:start;flex-wrap:wrap}
+.redplan .rp-settings select {flex:1 1 152px}
+.redplan .rp-period {display:flex;align-items:center;font-size:15px;grid-column:span 2}
+.redplan [data-enable] {background:#30216e;color:white}
+.redplan [data-enable]:hover {background:#433486}
+.redplan .rp-weekly summary:focus-visible {outline:3px solid #8271d5;outline-offset:3px;border-radius:12px}
+@media(max-width:550px){
+  .redplan .rp-period {grid-column:span 1}
+  .redplan [data-enable] {width:100%}
+}

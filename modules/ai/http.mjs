@@ -1,3 +1,4 @@
+import {weeklyPlan} from './weekly.mjs';
 import {publicSource,fetchSource} from './web-source.mjs';
 import {knowledge,validNotes,BrandError} from './knowledge.mjs';
 import {providerRequest} from '../oauth/provider-request.mjs';
@@ -294,6 +295,7 @@ function generateImage(prompt,config,transport,timeoutMs,size='1024x1536',qualit
 export async function handleAIRequest(request,env={},options={}) {
   const {transport = outbound=>globalThis.fetch(outbound),allowLoopbackHttp = false,timeoutMs} = options;
   const url = new URL(request.url);
+  const weekly=url.pathname==='/api/ai/weekly';
   const status = url.pathname === statusPath;
   const image = url.pathname === imagePath;
   const history=url.pathname==='/api/ai/knowledge/examples';
@@ -305,21 +307,33 @@ export async function handleAIRequest(request,env={},options={}) {
   const account=url.pathname==='/api/ai/openai';
   const speech=url.pathname==='/api/ai/speech',transcribe=url.pathname==='/api/ai/transcribe';
   const vision=url.pathname==='/api/ai/describe';
-  if(!status&&!image&&!account&&!memory&&!speech&&!transcribe&&!vision&&url.pathname!==generatePath)return null;
+  if(!weekly&&!status&&!image&&!account&&!memory&&!speech&&!transcribe&&!vision&&url.pathname!==generatePath)return null;
   let owner;
   try {owner=trustedRequestOwner(request)}
   catch{return error(401,'SIGN_IN_REQUIRED','Bitte mit ChatGPT anmelden.')}
-  const read=status||history||(account||memory&&!importing)&&request.method==='GET';
+  const read=status||history||(weekly||account||memory&&!importing)&&request.method==='GET';
   const method=read?'GET':'POST';
   if(request.method!==method)return error(405,'METHOD_NOT_ALLOWED','Methode nicht erlaubt.',{Allow:method});
   const origin=request.headers.get('Origin');
   if(origin!==null&&origin!==url.origin||request.headers.get('Sec-Fetch-Site')==='cross-site'||
-     !read&&request.headers.get('X-Planner-Request')!=='1'||(account||memory)&&!read&&origin!==url.origin)
+     !read&&request.headers.get('X-Planner-Request')!=='1'||(weekly||account||memory)&&!read&&origin!==url.origin)
     return error(403,'CROSS_ORIGIN_REQUEST','Diese Anfrage ist nicht erlaubt.');
   if(url.search)return error(400,'INVALID_REQUEST','Dieser Endpunkt erwartet keine URL-Parameter.');
   const unavailable=()=>error(503,'AI_KNOWLEDGE','KI-Wissen konnte nicht geladen werden. Bitte erneut versuchen.');
   const invalidBrand=cause=>error(409,'AI_BRAND',cause.message);
   const staleKnowledge=()=>error(409,'AI_CHANGED','Wissen wurde anderswo geändert. Kopiere deine Änderungen und öffne das Wissen erneut.');
+  if(weekly){
+    if(!read&&!contentType.test(request.headers.get('Content-Type')??''))return error(415,'JSON_REQUIRED','JSON erforderlich.');
+    try{
+      return await weeklyPlan({env,owner,origin:url.origin,now:(options.clock??Date.now)(),json,error,
+        body:read?undefined:await boundedJSON(request,16384,5000),
+        generate:(profile,model,input)=>respondText(input,{...personalConfig(profile),model},transport,timeoutMs??60000)});
+    }catch(cause){
+      if(cause instanceof OAuthHttpError)return error(cause.status,cause.code,'Bitte Eingabe prüfen.');
+      if(cause instanceof BrandError)return invalidBrand(cause);
+      return error(503,'WEEKLY_UNAVAILABLE','Wochenplan momentan nicht verfügbar.');
+    }
+  }
   if(memory){
     try{
       const state=await knowledge(env,owner,url.origin);

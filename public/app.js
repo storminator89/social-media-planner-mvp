@@ -1,3 +1,4 @@
+import {showWeeklyHome} from './ai-weekly.js';
 import {createDeliveryWatch} from './delivery-health.js';
 import {storageSummary,createArchiveBrowser,archiveNavigation} from './planner-storage.js';
 import {LIMITS as plannerLimits} from './data-client/domain.mjs';
@@ -576,7 +577,10 @@ function render(){
     $('#content').dataset.planningRenderedAt=planningRenderedAt;
     if(plannerLoaded&&!localFallback&&config.storageMode==='server'){
       void homeActions.show($('#home-actions'),state);
-      if(config.enableHostedProviderCallbacks)deliveryWatch.show($('#delivery-watch'),state);
+      if(config.enableHostedProviderCallbacks){
+        deliveryWatch.show($('#delivery-watch'),state);
+        void showWeeklyHome($('#weekly-home'),openEditorialPlan);
+      }
     }
     return;
   }
@@ -2829,10 +2833,15 @@ function applyCaption(text){
   field.value=text;
   field.dispatchEvent(new Event('input',{bubbles:true}));
 }
-$('#ai-plan').onclick=()=>{
+$('#ai-plan').onclick=()=>openEditorialPlan();
+function openEditorialPlan(openWeek=false){
   if(calendarRescheduleBusy())return;
   const revision=state.revision,zone=currentZone();
-  openAIPlan({zone,channels:state.channels,channel,posts:state.posts,
+  openAIPlan({zone,channels:state.channels,channel,posts:state.posts,openWeek,warn:notify,
+    refreshWeekly:action=>{
+      if(action==='enable')notify('Wochenplan aktiviert. Vorschläge erscheinen in der Übersicht.');
+      if(view==='home')void showWeeklyHome($('#weekly-home'),openEditorialPlan);
+    },
     setup:()=>openAIDesk({mode:'settings',source:'',target:null}),
     async commit(drafts,brands){
       if(saving||workspacePlannerReading||revision!==state.revision||zone!==currentZone())

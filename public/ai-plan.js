@@ -1,3 +1,5 @@
+import {freePlanSlots,nextMonday} from './workflows/ai-week.mjs';
+import {weeklyControls,weeklyRequest} from './ai-weekly.js';
 import {brandPicker,withoutBrand} from './ai-brands.js';
 import {saveImage,describeImage} from './ai-gallery.js';
 import {CHANNELS,addDays,dateKey,zonedInstant,zonedNow,validatePost,characterCount} from './model.js';
@@ -82,7 +84,7 @@ async function api(path,data,signal,model,knowledge){
   return value;
 }
 
-export async function openAIPlan({zone,channels,channel,posts,commit,setup}){
+export async function openAIPlan({zone,channels,channel,posts,commit,setup,openWeek=false,refreshWeekly=()=>{},warn=()=>{}}){
   const dialog=document.createElement('dialog');
   dialog.className='redplan';
   dialog.setAttribute('aria-labelledby','rp-heading');
@@ -90,21 +92,23 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup}){
   const options=CHANNELS.filter(c=>channels.some(x=>x.id===c.id&&x.enabled));
   dialog.innerHTML=`<header><h2 id="rp-heading">${icon('sparkles')} KI-Redaktionsplan</h2>
     <button data-close aria-label="Schließen">${icon('x')}</button></header>
+    <details class="rp-weekly" hidden></details>
     <div class="rp-brief">
       <label>Thema und Ziel<textarea maxlength="1800" rows="3" placeholder="Zeige kleinen Teams, wie sie mit KI im Alltag Zeit sparen. Wechsle zwischen Praxistipps und Einblicken ins Team."></textarea></label>
-      <div class="rp-dates"><label>Ab<input type="date" min="${tomorrow}" value="${tomorrow}"></label>
+      <div class="rp-dates"><strong class="rp-period" hidden></strong><label>Ab<input type="date" min="${tomorrow}" value="${tomorrow}"></label>
       <label>Zeitraum<select name="weeks">${[1,2,3,4].map(n=>`<option value="${n}">${n} ${n===1?'Woche':'Wochen'}</option>`).join('')}</select></label>
       <label>Uhrzeit<input type="time" value="10:00"></label></div>
       <fieldset><legend>Wochentage</legend><div class="rp-days">${['Mo','Di','Mi','Do','Fr','Sa','So'].map((day,i)=>
         `<button data-day="${(i+1)%7}" aria-pressed="${[0,2,4].includes(i)}">${day}</button>`).join('')}</div></fieldset>
       <fieldset><legend>Kanäle</legend><div class="rp-channels">${options.map(c=>
         `<button data-network="${c.id}" aria-pressed="${c.id===channel}">${icon(c.id==='x'?'x-brand':c.id)}${c.name}</button>`).join('')}</div></fieldset>
+      <div class="rp-slot-check" aria-label="Termine" hidden></div>
       <div class="rp-settings"><select class="brand-picker" aria-label="Marke für den Redaktionsplan"></select><label hidden><input type="checkbox" checked>Wissen</label>
         <select aria-label="Textmodell" name="model" hidden></select></div>
     </div>
     <div class="rp-results" hidden></div>
     <footer><span role="status">KI wird geladen …</span><button data-setup hidden>OpenAI einrichten</button>
-    <button data-back hidden>Zurück</button><button data-next disabled>Plan erstellen</button></footer>`;
+    <button type="button" data-enable hidden>Wöchentlich aktivieren</button><button data-back hidden>Zurück</button><button data-next disabled>Plan erstellen</button></footer>`;
   document.body.append(dialog);
   const find=s=>dialog.querySelector(s),all=s=>[...dialog.querySelectorAll(s)];
   const brief=find('.rp-brief'),results=find('.rp-results'),next=find('[data-next]'),back=find('[data-back]');
@@ -114,36 +118,127 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup}){
   const useKnowledge=brief.querySelector('input[type=checkbox]');
   const brands=brandPicker(find('.brand-picker'),{changed:id=>{useKnowledge.parentElement.hidden=!id}});
   const useNotes=()=>useKnowledge.checked?brands.headers():withoutBrand();
+  const weekly=find('.rp-weekly'),calendar=find('.rp-slot-check');
+  const enable=find('[data-enable]');
+  function repeating(){return !review&&!enable.hidden}
+  let weeklyReview=null,weekBusy=false;
   let pendingArt;
   let status,rows=[],targets=[],saving=false,active=null,ready=false,review=false;
   function dismiss(){
     if(active&&review){active.abort();return}
-    if(saving||rows.length&&!confirm('Vorschläge verwerfen?'))return;
+    if(weekBusy||saving||rows.length&&!confirm(weeklyReview?'Bearbeitung schließen? Die ursprünglichen Wochenvorschläge bleiben erhalten.':'Vorschläge verwerfen?'))return;
     active?.abort();dialog.close();
   }
   dialog.oncancel=e=>{e.preventDefault();dismiss()};
   dialog.onclose=()=>dialog.remove();
   close.onclick=dismiss;
   dialog.showModal();
+  function plannedWeeks(){
+    const start=repeating()?nextMonday(Date.now(),zone):find('[type=date]').value;
+    const time=find('[type=time]').value,days=checked('day').map(Number);
+    const length=repeating()?1:weeks();
+    find('[type=date]').parentElement.hidden=find('[name=weeks]').parentElement.hidden=repeating();
+    const period=find('.rp-period');
+    period.hidden=!repeating();
+    if(repeating()){
+      const fmt=new Intl.DateTimeFormat('de-DE',{day:'numeric',month:'short',timeZone:'UTC'});
+      const monday=new Date(start+'T12:00Z');
+      period.textContent=fmt.format(monday)+' – '+fmt.format(new Date(monday.getTime()+6*86400000));
+    }
+    const targets=checked('network');
+    if(!start||start<tomorrow||!time||!days.length||days.length>5||!targets.length){
+      calendar.hidden=true;return [];
+    }
+    const dates=planDates(start,length,days,time);
+    const slots=freePlanSlots({posts,channels,zone,targets,dates});
+    const batches=[];
+    const fragments=[];
+    const format=new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'numeric',month:'numeric',timeZone:'UTC'});
+    for(let i=0;i<length;i++){
+      const group=slots.slice(i*days.length,(i+1)*days.length);
+      const free=group.filter(r=>!r.reason).map(r=>r.local);
+      if(free.length)batches.push(free);
+      for(const row of group){
+        const pill=document.createElement('span');
+        const target=options.find(c=>c.id===row.id);
+        const reason=row.reason?[row.reason,target?.name].filter(Boolean).join(' · '):'frei';
+        pill.textContent=format.format(new Date(row.local.slice(0,10)+'T12:00Z'))+' · '+reason;
+        if(row.reason)pill.className='rp-unavailable';
+        fragments.push(pill);
+      }
+    }
+    calendar.replaceChildren(...fragments);
+    calendar.hidden=false;
+    return batches;
+  }
   function update(){
-    if(!ready||active||saving)return;
+    if(!ready||active||saving||weekBusy)return;
     if(review&&pendingArt?.()){
       next.disabled=false;next.textContent='Zur Bildauswahl ↑';
       note.textContent=pendingArt()+(pendingArt()===1?' Motiv':' Motive')+' ausgewählt · noch nicht erstellt';
       return;
     }
-    const count=review?rows.filter(r=>r.selected).length:checked('day').length*weeks();
-    next.disabled=!count||!review&&(!checked('network').length||checked('day').length>5);
-    note.textContent=review?'Nur Entwürfe · kein Versand':checked('day').length>5?'Bis zu fünf Tage pro Woche':
-      count+' Beiträge · '+weeks()+' KI-'+(weeks()===1?'Anfrage':'Anfragen')+' · '+zone;
+    const batches=review?[]:plannedWeeks();
+    const count=review?rows.filter(r=>r.selected).length:batches.flat().length;
+    if(review)enable.hidden=true;
+    next.hidden=repeating();
+    next.disabled=!count;
+    enable.disabled=!checked('network').length||!checked('day').length||checked('day').length>5;
+    note.textContent=review?'Nur Entwürfe · kein Versand':!checked('network').length?'Kanal auswählen':
+      !checked('day').length||checked('day').length>5?'Ein bis fünf Tage pro Woche':
+      !count?repeating()?'Nächste Woche belegt · keine KI-Anfrage':'Keine freien Termine · Auswahl prüfen':
+      count+(count===1?' Beitrag':' Beiträge')+' · '+batches.length+' KI-'+(batches.length===1?'Anfrage':'Anfragen')+' · '+zone;
     next.textContent=review?count+(count===1?' Entwurf speichern':' Entwürfe speichern'):'Plan erstellen';
   }
+  const loadWeekly=weeklyControls({
+    root:weekly,enable,update,
+    afterChange(action){
+      if(action==='enable')dialog.close();
+      refreshWeekly(action);
+    },
+    setBusy:value=>{
+      weekBusy=value;brief.inert=weekly.inert=value;
+      close.disabled=back.disabled=next.disabled=enable.disabled=value;
+      if(!value){next.disabled=!ready;update()}
+    },
+    getSettings(){
+      const prompt=find('textarea').value.trim(),targets=checked('network'),days=checked('day').map(Number);
+      const time=find('[type=time]').value;
+      if(!prompt||!targets.length||days.length<1||days.length>5||!time||!model.value)
+        throw Error('Thema, Uhrzeit, Modell, Kanäle und ein bis fünf Tage auswählen.');
+      const headers=useNotes();
+      return {prompt,targets,days,time,zone,model:model.value,brandId:headers['X-Takt-Brand']??null};
+    },
+    async restore(settings){
+      if(!ready||!status.choices?.text?.includes(settings.model))throw Error('Bitte OpenAI-Modell prüfen.');
+      if(settings.zone!==zone||settings.targets.some(id=>!options.some(c=>c.id===id)))
+        throw Error('Kanäle oder Zeitzone geändert. Bitte Vorgaben prüfen.');
+      await brands.refresh(settings.brandId);
+      if(brands.id!==settings.brandId)throw Error('Bitte Marke prüfen.');
+      useKnowledge.checked=true;
+      model.value=settings.model;
+      find('textarea').value=settings.prompt;
+      find('[type=time]').value=settings.time;
+      find('[type=date]').value=nextMonday(Date.now(),zone);
+      find('[name=weeks]').value='1';
+      for(const b of all('[data-day]'))b.setAttribute('aria-pressed',String(settings.days.includes(Number(b.dataset.day))));
+      for(const b of all('[data-network]'))b.setAttribute('aria-pressed',String(settings.targets.includes(b.dataset.network)));
+      weekly.open=true;
+    },
+    review(state){
+      weeklyReview=state;
+      rows=state.rows.map(row=>({...row,selected:true}));
+      targets=state.settings.targets;
+      showReview();
+    }
+  });
   for(const b of all('[data-day],[data-network]'))b.onclick=()=>{
     b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'));update();
   };
   find('[name=weeks]').onchange=update;
+  for(const field of all('.rp-dates input'))field.oninput=update;
   function showReview(){
-    review=true;brief.hidden=true;results.hidden=false;back.hidden=false;
+    review=true;weekly.hidden=true;brief.hidden=true;results.hidden=false;back.hidden=false;
     const networks=options.filter(c=>targets.includes(c.id));
     const bar=document.createElement('section');
     bar.className='rp-batch';
@@ -312,12 +407,13 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup}){
     dialog.scrollTop=0;refresh();
   }
   back.onclick=()=>{
-    if(saving||!confirm('Vorschläge verwerfen und Angaben ändern?'))return;
-    rows=[];review=false;results.hidden=true;brief.hidden=false;back.hidden=true;update();
+    if(saving||!confirm(weeklyReview?'Bearbeitung verlassen? Die ursprünglichen Wochenvorschläge bleiben erhalten.':'Vorschläge verwerfen und Angaben ändern?'))return;
+    if(weeklyReview)weekly.open=true;
+    weeklyReview=null;weekly.hidden=!status.choices?.text?.length;rows=[];review=false;results.hidden=true;brief.hidden=false;back.hidden=true;update();
   };
   next.onclick=async()=>{
     if(active){active.abort();return}
-    if(!ready||saving)return;
+    if(!ready||saving||weekBusy||repeating())return;
     if(review){
       if(pendingArt?.()){
         find('.rp-art').scrollIntoView({block:'center'});
@@ -326,6 +422,10 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup}){
       try{
         const drafts=planDrafts(rows,targets,zone,posts);
         if(!drafts.length)return;
+        const blocked=freePlanSlots({posts,channels,zone,targets,dates:rows.filter(r=>r.selected).map(r=>r.local)}).find(r=>r.reason);
+        if(blocked)throw Error(blocked.local.replace('T',' ')+' · '+blocked.reason);
+        if(weeklyReview&&(await weeklyRequest()).version!==weeklyReview.version)
+          throw Error('Die Wochenvorschläge wurden bereits bearbeitet. Bitte neu öffnen.');
         saving=true;results.inert=true;close.disabled=next.disabled=back.disabled=true;
         note.textContent='Entwürfe speichern …';
         const selected=rows.filter(row=>row.selected);
@@ -335,7 +435,10 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup}){
             drafts[index].mediaItems=[row.media];
           }
         }
-        await commit(drafts,brands);dialog.close();
+        await commit(drafts,brands);
+        if(weeklyReview)try{await weeklyRequest('dismiss',weeklyReview)}
+        catch{warn('Entwürfe gespeichert. Offene Wochenvorschläge bitte prüfen.')}
+        dialog.close();
       }catch(e){note.textContent=e.message}
       finally{saving=false;results.inert=false;close.disabled=next.disabled=back.disabled=false}
       return;
@@ -343,15 +446,16 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup}){
     const prompt=find('textarea').value.trim(),start=find('[type=date]').value,time=find('[type=time]').value;
     if(!prompt){note.textContent='Gib ein Thema an.';find('textarea').focus();return}
     if(!start||start<tomorrow||!time){note.textContent='Bitte Startdatum und Uhrzeit prüfen.';return}
-    const days=checked('day').map(Number),dates=planDates(start,weeks(),days,time);
+    const batches=plannedWeeks();
+    if(!batches.length){update();return}
     targets=checked('network');
     active=new AbortController();brief.inert=true;
     next.textContent='Abbrechen';
     let failure='';
     try{
-      for(let i=0;i<weeks();i++){
-        const slots=dates.slice(i*days.length,(i+1)*days.length);
-        note.textContent='Woche '+(i+1)+' von '+weeks()+' · '+rows.length+' Texte fertig';
+      weekly.inert=true;
+      for(const [i,slots] of batches.entries()){
+        note.textContent='Woche '+(i+1)+' von '+batches.length+' · '+rows.length+' Texte fertig';
         const data={kind:'plan',prompt,channels:targets,count:slots.length,
           source:JSON.stringify({slots,zone,previousTopics:rows.map(r=>r.title)})};
         const {result}=await api('generate',data,active.signal,model,useNotes());
@@ -359,15 +463,24 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup}){
         rows.push(...result.posts.map((p,j)=>({...p,local:slots[j],selected:true})));
       }
     }catch(e){failure=e.name==='AbortError'?'Erstellung gestoppt.':e.message}
-    finally{active=null;brief.inert=false}
+    finally{active=null;weekly.inert=brief.inert=false}
     if(!dialog.open)return;
     if(rows.length)showReview();else update();
     if(failure)note.textContent=failure+(rows.length?' Fertige Vorschläge bleiben erhalten.':'');
   };
   try{
     status=await api('status');
+    if(!status.choices?.text?.length){
+      weekly.dataset.disabled='true';
+      if(location.protocol==='https:')await loadWeekly(false);
+    }
     if(!status.enabled){note.textContent='Textmodell erforderlich.';find('[data-setup]').hidden=false;
       find('[data-setup]').onclick=()=>{dialog.close();setup()};return}
     showModels(model,status,'text');ready=true;update();
+    if(status.choices?.text?.length){
+      next.disabled=true;brief.inert=true;
+      await loadWeekly(openWeek);
+      if(!weekBusy){brief.inert=false;update()}
+    }
   }catch{note.textContent='KI-Status nicht verfügbar.'}
 }
