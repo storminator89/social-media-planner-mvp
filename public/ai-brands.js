@@ -1,3 +1,4 @@
+import {channelNames,metricLabels} from './report-channels.js';
 // No "last brand" in storage, cookies, or a shared global. Each window, post
 // and workflow starts independently. A persisted post is resolved by the server.
 const instances=new WeakMap();
@@ -115,8 +116,6 @@ export function brandPicker(select,{postId=null,initial=null,changed=()=>{},warn
 export function evidenceLabel(evidence){
   if(!Array.isArray(evidence)||!evidence.length)return '';
   return 'KI-Kontext · '+evidence.map(({provider,goal,count})=>{
-    const fb=provider==='facebook';
-    const label={comments:'Kommentare',interactions:'Interaktionen',shares:'Teilungen',reactions:fb?'Reaktionen':'Likes'}[goal];
-    return (fb?'Facebook':'Instagram')+' · '+label+' aus '+count+' Beiträgen';
+    return channelNames[provider]+' · '+metricLabels(provider)[goal]+' aus '+count+' Beiträgen';
   }).join(' / ');
 }

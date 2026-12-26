@@ -722,3 +722,28 @@ test('YouTube receipts keep account warnings and remain readable after disconnec
   assert.equal((await readUpload(c,u.operationId)).outcomeCode,'UNEXPECTED_PROVIDER_VISIBILITY');
   assert.deepEqual(c.uploadCalls.map(req=>req.method),['POST','PUT','GET']);
 });
+
+test('video statistics use the pinned channel with readonly access and suppress private videos',async t=>{
+  const c=await setup(t);
+  await linked(c);
+  const publishedAt=new Date(c.clock()-172800000).toISOString(),calls=[];
+  const handler=createSitesHandler({clock:c.clock,oauthTransport:async req=>{
+    calls.push(req);
+    const url=new URL(req.url);
+    const body=url.pathname.endsWith('/channels')?{items:[{id:CHANNEL,contentDetails:{relatedPlaylists:{uploads:'UUuploads'}}}]}:
+      url.pathname.endsWith('/playlistItems')?{items:['a','b'].map(key=>({contentDetails:{videoId:key.repeat(11),videoPublishedAt:publishedAt}}))}:
+      {items:url.searchParams.get('id').split(',').map(id=>({id,snippet:{title:'Update',channelId:CHANNEL,publishedAt},
+        statistics:{commentCount:'2',viewCount:'130'},status:{privacyStatus:id.startsWith('b')?'private':'public'}}))};
+    const res=Response.json(body);
+    Object.defineProperty(res,'url',{value:req.url});
+    return res;
+  }});
+  const read=()=>handler.fetch(request('/api/providers/performance?provider=youtube&days=30',{headers:{'X-Planner-Request':'1'}}),c.env);
+  const report=await (await read()).json();
+  assert.equal(report.posts?.length,1,JSON.stringify(report.error));
+  assert.equal(report.posts[0].metrics.views,130);
+  assert.equal(report.posts[0].metrics.reactions,null);
+  assert.ok(calls.every(req=>req.method==='GET'&&req.headers.has('Authorization')));
+  c.setTime(c.clock()+3600001);
+  assert.equal((await read()).status,409);
+});

@@ -329,7 +329,7 @@ export async function handleAIRequest(request,env={},options={}) {
     return error(403,'CROSS_ORIGIN_REQUEST','Diese Anfrage ist nicht erlaubt.');
   if(url.search)return error(400,'INVALID_REQUEST','Dieser Endpunkt erwartet keine URL-Parameter.');
   const performanceScope={owner,siteOrigin:url.origin,clock:options.clock??Date.now,transport:options.oauthTransport,
-    loadConnection:options.loadConnection};
+    loadConnection:options.loadConnection,loadPerformanceAccount:options.loadPerformanceAccount};
   const unavailable=()=>error(503,'AI_KNOWLEDGE','KI-Wissen konnte nicht geladen werden. Bitte erneut versuchen.');
   const invalidBrand=cause=>error(409,'AI_BRAND',cause.message);
   const staleKnowledge=()=>error(409,'AI_CHANGED','Wissen wurde anderswo geändert. Kopiere deine Änderungen und öffne das Wissen erneut.');

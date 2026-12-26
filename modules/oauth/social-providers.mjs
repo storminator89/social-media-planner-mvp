@@ -53,13 +53,22 @@ function reject() { throw Error('Die Kontoverbindung konnte nicht bestätigt wer
 const matches = (value,pattern) => typeof value === 'string' && pattern.test(value);
 const decimalId = value => matches(value,/^[1-9][0-9]{0,39}$/);
 
-function client(provider,clientId,redirectUri,{threadsPublishing,pinterestPublishing,redditPublishing,tiktokUpload}) {
+export function insightsScope(provider,write=false){
+  if(provider==='threads')return (write?THREADS_WRITE_SCOPE:providers.threads.scope)+',threads_manage_insights';
+  if(provider==='tiktok')return (write?TIKTOK_UPLOAD_SCOPE:providers.tiktok.scope)+',video.list';
+  reject();
+}
+
+function client(provider,clientId,redirectUri,{threadsPublishing,pinterestPublishing,redditPublishing,tiktokUpload,insights}) {
   if (provider === 'instagram') {
     if (!matches(clientId,/^[1-9][0-9]{0,30}$/)) reject();
   } else if (!SOCIAL_PROVIDERS.includes(provider) || !matches(clientId,/^[A-Za-z0-9_-]{1,256}$/)) reject();
   let uri;
   try { uri = new URL(redirectUri); } catch { reject(); }
   if (uri.protocol !== 'https:' || redirectUri !== uri.origin+'/api/providers/'+provider+'/oauth/callback') reject();
+  if(insights===true&&['threads','tiktok'].includes(provider)){
+    return {...providers[provider],scope:insightsScope(provider,provider==='threads'?threadsPublishing:tiktokUpload)};
+  }
   if (provider === 'threads' && threadsPublishing === true) return {...providers.threads,scope:THREADS_WRITE_SCOPE};
   if (provider === 'tiktok' && tiktokUpload === true) return {...providers.tiktok,scope:TIKTOK_UPLOAD_SCOPE};
   if (provider === 'pinterest' && pinterestPublishing === true) return {...providers.pinterest,scope:PINTEREST_WRITE_SCOPE};
@@ -95,13 +104,13 @@ function bearer(grant) {
 
 // The Threads token exchange does not report which checkboxes were accepted.
 // Verify the actual long-lived grant against this app, not the requested scope.
-async function threadsWriteExpiry(request,clientId,clientSecret,accessToken,subject,expiresAtMs) {
+async function threadsWriteExpiry(request,clientId,clientSecret,accessToken,subject,expiresAtMs,required) {
   const query = new URLSearchParams({access_token:'TH|'+clientId+'|'+clientSecret,input_token:accessToken});
   const response = await request('https://graph.threads.com/v1.0/debug_token?'+query,{method:'GET'});
   const data = response.data;
   if (response.error !== undefined || data?.type !== 'USER' || data.is_valid !== true || data.user_id !== subject ||
       data.error !== undefined || (data.app_id !== undefined && data.app_id !== clientId) ||
-      !Array.isArray(data.scopes) || !THREADS_WRITE_SCOPE.split(',').every(scope=>data.scopes.includes(scope))) reject();
+      !Array.isArray(data.scopes) || !required.split(',').every(scope=>data.scopes.includes(scope))) reject();
   const expires = data.expires_at;
   const dataExpires = data.data_access_expires_at ?? 0;
   if (!Number.isSafeInteger(expires) || expires <= 0 || !Number.isSafeInteger(expires*1000) ||
@@ -147,15 +156,17 @@ function identity(provider,profile,accountId) {
   return {subject,label:'@'+profile.username};
 }
 
-export function validTikTokScopes(actual,upload) {
-  if (!upload) return actual === providers.tiktok.scope;
+export function validTikTokScopes(actual,upload,insights=false) {
+  if (!upload&&!insights) return actual === providers.tiktok.scope;
   if (typeof actual !== 'string' || actual.length > 256) return false;
   const scopes = actual.split(',');
-  const required = TIKTOK_UPLOAD_SCOPE.split(',');
+  const required = (insights?insightsScope('tiktok',upload):TIKTOK_UPLOAD_SCOPE).split(',');
   return scopes.length === required.length && required.every(scope=>scopes.includes(scope));
 }
 
 function grantedScopes(actual,expected) {
+  if(expected===insightsScope('tiktok')||expected===insightsScope('tiktok',true))
+    return validTikTokScopes(actual,expected===insightsScope('tiktok',true),true);
   if (expected === TIKTOK_UPLOAD_SCOPE) return validTikTokScopes(actual,true);
   if (actual === expected) return true;
   if (![PINTEREST_WRITE_SCOPE,REDDIT_WRITE_SCOPE].includes(expected) || typeof actual !== 'string' || actual.length > 256) return false;
@@ -234,8 +245,8 @@ async function verify(input,refresh) {
     let expiresAtMs = expiry(start,grant.expires_in);
     const profile = await request(config.profile,{method:'GET',headers:{Authorization:'Bearer '+accessToken}});
     const account = identity(provider,profile,accountId);
-    if (provider === 'threads' && input.threadsPublishing === true) {
-      expiresAtMs = await threadsWriteExpiry(request,clientId,clientSecret,accessToken,account.subject,expiresAtMs);
+    if (provider === 'threads' && (input.threadsPublishing === true||input.insights===true)) {
+      expiresAtMs = await threadsWriteExpiry(request,clientId,clientSecret,accessToken,account.subject,expiresAtMs,config.scope);
     }
     const result = {...account,expiresAtMs};
     Object.defineProperty(result,'accessToken',{value:accessToken});

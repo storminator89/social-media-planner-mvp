@@ -4,6 +4,8 @@ import {mkdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {origin} from './ai/weekly-fixture.mjs';
 import {learningFixture} from './ai/learning-fixture.mjs';
+import {channelFixture} from './ai/channel-fixture.mjs';
+import {channels} from '../modules/performance/accounts.mjs';
 const {chromium}=await import(process.env.SOCIAL_QA_PLAYWRIGHT||'/opt/codex/cua_node/lib/node_modules/playwright/index.mjs');
 const {default:worker}=await import('../dist/server/index.js');
 const screenshots=process.env.SOCIAL_QA_SCREENSHOTS;
@@ -14,7 +16,7 @@ globalThis.fetch=async()=>{throw Error('Live requests disabled')};
 try{
   for(const width of [1440,320,480]){
     const context=await browser.newContext({locale:'de-DE',viewport:{width,height:950},serviceWorkers:'block'});
-    const fixture=await learningFixture();
+    const fixture=await learningFixture(),extra=await channelFixture();
     try{
       const page=await context.newPage(),errors=[];
       page.on('pageerror',error=>errors.push(error.message));
@@ -26,7 +28,8 @@ try{
         }
         const request=new Request(url,{headers:{...await req.allHeaders(),'oai-authenticated-user-id':'alice'},
           method:req.method(),body:req.postDataBuffer()});
-        const response=await fixture.route(request)||await worker.fetch(request,fixture.env);
+        const report=url.pathname==='/api/providers/performance';
+        const response=await (report?extra:fixture).route(request)||await worker.fetch(request,fixture.env);
         return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
       });
       await page.goto(origin+'/performance.html?provider=facebook');
@@ -66,8 +69,31 @@ try{
       await page.locator('.knowledge[open] .kn-learning button').click();
       await page.getByText('Noch keine Auswertung für diese Marke aktiviert.').waitFor();
       assert.deepEqual((await (await fixture.request()).json()).rules,{});
+      await page.goto(origin+'/performance.html?provider=x');
+      await page.locator('#performance-read').waitFor();
+      assert.equal(extra.calls.length,0);
+      await page.locator('#performance-read').click();
+      await goal.waitFor();
+      for(const provider of channels){
+        if(provider==='x')continue;
+        await page.locator('#performance-provider').selectOption(provider);
+        await page.locator('#performance-refresh:enabled').waitFor();
+        await goal.selectOption(provider==='pinterest'?'saves':'comments');
+        assert.equal(await page.locator('.performance-post').count(),4);
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,provider);
+        assert.doesNotMatch(await panel.innerText(),/undefined/);
+        if(screenshots&&['pinterest','threads'].includes(provider)){
+          await page.evaluate(()=>scrollTo(0,0));
+          await page.screenshot({path:join(screenshots,provider+'-'+width+'.png')});
+        }
+      }
+      extra.setAccount(null);
+      await page.locator('#performance-provider').selectOption('linkedin');
+      await page.locator('#performance-history').waitFor();
+      assert.match(await page.locator('#performance-status').innerText(),/Unternehmensseite/);
+      assert.equal(await panel.isVisible(),false);
       assert.deepEqual(errors,[]);
       console.log(width,'px OK');
-    }finally{await context.close();fixture.close()}
+    }finally{await context.close();fixture.close();extra.close()}
   }
 }finally{globalThis.fetch=original;await browser.close()}

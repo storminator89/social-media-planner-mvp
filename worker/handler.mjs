@@ -1,3 +1,4 @@
+import {handlePerformance} from '../modules/performance/http.mjs';
 import {BROWSER_HEADERS,foreignBrowserRequest,validOwnerId} from '../modules/security/http-policy.mjs';
 import {serviceTick} from '../modules/automation/cloud-queue.mjs';
 import {handleMcp} from '../modules/automation/mcp.mjs';
@@ -133,6 +134,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
         const publishing=await handleHostedPublishing(request,env,{clock});if(publishing)return secure(publishing);
         const mastodon=await handleHostedMastodon(request,env,{clock});if(mastodon)return secure(mastodon);
         const meta=await handleMetaOAuth(request,env,{transport:oauthTransport,clock});if(meta)return secure(meta);
+        if(url.pathname==='/api/providers/performance')return secure(await handlePerformance(request,env,{transport:oauthTransport,clock}));
         const performance=await handleMetaPerformance(request,env,{transport:oauthTransport,clock});if(performance)return secure(performance);
         const metaComments=await handleMetaComments(request,env,{transport:oauthTransport,clock});if(metaComments)return secure(metaComments);
         const pageComments=await handleLinkedInComments(request,env,{transport:oauthTransport,clock});if(pageComments)return secure(pageComments);

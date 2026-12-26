@@ -28,3 +28,18 @@
   .learn-options>* {width:100%;justify-content:center}
   #performance-discover {gap:12px}
 }
+#performance-discover {gap:8px}
+#performance-discover strong {width:100%;margin-bottom:4px}
+#performance-discover a {display:inline-flex;gap:7px;align-items:center;text-decoration:none;background:#f4f3fc;border-radius:12px;padding:10px 12px}
+#performance-discover a:hover {background:#e8e5fb}
+#performance-discover svg {width:17px;height:17px}
+#performance-page {max-width:min(100%,18rem)}
+#performance-learning summary {margin-top:8px}
+body .performance-post dl:has(div:nth-child(4)) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
+body .performance-post dt {overflow-wrap:anywhere;flex-wrap:wrap}
+@media(max-width:760px){
+  #performance-page,#performance-summary button:nth-child(5):last-child {grid-column:1/-1}
+  #performance-discover {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #performance-discover strong {grid-column:1/-1}
+  #performance-discover a {padding:10px 6px;font-size:.81rem}
+}

@@ -49,7 +49,7 @@ Im Editor kannst du denselben Beitrag mit unterschiedlichen Anhängen vorbereite
 
 ### KI mit Markenwissen
 
-Unter **KI-Wissen → Dokumente** pflegst du Markdown-Notizen. Über **Web & GitHub** prüfst du öffentliche Quellen und gibst einzelne Dokumente für die KI frei. Optional dienen frühere Veröffentlichungen als Stilbeispiele. In der [Beitragsleistung](docs/ki-studio.md#aus-erfolgreichen-beiträgen-lernen) kannst du der KI zeigen, welche Textmerkmale auf deinem Facebook- oder Instagram-Konto mit mehr Kommentaren oder Reaktionen einhergehen. Der **KI-Plan** schlägt Texte für freie Termine vor. Du entscheidest, welche Entwürfe du übernimmst.
+Unter **KI-Wissen → Dokumente** pflegst du Markdown-Notizen. Über **Web & GitHub** prüfst du öffentliche Quellen und gibst einzelne Dokumente für die KI frei. Optional dienen frühere Veröffentlichungen als Stilbeispiele. In der [Beitragsleistung](docs/ki-studio.md#aus-erfolgreichen-beiträgen-lernen) kannst du der KI zeigen, welche Textmerkmale auf einem Kanal mit deinem Ziel zusammenhängen, etwa mehr Antworten, gespeicherten Pins oder Videoaufrufen. Der **KI-Plan** schlägt Texte für freie Termine vor. Du entscheidest, welche Entwürfe du übernimmst.
 
 [OpenAI verbinden und Modelle wählen](docs/ki-studio.md#persönlicher-openai-zugang) · [Markenwissen pflegen](docs/ki-studio.md#ki-wissen-nach-marke) · [Eigenes Modell verwenden](docs/ki-studio.md#eigenes-ki-modell)
 
@@ -73,7 +73,7 @@ Unter **KI-Wissen → Dokumente** pflegst du Markdown-Notizen. Über **Web & Git
 
 Für alle elf Kanäle kannst du Termine vormerken und Inhalte [manuell übergeben](docs/manuelle-kanaluebergabe.md). Die [Funktionsübersicht](docs/funktionen.md) beschreibt die unterstützten Formate und Grenzen je Dienst.
 
-**Nach der Veröffentlichung** findest du im [Kommentar-Postfach](docs/versand.md#kommentar-postfach) Facebook, Instagram über Facebook und LinkedIn-Unternehmensseiten. Aktiviere Hinweise pro Kanal und filtere nach **Nur neue**. Hinweise erfordern einen geöffneten Planer, ein Postfach oder einen Meta-Beleg. Die [Beitragsleistung](docs/versand.md#beitragsleistung) zeigt verfügbare Kennzahlen von Facebook und Instagram.
+**Nach der Veröffentlichung** findest du im [Kommentar-Postfach](docs/versand.md#kommentar-postfach) Facebook, Instagram über Facebook und LinkedIn-Unternehmensseiten. Aktiviere Hinweise pro Kanal und filtere nach **Nur neue**. Hinweise erfordern einen geöffneten Planer, ein Postfach oder einen Meta-Beleg. Die [Beitragsleistung](docs/versand.md#beitragsleistung) vergleicht Beiträge auf allen elf Kanälen, sofern Konto und API die passenden Leserechte haben. Du wählst das Ziel pro Marke und Kanal.
 
 <details>
 <summary><strong>Facebook und Instagram einrichten</strong></summary>

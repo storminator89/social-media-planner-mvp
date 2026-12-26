@@ -3,7 +3,7 @@ import {INSTAGRAM_API_VERSION} from '../instagram/contract.mjs';
 import {tiktokUploadConfigured} from '../social/tiktok-config.mjs';
 import {boundedJSON,hashOAuthState,OAuthHttpError,OAUTH_HTTP_HEADERS,randomBrowserBinding,trustedRequestOwner} from './http-primitives.mjs';
 import {createTokenCipherFromRuntime,textId} from '../providers/token-cipher.mjs';
-import {SOCIAL_PROVIDERS,THREADS_WRITE_SCOPE,PINTEREST_WRITE_SCOPE,REDDIT_WRITE_SCOPE,TIKTOK_UPLOAD_SCOPE,exchangeSocialCode,refreshSocialGrant,socialAuthorizationURL,validateRedditUserAgent,validTikTokScopes} from './social-providers.mjs';
+import {insightsScope,SOCIAL_PROVIDERS,THREADS_WRITE_SCOPE,PINTEREST_WRITE_SCOPE,REDDIT_WRITE_SCOPE,TIKTOK_UPLOAD_SCOPE,exchangeSocialCode,refreshSocialGrant,socialAuthorizationURL,validateRedditUserAgent,validTikTokScopes} from './social-providers.mjs';
 
 const READY='/api/providers/social/readiness';
 const TTL=300000;
@@ -34,7 +34,7 @@ function redirect(url,provider,outcome,cookie){
   return new Response(null,{status:303,headers:{...OAUTH_HTTP_HEADERS,
     Location:provider==='instagram'?`${url.origin}/meta.html?instagram=${outcome}`:`${url.origin}/?${provider}=${outcome}#connections`,...(cookie?{'Set-Cookie':bindingCookie(cookie)}:{})}});
 }
-function parseCallback(url,request,provider,tiktokUpload){
+function parseCallback(url,request,provider,tiktokUpload,insights){
   const mode=request.headers.get('Sec-Fetch-Mode'),dest=request.headers.get('Sec-Fetch-Dest');
   if(url.href.length>8192||url.hash||(mode&&mode!=='navigate')||(dest&&dest!=='document'))return null;
   const params=url.searchParams,keys=[...params.keys()],state=params.get('state');
@@ -48,10 +48,14 @@ function parseCallback(url,request,provider,tiktokUpload){
     !(provider==='tiktok'&&key==='scopes')))return null;
   // Existing profile-only callbacks may omit scopes. Upload requires both the
   // consent response and the token exchange to agree on the exact grant.
-  if(provider==='tiktok'&&(tiktokUpload||params.has('scopes'))&&!validTikTokScopes(params.get('scopes'),tiktokUpload))return null;
+  if(provider==='tiktok'&&(tiktokUpload||insights||params.has('scopes'))&&!validTikTokScopes(params.get('scopes'),tiktokUpload,insights))return null;
   return {state,code};
 }
 
+function insightsEnabled(env,provider){
+  return provider==='threads'&&env.TAKT_THREADS_ANALYTICS_ENABLED==='true'||
+    provider==='tiktok'&&env.TAKT_TIKTOK_ANALYTICS_ENABLED==='true';
+}
 function writeScope(env,provider){
   if(provider==='tiktok'&&tiktokUploadConfigured(env))return TIKTOK_UPLOAD_SCOPE;
   if(provider==='threads'&&env?.TAKT_THREADS_PUBLISHING_ENABLED==='true')return THREADS_WRITE_SCOPE;
@@ -83,11 +87,12 @@ async function runtime(env,url,provider,owner,transport,clock){
   const redirectUri=url.origin+route(provider,'callback');
   // Keep the existing profile-only fingerprint. A write grant needs a new, independently verified login.
   const publishingScope=writeScope(env,provider);
-  const permissions={threadsPublishing:publishingScope===THREADS_WRITE_SCOPE,pinterestPublishing:publishingScope===PINTEREST_WRITE_SCOPE,
+  const insights=insightsEnabled(env,provider);
+  const permissions={insights,threadsPublishing:publishingScope===THREADS_WRITE_SCOPE,pinterestPublishing:publishingScope===PINTEREST_WRITE_SCOPE,
     redditPublishing:publishingScope===REDDIT_WRITE_SCOPE,tiktokUpload:publishingScope===TIKTOK_UPLOAD_SCOPE};
   const mediaOrigin=permissions.tiktokUpload?env.TAKT_TIKTOK_MEDIA_ORIGIN:null;
   const configFingerprint=await digest(['takt-social',1,provider,siteId,redirectUri,clientId,
-    ...(publishingScope?[publishingScope]:[]),...(mediaOrigin?[mediaOrigin]:[])]);
+    ...(insights?[insightsScope(provider,!!publishingScope)]:publishingScope?[publishingScope]:[]),...(mediaOrigin?[mediaOrigin]:[])]);
   let cipher;
   try{cipher=await createTokenCipherFromRuntime({TAKT_TOKEN_KEYRING_JSON:env.TAKT_SOCIAL_KEYRING_JSON},{provider});}
   catch{return null;}
@@ -131,8 +136,8 @@ async function runtime(env,url,provider,owner,transport,clock){
     return query(`SELECT * FROM ${credentials} WHERE ${scope} AND config_fingerprint=? AND connection_id IS NOT NULL`,...keys,configFingerprint).first();
   }
   return {
-    async publishingGrant(){
-      if(!publishingScope)return null;
+    async publishingGrant(readOnly=false){
+      if(!publishingScope&&!(readOnly&&insights))return null;
       const row=await current();
       if(!row||row.expires_at_ms<=now(clock))return null;
       await open(row,'access');
@@ -143,7 +148,7 @@ async function runtime(env,url,provider,owner,transport,clock){
           if(env.TAKT_SITE_ID!==siteId||env.TAKT_SITE_ORIGIN!==url.origin||env[prefix+'_CLIENT_ID']!==clientId||
              (provider==='reddit'&&env.TAKT_REDDIT_USER_AGENT!==redditUserAgent)||
              (permissions.tiktokUpload&&env.TAKT_TIKTOK_MEDIA_ORIGIN!==mediaOrigin)||
-             writeScope(env,provider)!==publishingScope||!publishingStorageReady(env,provider))return null;
+             writeScope(env,provider)!==publishingScope||insightsEnabled(env,provider)!==insights||!readOnly&&!publishingStorageReady(env,provider))return null;
           const live=await current();
           if(!live||live.connection_id!==row.connection_id||live.revision!==row.revision||
               live.access_envelope!==row.access_envelope||live.expires_at_ms<=now(clock))return null;
@@ -186,7 +191,7 @@ async function runtime(env,url,provider,owner,transport,clock){
       return reply({authorizationUrl,expiresAtMs},200,{'Set-Cookie':bindingCookie('__Host-takt-'+provider+'-'+stateHash,binding)});
     },
     async callback(request){
-      const params=parseCallback(url,request,provider,permissions.tiktokUpload);
+      const params=parseCallback(url,request,provider,permissions.tiktokUpload,permissions.insights);
       if(!params)return redirect(url,provider,'failed');
       const stateHash=await hashOAuthState(params.state);
       const name='__Host-takt-'+provider+'-'+stateHash;
@@ -241,6 +246,13 @@ async function getPublishingGrant(provider,env,{owner,siteOrigin,clock=Date.now}
   if(!writeScope(env,provider)||!publishingStorageReady(env,provider)||!textId(owner)||!siteOrigin||siteOrigin!==env.TAKT_SITE_ORIGIN)return null;
   const service=await runtime(env,new URL(siteOrigin),provider,owner,undefined,clock);
   return service?service.publishingGrant():null;
+}
+
+export async function getInsightsGrant(provider,env,{owner,siteOrigin,clock=Date.now}){
+  if(!['threads','pinterest','reddit','tiktok'].includes(provider)||!textId(owner)||siteOrigin!==env.TAKT_SITE_ORIGIN)return null;
+  if(['threads','tiktok'].includes(provider)&&!insightsEnabled(env,provider))return null;
+  const service=await runtime(env,new URL(siteOrigin),provider,owner,undefined,clock);
+  return service?.publishingGrant(true);
 }
 
 export const threadsPublishingReady=(env,siteOrigin)=>publishingReady('threads',env,siteOrigin);

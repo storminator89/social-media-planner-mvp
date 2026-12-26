@@ -9,7 +9,12 @@ const traits = {
 };
 
 export function learningGoals(provider) {
-  return ['interactions','comments','reactions',...(provider==='facebook'?['shares']:[])];
+  if(provider==='pinterest')return ['saves','clicks','outbound'];
+  if(provider==='reddit')return ['comments','score'];
+  const goals=['interactions','comments','reactions'];
+  if(!['instagram','youtube','linkedin'].includes(provider))goals.push('shares');
+  if(['youtube','threads','tiktok'].includes(provider))goals.push('views');
+  return goals;
 }
 
 function median(values) {

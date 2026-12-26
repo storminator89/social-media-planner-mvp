@@ -184,3 +184,27 @@ test('single explicit X profile click navigates once without redundant modal or 
     assert.throws(()=>validateXAuthorization({authorizationUrl:auth.href,expiresAtMs:NOW+5000},{now:()=>NOW,siteOrigin,profileOnly:true}));
   }
 });
+
+test('X timeline requires both a separate operator opt-in and an explicit read request',async t=>{
+  const h=setup(t);
+  assert.match((await (await h.begin()).complete()).headers.get('Location'),/x=linked/);
+  const calls=[];
+  const handler=createSitesHandler({clock:h.clock,oauthTransport:async req=>{
+    calls.push(req);
+    return response(req.url,{data:[{id:'333',author_id:'7654',created_at:new Date(NOW-86400000).toISOString(),
+      text:'Ein Test',public_metrics:{reply_count:3,like_count:1,retweet_count:2}}]});
+  }});
+  const read=(confirm=true)=>handler.fetch(new Request(siteOrigin+'/api/providers/performance?provider=x&days=30',{
+    headers:{'oai-authenticated-user-id':OWNER,'X-Planner-Request':'1',...(confirm?{'X-Takt-X-Read':'1'}:{})}}),h.env);
+  assert.equal((await read()).status,409);
+  h.env.TAKT_X_ANALYTICS_ENABLED='true';
+  assert.equal((await read(false)).status,403);
+  assert.equal(calls.length,0);
+  const data=await (await read()).json();
+  assert.equal(data.posts?.[0].metrics.comments,3);
+  assert.equal(new URL(calls[0].url).pathname,'/2/users/7654/tweets');
+  assert.equal(calls[0].method,'GET');
+  h.env.TAKT_X_ACCESS_POLICY=JSON.stringify({...policy,apiCostsApproved:false});
+  assert.equal((await read()).status,409);
+  assert.equal(calls.length,1);
+});

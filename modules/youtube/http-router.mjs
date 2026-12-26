@@ -27,7 +27,7 @@ function emptyReceipts(){return json({schemaVersion:1,receipts:[],hasMore:false}
 function closedReadiness(){return{schemaVersion:1,provider:'youtube',stage:'not_configured',capabilities:capClosed,targetConfirmed:false,expectedChannelId:null,requiredScopes:YOUTUBE_REQUIRED_SCOPES,authorizationUrl:null,connection:null,canDisconnect:false,uploadPolicy:policy,blockerCodes:['OAUTH_NOT_CONFIGURED','SITE_CALLBACK_IDENTITY_UNVERIFIED','REGISTERED_APP_CONFIGURATION_REQUIRED','AUTHORIZATION_RESPONSE_PROTECTION_UNVERIFIED','SECURE_TOKEN_LIFECYCLE_UNAVAILABLE','ACCOUNT_TARGET_UNCONFIRMED','PRIVATE_UPLOAD_DISABLED','TOKEN_REFRESH_UNAVAILABLE','PUBLISHING_DISABLED']};}
 // Resolve the target per trusted site and owner. A previously selected channel
 // remains pinned across token expiry, disconnect and later Google logins.
-async function ownerConfiguration(db,owner,config){
+export async function ownerConfiguration(db,owner,config){
  if(config.expectedChannelId!==YOUTUBE_DISCOVERY_TARGET)return config;
  const row=await db.prepare(`SELECT expected_channel_id,config_fingerprint,context_fingerprint,lifecycle,revision,auth_epoch
    FROM planner_youtube_credentials WHERE site_id=? AND owner_id=? AND provider=?`).bind(config.siteId,owner,'youtube').first();
