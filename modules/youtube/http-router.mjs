@@ -3,7 +3,7 @@ import {providerRequest} from '../oauth/provider-request.mjs';
 import {readYouTubeRuntimeConfiguration} from './runtime-config.mjs';
 import {createPrivateYouTubeUploadAdapter,YOUTUBE_PRIVATE_LIMITS,YouTubeUploadError} from './private-upload.mjs';
 import {storeYouTubeMedia,readVerifiedYouTubeChunk} from './media.mjs';
-import {pinYouTubeConfiguration,YOUTUBE_DISCOVERY_TARGET,parseYouTubeCallback,YOUTUBE_CALLBACK_PATH,YOUTUBE_REQUIRED_SCOPES,youTubeAuthorizationURL,assertYouTubeOfflineConfiguration} from '../oauth/youtube-contract.mjs';
+import {requestYouTubeReplies,pinYouTubeConfiguration,YOUTUBE_DISCOVERY_TARGET,parseYouTubeCallback,YOUTUBE_CALLBACK_PATH,YOUTUBE_REQUIRED_SCOPES,youTubeAuthorizationURL,assertYouTubeOfflineConfiguration} from '../oauth/youtube-contract.mjs';
 import {createYouTubeConfidentialWebFlow,YouTubeWebBeginError} from '../oauth/youtube-web-transport.mjs';
 import {createYouTubeCipherFromRuntime} from '../providers/youtube-cipher.mjs';
 import {YouTubeCredentialStore} from '../providers/youtube-credential-store.mjs';
@@ -54,7 +54,7 @@ function readiness(meta,settings,hasBucket,config){
  const connection=stage==='ready'?null:{id:meta.connectionId,revision:meta.revision,status:stage,expiresAtMs:meta.expiresAtMs,channelId:meta.channelId};
  return{schemaVersion:1,provider:'youtube',stage,
   ...(settings.privateUploads&&!hasBucket?{mediaUnavailable:true}:{}),
-  capabilities:{initiation:['ready','expired','disconnected'].includes(stage),callback:true,tokenExchange:true,accountVerification:true,mediaIngest:upload,privateUpload:upload,publishing:upload&&settings.publicUploads},...target,requiredScopes:YOUTUBE_REQUIRED_SCOPES,authorizationUrl:null,connection,canDisconnect:['linked','expired'].includes(stage),uploadPolicy:{...policy,reconnect:true},blockerCodes:[...(stage==='expired'?['CONNECTION_EXPIRED']:stage==='disconnected'?['CONNECTION_REMOVED']:[]),...(!uploadEnabled?['PRIVATE_UPLOAD_DISABLED']:[]),'TOKEN_REFRESH_UNAVAILABLE',...(!settings.publicUploads?['PUBLISHING_DISABLED']:[])]};
+  capabilities:{initiation:['ready','expired','disconnected'].includes(stage),callback:true,tokenExchange:true,accountVerification:true,mediaIngest:upload,privateUpload:upload,publishing:upload&&settings.publicUploads},...target,requiredScopes:config.requiredScopes??YOUTUBE_REQUIRED_SCOPES,authorizationUrl:null,connection,canDisconnect:['linked','expired'].includes(stage),uploadPolicy:{...policy,reconnect:true},blockerCodes:[...(stage==='expired'?['CONNECTION_EXPIRED']:stage==='disconnected'?['CONNECTION_REMOVED']:[]),...(!uploadEnabled?['PRIVATE_UPLOAD_DISABLED']:[]),'TOKEN_REFRESH_UNAVAILABLE',...(!settings.publicUploads?['PUBLISHING_DISABLED']:[])]};
 }
 function sameAttempt(b,owner,hash,c){return b&&b.ownerId===owner&&b.siteId===c.siteId&&b.configFingerprint===c.configFingerprint&&b.contextFingerprint===c.contextFingerprint&&b.expectedChannelId===c.expectedChannelId&&b.stateHash===hash;}
 function planInput(op){return{operationId:op.operationId,channelId:op.channelId,media:{...op.media},title:op.metadata.snippet.title,description:op.metadata.snippet.description,tags:[...op.metadata.snippet.tags],categoryId:op.metadata.snippet.categoryId,privacyStatus:op.metadata.status.privacyStatus,madeForKids:op.metadata.status.selfDeclaredMadeForKids,containsSyntheticMedia:op.metadata.status.containsSyntheticMedia};}
@@ -77,7 +77,9 @@ export async function handleYouTube(request,env={}, {transport,clock=Date.now,re
    const origin=request.headers.get('Origin');if(origin&&origin!==config.siteOrigin&&origin!=='https://accounts.google.com')return redirect(config,'failed',stateHash);try{owner=trustedRequestOwner(request);}catch{return redirect(config,'failed',stateHash);}
   }else{owner=trustedRequestOwner(request);if(request.headers.get('Sec-Fetch-Site')==='cross-site'||request.headers.has('Origin')&&request.headers.get('Origin')!==config.siteOrigin)return failure(403,'CROSS_ORIGIN_REQUEST');}
   config=await b.run(()=>ownerConfiguration(env.DB,owner,config));
-  const cipher=await b.run(()=>createYouTubeCipherFromRuntime({TAKT_TOKEN_KEYRING_JSON:settings.keyringSource})),store=new YouTubeCredentialStore(env.DB,{siteId:config.siteId,provider:'youtube',configFingerprint:config.configFingerprint,contextFingerprint:config.contextFingerprint,expectedChannelId:config.expectedChannelId,cipher,clock});
+  const replyAccess=env.TAKT_YOUTUBE_REPLIES_ENABLED==='true';
+  if(replyAccess)config=await b.run(()=>requestYouTubeReplies(config));
+  const cipher=await b.run(()=>createYouTubeCipherFromRuntime({TAKT_TOKEN_KEYRING_JSON:settings.keyringSource})),store=new YouTubeCredentialStore(env.DB,{siteId:config.siteId,provider:'youtube',configFingerprint:config.configFingerprint,contextFingerprint:config.contextFingerprint,expectedChannelId:config.expectedChannelId,cipher,replyAccess,clock});
   const createFlow=beforeExchange=>createYouTubeConfidentialWebFlow(env.DB,config,{clientSecret:settings.clientSecret,transport,operatingContract:settings.operatingContract,beforeExchange,cipher,clock});
   if(path===YOUTUBE_READINESS_PATH){if(request.method!=='GET')return failure(405,'METHOD_NOT_ALLOWED');return json(readiness(await b.run(()=>store.getMetadata(owner)),settings,uploadStorageReady(env.BUCKET),config));}
   if(path===START){

@@ -10,7 +10,7 @@ const path='/api/providers/x/';
 const {siteId,siteOrigin,clientId,appConfigVersion}=input;
 const policy={ownerId:OWNER,siteId,clientId,appConfigVersion,profileAccess:true,storeCredentials:true,apiCostsApproved:true,offlineAccess:false};
 
-function setup(t,{offlineAccess=false,onRequest=()=>{}}={}){
+function setup(t,{offlineAccess=false,replyAccess=false,onRequest=()=>{}}={}){
   const DB=new D1TestAdapter();
   DB.sql.exec(readFileSync(new URL('../../drizzle/0027_x_oauth.sql',import.meta.url),'utf8'));
   t.after(()=>DB.sql.close());
@@ -19,7 +19,11 @@ function setup(t,{offlineAccess=false,onRequest=()=>{}}={}){
     TAKT_X_KEYRING_JSON:JSON.stringify({activeKeyId:'k',keys:{k:Buffer.alloc(32,7).toString('base64')}})};
   let time=NOW;
   const calls=[];
-  const authorizeScope='tweet.read users.read'+(offlineAccess?' offline.access':'');
+  if(replyAccess){
+    env.TAKT_X_ACCESS_POLICY=JSON.stringify({...policy,offlineAccess,replyAccess:true});
+    env.TAKT_X_REPLIES_ENABLED='true';
+  }
+  const authorizeScope=(replyAccess?'tweet.read tweet.write users.read':'tweet.read users.read')+(offlineAccess?' offline.access':'');
   const app=createSitesHandler({clock:()=>time,oauthTransport:async req=>{
     calls.push(req.url);
     onRequest(env);
@@ -38,7 +42,7 @@ function setup(t,{offlineAccess=false,onRequest=()=>{}}={}){
     const res=await post('oauth/start');
     assert.equal(res.status,200);
     const dto=await res.json();
-    validateXAuthorization(dto,{now:()=>time,siteOrigin,profileOnly:true,offlineAccess});
+    validateXAuthorization(dto,{now:()=>time,siteOrigin,profileOnly:true,offlineAccess,replyAccess});
     const url=new URL(dto.authorizationUrl);
     assert.equal(url.searchParams.get('scope'),authorizeScope);
     const cookie=res.headers.get('Set-Cookie').split(';')[0];
@@ -207,4 +211,19 @@ test('X timeline requires both a separate operator opt-in and an explicit read r
   h.env.TAKT_X_ACCESS_POLICY=JSON.stringify({...policy,apiCostsApproved:false});
   assert.equal((await read()).status,409);
   assert.equal(calls.length,1);
+});
+
+test('X reply permission requires both cost approval and the explicit reply policy',async t=>{
+  const h=setup(t,{replyAccess:true});
+  assert.equal((await h.ready()).replyAccess,true);
+  const a=await h.begin();
+  assert.throws(()=>validateXAuthorization(a.dto,{siteOrigin,profileOnly:true,now:h.clock}));
+  assert.match((await a.complete()).headers.get('Location'),/x=linked/);
+  const {activeAccount}=await import('../../modules/performance/accounts.mjs');
+  const scope={provider:'x',owner:OWNER,siteOrigin,clock:h.clock,community:true};
+  assert.equal((await activeAccount(h.env,scope)).canReply,true);
+  h.env.TAKT_X_ACCESS_POLICY=JSON.stringify(policy);
+  assert.equal(await activeAccount(h.env,scope),null);
+  h.env.TAKT_X_ACCESS_POLICY=JSON.stringify({...policy,replyAccess:true,apiCostsApproved:false});
+  assert.equal(await activeAccount(h.env,scope),null);
 });

@@ -4,8 +4,11 @@ export function youtubeUIError(){return new Error('YouTube-Daten konnten nicht s
 export const ytRecord=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 export const ytExact=(value,keys)=>ytRecord(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
 export const ytInteger=value=>Number.isSafeInteger(value)&&value>=0;
-export const ytScopes=value=>Array.isArray(value)&&value.length===YOUTUBE_SCOPES.length&&new Set(value).size===YOUTUBE_SCOPES.length&&value.every(scope=>YOUTUBE_SCOPES.includes(scope));
-export function validateYouTubeAuthorization(value,{now=()=>Date.now(),siteOrigin=globalThis.location?.origin}={}){
+export const ytScopes=(value,replyAccess=false)=>{
+  const required=replyAccess?[...YOUTUBE_SCOPES,'https://www.googleapis.com/auth/youtube.force-ssl']:YOUTUBE_SCOPES;
+  return Array.isArray(value)&&value.length===required.length&&new Set(value).size===required.length&&required.every(scope=>value.includes(scope));
+};
+export function validateYouTubeAuthorization(value,{now=()=>Date.now(),siteOrigin=globalThis.location?.origin,replyAccess=false}={}){
   const fail=()=>{throw youtubeUIError();};
   if(!ytExact(value,['authorizationUrl','expiresAtMs'])||typeof value.authorizationUrl!=='string'||value.authorizationUrl.length>8192||!ytInteger(value.expiresAtMs)||value.expiresAtMs<=now())fail();
   const raw=value.authorizationUrl;
@@ -19,7 +22,7 @@ export function validateYouTubeAuthorization(value,{now=()=>Date.now(),siteOrigi
   if(params.get('response_type')!=='code'||params.get('code_challenge_method')!=='S256'||params.get('access_type')!=='online'||params.get('include_granted_scopes')!=='false'||params.get('prompt')!=='select_account')fail();
   if(!/^[0-9]{3,30}(?:-[A-Za-z0-9_-]{1,128})?\.apps\.googleusercontent\.com$/.test(params.get('client_id')))fail();
   for(const key of ['state','nonce','code_challenge'])if(!/^[A-Za-z0-9_-]{43}$/.test(params.get(key)))fail();
-  if(!ytScopes(params.get('scope').split(' ')))fail();
+  if(!ytScopes(params.get('scope').split(' '),replyAccess))fail();
   let origin;try{origin=new URL(siteOrigin);}catch{fail();}
   if(typeof siteOrigin!=='string'||origin.protocol!=='https:'||origin.username||origin.password||origin.port||origin.search||origin.hash||siteOrigin!==origin.origin)fail();
   if(params.get('redirect_uri')!==siteOrigin+'/api/providers/youtube/oauth/callback')fail();

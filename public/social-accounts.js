@@ -148,6 +148,8 @@ function authorizationURL(id,payload,siteOrigin,now,publishingEnabled=false) {
   }
   const expected = {scope,redirect_uri:callback(id,siteOrigin),response_type:'code'};
   if (publishingEnabled && publishingScope) expected.scope = publishingScope;
+  if (id==='threads'&&payload.insights===true) expected.scope+=',threads_manage_insights'+(payload.readReplies===true?',threads_read_replies':'');
+  if (id==='tiktok'&&payload.insights===true) expected.scope+=',video.list';
   if (id === 'reddit') expected.duration = publishingEnabled ? 'permanent' : 'temporary';
   if (id === 'instagram') expected.enable_fb_login = 'false';
   const client = params.get(id === 'tiktok' ? 'client_key' : 'client_id');

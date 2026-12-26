@@ -124,10 +124,21 @@ Unter **Mehr → Kommentare** zeigt die **Social Inbox** zuerst die Beiträge mi
 | --- | --- | --- |
 | Facebook und Instagram über Facebook | Kommentare zu bis zu zwölf bestätigten Beiträgen der letzten 90 Tage je Kanal | Mit Freigabe direkt senden und unter **Verlauf** prüfen |
 | LinkedIn-Unternehmensseiten | Kommentare zu bestätigten Seitenbeiträgen | Mit Seitenrechten direkt senden und Verlauf prüfen |
-| YouTube | Bis zu 20 aktuelle Hauptkommentare zu öffentlichen Videos des verbundenen Kanals | Kopieren und auf YouTube einfügen |
-| Threads, Bluesky, Mastodon (kanoa.de) | Bis zu zwölf direkte Antworten je Beitrag für bis zu acht eigene Beiträge der letzten 90 Tage. Bei Bluesky und Mastodon nur öffentliche Inhalte. | Kopieren und beim Originalbeitrag einfügen |
+| YouTube | Bis zu 20 aktuelle Hauptkommentare zu öffentlichen Videos des verbundenen Kanals | Direkt bei aktiver Antwortfunktion und Google-Freigabe |
+| Threads, Bluesky, Mastodon (kanoa.de) | Bis zu zwölf direkte Antworten je Beitrag für bis zu acht eigene Beiträge der letzten 90 Tage. Bei Bluesky und Mastodon nur öffentliche Inhalte. | Öffentlich mit der jeweiligen Schreibfreigabe |
+| Reddit | Bis zu zwölf Hauptkommentare je Beitrag für bis zu vier eigene Beiträge in öffentlichen Communities | Direkt bei offenen, nicht archivierten Diskussionen |
+| X | Bis zu 20 aktuelle Erwähnungen, gefiltert auf direkte Antworten öffentlicher Profile auf eigene Beiträge | Direkt nach separater Freigabe der API-Kosten und Schreibrechte |
 
-Für Threads müssen `TAKT_THREADS_ANALYTICS_ENABLED=true` und `TAKT_THREADS_COMMENTS_ENABLED=true` gesetzt sein. Danach das Profil erneut verbinden und `threads_read_replies` freigeben. Andere Kanäle behalten ihre bisherige Anmeldung.
+**Antworten einrichten** · Migration `0043_community_replies` speichert nur einen Prüfwert, den Zeitpunkt und den Versandstatus. Für die sechs zusätzlichen Kanäle prüft Takt unmittelbar vor dem Senden erneut die Kontoverbindung, den ursprünglichen Beitrag und den aktuellen Kommentar. Ein bereits bestätigter oder unklarer Versand desselben Textes an denselben Kommentar löst keinen zweiten Schreibaufruf aus. Bei unklarem Status bitte das Original prüfen. Ein von der Plattform eindeutig abgelehnter Versand kann nach Korrektur neu angestoßen werden.
+
+- [YouTube](youtube-login.md) benötigt die zusätzliche Google-Freigabe `youtube.force-ssl`. Bestehende reine Lese- und Uploadfreigaben bleiben gültig.
+- Threads benötigt `TAKT_THREADS_ANALYTICS_ENABLED=true`, `TAKT_THREADS_COMMENTS_ENABLED=true` und für Antworten `TAKT_THREADS_PUBLISHING_ENABLED=true`. Verbinde das Profil nach der Einrichtung erneut und bestätige `threads_manage_insights`, `threads_read_replies` und `threads_content_publish`.
+- [Bluesky](bluesky-login.md) verwendet die Schreibfreigabe für `app.bsky.feed.post` oder die bereits eingerichtete App-Passwort-Verbindung. Takt bindet Antworten an den Ausgangsbeitrag und die aktuelle Version des Kommentars.
+- [Mastodon](mastodon-login.md) verwendet die separate Freigabe `write:statuses` für dasselbe Profil bei kanoa.de. Beiträge für Follower und Direktnachrichten erscheinen nicht in dieser öffentlichen Inbox.
+- [Reddit](reddit-login.md) nutzt die bestehende Schreibverbindung mit `read` und `submit` sowie dem registrierten User-Agent.
+- [X](x-login.md) erfordert eine kostenpflichtige API-Freigabe für Erwähnungen und Antworten. Der manuelle X-Editor bleibt unabhängig nutzbar.
+
+Die hier verwendeten Schnittstellen für TikTok und Pinterest bieten keine direkte Kommentarantwort. Bei LinkedIn ist dafür eine Unternehmensseite mit den passenden Seitenrechten nötig.
 
 Mit **KI-Entwurf** übergibst du Kommentar, Beitragsauszug, gewünschten Ton und den eventuell begonnenen Entwurf an das gewählte KI-Modell. Prüfe den Vorschlag im Textfeld. Der Entwurf bleibt beim Wechsel zwischen Gesprächen erhalten, bis du die Seite verlässt oder neu lädst. Erst **Antwort senden** veröffentlicht die Antwort. Takt markiert das Gespräch nach bestätigtem Versand als erledigt. Bei unklarem Versand prüfe zuerst den Verlauf. Bei reinem Lesezugriff öffnest du nach **Antwort kopieren** den Originalbeitrag über den Link im Dialog, sofern verfügbar.
 
@@ -135,7 +146,7 @@ Mit `TAKT_META_PAGE_INBOX_ENABLED=true` erhält die Facebook-Seite ein Postfach 
 
 ### Hinweise zu neuen Kommentaren
 
-Aktiviere unter **Kanäle & Hinweise** die Glocke pro Kanal. Bei geöffnetem Takt erscheinen Hinweise in der App, mit deiner Freigabe zusätzlich im Browser ohne Kommentartext. Im sichtbaren Postfach prüft Takt Facebook, Instagram und LinkedIn etwa alle 30 Sekunden, im Planer jede Minute. Die vier weiteren Kanäle werden alle drei Minuten geprüft. Browser können Hintergrundtabs pausieren. Bei geschlossenem Takt gibt es keine Benachrichtigungen.
+Aktiviere unter **Kanäle & Hinweise** die Glocke pro Kanal. Bei geöffnetem Takt erscheinen Hinweise in der App, mit deiner Freigabe zusätzlich im Browser ohne Kommentartext. Im sichtbaren Postfach prüft Takt Facebook, Instagram und LinkedIn etwa alle 30 Sekunden, im Planer jede Minute. Die sechs weiteren Kanäle werden bei aktivierten Hinweisen alle drei Minuten geprüft. Bei X können dadurch Kosten entstehen. Browser können Hintergrundtabs pausieren. Bei geschlossenem Takt gibt es keine Benachrichtigungen.
 
 **Nur neue** filtert die seit Aktivierung erkannten Kommentare. **Als gelesen markieren** gilt nur für die sichtbaren Treffer. Für die Hinweise speichert der Browser pro Kanal Zeitstempel und Lesestatus mit bis zu 512 gehashten Kennungen. Ausschalten entfernt diesen Hinweisstand. Erledigte Kommentare merkt sich der Browser separat über bis zu 1.024 gehashte Kennungen. Namen und Texte werden dafür nicht gespeichert.
 

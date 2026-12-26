@@ -140,7 +140,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
         if(url.pathname==='/api/providers/performance')return secure(await handlePerformance(request,env,{transport:oauthTransport,clock}));
         const performance=await handleMetaPerformance(request,env,{transport:oauthTransport,clock});if(performance)return secure(performance);
         if(url.pathname==='/api/providers/meta/inbox-signals')return secure(await readInboxSignals(request,env,clock));
-        if(url.pathname==='/api/providers/community/comments')return secure(await handleCommunityInbox(request,env,{transport:oauthTransport,clock}));
+        if(['/api/providers/community/comments','/api/providers/community/comments/reply'].includes(url.pathname))return secure(await handleCommunityInbox(request,env,{transport:oauthTransport,clock}));
         const metaComments=await handleMetaComments(request,env,{transport:oauthTransport,clock});if(metaComments)return secure(metaComments);
         const pageComments=await handleLinkedInComments(request,env,{transport:oauthTransport,clock});if(pageComments)return secure(pageComments);
         const metaPublication=await handleMetaPublication(request,env,{transport:oauthTransport,clock});if(metaPublication)return secure(metaPublication);

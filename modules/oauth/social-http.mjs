@@ -190,7 +190,7 @@ async function runtime(env,url,provider,owner,transport,clock){
         ...keys,stateHash,browserHash,configFingerprint,...keys,time,expiresAtMs,...keys,...keys,configFingerprint,time).run();
       if(inserted?.meta?.changes!==1)return fail('LOGIN_UNAVAILABLE',409);
       const authorizationUrl=socialAuthorizationURL({provider,clientId,redirectUri,state,...permissions});
-      return reply({authorizationUrl,expiresAtMs},200,{'Set-Cookie':bindingCookie('__Host-takt-'+provider+'-'+stateHash,binding)});
+      return reply({authorizationUrl,expiresAtMs,...(insights?{insights:true}:{}),...(readReplies?{readReplies:true}:{})},200,{'Set-Cookie':bindingCookie('__Host-takt-'+provider+'-'+stateHash,binding)});
     },
     async callback(request){
       const params=parseCallback(url,request,provider,permissions.tiktokUpload,permissions.insights);

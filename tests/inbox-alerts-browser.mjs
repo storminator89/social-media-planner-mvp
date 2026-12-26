@@ -30,8 +30,8 @@ try{
           constructor(title){window.notifications.push(title);}
         };
       });
-      let failed,combined=false,writes=0,ai=0;
-      const all=['facebook','instagram','linkedin','youtube','threads','bluesky','mastodon'];
+      let failed,combined=false,writes=0,ai=0,replyAccess=false;
+      const all=['facebook','instagram','linkedin','youtube','threads','bluesky','mastodon','reddit','x'];
       const messages=[
         ['Nora Becker','Gibt es dafür schon einen Workshop?','Unser neues Programm für den Sommer'],
         ['Lea','Der Blick hinter die Kulissen gefällt mir!','Ein Tag in der Werkstatt'],
@@ -49,6 +49,12 @@ try{
             assert.match(req.postDataJSON().source,/zweite/);
             return route.fulfill({json:{result:{text:'Morgen geht es weiter!'}}});
           }
+          if(url.pathname==='/api/providers/community/comments/reply'){
+            assert.equal(replyAccess,true);
+            assert.deepEqual(req.postDataJSON(),{provider:'youtube',postId:'p',commentId:'same',text:'Danke!',replyTag:'fresh'});
+            writes++;
+            return route.fulfill({json:{state:'published'}});
+          }
           if(url.pathname==='/api/providers/meta/comments/reply'){
             writes++;
             assert.deepEqual(req.postDataJSON(),{provider:'facebook',postId:'p',commentId:'same',text:'Danke!'});
@@ -58,9 +64,9 @@ try{
             const provider=url.searchParams.get('provider'),i=all.indexOf(provider);
             if(i>=4)return route.fulfill({status:409,json:{error:{code:'CHANNEL_CONNECTION_REQUIRED'}}});
             const [author,text,title]=messages[i];
-            return route.fulfill({json:{provider,canPublish:i<3,
+            return route.fulfill({json:{provider,canPublish:i<3||replyAccess,
               posts:[{id:'p',title,link:i===3?'https://www.youtube.com/watch?v=12345678100':null,
-              comments:[{...comment('same',-120000*(i+1)),author,text}]}]}});
+              comments:[{...comment('same',-120000*(i+1)),author,text,...(i===3&&replyAccess?{replyTag:'fresh'}:{})}]}]}});
           }
         }
         if(url.origin!==origin||req.method()!=='GET'){
@@ -175,6 +181,17 @@ try{
       await rows.first().locator('[data-done]').click();
       await page.locator('[data-view=open]').click();
       assert.equal(await rows.count(),4);
+      replyAccess=true;
+      await select('youtube');
+      await rows.first().locator('[data-reply]').click();
+      await page.locator('#inbox-draft').fill('Danke!');
+      assert.equal(await page.locator('#inbox-send').isVisible(),true);
+      assert.equal(await page.locator('#inbox-copy').isVisible(),false);
+      assert.match(await page.locator('#inbox-target').innerText(),/YouTube.*Öffentlich/);
+      if(screenshots)await page.screenshot({animations:'disabled',path:join(screenshots,'direct-'+width+'.png')});
+      await page.locator('#inbox-send').click();
+      await page.getByText('Antwort veröffentlicht.',{exact:true}).waitFor();
+      assert.equal(writes,2);
       assert.deepEqual(errors,[]);
       console.log(width,'px · opt-in, recovery, deduplication, reply draft, filtering and per-channel read status passed');
     }finally{await context.close();fixture.close();}

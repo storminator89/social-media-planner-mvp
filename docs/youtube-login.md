@@ -56,3 +56,7 @@ Mit `npm run check:setup -- --file .dev.vars youtube` prüfst du beide Varianten
 Für private Uploads die Speicherbindung `BUCKET` einrichten, nach Prüfung `reviewedCloudUploadContract` auf `true` setzen und `TAKT_YOUTUBE_PRIVATE_UPLOAD_ENABLED=true` aktivieren. Für öffentliche und ungelistete Videos ist zusätzlich `TAKT_YOUTUBE_PUBLIC_UPLOAD_ENABLED=true` erforderlich. Google kann die Sichtbarkeit abhängig vom Prüfstatus einschränken.
 
 Takt speichert keinen Google-Refresh-Token. Die Anmeldung startet keinen Upload. Nach erneuter Anmeldung müssen Entwürfe neu vorbereitet und freigegeben werden. Bei unklarem Status eines früheren Uploads zuerst in YouTube Studio prüfen.
+
+## Antworten in der Social Inbox
+
+Für [direkte Antworten](https://developers.google.com/youtube/v3/docs/comments/insert) aktiviere in Google Cloud zusätzlich `https://www.googleapis.com/auth/youtube.force-ssl`. Prüfe vorab die erweiterte Berechtigung und die erforderliche Google-Verifizierung. Setze `TAKT_YOUTUBE_REPLIES_ENABLED=true` auf dem Server. Entferne bei einer bestehenden Anmeldung die alte Freigabe aus Takt und verbinde denselben Kanal erneut. Google muss die zusätzliche Berechtigung bestätigen. Der bestehende Zielkanal bleibt gebunden. Ohne diese Berechtigung bleibt der Entwurf zum Kopieren verfügbar. Takt liest nur öffentliche Videos und sendet nur zu Kommentaren, auf die YouTube Antworten zulässt.

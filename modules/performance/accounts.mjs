@@ -1,5 +1,6 @@
 import {blueskyAnalyticsIdentity} from '../bluesky/oauth-http.mjs';
-import {configuration,INSTANCE} from '../mastodon/publishing-oauth.mjs';
+import {MastodonPublishingGrantStore} from '../mastodon/publishing-grant-store.mjs';
+import {configuration,INSTANCE,SCOPE} from '../mastodon/publishing-oauth.mjs';
 import {MastodonStore} from '../mastodon/store.mjs';
 import {createMastodonCipher} from '../mastodon/cipher.mjs';
 import {getInsightsGrant} from '../oauth/social-http.mjs';
@@ -27,13 +28,13 @@ async function youtube(env,{siteOrigin,owner,clock}){
   const cipher=await createYouTubeCipherFromRuntime({TAKT_TOKEN_KEYRING_JSON:settings.keyringSource});
   const {siteId,configFingerprint,contextFingerprint,expectedChannelId}=config;
   const store=new YouTubeCredentialStore(env.DB,{siteId,provider:'youtube',configFingerprint,contextFingerprint,expectedChannelId,cipher,clock});
-  const {state,channelId,connectionId,authEpoch,revision}=await store.getMetadata(owner);
+  const {state,channelId,connectionId,authEpoch,revision,replyAccess}=await store.getMetadata(owner);
   if(state!=='identity_verified'||!channelId||channelId!==expectedChannelId)return null;
-  return {siteId,subject:channelId,version:[connectionId,authEpoch,revision],label:'YouTube',
+  return {canReply:replyAccess===true&&env.TAKT_YOUTUBE_REPLIES_ENABLED==='true',siteId,subject:channelId,version:[connectionId,authEpoch,revision],label:'YouTube',
     headers:()=>store.withAccessToken(owner,{connectionId,authEpoch},bearer)};
 }
 
-async function mastodon(env,{siteOrigin,owner,clock}){
+async function mastodon(env,{siteOrigin,owner,clock,community}){
   if(env.TAKT_MASTODON_OWNER_ID!==owner||!env.TAKT_MASTODON_CONFIGURATION||
       env.TAKT_MASTODON_ENABLED!=='true')return null;
   const config=configuration(JSON.parse(env.TAKT_MASTODON_CONFIGURATION));
@@ -44,20 +45,32 @@ async function mastodon(env,{siteOrigin,owner,clock}){
   const g=profile?.value;
   if(g?.phase!=='linked'||!/^\d{1,40}$/.test(g.subject)||!/^\w{1,100}$/.test(g.acct)||
       (g.expiresAt!=null&&g.expiresAt<=clock()))return null;
-  return {subject:g.subject,label:'@'+g.acct,version:[profile.version]};
+  const identity={subject:g.subject,label:'@'+g.acct,version:[profile.version],siteId:config.siteId};
+  if(community&&env.TAKT_MASTODON_PUBLISHING_ENABLED==='true'){
+    const context={...base,callback:config.callback,scope:SCOPE,purpose:'publishing'};
+    const row=await new MastodonPublishingGrantStore(env.DB,cipher,context,profile.version).read().catch(()=>null);
+    const v=row?.value;
+    if(v?.phase==='linked'&&v.purpose==='publishing'&&v.scope===SCOPE&&v.subject===g.subject&&(v.profileVersion==null||v.profileVersion===profile.version)&&
+       v.accessToken&&(v.expiresAt==null||v.expiresAt>clock())){
+      return {...identity,canReply:true,version:[profile.version,row.version],headers:()=>bearer(v.accessToken)};
+    }
+  }
+  return identity;
 }
 
-async function xAccount(env,{siteOrigin,owner,clock}){
-  if(env.TAKT_X_ANALYTICS_ENABLED!=='true')return null;
+async function xAccount(env,{siteOrigin,owner,clock,community}){
+  if((community?env.TAKT_X_REPLIES_ENABLED:env.TAKT_X_ANALYTICS_ENABLED)!=='true')return null;
   const runtime=await readXRuntime(env,{profileOnly:true});
   if(!runtime)return null;
   const config=runtime.configuration;
-  const allow=await hostedXPolicy(env,config,owner,new URL('/api/providers/performance',siteOrigin));
+  const path='/api/providers/community/comments';
+  const allow=await hostedXPolicy(env,config,owner,new URL(community?path:'/api/providers/performance',siteOrigin));
+  const write=community&&await hostedXPolicy(env,config,owner,new URL(path+'/reply',siteOrigin));
   if(!allow)return null;
   const context=await ownerContext(config,owner);
   const store=new XOAuthStore(env.DB,{configuration:config,cipher:runtime.cipher});
   async function current(){
-    if(!allow({context,action:'read_x_performance',scopes:config.scopes}))return null;
+    if(!allow({context,action:community?'read_x_replies':'read_x_performance',scopes:config.scopes}))return null;
     const {row,doc}=await store.read(context);
     const c=doc?.connection;
     if(!c||row.state!=='active'||c.state!=='active'||c.id!==row.connection_id||c.revision!==row.revision)return null;
@@ -66,7 +79,8 @@ async function xAccount(env,{siteOrigin,owner,clock}){
   }
   const c=await current();
   if(!c)return null;
-  return {subject:c.grant.subject,label:'@'+c.grant.username,version:[c.id,c.revision],async headers(){
+  return {siteId:config.siteId,canReply:!!write&&write({context,action:'send_x_reply',scopes:config.scopes}),
+    subject:c.grant.subject,label:'@'+c.grant.username,version:[c.id,c.revision],async headers(){
     const active=await current();
     if(!active||active.id!==c.id||active.revision!==c.revision)throw Error('Changed grant');
     return bearer(active.grant.accessToken);
@@ -106,7 +120,10 @@ async function account(env,scope){
   const grant=await getInsightsGrant(provider,env,scope);
   if(!grant)return null;
   const {siteId,subject,label,connectionId,revision}=grant;
-  return {siteId,subject,label,version:[connectionId,revision],async headers(){
+  return {siteId,subject,label,version:[connectionId,revision],
+    canReply:provider==='threads'&&env.TAKT_THREADS_PUBLISHING_ENABLED==='true'&&env.TAKT_THREADS_COMMENTS_ENABLED==='true'||
+      provider==='reddit'&&env.TAKT_REDDIT_PUBLISHING_ENABLED==='true',
+    async headers(){
     return {...bearer(await grant.readAccess()),...(provider==='reddit'?{'User-Agent':env.TAKT_REDDIT_USER_AGENT}:{})};
   }};
 }

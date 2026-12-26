@@ -17,10 +17,10 @@ export async function readXRuntime(env,{profileOnly=false}={}){
  if(env.TAKT_X_ENABLED!=='true')return null;
  const source=env.TAKT_X_CONFIGURATION,secret=env.TAKT_X_CLIENT_SECRET,keyring=env.TAKT_X_KEYRING_JSON;
  if(typeof source!=='string'||source.length>8192||typeof secret!=='string'||!secret||secret.length>4096||!/^[\x21-\x7e]+$/.test(secret)||typeof keyring!=='string')return null;
- try{return{configuration:await createXOAuthConfiguration(JSON.parse(source),{profileOnly}),clientSecret:secret,cipher:await createXCipher(keyring)};}catch{return null;}
+ try{return{configuration:await createXOAuthConfiguration(JSON.parse(source),{profileOnly,replyAccess:profileOnly&&env.TAKT_X_REPLIES_ENABLED==='true'}),clientSecret:secret,cipher:await createXCipher(keyring)};}catch{return null;}
 }
 /** Existing deployments can supply their own action authorizer. The stock Worker
- * accepts only the owner-specific, read-only policy configured on the server. */
+ * accepts only the owner-specific, cost-approved policy configured on the server. */
 export async function handleXOAuth(request,env={}, {transport,authorizeAction,clock=Date.now}={}){
  const url=new URL(request.url);if(!paths.has(url.pathname))return null;
  const callback=url.pathname===X_CALLBACK_PATH,readiness=url.pathname.endsWith('/readiness');
@@ -40,7 +40,7 @@ export async function handleXOAuth(request,env={}, {transport,authorizeAction,cl
    const m=await store.getMetadata(owner,clock());
    const canReconnect=profileOnly&&(m.state==='disconnected'||(m.state==='expired'&&!config.offlineAccess));
    return json({schemaVersion:1,provider:'x',stage:m.state,connected:m.connected,canPublish:false,
-    ...(profileOnly?{profileOnly:true,offlineAccess:config.offlineAccess}:{}),
+    ...(config.replyAccess?{replyAccess:true}:{}),...(profileOnly?{profileOnly:true,offlineAccess:config.offlineAccess}:{}),
     canStart:m.state==='not_connected'||canReconnect,
     canRefresh:config.offlineAccess&&['linked','expired'].includes(m.state),
     canDisconnect:['linked','expired','outcome_unknown'].includes(m.state),

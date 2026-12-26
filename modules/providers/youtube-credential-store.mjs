@@ -1,5 +1,5 @@
 import {fail,fingerprint,textId,channelId,isYouTubeCipher,validToken,snapshot,strings} from './youtube-cipher.mjs';
-import {assertYouTubeOfflineConfiguration,createYouTubeDiscoveryConfiguration,YOUTUBE_DISCOVERY_TARGET} from '../oauth/youtube-contract.mjs';
+import {REPLY_SCOPE,assertYouTubeOfflineConfiguration,createYouTubeDiscoveryConfiguration,YOUTUBE_DISCOVERY_TARGET} from '../oauth/youtube-contract.mjs';
 const dataSnapshot=snapshot,stringArraySnapshot=strings;
 const validateAccessToken=value=>{if(!validToken(value))fail('TOKEN_INVALID');return value;};
 const tickets=new WeakMap();
@@ -8,21 +8,24 @@ const stateHash=value=>fingerprint(value);
 const revision=value=>Number.isSafeInteger(value)&&value>=0;
 const initialInstall="lifecycle='empty' AND revision=0 AND auth_epoch=0";
 const owner=value=>{if(!textId(value))fail('IDENTITY_REQUIRED',401);return value;};
-const canonicalScopes=value=>{const scopes=stringArraySnapshot(value,REQUIRED_SCOPES.length,'GRANT_SCOPES_INVALID').sort();if(scopes.join(' ')!==REQUIRED_SCOPES.join(' '))fail('GRANT_SCOPES_INVALID');return scopes;};
-function grantSnapshot(source,now){
+const canonicalScopes=(value,replies)=>{
+  const required=replies?[REPLY_SCOPE,...REQUIRED_SCOPES]:REQUIRED_SCOPES;
+  const scopes=stringArraySnapshot(value,required.length,'GRANT_SCOPES_INVALID').sort();
+  if(scopes.join(' ')!==required.join(' '))fail('GRANT_SCOPES_INVALID');return scopes;};
+function grantSnapshot(source,now,replies){
   const grant=dataSnapshot(source,['accessToken','tokenType','subject','channelId','scopes','expiresAtMs'],'GRANT_INVALID');
   if(grant.tokenType!=='Bearer'||!textId(grant.subject)||!channelId(grant.channelId)||!Number.isSafeInteger(grant.expiresAtMs)||grant.expiresAtMs<=now)fail('GRANT_INVALID');
-  return{accessToken:validateAccessToken(grant.accessToken),tokenType:'Bearer',subject:grant.subject,channelId:grant.channelId,scopes:canonicalScopes(grant.scopes),expiresAtMs:grant.expiresAtMs};
+  return{accessToken:validateAccessToken(grant.accessToken),tokenType:'Bearer',subject:grant.subject,channelId:grant.channelId,scopes:canonicalScopes(grant.scopes,replies),expiresAtMs:grant.expiresAtMs};
 }
 /** Server-only store. A grant parameter must be a complete, independently
  * verified result of the closed OAuth transport, never JSON accepted from HTTP.
  * No refresh token is accepted or stored. No provider capability is activated. */
 export class YouTubeCredentialStore{
-  #db;#site;#provider;#config;#context;#channel;#cipher;#clock;#brand=Object.freeze({});
-  constructor(db,{siteId,provider,configFingerprint,contextFingerprint,expectedChannelId,cipher,clock=Date.now}={}){
+  #replyAccess;#db;#site;#provider;#config;#context;#channel;#cipher;#clock;#brand=Object.freeze({});
+  constructor(db,{siteId,provider,configFingerprint,contextFingerprint,expectedChannelId,cipher,replyAccess=false,clock=Date.now}={}){
     if(!db?.prepare||!db?.batch||!textId(siteId)||provider!=='youtube'||!fingerprint(configFingerprint)||!fingerprint(contextFingerprint)||
       (!channelId(expectedChannelId)&&expectedChannelId!==YOUTUBE_DISCOVERY_TARGET)||!isYouTubeCipher(cipher)||typeof clock!=='function')fail('STORE_CONFIG_INVALID');
-    this.#db=db;this.#site=siteId;this.#provider=provider;this.#config=configFingerprint;this.#context=contextFingerprint;this.#channel=expectedChannelId;this.#cipher=cipher;this.#clock=clock;
+    this.#replyAccess=replyAccess===true;this.#db=db;this.#site=siteId;this.#provider=provider;this.#config=configFingerprint;this.#context=contextFingerprint;this.#channel=expectedChannelId;this.#cipher=cipher;this.#clock=clock;
   }
   #now(){let now;try{now=this.#clock();}catch{fail('STORE_CLOCK_INVALID',503);}if(!Number.isSafeInteger(now)||now<0||now>Number.MAX_SAFE_INTEGER-600000)fail('STORE_CLOCK_INVALID',503);return now;}
   #stmt(sql,...values){try{return this.#db.prepare(sql).bind(...values);}catch{fail('STORE_UNAVAILABLE',503);}}
@@ -103,7 +106,7 @@ export class YouTubeCredentialStore{
     const binding=dataSnapshot(attemptBinding,['ownerId','siteId','configFingerprint','contextFingerprint','stateHash','expectedChannelId'],'INSTALL_BINDING_INVALID');
     if(binding.ownerId!==who||binding.siteId!==this.#site||binding.configFingerprint!==this.#config||binding.contextFingerprint!==this.#context||binding.stateHash!==record.stateHash||binding.expectedChannelId!==this.#channel)fail('INSTALL_BINDING_INVALID',409);
     const now=this.#now();if(now>=record.expiresAtMs)fail('INSTALL_EXPIRED',409);
-    const value=grantSnapshot(grant,now);
+    const value=grantSnapshot(grant,now,this.#replyAccess);
     if(discovery&&(record.version!==0||record.epoch!==0))fail('INSTALL_FENCE_CHANGED',409);
     const target=discovery?await this.#pin(pinnedConfiguration,value.channelId):this;
     if(value.channelId!==target.#channel)fail('GRANT_CHANNEL_INVALID');
@@ -143,7 +146,7 @@ export class YouTubeCredentialStore{
     // available key. The decrypted string is never returned by this repository.
     if(row.lifecycle==='active'&&row.config_fingerprint===this.#config&&row.context_fingerprint===this.#context&&row.expected_channel_id===this.#channel)await this.#cipher.open('token',this.#ctx(who,row.connection_id),this.#meta(row),this.#envelope(row));
     const state=(row.config_fingerprint!==this.#config||row.context_fingerprint!==this.#context||row.expected_channel_id!==this.#channel)?'configuration_changed':row.lifecycle==='active'?(row.expires_at_ms<=this.#now()?'expired':'identity_verified'):row.lifecycle==='empty'?'not_connected':'disconnected';
-    return{provider:this.#provider,state,channelId:row.expected_channel_id===YOUTUBE_DISCOVERY_TARGET?null:row.channel_id??row.expected_channel_id,connectionId:row.connection_id,revision:row.revision,authEpoch:row.auth_epoch,expiresAtMs:row.expires_at_ms,canPublish:false,canRefresh:false};
+    return{provider:this.#provider,state,...(state==='identity_verified'&&this.#meta(row).scopes.includes(REPLY_SCOPE)?{replyAccess:true}:{}),channelId:row.expected_channel_id===YOUTUBE_DISCOVERY_TARGET?null:row.channel_id??row.expected_channel_id,connectionId:row.connection_id,revision:row.revision,authEpoch:row.auth_epoch,expiresAtMs:row.expires_at_ms,canPublish:false,canRefresh:false};
   }
   async disconnect(who,connectionId,expectedRevision){
     owner(who);if(this.#channel===YOUTUBE_DISCOVERY_TARGET||!textId(connectionId)||!revision(expectedRevision))fail('DISCONNECT_INPUT_INVALID');const time=this.#now(),receipt=crypto.randomUUID();const s=this.#site,p=this.#provider;

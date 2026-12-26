@@ -11,7 +11,7 @@ const BLOCKERS={X_RUNTIME_AND_AUTHORIZATION_REQUIRED:'Sichere Servereinrichtung 
 export function normalizeXReadiness(v){
  const profile=v?.profileOnly===true;
  if(profile&&(typeof v.offlineAccess!=='boolean'||v.stage==='not_configured'))throw invalid();
- if(!exact(v,['schemaVersion','provider','stage','connected','canPublish','canStart','canRefresh','canDisconnect','connection','blockerCodes',...(profile?['profileOnly','offlineAccess']:[])])||v.schemaVersion!==1||v.provider!=='x'||!['not_configured','not_connected','linked','expired','disconnected','outcome_unknown'].includes(v.stage)||v.canPublish!==false||['connected','canStart','canRefresh','canDisconnect'].some(k=>typeof v[k]!=='boolean'))throw invalid();
+ if(!exact(v,['schemaVersion','provider','stage','connected','canPublish','canStart','canRefresh','canDisconnect','connection','blockerCodes',...(profile?['profileOnly','offlineAccess']:[]),...(profile&&v.replyAccess===true?['replyAccess']:[])])||v.schemaVersion!==1||v.provider!=='x'||!['not_configured','not_connected','linked','expired','disconnected','outcome_unknown'].includes(v.stage)||v.canPublish!==false||['connected','canStart','canRefresh','canDisconnect'].some(k=>typeof v[k]!=='boolean'))throw invalid();
  if(!Array.isArray(v.blockerCodes)||new Set(v.blockerCodes).size!==v.blockerCodes.length||v.blockerCodes.some(k=>!Object.hasOwn(BLOCKERS,k))||!v.blockerCodes.includes('PUBLISHING_DISABLED'))throw invalid();
  const hasConnection=['linked','expired','disconnected','outcome_unknown'].includes(v.stage),c=v.connection;
  const named=profile&&hasConnection&&v.stage!=='disconnected'&&typeof c?.username==='string'&&/^[A-Za-z0-9_]{1,15}$/.test(c.username);
@@ -21,14 +21,14 @@ export function normalizeXReadiness(v){
  if(v.connected!==(v.stage==='linked')||v.canStart!==(v.stage==='not_connected'||canReconnect)||v.canDisconnect!==['linked','expired','outcome_unknown'].includes(v.stage)||v.canRefresh&&!['linked','expired'].includes(v.stage)||v.canStart&&v.blockerCodes.some(k=>k!=='PUBLISHING_DISABLED'))throw invalid();
  return structuredClone(v);
 }
-export function validateXAuthorization(v,{now=Date.now,siteOrigin=globalThis.location?.origin,profileOnly=false,offlineAccess=false}={}){
+export function validateXAuthorization(v,{now=Date.now,siteOrigin=globalThis.location?.origin,profileOnly=false,offlineAccess=false,replyAccess=false}={}){
  if(!exact(v,['authorizationUrl','expiresAtMs'])||!integer(v.expiresAtMs)||v.expiresAtMs<=now()||v.expiresAtMs>now()+300000||typeof v.authorizationUrl!=='string'||v.authorizationUrl.length>8192||!v.authorizationUrl.startsWith('https://x.com/i/oauth2/authorize?')||/[\u0000-\u0020\u007f#]/.test(v.authorizationUrl))throw invalid();
  let url,origin;try{url=new URL(v.authorizationUrl);origin=new URL(siteOrigin);}catch{throw invalid();}
  if(origin.origin!==siteOrigin||origin.protocol!=='https:'||origin.port||origin.username||origin.password)throw invalid();
  const keys=['response_type','client_id','redirect_uri','scope','state','code_challenge','code_challenge_method'];
  if([...url.searchParams].length!==keys.length||keys.some(k=>url.searchParams.getAll(k).length!==1)||url.searchParams.get('response_type')!=='code'||url.searchParams.get('code_challenge_method')!=='S256'||url.searchParams.get('redirect_uri')!==siteOrigin+'/api/providers/x/oauth/callback'||!/^[A-Za-z0-9_-]{8,256}$/.test(url.searchParams.get('client_id')))throw invalid();
  for(const k of ['state','code_challenge'])if(!/^[A-Za-z0-9_-]{43}$/.test(url.searchParams.get(k)))throw invalid();
- const scopes=url.searchParams.get('scope').split(' '),required=profileOnly?['tweet.read','users.read',...(offlineAccess?['offline.access']:[])]:['tweet.read','tweet.write','users.read'];
+ const scopes=url.searchParams.get('scope').split(' '),required=profileOnly?['tweet.read',...(replyAccess?['tweet.write']:[]),'users.read',...(offlineAccess?['offline.access']:[])]:['tweet.read','tweet.write','users.read'];
  if(profileOnly&&scopes.length!==required.length)throw invalid();
  if(new Set(scopes).size!==scopes.length||!required.every(s=>scopes.includes(s))||scopes.some(s=>![...required,'offline.access'].includes(s)))throw invalid();
  return {authorizationUrl:v.authorizationUrl,expiresAtMs:v.expiresAtMs};
@@ -53,7 +53,7 @@ export function createXConnectionClient({fetcher=globalThis.fetch.bind(globalThi
   }
   return {
     async load({signal}={}){return normalizeXReadiness(await request('/api/providers/x/oauth/readiness',{signal}));},
-    async start({signal,profileOnly,offlineAccess}={}){return validateXAuthorization(await request('/api/providers/x/oauth/start',{method:'POST',body:{},signal}),{now,siteOrigin,profileOnly,offlineAccess});},
+    async start({signal,profileOnly,offlineAccess,replyAccess}={}){return validateXAuthorization(await request('/api/providers/x/oauth/start',{method:'POST',body:{},signal}),{now,siteOrigin,profileOnly,offlineAccess,replyAccess});},
     async renew({connectionId:id,expectedRevision},{signal}={}){
       if(!connectionId(id)||!integer(expectedRevision)||expectedRevision<1)throw invalid();
       await request('/api/providers/x/refresh',{method:'POST',body:{connectionId:id,expectedRevision},signal});
@@ -89,14 +89,14 @@ export function createXConnectionController({siteOrigin=globalThis.location?.ori
  function ask(action){
   if(!visible||disposed||checkExpiry()||!available(action))return;
   state={...state,operation:'confirm'+action,message:''};
-  if(action==='start'&&state.readiness.profileOnly)return confirm('start');
+  if(action==='start'&&state.readiness.profileOnly&&!state.readiness.replyAccess)return confirm('start');
   emit();
  }
  function cancelAction(){if(!visible||disposed||!state.operation.startsWith('confirm'))return;state={...state,operation:'idle'};checkExpiry();emit();}
  async function confirm(action){if(!visible||disposed||checkExpiry()||state.operation!=='confirm'+action||!availableWithConfirmation(action))return;const connection=state.readiness.connection,r=begin();state={...state,operation:{start:'starting',renew:'renewing',disconnect:'disconnecting'}[action],message:action==='start'?'Offizielle X-Freigabe wird vorbereitet …':'Anfrage wird einmal gesendet. Danach wird der Serverstatus geprüft.'};emit();
   if(action==='start'){try{
-   const {profileOnly,offlineAccess}=state.readiness;
-   const result=validateXAuthorization(await client.start({signal:r.signal,profileOnly,offlineAccess}),{now,siteOrigin,profileOnly,offlineAccess});if(!current(r))return;state={...state,operation:'navigating',message:'Weiterleitung zu X. Noch keine bestätigte Verbindung.'};emit();navigate(result.authorizationUrl);}catch{if(!current(r))return;state={...initial(),phase:'error',message:'Weiterleitung nicht bestätigt. Bitte Status prüfen; kein automatischer neuer Versuch.'};emit();}return;}
+   const {profileOnly,offlineAccess,replyAccess}=state.readiness;
+   const result=validateXAuthorization(await client.start({signal:r.signal,profileOnly,offlineAccess,replyAccess}),{now,siteOrigin,profileOnly,offlineAccess,replyAccess});if(!current(r))return;state={...state,operation:'navigating',message:'Weiterleitung zu X. Noch keine bestätigte Verbindung.'};emit();navigate(result.authorizationUrl);}catch{if(!current(r))return;state={...initial(),phase:'error',message:'Weiterleitung nicht bestätigt. Bitte Status prüfen; kein automatischer neuer Versuch.'};emit();}return;}
   let message='Anfrage verarbeitet. Maßgeblich ist der neu geladene Serverstatus.';try{await client[action]({connectionId:connection.id,expectedRevision:connection.revision},{signal:r.signal});}catch{message='Ausgang der Anfrage unklar. Nur der Status wird neu geprüft; die Aktion wird nicht wiederholt.';}
   if(!current(r))return;state={...initial(),message};await load();
  }
@@ -115,12 +115,13 @@ export function renderXConnection({phase='idle',readiness=null,operation='idle',
  const known=phase==='ready'&&readiness,stage=known?readiness.stage:null;
  const profile=known&&readiness.profileOnly;
  const account=profile&&stage==='linked'&&readiness.connection?.username;
- const label=account?'@'+account+' · Nur Profil':profile&&stage==='linked'?'Profil verbunden':operation==='renewing'?'Erneuerung läuft':phase==='loading'?'Wird geladen':COPY[stage]||'Status unbekannt';
+ const label=account?'@'+account+(readiness.replyAccess?' · Antworten':' · Nur Profil'):profile&&stage==='linked'?'Profil verbunden':operation==='renewing'?'Erneuerung läuft':phase==='loading'?'Wird geladen':COPY[stage]||'Status unbekannt';
  const idle=operation==='idle',busy=['starting','navigating','renewing','disconnecting'].includes(operation);
  const actionIcons={start:'link',renew:'refresh',disconnect:'logout'};
  const button=(action,text,style='subtle')=>`<button type="button" class="button ${style}" data-x-action="${action}" ${idle?'':'disabled'}>${actionIcon(actionIcons[action])}${text}</button>`;
  const action=operation.startsWith('confirm')?operation.slice(7):null;
  const confirmations={start:['X-Konto freigeben?','Bei X werden tweet.read, users.read und tweet.write angefragt. tweet.write erteilt Schreibzugriff bei X. Der Versand in Takt bleibt gesperrt. offline.access braucht eine eigene Freigabe. Auch API-Aufrufe können Kosten verursachen.','Weiter zur X-Freigabe'],renew:['X-Zugriff einmal erneuern?','Takt sendet eine einzige Erneuerungsanfrage. Fahre mit genehmigtem API-Zugang und Kostenlimit fort.','Jetzt einmal erneuern'],disconnect:['Zugriff aus Takt entfernen?','Bereits gesendete Anfragen können weiterlaufen. Die X-Freigabe wird nicht widerrufen und Beiträge bleiben erhalten.','Zugriff jetzt entfernen']};
+ if(readiness?.replyAccess)confirmations.start[1]='Takt fragt tweet.write für öffentliche Antworten an. X kann Lesezugriffe und Antworten berechnen.';
  const c=confirmations[action];
  const renew=stage==='expired'&&readiness.canRefresh;
  let primary=renew?button('renew','Erneuern','primary'):
@@ -138,7 +139,7 @@ export function renderXConnection({phase='idle',readiness=null,operation='idle',
    ${known&&readiness.connection?.expiresAtMs?`<p class="connection-description">Bestätigtes Zugriffsende ${escape(new Date(readiness.connection.expiresAtMs).toLocaleString('de-DE'))}</p>`:''}
    ${controls.length?`<div class="account-actions x-actions">${controls.join('')}</div>`:''}
    ${renderProviderSetup(X_SETUP_DATA,{siteOrigin:options.siteOrigin,expandedDetails:setupExpanded,showSteps,diagnostics:known?readiness.blockerCodes.map(code=>BLOCKERS[code]):[]})}`;
- const notice=`${profile&&readiness.canStart?`<p class="connection-description">Nur Lesezugriff${readiness.offlineAccess?' mit Erneuerung':''} · X kann die Kontoprüfung berechnen.</p>`:''}
+ const notice=`${profile&&readiness.canStart?`<p class="connection-description">${readiness.replyAccess?'Antworten mit tweet.write':'Nur Lesezugriff'}${readiness.offlineAccess?' mit Erneuerung':''} · X kann die Kontoprüfung berechnen.</p>`:''}
    ${stage==='outcome_unknown'?'<p class="connection-description">Prüfe den Status vor weiteren Aktionen.</p>':''}
    ${c?`<div class="x-confirm" role="group" aria-labelledby="x-confirm-title"><h3 id="x-confirm-title">${c[0]}</h3><p>${c[1]}</p><div><button type="button" class="button subtle" data-x-cancel>Abbrechen</button><button type="button" class="button ${action==='disconnect'?'danger':'primary'}" data-x-confirm="${action}">${actionIcon(actionIcons[action])}${c[2]}</button></div></div>`:''}
    <div class="x-feedback ${phase==='error'?'has-error':''}" role="${phase==='error'?'alert':'status'}" aria-live="polite">${escape(message)}</div>`;

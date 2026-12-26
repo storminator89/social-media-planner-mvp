@@ -340,3 +340,36 @@ test('history limits the newest results to 100 and keeps older receipts addressa
   await f.call('current/'+state.revision,{},405);
   assert.equal(f.writes.length,101);
 });
+
+test('Inbox uses the separate Mastodon write grant only for its linked profile and public replies',async t=>{
+  const {env,grants}=await fixture(t);
+  const {handleCommunityInbox}=await import('../../modules/social/community-inbox.mjs');
+  const path=origin+'/api/providers/community/comments';
+  const headers={'oai-authenticated-user-id':owner,'X-Planner-Request':'1',Origin:origin,'Content-Type':'application/json'};
+  const calls=[];
+  const transport=async req=>{
+    const url=new URL(req.url);
+    const reply=data=>{const res=Response.json(data);Object.defineProperty(res,'url',{value:req.url});return res};
+    calls.push({path:url.pathname,token:req.headers.get('authorization'),body:await req.text()});
+    const created_at=new Date(start-60000).toISOString();
+    if(url.pathname.endsWith('/verify_credentials'))return reply({id:subject});
+    if(url.pathname.endsWith('/context'))return reply({descendants:[{id:'12',visibility:'public',in_reply_to_id:'11',created_at,content:'Hallo'}]});
+    if(req.method==='GET')return reply([{id:'11',visibility:'public',account:{id:subject},replies_count:1,content:'Post',created_at}]);
+    return reply({account:{id:subject},id:'13',in_reply_to_id:'12',visibility:'public'});
+  };
+  const options={clock:()=>start,transport};
+  const read=async()=>await (await handleCommunityInbox(new Request(path+'?provider=mastodon',{headers}),env,options)).json();
+  const data=await read();
+  assert.equal(data.canPublish,true);
+  const body={provider:'mastodon',postId:'11',commentId:'12',text:'Antwort',replyTag:data.posts[0].comments[0].replyTag};
+  const send=()=>handleCommunityInbox(new Request(path+'/reply',{method:'POST',headers,body:JSON.stringify(body)}),env,options);
+  assert.deepEqual(await (await send()).json(),{state:'published'});
+  assert.equal(calls.length,6);
+  assert.ok(calls.slice(0,4).every(c=>!c.token));
+  assert.ok(calls.slice(4).every(c=>c.token==='Bearer '+accessToken));
+  assert.equal(new URLSearchParams(calls.at(-1).body).get('in_reply_to_id'),'12');
+  const prior=await grants.read();
+  await grants.write(prior,{...prior.value,subject:'999'});
+  assert.equal((await read()).canPublish,false);
+  assert.equal((await send()).status,403);
+});
