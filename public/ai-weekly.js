@@ -1,0 +1,143 @@
+import {actionIcon as icon} from './takt-icons.js';
+import {CHANNELS} from './data-client/planner-targets.mjs';
+
+export async function weeklyRequest(action,state,settings){
+  const res=await fetch('/api/ai/weekly',{method:action?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
+    headers:{'X-Planner-Request':'1',...(action?{'Content-Type':'application/json'}:{})},
+    signal:AbortSignal.timeout(action==='prepare'?75000:12000),
+    body:action?JSON.stringify({action,version:state.version,...(settings?{settings}:{})}):undefined});
+  const data=await res.json();
+  if(!res.ok)throw Object.assign(Error(data?.error?.message||'Wochenplan nicht verfügbar.'),{code:data?.error?.code});
+  if(!data?.version||!Array.isArray(data.rows))throw Error('Wochenplan nicht bestätigt.');
+  return data;
+}
+
+const dates=new Intl.DateTimeFormat('de-DE',{day:'numeric',month:'short',timeZone:'UTC'});
+const short=day=>dates.format(new Date(day+'T12:00Z'));
+function summary(state){
+  if(state.rows.length)return state.rows.length+(state.rows.length===1?' Vorschlag':' Vorschläge')+' ab '+short(state.week);
+  if(state.status==='preparing')return 'Woche wird vorbereitet …';
+  if(state.status==='full')return 'Keine freien Termine ab '+short(state.week);
+  if(state.status==='failed')return 'Keine Vorschläge erhalten · nächste Woche neuer Versuch';
+  return state.settings?'Wochenplan aktiv':'Jede Woche vorbereiten';
+}
+
+let loading;
+export async function showWeeklyHome(root,open){
+  if(!root)return;
+  function paint(label,review=false){
+    if(!root.isConnected)return;
+    root.hidden=false;
+    root.innerHTML='<div>'+icon('sparkles')+'<strong></strong><button type="button" class="button subtle"></button></div>';
+    root.querySelector('strong').textContent=label;
+    const button=root.querySelector('button');
+    button.textContent=review?'Vorschläge prüfen':'Wochenplan';
+    button.onclick=()=>open(review);
+  }
+  async function check(){
+    let state=await weeklyRequest();
+    if(state.due){
+      if(document.hidden||!document.querySelector('#weekly-home'))return state;
+      paint('Woche wird vorbereitet …');
+      try{state=await weeklyRequest('prepare',state)}
+      catch(e){
+        if(e.code==='WEEKLY_CHANGED')return weeklyRequest();
+        return {issue:e.code?e.message:'Wochenplan bitte prüfen.'};
+      }
+    }
+    return state;
+  }
+  try{
+    loading??=check().finally(()=>{loading=null});
+    const result=await loading;
+    if(!root.isConnected)return;
+    if(result.issue)paint(result.issue);
+    else if(result.settings)paint(summary(result),!!result.rows.length);
+    else root.hidden=true;
+    if(result.due&&document.hidden){
+      document.addEventListener('visibilitychange',()=>{
+        if(root.isConnected&&!document.hidden)void showWeeklyHome(root,open);
+      },{once:true});
+    }
+    if(result.status==='preparing')setTimeout(()=>{if(root.isConnected)void showWeeklyHome(root,open)},10000);
+  }catch{/* The regular planner remains available without the optional vault. */}
+}
+
+export function weeklyControls({root,getSettings,restore,review,afterChange,setBusy,enable,update}){
+  let state,available=false;
+  root.innerHTML=`<summary>${icon('sparkles')}<strong></strong>${icon('chevron-down')}</summary>
+    <div><p data-info></p><p data-stored></p><div>
+      <button data-review>Vorschläge prüfen</button>
+      <button data-discard>Verwerfen</button>
+      <button data-restore>Vorgaben laden</button>
+
+      <button data-stop>Deaktivieren</button>
+    </div><span aria-live="polite"></span></div>`;
+  const el=name=>name==='enable'?enable:root.querySelector('[data-'+name+']');
+  const message=root.querySelector('span[aria-live]');
+  function paint(){
+    const s=state.settings,ready=!!state.rows.length;
+    root.querySelector('strong').textContent=summary(state);
+    el('info').textContent=ready?'Die Vorschläge bleiben bis zur Prüfung erhalten.':
+      'Beim ersten Öffnen der Übersicht pro Woche plant Takt die Folgewoche. Bis zu fünf freie Termine, eine kostenpflichtige Textanfrage, kein Versand.';
+    el('stored').textContent=s?[s.days.map(d=>['So','Mo','Di','Mi','Do','Fr','Sa'][d]).join(', '),s.time,s.zone,
+      ...s.targets.map(id=>CHANNELS.find(c=>c.id===id)?.name),s.model].join(' · '):'';
+    el('stored').hidden=!s;
+    el('stop').hidden=!s;
+    el('discard').hidden=el('review').hidden=!ready;
+    el('restore').hidden=!s||ready||root.dataset.disabled==='true';
+    if(root.dataset.disabled==='true'){
+      el('review').hidden=true;
+      el('info').textContent='OpenAI erneut verbinden, um den Wochenplan zu bearbeiten.';
+    }
+    available=!!state&&state.status!=='preparing'&&!ready;
+    el('enable').textContent=s?'Aktuelle Vorgaben übernehmen':'Wöchentlich aktivieren';
+    root.hidden=false;
+    mode();
+  }
+  function mode(){
+    enable.hidden=!available||!root.open||root.hidden||root.dataset.disabled==='true';
+    update();
+  }
+  root.ontoggle=mode;
+  async function run(task){
+    message.textContent='';
+    setBusy(true);
+    try{await task()}catch(e){message.textContent=e.message;root.open=true}
+    finally{setBusy(false)}
+  }
+  async function change(action,settings){
+    state=await weeklyRequest(action,state,settings);
+    paint();
+    message.textContent=action==='stop'?'Deaktiviert.':action==='dismiss'?'Vorschläge verworfen.':'Gespeichert.';
+    afterChange(action);
+  }
+  el('enable').onclick=()=>run(async()=>{
+    const s=getSettings();
+    if(!confirm('Beim Öffnen der Übersicht bis zu eine kostenpflichtige Textanfrage pro Woche mit '+s.model+' erlauben? Takt speichert deine Vorgaben und nutzt die gewählte Wissenseinstellung. Die Vorschläge werden nicht veröffentlicht.'))return;
+    await change('enable',s);
+  });
+  el('stop').onclick=()=>run(async()=>{
+    if(confirm('Wochenplan deaktivieren und gespeicherte Vorgaben sowie offene Vorschläge löschen?'))await change('stop');
+  });
+  el('discard').onclick=()=>run(async()=>{if(confirm('Diese Wochenvorschläge verwerfen?'))await change('dismiss')});
+  el('restore').onclick=()=>run(()=>restore(state.settings));
+  el('review').onclick=()=>run(async()=>{await restore(state.settings);review(state)});
+  return async autoReview=>{
+    try{
+      state=await weeklyRequest();
+      if(root.dataset.disabled==='true'&&!state.settings)return;
+      paint();
+    }
+    catch(e){
+      if(e.code==='WEEKLY_UNAVAILABLE'||root.dataset.disabled==='true')return;
+      root.hidden=false;root.open=true;
+      root.querySelector('strong').textContent='Wochenplan';
+      root.querySelector('div').replaceChildren(document.createTextNode('Bitte Wochenplan erneut öffnen.'));
+      return;
+    }
+    if(state.rows.length||autoReview)root.open=true;
+    mode();
+    if(autoReview&&state.rows.length&&root.isConnected&&root.dataset.disabled!=='true')el('review').click();
+  };
+}

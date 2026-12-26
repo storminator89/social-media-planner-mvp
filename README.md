@@ -73,6 +73,18 @@ Zur Auswahl stehen bereits in Beiträgen gespeicherte Dateien mit Beschreibung. 
 
 OAuth-Vorbereitung ist kein Nachweis einer funktionsfähigen Live-Verbindung. Automatischer Versand, Analytics und Teamfunktionen sind nicht als vollständig verfügbar zugesichert.
 
+## KI-Wochenplan
+
+**Übersicht → KI-Plan** zeigt für die ausgewählten Kanäle die freien Termine vor der Erstellung. Takt überspringt Überschneidungen mit geplanten Beiträgen und anderen KI-Terminvorschlägen, pausierte Kanäle, zu kurze Abstände und unklare Uhrzeiten bei der Zeitumstellung. Für eine vollständig belegte Woche entfällt die Textanfrage.
+
+Mit einem persönlichen OpenAI-Zugang auf der gehosteten Takt-Seite kannst du **Jede Woche vorbereiten** aufklappen. Wähle Thema, Wochentage, Uhrzeit, Kanäle, Modell und optional eine Marke. Bestätige **Wöchentlich aktivieren** erst, wenn dafür wöchentlich API-Kosten anfallen dürfen. Die Funktion ist anfangs ausgeschaltet.
+
+- Beim ersten Öffnen der Übersicht pro Woche erstellt Takt bis zu fünf Vorschläge für die folgende Woche ab Montag. Das funktioniert bei sichtbarer Übersicht, auch direkt nach dem Aktivieren dort. Bei geschlossener App läuft keine Generierung.
+- Takt reserviert die Woche vor dem Aufruf. Es gibt höchstens eine automatische Textanfrage je Zielwoche. Offene Vorschläge bleiben erhalten und blockieren die nächste Erstellung. Nach einer unklaren Antwort erfolgt für die gleiche Woche keine automatische Wiederholung.
+- Takt speichert die Vorgaben und Vorschläge verschlüsselt pro Konto und Site. An das Modell gehen Thema, Kanäle, freie Termine, Titel der vorherigen Vorschläge und gegebenenfalls das ausgewählte Markenwissen. Der Belegungsabgleich benötigt keine Übermittlung fremder Beitragstexte.
+- Wähle **Vorschläge prüfen**, bearbeite die Texte und speichere deine Auswahl als Entwürfe. Zusätzliche Bilder und Kanaltexte werden nur auf Wunsch erzeugt. Termine und Versand gibst du separat frei.
+- Unter **KI-Plan → Wochenplan aktiv** kannst du Vorgaben laden, aktualisieren oder die Funktion deaktivieren. Bei einem geänderten OpenAI-Zugang ist eine erneute Aktivierung erforderlich. Beim Deaktivieren werden Einstellungen und offene Vorschläge gelöscht. Die zuletzt reservierte Woche bleibt zur Kostenbegrenzung gespeichert. Bereits gestartete Anfragen können Kosten verursachen.
+
 ## KI-Studio und Shorts
 
 Im **Studio** kannst du ein Thema und Markenvorgaben eingeben oder eine gespeicherte Idee als Briefing öffnen. Danach bearbeitest du die Szenen und prüfst die Captions je Kanal. Die Vorschau kombiniert Text, eigene Bilder oder Videoclips und eine optionale Tonspur. Das Studio rendert Hochkantvideos mit 720 × 1280 Pixeln und bis zu 60 Sekunden im geöffneten Browser. Es lädt je nach Browser MP4 oder WebM herunter und speichert das Ergebnis auf Wunsch als normalen Entwurf. Die Weiterbearbeitung und Freigabe erfolgen in Takt. Für YouTube Shorts kannst du die heruntergeladene Datei im bestehenden YouTube-Upload verwenden.
