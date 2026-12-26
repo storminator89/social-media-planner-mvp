@@ -121,13 +121,18 @@ export async function fetchSource(source,origin,transport,feedReader=null){
          typeof item.tag_name!=='string'||!item.tag_name.trim())throw Error('release');
       const title=feedReader?source.repo+' · '+item.tag_name.trim():source.repo+' · Release';
       page={title,body:'# '+item.tag_name.trim()+'\n\n'+item.body.trim()};
+      // Never reuse a moving "latest" link in a scheduled release post.
+      // Derive the link from the validated repository, never from html_url.
+      const tag=item.tag_name.trim();
+      if(feedReader&&tag.length<=190&&tag.isWellFormed()&&!/^\.+$/.test(tag))
+        page.tagUrl='https://github.com/'+source.repo+'/releases/tag/'+encodeURIComponent(tag);
     }else{
       const title=source.file?source.repo+' · '+source.file.split('/').at(-1):source.repo||host;
       page=mime==='text/html'?extract(text,host):{title,body:text};
     }
     const body=page.body.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').trim();
     if(!body)throw Error('empty');
-    return {url:source.link,title:page.title.replace(/\s+/g,' ').trim().slice(0,80).toWellFormed()||host,
+    return {url:source.link,...(page.tagUrl?{tagUrl:page.tagUrl}:{}),title:page.title.replace(/\s+/g,' ').trim().slice(0,80).toWellFormed()||host,
       body:body.slice(0,12000).toWellFormed(),truncated:body.length>12000};
   }finally{
     clearTimeout(timer);

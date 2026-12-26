@@ -83,6 +83,9 @@ function openRadar(start,{update,plan,campaigns},firstTab){
           });
           bar.append(iconAction(archived?'Wiederherstellen':'Ausblenden',change,archived?'undo':'archive','quiet'));
           if(!archived){
+            if(story.kind==='release')bar.append(action('Release-Kampagne',()=>{
+              close();campaigns({...story,bundle:true,brandId:data.config.brandId,goal:data.config.goal,audience:data.config.audience});
+            },'sparkles','primary'));
             bar.append(action('Serie',()=>{close();campaigns({...story,brandId:data.config.brandId,goal:data.config.goal})},'layers'),
               action('Beitrag planen',()=>transfer(story),'edit'));
           }
@@ -168,9 +171,12 @@ export async function showRadarHome(root,openPlan,campaigns){
     if(items.length){
       const topics=node('div','ed-highlights');
       for(const story of items.slice(0,3)){
-        const button=action('',()=>openPlan(false,brief(value,story,false)),'','ed-highlight');
-        button.append(node('small','',[titles[story.kind],story.matches[0]||new URL(story.url).hostname.replace(/^www\./,'')].join(' · ')),
-          node('strong','',story.title));button.title='Beitrag vorbereiten · '+story.title;topics.append(button);
+        const release=story.kind==='release';
+        const button=action('',()=>release?
+          campaigns({...story,bundle:true,brandId:available.brandId,goal:available.goal,audience:available.audience}):
+          openPlan(false,brief(value,story,false)),'','ed-highlight');
+        button.append(node('small','',[release?'Release-Kampagne':titles[story.kind],story.matches[0]||new URL(story.url).hostname.replace(/^www\./,'')].join(' · ')),
+          node('strong','',story.title));button.title=(release?'Release-Kampagne':'Beitrag vorbereiten')+' · '+story.title;topics.append(button);
       }
       root.append(topics);
     }

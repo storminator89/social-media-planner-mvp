@@ -5,6 +5,7 @@ import {insertAttribution} from './outcome-stats.js';
 import {openCampaigns} from './campaigns.js';
 import {calendarBatch} from './campaign-core.js';
 import {showRadarHome} from './content-radar.js';
+import {openRelease} from './release.js';
 import {showDaily} from './daily.js';
 import {showWeeklyHome} from './ai-weekly.js';
 import {createDeliveryWatch} from './delivery-health.js';
@@ -2898,8 +2899,8 @@ function showCampaigns(source=null,selected=null,experiments=false){
   if(calendarRescheduleBusy())return;
   let revision=state.revision;
   const zone=currentZone();
-  const open=experiments?openExperiments:openCampaigns;
-  open({posts:state.posts,zone,channels:state.channels,source,selected,plan:openEditorialPlan,changed:refreshBriefing,
+  const open=experiments?openExperiments:source?.bundle?openRelease:openCampaigns;
+  open({posts:state.posts,zone,channels:state.channels,source,selected,plan:openEditorialPlan,changed:refreshBriefing,show:id=>showCampaigns(null,id),
     experiments:()=>showCampaigns(null,null,true),
     async commit(drafts,brands){
       const assigned=await saveEditorialDrafts(drafts,brands,revision,zone);

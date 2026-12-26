@@ -75,7 +75,7 @@ export function openCampaigns({posts,zone,plan,edit,schedule,experiments,source=
       const item=node('article','ed-story');
       const meta=node('div','ed-meta');
       meta.append(node('strong','ed-badge',row.format),
-        node('span','',!post?'Aus der Planung entfernt':post.status==='scheduled'?'Geplant':'Entwurf'));
+        node('span','',!post?'Aus der Planung entfernt':post.status==='scheduled'?'Geplant':/^X-Thread · [23]\/3$/.test(row.format)?'Antwortentwurf':'Entwurf'));
       if(row.at)meta.append(node('span','',moment(row.at,zone)));
       item.append(meta);
       if(post){
@@ -86,6 +86,20 @@ export function openCampaigns({posts,zone,plan,edit,schedule,experiments,source=
         actions.append(node('small','',post.channels.map(nameOf).join(' · ')));
         const actionsRight=node('div','ed-actions');
         actionsRight.append(iconAction('Beitrag wiederverwenden',()=>compose({title:post.title||displayTitle(post),body:post.text,brandId:campaign.brandId}),'copy'));
+        if(row.format.startsWith('X-Thread · ')){
+          actionsRight.append(action('Kopieren',async()=>{
+            try{
+              await navigator.clipboard.writeText(post.variantTexts?.x||post.text);
+              message(row.format+' kopiert.');
+            }catch{
+              copy.open=true;
+              const range=document.createRange(),selection=window.getSelection();
+              range.selectNodeContents(copy.querySelector('p'));
+              selection?.removeAllRanges();selection?.addRange(range);
+              message('Bitte den markierten Text kopieren.');
+            }
+          },'copy'));
+        }
         if(row.format==='Short'){
           const studio=node('a','ed-source','Short-Studio');
           studio.href='./studio.html?draft='+encodeURIComponent(post.id);

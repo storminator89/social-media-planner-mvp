@@ -59,6 +59,7 @@ Unter **KI-Wissen → Dokumente** pflegst du Markdown-Notizen. Über **Web & Git
 | --- | --- |
 | Vorschläge prüfen, wichtige Kommentare öffnen und Erfolge wiederverwenden | [Übersicht → Briefing](docs/ki-studio.md#dein-briefing) |
 | Eigene Quellen, RSS und GitHub-Releases verfolgen | [Übersicht → Autopilot](docs/ki-studio.md#autopilot-und-content-radar) |
+| Aus einem Release Beiträge, einen X-Thread und ein Video erstellen | [Content Radar → Release-Kampagne](docs/ki-studio.md#release-kampagne) |
 | Aus einem Artikel eine Serie mit bis zu zehn Formaten erstellen | [Übersicht → Kampagnen](docs/ki-studio.md#content-recycling-und-kampagnen) |
 | Aus einem längeren Video einen Hochkantclip mit Untertiteln schneiden | [Studio → Shorts](docs/ki-studio.md#video-in-shorts) |
 | Besuche und Anfragen aus der Webanalyse je Beitrag zuordnen | [Beitragsleistung → Website-Erfolg](docs/automations-api.md#website-erfolg-messen) |

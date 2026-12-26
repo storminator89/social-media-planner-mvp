@@ -97,7 +97,7 @@ export async function experiments({env,owner,origin,now,body,json,error}){
 // Only approved, unchanged evidence for the selected brand and channel may
 // influence new writing. No post text, URLs, test names or raw counts leave Takt.
 export async function applyExperiments(input,env,{owner,siteOrigin,clock},brand){
-  if(!brand||!['caption','improve','short','adapt','plan'].includes(input.kind)||!input.channels.length)return;
+  if(!brand||!['caption','improve','short','adapt','plan','release'].includes(input.kind)||!input.channels.length)return;
   try{
     const record=await editorialRecord(env,owner,siteOrigin,'trials');
     const chosen=record?.profile?.filter(e=>e.approved&&e.brandId===brand&&input.channels.includes(e.channel)).slice(0,4);

@@ -22,6 +22,18 @@
 - **Beitrag planen** startet mit einem Thema. **Wöchentlich vorbereiten** verknüpft das Ziel und die Quellen mit dem Wochenplan. Bestätige Kanäle, Tage, Modell und die kostenpflichtige Anfrage ausdrücklich. Takt übermittelt Ziel, Zielgruppe, Schwerpunkte und passende Auszüge an OpenAI. Die Originalquelle bleibt am Vorschlag sichtbar. Prüfe Aktualität und Rechte vor der Übernahme.
 - Bei einer Änderung der Vorgaben bestätigst du den automatischen Wochenplan erneut. Durch **Ziel und Radar löschen** entfernst du die Quellen und Treffer. Bereits erstellte Wochenvorschläge kannst du getrennt unter **KI-Plan** verwerfen.
 
+## Release-Kampagne
+
+Hinterlege unter **Autopilot → Ziel & Quellen** ein öffentliches GitHub-Projekt als **GitHub-Releases**. Klicke in der Übersicht auf den Treffer oder öffne **Content Radar → Release-Kampagne**. Prüfe die Notizen und stelle Starttag, Ziel und Marke ein. Wähle **Eigene Veröffentlichung** nur bei deinem eigenen Projekt.
+
+1. **Selbst schreiben** öffnet leere Vorlagen. **Texte erstellen** sendet die eingegebenen Notizen, das Ziel und die Zielgruppe zusammen mit deinem freigegebenen Markenkontext in einer Anfrage an das gewählte Textmodell. Du kannst alle Ergebnisse einzeln bearbeiten oder abwählen.
+2. Prüfe den persönlichen LinkedIn-Beitrag, den Beitrag für die Facebook-Seite, den dreiteiligen X-Thread und den LinkedIn-Folgebeitrag. Bei neuen Treffern verlinkt Takt die konkrete GitHub-Version. Für den Folgebeitrag sucht Takt ab einer Woche nach dem ersten Vorschlag. Gespeicherte Posting-Zeiten gehen vor.
+3. Für **Bildbeitrag** wählst du ein Bild aus der Mediathek oder erzeugst ein neues Motiv. Das neue Bild bleibt auch nach Abbruch in der Mediathek. Ergänze einen Alternativtext.
+4. Bearbeite unter **Short** die fünf Szenen. Das Motiv kann auch als Video-Hintergrund dienen. Eine Stimme ist optional. Bei Auswahl einer Stimme zeigt Takt die Anzahl der einzelnen Sprachanfragen vorab. Unveränderte Tonsegmente bleiben bis zum Schließen im Editor. Bei zu langen Szenen kürzt du selbst den Sprechtext. Das Video entsteht in einem unterstützten Browser im offenen Tab, mit eingeblendeten Untertiteln und einer eigenen VTT-Datei zum Herunterladen.
+5. **Entwürfe speichern** speichert bis zu acht einzelne Beiträge. Ohne Bild bzw. Video bleiben Instagram-Text und Short-Skript nach Bestätigung ohne Termin. Die zwei X-Antworten kannst du in der Kampagne kopieren und an den Startbeitrag anhängen. Nur dieser erhält einen Termin.
+
+Mit **Einplanen** übernimmst du bis zu sechs Terminvorschläge gemeinsam in den Kalender. Das Zielkonto und die Freigabe für den tatsächlichen Versand wählst du weiterhin separat. Erneutes Öffnen desselben Treffers führt zur vorhandenen Kampagne.
+
 ## Content-Recycling und Kampagnen
 
 Unter **Übersicht → Kampagnen → Neue Serie** kannst du eigene Texte, einen vorhandenen Beitrag oder einen öffentlichen Artikel in bis zu zehn Formate übersetzen. Im Content Radar startet **Serie** direkt mit dem gewählten Thema. Wähle eine Marke, ein Ziel und die gewünschten Formate. Du kannst Zeitraum, Kanäle, Modell und Termine vor dem ersten Aufruf prüfen. Takt übermittelt das Ausgangsmaterial mit jeder gewählten Wochenanfrage an dein Textmodell.
