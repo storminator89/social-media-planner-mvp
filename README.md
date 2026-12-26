@@ -53,6 +53,16 @@ Unter **KI-Wissen → Dokumente** pflegst du Markdown-Notizen. Über **Web & Git
 
 [OpenAI verbinden und Modelle wählen](docs/ki-studio.md#persönlicher-openai-zugang) · [Markenwissen pflegen](docs/ki-studio.md#ki-wissen-nach-marke) · [Eigenes Modell verwenden](docs/ki-studio.md#eigenes-ki-modell)
 
+### Vom Thema zum Ergebnis
+
+| Aufgabe | Einstieg |
+| --- | --- |
+| Eigene Quellen, RSS und GitHub-Releases verfolgen | [Übersicht → Autopilot](docs/ki-studio.md#autopilot-und-content-radar) |
+| Aus einem Artikel eine Serie mit bis zu zehn Formaten erstellen | [Übersicht → Kampagnen](docs/ki-studio.md#content-recycling-und-kampagnen) |
+| Aus einem längeren Video einen Hochkantclip mit Untertiteln schneiden | [Studio → Shorts](docs/ki-studio.md#video-in-shorts) |
+| Besuche und Anfragen aus der Webanalyse je Beitrag zuordnen | [Beitragsleistung → Website-Erfolg](docs/automations-api.md#website-erfolg-messen) |
+| Kaufinteresse, Kritik und wiederkehrende Fragen erkennen | [Kommentare](docs/ki-studio.md#themen-in-kommentaren-erkennen) |
+
 ## Konten verbinden
 
 Öffne im gehosteten Planer **Verbindungen → Einrichtung**. Dort siehst du, ob du dich anmelden kannst und welche Freigaben fehlen. Ein Kalendereintrag allein löst keinen Versand aus. Für den automatischen Versand brauchst du einen eingerichteten Scheduler und einen freigegebenen Auftrag.

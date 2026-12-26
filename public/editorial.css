@@ -139,3 +139,26 @@ dialog.ed-dialog select:not([multiple],[size]) {
   #radar-home .ed-actions {gap:6px;justify-content:flex-end}
   #radar-home .ed-button:not(.ed-icon,.ed-highlight) {padding:9px 11px}
 }
+
+.ed-period,.ed-totals {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end}
+.ed-period {grid-template-columns:1.25fr 1fr 1fr}
+.ed-totals>div {display:grid;gap:4px;padding:14px;background:#f5f4fb;border-radius:16px;justify-items:start}
+.ed-totals>div strong {font-variant-numeric:tabular-nums;letter-spacing:-.04em;font-size:clamp(1.16rem,3vw,1.58rem);overflow-wrap:anywhere;line-height:1.25}
+.ed-totals>div small {font-size:.87rem;color:#615b7d}
+.ed-totals>div:first-child {background:#e8e4fa;color:#513c93}
+.ed-totals>div:nth-child(2) {background:#dcf6ec;color:#125747}
+.ed-story .ed-totals>div {padding:0;background:none;color:inherit}
+.ed-story .ed-totals>div strong {font-size:1.1rem}
+.ed-preview:not(:empty) {padding:14px 18px;font-weight:650;border-radius:16px;color:#433676;background:#f3f1ff;overflow-wrap:anywhere}
+.ed-detail p {user-select:text}
+.ed-dialog input[type=file] {overflow:hidden;text-overflow:ellipsis}
+@media (max-width:640px) {
+  .ed-period,.ed-totals {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .ed-period>:first-child {grid-column:1/-1}
+  .ed-period input[type=date] {font-size:14px;padding:8px;width:100%;min-height:44px}
+}
+@media (max-width:370px) {
+  .ed-period {grid-template-columns:minmax(0,1fr)}
+  .ed-totals>div {padding:10px}
+  .ed-totals>div small {font-size:.78rem}
+}

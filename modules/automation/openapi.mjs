@@ -55,6 +55,22 @@ export const automationOpenAPI = {
   },
   security: [{bearerAuth: []}],
   paths: {
+    '/api/v1/results': {
+      post: {
+        operationId: 'replaceDailyResults',
+        summary: 'Replace aggregate website counts by day and utm_content. No personal data.',
+        security: [{resultsAuth: []}],
+        requestBody: {required:true, content:json({type:'object',additionalProperties:false,required:['rows'],
+          properties:{rows:{type:'array',minItems:1,maxItems:250,items:ref('DailyResults')}}})},
+        responses: {
+          '200': {description:'Daily counts accepted',content:json({type:'object',required:['accepted'],
+            properties:{accepted:{type:'integer',minimum:1,maximum:250}}})},
+          '400':error('Invalid day, link code or count.'),'409':error('Concurrent update or storage limit.'),
+          '413':error('Request exceeds 64 KiB.'),'415':error('Send JSON.'),...credentials,
+          '401':error('A dedicated results token is required.'),
+        },
+      },
+    },
     '/api/v1/channels': {
       get: {
         operationId: 'listChannels',
@@ -215,9 +231,17 @@ export const automationOpenAPI = {
   },
   components: {
     securitySchemes: {
+      resultsAuth: {type:'http',scheme:'bearer',bearerFormat:'64 hexadecimal characters, write-only results token'},
       bearerAuth: {type: 'http', scheme: 'bearer', bearerFormat: '64 hexadecimal characters'},
     },
     schemas: {
+      DailyResults: {
+        type:'object',additionalProperties:false,required:['day','code','visits','leads','signups','sales'],
+        properties:{
+          day:{type:'string',format:'date'},code:{type:'string',pattern:'^tk_[a-f0-9]{20}$'},
+          ...Object.fromEntries(['visits','leads','signups','sales'].map(key=>[key,{type:'integer',minimum:0,maximum:10000000}])),
+        },
+      },
       CreatePost: {
         type: 'object',
         additionalProperties: false,

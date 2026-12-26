@@ -1,3 +1,5 @@
+import {createTaktStore} from './data-client/takt-adapter.mjs';
+import {openResults} from './outcomes.js';
 import {fetchReport} from './posting-insights.js';
 import {metricLabels,metricIcons,metricOrder,needsAccess,sourceLabel} from './report-channels.js';
 import {mountLearning} from './post-learning.js';
@@ -9,6 +11,14 @@ import {stageStudioAnalysis} from './editorial-dashboard.js';
 
 const nodes = Object.fromEntries([...document.querySelectorAll('[id^="performance-"]')]
   .map(node => [node.id.slice('performance-'.length),node]));
+nodes.results.onclick=async()=>{
+  nodes.results.disabled=true;
+  try{
+    const state=await createTaktStore({channels:CHANNELS,timezone:'Europe/Berlin'}).load();
+    openResults({posts:state.posts,zone:state.settings?.timezone||'Europe/Berlin'});
+  }catch{nodes.status.textContent='Planung konnte nicht geladen werden. Bitte erneut versuchen.'}
+  finally{nodes.results.disabled=false}
+};
 const names = Object.fromEntries(CHANNELS.map(({id,name})=>[id,name]));
 for(const channel of CHANNELS) nodes.provider.add(new Option(channel.name,channel.id));
 const report = reportFilters(location.search);

@@ -127,3 +127,11 @@ Richte die [Automations-API](automations-api.md) ein und übergib `TAKT_API_URL`
 - Nach einem Prozessabsturz enthält `.run.lock` im betroffenen Tagesordner die Prozess-ID. Sobald dieser Prozess beendet ist, kannst du die Sperrdatei entfernen und den Lauf fortsetzen.
 
 Die Werkzeuge übergeben Entwürfe zur Prüfung. Über MCP kannst du auch Kalendertermine ohne automatischen Versand reservieren. [MCP-Transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
+
+## Themen in Kommentaren erkennen
+
+**Kommentare** zeigt für die geladenen Gespräche Hinweise auf Kaufinteresse, Kritik und Fragen. Die erste Einschätzung läuft im Browser anhand deutscher und englischer Formulierungen. Mehrere Hinweise können gleichzeitig zutreffen. Prüfe den Originaltext, besonders bei Ironie oder einem fehlenden Gesprächsverlauf. Die Zahlen beziehen sich auf die aktuelle Kanalauswahl, Suche und den Gesprächsstatus.
+
+Wird dasselbe Thema in mehreren Fragen erkannt, kannst du es unter **Häufige Fragen** auswählen. **Serie erstellen** übernimmt die Themenbezeichnung in eine Kampagne. Ergänze dort deine eigenen Antworten und überprüfe die Fakten. Namen und Kommentartexte werden bei diesem Wechsel verworfen.
+
+**Mit KI prüfen** öffnet die ersten zwölf sichtbaren Texte zur Kontrolle. Takt entfernt separate Autorenfelder und blendet gängige Kontaktangaben aus. Entferne persönliche Details, die im Text geblieben sind. Leere Felder werden übersprungen. Erst **Jetzt prüfen** übermittelt die Auswahl an das gewählte Modell. Die Antwort darf nur die drei Hinweise und eine vordefinierte Themenkategorie enthalten. Die Einordnung gilt für die aktuelle Ansicht. Sie löst weder eine Antwort noch eine Änderung des Gesprächsstatus aus.

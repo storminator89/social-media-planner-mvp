@@ -1,3 +1,5 @@
+import {outcomes} from '../ai/outcomes.mjs';
+import {exactFields} from '../ai/editorial.mjs';
 import {handleMcp} from './mcp.mjs';
 import {createSocialAutomation,isSocialProvider} from './social-publish.mjs';
 import {validPinBookmark} from '../social/pinterest.mjs';
@@ -212,8 +214,9 @@ export function createAutomationHandler({clock=Date.now,createPublisher=createMe
         return fail(404,'MEDIA_NOT_FOUND','Datei nicht gefunden.');
       }
       const postPath = /^\/api\/v1\/posts\/([a-zA-Z0-9_-]{1,100})$/.exec(url.pathname);
+      const ingest = url.pathname === prefix+'/results';
       const method = url.pathname===prefix+'/channels' || url.pathname===prefix+'/openapi.json' || url.pathname===boardsPath || postPath ? 'GET' :
-        [prefix+'/posts',prefix+'/media','/mcp'].includes(url.pathname) ? 'POST' : null;
+        ingest || [prefix+'/posts',prefix+'/media','/mcp'].includes(url.pathname) ? 'POST' : null;
       if(!method) return fail(404,'NOT_FOUND','API-Endpunkt nicht gefunden.');
       if(!isAllowedProtocol(url,allowLoopbackHttp)) return fail(400,'HTTPS_REQUIRED','Verwende HTTPS für die API.');
       if(url.search && url.pathname!==boardsPath) return fail(400,'INVALID_REQUEST','Dieser Endpunkt erwartet keine URL-Parameter.');
@@ -225,12 +228,24 @@ export function createAutomationHandler({clock=Date.now,createPublisher=createMe
       try {
         const config = configFor(env,allowLoopbackHttp);
         if(!config) return fail(503,'AUTOMATION_UNAVAILABLE','Die API ist noch nicht eingerichtet.');
-        if(!await authenticated(request,config.tokenHash)) {
+        const authHash = ingest ? env.TAKT_RESULTS_TOKEN_SHA256 : config.tokenHash;
+        if(ingest && (typeof authHash !== 'string' || !hexKey.test(authHash) || authHash.toLowerCase()===config.tokenHash.toLowerCase())) {
+          return fail(503,'RESULTS_DISABLED','Import ist nicht eingerichtet.');
+        }
+        if(!await authenticated(request,authHash)) {
           return fail(401,'UNAUTHORIZED','Ein gültiger Bearer-Schlüssel ist erforderlich.',{'WWW-Authenticate':'Bearer realm="takt"'});
         }
         if(url.pathname==='/mcp')return await handleMcp(request,env,{owner:config.owner,clock});
         if(request.method !== method) return fail(405,'METHOD_NOT_ALLOWED','Methode nicht erlaubt.',{Allow:method});
         if(url.pathname === prefix+'/media') return await uploadMedia(request,env,config);
+        if(ingest) {
+          if(!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get('Content-Type') ?? ''))
+            return fail(415,'JSON_REQUIRED','Erwarte JSON als Anfrageinhalt.');
+          const body = await boundedJSON(request,65536,5000);
+          if(!exactFields(body,['rows'])) return fail(400,'RESULTS_INPUT','Nur Tageswerte übermitteln.');
+          return await outcomes({env,owner:config.owner,origin:config.siteOrigin,now:clock(),
+            body:{action:'import',rows:body.rows},json,error:fail,ingest:true});
+        }
         config.social = createSocialAutomation(env,config,clock,pinterestTransport);
         if(url.pathname===boardsPath) {
           const bookmark=readBookmark(url);
@@ -267,6 +282,7 @@ export function createAutomationHandler({clock=Date.now,createPublisher=createMe
       } catch(error) {
         if(error instanceof PlannerError) return fail(error.status,error.code,error.message);
         if(error instanceof OAuthHttpError) return fail(error.status,error.code,'Anfrageinhalt konnte nicht gelesen werden.');
+        if(ingest)return fail(503,'IMPORT_UNCONFIRMED','Tageswerte erneut übertragen.');
         return fail(503,'REQUEST_UNCONFIRMED','Der Ausgang ist unklar. Wiederhole eine Beitragserstellung mit demselben Idempotency-Key.');
       }
     }

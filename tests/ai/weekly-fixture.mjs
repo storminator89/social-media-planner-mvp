@@ -7,7 +7,7 @@ import {createSitesHandler} from '../../worker/handler.mjs';
 export const origin='https://planner.example',zone='Europe/Berlin';
 export const settings={prompt:'Beispiele aus unserer Druckwerkstatt',targets:['facebook'],zone,days:[1,3,5],time:'10:00',brandId:null,model:'gpt-5.4-mini'};
 
-export async function weeklyFixture({before=async()=>{},clock=Date.now,publicTransport,postAt}={}){
+export async function weeklyFixture({before=async()=>{},clock=Date.now,publicTransport,postAt,resultFor}={}){
   const DB=new D1TestAdapter();
   for(const {tag} of JSON.parse(readFileSync(new URL('../../drizzle/meta/_journal.json',import.meta.url))).entries.slice(8))
     DB.sql.exec(readFileSync(new URL('../../drizzle/'+tag+'.sql',import.meta.url),'utf8'));
@@ -25,7 +25,7 @@ export async function weeklyFixture({before=async()=>{},clock=Date.now,publicTra
       calls.push(body);
       await before(body);
       const posts=Array.from({length:JSON.parse(body.input).count},(_,i)=>postAt?postAt(calls.length,i,body):({title:'Motiv '+(i+1),text:'Neues aus dem Atelier '+(i+1)}));
-      return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({posts})}]}]});
+      return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(resultFor?resultFor(body):{posts})}]}]});
     }
   });
   const fetch=request=>handler.fetch(request,env);
