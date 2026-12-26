@@ -34,7 +34,7 @@ await inspectEditorial({
     await settings.save(profile);
     await sourceFor(app);
     await page.goto(origin+'/#home');
-    const ui=page.locator('dialog.ed-dialog');
+    const ui=page.locator('dialog.ed-dialog[open]');
     const button=name=>ui.getByRole('button',{name,exact:true});
     const highlight=page.locator('#radar-home .ed-highlight').first();
     await highlight.click();

@@ -88,10 +88,10 @@ export async function fetchSource(source,origin,transport,feedReader=null){
   if(!source)throw Error('source');
   const appHost=new URL(origin).hostname.replace(/^www\./,'');
   const control=new AbortController(),timer=setTimeout(()=>control.abort(),12000);
-  let response;
+  let response,releaseList=false;
   try{
     for(let n=0;n<3;n++){
-      const target=new URL(source.target);
+      const target=new URL(releaseList?source.target.replace(/\/latest$/,'?per_page=1'):source.target);
       if(target.hostname.replace(/^www\./,'')===appHost)throw Error('origin');
       response=await transport(new Request(target.href,{method:'GET',redirect:'manual',signal:control.signal,
         credentials:'omit',referrerPolicy:'no-referrer',
@@ -101,6 +101,9 @@ export async function fetchSource(source,origin,transport,feedReader=null){
       const status=response.status,location=response.headers.get('location');
       if(response.body)void response.body.cancel().catch(()=>{});
       response=null;
+      // GitHub also returns 404 before the first stable release. Only the
+      // radar may confirm that case, using a fixed public endpoint on GitHub.
+      if(feedReader&&source.release&&n===0&&status===404){releaseList=true;continue}
       if(source.repo||!location||![301,302,303,307,308].includes(status))throw Error('status');
       const next=publicSource(new URL(location,target).href);
       if(!next||next.repo||new URL(next.target).hostname.replace(/^www\./,'')!==target.hostname.replace(/^www\./,''))throw Error('redirect');
@@ -117,8 +120,14 @@ export async function fetchSource(source,origin,transport,feedReader=null){
     let page;
     if(source.release){
       const item=JSON.parse(text);
-      if(!item||item.draft!==false||item.prerelease!==false||typeof item.body!=='string'||!item.body.trim()||
-         typeof item.tag_name!=='string'||!item.tag_name.trim())throw Error('release');
+      const tagged=v=>v?.draft===false&&typeof v.tag_name==='string'&&v.tag_name.trim();
+      if(releaseList){
+        if(!Array.isArray(item)||item.length>1||item.some(v=>!tagged(v)||v.prerelease!==true))throw Error('release');
+        return {pages:[],waitingFor:'stable'};
+      }
+      if(!tagged(item)||item.prerelease!==false)throw Error('release');
+      if(feedReader&&(item.body===null||typeof item.body==='string'&&!item.body.trim()))return {pages:[],waitingFor:'notes'};
+      if(typeof item.body!=='string'||!item.body.trim())throw Error('release');
       const title=feedReader?source.repo+' · '+item.tag_name.trim():source.repo+' · Release';
       page={title,body:'# '+item.tag_name.trim()+'\n\n'+item.body.trim()};
       // Never reuse a moving "latest" link in a scheduled release post.

@@ -3,6 +3,11 @@ import {showModels} from './ai-model.js';
 import {api} from './campaign-core.js';
 
 const entries=data=>data.release?.reviews??[];
+export function waitingLabel(check){
+  if(check?.waitingFor==='stable')return 'Noch keine stabile Version';
+  if(check?.waitingFor==='notes')return 'Wartet auf Release-Notizen';
+  return '';
+}
 export function releaseSource(data,story,update,request){
   const review=entries(data).find(v=>v.story.id===story.id);
   return {...story,bundle:true,brandId:data.config.brandId,goal:review?.goal??data.config.goal,audience:review?.audience??data.config.audience,
@@ -70,7 +75,7 @@ export async function pilotTab({ui,data,request,save,select,open}){
   for(const source of projects){
     const row=node('div','launch-project');
     const previous=settings?.projects.find(p=>p.url===source.url);
-    const allowed=data.checks.some(c=>c.ok&&c.source===source.url);
+    const check=data.checks.find(c=>c.source===source.url),allowed=check?.ok;
     function control(text,checked){
       const label=node('label','ed-opt'),input=node('input');input.type='checkbox';input.checked=!!checked;
       label.append(input,node('span','',text));row.append(label);
@@ -82,6 +87,7 @@ export async function pilotTab({ui,data,request,save,select,open}){
     pick.disabled=!allowed;own.disabled=!pick.checked;
     pick.onchange=()=>{own.disabled=!pick.checked};
     if(!allowed)row.append(node('small','ed-problem','Quelle im Radar aktualisieren'));
+    else if(waitingLabel(check))row.append(node('small','ed-meta',waitingLabel(check)));
     choices.push({url:source.url,pick,own});panel.append(row);
   }
   main.append(panel);

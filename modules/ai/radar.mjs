@@ -54,7 +54,8 @@ export async function radarBrief(env,owner,origin,edition,brandId,now,used=[]){
   const {data}=await radarState(env,owner,origin);
   if(!data.config||!edition||edition!==data.edition||data.config.brandId!==brandId)return null;
   const {goal,audience,topics}=data.config;
-  const stories=rankedStories(data,now).filter(s=>!s.hidden&&!used.includes(s.id)&&
+  const stories=rankedStories(data,now).filter(s=>!s.hidden&&!s.restored&&!used.includes(s.id)&&
+    (s.kind!=='release'||data.checks.some(c=>c.source===s.source&&c.ok&&!c.waitingFor))&&
     (s.date??s.found)<=now+hour&&now-(s.date??s.found)<30*24*hour);
   const strategy=await strategyReport(env,owner,origin,data,now,terms(topics));
   return {goal,audience,topics:terms(topics),stories,...(strategy?{plan:strategy.plan}:{})};
@@ -69,28 +70,39 @@ async function readStories(config,state,origin,transport,now){
   const results=await Promise.allSettled(config.sources.map(async source=>{
     const page=await fetchSource(publicSource(source.url),origin,transport,readFeed);
     const pages=page.pages??[page];
-    return Promise.all(pages.map(async p=>({
+    const items=await Promise.all(pages.map(async p=>({
       id:await storyId(p),source:source.url,kind:source.kind,url:p.url,found:now,
       ...(source.kind==='release'&&p.tagUrl?{tagUrl:p.tagUrl}:{}),
       title:bounded(p.title,120),body:bounded(p.body,3200),
       date:p.date&&p.date<=now+hour?p.date:null,hidden:false
     })));
+    return {items,waitingFor:source.kind==='release'?page.waitingFor:null};
   }));
   const known=new Set(state.history.map(h=>h.id));
+  const currentReleases=new Map();
   const history=[];
   for(const [i,result] of results.entries()){
     const source=config.sources[i].url;
-    checks.push({source,ok:result.status==='fulfilled',at:now});
+    const waitingFor=result.status==='fulfilled'&&result.value.waitingFor;
+    checks.push({source,ok:result.status==='fulfilled',at:now,...(waitingFor?{waitingFor}:{})});
     if(result.status!=='fulfilled')continue;
-    for(const entry of result.value){
+    if(config.sources[i].kind==='release')currentReleases.set(source,result.value.items[0]?.id);
+    for(const entry of result.value.items){
       history.push({id:entry.id,source});
-      if(known.has(entry.id))continue;
+      if(known.has(entry.id)){
+        // A release can be withdrawn or GitHub may revert "latest".
+        // Show the restored version for manual review only.
+        if(entry.kind==='release'&&!state.items.some(old=>old.id===entry.id))
+          fresh.push({...entry,restored:true});
+        continue;
+      }
       known.add(entry.id);
       fresh.push(entry);
     }
   }
   const byId=new Map(),urls=new Set();
   for(const item of [...fresh,...state.items]){
+    if(currentReleases.has(item.source)&&currentReleases.get(item.source)!==item.id)continue;
     if(byId.has(item.id)||urls.has(item.url))continue;
     byId.set(item.id,item);urls.add(item.url);
   }
