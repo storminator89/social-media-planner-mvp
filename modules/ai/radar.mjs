@@ -1,3 +1,4 @@
+import {releaseStatus,releaseAction,changedSetup} from './release-pilot.mjs';
 import {knowledge} from './knowledge.mjs';
 import {editorialRecord,exactFields,validLine} from './editorial.mjs';
 import {readFeed} from './feeds.mjs';
@@ -94,7 +95,8 @@ async function readStories(config,state,origin,transport,now){
   return {...state,items,checks,last:now,history:[...recent.values()].slice(0,256),running:null};
 }
 
-export async function radar({env,owner,origin,now,body,transport,json,error}){
+export async function radar(context){
+  const {env,owner,origin,now,body,transport,json,error}=context;
   const saved=await radarState(env,owner,origin);
   if(!saved)return error(503,'RADAR_UNAVAILABLE','Für den Autopiloten muss der verschlüsselte Speicher eingerichtet sein.');
   const {store,data}=saved;
@@ -105,7 +107,8 @@ export async function radar({env,owner,origin,now,body,transport,json,error}){
     const running=!!state.running&&now-state.running<60000;
     const due=!!config?.auto&&!running&&(!last||now-last>=24*hour);
     const items=rankedStories(state,now).map(({score,...item})=>item);
-    return json({config,edition,items,last,version,checks,running,due,web:!!transport});
+    const release=releaseStatus(state,now);
+    return json({config,edition,items,last,version,checks,running,due,web:!!transport,...(release?{release}:{})});
   }
   async function save(next,target=store){
     const version=await target.save(next);
@@ -113,6 +116,7 @@ export async function radar({env,owner,origin,now,body,transport,json,error}){
   }
   if(body===undefined)return view(data,store.version);
   const action=body?.action;
+  if(['arm','stop','prepare','resolve'].includes(action))return releaseAction(context,data,store,save,conflict);
   if(!exactFields(body,['action','version',...(action==='save'?['config']:action==='hide'||action==='restore'?['id']:[])]))return invalid();
   if(body.version!==store.version)return conflict();
   if(action==='clear')return save(null);
@@ -124,7 +128,7 @@ export async function radar({env,owner,origin,now,body,transport,json,error}){
     const keep=item=>sameBrand&&config.sources.some(s=>s.url===item.source);
     const changed=!sameBrand||JSON.stringify(data.config.sources)!==JSON.stringify(config.sources);
     const edition=Object.keys(config).every(key=>JSON.stringify(config[key])===JSON.stringify(data.config?.[key]))?data.edition:crypto.randomUUID();
-    return save({config,edition,last:changed?null:data.last,
+    return save({...(edition===data.edition?data:changedSetup(data,config)),config,edition,last:changed?null:data.last,
       checks:data.checks.filter(keep),history:data.history.filter(keep),
       items:data.items.filter(keep).map(item=>({...item,kind:config.sources.find(s=>s.url===item.source).kind}))});
   }

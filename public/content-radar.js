@@ -1,4 +1,5 @@
 import {action,iconAction,node,sourceLink,field,input,choose,editorialDialog} from './editorial-ui.js';
+import {pilotTab,releaseSource,reviewCard} from './release-pilot.js';
 import {brandPicker} from './ai-brands.js';
 
 const kinds=[['own','Eigene Website'],['release','GitHub-Releases'],['industry','News & RSS'],['competitor','Wettbewerb']];
@@ -9,7 +10,7 @@ const titles={own:'Website',release:'Release',industry:'News',competitor:'Wettbe
 export async function radarRequest(data,action,params){
   const res=await fetch('/api/ai/radar',{method:action?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
     headers:{'X-Planner-Request':'1',...(action?{'Content-Type':'application/json'}:{})},
-    signal:AbortSignal.timeout(action==='refresh'?45000:12000),
+    signal:AbortSignal.timeout(action==='prepare'?92000:action==='refresh'?45000:12000),
     body:action?JSON.stringify({action,version:data.version,...params}):undefined});
   const body=await res.json();
   if(!res.ok)throw Object.assign(Error(body?.error?.message||'Radar nicht verfügbar.'),{code:body?.error?.code});
@@ -30,9 +31,14 @@ function openRadar(start,{update,plan,campaigns},firstTab){
   const save=value=>{data=value;update(data)};
   const select=name=>{
     const editing=name==='config';
-    panel([tab('Content Radar',()=>select('feed'),!editing),tab('Ziel & Quellen',()=>select('config'),editing)]);
-    if(editing)configure();else feed();
+    const tabs=[tab('Content Radar',()=>select('feed'),name==='feed'),tab('Ziel & Quellen',()=>select('config'),editing)];
+    if(data.config?.sources.some(item=>item.kind==='release')||data.release)
+      tabs.push(tab('Releases',()=>select('releases'),name==='releases'));
+    panel(tabs);
+    if(name==='releases')void pilotTab({ui,data,request:radarRequest,save,select,open:launch});
+    else if(editing)configure();else feed();
   };
+  function launch(story){close();campaigns(releaseSource(data,story,update,radarRequest))}
   function transfer(story,repeat=false){
     if(repeat&&!data.config.goal){select('config');message('Bitte zuerst ein Ziel eintragen.');return}
     const source=brief(data,story,repeat);
@@ -83,9 +89,12 @@ function openRadar(start,{update,plan,campaigns},firstTab){
           });
           bar.append(iconAction(archived?'Wiederherstellen':'Ausblenden',change,archived?'undo':'archive','quiet'));
           if(!archived){
-            if(story.kind==='release')bar.append(action('Release-Kampagne',()=>{
-              close();campaigns({...story,bundle:true,brandId:data.config.brandId,goal:data.config.goal,audience:data.config.audience});
-            },'sparkles','primary'));
+            if(story.kind==='release'){
+              const ready=data.release?.reviews.some(r=>r.story.id===story.id);
+              const open=action(ready?'Kampagne prüfen':'Release-Kampagne',()=>launch(story),'sparkles','primary');
+              if(!ready&&data.release?.waiting){open.disabled=true;open.title='Die Kampagne wird vorbereitet.'}
+              bar.append(open);
+            }
             bar.append(action('Serie',()=>{close();campaigns({...story,brandId:data.config.brandId,goal:data.config.goal})},'layers'),
               action('Beitrag planen',()=>transfer(story),'edit'));
           }
@@ -134,7 +143,7 @@ function openRadar(start,{update,plan,campaigns},firstTab){
     for(const entry of config.sources||[])append(entry);
     count();
     if(data.config)tools.append(iconAction('Ziel und Radar löschen',()=>{
-      if(confirm('Ziel, Quellen und Themen löschen? Bereits erstellte Wochenvorschläge bleiben erhalten.'))
+      if(confirm('Ziel, Quellen, Themen und offene Release-Vorschläge löschen? Bereits erstellte Wochenvorschläge bleiben erhalten.'))
         void run(async()=>{save(await radarRequest(data,'clear'));close()});
     },'trash','quiet'));
     tools.append(action('Speichern',()=>run(async()=>{
@@ -142,7 +151,9 @@ function openRadar(start,{update,plan,campaigns},firstTab){
       const links=[...sources.children].map(row=>({kind:row.querySelector('select').value,url:row.querySelector('input').value.trim()}));
       const next={goal:goal.value.trim(),audience:audience.value.trim(),topics:topics.value.trim(),brandId:brands.id,auto:auto.checked&&!!links.length,sources:links};
       if(!next.goal&&!links.length){goal.focus();throw Error('Ziel oder Quelle ergänzen.')}
-      if(data.config&&data.config.brandId!==brands.id&&!confirm('Marke wechseln? Bisherige Radar-Treffer werden gelöscht.'))return;
+      if(data.config&&data.config.brandId!==brands.id&&!confirm('Marke wechseln? Bisherige Radar-Treffer und offene Release-Vorschläge werden gelöscht.'))return;
+      if(data.config?.brandId===brands.id&&data.release?.reviews.some(r=>!links.some(l=>l.url===r.story.source))&&
+        !confirm('Die offenen Vorschläge der entfernten Projekte verwerfen?'))return;
       save(await radarRequest(data,'save',{config:next}));
       if(links.length&&!data.last){message('Prüfe Quellen …');await refresh()}
       else{select('feed');message('Gespeichert.')}
@@ -151,30 +162,52 @@ function openRadar(start,{update,plan,campaigns},firstTab){
   select(firstTab??(data.config?'feed':'config'));
 }
 
-let checking;
+let checking,preparing;
 export async function showRadarHome(root,openPlan,campaigns){
   if(!root)return;
   function paint(value){
     if(!root.isConnected)return;
     root.hidden=false;root.replaceChildren();
+    const {release}=value,ready=release?.reviews??[];
     const available=value.config,items=active(value);
+    const update=latest=>{
+      // Saving the drafts replaces the entire home view. In that case
+      // refresh its current node instead of painting a detached summary.
+      if(root.isConnected)paint(latest);
+      else void showRadarHome(document.getElementById('radar-home'),openPlan,campaigns);
+    };
+    const launch=story=>campaigns(releaseSource(value,story,update,radarRequest));
     const summary=node('div','ed-lead');
     summary.append(node('small','','Autopilot'),node('h3','',available?.goal||'Dein Content Radar'));
-    const controls=node('div','ed-actions');
-    const open=tab=>openRadar(value,{update:paint,plan:openPlan,campaigns},tab);
+    const controls=node('div','ed-actions launch-tools');
+    const open=tab=>openRadar(value,{update,plan:openPlan,campaigns},tab);
     controls.append(action('Kampagnen',()=>campaigns(),'layers'));
     if(available){
       controls.append(action(items.length+' '+(items.length===1?'Thema':'Themen'),()=>open('feed'),'search'),
         iconAction('Ziel & Quellen',()=>open('config'),'settings','quiet'));
     }else controls.append(action('Ziel & Quellen',()=>open('config'),'plus'));
     root.append(node('div','ed-beacon'),summary,controls);
-    if(items.length){
+    if(available?.sources.some(s=>s.kind==='release')||release){
+      const label=release?.waiting?'Wird vorbereitet …':release?.paused?'Freigabe erneuern':
+        ready.length?ready.length+' bereit':release?.failed?'Prüfen':release?.settings?'Aktiv':'Einrichten';
+      const link=action('Releases · '+label,()=>open('releases'),'sparkles','quiet');
+      summary.append(link);
+    }
+    if(ready.length){
+      const wrap=node('section','launch-waiting');
+      wrap.setAttribute('aria-label','Vorbereitete Release-Kampagnen');
+      for(const row of ready.slice(0,2))wrap.append(reviewCard(row,()=>launch(row.story)));
+      root.append(wrap);
+    }
+    const stories=items.filter(s=>!ready.some(r=>r.story.id===s.id));
+    if(stories.length){
       const topics=node('div','ed-highlights');
-      for(const story of items.slice(0,3)){
+      for(const story of stories.slice(0,3)){
         const release=story.kind==='release';
         const button=action('',()=>release?
-          campaigns({...story,bundle:true,brandId:available.brandId,goal:available.goal,audience:available.audience}):
+          launch(story):
           openPlan(false,brief(value,story,false)),'','ed-highlight');
+        if(release&&value.release?.waiting)button.disabled=true;
         button.append(node('small','',[release?'Release-Kampagne':titles[story.kind],story.matches[0]||new URL(story.url).hostname.replace(/^www\./,'')].join(' · ')),
           node('strong','',story.title));button.title=(release?'Release-Kampagne':'Beitrag vorbereiten')+' · '+story.title;topics.append(button);
       }
@@ -191,7 +224,13 @@ export async function showRadarHome(root,openPlan,campaigns){
     checking??=check().finally(()=>{checking=null});
     const result=await checking;
     paint(result);
-    if(result.due&&document.hidden)document.addEventListener('visibilitychange',()=>{
+    if(result.release?.due&&!document.hidden&&root.isConnected){
+      paint({...result,release:{...result.release,waiting:true}});
+      const marker=root.firstChild;
+      preparing??=radarRequest(result,'prepare').catch(()=>radarRequest()).finally(()=>{preparing=null});
+      void preparing.then(value=>{if(marker.isConnected)paint(value)},()=>{if(marker.isConnected)paint(result)});
+    }
+    if((result.due||result.release?.due)&&document.hidden)document.addEventListener('visibilitychange',()=>{
       if(root.isConnected&&!document.hidden)void showRadarHome(root,openPlan,campaigns);
     },{once:true});
   }catch{/* The encrypted workspace is optional for the planner. */}

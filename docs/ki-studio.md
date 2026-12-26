@@ -36,6 +36,15 @@ Bei WebM und unterstützten WebCodecs berechnet Takt die Zeitpunkte für Bild un
 
 Mit **Einplanen** übernimmst du bis zu sechs Terminvorschläge gemeinsam in den Kalender. Das Zielkonto und die Freigabe für den tatsächlichen Versand wählst du weiterhin separat. Erneutes Öffnen desselben Treffers führt zur vorhandenen Kampagne.
 
+### Neue Releases vorbereiten
+
+Aktiviere unter **Autopilot → Ziel & Quellen** die tägliche Prüfung. Öffne anschließend **Releases**. Wähle die bereits erfolgreich gelesenen Projekte, kennzeichne eigene Projekte und bestätige das Textmodell. Das Einrichten kostet keine Modellanfrage. Bereits bekannte Versionen kannst du weiterhin manuell öffnen.
+
+- Beim nächsten sichtbaren Aufruf der Übersicht nach 24 Stunden prüft Takt die Quellen. Bei einer neuen stabilen Version darf Takt für alle ausgewählten Projekte zusammen **höchstens eine Textanfrage in 24 Stunden** stellen. Diese Freigabe ist unabhängig vom Wochenplan. GitHub liefert jeweils das neueste stabile Release mit Notizen. Zwischenversionen, private Projekte und Vorabversionen werden nicht abgefragt.
+- Takt übermittelt die Release-Notizen samt Projektnamen, Ziel, Zielgruppe und dem freigegebenen Markenkontext an das gewählte OpenAI-Modell. Ein unklarer oder fehlgeschlagener Aufruf wird für diese Version nicht automatisch wiederholt. Bilder, Bildbeschreibungen und Sprachaufnahmen erfordern jeweils eine zusätzliche Aktion.
+- Bis zu sechs Pakete warten verschlüsselt auf deine Prüfung. **Kampagne prüfen** öffnet die vorbereiteten Texte, Bildidee und das Drehbuch ohne erneute Textgenerierung. Du kannst einen Vorschlag verwerfen oder als Entwürfe übernehmen.
+- **Deaktivieren** beendet die Vorbereitung. Offene Vorschläge bleiben erhalten. Änderst du Ziel, Quellen oder OpenAI-Zugang, ist eine neue Freigabe nötig. Entfernst du eine Quelle, werden ihre offenen Pakete mit entfernt. Ein Markenwechsel oder Löschen des Radars entfernt alle offenen Pakete. Bereits gespeicherte Kampagnen und Entwürfe bleiben bestehen.
+
 ## Content-Recycling und Kampagnen
 
 Unter **Übersicht → Kampagnen → Neue Serie** kannst du eigene Texte, einen vorhandenen Beitrag oder einen öffentlichen Artikel in bis zu zehn Formate übersetzen. Im Content Radar startet **Serie** direkt mit dem gewählten Thema. Wähle eine Marke, ein Ziel und die gewünschten Formate. Du kannst Zeitraum, Kanäle, Modell und Termine vor dem ersten Aufruf prüfen. Takt übermittelt das Ausgangsmaterial mit jeder gewählten Wochenanfrage an dein Textmodell.
