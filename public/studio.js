@@ -248,7 +248,9 @@ function channelList(list) {
 
 async function refreshChannels() {
   try {
-    const ideaId = new URLSearchParams(location.search).get('idea');
+    const params=new URLSearchParams(location.search);
+    const draftId=params.get('draft');
+    const ideaId = draftId||params.get('idea');
     if (!ideaId || !/^[A-Za-z0-9_-]{1,100}$/.test(ideaId) || byId('studio-short').hidden) {
       channelList(await loadStudioChannels());
       return;
@@ -256,13 +258,21 @@ async function refreshChannels() {
     const state = await createTaktStore({channels: CHANNELS, timezone: 'Europe/Berlin'}).load();
     channelList(state.channels);
     if (!value('studio-prompt') && !byId('studio-short').hidden) {
-      const idea = state.posts.find(post => post.id === ideaId && post.status === 'idea');
+      const idea = state.posts.find(post => post.id === ideaId &&
+        (draftId?['draft','scheduled'].includes(post.status):post.status==='idea'));
       if (idea) {
         const title = idea.title?.trim();
         const text = idea.text.trim();
         const prompt = !title || text.split('\n', 1)[0].trim() === title ? text :
           [title, text].filter(Boolean).join('\n\n');
         setValue('studio-prompt', prompt.slice(0, 2000).toWellFormed());
+        if(draftId){
+          setValue('studio-duration','30');
+          setValue('studio-title',title?.slice(0,120)??'');
+          setValue('studio-caption',text.slice(0,2200).toWellFormed());
+          const ids=idea.channels.filter(id=>state.channels.some(c=>c.id===id&&c.enabled));
+          if(ids.length){selected.clear();ids.forEach(id=>selected.add(id));channelList(state.channels)}
+        }
         updateControls();
       }
     }

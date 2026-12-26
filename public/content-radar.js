@@ -24,7 +24,7 @@ function brief(data,story,repeat){
     prompt:[goal,angle].filter(Boolean).join('\n'),stories:story?[story]:active(data)};
 }
 
-function openRadar(start,{update,plan},firstTab){
+function openRadar(start,{update,plan,campaigns},firstTab){
   const ui=editorialDialog('Autopilot','sparkles'),{main,tools,panel,tab,message,run,close}=ui;
   let data=start,archived=false,query='',mode='all';
   const save=value=>{data=value;update(data)};
@@ -82,7 +82,10 @@ function openRadar(start,{update,plan},firstTab){
             render();message(archived?'Wiederhergestellt.':'Ausgeblendet. Im Archiv wiederherstellbar.');
           });
           bar.append(iconAction(archived?'Wiederherstellen':'Ausblenden',change,archived?'undo':'archive','quiet'));
-          if(!archived)bar.append(action('Beitrag planen',()=>transfer(story),'edit'));
+          if(!archived){
+            bar.append(action('Serie',()=>{close();campaigns({...story,brandId:data.config.brandId,goal:data.config.goal})},'layers'),
+              action('Beitrag planen',()=>transfer(story),'edit'));
+          }
           card.append(meta,expand,bar);list.append(card);
         }
         if(!matches.length)list.append(node('p','ed-empty',!data.last?'Aktualisiere deine Quellen.':archived?'Keine ausgeblendeten Themen.':'Keine passenden Themen.'));
@@ -146,7 +149,7 @@ function openRadar(start,{update,plan},firstTab){
 }
 
 let checking;
-export async function showRadarHome(root,openPlan){
+export async function showRadarHome(root,openPlan,campaigns){
   if(!root)return;
   function paint(value){
     if(!root.isConnected)return;
@@ -155,7 +158,8 @@ export async function showRadarHome(root,openPlan){
     const summary=node('div','ed-lead');
     summary.append(node('small','','Autopilot'),node('h3','',available?.goal||'Dein Content Radar'));
     const controls=node('div','ed-actions');
-    const open=tab=>openRadar(value,{update:paint,plan:openPlan},tab);
+    const open=tab=>openRadar(value,{update:paint,plan:openPlan,campaigns},tab);
+    controls.append(action('Kampagnen',()=>campaigns(),'layers'));
     if(available){
       controls.append(action(items.length+' '+(items.length===1?'Thema':'Themen'),()=>open('feed'),'search'),
         iconAction('Ziel & Quellen',()=>open('config'),'settings','quiet'));
@@ -182,7 +186,7 @@ export async function showRadarHome(root,openPlan){
     const result=await checking;
     paint(result);
     if(result.due&&document.hidden)document.addEventListener('visibilitychange',()=>{
-      if(root.isConnected&&!document.hidden)void showRadarHome(root,openPlan);
+      if(root.isConnected&&!document.hidden)void showRadarHome(root,openPlan,campaigns);
     },{once:true});
   }catch{/* The encrypted workspace is optional for the planner. */}
 }

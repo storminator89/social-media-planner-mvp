@@ -1,3 +1,5 @@
+import {openCampaigns} from './campaigns.js';
+import {calendarBatch} from './campaign-core.js';
 import {showRadarHome} from './content-radar.js';
 import {showWeeklyHome} from './ai-weekly.js';
 import {createDeliveryWatch} from './delivery-health.js';
@@ -581,7 +583,7 @@ function render(){
       void homeActions.show($('#home-actions'),state);
       if(config.enableHostedProviderCallbacks){
         deliveryWatch.show($('#delivery-watch'),state);
-        void showRadarHome($('#radar-home'),openEditorialPlan).then(()=>{
+        void showRadarHome($('#radar-home'),openEditorialPlan,showCampaigns).then(()=>{
           if(view==='home')void showWeeklyHome($('#weekly-home'),openEditorialPlan);
         });
       }
@@ -2838,6 +2840,36 @@ function applyCaption(text){
   field.dispatchEvent(new Event('input',{bubbles:true}));
 }
 $('#ai-plan').onclick=()=>openEditorialPlan();
+function showCampaigns(source=null,selected=null){
+  if(calendarRescheduleBusy())return;
+  const revision=state.revision,zone=currentZone();
+  openCampaigns({posts:state.posts,zone,source,selected,plan:openEditorialPlan,
+    edit:id=>{
+      const post=state.posts.find(p=>p.id===id);
+      if(!post||calendarRescheduleBusy())return;
+      const appointment=proposalTime(post,currentZone());
+      openComposer(id,appointment?.local.slice(0,10),false,appointment?{timeZone:currentZone(),appointment}:null);
+    },
+    async schedule(ids){
+      if(saving||workspacePlannerReading||revision!==state.revision||zone!==currentZone())
+        throw Error('Planung geändert. Bitte den aktuellen Stand prüfen.');
+      const posts=calendarBatch(state.posts,state.channels,ids);
+      saving=true;
+      try{
+        const ok=await persist({...state,posts},{requireReceipt:true});
+        if(!ok||!ids.every(id=>{
+          const before=posts.find(p=>p.id===id);
+          const expected=zonedInstant(before.scheduledAt,before.timeZone).toISOString();
+          return state.posts.some(p=>p.id===id&&p.status==='scheduled'&&p.scheduledInstant===expected);
+        }))
+          throw Error('Terminierung nicht bestätigt. Bitte Kalender prüfen.');
+        const first=state.posts.filter(p=>ids.includes(p.id)).map(p=>p.scheduledInstant).sort()[0];
+        anchor=zonedNow(zone,new Date(first));range='week';channel='all';postTag='';query='';calendarStatus='all';
+        goView('calendar');notify(ids.length+' Termine im Kalender · kein automatischer Versand');
+      }finally{saving=false}
+    }
+  });
+}
 function openEditorialPlan(openWeek=false,radar=null){
   if(calendarRescheduleBusy())return;
   const revision=state.revision,zone=currentZone();

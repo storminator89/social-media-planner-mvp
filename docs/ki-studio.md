@@ -12,6 +12,16 @@
 - **Beitrag planen** startet mit einem Thema. **Wöchentlich vorbereiten** verknüpft das Ziel und die Quellen mit dem Wochenplan. Bestätige Kanäle, Tage, Modell und die kostenpflichtige Anfrage ausdrücklich. Takt übermittelt Ziel, Zielgruppe, Schwerpunkte und passende Auszüge an OpenAI. Die Originalquelle bleibt am Vorschlag sichtbar. Prüfe Aktualität und Rechte vor der Übernahme.
 - Bei einer Änderung der Vorgaben bestätigst du den automatischen Wochenplan erneut. Durch **Ziel und Radar löschen** entfernst du die Quellen und Treffer. Bereits erstellte Wochenvorschläge kannst du getrennt unter **KI-Plan** verwerfen.
 
+## Content-Recycling und Kampagnen
+
+Unter **Übersicht → Kampagnen → Neue Serie** kannst du eigene Texte, einen vorhandenen Beitrag oder einen öffentlichen Artikel in bis zu zehn Formate übersetzen. Im Content Radar startet **Serie** direkt mit dem gewählten Thema. Wähle eine Marke, ein Ziel und die gewünschten Formate. Du kannst Zeitraum, Kanäle, Modell und Termine vor dem ersten Aufruf prüfen. Takt übermittelt das Ausgangsmaterial mit jeder gewählten Wochenanfrage an dein Textmodell.
+
+Jeder Vorschlag zeigt seine Quelle und seinen Blickwinkel. Passe Plattformtexte, Motive und Alternativtexte an. Du kannst einzelne Ergebnisse abwählen. Die neue Kampagne verknüpft die gespeicherten Entwürfe. Der Eintrag **Short** öffnet den Sprechtext im Studio mit 30 Sekunden als Vorgabe. Ein zusätzlicher KI-Aufruf erfolgt erst auf deine Anforderung.
+
+**Kampagne öffnen** zeigt Ziel, Zeitraum und Beiträge. Mit **Einplanen** übernimmst du alle noch offenen Terminvorschläge gemeinsam in den Kalender. Belegte, vergangene oder pausierte Termine blockieren den gesamten Vorgang. Ein Kalendertermin erteilt keine Versandfreigabe. Für vorhandene Beiträge gibt es **Beiträge zuordnen**. Beim Entfernen der Kampagne bleiben die Beiträge erhalten.
+
+Der Fortschritt für geplante Beiträge stammt aus dem Kalender. Anfragen, Websitebesuche, Anmeldungen und Verkäufe kannst du unter **Ziel & Beiträge** erfassen. Der Fortschritt wird gegen deinen Zielwert gerechnet.
+
 ## KI-Wochenplan
 
 Für den automatischen Wochenplan benötigt der gehostete Planer [Migration 0040](../drizzle/0040_ai_weekly_plans.sql) und einen [persönlichen OpenAI-Zugang](#persönlicher-openai-zugang).

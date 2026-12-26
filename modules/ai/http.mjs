@@ -1,4 +1,5 @@
 import {applyLearning,learningSettings} from './post-learning.mjs';
+import {campaigns} from './campaigns.mjs';
 import {radar} from './radar.mjs';
 import {weeklyPlan} from './weekly.mjs';
 import {publicSource,fetchSource} from './web-source.mjs';
@@ -304,7 +305,7 @@ function generateImage(prompt,config,transport,timeoutMs,size='1024x1536',qualit
 export async function handleAIRequest(request,env={},options={}) {
   const {transport = outbound=>globalThis.fetch(outbound),allowLoopbackHttp = false,timeoutMs} = options;
   const url = new URL(request.url);
-  const research=url.pathname==='/api/ai/radar';
+  const research=new Map([['/api/ai/radar',radar],['/api/ai/campaigns',campaigns]]).get(url.pathname);
   const weekly=url.pathname==='/api/ai/weekly';
   const status = url.pathname === statusPath;
   const image = url.pathname === imagePath;
@@ -340,11 +341,12 @@ export async function handleAIRequest(request,env={},options={}) {
       return error(403,'RADAR_ORIGIN','Bitte die ursprüngliche Takt-Seite öffnen.');
     if(!read&&!contentType.test(request.headers.get('Content-Type')??''))return error(415,'JSON_REQUIRED','JSON erforderlich.');
     try{
-      return await radar({env,owner,origin:url.origin,now:performanceScope.clock(),json,error,
+      return await research({env,owner,origin:url.origin,now:performanceScope.clock(),json,error,
         transport:options.publicTransport,body:read?undefined:await boundedJSON(request,16384,5000)});
     }catch(cause){
       if(cause instanceof OAuthHttpError)return error(cause.status,cause.code,'Bitte Eingabe prüfen.');
       if(cause instanceof BrandError)return invalidBrand(cause);
+      if(research===campaigns)return error(503,'CAMPAIGNS_UNAVAILABLE','Kampagnen momentan nicht verfügbar.');
       return error(503,'RADAR_UNAVAILABLE','Content Radar momentan nicht verfügbar.');
     }
   }
