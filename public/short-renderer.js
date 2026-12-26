@@ -422,7 +422,7 @@ function fileName(title,extension) {
   return (stem || 'takt-short')+'.'+extension;
 }
 
-export async function renderShort(storyboard,{images=[],audio=null,brandColor,signal,onProgress=()=>{}}={}) {
+export async function renderShort(storyboard,{images=[],audio=null,brandColor,signal,onProgress=()=>{},narrated=false}={}) {
   const normalized = normalizeStoryboard(storyboard);
   validateFiles(images,audio,normalized.scenes.length);
   if(signal?.aborted) throw cancelled();
@@ -430,7 +430,10 @@ export async function renderShort(storyboard,{images=[],audio=null,brandColor,si
     throw new Error('Dieser Browser unterstützt den Videoexport in dieser Konfiguration nicht.');
   }
   const AudioContext = globalThis.AudioContext ?? globalThis.webkitAudioContext;
-  const audioContext = audio ? new AudioContext() : null;
+  const narration=narrated&&audio&&chooseMimeType(true)?.startsWith(webm)&&!images.some(file=>footageTypes.has(file?.type))?
+    await import('./narration-encoder.js'):null;
+  const exact=narration&&await narration.preciseSpeechAvailable();
+  const audioContext = audio&&!exact ? new AudioContext() : null;
   const assets = [];
   let stream, audioSource, currentFootage;
   try{
@@ -460,21 +463,37 @@ export async function renderShort(storyboard,{images=[],audio=null,brandColor,si
       footage.play().catch(failed);
     };
     paint(0,0);
+    const availableBits = ((outputBytes - 256*1024)*8*.86)/normalized.duration;
+    const audioBits = audio ? 72000 : 0;
+    const videoBitsPerSecond = Math.min(2300000,Math.floor(availableBits-audioBits));
+    onProgress(0);
+    if(exact){
+      const blob=await narration.narratedFrames({canvas,story:normalized,audio,paint,
+        bitrate:videoBitsPerSecond,limit:outputBytes,signal,bounded,onProgress});
+      const duration=await inspectOutput(blob,signal);
+      if(Math.abs(duration-normalized.duration)>.1)throw Error('Videolänge nicht bestätigt.');
+      if(signal?.aborted)throw cancelled();
+      onProgress(1);
+      return {file:new File([blob],fileName(normalized.title,'webm'),{type:webm}),width,height,duration};
+    }
     stream = canvas.captureStream(fps);
     if(audioContext){
       const result = await prepareAudio(audioContext,audio,signal);
       audioSource = result.source;
       stream.addTrack(result.track);
     }
-    const availableBits = ((outputBytes - 256*1024)*8*.86)/normalized.duration;
-    const audioBits = audio ? 72000 : 0;
-    const videoBitsPerSecond = Math.min(2300000,Math.floor(availableBits-audioBits));
     const recorder = new MediaRecorder(stream,{
       mimeType:chooseMimeType(Boolean(audio)),videoBitsPerSecond,...(audioBits ? {audioBitsPerSecond:audioBits} : {})
     });
-    onProgress(0);
+    let started;
+    const checkSync=elapsed=>{
+      if(narrated&&audioContext&&Math.abs(audioContext.currentTime-started-elapsed*normalized.duration)>.35)
+        throw Error('Die Tonspur läuft zeitversetzt. Schließe andere rechenintensive Anwendungen und erstelle das Video erneut.');
+      onProgress(elapsed);
+    };
     const blob = await record(recorder,{storyboard:normalized,paint,activate,
-      startAudio:audioSource && (()=>audioSource.start()),signal,onProgress});
+      startAudio:audioSource && (()=>{started=audioContext.currentTime;audioSource.start()}),signal,onProgress:checkSync});
+    checkSync(1);
     const duration = await inspectOutput(blob,signal);
     if(signal?.aborted) throw cancelled();
     const extension = blob.type === mp4 ? 'mp4' : 'webm';

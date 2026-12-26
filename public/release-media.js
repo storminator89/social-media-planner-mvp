@@ -144,7 +144,7 @@ export function releaseMedia({ui,copy,brands,status,textModel,job,title,update})
         for(const [i,s] of result.scenes.entries())scenes[i].seconds=s.seconds;
       }
       const images=useImage.checked&&blob?scenes.map(()=>blob):[];
-      const result=await renderShort(board(),{images,audio,brandColor:accent.value,signal,
+      const result=await renderShort(board(),{images,audio,narrated:!!audio,brandColor:accent.value,signal,
         onProgress:p=>ui.message('Video · '+Math.round(p*100)+' % · Tab geöffnet lassen')});
       file=result.file;
       download(rendered,file,file.name);

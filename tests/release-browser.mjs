@@ -102,9 +102,19 @@ await inspectEditorial({
       assert.ok(streams.find(s=>s.codec_type==='audio'));
       const pcm=execFileSync('ffmpeg',['-v','error','-i','pipe:0','-vn','-f','s16le','-ac','1','-ar','16000','pipe:1'],{input:video,maxBuffer:1600000});
       assert.ok(pcm.length>920000&&pcm.length<992000);
+      const exact=streams.find(s=>s.codec_name==='vp8')&&await page.evaluate(async()=>{
+        const {preciseSpeechAvailable}=await import('/narration-encoder.js');
+        return preciseSpeechAvailable();
+      });
+      if(exact){
+        assert.equal(Number(streams.find(s=>s.codec_type==='video').nb_read_packets),750);
+        assert.equal(pcm.length,960000);
+      }
       for(let i=0;i<5;i++){
         const offset=i*6*32000;
-        assert.ok(pcm.subarray(offset,offset+32000).some(v=>v>8));
+        let first=offset;
+        while(first<offset+32000&&Math.abs(pcm.readInt16LE(first))<32)first+=2;
+        assert.ok(first-offset<(exact?6400:16000),'voice segment '+(i+1)+' starts with its scene');
       }
     }
     await button(ready+' einplanen').click();

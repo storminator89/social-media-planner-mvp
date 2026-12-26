@@ -105,3 +105,18 @@ test('subtitle boundaries keep complete speech in thirty seconds and invalidate 
     frame+=s*24000;
   }
 });
+
+test('WebM narration accepts only complete fixed-rate frames and a complete mono Opus track',async()=>{
+  const {narratedWebM}=await import('../../public/narration-webm.js');
+  const {inspectStillSource}=await import('../../public/video-still-model.js');
+  const opus=new Uint8Array(19);
+  opus.set(new TextEncoder().encode('OpusHead'));opus[8]=opus[9]=1;opus[10]=56;opus[11]=1;
+  const video=Array.from({length:25},(_,i)=>({key:i===0,timestamp:i*40000,data:new Uint8Array([0])}));
+  const audio=Array.from({length:51},()=>new Uint8Array([0]));
+  const data={opus,video,audio,duration:1};
+  const blob=narratedWebM(data);
+  assert.deepEqual(inspectStillSource(new Uint8Array(await blob.arrayBuffer()),blob.type),{width:720,height:1280,type:'video/webm'});
+  for(const patch of [{audio:audio.slice(0,42)},{video:video.slice(2)},{video:video.toReversed()},
+    {video:video.with(7,{...video[7],timestamp:40000})},{opus:new Uint8Array(19)},{duration:61}])
+    assert.throws(()=>narratedWebM({...data,...patch}));
+});

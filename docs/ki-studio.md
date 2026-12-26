@@ -32,6 +32,8 @@ Hinterlege unter **Autopilot → Ziel & Quellen** ein öffentliches GitHub-Proje
 4. Bearbeite unter **Short** die fünf Szenen. Das Motiv kann auch als Video-Hintergrund dienen. Eine Stimme ist optional. Bei Auswahl einer Stimme zeigt Takt die Anzahl der einzelnen Sprachanfragen vorab. Unveränderte Tonsegmente bleiben bis zum Schließen im Editor. Bei zu langen Szenen kürzt du selbst den Sprechtext. Das Video entsteht in einem unterstützten Browser im offenen Tab, mit eingeblendeten Untertiteln und einer eigenen VTT-Datei zum Herunterladen.
 5. **Entwürfe speichern** speichert bis zu acht einzelne Beiträge. Ohne Bild bzw. Video bleiben Instagram-Text und Short-Skript nach Bestätigung ohne Termin. Die zwei X-Antworten kannst du in der Kampagne kopieren und an den Startbeitrag anhängen. Nur dieser erhält einen Termin.
 
+Bei WebM und unterstützten WebCodecs berechnet Takt die Zeitpunkte für Bild und Stimme aus dem Drehbuch. Für andere Formate prüft der Echtzeitexport den Versatz und bricht bei deutlichen Abweichungen ab. Prüfe das Ergebnis vor dem Speichern. Bei einem Abbruch kannst du im selben Fenster mit den bereits passenden Sprachsegmenten erneut exportieren.
+
 Mit **Einplanen** übernimmst du bis zu sechs Terminvorschläge gemeinsam in den Kalender. Das Zielkonto und die Freigabe für den tatsächlichen Versand wählst du weiterhin separat. Erneutes Öffnen desselben Treffers führt zur vorhandenen Kampagne.
 
 ## Content-Recycling und Kampagnen
