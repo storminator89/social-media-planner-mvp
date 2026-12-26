@@ -70,6 +70,8 @@ Für den automatischen Wochenplan benötigt der gehostete Planer [Migration 0040
 
 **Übersicht → KI-Plan** zeigt für die ausgewählten Kanäle die freien Termine vor der Erstellung. Takt überspringt Überschneidungen mit geplanten Beiträgen und anderen KI-Terminvorschlägen, pausierte Kanäle, zu kurze Abstände und unklare Uhrzeiten bei der Zeitumstellung. Für eine vollständig belegte Woche entfällt die Textanfrage.
 
+Sobald mindestens zwei Kanäle ausgewählt sind, bietet **Eigener Text je Kanal** für jeden Termin individuelle Fassungen an. Das gilt auch für den Autopiloten und für Serien. Eine Woche benötigt weiterhin nur eine Textanfrage. Je nach Umfang der Antwort kann sie mehr kosten. Im Briefing wechselst du über die Kanalsymbole zwischen den Fassungen. **Bearbeiten** öffnet die gerade ausgewählte Fassung. Du kannst jede einzeln ändern. Takt speichert einen gemeinsamen Entwurf mit Kanalvarianten und Terminvorschlag. Fehlt im Ergebnis ein Kanal, werden für die betroffene Woche keine unvollständigen Entwürfe gespeichert. Ohne diese Option bleibt der gemeinsame Text, den du später getrennt anpassen kannst.
+
 Mit einem persönlichen OpenAI-Zugang auf der gehosteten Takt-Seite kannst du **Jede Woche vorbereiten** aufklappen. Wähle Thema, Wochentage, Uhrzeit, Kanäle, Modell und optional eine Marke. Bestätige **Wöchentlich aktivieren** erst, wenn dafür wöchentlich API-Kosten anfallen dürfen. Die Funktion ist anfangs ausgeschaltet.
 
 - Beim ersten Öffnen der Übersicht pro Woche erstellt Takt bis zu fünf Vorschläge für die folgende Woche ab Montag. Das funktioniert bei sichtbarer Übersicht, auch direkt nach dem Aktivieren dort. Bei geschlossener App läuft keine Generierung.

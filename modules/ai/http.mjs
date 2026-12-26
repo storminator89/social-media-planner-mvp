@@ -15,6 +15,7 @@ import {accountVault} from './openai-account.mjs';
 import {openAIAudio} from './openai-audio.mjs';
 import {boundedJSON,OAuthHttpError,trustedRequestOwner} from '../oauth/http-primitives.mjs';
 import {createDeadline} from '../oauth/x/http.mjs';
+import {channelCopyFormat} from './channel-copy.mjs';
 import {triageFormat,buildAIMessages,normalizeAIImageInput,normalizeAIInput,parseAIResult} from './contracts.mjs';
 
 const statusPath = '/api/ai/status';
@@ -227,7 +228,7 @@ function draftResponse(result,input){
 
 function respondText(input,config,transport,timeoutMs,visual){
   const [task,brief]=buildAIMessages(input);
-  const format=input.kind==='release'?releaseFormat:input.kind==='triage'?triageFormat:['plan','adapt','experiment'].includes(input.kind)?{
+  const format=input.channelVersions?channelCopyFormat(input):input.kind==='release'?releaseFormat:input.kind==='triage'?triageFormat:['plan','adapt','experiment'].includes(input.kind)?{
     type:'json_schema',name:'takt_plan',strict:true,
     schema:{type:'object',additionalProperties:false,required:['posts'],properties:{
       posts:{type:'array',items:{type:'object',additionalProperties:false,required:['title','text'],

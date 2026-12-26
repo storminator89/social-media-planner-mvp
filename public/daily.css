@@ -95,3 +95,10 @@ body[data-planner-view=home] #main #daily-jump:focus-visible {outline:3px solid 
   body[data-planner-view=home] #main .page-actions #daily-jump {position:absolute;inset:calc(100% + 10px) auto auto 0;width:44px;padding:0}
   #daily-jump span:last-child {display:none}
 }
+
+#daily-home .daily-bar:has(.daily-network) {padding:8px 6px 0 10px;align-items:flex-start}
+#daily-home .daily-channels:has(.daily-network) {gap:2px}
+#daily-home .daily-bar .daily-network {min-height:40px;width:40px;color:#40385e;padding:0}
+#daily-home .daily-bar .daily-network svg {width:19px;height:19px}
+#daily-home .daily-bar .daily-network:hover {background:#ffffff87;color:#43367a}
+#daily-home .daily-bar .daily-network[aria-pressed=true] {background:#fff;color:#332175;box-shadow:0 2px 6px #15102a14}
