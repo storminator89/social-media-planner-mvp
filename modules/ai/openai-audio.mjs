@@ -109,12 +109,17 @@ export async function openAIAudio({terms,request,input,profile,speech,transport,
     const form=new FormData();
     if(terms)form.set('prompt',terms);
     form.set('model',model);
+    if(model==='whisper-1')form.set('response_format','verbose_json');
     form.set('file',audio.slice(0,audio.size,mime),'ton.'+types[mime]);
     const res=await send('transcriptions',form,{});
     if(!res.ok||res.redirected||!/^application\/json\b/i.test(res.headers.get('Content-Type')))throw Error();
     const data=JSON.parse(await (await readStream(res,deadline,512*1024)).text());
     if(typeof data.text!=='string'||!data.text.trim()||data.text.length>100000)throw Error();
-    return json({result:{text:data.text}});
+    const segments=model==='whisper-1'&&Array.isArray(data.segments)&&data.segments.length<=2400?
+      data.segments.filter(s=>Number.isFinite(s?.start)&&s.start>=0&&Number.isFinite(s.end)&&s.end>s.start&&s.end<=7200&&
+        typeof s.text==='string'&&s.text.trim()&&s.text.length<=2000)
+        .map(({start,end,text})=>({start,end,text:text.trim()})).sort((a,b)=>a.start-b.start):[];
+    return json({result:{text:data.text,...(segments.length?{segments}:{})}});
   }catch{
     return error(502,'AI_AUDIO_FAILED',speech?'Stimme nicht verfügbar. Prüfe Modell und Projektfreigabe.':'Transkription nicht verfügbar. Datei und Projektfreigabe prüfen.');
   }finally{deadline.close()}

@@ -36,6 +36,14 @@ Mit einem persönlichen OpenAI-Zugang auf der gehosteten Takt-Seite kannst du **
 - Wähle **Vorschläge prüfen**, bearbeite die Texte und speichere deine Auswahl als Entwürfe. Zusätzliche Bilder und Kanaltexte werden nur auf Wunsch erzeugt. Termine und Versand gibst du separat frei.
 - Unter **KI-Plan → Wochenplan aktiv** kannst du Vorgaben laden, aktualisieren oder die Funktion deaktivieren. Bei einem geänderten OpenAI-Zugang ist eine erneute Aktivierung erforderlich. Beim Deaktivieren werden Einstellungen und offene Vorschläge gelöscht. Die zuletzt reservierte Woche bleibt zur Kostenbegrenzung gespeichert. Bereits gestartete Anfragen können Kosten verursachen.
 
+## Video in Shorts
+
+In **Studio → Shorts → Video in Shorts** kannst du ein lokales MP4- oder WebM-Video bis 4K und vier Stunden auswählen. Eine SRT- oder WebVTT-Datei liefert Zeitmarken. Takt schlägt bis zu fünf verschiedene Ausschnitte vor und gewichtet Einstiege, Zahlen und Satzenden. Ohne Untertitel liefert die lokale Tonanalyse Vorschläge anhand von Lautstärke und Dynamik.
+
+Bei Dateien bis 256 MiB und 30 Minuten kann Takt die Tonspur direkt im Browser für die Analyse dekodieren. Für größere Dateien kannst du Untertitel laden oder die Zeit manuell setzen. **Transkribieren** sendet nach Bestätigung nur die Tonspur in Abschnitten von bis zu fünf Minuten an dein OpenAI-Projekt. Die Anfragen sind kostenpflichtig. Mit dem Modell `whisper-1` werden die Zeitstempel der Segmente verwendet, sofern verfügbar. Für andere Modelle werden die Einblendzeiten geschätzt. Prüfe die Untertitel vor dem Export.
+
+Wähle einen Ausschnitt von einer bis 60 Sekunden, die Bildposition und den Untertitelbereich. Kontrolliere die Vorschau. **Clip erstellen** rendert im sichtbaren Browserfenster mit 720 × 1280 Pixeln und optionalem Originalton. Je nach Browser erhältst du MP4 oder WebM. Du kannst Video und WebVTT herunterladen oder den Clip als Entwurf speichern. Nur der fertige Clip wird beim Speichern in Takt hochgeladen. Die Kanalvorgaben gelten weiterhin.
+
 ## KI-Studio und Shorts
 
 Im **Studio** kannst du ein Thema und Markenvorgaben eingeben oder eine gespeicherte Idee als Briefing öffnen. Danach bearbeitest du die Szenen und prüfst die Captions je Kanal. Die Vorschau kombiniert Text, eigene Bilder oder Videoclips und eine optionale Tonspur. Das Studio rendert Hochkantvideos mit 720 × 1280 Pixeln und bis zu 60 Sekunden im geöffneten Browser. Es lädt je nach Browser MP4 oder WebM herunter und speichert das Ergebnis auf Wunsch als normalen Entwurf. Die Weiterbearbeitung und Freigabe erfolgen in Takt. Für YouTube Shorts kannst du die heruntergeladene Datei im bestehenden YouTube-Upload verwenden.

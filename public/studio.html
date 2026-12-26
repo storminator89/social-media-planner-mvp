@@ -14,6 +14,8 @@
   <link rel="stylesheet" href="./takt-ui.css">
   <link rel="stylesheet" href="./tools-ui.css">
   <link rel="stylesheet" href="./studio-ui.css">
+  <link rel="stylesheet" href="./editorial.css">
+  <link rel="stylesheet" href="./clips.css">
 </head>
 <body class="takt-scene--flow">
   <header class="studio-topbar">
@@ -34,7 +36,9 @@
       <div class="studio-layout">
         <div class="studio-work">
           <form id="studio-brief" class="studio-card">
-            <label class="studio-heading-label" for="studio-prompt">Deine Idee</label>
+            <div class="clip-entry"><label class="studio-heading-label" for="studio-prompt">Deine Idee</label>
+              <button id="clips-open" type="button" class="button quiet" data-icon="scissors">Video in Shorts</button>
+            </div>
             <textarea id="studio-prompt" rows="3" maxlength="2000" placeholder="Thema und Zielgruppe"></textarea>
             <fieldset class="studio-platforms">
               <legend><span>Kanäle</span></legend>

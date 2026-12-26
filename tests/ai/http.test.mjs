@@ -686,3 +686,19 @@ test('editorial plans find late matches and exclude URLs and unapproved sources'
   assert.match(input,/Praxisbeispiel/);
   assert.doesNotMatch(input,/forgeideas\.de|vertraulich/);
 });
+
+test('optional Whisper timestamps keep only bounded caption fields in chronological order',async()=>{
+  const {config,connect}=accountTest([...defaultModels,'whisper-1']);
+  await connect();
+  const audio=new Request(origin+'/api/ai/transcribe',{method:'POST',headers:{Origin:origin,
+    'X-Planner-Request':'1','X-Takt-Knowledge':'off','oai-authenticated-user-id':'alice',
+    'X-Takt-AI-Model':'whisper-1','Content-Type':'audio/wav'},body:'sample'});
+  const response=await handleAIRequest(audio,config,{async transport(req){
+    const body=await req.formData();
+    assert.equal(body.get('model'),'whisper-1');
+    assert.equal(body.get('response_format'),'verbose_json');
+    return Response.json({text:'Eins Zwei',segments:[{start:1,end:3,text:'Zwei',tokens:[1,9]},
+      {start:-1,end:1,text:'Invalid'},{start:0,end:1,text:' Eins '}]});
+  }});
+  assert.deepEqual(await response.json(),{result:{text:'Eins Zwei',segments:[{start:0,end:1,text:'Eins'},{start:1,end:3,text:'Zwei'}]}});
+});

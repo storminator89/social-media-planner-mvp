@@ -12,7 +12,7 @@ const models={
   text:['gpt-6-luna','gpt-6.1-terra','gpt-6.2-sol','gpt-6.3-astra','gpt-5.4-mini','gpt-5.4-nano','gpt-5.4','gpt-5.5','gpt-5.2','gpt-5.1','gpt-5','gpt-5-mini','gpt-5-nano','gpt-4.1-mini','gpt-4.1','gpt-4.1-nano','gpt-4o-mini','gpt-4o'],
   image:['gpt-image-2.6-flare','gpt-image-2.6-sunburst','gpt-image-2.5-flare','gpt-image-2.5-sunburst','gpt-image-2','gpt-image-1.5','gpt-image-1-mini','gpt-image-1'],
   voice:['gpt-realtime-2.1-mini','gpt-realtime-2.1','gpt-4o-mini-tts'],
-  transcribe:['gpt-transcribe','gpt-4o-mini-transcribe','gpt-4o-transcribe']
+  transcribe:['gpt-transcribe','gpt-4o-mini-transcribe','gpt-4o-transcribe','whisper-1']
 };
 function assert(ok){if(!ok)throw Error('Invalid settings')}
 function settings(data,available){
