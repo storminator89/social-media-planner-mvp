@@ -2,21 +2,32 @@ import assert from 'node:assert/strict';
 import {inspectEditorial} from './ai/editorial-browser.mjs';
 import {config,sourceFor,sample} from './ai/release-example.mjs';
 
-let tag='v2',now=Date.now();
+let tag=null,now=Date.now();
 await inspectEditorial({
   allow:(method,url)=>method==='POST'&&['/api/ai/radar','/api/ai/campaigns','/api/planner/resolve-time'].includes(url),
   confirm:text=>text.includes('in 24 Stunden')||text.includes('ohne Bild oder Video')||text.includes('verwerfen'),
-  fixture:{clock:()=>now,publicTransport:async()=>Response.json({tag_name:tag,body:'Export des ganzen Kurses.',draft:false,prerelease:false}),
+  fixture:{clock:()=>now,publicTransport:async request=>tag?
+    Response.json({tag_name:tag,body:'Export des ganzen Kurses.',draft:false,prerelease:false}):
+    request.url.endsWith('/releases?per_page=1')?Response.json([]):new Response(null,{status:404}),
     resultFor:()=>sample},
   async test({app,page,capture,origin,width}){
-    tag='v2';now=Date.now();
+    tag=null;now=Date.now();
     const before=await sourceFor(app);
     const prefs=await app.send({action:'save',version:before.version,config:{...config,auto:true}},'alice',{},'radar');
     assert.equal(prefs.status,200);
     await page.goto(origin+'/#home');
-    const ui=page.locator('dialog.ed-dialog'),root=page.locator('#radar-home');
+    const ui=page.locator('dialog.ed-dialog[open]'),root=page.locator('#radar-home');
     const button=name=>ui.getByRole('button',{name,exact:true});
+    const waiting=ui.getByText('Noch keine stabile Version');
+    await root.getByText('0 Themen').click();
+    await waiting.waitFor();
+    assert.equal(await ui.getByText('Quellen prüfen').count(),0);
+    await capture('empty');
+    await button('Ziel & Quellen').click();
+    await waiting.waitFor();
+    await button('Schließen').click();
     await root.getByText('Releases · Einrichten').click();
+    await waiting.waitFor();
     await ui.getByLabel('acme/academy',{exact:true}).check();
     await ui.getByLabel('acme/academy · eigenes Projekt').check();
     await ui.locator('select[name=pilot-model]').selectOption('gpt-5.4-mini');
@@ -59,6 +70,6 @@ await inspectEditorial({
     await root.getByText('Releases · Einrichten').waitFor();
     assert.equal(app.calls.length,2);
     assert.equal((await app.load()).posts.length,8);
-    console.log(width,'px · opt-in, next release, reopen, review, draft hand-off, dismissal and stop');
+    console.log(width,'px · public repository, opt-in, first release, reopen, review, draft hand-off, dismissal and stop');
   }
 });

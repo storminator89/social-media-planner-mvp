@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {weeklyFixture} from './weekly-fixture.mjs';
+import {weeklyFixture,origin} from './weekly-fixture.mjs';
+import {fetchSource,publicSource} from '../../modules/ai/web-source.mjs';
+import {readFeed} from '../../modules/ai/feeds.mjs';
 import {sourceFor,sample,config} from './release-example.mjs';
 import {accountVault} from '../../modules/ai/openai-account.mjs';
 
@@ -141,4 +143,89 @@ test('changing the OpenAI account mid-request fences the result and leaves no pr
   assert.equal(state.release.paused,true);
   assert.equal(state.release.reviews.length,0);
   assert.equal(state.release.due,false);
+});
+
+test('public repositories may be armed before the first release and wait for notes without spending',async t=>{
+  let live=null;
+  const {act,arm,state,advance,calls,load}=await setup(t,{publicTransport:async req=>{
+    if(req.url.endsWith('/releases?per_page=1'))return Response.json([]);
+    return live?Response.json(live):new Response(null,{status:404});
+  }});
+  assert.equal(state.checks[0].ok,true);
+  assert.equal(state.checks[0].waitingFor,'stable');
+  assert.deepEqual(state.items,[]);
+  const ready=await arm();
+  assert.equal(ready.release.due,false);
+  await act(ready,'prepare',{},409);
+  live={tag_name:'v1',body:null,draft:false,prerelease:false};
+  const empty=await advance(ready);
+  assert.deepEqual(empty.items,[]);
+  assert.equal(empty.release.due,false);
+  assert.equal(empty.checks[0].waitingFor,'notes');
+  await act(empty,'prepare',{},409);
+  live.body='Der erste Kursexport ist verfügbar.';
+  const first=await advance(empty);
+  assert.equal(first.release.due,true);
+  assert.equal(first.items.length,1);
+  assert.equal(calls.length,0);
+  const review=await act(first,'prepare');
+  assert.equal(review.release.reviews[0].story.tagUrl,'https://github.com/acme/academy/releases/tag/v1');
+  const same=await advance(review);
+  assert.equal(same.release.due,false);
+  assert.equal(calls.length,1);
+  assert.equal((await load()).posts.length,0);
+});
+
+test('withdrawing the latest version removes stale evidence and a rollback cannot trigger paid copy',async t=>{
+  let live={tag_name:'v1',body:'Export',draft:false,prerelease:false};
+  const {arm,advance,act,calls}=await setup(t,{publicTransport:async()=>Response.json(live)});
+  const armed=await arm();
+  live.tag_name='v2';
+  const next=await advance(armed);
+  assert.equal(next.release.due,true);
+  live.body='  ';
+  const removed=await advance(next);
+  assert.equal(removed.items.length,0);
+  assert.equal(removed.release.due,false);
+  live={...live,tag_name:'v1',body:'Export'};
+  const rollback=await advance(removed);
+  assert.match(rollback.items[0].title,/v1$/);
+  assert.equal(rollback.release.due,false);
+  live.tag_name='v2';
+  const restored=await advance(rollback);
+  assert.match(restored.items[0].title,/v2$/);
+  assert.equal(restored.release.due,false);
+  await act(restored,'prepare',{},409);
+  assert.equal(calls.length,0);
+});
+
+test('404 fallback only trusts a verified public release list without credentials or redirects',async()=>{
+  const latest='https://api.github.com/repos/acme/academy/releases/latest';
+  const source=publicSource('https://github.com/acme/academy/releases/latest');
+  const beta={tag_name:'beta',draft:false,prerelease:true,body:'not for import'};
+  const checked=async (second,code=404,radar=true)=>{
+    let requests=0;
+    try{
+      return await fetchSource({...source,target:'https://other.invalid/'},origin,async req=>{
+        assert.equal(req.method,'GET');
+        assert.equal(req.redirect,'manual');
+        assert.equal(req.credentials,'omit');
+        assert.equal(req.headers.has('cookie')||req.headers.has('authorization'),false);
+        if(!requests++){
+          assert.equal(req.url,latest);
+          return new Response('missing',{status:code});
+        }
+        assert.equal(req.url,'https://api.github.com/repos/acme/academy/releases?per_page=1');
+        return second;
+      },radar?readFeed:null);
+    }finally{assert.equal(requests,radar&&code===404?2:1)}
+  };
+  for(const payload of [[],[beta]])assert.deepEqual(await checked(Response.json(payload)),{pages:[],waitingFor:'stable'});
+  for(const value of [null,{},[{}],[{...beta,prerelease:false}],[{...beta,draft:true}],[beta,beta]])
+    await assert.rejects(checked(Response.json(value)),/release/);
+  for(const code of [403,404,429,500])await assert.rejects(checked(new Response(null,{status:code})),/status/);
+  await assert.rejects(checked(new Response('[]')),/type/);
+  await assert.rejects(checked(Response.redirect('https://other.invalid/')),/status/);
+  for(const code of [301,403,429,500])await assert.rejects(checked(Response.json([]),code),/status/);
+  await assert.rejects(checked(Response.json([]),404,false),/status/);
 });

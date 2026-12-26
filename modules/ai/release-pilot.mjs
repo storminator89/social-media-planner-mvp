@@ -14,9 +14,9 @@ function next(data,now){
   if(!data.pilot||!data.config?.auto||waiting(data,now)||data.running&&now-data.running<60000||
     data.lastPaid!=null&&now-data.lastPaid<day||(data.reviews?.length??0)>=6||data.paused)return null;
   const {projects,seen,from}=data.pilot;
-  return data.items.filter(story=>story.kind==='release'&&!story.hidden&&story.found>=from&&
+  return data.items.filter(story=>story.kind==='release'&&!story.hidden&&!story.restored&&story.found>=from&&
     now-story.found>=0&&now-story.found<30*day&&projects.some(p=>p.url===story.source)&&
-    data.checks.some(c=>c.source===story.source&&c.ok)&&!seen.includes(idOf(story))&&
+    data.checks.some(c=>c.source===story.source&&c.ok&&!c.waitingFor)&&!seen.includes(idOf(story))&&
     !data.reviews?.some(r=>r.story.id===story.id)).sort((a,b)=>a.found-b.found)[0];
 }
 

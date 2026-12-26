@@ -34,7 +34,7 @@ export async function inspectEditorial({test,user=()=>'alice',fixture={},widths=
           const response=url.pathname.startsWith('/api/ai/')?await app.fetch(request):await worker.fetch(request,app.env);
           return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
         });
-        async function capture(tag,selector='dialog.ed-dialog'){
+        async function capture(tag,selector='dialog.ed-dialog[open]'){
           const target=page.locator(selector);
           assert.equal(await target.evaluate(node=>node.scrollWidth<=node.clientWidth+1&&node.getBoundingClientRect().right<=window.innerWidth+1&&
             [...node.querySelectorAll('.ed-body')].every(el=>el.scrollWidth<=el.clientWidth+1)),true,tag+' fits '+width);

@@ -1,6 +1,6 @@
 import {action,iconAction,node,sourceLink,field,input,choose,editorialDialog} from './editorial-ui.js';
 import {objectiveButton,objectiveFields,strategyPanel} from './strategy.js';
-import {pilotTab,releaseSource,reviewCard} from './release-pilot.js';
+import {pilotTab,releaseSource,reviewCard,waitingLabel} from './release-pilot.js';
 import {brandPicker} from './ai-brands.js';
 
 const kinds=[['own','Eigene Website'],['release','GitHub-Releases'],['industry','News & RSS'],['competitor','Wettbewerb']];
@@ -108,7 +108,16 @@ function openRadar(start,{update,plan,campaigns,access},firstTab){
           }
           card.append(meta,expand,bar);list.append(card);
         }
-        if(!matches.length)list.append(node('p','ed-empty',!data.last?'Aktualisiere deine Quellen.':archived?'Keine ausgeblendeten Themen.':'Keine passenden Themen.'));
+        if(!archived&&(mode==='all'||mode==='release'))for(const check of data.checks){
+          const status=waitingLabel(check);
+          if(!status||!check.source.toLocaleLowerCase('de').includes(query.toLocaleLowerCase('de')))continue;
+          const row=node('article','ed-story'),info=node('div','ed-meta');
+          row.append(node('strong','ed-detail',check.source.split('/').slice(3,5).join('/')));
+          info.append(node('span','ed-badge','GitHub'),node('span','',status));
+          row.append(info);
+          list.append(row);
+        }
+        if(!list.childElementCount)list.append(node('p','ed-empty',!data.last?'Aktualisiere deine Quellen.':archived?'Keine ausgeblendeten Themen.':'Keine passenden Themen.'));
       };
       search.oninput=()=>{query=search.value;render()};
       kind.onchange=()=>{mode=kind.value;render()};render();
@@ -145,7 +154,9 @@ function openRadar(start,{update,plan,campaigns,access},firstTab){
       if(check&&!check.ok){
         row.append(node('small','ed-problem','Nicht erreichbar · Adresse und Format prüfen.'));
         address.setAttribute('aria-invalid','true');
-      }
+      }else if(waitingLabel(check))row.append(node('small','ed-meta',waitingLabel(check)));
+      const clearStatus=()=>{row.querySelector('small')?.remove();address.removeAttribute('aria-invalid')};
+      address.oninput=kind.onchange=clearStatus;
       sources.append(row);count();
       if(focus)address.focus();
     }
