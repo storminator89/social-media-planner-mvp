@@ -1,7 +1,8 @@
+import {metricLabels,metricIcons,metricOrder,needsAccess,sourceLabel} from './report-channels.js';
 import {mountLearning} from './post-learning.js';
 import {CHANNELS} from './model.js';
 import {readDeliveries} from './performance-history.js';
-import {actionIcon,channelIconName} from './takt-icons.js';
+import {actionIcon,channelIconName,createActionIcon} from './takt-icons.js';
 import {reportFilters, reportQuery} from './report-navigation.js';
 import {stageStudioAnalysis} from './editorial-dashboard.js';
 
@@ -10,7 +11,14 @@ const nodes = Object.fromEntries([...document.querySelectorAll('[id^="performanc
 const names = Object.fromEntries(CHANNELS.map(({id,name})=>[id,name]));
 for(const channel of CHANNELS) nodes.provider.add(new Option(channel.name,channel.id));
 const report = reportFilters(location.search);
-if (report.provider) nodes.provider.value = report.provider;
+const requested=new URLSearchParams(location.search).get('provider');
+if(Object.hasOwn(names,requested))nodes.provider.value=requested;
+for(const {name,id} of CHANNELS){
+  const link=document.createElement('a');
+  link.href='?provider='+id;
+  link.append(createActionIcon(channelIconName(id)),name);
+  nodes.discover.append(link);
+}
 nodes.period.value = report.days;
 nodes.mode.value = report.mode;
 let deliveries = [];
@@ -62,7 +70,7 @@ nodes.filters.addEventListener('click',event=>{
   showHistory();
   nodes.filters.querySelector('[aria-pressed=true]').focus({preventScroll:true});
 });
-const metricNames = {comments:'Kommentare',shares:'Geteilt'};
+
 const dateFormat = new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Berlin'});
 const numberFormat = new Intl.NumberFormat('de-DE');
 let currentRequest;
@@ -72,7 +80,7 @@ let dataset,learning;
 let sort = 'date';
 
 function renderSummary(posts,keys,labels) {
-  const icons = {date:'layers',reactions:'heart',comments:'message',shares:'send'};
+  const icons=metricIcons;
   nodes.summary.hidden = !posts.length;
   nodes.summary.replaceChildren();
   for (const key of ['date',...keys]) {
@@ -97,9 +105,8 @@ function renderPosts(data) {
   dataset = data;
   const {provider,days,hasMore} = data;
   const posts = [...data.posts];
-  const instagram = provider === 'instagram';
-  const labels = {...metricNames,reactions:instagram ? 'Likes' : 'Reaktionen'};
-  const metricKeys = instagram ? ['reactions','comments'] : ['reactions','comments','shares'];
+  const labels=metricLabels(provider);
+  const metricKeys=metricOrder(provider);
   if (sort !== 'date' && !posts.some(p=>Number.isFinite(p.metrics[sort]))) sort = 'date';
   posts.sort((a,b)=>sort === 'date' ? Date.parse(b.date)-Date.parse(a.date) : (b.metrics[sort] ?? -1)-(a.metrics[sort] ?? -1));
   renderSummary(posts,metricKeys,labels);
@@ -108,22 +115,25 @@ function renderPosts(data) {
   ]));
   const fragment = document.createDocumentFragment();
   let hasMetrics = false;
-  const context = [`${names[provider]}, bestätigte Veröffentlichungen der letzten ${days} Tage`,
+  const context = [`${names[provider]}, ${sourceLabel(provider)}, letzte ${days} Tage`,
     'Aktueller Zählerstand pro Beitrag. Fehlende Werte sind nicht verfügbar.'];
   for (const [index,post] of posts.entries()) {
     const card = nodes.post.content.cloneNode(true);
     const time = card.querySelector('time');
     card.querySelector('.network').dataset.channel = provider;
-    card.querySelector('.network').innerHTML = actionIcon(provider);
+    card.querySelector('.network').innerHTML = actionIcon(channelIconName(provider));
     time.dateTime = post.date;
     time.textContent = dateFormat.format(new Date(post.date));
     card.querySelector('h2').textContent = post.title || 'Beitrag ohne Text';
-    card.querySelector('[data-reaction-label] span').textContent = labels.reactions;
-    card.querySelector('[data-shares]').hidden = instagram;
     const summary = [];
+    const metrics=card.querySelector('dl');
     for (const metric of metricKeys) {
-      const value = post.metrics[metric];
-      const cell = card.querySelector(`[data-metric="${metric}"]`);
+      const value = post.metrics[metric]??null;
+      const pair=document.createElement('div'), label=document.createElement('dt'),cell=document.createElement('dd');
+      label.append(createActionIcon(metricIcons[metric]),labels[metric]);
+      cell.dataset.metric=metric;
+      pair.append(label,cell);
+      metrics.append(pair);
       if (value === null) {
         cell.dataset.unavailable = '';
         cell.setAttribute('aria-label','Nicht verfügbar');
@@ -154,19 +164,24 @@ function renderPosts(data) {
     fragment.append(card);
   }
   nodes.posts.replaceChildren(fragment);
-  nodes.status.textContent = posts.length === 0 ? 'Keine bestätigten Beiträge im Zeitraum.'
-    : !hasMetrics ? 'Meta liefert derzeit keine Kennzahlen.'
-    : hasMore ? 'Die neuesten 20 bestätigten Beiträge.' : '';
-  if (hasMore) context.push('Auszug mit den neuesten bestätigten Beiträgen.');
+  nodes.status.textContent = posts.length === 0 ? 'Keine passenden Beiträge im Zeitraum.'
+    : !hasMetrics ? names[provider]+' liefert derzeit keine Kennzahlen.'
+    : data.partial ? 'Einige Beiträge konnten nicht ausgewertet werden.'
+    : hasMore ? 'Die neuesten 20 passenden Beiträge.' : '';
+  if (hasMore) context.push('Auszug mit den neuesten Beiträgen.');
   analysis = context.join('\n').slice(0,2000).toWellFormed();
   nodes.analysis.hidden = !hasMetrics;
 }
 
-async function load() {
+async function load(confirmX=false) {
   currentRequest?.abort();
   const controller = new AbortController();
   currentRequest = controller;
   const provider = nodes.provider.value;
+  const meta=['facebook','instagram'].includes(provider);
+  nodes.comments.hidden=!meta&&provider!=='linkedin';
+  nodes.page.hidden=true;
+  nodes.read.hidden=nodes.history.hidden=true;
   nodes.filters.hidden = true;
   filter='all';
   dataset = null;
@@ -190,7 +205,7 @@ async function load() {
   nodes.refresh.disabled = true;
   analysis = '';
   try {
-    nodes.mode.hidden = !['facebook','instagram'].includes(provider);
+    nodes.mode.hidden = provider==='all';
     if (nodes.mode.hidden || nodes.mode.value === 'history') {
       const result=await readDeliveries(provider,days);
       if(controller.signal.aborted)return;
@@ -199,24 +214,43 @@ async function load() {
       showHistory();
       return;
     }
-    const response = await fetch(`/api/providers/meta/performance?${new URLSearchParams({provider,days})}`,{
-      signal:controller.signal,cache:'no-store',headers:{Accept:'application/json'},
+    if(provider==='x'&&confirmX!==true){
+      nodes.status.textContent='X kann für API-Abrufe Kosten berechnen. Jetzt einmalig laden?';
+      nodes.read.hidden=nodes.history.hidden=false;
+      return;
+    }
+    const query=new URLSearchParams({provider,days});
+    if(provider==='linkedin'&&nodes.page.value)query.set('target',nodes.page.value);
+    const endpoint=meta?'/api/providers/meta/performance':'/api/providers/performance';
+    const response=await fetch(endpoint+'?'+query,{
+      signal:controller.signal,cache:'no-store',redirect:'error',
+      headers:{Accept:'application/json','X-Planner-Request':'1',...(provider==='x'?{'X-Takt-X-Read':'1'}:{})}
     });
     const data = await response.json();
     if (controller.signal.aborted) return;
     if (response.status === 409 && data.error?.code === 'META_CONNECTION_REQUIRED') {
       nodes.status.textContent = `${names[provider]} verbinden, um Beiträge auszuwerten.`;
       nodes.connect.hidden = false;
+      nodes.history.hidden=false;
+    } else if(response.status===409&&data.error?.code==='CHANNEL_CONNECTION_REQUIRED'){
+      nodes.status.textContent=needsAccess[provider]||names[provider]+' verbinden, um Beiträge auszuwerten.';
+      nodes.settings.hidden=nodes.history.hidden=false;
+      nodes.page.replaceChildren();
     } else if (response.ok && data.provider === provider && data.days === days && Array.isArray(data.posts)) {
+      if(provider==='linkedin'&&data.choices?.length){
+        nodes.page.replaceChildren(...data.choices.map(p=>new Option(p.name,p.id)));
+        nodes.page.value=data.targetId;
+        nodes.page.hidden=data.choices.length<2;
+      }
       renderPosts(data);
       if(data.learning)learning=mountLearning(nodes.learning,data);
     } else {
-      nodes.settings.hidden = false;
+      nodes.settings.hidden = nodes.history.hidden = false;
       nodes.status.textContent = 'Beitragsleistung ist gerade nicht verfügbar.';
     }
   } catch {
     if (!controller.signal.aborted) {
-      nodes.settings.hidden = false;
+      nodes.settings.hidden = nodes.history.hidden = false;
       nodes.status.textContent = nodes.mode.hidden || nodes.mode.value === 'history' ? 'Versandverlauf ist gerade nicht verfügbar.' : 'Beitragsleistung ist gerade nicht verfügbar.';
     }
   } finally {
@@ -224,7 +258,10 @@ async function load() {
   }
 }
 
-nodes.provider.addEventListener('change',()=>{sort='date';void load();});
+nodes.provider.addEventListener('change',()=>{sort='date';nodes.page.replaceChildren();void load();});
+nodes.page.addEventListener('change',()=>void load());
+nodes.history.addEventListener('click',()=>{nodes.mode.value='history';void load()});
+nodes.read.addEventListener('click',()=>void load(true));
 nodes.summary.addEventListener('click',event=>{
   const button = event.target.closest('[data-sort]');
   if (!button || !dataset || button.disabled) return;

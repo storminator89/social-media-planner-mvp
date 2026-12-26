@@ -87,9 +87,34 @@ Bei aktivierter nativer Terminplanung übergibt Takt neue Facebook-Reels mit dem
 
 ## Beitragsleistung
 
-Unter **Statistik → Beitragsleistung** zeigt Takt die aktuellen Reaktionen und Kommentare von Facebook und Instagram sowie die von Facebook gelieferten Teilungszahlen. Wähle die Plattform und einen Zeitraum von 7, 30 oder 90 Tagen. Der Zeitraum grenzt nach dem Bestätigungsdatum ein und zeigt bis zu 20 Beiträge des verbundenen Kontos. Ein Gedankenstrich steht für einen von Meta nicht gelieferten Wert. **KI-Analyse** übernimmt die Zahlen und den Vergleich zur Prüfung ins Studio. Mit **Für KI verwenden** aktivierst du [Erfolgsmuster für eine Marke](ki-studio.md#aus-erfolgreichen-beiträgen-lernen).
+Öffne **Statistik → Beitragsleistung**, wähle den Kanal und 7, 30 oder 90 Tage. Unter **Kennzahlen** sortierst du die Beiträge durch Klick auf eine Zahl. Ein Strich bedeutet, dass der Anbieter keinen Wert geliefert hat. **Versand** bleibt auch ohne Statistikzugriff verfügbar.
 
-Die Auswertung verwendet die bestehende Meta-Verbindung und serverseitig bestätigte Veröffentlichungsbelege ab `0016_meta_publication_history`. Dafür werden keine neuen Veröffentlichungen ausgelöst. [Meta Graph API für Seitenbeiträge](https://developers.facebook.com/docs/graph-api/reference/page-post/) · [Instagram Media](https://developers.facebook.com/docs/instagram-platform/reference/instagram-media/)
+| Kanal | Datenquelle und Voraussetzungen | Ziele je nach Verfügbarkeit |
+| --- | --- | --- |
+| Facebook | In Takt bestätigte Beiträge der verbundenen Seite | Reaktionen, Kommentare, Teilungen |
+| Instagram | In Takt bestätigte Beiträge des Profikontos | Likes, Kommentare |
+| LinkedIn | In Takt bestätigte Beiträge einer freigegebenen [Unternehmensseite](linkedin-login.md) mit Zugriff auf Social Metadata. Der persönliche Login genügt nicht. | Reaktionen, Kommentare |
+| Mastodon | Eigene öffentliche Beiträge des verbundenen Profils bei kanoa.de, ohne Antworten und Boosts. Nur für Follower sichtbare Beiträge fehlen deshalb. | Favoriten, Antworten, Boosts |
+| Bluesky | Öffentliche Beiträge des angemeldeten Kontos, ohne Antworten und Reposts | Likes, Antworten, Reposts |
+| YouTube | Öffentliche Videos des verifizierten Kanals mit Titel und Beschreibung. Benötigt `youtube.readonly`. | Aufrufe, Likes, Kommentare |
+| Threads | Beiträge des angemeldeten Kontos mit `threads_manage_insights` | Likes, Antworten, Reposts, Aufrufe |
+| TikTok | Öffentliche Videos des Kontos mit `video.list`. Ein Upload ins Postfach zählt noch nicht. | Aufrufe, Likes, Kommentare, Teilungen |
+| Pinterest | In Takt bestätigte Pins des verbundenen Business-Kontos mit `pins:read` und Zugriff auf Pin Analytics | Speicherungen, Pin-Klicks, externe Link-Klicks |
+| Reddit | In Takt bestätigte eigene Posts mit `read` und genehmigter API-Nutzung | Kommentare, sichtbarer Punktestand |
+| X | Eigene Beiträge ohne Antworten und Reposts, mit `tweet.read`, `users.read` und expliziter [Kostenfreigabe](x-login.md) | Likes, Antworten, Reposts |
+
+Takt wertet pro Kanal und Konto bis zu 20 aktuelle Beiträge aus. Bei Kontofeeds können auch direkt in der Plattform erstellte Beiträge einfließen. Der gewählte Zeitraum grenzt die Veröffentlichungen ein. Die meisten Kennzahlen sind aktuelle Gesamtstände. Pinterest liefert Werte für das abgefragte Datumsfenster. Eine eingeschränkte oder leere Antwort ist keine Aussage über die Reichweite.
+
+**KI-Analyse** übergibt die Zahlen und den Vergleich zur Prüfung ans Studio. **Für KI verwenden** aktiviert [Erfolgsmuster für eine Marke](ki-studio.md#aus-erfolgreichen-beiträgen-lernen). Dabei werden keine Beiträge veröffentlicht.
+
+### Zusätzliche Leserechte einrichten
+
+- **Threads** · Lass `threads_manage_insights` in der Meta-App freigeben. Setze auf dem Planer-Worker `TAKT_THREADS_ANALYTICS_ENABLED=true`. Verbinde das Konto anschließend erneut. Takt prüft die tatsächliche Freigabe am Token.
+- **TikTok** · Aktiviere die Display API für `video.list`. Setze `TAKT_TIKTOK_ANALYTICS_ENABLED=true` und verbinde das Konto erneut. Die Lesefreigabe funktioniert auch ohne Upload-Berechtigung.
+- **X** · Erst nach deiner Kostenfreigabe und Einrichtung des [X-Profils](x-login.md) zusätzlich `TAKT_X_ANALYTICS_ENABLED=true` setzen. Der Abruf in der Oberfläche erfordert einen Klick. **Für KI verwenden** erlaubt zusätzlich den Abruf beim Speichern und bei passenden KI-Anfragen nach 24 Stunden. Auch diese Lesezugriffe können Gebühren verursachen.
+- **Pinterest und Reddit** · Die vorhandenen Versandfreigaben enthalten die benötigten Leserechte. Verfügbarkeit und Zugriff hängen von App, Kontotyp und Freigabe des Anbieters ab.
+
+Alle drei zusätzlichen Schalter sind standardmäßig aus. Änderungen der angeforderten OAuth-Rechte bei Threads oder TikTok erfordern eine neue Anmeldung. Prüfe danach bereits geplante Veröffentlichungen. [Meta Graph API für Seitenbeiträge](https://developers.facebook.com/docs/graph-api/reference/page-post/) · [Instagram Media](https://developers.facebook.com/docs/instagram-platform/reference/instagram-media/)
 
 ## Kommentar-Postfach
 

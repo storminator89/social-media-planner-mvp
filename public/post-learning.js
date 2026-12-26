@@ -1,3 +1,4 @@
+import {metricLabels,sourceLabel} from './report-channels.js';
 const names={
   question:['Mit Frage','Ohne Frage','Stelle eine konkrete Frage.','Teste einen Abschluss ohne Frage.'],
   short:['Bis 280 Zeichen','Über 280 Zeichen','Bleib bei höchstens 280 Zeichen.','Probiere einen ausführlicheren Text mit mehr als 280 Zeichen.'],
@@ -28,7 +29,10 @@ export function mountLearning(root,{learning,provider,account,targetId,days,post
   const goal=find('[data-goal]'),result=find('.learn-content'),summary=find('summary');
   const brand=find('.learn-options select'),enable=find('[data-enable]'),remove=find('[data-remove]');
   const status=find('[role=status]'),setup=find('[data-knowledge]');
-  const labels={interactions:'Interaktionen',comments:'Kommentare',reactions:provider==='instagram'?'Likes':'Reaktionen',shares:'Teilungen'};
+  const labels=metricLabels(provider);
+  const formula=find('[data-source]');
+  formula.hidden=!learning.interactions;
+  formula.textContent='Interaktionen = '+labels.reactions+' + '+labels.comments+'.';
   for(const key of Object.keys(learning))goal.add(new Option(labels[key],key));
   let settings,brief='',sequence=0;
   function render(){
@@ -37,7 +41,7 @@ export function mountLearning(root,{learning,provider,account,targetId,days,post
     brief='';
     result.replaceChildren();
     const skipped=posts.length-count-recent;
-    summary.textContent=[account,count+' auswertbar',recent&&recent+' unter 24 Std.',skipped&&skipped+' ohne Text oder Messwert'].filter(Boolean).join(' · ');
+    summary.textContent=[account,sourceLabel(provider),count+' auswertbar',recent&&recent+' unter 24 Std.',skipped&&skipped+' ohne Text oder Messwert'].filter(Boolean).join(' · ');
     if(count<3){
       result.append(element('strong',count+' von 3 Beiträgen für den ersten Vergleich'),
         element('p','Takt berücksichtigt Texte ab 24 Stunden mit Messwerten für dein Ziel.'));
@@ -86,7 +90,8 @@ export function mountLearning(root,{learning,provider,account,targetId,days,post
     enable.textContent=!rule?'Für KI verwenden':same&&rule.goal===goal.value&&days===rule.days?'Neu auswerten':'Einstellung ersetzen';
     remove.hidden=!rule;
     const active=rule?(!same?'Für anderes Konto hinterlegt':rule.ready?'Aktiv':'Gespeichert, noch kein Muster')+' · '+labels[rule.goal]+' · '+rule.days+' Tage · '+rule.count+' Beiträge. ':'';
-    status.textContent=active+'Diese Funktion nutzt nur Zahlen und Muster des gesamten Kontos. Takt aktualisiert sie bei der nächsten passenden Textanfrage nach 24 Std.';
+    status.textContent=active+'Die KI erhält nur Muster und Zahlen. Aktualisierung bei der nächsten passenden Anfrage nach 24 Std.'+
+      (provider==='x'?' X kann das Speichern und weitere Abrufe berechnen.':'');
   }
   async function sync(action){
     const id=++sequence;

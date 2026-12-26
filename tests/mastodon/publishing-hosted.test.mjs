@@ -122,3 +122,20 @@ test('unknown outcome remains fenced beyond the provider one-hour deduplication 
  assert.equal(f.requests.filter(r=>new URL(r.url).pathname==='/api/v1/statuses')[0].headers.get('Idempotency-Key'),plan.reviewId);
  assert.equal(f.sql.prepare('SELECT state FROM mastodon_publications').get().state,'outcome_unknown');
 });
+
+test('public performance is bound to the verified profile and sends no credentials',async t=>{
+  const f=await fixture(t);
+  f.env.TAKT_MASTODON_ENABLED='true';
+  const {handlePerformance}=await import('../../modules/performance/http.mjs');
+  const req=new Request(origin+'/api/providers/performance?provider=mastodon&days=7',{
+    headers:{'X-Planner-Request':'1','oai-authenticated-user-id':'owner'}});
+  const response=await handlePerformance(req,f.env,{transport:async outbound=>{
+    assert.equal(outbound.headers.has('Authorization'),false);
+    assert.equal(new URL(outbound.url).pathname,'/api/v1/accounts/42/statuses');
+    const result=Response.json([{id:'333',account:{id:'42'},created_at:new Date(Date.now()-1000000).toISOString(),
+      visibility:'public',content:'<p>Was druckt ihr?</p>',favourites_count:6}]);
+    Object.defineProperty(result,'url',{value:outbound.url});
+    return result;
+  }});
+  assert.equal((await response.json()).posts?.[0].metrics.reactions,6);
+});

@@ -1,3 +1,4 @@
+import {channelNames,metricLabels} from './report-channels.js';
 import {checkSources} from './ai-source-review.js';
 import {webImport} from './ai-web-import.js';
 import {showModels} from './ai-model.js';
@@ -97,8 +98,7 @@ export async function openKnowledge(transport,start='company',task='text',paused
           <div class="kn-learning" hidden>
             <strong>Erfolgsmuster</strong>
             <div aria-live="polite"></div>
-            <a href="/performance.html?provider=facebook" target="_blank" rel="noopener">Facebook auswerten</a>
-            <a href="/performance.html?provider=instagram" target="_blank" rel="noopener">Instagram auswerten</a>
+            <a href="/performance.html" target="_blank" rel="noopener">Kanal auswerten</a>
           </div>
           <label><input type="checkbox" role="switch">Texte als Stilbeispiele verwenden</label>
           <p>Nur bestätigte Beiträge dieser Marke · bis zu 5 × 650 Zeichen.</p>
@@ -197,13 +197,15 @@ export async function openKnowledge(transport,start='company',task='text',paused
       const data=await request('knowledge/learning',body);
       rules.replaceChildren();
       for(const [provider,rule] of Object.entries(data.rules)){
-        const fb=provider==='facebook';
-        const goal={interactions:'Interaktionen',comments:'Kommentare',shares:'Teilungen',reactions:fb?'Reaktionen':'Likes'}[rule.goal];
+        const goal=metricLabels(provider)[rule.goal];
         const row=element('div');
         const off=element('button','Deaktivieren');
         off.type='button';
         off.onclick=()=>loadRules({action:'remove',provider,version:data.version});
-        row.append(element('span',[fb?'Facebook':'Instagram',goal,rule.days+' Tage',rule.ready?rule.count+' Beiträge':'Noch kein Muster'].join(' · ')),off);
+        const report=element('a',[channelNames[provider],goal,rule.days+' Tage',rule.ready?rule.count+' Beiträge':'Noch kein Muster'].join(' · '));
+        report.href='/performance.html?'+new URLSearchParams({provider,days:rule.days});
+        report.target='_blank';report.rel='noopener';
+        row.append(report,off);
         rules.append(row);
       }
       if(!rules.children.length)rules.textContent='Noch keine Auswertung für diese Marke aktiviert.';

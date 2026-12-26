@@ -163,7 +163,7 @@ async function readJSON(response, url, limit, deadline, allowEmpty, stringIds, a
 /** Explicit server-owned native transport only. No global fetch fallback. */
 export function createHTTP(transport,{requestCache=true,requestRedirect='error',stringIds=[]}={}){
   if(typeof transport!=='function')fail('TRANSPORT_REQUIRED');
-  return async function request(url,init,deadline,{allowEmpty=false,redditFlairList=false}={}){
+  return async function request(url,init,deadline,{allowEmpty=false,redditFlairList=false,publicFeed=false}={}){
     deadline.check();
     let request;
     try{request=providerRequest(url,{...init,redirect:requestRedirect,credentials:'omit',...(requestCache?{cache:'no-store'}:{}),referrerPolicy:'no-referrer',signal:deadline.signal});}
@@ -176,9 +176,13 @@ export function createHTTP(transport,{requestCache=true,requestRedirect='error',
     }catch(error){if(error instanceof XOAuthError)throw error;fail('TRANSPORT_OUTCOME_UNKNOWN');}
     // RFC 7009 allows an empty revocation response, but still verify origin,
     // headers, streamed length and the shared deadline before accepting it.
-    // Reddit's link flair endpoint alone returns a JSON array at the root.
+    // Public feeds can be larger than single API results. Allow an array
+    // only for the fixed Mastodon account endpoint and the Reddit flair list.
+    const feed=publicFeed&&request.method==='GET'&&!request.headers.has('Authorization');
+    const statuses=feed&&/^https:\/\/kanoa\.de\/api\/v1\/accounts\/\d{1,40}\/statuses\?limit=21&exclude_replies=true&exclude_reblogs=true$/.test(url);
+    const large=statuses||feed&&url.startsWith('https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?');
     const allowArray = redditFlairList === true && request.method === 'GET' &&
       /^https:\/\/oauth\.reddit\.com\/r\/[A-Za-z0-9][A-Za-z0-9_]{1,20}\/api\/link_flair_v2\?raw_json=1$/.test(url);
-    return {status: response.status, body: await readJSON(response,url,65536,deadline,allowEmpty,stringIds,allowArray)};
+    return {status: response.status, body: await readJSON(response,url,large?524288:65536,deadline,allowEmpty,stringIds,statuses||allowArray)};
   };
 }

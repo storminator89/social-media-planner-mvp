@@ -225,3 +225,24 @@ test('Threads never repeats ambiguous writes or mistakes a transient or malforme
     assert.equal(h.calls.length,5);
   }
 });
+
+test('Threads insights require a matching verified read scope and do not imply write access',async t=>{
+  const h=harness(t,{enabled:false,debug:{...permissions,scopes:['threads_basic','threads_manage_insights']}});
+  h.env.TAKT_THREADS_ANALYTICS_ENABLED='true';
+  const step=await h.begin();
+  assert.equal(step.auth.searchParams.get('scope'),'threads_basic,threads_manage_insights');
+  assert.equal(await step.callback(),'linked');
+  assert.equal(await h.target(),null);
+  const {getInsightsGrant}=await import('../../modules/oauth/social-http.mjs');
+  const scope={owner:'alice',siteOrigin,clock:()=>start};
+  const read=await getInsightsGrant('threads',h.env,scope);
+  assert.equal(read.subject,subject);
+  assert.equal(await read.readAccess(),token);
+  h.env.TAKT_THREADS_ANALYTICS_ENABLED='false';
+  assert.equal(await read.readAccess(),null);
+  const partial=harness(t);
+  partial.env.TAKT_THREADS_ANALYTICS_ENABLED='true';
+  const login=await partial.begin();
+  assert.equal(login.auth.searchParams.get('scope'),'threads_basic,threads_content_publish,threads_manage_insights');
+  assert.equal(await login.callback(),'failed');
+});

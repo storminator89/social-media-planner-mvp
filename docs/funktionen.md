@@ -33,7 +33,7 @@
 | Wiederkehrende Studio-Rezepte | Teilweise | Lokale FFmpeg- und KI-Rezepte, Wiederaufnahme und Entwurfsübergabe. Ein grafischer Aufgabenplaner mit laufender Überwachung und Benachrichtigungen fehlt. |
 | Schnittstelle für Beiträge | Vorhanden | Authentifizierte API mit OpenAPI, Upload, Entwurf, Kalenderplanung, Terminfreigabe für Facebook, Instagram, LinkedIn, Threads und Pinterest sowie kanalweisem Ergebnis. |
 | MCP für lokale Werkzeuge | Teilweise | Kanalliste, Medien und Text als Shorts-Entwurf übergeben, Beitragsstatus abfragen. Werkzeuge für Recherche, Kommentar-Postfach und weitergehende Auswertungen fehlen. |
-| Analyse und Wochenlernen | Teilweise | Planungsstatistik, aktuelle Beitragsleistung und [Erfolgsmuster je Marke](ki-studio.md#aus-erfolgreichen-beiträgen-lernen) für bestätigte Facebook- und Instagram-Beiträge. Auf Wunsch nutzt der Wochenplan den Vergleich. Reichweite, Aufrufe, Follower-Entwicklung und historische Zeitreihen fehlen. |
+| Analyse und Wochenlernen | Teilweise | Planungsstatistik, aktuelle Beitragsleistung und [Erfolgsmuster je Marke](ki-studio.md#aus-erfolgreichen-beiträgen-lernen) für [elf Kanäle je nach Lesefreigabe](versand.md#beitragsleistung). Auf Wunsch nutzt der Wochenplan den Vergleich. Reichweite, Follower-Entwicklung und historische Zeitreihen fehlen. |
 | Kommentare | Teilweise | Kommentare für bestätigte Beiträge bei Facebook, Instagram und LinkedIn-Unternehmensseiten, Antworten im Verlauf, optionale KI-Entwürfe und bestätigter Versand. Threads, YouTube und automatischer Eingang per Webhook sind offen. |
 | Recherche, Wettbewerber und Reddit | Offen | Beobachtungslisten, YouTube-Wettbewerberanalyse, Reddit-Recherche und die Übernahme der Funde in Ideen fehlen. |
 
@@ -43,15 +43,15 @@
 | --- | --- | --- |
 | Facebook | Automatische Seitenerkennung und Auswahl bei mehreren Zielen. Seitenbeiträge mit Text und einem JPEG oder PNG sowie Reels. Direkt, per Termin oder per API freigeben. Reaktionen, Teilungszahlen und Kommentar-Postfach zu bestätigten Beiträgen. | Karussells, Stories und lange Videos. |
 | Instagram | [Direkter Instagram Login](instagram-login.md) für Business und Creator oder Anmeldung über Facebook. Mit **Instagram hinzufügen** lässt sich eine bestehende Seitenfreigabe erweitern. JPEG im Feed oder MP4 als Reel, sofort, per Termin oder per API. Likes zu bestätigten Beiträgen, Kommentar-Postfach über Facebook. | Karussells, Stories und erweiterte Medien-Insights. |
-| YouTube | [Kanalauswahl beim ersten Google-Login](youtube-login.md) oder feste Kanalbindung. Bestätigter Video-Upload aus der Queue mit Titel, Beschreibung, Dateiprüfung und direktem Beleg für die jeweilige Fassung im Versandverlauf. | Automatischer Terminversand und Leistungsdaten im Planer. |
+| YouTube | [Kanalauswahl beim ersten Google-Login](youtube-login.md) oder feste Kanalbindung. Bestätigter Video-Upload aus der Queue mit Titel, Beschreibung, Dateiprüfung und direktem Beleg für die jeweilige Fassung im Versandverlauf. | Automatischer Terminversand. |
 | Mastodon | [Profil bei kanoa.de verbinden](mastodon-login.md) und Textversand separat freigeben. Nach der Freigabe lädt Takt den gespeicherten Text mit der Sichtbarkeit „Nur Follower“. Die Queue zeigt den Beleg und schützt vor wiederholtem Versand. | Medien veröffentlichen und Terminversand. |
-| LinkedIn | Persönliche Profile und separat freigegebene Unternehmensseiten. Text und Bild, zusätzlich MP4-Video und Kommentare für Unternehmensseiten. | Kennzahlen und Dokumentbeiträge. |
-| X | Entwürfe und Kalendertermine. Der offizielle X-Editor übernimmt den Text nach Klick ohne API-Kosten. Profilanzeige optional nach Freigabe der API-Kosten. | Nativer Versand, automatischer Terminversand und Kennzahlen. |
+| LinkedIn | Persönliche Profile und separat freigegebene Unternehmensseiten. Text und Bild, zusätzlich MP4-Video und Kommentare für Unternehmensseiten. | Profilstatistiken und Dokumentbeiträge. |
+| X | Entwürfe und Kalendertermine. Der offizielle X-Editor übernimmt den Text nach Klick ohne API-Kosten. Profilanzeige optional nach Freigabe der API-Kosten. | Nativer Versand und automatischer Terminversand. |
 | Bluesky | [Anmeldung bei Bluesky](bluesky-login.md) für dort gehostete Konten. Direkter Versand von Text, anklickbaren URLs und bis zu vier Bildern mit Vorschau, Alternativtext und Beleg. | Videos, Terminversand und weitere Konten. |
-| Threads | Profil verbinden und Text sofort, zum Termin oder per API veröffentlichen. | Medien, Kommentar-Postfach und Kennzahlen. |
-| TikTok | [Video ins Postfach übertragen](tiktok-login.md), Status prüfen und in TikTok abschließen. TikTok Studio bleibt als manueller Weg verfügbar. | Direkte Veröffentlichung, Fotos und Kennzahlen. |
+| Threads | Profil verbinden und Text sofort, zum Termin oder per API veröffentlichen. | Medien und Kommentar-Postfach. |
+| TikTok | [Video ins Postfach übertragen](tiktok-login.md), Status prüfen und in TikTok abschließen. TikTok Studio bleibt als manueller Weg verfügbar. | Direkte Veröffentlichung und Fotos. |
 | Reddit | [Textbeiträge](reddit-login.md) mit Titel, Community-Regeln, Flair und Vorschau. Beleg mit Link zum Original. | Medien, Recherche und zeitgesteuerter Versand. |
-| Pinterest | [Bild-Pins](pinterest-login.md) auf eigene öffentliche Pinnwände, sofort, geplant oder [per API](pinterest-login.md#bild-pins-per-api). Vorschau mit Titel, Beschreibung, Link und Alternativtext. Beleg mit Link zum Pin. | Video-Pins und Kennzahlen. |
+| Pinterest | [Bild-Pins](pinterest-login.md) auf eigene öffentliche Pinnwände, sofort, geplant oder [per API](pinterest-login.md#bild-pins-per-api). Vorschau mit Titel, Beschreibung, Link und Alternativtext. Beleg mit Link zum Pin. | Video-Pins. |
 | Blog | Offenes Veröffentlichungsziel. | Markdown-Entwürfe auf eigenen GitHub-Branches übergeben und Google-Search-Console-Zahlen abrufen. |
 
 ## Technische Prüfung
