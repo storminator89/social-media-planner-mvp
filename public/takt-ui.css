@@ -436,3 +436,7 @@ body .knowledge>footer [data-save] {min-height:46px;justify-content:center;flex-
 
 #comment-notice button {color:white;background:none;border:0;font-size:1.5rem;cursor:pointer}
 #comment-notice a {color:white}
+
+#comment-notice > div {display:grid;gap:.4rem;min-width:0}
+#comment-notice a {padding-block:.45rem;overflow-wrap:anywhere}
+#comment-notice button {width:44px;height:44px;flex-shrink:0}
