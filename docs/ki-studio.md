@@ -16,6 +16,20 @@ Die Beispiele zeigen den geschützten Planer mit Testdaten. Für einen ersten Du
 
 ## Autopilot und Content Radar
 
+### Direkt zur Einrichtung
+
+Hänge `/#autopilot` an die Adresse deiner Takt-Site an. Eine Vorlage öffnet **Ziel & Quellen** mit Vorschlägen, die du ändern, zurücksetzen oder schließen kannst.
+
+```text
+/#autopilot?website=atelier.de&projekt=atelier/kurse&themen=Druck,Buchkunst&zielgruppe=Teams&anfragen=5
+```
+
+- Ersetze die Beispieldaten durch eine öffentliche Domain und/oder ein GitHub-Projekt. Bis zu fünf Themen, die Zielgruppe und eine monatliche Kennzahl sind optional. Als Kennzahl ist eine der Angaben `anfragen`, `besuche`, `anmeldungen` oder `verkaeufe` möglich. Verwende nur öffentliche Angaben, da der Link im Verlauf erscheinen kann.
+- Takt ergänzt leere Felder und höchstens acht Quellen insgesamt. Sieh dir die neuen Adressen oben an. Ein Klick springt zum Eingabefeld. Vorhandene Angaben und die Markenwahl bleiben erhalten.
+- Der Einstieg startet keine KI-Vorbereitung und keine externe Quellenprüfung. Erst **Speichern & prüfen** ruft neue Quellen ab. Die tägliche Prüfung und kostenpflichtige Vorbereitung lassen sich getrennt einschalten.
+
+### Ziel und Quellen
+
 Öffne **Übersicht → Autopilot → Ziel & Quellen**. Beschreibe dein Ziel, deine Zielgruppe und bis zu zwölf Schwerpunkte, durch Kommas getrennt. Wähle bei Bedarf eine Marke. Auf der gehosteten Site nutzt Takt dafür den verschlüsselten Speicher aus [Migration 0044](../drizzle/0044_editorial_records.sql).
 
 - Hinterlege bis zu acht öffentliche HTTPS-Adressen ohne Anmeldedaten oder Abfrageparameter. Für **GitHub-Releases** genügt die Projektadresse. Auch öffentliche Webseiten, RSS und Atom funktionieren. Für Wettbewerber kannst du eine öffentliche Seite oder einen Feed auswählen.
