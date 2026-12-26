@@ -97,7 +97,8 @@ test('Mastodon return document admits authenticated top-level GET only; APIs ret
  }
  assert.equal((await handler.fetch(req('/mastodon.html',{owner:null,headers:navigation}),env)).status,401);
  for(const headers of [{...navigation,'Sec-Fetch-Mode':'cors'},{...navigation,'Sec-Fetch-Dest':'iframe'},{...navigation,Origin:'https://evil.example'},{...navigation,'Sec-Fetch-Mode':''},{'Sec-Fetch-Site':'cross-site'}])assert.equal((await handler.fetch(req('/mastodon.html',{headers}),env)).status,403);
- for(const path of ['/','/bootstrap.mjs','/api/planner/state','/api/providers/mastodon/oauth/readiness','/api/providers/mastodon/oauth/start','/api/providers/mastodon/oauth/recover','/api/providers/mastodon/oauth/revoke'])assert.equal((await handler.fetch(req(path,{headers:navigation}),env)).status,403);
+ assert.equal((await handler.fetch(req('/',{headers:navigation}),env)).status,200);
+ for(const path of ['/bootstrap.mjs','/api/planner/state','/api/providers/mastodon/oauth/readiness','/api/providers/mastodon/oauth/start','/api/providers/mastodon/oauth/recover','/api/providers/mastodon/oauth/revoke'])assert.equal((await handler.fetch(req(path,{headers:navigation}),env)).status,403);
  for(const method of ['POST','PUT','DELETE','HEAD'])assert.equal((await handler.fetch(req('/mastodon.html',{method,headers:navigation}),env)).status,403);
  assert.equal((await (await handler.fetch(req('/api/planner/state'),env)).json()).revision,0);
 });

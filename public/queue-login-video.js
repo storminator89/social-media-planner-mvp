@@ -50,7 +50,7 @@ export async function startQueueVideoLogin(provider,{fetcher,signal,siteOrigin,n
   const client = services[provider].client({fetcher,siteOrigin,now});
   const readiness = await client.load({signal});
   if (signal?.aborted || status(readiness,now()) !== 'start') throw unavailable();
-  const result = await client.start({signal,connection:readiness.connection});
+  const result = await client.start({signal,connection:readiness.connection,...(provider==='youtube'&&readiness.requiredScopes.length===4?{replyAccess:true}:{})});
   if (signal?.aborted) throw unavailable();
   return result.authorizationUrl;
 }

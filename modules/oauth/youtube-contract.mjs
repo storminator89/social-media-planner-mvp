@@ -30,6 +30,16 @@ export function youtubeContractSnapshot(source, required, optional = []) {
 export async function youtubeHash(value) {
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)))].map(n => n.toString(16).padStart(2, '0')).join('');
 }
+export const REPLY_SCOPE='https://www.googleapis.com/auth/youtube.force-ssl';
+// Preserve the channel pin and previously sealed grants. Bind the additional
+// consent to the new, one-time OAuth attempt and to the encrypted token.
+export async function requestYouTubeReplies(config){
+  assertYouTubeOfflineConfiguration(config);
+  const requiredScopes=Object.freeze([...YOUTUBE_REQUIRED_SCOPES,REPLY_SCOPE]);
+  const result=Object.freeze({...config,requiredScopes,scopeFingerprint:await youtubeHash(JSON.stringify(requiredScopes))});
+  configurations.add(result);
+  return result;
+}
 export async function createYouTubeOfflineConfiguration(source) {
   const input = youtubeContractSnapshot(source, ['siteId','siteOrigin','clientId','redirectUri','accountType','expectedChannelId','appConfigVersion']);
   if (typeof input.expectedChannelId !== 'string' || !/^UC[A-Za-z0-9_-]{22}$/.test(input.expectedChannelId)) fail();
@@ -111,7 +121,7 @@ export function youTubeAuthorizationURL(config, source) {
   if (['state','nonce','codeChallenge'].some(k => typeof attempt[k] !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(attempt[k])) ||
       !Number.isSafeInteger(attempt.expiresAtMs) || attempt.expiresAtMs <= 0) fail('INVALID_ATTEMPT');
   const parameters = new URLSearchParams({response_type:'code', client_id:config.clientId, redirect_uri:config.redirectUri,
-    scope:YOUTUBE_REQUIRED_SCOPES.join(' '), state:attempt.state, nonce:attempt.nonce,
+    scope:(config.requiredScopes??YOUTUBE_REQUIRED_SCOPES).join(' '), state:attempt.state, nonce:attempt.nonce,
     code_challenge:attempt.codeChallenge, code_challenge_method:'S256', access_type:'online', include_granted_scopes:'false', prompt:'select_account'});
   return GOOGLE_AUTHORIZATION_ENDPOINT + '?' + parameters;
 }

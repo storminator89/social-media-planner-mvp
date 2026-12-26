@@ -29,7 +29,7 @@ export function normalizeYouTubeReadiness(value){
  const fields=['schemaVersion','provider','stage','capabilities','targetConfirmed','expectedChannelId','requiredScopes','blockerCodes','authorizationUrl','connection','canDisconnect','uploadPolicy'];
  if(selectChannel)fields.push('channelSelection');
  if(value?.mediaUnavailable===true)fields.push('mediaUnavailable');
- if(!ytExact(value,fields)||value.schemaVersion!==1||value.provider!=='youtube'||!['not_configured','ready','linked','expired','disconnected','error'].includes(value.stage)||typeof value.targetConfirmed!=='boolean'||!ytScopes(value.requiredScopes)||value.authorizationUrl!==null||typeof value.canDisconnect!=='boolean')throw invalid();
+ if(!ytExact(value,fields)||value.schemaVersion!==1||value.provider!=='youtube'||!['not_configured','ready','linked','expired','disconnected','error'].includes(value.stage)||typeof value.targetConfirmed!=='boolean'||!ytScopes(value.requiredScopes,value.requiredScopes?.length===4)||value.authorizationUrl!==null||typeof value.canDisconnect!=='boolean')throw invalid();
  const c=value.capabilities,keys=['initiation','callback','tokenExchange','accountVerification','mediaIngest','privateUpload','publishing'];
  if(!ytExact(c,keys)||keys.some(k=>typeof c[k]!=='boolean')||c.publishing&&(!c.privateUpload||value.blockerCodes?.includes('PUBLISHING_DISABLED')))throw invalid();
  const p=value.uploadPolicy;
@@ -47,7 +47,7 @@ export function normalizeYouTubeReadiness(value){
     ['initiation','callback','tokenExchange','accountVerification'].some(k=>!c[k])||
     value.blockerCodes.some(k=>!['CONNECTION_EXPIRED','CONNECTION_REMOVED','PRIVATE_UPLOAD_DISABLED','PUBLISHING_DISABLED','TOKEN_REFRESH_UNAVAILABLE'].includes(k))))throw invalid();
  if(value.stage==='linked'&&!value.targetConfirmed||(c.mediaIngest||c.privateUpload)&&value.stage!=='linked'||c.privateUpload&&!c.mediaIngest||c.privateUpload&&value.blockerCodes.includes('PRIVATE_UPLOAD_DISABLED'))throw invalid();
- return {schemaVersion:1,provider:'youtube',stage:value.stage,...(value.mediaUnavailable?{mediaUnavailable:true}:{}),capabilities:{...c},targetConfirmed:value.targetConfirmed,expectedChannelId:value.expectedChannelId,...(selectChannel?{channelSelection:'google'}:{}),requiredScopes:[...YOUTUBE_SCOPES],blockerCodes:[...value.blockerCodes],authorizationUrl:null,connection,canDisconnect:value.canDisconnect,uploadPolicy:{...YOUTUBE_UPLOAD_POLICY,reconnect:p.reconnect,mimeTypes:[...YOUTUBE_UPLOAD_POLICY.mimeTypes]}};
+ return {schemaVersion:1,provider:'youtube',stage:value.stage,...(value.mediaUnavailable?{mediaUnavailable:true}:{}),capabilities:{...c},targetConfirmed:value.targetConfirmed,expectedChannelId:value.expectedChannelId,...(selectChannel?{channelSelection:'google'}:{}),requiredScopes:[...value.requiredScopes],blockerCodes:[...value.blockerCodes],authorizationUrl:null,connection,canDisconnect:value.canDisconnect,uploadPolicy:{...YOUTUBE_UPLOAD_POLICY,reconnect:p.reconnect,mimeTypes:[...YOUTUBE_UPLOAD_POLICY.mimeTypes]}};
 }
 export function createYouTubeConnectionClient({fetcher=globalThis.fetch.bind(globalThis),timeoutMs=10000,now=()=>Date.now(),siteOrigin=globalThis.location?.origin}={}){
   async function request(path,{method='GET',body,signal,json=true}={}){
@@ -67,14 +67,14 @@ export function createYouTubeConnectionClient({fetcher=globalThis.fetch.bind(glo
   }
   return {
     async load({signal}={}){return normalizeYouTubeReadiness(await request('/api/providers/youtube/oauth/readiness',{signal}));},
-    async start({signal,connection}={}){
+    async start({signal,connection,replyAccess=false}={}){
       const body={accountType:'channel'};
       if(connection){
         if(!connectionId(connection.id)||!integer(connection.revision)||connection.revision<1)throw invalid();
         body.connectionId=connection.id;
         body.expectedRevision=connection.revision;
       }
-      return validateYouTubeAuthorization(await request('/api/providers/youtube/oauth/start',{method:'POST',body,signal}),{now,siteOrigin});
+      return validateYouTubeAuthorization(await request('/api/providers/youtube/oauth/start',{method:'POST',body,signal}),{now,siteOrigin,replyAccess});
     },
     async disconnect({connectionId:id,expectedRevision},{signal}={}){
       if(!connectionId(id)||!integer(expectedRevision))throw invalid();
@@ -179,9 +179,10 @@ export function createYouTubeConnectionController({returnOutcome=null,siteOrigin
     if(!visible||disposed||checkExpiry()||!canStart(state))return;
     const request=begin();state={...state,operation:'starting',message:'Die offizielle YouTube-Freigabe wird vorbereitet. Ein Upload braucht danach eine eigene Bestätigung.'};emit();
     try{
-      const result=await client.start({signal:request.signal,connection:state.readiness.connection});
+      const replyAccess=state.readiness.requiredScopes.length===4;
+      const result=await client.start({signal:request.signal,connection:state.readiness.connection,replyAccess});
       if(!current(request))return;
-      const validated=validateYouTubeAuthorization(result,{now,siteOrigin});
+      const validated=validateYouTubeAuthorization(result,{now,siteOrigin,replyAccess});
       state={...state,operation:'navigating',message:'Du wirst zur offiziellen YouTube-Freigabe weitergeleitet. Ein Upload braucht danach eine eigene Bestätigung.'};emit();
       if(current(request))navigate(validated.authorizationUrl);
     }catch{if(!current(request))return;state={...initial(),phase:'error',message:'Die Weiterleitung konnte nicht sicher vorbereitet werden. Es wurde keine Kanalverbindung bestätigt. Bitte den Status erneut laden.'};emit();}
@@ -230,7 +231,7 @@ export function renderYouTubeConnection({phase='idle',readiness=null,operation='
  const options=`${stage&&readiness.expectedChannelId?`<p class="youtube-target"><strong>Zielkanal</strong> ${escape(readiness.expectedChannelId)}${linked?` · Zugriff bis ${escape(new Date(readiness.connection.expiresAtMs).toLocaleString('de-DE'))}`:''}</p>`:''}
    ${controls?`<div class="account-actions">${controls}</div>`:''}
    ${renderProviderSetup(YOUTUBE_SETUP_DATA,{siteOrigin,expandedDetails:setupExpanded,showSteps:!stage||stage==='not_configured',diagnostics:stage?readiness.blockerCodes.map(code=>code==='PRIVATE_UPLOAD_DISABLED'&&readiness.mediaUnavailable?'Medienspeicher fehlt.':YOUTUBE_BLOCKERS[code]):[]})}`;
- const notice=`${showStart?'<p class="connection-description">Die Google-Freigabe startet keinen Upload. Zugriff läuft ab und wird nicht automatisch erneuert.</p>':linked&&!showUpload&&!readiness.mediaUnavailable?'<p class="connection-description">Uploads sind noch nicht freigegeben.</p>':''}
+ const notice=`${showStart&&readiness.requiredScopes.length===4?'<p class="connection-description">Google fragt mit youtube.force-ssl auch Schreibrechte für Kommentare ab.</p>':''}${showStart?'<p class="connection-description">Die Google-Freigabe startet keinen Upload. Zugriff läuft ab und wird nicht automatisch erneuert.</p>':linked&&!showUpload&&!readiness.mediaUnavailable?'<p class="connection-description">Uploads sind noch nicht freigegeben.</p>':''}
    ${confirm?`<div class="youtube-confirm" role="group" aria-labelledby="youtube-disconnect-title"><h3 id="youtube-disconnect-title">Zugriff aus diesem Planer entfernen?</h3><p>Bereits gesendete Anfragen können bei Google weiterlaufen. Videos bleiben erhalten. Die Freigabe widerrufst du bei Google.</p><div><button type="button" class="button subtle" data-youtube-disconnect-cancel>Zugriff behalten</button><button type="button" class="button danger" data-youtube-disconnect-confirm>${actionIcon('logout')}Zugriff jetzt entfernen</button></div></div>`:''}
    <div class="youtube-feedback ${phase==='error'?'has-error':''}" role="${phase==='error'?'alert':'status'}" aria-live="polite">${escape(message)}</div>`;
  return renderConnectionCard({id:'youtube',name:'YouTube',tone:status.className,label:status.label,busy:phase==='loading'||busy,className:'youtube-connection-card',primary,notice,options,open:expanded,optionsLabel:primary?'Optionen':'Einrichtung'});

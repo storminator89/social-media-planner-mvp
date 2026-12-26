@@ -1,3 +1,6 @@
+import {replyTag,deliverReply,validReply} from './community-replies.mjs';
+import {redditComments,xMentions} from './inbox-mentions.mjs';
+import {boundedJSON} from '../oauth/http-primitives.mjs';
 import {activeAccount} from '../performance/accounts.mjs';
 import {timeline,statusText} from '../performance/readers.mjs';
 import {createDeadline,createHTTP} from '../oauth/x/http.mjs';
@@ -21,7 +24,7 @@ async function youtube(account,read){
   const api='https://www.googleapis.com/youtube/v3/';
   const query=new URLSearchParams({part:'snippet',allThreadsRelatedToChannelId:account.subject,
     textFormat:'plainText',order:'time',maxResults:20,
-    fields:'nextPageToken,items(snippet(channelId,videoId,topLevelComment(id,snippet(authorDisplayName,textDisplay,publishedAt,videoId))))'});
+    fields:'nextPageToken,items(snippet(channelId,videoId,canReply,topLevelComment(id,snippet(authorDisplayName,textDisplay,publishedAt,videoId))))'});
   const feed=await read(api+'commentThreads?'+query);
   const groups=new Map();
   for(const {snippet:s} of feed.items.slice(0,20)){
@@ -29,7 +32,7 @@ async function youtube(account,read){
     if(s?.channelId!==account.subject||typeof id!=='string'||!/^[-\w]{11}$/.test(id)||
       v?.videoId!==id||typeof c.id!=='string'||!/^[-\w.]{1,160}$/.test(c.id))continue;
     if(!groups.has(id))groups.set(id,new Map());
-    groups.get(id).set(c.id,comment(c.id,v.authorDisplayName,v.textDisplay,v.publishedAt));
+    groups.get(id).set(c.id,{...comment(c.id,v.authorDisplayName,v.textDisplay,v.publishedAt),blocked:s.canReply!==true});
   }
   const posts=[];
   if(groups.size){
@@ -67,7 +70,12 @@ async function replies(provider,account,id,read){
     if(post?.record?.reply?.parent?.uri!==uri||typeof post.uri!=='string')continue;
     const key=post.uri.split('/').at(-1);
     if(!blueskyRecordLink(post.author?.did,key)||post.uri!=='at://'+post.author.did+'/app.bsky.feed.post/'+key)continue;
-    direct.push(comment(post.uri,post.author.handle,post.record.text,post.record.createdAt));
+    const row=comment(post.uri,post.author.handle,post.record.text,post.record.createdAt);
+    const cid=value=>typeof value==='string'&&/^b[a-z2-7]{30,120}$/.test(value);
+    if(cid(thread.post.cid)&&cid(post.cid)&&post.record.reply.root?.uri===uri){
+      row.reference={root:{uri,cid:thread.post.cid},parent:{uri:post.uri,cid:post.cid}};
+    }else row.blocked=true;
+    direct.push(row);
   }
   return {comments:direct.slice(0,12),hasMore:direct.length>12};
 }
@@ -88,21 +96,34 @@ async function recent(provider,account,read,now){
 }
 
 export async function handleCommunityInbox(request,env,{clock=Date.now,transport,loadPerformanceAccount}={}){
-  const {origin,searchParams:q}=new URL(request.url);
-  if(request.method!=='GET')return fail(405,'METHOD_NOT_ALLOWED');
+  const {origin,pathname,searchParams:q}=new URL(request.url);
+  const writing=pathname==='/api/providers/community/comments/reply';
+  if(request.method!==(writing?'POST':'GET'))return fail(405,'METHOD_NOT_ALLOWED');
   if(request.headers.get('X-Planner-Request')!=='1'||request.headers.get('Sec-Fetch-Site')==='cross-site'||
     request.headers.has('Origin')&&request.headers.get('Origin')!==origin||
     env.TAKT_SITE_ORIGIN&&env.TAKT_SITE_ORIGIN!==origin)return fail(403,'CROSS_ORIGIN_REQUEST');
   let owner;
   try{owner=trustedRequestOwner(request)}catch{return fail(401,'SIGN_IN_REQUIRED')}
-  const provider=q.get('provider');
-  if(q.size!==1||!['youtube','mastodon','bluesky','threads'].includes(provider))return fail(400,'INVALID_REQUEST');
+  let input;
+  if(writing){
+    if(q.size||request.headers.get('Origin')!==origin)return fail(403,'CROSS_ORIGIN_REQUEST');
+    if(!/^application\/json(?:; *charset=utf-8)?$/i.test(request.headers.get('Content-Type')??''))return fail(415,'JSON_REQUIRED');
+    try{input=await boundedJSON(request,16384)}catch{return fail(400,'INVALID_REQUEST')}
+    if(Object.keys(input).sort().join()!=='commentId,postId,provider,replyTag,text'||
+       !['postId','commentId','replyTag'].every(k=>typeof input[k]==='string'&&input[k].length>0&&input[k].length<256)||
+       !validReply(input.provider,input.text))return fail(400,'INVALID_REQUEST');
+  }
+  const provider=writing?input.provider:q.get('provider');
+  if((!writing&&q.size!==1)||!['youtube','mastodon','bluesky','threads','reddit','x'].includes(provider))return fail(400,'INVALID_REQUEST');
   if(provider==='threads'&&env.TAKT_THREADS_COMMENTS_ENABLED!=='true')return fail(409,'THREADS_READ_DISABLED');
-  const scope={owner,siteOrigin:origin,provider,clock,transport,loadPerformanceAccount};
-  const deadline=createDeadline(12000);
+  if(provider==='x'&&env.TAKT_X_REPLIES_ENABLED!=='true')return fail(409,'REPLIES_DISABLED');
+  if(provider==='reddit'&&env.TAKT_REDDIT_PUBLISHING_ENABLED!=='true')return fail(409,'REPLIES_DISABLED');
+  const scope={owner,siteOrigin:origin,provider,clock,transport,loadPerformanceAccount,community:true};
+  const deadline=createDeadline(writing?25000:12000);
   try{
     const account=await deadline.run(activeAccount(env,scope));
     if(!account)return fail(409,'CHANNEL_CONNECTION_REQUIRED');
+    if(writing&&!account.canReply)return fail(403,'REPLY_PERMISSION');
     const http=createHTTP(transport,{requestCache:false,requestRedirect:'manual'});
     const publicFeed=['mastodon','bluesky'].includes(provider);
     const headers={'Cache-Control':'no-store',Accept:'application/json',...(!publicFeed?await deadline.run(account.headers()):{})};
@@ -111,10 +132,32 @@ export async function handleCommunityInbox(request,env,{clock=Date.now,transport
       if(status!==200||body.error||headers.Authorization&&JSON.stringify(body).includes(headers.Authorization.slice(7)))throw Error('Read failed');
       return body;
     };
-    const result=await deadline.run(provider==='youtube'?youtube(account,read):recent(provider,account,read,clock()));
-    const current=await deadline.run(activeAccount(env,{...scope,expectedTarget:account.id}));
-    if(!current||JSON.stringify(current.version)!==JSON.stringify(account.version))return fail(409,'CHANNEL_CONNECTION_REQUIRED');
-    return send({...result,provider,canPublish:false,account:account.label});
+    const result=await deadline.run(provider==='youtube'?youtube(account,read):
+      provider==='reddit'?redditComments(account,read,comment):provider==='x'?xMentions(account,read,comment):
+      recent(provider,account,read,clock()));
+    const stillActive=async()=>{
+      const current=await deadline.run(activeAccount(env,{...scope,expectedTarget:account.id}));
+      return current&&current.canReply===account.canReply&&JSON.stringify(current.version)===JSON.stringify(account.version);
+    };
+    if(!await stillActive())return fail(409,'CHANNEL_CONNECTION_REQUIRED');
+    if(writing){
+      const post=result.posts.find(p=>p.id===input.postId);
+      const item=post?.comments?.find(c=>c.id===input.commentId);
+      if(!item||item.blocked||input.replyTag!==await replyTag(scope,account,post,item))return fail(409,'COMMENT_CHANGED');
+      const receipt=await deliverReply(env,scope,account,post,item,input.text.trim(),deadline,stillActive);
+      if(receipt.state==='changed')return fail(409,'CHANNEL_CONNECTION_REQUIRED');
+      if(receipt.state==='rejected')return fail(422,'REPLY_REJECTED');
+      return send(receipt);
+    }
+    await Promise.all(result.posts.flatMap(post=>(post.comments??[]).map(async item=>{
+      if(account.canReply&&!item.blocked){
+        item.canReply=true;
+        item.replyTag=await replyTag(scope,account,post,item);
+      }
+      delete item.reference;
+      delete item.blocked;
+    })));
+    return send({...result,provider,canPublish:!!account.canReply,account:account.label});
   }catch{return fail(502,'COMMENTS_UNAVAILABLE')}
   finally{deadline.close()}
 }

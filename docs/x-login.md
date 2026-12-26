@@ -10,7 +10,7 @@ Erst beim Klick wird der Text als Teil der Adresse an X übergeben. Er kann im B
 
 ## Optionales Profil in Takt anzeigen
 
-In **Verbindungen → Mit X verbinden** öffnet sich die Freigabe bei X direkt. Nach dem Login prüft Takt die Konto-ID mit `GET /2/users/me`. Bei Erfolg erscheint der von X gelieferte Benutzername. Die App hat ausschließlich Leserechte.
+In **Verbindungen → Mit X verbinden** öffnet sich die Freigabe bei X direkt. Nach dem Login prüft Takt die Konto-ID mit `GET /2/users/me`. Bei Erfolg erscheint der von X gelieferte Benutzername. Standardmäßig erhält die App nur Leserechte.
 
 ## Einmalige Einrichtung durch den Betreiber
 
@@ -48,6 +48,14 @@ Trage die vertrauenswürdige Sites-Benutzer-ID des Arbeitsbereichs als `ownerId`
   "offlineAccess": false
 }
 ```
+
+## Direkte Antworten in der Social Inbox
+
+Prüfe zuerst die API-Kosten für [Erwähnungen](https://docs.x.com/x-api/posts/user-mention-timeline-by-user-id) und [Antworten](https://docs.x.com/x-api/posts/create-post). Das Öffnen der gemeinsamen Inbox und aktivierte Hinweise können kostenpflichtige Leseaufrufe auslösen. Takt aktiviert diese Funktion nur mit der zusätzlichen Betreiberfreigabe.
+
+1. Entferne vor dem Wechsel den bisherigen Profilzugriff in Takt. Aktiviere in der X-App die Schreibrechte und prüfe das Kostenlimit.
+2. Setze `TAKT_X_REPLIES_ENABLED=true` und ergänze in `TAKT_X_ACCESS_POLICY` das Feld `"replyAccess": true`. Die bestehende Freigabe `apiCostsApproved` muss ebenfalls gesetzt sein.
+3. Verbinde das Konto erneut. Takt fordert zusätzlich `tweet.write` an. Prüfe den Zielkommentar und bestätige die öffentliche Antwort in der Inbox. Neue eigenständige Beiträge öffnest du weiterhin im X-Editor.
 
 ## Zugriff verwalten
 

@@ -747,3 +747,25 @@ test('video statistics use the pinned channel with readonly access and suppress 
   c.setTime(c.clock()+3600001);
   assert.equal((await read()).status,409);
 });
+
+test('YouTube replies require a new verified force-ssl scope, unrelated grants stay read-only',async t=>{
+ const {activeAccount}=await import('../modules/performance/accounts.mjs');
+ const {REPLY_SCOPE}=await import('../modules/oauth/youtube-contract.mjs');
+ for(const mode of ['existing','missing','approved']){
+   const c=await setup(t);
+   if(mode!=='existing')c.env.TAKT_YOUTUBE_REPLIES_ENABLED='true';
+   const scopes=(await readiness(c)).requiredScopes;
+   assert.equal(scopes.includes(REPLY_SCOPE),mode!=='existing');
+   const a=await begin(c);
+   assert.equal(a.url.searchParams.get('scope'),scopes.join(' '));
+   if(mode==='approved')c.provider.options.token={scope:scopes.join(' ')};
+   const result=outcome(await callback(c,a));
+   if(mode==='missing'){assert.notEqual(result,'linked');continue}
+   assert.equal(result,'linked');
+   c.env.TAKT_YOUTUBE_REPLIES_ENABLED='true';
+   const scope={owner:'alice',siteOrigin:BASE,provider:'youtube',clock:c.clock};
+   assert.equal((await activeAccount(c.env,scope)).canReply,mode==='approved');
+   c.env.TAKT_YOUTUBE_REPLIES_ENABLED='false';
+   assert.equal((await activeAccount(c.env,scope)).canReply,false);
+ }
+});

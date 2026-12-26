@@ -180,7 +180,7 @@ async function load(confirmX=false) {
   currentRequest = controller;
   const provider = nodes.provider.value;
   const meta=['facebook','instagram'].includes(provider);
-  nodes.comments.hidden=!meta&&!['linkedin','all','threads','youtube','bluesky','mastodon'].includes(provider);
+  nodes.comments.hidden=!meta&&!['linkedin','all','threads','youtube','bluesky','mastodon','reddit','x'].includes(provider);
   nodes.page.hidden=true;
   nodes.read.hidden=nodes.history.hidden=true;
   nodes.filters.hidden = true;

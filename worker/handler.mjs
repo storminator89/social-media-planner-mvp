@@ -48,6 +48,28 @@ function secure(response,{publicResource=false}={}){
   return new Response(response.body,{status:response.status,headers});
 }
 
+// Browsers mark a link from mail, chat or another site as cross-site. Only
+// allow a real top-level document in the hosted HTML bundle. A reload has
+// different metadata and must not be required for the initial link to work.
+const authKeys=new Set(['linkedin','youtube','x','bluesky','threads','tiktok','pinterest','reddit','mastodon','meta','instagram',
+  'state','code','access_token','id_token','error','reason','outcome']);
+function isAuthQuery(url){
+  return [...url.searchParams.keys()].some(key=>authKeys.has(key.toLowerCase()));
+}
+function landingDocument(request,url,assets){
+  if(request.method!=='GET'||request.headers.get('Sec-Fetch-Mode')!=='navigate'||
+     request.headers.get('Sec-Fetch-Dest')!=='document')return false;
+  const path=url.pathname==='/'?'/index.html':url.pathname;
+  if(!/^\/[a-z0-9-]+\.html$/.test(path)||!Object.hasOwn(assets,path)||
+     assets[path].type?.split(';')[0]!=='text/html')return false;
+  if(!isAuthQuery(url))return true;
+  // Continue to accept only recognized provider results on OAuth landings.
+  const rootOAuthResult=url.pathname==='/'&&/^\?(linkedin|youtube|x|bluesky|threads|tiktok|pinterest|reddit)=(linked|cancelled|failed|unconfirmed)$/.test(url.search);
+  const linkedInIssue=url.pathname==='/'&&/^\?linkedin=(failed|unconfirmed)&reason=(exchange|client|grant|request|scopes|token|identity|nonce|signature|issuer|audience|time|profile|network|session|storage|verification)$/.test(url.search);
+  const metaOAuthResult=url.pathname==='/meta.html'&&/^\?(?:meta=(?:linked|cancelled|failed|choose|permissions|no_targets|no_instagram)|instagram=(?:linked|failed|cancelled))$/.test(url.search);
+  return rootOAuthResult||linkedInIssue||metaOAuthResult||['/mastodon.html','/mastodon-publish.html','/linkedin.html'].includes(path);
+}
+
 /** Hosted-only entry: trust identity solely behind Sites Dispatch, never expose directly. */
 export function createSitesHandler({assets={},providerStatus=handleProviderStatus,oauthTransport,xAuthorizeAction,aiTransport,publicTransport=request=>globalThis.fetch(request),clock=Date.now,runMetaSchedule}={}){
   return {
@@ -93,22 +115,15 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
       if(url.pathname===YOUTUBE_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleYouTube(request,env,{transport:oauthTransport,clock}));}catch{return error(503,'YOUTUBE_UNAVAILABLE','Die YouTube-Verbindung ist nicht verfügbar.');}}
       if(url.pathname===META_OAUTH_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleMetaOAuth(request,env,{transport:oauthTransport,clock}));}catch{return error(503,'META_UNAVAILABLE','Die Meta-Verbindung ist nicht verfügbar.');}}
       if(url.pathname==='/api/cloud/tick')return secure(await serviceTick(request,env,{clock,transport:oauthTransport}));
+      const hostedDocument=landingDocument(request,url,assets);
       if(!owner){
-        if(url.pathname==='/'&&request.method==='GET')return new Response('<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Takt · Anmelden</title><main><h1>Dein geschützter Planer</h1><p>Melde dich mit ChatGPT an, um deine Planung zu öffnen.</p><a href="/signin-with-chatgpt?return_to=%2F" target="_top">Mit ChatGPT anmelden</a><p>Social-Media-Konten werden dadurch nicht verbunden.</p></main></html>',{status:401,headers:{...SECURITY,'Content-Type':'text/html; charset=utf-8'}});
+        if((url.pathname==='/'&&request.method==='GET')||hostedDocument){
+          const target=hostedDocument&&!isAuthQuery(url)?url.pathname+url.search:'/';
+          return new Response('<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Takt · Anmelden</title><main><h1>Dein geschützter Planer</h1><p>Melde dich mit ChatGPT an, um deine Planung zu öffnen.</p><a href="/signin-with-chatgpt?return_to='+encodeURIComponent(target)+'" target="_top">Mit ChatGPT anmelden</a><p>Social-Media-Konten werden dadurch nicht verbunden.</p></main></html>',{status:401,headers:{...SECURITY,'Content-Type':'text/html; charset=utf-8'}});
+        }
         return error(401,'SIGN_IN_REQUIRED','Bitte mit ChatGPT anmelden.');
       }
-      // A provider redirect retains cross-site fetch metadata on its landing GET.
-      // Permit only the authenticated static result document, never an API,
-      // subresource, frame, mutation or foreign-Origin request. The document
-      // reads readiness; the outcome query is not evidence of a connection.
-      // Match only the exact root query emitted by these callback routers.
-      // Fragments are browser-only; never use them as authorization evidence.
-      const rootOAuthResult=url.pathname==='/'&&/^\?(linkedin|youtube|x|bluesky|threads|tiktok|pinterest|reddit)=(linked|cancelled|failed|unconfirmed)$/.test(url.search);
-      const linkedInIssue=url.pathname==='/'&&/^\?linkedin=(failed|unconfirmed)&reason=(exchange|client|grant|request|scopes|token|identity|nonce|signature|issuer|audience|time|profile|network|session|storage|verification)$/.test(url.search);
-      const metaOAuthResult=url.pathname==='/meta.html'&&/^\?(?:meta=(?:linked|cancelled|failed|choose|permissions|no_targets|no_instagram)|instagram=(?:linked|failed|cancelled))$/.test(url.search);
-      const oauthReturnDocument=request.method==='GET'&&(rootOAuthResult||linkedInIssue||metaOAuthResult||['/mastodon.html','/mastodon-publish.html','/linkedin.html'].includes(url.pathname))&&
-        request.headers.get('Sec-Fetch-Mode')==='navigate'&&request.headers.get('Sec-Fetch-Dest')==='document';
-      if(foreignBrowserRequest(request,url,oauthReturnDocument))return error(403,'CROSS_ORIGIN_REQUEST','Diese Anfrage ist nicht erlaubt.');
+      if(foreignBrowserRequest(request,url,hostedDocument))return error(403,'CROSS_ORIGIN_REQUEST','Diese Anfrage ist nicht erlaubt.');
       // The private D1 store belongs to exactly one Site. Provider callbacks
       // and the independent signed media relays are handled above.
       if(env.TAKT_SITE_ORIGIN && url.origin!==env.TAKT_SITE_ORIGIN &&
@@ -140,7 +155,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
         if(url.pathname==='/api/providers/performance')return secure(await handlePerformance(request,env,{transport:oauthTransport,clock}));
         const performance=await handleMetaPerformance(request,env,{transport:oauthTransport,clock});if(performance)return secure(performance);
         if(url.pathname==='/api/providers/meta/inbox-signals')return secure(await readInboxSignals(request,env,clock));
-        if(url.pathname==='/api/providers/community/comments')return secure(await handleCommunityInbox(request,env,{transport:oauthTransport,clock}));
+        if(['/api/providers/community/comments','/api/providers/community/comments/reply'].includes(url.pathname))return secure(await handleCommunityInbox(request,env,{transport:oauthTransport,clock}));
         const metaComments=await handleMetaComments(request,env,{transport:oauthTransport,clock});if(metaComments)return secure(metaComments);
         const pageComments=await handleLinkedInComments(request,env,{transport:oauthTransport,clock});if(pageComments)return secure(pageComments);
         const metaPublication=await handleMetaPublication(request,env,{transport:oauthTransport,clock});if(metaPublication)return secure(metaPublication);

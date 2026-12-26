@@ -79,8 +79,17 @@ body #inbox-dialog {width:min(580px,calc(100% - 24px));border-radius:24px;paddin
 body #inbox-dialog #inbox-title {font-size:1.4rem;letter-spacing:-.03em}
 body #inbox-dialog #inbox-source {border:none;border-radius:14px;background:#f4f3fc;padding:14px 16px}
 #inbox-dialog select {width:100%;margin-top:8px;min-height:42px}
-.reply-options {display:flex;align-items:center;gap:10px;justify-content:end}
-#inbox-dialog .reply-options select {width:auto;margin-right:auto}
+.reply-caption {display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.reply-options {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#inbox-dialog .reply-options select {min-width:0;max-width:100%;margin-bottom:0;text-overflow:ellipsis}
+body #inbox-dialog {background-color:white}
+body #inbox-dialog #inbox-source {overflow-wrap:anywhere;white-space:pre-wrap}
+@media(max-width:560px){
+  .reply-options {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:0}
+  #inbox-brand {grid-column:1/-1}
+  #inbox-dialog .reply-options select {padding-inline-start:8px}
+  #inbox-dialog .performance-actions {position:sticky;bottom:-16px;background:white;padding-block:8px}
+}
 #inbox-length {font-size:.84rem;color:var(--muted);font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:no-preference) {
   #inbox-posts .inbox-post {animation:inbox-in .24s ease-out both}
@@ -112,3 +121,11 @@ body .inbox-actions [data-done]:focus-visible {outline:2px solid var(--purple)}
   body .inbox-actions [data-done] svg {height:19px;width:19px}
   body .inbox-actions [data-reply] {padding-inline:7px}
 }
+.reply-identity {display:flex;align-items:center;gap:12px;margin:12px 0}
+.reply-identity #inbox-target {margin:0;overflow-wrap:anywhere}
+.reply-identity .network {display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:13px;background:#eeedff;color:#5145ac}
+.reply-identity .network[data-channel=youtube] {background:#fff0f2;color:#bd1d37}
+#inbox-channels [data-source=reddit] svg,.network[data-channel=reddit] {color:#b93708}
+.network[data-channel=x] {color:#1b1b2c}
+#inbox-original {display:inline-flex;font-size:.875rem;font-weight:600;color:#4438a4;margin-bottom:12px}
+#inbox-original[hidden] {display:none}

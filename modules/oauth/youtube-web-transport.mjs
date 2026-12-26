@@ -255,24 +255,24 @@ async function sha256(text, deadline) {
   return new Uint8Array(await deadline.run(crypto.subtle.digest('SHA-256', encoder.encode(text))));
 }
 
-function validateScopes(scope) {
+function validateScopes(scope,required=YOUTUBE_REQUIRED_SCOPES) {
   // RFC 6749 permits omitted scope when unchanged. This stricter local contract
   // requires explicit returned evidence and rejects omissions rather than guessing.
   if (typeof scope !== 'string' || scope.length > 1024 || !/^[A-Za-z0-9:/._-]+(?: [A-Za-z0-9:/._-]+)*$/.test(scope)) reject('GRANTED_SCOPES_INVALID');
   const scopes = scope.split(' ');
-  if (scopes.length !== YOUTUBE_REQUIRED_SCOPES.length || new Set(scopes).size !== scopes.length ||
-      scopes.some(value => !YOUTUBE_REQUIRED_SCOPES.includes(value))) reject('GRANTED_SCOPES_INVALID');
-  return YOUTUBE_REQUIRED_SCOPES;
+  if (scopes.length !== required.length || new Set(scopes).size !== scopes.length ||
+      scopes.some(value => !required.includes(value))) reject('GRANTED_SCOPES_INVALID');
+  return required;
 }
 
-function validateTokenResponse(body) {
+function validateTokenResponse(body,required) {
   if (own(body, 'error')) reject('TOKEN_RESPONSE_INVALID');
   if (typeof body.access_token !== 'string' || body.access_token.length > 8192 ||
       !/^[A-Za-z0-9\-._~+/]+=*$/.test(body.access_token)) reject('TOKEN_RESPONSE_INVALID');
   if (typeof body.token_type !== 'string' || body.token_type.toLowerCase() !== 'bearer') reject('TOKEN_RESPONSE_INVALID');
   if (!Number.isSafeInteger(body.expires_in) || body.expires_in <= 0 || body.expires_in > 31536000) reject('TOKEN_RESPONSE_INVALID');
   if (typeof body.id_token !== 'string' || body.id_token.length > 16384) reject('ID_TOKEN_INVALID');
-  const grantedScopes = validateScopes(body.scope);
+  const grantedScopes = validateScopes(body.scope,required);
   // Do not retain refresh credentials or arbitrary profile/response fields.
   return {accessToken: body.access_token, idToken: body.id_token, expiresIn: body.expires_in, grantedScopes};
 }
@@ -435,7 +435,7 @@ export function createYouTubeConfidentialWebFlow(db, config, options) {
         }
         if (response.status !== 200) reject('TOKEN_HTTP_INVALID');
         exchange = 'received';
-        const token = validateTokenResponse(response.body);
+        const token = validateTokenResponse(response.body,config.requiredScopes);
         // Drop the raw response (including any unexpected refresh credential).
         response.body = null;
         stage = 'verification';

@@ -113,12 +113,12 @@ export function createBlueskyPublisher(transport,config,oauth = null) {
       });
       return status === 200 && matchesBlueskyBlob(body.blob,photo.image);
     },
-    async publish(token,row,images) {
+    async publish(token,row,images,reply=null) {
       const facets = linkFacets(row.post_text);
       const {status,body} = await rpc('POST','com.atproto.repo.createRecord',{
         token,body:{repo:config.did,collection,rkey:row.record_key,validate:true,record:{
           $type:collection,text:row.post_text,createdAt:new Date(row.sent_at_ms).toISOString(),
-          ...(facets.length ? {facets} : {}),...(images.length ? {embed:recordEmbed(images)} : {}),
+          ...(reply?{reply}:{}),...(facets.length ? {facets} : {}),...(images.length ? {embed:recordEmbed(images)} : {}),
         }}
       });
       return status === 200 && body.uri === recordURI(config.did,row.record_key) &&

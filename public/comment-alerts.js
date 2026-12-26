@@ -1,6 +1,6 @@
 import {boundedMastodonRequest as request} from './mastodon-request.js';
 
-export const names={facebook:'Facebook',instagram:'Instagram',linkedin:'LinkedIn',youtube:'YouTube',threads:'Threads',bluesky:'Bluesky',mastodon:'Mastodon'};
+export const names={facebook:'Facebook',instagram:'Instagram',linkedin:'LinkedIn',youtube:'YouTube',threads:'Threads',bluesky:'Bluesky',mastodon:'Mastodon',reddit:'Reddit',x:'X'};
 export const inboxRoot=provider=>'/api/providers/'+(provider==='linkedin'?'linkedin':['facebook','instagram'].includes(provider)?'meta':'community')+'/comments';
 const providers=Object.keys(names);
 const key=provider=>'takt.'+provider+'.alerts.v1';
@@ -250,7 +250,7 @@ function install() {
     tick++;
     const fast=picker&&!document.hidden;
     const due=providers.filter(id=>{
-      if(['youtube','threads','bluesky','mastodon'].includes(id))return tick%6===0;
+      if(['youtube','threads','bluesky','mastodon','reddit','x'].includes(id))return tick%6===0;
       return fast||tick%2===0;
     });
     checkAll(null,due);

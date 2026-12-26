@@ -149,11 +149,11 @@ async function runtime(env,site,owner,transport,clock){
 // Reading the public feed needs a verified DID, never a signing session.
 export async function blueskyAnalyticsIdentity(env,{owner,siteOrigin,transport,clock}){
   const legacy=blueskyConfiguration(env,owner,siteOrigin);
-  if(legacy)return {subject:legacy.did,label:'@'+legacy.handle,version:[legacy.pds]};
+  if(legacy)return {canReply:true,subject:legacy.did,label:'@'+legacy.handle,version:[legacy.pds]};
   const auth=await runtime(env,siteOrigin,owner,transport,clock);
   const state=await auth?.current();
   if(state?.stage!=='linked')return null;
-  return {subject:state.session.did,label:state.connection.label,version:[state.connection.id,state.revision]};
+  return {canReply:auth.publishingEnabled===true&&env.TAKT_BLUESKY_OAUTH_PUBLISHING_ENABLED==='true',subject:state.session.did,label:state.connection.label,version:[state.connection.id,state.revision]};
 }
 
 export async function blueskyOAuthPublishing(env,{owner,site,transport,clock}){
