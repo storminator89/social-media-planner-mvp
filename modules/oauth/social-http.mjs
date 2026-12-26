@@ -88,11 +88,13 @@ async function runtime(env,url,provider,owner,transport,clock){
   // Keep the existing profile-only fingerprint. A write grant needs a new, independently verified login.
   const publishingScope=writeScope(env,provider);
   const insights=insightsEnabled(env,provider);
-  const permissions={insights,threadsPublishing:publishingScope===THREADS_WRITE_SCOPE,pinterestPublishing:publishingScope===PINTEREST_WRITE_SCOPE,
+  const repliesEnabled=()=>provider==='threads'&&insights&&env.TAKT_THREADS_COMMENTS_ENABLED==='true';
+  const readReplies=repliesEnabled();
+  const permissions={insights,readReplies,threadsPublishing:publishingScope===THREADS_WRITE_SCOPE,pinterestPublishing:publishingScope===PINTEREST_WRITE_SCOPE,
     redditPublishing:publishingScope===REDDIT_WRITE_SCOPE,tiktokUpload:publishingScope===TIKTOK_UPLOAD_SCOPE};
   const mediaOrigin=permissions.tiktokUpload?env.TAKT_TIKTOK_MEDIA_ORIGIN:null;
   const configFingerprint=await digest(['takt-social',1,provider,siteId,redirectUri,clientId,
-    ...(insights?[insightsScope(provider,!!publishingScope)]:publishingScope?[publishingScope]:[]),...(mediaOrigin?[mediaOrigin]:[])]);
+    ...(insights?[insightsScope(provider,!!publishingScope,readReplies)]:publishingScope?[publishingScope]:[]),...(mediaOrigin?[mediaOrigin]:[])]);
   let cipher;
   try{cipher=await createTokenCipherFromRuntime({TAKT_TOKEN_KEYRING_JSON:env.TAKT_SOCIAL_KEYRING_JSON},{provider});}
   catch{return null;}
@@ -148,7 +150,7 @@ async function runtime(env,url,provider,owner,transport,clock){
           if(env.TAKT_SITE_ID!==siteId||env.TAKT_SITE_ORIGIN!==url.origin||env[prefix+'_CLIENT_ID']!==clientId||
              (provider==='reddit'&&env.TAKT_REDDIT_USER_AGENT!==redditUserAgent)||
              (permissions.tiktokUpload&&env.TAKT_TIKTOK_MEDIA_ORIGIN!==mediaOrigin)||
-             writeScope(env,provider)!==publishingScope||insightsEnabled(env,provider)!==insights||!readOnly&&!publishingStorageReady(env,provider))return null;
+             repliesEnabled()!==readReplies||writeScope(env,provider)!==publishingScope||insightsEnabled(env,provider)!==insights||!readOnly&&!publishingStorageReady(env,provider))return null;
           const live=await current();
           if(!live||live.connection_id!==row.connection_id||live.revision!==row.revision||
               live.access_envelope!==row.access_envelope||live.expires_at_ms<=now(clock))return null;

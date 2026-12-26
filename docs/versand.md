@@ -118,13 +118,30 @@ Alle drei zusätzlichen Schalter sind standardmäßig aus. Änderungen der angef
 
 ## Kommentar-Postfach
 
-Unter **Statistik → Kommentare** liest du Facebook- und Instagram-Kommentare zu den bis zu zwölf neuesten bestätigten Beiträgen der letzten 90 Tage. Öffne **Verlauf**, um Antworten auf einen Kommentar zu lesen. **KI-Entwurf** übernimmt den Kommentartext und den Beitragsauszug erst beim Klick an das eingerichtete KI-Modell. Prüfe den Vorschlag im Textfeld und sende ihn mit **Antwort senden** öffentlich an Meta. Bei unklarem Versand zeigt das Postfach einen Prüfhinweis. Die Antwort mit demselben Text an denselben Kommentar erhält denselben Versandbeleg.
+Unter **Mehr → Kommentare** zeigt die **Social Inbox** zuerst die Beiträge mit den jüngsten Kommentaren. Wähle **Alle Kanäle** oder einen einzelnen Kanal. Die Suche prüft Namen, Kommentare und Beitragstitel in den geladenen Ergebnissen. **Erledigen** und **Wieder öffnen** ändern den Status auf diesem Gerät. Neue Kommentare zum selben Beitrag bleiben offen.
+
+| Kanal | Was Takt lädt | Antwort |
+| --- | --- | --- |
+| Facebook und Instagram über Facebook | Kommentare zu bis zu zwölf bestätigten Beiträgen der letzten 90 Tage je Kanal | Mit Freigabe direkt senden und unter **Verlauf** prüfen |
+| LinkedIn-Unternehmensseiten | Kommentare zu bestätigten Seitenbeiträgen | Mit Seitenrechten direkt senden und Verlauf prüfen |
+| YouTube | Bis zu 20 aktuelle Hauptkommentare zu öffentlichen Videos des verbundenen Kanals | Kopieren und auf YouTube einfügen |
+| Threads, Bluesky, Mastodon (kanoa.de) | Bis zu zwölf direkte Antworten je Beitrag für bis zu acht eigene Beiträge der letzten 90 Tage. Bei Bluesky und Mastodon nur öffentliche Inhalte. | Kopieren und beim Originalbeitrag einfügen |
+
+Für Threads müssen `TAKT_THREADS_ANALYTICS_ENABLED=true` und `TAKT_THREADS_COMMENTS_ENABLED=true` gesetzt sein. Danach das Profil erneut verbinden und `threads_read_replies` freigeben. Andere Kanäle behalten ihre bisherige Anmeldung.
+
+Mit **KI-Entwurf** übergibst du Kommentar, Beitragsauszug, gewünschten Ton und den eventuell begonnenen Entwurf an das gewählte KI-Modell. Prüfe den Vorschlag im Textfeld. Der Entwurf bleibt beim Wechsel zwischen Gesprächen erhalten, bis du die Seite verlässt oder neu lädst. Erst **Antwort senden** veröffentlicht die Antwort. Takt markiert das Gespräch nach bestätigtem Versand als erledigt. Bei unklarem Versand prüfe zuerst den Verlauf. Bei reinem Lesezugriff öffnest du nach **Antwort kopieren** den Originalbeitrag über den Link im Dialog, sofern verfügbar.
 
 Mit `TAKT_META_PAGE_INBOX_ENABLED=true` erhält die Facebook-Seite ein Postfach und direkte Antworten am Versandbeleg. Takt prüft die bestehende Verbindung, die bestätigte Veröffentlichung und die Antwortmöglichkeit bei Meta vor dem Senden. Antworten benötigen `TAKT_META_PUBLISHING_ENABLED=true`, Migration 0021 und die passende Seitenfreigabe bei Meta (`pages_manage_engagement`, gegebenenfalls `pages_read_user_content` und die Seitenaufgabe MODERATE). Das Aktivieren des Postfachs ändert die bestehende Anmeldung nicht.
 
-Wähle im Postfach Facebook, Instagram oder LinkedIn (Unternehmensseiten) und aktiviere **Benachrichtigen** für den gewünschten Kanal. Jeder Kanal benötigt eine bestehende Verbindung mit Kommentarzugriff. Bei geöffnetem Planer, Postfach oder Meta-Beleg prüft Takt ungefähr jede Minute die sichtbaren Hauptkommentare der jüngsten bestätigten Beiträge. Der Browser kann Hintergrundtabs pausieren. Hinweise erscheinen in Takt und mit Freigabe zusätzlich als Browserbenachrichtigung ohne Kommentartext. Bei geschlossenem Takt gibt es keinen Hintergrundversand.
+### Hinweise zu neuen Kommentaren
 
-**Nur neue** filtert die seit Aktivierung erkannten Kommentare. **Als gelesen markieren** gilt für die sichtbaren Treffer im gewählten Kanal, auch bei einer Suche. Der Browser speichert lokal pro Kanal Zeitstempel und Lesestatus mit bis zu 512 gehashten Kennungen. Namen und Texte werden dafür nicht gespeichert. Ausschalten entfernt diesen lokalen Stand. Die bisherige Facebook-Einstellung bleibt gültig.
+Aktiviere unter **Kanäle & Hinweise** die Glocke pro Kanal. Bei geöffnetem Takt erscheinen Hinweise in der App, mit deiner Freigabe zusätzlich im Browser ohne Kommentartext. Im sichtbaren Postfach prüft Takt Facebook, Instagram und LinkedIn etwa alle 30 Sekunden, im Planer jede Minute. Die vier weiteren Kanäle werden alle drei Minuten geprüft. Browser können Hintergrundtabs pausieren. Bei geschlossenem Takt gibt es keine Benachrichtigungen.
+
+**Nur neue** filtert die seit Aktivierung erkannten Kommentare. **Als gelesen markieren** gilt nur für die sichtbaren Treffer. Für die Hinweise speichert der Browser pro Kanal Zeitstempel und Lesestatus mit bis zu 512 gehashten Kennungen. Ausschalten entfernt diesen Hinweisstand. Erledigte Kommentare merkt sich der Browser separat über bis zu 1.024 gehashte Kennungen. Namen und Texte werden dafür nicht gespeichert.
+
+Für schnellere Meta-Hinweise kann der Betreiber nach Migration 0042 das Server-Secret `TAKT_META_WEBHOOK_VERIFY_TOKEN` mit mindestens 32 zufälligen Zeichen setzen. Hinterlege in der Meta-App die HTTPS-Adresse `<TAKT_SITE_ORIGIN>/api/providers/meta/inbox-webhook` mit demselben Prüfwert. Abonniere für die verbundenen Konten das Feld `feed` der Facebook-Seite bzw. `comments` des Instagram-Kontos. Takt prüft die Signatur mit dem App-Secret und speichert nur eine Änderungskennung je Verbindung und Kanal. Bei sichtbarem Tab mit aktiven Hinweisen prüft Takt die Kennung alle fünf Sekunden und lädt bei Änderungen die Kommentare über die bestehende Verbindung. Wenn der Rückruf für Meta nicht öffentlich erreichbar ist, etwa auf einer privaten Site, bleiben die regelmäßigen Abrufe aktiv. Die Site kann privat bleiben.
+
+### Facebook-Versandbelege
 
 Facebook-Belege mit Link und ohne hochgeladenes Bild fragen das Vorschaubild bei Meta ab. Für eine eigene Startseite kann der Betreiber zusätzlich `TAKT_LINK_PREVIEW_ORIGIN` auf deren HTTPS-Ursprung ohne abschließenden Schrägstrich setzen. Takt liest bei Bedarf das aktuelle Open-Graph-Bild der Startseite vom selben Ursprung. Dies ist eine Linkvorschau, kein nachträglicher Foto-Upload.
 

@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Takt · Kommentare</title>
+  <title>Takt · Social Inbox</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/takt-controls.css">
   <link rel="stylesheet" href="/takt-scenes.css">
   <link rel="stylesheet" href="/performance.css">
-  <link rel="stylesheet" href="/comments.css">
   <script type="module" src="/comments.js"></script>
   <script type="module" src="./comment-alerts.js"></script>
   <link rel="stylesheet" href="./panorama.css">
   <script type="module" src="./panorama.js"></script>
   <link rel="stylesheet" href="./takt-ui.css">
   <link rel="stylesheet" href="./tools-ui.css">
+  <link rel="stylesheet" href="/comments.css">
 </head>
 <body class="takt-scene--insights">
   <header class="performance-topbar">
@@ -23,17 +23,30 @@
   </header>
   <main>
     <div class="performance-heading">
-      <h1>Kommentare</h1>
+      <h1>Social Inbox</h1>
       <a class="button subtle" id="inbox-performance" href="/performance.html"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chart"></use></svg>Beitragsleistung</a>
     </div>
     <div class="performance-toolbar inbox-toolbar">
-      <select id="inbox-provider" aria-label="Kanal"><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="linkedin">LinkedIn</option></select>
+      <select id="inbox-provider" aria-label="Kanal"><option value="all">Alle Kanäle</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="linkedin">LinkedIn</option><option value="youtube">YouTube</option><option value="threads">Threads</option><option value="bluesky">Bluesky</option><option value="mastodon">Mastodon</option></select>
       <label id="inbox-search" hidden>
         <svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./takt-icons.svg#search"></use></svg>
         <input type="search" id="inbox-query" aria-label="Geladene Kommentare nach Text, Name oder Beitrag durchsuchen" placeholder="Kommentare durchsuchen" autocomplete="off" maxlength="160">
       </label>
-      <button type="button" class="button subtle" data-comment-alerts aria-pressed="false" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./takt-icons.svg#inbox"></use></svg><span>Benachrichtigen</span></button>
+      <button type="button" class="button subtle" data-comment-alerts aria-pressed="false" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./takt-icons.svg#bell"></use></svg><span>Benachrichtigen</span></button>
       <button type="button" class="icon-button" id="inbox-refresh" title="Aktualisieren" aria-label="Aktualisieren"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#refresh"></use></svg></button>
+    </div>
+    <div class="inbox-layout">
+    <details class="inbox-sources" id="inbox-sources">
+      <summary>Kanäle &amp; Hinweise</summary>
+      <div id="inbox-channels"></div>
+      <p id="inbox-sync"></p>
+      <a href="/#connections">Verbindungen verwalten</a>
+    </details>
+    <div class="inbox-feed">
+    <div id="inbox-tabs" role="group" aria-label="Gesprächsstatus">
+      <button type="button" data-view="all" aria-pressed="true">Alle <b>0</b></button>
+      <button type="button" data-view="open" aria-pressed="false">Offen <b>0</b></button>
+      <button type="button" data-view="done" aria-pressed="false">Erledigt <b>0</b></button>
     </div>
     <div class="performance-state">
       <svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#inbox"></use></svg>
@@ -47,27 +60,36 @@
     </div>
     <p id="inbox-count" role="status" hidden></p>
     <div id="inbox-posts" role="region" aria-label="Kommentare nach Beitrag"></div>
+    </div></div>
   </main>
   <dialog id="inbox-dialog" aria-labelledby="inbox-title">
     <h2 id="inbox-title">Antwort schreiben</h2>
     <p id="inbox-target"></p>
     <blockquote id="inbox-source"></blockquote>
+    <a id="inbox-original" hidden target="_blank" rel="noopener noreferrer"></a>
     <form id="inbox-form">
-      <label for="inbox-draft">Deine öffentliche Antwort</label>
+      <label for="inbox-draft">Deine Antwort</label>
       <textarea id="inbox-draft" rows="4" maxlength="2000" required autofocus></textarea>
           <select hidden class="brand-picker" id="inbox-brand" aria-label="Marke für die Antwort"></select>
           <select hidden class="ai-picker" id="inbox-model" aria-label="Antwortmodell"></select>
+      <div class="reply-options">
+        <select id="inbox-tone" aria-label="Ton der KI-Antwort" hidden>
+          <option>Freundlich</option><option>Sachlich</option><option>Locker</option><option>Einfühlsam</option>
+        </select>
+        <span id="inbox-length"></span>
+      </div>
       <p class="inbox-status" id="inbox-response" role="status"></p>
       <div class="performance-actions">
         <button type="button" id="inbox-close" class="button quiet"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#x"></use></svg>Schließen</button>
         <button type="button" id="inbox-ai" class="button subtle" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#sparkles"></use></svg>KI-Entwurf</button>
+        <button type="button" id="inbox-copy" class="button primary" hidden><svg aria-hidden="true" class="takt-icon"><use href="./takt-icons.svg#copy"></use></svg>Antwort kopieren</button>
         <button type="submit" id="inbox-send" class="button primary"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#send"></use></svg>Antwort senden</button>
       </div>
     </form>
   </dialog>
   <template id="inbox-post">
     <section class="inbox-post">
-      <header><span class="network"></span><h2></h2><span class="inbox-total"></span></header><ul class="inbox-list" role="list"></ul><p class="inbox-status" hidden>Weitere Kommentare auf der Plattform</p></section>
+      <header><span class="network"></span><div class="inbox-origin"><small></small><h2></h2></div><span class="inbox-total"></span></header><ul class="inbox-list" role="list"></ul><p class="inbox-status" hidden>Weitere Kommentare auf der Plattform</p></section>
   </template>
   <template id="inbox-comment">
     <li class="inbox-comment">
@@ -80,6 +102,7 @@
           <summary class="button quiet"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#chevron-down"></use></svg>Verlauf</summary>
           <p class="inbox-status" role="status"></p><ul class="inbox-list inbox-thread" role="list"></ul>
         </details>
+        <button type="button" class="button quiet" data-done aria-pressed="false"><svg aria-hidden="true" class="takt-icon"><use href="./takt-icons.svg#check-circle"></use></svg><span>Erledigen</span></button>
       </div>
     </li>
   </template>

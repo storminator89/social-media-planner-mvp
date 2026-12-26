@@ -1,6 +1,7 @@
 import {boundedMastodonRequest as request} from './mastodon-request.js';
 
-const names={facebook:'Facebook',instagram:'Instagram',linkedin:'LinkedIn'};
+export const names={facebook:'Facebook',instagram:'Instagram',linkedin:'LinkedIn',youtube:'YouTube',threads:'Threads',bluesky:'Bluesky',mastodon:'Mastodon'};
+export const inboxRoot=provider=>'/api/providers/'+(provider==='linkedin'?'linkedin':['facebook','instagram'].includes(provider)?'meta':'community')+'/comments';
 const providers=Object.keys(names);
 const key=provider=>'takt.'+provider+'.alerts.v1';
 const inbox=provider=>'/comments.html?provider='+provider;
@@ -56,7 +57,7 @@ export function recordActivity(state,entries){
   return {state:{since,items},posts:[...added]};
 }
 
-function current(provider){
+export function current(provider){
   try{return readState(localStorage.getItem(key(provider)));}catch{return null;}
 }
 
@@ -86,14 +87,33 @@ function install() {
   const button=document.querySelector('[data-comment-alerts]');
   const picker=document.getElementById('inbox-provider');
   const selected=()=>picker?.value||'facebook';
+  const includes=provider=>picker&&(selected()==='all'||selected()===provider);
   const desktop=()=>window.Notification?.permission==='granted';
   const running=new Set(), notices=new Set();
+  let signals=false,checking=false,last={};
+  window.addEventListener('takt-inbox-events',()=>{signals=true});
   function render(){
     if(picker)for(const option of picker.options){
+      if(option.value==='all')continue;
       const count=current(option.value)?.items.filter(item=>!item.read&&item.visible).length;
       option.textContent=names[option.value]+(count?' · '+count+' neu':'');
     }
+    const total=providers.reduce((n,p)=>n+(current(p)?.items.filter(item=>!item.read&&item.visible).length||0),0);
+    for(const entry of document.querySelectorAll('a[href="/comments.html"],a[href="./comments.html"]')){
+      let badge=entry.querySelector('.comment-badge');
+      if(!total){badge?.remove();continue}
+      if(!badge){badge=document.createElement('span');badge.className='comment-badge';entry.append(badge)}
+      badge.textContent=String(total);
+      badge.setAttribute('aria-label',total+' neue Kommentare');
+    }
+    for(const toggle of document.querySelectorAll('[data-alert-channel]')){
+      const active=!!current(toggle.dataset.alertChannel);
+      toggle.setAttribute('aria-pressed',String(active));
+      toggle.title=names[toggle.dataset.alertChannel]+'-Hinweise '+(active?'ausschalten':'einschalten');
+      toggle.setAttribute('aria-label',toggle.title);
+    }
     if(!button)return;
+    if(selected()==='all'){button.hidden=true;return}
     const provider=selected(), active=!!current(provider);
     button.setAttribute('aria-pressed',String(active));
     button.querySelector('span').textContent=active ? desktop()?'Hinweise an':'Hinweise in Takt' : 'Benachrichtigen';
@@ -122,11 +142,11 @@ function install() {
   function update(provider,ids,data){
     render();
     if(provider==='facebook')window.dispatchEvent(new CustomEvent('takt-comments',{detail:ids}));
-    if(picker?.value===provider)window.dispatchEvent(new CustomEvent('takt-inbox-update',{detail:{provider,data}}));
+    if(includes(provider))window.dispatchEvent(new CustomEvent('takt-inbox-update',{detail:{provider,data}}));
   }
   function notify(provider,ids,data) {
     update(provider,ids,data);
-    if(picker?.value!==provider){
+    if(!includes(provider)){
       notices.add(provider);
       drawNotices();
     }
@@ -146,26 +166,25 @@ function install() {
     if(!start||running.has(provider))return;
     running.add(provider);
     try {
-      const service=provider==='linkedin'?'linkedin':'meta';
-      const {response,value}=await request('/api/providers/'+service+'/comments?provider='+provider,{
+      const {response,value}=await request(inboxRoot(provider)+'?provider='+provider,{
         credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'X-Planner-Request':'1',Accept:'application/json'}
       },{timeoutMs:18000});
       if(!response.ok||value?.provider!==provider||!Array.isArray(value.posts)||current(provider)?.since!==start.since)return;
+      if(value.events===true)signals=true;
       const result=await trackInbox(provider,value.posts);
       if(result?.posts.length)notify(provider,result.posts,value);
       else if(result)render();
     }catch { /* A failed poll never acknowledges unseen comments. */ }
     finally { running.delete(provider); }
   }
-  function checkAll(exclude){
+  function checkAll(exclude,allowed=providers){
     for(const provider of providers){
-      if(provider===exclude||!current(provider))continue;
+      if(exclude==='all'||provider===exclude||!allowed.includes(provider)||!current(provider))continue;
       if(navigator.locks)void navigator.locks.request(key(provider),{ifAvailable:true},lock=>lock&&check(provider)).catch(()=>{});
       else void check(provider);
     }
   }
-  if(button)button.onclick=async()=>{
-    const provider=selected();
+  async function toggleProvider(provider){
     if(!providers.includes(provider))return;
     try {
       const active=!!current(provider);
@@ -177,10 +196,16 @@ function install() {
         try{await Notification.requestPermission();}catch { /* in-app only */ }
         render();
       }
-    }catch {button.querySelector('span').textContent='Speicherung blockiert';}
-  };
+    }catch {if(button)button.querySelector('span').textContent='Speicherung blockiert';}
+  }
+  if(button)button.onclick=()=>toggleProvider(selected());
+  if(picker)document.addEventListener('click',event=>{
+    const toggle=event.target.closest('[data-alert-channel]');
+    if(toggle)void toggleProvider(toggle.dataset.alertChannel);
+  });
   picker?.addEventListener('change',()=>{
-    notices.delete(selected());
+    if(selected()==='all')notices.clear();
+    else notices.delete(selected());
     drawNotices();
     render();
   });
@@ -204,6 +229,31 @@ function install() {
   render();
   if(picker)document.addEventListener('DOMContentLoaded',()=>checkAll(picker.value),{once:true});
   else checkAll();
-  setInterval(()=>checkAll(),60000);
+  // Fast foreground checks for active inboxes. Bound calls to platform APIs
+  // with expensive timelines, and avoid polling inactive tabs at full speed.
+  setInterval(async()=>{
+    if(!signals||checking||document.hidden||!current('facebook')&&!current('instagram'))return;
+    checking=true;
+    try{
+      const {response,value}=await request('/api/providers/meta/inbox-signals',{
+        cache:'no-store',redirect:'error',headers:{'X-Planner-Request':'1'}
+      },{timeoutMs:4000});
+      if(!response.ok)return;
+      const changed=['facebook','instagram'].filter(id=>value[id]&&value[id]!==last[id]);
+      last=value;
+      if(changed.length)checkAll(null,changed);
+    }catch{ /* Regular checks remain active. */ }
+    finally{checking=false}
+  },5000);
+  let tick=0;
+  setInterval(()=>{
+    tick++;
+    const fast=picker&&!document.hidden;
+    const due=providers.filter(id=>{
+      if(['youtube','threads','bluesky','mastodon'].includes(id))return tick%6===0;
+      return fast||tick%2===0;
+    });
+    checkAll(null,due);
+  },30000);
 }
 if(typeof document!=='undefined' && location.protocol==='https:')install();

@@ -246,3 +246,16 @@ test('Threads insights require a matching verified read scope and do not imply w
   assert.equal(login.auth.searchParams.get('scope'),'threads_basic,threads_content_publish,threads_manage_insights');
   assert.equal(await login.callback(),'failed');
 });
+
+test('Threads comment reads bind a separate verified scope and do not enable publishing',async t=>{
+  for(const allowed of [true,false]){
+    const scopes=['threads_basic','threads_manage_insights'];
+    if(allowed)scopes.push('threads_read_replies');
+    const h=harness(t,{enabled:false,debug:{...permissions,scopes}});
+    h.env.TAKT_THREADS_ANALYTICS_ENABLED=h.env.TAKT_THREADS_COMMENTS_ENABLED='true';
+    const step=await h.begin();
+    assert.equal(step.auth.searchParams.get('scope'),'threads_basic,threads_manage_insights,threads_read_replies');
+    assert.equal(await step.callback(),allowed?'linked':'failed');
+    assert.equal(await h.target(),null);
+  }
+});

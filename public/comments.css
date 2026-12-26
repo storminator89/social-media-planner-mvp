@@ -35,3 +35,80 @@ body .inbox-comment[data-new] {background:#f7fcfb}
   #inbox-unread .button {flex:auto;min-height:44px}
 }
 body .inbox-post:has([data-new]) {overflow:hidden}
+
+body[data-tool=comments] > main:has(.performance-heading) {max-width:1160px}
+.inbox-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(252px,27%);gap:22px;align-items:start}
+.inbox-feed {grid-area:1/1;min-width:0}
+.inbox-sources {grid-column:2;position:sticky;top:24px;padding:18px;border:1px solid var(--line);border-radius:22px;background:#fff;box-shadow:var(--glow)}
+.inbox-sources summary {font-weight:680;cursor:pointer;line-height:1.55;list-style:none;display:flex;align-items:center;justify-content:space-between}
+.inbox-sources summary::-webkit-details-marker {display:none}
+.inbox-sources summary::after {content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 6px 4px;transition:transform .2s}
+.inbox-sources[open] summary::after {transform:rotate(225deg);margin-block:4px 0}
+#inbox-channels {margin:14px -6px 0;display:grid;gap:4px}
+#inbox-channels div {display:flex;align-items:center;gap:4px}
+#inbox-channels button,#inbox-tabs button {display:flex;align-items:center;gap:9px;min-height:44px;background:transparent;color:var(--ink);border:none;cursor:pointer;font:inherit;font-weight:600;font-size:.9rem;padding:8px 10px;border-radius:13px;transition:background .18s,color .18s}
+#inbox-channels div button:first-child {flex:1;min-width:0;flex-wrap:wrap}
+#inbox-channels small {font-size:.77rem;color:var(--muted);margin-left:auto;font-weight:530;font-variant-numeric:tabular-nums}
+#inbox-channels [data-alert-channel] {color:var(--muted);justify-content:center;min-width:40px}
+#inbox-channels button:hover,#inbox-tabs button:hover {background:#f5f4fb}
+#inbox-channels button[aria-pressed=true] {background:#f0edff;color:#5141a5}
+#inbox-channels [data-alert-channel][aria-pressed=true] {background:#dff7ee;color:#12654c}
+#inbox-channels [data-source=facebook] svg,#inbox-channels [data-source=bluesky] svg {color:#1167d8}
+#inbox-channels [data-source=linkedin] svg {color:#1064a4}
+#inbox-channels [data-source=instagram] svg {color:#bc387e}
+#inbox-channels [data-source=youtube] svg {color:#d82d3b}
+#inbox-channels div button[data-alert-channel] svg {color:inherit}
+#inbox-sync,.inbox-sources a {font-size:.875rem;line-height:1.45}
+#inbox-sync {color:var(--muted);margin:14px 0 7px;border-top:1px solid var(--line);padding-top:14px}
+.inbox-sources a {color:var(--purple-dark);font-weight:620;text-underline-offset:3px}
+#inbox-tabs {display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#inbox-tabs b {font-weight:600;font-size:.83rem;padding:3px 7px;border-radius:8px;background:#ececf6;color:#53536e}
+#inbox-tabs button {color:var(--muted);padding-inline:15px}
+#inbox-tabs button[aria-pressed=true] {background:var(--ink,#211f38);color:white}
+#inbox-tabs button[aria-pressed=true] b {background:#ffffff24;color:white}
+.inbox-origin {flex:1;min-width:0;overflow-wrap:anywhere}
+.inbox-origin small {display:block;font-size:.825rem;font-weight:600;color:var(--muted);margin-bottom:3px}
+body .inbox-origin h2 {font-size:1rem}
+body .inbox-post header {background:linear-gradient(115deg,#f9f9ff,#f7f6fe)}
+body .inbox-post header a {flex:none}
+body .inbox-actions [data-done] {margin-left:auto}
+body .inbox-actions [data-done][aria-pressed=true] {background:#e8f7ef;color:#155d4b}
+body .inbox-thread {padding:8px 14px;border:none;border-radius:14px;background:#f6f6fb}
+body .inbox-actions details[hidden],body #inbox-dialog [hidden],#inbox-tabs[hidden],#inbox-channels [hidden] {display:none!important}
+body #inbox-dialog {width:min(580px,calc(100% - 24px));border-radius:24px;padding:clamp(16px,4vw,27px)}
+body #inbox-dialog #inbox-title {font-size:1.4rem;letter-spacing:-.03em}
+body #inbox-dialog #inbox-source {border:none;border-radius:14px;background:#f4f3fc;padding:14px 16px}
+#inbox-dialog select {width:100%;margin-top:8px;min-height:42px}
+.reply-options {display:flex;align-items:center;gap:10px;justify-content:end}
+#inbox-dialog .reply-options select {width:auto;margin-right:auto}
+#inbox-length {font-size:.84rem;color:var(--muted);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:no-preference) {
+  #inbox-posts .inbox-post {animation:inbox-in .24s ease-out both}
+  @keyframes inbox-in {from {opacity:0;transform:translateY(4px)}}
+}
+@media(max-width:899px){
+  .inbox-layout {display:flex;flex-direction:column;gap:14px;align-items:stretch}
+  .inbox-sources {position:static;padding:13px 17px;border-radius:17px}
+}
+@media(max-width:540px){
+  body.satellite main .performance-toolbar.inbox-toolbar {display:flex;flex-wrap:wrap;gap:6px}
+  #inbox-provider {flex:1;min-width:0}
+  #inbox-search {flex:1 0 100%;min-width:0;order:4;box-sizing:border-box}
+  .inbox-toolbar [data-comment-alerts] {flex:1 0 100%;order:3}
+  #inbox-tabs {gap:3px}
+  #inbox-tabs button {gap:4px;font-size:.875rem;flex:auto;justify-content:center;padding-inline:5px}
+  .inbox-layout {gap:10px}
+  body .inbox-comment {grid-template-columns:34px minmax(0,1fr);column-gap:10px}
+  body .inbox-initials {width:34px;height:34px}
+  body .inbox-actions {grid-column:1/-1;margin-top:5px;gap:3px}
+  body .inbox-actions .button {min-height:42px;font-size:.875rem;padding-inline:8px}
+}
+body .inbox-actions [data-done] {flex:none}
+body .inbox-actions .button {font-size:.875rem}
+body .inbox-actions [data-done]:focus-visible {outline:2px solid var(--purple)}
+@media(max-width:540px){
+  body .inbox-actions [data-done] span {display:none}
+  body .inbox-actions [data-done] {min-width:40px;justify-content:center}
+  body .inbox-actions [data-done] svg {height:19px;width:19px}
+  body .inbox-actions [data-reply] {padding-inline:7px}
+}
