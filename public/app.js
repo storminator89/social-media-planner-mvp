@@ -2880,16 +2880,19 @@ $('#daily-jump').onclick=()=>{
   $('#daily-home').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 };
 $('#ai-plan').onclick=()=>openEditorialPlan();
-async function saveEditorialDrafts(drafts,brands,revision,zone){
+async function saveEditorialDrafts(drafts,brands,revision,zone,scheduled=false){
   if(saving||workspacePlannerReading||revision!==state.revision||zone!==currentZone())
     throw Error('Planung geändert. Bitte den aktuellen Stand prüfen.');
   saving=true;
   try{
-    const ok=await persist({...state,posts:[...state.posts,...drafts]},{requireReceipt:config.storageMode==='server'&&!localFallback});
-    if(!ok||!drafts.every(d=>state.posts.some(p=>p.id===d.id&&p.status==='draft')))
+    const combined=[...state.posts,...drafts];
+    const posts=scheduled?calendarBatch(combined,state.channels,drafts.map(d=>d.id)):combined;
+    const ok=await persist({...state,posts},{requireReceipt:config.storageMode==='server'&&!localFallback});
+    if(!ok||!drafts.every(d=>state.posts.some(p=>p.id===d.id&&(scheduled?
+      p.status==='scheduled'&&p.scheduledInstant===proposalTime(d,zone).instant:p.status==='draft'))))
       throw Error('Speicherung nicht bestätigt. Bitte vor erneutem Speichern den Stand prüfen.');
     if(brands?.id)try{await brands.bind(drafts.map(d=>d.id))}
-    catch{notify('Entwürfe gespeichert. Markenzuordnung bitte in den Beiträgen prüfen.');return false}
+    catch{notify('Beiträge gespeichert. Markenzuordnung bitte in den Beiträgen prüfen.');return false}
     return true;
   }finally{saving=false}
 }
@@ -2946,12 +2949,12 @@ function openEditorialPlan(openWeek=false,radar=null){
       if(view==='home')void showWeeklyHome($('#weekly-home'),openEditorialPlan);
     },
     setup:()=>openAIDesk({mode:'settings',source:'',target:null}),
-    async commit(drafts,brands){
+    async commit(drafts,brands,scheduled){
       const first=drafts.map(p=>proposalTime(p,zone).local).sort()[0];
-      const assigned=await saveEditorialDrafts(drafts,brands,revision,zone);
+      const assigned=await saveEditorialDrafts(drafts,brands,revision,zone,scheduled);
       anchor=new Date(first.slice(0,10)+'T12:00');range='week';channel='all';postTag='';query='';calendarStatus='all';
       goView('calendar');
-      if(assigned)notify(drafts.length+' Entwürfe im Kalender · kein Versand');
+      if(assigned)notify(drafts.length+(scheduled?' eingeplant':' Entwürfe im Kalender')+' · kein Versand');
     }
   });
 };

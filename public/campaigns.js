@@ -151,7 +151,8 @@ export function openCampaigns({posts,zone,plan,edit,schedule,experiments,source=
     const selected=new Map((data?.entries??[]).map(e=>[e.id,e]));
     const search=input('filter','','Beiträge durchsuchen',100);search.type='search';search.setAttribute('aria-label','Beiträge durchsuchen');
     const choices=node('div','ed-list');
-    const count=()=>message(selected.size+' von 40 Beiträgen');
+    const limit=10*CHANNELS.length;
+    const count=()=>message(selected.size+' von '+limit+' Beiträgen');
     const render=()=>{
       const rows=posts.filter(p=>['draft','scheduled'].includes(p.status)&&
         [p.title,p.text,...p.tags].join(' ').toLowerCase().includes(search.value.toLowerCase()));
@@ -161,7 +162,7 @@ export function openCampaigns({posts,zone,plan,edit,schedule,experiments,source=
         const label=node('label','ed-opt');
         const box=node('input');box.type='checkbox';box.checked=selected.has(post.id);
         box.onchange=()=>{
-          if(box.checked&&selected.size>=40){box.checked=false;message('Maximal 40 Beiträge.',true);return}
+          if(box.checked&&selected.size>=limit){box.checked=false;message('Maximal '+limit+' Beiträge.',true);return}
           if(box.checked)selected.set(post.id,{id:post.id,format:'Beitrag'});else selected.delete(post.id);
           count();
         };

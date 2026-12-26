@@ -1,16 +1,18 @@
 # KI und Kurzvideos
 
-[Zurück zur README](../README.md)
+[Zurück zur README](../README.md) · [Autopilot](#autopilot-und-content-radar) · [Strategie](#monatsziel-und-strategie) · [GitHub-Releases](#neue-releases-vorbereiten) · [Wochenplan](#ki-wochenplan) · [Kurzvideos](#video-in-shorts)
+
+Die Beispiele zeigen den geschützten Planer mit Testdaten. Für einen ersten Durchlauf ohne Modellkosten kannst du ein Ziel und eine öffentliche Quelle speichern, das Thema im Radar öffnen und bei einem GitHub-Release **Selbst schreiben** wählen.
 
 ## Dein Briefing
 
 Öffne in der Übersicht **Briefing**. Auf dem Handy führt der Pfeil unter den Werkzeugen direkt dorthin. Die Aufgaben entstehen aus deinen Daten.
 
-- **Wochenplan**. Öffne eine einzelne Karte, ergänze bei Bedarf ein Bild und speichere den Entwurf. Mit **Vorschläge prüfen** kannst du mehrere auf einmal bearbeiten. Nur gespeicherte oder ausdrücklich verworfene Vorschläge verschwinden. Der Kalender übernimmt Entwürfe ohne Versand.
-- **Kommentare**. Nach dem Öffnen des Postfachs zeigt das Briefing im selben Tab mögliche Kundenanfragen aus der zuletzt geladenen Kanalauswahl. Der Link öffnet die offenen Treffer. Die Zahl ist ein Texthinweis, keine bestätigte Anfrage. Im Tab bleiben bis zu 24 Stunden nur Anzahl, Kanalfilter, Zeitpunkt und eine kontogebundene Kennung. Das Briefing ruft keine zusätzlichen Kommentare ab.
-- **Kunden & Freigaben**. Du siehst nur Bereiche, in denen du gerade prüfen, überarbeiten oder eine Freigabe übernehmen kannst.
-- **Kampagnen**. Takt zeigt dir fällige Auswertungen und Ziele mit Rückstand. Bei fehlenden Zahlen kannst du Messwerte ergänzen.
-- **Wiederverwenden**. Beiträge mit erfassten Verkäufen, Anfragen oder Anmeldungen aus den letzten 30 Kalendertagen (UTC) kannst du als Serie weiterentwickeln. Takt übernimmt den aktuellen Kanaltext und die zugeordnete Marke. Alte Takt-Messparameter werden aus der Kopie entfernt.
+- Öffne im **Wochenplan** eine einzelne Karte, ergänze bei Bedarf ein Bild und speichere den Entwurf. Mit **Vorschläge prüfen** kannst du mehrere auf einmal bearbeiten. Nur gespeicherte oder ausdrücklich verworfene Vorschläge verschwinden. Der Kalender übernimmt Entwürfe ohne Versand.
+- Öffne **Kommentare**, um mögliche Kundenanfragen der gewählten Kanäle im Briefing desselben Tabs zu sehen. Der Link öffnet die offenen Treffer. Die Zahl ist ein Texthinweis, keine bestätigte Anfrage. Im Tab bleiben bis zu 24 Stunden nur Anzahl, Kanalfilter, Zeitpunkt und eine kontogebundene Kennung. Das Briefing ruft keine zusätzlichen Kommentare ab.
+- Unter **Kunden & Freigaben** siehst du nur Bereiche, in denen du gerade prüfen, überarbeiten oder eine Freigabe übernehmen kannst.
+- Unter **Kampagnen** zeigt Takt fällige Auswertungen und Ziele mit Rückstand. Bei fehlenden Zahlen kannst du Messwerte ergänzen.
+- Mit **Wiederverwenden** kannst du Beiträge mit erfassten Verkäufen, Anfragen oder Anmeldungen aus den letzten 30 Kalendertagen (UTC) als Serie weiterentwickeln. Takt übernimmt den aktuellen Kanaltext und die zugeordnete Marke. Alte Takt-Messparameter werden aus der Kopie entfernt.
 
 ## Autopilot und Content Radar
 
@@ -22,10 +24,14 @@
 - **Beitrag planen** startet mit einem Thema. **Wöchentlich vorbereiten** verknüpft das Ziel und die Quellen mit dem Wochenplan. Bestätige Kanäle, Tage, Modell und die kostenpflichtige Anfrage ausdrücklich. Takt übermittelt Ziel, Zielgruppe, Schwerpunkte und passende Auszüge an OpenAI. Die Originalquelle bleibt am Vorschlag sichtbar. Prüfe Aktualität und Rechte vor der Übernahme.
 - Bei einer Änderung der Vorgaben bestätigst du den automatischen Wochenplan erneut. Durch **Ziel und Radar löschen** entfernst du die Quellen und Treffer. Bereits erstellte Wochenvorschläge kannst du getrennt unter **KI-Plan** verwerfen.
 
+| Ziel und öffentliche Quellen | Monatsziel und Wochenvorschau |
+| --- | --- |
+| [![Ziel und Zielgruppe, Themen und eine öffentliche GitHub-Quelle](bilder/autopilot.png)](bilder/autopilot.png) | [![Drei von zwölf Anfragen und eine Themenempfehlung für Facebook](bilder/strategie.png)](bilder/strategie.png) |
+
 ## Monatsziel und Strategie
 
 1. Wähle **Übersicht → Autopilot → Ziel & Quellen → Monatsziel hinzufügen**. Beschreibe dein redaktionelles Ziel und setze einen Zielwert für Anfragen, Anmeldungen, Websitebesuche oder Verkäufe. Wähle die Marke, für die das Ziel gelten soll.
-2. Unter **Strategie** siehst du die nächsten 4, 8 oder 12 Wochen. Die Schwerpunkte wechseln zwischen Orientierung, Praxis, Vertrauen und Einladung. **Woche planen** oder **4 Wochen planen** öffnet die Terminauswahl mit freien Zeiten. Die Vorschau ist kostenlos. Erst nach Bestätigung im KI-Plan entstehen kostenpflichtige Vorschläge. Gespeichert werden Entwürfe.
+2. Unter **Strategie** siehst du die nächsten 4, 8 oder 12 Wochen. Die Schwerpunkte wechseln zwischen Orientierung, Praxis, Vertrauen und Einladung. **Woche planen** oder **4 Wochen planen** öffnet die Terminauswahl mit freien Zeiten. Die Vorschau ist kostenlos. Erst nach Bestätigung im KI-Plan entstehen kostenpflichtige Vorschläge. Du entscheidest zwischen Entwürfen und Kalendereinträgen.
 3. Über **Website-Erfolg** erfasst du [Tageswerte zu Messlinks](automations-api.md#website-erfolg-messen). Takt zählt die Werte für den Kalendermonat in der gespeicherten Zeitzone des Planers, sonst in UTC. Ein Strich bedeutet, dass noch keine Tageswerte vorliegen. Das Zieltempo ist ein linearer Vergleich mit dem Monatsziel. Er setzt mindestens sieben lückenlose Tage ab Monatsbeginn und einen Stand von höchstens zwei Tagen vor heute voraus. Fehlende Meldungen einzelner Links können die Summe beeinflussen.
 4. Mit **Themen und Vorschläge an Website-Ergebnisse anpassen** kann Takt bei Rückstand in der nächsten Woche einen typischen Einwand aufgreifen. Für einen Thementest vergleicht Takt innerhalb eines Kanals die ersten sieben vollständig erfassten Tage pro Beitrag aus den letzten 90 Tagen. Bei mehreren Messlinks je Beitrag und Kanal zählen die Werte nur im Monatsziel. Mindestens drei Beiträge pro Gruppe und ein um mindestens 25 Prozent höherer Median als bei anderen Themen sind nötig. Bei Vergleichswert null muss der Median positiv sein. Das ist eine Idee für einen weiteren Versuch. Ein Zusammenhang belegt keine Ursache.
 
@@ -54,11 +60,13 @@ Aktiviere unter **Autopilot → Ziel & Quellen** die tägliche Prüfung. Öffne 
 - Bis zu sechs Pakete warten verschlüsselt auf deine Prüfung. **Kampagne prüfen** öffnet die vorbereiteten Texte, Bildidee und das Drehbuch ohne erneute Textgenerierung. Du kannst einen Vorschlag verwerfen oder als Entwürfe übernehmen.
 - **Deaktivieren** beendet die Vorbereitung. Offene Vorschläge bleiben erhalten. Änderst du Ziel, Quellen oder OpenAI-Zugang, ist eine neue Freigabe nötig. Entfernst du eine Quelle, werden ihre offenen Pakete mit entfernt. Ein Markenwechsel oder Löschen des Radars entfernt alle offenen Pakete. Bereits gespeicherte Kampagnen und Entwürfe bleiben bestehen.
 
+[![Eine neue Version wurde erkannt. Kampagne prüfen öffnet den vorbereiteten Vorschlag.](bilder/release.png)](bilder/release.png)
+
 ## Content-Recycling und Kampagnen
 
 Unter **Übersicht → Kampagnen → Neue Serie** kannst du eigene Texte, einen vorhandenen Beitrag oder einen öffentlichen Artikel in bis zu zehn Formate übersetzen. Im Content Radar startet **Serie** direkt mit dem gewählten Thema. Wähle eine Marke, ein Ziel und die gewünschten Formate. Du kannst Zeitraum, Kanäle, Modell und Termine vor dem ersten Aufruf prüfen. Takt übermittelt das Ausgangsmaterial mit jeder gewählten Wochenanfrage an dein Textmodell.
 
-Jeder Vorschlag zeigt seine Quelle und seinen Blickwinkel. Passe Plattformtexte, Motive und Alternativtexte an. Du kannst einzelne Ergebnisse abwählen. Die neue Kampagne verknüpft die gespeicherten Entwürfe. Der Eintrag **Short** öffnet den Sprechtext im Studio mit 30 Sekunden als Vorgabe. Ein zusätzlicher KI-Aufruf erfolgt erst auf deine Anforderung.
+Jeder Vorschlag zeigt seine Quelle und seinen Blickwinkel. Passe Plattformtexte, Motive und Alternativtexte an. Du kannst einzelne Ergebnisse abwählen. Die neue Kampagne verknüpft die gespeicherten Entwürfe oder Termine. Der Eintrag **Short** öffnet den Sprechtext im Studio mit 30 Sekunden als Vorgabe. Ein zusätzlicher KI-Aufruf erfolgt erst auf deine Anforderung.
 
 **Kampagne öffnen** zeigt Ziel, Zeitraum und Beiträge. Mit **Einplanen** übernimmst du alle noch offenen Terminvorschläge gemeinsam in den Kalender. Belegte, vergangene oder pausierte Termine blockieren den gesamten Vorgang. Ein Kalendertermin erteilt keine Versandfreigabe. Für vorhandene Beiträge gibt es **Beiträge zuordnen**. Beim Entfernen der Kampagne bleiben die Beiträge erhalten.
 
@@ -72,12 +80,22 @@ Für den automatischen Wochenplan benötigt der gehostete Planer [Migration 0040
 
 Sobald mindestens zwei Kanäle ausgewählt sind, bietet **Eigener Text je Kanal** für jeden Termin individuelle Fassungen an. Das gilt auch für den Autopiloten und für Serien. Eine Woche benötigt weiterhin nur eine Textanfrage. Je nach Umfang der Antwort kann sie mehr kosten. Im Briefing wechselst du über die Kanalsymbole zwischen den Fassungen. **Bearbeiten** öffnet die gerade ausgewählte Fassung. Du kannst jede einzeln ändern. Takt speichert einen gemeinsamen Entwurf mit Kanalvarianten und Terminvorschlag. Fehlt im Ergebnis ein Kanal, werden für die betroffene Woche keine unvollständigen Entwürfe gespeichert. Ohne diese Option bleibt der gemeinsame Text, den du später getrennt anpassen kannst.
 
+[![In der ersten Karte ist die LinkedIn-Fassung ausgewählt. Die beiden anderen Karten zeigen die Facebook-Fassung.](bilder/kanaltexte.png)](bilder/kanaltexte.png)
+
+### Termine je Kanal
+
+Im Prüfbereich ist **Entwurf** vorausgewählt. Wenn du für jeden Kanal einen eigenen Zeitpunkt möchtest, aktiviere **Termine je Kanal**. Takt erstellt dann pro gewähltem Beitrag und Netzwerk einen einzelnen Eintrag mit dem passenden Text und gegebenenfalls dem ausgewählten Bild. Für einen einzigen Kanal mit gespeicherten Zeiten heißt die Option **Posting-Zeiten nutzen**. Sie sucht am vorgeschlagenen Tag den ersten freien Termin aus den hinterlegten [Posting-Zeiten](#intelligente-posting-zeiten). Die Anzeige folgt der Zeitzone des Planers. Ohne passenden Slot bleibt die ursprüngliche Uhrzeit sichtbar. Alle Termine sind vor dem Speichern änderbar.
+
+Mit **Kalender → Einplanen** übernimmst du alle ausgewählten Termine in einem Schritt. Bei einer Kollision, einer Pause oder einer ungültigen Uhrzeit wird die gesamte Auswahl angehalten. Das Einplanen gibt keinen Versand frei. Bereite die [Übergabe an das Netzwerk](versand.md) anschließend getrennt vor.
+
+### Wochenplan aktivieren
+
 Mit einem persönlichen OpenAI-Zugang auf der gehosteten Takt-Seite kannst du **Jede Woche vorbereiten** aufklappen. Wähle Thema, Wochentage, Uhrzeit, Kanäle, Modell und optional eine Marke. Bestätige **Wöchentlich aktivieren** erst, wenn dafür wöchentlich API-Kosten anfallen dürfen. Die Funktion ist anfangs ausgeschaltet.
 
 - Beim ersten Öffnen der Übersicht pro Woche erstellt Takt bis zu fünf Vorschläge für die folgende Woche ab Montag. Das funktioniert bei sichtbarer Übersicht, auch direkt nach dem Aktivieren dort. Bei geschlossener App läuft keine Generierung.
 - Takt reserviert die Woche vor dem Aufruf. Es gibt höchstens eine automatische Textanfrage je Zielwoche. Offene Vorschläge bleiben erhalten und blockieren die nächste Erstellung. Nach einer unklaren Antwort erfolgt für die gleiche Woche keine automatische Wiederholung.
 - Takt speichert die Vorgaben und Vorschläge verschlüsselt pro Konto und Site. An das Modell gehen Thema, Kanäle, freie Termine, Titel der vorherigen Vorschläge und gegebenenfalls das ausgewählte Markenwissen. Der Belegungsabgleich benötigt keine Übermittlung fremder Beitragstexte.
-- Wähle **Vorschläge prüfen**, bearbeite die Texte und speichere deine Auswahl als Entwürfe. Zusätzliche Bilder und Kanaltexte werden nur auf Wunsch erzeugt. Termine und Versand gibst du separat frei.
+- Wähle **Vorschläge prüfen**, bearbeite die Texte und speichere deine Auswahl als Entwürfe oder bestätige die Kalendertermine. Zusätzliche Bilder und Kanaltexte werden nur auf Wunsch erzeugt. Den Versand gibst du separat frei.
 - Unter **KI-Plan → Wochenplan aktiv** kannst du Vorgaben laden, aktualisieren oder die Funktion deaktivieren. Bei einem geänderten OpenAI-Zugang ist eine erneute Aktivierung erforderlich. Beim Deaktivieren werden Einstellungen und offene Vorschläge gelöscht. Die zuletzt reservierte Woche bleibt zur Kostenbegrenzung gespeichert. Bereits gestartete Anfragen können Kosten verursachen.
 
 ## Video in Shorts

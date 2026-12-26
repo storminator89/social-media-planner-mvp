@@ -1,3 +1,4 @@
+import {timingOptions,validateAppointments} from './plan-timing.js';
 import {recycleBrief} from './recycling.js';
 import {node,sourceLink} from './editorial-ui.js';
 import {editorialAngles} from './workflows/editorial-angles.mjs';
@@ -76,6 +77,25 @@ export function planDrafts(rows,channels,zone,posts,now=new Date()){
     if(errors.length)fail(errors[0]);
     return draft;
   });
+}
+
+export function reviewDrafts({rows,targets,zone,posts,channels,separate,now=new Date()}){
+  const selected=rows.filter(row=>row.selected);
+  const items=[];
+  for(const ids of separate?targets.map(id=>[id]):[targets]){
+    const id=ids[0];
+    const prepared=separate?rows.map(row=>({...row,local:row.appointments?.[id]?.value,
+      text:row.variantTexts?.[id]??row.text,variantTexts:{}})):rows;
+    try{
+      validateAppointments({rows:prepared,targets:ids,posts,channels,zone,now:now.getTime()});
+      const drafts=planDrafts(prepared,ids,zone,posts,now);
+      drafts.forEach((draft,i)=>items.push({draft,source:selected[i]}));
+    }catch(error){
+      const name=separate?CHANNELS.find(c=>c.id===id)?.name:null;
+      throw Error(name&&!error.message.startsWith(name)?name+' · '+error.message:error.message);
+    }
+  }
+  return items;
 }
 
 async function api(path,data,signal,model,knowledge){
@@ -161,7 +181,7 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
   const enable=find('[data-enable]');
   function repeating(){return !review&&!enable.hidden}
   let weeklyReview=null,weekBusy=false,edition=radar?.edition;
-  let pendingArt;
+  let pendingArt,timing;
   let status,rows=[],targets=[],saving=false,active=null,ready=false,review=false;
   function dismiss(){
     if(active&&review){active.abort();return}
@@ -221,7 +241,7 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
       return;
     }
     const batches=review?[]:plannedWeeks();
-    const count=review?rows.filter(r=>r.selected).length:batches.flat().length;
+    const count=review?rows.filter(r=>r.selected).length*(timing?.separate?targets.length:1):batches.flat().length;
     if(review)enable.hidden=true;
     else{
       const channels=checked('network').length;
@@ -233,12 +253,12 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
     const missing=series&&!review&&count>0&&count<series.formats.length;
     next.disabled=!count||missing;
     enable.disabled=!checked('network').length||!checked('day').length||checked('day').length>5;
-    note.textContent=review?'Nur Entwürfe · kein Versand':!checked('network').length?'Kanal auswählen':
+    note.textContent=review?(timing?.scheduled?'Nur Kalender · kein Versand':'Nur Entwürfe · kein Versand'):!checked('network').length?'Kanal auswählen':
       !checked('day').length||checked('day').length>5?'Ein bis fünf Tage pro Woche':
       !count?repeating()?'Nächste Woche belegt · keine KI-Anfrage':'Keine freien Termine · Auswahl prüfen':
       missing?count+' von '+series.formats.length+' Terminen frei · Zeitraum verlängern':
       count+(count===1?' Beitrag':' Beiträge')+' · '+batches.length+' KI-'+(batches.length===1?'Anfrage':'Anfragen')+' · '+zone;
-    next.textContent=review?count+(count===1?' Entwurf speichern':' Entwürfe speichern'):'Plan erstellen';
+    next.textContent=review&&timing?.scheduled?count+' einplanen':review?count+(count===1?' Entwurf speichern':' Entwürfe speichern'):'Plan erstellen';
   }
   const loadWeekly=weeklyControls({
     root:weekly,enable,update,
@@ -314,6 +334,7 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
         <button data-create-images></button>
       </div>`;
     bar.querySelector('strong').textContent=[...networks.map(c=>c.name),zone,brands.name].join(' · ');
+    timing=timingOptions({networks,channels,bar,rows,posts,zone,onchange:update,error:message=>{note.textContent=message}});
     results.replaceChildren(bar);
     const adapt=find('[data-adapt]'),allImages=find('[data-all-images]'),generate=find('[data-create-images]');
     const art=find('[name=art-model]'),autoAlt=find('[data-auto-alt]');
@@ -413,6 +434,7 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
       };
       reset.onclick=()=>{delete row.variantTexts[current];display();refresh()};
       date.oninput=()=>{row.local=date.value};
+      timing.attach(row,date);
       title.oninput=()=>{row.title=title.value};
       include.onchange=()=>{
         row.selected=include.checked;
@@ -491,30 +513,30 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
         find('[data-create-images]').focus({preventScroll:true});return;
       }
       try{
-        const drafts=planDrafts(rows,targets,zone,posts);
-        if(!drafts.length)return;
-        const blocked=freePlanSlots({posts,channels,zone,targets,dates:rows.filter(r=>r.selected).map(r=>r.local)}).find(r=>r.reason);
-        if(blocked)throw Error(blocked.local.replace('T',' ')+' · '+blocked.reason);
+        const items=reviewDrafts({rows,targets,zone,posts,channels,separate:timing.separate});
+        if(!items.length)return;
+        saving=true;results.inert=true;close.disabled=next.disabled=back.disabled=true;
+        const scheduled=timing.scheduled;
+        const drafts=items.map(item=>item.draft);
+        note.textContent=scheduled?'Kalender aktualisieren …':'Entwürfe speichern …';
         if(weeklyReview&&(await weeklyRequest()).version!==weeklyReview.version)
           throw Error('Die Wochenvorschläge wurden bereits bearbeitet. Bitte neu öffnen.');
-        saving=true;results.inert=true;close.disabled=next.disabled=back.disabled=true;
-        note.textContent='Entwürfe speichern …';
         const selected=rows.filter(row=>row.selected);
-        for(const [index,row] of selected.entries()){
+        for(const row of selected){
           if(row.media&&row.alt.trim()!==row.media.alt){
             row.media=await describeImage(row.media,row.alt.trim());
-            drafts[index].mediaItems=[row.media];
+            for(const {draft,source} of items)if(source===row)draft.mediaItems=[row.media];
           }
         }
-        if(series)for(const [i,draft] of drafts.entries()){
-          draft.tags.push('Kampagne · '+series.name,selected[i].evidence.focus);
+        if(series)for(const {draft,source} of items){
+          draft.tags.push('Kampagne · '+series.name,source.evidence.focus);
         }
-        await commit(drafts,brands);
+        await commit(drafts,brands,scheduled);
         if(series)try{
-          await series.remember(drafts.map((d,i)=>({id:d.id,format:selected[i].evidence.focus})));
-        }catch{warn('Entwürfe gespeichert. Zuordnung unter Kampagnen → Beiträge zuordnen prüfen.')}
+          await series.remember(items.map(({draft,source})=>({id:draft.id,format:source.evidence.focus})));
+        }catch{warn('Beiträge gespeichert. Zuordnung unter Kampagnen → Beiträge zuordnen prüfen.')}
         if(weeklyReview)try{await weeklyRequest('resolve',weeklyReview,selected.map(row=>row.index))}
-        catch{warn('Entwürfe gespeichert. Offene Wochenvorschläge bitte prüfen.')}
+        catch{warn('Beiträge gespeichert. Offene Wochenvorschläge bitte prüfen.')}
         dialog.close();
       }catch(e){note.textContent=e.message}
       finally{saving=false;results.inert=false;close.disabled=next.disabled=back.disabled=false}

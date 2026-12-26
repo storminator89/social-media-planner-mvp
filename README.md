@@ -55,9 +55,14 @@ Unter **KI-Wissen → Dokumente** pflegst du Markdown-Notizen. Über **Web & Git
 
 ### Vom Thema zum Ergebnis
 
+Auf der geschützten Takt-Seite bündelt **Dein Briefing** die vorbereiteten Texte, Rückfragen und Freigaben. Der Screenshot zeigt Beispieldaten. [Autopilot einrichten](docs/ki-studio.md#autopilot-und-content-radar) · [Kanaltexte vergleichen](docs/ki-studio.md#ki-wochenplan) · [Kundenbereiche einrichten](docs/agentur.md)
+
+[![Briefing mit drei vorbereiteten Beiträgen, einer Anfrage, einer Teamaufgabe und zwei Kampagnenaktionen](docs/bilder/briefing.png)](docs/ki-studio.md#dein-briefing)
+
 | Aufgabe | Einstieg |
 | --- | --- |
 | Vorschläge prüfen, wichtige Kommentare öffnen und Erfolge wiederverwenden | [Übersicht → Briefing](docs/ki-studio.md#dein-briefing) |
+| Texte und Termine je Kanal prüfen und gemeinsam einplanen | [KI-Plan → Termine je Kanal](docs/ki-studio.md#termine-je-kanal) |
 | Ein Monatsziel setzen und bis zu zwölf Wochen vorausplanen | [Autopilot → Strategie](docs/ki-studio.md#monatsziel-und-strategie) |
 | Eigene Quellen, RSS und GitHub-Releases verfolgen | [Übersicht → Autopilot](docs/ki-studio.md#autopilot-und-content-radar) |
 | Neue Releases erkennen und Beiträge, X-Thread und Short vorbereiten | [Autopilot → Releases](docs/ki-studio.md#neue-releases-vorbereiten) · [Kampagne prüfen](docs/ki-studio.md#release-kampagne) |

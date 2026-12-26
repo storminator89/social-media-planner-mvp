@@ -398,7 +398,7 @@ export async function handleAIRequest(request,env={},options={}) {
       if(read)return json({notes,...state.summary(),examples:[]});
       if(!contentType.test(request.headers.get('Content-Type')??''))return error(415,'JSON_REQUIRED','JSON erforderlich.');
       if(directory){
-        const result=await state.change(await boundedJSON(request,8192,5000));
+        const result=await state.change(await boundedJSON(request,12288,5000));
         return result?json(result):staleKnowledge();
       }
       if(importing){

@@ -1,3 +1,4 @@
+import {CHANNELS} from '../data/planner-targets.mjs';
 import {PlannerRepository} from '../data/repository.mjs';
 import {editorialRecord,exactFields,validLine} from './editorial.mjs';
 import {knowledge} from './knowledge.mjs';
@@ -11,7 +12,7 @@ function validate(data){
     validLine(data.goal,600)&&data.goal.trim()&&metrics.includes(data.metric)&&positive(data.target)&&
     (data.count===0||positive(data.count))&&(data.metric!=='planned'||data.count===0)&&
     (data.brandId===null||validId(data.brandId))&&Array.isArray(data.entries)&&data.entries.length>=1&&
-    data.entries.length<=40&&data.entries.every(e=>exactFields(e,['id','format'])&&validId(e.id)&&line(e.format,48))&&
+    data.entries.length<=10*CHANNELS.length&&data.entries.every(e=>exactFields(e,['id','format'])&&validId(e.id)&&line(e.format,48))&&
     new Set(data.entries.map(e=>e.id)).size===data.entries.length;
 }
 
@@ -42,6 +43,8 @@ export async function campaigns({env,owner,origin,now,body,json,error}){
     if(c.entries.some(e=>!ids.has(e.id)&&!previous?.entries.some(old=>old.id===e.id)))return invalid();
     next.unshift({...c,id:body.id,name:c.name.trim(),goal:c.goal.trim(),createdAt:previous?.createdAt??now,updatedAt:now});
   }
+  if(new TextEncoder().encode(JSON.stringify(next)).byteLength>1300000)
+    return error(409,'CAMPAIGN_LIMIT','Kampagnenspeicher voll. Bitte ältere Kampagnen entfernen.');
   const version=await record.save(next.length?next:null);
   return version?result(next,version):conflict();
 }
