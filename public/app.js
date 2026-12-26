@@ -2624,7 +2624,7 @@ if(!plannerLoaded){
   notice.hidden=false;
 }
 if(config.environmentLabel){const badge=$('.topbar-right .demo-chip');badge.textContent=config.environmentLabel;badge.hidden=false;}
-window.addEventListener('hashchange',()=>{ideaReuseNavigation++;if(captureAutopilot()){render();return}const target=viewFromHash();if(target){view=target;render();if(queueCalendarReturnDay){if(view==='calendar')$('#period-title').focus();else if(view==='queue')($('#content [data-queue-day="'+queueCalendarReturnDay+'"]')||$('#queue-status')||$('#main')).focus();else queueCalendarReturnDay=null;}}});
+window.addEventListener('hashchange',()=>{ideaReuseNavigation++;const target=viewFromHash();if(target){view=target;render();if(queueCalendarReturnDay){if(view==='calendar')$('#period-title').focus();else if(view==='queue')($('#content [data-queue-day="'+queueCalendarReturnDay+'"]')||$('#queue-status')||$('#main')).focus();else queueCalendarReturnDay=null;}}});
 range=loadCalendarRange();
 if(range==='day')anchor=zonedNow(currentZone());
 render();
@@ -2635,6 +2635,9 @@ if(plannerLoaded&&Object.hasOwn(communityTopics,faqTopic)){
   const topic=communityTopics[faqTopic];
   showCampaigns({title:topic,body:'Häufige Fragen aus der Community zu „'+topic+'“. ',goal:'Häufige Fragen zu „'+topic+'“ beantworten.'});
 }
+window.addEventListener('hashchange',()=>{
+  if(location.hash.startsWith('#autopilot')&&captureAutopilot())render();
+});
 window.addEventListener('hashchange',openYoutubeReference);
 // render() normalizes the fragment to #queue. Resolve a copied link from the
 // captured initial value, including when the page loaded in a new tab.
