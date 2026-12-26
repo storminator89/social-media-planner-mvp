@@ -294,3 +294,28 @@ dialog.kn-web {width:min(670px,95vw)}
 .kn-diff del,.kn-diff ins {display:block;padding:8px 12px;border-radius:8px;margin-block:4px;white-space:pre-wrap;text-decoration:none}
 .kn-diff del {background:#fff0f2;color:#873143}
 .kn-diff ins {background:#e5f8ee;color:#165941}
+
+/* Brand context is local to a single task; never a global account switch. */
+:is(.ai-desk,.knowledge,.redplan,.composer-dialog,body) select.brand-picker {
+  color:#524392;background-color:#f5f3ff;border:1px solid #e3def8;
+  font:600 13px/1.35 system-ui,sans-serif;letter-spacing:normal;
+  border-radius:11px;width:auto;max-width:min(230px,100%);height:34px;
+  min-height:34px;padding:4px 10px;margin:0;text-overflow:ellipsis;cursor:pointer
+}
+select.brand-picker:focus-visible {outline:3px solid #9a8bdf;outline-offset:2px}
+select.brand-picker:disabled {opacity:.78;cursor:default}
+.composer-dialog .channel-picker legend {gap:6px}
+.knowledge .kn-brand,.knowledge .kn-new {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.knowledge .kn-brand {margin-left:auto;margin-right:12px}
+.knowledge .kn-new {padding:18px 24px;gap:12px;border-bottom:1px solid #eeedf4}
+.knowledge .kn-new input:not([type=checkbox]) {border:1px solid #dcd9ed;border-radius:12px;padding:10px 12px;min-width:120px;flex:1;font:inherit}
+.knowledge .kn-new label {font-size:13px;color:#625f7d}
+.knowledge .kn-new [type=submit],.knowledge [data-new] {background:#eae7ff;color:#5141ae}
+.knowledge .kn-new [type=submit] {background:#211f39;color:white}
+.knowledge:has(.kn-new:not([hidden])) header,.knowledge .kn-brand {flex-wrap:wrap}
+.knowledge .kn-brand button {min-height:34px;padding:6px 9px}
+.knowledge:has(.kn-body[hidden]) {height:auto;max-width:min(650px,95vw)}
+.knowledge:has(.kn-body[hidden]) [data-new] {display:none}
+.knowledge:has(.kn-body[hidden]) footer:has([role=status]:empty) {display:none}
+.ai-desk .aid-context {flex-wrap:wrap}
+@media(max-width:600px){.knowledge header {flex-wrap:wrap;gap:8px}.knowledge .kn-brand {order:4;flex-basis:100%}}

@@ -678,7 +678,7 @@ test('OAuth handoff rejects unsupported channels, stale or disabled variants and
       assert.equal(queuedLoginReview(state,linked,ref,()=>null),null);
     }
     for (const patch of [{status:'archived'},{planningStatus:{kind:'review'}},{scheduleBinding:{schemaVersion:0}},
-        {cover:'nature'},{channels:[]},{mediaItems:['bluesky','linkedin'].includes(provider)?[tiktokVideo]:[]}]){
+        {cover:'nature'},{channels:[]},{mediaItems:['bluesky','linkedin'].includes(provider)?[{...tiktokVideo,type:'video/webm'}]:[]}]){
       state.posts=[{...post,...patch}];
       assert.doesNotMatch(render(),/data-queue-connect/);
       assert.equal(select(),null);
@@ -769,7 +769,7 @@ test('future calendar entries distinguish supported reviews from user-timed hand
     assert.match(text,/Terminversand prüfen/);
     assert.match(review(id,{hosted:false}),/Kein Terminversand/);
   }
-  for(const [id,media] of Object.entries({linkedin:[tiktokVideo],instagram:[],threads:[photo],pinterest:[],
+  for(const [id,media] of Object.entries({linkedin:[{...tiktokVideo,type:'video/webm'}],instagram:[],threads:[photo],pinterest:[],
     facebook:[photo,{...photo,id:'photo2',url:'/api/planner/media/photo2'}]})){
     const handoff=review(id,{}, {...planned,mediaItems:id==='facebook'?media:planned.mediaItems,channelMediaItems:{...planned.channelMediaItems,[id]:media}});
     assert.match(handoff,/Kein Terminversand/);
@@ -783,4 +783,12 @@ test('future calendar entries distinguish supported reviews from user-timed hand
   const done=review('reddit',{journal:{manual:[{postId:planned.id,channelId:'reddit',confirmedAt:timestamp}]}});
   assert.match(done,/Manuell bestätigt/);
   assert.doesNotMatch(done,/Kein Terminversand/);
+});
+
+test('LinkedIn MP4 leads to the individual Page author review and never to a personal auto-send',()=>{
+ const post={...tiktokPost,channels:['linkedin'],variantTexts:{}};
+ const state={...plan,posts:[post]};
+ const [choice]=editorialHandoff(state,post.id,{readyProviders:['linkedin'],getStoredMediaSize:()=>1024});
+ assert.match(choice.socialHref,/^\/social-publish\.html\?provider=linkedin#planner=film&channel=linkedin/);
+ assert.equal(editorialHandoff(state,post.id,{readyProviders:['linkedin'],getStoredMediaSize:()=>8388609})[0].socialHref,undefined);
 });

@@ -1,3 +1,5 @@
+import {cloudMinutes,cloudTarget} from '../automation/cloud-config.mjs';
+import {coversVideo} from '../automation/site-wakeups.mjs';
 import {metaGrantTable} from '../instagram/direct-config.mjs';
 import {PlannerRepository} from '../data/repository.mjs';
 import {mediaRange} from '../data/api.mjs';
@@ -11,7 +13,7 @@ import {getMetaConnection} from './oauth-store.mjs';
 import {createInstagramPublisher, exactMediaOrigin, InstagramPublishError} from './instagram-publish.mjs';
 import {publishFacebookPagePost, FacebookPublishError} from './facebook-publish.mjs';
 import {metaPublicationState,readMetaPublicationHistory,resolveMetaPublicationSource,validMetaPublicationSource} from './publication-history.mjs';
-import {armScheduleJob,assessSchedule,cancelScheduleJob,finishScheduleJob,hasConfirmedScheduleReceipt,hasManualScheduleReceipt,immediateSourceGuard,listScheduleJobs,readScheduleJob,reserveSchedulePoll,reviewSchedule,scheduleAvailability,scheduleClaimGuard,scheduleReceipt} from './schedule-store.mjs';
+import {facebookReelMode,nativeFacebookMode,armScheduleJob,assessSchedule,cancelScheduleJob,finishScheduleJob,hasConfirmedScheduleReceipt,hasManualScheduleReceipt,immediateSourceGuard,listScheduleJobs,readScheduleJob,reserveSchedulePoll,reviewSchedule,scheduleAvailability,scheduleClaimGuard,scheduleReceipt} from './schedule-store.mjs';
 
 const route = '/api/providers/meta/publishing/';
 export const META_MEDIA_PREFIX = '/api/providers/meta/media/';
@@ -61,7 +63,7 @@ function responseFor(row, {job = null, schedule = null, scheduleIssue = null} = 
   if (status === 'review') {
     return json({
       id, provider, state: 'review', text: row.post_text, expiresAtMs: expires_at_ms,
-      media: row.media_id ? {id: row.media_id, name: row.media_name, ...(row.media_kind === 'reel' ? {kind:'reel'} : {})} : null,
+      media: row.media_id ? {id: row.media_id, name: row.media_name, ...(row.media_kind === 'reel' || facebookReelMode(row) ? {kind:'reel'} : {})} : null,
       target: {id: row.target_id, label: row.target_label}, ...(schedule ? {schedule} : scheduleIssue ? {scheduleIssue} : {})
     });
   }
@@ -173,7 +175,7 @@ async function transition(env, row, from, to, {externalId = null, containerId = 
     WHERE credential.site_id=? AND credential.owner_id=? AND credential.connection_id=? AND credential.revision=?
       AND credential.expires_at_ms>?${targetCheck})` : '';
   const credentialChecks = connection ? [connection.siteId,row.owner_id,row.connection_id,row.connection_revision,now] : [];
-  const scheduledClaim = job && connection ? scheduleClaimGuard(job,now,row.warning==='FACEBOOK_NATIVE') : {sql:'',values:[]};
+  const scheduledClaim = job && connection ? scheduleClaimGuard(job,now,nativeFacebookMode(row)) : {sql:'',values:[]};
   const sourceClaim = savedClaim ? ` AND automation_review=0 AND ${immediateSourceGuard}` : '';
   const manualClaim = !job && connection ? ` AND NOT EXISTS (SELECT 1 FROM meta_scheduled_publications AS scheduled
     JOIN meta_publications AS reviewed ON reviewed.id=scheduled.id
@@ -239,8 +241,10 @@ export async function handleMetaMedia(request, env, {clock = Date.now,siteOrigin
 async function executePublication(env,row,connection,{action,transport,clock,job = null}) {
   const owner=row.owner_id;
   if (row.provider === 'facebook') {
-    const native = !!job && row.warning==='FACEBOOK_NATIVE';
+    if (action==='advance') return {claimFailed:true};
+    const native = !!job && nativeFacebookMode(row);
     const asset = row.media_id ? await loadAsset(env,owner,row.media_id,row.provider,row.media_name) : null;
+    if ((asset?.mime_type==='video/mp4') !== (facebookReelMode(row))) return {status:400,code:'META_MEDIA_UNAVAILABLE'};
     const bytes = asset && await assetBytes(env,asset);
     if (row.media_id && (!bytes || await hash(bytes) !== row.media_hash)) return {status:400,code:'META_MEDIA_UNAVAILABLE'};
     if (!await transition(env,row,'review','sending',{now:clock(),connection,job})) return {claimFailed:true};
@@ -249,10 +253,11 @@ async function executePublication(env,row,connection,{action,transport,clock,job
         env: {TAKT_FACEBOOK_ENABLED:'true',TAKT_FACEBOOK_OWNER_ID:owner,
           TAKT_FACEBOOK_PAGE_ID:row.target_id,TAKT_FACEBOOK_PAGE_ACCESS_TOKEN:connection.pageAccessToken},
         scheduledAt:native ? Math.floor(job.scheduled_at_ms/1000) : null,
-        owner,text:row.post_text,transport,apiVersion:connection.apiVersion,appSecret:env.TAKT_META_APP_SECRET,
+        owner,text:row.post_text,transport,timeoutMs:asset?.mime_type==='video/mp4'?30000:15000,apiVersion:connection.apiVersion,appSecret:env.TAKT_META_APP_SECRET,
         image:asset ? {bytes,mimeType:asset.mime_type,filename:asset.filename,altText:asset.alt_text} : null
       });
-      if (native) await transition(env,row,'sending','processing',{containerId:result.externalPostId,warning:'FACEBOOK_NATIVE',now:clock()});
+      if (result.videoId) await transition(env,row,'sending','processing',{containerId:result.videoId,warning:native?'FACEBOOK_NATIVE_REEL':'FACEBOOK_REEL',now:clock()});
+      else if (native) await transition(env,row,'sending','processing',{containerId:result.externalPostId,warning:'FACEBOOK_NATIVE',now:clock()});
       else await transition(env,row,'sending','published',{externalId:result.externalPostId,now:clock()});
     } catch (error) {
       await transition(env,row,'sending',error instanceof FacebookPublishError && error.outcome === 'rejected' ? 'rejected' : 'unconfirmed',{now:clock()});
@@ -305,14 +310,22 @@ export async function runScheduledPublicationAttempt(env,job,{transport,clock=Da
   if (!schedulingEnabled(env) || typeof transport !== 'function') return;
   const now=clock();
   const block=(reason,state='blocked')=>finishScheduleJob(env.DB,job,{state,reason,now:clock()});
+  const row=await reviewRow(env,job.site_origin,job.owner_id,job.id);
+  // A submitted Facebook Reel needs only a status read. Never resubmit or
+  // report a cancellable job while Graph is already processing the upload.
+  if(job.state==='active' && job.scheduled_at_ms<=now){
+    if(row?.provider==='facebook' && row.status==='processing' && facebookReelMode(row)){
+      await reconcileFacebook(env,{owner:job.owner_id,siteOrigin:job.site_origin,clock},job.id,loadConnection,transport);
+      return;
+    }
+  }
   if (job.deadline_at_ms<=now) { await block('META_SCHEDULE_MISSED','expired'); return; }
   if (job.scheduled_at_ms>now || job.state!=='active') return;
-  const row=await reviewRow(env,job.site_origin,job.owner_id,job.id);
-  if (!row || row.warning==='FACEBOOK_NATIVE' || !['review','processing'].includes(row.status)) return;
+  if (!row || nativeFacebookMode(row) || !['review','processing'].includes(row.status)) return;
   if (row.provider==='instagram' && env.TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED!=='true') {
     await block('META_INSTAGRAM_MEDIA_DISABLED'); return;
   }
-  const processingWindow = row.media_kind === 'reel' ? reelProcessingWindow : instagramProcessingWindow;
+  const processingWindow = Math.max(row.media_kind === 'reel' ? reelProcessingWindow : instagramProcessingWindow,cloudMinutes(env)*120000);
   if (row.status==='processing' && row.recorded_at_ms+processingWindow<=now) {
     await block('META_INSTAGRAM_PROCESSING_TIMEOUT'); return;
   }
@@ -353,7 +366,7 @@ async function refreshAutomationReview(env,row,body,{siteOrigin,owner,clock,load
   if (failure) return failure;
   const source=await resolveMetaPublicationSource(env.DB,owner,body);
   if (!source || source.variantId!==row.source_variant_id) return fail(409,'META_SOURCE_CHANGED');
-  const asset=row.media_id ? await loadAsset(env,owner,row.media_id,row.provider,row.media_name,row.media_kind ?? 'image') : null;
+  const asset=row.media_id ? await loadAsset(env,owner,row.media_id,row.provider,row.media_name,facebookReelMode(row)?'reel':row.media_kind ?? 'image') : null;
   const bytes=asset && await assetBytes(env,asset);
   if (row.media_id && !bytes) return fail(400,'META_MEDIA_UNAVAILABLE');
   const mediaHash=bytes && await hash(bytes);
@@ -417,16 +430,20 @@ export async function prepareMetaPublicationReview(env,{siteOrigin,owner,body,cl
     .bind(owner,siteOrigin,clock()).run();
   // The planner revision also guards insertion against a concurrent full snapshot write.
   const sourceGuard = source ? 'WHERE EXISTS (SELECT 1 FROM planner_profiles WHERE owner_id=? AND revision=?)' : '';
-  const native = source && publicationId===null && body.provider==='facebook' && facebookScheduling(env);
+  // The legacy media_kind CHECK reserves 'reel' for Instagram. Keep the
+  // Facebook dispatch mode in the same column as FACEBOOK_NATIVE.
+  const fbReel = body.provider==='facebook' && mediaKind(asset)==='reel';
+  if(fbReel && publicationId!==null)return fail(400,'META_MEDIA_UNAVAILABLE');
+  const native = (!fbReel || cloudMinutes(env)>0) && source && publicationId===null && body.provider==='facebook' && facebookScheduling(env);
   const automationColumn = publicationId === null ? '' : ',automation_review';
   const automationValue = publicationId === null ? '' : ',1';
-  const reel = mediaKind(asset) === 'reel';
+  const reel = !fbReel && mediaKind(asset) === 'reel';
   const inserted = await env.DB.prepare(
     'INSERT INTO meta_publications(id,owner_id,site_origin,provider,connection_id,connection_revision,target_id,target_label,post_text,media_id,media_name,media_hash,fingerprint,expires_at_ms,status,warning,source_post_id,source_variant_id,source_channel_id,source_revision' + automationColumn + (reel ? ',media_kind)' : ')') + ' ' +
     "SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,'review',?,?,?,?,?" + automationValue + (reel ? ",'reel' " : ' ') + sourceGuard +
     (publicationId === null ? '' : ' ON CONFLICT(id) DO NOTHING')
   ).bind(id,owner,siteOrigin,body.provider,connection.connectionId,connection.revision,target.id,target.label,
-    body.text,body.mediaId,asset?.filename ?? null,mediaHash,fingerprint,expiresAt,native ? 'FACEBOOK_NATIVE' : null,
+    body.text,body.mediaId,asset?.filename ?? null,mediaHash,fingerprint,expiresAt,fbReel ? (native?'FACEBOOK_NATIVE_REEL':'FACEBOOK_REEL') : native ? 'FACEBOOK_NATIVE' : null,
     source?.postId ?? null,source?.variantId ?? null,source?.channelId ?? null,source?.revision ?? null,
     ...(source ? [owner,source.revision] : [])).run();
   const row=await reviewRow(env,siteOrigin,owner,id);
@@ -434,7 +451,7 @@ export async function prepareMetaPublicationReview(env,{siteOrigin,owner,body,cl
     return publicationId !== null && row ? existingReceipt(row) : fail(409,'META_SOURCE_CHANGED');
   }
   const timing=publicationId === null && source
-    ? await reviewSchedule(env.DB,row,{enabled:native || schedulingEnabled(env),connection,clock}) : {};
+    ? await reviewSchedule(env.DB,row,{enabled:native || schedulingEnabled(env),connection,clock,env}) : {};
   return responseFor(row,timing);
 }
 
@@ -449,7 +466,7 @@ async function liveReviewConnection(env,row,{siteOrigin,owner,clock,loadConnecti
 }
 
 const timingErrors = {
-  facebook_too_soon:'META_FACEBOOK_TOO_SOON',
+  facebook_too_soon:'META_FACEBOOK_TOO_SOON',reel_too_far:'META_FACEBOOK_REEL_TOO_FAR',
   too_soon:'META_SCHEDULE_TOO_SOON', too_late:'META_SCHEDULE_TOO_FAR', access_expires:'META_SCHEDULE_ACCESS_EXPIRES'
 };
 
@@ -458,13 +475,14 @@ export async function scheduleMetaPublicationReview(env,{siteOrigin,owner,id,clo
   if (!row) return fail(404,'REVIEW_NOT_FOUND');
   const job=await readScheduleJob(env.DB,siteOrigin,owner,id);
   if (job) return responseFor(row,{job});
+  if(facebookReelMode(row) && (automation||immediate)) return fail(409,'META_SCHEDULE_CONFLICT');
   if ((row.automation_review===1)!==automation) return fail(409,'META_AUTOMATION_CONFLICT');
   const {connection,failure}=await liveReviewConnection(env,row,{siteOrigin,owner,clock,loadConnection});
   if (failure) return failure;
   const now=clock();
-  const native = row.warning==='FACEBOOK_NATIVE';
+  const native = nativeFacebookMode(row);
   if (native ? (automation || immediate || row.provider!=='facebook' || !facebookScheduling(env)) :
-      (!schedulingEnabled(env) || !await scheduleAvailability(env.DB,siteOrigin,now))) return fail(503,'META_SCHEDULING_UNAVAILABLE');
+      !schedulingEnabled(env)) return fail(503,'META_SCHEDULING_UNAVAILABLE');
   if (row.status!=='review') return fail(409,'META_SCHEDULE_CONFLICT');
   if (row.expires_at_ms<=now) return fail(409,'META_REVIEW_EXPIRED');
   if (row.media_id && !hasMetaMediaStorage(env)) return fail(400,'META_MEDIA_UNAVAILABLE');
@@ -474,6 +492,8 @@ export async function scheduleMetaPublicationReview(env,{siteOrigin,owner,id,clo
   const checkedAt=interactive ? clock() : now;
   const timing=await assessSchedule(env.DB,row,checkedAt,{immediate,connection:interactive ? connection : null});
   if (!timing.schedule) return fail(409,(interactive && timingErrors[timing.scheduleIssue]) || 'META_SCHEDULE_SOURCE_CHANGED');
+  if (!native && (!cloudTarget(env,row) || (!coversVideo(env,row,timing.schedule.scheduledAt) && !await scheduleAvailability(env.DB,siteOrigin,clock(),env))))
+    return fail(503,'META_SCHEDULING_UNAVAILABLE');
   const armed=await armScheduleJob(env.DB,{row,connection,now:interactive ? clock() : now,immediate});
   if (armed && native) {
     // Only the winner of the guarded review -> sending transition contacts Meta.
@@ -495,7 +515,9 @@ export async function scheduleMetaPublicationReview(env,{siteOrigin,owner,id,clo
 // A scheduled Graph ID does not prove publication. Never retry the POST on a read.
 async function reconcileFacebook(env,scope,id,loadConnection,transport) {
   const row=await reviewRow(env,scope.siteOrigin,scope.owner,id);
-  if (row?.provider!=='facebook' || row.status!=='processing' || row.warning!=='FACEBOOK_NATIVE' ||
+  const reel=facebookReelMode(row);
+  if (row?.provider!=='facebook' || row.status!=='processing') return;
+  if (reel ? !/^[1-9]\d{0,30}$/.test(row.container_id) : row.warning!=='FACEBOOK_NATIVE' ||
       !/^\d{1,40}_\d{1,40}$/.test(row.container_id) || !row.container_id.startsWith(row.target_id+'_')) return;
   const deadline=createDeadline(6000);
   try {
@@ -503,9 +525,20 @@ async function reconcileFacebook(env,scope,id,loadConnection,transport) {
     if (connection?.pageId!==row.target_id || !/^v(?:25|26|27)\.0$/.test(connection.apiVersion)) return;
     const send=createHTTP(transport,{requestCache:false,requestRedirect:'manual'});
     const proof=await metaAppSecretProof(env.TAKT_META_APP_SECRET,connection.pageAccessToken);
-    const query=new URLSearchParams({fields:'id,is_published',appsecret_proof:proof});
+    const query=new URLSearchParams({fields:reel?'id,status':'id,is_published',appsecret_proof:proof});
     const {status,body}=await send(META_GRAPH_ORIGIN+'/'+connection.apiVersion+'/'+row.container_id+'?'+query,
       {method:'GET',headers:{Authorization:'Bearer '+connection.pageAccessToken,Accept:'application/json','Cache-Control':'no-store'}},deadline);
+    if (reel) {
+      if(status!==200 || body.error || body.id!==row.container_id)return;
+      const video=body.status;
+      const phase=video?.publishing_phase;
+      const published=phase?.publish_status==='published' || (!nativeFacebookMode(row) && phase?.publish_status===undefined);
+      if(published && ['complete','completed'].includes(phase?.status) && video.video_status==='ready')
+        await transition(env,row,'processing','published',{externalId:body.id,warning:'FACEBOOK_REEL',now:scope.clock()});
+      else if(video?.video_status==='error' || phase?.status==='error' || phase?.publish_status==='error')
+        await transition(env,row,'processing','rejected',{now:scope.clock()});
+      return;
+    }
     if (status===200 && !body.error && body.id===row.container_id && body.is_published===true)
       await transition(env,row,'processing','published',{externalId:body.id,now:scope.clock()});
   } catch { /* Keep the last confirmed state while Graph is unavailable. */ }
@@ -597,12 +630,12 @@ export async function handleMetaPublication(request, env, {
     if (action === 'schedule' && read) {
       if (url.search) return fail(400,'INVALID_REQUEST');
       let history=await listScheduleJobs(env.DB,url.origin,owner);
-      const due=history.jobs.filter(job=>job.nativeFacebook && job.state==='scheduled' && Date.parse(job.scheduledAt)<=clock());
+      const due=history.jobs.filter(job=>job.provider==='facebook' && (job.state==='processing'||job.nativeFacebook && job.state==='scheduled') && Date.parse(job.scheduledAt)<=clock());
       if (publishingEnabled && due.length) {
         await Promise.all(due.slice(0,4).map(job=>reconcileFacebook(env,{owner,siteOrigin:url.origin,clock},job.id,loadConnection,transport)));
         history=await listScheduleJobs(env.DB,url.origin,owner);
       }
-      return json({enabled,...(facebookScheduling(env) ? {nativeFacebook:true} : {}),runnerReady:enabled && await scheduleAvailability(env.DB,url.origin,clock()),...history});
+      return json({enabled,...(enabled && cloudMinutes(env) ? {cloudMinutes:cloudMinutes(env)} : enabled && env.TAKT_SITE_WAKEUPS ? {siteWakeups:true} : {}),...(facebookScheduling(env) ? {nativeFacebook:true} : {}),runnerReady:enabled && await scheduleAvailability(env.DB,url.origin,clock(),env),...history});
     }
     if (read) {
       const id=url.searchParams.get('id');
@@ -616,7 +649,7 @@ export async function handleMetaPublication(request, env, {
         const row = await reviewRow(env,url.origin,owner,id);
         if (row?.status !== 'published' || !row.remote_id) return fail(404,'REVIEW_NOT_FOUND');
         const media = row.media_id && mediaIdPattern.test(row.media_id)
-          ? await loadAsset(env,owner,row.media_id,row.provider,row.media_name,row.media_kind ?? 'image').catch(()=>null)
+          ? await loadAsset(env,owner,row.media_id,row.provider,row.media_name,facebookReelMode(row)?'reel':row.media_kind ?? 'image').catch(()=>null)
           : null;
         return json({id,provider:row.provider,remoteId:row.remote_id,target:row.target_label,
           recordedAt:row.recorded_at_ms || null,text:row.warning==='CAPTION_NOT_ATTACHED' ? '' : row.post_text,
@@ -663,6 +696,10 @@ export async function handleMetaPublication(request, env, {
     const {connection,failure}=await liveReviewConnection(env,row,{siteOrigin:url.origin,owner,clock,loadConnection});
     if (failure) return failure;
     if ((action === 'submit' && row.status !== 'review') || (action === 'advance' && row.status !== 'processing')) return responseFor(row);
+    if (action==='advance' && row.provider==='facebook') {
+      await reconcileFacebook(env,{owner,siteOrigin:url.origin,clock},row.id,loadConnection,transport);
+      return await readMetaPublicationReceipt(env,{siteOrigin:url.origin,owner,id:row.id});
+    }
     if (action === 'submit' && row.expires_at_ms <= clock()) return fail(409,'META_REVIEW_EXPIRED');
 
     const ready=!plannerSource(row) || await currentSource(env.DB,row);

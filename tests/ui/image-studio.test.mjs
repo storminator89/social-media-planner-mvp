@@ -269,3 +269,22 @@ test('native file input cancellation cannot close the studio but genuine dialog 
   await h.dialog.fire('cancel',{preventDefault(){prevented++;}});assert.equal(h.dialog.open,false);assert.equal(prevented,1);assert.equal(applies,0);
  }finally{h.restore();}
 });
+
+test('empty image stage opens the picker by keyboard and turns into an editable stage after loading', async () => {
+  const h=studioHarness(()=>{});
+  try {
+    await h.studio.open();
+    const empty=h.controls.get('#studio-empty'), stage=h.controls.get('#studio-stage');
+    assert.equal(empty.tagName,'BUTTON');
+    assert.equal(document.activeElement,empty);
+    assert.equal(stage.tabIndex,-1);
+    let picks=0;
+    h.controls.get('#studio-file').click=()=>picks++;
+    await h.action('pick-image');
+    assert.equal(picks,1);
+    await h.select(new File(['test'],'photo.png',{type:'image/png'}));
+    assert.equal(empty.hidden,true);
+    assert.equal(stage.tabIndex,0);
+    assert.equal(document.activeElement,h.controls.get('[data-studio="choose"]'));
+  } finally { h.restore(); }
+});

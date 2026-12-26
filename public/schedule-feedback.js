@@ -1,6 +1,7 @@
 const reasons=Object.freeze({
   disabled:'Automatischer Versand ist für diesen Kanal deaktiviert.',
   offline:'Der Zeitdienst antwortet gerade nicht. Prüfe den Termin später erneut.',
+  reel_too_far:'Facebook-Reels lassen sich höchstens 29 Tage im Voraus planen.',
   facebook_too_soon:'Wähle für Facebook einen Termin mit mindestens 11 Minuten Vorlauf.',
   too_soon:'Wähle einen Termin mit mindestens einer Minute Vorlauf.',
   too_late:'Wähle einen Termin innerhalb der nächsten 30 Tage.',

@@ -4,15 +4,16 @@ import {pinterestPublishingReady} from './pinterest.mjs';
 import {dispatch,publishingTargets,socialSite} from './publishing.mjs';
 import {finish,lateWindow,heartbeatTable,publicationTable} from './publication-store.mjs';
 
-async function runChannel(env,provider,{clock,transport}) {
+async function runChannel(env,provider,{clock,transport,owner,origin}) {
   const {siteId,siteOrigin}=socialSite(env,provider);
-  if (!siteOrigin || !siteId) return;
+  if (!siteOrigin || !siteId || (origin && origin!==siteOrigin)) return;
   const ready={linkedin:linkedInPublishingReady,threads:threadsPublishingReady,pinterest:pinterestPublishingReady}[provider];
   if (!await ready(env,siteOrigin)) return;
   const db=env.DB;
   const now=clock();
   const due=await db.prepare(`SELECT * FROM ${publicationTable(provider)} WHERE site_origin=? AND site_id=? AND provider=?
-    AND state='scheduled' AND due_at_ms<=? ORDER BY due_at_ms,id LIMIT 5`).bind(siteOrigin,siteId,provider,now).all();
+    ${owner?"AND owner_id=? AND (provider<>'linkedin' OR target_subject GLOB 'urn:li:organization:[1-9]*')":''}
+    AND state='scheduled' AND due_at_ms<=? ORDER BY due_at_ms,id LIMIT 5`).bind(siteOrigin,siteId,provider,...(owner?[owner]:[]),now).all();
   await db.prepare(`INSERT INTO ${heartbeatTable(provider)} (site_origin,site_id,provider,last_seen_at_ms) VALUES (?,?,?,?)
     ON CONFLICT(site_origin,site_id,provider) DO UPDATE SET last_seen_at_ms=MAX(last_seen_at_ms,excluded.last_seen_at_ms)`)
     .bind(siteOrigin,siteId,provider,now).run();
@@ -30,11 +31,13 @@ async function runChannel(env,provider,{clock,transport}) {
     } catch { failed=true; }
   }
   if (failed) throw Error('SOCIAL_SCHEDULE_INCOMPLETE');
+  return due.results.length;
 }
 
-export async function runScheduledSocialPublications(env,{transport=req=>globalThis.fetch(req),clock=Date.now}={}) {
+export async function runScheduledSocialPublications(env,{owner,origin,transport=req=>globalThis.fetch(req),clock=Date.now}={}) {
   if (env?.TAKT_SOCIAL_SCHEDULING_ENABLED!=='true') return;
   const channels=Object.keys(publishingTargets);
-  const runs=await Promise.allSettled(channels.map(provider=>runChannel(env,provider,{clock,transport})));
+  const runs=await Promise.allSettled(channels.map(provider=>runChannel(env,provider,{clock,transport,owner,origin})));
   if (runs.some(result=>result.status==='rejected')) throw Error('SOCIAL_SCHEDULE_INCOMPLETE');
+  return Object.fromEntries(channels.flatMap((name,i)=>runs[i].value===undefined?[]:[[name,runs[i].value]]));
 }

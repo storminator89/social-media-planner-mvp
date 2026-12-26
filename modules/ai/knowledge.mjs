@@ -102,19 +102,138 @@ export function relevantDocuments(docs=[],query=''){
     body:list.sort((a,b)=>a.offset-b.offset).map(c=>c.text).join('\n\n')}));
 }
 
+// An authenticated, versioned envelope keeps profiles and bindings together. A
+// single compare-and-swap updates the whole library, so a stale tab cannot
+// silently move a post between brands. The old flat record is never an AI source.
+const format='takt/brand-library/v1';
+const postKey=/^[A-Za-z0-9_-]{1,100}$/;
+const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const fail=message=>{throw new BrandError(message)};
+export class BrandError extends Error {}
+function requireBrand(brands,id){
+  const found=brands.filter(item=>item.id===id);
+  if(found.length!==1||!uuid.test(id)||!validNotes(found[0].notes))fail('Marke nicht verfügbar. Bitte erneut auswählen.');
+  return found[0];
+}
+function label(value,brands,except=null){
+  const name=typeof value==='string'?value.trim().normalize('NFC'):'';
+  if(!name||name.length>60||!name.isWellFormed()||/[\u0000-\u001f\u007f]/.test(name))
+    fail('Bitte einen Markennamen mit bis zu 60 Zeichen eingeben.');
+  const lower=name.toLocaleLowerCase('de');
+  if(['ohne markenwissen','nicht zugeordnet'].includes(lower)||
+    brands.some(b=>b.id!==except&&b.name.toLocaleLowerCase('de')===lower))fail('Dieser Name ist bereits vergeben.');
+  return name;
+}
+
+// Old publication tables have no durable brand identity. Only manually confirmed
+// or published planner variants made AFTER this exact assignment can be examples.
+// Filter in SQL, before grouping, ranking or limiting. Never backfill from a user’s
+// other networks, or infer a brand from its mutable name or connected channels.
+async function scopedExamples(env,owner,bindings){
+  if(!bindings.length)return {examples:[],partial:false};
+  const query="SELECT c.platform AS channel,substr(trim(CASE WHEN v.inherits_body THEN p.body ELSE v.body END),1,650) AS excerpt, "+
+    "max(julianday(coalesce(m.confirmed_at,v.published_at))) AS stamp "+
+    "FROM json_each(?) b JOIN planner_posts p ON p.owner_id=? AND p.id=json_extract(b.value,'$.id') AND p.created_at=json_extract(b.value,'$.createdAt') "+
+    "JOIN planner_variants v ON p.owner_id=v.owner_id AND p.id=v.post_id "+
+    "JOIN planner_channels c ON c.owner_id=v.owner_id AND c.id=v.channel_id "+
+    "LEFT JOIN planner_manual_publications m ON m.owner_id=v.owner_id AND m.variant_id=v.id AND m.post_id=p.id AND m.channel_id=v.channel_id "+
+    "WHERE (v.status='published' OR m.id IS NOT NULL) AND length(trim(CASE WHEN v.inherits_body THEN p.body ELSE v.body END))>0 "+
+    "AND julianday(coalesce(m.confirmed_at,v.published_at))>=julianday(p.updated_at) "+
+    "AND julianday(coalesce(m.confirmed_at,v.published_at))>julianday(json_extract(b.value,'$.assignedAt')) "+
+    "GROUP BY excerpt ORDER BY stamp DESC,excerpt LIMIT 5";
+  const {results}=await env.DB.prepare(query).bind(JSON.stringify(bindings),owner).all();
+  if(!Array.isArray(results))throw Error('History unavailable');
+  return {examples:results.map(({channel,excerpt})=>({channel,excerpt})),partial:false};
+}
+
 export async function knowledge(env,owner,origin){
+  if(env.TAKT_SITE_ORIGIN&&env.TAKT_SITE_ORIGIN!==origin)fail('Bitte die ursprüngliche Takt-Seite öffnen.');
   const record=await encryptedRecord(env,owner,true);
   if(!record)return null;
-  const notes=record.profile??empty;
-  return {notes,version:record.version,save:record.save,
-    examples:()=>examples(env,owner,origin),
-    async context(mode,query){
+  const siteKey=JSON.stringify([env.TAKT_SITE_ID??'',origin]);
+  const stored=record.profile;
+  const legacy=stored&&stored.format!==format;
+  if(legacy&&!validNotes(stored))throw Error('Invalid legacy knowledge');
+  const library=legacy||!stored?{format,sites:[]}:stored;
+  if(!Array.isArray(library.sites)||library.sites.filter(s=>s.key===siteKey).length>1)
+    throw Error('Invalid library');
+  let site=library.sites.find(s=>s.key===siteKey);
+  if(!site){
+    site={key:siteKey,legacy:legacy?stored:null,brands:[],bindings:[]};
+    library.sites.push(site);
+  }
+  const {brands,bindings}=site;
+  const summary=()=>({version:record.version,brands:brands.map(({id,name})=>({id,name})),legacy:!!site.legacy});
+  const get=id=>requireBrand(brands,id);
+  const postRows=async ids=>{
+    if(!Array.isArray(ids)||!ids.length||ids.length>28||new Set(ids).size!==ids.length||
+      !ids.every(id=>typeof id==='string'&&postKey.test(id)))fail('Bitte den Beitrag erneut öffnen.');
+    const {results}=await env.DB.prepare('SELECT id,created_at AS createdAt FROM planner_posts WHERE owner_id=? AND id IN (SELECT value FROM json_each(?))').bind(owner,JSON.stringify(ids)).all();
+    if(!Array.isArray(results)||results.length!==ids.length)fail('Beitrag nicht verfügbar. Bitte erneut öffnen.');
+    return results;
+  };
+  async function assigned(id){
+    const [post]=await postRows([id]);
+    const matches=bindings.filter(b=>b.id===post.id&&b.createdAt===post.createdAt);
+    if(matches.length>1)fail('Bitte die Markenzuordnung prüfen.');
+    return matches.length?get(matches[0].brandId).id:null;
+  }
+  async function commit(){
+    // Stay below D1's row ceiling after encryption and base64 encoding.
+    if(new TextEncoder().encode(JSON.stringify(library)).byteLength>1300000)
+      fail('Wissensspeicher voll. Bitte Dokumente kürzen.');
+    return record.save(library);
+  }
+  async function change(body){
+    if(!body||body.version!==record.version)return null;
+    const {action}=body;
+    let id=body.brandId;
+    if(action==='create'){
+      if(brands.length>=24)fail('Bis zu 24 Marken möglich.');
+      if(id!==undefined||body.copyLegacy&&!site.legacy)fail('Bitte das Wissen erneut öffnen.');
+      id=crypto.randomUUID();
+      const notes=body.copyLegacy===true?{...site.legacy,history:false}:{...empty};
+      brands.push({id,name:label(body.name,brands),notes});
+    }else if(action==='rename'){
+      get(id).name=label(body.name,brands,id);
+    }else if(action==='assign'){
+      if(id!==null)get(id);
+      const posts=await postRows(body.postIds);
+      const assignedAt=new Date().toISOString();
+      // Prune superseded/deleted bindings while saving, never on a read.
+      const current=await env.DB.prepare('SELECT id,created_at AS createdAt FROM planner_posts WHERE owner_id=?').bind(owner).all();
+      if(!Array.isArray(current.results))throw Error('Posts unavailable');
+      const live=new Map(current.results.map(p=>[p.id,p.createdAt]));
+      if(posts.some(p=>live.get(p.id)!==p.createdAt))fail('Beitrag geändert. Bitte erneut öffnen.');
+      site.bindings=bindings.filter(b=>live.get(b.id)===b.createdAt&&!body.postIds.includes(b.id));
+      if(id)for(const post of posts)site.bindings.push({...post,brandId:id,assignedAt});
+    }else fail('Unbekannte Markenaktion.');
+    const version=await commit();
+    return version?{...summary(),version,brandId:id}:null;
+  }
+  async function save(notes,id){
+    if(id===null)site.legacy=notes;
+    else get(id).notes=notes;
+    return commit();
+  }
+  function history(id){
+    if(id===null)return examples(env,owner,origin);
+    const brand=get(id);
+    return scopedExamples(env,owner,bindings.filter(b=>b.brandId===brand.id));
+  }
+  return {summary,change,assigned,save,version:record.version,
+    notes:id=>id===null?site.legacy??empty:get(id).notes,
+    examples:history,
+    async context(id,postId,mode,query){
+      const {notes}=get(id);
+      if(postId!==null&&await assigned(postId)!==id)fail('Die Marke hat sich geändert. Bitte den Beitrag erneut öffnen.');
+      if(mode==='describe')return null;
       if(mode==='audio')return notes.terms.trim();
       const data=Object.fromEntries(Object.keys(limits).filter(k=>notes[k].trim()).map(k=>[k,notes[k].trim()]));
       const documents=relevantDocuments(notes.documents,query);
       if(documents.length)data.documents=documents;
       if(mode==='text'&&notes.history){
-        const {examples:posts}=await examples(env,owner,origin);
+        const {examples:posts}=await history(id);
         if(posts.length)data.styleExamples=posts;
       }
       return Object.keys(data).length?data:null;

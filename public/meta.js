@@ -47,7 +47,7 @@ export function readMetaSchedule(value) {
   if (!object(value) || !string(value.scheduledAt,INSTANT) || !Number.isFinite(Date.parse(value.scheduledAt)) ||
     new Date(value.scheduledAt).toISOString() !== value.scheduledAt || !label(value.timezone) || value.timezone.length > 100 || /^[+-]/.test(value.timezone)) throw invalid();
   try { new Intl.DateTimeFormat('de-DE',{timeZone:value.timezone}); } catch { throw invalid(); }
-  return {scheduledAt:value.scheduledAt,timezone:value.timezone,...(value.nativeFacebook===true ? {nativeFacebook:true} : {})};
+  return {scheduledAt:value.scheduledAt,timezone:value.timezone,...(value.nativeFacebook===true ? {nativeFacebook:true} : value.hourly===true ? {hourly:true} : {})};
 }
 
 // Only an exact server confirmation can authorize the stored planner time.
@@ -83,11 +83,11 @@ export function readMetaReceipt(value, id, {statusRead = false, expectedSchedule
   const {state,remoteId,warning} = value;
   if (!scheduled) {
     if (expectedSchedule) throw invalid();
-    return {id,state,remoteId:remoteId ?? null,warning,schedule:null};
+    return {id,state,remoteId:remoteId ?? null,warning,schedule:null,...(state==='processing'&&value.provider==='facebook'?{provider:'facebook'}:{})};
   }
   const {provider,reason} = value;
   const schedule = readMetaSchedule(value);
-  const remotePattern = provider === 'facebook' ? /^\d{1,40}_\d{1,40}$/ : ACCOUNT_ID;
+  const remotePattern = provider === 'facebook' && warning!=='FACEBOOK_REEL' ? /^\d{1,40}_\d{1,40}$/ : ACCOUNT_ID;
   if (!Object.hasOwn(PLATFORM,provider) || state === 'published' && !string(remoteId,remotePattern) ||
     state !== 'published' && remoteId != null || reason != null && !string(reason,REASON) || expectedSchedule &&
     (provider !== expectedSchedule.provider || schedule.scheduledAt !== expectedSchedule.scheduledAt || schedule.timezone !== expectedSchedule.timezone)) throw invalid();
@@ -95,6 +95,7 @@ export function readMetaReceipt(value, id, {statusRead = false, expectedSchedule
 }
 
 const scheduleErrors = {
+  META_FACEBOOK_REEL_TOO_FAR:scheduleIssueMessage('reel_too_far'),
   META_FACEBOOK_TOO_SOON:scheduleIssueMessage('facebook_too_soon'),
   META_SCHEDULING_UNAVAILABLE:scheduleIssueMessage('unavailable'),
   META_SCHEDULE_TOO_SOON:scheduleIssueMessage('too_soon'),
@@ -318,7 +319,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     if (choices.some(item => item.id === imageId)) ui.image.value = imageId;
     ui['text-hint'].textContent = platform === 'instagram' ? 'Optional · höchstens 2.200 Zeichen' : 'Höchstens 5.000 Zeichen';
     ui['image-hint'].textContent = !catalogAvailable ? 'Medien nicht verfügbar. Prüfe den Status.' :
-      platform === 'instagram' ? 'JPG bis 8 MiB oder MP4-Reel bis 8 MiB' : 'Optional · JPG oder PNG bis 8 MiB';
+      platform === 'instagram' ? 'JPG bis 8 MiB oder MP4-Reel bis 8 MiB' : 'Optional · JPG, PNG oder MP4-Reel bis 8 MiB';
     setMedia(ui['image-preview'],ui['image-content'],ui['image-video'],mediaOptions.get(ui.image.value));
     updateButtons();
   }
@@ -444,6 +445,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     showTime(ui['review-time'],planned);
     ui['review-schedule-note'].textContent = schedule?.nativeFacebook
       ? 'Facebook übernimmt den Termin. Änderungen und Stornierung danach in der Meta Business Suite.'
+      : schedule?.hourly ? 'Takt startet den Cloud-Versand zur ersten vollen Stunde ab diesem Termin.'
       : 'Deine Freigabe startet den automatischen Versand ab diesem Termin.';
     ui.schedule.hidden = ui['review-schedule-note'].hidden = !schedule;
     ui['schedule-issue-text'].textContent = scheduleMessage;
@@ -461,7 +463,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     updateButtons();
     if (focused) ui['schedule-queue'].focus();
   }
-  function canCancelSchedule() { return !!receipt?.schedule && !receipt.schedule.nativeFacebook && ['scheduled','processing'].includes(receipt.state); }
+  function canCancelSchedule() { return !!receipt?.schedule && !receipt.schedule.nativeFacebook && (receipt.state==='scheduled'||receipt.schedule.provider==='instagram' && receipt.state==='processing'); }
   let viewVersion = 0;
   const publishedMedia = [ui['published-media'],ui['published-image'],ui['published-video']];
   function mediaError() {
@@ -661,7 +663,8 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui.change.hidden=true;
     ui['live-status'].textContent='';
     const version = ++viewVersion;
-    const href = facebookPostUrl(remoteId);
+    const fbReel = receipt?.warning==='FACEBOOK_REEL' && string(remoteId,ACCOUNT_ID);
+    const href = fbReel?'https://www.facebook.com/reel/'+remoteId+'/':facebookPostUrl(remoteId);
     const provider = href ? 'facebook' : 'instagram';
     const list = ui['comments-list'], note = ui['comments-note'], more = ui['comments-more'], next = ui['comments-next'];
     ui.original.hidden = !href;
@@ -679,6 +682,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     ui['published-icon'].setAttribute('href','./takt-icons.svg#' + provider);
     if (href) ui.original.href = more.href = href;
     void loadPublished(id,remoteId,provider,version);
+    if(fbReel){ui.comments.hidden=true;return;}
     const seen = new Set();
     async function comments(after) {
       next.disabled = true;
@@ -740,7 +744,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     if (!receiptId) return;
     ui.publication.hidden = false;
     ui.editor.hidden = true;
-    ui.advance.hidden = !readyToPublish() || receipt?.state !== 'processing' || !!receipt.schedule;
+    ui.advance.hidden = receipt?.provider==='facebook' || !readyToPublish() || receipt?.state !== 'processing' || !!receipt.schedule;
     ui['new-post'].hidden = !terminalStates.has(receipt?.state);
     ui['facebook-calendar'].hidden = !receipt?.schedule?.nativeFacebook;
     ui['ask-cancel-schedule'].hidden = !canCancelSchedule();
@@ -749,7 +753,7 @@ export function initMetaPage(documentTarget = document, browser = window) {
     const warnings = {CAPTION_NOT_ATTACHED:'Meta meldet, dass die Bildunterschrift fehlt.',USER_TAGGING_FAILURE:'Meta meldet, dass die Kontomarkierung fehlgeschlagen ist.'};
     const warning = Object.hasOwn(warnings,receipt?.warning) ? ' ' + warnings[receipt.warning] : '';
     const copy = {
-      published:(facebookPostUrl(receipt?.remoteId) ? 'Veröffentlicht.' : 'Veröffentlicht. Beitrags-ID ' + receipt?.remoteId + '.') + warning,
+      published:receipt?.warning==='FACEBOOK_REEL'?'Reel veröffentlicht.':(facebookPostUrl(receipt?.remoteId) ? 'Veröffentlicht.' : 'Veröffentlicht. Beitrags-ID ' + receipt?.remoteId + '.') + warning,
       scheduled:receipt?.schedule?.nativeFacebook
         ? (Date.parse(receipt.schedule.scheduledAt)<=Date.now() ? 'Veröffentlichung noch nicht bestätigt. Bitte bei Facebook prüfen.' : 'Termin von Facebook bestätigt.')
         : 'Versand freigegeben.',

@@ -1,13 +1,13 @@
 .provider-setup {min-width: 0; color: var(--muted, #625d70); font-size: .875rem; line-height: 1.55; overflow-wrap: anywhere;}
 .setup-summary {margin: 0 0 8px;}
-.setup-steps {margin: 0; padding-left: 23px;}
-.setup-steps > li::marker {color: var(--purple-dark, #4a339f); font-weight: 650;}
-.setup-steps > li + li {margin-top: 8px;}
+.setup-steps {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px;list-style:none;padding:0;margin:12px 0;counter-reset:setup;}
+.setup-steps > li {display:flex;gap:8px;align-items:baseline;}
+.setup-steps > li::before {counter-increment:setup;content:counter(setup);display:inline-grid;place-items:center;flex:none;width:24px;height:24px;background:var(--purple-light);border-radius:50%;color:var(--purple-dark);font-weight:650;font-size:.8rem;}
 .setup-step-heading {color: var(--ink); font-weight: 650;}
-.setup-steps p {margin: 2px 0 0;}
 .setup-steps + .setup-technical {margin-top: 16px; border-top: 1px solid var(--line);}
 
 .setup-technical > summary {
+  display:flex;align-items:center;justify-content:space-between;gap:6px;list-style:none;
   min-height: 44px;
   padding: 11px 0;
   color: var(--purple-dark, #4a339f);
@@ -15,6 +15,8 @@
   cursor: pointer;
 }
 
+.setup-technical > summary::-webkit-details-marker {display:none;}
+.setup-technical[open] > summary .takt-icon {rotate:180deg;}
 .setup-technical > summary:focus-visible,
 .setup-links a:focus-visible {
   outline: 2px solid var(--purple, #5c43c4);

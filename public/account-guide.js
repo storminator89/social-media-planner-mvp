@@ -22,7 +22,7 @@ const esc=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;'
 
 export function accountGuideButton(origin) {
   if(!guideOrigin(origin))return '';
-  return `<button type="button" class="button subtle" data-account-guide aria-haspopup="dialog" aria-controls="account-guide" aria-label="Konten einrichten" title="Konten einrichten">${actionIcon('help')}<span>Anleitung</span></button>`;
+  return `<button type="button" class="button subtle" data-account-guide aria-haspopup="dialog" aria-controls="account-guide" aria-label="Konten einrichten" title="Konten einrichten">${actionIcon('settings')}<span>Konten einrichten</span></button>`;
 }
 
 function badge(state) {
@@ -71,10 +71,9 @@ export function guideDetails(id,origin,route='direct') {
     <p class="guide-next" data-guide-next role="status"></p>
     <dl class="guide-facts"><div><dt>Konto</dt><dd>${esc(account)}</dd></div>
       <div><dt>Beiträge</dt><dd>${esc(delivery)}</dd></div></dl>
-    ${id==='mastodon'?'<h4>Rückkehradressen</h4>':''}
-    ${addresses.map((url,i)=>addressRow(id,url,i)).join('')}
     <details data-guide-technical>
-      <summary>${actionIcon('settings')}Servereinstellungen${actionIcon('chevron-down')}</summary>
+      <summary>${actionIcon('settings')}${id==='mastodon'?'Rückkehradressen':'Rückkehradresse'} &amp; Server${actionIcon('chevron-down')}</summary>
+      ${addresses.map((url,i)=>addressRow(id,url,i)).join('')}
       <p>${id==='x'?'Nur für das optionale X-Profil. API-Kosten möglich.':'Variablen für den Betreiber. Zugangsdaten nur auf dem Server hinterlegen.'}</p>
       <ul>${keys.map(key=>`<li><code>${esc(key)}</code></li>`).join('')}</ul>
     </details>

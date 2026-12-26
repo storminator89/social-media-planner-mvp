@@ -11,7 +11,8 @@ export async function readImage(env,owner,id,provider='pinterest') {
   const invalidMedia=()=>new OAuthHttpError(409,linkedin?'LINKEDIN_IMAGE_INVALID':'PIN_MEDIA_INVALID');
   if (typeof env.BUCKET?.get!=='function' || typeof id!=='string' || !/^[A-Za-z0-9_-]{1,100}$/.test(id)) throw invalidMedia();
   const entry=await new PlannerRepository(env.DB).getMedia(owner,id);
-  if (!entry || !pinterestImageType(entry.mime_type) || !Number.isSafeInteger(entry.byte_size) ||
+  const pageVideo=linkedin && entry?.mime_type==='video/mp4' && entry.byte_size<=8*1024*1024;
+  if (!entry || (!pageVideo && !pinterestImageType(entry.mime_type)) || !Number.isSafeInteger(entry.byte_size) ||
       entry.byte_size<1 || entry.byte_size>(linkedin?10000000:PINTEREST_MAX_IMAGE_BYTES)) throw invalidMedia();
   const file=await env.BUCKET.get(entry.object_key);
   if (!file || file.size!==entry.byte_size) throw invalidMedia();

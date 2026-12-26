@@ -1,3 +1,7 @@
+import {cloudTick} from './cloud-queue.mjs';
+import {cloudMinutes} from './cloud-config.mjs';
+import {siteDispatch} from './site-dispatch.mjs';
+import {wakeupFor} from './site-wakeups.mjs';
 import {PlannerError,LIMITS,validId} from '../data/domain.mjs';
 import {PlannerRepository} from '../data/repository.mjs';
 import {handlePlannerRequest} from '../data/api.mjs';
@@ -25,6 +29,18 @@ const post=object({...common,text,mediaIds:ids,channelMediaIds:{type:'object',ad
 const short=object({...common,caption:text,videoId:identifier},['caption','videoId','channels']);
 const tool=(name,description,inputSchema,readOnlyHint=true)=>({name,description,inputSchema,
   annotations:{readOnlyHint,destructiveHint:false,openWorldHint:false,idempotentHint:name!=='upload_media'}});
+const queueTool={
+  name:'run_due_queue',
+  description:'Check the private Takt queue and send only due, previously approved scheduled posts to their saved accounts. LinkedIn organizations only. Does not grant approval or take content, IDs or time as input.',
+  inputSchema:object({}),
+  annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:true,idempotentHint:true}
+};
+const wakeTool={
+  name:'run_due_post',
+  description:'Process an already approved, registered Takt company video at its saved time. Before the due time only returns status. Never grants approval or changes the slot. Use the same arguments to check processing.',
+  inputSchema:object({postId:identifier,scheduledAt:{type:'string',format:'date-time'},channel:{type:'string',enum:['facebook','linkedin']}},['postId','scheduledAt','channel']),
+  annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:true,idempotentHint:true}
+};
 export const mcpTools=[
   tool('list_channels','List Takt channel IDs for drafts and calendar planning. Enabled does not imply a connected publishing account.',object({})),
   tool('list_media','Find saved images and videos by filename. Use their IDs for posts or Shorts.',object({query:{type:'string',maxLength:255}})),
@@ -105,6 +121,9 @@ async function call(tool,args,ctx){
   validate(args,tool.inputSchema);
   const {owner,env}=ctx;
   switch(tool.name){
+    case 'run_due_queue':return cloudTick(env,ctx);
+    case 'run_due_post':
+      return siteDispatch(env,ctx,args,true);
     case 'list_channels':return {channels:await listAutomationChannels(env,{owner}),automaticPublishing:false};
     case 'list_media':{
       const query=args.query===undefined?'':args.query;
@@ -128,12 +147,18 @@ async function call(tool,args,ctx){
     case 'get_post_status':{
       const op=await getAutomationPost(env,{owner,id:args.id});
       check(op,'Beitrag nicht gefunden.');
-      return receipt(op);
+      const status=receipt(op);
+      if(ctx.hosted && wakeupFor(env,status.id,status.scheduledAt)){
+        status.delivery={};
+        for(const channel of ['facebook','linkedin'])if(status.channels.includes(channel))
+          status.delivery[channel]=await siteDispatch(env,ctx,{channel,postId:status.id,scheduledAt:status.scheduledAt});
+      }
+      return status;
     }
   }
 }
 
-export async function handleMcp(request,env,{owner,clock=Date.now}){
+export async function handleMcp(request,env,{owner,clock=Date.now,hosted=false,transport}){
   const url=new URL(request.url);
   const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
   if(!owner)return new Response(null,{status:401,headers});
@@ -156,14 +181,20 @@ export async function handleMcp(request,env,{owner,clock=Date.now}){
   if(method==='ping')return reply({});
   if(method==='server/discover')return reply({supportedVersions:versions,capabilities,serverInfo});
   if(method==='initialize')return reply({protocolVersion:versions.includes(params?.protocolVersion)?params.protocolVersion:'2025-11-25',serverInfo,capabilities});
-  if(method==='tools/list')return reply({tools:mcpTools});
+  const available=[...mcpTools];
+  if(hosted && url.origin===env.TAKT_SITE_ORIGIN) {
+    if(!cloudMinutes(env) && env.TAKT_SITE_WAKEUPS)available.push(wakeTool);
+    if(cloudMinutes(env) && owner===env.TAKT_LINKEDIN_SETUP_OWNER)available.push(queueTool);
+  }
+  if(method==='tools/list')return reply({tools:available});
   if(method!=='tools/call')return fail(-32601,'Method not found.');
-  const tool=mcpTools.find(t=>t.name===params?.name);
+  const tool=available.find(t=>t.name===params?.name);
   if(!tool)return fail(-32602,'Unknown tool.');
   try{
-    const result=await call(tool,params.arguments===undefined?{}:params.arguments,{owner,env,clock,origin:url.origin});
+    const result=await call(tool,params.arguments===undefined?{}:params.arguments,{owner,env,clock,origin:url.origin,hosted,transport});
     return reply({content:[{type:'text',text:JSON.stringify(result)}],structuredContent:result,...(result.failed?{isError:true}:{})});
   }catch(error){
+    if(tool===wakeTool||tool===queueTool)return reply({isError:true,content:[{type:'text',text:'Versandstatus unklar. In Takt prüfen. Keinen weiteren Beitrag erstellen.'}]});
     return reply({isError:true,content:[{type:'text',text:JSON.stringify(failure(error))}]});
   }
 }

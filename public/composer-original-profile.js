@@ -3,7 +3,12 @@ import {inspectStillSource,validateDecodedStill} from './video-still-model.js';
 
 // Only the new >720p original-import path uses this conservative profile.
 // Metadata preflight is not a payload decoder. No transformation or remux occurs.
-const fail=()=>{throw Error('Dieses größere MP4 wird nicht unterstützt: nur kompatible H.264/AAC-Dateien mit 8-Bit, quadratischen Pixeln, mit unterstützter Vierteldrehung, bis 1080p und kompatibler Bildrate bis 30 Bilder/s.');};
+const fail=()=>{throw Error('Dieses größere MP4 wird nicht unterstützt: nur kompatible H.264/AAC-Dateien mit 8-Bit, quadratischen Pixeln, mit unterstützter Vierteldrehung, bis 1080p und kompatibler Bildrate bis 60 Bilder/s (H.264-Level bis 4.2).');};
+function unsupported(message) {
+ const error = Error(message);
+ error.code = 'UNSUPPORTED_MP4_PROFILE';
+ throw error;
+}
 const failVFR=()=>{const error=Error('Dieses Video mit variabler Bildrate wird hier nicht unterstützt. Original unverändert.');error.code='UNSUPPORTED_VFR';throw error;};
 export const ORIGINAL_MP4_LIMITS=Object.freeze({side:1920,pixels:1920*1080,bytes:8*1024*1024,duration:600});
 function inspectMP4Metadata(bytes){try{return inspectMP4Tracks(bytes);}catch{throw Error('Die Containerstruktur dieser Datei wird nicht unterstützt oder ist unvollständig.');}}
@@ -32,7 +37,9 @@ function spsMetadata(nal){
  function read(n){if(n>32||bit+n>rb.length*8)fail();let v=0;while(n--)v=v*2+((rb[bit>>3]>>(7-(bit++&7)))&1);return v;}
  function ue(){let n=0;while(read(1)===0){if(++n>24)fail();}return (2**n-1)+read(n);}
  function se(){const v=ue();return v&1?(v+1)/2:-v/2;}
- const profile=read(8),constraints=read(8),level=read(8);if(![66,77,100].includes(profile)||(constraints&3)||level>40||level<10||ue()!==0)fail();
+ const profile=read(8),constraints=read(8),level=read(8);
+ if(level>42)unsupported('H.264-Level '+(level/10).toFixed(1)+' ist zu hoch. Bitte bis Level 4.2 exportieren.');
+ if(![66,77,100].includes(profile)||(constraints&3)||level<10||ue()!==0)fail();
  if(profile===100){if(ue()!==1||ue()!==0||ue()!==0||read(1)||read(1))fail();}
  if(ue()>12)fail();const poc=ue();if(poc===0){if(ue()>12)fail();}else if(poc===1){read(1);se();se();const n=ue();if(n>255)fail();for(let i=0;i<n;i++)se();}else if(poc!==2)fail();
  const refs=ue();if(refs>4||read(1))fail();const mbw=ue()+1,mbh=ue()+1;if(mbw>120||mbh>120||mbw*mbh*256>1920*1088||read(1)!==1)fail();read(1);
@@ -43,7 +50,7 @@ function spsMetadata(nal){
   if(read(1))read(1);
   if(read(1)){read(3);read(1);if(read(1)){if(![1,2,6].includes(read(8))||![1,2,6].includes(read(8))||![1,2,6].includes(read(8)))fail();}}
   if(read(1)){if(ue()>5||ue()>5)fail();}
-  if(read(1)){const units=read(32),scale=read(32),fixed=read(1);if(!units||!scale||scale/(2*units)>30)fail();}
+  if(read(1)){const units=read(32),scale=read(32),fixed=read(1);if(!units||!scale)fail();if(scale/(2*units)>60)unsupported('Das Video überschreitet 60 Bilder/s.');}
   // HRD and custom bitstream restrictions are outside this initial profile.
   if(read(1)||read(1))fail();read(1);
   if(read(1)){read(1);if(ue()>16||ue()>16||ue()>16||ue()>16)fail();const reorder=ue(),buffer=ue();if(reorder>4||buffer>4||buffer<refs||reorder>buffer)fail();}
@@ -112,9 +119,9 @@ function inspectLargeMP4(bytes){
   if(p!==avcc.end){if(sps.profile!==100||avcc.end-p!==4||bytes[p]!==253||bytes[p+1]!==248||bytes[p+2]!==248||bytes[p+3]!==0)fail();}
   const mdhd=one(mdia,'mdhd'),mv=bytes[mdhd.data];if(mv>1)fail();const ts=mdhd.data+(mv===1?20:12);need(ts,4,mdhd.end);const timescale=dv.getUint32(ts);
   const stts=one(stbl,'stts');need(stts.data,8,stts.end);const timingRunCount=dv.getUint32(stts.data+4);
-  if(dv.getUint32(stts.data)!==0||!timingRunCount||timingRunCount>18000||stts.end-stts.data!==8+timingRunCount*8||!timescale||timescale>1000000)fail();
+  if(dv.getUint32(stts.data)!==0||!timingRunCount||timingRunCount>36000||stts.end-stts.data!==8+timingRunCount*8||!timescale||timescale>1000000)fail();
   const deltas=[],dts=[];let totalTicks=0,delta=0;
-  for(let p=stts.data+8;p<stts.end;p+=8){const n=dv.getUint32(p),d=dv.getUint32(p+4);if(!n||!d||d>1000000||d*30<timescale||deltas.length+n>18000)fail();delta=Math.max(delta,d);for(let i=0;i<n;i++){dts.push(totalTicks);deltas.push(d);totalTicks+=d;if(totalTicks>600*timescale)fail();}}
+  for(let p=stts.data+8;p<stts.end;p+=8){const n=dv.getUint32(p),d=dv.getUint32(p+4);if(!n||!d||d>1000000||deltas.length+n>36000)fail();if(d*60<timescale)unsupported('Die Videospur überschreitet 60 Bilder/s.');delta=Math.max(delta,d);for(let i=0;i<n;i++){dts.push(totalTicks);deltas.push(d);totalTicks+=d;if(totalTicks>600*timescale)fail();}}
   const count=deltas.length;variableFrameRate=deltas.some(d=>d!==deltas[0]);
   // This first VFR profile excludes reordering. No decode-duration assumptions
   // are made for B-frame VFR; the established CFR/B-frame route stays intact.
@@ -124,7 +131,7 @@ function inspectLargeMP4(bytes){
   if(cttsList.length){const c=cttsList[0];need(c.data,8,c.end);const version=bytes[c.data],runs=dv.getUint32(c.data+4);if(version>1||(dv.getUint32(c.data)&0xffffff)||runs>count||c.end-c.data!==8+runs*8)fail();let i=0;for(let p=c.data+8;p<c.end;p+=8){const n=dv.getUint32(p),offset=version?dv.getInt32(p+4):dv.getUint32(p+4);if(!n||i+n>count||Math.abs(offset)>8*delta)fail();offsets.fill(offset,i,i+n);i+=n;}if(i!==count)fail();}
   if(variableFrameRate&&(offsets[0]<0||offsets.some(o=>o!==offsets[0])))failVFR();
   const pts=Array.from(offsets,(o,i)=>dts[i]+o).sort((a,b)=>a-b);
-  for(let i=1;i<count;i++){const step=pts[i]-pts[i-1];if(step<=0||step*30<timescale||(!variableFrameRate&&step!==delta))fail();}
+  for(let i=1;i<count;i++){const step=pts[i]-pts[i-1];if(step<=0||step*60<timescale||(!variableFrameRate&&step!==delta))fail();}
   if(variableFrameRate){for(let i=1;i<count;i++)if(pts[i-1]+deltas[i-1]!==pts[i])fail();}
   timingTracks.push({type:'video',tc,mdhd,timescale,total:totalTicks,start:pts[0]});
   const edtsList=tc.filter(b=>b.name==='edts');if(edtsList.length>1)fail();
@@ -184,7 +191,7 @@ function inspectLargeMP4(bytes){
  const swapped=rotationDegrees===90||rotationDegrees===270;
  return Object.freeze({width:swapped?video.height:video.width,height:swapped?video.width:video.height,...(variableFrameRate?{variableFrameRate:true}:{}),...(rotationDegrees?{rotationDegrees,encodedWidth:video.width,encodedHeight:video.height}:{}),type:'video/mp4',original1080:true});
 }
-export function inspectLargeOriginalMP4(bytes){try{return inspectLargeMP4(bytes);}catch(error){if(error?.code==='UNSUPPORTED_VFR')throw error;fail();}}
+export function inspectLargeOriginalMP4(bytes){try{return inspectLargeMP4(bytes);}catch(error){if(['UNSUPPORTED_VFR','UNSUPPORTED_MP4_PROFILE'].includes(error?.code))throw error;fail();}}
 export function inspectComposerOriginal(bytes,type){
  if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>ORIGINAL_MP4_LIMITS.bytes)fail();
  if(type!=='video/mp4')return inspectStillSource(bytes,type);

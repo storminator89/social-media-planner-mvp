@@ -129,7 +129,9 @@ test('history-only dialog heading never claims visibility approval, including lo
   assert.equal(state.confirm,false);
   assert.equal(state.draft.privacyStatus,'');
   const html=renderYouTubeUpload(state);
-  assert.match(html,/<span class="eyebrow">UPLOAD UND VERLAUF\.<\/span>/);
+  assert.match(html,/<h2 id="youtube-upload-title">.*YouTube-Verlauf<\/h2>/);
+  assert.match(html,/Upload derzeit nicht verfügbar/);
+  assert.doesNotMatch(html,/UPLOAD UND VERLAUF|YouTube-Upload|data-yt="start"/);
   assert.doesNotMatch(html,/SICHTBARKEIT BEWUSST BESTÄTIGT/);
  };
  assertNeutral();
@@ -158,10 +160,10 @@ test('upload copy never relies on an unverified project to enforce privacy',asyn
 test('history-only view omits unavailable composition and keeps read controls',async()=>{
  const h=harness();h.controller.setReadiness(null);h.controller.show();await flush();
  const html=renderYouTubeUpload(h.controller.snapshot);
- assert.match(html,/YouTube-Verlauf/);assert.match(html,/Nur Verlauf · Upload derzeit nicht verfügbar/);
- assert.match(html,/youtube-history-title/);assert.match(html,/data-yt="load"/);
+ assert.match(html,/YouTube-Verlauf/);assert.match(html,/Upload derzeit nicht verfügbar/);
+ assert.match(html,/aria-label="Gespeicherte Vorgänge"/);assert.match(html,/data-yt="load"/);
  assert.doesNotMatch(html,/youtube-compose|youtube-file|youtube-metadata|Uploadplan prüfen|MP4 oder WebM/);
- assert.match(html,/Eine Veröffentlichungsbestätigung liegt damit nicht vor/);
+ assert.match(html,/Keine gespeicherten Vorgänge. Keine Veröffentlichung bestätigt/);
  assert.equal(h.calls.length,0);h.controller.destroy();
 });
 test('history-only view retains uncertain file-save warning and manual recovery',async()=>{
@@ -177,6 +179,8 @@ test('history-only read failures remain visible without a disabled form',async()
  const h=harness({list:async()=>{throw Error()},listMedia:async()=>{throw Error()}});
  h.controller.setReadiness(null);h.controller.show();await flush();const html=renderYouTubeUpload(h.controller.snapshot);
  assert.match(html,/role="alert"/);assert.match(html,/Uploadverlauf konnte nicht zuverlässig gelesen werden/);
- assert.match(html,/Verlauf derzeit nicht bestätigt/);assert.doesNotMatch(html,/youtube-compose/);
+ assert.match(html,/Es wird nichts gestartet/);assert.match(html,/Keine Veröffentlichung bestätigt/);
+ assert.equal((html.match(/data-yt="load"/g)||[]).length,1);
+ assert.doesNotMatch(html,/youtube-compose|Keine gespeicherten Vorgänge|data-yt="start"/);
  h.controller.destroy();
 });

@@ -9,6 +9,13 @@ const receipt={id:'a'.repeat(64),state:'published',postId:post.id,channelId:'fac
 const snapshot={plannerState:plan,meta:[receipt],schedule:{jobs:[{...receipt,scheduledAt:'2026-12-12T11:00:00.000Z'}]}};
 const entries=(options={},history=snapshot,planned=[])=>calendarActivity(plan,history,planned,{zone:'Europe/Berlin',...options});
 
+test('calendar summaries distinguish one appointment from multiple dates without hiding partial history',()=>{
+  const one=activitySummary([{}],{errors:['Manuelle Veröffentlichungen']});
+  assert.match(one,/<b>1<\/b> Termin<\/span>/);
+  assert.match(one,/role="status">Verlauf unvollständig/);
+  assert.match(activitySummary([{},{}],snapshot),/<b>2<\/b> Termine<\/span>/);
+});
+
 test('adding X and saving as draft keeps one confirmed Facebook entry at actual local time',()=>{
   const before=structuredClone(plan);
   const items=entries();

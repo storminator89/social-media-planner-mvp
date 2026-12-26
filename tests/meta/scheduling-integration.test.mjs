@@ -126,7 +126,7 @@ async function harness(t, mockResponse = request => graphResponse(request, {id: 
     assert.equal(result.status, 200, JSON.stringify(result.data));
     return result.data;
   }
-  return {env, DB, calls, tick, fetch, json, post, status, schedule, history, save};
+  return {env, DB, calls, tick, fetch, json, post, status, schedule, history, save, setTime:value=>time=value};
 }
 
 function plannedPost(id, text, {provider = 'facebook', scheduledAt = due, mediaId = null, stage = 'planned'} = {}) {
@@ -662,4 +662,109 @@ test('native scheduled photos stay unpublished and an ambiguous feed response is
   assert.equal(feed.get('published'),'false');
   assert.equal(feed.get('attached_media[0]'),'{"media_fbid":"123456789"}');
   assert.equal(feed.get('message'),'Garten');
+});
+
+test('Sites wake-up only sends the approved Facebook Reel once, then polls without re-uploading',async t=>{
+  const video='45125987';
+  const h=await harness(t,(req,index)=>graphResponse(req,index===1?
+    {video_id:video,upload_url:'https://rupload.facebook.com/video-upload/'+apiVersion+'/'+video}:
+    index<=3?{success:true}:{id:video,status:{video_status:'ready',publishing_phase:{status:'complete'}}}));
+  const mp4=Buffer.from('00000018667479706d703432000000006d703432','hex');
+  const media=await h.json('/api/planner/media',{method:'POST',body:mp4,headers:{'Content-Type':'video/mp4','X-Planner-File-Name':'clip.mp4'}});
+  assert.equal(media.status,201);
+  const postId='clip',scheduledAt=iso(due),mediaId=media.data.id;
+  const saved=await h.save(initialState([plannedPost(postId,'Suchen',{mediaId})]));
+  Object.assign(h.env,{TAKT_SITE_ORIGIN:origin,TAKT_FACEBOOK_NATIVE_SCHEDULING_ENABLED:'true',TAKT_SITE_WAKEUPS:JSON.stringify([{postId,mediaId,scheduledAt}])});
+  const run=async(principal=owner)=>{
+    const res=await h.json('/mcp',{method:'POST',principal,body:{jsonrpc:'2.0',id:1,method:'tools/call',
+      params:{name:'run_due_post',arguments:{postId,scheduledAt,channel:'facebook'}}}});
+    return res.data.result.structuredContent;
+  };
+  assert.equal((await run()).state,'not_approved');
+  const review=await preview(h,previewInput(saved,postId));
+  assert.ok(review.schedule,JSON.stringify(review));
+  await arm(h,review);
+  assert.equal((await run()).state,'scheduled');
+  h.setTime(due);
+  assert.equal((await run('other')).state,'not_approved');
+  assert.equal(h.calls.length,0);
+  assert.equal((await run()).state,'processing');
+  assert.equal(h.calls.length,3);
+  assert.equal((await run()).state,'published');
+  assert.equal((await run()).remoteUrl,'https://www.facebook.com/reel/'+video+'/');
+  assert.equal(h.calls.length,4);
+});
+
+test('private cloud tick handles multiple approved jobs, no calendar-only posts or duplicate writes',async t=>{
+  const h=await harness(t,(request,n)=>graphResponse(request,{id:pageId+'_'+(123456789+n)}));
+  const service=createSitesHandler({clock:()=>time,oauthTransport:async request=>{
+    h.calls.push(request);
+    return graphResponse(request,{id:pageId+'_'+(123456789+h.calls.length)});
+  }});
+  let time=today;
+  const tick=(headers={},body=undefined)=>service.fetch(new Request(origin+'/api/cloud/tick',{
+    method:'POST',headers:{'X-Takt-Queue':'tick-v1',...headers},body}),h.env);
+  assert.equal((await tick()).status,403);
+  Object.assign(h.env,{TAKT_SITE_ORIGIN:origin,TAKT_CLOUD_QUEUE_MINUTES:'15',TAKT_LINKEDIN_SETUP_OWNER:owner});
+  for(const headers of [{Origin:origin},{Cookie:'a=1'},{'oai-authenticated-user-id':owner},{'X-Takt-Queue':'invalid'}])
+    assert.equal((await tick(headers)).status,403);
+  assert.equal((await tick({},'{}')).status,403);
+  assert.equal((await tick({'Content-Length':'0'},new Uint8Array())).status,200);
+  const state=await h.save(initialState(['one','two','three','four'].map(id=>plannedPost(id,'beitrag '+id))));
+  assert.equal((await (await tick()).json()).examined.meta,0);
+  h.setTime(today+7*minute);
+  assert.equal((await h.schedule()).data.runnerReady,true);
+  for(const id of ['one','two','three']){
+    const review=await preview(h,previewInput(state,id));
+    await arm(h,review);
+    if(id==='three')assert.equal((await h.post('cancel',confirm(review.id))).status,200);
+  }
+  assert.equal((await (await tick()).json()).examined.meta,0);
+  time=due;
+  h.env.TAKT_LINKEDIN_SETUP_OWNER='other';
+  assert.equal((await (await tick()).json()).examined.meta,0);
+  h.env.TAKT_LINKEDIN_SETUP_OWNER=owner;
+  assert.equal(h.calls.length,0);
+  const results=await Promise.all([tick(),tick()]);
+  for(const res of results)assert.equal(res.status,200);
+  assert.equal(h.calls.length,2);
+  assert.equal((await (await tick()).json()).examined.meta,0);
+  assert.equal(h.calls.length,2);
+  h.setTime(due+36*minute);
+  assert.equal((await h.schedule()).data.runnerReady,false);
+});
+
+test('private cloud · Facebook Reel at 12:30 is scheduled on Meta once and remains unpublished until confirmed',async t=>{
+  const video='45125987',slot=Date.parse('2026-12-01T12:30:00+01:00');
+  const h=await harness(t,(req,index)=>graphResponse(req,index===1?
+    {video_id:video,upload_url:'https://rupload.facebook.com/video-upload/'+apiVersion+'/'+video}:
+    index<=3?{success:true}:{id:video,status:{video_status:'ready',publishing_phase:{
+      status:'completed',publish_status:index===4?'scheduled':'published'}}}));
+  Object.assign(h.env,{TAKT_SITE_ORIGIN:origin,TAKT_LINKEDIN_SETUP_OWNER:owner,TAKT_CLOUD_QUEUE_MINUTES:'60',
+    TAKT_FACEBOOK_NATIVE_SCHEDULING_ENABLED:'true'});
+  const media=await h.json('/api/planner/media',{method:'POST',body:Buffer.from('00000018667479706d703432000000006d703432','hex'),
+    headers:{'Content-Type':'video/mp4','X-Planner-File-Name':'clip.mp4'}});
+  const saved=await h.save(initialState([['scheduled',slot],['early',today+10*minute],['late',today+30*86400000]]
+    .map(([id,scheduledAt])=>plannedPost(id,'Video '+id,{mediaId:media.data.id,scheduledAt}))));
+  assert.equal((await preview(h,previewInput(saved,'early'))).scheduleIssue,'facebook_too_soon');
+  assert.equal((await preview(h,previewInput(saved,'late'))).scheduleIssue,'reel_too_far');
+  const review=await preview(h,previewInput(saved,'scheduled'));
+  assert.equal(review.media.kind,'reel');
+  assert.equal(review.schedule.nativeFacebook,true);
+  assert.equal(h.calls.length,0);
+  assert.equal((await arm(h,review)).nativeFacebook,true);
+  assert.equal((await arm(h,review)).state,'scheduled');
+  assert.equal(h.calls.length,3);
+  const finish=await h.calls[2].formData();
+  assert.equal(finish.get('video_state'),'SCHEDULED');
+  assert.equal(finish.get('scheduled_publish_time'),String(slot/1000));
+  assert.equal((await h.post('cancel',confirm(review.id))).status,409);
+  assert.equal((await h.status(review.id)).data.state,'scheduled');
+  await h.tick(slot);
+  assert.equal(h.calls.length,4);
+  const receipt=(await h.status(review.id)).data;
+  assert.equal(receipt.state,'published');
+  assert.equal(receipt.remoteId,video);
+  assert.equal(receipt.warning,'FACEBOOK_REEL');
+  assert.equal(h.calls.filter(c=>c.method==='POST').length,3);
 });

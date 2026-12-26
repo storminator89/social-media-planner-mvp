@@ -62,7 +62,7 @@ export function validateLinkedInAuthorization(value,{pages=false,now=()=>Date.no
   if(!/^[A-Za-z0-9_-]{3,128}$/.test(url.searchParams.get('client_id')))throw invalid();
   for(const key of pages?['state']:['state','nonce'])if(!/^[A-Za-z0-9_-]{43}$/.test(url.searchParams.get(key)))throw invalid();
   const scope=url.searchParams.get('scope');
-  if(pages?scope!=='rw_organization_admin w_organization_social':!exactScopes(scope.split(' ')))throw invalid();
+  if(pages?scope!=='r_organization_social_feed rw_organization_admin w_organization_social w_organization_social_feed':!exactScopes(scope.split(' ')))throw invalid();
   // Trust only the page's own canonical origin, never response data or query text.
   let origin;try{origin=new URL(siteOrigin);}catch{throw invalid();}
   if(typeof siteOrigin!=='string'||origin.protocol!=='https:'||origin.username||origin.password||origin.port||origin.search||origin.hash||siteOrigin!==origin.origin)throw invalid();

@@ -1,3 +1,4 @@
+import {brandPicker,withoutBrand} from './ai-brands.js';
 import {openKnowledge} from './ai-knowledge.js';
 import {saveImage,describeImage,startPost} from './ai-gallery.js';
 import {showModels, modelHeader} from './ai-model.js';
@@ -37,11 +38,15 @@ function message(text,error=false){
   const node=find('.aid-note');
   node.textContent=text;node.hidden=!text;node.classList.toggle('bad',error);
 }
-async function request(path,data,signal,selector){
+async function request(path,data,signal,selector,scope){
+  if(!scope&&selector&&panel.contains(selector)){
+    const use=path!=='describe'&&find('[data-use-notes]')?.checked;
+    scope=use?ctx.brands.headers():withoutBrand();
+  }
   const file=data instanceof Blob;
   const res=await fetch('/api/ai/'+path,{method:data?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
     headers:{'X-Planner-Request':'1',...modelHeader(selector),
-      ...(selector&&panel.contains(selector)&&find('[data-use-notes]')?.checked===false?{'X-Takt-Knowledge':'off'}:{}),...(data?{'Content-Type':file?data.type:'application/json'}:{})},
+      ...scope,...(data?{'Content-Type':file?data.type:'application/json'}:{})},
     signal,body:data?file?data:JSON.stringify(data):undefined});
   if(!res.ok){
     const reason=await res.json().catch(()=>null);
@@ -105,11 +110,11 @@ function settings(){
       ${button('connect',ready?'Ersetzen':'Prüfen & verbinden','lock',ready?'':'solid')}</div>
     ${ready?`<div class="aid-models">${modelOptions}</div>
       ${button('refresh','Modelle aktualisieren','refresh')}
-      <label>Markenstil <small>Optional</small><textarea name="brand" maxlength="1500" rows="3" placeholder="Zielgruppe, Ton und Begriffe für Texte und Bilder"></textarea></label>
+      ${account.brand?'<label>Früherer Markenstil <small>Nur zum Kopieren · inaktiv</small><textarea name="brand" readonly rows="3"></textarea></label>':''}
       <div class="aid-row">${button('disconnect','Schlüssel löschen','trash','danger')}${button('save','Speichern','check','solid')}</div>`:''}`}`;
   if(ready){
     for(const [kind,id] of Object.entries(account.selected))if(id)field(kind).value=id;
-    field('brand').value=account.brand;
+    if(field('brand'))field('brand').value=account.brand;
   }
 }
 function setMode(next){
@@ -156,10 +161,9 @@ function configure(action){
     if(!data.key)return message('Bitte deinen OpenAI-Schlüssel eingeben.',true);
     field('credential').value='';
   }else if(action==='preferences'){
-    data.brand=field('brand').value;
+    data.brand=account.brand||'';
     data.selected=Object.fromEntries(Object.keys(modes).map(kind=>[kind,field(kind)?.value||null]));
   }else if(action==='remove'&&!confirm('Gespeicherten OpenAI-Schlüssel und Markenstil aus Takt löschen?'))return;
-  const draftBrand=field('brand')?.value;
   const draftModels=Object.fromEntries(Object.keys(modes).map(kind=>[kind,field(kind)?.value]));
   void work(action==='refresh'?'Lade Modelle …':action==='connect'?'Schlüssel wird geprüft …':'Speichert …',async(signal,active)=>{
     const result=await request('openai',data,signal);
@@ -170,7 +174,6 @@ function configure(action){
     document.dispatchEvent(new Event('takt-ai-changed'));
     if(action==='refresh'){
       settings();
-      field('brand').value=draftBrand;
       for(const [kind,id] of Object.entries(draftModels)){
         if(account.choices[kind].includes(id))field(kind).value=id;
       }
@@ -326,10 +329,37 @@ export function openAIDesk(options={}){
     <button type="button" data-cmd="close" aria-label="Schließen">${icon('x')}</button></header>
     <div class="aid-inner">
       <div class="aid-tabs">${Object.entries(modes).map(([id,[name,g]])=>`<button type="button" data-tab="${id}">${glyph(g)}${name}</button>`).join('')}</div>
-      <div class="aid-context" hidden><label><input type="checkbox" data-use-notes checked> KI-Wissen verwenden</label><button type="button" data-knowledge="sources">${icon('eye')}Quellen</button></div>
+      <div class="aid-context" hidden>
+        <select class="brand-picker" aria-label="Marke für Takt KI"></select>
+        <label hidden><input type="checkbox" data-use-notes checked>Wissen</label>
+        <button type="button" data-knowledge="sources">${icon('eye')}Quellen</button></div>
       ${inputBlock()}
     </div>
     <div class="aid-foot"><span class="aid-note" role="status" hidden></span>${button('stop','Abbrechen','x')}</div>`;
+  const brand=find('.brand-picker'),toggle=find('[data-use-notes]');
+  function clearPreviousResult(){
+    if(!resultMode)return;
+    resetMedia();find('.aid-result').replaceChildren();find('.aid-result').hidden=true;
+    find('.aid-create').classList.remove('has-result');
+    field('motif').value=motif(ctx.source);
+    field('script').value=(ctx.script??ctx.source??'').slice(0,2400);
+    ctx.caption=ctx.source;
+  }
+  toggle.onchange=clearPreviousResult;
+  if(ctx.brands){
+    // For an open composer, the post's selector is authoritative, not a second
+    // mutable selector. The user can still temporarily opt out for this request.
+    brand.replaceChildren(new Option(ctx.brands.name,ctx.brands.id||''));
+    brand.disabled=true;toggle.parentElement.hidden=!ctx.brands.id;
+  }else{
+    let previous=null;
+    ctx.brands=brandPicker(brand,{initial:ctx.initialBrand,changed:id=>{
+      if(!panel.contains(brand))return;
+      toggle.parentElement.hidden=!id;
+      if(id!==previous){clearPreviousResult();toggle.checked=true}
+      previous=id;
+    }});
+  }
   field('source').value=(ctx.source||'').slice(0,20000);
   field('motif').value=motif(ctx.source);
   field('script').value=(ctx.script??ctx.source??'').slice(0,2400);
@@ -387,8 +417,8 @@ panel.addEventListener('click',async event=>{
 
         await saveDescription();
         const caption=field('caption').value;
-        if(use)await use(ctx.media,caption);
-        else startPost(caption,ctx.media);
+        if(use)await use(ctx.media,caption,ctx.brands.id);
+        else startPost(caption,ctx.media,ctx.brands.id);
       }else await use(file);
       writing=false;close();
     },true);return;
@@ -403,7 +433,7 @@ panel.addEventListener('click',async event=>{
     return;
   }
   if(action==='draft'){
-    try{(ctx.draft||startPost)(answer);close()}catch(e){message(e.message,true)}
+    try{if(ctx.draft)ctx.draft(answer,ctx.brands.id);else startPost(answer,null,ctx.brands.id);close()}catch(e){message(e.message,true)}
     return;
   }
   if(action==='insert'||action==='append'){
@@ -436,9 +466,17 @@ export function installAIDesk(){
       e.preventDefault();launcher.click();
     }
   });
+  document.addEventListener('takt-manage-brands',e=>{
+    const picker=e.detail.picker;
+    void openKnowledge(request,'company','text',false,picker.id,()=>picker.refresh());
+  });
   document.addEventListener('click',e=>{
     const knowledgeButton=e.target.closest('[data-knowledge]');
-    if(knowledgeButton)return openKnowledge(request,knowledgeButton.dataset.knowledge||'company',panel.open?mode:'text',panel.open&&find('[data-use-notes]')?.checked===false);
+    if(knowledgeButton){
+      const picker=panel.open?ctx?.brands:null;
+      const paused=panel.open&&(!picker?.id||!find('[data-use-notes]')?.checked);
+      return openKnowledge(request,knowledgeButton.dataset.knowledge||'company',panel.open?mode:'text',paused,picker?.id,()=>picker?.refresh());
+    }
     if(e.target.closest('[data-new-ai-image]'))return openPlannerAI();
     const trigger=e.target.closest('[data-ai-settings]');
     if(trigger)openAIDesk({mode:'settings',source:'',target:null});

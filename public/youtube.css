@@ -52,3 +52,22 @@
 .youtube-receipt-file span {display:block;color:var(--muted);font-size:.875rem}
 .youtube-receipt-details {border-block:1px solid var(--line);margin-block:12px 16px}
 .youtube-receipt-details > summary {cursor:pointer;padding:14px 0;font-weight:600;color:var(--purple-dark)}
+
+/* A read-only, empty history needs no editor-sized panel. */
+.youtube-upload-dialog:has([data-empty-history]) {max-width:560px}
+.youtube-dialog-head small {
+  display:block;
+  margin-top:4px;
+  color:var(--muted);
+  font-size:.8125rem;
+}
+.youtube-dialog-body[data-empty-history] {padding-block:18px}
+.youtube-history-empty {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.youtube-history-empty p {flex:1 1 190px;margin:0}
+.youtube-history-empty .button {margin-inline-start:auto;min-height:44px}

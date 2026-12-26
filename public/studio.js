@@ -1,3 +1,4 @@
+import {brandPicker} from './ai-brands.js';
 import {saveImage} from './ai-gallery.js';
 import {showModels, modelHeader} from './ai-model.js';
 import {openAIDesk} from './ai-desk.js';
@@ -51,6 +52,7 @@ const player = scenePlayer(byId('studio-player'), {
 });
 const selected = new Set();
 const channelTexts = new Map();
+const brands=brandPicker(byId('studio-brand'),{warn:notice});
 
 for (const node of document.querySelectorAll('[data-icon]')) node.prepend(createActionIcon(node.dataset.icon));
 for (const node of document.querySelectorAll('[data-trailing-icon]')) node.append(createActionIcon(node.dataset.trailingIcon));
@@ -82,6 +84,29 @@ async function probeAI() {
   }
   status.textContent = aiEnabled ? 'KI bereit' : imageEnabled ? 'Bild-KI bereit' : 'KI nicht eingerichtet';
   status.classList.toggle('is-ready', aiEnabled || imageEnabled);
+  byId('studio-generate').hidden = !aiEnabled;
+  if(aiEnabled){
+    byId('studio-writing-title').textContent='Schreibhilfe';
+    byId('studio-text-mode').closest('label').hidden=false;
+    byId('studio-text-prompt').closest('label').hidden=false;
+    byId('studio-text-generate').closest('.studio-actions').hidden=false;
+    byId('studio-result-title').textContent='Vorschlag';
+    byId('studio-text-result-label').textContent='Textvorschlag bearbeiten';
+    byId('studio-text-result').placeholder='Hier erscheint der Textvorschlag';
+    updateTask();
+  }
+  if (!aiEnabled) {
+    // Preserve imported notes (including analysis) but don't offer a disabled AI workflow.
+    byId('studio-writing-title').textContent = 'Notizen';
+    byId('studio-text-source-label').textContent = location.hash === '#analysis' ? 'Kennzahlen' : 'Stichpunkte';
+    byId('studio-text-mode').closest('label').hidden = true;
+    byId('studio-text-prompt').closest('label').hidden = true;
+    byId('studio-text-generate').closest('.studio-actions').hidden = true;
+    byId('studio-result-title').textContent = 'Dein Text';
+    byId('studio-text-result-label').textContent = 'Text bearbeiten';
+    byId('studio-text-result').placeholder = 'Text schreiben …';
+    writingTask = 'caption';
+  }
   byId('studio-manual').classList.toggle('primary', !aiEnabled);
   byId('studio-manual').classList.toggle('quiet', aiEnabled);
   updateControls();
@@ -95,6 +120,7 @@ function updateControls() {
   const busy = Boolean(activeOperation);
   byId('studio-player').inert = busy;
   if (busy) player.pause();
+  byId('studio-brand').inert=busy;
   const captionReady = value('studio-caption').trim() || [...selected].some(channel => channelTexts.get(channel)?.trim()) ||
     studioVideoCaptionOptional([...selected],value('studio-title'));
   const altReady = value('studio-alt').trim();
@@ -107,6 +133,7 @@ function updateControls() {
   byId('studio-manual').disabled = busy;
   byId('studio-manual').hidden = Boolean(scenes.length);
   const durationInvalid = Boolean(scenes.length) && !byId('studio-scene-seconds').validity.valid;
+  byId('studio-seconds-note').hidden = !durationInvalid;
   byId('studio-render').disabled = busy || !shortRenderCapability({audio: Boolean(audio)}).supported || !scenes.length ||
     durationInvalid || totalSeconds() > 60;
   byId('studio-save').disabled = busy || durationInvalid || !rendered || Boolean(savedId || missing);
@@ -231,7 +258,11 @@ async function refreshChannels() {
     if (!value('studio-prompt') && !byId('studio-short').hidden) {
       const idea = state.posts.find(post => post.id === ideaId && post.status === 'idea');
       if (idea) {
-        setValue('studio-prompt', [idea.title.trim(), idea.text.trim()].filter(Boolean).join('\n\n').slice(0, 2000).toWellFormed());
+        const title = idea.title?.trim();
+        const text = idea.text.trim();
+        const prompt = !title || text.split('\n', 1)[0].trim() === title ? text :
+          [title, text].filter(Boolean).join('\n\n');
+        setValue('studio-prompt', prompt.slice(0, 2000).toWellFormed());
         updateControls();
       }
     }
@@ -388,9 +419,13 @@ function sceneButton(index) {
   button.type = 'button';
   button.className = 'button studio-scene-tab';
   button.dataset.scene = index;
-  button.textContent = scenes[index].heading.trim() || 'Szene ' + (index + 1);
+  const title = document.createElement('span'), duration = document.createElement('small');
+  const label = 'Szene ' + (index + 1), heading = scenes[index].heading.trim();
+  title.textContent = heading || label;
+  duration.textContent = scenes[index].seconds + ' s';
+  button.append(title, duration);
   button.setAttribute('aria-pressed', String(index === sceneIndex));
-  if (scenes[index].heading.trim()) button.setAttribute('aria-label', 'Szene ' + (index + 1) + ', ' + button.textContent);
+  button.setAttribute('aria-label', [label, heading, duration.textContent].filter(Boolean).join(', '));
   return button;
 }
 
@@ -445,7 +480,7 @@ function updateScene(input, property) {
   if (!scene) return;
   if (property === 'seconds') {
     if (!input.validity.valid || !input.value) {
-      byId('studio-render').disabled = true;
+      updateControls();
       return;
     }
     scene.seconds = input.valueAsNumber;
@@ -453,7 +488,7 @@ function updateScene(input, property) {
     scene[property] = input.value;
   }
   clearRendered();
-  if (property === 'heading') {
+  if (property === 'heading' || property === 'seconds') {
     byId('studio-scene-list').children[sceneIndex]?.replaceWith(sceneButton(sceneIndex));
   }
   showSceneLengths();
@@ -478,7 +513,7 @@ async function generate(payload, signal) {
   const response = await fetch('/api/ai/generate', {
     method: 'POST',
     headers: {'Content-Type': 'application/json', 'X-Planner-Request': '1',
-      ...modelHeader(byId(payload.kind==='short'?'story-model':'writing-model'))},
+      ...brands.headers(),...modelHeader(byId(payload.kind==='short'?'story-model':'writing-model'))},
     body: JSON.stringify(payload),
     signal,
   });
@@ -584,7 +619,7 @@ async function createSceneImage() {
   try {
     const response = await fetch('/api/ai/image', {
       method: 'POST',
-      headers: {'Content-Type': 'application/json', 'X-Planner-Request': '1', ...modelHeader(byId('scene-model'))},
+      headers: {'Content-Type': 'application/json', 'X-Planner-Request': '1', ...brands.headers(), ...modelHeader(byId('scene-model'))},
       body: JSON.stringify({prompt}),
       signal: controller.signal,
     });
@@ -694,6 +729,8 @@ async function saveDraft() {
     link.lastChild.textContent = 'Entwurf öffnen';
     link.hidden = false;
     byId('studio-render-note').textContent = 'Im Planer als Entwurf gespeichert.';
+    if(brands.id)try{await brands.bind([id],brands.id,false)}
+    catch{byId('studio-render-note').textContent='Entwurf gespeichert. Bitte Marke im Beitrag prüfen.'}
     link.focus();
     void refreshTikTokReview();
   } catch (error) {
@@ -768,6 +805,7 @@ for (const [id, prop] of [['studio-scene-heading', 'heading'], ['studio-scene-te
   byId(id).addEventListener('input', event => updateScene(event.target, prop));
 }
 byId('studio-scene-seconds').addEventListener('change', () => {
+  if (!byId('studio-scene-seconds').validity.valid) notice('Ungültige Dauer. ' + scenes[sceneIndex].seconds + ' Sek. bleiben erhalten.');
   setValue('studio-scene-seconds', scenes[sceneIndex].seconds);
   updateControls();
 });
@@ -782,7 +820,7 @@ byId('studio-voice').addEventListener('click',()=>{
   if(activeOperation||!scenes.length)return;
   const origin=scenes;
   const script=scenes.map(item=>item.text||item.heading).join('\n').trim()||value('studio-prompt');
-  openAIDesk({mode:'voice',target:null,source:script,script,audio:async file=>{
+  openAIDesk({mode:'voice',brands,target:null,source:script,script,audio:async file=>{
     if(origin!==scenes||activeOperation)throw Error('Storyboard prüfen.');
     if(!shortRenderCapability({audio:true}).supported)throw Error('Dieser Browser unterstützt keinen Export mit Ton. Nutze den Download.');
     if(audio&&!confirm('Bisherige Tonspur ersetzen?'))throw Error('Bisherige Tonspur bleibt erhalten.');

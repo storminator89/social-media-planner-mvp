@@ -52,7 +52,7 @@ export function activitySummary(entries,snapshot,canShift=false){
     const kind=entry.activity?.kind??'plan';
     counts.set(kind,(counts.get(kind)||0)+1);
   }
-  const names={plan:'Termine',published:'Veröffentlicht',failed:'Fehlgeschlagen',pending:'Offen',other:'Sonstige'};
+  const names={plan:counts.get('plan')===1?'Termin':'Termine',published:'Veröffentlicht',failed:'Fehlgeschlagen',pending:'Offen',other:'Sonstige'};
   const totals=Object.entries(names).filter(([id])=>counts.has(id)).map(([id,name])=>
     `<span class="activity-${id}"><b>${counts.get(id)}</b> ${name}</span>`).join('');
   const note=snapshot?.errors?.length||snapshot?.historyPartial||snapshot?.schedule?.hasMore?'Verlauf unvollständig':!snapshot?'Verlauf lädt …':'';

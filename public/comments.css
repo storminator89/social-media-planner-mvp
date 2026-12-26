@@ -18,3 +18,10 @@
 #inbox-source { max-height: 9rem; overflow: auto; margin-inline: 0; padding: .6rem; background: #f7f4fb; border-radius: .4rem; }
 #inbox-dialog label { display: block; margin-block: .8rem .35rem; color: #615b70; font-size: .8rem; font-weight: 650; }
 #inbox-draft { width: 100%; min-height: 6rem; padding: .65rem; border: 1px solid #d7d1e0; border-radius: .55rem; resize: vertical; font: inherit; }
+
+#inbox-target {font-size:.875rem;overflow-wrap:anywhere;color:#584291;font-weight:650;margin:.75rem 0 .4rem}
+.inbox-toolbar [data-comment-alerts][aria-pressed=true] {color:#513e7e;background:#eee8fb;border-color:#ddd2f4}
+@media (max-width:540px) {
+  .inbox-toolbar [data-comment-alerts] {grid-column:1/-1;min-height:44px}
+  #inbox-dialog .performance-actions .button {min-height:44px;flex:auto}
+}

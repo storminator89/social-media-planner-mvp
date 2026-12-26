@@ -165,6 +165,28 @@ h2 { margin: 0; font-size: 1.125rem; line-height: 1.25; }
   #api-modes input:focus-visible + span { outline-color: Highlight; }
 }
 
+/* Match provider and API headers without crowding the workflow below. */
+main .page-heading.takt-scene-banner {
+  gap: .75rem;
+  min-height: 6rem;
+  padding: 1rem clamp(1rem, 3vw, 1.5rem);
+  margin-block-end: 1rem;
+}
+main .page-heading h1 { font-size: clamp(1.45rem, 5vw, 2rem); overflow-wrap: anywhere; }
+@media (max-width: 39rem) {
+  main .page-heading.takt-scene-banner { min-height: 5rem; gap: .55rem; margin-block-end: .75rem; }
+}
+
+.api-card.api-workspace > .button { margin-bottom:.75rem; }
+.api-card.api-workspace > summary { min-height:48px; }
+#api-modes:not(:has(:is([value=publish], [value=schedule]):checked)) ~ .api-gate { display:none; }
+.api-gate { padding:.65rem .8rem; color:#724407; background:#fff6e3; border-radius:.6rem; }
+.api-gate code { overflow-wrap:anywhere; }
+@media (max-width: 32rem) {
+  main .page-heading h1 { font-size:1.28rem; }
+  .page-heading > .button { padding-inline:.55rem; }
+}
+
 .mcp-address {display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.4rem .8rem;background:#f6f4fa;border-radius:.75rem}
 .mcp-address code {overflow-wrap:anywhere;min-width:0;font-size:.86rem}
 .mcp-address button {flex:none}

@@ -79,3 +79,24 @@ p[role="status"]:empty { margin: 0; }
   .consent-actions { justify-content: flex-start; }
   .consent-actions .button, .profile-tools > *, .profile-tools .button, #publishing-start { width: 100%; }
 }
+
+/* Match provider and API headers without crowding the workflow below. */
+main .page-heading.takt-scene-banner {
+  gap: .75rem;
+  min-height: 6rem;
+  padding: 1rem clamp(1rem, 3vw, 1.5rem);
+  margin-block-end: 1rem;
+}
+main .page-heading h1 { font-size: clamp(1.45rem, 5vw, 2rem); overflow-wrap: anywhere; }
+@media (max-width: 39rem) {
+  main .page-heading.takt-scene-banner { min-height: 5rem; gap: .55rem; margin-block-end: .75rem; }
+}
+.page-heading .provider-icon { color: var(--purple-dark); width: 1.65rem; height: 1.65rem; flex: none; }
+main .button { min-height: 44px; text-align:center; overflow-wrap:anywhere; }
+
+.profile-page :is(#provider-title, #publishing-access-title) { display:flex;align-items:center;gap:.45rem;font-size:1.08rem; }
+.profile-page :is(#provider-title, #publishing-access-title) .takt-icon { width:1.12rem;height:1.12rem;color:var(--purple-dark); }
+.profile-page #instance { background:var(--purple-light); color:var(--purple-dark); border-radius:.5rem; padding:.12rem .45rem; }
+.profile-page .publishing-access { padding-block-start:1rem; }
+.profile-page #mastodon-publishing-consent:not([hidden]) { margin-top:.75rem; padding:.75rem; background:var(--purple-light); border-radius:.75rem; line-height:1.55; }
+.profile-page .support-list { margin-top:1rem; }

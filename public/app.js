@@ -1,5 +1,6 @@
 import {plannerKey} from './planner-keys.js';
 import {showGalleryPreview} from './gallery-viewer.js';
+import {brandPicker} from './ai-brands.js';
 import {openAIPlan,proposalTime,proposalLabel} from './ai-plan.js';
 import {takePost,describeImage} from './ai-gallery.js';
 import {openAIDesk,registerAIComposer,openPlannerAI} from './ai-desk.js';
@@ -117,6 +118,7 @@ let backlogStage='all',backlogLayout='list';
 let mediaKind='all', mediaQuery='', insightsDays=30, folderImportRun=0;
 let state,view='home',range='week',anchor=startOfWeek(addDays(new Date(),7)),channel='all',query='',editingId=null,composerMedia=null,composerCover=null,initialEditor='',toastTimer,undoAction=null,saving=false,returnFocus=null,localFallback=false,composerBaseText='',composerVariantTexts={},activeTextTarget='base',composerGeneration=0,mediaGeneration=0,mediaLoading=false;
 const composerTiming=createEditorTiming();
+let composerBrands;
 let postingTimesUI=null;
 let plannerImportUI=null;
 let archiveDraftsUI=null;let draftBatchUI=null;let draftLabelsUI=null;let draftReplaceUI=null;
@@ -300,6 +302,7 @@ function periodPosts(posts){const p=visiblePeriod();return posts.filter(x=>x.cal
 function emptyState(title,action='new-post',label='Beitrag erstellen'){
   const art=view==='calendar'||view==='list'?'calendar':'flow';
   const filtered=action?.startsWith('clear-');
+  if(view==='archive'&&!filtered&&!action)return `<div class="empty-state"><span class="archive-empty-icon" aria-hidden="true">${icon('archive')}</span><p class="empty-state-label">${esc(title)}</p><button type="button" class="button subtle" data-view="backlog">${icon('layers')}Inhalte öffnen</button></div>`;
   return `<div class="empty-state">${filtered?`<div class="empty-icon" aria-hidden="true">${icon('search')}</div>`:`<span class="takt-art takt-art--${art}" aria-hidden="true"></span>`}<p class="empty-state-label">${esc(title)}</p>${action?`<button type="button" class="button ${filtered?'subtle':'primary'}" data-action="${esc(action)}">${icon(filtered?"x":"plus")}${esc(label)}</button>`:''}</div>`;
 }
 function renderWeek(posts,slots=[]){
@@ -312,8 +315,8 @@ function renderWeek(posts,slots=[]){
     const offered=slots.filter(slot=>slot.candidate.local.startsWith(key));
     return `<section class="day-column ${i>4?'weekend':''} ${isToday?'is-today':''}" aria-label="${dateLabel(day,{weekday:'long',day:'numeric',month:'long'})}" data-calendar-day="${key}">
       <div class="day-heading">
-        <div class="day-date"${isToday?' aria-current="date"':''}><span class="day-name">${days[i].slice(0,2)}</span><span class="day-number">${day.getDate()}</span></div>
-        <button type="button" class="icon-button day-create" data-new-date="${key}" aria-label="Beitrag für ${dateLabel(day,{day:'numeric',month:'long'})} erstellen">${icon('plus')}</button>
+        <button type="button" class="day-date" data-open-day="${key}" aria-label="${dateLabel(day,{weekday:'long',day:'numeric',month:'long'})} öffnen"${isToday?' aria-current="date"':''}><span class="day-name">${days[i].slice(0,2)}</span><span class="day-number">${day.getDate()}</span></button>
+        ${key<today?'':`<button type="button" class="icon-button day-create" data-new-date="${key}" aria-label="Beitrag für ${dateLabel(day,{day:'numeric',month:'long'})} erstellen">${icon('plus')}</button>`}
       </div>
       <div class="day-cards">${offered.length?renderCalendarEntries(entries,offered,postCard,renderSlotButton):entries.map(postCard).join('')}</div>
     </section>`;
@@ -328,14 +331,48 @@ function renderMobileWeek(posts,start,slots=[]){
     const offered=slots.filter(slot=>slot.candidate.local.startsWith(key));
     return `<section class="mobile-plan-day">
       <div class="mobile-plan-heading">
-        <h3>${dateLabel(day,{weekday:'short',day:'numeric',month:'short'})}${key===today?' <span>Heute</span>':''}</h3>
-        <button type="button" class="icon-button" data-new-date="${key}" aria-label="Beitrag für ${dateLabel(day,{day:'numeric',month:'long'})} erstellen">${icon('plus')}</button>
+        <h3><button type="button" data-open-day="${key}"${key===today?' aria-current="date"':''}>${dateLabel(day,{weekday:'short',day:'numeric',month:'short'})}${key===today?' <span>Heute</span>':''}</button></h3>
+        ${key<today?'':`<button type="button" class="icon-button" data-new-date="${key}" aria-label="Beitrag für ${dateLabel(day,{day:'numeric',month:'long'})} erstellen">${icon('plus')}</button>`}
       </div>
       ${offered.length?renderCalendarEntries(entries,offered,postCard,renderSlotButton):entries.map(postCard).join('')}
     </section>`;
   }).join('');
 }
-function renderMonth(posts){const monthStart=new Date(anchor.getFullYear(),anchor.getMonth(),1),start=startOfWeek(monthStart);const monthEnd=new Date(anchor.getFullYear(),anchor.getMonth()+1,0);const cells=Math.ceil((((monthStart.getDay()+6)%7)+monthEnd.getDate())/7)*7;const today=dateKey(zonedNow(currentZone()));return `<div class="desktop-month"><div class="month-grid" aria-label="Monatsübersicht">${days.map(d=>`<div class="month-weekday">${d.slice(0,2)}</div>`).join('')}${Array.from({length:cells},(_,i)=>{const day=addDays(start,i),key=dateKey(day),entries=posts.filter(p=>p.calendarTime?.local.startsWith(key));return `<section class="month-cell ${day.getMonth()!==anchor.getMonth()?'muted':''} ${key===today?'is-today':''}" aria-label="${dateLabel(day,{day:'numeric',month:'long'})}" data-calendar-day="${key}"><span class="month-day-number">${day.getDate()}</span><button class="icon-button month-add" data-new-date="${key}" aria-label="Beitrag für ${dateLabel(day,{day:'numeric',month:'long'})} erstellen">${icon('plus')}</button>${entries.map(p=>p.suggested?proposalCard(p):p.status==='activity'?renderActivity(p,'month'):`<div class="calendar-post-wrap month-post-wrap"><button class="month-post" draggable="true" data-calendar-post="${esc(p.id)}" data-post-id="${esc(p.id)}" aria-label="${esc(displayTitle(p))}, ${esc(p.calendarTime.local.slice(11,16))} Uhr ${esc(currentZone())}, ${planningStatus(p,{needsReview:scheduleNeedsReview(p)}).label}${esc(postLabelDescription(p))}" title="${esc(displayTitle(p))} · ${planningStatus(p,{needsReview:scheduleNeedsReview(p)}).label}">${scheduleNeedsReview(p)?'<span class="schedule-review-badge" aria-label="Termin prüfen">!</span>':''}${platform(p.channels[0],'tiny')}<span>${esc(p.calendarTime.local.slice(11,16))} ${esc(displayTitle(p))}</span></button><button type="button" class="calendar-reschedule" data-reschedule-post="${esc(p.id)}" aria-label="${esc(displayTitle(p))} verschieben">Verschieben</button></div>`).join('')}</section>`}).join('')}</div></div><div class="mobile-month">${renderAgenda(periodPosts(posts))}</div>`}
+function renderMonth(posts){
+  const monthStart=new Date(anchor.getFullYear(),anchor.getMonth(),1),start=startOfWeek(monthStart);
+  const monthEnd=new Date(anchor.getFullYear(),anchor.getMonth()+1,0);
+  const cells=Math.ceil((((monthStart.getDay()+6)%7)+monthEnd.getDate())/7)*7;
+  const today=dateKey(zonedNow(currentZone()));
+  const headings=days.map(d=>`<div class="month-weekday">${d.slice(0,2)}</div>`).join('');
+  const byDay=new Map();
+  for(const post of posts){
+    const key=post.calendarTime?.local.slice(0,10);
+    if(!key)continue;
+    if(!byDay.has(key))byDay.set(key,[]);
+    byDay.get(key).push(post);
+  }
+  const compact=[];
+  const grid=Array.from({length:cells},(_,i)=>{
+    const day=addDays(start,i),key=dateKey(day),entries=byDay.get(key)||[];
+    const outside=day.getMonth()!==anchor.getMonth(),label=dateLabel(day,{day:'numeric',month:'long'});
+    const total=entries.length;
+    const hint=total?` · ${total} ${total===1?'Eintrag':'Einträge'}`:'';
+    const dayAction=`data-open-day="${key}" aria-label="${label} öffnen${hint}"${key===today?' aria-current="date"':''}`;
+    compact.push(outside?'<span aria-hidden="true"></span>':
+      `<button type="button" class="month-tap" ${dayAction}>${day.getDate()}${total?'<i aria-hidden="true"></i>':''}</button>`);
+    return `<section class="month-cell ${outside?'muted':''} ${key===today?'is-today':''}" aria-label="${label}" data-calendar-day="${key}">
+      <button type="button" class="month-day-number" ${dayAction}>${day.getDate()}</button>
+      ${key<today?'':`<button type="button" class="icon-button month-add" data-new-date="${key}" aria-label="Beitrag für ${label} erstellen">${icon('plus')}</button>`}
+      ${entries.map(p=>p.suggested?proposalCard(p):p.status==='activity'?renderActivity(p,'month'):`<div class="calendar-post-wrap month-post-wrap"><button class="month-post" draggable="true" data-calendar-post="${esc(p.id)}" data-post-id="${esc(p.id)}" aria-label="${esc(displayTitle(p))}, ${esc(p.calendarTime.local.slice(11,16))} Uhr ${esc(currentZone())}, ${planningStatus(p,{needsReview:scheduleNeedsReview(p)}).label}${esc(postLabelDescription(p))}" title="${esc(displayTitle(p))} · ${planningStatus(p,{needsReview:scheduleNeedsReview(p)}).label}">${scheduleNeedsReview(p)?'<span class="schedule-review-badge" aria-label="Termin prüfen">!</span>':''}${platform(p.channels[0],'tiny')}<span>${esc(p.calendarTime.local.slice(11,16))} ${esc(displayTitle(p))}</span></button><button type="button" class="calendar-reschedule" data-reschedule-post="${esc(p.id)}" aria-label="${esc(displayTitle(p))} verschieben">Verschieben</button></div>`).join('')}
+    </section>`;
+  }).join('');
+  const agenda=periodPosts(posts);
+  return `<div class="desktop-month"><div class="month-grid" aria-label="Monatsübersicht">${headings}${grid}</div></div>
+    <div class="mobile-month">
+      <div class="month-touch-grid" role="group" aria-label="Monatsübersicht">${headings}${compact.join('')}</div>
+      ${agenda.length?renderAgenda(agenda):'<p class="archive-empty">Keine Einträge im Monat</p>'}
+    </div>`;
+}
 function renderAgenda(posts,{renderDelivery=()=>''}={}){
   const isQueue=view==='queue';
   const isCalendar=view==='calendar';
@@ -352,14 +389,18 @@ function renderAgenda(posts,{renderDelivery=()=>''}={}){
   }
   return `<div class="agenda-list">${[...grouped].map(([key,entries])=>{
     const date=new Date(`${key}T12:00`);
-    const heading=`<h3 class="agenda-day">${dateLabel(date,{weekday:'long',day:'numeric',month:'long',...(isQueue?{year:'numeric'}:{})})}<span>${entries.length} ${entries.length===1?'Beitrag':'Beiträge'}</span></h3>`;
+    const dayLabel=dateLabel(date,{weekday:'long',day:'numeric',month:'long',...(isQueue?{year:'numeric'}:{})});
+    const dayTitle=view==='list'
+      ?`<button type="button" class="agenda-open-day" data-open-day="${esc(key)}" aria-label="${esc(dayLabel)} im Kalender öffnen">${icon('calendar')}${esc(dayLabel)}${icon('chevron-right')}</button>`
+      :esc(dayLabel);
+    const heading=`<h3 class="agenda-day">${dayTitle}<span>${entries.length} ${entries.length===1?'Beitrag':'Beiträge'}</span></h3>`;
     const jump=isQueue&&queueCalendarDay(key)?`<button type="button" class="button subtle queue-calendar-jump" data-action="queue-calendar" data-queue-day="${esc(key)}" aria-label="${esc(dateLabel(date,{day:'numeric',month:'long',year:'numeric'}))} im Kalender öffnen">${icon('calendar')}Im Kalender</button>`:'';
     const rows=entries.map(post=>{
       if(post.suggested)return proposalCard(post);
       if(post.status==='activity')return renderActivity(post,'list');
       const delivery=isQueue?renderDelivery(post):'';
       const names=delivery?'':post.channels.map(id=>CHANNELS.find(c=>c.id===id)?.name).filter(Boolean).join(' · ');
-      const context=isQueue?names:[names,currentZone()].filter(Boolean).join(' · ');
+      const context=names;
       const descriptionId=esc('planning-hint-'+post.id);
       const time=post.calendarTime.local.slice(11,16);
       const title=(isQueue&&post.title?.trim())||displayTitle(post);
@@ -404,7 +445,7 @@ async function saveIdea(prepare=false){
   try{success=await persist({...state,posts:[...state.posts.filter(p=>p.id!==idea.id),idea]});}finally{saving=false;setIdeaBusy(false);}
   if(!success)return;
   if(ideaEditorSnapshot()!==submitted){editingIdeaId=idea.id;initialIdeaEditor=submitted;notify('Die gesendete Idee wurde gespeichert. Neuere Änderungen sind noch offen.');return;}
-  closeIdea();view='ideas';query='';ideaTag='';$('#search').value='';render();if(prepare)beginIdeaPost(idea.id);else notify('Idee gespeichert. Du findest sie in deiner Ideen-Inbox.');
+  closeIdea();view='ideas';query='';ideaTag='';$('#search').value='';render();if(prepare)beginIdeaPost(idea.id);else notify('Idee gespeichert.');
 }
 async function deleteIdea(){
   if(saving)return;const idea=state.posts.find(p=>p.id===editingIdeaId&&p.status==='idea');if(!idea)return;
@@ -443,7 +484,23 @@ function renderIdeas(){
   const ideas=filterIdeas(all,{query,tag:ideaTag});
   const toolbar=`<label class="idea-label-filter"><span class="sr-only">Ideen nach Label filtern</span><select id="idea-label-filter"><option value="">Alle Labels</option>${labels.map(tag=>`<option value="${esc(JSON.stringify(tag))}" ${tag===ideaTag?'selected':''}>${esc(tag)}</option>`).join('')}</select></label>`;
   if(!ideas.length)return toolbar+emptyState(query||ideaTag!==''?'Keine passenden Ideen':'Noch keine Ideen.',query||ideaTag!==''?'clear-idea-filters':'new-idea',query||ideaTag!==''?'Filter zurücksetzen':'Erste Idee festhalten');
-  return toolbar+`<div class="ideas-grid">${ideas.map(idea=>`<article class="idea-card"><button class="idea-card-main" data-idea-id="${esc(idea.id)}" aria-label="Idee bearbeiten: ${esc(ideaTitle(idea))}"><span class="idea-card-meta">${dateLabel(new Date(idea.updatedAt),{day:'numeric',month:'short'})}</span><h3>${esc(ideaTitle(idea))}</h3>${idea.text?`<p>${esc(idea.text)}</p>`:''}</button>${idea.tags.length?`<div class="idea-labels" aria-label="Labels">${idea.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}<div class="idea-card-footer"><button class="button subtle" data-prepare-idea="${esc(idea.id)}">${icon('file')}Als Beitrag vorbereiten</button><button type="button" class="button subtle" data-reuse-idea="${esc(idea.id)}" ${ideaReuseUI?.available()?'':'disabled'}${state.posts.length>=100?' title="Limit von 100 Beiträgen erreicht. Auch archivierte Beiträge zählen."':''}>Als neuen Entwurf verwenden</button><a class="icon-button" href="./studio.html?idea=${esc(encodeURIComponent(idea.id))}" aria-label="Short aus dieser Idee erstellen" title="Short aus Idee">${icon("sparkles")}</a></div></article>`).join('')}</div>`;
+  const atLimit=state.posts.length>=100;
+  const copyTitle=atLimit?'Limit von 100 Beiträgen erreicht. Auch archivierte Beiträge zählen.':'Als neuen Entwurf verwenden';
+  return toolbar+`<div class="ideas-grid">${ideas.map(idea=>{
+    const title=ideaTitle(idea), text=idea.text.trim(), firstLine=text.split('\n',1)[0];
+    const preview=firstLine.trim()===title?text.slice(firstLine.length).trim():text;
+    return `<article class="idea-card">
+      <button class="idea-card-main" data-idea-id="${esc(idea.id)}" aria-label="Idee bearbeiten: ${esc(title)}">
+        <span class="idea-card-meta">${dateLabel(new Date(idea.updatedAt),{day:'numeric',month:'short'})}</span>
+        <h3>${esc(title)}</h3>${preview?`<p>${esc(preview)}</p>`:''}
+      </button>
+      ${idea.tags.length?`<div class="idea-labels" aria-label="Labels">${idea.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}
+      <div class="idea-card-footer">
+        <button class="button subtle" data-prepare-idea="${esc(idea.id)}">${icon('file')}Als Beitrag vorbereiten</button><button type="button" class="button subtle" data-reuse-idea="${esc(idea.id)}" ${ideaReuseUI?.available()?'':'disabled'} title="${copyTitle}" aria-label="Als neuen Entwurf verwenden">${icon('copy')}</button>
+        <a class="icon-button" href="./studio.html?idea=${esc(encodeURIComponent(idea.id))}" aria-label="Short aus dieser Idee erstellen" title="Short aus Idee">${icon("sparkles")}</a>
+      </div>
+    </article>`;
+  }).join('')}</div>`;
 }
 
 function renderPostLabelFilter(){
@@ -657,7 +714,7 @@ function renderComposerChannels(channels){
     <span class="composer-channel-label"><span>${c.name}</span><small hidden id="account-hint-${c.id}" data-composer-account="${c.id}"></small></span>
     <input type="checkbox" name="channels" value="${c.id}" ${channels.includes(c.id)?'checked':''} aria-label="${c.name} auswählen" aria-describedby="account-hint-${c.id}"></label>`).join('');
 }
-function openComposer(id=null,date=null,draft=false,continuation=null){if(!state||saving||workspacePlannerReading)return;videoWorkspaceVersion=2;cancelSavedAlt(false);savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});closeDraftSplit();composerSavedRevision=state.revision;queuePanel?.reset();composerGeneration++;mediaGeneration++;mediaLoading=false;returnFocus=document.activeElement;editingId=id;const post=id?state.posts.find(p=>p.id===id):null;if(id&&(!post||post.status==='archived'))return;composerChannelMedia=post?.channelMediaItems?structuredClone(post.channelMediaItems):null;channelPreviewIndex={};composerRestoredWorkspace=false;$('#calendar-reschedule-summary').hidden=true;composerTiming.open(post,{appointment:!!date||!!continuation?.appointment});composerIdeaFingerprint=post?.status==='idea'?prepareIdeaDraft(post).sourceFingerprint:null;$('#composer-title').textContent=post?.status==='idea'?'Aus Idee wird Beitrag':post?'Beitrag bearbeiten':draft?'Entwurf erstellen':'Beitrag erstellen';$('#idea-origin').hidden=post?.status!=='idea';$('#idea-origin').textContent=post?.status==='idea'?`Idee: ${ideaTitle(post)} · Erst Speichern wandelt sie in einen Beitrag um.`:'';$('#variant-announcement').textContent='';composerBaseText=post?.text??continuation?.seed?.text??'';composerVariantTexts=structuredClone(post?.variantTexts??continuation?.seed?.variantTexts??{});activeTextTarget='base';$('#post-text').value=composerBaseText;$('#post-tags').value=formatIdeaTags(post?.tags||[]);$('#composer-actions').open=$('#continue-composer').checked;composerLabelState={title:post?.title||'',tags:[...(post?.tags||[])],raw:formatIdeaTags(post?.tags||[]),rendered:$('#post-tags').value,baseline:formatIdeaTags(post?.tags||[])};composerMissingMedia=false;$('#workspace-missing-media').hidden=true;composerImages.reset(post?.mediaItems||[]);composerMedia=composerImages.selected;composerCover=post?.cover||null;const channels=continuation?.channels||post?.channels||defaultPostChannels(state.channels,channel,draft);
+function openComposer(id=null,date=null,draft=false,continuation=null){if(!state||saving||workspacePlannerReading)return;videoWorkspaceVersion=2;cancelSavedAlt(false);savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});closeDraftSplit();composerSavedRevision=state.revision;queuePanel?.reset();composerGeneration++;mediaGeneration++;mediaLoading=false;returnFocus=document.activeElement;editingId=id;const post=id?state.posts.find(p=>p.id===id):null;if(id&&(!post||post.status==='archived'))return;composerChannelMedia=post?.channelMediaItems?structuredClone(post.channelMediaItems):null;channelPreviewIndex={};composerRestoredWorkspace=false;$('#calendar-reschedule-summary').hidden=true;composerTiming.open(post,{appointment:!!date||!!continuation?.appointment});composerIdeaFingerprint=post?.status==='idea'?prepareIdeaDraft(post).sourceFingerprint:null;$('#composer-title').textContent=post?.status==='idea'?'Aus Idee wird Beitrag':post?'Beitrag bearbeiten':draft?'Entwurf erstellen':'Beitrag erstellen';$('#idea-origin').hidden=post?.status!=='idea';$('#idea-origin').textContent=post?.status==='idea'?`Beim Speichern wird „${ideaTitle(post)}“ zum Beitrag.`:'';$('#variant-announcement').textContent='';composerBaseText=post?.text??continuation?.seed?.text??'';composerVariantTexts=structuredClone(post?.variantTexts??continuation?.seed?.variantTexts??{});activeTextTarget='base';$('#post-text').value=composerBaseText;$('#post-tags').value=formatIdeaTags(post?.tags||[]);$('#composer-actions').open=$('#continue-composer').checked;composerLabelState={title:post?.title||'',tags:[...(post?.tags||[])],raw:formatIdeaTags(post?.tags||[]),rendered:$('#post-tags').value,baseline:formatIdeaTags(post?.tags||[])};composerMissingMedia=false;$('#workspace-missing-media').hidden=true;composerImages.reset(post?.mediaItems||[]);composerMedia=composerImages.selected;composerCover=post?.cover||null;const channels=continuation?.channels||post?.channels||defaultPostChannels(state.channels,channel,draft);
   renderComposerChannels(channels);const tomorrow=addDays(zonedNow(post?.timeZone||currentZone()),1);setComposerDate(date||post?.scheduledAt?.slice(0,10)||dateKey(tomorrow));if(post?.scheduledAt)$('#post-time').value=post.scheduledAt.slice(11,16);populateZoneSelect($('#post-zone'),continuation?.timeZone||post?.timeZone||currentZone());if(continuation?.appointment){
   const appointment=continuation.appointment;
   $('#post-date').value=appointment.local.slice(0,10);
@@ -666,7 +723,12 @@ function openComposer(id=null,date=null,draft=false,continuation=null){if(!state
     scheduledInstant:appointment.scheduledAt,
     scheduleBinding:appointment.scheduleBinding
   });
-}else if(continuation&&!continuation.fromLibrary){$('#post-date').value='';$('#post-time').value='';$('#media-file').value='';}$('#edit-actions').hidden=!post||post.status==='idea';$('#form-errors').hidden=true;$('#schedule-post').disabled=false;$('#save-draft').disabled=false;$('#post-date').min=dateKey(zonedNow($('#post-zone').value));renderMediaEditor();renderVariantTabs();renderPreview();initialEditor=editorSnapshot();$('#composer').showModal();const mastodon=refreshMastodonPlanningStatus($('#composer'));if(typeof composerAccounts!=='undefined')void composerAccounts?.open(mastodon);if(!workspaceRestoring)workspaceUI?.editorOpened({sourcePostId:post?.id||null,basePlannerRevision:Number.isSafeInteger(store.plannerRevision)?store.plannerRevision:null});if(typeof updateChannelMediaAvailability==='function')updateChannelMediaAvailability();updateDraftSplitAvailability();const openedGeneration=composerGeneration,focusAtOpen=document.activeElement;requestAnimationFrame(()=>{if(composerGeneration!==openedGeneration||!$('#composer').open)return;if($('#calendar-reschedule-summary').hidden){if(document.activeElement!==focusAtOpen)return;$('#composer .composer-body').scrollTop=0;$('#post-text').focus({preventScroll:true});}else{$('#post-date').scrollIntoView({block:'center'});$('#post-date').focus({preventScroll:true});}})}
+}else if(continuation&&!continuation.fromLibrary){$('#post-date').value='';$('#post-time').value='';$('#media-file').value='';}$('#edit-actions').hidden=!post||post.status==='idea';$('#form-errors').hidden=true;$('#schedule-post').disabled=false;$('#save-draft').disabled=false;$('#post-date').min=dateKey(zonedNow($('#post-zone').value));renderMediaEditor();renderVariantTabs();renderPreview();initialEditor=editorSnapshot();$('#composer').showModal();
+  if(typeof brandPicker==='function'){
+    composerBrands=brandPicker($('#composer-brand'),{postId:post?.id||null,initial:continuation?.brandId,
+      warn:text=>{if($('#composer').open){$('#form-errors').hidden=false;$('#form-errors').textContent=text}}});
+  }
+  const mastodon=refreshMastodonPlanningStatus($('#composer'));if(typeof composerAccounts!=='undefined')void composerAccounts?.open(mastodon);if(!workspaceRestoring)workspaceUI?.editorOpened({sourcePostId:post?.id||null,basePlannerRevision:Number.isSafeInteger(store.plannerRevision)?store.plannerRevision:null});if(typeof updateChannelMediaAvailability==='function')updateChannelMediaAvailability();updateDraftSplitAvailability();const openedGeneration=composerGeneration,focusAtOpen=document.activeElement;requestAnimationFrame(()=>{if(composerGeneration!==openedGeneration||!$('#composer').open)return;if($('#calendar-reschedule-summary').hidden){if(document.activeElement!==focusAtOpen)return;$('#composer .composer-body').scrollTop=0;$('#post-text').focus({preventScroll:true});}else{$('#post-date').scrollIntoView({block:'center'});$('#post-date').focus({preventScroll:true});}})}
 function applyCalendarReschedule(post,proposal){
   if(calendarRescheduleBusy()||proposal.unchanged)return false;
   openComposer(post.id);
@@ -686,12 +748,47 @@ function renderImageReorderControls(count,index){
  return `<div class="media-reorder" role="group" aria-label="Bildreihenfolge"><button type="button" class="icon-button" data-action="move-media-left" aria-label="Bild nach links verschieben" title="Bild nach links verschieben" ${index===0?'disabled':''}>${icon('chevron-left')}</button><button type="button" class="icon-button" data-action="move-media-right" aria-label="Bild nach rechts verschieben" title="Bild nach rechts verschieben" ${index===count-1?'disabled':''}>${icon('chevron-right')}</button></div>`;
 }
 function renderMediaEditor(){const rich=typeof composerChannelMedia!=='undefined'&&!!composerChannelMedia;$('#media-total').hidden=rich||!composerImages.length;for(const id of ['add-media','add-video','add-media-batch','choose-saved-image','generate-post-image']){const el=$('#'+id);if(el)el.disabled=rich||saving;}const lock=$('#channel-media-lock');if(lock){lock.hidden=!rich;lock.textContent=state.posts?.find(p=>p.id===editingId)?.status==='draft'?'Medien je Kanal · unter „Weitere Optionen“ bearbeiten.':'Medien je Kanal · Vorschau wechseln.';}const drop=$('#composer-file-drop');if(drop)drop.hidden=rich;if(rich){$('#media-strip').innerHTML='';$('#media-total').textContent='';$('#media-editor').hidden=true;return;}composerMedia=composerImages.selected;if(isVideoMedia(composerMedia)){
- const m=composerMedia;$('#media-strip').innerHTML='';$('#media-total').textContent='1 Video';const media=$('#media-editor');media.hidden=false;media.className='media-editor';media.innerHTML=`<div class="media-alt"><strong>${esc(m.name)}</strong><label for="media-alt">Beschreibung${m.id?' (schreibgeschützt)':''}</label><input id="media-alt" maxlength="2000" ${m.id?'readonly':''} value="${esc(m.alt||'')}"></div><details class="ui-disclosure composer-video-tools"><summary>Video bearbeiten</summary><a class="button subtle" href="${esc(mediaSource(m))}" download="${esc(m.name)}">${icon('download')}Original herunterladen</a><button type="button" class="button subtle" data-action="preserve-video-original">Original als Entwurf behalten</button><span id="preserve-original-status" role="status" class="field-hint">${m.id?'Nur unverändert gespeicherte Beiträge. Erst sichern, dann kürzen.':'Original zuerst speichern und erneut öffnen.'}${preservedOriginalLink()}</span>${m.type==='video/mp4'?'<button type="button" class="button subtle" data-action="trim-video-start">MP4-Anfang kürzen (ohne Ton)</button>':''}<button type="button" class="button subtle" data-action="trim-video-tail">${m.type==='video/mp4'?'MP4':'WebM'}-Ende kürzen</button></details><button type="button" class="icon-button" data-action="remove-media" aria-label="Video entfernen">${icon('x')}</button>`;return;}
+ const m=composerMedia,mp4=m.type==='video/mp4';
+ $('#media-strip').innerHTML='';
+ $('#media-total').textContent='1 Video';
+ const media=$('#media-editor');
+ media.hidden=false;
+ media.className='media-editor video-attachment';
+ media.innerHTML=`
+   <div class="video-file-name">${icon('video')}<strong><bdi>${esc(m.name)}</bdi></strong>
+     <button type="button" class="icon-button" data-action="remove-media" aria-label="Video entfernen" title="Video entfernen">${icon('x')}</button>
+   </div>
+   <div class="media-alt">
+     ${m.id?`<span class="video-description-label">Beschreibung ${icon('lock')}<span class="sr-only">(schreibgeschützt)</span></span>
+       <p id="media-alt" tabindex="-1">${esc(m.alt||'Keine Beschreibung hinterlegt.')}</p>`:
+       `<label for="media-alt">Beschreibung</label><textarea id="media-alt" rows="3" maxlength="2000" placeholder="Was ist im Video zu sehen?">${esc(m.alt||'')}</textarea>`}
+   </div>
+   <details class="ui-disclosure composer-video-tools">
+     <summary>Video bearbeiten${icon('chevron-down')}</summary>
+     <div class="video-tool-group" role="group" aria-labelledby="video-backup-label">
+       <strong id="video-backup-label">Original sichern</strong>
+       <div class="video-tool-actions">
+         <a class="button subtle" href="${esc(mediaSource(m))}" download="${esc(m.name)}">${icon('download')}Original herunterladen</a>
+         <button type="button" class="button subtle" data-action="preserve-video-original" aria-describedby="preserve-original-status">${icon('copy')}Als Entwurf sichern</button>
+       </div>
+       <div id="preserve-original-status" role="status" class="field-hint">${m.id?'Speichere offene Änderungen, bevor du das Original als Entwurf sicherst.':'Für eine Kopie als Entwurf speichere den Beitrag und öffne ihn erneut.'}${preservedOriginalLink()}</div>
+     </div>
+     <div class="video-tool-group" role="group" aria-labelledby="video-trim-label">
+       <strong id="video-trim-label">${mp4?'MP4':'WebM'} kürzen</strong>
+       <div class="video-tool-actions">
+         ${mp4?`<button type="button" class="button subtle" data-action="trim-video-start">${icon('scissors')}Anfang kürzen (ohne Ton)</button>`:''}
+         <button type="button" class="button subtle" data-action="trim-video-tail">${icon('scissors')}Ende kürzen</button>
+       </div>
+     </div>
+   </details>`;
+ return;
+}
 videoPreviewURLs.clear();const strip=$('#media-strip');strip.innerHTML=composerImages.rows.map((row,index)=>`<button type="button" class="carousel-thumb" data-media-key="${esc(row.key)}" aria-label="Bild ${index+1} auswählen" aria-pressed="${row.key===composerImages.selectedKey}"><img src="${esc(mediaSource(row.media))}" alt=""><span>${index+1}</span></button>`).join('');$('#media-total').textContent=`${composerImages.length} / 10 Bilder`;const media=$('#media-editor');if(composerMedia){media.hidden=false;media.className='media-editor';media.innerHTML=`<img class="media-thumbnail" src="${esc(mediaSource(composerMedia))}" alt="${esc(composerMedia.alt)}"><div class="media-alt"><label for="media-alt">Alternativtext${imageAltIsReadOnly(composerMedia)?' (schreibgeschützt)':''}</label><input id="media-alt" maxlength="${imageAltIsReadOnly(composerMedia)?2000:500}" ${imageAltIsReadOnly(composerMedia)?'readonly':''} placeholder="Was ist auf dem Bild zu sehen?" value="${esc(composerMedia.alt||'')}"></div>${imageAltIsReadOnly(composerMedia)?`<button type="button" class="button subtle" data-action="edit-saved-alt">${icon('edit')}Beschreibung ändern</button>`:''}<button type="button" class="button subtle media-edit-action" data-action="edit-image">${icon('crop')}Bild bearbeiten / ersetzen</button>${renderImageReorderControls(composerImages.length,composerImages.index)}<button type="button" class="icon-button" data-action="remove-media" aria-label="Bild entfernen">${icon('x')}</button>`}else if(composerCover){media.hidden=false;media.className='media-editor';media.innerHTML=`<div class="cover cover-${composerCover}" data-demo-cover role="img" aria-label="Demo-Illustration"></div><div class="media-alt"><label>Demo-Illustration</label><span class="field-hint">Abstraktes Beispielbild</span></div><button type="button" class="icon-button" data-action="remove-media" aria-label="Demo-Illustration entfernen">${icon('x')}</button>`}else{media.hidden=true;media.innerHTML=''}}
 function refreshMediaFocus(action=null){
   renderMediaEditor();renderPreview();
   const requested=action?Array.from(document.querySelectorAll('#media-editor [data-action], #preview-cover [data-action]')).find(button=>button.dataset.action===action&&!button.disabled):null;
-  const selected=Array.from(document.querySelectorAll('#media-strip [data-media-key]')).find(button=>button.dataset.mediaKey===composerImages.selectedKey);
+  const selected=composerImages.length===1 ? $('#media-editor [data-action="edit-image"]') :
+    Array.from(document.querySelectorAll('#media-strip [data-media-key]')).find(button=>button.dataset.mediaKey===composerImages.selectedKey);
   (requested||selected||$('#add-media'))?.focus({preventScroll:true});
 }
 function editorPost(){return{...(typeof composerLabelState!=='undefined'&&composerLabelState?.title?{title:composerLabelState.title}:{}),...(typeof editingId!=='undefined'&&editingId?{id:editingId}:{}),text:composerBaseText,variantTexts:composerVariantTexts,channels:$$('#composer-channels input:checked').map(i=>i.value),mediaItems:composerImages.items,...(typeof composerCover!=='undefined'&&composerCover?{cover:composerCover}:{}),...(typeof composerChannelMedia!=='undefined'&&composerChannelMedia?{channelMediaItems:composerChannelMedia}:{})}}
@@ -877,6 +974,8 @@ async function savePost(status,{delivery=false,review=null,variantMedia=null}={}
   if(advancing&&blocked())return;
   const submittedGeneration=advancing?composerGeneration:null;
   if(composerMissingMedia){$('#form-errors').hidden=false;$('#form-errors').textContent='Das Bild aus der Arbeitsfassung fehlt. Wähle es erneut aus oder bestätige bewusst, ohne dieses Bild weiterzuarbeiten.';focusComposerErrors($('#form-errors'));return;}
+  const brandScope=typeof composerBrands==='undefined'?null:composerBrands;
+  if(brandScope?.binding||brandScope?.busy&&brandScope.id){notify('Marke wird gesichert. Bitte kurz warten.');return}
   const previous=state.posts.find(p=>p.id===editingId),now=new Date().toISOString();
   let initial;try{initial=JSON.parse(initialEditor)}catch{initial={}}
   let tags;try{tags=editedPostLabels(composerLabelState?.tags??previous?.tags,currentComposerRawTags(),composerLabelState?.baseline??initial.tags);}catch(error){$('#composer-actions').open=true;$('#form-errors').hidden=false;$('#form-errors').textContent=error.message;focusComposerErrors($('#form-errors'));return;}
@@ -886,7 +985,21 @@ async function savePost(status,{delivery=false,review=null,variantMedia=null}={}
   const errors=validatePost(post);
   if(errors.length){$('#form-errors').hidden=false;$('#form-errors').innerHTML=`<ul>${errors.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`;focusComposerErrors($('#form-errors'),{errors,post});return;}
   workspaceUI?.beforePostSave();const submittedEditor=editorSnapshot();saving=true;setComposerBusy(true);let success=false;
-  try { let posts;if(composerIdeaFingerprint){posts=commitIdeaDraft(state.posts,post,{sourceFingerprint:composerIdeaFingerprint,now,allowedChannels:CHANNELS.map(c=>c.id)});}else{posts=state.posts.filter(p=>p.id!==post.id);posts.push(post);}success=await persist({...state,posts},{requireReceipt:advancing});if(success)composerIdeaFingerprint=null;}catch(error){$('#form-errors').hidden=false;$('#form-errors').textContent=error.message;notify(error.message);}
+  try { let posts;if(composerIdeaFingerprint){posts=commitIdeaDraft(state.posts,post,{sourceFingerprint:composerIdeaFingerprint,now,allowedChannels:CHANNELS.map(c=>c.id)});}else{posts=state.posts.filter(p=>p.id!==post.id);posts.push(post);}success=await persist({...state,posts},{requireReceipt:advancing});if(success){
+    composerIdeaFingerprint=null;
+    if(brandScope?.id&&!brandScope.postId){
+      try{await brandScope.bind([post.id])}
+      catch{
+        // Planner writes have already committed. Do not retry or publish: leave
+        // the saved draft open and resolve its actual server assignment afresh.
+        editingId=post.id;initialEditor=submittedEditor;
+        const text='Beitrag gespeichert. Marke nicht bestätigt. Bitte erneut auswählen.';
+        $('#form-errors').hidden=false;$('#form-errors').textContent=text;notify(text);
+        composerBrands=brandPicker($('#composer-brand'),{postId:post.id,warn:notify});
+        return;
+      }
+    }
+  }}catch(error){$('#form-errors').hidden=false;$('#form-errors').textContent=error.message;notify(error.message);}
   finally { saving=false;setComposerBusy(false); }
   if(!success)focusComposerErrors($('#form-errors'));
   if(success){
@@ -1120,7 +1233,7 @@ async function confirmDraftSplit(token){
 }
 function showInfo(title,html){$('#info-title').textContent=title;$('#info-content').innerHTML=html;hydrateIcons($('#info-content'));if(!$('#info-dialog').open)$('#info-dialog').showModal()}
 function showChannels(){showInfo('Deine Planungsziele',`${CHANNELS.map(c=>`<div class="info-channel">${platform(c.id)}<span><strong>${c.name}</strong><small>${esc(c.handle)}</small></span><span class="demo-chip">${c.id==='mastodon'?'Planungsziel':'Beispielprofil'}</span></div>`).join('')}`)}
-function showSettings(){const cloud=config.storageMode==='server'&&!localFallback;showInfo('Einstellungen',`${cloud?'':'<p role="status">Speicher nicht verfügbar.</p>'}<label for="settings-timezone">Zeitzone</label><select id="settings-timezone" class="settings-zone" aria-label="Standardzeitzone"></select>${defaultTimeZone()!==currentZone()&&isTimeZone(defaultTimeZone())?`<button type="button" class="button quiet" id="device-zone">${icon("clock")}Gerätezeit · ${esc(defaultTimeZone())}</button>`:''}<div class="settings-actions"><button class="button subtle" data-action="connections">${icon("link")}Verbindungen ansehen</button><button class="button subtle" data-action="save-timezone">Zeitzone speichern</button><button type="button" class="button subtle" data-ai-settings>${icon("sparkles")}OpenAI</button><a class="button subtle" href="/automation.html">${icon("send")}MCP &amp; API</a></div><details class="settings-transfer"><summary>Import und Export</summary><div class="settings-actions"><button class="button subtle" data-action="export">${icon('download')}Planung exportieren</button><button class="button subtle" data-action="import-planning">${icon("folder")}Planung importieren</button></div></details>`);populateZoneSelect($('#settings-timezone'),currentZone());
+function showSettings(){const cloud=config.storageMode==='server'&&!localFallback;showInfo('Einstellungen',`${cloud?'':'<p role="status">Speicher nicht verfügbar.</p>'}<div class="account-settings"><label for="settings-timezone">${icon("clock")}Zeitzone</label><div class="settings-time"><select id="settings-timezone" class="settings-zone" aria-label="Standardzeitzone"></select><button type="button" class="button primary" data-action="save-timezone" aria-label="Zeitzone speichern">${icon("check")}Speichern</button></div>${defaultTimeZone()!==currentZone()&&isTimeZone(defaultTimeZone())?`<button type="button" class="button quiet" id="device-zone">${icon("clock")}Gerätezeit · ${esc(defaultTimeZone())}</button>`:''}<div class="settings-links"><button type="button" class="button quiet" data-action="connections" aria-label="Verbindungen ansehen">${icon("link")}Verbindungen${icon("chevron-right")}</button><button type="button" class="button quiet" data-ai-settings>${icon("sparkles")}OpenAI${icon("chevron-right")}</button><a class="button quiet" href="/automation.html">${icon("layers")}MCP &amp; API${icon("chevron-right")}</a></div><details class="settings-transfer"><summary>Import und Export</summary><div class="settings-actions"><button class="button subtle" data-action="export">${icon('download')}Planung exportieren</button><button class="button subtle" data-action="import-planning">${icon("folder")}Planung importieren</button></div></details></div>`);populateZoneSelect($('#settings-timezone'),currentZone());
  const device=$('#device-zone');
  if(device)device.onclick=()=>{
    $('#settings-timezone').value=defaultTimeZone();
@@ -1445,6 +1558,21 @@ function openCalendarAppointment(button){
     if(zonedInstant(local,currentZone())<=new Date())throw Error('Wähle einen Zeitpunkt in der Zukunft.');
     openComposer(null,day,false,{channels:[channel==='all'?'instagram':channel],timeZone:currentZone(),appointment:{local}});
   }catch(error){notify(error.message);}
+}
+
+// A day drill-down does not replace the user's preferred calendar range.
+function openPlannerDay(button){
+  if(!['home','calendar','list'].includes(view)||!$('#content').contains(button)||document.querySelector('dialog[open]'))return;
+  const day=queueCalendarDay(button.dataset.openDay);
+  if(!day)return;
+  anchor=day;
+  range='day';
+  if(view==='home'){
+    channel='all';query='';postTag='';calendarStatus='all';$('#search').value='';
+  }
+  if(view==='calendar')render();
+  else goView('calendar');
+  $('#period-title').focus();
 }
 
 function stepCalendar(direction){
@@ -2359,7 +2487,7 @@ function openQueuePriority(button){
   if(!queuePriorityAvailable(state,post,channel)||!channelQueue(state,{channel,query,tag:postTag,status:queueStatus,journal}).rows.some(item=>item.id===post.id))return;
   queuePriorityUI?.open(post.id,channel);
 }
-document.addEventListener('click',async event=>{const button=event.target.closest('button');if(!button)return;if(typeof composerChannelMedia!=='undefined'&&composerChannelMedia&&(['remove-media','move-media-left','move-media-right','remove-variant-channel','edit-image','edit-saved-alt','apply-saved-alt','trim-video-start','trim-video-tail'].includes(button.dataset.action)||button.dataset.mediaKey))return;if(button.dataset.mediaKey){if(saving||(mediaLoading&&mediaBatchGeneration!==mediaGeneration)||savedAltEdit)return;invalidatePendingImageBatch();composerImages.select(button.dataset.mediaKey);refreshMediaFocus();return;}if(button.dataset.ideaId){openIdea(button.dataset.ideaId);return}if(button.dataset.prepareIdea){beginIdeaPost(button.dataset.prepareIdea);return}if(button.dataset.reuseIdea){await ideaReuseUI?.run(button.dataset.reuseIdea);return}if(button.dataset.composerFocus){if(saving||mediaLoading||!$('#composer').open)return;const target=button.dataset.composerFocus==='date'?$('#post-date'):button.dataset.composerFocus==='channels'?$('#composer-channels input'):null;if(target&&!target.disabled){target.focus({preventScroll:true});target.scrollIntoView({block:'center',behavior:'instant'});}return;}if(button.dataset.textTarget){switchTextTarget(button.dataset.textTarget,button.classList.contains('channel-check'));return}if(button.dataset.homeExpand){const key=button.dataset.homeExpand;if(['upcoming','overdue','review','drafts'].includes(key)){homeExpanded.has(key)?homeExpanded.delete(key):homeExpanded.add(key);render();$(`[data-home-expand="${key}"]`)?.focus();}return;}if(button.dataset.openDay&&view==='home'){const day=queueCalendarDay(button.dataset.openDay);if(!day)return;channel='all';query='';postTag='';calendarStatus='all';$('#search').value='';anchor=day;range='day';goView('calendar');return;}if(button.dataset.homeView){channel='all';query='';postTag='';ideaTag='';calendarStatus='all';$('#search').value='';anchor=queueCalendarDay(button.dataset.homeDate)||zonedNow(currentZone());goView(button.dataset.homeView);return;}if(button.dataset.view){goView(button.dataset.view);return}if(button.dataset.queuePriority){openQueuePriority(button);return}if(button.dataset.postId){openComposer(button.dataset.postId);return}if(button.dataset.slotInstant||button.dataset.calendarHour){openCalendarAppointment(button);return}if(button.dataset.backlogStage||button.dataset.backlogLayout||button.dataset.backlogPlan||button.dataset.backlogHandoff){backlogAction(button);return}if(button.dataset.libraryPreview||button.dataset.libraryCopy||button.dataset.libraryKind||button.dataset.action==='library-reset'){await libraryAction(button);return}if(button.dataset.insightDay){const day=queueCalendarDay(button.dataset.insightDay);if(view==='insights'&&day){anchor=day;range='day';channel='all';postTag='';query='';calendarStatus='all';$('#search').value='';goView('calendar');}return}if(button.dataset.newDate){openComposer(null,button.dataset.newDate);return}if(button.dataset.channel){channel=channel===button.dataset.channel?'all':button.dataset.channel;goView('queue');return}if(button.dataset.range){range=button.dataset.range;rememberCalendarRange(range);render();return}switch(button.dataset.action){case'edit-channel-media':channelMediaUI?.open();break;case'previous-channel-media':case'next-channel-media':{const id=$('#preview-channel').value,items=composerChannelMedia?.[id]||[];channelPreviewIndex[id]=Math.max(0,Math.min(items.length-1,(channelPreviewIndex[id]||0)+(button.dataset.action==='previous-channel-media'?-1:1)));renderPreview(id);break;}case'date-shift':dateShiftUI?.open(periodPosts(relevantPosts()).map(post=>post.id));break;case'queue-calendar':openQueueCalendar(button);break;case'find-posting-time':if(!saving&&!mediaLoading&&queuePanel?.openSearch())$('#queue-panel').scrollIntoView({block:'nearest',behavior:'instant'});break;case'review-posting-times':if(!saving&&!mediaLoading&&state.channels.some(c=>c.id===button.dataset.reviewChannel))postingTimesUI?.open(button.dataset.reviewChannel);break;case'queue-clear':query='';postTag='';$('#search').value='';render();$('#search').focus();break;case'queue-drafts':query='';postTag='';$('#search').value='';goView('drafts');break;case'queue-times':postingTimesUI?.open(channel==='all'?null:channel);break;case'return-drafts':returnDraftsUI?.open(channelQueue(state,{channel,query,tag:postTag,status:queueStatus,journal}).rows.map(post=>post.id));break;case'queue-swap':queueSwapUI?.open(channelQueue(state,{channel,query,tag:postTag,status:queueStatus,journal}).rows.map(post=>post.id),channel);break;case'queue-reflow':queueReflowUI?.open(channel);break;case'new-idea':openIdea();break;case'ask-delete-idea':showInfo('Idee löschen?',`<p>Die gespeicherte Idee und ungespeicherte Änderungen werden entfernt. Du kannst die gespeicherte Idee anschließend kurz über „Rückgängig“ wiederherstellen.</p><div class="settings-actions"><button class="button subtle" data-action="close-info">Idee behalten</button><button class="button primary" data-action="delete-idea-confirm">Idee löschen</button></div>`);break;case'delete-idea-confirm':await deleteIdea();break;case'close-idea':askDiscardIdea();break;case'discard-idea':closeIdea();break;case'clear-idea-filters':ideaTag='';query='';$('#search').value='';render();dismissFilterMenu();break;case'reset-variant-confirm':{const id=button.dataset.variantChannel;delete composerVariantTexts[id];$('#info-dialog').close();switchTextTarget(id,true);$('#variant-announcement').textContent=`${CHANNELS.find(c=>c.id===id).name} verwendet wieder den Basistext.`;break}case'remove-variant-channel':{const id=button.dataset.variantChannel;delete composerVariantTexts[id];const input=$(`#composer-channels input[value="${id}"]`);if(input)input.checked=false;$('#info-dialog').close();switchTextTarget('base',true);$('#variant-announcement').textContent='Kanal und eigener Text entfernt.';break}case'manual-time':manualComposerTime();break;case'new-post':openComposer();break;case'new-draft':openComposer(null,null,true);break;case'replace-drafts':draftReplaceUI?.open(relevantPosts().sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).map(post=>post.id));break;case'label-drafts':draftLabelsUI?.open(relevantPosts().sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).map(post=>post.id));break;case'archive-drafts':archiveDraftsUI?.open(relevantPosts().sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).map(post=>post.id));break;case'batch-drafts':draftBatchUI?.open(relevantPosts().sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).map(post=>post.id));break;case'fill-draft-slots':draftBatchUI?.open((view==='queue'?channelQueue(state,{channel,query,tag:postTag,status:'draft',journal}).rows:filterPosts(state.posts,{channel,query,tag:postTag,status:'draft'})).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id)).map(post=>post.id));break;case'close-composer':askDiscard();break;case'close-info':$('#info-dialog').close();break;case'discard-composer':closeComposer();break;case'channels':showChannels();break;case'connections':if($('#info-dialog').open)$('#info-dialog').close();goView('connections');break;case'open-more':{const dialog=$('#more-dialog');dialog.showModal();dialog.querySelector('[aria-current="page"]')?.focus();break;}case'settings':if($('#more-dialog').open)$('#more-dialog').close();showSettings();break;case'close-more':$('#more-dialog').close();break;case'help':showHelp();break;case'preserve-video-original':await preserveVideoOriginal();break;case'open-preserved-original':openPreservedOriginal(button.dataset.originalId);break;case'trim-video-start':openVideoTail('start');break;case'trim-video-tail':openVideoTail();break;case'edit-saved-alt':openSavedAlt();break;case'cancel-saved-alt':cancelSavedAlt();break;case'apply-saved-alt':await applySavedAlt();break;case'edit-image':cancelSavedAlt();openImageStudio(true);break;case'previous-media':case'next-media':case'move-media-left':case'move-media-right':{if(saving||(mediaLoading&&mediaBatchGeneration!==mediaGeneration)||savedAltEdit)break;invalidatePendingImageBatch();const direction=['previous-media','move-media-left'].includes(button.dataset.action)?-1:1;if(button.dataset.action.startsWith('move'))composerImages.move(direction);else{const row=composerImages.rows[composerImages.index+direction];if(row)composerImages.select(row.key);}refreshMediaFocus(button.dataset.action);break;}case'remove-media':if(saving||(mediaLoading&&mediaBatchGeneration!==mediaGeneration))break;invalidatePendingImageBatch();cancelSavedAlt(false);composerMissingMedia=false;$('#workspace-missing-media').hidden=true;mediaGeneration++;mediaLoading=false;updateSaveAvailability();composerImages.remove();composerMedia=composerImages.selected;composerCover=null;refreshMediaFocus();break;case'archive-post':await archivePostAction('archive');break;case'copy-archive':await archivePostAction('copy',button.dataset.archiveId);break;case'delete-post':await deletePost();break;case'duplicate-post':await duplicatePost();break;case'split-draft':openDraftSplit();break;case'cancel-draft-split':closeDraftSplit();break;case'confirm-draft-split':await confirmDraftSplit(button.dataset.splitToken);break;case'export-calendar':downloadCalendar();break;case'export':exportData();break;case'open-folder-import':$('#folder-import-file').click();break;case'import-planning':if($('#info-dialog').open)$('#info-dialog').close();plannerImportUI?.open();break;case'save-timezone':await saveTimezone();break;case'clear-filters':channel='all';query='';postTag='';calendarStatus='all';$('#calendar-status').value='all';$('#search').value='';render();dismissFilterMenu();break}});
+document.addEventListener('click',async event=>{const button=event.target.closest('button');if(!button)return;if(typeof composerChannelMedia!=='undefined'&&composerChannelMedia&&(['remove-media','move-media-left','move-media-right','remove-variant-channel','edit-image','edit-saved-alt','apply-saved-alt','trim-video-start','trim-video-tail'].includes(button.dataset.action)||button.dataset.mediaKey))return;if(button.dataset.mediaKey){if(saving||(mediaLoading&&mediaBatchGeneration!==mediaGeneration)||savedAltEdit)return;invalidatePendingImageBatch();composerImages.select(button.dataset.mediaKey);refreshMediaFocus();return;}if(button.dataset.ideaId){openIdea(button.dataset.ideaId);return}if(button.dataset.prepareIdea){beginIdeaPost(button.dataset.prepareIdea);return}if(button.dataset.reuseIdea){await ideaReuseUI?.run(button.dataset.reuseIdea);return}if(button.dataset.composerFocus){if(saving||mediaLoading||!$('#composer').open)return;const target=button.dataset.composerFocus==='date'?$('#post-date'):button.dataset.composerFocus==='channels'?$('#composer-channels input'):null;if(target&&!target.disabled){target.focus({preventScroll:true});target.scrollIntoView({block:'center',behavior:'instant'});}return;}if(button.dataset.textTarget){switchTextTarget(button.dataset.textTarget,button.classList.contains('channel-check'));return}if(button.dataset.homeExpand){const key=button.dataset.homeExpand;if(['upcoming','overdue','review','drafts'].includes(key)){homeExpanded.has(key)?homeExpanded.delete(key):homeExpanded.add(key);render();$(`[data-home-expand="${key}"]`)?.focus();}return;}if(button.dataset.openDay){openPlannerDay(button);return;}if(button.dataset.homeView){channel='all';query='';postTag='';ideaTag='';calendarStatus='all';$('#search').value='';anchor=queueCalendarDay(button.dataset.homeDate)||zonedNow(currentZone());goView(button.dataset.homeView);return;}if(button.dataset.view){goView(button.dataset.view);return}if(button.dataset.queuePriority){openQueuePriority(button);return}if(button.dataset.postId){openComposer(button.dataset.postId);return}if(button.dataset.slotInstant||button.dataset.calendarHour){openCalendarAppointment(button);return}if(button.dataset.backlogStage||button.dataset.backlogLayout||button.dataset.backlogPlan||button.dataset.backlogHandoff){backlogAction(button);return}if(button.dataset.libraryPreview||button.dataset.libraryCopy||button.dataset.libraryKind||button.dataset.action==='library-reset'){await libraryAction(button);return}if(button.dataset.insightDay){const day=queueCalendarDay(button.dataset.insightDay);if(view==='insights'&&day){anchor=day;range='day';channel='all';postTag='';query='';calendarStatus='all';$('#search').value='';goView('calendar');}return}if(button.dataset.newDate){openComposer(null,button.dataset.newDate);return}if(button.dataset.channel){channel=channel===button.dataset.channel?'all':button.dataset.channel;goView('queue');return}if(button.dataset.range){range=button.dataset.range;rememberCalendarRange(range);render();return}switch(button.dataset.action){case'edit-channel-media':channelMediaUI?.open();break;case'previous-channel-media':case'next-channel-media':{const id=$('#preview-channel').value,items=composerChannelMedia?.[id]||[];channelPreviewIndex[id]=Math.max(0,Math.min(items.length-1,(channelPreviewIndex[id]||0)+(button.dataset.action==='previous-channel-media'?-1:1)));renderPreview(id);break;}case'date-shift':dateShiftUI?.open(periodPosts(relevantPosts()).map(post=>post.id));break;case'queue-calendar':openQueueCalendar(button);break;case'find-posting-time':if(!saving&&!mediaLoading&&queuePanel?.openSearch())$('#queue-panel').scrollIntoView({block:'nearest',behavior:'instant'});break;case'review-posting-times':if(!saving&&!mediaLoading&&state.channels.some(c=>c.id===button.dataset.reviewChannel))postingTimesUI?.open(button.dataset.reviewChannel);break;case'queue-clear':query='';postTag='';$('#search').value='';render();$('#search').focus();break;case'queue-drafts':query='';postTag='';$('#search').value='';goView('drafts');break;case'queue-times':postingTimesUI?.open(channel==='all'?null:channel);break;case'return-drafts':returnDraftsUI?.open(channelQueue(state,{channel,query,tag:postTag,status:queueStatus,journal}).rows.map(post=>post.id));break;case'queue-swap':queueSwapUI?.open(channelQueue(state,{channel,query,tag:postTag,status:queueStatus,journal}).rows.map(post=>post.id),channel);break;case'queue-reflow':queueReflowUI?.open(channel);break;case'new-idea':openIdea();break;case'ask-delete-idea':showInfo('Idee löschen?',`<p>Die gespeicherte Idee und ungespeicherte Änderungen werden entfernt. Du kannst die gespeicherte Idee anschließend kurz über „Rückgängig“ wiederherstellen.</p><div class="settings-actions"><button class="button subtle" data-action="close-info">Idee behalten</button><button class="button primary" data-action="delete-idea-confirm">Idee löschen</button></div>`);break;case'delete-idea-confirm':await deleteIdea();break;case'close-idea':askDiscardIdea();break;case'discard-idea':closeIdea();break;case'clear-idea-filters':ideaTag='';query='';$('#search').value='';render();dismissFilterMenu();break;case'reset-variant-confirm':{const id=button.dataset.variantChannel;delete composerVariantTexts[id];$('#info-dialog').close();switchTextTarget(id,true);$('#variant-announcement').textContent=`${CHANNELS.find(c=>c.id===id).name} verwendet wieder den Basistext.`;break}case'remove-variant-channel':{const id=button.dataset.variantChannel;delete composerVariantTexts[id];const input=$(`#composer-channels input[value="${id}"]`);if(input)input.checked=false;$('#info-dialog').close();switchTextTarget('base',true);$('#variant-announcement').textContent='Kanal und eigener Text entfernt.';break}case'manual-time':manualComposerTime();break;case'new-post':openComposer();break;case'new-draft':openComposer(null,null,true);break;case'replace-drafts':draftReplaceUI?.open(relevantPosts().sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).map(post=>post.id));break;case'label-drafts':draftLabelsUI?.open(relevantPosts().sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).map(post=>post.id));break;case'archive-drafts':archiveDraftsUI?.open(relevantPosts().sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).map(post=>post.id));break;case'batch-drafts':draftBatchUI?.open(relevantPosts().sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).map(post=>post.id));break;case'fill-draft-slots':draftBatchUI?.open((view==='queue'?channelQueue(state,{channel,query,tag:postTag,status:'draft',journal}).rows:filterPosts(state.posts,{channel,query,tag:postTag,status:'draft'})).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id)).map(post=>post.id));break;case'close-composer':askDiscard();break;case'close-info':$('#info-dialog').close();break;case'discard-composer':closeComposer();break;case'channels':showChannels();break;case'connections':if($('#info-dialog').open)$('#info-dialog').close();goView('connections');break;case'open-more':{const dialog=$('#more-dialog');dialog.showModal();dialog.querySelector('[aria-current="page"]')?.focus();break;}case'settings':if($('#more-dialog').open)$('#more-dialog').close();showSettings();break;case'close-more':$('#more-dialog').close();break;case'help':showHelp();break;case'preserve-video-original':await preserveVideoOriginal();break;case'open-preserved-original':openPreservedOriginal(button.dataset.originalId);break;case'trim-video-start':openVideoTail('start');break;case'trim-video-tail':openVideoTail();break;case'edit-saved-alt':openSavedAlt();break;case'cancel-saved-alt':cancelSavedAlt();break;case'apply-saved-alt':await applySavedAlt();break;case'edit-image':cancelSavedAlt();openImageStudio(true);break;case'previous-media':case'next-media':case'move-media-left':case'move-media-right':{if(saving||(mediaLoading&&mediaBatchGeneration!==mediaGeneration)||savedAltEdit)break;invalidatePendingImageBatch();const direction=['previous-media','move-media-left'].includes(button.dataset.action)?-1:1;if(button.dataset.action.startsWith('move'))composerImages.move(direction);else{const row=composerImages.rows[composerImages.index+direction];if(row)composerImages.select(row.key);}refreshMediaFocus(button.dataset.action);break;}case'remove-media':if(saving||(mediaLoading&&mediaBatchGeneration!==mediaGeneration))break;invalidatePendingImageBatch();cancelSavedAlt(false);composerMissingMedia=false;$('#workspace-missing-media').hidden=true;mediaGeneration++;mediaLoading=false;updateSaveAvailability();composerImages.remove();composerMedia=composerImages.selected;composerCover=null;refreshMediaFocus();break;case'archive-post':await archivePostAction('archive');break;case'copy-archive':await archivePostAction('copy',button.dataset.archiveId);break;case'delete-post':await deletePost();break;case'duplicate-post':await duplicatePost();break;case'split-draft':openDraftSplit();break;case'cancel-draft-split':closeDraftSplit();break;case'confirm-draft-split':await confirmDraftSplit(button.dataset.splitToken);break;case'export-calendar':downloadCalendar();break;case'export':exportData();break;case'open-folder-import':$('#folder-import-file').click();break;case'import-planning':if($('#info-dialog').open)$('#info-dialog').close();plannerImportUI?.open();break;case'save-timezone':await saveTimezone();break;case'clear-filters':channel='all';query='';postTag='';calendarStatus='all';$('#calendar-status').value='all';$('#search').value='';render();dismissFilterMenu();break}});
 $('#composer-form').addEventListener('submit',e=>{e.preventDefault();savePost('scheduled')});$('#save-draft').addEventListener('click',()=>savePost('draft'));$('#post-text').addEventListener('input',handleTextInput);$('#composer-channels').addEventListener('change',handleChannelChange);$('#preview-channel').addEventListener('change',()=>renderPreview());$('#reset-variant').addEventListener('click',askResetVariant);$('#media-editor').addEventListener('input',e=>{if(!composerChannelMedia&&e.target.id==='media-alt'&&!imageAltIsReadOnly(composerMedia)){invalidatePendingImageBatch();composerImages.updateAlt(e.target.value);composerMedia=composerImages.selected;renderPreview()}});$('#add-video').addEventListener('click',()=>{if(!composerChannelMedia&&!saving&&!mediaLoading)$('#video-file').click();});$('#video-file').addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';void readVideo(file);});$('#add-media').addEventListener('click',()=>openImageStudio());$('#add-media-batch').addEventListener('click',()=>{if(!composerChannelMedia&&!saving)$('#media-files').click();});$('#media-files').addEventListener('change',e=>{const files=Array.from(e.target.files||[]);e.target.value='';void readMediaBatch(files);});$('#media-file').addEventListener('change',e=>{cancelSavedAlt();readMedia(e.target.files[0]);});$('#composer').addEventListener('cancel',e=>{if(e.target!==$('#composer'))return;e.preventDefault();askDiscard()});$('#composer').addEventListener('click',e=>{if(e.target===$('#composer')){const rect=$('#composer').getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)askDiscard()}});$('#search').addEventListener('input',e=>{if(view==='media')mediaQuery=e.target.value;else query=e.target.value;render()});$('#post-label-filter').addEventListener('change',e=>{postTag=e.target.value===''?'':JSON.parse(e.target.value);render()});$('#channel-filter').addEventListener('change',e=>{channel=e.target.value;render()});$('#calendar-status').addEventListener('change',event=>{calendarStatus=event.target.value;render()});$('#jump-date').addEventListener('change',event=>{if(/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)){anchor=new Date(`${event.target.value}T12:00`);render()}});$('#today').addEventListener('click',()=>{anchor=zonedNow(currentZone());render()});$('#previous').addEventListener('click',()=>stepCalendar(-1));$('#next').addEventListener('click',()=>stepCalendar(1));$('#toast-close').addEventListener('click',()=>{$('#toast').hidden=true;undoAction=null});$('#toast-undo').addEventListener('click',async()=>{const action=undoAction;undoAction=null;$('#toast').hidden=true;if(action)await action()});
 document.addEventListener('keydown',event=>plannerKey(event,document,view,openComposer,openIdea));
 window.addEventListener('beforeunload',e=>{if(splitPending||imageStudio.hasPendingWork||postingTimesUI?.dirty||($('#composer').open&&(workspaceUI?.hasUnsavedLocalInput||initialEditor!==editorSnapshot()))||($('#idea-dialog').open&&initialIdeaEditor!==ideaEditorSnapshot())){e.preventDefault();e.returnValue=''}});
@@ -2500,7 +2628,7 @@ void workspaceUI.init();
 for(const type of ['input','change'])$('#composer-form').addEventListener(type,()=>{if(!saving&&!workspaceRestoring)workspaceUI.captureChanged();});
 $('#workspace-without-image').addEventListener('click',()=>{if(saving)return;composerMissingMedia=false;$('#workspace-missing-media').hidden=true;workspaceUI.captureChanged();});
 
-postingTimesUI=createPostingTimesUI({fallbackFocus:()=>$('#composer').open?$('#post-date'):$('#open-posting-times'),dialog:$('#posting-times-dialog'),openButton:$('#open-posting-times'),getState:()=>state,isBusy:()=>saving||workspacePlannerReading||mediaLoading,
+postingTimesUI=createPostingTimesUI({fallbackFocus:()=>$('#composer').open?$('#post-date'):view==='insights'?$('#insights-period'):$('#open-posting-times'),dialog:$('#posting-times-dialog'),openButton:$('#open-posting-times'),getState:()=>state,isBusy:()=>saving||workspacePlannerReading||mediaLoading,
   saveState:async next=>{if(saving)throw Error('Eine Speicherung läuft noch.');saving=true;if($('#composer').open)setComposerBusy(true);try{const saved=normalizeState(await store.save(normalizeState(next)));state=saved;render();queuePanel?.invalidate();if($('#composer').open)renderTimingStatus();return saved;}finally{saving=false;if($('#composer').open)setComposerBusy(false);}},
   onSaved:()=>{queuePanel?.invalidate({force:true});if($('#composer').open)renderTimingStatus();}
 });
@@ -2581,7 +2709,7 @@ installComposerAI({
     if(saving||mediaLoading||workspacePlannerReading||workspaceRestoring||splitPending||!$('#composer').open||
       input.disabled||input.readOnly||document.querySelector('dialog[open]:not(#composer):not(#composer-ai-dialog)'))return null;
     const channel=CHANNELS.find(item=>item.id===activeTextTarget);
-    return {generation:composerGeneration,target:activeTextTarget,source:input.value,
+    return {generation:composerGeneration,target:activeTextTarget,source:input.value,brands:composerBrands,
       channels:channel?[channel.id]:inheritedChannels(editorPost()),label:channel?`Text für ${channel.name}`:'Basistext'};
   },
   onApply:text=>{
@@ -2611,7 +2739,8 @@ $('#generate-post-image').addEventListener('click',()=>{
   const target=$('#post-text');
   const original=target.value;
   const textTarget=activeTextTarget;
-  openAIDesk({mode:'image',inEditor:true,imageLabel:'Bild hinzufügen',target,source:original,channels:editorPost().channels,
+  if(composerBrands?.busy)return notify('Marken werden geladen.');
+  openAIDesk({mode:'image',brands:composerBrands,inEditor:true,imageLabel:'Bild hinzufügen',target,source:original,channels:editorPost().channels,
     attach:async(media,caption)=>{
       if(!$('#composer').open||composerGeneration!==generation||textTarget!==activeTextTarget||
         saving||mediaLoading||composerChannelMedia||original!==target.value)throw Error('Beitrag wurde geändert. Bitte Bild herunterladen.');
@@ -2648,7 +2777,7 @@ $('#ai-plan').onclick=()=>{
   const revision=state.revision,zone=currentZone();
   openAIPlan({zone,channels:state.channels,channel,posts:state.posts,
     setup:()=>openAIDesk({mode:'settings',source:'',target:null}),
-    async commit(drafts){
+    async commit(drafts,brands){
       if(saving||workspacePlannerReading||revision!==state.revision||zone!==currentZone())
         throw Error('Planung geändert. Bitte den aktuellen Stand prüfen.');
       const first=drafts.map(p=>proposalTime(p,zone).local).sort()[0];
@@ -2658,7 +2787,10 @@ $('#ai-plan').onclick=()=>{
         if(!ok||!drafts.every(d=>state.posts.some(p=>p.id===d.id&&p.status==='draft')))
           throw Error('Speicherung nicht bestätigt. Bitte vor erneutem Speichern den Stand prüfen.');
         anchor=new Date(first.slice(0,10)+'T12:00');range='week';channel='all';postTag='';query='';calendarStatus='all';
-        goView('calendar');notify(drafts.length+' Entwürfe im Kalender · kein Versand');
+        goView('calendar');
+        if(brands?.id)try{await brands.bind(drafts.map(d=>d.id))}
+        catch{notify('Entwürfe gespeichert. Markenzuordnung bitte in den Beiträgen prüfen.');return}
+        notify(drafts.length+' Entwürfe im Kalender · kein Versand');
       }finally{saving=false}
     }
   });
@@ -2676,18 +2808,19 @@ registerAIComposer(()=>{
   const start=view;
   const fromHome=start==='home';
   const empty=()=>Error('Editor gerade nicht verfügbar. Bitte erneut versuchen.');
-  function draft(text=''){
+  function draft(text='',brandId=null){
     if(start!==view||calendarRescheduleBusy(true))throw empty();
     if(fromHome)homePad.edit();
     else openComposer();
     if(!$('#composer').open)throw empty();
+    if(brandId)void composerBrands.refresh(brandId);
     if(text!==$('#post-text').value)applyCaption(text);
   }
   return {
     draft,
     imageLabel:'Beitrag planen',
-    attach:async(media,caption)=>{
-      draft(caption);
+    attach:async(media,caption,brandId)=>{
+      draft(caption,brandId);
       try{
         if(!await openSavedImages([media]))throw Error('Bild bitte aus der Mediathek auswählen.');
       }catch(error){closeComposer();throw error;}
@@ -2954,6 +3087,7 @@ if(plannerLoaded && !localFallback && !document.querySelector('dialog[open]')){
       const media=post.id&&store.galleryImages.find(item=>item.id===post.id);
       if(post.id&&!media)throw Error('Bild bitte in der Mediathek prüfen.');
       openComposer();
+      if(post.brandId)void composerBrands.refresh(post.brandId);
       applyCaption(post.text);
       if(media)await openSavedImages([media]);
     }

@@ -41,7 +41,7 @@ test('media guidance distinguishes local descriptions and the supported Meta han
   const notes=channelMediaNotes('facebook',[video]);
   assert.equal(notes[0].action,'edit-description');
   assert.match(notes[0].message,/Video: Beschreibung fehlt/);
-  assert.match(notes[1].message,/Meta-Übergabe/);
+  assert.equal(notes.length,1);
   assert.equal(channelMediaNotes('mastodon',[{...video,id:'saved-video'}])[0].action,null);
   assert.equal(channelMediaNotes('mastodon',[{...png,alt:' '}])[0].index,0);
 });
@@ -71,7 +71,9 @@ test('an Instagram MP4 is a Reel, never an image needing a crop or a format conv
   const [hint]=channelMediaNotes('instagram',[webm],opts);
   assert.match(hint.message,/Reels MP4/);
   assert.equal(hint.action,null);
-  assert.match(channelMediaNotes('facebook',[mp4])[0].message,/JPG oder PNG/);
+  assert.deepEqual(channelMediaNotes('facebook',[mp4]),[]);
+  assert.deepEqual(channelMediaNotes('linkedin',[mp4]),[]);
+  assert.match(channelMediaNotes('facebook',[webm])[0].message,/Meta-Übergabe/);
 });
 
 test('upload and Pin hints match the format supported by the Queue',()=>{
@@ -101,7 +103,7 @@ test('Bluesky accepts up to four images and manual transfers keep their attachme
   assert.match(channelMediaNotes('bluesky',[jpg,jpg,jpg,jpg,jpg])[0].message,/4 Bilder/);
   for (const id of ['threads','linkedin','reddit','x','mastodon']) {
     assert.deepEqual(channelMediaNotes(id,[]),[]);
-    assert.match(channelMediaNotes(id,[mp4])[0].message,/manuell/);
+    if(id!=='linkedin')assert.match(channelMediaNotes(id,[mp4])[0].message,/manuell/);
     assert.equal(channelMediaNotes(id,[jpg,png]).length,1);
   }
 });

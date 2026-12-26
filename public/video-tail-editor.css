@@ -1,1 +1,41 @@
-.video-tail-dialog{width:min(900px,94vw);max-height:90dvh;overflow:auto;border:1px solid #cbd5e1;border-radius:18px;padding:24px;background:#fff;color:#172033}.video-tail-dialog::backdrop{background:#10182899}.video-tail-previews{display:grid;grid-template-columns:1fr 1fr;gap:16px}.video-tail-previews video{display:block;width:100%;max-height:300px;background:#111;border-radius:10px}.video-tail-previews a{display:inline-block;margin-top:10px}.video-tail-dialog select{display:block;width:100%;padding:12px;margin-top:8px}.video-tail-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}@media(max-width:600px){.video-tail-previews{grid-template-columns:1fr}.video-tail-dialog{padding:16px}.video-tail-previews video{max-height:220px}}
+.video-tail-dialog {
+  width: min(840px,94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 24px;
+  background: var(--surface);
+  color: var(--ink);
+  line-height: 1.5;
+}
+.video-tail-dialog::backdrop {background:#17123270}
+.video-tail-dialog h2 {margin:0;font-size:21px;letter-spacing:-.4px}
+.video-tail-dialog details {margin:4px 0 16px;color:#565568;font-size:13px}
+.video-tail-dialog summary {width:fit-content;padding:6px 0;font-weight:600;cursor:pointer;color:var(--purple-dark)}
+.video-tail-dialog details p {margin:2px 0 6px}
+.video-tail-dialog h3 {margin:0 0 6px;font-size:14px}
+.video-tail-previews {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.video-tail-previews section {min-width:0}
+.video-tail-previews video {display:block;width:100%;max-height:min(33dvh,300px);background:#191925;border-radius:10px}
+.video-tail-previews a:not([hidden]) {display:inline-block;padding:8px 0;color:var(--purple-dark);font-size:13px}
+.video-tail-dialog label {display:block;margin-top:8px;font-weight:600}
+.video-tail-dialog select {display:block;width:100%;padding:10px 12px;min-height:44px;margin-top:6px;background:var(--surface);color:var(--ink);border:1px solid #c9c6d6;border-radius:8px;font:inherit;font-weight:400}
+.video-tail-dialog [data-tail="detail"]:empty {display:none}
+.video-tail-dialog [data-tail="status"] {margin:10px 0}
+.video-tail-dialog .video-tail-replace {font-size:13px;color:#565568}
+.video-tail-actions {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-top:20px}
+.video-tail-actions .button {font-size:14px;min-height:44px}
+
+/* The parsers attach a source only after validation. Never show a dead player
+   or replacement controls if there is no compatible file to work with. */
+.video-tail-dialog:has([data-tail="source"]:not([src])) {width:min(480px,94vw)}
+.video-tail-dialog:has([data-tail="source"]:not([src])) :is(.video-tail-previews,label,[data-tail="apply"]),
+.video-tail-dialog:has([data-tail="output"]:not([src])) .video-tail-replace,
+.video-tail-previews section:has(video:not([src])) {display:none}
+
+@media(max-width:600px) {
+  .video-tail-previews {grid-template-columns:1fr}
+  .video-tail-dialog {padding:16px}
+  .video-tail-previews video {max-height:220px}
+}

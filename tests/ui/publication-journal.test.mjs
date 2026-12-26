@@ -127,6 +127,14 @@ test('archived and removed journal posts stay readable without an edit control',
   assert.doesNotMatch(result,/data-post-id|data-journal-handoff/);
 });
 
+test('one unavailable feed may still refer to multiple publications or uploads', () => {
+  for (const feed of ['Manuelle Veröffentlichungen','YouTube-Uploads']) {
+    const result=renderPublicationJournal(plan,{phase:'ready',now,errors:[feed]});
+    assert.ok(result.includes(feed+' konnten nicht geladen werden.'));
+    assert.doesNotMatch(result,/journal-empty|Übergabe offen/);
+  }
+});
+
 test('partial failures do not produce false overdue work and keep healthy receipts visible', () => {
   const result=renderPublicationJournal(plan,{phase:'ready',now,manual:[manual],errors:['Meta-Verlauf']});
   assert.match(result,/Meta-Verlauf konnte nicht geladen werden/);

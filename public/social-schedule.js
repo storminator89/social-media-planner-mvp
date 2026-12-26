@@ -3,7 +3,7 @@ import {scheduleIssueMessage,scheduleTooSoon,watchScheduleDeadline} from './sche
 // Older previews have no reason code. A reason is never valid on a receipt,
 // a standalone post, or a preview that permits scheduling.
 export function readScheduleIssue(data) {
-  if (!Object.hasOwn(data,'scheduleIssue')) return {};
+  if (!Object.hasOwn(data,'scheduleIssue')) return data.hourly===true && data.canSchedule===true?{hourly:true}:{};
   const {scheduleIssue,state,scheduledAt,canSchedule} = data;
   if (state !== 'review' || !scheduledAt || canSchedule !== false || !scheduleIssueMessage(scheduleIssue)) {
     throw Error('SOCIAL_UNAVAILABLE');
@@ -58,6 +58,7 @@ export function createSocialSchedule(get,postId) {
     clear();
     current = data;
     showSocialTime(get('slot'),data.scheduledAt,data.timezone);
+    if (data.hourly && data.canSchedule) get('slot').querySelector('time').textContent += ' · Cloud-Versand zur ersten vollen Stunde ab diesem Termin';
     publish.classList.toggle('primary',!data.scheduledAt);
     feedback(data.scheduledAt && !data.canSchedule ? data.scheduleIssue ?? 'unavailable' : undefined);
     if (data.canSchedule) stopWatching = watchScheduleDeadline(data.scheduledAt,() => feedback('too_soon'));

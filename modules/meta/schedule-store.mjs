@@ -1,13 +1,17 @@
+import {heartbeatAge,cloudTarget,cloudMinutes} from '../automation/cloud-config.mjs';
+import {coversVideo} from '../automation/site-wakeups.mjs';
 import {metaGrantTable} from '../instagram/direct-config.mjs';
 import {timezone as validateTimezone} from '../data/domain.mjs';
 import {metaPublicationState} from './publication-history.mjs';
 
+export const nativeFacebookMode = row => row?.warning==='FACEBOOK_NATIVE' || row?.warning==='FACEBOOK_NATIVE_REEL';
+export const facebookReelMode = row => row?.warning==='FACEBOOK_REEL' || row?.warning==='FACEBOOK_NATIVE_REEL';
 const facebookLeadMs = 11 * 60 * 1000; // One minute of margin for the upload and Graph request.
 const minLeadMs = 60 * 1000;
 const maxLeadMs = 30 * 24 * 60 * 60 * 1000;
 const immediateWindowMs = 2 * minLeadMs;
 const graceMs = 2 * 60 * 60 * 1000;
-const heartbeatAgeMs = 5 * 60 * 1000;
+
 const listLimit = 200;
 const dueLimit = 5;
 const reasonPattern = /^[A-Z][A-Z0-9_]{0,63}$/;
@@ -76,11 +80,11 @@ const reviewedCredential = connection => `FROM ${metaGrantTable(connection)} AS 
 const matchesConnection = (row,connection) => connection.siteOrigin === row.site_origin &&
   connection.connectionId === row.connection_id && connection.revision === row.connection_revision;
 
-export async function scheduleAvailability(db, siteOrigin, now) {
+export async function scheduleAvailability(db, siteOrigin, now, env) {
   if (!milliseconds(now)) return false;
   try {
     const row = await stmt(db, 'SELECT last_seen_at_ms FROM meta_schedule_heartbeats WHERE site_origin=?', siteOrigin).first();
-    return milliseconds(row?.last_seen_at_ms) && row.last_seen_at_ms >= now - heartbeatAgeMs && row.last_seen_at_ms <= now;
+    return milliseconds(row?.last_seen_at_ms) && row.last_seen_at_ms >= now - heartbeatAge(env) && row.last_seen_at_ms <= now;
   } catch {
     return false;
   }
@@ -112,7 +116,7 @@ export async function hasConfirmedScheduleReceipt(db, row) {
 
 export function scheduleReceipt(job, publication) {
   const active = job.state === 'active';
-  const nativeFacebook = publication.warning === 'FACEBOOK_NATIVE' && publication.provider === 'facebook';
+  const nativeFacebook = nativeFacebookMode(publication) && publication.provider === 'facebook';
   let state = job.state;
   if (active) {
     state = publication.status === 'review' ? 'scheduled' : metaPublicationState(publication.status);
@@ -167,7 +171,8 @@ export async function assessSchedule(db, row, now, {immediate = false, connectio
   } catch {
     return unavailable;
   }
-  const native = row.warning === 'FACEBOOK_NATIVE';
+  const native = nativeFacebookMode(row);
+  if (row.warning==='FACEBOOK_NATIVE_REEL' && due>now+29*86400000) return {scheduleIssue:'reel_too_far'};
   if (native && due < now + facebookLeadMs) return {scheduleIssue:'facebook_too_soon'};
   if (due < earliest) return {scheduleIssue:'too_soon'};
   if (due > latest) return {scheduleIssue:'too_late'};
@@ -183,14 +188,16 @@ export async function scheduleCandidate(db, row, now, options) {
   return (await assessSchedule(db,row,now,options)).schedule ?? null;
 }
 
-export async function reviewSchedule(db, row, {enabled, connection, clock}) {
-  const planned = await stmt(db, `SELECT 1 FROM meta_publications AS r ${savedVariantJoin('r')}
+export async function reviewSchedule(db, row, {enabled, connection, clock, env}) {
+  const planned = await stmt(db, `SELECT v.scheduled_at FROM meta_publications AS r ${savedVariantJoin('r')}
     WHERE r.id=? AND r.site_origin=? AND r.owner_id=? AND p.stage='planned' AND v.status='planned'`,
     row.id,row.site_origin,row.owner_id).first();
   if (!planned) return {};
   if (!enabled) return {scheduleIssue:'disabled'};
-  if (row.warning !== 'FACEBOOK_NATIVE' && !await scheduleAvailability(db,row.site_origin,clock())) return {scheduleIssue:'offline'};
-  return assessSchedule(db,row,clock(),{connection,preview:true});
+  if (!nativeFacebookMode(row) && (!cloudTarget(env,row) || (!coversVideo(env,row,planned.scheduled_at) && !await scheduleAvailability(db,row.site_origin,clock(),env)))) return {scheduleIssue:'offline'};
+  const result=await assessSchedule(db,row,clock(),{connection,preview:true});
+  if (result.schedule && !result.schedule.nativeFacebook && cloudMinutes(env)===60) result.schedule.hourly=true;
+  return result;
 }
 
 export async function armScheduleJob(db, {row, connection, now, immediate = false}) {
@@ -214,14 +221,14 @@ export async function armScheduleJob(db, {row, connection, now, immediate = fals
   return null;
 }
 
-export async function listDueScheduleJobs(db, siteOrigin, now) {
+export async function listDueScheduleJobs(db, siteOrigin, now, owner) {
   if (!milliseconds(now)) return [];
   const {results} = await stmt(db, `SELECT job.* FROM meta_scheduled_publications AS job
     JOIN meta_publications AS r ON r.id=job.id AND r.site_origin=job.site_origin AND r.owner_id=job.owner_id
-    WHERE job.site_origin=? AND job.state='active' AND job.scheduled_at_ms<=? AND COALESCE(r.warning,'')<>'FACEBOOK_NATIVE' AND r.status IN ('review','processing')
+    WHERE job.site_origin=? ${owner?'AND job.owner_id=?':''} AND job.state='active' AND job.scheduled_at_ms<=? AND COALESCE(r.warning,'') NOT IN ('FACEBOOK_NATIVE','FACEBOOK_NATIVE_REEL') AND r.status IN ('review','processing')
     AND (r.status='review' OR MAX(job.updated_at_ms,r.recorded_at_ms)<=? OR job.deadline_at_ms<=?)
     ORDER BY CASE WHEN job.deadline_at_ms<=? THEN 0 ELSE 1 END,
-      MAX(job.scheduled_at_ms,job.updated_at_ms),job.id LIMIT ?`, siteOrigin, now, now - minLeadMs, now, now, dueLimit).all();
+      MAX(job.scheduled_at_ms,job.updated_at_ms),job.id LIMIT ?`, siteOrigin, ...(owner?[owner]:[]), now, now - minLeadMs, now, now, dueLimit).all();
   return results;
 }
 
@@ -241,7 +248,7 @@ export async function reserveSchedulePoll(db, job, now) {
 // decisions win only before the ledger reserves a mutating provider request.
 const untouchedLedger = `EXISTS (SELECT 1 FROM meta_publications AS r WHERE r.id=meta_scheduled_publications.id
   AND r.site_origin=meta_scheduled_publications.site_origin AND r.owner_id=meta_scheduled_publications.owner_id
-  AND COALESCE(r.warning,'')<>'FACEBOOK_NATIVE' AND r.status IN ('review','processing'))`;
+  AND COALESCE(r.warning,'') NOT IN ('FACEBOOK_NATIVE','FACEBOOK_NATIVE_REEL') AND (r.status='review' OR (r.status='processing' AND COALESCE(r.warning,'')<>'FACEBOOK_REEL')))`;
 
 export async function cancelScheduleJob(db, {siteOrigin, owner, id, now}) {
   if (!milliseconds(now)) return false;
@@ -267,9 +274,11 @@ export function scheduleClaimGuard(job, now, native = false) {
     sql: ` AND EXISTS (SELECT 1 FROM meta_scheduled_publications AS job ${savedVariantJoin('meta_publications')}
       WHERE job.id=meta_publications.id AND job.site_origin=meta_publications.site_origin AND job.owner_id=meta_publications.owner_id
       AND job.id=? AND job.site_origin=? AND job.owner_id=? AND job.state='active'
-      AND ${native ? "meta_publications.provider='facebook' AND meta_publications.warning='FACEBOOK_NATIVE' AND job.scheduled_at_ms>=?" :
-        "COALESCE(meta_publications.warning,'')<>'FACEBOOK_NATIVE' AND job.scheduled_at_ms<=?"}
+      AND ${native ? "meta_publications.provider='facebook' AND meta_publications.warning IN ('FACEBOOK_NATIVE','FACEBOOK_NATIVE_REEL') AND job.scheduled_at_ms>=?" :
+        "COALESCE(meta_publications.warning,'') NOT IN ('FACEBOOK_NATIVE','FACEBOOK_NATIVE_REEL') AND job.scheduled_at_ms<=?"}
       AND job.deadline_at_ms>? AND ${matchesReview('meta_publications')}
+      AND (COALESCE(meta_publications.warning,'') NOT IN ('FACEBOOK_REEL','FACEBOOK_NATIVE_REEL') OR
+        (c.enabled=1 AND p.cover IS NULL AND v.published_at IS NULL AND v.published_url IS NULL))
       AND ${noManualReceipt('meta_publications')} AND NOT ${confirmedMetaReceiptExists('meta_publications')}
       AND v.scheduled_at=job.scheduled_at AND v.timezone=job.timezone)`,
     values: [job.id,job.site_origin,job.owner_id,native ? now+facebookLeadMs : now,now],

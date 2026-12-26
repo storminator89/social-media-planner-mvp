@@ -1,4 +1,5 @@
 import {BROWSER_HEADERS,foreignBrowserRequest,validOwnerId} from '../modules/security/http-policy.mjs';
+import {serviceTick} from '../modules/automation/cloud-queue.mjs';
 import {handleMcp} from '../modules/automation/mcp.mjs';
 import {handlePrivateLinkedIn} from '../modules/oauth/linkedin-private.mjs';
 import {handleHostedPublishing} from '../modules/mastodon/publishing-hosted.mjs';
@@ -6,6 +7,7 @@ import {handleMetaOAuth,META_OAUTH_CALLBACK_PATH} from '../modules/meta/oauth-ht
 import {handleMetaPublication,handleMetaMedia,META_MEDIA_PREFIX} from '../modules/meta/publication-http.mjs';
 import {handleMetaPerformance} from '../modules/meta/performance-http.mjs';
 import {handleMetaComments} from '../modules/meta/comments-http.mjs';
+import {handleLinkedInComments} from '../modules/social/linkedin-comments.mjs';
 import {runSchedules} from './schedules.mjs';
 import {handleSocialPublishing} from '../modules/social/publishing-http.mjs';
 import {handleTikTokMedia} from '../modules/social/tiktok-media.mjs';
@@ -86,6 +88,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
       if(url.pathname===X_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleXOAuth(request,env,{transport:oauthTransport,authorizeAction:xAuthorizeAction,clock}));}catch{return error(503,'X_OAUTH_UNAVAILABLE','Die X-Verbindung ist nicht verfügbar.');}}
       if(url.pathname===YOUTUBE_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleYouTube(request,env,{transport:oauthTransport,clock}));}catch{return error(503,'YOUTUBE_UNAVAILABLE','Die YouTube-Verbindung ist nicht verfügbar.');}}
       if(url.pathname===META_OAUTH_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleMetaOAuth(request,env,{transport:oauthTransport,clock}));}catch{return error(503,'META_UNAVAILABLE','Die Meta-Verbindung ist nicht verfügbar.');}}
+      if(url.pathname==='/api/cloud/tick')return secure(await serviceTick(request,env,{clock,transport:oauthTransport}));
       if(!owner){
         if(url.pathname==='/'&&request.method==='GET')return new Response('<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Takt · Anmelden</title><main><h1>Dein geschützter Planer</h1><p>Melde dich mit ChatGPT an, um deine Planung zu öffnen.</p><a href="/signin-with-chatgpt?return_to=%2F" target="_top">Mit ChatGPT anmelden</a><p>Social-Media-Konten werden dadurch nicht verbunden.</p></main></html>',{status:401,headers:{...SECURITY,'Content-Type':'text/html; charset=utf-8'}});
         return error(401,'SIGN_IN_REQUIRED','Bitte mit ChatGPT anmelden.');
@@ -118,7 +121,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
           if(!providerStatus)return error(503,'PROVIDER_STATUS_UNAVAILABLE','Der Verbindungsstatus ist noch nicht verfügbar.');
           return secure(await providerStatus(request,env));
         }
-        if(url.pathname==='/mcp')return secure(await handleMcp(request,env,{owner:request.headers.get('oai-authenticated-user-id'),clock}));
+        if(url.pathname==='/mcp')return secure(await handleMcp(request,env,{owner:request.headers.get('oai-authenticated-user-id'),clock,hosted:true,transport:oauthTransport}));
         if(url.pathname==='/api/automation/setup'){
           if(request.method!=='GET')return error(405,'METHOD_NOT_ALLOWED','Nur lesender Zugriff ist verfügbar.');
           if(url.search)return error(400,'INVALID_REQUEST','Dieser Endpunkt erwartet keine URL-Parameter.');
@@ -132,6 +135,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
         const meta=await handleMetaOAuth(request,env,{transport:oauthTransport,clock});if(meta)return secure(meta);
         const performance=await handleMetaPerformance(request,env,{transport:oauthTransport,clock});if(performance)return secure(performance);
         const metaComments=await handleMetaComments(request,env,{transport:oauthTransport,clock});if(metaComments)return secure(metaComments);
+        const pageComments=await handleLinkedInComments(request,env,{transport:oauthTransport,clock});if(pageComments)return secure(pageComments);
         const metaPublication=await handleMetaPublication(request,env,{transport:oauthTransport,clock});if(metaPublication)return secure(metaPublication);
         const direct=await handleSocialPublishing(request,env,{transport:oauthTransport,clock});if(direct)return secure(direct);
         const social=await handleSocialOAuth(request,env,{transport:oauthTransport,clock});if(social)return secure(social);

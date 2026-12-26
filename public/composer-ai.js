@@ -1,3 +1,4 @@
+import {withoutBrand} from './ai-brands.js';
 import {showModels, modelHeader} from './ai-model.js';
 const modes = {
   caption: {label:'Thema oder Vorgabe', placeholder:'Worum geht der Beitrag?', prompt:'Schreibe einen passenden Beitragstext.', apply:'Text übernehmen'},
@@ -95,7 +96,7 @@ export function installComposerAI({dialog, launcher, composer, getContext, onApp
     if (session || dialog.open || !context) return;
     session = {context,enabled:false,status:new AbortController(),request:null};
     kind.value = context.source.trim() ? 'improve' : 'caption';
-    destination.textContent = context.label;
+    destination.textContent = [context.label,context.brands?.id?context.brands.name:''].filter(Boolean).join(' · ');
     progress.textContent = 'KI-Dienst wird geprüft …';
     updatePrompt();
     updateButtons();
@@ -129,7 +130,7 @@ export function installComposerAI({dialog, launcher, composer, getContext, onApp
     try {
       const response = await fetcher('/api/ai/generate',{
         method:'POST',credentials:'same-origin',cache:'no-store',signal:request.signal,
-        headers:{...modelHeader(model),'Content-Type':'application/json','X-Planner-Request':'1'},
+        headers:{...(opened.context.brands?.headers()??withoutBrand()),...modelHeader(model),'Content-Type':'application/json','X-Planner-Request':'1'},
         body:JSON.stringify({kind:kind.value,prompt:value || modes[kind.value].prompt,source,channels})
       });
       const data = await response.json().catch(()=>null);

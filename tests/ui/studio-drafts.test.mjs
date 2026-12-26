@@ -284,3 +284,72 @@ test('input and stay-with-draft validation runs before uploading or saving', asy
       error instanceof PlannerClientError && error.code === 'INVALID_STUDIO_DRAFT');
   }
 });
+
+test('Studio switches to a usable manual workspace when text AI is unavailable, retaining notes',async()=>{
+  const script=readFileSync(new URL('../../public/studio.js',import.meta.url),'utf8');
+  const probe=script.slice(script.indexOf('async function probeAI()'),script.indexOf('function totalSeconds()'));
+  for(const enabled of [false,true]){
+    const nodes=new Map();
+    function byId(id){
+      if(!nodes.has(id)) nodes.set(id,{classList:{toggle(){}},parent:{hidden:false},closest(){return this.parent;}});
+      return nodes.get(id);
+    }
+    byId('studio-text-source').value='Bestehende Notizen';
+    const ui=vm.createContext({
+      byId,aiEnabled:false,imageEnabled:false,location:{hash:'#analysis'},writingTask:null,
+      updateTask(){byId('studio-text-source-label').textContent='Kennzahlen';},
+      fetch:async path=>{assert.equal(path,'/api/ai/status');return Response.json({enabled});},
+      updateControls(){}
+    });
+    vm.runInContext(probe,ui);
+    await ui.probeAI();
+    assert.equal(byId('studio-generate').hidden,!enabled);
+    assert.equal(byId('studio-text-source').value,'Bestehende Notizen');
+    assert.equal(byId('studio-text-mode').parent.hidden,!enabled);
+    assert.equal(byId('studio-text-generate').parent.hidden,!enabled);
+    assert.equal(ui.writingTask,enabled?null:'caption');
+    if(!enabled)assert.equal(byId('studio-text-source-label').textContent,'Kennzahlen');
+  }
+});
+
+test('scenario tiles retain an accessible scene number, literal heading, and duration after changes',()=>{
+  const script=readFileSync(new URL('../../public/studio.js',import.meta.url),'utf8');
+  const scene=script.slice(script.indexOf('function sceneButton('),script.indexOf('function showAssetNames('));
+  const ui=vm.createContext({
+    scenes:[{heading:'<em>Start</em>',seconds:3},{heading:'',seconds:10}],sceneIndex:0,
+    document:{createElement:()=>({dataset:{},setAttribute(name,value){this[name]=value;},append(...nodes){this.children=nodes;}})}
+  });
+  vm.runInContext(scene,ui);
+  const tile=ui.sceneButton(0);
+  assert.equal(tile.children[0].textContent,'<em>Start</em>');
+  assert.equal(tile.children[1].textContent,'3 s');
+  assert.equal(tile['aria-pressed'],'true');
+  assert.equal(tile['aria-label'],'Szene 1, <em>Start</em>, 3 s');
+  ui.scenes[1].seconds=4;
+  assert.equal(ui.sceneButton(1)['aria-label'],'Szene 2, 4 s');
+});
+
+test('idea handoff keeps the title once without dropping a distinct first line or overwriting new typing',async()=>{
+  const script=readFileSync(new URL('../../public/studio.js',import.meta.url),'utf8');
+  const refresh=script.slice(script.indexOf('async function refreshChannels('),script.indexOf('function showChannelTexts('));
+  for (const [title,text,expected,initial=''] of [
+    ['Start','Start\nHeute','Start\nHeute'],
+    ['Start','Start\r\nHeute','Start\r\nHeute'],
+    ['Start','Start heute','Start\n\nStart heute'],
+    ['Start','','Start'],
+    ['','Heute','Heute'],
+    ['Start','Start\nHeute','Schon getippt','Schon getippt']
+  ]) {
+    const post={id:'a',status:'idea',title,text};
+    const prompt={value:initial};
+    const ui=vm.createContext({
+      URLSearchParams,location:{search:'?idea=a'},CHANNELS:[],
+      createTaktStore:()=>({load:async()=>({channels:[],posts:[post]})}),
+      byId:()=>({hidden:false}),value:()=>prompt.value,
+      setValue:(_,next)=>{prompt.value=next;},channelList(){},updateControls(){}
+    });
+    vm.runInContext(refresh,ui);
+    await ui.refreshChannels();
+    assert.equal(prompt.value,expected);
+  }
+});

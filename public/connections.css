@@ -75,6 +75,12 @@
 }
 
 .connections-view {container: accounts / inline-size;}
+.local-provider-count {display:flex;align-items:center;gap:7px;margin-right:auto;font-size:.875rem;font-weight:600;color:var(--muted)}
+.connections-intro [data-connection-refresh] {width:44px;min-height:44px;padding:0;justify-content:center}
+.account-group-title {grid-column:1/-1;color:var(--muted);font-size:.8125rem;font-weight:650}
+.connection-directory .account-group-title {padding:16px 16px 4px}
+.connection-active .connection-card:only-of-type {grid-column:1/-1}
+
 .connection-grid {display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
 .connection-active,.connection-directory {
   display:grid;
@@ -143,16 +149,16 @@
 :is(.connection-catalog,.connection-manual) .account-controls > .button:not(.primary) {background:#f7f6fb;border-color:transparent}
 :is(.connection-catalog,.connection-manual) .account-controls > .button:not(.primary):hover {background:#ebe7f5}
 .connection-card .account-toggle.icon-button[aria-expanded=true] {background:var(--purple-light)}
-.connection-card .account-toggle.icon-button {width:36px;min-height:40px}
+.connection-card .account-toggle.icon-button {width:44px;min-height:44px}
 .connection-card .account-controls {gap:6px}
-.connection-directory .account-row {min-height:84px}
+.connection-directory .account-row {min-height:72px}
 .connection-directory .connection-status {font-size:.85rem}
 .connection-directory .account-row-body {padding:16px}
 .connection-directory .connection-card:has(.account-row-body:not([hidden])) {background:#faf9fd;border-radius:14px}
 .connection-card .account-controls .button {font-size:.83rem;padding-inline:12px}
-.connection-card .account-controls .button,.connection-card .account-controls .icon-button {min-height:42px}
+.connection-card .account-controls .button,.connection-card .account-controls .icon-button {min-height:44px}
 .connection-card [data-account-row=instagram] {--brand:#1764d7}
-.connection-card :is([data-account-row=instagram-direct],[data-account-row=instagram-manual]) {--brand:#b82969}
+.connection-card :is([data-account-row=instagram-direct],[data-account-row=instagram-manual],[data-account-row=instagram]:has(.connection-logo use[href$="#instagram"])) {--brand:#b82969}
 .connection-card [data-account-row=linkedin] {--brand:#0a66ad}
 .connection-card [data-account-row=youtube] {--brand:#cb2435}
 .connection-card [data-account-row=mastodon] {--brand:#5844cb}
@@ -318,8 +324,6 @@
 @container accounts (width < 1070px) {
   .connection-active {gap:10px}
   .connection-active .account-row {padding:14px}
-  .connection-filters ~ [data-connection-refresh] {font-size:0;padding:0;gap:0;width:44px;height:44px}
-  .connection-filters ~ [data-connection-refresh] .takt-icon {width:18px;height:18px}
 }
 @container accounts (width < 920px) {
   .connection-active,.connection-directory {grid-template-columns:minmax(0,1fr);gap:12px}
@@ -379,3 +383,18 @@
   .connection-manual .account-row {padding-inline:9px}
   .connection-filters button {flex-basis:44%}
 }
+
+/* Keep time-zone changes and navigation separate. */
+.account-settings {display:grid;min-width:0;gap:12px}
+.account-settings label {display:flex;align-items:center;gap:8px;font-weight:650}
+.account-settings .settings-time {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.account-settings .settings-zone {min-width:0;flex:1 1 11rem;margin:0;padding:8px 10px;min-height:44px;border:1px solid var(--line);border-radius:10px;font-size:1rem;background:var(--surface);color:var(--ink)}
+.account-settings .settings-time .button {flex:1 0 auto;min-height:44px}
+.account-settings .settings-links {display:grid;margin-top:8px;padding:8px 0;border-block:1px solid var(--line)}
+.account-settings .settings-links .button {justify-content:start;min-height:48px;color:var(--ink)}
+.account-settings .settings-links .button:hover {background:var(--purple-light)}
+.account-settings .settings-links svg:last-child {margin-left:auto;color:var(--muted)}
+.account-settings .settings-transfer {margin:0;padding:0;border:0}
+.account-settings .settings-transfer > summary {cursor:pointer;min-height:44px;padding:12px;color:var(--muted)}
+.account-settings .settings-actions {display:flex;flex-wrap:wrap;margin:0;gap:8px}
+.account-settings .settings-actions .button {flex:1 1 auto;min-height:44px}

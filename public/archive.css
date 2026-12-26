@@ -1,4 +1,15 @@
 /* Read-only archive cards share the available width at narrow layouts. */
+body[data-planner-view="archive"] .archive-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 6px;
+  border-radius: 16px;
+  background: var(--purple-light);
+  color: var(--purple-dark);
+}
+body[data-planner-view="archive"] .archive-empty-icon .takt-icon { width: 28px; height: 28px; }
 body[data-planner-view="archive"] .draft-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;padding:24px;width:100%;min-width:0}
 body[data-planner-view="archive"] .archive-card{display:flex;flex-direction:column;align-items:stretch;width:100%;min-width:0;max-width:100%;padding:18px;gap:12px;text-align:left}
 body[data-planner-view="archive"] .archive-card>strong{overflow-wrap:anywhere;line-height:1.4}

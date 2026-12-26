@@ -19,7 +19,7 @@ export function loginSupportsMedia(provider,items) {
     case 'youtube':
     case 'tiktok': return items.length===1 && ['video/mp4','video/webm'].includes(type);
     case 'bluesky': return items.length<=BLUESKY_MAX_IMAGES && items.every(item=>blueskyImageType(item?.type));
-    case 'linkedin':
+    case 'linkedin': return items.length===0 || items.length===1 && (pinterestImageType(type)||type==='video/mp4');
     case 'mastodon':
     case 'threads':
     case 'reddit': return items.length===0;

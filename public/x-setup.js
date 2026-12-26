@@ -6,7 +6,7 @@ function freeze(value){
 export const X_SETUP_DATA=freeze({
   provider:'x',
   title:'X einrichten',
-  summary:'Poste ohne X-API-Kosten über „Zum Versand“ → „Text in X öffnen“. Prüfe das aktive Konto und veröffentliche in X. Medien fügst du dort selbst hinzu.',
+  summary:'Planung ohne X-API-Kosten. Zum Versand „Text in X öffnen“ wählen und Medien dort ergänzen.',
   steps:[
     {
       id:'access-and-costs',

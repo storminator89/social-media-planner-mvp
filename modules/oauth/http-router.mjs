@@ -159,6 +159,11 @@ export async function handleLinkedInOAuth(request,env={}, {transport,clock=Date.
    if(body.action==='accept'){
      const meta=await vault.commitGrant(owner,{ticket,attemptBinding:pending.attemptBinding,grant:pending.grant});
      if(meta.state!=='identity_verified')return failure(409,'INSTALL_FAILED');
+     if(pages){
+       const old=store(config.legacy);
+       const prior=await old.getMetadata(owner);
+       if(['identity_verified','expired'].includes(prior.state))await old.disconnect(owner,prior.connectionId,prior.revision);
+     }
    }
    await pending.clear().catch(()=>{});
    return json({linked:body.action==='accept'},200,{'Set-Cookie':clearBrowserBindingCookie(body.hash)});

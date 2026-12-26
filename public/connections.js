@@ -157,10 +157,10 @@ export function renderConnections({phase='idle',state=null,expanded=[],linkedin,
   }else cards.push({html:renderMastodonPlaceholder(profile)});
   const list=connectionList(cards,filter,hosted,loading);
   return `<div class="connections-intro">
-    ${list.filters}
+    ${hosted||error ? list.filters : `<span class="local-provider-count">${actionIcon('layers')}${cards.filter(card=>card.html).length} Dienste</span>`}
     ${accountGuideButton(siteOrigin)}
     ${error?'<p class="connection-feedback has-error" role="alert">Einrichtungsstatus nicht verfügbar. Erneut abrufen.</p>':`<p class="sr-only" role="status">${loading?'Verbindungsstatus wird geladen.':phase==='ready'?'Verbindungsstatus aktualisiert.':''}</p>`}
-    <button type="button" class="button subtle" data-connection-refresh title="Status aktualisieren" aria-disabled="${loading}">${actionIcon('refresh')}${loading?'Wird geladen …':'Status aktualisieren'}</button>
+    <button type="button" class="button subtle" data-connection-refresh title="Status aktualisieren" aria-disabled="${loading}">${actionIcon('refresh')}<span class="sr-only">${loading?'Wird geladen …':'Status aktualisieren'}</span></button>
   </div>
   <div class="connection-grid">${list.content}</div>`;
 }

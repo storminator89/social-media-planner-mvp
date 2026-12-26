@@ -29,16 +29,17 @@ export function renderProviderSetup(data,{siteOrigin=null,expandedDetails=[],sho
   const callback=setupCallbackURL(data.provider,siteOrigin),prefix=`setup-${data.provider}`;
   const key=`${prefix}-technical`;
   const list=items=>`<ul class="connection-blockers">${items.map(item=>`<li>${escape(item)}</li>`).join('')}</ul>`;
-  const steps=data.steps.map(step=>`<li><strong class="setup-step-heading">${escape(step.title)}</strong><p>${escape(step.description)}</p></li>`).join('');
-  const detailItems=data.steps.filter(step=>step.details.length||step.links.length).map(step=>`<section class="setup-technical-group">
+  const steps=data.steps.map(step=>`<li><strong class="setup-step-heading">${escape(step.title)}</strong></li>`).join('');
+  const detailItems=data.steps.filter(step=>showSteps||step.details.length||step.links.length).map(step=>`<section class="setup-technical-group">
     <h3>${escape(step.title)}</h3>
+    ${showSteps?`<p>${escape(step.description)}</p>`:''}
     ${step.details.map(item=>`<p>${escape(item)}</p>`).join('')}
     ${step.links.length?`<ul class="setup-links">${step.links.map(link=>`<li><a href="${escape(link.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${escape(link.label)} <span class="sr-only">(neuer Tab)</span></a></li>`).join('')}</ul>`:''}
   </section>`).join('');
   return `<section class="provider-setup" aria-label="${escape(data.title)}">
     ${showSteps?`<p class="setup-summary">${escape(data.summary)}</p><ol class="setup-steps">${steps}</ol>`:''}
     <details class="setup-technical" data-setup-key="${key}" ${expandedDetails.includes(key)?'open':''}>
-      <summary>Technische Angaben</summary>
+      <summary>${callback?'Rückkehradresse &amp; Details':'Details zur Einrichtung'}${actionIcon('chevron-down')}</summary>
       ${diagnostics.length?`<section class="setup-technical-group"><h3>Serverstatus</h3>${list(diagnostics)}</section>`:''}
       ${data.callbackPath?`<section class="setup-technical-group"><h3>Rückkehradresse</h3>
         ${callback?`<label for="${prefix}-callback-value">Exakt in der Anbieter-App registrieren</label><input id="${prefix}-callback-value" readonly value="${escape(callback)}" spellcheck="false" autocomplete="off"><button type="button" class="button subtle" data-provider-setup-copy="${data.provider}">${actionIcon('copy')}Adresse kopieren</button><p class="setup-copy-feedback" data-setup-feedback="${data.provider}" role="status" aria-live="polite"></p>`:'<p>Verfügbar auf der eingerichteten HTTPS-Site.</p>'}</section>`:''}

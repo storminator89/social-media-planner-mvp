@@ -81,3 +81,14 @@ test('label option values retain CRLF and lone surrogates without URI encoding f
     vm.runInContext(functionSource('renderIdeas'),c);const html=c.renderIdeas();const encoded=html.match(/<option value="([^"]+)" selected/)[1].replaceAll('&quot;','"').replaceAll('&amp;','&');assert.equal(JSON.parse(encoded),label);
   }
 });
+
+test('idea cards do not repeat the title and preserve different first lines and accessible copy action',()=>{
+  const post={...idea(),title:'',text:'Ein Gedanke\nZweite Zeile'};
+  const c=vm.createContext({ideaReuseUI:{available:()=>true}, state:{posts:[post]},ideaTag:'',query:'',filterIdeas,ideaTitle,Date,JSON,icon:()=>'',esc:x=>x,dateLabel:()=>''});
+  vm.runInContext(functionSource('renderIdeas'),c);
+  const html=c.renderIdeas();
+  assert.match(html,/<h3>Ein Gedanke<\/h3><p>Zweite Zeile<\/p>/);
+  assert.match(html,/data-reuse-idea="i1"[^>]+aria-label="Als neuen Entwurf verwenden"/);
+  post.title='Ausblick';
+  assert.match(c.renderIdeas(),/<p>Ein Gedanke\nZweite Zeile<\/p>/);
+});

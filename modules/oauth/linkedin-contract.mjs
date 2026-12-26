@@ -1,6 +1,7 @@
 /** Offline server contract only. No URL redirect, fetch, secret access or token exchange. */
 export const LINKEDIN_REQUIRED_SCOPES=Object.freeze(['openid','profile','w_member_social']);
-export const LINKEDIN_PAGE_SCOPES=Object.freeze(['rw_organization_admin','w_organization_social']);
+const publishingOnly=['rw_organization_admin','w_organization_social'];
+export const LINKEDIN_PAGE_SCOPES=Object.freeze([...publishingOnly,'r_organization_social_feed','w_organization_social_feed'].sort());
 export const LINKEDIN_WEB_FLOW_VERSION='linkedin-web-preparation-v1';
 export const LINKEDIN_CALLBACK_PATH='/api/providers/linkedin/oauth/callback';
 export const LINKEDIN_AUTHORIZATION_ENDPOINT='https://www.linkedin.com/oauth/v2/authorization';
@@ -41,10 +42,16 @@ export async function createLinkedInOfflineConfiguration(source){
 // registered callback without changing the personal fingerprint.
 export async function pageConfiguration(base){
   assertLinkedInOfflineConfiguration(base);
-  const siteId='linkedin-pages.'+await hash(JSON.stringify([base.siteId,base.clientId]));
+  // Stage new consent separately. Retire the publishing-only credential only
+  // once the owner has confirmed the new page grant.
+  const key=await hash(JSON.stringify([base.siteId,base.clientId]));
+  const legacyId='linkedin-pages.'+key;
+  const legacy=Object.freeze({siteId:legacyId,pageGrant:true,contextFingerprint:base.contextFingerprint,
+    configFingerprint:await hash(JSON.stringify([base.configFingerprint,legacyId,await hash(JSON.stringify(publishingOnly))]))});
+  const siteId='linkedin-pages-v2.'+key;
   if(!validOwner(siteId))invalid();
   const scopeFingerprint=await hash(JSON.stringify(LINKEDIN_PAGE_SCOPES));
-  const config=Object.freeze({...base,siteId,scopeFingerprint,pageGrant:true,
+  const config=Object.freeze({...base,siteId,scopeFingerprint,pageGrant:true,legacy,
     configFingerprint:await hash(JSON.stringify([base.configFingerprint,siteId,scopeFingerprint]))});
   validatedConfigurations.add(config);
   return config;

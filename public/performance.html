@@ -23,7 +23,7 @@
     <div class="performance-heading">
       <h1>Beitragsleistung</h1>
       <div class="performance-actions">
-        <a class="button subtle" href="/comments.html"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#inbox"></use></svg>Kommentare</a>
+        <a class="button subtle" href="/comments.html" id="performance-comments"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#inbox"></use></svg>Kommentare</a>
         <a class="button primary" href="/studio.html#analysis" id="performance-analysis" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#sparkles"></use></svg>KI-Analyse</a>
       </div>
     </div>
@@ -34,8 +34,12 @@
       <button type="button" class="icon-button" id="performance-refresh" title="Aktualisieren" aria-label="Aktualisieren"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#refresh"></use></svg></button>
     </div>
     <div id="performance-filters" role="group" aria-label="Versandstatus" hidden></div>
-    <p id="performance-status" role="status">Beiträge werden geladen …</p>
-    <a class="button subtle" id="performance-connect" href="/meta.html" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#link"></use></svg>Konto verbinden</a>
+    <div class="performance-state">
+      <svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chart"></use></svg>
+      <p id="performance-status" role="status">Beiträge werden geladen …</p>
+      <a class="button subtle" id="performance-connect" href="/meta.html" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#link"></use></svg>Konto verbinden</a>
+      <a class="button subtle" id="performance-settings" href="/#connections" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#settings"></use></svg>Verbindungen</a>
+    </div>
     <div id="performance-summary" role="group" aria-label="Beiträge sortieren" hidden></div>
     <ol class="performance-posts" id="performance-posts" aria-label="Beiträge und Versandstatus" role="list"></ol>
   </main>

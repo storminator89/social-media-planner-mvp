@@ -44,7 +44,7 @@ export const META_TEXT_LIMITS = Object.freeze({facebook:5000, instagram:2200});
 
 export function metaMediaSupported(channelId,type) {
   return type === 'image/jpeg' || channelId === 'facebook' && type === 'image/png' ||
-    channelId === 'instagram' && type === 'video/mp4';
+    ['instagram','facebook'].includes(channelId) && type === 'video/mp4';
 }
 
 export const PLANNER_IMAGE_BYTES = 8 * 1024 * 1024;

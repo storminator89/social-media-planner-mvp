@@ -27,3 +27,19 @@ test('composer uses real carousel selection and keeps established focus and hand
  assert.match(app,/requested\|\|selected\|\|\$\('#add-media'\)/);
  assert.match(css,/\.media-reorder \.icon-button\{min-width:44px;min-height:44px\}/);
 });
+test('return focus stays on a visible media action when a carousel becomes a single image',()=>{
+ const source=app.slice(app.indexOf('function refreshMediaFocus('),app.indexOf('function editorPost('));
+ const focused=[];
+ const action=name=>({focus:()=>focused.push(name)});
+ const composerImages={length:2,selectedKey:'second'};
+ const thumbnail={...action('thumbnail'),dataset:{mediaKey:'second'}};
+ const controls={'#media-editor [data-action="edit-image"]':action('edit'),'#add-media':action('add')};
+ const harness=vm.createContext({
+   composerImages,$:selector=>controls[selector],
+   document:{querySelectorAll:()=>composerImages.length?[thumbnail]:[]},
+   renderMediaEditor(){},renderPreview(){}
+ });
+ vm.runInContext(source,harness);
+ for(const length of [2,1,0]){composerImages.length=length;harness.refreshMediaFocus();}
+ assert.deepEqual(focused,['thumbnail','edit','add']);
+});

@@ -27,7 +27,7 @@ export function metaPublicationState(status) {
 
 export async function readMetaPublicationHistory(db, siteOrigin, owner) {
   const rows = await db.prepare(`SELECT r.id,r.provider,r.status,r.source_post_id,r.source_variant_id,r.source_channel_id,
-      r.recorded_at_ms,r.remote_id,r.target_label,
+      r.recorded_at_ms,r.remote_id,r.target_label,r.warning,
       CASE WHEN r.source_variant_id IS NULL THEN NULL
         WHEN r.status='rejected' AND r.warning='META_SOURCE_CHANGED' THEN 0
         WHEN p.id IS NOT NULL AND c.platform=r.provider AND v.format='post'
@@ -50,6 +50,7 @@ export async function readMetaPublicationHistory(db, siteOrigin, owner) {
     channelId:row.source_channel_id,
     recordedAt:Number.isSafeInteger(row.recorded_at_ms) ? new Date(row.recorded_at_ms).toJSON() : null,
     remoteId:row.status === 'published' ? row.remote_id : null,
+    ...(row.provider==='facebook' && row.warning==='FACEBOOK_REEL' ? {warning:'FACEBOOK_REEL'} : {}),
     targetLabel:row.target_label,
     sourceMatches:row.source_matches === null ? null : row.source_matches === 1
   }));

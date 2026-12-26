@@ -1,3 +1,4 @@
+import {createVideoCutDialog} from './video-cut-dialog.js';
 import {analyzeMP4Tail as analyzeReferenceB,trimMP4Tail as trimReferenceB} from './mp4-tail/reference-tail.mjs';
 import {analyzeMP4Tail as analyzeSimpleB,trimMP4Tail as trimSimpleB} from './mp4-tail/bframe-tail.mjs';
 import {inspectLargeOriginalMP4} from './mp4-tail/vendor/composer-original-profile.js';
@@ -67,11 +68,10 @@ export function mp4TailReplacement(result,source){
 export function createMP4StartEditor(options){return createMP4TailEditor({...options,cutMode:'start'});}
 export function prepareMP4StartEdit(bytes,cutID,options){return prepareMP4TailEdit(bytes,cutID,{...options,cutMode:'start'});}
 export function createMP4TailEditor({onApply,onBusy=()=>{},document:doc=document,URL:urls=URL,cutMode='tail'}={}){
- const startMode=cutMode==='start',title=startMode?'MP4-Anfang kürzen (ohne Ton)':'MP4-Ende kürzen',titleId=startMode?'mp4-start-title':'mp4-tail-title',boundary=startMode?'Anfang':'Ende',choose=boundary+' auswählen.';
- const scope=startMode?'Nur kompatible MP4 ohne Tonspur · H.264-I/P · konstante Bildrate · ohne Drehung · max. 8 MiB / 10 min':'Nur kompatible H.264-MP4 · I/P oder geprüfte B-Profile · auch variable Bildrate · kanonische 90°/180°/270° · max. 8 MiB / 10 min · nur Ende';
- const note=startMode?'Start nur an geprüften Schlüsselbildern. Tonspuren werden nicht entfernt.':'Schnitt vor Schlüsselbildern; letztes Bild ggf. kürzer.';
+ const startMode=cutMode==='start';
+ const {dialog,boundary,note}=createVideoCutDialog(doc,startMode?'mp4-start':'mp4-tail');
+ const choose=boundary+' auswählen.';
  const formatError=error=>mp4TailErrorMessage(error,cutMode);
- const dialog=doc.createElement('dialog');dialog.className='video-tail-dialog';dialog.setAttribute('aria-labelledby',titleId);dialog.innerHTML=`<h2 id="${titleId}">${title}</h2><p>${scope}</p><div class="video-tail-previews"><section><h3>Original</h3><video data-tail="source" controls playsinline preload="metadata"></video><a data-tail="download">Original herunterladen</a></section><section><h3>Geprüfter Ausschnitt</h3><video data-tail="output" controls playsinline preload="metadata"></video></section></div><label>${boundary} (geprüfte Grenze)<select data-tail="cut" disabled></select></label><p data-tail="detail"></p><p data-tail="status" role="status" aria-live="polite"></p><p><span data-tail="policy">${note}</span> Übernehmen ersetzt das aktuelle Video. Keine Originalhistorie. Danach Beitrag speichern.</p><div class="video-tail-actions"><button type="button" data-tail="cancel" class="button subtle">Abbrechen</button><button type="button" data-tail="apply" class="button primary" disabled>Ausschnitt übernehmen</button></div>`;doc.body.append(dialog);
  const $=name=>dialog.querySelector(`[data-tail="${name}"]`);let generation=0,controller=null,sourceURL=null,outputURL=null,source=null,bytes=null,result=null,current=null,working=false,decodedReady=false,outputRevision=0,selectionRevision=0,returnFocus=null;
  const status=text=>{$('status').textContent=text;};
  function clearPlayer(name){const player=$(name);try{player.pause();player.removeAttribute('src');player.load();}catch{}}
