@@ -10,7 +10,7 @@ Unterstützt werden von Bluesky gehostete Konten mit `did:plc`, einem Server unt
 
 ## Einmalige Einrichtung
 
-1. Spiele die Datenbankmigrationen bis einschließlich `0026_bluesky_oauth.sql` ein. Die bisherigen Versandtabellen bleiben erhalten.
+1. Spiele die Datenbankmigrationen gemäß dem [Migrationsjournal](../drizzle/meta/_journal.json) ein. Die bisherigen Versandtabellen bleiben erhalten.
 2. Setze `TAKT_BLUESKY_OAUTH_ENABLED=true`. Der exakte HTTPS-Ursprung des Planers steht in `TAKT_BLUESKY_SITE_ORIGIN` oder, wenn diese Variable fehlt, in `TAKT_SITE_ORIGIN`. Verwende keinen abschließenden Schrägstrich.
 3. Hinterlege auf dem Planer-Worker das Secret `TAKT_BLUESKY_KEYRING_JSON` mit einem eigenen zufälligen AES-256-Schlüssel, beispielsweise im Format `{"activeKeyId":"current","keys":{"current":"<32 Zufallsbytes als Base64>"}}`. Bewahre beim Schlüsselwechsel die alten Schlüssel auf, bis bestehende Sitzungen abgelaufen sind. Takt unterstützt bis zu vier Schlüssel.
 4. Für den Versand setze zusätzlich `TAKT_BLUESKY_OAUTH_PUBLISHING_ENABLED=true`. Dadurch fordert Takt beim Login nur den Zugriff auf die Identität, das Erstellen von Beiträgen und das Hochladen von Bildern an. Ohne diese Einstellung gilt nur der Profilzugriff. Nach einem Wechsel des Umfangs ist eine neue Anmeldung erforderlich.

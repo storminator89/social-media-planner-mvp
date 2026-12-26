@@ -6,7 +6,7 @@ Wähle unter **Verbindungen** den gewünschten Dienst, melde dich dort an und er
 
 ## Einmalige Einrichtung je Installation
 
-1. Wende die Datenbankmigrationen bis einschließlich `0031_tiktok_publications` an. Der gehostete Worker benötigt `DB`, die vertrauenswürdige Benutzerkennung aus Sites, `TAKT_SITE_ID` und `TAKT_SITE_ORIGIN`. Verwende als Origin die HTTPS-Adresse des Planers ohne abschließenden Schrägstrich.
+1. Wende die Datenbankmigrationen gemäß dem [Migrationsjournal](../drizzle/meta/_journal.json) an. Der gehostete Worker benötigt `DB`, die vertrauenswürdige Benutzerkennung aus Sites, `TAKT_SITE_ID` und `TAKT_SITE_ORIGIN`. Verwende als Origin die HTTPS-Adresse des Planers ohne abschließenden Schrägstrich.
 2. Setze das Worker-Secret `TAKT_SOCIAL_KEYRING_JSON` auf `{"activeKeyId":"current","keys":{"current":"<32 zufällige Bytes in Base64>"}}`. Bewahre den Schlüssel serverseitig auf. Er wird für die verschlüsselten Freigaben benötigt.
 3. Öffne im Planer **Verbindungen → Einrichtung** beim gewünschten Dienst. Kopiere die Rückkehradresse und registriere sie unverändert in der zugehörigen Web-App. Sie besteht aus dem Origin und dem Pfad aus der Tabelle.
 4. Hinterlege die App-ID und das zugehörige Client-Secret auf dem Server. Richte nur die gewünschten Dienste ein. Persönliche Passwörter oder manuell kopierte Kontotoken brauchst du dafür nicht.
