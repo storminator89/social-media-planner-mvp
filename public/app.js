@@ -2578,7 +2578,7 @@ for(const selector of ['#post-date','#post-time'])$(selector).addEventListener('
 
 try{state=await loadInitialState(store);plannerLoaded=true}catch(error){state=normalizeState({schemaVersion:2,revision:0,channels:CHANNELS.map(({id,name,handle,color})=>({id,platform:id,name,handle,color,enabled:true,connectionStatus:'manual',postingSchedule:null})),settings:{timezone:config.timezone||defaultTimeZone()},posts:[]});if(store!==browserStore){showInfo('Planung konnte nicht geladen werden',`<p><a href="/post-groups.html">Kanalstatus ansehen</a></p><p>${esc(error?.message||'Der Speicher ist gerade nicht erreichbar.')}</p><p>Damit keine vorhandenen Daten überschrieben werden, ist das Speichern vorerst gesperrt. Lade die Seite erneut, sobald die Verbindung wieder verfügbar ist.</p>`);store.save=async()=>{throw new Error('Bitte lade die Seite neu, bevor du Änderungen speicherst.')};}else{localFallback=true;showInfo('Speicheradapter fehlt',`<p>${esc(error?.message||'Der serverseitige Speicheradapter ist nicht verfügbar.')}</p><p>Speichern bleibt gesperrt. Starte den vollständigen lokalen Planer mit seinem Serveradapter.</p>`);store.save=async()=>{throw new Error('Der serverseitige Speicheradapter fehlt. Speichern ist gesperrt.')}}}
 const aiPost=plannerLoaded&&!localFallback?takePost():null;
-const studioDraftLink=/^#drafts\?post=(studio-[A-Za-z0-9_-]{1,93})$/.exec(location.hash)?.[1];
+const studioDraftLink=/^#drafts\?post=(studio-[A-Za-z0-9_-]{1,93}|review-[a-f0-9-]{36}-[0-9]{1,12})$/.exec(location.hash)?.[1];
 const queuePostLink=/^#queue\?post=([A-Za-z0-9_-]{1,100})$/.exec(location.hash)?.[1];
 if(queuePostLink){
   view='queue';
@@ -3230,7 +3230,7 @@ if(studioDraftLink&&plannerLoaded&&!document.querySelector('dialog[open]')){
   if(draft){
     ($('#content [data-post-id="'+draft.id+'"]')||$('#page-title')).focus();
     openComposer(draft.id);
-  }else notify('Der Studio-Entwurf ist nicht mehr verfügbar.');
+  }else notify(studioDraftLink.startsWith('review-')?'Der Entwurf ist nicht mehr verfügbar.':'Der Studio-Entwurf ist nicht mehr verfügbar.');
 }
 
 if(plannerLoaded && !localFallback && !document.querySelector('dialog[open]')){

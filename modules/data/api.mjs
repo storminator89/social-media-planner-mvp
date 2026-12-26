@@ -132,36 +132,41 @@ export async function handlePlannerRequest(request,env,{clock=Date.now}={}){
     }
     const mediaMatch=path.match(/^\/media\/([A-Za-z0-9_-]{1,100})$/);
     if(mediaMatch&&['GET','HEAD'].includes(request.method)){
-      if(!env.BUCKET)throw new PlannerError(503,'MEDIA_UNAVAILABLE','Medienspeicher ist noch nicht verfügbar.');
-      const media=await repo.getMedia(owner,validId(mediaMatch[1]));
-      if(!media)throw new PlannerError(404,'NOT_FOUND','Medium nicht gefunden.');
-      // Ownership is established before parsing ranges, reporting length or R2 access.
-      if(!MEDIA_TYPES.includes(media.mime_type))throw new PlannerError(500,'INVALID_MEDIA','Unzulässiger Medientyp.');
-      const size=media.byte_size;
-      if(!Number.isSafeInteger(size)||size<1||size>LIMITS.uploadBytes)throw new PlannerError(500,'INVALID_MEDIA','Ungültige Mediengröße.');
-      const headers={'Content-Type':media.mime_type,'Content-Length':String(size),'Content-Disposition':`inline; filename*=UTF-8''${encodeURIComponent(media.filename)}`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox",'Vary':'oai-authenticated-user-id','Accept-Ranges':'bytes'};
-      // Range applies only to GET. Without validators, If-Range cannot match.
-      const range=request.method==='GET'&&!request.headers.has('If-Range')?mediaRange(request.headers.get('Range'),size):null;
-      if(range===false)return new Response(null,{status:416,headers:{...headers,'Content-Length':'0','Content-Range':`bytes */${size}`}});
-      if(request.method==='HEAD'){
-        const object=typeof env.BUCKET.head==='function'?await env.BUCKET.head(media.object_key):await env.BUCKET.get(media.object_key);
-        if(!object)throw new PlannerError(404,'NOT_FOUND','Medium nicht gefunden.');
-        if(object.body)void object.body.cancel().catch(()=>{});
-        if(object.size!==size)throw new PlannerError(500,'INVALID_MEDIA','Mediengröße konnte nicht bestätigt werden.');
-        return new Response(null,{headers});
-      }
-      const object=await env.BUCKET.get(media.object_key,range?{range}:undefined);
-      if(!object)throw new PlannerError(404,'NOT_FOUND','Medium nicht gefunden.');
-      // Never label an ignored or inconsistent storage range as a partial response.
-      if(!object.body||object.size!==size||(range?(object.range?.offset!==range.offset||object.range?.length!==range.length):object.range!=null)){
-        void object.body?.cancel().catch(()=>{});throw new PlannerError(500,'INVALID_MEDIA','Medienbereich konnte nicht bestätigt werden.');
-      }
-      if(range){headers['Content-Length']=String(range.length);headers['Content-Range']=`bytes ${range.offset}-${range.offset+range.length-1}/${size}`;}
-      return new Response(object.body,{status:range?206:200,headers});
+      return await servePlannerMedia(request,env,repo,owner,mediaMatch[1]);
     }
     return json({error:{code:'NOT_FOUND',message:'Planer-Endpunkt nicht gefunden.'}},404);
   }catch(error){if(error instanceof PlannerError)return json({error:{code:error.code,message:error.message,...(error.details?{details:error.details}:{})}},error.status);
     // Never send SQL, tokens, internal object keys, or raw exceptions to the browser.
     return json({error:{code:'STORAGE_ERROR',message:'Die Änderung konnte nicht sicher gespeichert werden. Bitte erneut laden und prüfen.'}},500);
   }
+}
+
+// Callers must establish authorization for this exact owner and media id.
+export async function servePlannerMedia(request,env,repo,owner,mediaId){
+  if(!env.BUCKET)throw new PlannerError(503,'MEDIA_UNAVAILABLE','Medienspeicher ist noch nicht verfügbar.');
+  const media=await repo.getMedia(owner,validId(mediaId));
+  if(!media)throw new PlannerError(404,'NOT_FOUND','Medium nicht gefunden.');
+  // Ownership is established before parsing ranges, reporting length or R2 access.
+  if(!MEDIA_TYPES.includes(media.mime_type))throw new PlannerError(500,'INVALID_MEDIA','Unzulässiger Medientyp.');
+  const size=media.byte_size;
+  if(!Number.isSafeInteger(size)||size<1||size>LIMITS.uploadBytes)throw new PlannerError(500,'INVALID_MEDIA','Ungültige Mediengröße.');
+  const headers={'Content-Type':media.mime_type,'Content-Length':String(size),'Content-Disposition':`inline; filename*=UTF-8''${encodeURIComponent(media.filename)}`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox",'Vary':'oai-authenticated-user-id','Accept-Ranges':'bytes'};
+  // Range applies only to GET. Without validators, If-Range cannot match.
+  const range=request.method==='GET'&&!request.headers.has('If-Range')?mediaRange(request.headers.get('Range'),size):null;
+  if(range===false)return new Response(null,{status:416,headers:{...headers,'Content-Length':'0','Content-Range':`bytes */${size}`}});
+  if(request.method==='HEAD'){
+    const object=typeof env.BUCKET.head==='function'?await env.BUCKET.head(media.object_key):await env.BUCKET.get(media.object_key);
+    if(!object)throw new PlannerError(404,'NOT_FOUND','Medium nicht gefunden.');
+    if(object.body)void object.body.cancel().catch(()=>{});
+    if(object.size!==size)throw new PlannerError(500,'INVALID_MEDIA','Mediengröße konnte nicht bestätigt werden.');
+    return new Response(null,{headers});
+  }
+  const object=await env.BUCKET.get(media.object_key,range?{range}:undefined);
+  if(!object)throw new PlannerError(404,'NOT_FOUND','Medium nicht gefunden.');
+  // Never label an ignored or inconsistent storage range as a partial response.
+  if(!object.body||object.size!==size||(range?(object.range?.offset!==range.offset||object.range?.length!==range.length):object.range!=null)){
+    void object.body?.cancel().catch(()=>{});throw new PlannerError(500,'INVALID_MEDIA','Medienbereich konnte nicht bestätigt werden.');
+  }
+  if(range){headers['Content-Length']=String(range.length);headers['Content-Range']=`bytes ${range.offset}-${range.offset+range.length-1}/${size}`;}
+  return new Response(object.body,{status:range?206:200,headers});
 }

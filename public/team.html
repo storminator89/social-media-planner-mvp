@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Takt · Kunden &amp; Freigaben</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./takt-controls.css">
+  <link rel="stylesheet" href="./takt-scenes.css">
+  <link rel="stylesheet" href="./performance.css">
+  <link rel="stylesheet" href="./panorama.css">
+  <link rel="stylesheet" href="./takt-ui.css">
+  <link rel="stylesheet" href="./tools-ui.css">
+  <link rel="stylesheet" href="./editorial.css">
+  <link rel="stylesheet" href="./team.css">
+  <script type="module" src="./panorama.js"></script>
+  <script type="module" src="./team.js"></script>
+</head>
+<body class="takt-scene--insights">
+  <header class="performance-topbar">
+    <a class="brand" href="/" aria-label="Takt Übersicht"><span aria-hidden="true"><i></i><i></i><i></i></span>takt.</a>
+  </header>
+  <main>
+    <div class="performance-heading">
+      <h1>Kunden &amp; Freigaben</h1>
+      <div class="performance-actions">
+        <button type="button" class="button subtle" id="team-join"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./takt-icons.svg#link"></use></svg>Beitreten</button>
+        <button type="button" class="button primary" id="team-create"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./takt-icons.svg#plus"></use></svg>Kunde anlegen</button>
+      </div>
+    </div>
+    <div class="client-top">
+      <label id="team-picker" hidden>Kundenbereich <select id="team-select"></select></label>
+      <div id="team-identity"></div>
+      <button type="button" class="icon-button" id="team-refresh" aria-label="Aktualisieren" title="Aktualisieren"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./takt-icons.svg#refresh"></use></svg></button>
+    </div>
+    <p id="team-status" role="status">Bereiche laden …</p>
+    <div id="team-content"></div>
+  </main>
+</body>
+</html>

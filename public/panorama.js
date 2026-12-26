@@ -19,12 +19,13 @@ const more=[
   ['archive','Archiv','archive'],['insights','Statistik','chart']
 ];
 const tools=[
+  ['team.html','Kunden & Freigaben','check-circle'],
   ['performance.html','Beitragsleistung','heart'],['post-groups.html','Kanalstatus','layers'],
   ['automation.html#mcp','MCP & API','settings']
 ];
 const sceneTimes={
   calendar:1080,list:1080,drafts:411,queue:1215,backlog:940,media:1010,archive:10,
-  ideas:460,connections:1118,insights:1310,studio:1145,comments:430,performance:1300,
+  ideas:460,connections:1118,insights:1310,studio:1145,comments:430,performance:1300,team:1015,
   'post-groups':1185,automation:1355,linkedin:855,meta:975,'pinterest-publish':1085,
   mastodon:380,'mastodon-publish':410,'social-publish':1098,'reddit-publish':475,
   'bluesky-publish':780,'tiktok-upload':1250
@@ -32,7 +33,7 @@ const sceneTimes={
 const motifs={
   calendar:'sail',list:'sail',drafts:'balloon',queue:'bridge',backlog:'town',media:'sail',
   ideas:'balloon',archive:'town',connections:'beacon',insights:'stars',studio:'stars',
-  comments:'town',performance:'stars','post-groups':'bridge',automation:'stars'
+  comments:'town',team:'bridge',performance:'stars','post-groups':'bridge',automation:'stars'
 };
 const file=location.pathname.split('/').pop().replace(/\.html$/,'');
 const planner=document.getElementById('main');

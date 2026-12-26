@@ -3,7 +3,7 @@ import {mkdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {origin,settings,weeklyFixture} from './weekly-fixture.mjs';
 
-export async function inspectEditorial({test,fixture={},widths=[320,390,1440],confirm=()=>false,allow=()=>false}){
+export async function inspectEditorial({test,user=()=>'alice',fixture={},widths=[320,390,1440],confirm=()=>false,allow=()=>false}){
   const {chromium}=await import(process.env.SOCIAL_QA_PLAYWRIGHT||'/opt/codex/cua_node/lib/node_modules/playwright/index.mjs');
   const {default:worker}=await import('../../dist/server/index.js');
   const screenshots=process.env.SOCIAL_QA_SCREENSHOTS;
@@ -30,7 +30,7 @@ export async function inspectEditorial({test,fixture={},widths=[320,390,1440],co
             errors.push(req.method()+' '+url.pathname);return route.abort();
           }
           const request=new Request(url,{method:req.method(),headers:{...await req.allHeaders(),
-            'oai-authenticated-user-id':'alice'},body:req.postDataBuffer()??undefined});
+            'oai-authenticated-user-id':user()},body:req.postDataBuffer()??undefined});
           const response=url.pathname.startsWith('/api/ai/')?await app.fetch(request):await worker.fetch(request,app.env);
           return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
         });

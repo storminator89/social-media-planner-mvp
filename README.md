@@ -64,6 +64,7 @@ Unter **KI-Wissen → Dokumente** pflegst du Markdown-Notizen. Über **Web & Git
 | Kaufinteresse, Kritik und wiederkehrende Fragen erkennen | [Kommentare](docs/ki-studio.md#themen-in-kommentaren-erkennen) |
 | Varianten im selben Kanal vergleichen und Lernhinweise freigeben | [Kampagnen → A/B-Tests](docs/ki-studio.md#ab-tests) |
 | Farbpalette, Ton und Bildsprache je Marke speichern | [KI-Wissen → Brand DNA](docs/ki-studio.md#brand-dna) |
+| Kundenbereiche einrichten und Beiträge gemeinsam prüfen | [Mehr → Kunden & Freigaben](docs/agentur.md) |
 
 ## Konten verbinden
 

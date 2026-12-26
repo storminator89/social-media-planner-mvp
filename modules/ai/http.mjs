@@ -1,4 +1,5 @@
 import {applyLearning,learningSettings} from './post-learning.mjs';
+import {teams,reviewAsset} from './team-space.mjs';
 import {identityReference} from '../workflows/brand-identity.mjs';
 import {experiments} from './experiments.mjs';
 import {outcomes} from './outcomes.mjs';
@@ -308,7 +309,8 @@ function generateImage(prompt,config,transport,timeoutMs,size='1024x1536',qualit
 export async function handleAIRequest(request,env={},options={}) {
   const {transport = outbound=>globalThis.fetch(outbound),allowLoopbackHttp = false,timeoutMs} = options;
   const url = new URL(request.url);
-  const research=new Map([['/api/ai/experiments',experiments],['/api/ai/results',outcomes],['/api/ai/radar',radar],['/api/ai/campaigns',campaigns]]).get(url.pathname);
+  if(url.pathname.startsWith('/api/ai/review-asset/'))return await reviewAsset(request,env);
+  const research=new Map([['/api/ai/teams',teams],['/api/ai/experiments',experiments],['/api/ai/results',outcomes],['/api/ai/radar',radar],['/api/ai/campaigns',campaigns]]).get(url.pathname);
   const weekly=url.pathname==='/api/ai/weekly';
   const status = url.pathname === statusPath;
   const image = url.pathname === imagePath;
@@ -346,10 +348,11 @@ export async function handleAIRequest(request,env={},options={}) {
     if(!read&&!contentType.test(request.headers.get('Content-Type')??''))return error(415,'JSON_REQUIRED','JSON erforderlich.');
     try{
       return await research({env,owner,origin:url.origin,now:performanceScope.clock(),json,error,
-        transport:options.publicTransport,body:read?undefined:await boundedJSON(request,research===outcomes?65536:16384,5000)});
+        transport:options.publicTransport,body:read?undefined:await boundedJSON(request,research===teams?131072:research===outcomes?65536:16384,5000)});
     }catch(cause){
       if(cause instanceof OAuthHttpError)return error(cause.status,cause.code,'Bitte Eingabe prüfen.');
       if(cause instanceof BrandError)return invalidBrand(cause);
+      if(research===teams)return error(503,'TEAM_UNAVAILABLE','Kundenbereich momentan nicht verfügbar.');
       if(research===experiments)return error(503,'TRIALS_UNAVAILABLE','Tests momentan nicht verfügbar.');
       if(research===outcomes)return error(503,'RESULTS_UNAVAILABLE','Messwerte momentan nicht verfügbar.');
       if(research===campaigns)return error(503,'CAMPAIGNS_UNAVAILABLE','Kampagnen momentan nicht verfügbar.');

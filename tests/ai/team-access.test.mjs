@@ -1,0 +1,145 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {weeklyFixture,zone,origin} from './weekly-fixture.mjs';
+import {R2TestAdapter} from '../data/support.mjs';
+
+const client={action:'create',alias:'Redaktion',name:'Beispielkunde',brandId:null};
+const submission={action:'submit',title:'Einladung',text:'Mehr als eine Idee',channel:'facebook'};
+async function setup(t){
+  let time=Date.now();
+  const app=await weeklyFixture({clock:()=>time});t.after(app.close);
+  const send=async (body,status=200,who='alice',heads={})=>{
+    const response=await app.send(body,who,heads,'teams');
+    const data=await response.json();
+    assert.equal(response.status,status,JSON.stringify(data).slice(0,200));
+    return data;
+  };
+  const act=(space,data,status,who)=>send({version:space.version,space:space.id,...data},status,who);
+  const view=(space,who,status)=>send({action:'view',space:space.id},status,who);
+  const add=async(space,name,role,who)=>{
+    const invite=await act(space,{action:'invite',name,role});
+    return send({action:'join',code:invite.code},200,who);
+  };
+  return {...app,rawSend:app.send,send,act,view,add,later:()=>{time+=2*86400000}};
+}
+test('invitations are single use, encrypted, origin gated, expire, and reveal neither identities nor authority to another customer',async t=>{
+  const {rawSend,send,act,view,env,later}=await setup(t);
+  await send(client,403,'user',{'Origin':'https://other.example'});
+  const area=await send(client);
+  const other=await send({...client,name:'Kunde 2'});
+  await view(area,'customer',403);
+  const invitation=await act(area,{action:'invite',name:'Freigabe',role:'reviewer'});
+  const entry={action:'join',code:invitation.code};
+  await send(entry,400);
+  const joined=await send(entry,200,'customer');
+  assert.equal(joined.role,'reviewer');
+  assert.equal(joined.invites,undefined);
+  assert.doesNotMatch(JSON.stringify(joined),/alice|customer|invite|actor/);
+  assert.deepEqual((await send(undefined,200,'customer')).items.map(v=>v.id),[area.id]);
+  assert.equal((await send()).items.length,2);
+  await view(other,'customer',403);
+  await send(entry,400,'third');
+  const current=await view(area);
+  await act(current,{action:'invite',name:'Lisa',role:'owner'},400);
+  const invite=await act(current,{action:'invite',name:'Lisa',role:'editor'});
+  assert.ok(!JSON.stringify((await view(area))).includes(invite.code));
+  assert.doesNotMatch(JSON.stringify(env.DB.sql.prepare('SELECT * FROM ai_editorial_records').all()),/Beispielkunde|Lisa|Freigabe|Kunde 2/);
+  later();
+  await send({action:'join',code:invite.code},400,'third');
+  assert.deepEqual((await view(area)).invites,[]);
+  const revoked=await act(invite,{action:'invite',name:'Lisa',role:'viewer'});
+  await act(revoked,{action:'cancel',id:revoked.invites[0].id});
+  await send({action:'join',code:revoked.code},400,'other');
+  const duplicate=await act(await view(area),{action:'invite',name:'Gast',role:'viewer'});
+  const consumed=await Promise.all(['one','two'].map(async who=>
+    (await rawSend({action:'join',code:duplicate.code},who,{},'teams')).status));
+  assert.equal(consumed.filter(status=>status===200).length,1);
+  assert.ok(consumed.every(status=>[200,400,409].includes(status)));
+});
+test('only a second person can approve the current version and edits, role changes and removal invalidate approval',async t=>{
+  const {send,act,view,add,load,calls}=await setup(t);
+  const area=await send(client);
+  await add(area,'Redakteur','editor','bob');
+  await add(await view(area),'Kunde','reviewer','chris');
+  await add(await view(area),'Gast','viewer','dave');
+  const editor=await view(area,'bob');
+  await act(editor,submission,403,'dave');
+  await act(editor,submission,403,'chris');
+  await act(editor,{action:'invite',name:'X',role:'editor'},403,'bob');
+  const first=await act(editor,submission,200,'bob');
+  const id=first.focus,notes={id,note:'Bitte konkreter werden.'};
+  const approve={...notes,action:'approve'};
+  assert.equal((await view(area,'chris')).pending,1);
+  await act(first,approve,403,'bob');
+  await act(first,approve,403,'dave');
+  await act(first,{...notes,action:'comment'},403,'dave');
+  const changes=await act(first,{...notes,action:'changes'},200,'chris');
+  const revision=await act(changes,{action:'edit',id,title:'Frage',text:'Was lernst du?'},200,'bob');
+  await act(first,approve,409,'chris');
+  const ready=await act(revision,approve,200,'chris');
+  assert.equal(ready.items[0].state,'approved');
+  assert.equal(ready.items[0].versions.length,2);
+  await act(ready,{action:'copy',id},403,'bob');
+  assert.equal((await act(ready,{action:'copy',id})).text,'Was lernst du?');
+  await act(ready,{action:'imported',id},409);
+  const reviewer=ready.members.find(m=>m.role==='reviewer');
+  const cleared=await act(ready,{action:'role',id:reviewer.id,role:'viewer'});
+  assert.equal(cleared.items[0].state,'open');
+  await act(cleared,approve,403,'chris');
+  const editorId=cleared.members.find(m=>m.role==='editor').id;
+  const promoted=await act(cleared,{action:'role',id:editorId,role:'reviewer'});
+  await act(promoted,approve,403,'bob');
+  const left=await act(promoted,{action:'leave'},200,'bob');
+  assert.ok(left.removed);
+  await view(area,'bob',403);
+  await add(await view(area),'Neu','reviewer','bob');
+  await act(await view(area),approve,403,'bob');
+  const accepted=await act(await view(area),approve);
+  const edited=await act(accepted,{action:'edit',id,title:'Fertig',text:'Neue Frage?'});
+  assert.equal(edited.items[0].state,'open');
+  await act(edited,approve,403);
+  await act(edited,{action:'copy',id},409);
+  await act(edited,{action:'delete'});
+  await view(area,'chris',403);
+  assert.deepEqual((await send()).items,[]);
+  assert.equal((await load()).revision,0);
+  assert.equal(calls.length,0);
+});
+test('sharing is revision checked and exposes only one channel with optional membership-gated original media',async t=>{
+  const {repo,send,env,act,view,add,fetch}=await setup(t);
+  env.BUCKET=new R2TestAdapter();
+  const bytes=new Uint8Array([0,8,2,4,0,1]);
+  env.DB.sql.prepare('INSERT INTO planner_media VALUES(?,?,?,?,?,?,?,?)').run('alice','secret-image','private-key','hidden-name.png','image/png',bytes.length,'Blaues Blatt','2025-01-01T00:00:00.000Z');
+  env.BUCKET.data.set('private-key',{value:bytes,opts:{httpMetadata:{contentType:'image/png'}}});
+  await repo.save('alice',{revision:0,schemaVersion:3,settings:{timezone:zone},
+    channels:['facebook','linkedin'].map(id=>({id,platform:id,name:id,postingSchedule:null})),
+    posts:[{id:'secret-post',stage:'draft',title:'Ankündigung',body:'Interner Text',tags:[],timezone:zone,scheduleBinding:null,
+      variants:[{id:'v1',channelId:'facebook',body:'Ausgewählte Variante',inheritsBody:false,mediaIds:['secret-image']},
+        {id:'v2',channelId:'linkedin',body:'Andere Variante',inheritsBody:false}]}]});
+  const first=await send(client);
+  await add(first,'Test','viewer','bob');
+  const ready=await view(first);
+  const share={action:'share',post:'secret-post',channel:'facebook',revision:1,withMedia:false};
+  await act(ready,{...share,revision:0},409);
+  const text=await act(ready,share);
+  assert.equal(text.items[0].assets.length,0);
+  const full=await act(text,{...share,withMedia:true});
+  const snapshot=await view(first,'bob');
+  assert.doesNotMatch(JSON.stringify(snapshot),/secret-|private-key|hidden-name|Interner Text|Andere Variante|alice/);
+  assert.equal(snapshot.items[0].versions[0].text,'Ausgewählte Variante');
+  const url=snapshot.items[0].assets[0].url;
+  const get=(user,path=url,headers={})=>fetch(new Request(origin+path,{headers:{'oai-authenticated-user-id':user,...headers}}));
+  assert.equal((await get('anonymous')).status,404);
+  assert.equal((await get('bob',url.slice(0,-1)+'1')).status,404);
+  const asset=await get('bob');
+  assert.equal(asset.status,200);
+  assert.doesNotMatch(asset.headers.get('content-disposition')||'',/hidden-name/);
+  assert.match(asset.headers.get('cache-control'),/no-store/);
+  assert.deepEqual(new Uint8Array(await asset.arrayBuffer()),bytes);
+  const part=await get('bob',url,{Range:'bytes=0-2'});
+  assert.equal(part.status,206);
+  assert.deepEqual(new Uint8Array(await part.arrayBuffer()),bytes.slice(0,3));
+  await act(full,{action:'removeMember',id:snapshot.me});
+  assert.equal((await get('bob')).status,404);
+  assert.equal((await get('alice')).status,200);
+});
