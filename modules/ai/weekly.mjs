@@ -27,9 +27,9 @@ function validSettings(s,profile){
   catch{return false}
 }
 
-// One encrypted, versioned review per owner and site. No scheduler, provider
+// One encrypted, versioned review per owner and site. No provider
 // posting permission, or credentials in this record. A GET never incurs cost.
-export async function weeklyPlan({env,owner,origin,now,body,performanceScope,generate,json,error}){
+export async function weeklyPlan({env,owner,origin,now,body,performanceScope,generate,json,error,managed,canPrepare,reviewHolds=[]}){
   if(!origin.startsWith('https://')||env.TAKT_SITE_ORIGIN&&env.TAKT_SITE_ORIGIN!==origin)
     return error(403,'WEEKLY_ORIGIN','Bitte die ursprüngliche Takt-Seite öffnen.');
   const scope=JSON.stringify([env.TAKT_SITE_ID??'',origin,owner]);
@@ -43,8 +43,8 @@ export async function weeklyPlan({env,owner,origin,now,body,performanceScope,gen
     const {settings,week,status,rows}=profile;
     const next=settings?nextMonday(now,settings.zone):null;
     const waiting=status==='preparing'&&now-profile.startedAt<120000;
-    const due=!!settings&&!waiting&&!rows.length&&(!week||week<next);
-    return json({version,settings,week,rows,due,next,status:status==='preparing'&&!waiting?'failed':status});
+    const due=!managed?.weekly&&!!settings&&!waiting&&!rows.length&&(!week||week<next);
+    return json({version,settings,week,rows,due,next,...(managed?.weekly?{morning:managed.weekly}:{}),status:status==='preparing'&&!waiting?'failed':status});
   }
   async function save(next,store=record){
     const version=await store.save(next);
@@ -72,7 +72,7 @@ export async function weeklyPlan({env,owner,origin,now,body,performanceScope,gen
     if(settings.radar&&!await radarBrief(env,owner,origin,settings.radar,settings.brandId,now))return changed();
     if(settings.brandId)(await knowledge(env,owner,origin)).notes(settings.brandId);
     const used=settings.radar&&state.settings?.radar===settings.radar?state.used:[];
-    return save({settings,accountVersion:vault.version,week:state.week,status:'enabled',rows:[],used});
+    return save({settings,grant:crypto.randomUUID(),accountVersion:vault.version,week:state.week,status:'enabled',rows:[],used});
   }
   const {settings}=state;
   if(!settings||state.rows.length)return conflict();
@@ -84,7 +84,7 @@ export async function weeklyPlan({env,owner,origin,now,body,performanceScope,gen
   const plan=await new PlannerRepository(env.DB,{activeOnly:true}).load(owner);
   if(plan.revision&&plan.settings.timezone!==zone)
     return error(409,'WEEKLY_ZONE','Zeitzone geändert. Wochenplan erneut aktivieren.');
-  const candidates=freePlanSlots({...plan,targets,zone,now,dates:weekDates(week,days,time)});
+  const candidates=freePlanSlots({...plan,posts:[...plan.posts,...reviewHolds],targets,zone,now,dates:weekDates(week,days,time)});
   const slots=candidates.filter(r=>!r.reason).map(r=>r.local);
   if(!slots.length)return save({...state,week,status:'full',rows:[]});
   if(plan.posts.length+slots.length>LIMITS.posts||plan.posts.reduce((n,p)=>n+p.variants.length,0)+slots.length*targets.length>LIMITS.variants)
@@ -99,6 +99,7 @@ export async function weeklyPlan({env,owner,origin,now,body,performanceScope,gen
   if(brandId)await applyLearning(input,env,performanceScope,brandId);
   // Claim the week before the one paid call. A timeout, reload or second tab
   // cannot cause a second charge. Stopping invalidates a late result.
+  if(canPrepare&&!await canPrepare(state))return conflict();
   const claim={...state,week,status:'preparing',startedAt:now,rows:[]};
   const token=await record.save(claim);
   if(!token)return conflict();
@@ -112,6 +113,7 @@ export async function weeklyPlan({env,owner,origin,now,body,performanceScope,gen
   }catch{/* Retain the claim on an uncertain response. */}
   const current=await encryptedRecord(env,scope,'weekly');
   if(current.version!==token)return conflict();
+  if(canPrepare&&!await canPrepare(state))rows=[];
   const used=[...(state.used??[]),...rows.map(r=>r.evidence?.id).filter(Boolean)].slice(-128);
   return save({...claim,status:rows.length?'ready':'failed',rows,used,topics:rows.map(r=>r.title)},current);
 }

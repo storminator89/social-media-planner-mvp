@@ -1,7 +1,7 @@
 /* One briefing with three optional sources. Nothing is rendered while empty. */
 #daily-home {grid-column:1/-1;min-width:0;container:briefing / inline-size;color:var(--ink);border-radius:24px;
   background:#fff;border:1px solid #e6e5f1;box-shadow:0 10px 32px #21224806}
-#daily-home:not(:has(> :is(#weekly-home,#daily-tasks,#radar-home):not([hidden]))),#daily-home [hidden] {display:none!important}
+#daily-home:not(:has(> :is(#morning-home,#weekly-home,#daily-tasks,#radar-home):not([hidden]))),#daily-home [hidden] {display:none!important}
 #daily-home :is(header,div,section,button,article,span,small,a) {min-width:0;box-sizing:border-box}
 #daily-home :is(a,button):focus-visible {outline:3px solid #7567d4;outline-offset:3px}
 #daily-home .daily-heading {display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:24px 26px 0}

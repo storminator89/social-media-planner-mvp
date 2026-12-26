@@ -4,6 +4,7 @@ import {openResults} from './outcomes.js';
 import {insertAttribution} from './outcome-stats.js';
 import {openCampaigns} from './campaigns.js';
 import {calendarBatch} from './campaign-core.js';
+import {morningHome} from './morning.js';
 import {showRadarHome} from './content-radar.js';
 import {autopilotEntry} from './autopilot-start.js';
 import {openRelease} from './release.js';
@@ -125,7 +126,7 @@ const mediaSource=media=>(isVideoMedia(media)&&media?.dataUrl?videoPreviewURLs.s
 const config=window.TaktConfig||{};
 const store=window.TaktStore||browserStore;
 const archiveBrowser=createArchiveBrowser();
-let autopilotStart=null;
+let autopilotStart=null,homeMorning=null;
 let plannerLoaded=false;const homeExpanded=new Set();
 const composerImages=createComposerMedia();
 let imageStudioTicket=null;
@@ -594,9 +595,21 @@ function render(){
         refreshBriefing();
         const holder=$('#weekly-home'),entry=autopilotStart;
         autopilotStart=null;
-        void showRadarHome($('#radar-home'),openEditorialPlan,showCampaigns,{
-          entry,notify,zone:currentZone(),results:changed=>openResults({posts:state.posts,zone:currentZone(),changed})
-        }).then(()=>{
+        const radarRoot=$('#radar-home');
+        const radarAccess={notify,zone:currentZone(),results:changed=>openResults({posts:state.posts,zone:currentZone(),changed})};
+        const morning=morningHome($('#morning-home'),{
+          reloadReviews:()=>{
+            if(view!=='home'||!holder.isConnected)return;
+            void showRadarHome(radarRoot,openEditorialPlan,showCampaigns,{...radarAccess,morning,entry:{morning:true}});
+            void showWeeklyHome(holder,openEditorialPlan,true);
+          },
+          zone:currentZone(),channels:state.channels,channel,open:openEditorialPlan,notify,entry:entry?.morning,
+          setup:()=>openAIDesk({mode:'settings',source:'',target:null}),
+          radar:()=>radarRoot?.querySelector('[data-radar-settings]')?.click(),
+          releases:()=>radarRoot?.querySelector('[data-radar-releases]')?.click()
+        });
+        homeMorning=morning;
+        void showRadarHome(radarRoot,openEditorialPlan,showCampaigns,{...radarAccess,entry,morning}).then(()=>{
           if(view==='home'&&holder?.isConnected)void showWeeklyHome(holder,openEditorialPlan,!!entry);
         });
       }
@@ -2398,7 +2411,15 @@ $('#content').addEventListener('click',event=>{
   queueMode='journal';
   goView('queue');
 });
+// A restored tab should pick up completed reviews without opening a
+// generation or refresh job. Carry no credentials into browser storage.
+function refreshMorningReviews(){
+  if(view==='home'&&homeMorning?.available&&!document.hidden&&!document.querySelector('dialog[open]'))
+    void homeMorning.refresh(true);
+}
+document.addEventListener('visibilitychange',refreshMorningReviews);
 window.addEventListener('pageshow',event=>{
+  if(event.persisted)refreshMorningReviews();
   if(event.persisted&&['calendar','list'].includes(view)){activityRequest=null;refreshCalendarActivity();}
   if(event.persisted&&view==='home'&&plannerLoaded)void homeActions.refresh();
   if(event.persisted&&view==='queue'&&plannerLoaded){
@@ -2600,7 +2621,7 @@ if(studioDraftLink)view='drafts';
 // Resolve navigation to a registered view. A URL can never supply an arbitrary view ID.
 function captureAutopilot(){
   if(!config.enableHostedProviderCallbacks||!plannerLoaded||localFallback||config.storageMode!=='server')return false;
-  autopilotStart=autopilotEntry(location.hash);
+  autopilotStart=location.hash==='#morgen'?{morning:true}:autopilotEntry(location.hash);
   if(!autopilotStart)return false;
   view='home';return true;
 }
@@ -2636,7 +2657,7 @@ if(plannerLoaded&&Object.hasOwn(communityTopics,faqTopic)){
   showCampaigns({title:topic,body:'Häufige Fragen aus der Community zu „'+topic+'“. ',goal:'Häufige Fragen zu „'+topic+'“ beantworten.'});
 }
 window.addEventListener('hashchange',()=>{
-  if(location.hash.startsWith('#autopilot')&&captureAutopilot())render();
+  if((location.hash.startsWith('#autopilot')||location.hash==='#morgen')&&captureAutopilot())render();
 });
 window.addEventListener('hashchange',openYoutubeReference);
 // render() normalizes the fragment to #queue. Resolve a copied link from the
@@ -2959,7 +2980,7 @@ function openEditorialPlan(openWeek=false,radar=null){
   openAIPlan({zone,channels:state.channels,channel,posts:state.posts,openWeek,radar,warn:notify,
     refreshWeekly:action=>{
       if(action==='enable')notify('Wochenplan aktiviert. Vorschläge erscheinen in der Übersicht.');
-      if(view==='home')void showWeeklyHome($('#weekly-home'),openEditorialPlan);
+      if(view==='home'){void showWeeklyHome($('#weekly-home'),openEditorialPlan);void homeMorning?.refresh()}
     },
     setup:()=>openAIDesk({mode:'settings',source:'',target:null}),
     async commit(drafts,brands,scheduled){

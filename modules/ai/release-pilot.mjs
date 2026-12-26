@@ -37,7 +37,7 @@ export function changedSetup(data,config){
     reviews:sameBrand?(data.reviews??[]).filter(r=>config.sources.some(s=>s.kind==='release'&&s.url===r.story.source)):[]};
 }
 
-export async function releaseAction({env,owner,origin,now,body,error,performanceScope,generate},data,store,save,conflict){
+export async function releaseAction({env,owner,origin,now,body,error,performanceScope,generate,canPrepare},data,store,save,conflict){
   const invalid=()=>error(400,'RELEASE_SETTINGS','Aktualisierte GitHub-Projekte, tägliche Prüfung und Textmodell auswählen.');
   const {action}=body;
   const fields=action==='arm'?['projects','model','consent']:action==='resolve'?['id']:[];
@@ -60,7 +60,7 @@ export async function releaseAction({env,owner,origin,now,body,error,performance
     // Existing versions form the baseline. Configuration is always free.
     const seen=[...new Set([...(data.pilot?.seen??[]),...data.items.filter(s=>s.kind==='release').map(idOf)])].slice(-128);
     return save({...data,preparing:null,failed:false,paused:false,
-      pilot:{projects,model,seen,from:now,account:vault.version}});
+      pilot:{projects,model,seen,grant:crypto.randomUUID(),from:now,account:vault.version}});
   }
   const story=next(data,now);
   if(action!=='prepare'||!story)return conflict();
@@ -96,6 +96,7 @@ export async function releaseAction({env,owner,origin,now,body,error,performance
   if(!await unchanged())return pause();
   // Reserve the one daily request before contacting the model. A failed
   // response, expired tab or timeout never retries the same release.
+  if(canPrepare&&!await canPrepare(data.pilot))return conflict();
   const key=crypto.randomUUID();
   const claim={...used,preparing:{key,at:now,story:story.id},lastPaid:now,failed:false};
   const token=await store.save(claim);
@@ -110,6 +111,7 @@ export async function releaseAction({env,owner,origin,now,body,error,performance
   if(state?.preparing?.key!==key||!state.pilot||state.edition!==data.edition)return conflict();
   const end={...state,preparing:null,failed:!copy};
   if(!await unchanged())return save({...end,paused:true},fresh);
+  if(canPrepare&&!await canPrepare(data.pilot))return save(end,fresh);
   if(!copy||state.items.some(s=>s.id===story.id&&s.hidden))return save(end,fresh);
   const review={story,model,goal,brandId,audience,own,copy,at:now};
   return save({...end,reviews:[review,...(state.reviews??[])]},fresh);

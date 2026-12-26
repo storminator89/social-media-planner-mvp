@@ -139,6 +139,7 @@ export function renderHomeOverview(state,now=new Date(),{available=true,expanded
        <h2 id="daily-title" tabindex="-1">Dein Briefing</h2>
        <time datetime="${dateKey(zonedNow(zone,now))}">${esc(new Intl.DateTimeFormat('de-DE',{timeZone:zone,weekday:'long',day:'numeric',month:'long'}).format(now))}</time>
      </header>
+     <section id="morning-home" aria-label="Morgenbriefing" hidden></section>
      <section id="weekly-home" aria-label="KI-Wochenplan" hidden></section>
      <div id="daily-tasks" hidden></div>
      <section id="radar-home" aria-label="Autopilot und Content Radar" hidden></section>

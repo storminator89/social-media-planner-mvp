@@ -12,7 +12,7 @@ Für eine neue Datei öffne **Einstellungen → MCP & API**, wähle Bild oder Vi
 
 Die Inhaltswerkzeuge erstellen Entwürfe oder reservieren Kalendertermine. Sie ersetzen keine bestehenden Beiträge und rendern keine Videos. Den Versand gibst du in Takt frei.
 
-Auf entsprechend eingerichteten privaten Sites können zusätzlich `run_due_queue` oder `run_due_post` erscheinen. Diese Werkzeuge können fällige, bereits freigegebene Aufträge tatsächlich versenden. Sie erstellen keine Freigabe. Ein erfolgreicher Prüflauf ist kein Veröffentlichungsbeleg. Den Ausgang siehst du im Versandverlauf.
+Auf entsprechend eingerichteten privaten Sites können zusätzlich `run_due_queue` oder `run_due_post` erscheinen. Diese Werkzeuge können fällige, bereits freigegebene Aufträge tatsächlich versenden. Sie erstellen keine Freigabe. Ein erfolgreicher Prüflauf ist kein Veröffentlichungsbeleg. Den Ausgang siehst du im Versandverlauf. `run_due_queue` stößt zusätzlich ein in Takt ausdrücklich aktiviertes [Morgenbriefing](ki-studio.md#morgenbriefing) an, wenn dessen Zeitfenster erreicht ist. Das kann die bestätigten OpenAI-Kosten auslösen. Vorschläge, Zugangsdaten und Kontokennungen erscheinen nicht im Werkzeugergebnis.
 
 ## Werkzeuge des privaten Servers
 

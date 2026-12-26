@@ -1,0 +1,132 @@
+/* Morning reviews use the same cards and editor as weekly suggestions. */
+#morning-home {padding:16px 26px 8px;display:grid;gap:12px}
+#morning-home .am-strip {display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+#morning-home .am-launch {
+  display:inline-flex;align-items:center;gap:12px;min-height:54px;padding:4px 12px 4px 4px;
+  max-width:100%;border:0;background:transparent;color:inherit;cursor:pointer;text-align:left;border-radius:20px
+}
+#morning-home .am-launch:hover {background:#f6f5fb}
+#morning-home .am-launch svg {width:17px;height:17px;color:#625b87;flex:none}
+.am-info {display:grid;gap:3px;overflow-wrap:anywhere;flex:1}
+#morning-home .am-info strong {font-size:1rem}
+#morning-home .am-info small {color:#595576;font-size:.9rem;line-height:1.35}
+#morning-home .am-warning small {color:#9e4f20}
+#morning-home .am-count {font-size:.92rem;color:#51428f;font-weight:650}
+.am-sun {
+  display:block;width:46px;height:46px;flex:none;border-radius:16px;box-shadow:inset 0 0 0 1px #6052a91c;
+  background:linear-gradient(to bottom,transparent 58%,#8d71b2 59%,#555391 102%),
+    radial-gradient(circle at 50% 56%,#fffad3 0 24%,#ffbe80 26%,transparent 55%),linear-gradient(160deg,#8076d3,#f9ac9c 48%,#ffd383);
+}
+dialog.ed-dialog.am-dialog[open] {width:min(720px,96vw)}
+.am-dialog .ed-nav .ed-icon {margin-inline-start:auto}
+.am-dialog .ed-body {gap:0;padding-block:16px 22px;grid-auto-rows:max-content}
+.am-dialog .am-schedule {
+  display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between;
+  padding:18px 22px;border-radius:20px;margin-block-end:6px;isolation:isolate;position:relative;overflow:hidden;
+  background:linear-gradient(108deg,#ebe9ff,#f9e9ee 48%,#ffdcae)
+}
+.am-dialog .am-schedule::before,.am-dialog .am-schedule::after {
+  content:"";position:absolute;z-index:-1;pointer-events:none
+}
+.am-dialog .am-schedule::before {
+  width:176px;height:176px;right:4%;bottom:-70px;border-radius:50%;
+  background:linear-gradient(#fffde2,#ffd077);box-shadow:0 0 46px #ffb97388
+}
+.am-dialog .am-schedule::after {
+  inset:0;background:linear-gradient(8deg,#7362b140 20%,transparent 20.25%),linear-gradient(-7deg,#a071ac38 27%,transparent 27.25%)
+}
+.am-dialog .am-deadline {display:grid;justify-items:start;gap:4px;color:#38305b;font-size:.9rem;font-weight:600;max-width:100%}
+.am-dialog .am-deadline input[type=time] {
+  width:214px;max-width:100%;min-height:52px;padding:0 4px 0 0;letter-spacing:-.045em;
+  font:inherit;font-weight:730;font-size:2.55rem;font-variant-numeric:tabular-nums;background:none;color:#181635;border:0;border-radius:9px
+}
+.am-dialog .am-deadline input::-webkit-calendar-picker-indicator {width:20px;height:20px;opacity:.65;cursor:pointer;padding:0}
+.am-dialog .am-zone {overflow-wrap:anywhere;font-weight:520}
+.am-dialog .am-days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;flex:1 1 330px;max-width:400px}
+.am-dialog .ed-button.am-toggle {border:1px solid #e8e7f2;background:#fff;padding-inline:12px}
+.am-dialog .am-days .am-toggle {padding:0;border-radius:14px;background:#ffffffb8;border-color:transparent}
+#morning-dialog .ed-body .ed-button.am-toggle[aria-pressed=true] {background:#28244f;border-color:#28244f;color:white}
+.am-dialog .ed-button.am-toggle:hover {box-shadow:inset 0 0 0 2px #9185e1}
+.am-dialog .am-task,.am-dialog .am-choice,.am-dialog .am-clock-line {display:flex;gap:12px;align-items:center}
+.am-dialog .am-task {padding:13px 0}
+.am-dialog .am-task+.am-task {border-top:1px solid #efeff5}
+.am-dialog .am-choice {flex:1;min-height:46px}
+.am-dialog .am-choice:has(input:enabled),.am-dialog .am-choice>input:enabled {cursor:pointer}
+.am-dialog .am-info strong {font-size:1.01rem;letter-spacing:-.015em}
+.am-dialog .am-spot {display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:14px;color:#58469a;background:#efedfb}
+.am-dialog .am-task .ed-button {padding-inline:6px}
+.am-dialog .am-choice input[role=switch] {
+  appearance:none;border:none;background:#d1cfdf;border-radius:30px;width:46px;min-width:46px;height:28px;padding:4px;margin:0
+}
+.am-dialog .am-choice input[role=switch]::after {
+  content:"";display:block;width:20px;height:20px;border-radius:50%;background:white;box-shadow:0 1px 3px #1e174833
+}
+.am-dialog .am-choice input[role=switch]:checked {background:#5e4abb}
+.am-dialog .am-choice input[role=switch]:checked::after {transform:translateX(18px)}
+.am-dialog .am-choice input[role=switch]:disabled {opacity:.65}
+.am-dialog .am-copy {display:grid;gap:14px;background:#f7f7fc;padding:18px;border-radius:18px;margin-block-end:6px}
+.am-dialog .am-model {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px}
+.am-dialog .am-networks {display:flex;gap:6px;flex-wrap:wrap}
+.am-dialog .am-networks .ed-button {min-height:40px;padding-block:8px;font-size:.87rem}
+.am-dialog .am-terms {display:grid;gap:6px;border-top:1px solid #e7e6f3;padding-top:16px;margin-top:3px}
+.am-dialog .am-terms strong {font-size:.96rem}
+.am-dialog .ed-foot .am-opt {display:flex;flex:1 1 270px;gap:10px;font-size:.94rem;line-height:1.45;align-items:center;cursor:pointer}
+.am-dialog .am-opt input {flex:none;margin:0;accent-color:#51409a;width:21px;height:21px}
+.am-dialog .ed-foot:has(.am-opt:not([hidden])) .ed-message {flex:1 1 100%;order:-1}
+.am-dialog .am-opt strong {display:block}
+.am-dialog .am-opt small {display:block;font-size:.87rem}
+.am-dialog .am-days button.am-toggle:hover {background:#fff}
+.am-dialog .am-history {display:grid;gap:12px;padding:20px 2px 18px}
+.am-dialog .am-history+.am-history {border-top:1px solid #e5e3f2}
+.am-dialog .am-result {display:flex;gap:10px;align-items:center;font-size:.95rem;color:var(--tone)}
+.am-dialog .am-result span:last-child,.am-dialog .am-clock-line>span:last-child {margin-left:auto;text-align:right}
+.am-dialog .am-clock-line {background:#f5f4fc;border-radius:18px;padding:12px;flex-wrap:wrap;font-size:.92rem}
+.am-dialog .am-clock-line .am-spot {background:white}
+@media (prefers-reduced-motion:no-preference) {
+  .am-dialog .am-choice input[role=switch],.am-dialog .am-choice input[role=switch]::after {transition:background .16s ease,transform .18s ease}
+  .am-dialog .am-schedule::before {animation:am-rise .56s cubic-bezier(.14,.66,.23,1)}
+  @keyframes am-rise {from{transform:translateY(68px);opacity:.2}}
+}
+@container briefing (max-width:740px) {
+  #morning-home {padding-inline:16px}
+}
+@media(max-width:640px) {
+  .am-dialog .ed-head {padding-inline:16px}
+  .am-dialog .ed-head h2 {font-size:clamp(1.02rem,5.4vw,1.36rem)}
+  .am-dialog .ed-head>svg {width:21px;height:21px}
+  .am-dialog .am-schedule {padding:14px}
+  .am-dialog .am-schedule::before {right:-20px}
+  .am-dialog .am-days {max-width:none;gap:3px}
+  .am-dialog .am-days .am-toggle {font-size:.83rem;border-radius:11px;min-height:40px}
+  .am-dialog .am-task {gap:4px;flex-wrap:wrap}
+  .am-dialog .am-choice {gap:9px;flex-basis:160px}
+  .am-dialog .am-spot {width:34px;height:34px;border-radius:12px}
+  .am-dialog .am-task .ed-button {margin-left:auto;padding-inline:5px}
+  .am-dialog .am-copy {padding:12px}
+  .am-dialog .am-model {grid-template-columns:1fr}
+  .am-dialog .ed-foot .ed-message {flex:1 1 100%}
+  .am-dialog .ed-foot .ed-actions {justify-content:end}
+}
+@media(max-width:390px) {
+  .am-dialog .ed-head>svg {display:none}
+  .am-dialog .ed-foot .ed-button {font-size:.84rem;padding-inline:8px}
+  .am-dialog .ed-foot .ed-button svg {display:none}
+  .am-dialog .am-schedule {padding-inline:9px}
+  .am-dialog .am-days .am-toggle.ed-button {padding:0}
+}
+@container briefing (min-width:800px) {
+  #morning-home:has(.daily-proposal:only-child) {grid-template-columns:minmax(232px,.7fr) minmax(0,2fr);gap:20px;align-items:stretch}
+  #morning-home:has(.daily-proposal:only-child) .am-strip {
+    flex-direction:column;justify-content:center;align-items:start;gap:16px;
+    background:linear-gradient(140deg,#fbfaff,#fcf4ef);border-radius:18px;padding:18px
+  }
+  #morning-home:has(.daily-proposal:only-child) .am-launch {display:grid;grid-template-columns:auto 1fr;gap:14px;width:100%;padding:0}
+  #morning-home:has(.daily-proposal:only-child) .am-launch svg {grid-column:2;grid-row:1;justify-self:end}
+  #morning-home:has(.daily-proposal:only-child) .am-info {grid-column:1/-1}
+  #morning-home:has(.daily-proposal:only-child) .am-info strong {font-size:1.18rem;letter-spacing:-.02em}
+}
+@media (max-height:620px) {
+  .am-dialog .ed-head {padding-block:3px}
+  .am-dialog .ed-nav {padding-block-end:3px}
+  .am-dialog .ed-foot {padding-block:6px;gap:4px}
+}

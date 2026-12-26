@@ -31,7 +31,7 @@ const tool=(name,description,inputSchema,readOnlyHint=true)=>({name,description,
   annotations:{readOnlyHint,destructiveHint:false,openWorldHint:false,idempotentHint:name!=='upload_media'}});
 const queueTool={
   name:'run_due_queue',
-  description:'Check the private Takt queue and send only due, previously approved scheduled posts to their saved accounts. LinkedIn organizations only. Does not grant approval or take content, IDs or time as input.',
+  description:'Check the private Takt queue and send only due, previously approved scheduled posts to their saved accounts. LinkedIn organizations only. Also prepares explicitly enabled morning reviews when due. Does not grant approval or take content, IDs or time as input.',
   inputSchema:object({}),
   annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:true,idempotentHint:true}
 };
@@ -158,7 +158,7 @@ async function call(tool,args,ctx){
   }
 }
 
-export async function handleMcp(request,env,{owner,clock=Date.now,hosted=false,transport}){
+export async function handleMcp(request,env,{owner,clock=Date.now,hosted=false,transport,prepareMorning}){
   const url=new URL(request.url);
   const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
   if(!owner)return new Response(null,{status:401,headers});
@@ -191,7 +191,7 @@ export async function handleMcp(request,env,{owner,clock=Date.now,hosted=false,t
   const tool=available.find(t=>t.name===params?.name);
   if(!tool)return fail(-32602,'Unknown tool.');
   try{
-    const result=await call(tool,params.arguments===undefined?{}:params.arguments,{owner,env,clock,origin:url.origin,hosted,transport});
+    const result=await call(tool,params.arguments===undefined?{}:params.arguments,{owner,env,clock,origin:url.origin,hosted,transport,prepareMorning});
     return reply({content:[{type:'text',text:JSON.stringify(result)}],structuredContent:result,...(result.failed?{isError:true}:{})});
   }catch(error){
     if(tool===wakeTool||tool===queueTool)return reply({isError:true,content:[{type:'text',text:'Versandstatus unklar. In Takt prüfen. Keinen weiteren Beitrag erstellen.'}]});

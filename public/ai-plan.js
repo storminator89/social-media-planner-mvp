@@ -4,6 +4,7 @@ import {node,sourceLink} from './editorial-ui.js';
 import {editorialAngles} from './workflows/editorial-angles.mjs';
 import {freePlanSlots,nextMonday} from './workflows/ai-week.mjs';
 import {weeklyControls,weeklyRequest} from './ai-weekly.js';
+import {morningState,resolveMorning} from './morning-api.js';
 import {brandPicker,withoutBrand} from './ai-brands.js';
 import {saveImage,describeImage} from './ai-gallery.js';
 import {CHANNELS,addDays,dateKey,zonedInstant,zonedNow,validatePost,characterCount} from './model.js';
@@ -109,7 +110,7 @@ async function api(path,data,signal,model,knowledge){
 }
 
 export async function openAIPlan({zone,channels,channel,posts,commit,setup,openWeek=false,radar=null,refreshWeekly=()=>{},warn=()=>{}}){
-  const series=radar?.series;
+  const series=radar?.series,morning=openWeek?.morning;
   const dialog=document.createElement('dialog');
   dialog.className='redplan';
   dialog.setAttribute('aria-labelledby','rp-heading');
@@ -147,7 +148,7 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
   const versions=find('[name=channel-versions]');
   const useVersions=()=>versions.checked&&checked('network').length>1?{channelVersions:true}:{};
   versions.onchange=update;
-  const brands=brandPicker(find('.brand-picker'),{initial:radar?.brandId,changed:id=>{useKnowledge.parentElement.hidden=!id}});
+  const brands=brandPicker(find('.brand-picker'),{initial:morning?.brandId??radar?.brandId,changed:id=>{useKnowledge.parentElement.hidden=!id}});
   const useNotes=()=>{
     const headers=useKnowledge.checked?brands.headers():withoutBrand();
     if(radar&&(headers['X-Takt-Brand']??null)!==radar.brandId)
@@ -185,7 +186,7 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
   let status,rows=[],targets=[],saving=false,active=null,ready=false,review=false;
   function dismiss(){
     if(active&&review){active.abort();return}
-    if(weekBusy||saving||rows.length&&!confirm(weeklyReview?'Bearbeitung schließen? Die ursprünglichen Wochenvorschläge bleiben erhalten.':'Vorschläge verwerfen?'))return;
+    if(weekBusy||saving||rows.length&&!confirm(morning?'Bearbeitung schließen? Dein Tagesvorschlag bleibt erhalten.':weeklyReview?'Bearbeitung schließen? Die ursprünglichen Wochenvorschläge bleiben erhalten.':'Vorschläge verwerfen?'))return;
     active?.abort();dialog.close();
   }
   dialog.oncancel=e=>{e.preventDefault();dismiss()};
@@ -316,7 +317,7 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
   for(const field of all('.rp-dates input'))field.oninput=update;
   function showReview(channel=null){
     const separate=rows.every(r=>!!r.variantTexts&&targets.slice(1).every(id=>Object.hasOwn(r.variantTexts,id)));
-    review=true;weekly.hidden=true;brief.hidden=true;results.hidden=false;back.hidden=false;
+    review=true;weekly.hidden=true;brief.hidden=true;results.hidden=false;back.hidden=!!morning;
     const networks=options.filter(c=>targets.includes(c.id));
     const bar=document.createElement('section');
     bar.className='rp-batch';
@@ -521,6 +522,14 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
         note.textContent=scheduled?'Kalender aktualisieren …':'Entwürfe speichern …';
         if(weeklyReview&&(await weeklyRequest()).version!==weeklyReview.version)
           throw Error('Die Wochenvorschläge wurden bereits bearbeitet. Bitte neu öffnen.');
+        let savedMorning;
+        if(morning){
+          savedMorning=await morningState();
+          if(!savedMorning.pending?.some(p=>p.id===morning.id))throw Error('Dieser Tagesvorschlag wurde bereits bearbeitet.');
+          const prefix='morning-'+morning.id;
+          if(posts.some(p=>p.id===prefix||p.id.startsWith(prefix+'-')))throw Error('Schon im Kalender. Du kannst den Vorschlag im Briefing verwerfen.');
+          for(const draft of drafts)draft.id=prefix+(timing.separate?'-'+draft.channels[0]:'');
+        }
         const selected=rows.filter(row=>row.selected);
         for(const row of selected){
           if(row.media&&row.alt.trim()!==row.media.alt){
@@ -535,6 +544,8 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
         if(series)try{
           await series.remember(items.map(({draft,source})=>({id:draft.id,format:source.evidence.focus})));
         }catch{warn('Beiträge gespeichert. Zuordnung unter Kampagnen → Beiträge zuordnen prüfen.')}
+        if(morning)try{await resolveMorning(savedMorning,morning.id)}
+        catch{warn('Beitrag gespeichert. Den offenen Tagesvorschlag bitte im Briefing prüfen.')}
         if(weeklyReview)try{await weeklyRequest('resolve',weeklyReview,selected.map(row=>row.index))}
         catch{warn('Beiträge gespeichert. Offene Wochenvorschläge bitte prüfen.')}
         dialog.close();
@@ -570,6 +581,23 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
   };
   try{
     status=await api('status');
+    if(morning){
+      find('#rp-heading').lastChild.textContent=' Tagesvorschlag prüfen';
+      brief.hidden=true;
+      if(morning.targets.some(id=>!options.some(c=>c.id===id))){
+        note.textContent='Bitte die Kanäle des Vorschlags wieder aktivieren.';return;
+      }
+      if(morning.brandId)await brands.refresh(morning.brandId);
+      if(brands.id!==morning.brandId){note.textContent='Bitte die Marke des Vorschlags prüfen.';return}
+      showModels(model,status,'text');
+      if(status.choices?.text?.includes(morning.model))model.value=morning.model;
+      targets=morning.targets;
+      rows=[{...morning.row,selected:true}];
+      ready=true;
+      showReview(openWeek.channel);
+      if(morning.zone!==zone)note.textContent='Zeitzone geändert. Bitte Termin prüfen.';
+      return;
+    }
     if(!series&&!status.choices?.text?.length){
       weekly.dataset.disabled='true';
       if(location.protocol==='https:')await loadWeekly(false);

@@ -7,6 +7,8 @@ import {experiments} from './experiments.mjs';
 import {outcomes} from './outcomes.mjs';
 import {campaigns} from './campaigns.mjs';
 import {radar} from './radar.mjs';
+import {morning,prepareMorning} from './morning.mjs';
+import {controlled} from './morning-access.mjs';
 import {weeklyPlan} from './weekly.mjs';
 import {publicSource,fetchSource} from './web-source.mjs';
 import {knowledge,validNotes,BrandError} from './knowledge.mjs';
@@ -309,11 +311,18 @@ function generateImage(prompt,config,transport,timeoutMs,size='1024x1536',qualit
   });
 }
 
+export async function runMorningTick(env,{owner,origin,clock,aiTransport,publicTransport,oauthTransport}){
+  const transport=aiTransport??(outbound=>globalThis.fetch(outbound));
+  return prepareMorning({env,owner,origin,now:clock(),json,error,transport:publicTransport,
+    performanceScope:{owner,siteOrigin:origin,clock,transport:oauthTransport},
+    generate:(profile,model,input)=>respondText(input,{...personalConfig(profile),model},transport,60000)});
+}
+
 export async function handleAIRequest(request,env={},options={}) {
   const {transport = outbound=>globalThis.fetch(outbound),allowLoopbackHttp = false,timeoutMs} = options;
   const url = new URL(request.url);
   if(url.pathname.startsWith('/api/ai/review-asset/'))return await reviewAsset(request,env);
-  const research=new Map([['/api/ai/briefing',briefing],['/api/ai/teams',teams],['/api/ai/experiments',experiments],['/api/ai/results',outcomes],['/api/ai/radar',radar],['/api/ai/campaigns',campaigns]]).get(url.pathname);
+  const research=new Map([['/api/ai/morning',morning],['/api/ai/briefing',briefing],['/api/ai/teams',teams],['/api/ai/experiments',experiments],['/api/ai/results',outcomes],['/api/ai/radar',radar],['/api/ai/campaigns',campaigns]]).get(url.pathname);
   const weekly=url.pathname==='/api/ai/weekly';
   const status = url.pathname === statusPath;
   const image = url.pathname === imagePath;
@@ -351,11 +360,12 @@ export async function handleAIRequest(request,env={},options={}) {
     if(!read&&!contentType.test(request.headers.get('Content-Type')??''))return error(415,'JSON_REQUIRED','JSON erforderlich.');
     try{
       return await research({env,owner,origin:url.origin,now:performanceScope.clock(),json,error,
-        ...(research===radar?{performanceScope,generate:(profile,model,input)=>respondText(input,{...personalConfig(profile),model},transport,timeoutMs??60000)}:{}),
+        ...(research===radar?{managed:await controlled({env,owner,origin:url.origin}),performanceScope,generate:(profile,model,input)=>respondText(input,{...personalConfig(profile),model},transport,timeoutMs??60000)}:{}),
         transport:options.publicTransport,body:read?undefined:await boundedJSON(request,research===teams?131072:research===outcomes?65536:16384,5000)});
     }catch(cause){
       if(cause instanceof OAuthHttpError)return error(cause.status,cause.code,'Bitte Eingabe prüfen.');
       if(cause instanceof BrandError)return invalidBrand(cause);
+      if(research===morning)return error(503,'MORNING_UNAVAILABLE','Morgenbriefing momentan nicht verfügbar.');
       if(research===briefing)return error(503,'BRIEFING_UNAVAILABLE','Briefing momentan nicht verfügbar.');
       if(research===teams)return error(503,'TEAM_UNAVAILABLE','Kundenbereich momentan nicht verfügbar.');
       if(research===experiments)return error(503,'TRIALS_UNAVAILABLE','Tests momentan nicht verfügbar.');
@@ -367,7 +377,7 @@ export async function handleAIRequest(request,env={},options={}) {
   if(weekly){
     if(!read&&!contentType.test(request.headers.get('Content-Type')??''))return error(415,'JSON_REQUIRED','JSON erforderlich.');
     try{
-      return await weeklyPlan({env,owner,origin:url.origin,now:(options.clock??Date.now)(),json,error,
+      return await weeklyPlan({env,owner,origin:url.origin,managed:await controlled({env,owner,origin:url.origin}),now:(options.clock??Date.now)(),json,error,
         body:read?undefined:await boundedJSON(request,16384,5000),
         performanceScope,generate:(profile,model,input)=>respondText(input,{...personalConfig(profile),model},transport,timeoutMs??60000)});
     }catch(cause){
