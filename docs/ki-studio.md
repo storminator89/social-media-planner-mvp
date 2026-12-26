@@ -1,0 +1,74 @@
+# KI und Kurzvideos
+
+[Zurück zur README](../README.md)
+
+## KI-Wochenplan
+
+Für den automatischen Wochenplan benötigt der gehostete Planer [Migration 0040](../drizzle/0040_ai_weekly_plans.sql) und einen [persönlichen OpenAI-Zugang](#persönlicher-openai-zugang).
+
+**Übersicht → KI-Plan** zeigt für die ausgewählten Kanäle die freien Termine vor der Erstellung. Takt überspringt Überschneidungen mit geplanten Beiträgen und anderen KI-Terminvorschlägen, pausierte Kanäle, zu kurze Abstände und unklare Uhrzeiten bei der Zeitumstellung. Für eine vollständig belegte Woche entfällt die Textanfrage.
+
+Mit einem persönlichen OpenAI-Zugang auf der gehosteten Takt-Seite kannst du **Jede Woche vorbereiten** aufklappen. Wähle Thema, Wochentage, Uhrzeit, Kanäle, Modell und optional eine Marke. Bestätige **Wöchentlich aktivieren** erst, wenn dafür wöchentlich API-Kosten anfallen dürfen. Die Funktion ist anfangs ausgeschaltet.
+
+- Beim ersten Öffnen der Übersicht pro Woche erstellt Takt bis zu fünf Vorschläge für die folgende Woche ab Montag. Das funktioniert bei sichtbarer Übersicht, auch direkt nach dem Aktivieren dort. Bei geschlossener App läuft keine Generierung.
+- Takt reserviert die Woche vor dem Aufruf. Es gibt höchstens eine automatische Textanfrage je Zielwoche. Offene Vorschläge bleiben erhalten und blockieren die nächste Erstellung. Nach einer unklaren Antwort erfolgt für die gleiche Woche keine automatische Wiederholung.
+- Takt speichert die Vorgaben und Vorschläge verschlüsselt pro Konto und Site. An das Modell gehen Thema, Kanäle, freie Termine, Titel der vorherigen Vorschläge und gegebenenfalls das ausgewählte Markenwissen. Der Belegungsabgleich benötigt keine Übermittlung fremder Beitragstexte.
+- Wähle **Vorschläge prüfen**, bearbeite die Texte und speichere deine Auswahl als Entwürfe. Zusätzliche Bilder und Kanaltexte werden nur auf Wunsch erzeugt. Termine und Versand gibst du separat frei.
+- Unter **KI-Plan → Wochenplan aktiv** kannst du Vorgaben laden, aktualisieren oder die Funktion deaktivieren. Bei einem geänderten OpenAI-Zugang ist eine erneute Aktivierung erforderlich. Beim Deaktivieren werden Einstellungen und offene Vorschläge gelöscht. Die zuletzt reservierte Woche bleibt zur Kostenbegrenzung gespeichert. Bereits gestartete Anfragen können Kosten verursachen.
+
+## KI-Studio und Shorts
+
+Im **Studio** kannst du ein Thema und Markenvorgaben eingeben oder eine gespeicherte Idee als Briefing öffnen. Danach bearbeitest du die Szenen und prüfst die Captions je Kanal. Die Vorschau kombiniert Text, eigene Bilder oder Videoclips und eine optionale Tonspur. Das Studio rendert Hochkantvideos mit 720 × 1280 Pixeln und bis zu 60 Sekunden im geöffneten Browser. Es lädt je nach Browser MP4 oder WebM herunter und speichert das Ergebnis auf Wunsch als normalen Entwurf. Die Weiterbearbeitung und Freigabe erfolgen in Takt. Für YouTube Shorts kannst du die heruntergeladene Datei im bestehenden YouTube-Upload verwenden.
+
+Mit **KI** im Beitragseditor erstellst oder überarbeitest du Texte, ergänzt Hashtags und kopierst Vorschläge für erste Kommentare oder Antworten. Unter **Statistik → KI-Analyse** kann das Studio die ausgewählten Planungszahlen übernehmen. Unter **Statistik → Beitragsleistung → KI-Analyse** übergibst du die von Meta gelieferten Kennzahlen. Du kannst auch eigene Kennzahlen einfügen.
+
+### Persönlicher OpenAI-Zugang
+
+Im gehosteten Takt öffnest du **Einstellungen → OpenAI** oder das Zahnrad in **KI**. Trage dort deinen [Projekt-Schlüssel](https://platform.openai.com/api-keys) ein. **Prüfen & verbinden** fragt die Modellliste ab. Das Projekt braucht Leserechte für die Modellliste und Zugriff auf die genutzten APIs. Die Modellliste garantiert weder Guthaben noch die Freigabe für jeden Auftrag. OpenAI rechnet die Nutzung über dein API-Projekt ab.
+
+- Im Beitragseditor übernimmt **KI-Bild** den Text als bearbeitbare Bildidee. Wähle Format und Qualität, prüfe das Motiv und ergänze den Alternativtext. **Bild hinzufügen** hängt es an die vorhandenen Bilder an. Speichere den Entwurf, damit die Medien dauerhaft verfügbar bleiben.
+- **KI** in der Navigation oder **Strg/⌘ + Umschalt + K** öffnet Text, Bild, Stimme und Transkript. Beim Erstellen gehen der sichtbare Auftrag, das ausgewählte Material und gegebenenfalls der Markenstil an OpenAI. Die Bildbeschreibung übermittelt das Bild erst auf Anfrage. Transkripte unterstützen Audiodateien bis 20 MiB.
+- Für Shorts erzeugt das Studio ein Storyboard und auf Wunsch Szenenbilder. Über **Marke und Medien → KI-Stimme** kannst du den Sprechtext bearbeiten, anhören und als Tonspur übernehmen. Kennzeichne die synthetische Stimme bei Veröffentlichung. Das Video entsteht im Browser.
+- Du kannst den Schlüssel ersetzen, unterstützte Modelle auswählen, deinen Markenstil unter **KI-Wissen** speichern oder das Profil in Takt löschen. Einen Schlüssel kannst du bei OpenAI widerrufen. Kein KI-Auftrag löst eine Veröffentlichung aus.
+
+Für den Betrieb braucht der HTTPS-Worker eine vertrauenswürdige Kontokennung, die Datenbankmigration `0037_openai_profiles` und das Server-Secret `TAKT_AI_VAULT_KEY` mit 32 zufälligen Bytes in Base64. Erzeuge es einmalig in einer geschützten Umgebung und sichere es getrennt von der Datenbank. Ein Austausch ohne Migration macht vorhandene Profile unlesbar. Die Anwendung verschlüsselt je Konto und Version per AES-GCM. Sie liefert keine gespeicherten API-Schlüssel an den Browser zurück. Ein persönliches Profil hat Vorrang vor der folgenden Serverkonfiguration.
+
+### KI-Wissen nach Marke
+
+Unter **KI-Wissen → Dokumente → Web & GitHub** kannst du bis zu zwölf öffentliche HTTPS-Adressen gleichzeitig prüfen. Setze jede Adresse in eine eigene Zeile. Für GitHub genügt die Projektadresse, um die README zu laden. **Release ergänzen** fügt einen Link zur neuesten stabilen Veröffentlichung hinzu. Einzelne Markdown- und Textdateien lassen sich über GitHub-Links im Format `/blob/main/docs/start.md` laden. Private Repositories und Adressen mit Anmeldedaten oder Abfrageparametern werden nicht unterstützt.
+
+Öffne in der Vorschau die gewünschte Quelle, bearbeite bei Bedarf Titel und Text und übernimm die Auswahl. Bestehende Dokumente werden beim Mehrfachimport nur nach Auswahl und Bestätigung ersetzt. Takt lädt pro Dokument bis zu 12.000 Zeichen und speichert insgesamt bis zu 48.000 Dokumentzeichen je Marke. Wähle **Für KI verwenden** pro Dokument und dann **Speichern**. Mit **Quellen prüfen** kannst du später Änderungen vergleichen. Ersetzte Dokumente benötigen eine neue KI-Freigabe.
+
+Unter **KI-Wissen → + Marke** legst du Notizen, Dokumente, Stil und Glossar an. Älteres Wissen bleibt **Nicht zugeordnet**, bis du es beim Anlegen bewusst übernimmst. Den bisherigen kontoweiten Stil kannst du in den OpenAI-Einstellungen kopieren.
+
+Wähle die Marke neben **Kanäle** oder direkt im KI-Werkzeug. Für Text und Bild nutzt Takt die aktiven Quellen dieser Marke. Auf Wunsch fließen bis zu fünf nach der Zuordnung bestätigte Beiträge als Stilbeispiele ein. Für Stimme und Transkript nutzt Takt das Glossar, für Bildbeschreibungen kein gespeichertes Wissen. **Ohne Markenwissen** schaltet die Wissensquellen aus.
+
+Der Betrieb benötigt die Migration `0038_ai_knowledge`. Takt prüft die gespeicherte Zuordnung beim Öffnen eines Beitrags und verschlüsselt Notizen und Zuordnungen je Konto und Site.
+
+### Eigenes KI-Modell
+
+Hinterlege die Konfiguration auf dem gehosteten Planer-Worker oder in der Umgebung von `npm run dev`. Bei deaktivierter KI kannst du Szenen und Captions manuell erstellen und rendern.
+
+| Variable | Wert |
+| --- | --- |
+| `TAKT_AI_BASE_URL` | Serveradresse einer OpenAI-kompatiblen API, etwa `https://api.openai.com/v1` |
+| `TAKT_AI_MODEL` | Modell für Chat Completions und strukturierte Entwürfe |
+| `TAKT_AI_API_KEY` | API-Schlüssel des Modellanbieters als Server-Secret |
+| `TAKT_AI_IMAGE_MODEL` | Optionales Bildmodell mit `/images/generations` für PNG-Szenenbilder |
+
+Der lokale Entwicklungsserver unterstützt auch `http://127.0.0.1:11434/v1` für Ollama mit dem dort installierten Modell. Bei einem schlüssellosen lokalen Modell kann `TAKT_AI_API_KEY` leer bleiben. Das Studio sendet Briefings und Texte erst beim Auslösen einer KI-Anfrage. Eigene Bild-, Video- und Audiodateien rendert der Browser lokal.
+
+### MCP für Beiträge und Shorts
+
+[Anmeldung, Werkzeuge und Beispiele](mcp.md) · Der private Sites-Server bietet unter `/mcp` kanalübergreifende Entwürfe, Kalendertermine, Medien und Sammelimporte. In Takt findest du Adresse und Datei-Upload unter **Einstellungen → MCP & API**. Die Freigabe bleibt im Planer.
+
+### Coding-Agenten und wiederkehrende Shorts
+
+Richte die [Automations-API](automations-api.md) ein und übergib `TAKT_API_URL`, `TAKT_API_TOKEN` und `TAKT_STUDIO_ROOT` an deinen lokalen Prozess. Das Projektverzeichnis begrenzt, welche Dateien übergeben werden können.
+
+- Starte `node scripts/studio-mcp.mjs` als lokalen MCP-Server in deinem Coding-Agenten. `list_channels` zeigt zulässige Ziele, `deliver_short` übergibt gerenderte Videos, Bildreihen oder Text als Entwurf, und `get_post_status` liest den Beleg. Der Agent kann seine eigenen Render-Skripte im Projekt verwenden.
+- Mit **Rezept exportieren** übernimmst du Thema, Markenvorgaben, Dauer und Kanäle in eine JSON-Datei. Passe bei Bedarf `days` (`mon` bis `sun`), `time`, `timezone` und `count` (1 bis 10) an. `images` und `audio` können lokale Projektdateien für das Rendering vorgeben.
+- Für wiederkehrende Entwürfe führe `node scripts/studio-recipes.mjs rezept.json` regelmäßig über deinen lokalen Aufgabenplaner aus. Der Lauf verwendet FFmpeg mit `drawtext` und `libx264` sowie die KI-Konfiguration für Text. `--now` führt das Tagesrezept sofort aus. Storyboards, MP4s und Belege unter `.takt-studio/` werden beim Wiederholen desselben Tages wiederverwendet.
+- Nach einem Prozessabsturz enthält `.run.lock` im betroffenen Tagesordner die Prozess-ID. Sobald dieser Prozess beendet ist, kannst du die Sperrdatei entfernen und den Lauf fortsetzen.
+
+Die Werkzeuge übergeben Entwürfe zur Prüfung. Über MCP kannst du auch Kalendertermine ohne automatischen Versand reservieren. [MCP-Transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)

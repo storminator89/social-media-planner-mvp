@@ -1,6 +1,6 @@
 # Instagram direkt verbinden
 
-Hast du bereits ein JPG oder ein MP4-Reel in der Queue, wähle dort **Mit Instagram verbinden**. Takt öffnet nach dem Login die gespeicherte Instagram-Variante. Bei **Über Facebook verbinden** erfolgt die Freigabe über die [verknüpfte Facebook-Seite](../README.md#facebook-und-instagram-einrichten).
+Hast du bereits ein JPG oder ein MP4-Reel in der Queue, wähle dort **Mit Instagram verbinden**. Takt öffnet nach dem Login die gespeicherte Instagram-Variante. Bei **Über Facebook verbinden** erfolgt die Freigabe über die [verknüpfte Facebook-Seite](versand.md#facebook-und-instagram-einrichten).
 
 Ist die Facebook-Seite schon verbunden, kannst du bei automatischer Seitenerkennung über **Instagram hinzufügen** das zugehörige Profikonto freigeben. Deine Facebook-Verbindung bleibt bei Abbruch erhalten. Wenn bereits ein Facebook-Versand freigegeben ist, warte auf dessen Abschluss und aktualisiere die Verbindungen. Bei aktiviertem Direktlogin verwendest du die eigene Instagram-Karte.
 
@@ -23,9 +23,9 @@ Fehlt das gewünschte Profil, prüfe die Verknüpfung in Meta und die freigegebe
 ## Einmalige Einrichtung durch den Betreiber
 
 1. Richte im [Meta App Dashboard](https://developers.facebook.com/apps/) die **Instagram API with Instagram Login** ein. Hinterlege die genaue Rückkehradresse `https://<planer-domain>/api/providers/instagram/oauth/callback`. Die App benötigt `instagram_business_basic` und `instagram_business_content_publish`. Prüfe vor dem Einsatz außerhalb der App-Rollen die Anforderungen an App Review und Advanced Access.
-2. Wende die Datenbankmigrationen bis einschließlich `0025_social_oauth` an. Der gehostete Worker benötigt die `DB`-Bindung, die von Sites bestätigte Benutzerkennung, `TAKT_SITE_ID` und `TAKT_SITE_ORIGIN`. Der Origin ist die exakte HTTPS-Adresse des Planers ohne abschließenden Schrägstrich.
+2. Wende die Datenbankmigrationen gemäß dem [Migrationsjournal](../drizzle/meta/_journal.json) an. Der gehostete Worker benötigt die `DB`-Bindung, die von Sites bestätigte Benutzerkennung, `TAKT_SITE_ID` und `TAKT_SITE_ORIGIN`. Der Origin ist die exakte HTTPS-Adresse des Planers ohne abschließenden Schrägstrich.
 3. Setze `TAKT_INSTAGRAM_LOGIN_ENABLED=true` und trage die **Instagram-App-ID** als `TAKT_INSTAGRAM_CLIENT_ID` ein. Speichere das zugehörige Instagram-App-Secret als Worker-Secret `TAKT_INSTAGRAM_CLIENT_SECRET`. Verwende für `TAKT_SOCIAL_KEYRING_JSON` den bestehenden [Schlüsselbund für Kontoverbindungen](social-providers.md) oder lege ihn einmalig als Worker-Secret im Format `{"activeKeyId":"current","keys":{"current":"<32 zufällige Bytes in Base64>"}}` an.
-4. Für den manuellen Versand benötigst du `BUCKET`, `TAKT_META_ENABLED=true` und `TAKT_META_PUBLISHING_ENABLED=true`. Prüfe den [Medienabruf für Instagram](../README.md#facebook-und-instagram-einrichten) und aktiviere danach `TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED=true`. Instagram muss das ausgewählte JPG oder MP4 über einen befristeten HTTPS-Link ohne Planeranmeldung abrufen können.
+4. Für den manuellen Versand benötigst du `BUCKET`, `TAKT_META_ENABLED=true` und `TAKT_META_PUBLISHING_ENABLED=true`. Prüfe den [Medienabruf für Instagram](versand.md#facebook-und-instagram-einrichten) und aktiviere danach `TAKT_META_INSTAGRAM_MEDIA_PUBLIC_ENABLED=true`. Instagram muss das ausgewählte JPG oder MP4 über einen befristeten HTTPS-Link ohne Planeranmeldung abrufen können.
 
 Für den Terminversand und die Automations-API müssen die beteiligten Worker denselben Instagram-Anmeldeweg verwenden. Übernimm die Site-ID, den Planer-Origin, die Instagram-App-Konfiguration, den Schlüsselbund und die Schalter für Versand und Medien auf den jeweils beteiligten Workern. Prüfe den Zugriff auf dieselbe Datenbank und den Medienspeicher.
 

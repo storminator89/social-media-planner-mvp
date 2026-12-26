@@ -29,7 +29,7 @@ Die Zuordnung beginnt mit der neuen Migration. Freie Beiträge und frühere Send
 
 Die Integration verwendet die feste Instanz `https://kanoa.de` und einen über Sites Dispatch angemeldeten Inhaber. Takt registriert die beiden Apps bei der jeweiligen Freigabe. Du brauchst weder persönliche Token noch eine vorab manuell registrierte Mastodon-App.
 
-1. Binde `DB` ein und führe die [gehosteten Migrationen](../README.md#konten-verbinden) in Reihenfolge aus. Mastodon verwendet darunter `0009_mastodon_oauth`, `0010_mastodon_publishing` sowie `0012_mastodon_publishing_repair`. Für Belege und den Abgleich manueller Bestätigungen sind alle Migrationen bis einschließlich `0033_mastodon_planner_receipts` erforderlich.
+1. Binde `DB` ein und führe die [gehosteten Migrationen](installation.md#planer-bereitstellen) in Reihenfolge aus. Mastodon verwendet darunter `0009_mastodon_oauth`, `0010_mastodon_publishing` sowie `0012_mastodon_publishing_repair`. Für Belege und den Abgleich manueller Bestätigungen sind alle Migrationen bis einschließlich `0033_mastodon_planner_receipts` erforderlich.
 2. Öffne als angemeldeter Inhaber auf derselben Site `/api/providers/mastodon/oauth/identity` und übernimm `ownerId` als `TAKT_MASTODON_OWNER_ID`.
 3. Setze `TAKT_MASTODON_CONFIGURATION` als JSON-Zeichenkette. Ersetze beide Beispielwerte durch die Site-ID und die genaue HTTPS-Adresse des Planers ohne abschließenden Schrägstrich.
 4. Hinterlege als Worker-Secret `TAKT_MASTODON_KEYRING_JSON` mit dem Wert `{"activeKeyId":"current","keys":{"current":"<32 zufällige Bytes in Base64>"}}`. Ersetze den Platzhalter durch einen eigenen Schlüssel. Bewahre ihn sicher auf, damit bestehende Freigaben lesbar bleiben.

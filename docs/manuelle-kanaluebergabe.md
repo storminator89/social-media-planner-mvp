@@ -20,7 +20,7 @@ Wähle bei einem Textentwurf ohne Termin mit **X** als einzigem Ziel **Speichern
 
 Wähle in einem Entwurf mit mehreren Kanälen den Reiter des gewünschten Dienstes. **Speichern & Medien je Kanal** sichert die Eingabe und öffnet die Medienauswahl bei diesem Dienst. Ist der Entwurf unverändert, öffnet **Medien je Kanal** direkt die Auswahl. Wähle ein gespeichertes Bild oder Video und bestätige mit **Medien speichern**. Takt zeigt wieder den zuletzt bearbeiteten Kanal.
 
-Bei unterschiedlichen Medien bleiben die Kanäle fest ausgewählt. Du kannst im jeweiligen Reiter weiterhin das Konto verbinden oder die Versandvorschau öffnen. [Medienformate und Auswahl](../README.md#medien-je-kanal)
+Bei unterschiedlichen Medien bleiben die Kanäle fest ausgewählt. Du kannst im jeweiligen Reiter weiterhin das Konto verbinden oder die Versandvorschau öffnen. [Medienformate und Auswahl](redaktion.md#medien-je-kanal)
 
 ## Versand für verbundene Konten prüfen
 
