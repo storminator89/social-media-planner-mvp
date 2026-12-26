@@ -11,7 +11,7 @@ window.TaktConfig = {
   environmentLabel: 'Vorschau',
   scheduleButtonLabel: 'Im Prototyp einplanen'
 };
-window.TaktStore = createTaktStore({
+window.TaktStore = createTaktStore({activeOnly:true,
   timezone: window.TaktConfig.timezone,
   channels: CHANNELS,
   onTimezone: timezone => { window.TaktConfig.timezone = timezone; }

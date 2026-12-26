@@ -6,5 +6,5 @@ window.TaktConfig={
   storageDescription:'Planung und Bilder werden für deine Sites-Identität auf dem Server gespeichert. Kontoverknüpfungen werden unter Konten separat geprüft. Termine lösen keinen Versand aus.',
   scheduleButtonLabel:'In Planung speichern',timezone:'Europe/Berlin'
 };
-window.TaktStore=createTaktStore({timezone:window.TaktConfig.timezone,channels:CHANNELS,onTimezone:zone=>{window.TaktConfig.timezone=zone;}});
+window.TaktStore=createTaktStore({activeOnly:true,timezone:window.TaktConfig.timezone,channels:CHANNELS,onTimezone:zone=>{window.TaktConfig.timezone=zone;}});
 await import('./app.js');

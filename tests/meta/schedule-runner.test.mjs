@@ -121,3 +121,25 @@ test('the standalone generated scheduler exports only a native event, with no br
   assert.deepEqual(Object.keys(worker),['scheduled']);
   await worker.scheduled({scheduledTime:now},{});
 });
+
+test('after an outage expired work cannot fill a batch at the expense of timely posts',async t=>{
+  const {DB,env,add}=fixture(t);
+  const old=Array.from({length:10},(_,i)=>add(200+i,now-grace-90000+i));
+  const live=Array.from({length:5},(_,i)=>add(300+i,now-59000+i));
+  const attempted=[];
+  const runAttempt=(_env,row)=>{
+    attempted.push(row.id);
+    DB.sql.prepare("UPDATE meta_publications SET status='sending' WHERE id=?").run(row.id);
+  };
+  const tick=()=>runScheduledMetaPublications(env,{clock:()=>now,runAttempt,owner:'alice',origin});
+  assert.equal(await tick(),5);
+  assert.deepEqual(attempted,live.slice(0,4));
+  const expired=()=>DB.sql.prepare("SELECT count(*) n FROM meta_scheduled_publications WHERE state='expired'").get().n;
+  assert.equal(expired(),1);
+  assert.equal(await tick(),5);
+  assert.equal(expired(),5);
+  assert.equal(await tick(),5);
+  assert.equal(expired(),old.length);
+  assert.equal(await tick(),0);
+  assert.deepEqual(attempted,live);
+});

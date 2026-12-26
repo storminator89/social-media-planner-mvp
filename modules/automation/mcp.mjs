@@ -128,7 +128,7 @@ async function call(tool,args,ctx){
     case 'list_media':{
       const query=args.query===undefined?'':args.query;
       check(typeof query==='string'&&query.length<=255);
-      const {media}=await new PlannerRepository(env.DB).load(owner);
+      const {media}=await new PlannerRepository(env.DB,{activeOnly:true}).load(owner);
       return {uploadPage:ctx.origin+'/automation.html#mcp',media:media.filter(m=>m.filename.toLowerCase().includes(query.toLowerCase()))
         .map(({id,filename,mimeType,size,createdAt})=>({id,filename,mimeType,size,createdAt}))};
     }

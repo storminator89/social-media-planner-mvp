@@ -1,7 +1,7 @@
 import {normalizePostingSchedule,normalizeScheduleBinding,validatePostScheduleBinding} from '../workflows/posting-schedules.mjs';
 /** Pure validation and date handling; no credentials, network, or browser storage. */
 export const DATA_SCHEMA_VERSION = 3;
-export const LIMITS = Object.freeze({channels:20,posts:100,variants:300,body:20000,jsonBytes:1024*1024,mediaPerVariant:10,uploadBytes:20*1024*1024,mediaCount:100,mediaTotalBytes:200*1024*1024});
+export const LIMITS = Object.freeze({channels:20,posts:1000,variants:5000,planBytes:6*1024*1024,body:20000,jsonBytes:1024*1024,mediaPerVariant:10,uploadBytes:20*1024*1024,mediaCount:1000,mediaTotalBytes:2*1024*1024*1024});
 export const PLATFORMS = Object.freeze(['instagram','facebook','linkedin','tiktok','youtube','threads','bluesky','mastodon','pinterest','reddit','x','other']);
 export class PlannerError extends Error {
   constructor(status, code, message, details) { super(message); this.status=status; this.code=code; this.details=details; }
@@ -13,9 +13,11 @@ function str(value,label,max=200,empty=true) { if(typeof value!=='string' || val
 function choice(value,choices,label) { if(!choices.includes(value)) fail(`${label}: ungültiger Wert.`); return value; }
 function arr(value,label,max) { if(!Array.isArray(value)||value.length>max) fail(`${label}: höchstens ${max} Einträge.`); return value; }
 export function validId(value,label='ID') { if(typeof value!=='string'|| !/^[A-Za-z0-9_-]{1,100}$/.test(value)) fail(`${label}: ungültige ID.`); return value; }
+const knownZones=new Set();
 export function timezone(value='UTC') {
   str(value,'Zeitzone',100,false);if(/^[+-]/.test(value))fail('Bitte eine IANA-Zeitzone statt eines festen UTC-Offsets verwenden.');
-  try { new Intl.DateTimeFormat('en',{timeZone:value}).format(); } catch { fail('Unbekannte IANA-Zeitzone.'); }
+  if(knownZones.has(value))return value;
+  try { new Intl.DateTimeFormat('en',{timeZone:value}).format(); if(knownZones.size<128)knownZones.add(value); } catch { fail('Unbekannte IANA-Zeitzone.'); }
   return value;
 }
 export function instant(value,label='Zeitpunkt') {
@@ -30,6 +32,11 @@ export function instant(value,label='Zeitpunkt') {
 }
 function httpsUrl(value) { if(!value) return null; str(value,'Veröffentlichungslink',2048); let u; try {u=new URL(value);}catch {fail('Ungültiger Veröffentlichungslink.');} if(u.protocol!=='https:'||u.username||u.password) fail('Veröffentlichungslink muss HTTPS ohne Zugangsdaten verwenden.'); return u.href; }
 function unique(items,label) { const set=new Set(); for(const item of items){if(set.has(item))fail(`${label}: doppelte ID.`);set.add(item);}return set; }
+export function planningBytes({schemaVersion,revision,settings,channels,posts},activeOnly=false){
+  const included=activeOnly?posts.filter(p=>p.stage!=='archived'):posts;
+  return new TextEncoder().encode(JSON.stringify({schemaVersion,revision,settings,channels,posts:included})).byteLength;
+}
+
 export function validateState(input,now=new Date().toISOString()) {
   obj(input,'Planer');
   if(input.schemaVersion!==DATA_SCHEMA_VERSION)throw new PlannerError(409,'STATE_SCHEMA_CHANGED','Das Datenformat des Planers wurde aktualisiert. Bitte neu laden, bevor du speicherst.');

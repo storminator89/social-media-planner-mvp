@@ -1,3 +1,6 @@
+import {createDeliveryWatch} from './delivery-health.js';
+import {storageSummary,createArchiveBrowser,archiveNavigation} from './planner-storage.js';
+import {LIMITS as plannerLimits} from './data-client/domain.mjs';
 import {plannerKey} from './planner-keys.js';
 import {showGalleryPreview} from './gallery-viewer.js';
 import {brandPicker} from './ai-brands.js';
@@ -23,7 +26,7 @@ import {renewSocialPublisher,socialIds} from './social-accounts.js';
 import {youtubePlannerReference,loadYoutubePlannerVideo} from './youtube-planner.js';
 import {createYouTubeConnectionClient} from './youtube-connection.js';
 import {loadYouTubeHistory} from './publication-journal.js';
-import {preparePlanningExport} from './planning-export.js';
+import {preparePlanningExport,includeArchivedPosts} from './planning-export.js';
 import {createCalendarFile} from './calendar-export.js';
 import {renderDraftGroups,restoreDraftCardFocus} from './draft-groups.js';
 import {createIdeaReuse} from './idea-reuse.js';
@@ -109,6 +112,7 @@ let composerChannelMedia=null,channelMediaUI=null,channelPreviewIndex={},channel
 const mediaSource=media=>(isVideoMedia(media)&&media?.dataUrl?videoPreviewURLs.source(media):media?.dataUrl)||(media?.url&&/^\/api\/planner\/media\/[A-Za-z0-9_-]+$/.test(media.url)?media.url:null);
 const config=window.TaktConfig||{};
 const store=window.TaktStore||browserStore;
+const archiveBrowser=createArchiveBrowser();
 let plannerLoaded=false;const homeExpanded=new Set();
 const composerImages=createComposerMedia();
 let imageStudioTicket=null;
@@ -183,6 +187,7 @@ const connectionsPanel=createConnectionsPanel({
   siteOrigin:config.enableHostedProviderCallbacks===true?window.location.origin:null
 });
 if(returnToBluesky)location.replace('/bluesky-publish.html');
+const deliveryWatch=createDeliveryWatch(()=>openHomeTask({kind:'journal'}));
 const homeActions=createHomeActions({
   siteOrigin:config.enableHostedProviderCallbacks===true?window.location.origin:null,
   readJournal:readJournalSnapshot,onOpen:openHomeTask
@@ -484,8 +489,8 @@ function renderIdeas(){
   const ideas=filterIdeas(all,{query,tag:ideaTag});
   const toolbar=`<label class="idea-label-filter"><span class="sr-only">Ideen nach Label filtern</span><select id="idea-label-filter"><option value="">Alle Labels</option>${labels.map(tag=>`<option value="${esc(JSON.stringify(tag))}" ${tag===ideaTag?'selected':''}>${esc(tag)}</option>`).join('')}</select></label>`;
   if(!ideas.length)return toolbar+emptyState(query||ideaTag!==''?'Keine passenden Ideen':'Noch keine Ideen.',query||ideaTag!==''?'clear-idea-filters':'new-idea',query||ideaTag!==''?'Filter zurücksetzen':'Erste Idee festhalten');
-  const atLimit=state.posts.length>=100;
-  const copyTitle=atLimit?'Limit von 100 Beiträgen erreicht. Auch archivierte Beiträge zählen.':'Als neuen Entwurf verwenden';
+  const atLimit=state.posts.length>=plannerLimits.posts;
+  const copyTitle=atLimit?'Aktive Planung voll. Bitte Beiträge archivieren.':'Als neuen Entwurf verwenden';
   return toolbar+`<div class="ideas-grid">${ideas.map(idea=>{
     const title=ideaTitle(idea), text=idea.text.trim(), firstLine=text.split('\n',1)[0];
     const preview=firstLine.trim()===title?text.slice(firstLine.length).trim():text;
@@ -504,7 +509,9 @@ function renderIdeas(){
 }
 
 function renderPostLabelFilter(){
-  const labels=postLabelOptions(state.posts);if(postTag!==''&&!labels.includes(postTag))postTag='';
+  const paged=view==='archive'&&Number.isSafeInteger(store.archiveCount);
+  const labels=paged?(archiveBrowser.page?.tags??(postTag?[postTag]:[])):postLabelOptions(state.posts);
+  if(postTag!==''&&!labels.includes(postTag)&&!paged)postTag='';
   $('#post-label-filter-wrap').hidden=['ideas','connections'].includes(view);
   $('#post-label-filter').innerHTML='<option value="">Alle Labels</option>'+labels.map(tag=>`<option value="${esc(JSON.stringify(tag))}" ${tag===postTag?'selected':''}>${esc(tag)}</option>`).join('');
 }
@@ -525,7 +532,8 @@ function render(){
   const draftFocus=view==='drafts'&&document.activeElement?.dataset?.draftOccurrence?document.activeElement:null;
   const planningRenderedAt=String(Date.now());
   const expandedActions=new Set($$('details[data-ui-actions][open]').map(el=>el.dataset.uiActions));
-  if(document.body.dataset.plannerView==='home'&&view!=='home')homeActions.hide();
+  if(document.body.dataset.plannerView==='archive'&&view!=='archive')archiveBrowser.hide();
+  if(document.body.dataset.plannerView==='home'&&view!=='home'){homeActions.hide();deliveryWatch.hide();}
   document.body.dataset.plannerView=view;
   document.body.dataset.editorialView=['ideas','drafts'].includes(view)?view:'';
   $('#idea-label-filter-wrap').hidden=view!=='ideas';
@@ -566,7 +574,10 @@ function render(){
     $('#post-filter-summary').hidden=true;
     $('#content').innerHTML=renderHomeOverview(state,new Date(),{available:plannerLoaded,expanded:homeExpanded,icon,series});
     $('#content').dataset.planningRenderedAt=planningRenderedAt;
-    if(plannerLoaded&&!localFallback&&config.storageMode==='server')void homeActions.show($('#home-actions'),state);
+    if(plannerLoaded&&!localFallback&&config.storageMode==='server'){
+      void homeActions.show($('#home-actions'),state);
+      if(config.enableHostedProviderCallbacks)deliveryWatch.show($('#delivery-watch'),state);
+    }
     return;
   }
   if(view==='backlog'){
@@ -591,7 +602,7 @@ function render(){
     $('#search').placeholder='Dateiname, Beschreibung oder Beitrag';
     $('#search').setAttribute('aria-label','Medien durchsuchen');
     $('#content').innerHTML=view==='media'
-      ?renderMediaLibrary(galleryState(),{available:plannerLoaded,query:mediaQuery,kind:mediaKind})
+      ?(plannerLoaded?storageSummary(store.usage,'media'):'')+renderMediaLibrary(galleryState(),{available:plannerLoaded,query:mediaQuery,kind:mediaKind})
       :renderPlanningInsights(state,{available:plannerLoaded,days:insightsDays});
     return;
   }
@@ -600,10 +611,10 @@ function render(){
     $('#calendar-toolbar').hidden=true;$('#post-filter-summary').hidden=true;$('#channel-filter-wrap').hidden=false;
     $('#search').placeholder='Archiv durchsuchen';$('#search').setAttribute('aria-label','Archiv durchsuchen');
     if(!plannerLoaded){$('#content').innerHTML='<p class="home-unavailable" role="status">Planung nicht verfügbar.</p>';return;}
-    const archived=filterPosts(state.posts,{channel,query,tag:postTag,status:'archived'}).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
+
     const formatter=new Intl.DateTimeFormat('de-DE',{timeZone:currentZone(),day:'numeric',month:'short',year:'numeric'});
     const archiveCard=post=>{
-      const title=displayTitle(post);
+      const title=post.title?.trim()||displayTitle(post);
       const text=post.text?.trim()||'';
       const firstLine=text.split('\n',1)[0];
       const body=firstLine.trim()===title?text.slice(firstLine.length).trim():text;
@@ -620,7 +631,25 @@ function render(){
         <button type="button" class="button subtle" data-action="copy-archive" data-archive-id="${esc(post.id)}">${icon("copy")}Als neuen Entwurf übernehmen</button>
       </article>`;
     };
-    $('#content').innerHTML=archived.length?`<div class="draft-grid">${archived.map(archiveCard).join('')}</div>`:query||channel!=='all'||postTag!==''?emptyState('Keine passenden Beiträge','clear-filters','Filter zurücksetzen'):emptyState('Archiv leer',null);
+    const root=$('#content');
+    function list(archived){
+      return archived.length?`<div class="draft-grid">${archived.map(archiveCard).join('')}</div>`:
+        query||channel!=='all'||postTag!==''?emptyState('Keine passenden Beiträge','clear-filters','Filter zurücksetzen'):emptyState('Archiv leer',null);
+    }
+    if(Number.isSafeInteger(store.archiveCount)){
+      archiveBrowser.show({store,state,channel,query,tag:postTag,root,
+        onPage:page=>{
+          renderPostLabelFilter();
+          root.innerHTML=storageSummary(store.usage,'archive')+archiveNavigation(page)+list(page.posts);
+        },
+        onError:error=>{
+          root.innerHTML='<p role="status" class="archive-empty">'+esc(error?.code==='REVISION_CONFLICT'?'Planung geändert. Bitte neu laden.':'Archiv konnte nicht geladen werden.')+
+            ' <button type="button" class="button subtle" data-archive-retry>Erneut versuchen</button></p>';
+        }});
+    }else{
+      const archived=filterPosts(state.posts,{channel,query,tag:postTag,status:'archived'}).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
+      root.innerHTML=list(archived);
+    }
     return;
   }
   if(view==='queue'){
@@ -1072,7 +1101,7 @@ async function savePost(status,{delivery=false,review=null,variantMedia=null}={}
 }
 async function archivePostAction(action,id=editingId){
  if(saving||mediaLoading||workspacePlannerReading||workspaceRestoring||!plannerLoaded)return;
- const post=state.posts.find(p=>p.id===id);if(!post)return;
+ const post=state.posts.find(p=>p.id===id)??(action==='copy'&&view==='archive'?archiveBrowser.page?.posts.find(p=>p.id===id):null);if(!post)return;
  const inComposer=$('#composer').open;
  if(action==='archive'&&(!inComposer||composerRestoredWorkspace||editorSnapshot()!==initialEditor||composerMissingMedia||imageStudio.hasPendingWork)){notify('Änderungen zuerst speichern.');return;}
  if(action==='copy'&&(inComposer||post.status!=='archived'))return;
@@ -1265,7 +1294,21 @@ function showHelp(){
   </ul>`);
 }
 function exportData(){
- const prepared=preparePlanningExport(state),filename=`takt-planung-${dateKey(new Date())}.json`;
+ if(typeof store!=='undefined'&&store.archiveCount>0){
+   if(exportData.pending)return;
+   exportData.pending=true;
+   const source=state;
+   notify('Archiv wird für den Export geladen …');
+   return includeArchivedPosts(source,store).then(complete=>{
+     if(source!==state)throw Error();
+     offerExport(complete);
+   }).catch(()=>notify('Export abgebrochen. Bitte Planung neu laden und erneut versuchen.'))
+     .finally(()=>{exportData.pending=false;});
+ }
+ offerExport(state);
+}
+function offerExport(plan){
+ const prepared=preparePlanningExport(plan),filename=`takt-planung-${dateKey(new Date())}.json`;
  const download=()=>{const blob=new Blob([prepared.text],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('Planung exportiert. Kein vollständiges Backup: Medien-Dateien, Arbeitsfassungen und Kontozugriffe sind nicht enthalten.')};
  if(prepared.importable){download();return;}
  showInfo('Nur Export',`<p>Diese Datei lässt sich nicht wieder importieren.</p><details><summary>Grund anzeigen</summary><p>${esc(prepared.reason)}</p></details><div class="settings-actions"><button type="button" class="button subtle" data-action="close-info">Abbrechen</button><button type="button" class="button primary" id="download-planning-export">Trotzdem herunterladen</button></div>`);
@@ -2361,7 +2404,7 @@ function backlogAction(button){
 }
 
 function galleryState(){
-  return {...state,galleryImages:store.galleryImages};
+  return {...state,galleryImages:store.galleryImages,galleryVideos:store.galleryVideos};
 }
 document.addEventListener('takt-gallery-changed',()=>{
   if(view==='media'&&plannerLoaded)render();
@@ -2810,6 +2853,12 @@ $('#ai-plan').onclick=()=>{
   });
 };
 $('#content').addEventListener('click',event=>{
+  if(view==='archive'&&!saving){
+    const control=event.target.closest('button');
+    if(control?.hasAttribute('data-archive-retry')){archiveBrowser.hide();render();}
+    else if(control?.dataset.archivePage&&archiveBrowser.turn(control.dataset.archivePage))render();
+    return;
+  }
   const jump=event.target.closest('[data-jump-proposal]')?.dataset.jumpProposal;
   if(jump&&!calendarRescheduleBusy()){anchor=new Date(jump+'T12:00');render();return}
   const id=event.target.closest('[data-proposal]')?.dataset.proposal;

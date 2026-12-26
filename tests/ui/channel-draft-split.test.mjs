@@ -29,7 +29,7 @@ test('model permits only clean saved current multi-channel drafts without any pl
 });
 test('capacity preflight is all or nothing, preview preserves channel order and never transforms UI metadata',()=>{
  const ctx=context(),before=structuredClone(ctx),preview=prepareDraftSplit(ctx,{generation:2,token:3});assert.deepEqual(ctx,before);assert.deepEqual(preview.channels,post().channels);
- const posts=Array.from({length:99},(_,i)=>({...post(),id:String(i),channels:i===0?post().channels:['linkedin']}));assert.equal(splitDraftEligible(context({postId:'0',state:{revision:7,posts}})),false);
+ const posts=Array.from({length:999},(_,i)=>({...post(),id:String(i),channels:i===0?post().channels:['linkedin']}));assert.equal(splitDraftEligible(context({postId:'0',state:{revision:7,posts}})),false);
  posts.pop();assert.equal(splitDraftEligible(context({postId:'0',state:{revision:7,posts}})),true);
 });
 test('preview stale checks include full state, source, revision, editor, generation and one-use token',()=>{

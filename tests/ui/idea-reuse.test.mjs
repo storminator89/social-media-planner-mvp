@@ -1,3 +1,4 @@
+import {LIMITS} from '../../modules/data/domain.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -19,8 +20,8 @@ test('in-flight doubleclick issues one write and leaves pending guard until rece
 for(const [name,change] of Object.entries({navigation:h=>h.context.navigation++,view:h=>h.context.view='archive',query:h=>h.context.query='new',label:h=>h.context.ideaTag='new',state:h=>h.context.state.posts[0].text='new'}))test('late '+name+' is preserved and does not open a composer',async()=>{
  const gate=deferred(),h=harness({save:()=>gate.promise}),pending=h.ui.run('idea');change(h);gate.resolve({state:{revision:8,posts:[]},copyId:'fresh'});await pending;assert.equal(h.saved[0][1].open,false);assert.equal(h.writes.length,1);
 });
-test('dirty/modal/pending context, wrong view, missing source and cap100 never start',async()=>{
- for(const setup of [h=>h.context.busy=true,h=>h.context.view='drafts',h=>h.context.state.posts[0].status='draft',h=>h.context.state.posts=Array.from({length:100},(_,i)=>({id:i?'other'+i:'idea',status:'idea'}))]){const h=harness();setup(h);assert.equal(await h.ui.run('idea'),false);assert.equal(h.writes.length,0);}
+test('dirty/modal/pending context, wrong view, missing source and the post limit never start',async()=>{
+ for(const setup of [h=>h.context.busy=true,h=>h.context.view='drafts',h=>h.context.state.posts[0].status='draft',h=>h.context.state.posts=Array.from({length:LIMITS.posts},(_,i)=>({id:i?'other'+i:'idea',status:'idea'}))]){const h=harness();setup(h);assert.equal(await h.ui.run('idea'),false);assert.equal(h.writes.length,0);}
 });
 test('failed or uncertain write keeps state and locks action without automatic replay',async()=>{
  for(const code of ['OFFLINE','INVALID_RESPONSE','REVISION_CONFLICT']){const h=harness({save:async()=>{throw Object.assign(Error('Neu laden und prüfen.'),{code});}}),before=structuredClone(h.context.state);assert.equal(await h.ui.run('idea'),false);assert.equal(h.ui.locked,true);assert.equal(h.failures,1);assert.equal(h.saved.length,0);assert.deepEqual(h.context.state,before);assert.equal(await h.ui.run('idea'),false);assert.equal(h.writes.length,1);assert.deepEqual(h.busy,[true,false]);}

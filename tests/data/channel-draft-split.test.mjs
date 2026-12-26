@@ -53,13 +53,13 @@ test('guard rejects local edits, reordering, unknown target and stale revision w
 for(const kind of ['single','idea','scheduled'])test(`guard rejects ${kind} source with no write`,async t=>{
  const s=await seeded(t,serverStore,{count:kind==='single'?1:2});if(kind!=='single'){const data=await s.client.load(),p=data.posts[0];if(kind==='idea'){p.stage='idea';p.variants=[];}else{p.stage='planned';p.scheduledAt='2099-11-01T00:00:00.000Z';p.variants.forEach(v=>{v.status='planned';v.scheduledAt=p.scheduledAt;});}await s.client.save(data);s.ui=await s.store.load();}s.calls.length=0;await assert.rejects(s.store.splitDraft(s.ui,{postId:'source'}),e=>e.code==='SPLIT_NOT_ALLOWED');assert.equal(s.calls.length,0);
 });
-test('100-post quota rejects all pieces before PUT, boundary 100 succeeds',async t=>{
- const s=await seeded(t,serverStore,{count:2});let data=await s.client.load();for(let i=0;i<99;i++)data.posts.push({...draft(`filler-${i}`),variants:[]});await s.client.save(data);let ui=await s.store.load();s.calls.length=0;await assert.rejects(s.store.splitDraft(ui,{postId:'source'}),e=>e.code==='SPLIT_LIMIT');assert.equal(s.calls.length,0);
- data=await s.client.load();data.posts=data.posts.filter(p=>p.id!=='filler-98');await s.client.save(data);ui=await s.store.load();const result=await s.store.splitDraft(ui,{postId:'source'});assert.equal(result.posts.length,100);
+test('post quota rejects all pieces before PUT, boundary 1000 succeeds',async t=>{
+ const s=await seeded(t,serverStore,{count:2});let data=await s.client.load();for(let i=0;i<999;i++)data.posts.push({...draft(`filler-${i}`),variants:[]});await s.client.save(data);let ui=await s.store.load();s.calls.length=0;await assert.rejects(s.store.splitDraft(ui,{postId:'source'}),e=>e.code==='SPLIT_LIMIT');assert.equal(s.calls.length,0);
+ data=await s.client.load();data.posts=data.posts.filter(p=>p.id!=='filler-998');await s.client.save(data);ui=await s.store.load();const result=await s.store.splitDraft(ui,{postId:'source'});assert.equal(result.posts.length,1000);
 });
-test('300-variant boundary is unchanged and malformed over-limit snapshots reject before write',async t=>{
+test('5000-variant boundary is enforced and malformed over-limit snapshots reject before write',async t=>{
  const source=draft(),base={schemaVersion:3,revision:1,settings:{timezone:'Europe/Berlin',locale:'de-DE'},channels:structuredClone(definitions),posts:[source],media:[]};
- for(let i=0;i<74;i++)base.posts.push({...draft(`filler-${i}`),variants:draft().variants.map(v=>({...v,id:`${i}-${v.id}`}))});let writes=0;
+ for(let i=0;i<625;i++)base.posts.push({...draft(`filler-${i}`),variants:definitions.slice(0,i===624?4:8).map(c=>variant(i+'-'+c.id,c.id,'Test'))});let writes=0;
  const client={load:async()=>structuredClone(base),save:async next=>{writes++;return {...next,revision:next.revision+1,media:[]};}};const store=serverStore({client,timezone:'Europe/Berlin',channels:CHANNELS});let ui=await store.load();await store.splitDraft(ui,{postId:'source'});assert.equal(writes,1);
  base.posts.push({...draft('too-many'),variants:[variant('overflow','instagram','Base')]});ui=await store.load();await assert.rejects(store.splitDraft(ui,{postId:'source'}),e=>e.code==='SPLIT_LIMIT');assert.equal(writes,1);
 });
@@ -94,8 +94,9 @@ test('subsequent independent queue scheduling preserves moved IDs and rejects DS
 test('canonical byte expansion is rejected before PUT with no partial split or media write',async t=>{
  const s=await seeded(t),data=await s.client.load(),source=data.posts[0];source.body='界'.repeat(6500);source.variants.forEach(v=>{v.body=source.body;v.inheritsBody=true;});
  const core=value=>({schemaVersion:value.schemaVersion,revision:value.revision,settings:value.settings,channels:value.channels,posts:value.posts});
- while(new TextEncoder().encode(JSON.stringify(core(data))).byteLength<1024*1024-43000){const id=`large-${data.posts.length}`;data.posts.push({...draft(id),body:'界'.repeat(6500),variants:[]});}
- assert.ok(new TextEncoder().encode(JSON.stringify(core(data))).byteLength<1024*1024);await s.client.save(core(data));const ui=await s.store.load(),before=await s.client.load();s.calls.length=0;
+ for(let i=0;i<300;i++)data.posts.push({...draft('initial-'+i),body:'界'.repeat(6500),variants:[]});
+ while(new TextEncoder().encode(JSON.stringify(core(data))).byteLength<6*1024*1024-43000){const id=`large-${data.posts.length}`;data.posts.push({...draft(id),body:'界'.repeat(6500),variants:[]});}
+ assert.ok(new TextEncoder().encode(JSON.stringify(core(data))).byteLength<6*1024*1024);await s.client.save(core(data));const ui=await s.store.load(),before=await s.client.load();s.calls.length=0;
  await assert.rejects(s.store.splitDraft(ui,{postId:'source'}),e=>e.code==='SPLIT_LIMIT'&&e.status===413);assert.equal(s.calls.length,0);assert.deepEqual(await s.client.load(),before);assert.equal(s.env.BUCKET.data.size,0);
  // Independently verify the real API rejects the expanded UTF-8 request too.
  const original=before.posts.find(p=>p.id==='source');const expanded={...before,posts:before.posts.flatMap(p=>p.id==='source'?original.variants.map((v,i)=>({...original,id:i?`expanded-${i}`:original.id,variants:[v]})):[p])};

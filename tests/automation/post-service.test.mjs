@@ -505,17 +505,18 @@ test('concurrent editor save advances revision; append neither erases nor rewrit
   const {env} = await setup(t);
   const repo = new PlannerRepository(env.DB);
   const first = await create(env,{mode:'draft',text:'Alte Notiz',channels:[]},{idempotencyKey:'draft'});
-  let writes = 0;
+  let writes = 0, editedAt;
   const second = await create(env,plan,{beforeCreate:async ()=>{
     if(writes++) return;
     const state = await repo.load(owner);
     state.posts[0].body = 'Korrigierte Notiz';
-    await repo.save(owner,state);
+    editedAt=(await repo.save(owner,state)).posts[0].updatedAt;
   }});
   assert.equal(second.revision,3);
   const latest = await repo.load(owner);
   assert.equal(latest.posts.find(post=>post.id===first.postId).body,'Korrigierte Notiz');
-  assert.ok(latest.posts.every(post=>post.updatedAt===latest.updatedAt));
+  assert.equal(latest.posts.find(post=>post.id===first.postId).updatedAt,editedAt);
+  assert.equal(latest.posts.find(post=>post.id===second.postId).updatedAt,latest.updatedAt);
   assert.equal((await getAutomationPost(env,{owner,id:first.postId})).sourceMatches,false);
   const later = await create(env,{mode:'draft',text:'Neue Notiz',channels:[]},{idempotencyKey:'next-draft'});
   assert.equal(later.revision,4);

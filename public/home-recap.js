@@ -1,3 +1,4 @@
+import {LIMITS as plannerLimits} from './data-client/domain.mjs';
 import {addDays, dateKey, zonedNow} from './model.js';
 import {scheduleLocalTime} from './workflows/posting-schedules.mjs';
 import {publicationRecords, publicationRecordHref} from './publication-journal.js';
@@ -25,7 +26,7 @@ function variant(plan, receipt, post) {
 }
 
 export function reusePublication(plan,recap,row) {
-  if (!recap || recap.plan!==plan || !recap.items.includes(row) || !row.preview || plan.posts.length>=100) return null;
+  if (!recap || recap.plan!==plan || !recap.items.includes(row) || !row.preview || plan.posts.length>=plannerLimits.posts) return null;
   const post=plan.posts.find(p=>p.id===row.receipt.postId);
   const current=variant(plan,row.receipt,post);
   if(!current || current.text!==row.preview.text || JSON.stringify(current.media)!==JSON.stringify(row.preview.media))return null;
@@ -126,7 +127,7 @@ export function renderPublicationWeek(recap,selected='',expanded=false) {
     </div>
     <div class="recap-feed">
       <span class="sr-only" role="status">${shown.length} von ${rows.length} Veröffentlichungen</span>
-      <ul id="recap-list">${shown.map(({item,index})=>card(item,index,days[6].key,plan.posts.length>=100)).join('')}</ul>
+      <ul id="recap-list">${shown.map(({item,index})=>card(item,index,days[6].key,plan.posts.length>=plannerLimits.posts)).join('')}</ul>
       ${rows.length>pageSize?`<button type="button" data-recap-more aria-expanded="${expanded}" aria-controls="recap-list">${expanded?'Weniger anzeigen':'Alle '+rows.length+' anzeigen'} ${icon(expanded?'chevron-up':'chevron-down')}</button>`:''}
     </div>
   </section>`;

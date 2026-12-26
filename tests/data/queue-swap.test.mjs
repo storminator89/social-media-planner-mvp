@@ -79,7 +79,7 @@ test('external revision conflict sends once, never retries/merges, preserves eve
  await assert.rejects(s.store.swapQueue(s.ui,p),e=>e.code==='REVISION_CONFLICT');await assert.rejects(s.store.swapQueue(s.ui,p),e=>e.code==='SWAP_PREVIEW_CHANGED');assert.deepEqual(s.calls,[['PUT','/api/planner/state']]);assert.deepEqual(await s.client.load(),current);
 });
 test('transaction failure rolls back every rotation and locks uncertain mutations',async t=>{
- const s=await setup(t),p=preview(s),before=await s.client.load();s.calls.length=0;s.env.DB.sql.exec("CREATE TRIGGER reject_swap BEFORE INSERT ON planner_posts WHEN NEW.id='two' BEGIN SELECT RAISE(ABORT,'test failure'); END;");
+ const s=await setup(t),p=preview(s),before=await s.client.load();s.calls.length=0;s.env.DB.sql.exec("CREATE TRIGGER reject_swap BEFORE INSERT ON planner_posts WHEN NEW.id='three' BEGIN SELECT RAISE(ABORT,'test failure'); END;");
  await assert.rejects(s.store.swapQueue(s.ui,p));await assert.rejects(s.store.save(s.ui),e=>e.code==='RELOAD_REQUIRED');assert.equal(s.calls.length,1);assert.deepEqual(await s.client.load(),before);
 });
 for(const failure of ['lost','json','projection','metadata','time','binding','extra-post','media','unknown-409'])test(`committed ${failure} receipt locks all mutations until a successful load`,async t=>{

@@ -91,7 +91,7 @@ function plannerChannels(snapshot) {
 }
 
 export async function listAutomationChannels(env,{owner}) {
-  const snapshot = await new PlannerRepository(env.DB).load(owner);
+  const snapshot = await new PlannerRepository(env.DB,{activeOnly:true}).load(owner);
   return plannerChannels(snapshot).channels
     .filter(channel => supportedChannels.has(channel.id) && channel.platform === channel.id)
     .map(({id,name,platform,enabled}) => ({id,name,provider:platform,enabled}));
@@ -203,8 +203,7 @@ function appendStatements(repo,{owner,keyHash,requestDigest,postDigest,post,mode
   const statements = [
     repo.stmt("INSERT INTO planner_profiles (owner_id,revision,timezone,locale,updated_at) VALUES (?,0,'UTC','de-DE',?) ON CONFLICT(owner_id) DO NOTHING",owner,now),
     repo.stmt('UPDATE planner_profiles SET revision=revision+1,write_token=?,updated_at=? WHERE owner_id=? AND revision=?' +
-      ' AND NOT EXISTS (SELECT 1 FROM planner_automation_requests WHERE owner_id=? AND key_hash=?)',token,now,owner,expectedRevision,owner,keyHash),
-    repo.stmt('UPDATE planner_posts SET updated_at=? WHERE owner_id=? AND '+guard,now,owner,owner,token)
+      ' AND NOT EXISTS (SELECT 1 FROM planner_automation_requests WHERE owner_id=? AND key_hash=?)',token,now,owner,expectedRevision,owner,keyHash)
   ];
   const insert = (table,columns,values) => {
     statements.push(repo.stmt(`INSERT INTO ${table} (${columns.join(',')}) SELECT ${columns.map(() => '?').join(',')} WHERE ${guard}`,...values,owner,token));
@@ -234,7 +233,7 @@ export async function createAutomationPost(env,{owner,idempotencyKey,input,clock
   }
   const normalized = normalizeAutomationPostInput(input);
   const [keyHash,requestDigest] = await Promise.all([hash(idempotencyKey),hash(JSON.stringify(normalized))]);
-  const repo = new PlannerRepository(env.DB,{hasBucket:!!env.BUCKET});
+  const repo = new PlannerRepository(env.DB,{activeOnly:true,hasBucket:!!env.BUCKET});
   const prior = await receiptByKey(repo,owner,keyHash).first();
   if(prior) {
     assertSameRequest(prior,requestDigest);
@@ -245,6 +244,8 @@ export async function createAutomationPost(env,{owner,idempotencyKey,input,clock
     const snapshot = await repo.load(owner);
     const {channels,additional} = plannerChannels(snapshot);
     const post = canonicalPost(id,normalized,snapshot,channels,clock());
+    const plan={schemaVersion:snapshot.schemaVersion,revision:snapshot.revision+1,settings:snapshot.settings,channels,posts:[...snapshot.posts,post]};
+    if(new TextEncoder().encode(JSON.stringify(plan)).byteLength>LIMITS.planBytes)error(413,'POST_LIMIT','Aktive Planung voll. Bitte Beiträge archivieren.');
     const targets = normalized.channels.map(({id:channelId}) => ({channelId,provider:channelId}));
     let jobs=[];
     if(beforeCreate) {
@@ -272,7 +273,7 @@ export async function createAutomationPost(env,{owner,idempotencyKey,input,clock
 }
 
 export async function getAutomationPost(env,{owner,id}) {
-  const repo = new PlannerRepository(env.DB,{hasBucket:!!env.BUCKET});
+  const repo = new PlannerRepository(env.DB,{activeOnly:true,hasBucket:!!env.BUCKET});
   const receipt = await repo.stmt('SELECT * FROM planner_automation_requests WHERE owner_id=? AND post_id=?',owner,validId(id,'Beitrags-ID')).first();
   return receipt ? receiptResult(repo,owner,receipt) : null;
 }

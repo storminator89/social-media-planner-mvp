@@ -1,3 +1,4 @@
+import {deliveryHealth} from '../automation/delivery-health.mjs';
 import {readRequestBytes} from '../security/request-body.mjs';
 import {validOwnerId,foreignBrowserRequest} from '../security/http-policy.mjs';
 import {deskDocument} from './desk.mjs';
@@ -82,15 +83,26 @@ export async function handlePlannerRequest(request,env,{clock=Date.now}={}){
       return json(await deskDocument(env.DB,owner,url.pathname.split('/').pop(),body));
     }
     if(url.pathname===MANUAL_PUBLICATION_PATH)return await manualPublication(request,url,env,owner,clock);
-    const repo=new PlannerRepository(env.DB,{hasBucket:!!env.BUCKET});
+    const activeOnly=request.headers.get('X-Planner-View')==='active';
+    const repo=new PlannerRepository(env.DB,{hasBucket:!!env.BUCKET,activeOnly});
     const path=url.pathname.slice(PREFIX.length);
+    if(path==='/delivery-health'){
+      if(request.method!=='GET')throw new PlannerError(405,'METHOD_NOT_ALLOWED','Nur lesender Zugriff ist verfügbar.');
+      if(url.search)throw new PlannerError(400,'INVALID_REQUEST','Keine Abfrageparameter erwartet.');
+      return json(await deliveryHealth(env,owner,url.origin,clock()));
+    }
     if(path==='/revision'){
       if(request.method!=='GET')throw new PlannerError(405,'METHOD_NOT_ALLOWED','Nur lesender Zugriff ist verfügbar.');
       if(url.search)throw new PlannerError(400,'INVALID_REQUEST','Dieser Endpunkt erwartet keine URL-Parameter.');
       return json({revision:await repo.loadRevision(owner)});
     }
     if(path==='/state'&&request.method==='GET')return json(await repo.load(owner));
-    if(path==='/state'&&request.method==='PUT')return json(await repo.save(owner,await bodyJSON(request)));
+    if(path==='/archive'&&request.method==='POST')return json(await repo.archivePage(owner,await bodyJSON(request,4096)));
+    if(path==='/state'&&request.method==='PUT'){
+      const input=await bodyJSON(request,LIMITS.planBytes+2*1024*1024);
+      if(activeOnly!==(input?.plannerView==='active'))throw new PlannerError(409,'STATE_SCHEMA_CHANGED','Planeransicht geändert. Bitte neu laden.');
+      return json(await repo.save(owner,input));
+    }
     if(path==='/resolve-time'&&request.method==='POST'){const body=await bodyJSON(request);return json({scheduledAt:resolveLocalTime(body.local,body.timezone,body.disambiguation)});}
     if(path==='/media'&&request.method==='POST'){
       if(!env.BUCKET)throw new PlannerError(503,'MEDIA_UNAVAILABLE','Medienspeicher ist noch nicht verfügbar.');

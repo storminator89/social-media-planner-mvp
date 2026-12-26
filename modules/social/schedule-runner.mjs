@@ -1,3 +1,4 @@
+import {dueBatch} from '../automation/due-batch.mjs';
 import {threadsPublishingReady} from '../oauth/social-http.mjs';
 import {linkedInPublishingReady} from './linkedin.mjs';
 import {pinterestPublishingReady} from './pinterest.mjs';
@@ -11,14 +12,18 @@ async function runChannel(env,provider,{clock,transport,owner,origin}) {
   if (!await ready(env,siteOrigin)) return;
   const db=env.DB;
   const now=clock();
-  const due=await db.prepare(`SELECT * FROM ${publicationTable(provider)} WHERE site_origin=? AND site_id=? AND provider=?
-    ${owner?"AND owner_id=? AND (provider<>'linkedin' OR target_subject GLOB 'urn:li:organization:[1-9]*')":''}
-    AND state='scheduled' AND due_at_ms<=? ORDER BY due_at_ms,id LIMIT 5`).bind(siteOrigin,siteId,provider,...(owner?[owner]:[]),now).all();
+  const due=await dueBatch(async (liveOnly,limit)=>{
+    const rows=await db.prepare(`SELECT * FROM ${publicationTable(provider)} WHERE site_origin=? AND site_id=? AND provider=?
+      ${owner?"AND owner_id=? AND (provider<>'linkedin' OR target_subject GLOB 'urn:li:organization:[1-9]*')":''}
+      AND state='scheduled' AND due_at_ms<=? ${liveOnly?'AND due_at_ms>?':''} ORDER BY due_at_ms,id LIMIT ?`)
+      .bind(siteOrigin,siteId,provider,...(owner?[owner]:[]),now,...(liveOnly?[now-lateWindow]:[]),limit).all();
+    return rows.results;
+  },row=>row.due_at_ms<=now-lateWindow);
   await db.prepare(`INSERT INTO ${heartbeatTable(provider)} (site_origin,site_id,provider,last_seen_at_ms) VALUES (?,?,?,?)
     ON CONFLICT(site_origin,site_id,provider) DO UPDATE SET last_seen_at_ms=MAX(last_seen_at_ms,excluded.last_seen_at_ms)`)
     .bind(siteOrigin,siteId,provider,now).run();
   let failed=false;
-  for (const row of due.results) {
+  for (const row of due) {
     try {
       const current=clock();
       if (current>=row.due_at_ms+lateWindow) {
@@ -31,7 +36,7 @@ async function runChannel(env,provider,{clock,transport,owner,origin}) {
     } catch { failed=true; }
   }
   if (failed) throw Error('SOCIAL_SCHEDULE_INCOMPLETE');
-  return due.results.length;
+  return due.length;
 }
 
 export async function runScheduledSocialPublications(env,{owner,origin,transport=req=>globalThis.fetch(req),clock=Date.now}={}) {
