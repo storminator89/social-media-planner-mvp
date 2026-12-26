@@ -180,7 +180,7 @@ async function load(confirmX=false) {
   currentRequest = controller;
   const provider = nodes.provider.value;
   const meta=['facebook','instagram'].includes(provider);
-  nodes.comments.hidden=!meta&&provider!=='linkedin';
+  nodes.comments.hidden=!meta&&!['linkedin','all','threads','youtube','bluesky','mastodon'].includes(provider);
   nodes.page.hidden=true;
   nodes.read.hidden=nodes.history.hidden=true;
   nodes.filters.hidden = true;
@@ -202,6 +202,7 @@ async function load(confirmX=false) {
   nodes.comments.href = '/comments.html' + reportQuery({
     provider, days: nodes.period.value, mode: nodes.mode.value
   });
+  if(!meta&&provider!=='all')nodes.comments.href='/comments.html?provider='+provider+'&days='+days;
   nodes.settings.hidden = nodes.connect.hidden = nodes.analysis.hidden = true;
   nodes.refresh.disabled = true;
   analysis = '';

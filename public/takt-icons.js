@@ -1,5 +1,5 @@
 const names = new Set([
-  'alert','archive','arrow-left','arrow-right','bluesky','bookmark','calendar',
+  'alert','archive','arrow-left','arrow-right','bell','bluesky','bookmark','calendar',
   'chart','check','check-circle','chevron-down','chevron-left','chevron-right','chevron-up','circle-check',
   'clock','copy','crop','download','edit','eye','facebook',
   'file','filter','flip','folder','grid','heart','help','image',

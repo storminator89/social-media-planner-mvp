@@ -34,7 +34,7 @@
 | Schnittstelle für Beiträge | Vorhanden | Authentifizierte API mit OpenAPI, Upload, Entwurf, Kalenderplanung, Terminfreigabe für Facebook, Instagram, LinkedIn, Threads und Pinterest sowie kanalweisem Ergebnis. |
 | MCP für lokale Werkzeuge | Teilweise | Kanalliste, Medien und Text als Shorts-Entwurf übergeben, Beitragsstatus abfragen. Werkzeuge für Recherche, Kommentar-Postfach und weitergehende Auswertungen fehlen. |
 | Analyse und Wochenlernen | Teilweise | Planungsstatistik, aktuelle Beitragsleistung und [Erfolgsmuster je Marke](ki-studio.md#aus-erfolgreichen-beiträgen-lernen) für [elf Kanäle je nach Lesefreigabe](versand.md#beitragsleistung). Auf Wunsch nutzt der Wochenplan den Vergleich. Reichweite, Follower-Entwicklung und historische Zeitreihen fehlen. |
-| Kommentare | Teilweise | Kommentare für bestätigte Beiträge bei Facebook, Instagram und LinkedIn-Unternehmensseiten, Antworten im Verlauf, optionale KI-Entwürfe und bestätigter Versand. Threads, YouTube und automatischer Eingang per Webhook sind offen. |
+| Kommentare | Teilweise | [Social Inbox](versand.md#kommentar-postfach) mit Suche, offenen und erledigten Gesprächen, KI-Entwürfen und Hinweisen bei geöffnetem Takt. Direkte Antworten für Facebook, Instagram über Facebook und LinkedIn-Unternehmensseiten. YouTube, Threads, Bluesky und Mastodon mit Entwürfen zum Kopieren. Optionaler signierter Webhook für Meta. |
 | Recherche, Wettbewerber und Reddit | Offen | Beobachtungslisten, YouTube-Wettbewerberanalyse, Reddit-Recherche und die Übernahme der Funde in Ideen fehlen. |
 
 ## Kanäle und native Formate
@@ -48,7 +48,7 @@
 | LinkedIn | Persönliche Profile und separat freigegebene Unternehmensseiten. Text und Bild, zusätzlich MP4-Video und Kommentare für Unternehmensseiten. | Profilstatistiken und Dokumentbeiträge. |
 | X | Entwürfe und Kalendertermine. Der offizielle X-Editor übernimmt den Text nach Klick ohne API-Kosten. Profilanzeige optional nach Freigabe der API-Kosten. | Nativer Versand und automatischer Terminversand. |
 | Bluesky | [Anmeldung bei Bluesky](bluesky-login.md) für dort gehostete Konten. Direkter Versand von Text, anklickbaren URLs und bis zu vier Bildern mit Vorschau, Alternativtext und Beleg. | Videos, Terminversand und weitere Konten. |
-| Threads | Profil verbinden und Text sofort, zum Termin oder per API veröffentlichen. | Medien und Kommentar-Postfach. |
+| Threads | Profil verbinden und Text sofort, zum Termin oder per API veröffentlichen. Antworten mit Lesefreigabe in der Inbox anzeigen. | Medien und direkte Antworten. |
 | TikTok | [Video ins Postfach übertragen](tiktok-login.md), Status prüfen und in TikTok abschließen. TikTok Studio bleibt als manueller Weg verfügbar. | Direkte Veröffentlichung und Fotos. |
 | Reddit | [Textbeiträge](reddit-login.md) mit Titel, Community-Regeln, Flair und Vorschau. Beleg mit Link zum Original. | Medien, Recherche und zeitgesteuerter Versand. |
 | Pinterest | [Bild-Pins](pinterest-login.md) auf eigene öffentliche Pinnwände, sofort, geplant oder [per API](pinterest-login.md#bild-pins-per-api). Vorschau mit Titel, Beschreibung, Link und Alternativtext. Beleg mit Link zum Pin. | Video-Pins. |

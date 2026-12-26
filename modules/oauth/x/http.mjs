@@ -180,7 +180,11 @@ export function createHTTP(transport,{requestCache=true,requestRedirect='error',
     // only for the fixed Mastodon account endpoint and the Reddit flair list.
     const feed=publicFeed&&request.method==='GET'&&!request.headers.has('Authorization');
     const statuses=feed&&/^https:\/\/kanoa\.de\/api\/v1\/accounts\/\d{1,40}\/statuses\?limit=21&exclude_replies=true&exclude_reblogs=true$/.test(url);
-    const large=statuses||feed&&url.startsWith('https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?');
+    const large=statuses||feed&&(
+      url.startsWith('https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?')||
+      url.startsWith('https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread?')||
+      /^https:\/\/kanoa\.de\/api\/v1\/statuses\/\d{1,40}\/context$/.test(url)
+    );
     const allowArray = redditFlairList === true && request.method === 'GET' &&
       /^https:\/\/oauth\.reddit\.com\/r\/[A-Za-z0-9][A-Za-z0-9_]{1,20}\/api\/link_flair_v2\?raw_json=1$/.test(url);
     return {status: response.status, body: await readJSON(response,url,large?524288:65536,deadline,allowEmpty,stringIds,statuses||allowArray)};

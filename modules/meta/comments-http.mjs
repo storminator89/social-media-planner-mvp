@@ -1,3 +1,4 @@
+import {eventsEnabled} from './inbox-events.mjs';
 import {previewPicture} from './preview-picture.mjs';
 import {boundedJSON,OAUTH_HTTP_HEADERS,OAuthHttpError,trustedRequestOwner} from '../oauth/http-primitives.mjs';
 import {createDeadline,createHTTP} from '../oauth/x/http.mjs';
@@ -204,6 +205,7 @@ export async function handleMetaComments(request,env,{clock=Date.now,transport,l
         if ((pageInbox || env.TAKT_META_COMMENTS_ENABLED==='true') && env.TAKT_META_PUBLISHING_ENABLED==='true') data.canPublish=true;
       }
       else if (category === 'list') data = {...await listPosts(env.DB,scope,readGraph,clock()),
+        ...(eventsEnabled(env)?{events:true}:{}),
         canPublish:env.TAKT_META_PUBLISHING_ENABLED==='true'};
       else {
         const {comments} = await listComments(readGraph,provider,postId);

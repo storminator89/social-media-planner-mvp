@@ -14,7 +14,7 @@ function item(id,date,text,link,metrics){
 }
 
 // Text for feature extraction only. Never render HTML or follow links in a status.
-function statusText(html){
+export function statusText(html){
   const source=plain(html).replaceAll('</p>','</p>\n\n').replaceAll('<br />','<br />\n');
   let result='',inTag=false;
   for(const char of source){
@@ -40,7 +40,7 @@ async function receipts(db,{provider,owner,siteOrigin},account,from,now){
   return results.filter(r=>typeof r.id==='string'&&valid.test(r.id));
 }
 
-async function timeline(provider,account,call,from,now){
+export async function timeline(provider,account,call,from,now){
   const iso=ms=>new Date(ms).toISOString();
   if(provider==='mastodon'){
     if(!positiveId(account.subject))throw Error('Missing user');

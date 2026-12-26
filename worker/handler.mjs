@@ -1,3 +1,5 @@
+import {receiveInboxEvent,readInboxSignals} from '../modules/meta/inbox-events.mjs';
+import {handleCommunityInbox} from '../modules/social/community-inbox.mjs';
 import {handlePerformance} from '../modules/performance/http.mjs';
 import {BROWSER_HEADERS,foreignBrowserRequest,validOwnerId} from '../modules/security/http-policy.mjs';
 import {serviceTick} from '../modules/automation/cloud-queue.mjs';
@@ -59,6 +61,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
       // Dispatch owns these endpoints; this Worker must not implement another login flow.
       if(reserved.has(url.pathname))return error(404,'DISPATCH_ROUTE','Dieser Pfad wird vom Sites-Zugang verwaltet.');
       if(url.pathname.startsWith(META_MEDIA_PREFIX))return secure(await handleMetaMedia(request,env,{clock}),{publicResource:true});
+      if(url.pathname==='/api/providers/meta/inbox-webhook')return secure(await receiveInboxEvent(request,env,clock));
       const owner=request.headers.get('oai-authenticated-user-id');
       if(owner!==null&&!validOwnerId(owner))return error(401,'SIGN_IN_REQUIRED','Bitte mit ChatGPT anmelden.');
       // Exact provider callback only; the router independently requires full server
@@ -136,6 +139,8 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
         const meta=await handleMetaOAuth(request,env,{transport:oauthTransport,clock});if(meta)return secure(meta);
         if(url.pathname==='/api/providers/performance')return secure(await handlePerformance(request,env,{transport:oauthTransport,clock}));
         const performance=await handleMetaPerformance(request,env,{transport:oauthTransport,clock});if(performance)return secure(performance);
+        if(url.pathname==='/api/providers/meta/inbox-signals')return secure(await readInboxSignals(request,env,clock));
+        if(url.pathname==='/api/providers/community/comments')return secure(await handleCommunityInbox(request,env,{transport:oauthTransport,clock}));
         const metaComments=await handleMetaComments(request,env,{transport:oauthTransport,clock});if(metaComments)return secure(metaComments);
         const pageComments=await handleLinkedInComments(request,env,{transport:oauthTransport,clock});if(pageComments)return secure(pageComments);
         const metaPublication=await handleMetaPublication(request,env,{transport:oauthTransport,clock});if(metaPublication)return secure(metaPublication);

@@ -1,4 +1,4 @@
-// Run after npm run build. In-memory planner and intercepted comment reads only.
+// Run after npm run build. In-memory planner and simulated provider reads, AI drafts and replies.
 import assert from 'node:assert/strict';
 import {mkdirSync} from 'node:fs';
 import {join} from 'node:path';
@@ -30,9 +30,39 @@ try{
           constructor(title){window.notifications.push(title);}
         };
       });
-      let failed;
+      let failed,combined=false,writes=0,ai=0;
+      const all=['facebook','instagram','linkedin','youtube','threads','bluesky','mastodon'];
+      const messages=[
+        ['Nora Becker','Gibt es dafür schon einen Workshop?','Unser neues Programm für den Sommer'],
+        ['Lea','Der Blick hinter die Kulissen gefällt mir!','Ein Tag in der Werkstatt'],
+        ['Jonas Berg','Wie lange dauert die Einrichtung?','Einfacher planen im Team'],
+        ['Ada','Wann kommt der zweite Teil?','Vom Entwurf zum fertigen Reel']
+      ];
       await context.route('**/*',async route=>{
         const req=route.request(),url=new URL(req.url());
+        if(combined&&url.origin===origin){
+          if(url.pathname==='/api/ai/status')return route.fulfill({json:{enabled:true,choices:{text:['test']},selected:{text:'test'}}});
+          if(url.pathname==='/api/ai/generate'){
+            ai++;
+            assert.equal(req.postDataJSON().kind,'reply');
+            assert.match(req.postDataJSON().prompt,/Locker/);
+            assert.match(req.postDataJSON().source,/zweite/);
+            return route.fulfill({json:{result:{text:'Morgen geht es weiter!'}}});
+          }
+          if(url.pathname==='/api/providers/meta/comments/reply'){
+            writes++;
+            assert.deepEqual(req.postDataJSON(),{provider:'facebook',postId:'p',commentId:'same',text:'Danke!'});
+            return route.fulfill({json:{state:'published'}});
+          }
+          if(url.pathname.endsWith('/comments')&&req.method()==='GET'){
+            const provider=url.searchParams.get('provider'),i=all.indexOf(provider);
+            if(i>=4)return route.fulfill({status:409,json:{error:{code:'CHANNEL_CONNECTION_REQUIRED'}}});
+            const [author,text,title]=messages[i];
+            return route.fulfill({json:{provider,canPublish:i<3,
+              posts:[{id:'p',title,link:i===3?'https://www.youtube.com/watch?v=12345678100':null,
+              comments:[{...comment('same',-120000*(i+1)),author,text}]}]}});
+          }
+        }
         if(url.origin!==origin||req.method()!=='GET'){
           errors.push(req.method()+' '+url.pathname);return route.abort();
         }
@@ -107,6 +137,44 @@ try{
       await page.locator('#inbox-only').click();
       assert.equal(await rows.count(),1);
       assert.doesNotMatch(await saved('linkedin'),/Ada|eins|zwei|Antwort/);
+      combined=true;
+      await page.goto(origin+'/comments.html');
+      await page.locator('#inbox-refresh:enabled').waitFor();
+      assert.equal(await picker.inputValue(),'all');
+      assert.equal(await rows.count(),4);
+      assert.match(await rows.first().innerText(),/Nora/);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      if(screenshots){
+        await page.waitForTimeout(380);
+        await page.screenshot({path:join(screenshots,'combined-'+width+'.png')});
+      }
+      await rows.nth(3).locator('[data-reply]').click();
+      assert.equal(await page.locator('#inbox-send').isVisible(),false);
+      assert.equal(await page.locator('#inbox-original').getAttribute('href'),'https://www.youtube.com/watch?v=12345678100');
+      await page.locator('#inbox-tone').selectOption({label:'Locker'});
+      await page.locator('#inbox-ai').click();
+      await page.waitForFunction(()=>document.querySelector('#inbox-draft').value.startsWith('Morgen'));
+      await page.locator('#inbox-close').click();
+      await rows.nth(3).locator('[data-reply]').click();
+      assert.equal(await page.locator('#inbox-draft').inputValue(),'Morgen geht es weiter!');
+      await page.locator('#inbox-close').click();
+      await rows.first().locator('[data-reply]').click();
+      assert.equal(await page.locator('#inbox-draft').inputValue(),'');
+      await page.locator('#inbox-draft').fill('Danke!');
+      assert.equal(writes,0);
+      await page.locator('#inbox-send').click();
+      await page.getByText('Antwort veröffentlicht.',{exact:true}).waitFor();
+      await page.locator('#inbox-close').click();
+      assert.equal(writes,1);
+      assert.equal(ai,1);
+      await page.reload();
+      await page.locator('#inbox-refresh:enabled').waitFor();
+      await page.locator('[data-view=done]').click();
+      assert.equal(await rows.count(),1);
+      assert.match(await rows.first().innerText(),/Nora/);
+      await rows.first().locator('[data-done]').click();
+      await page.locator('[data-view=open]').click();
+      assert.equal(await rows.count(),4);
       assert.deepEqual(errors,[]);
       console.log(width,'px · opt-in, recovery, deduplication, reply draft, filtering and per-channel read status passed');
     }finally{await context.close();fixture.close();}

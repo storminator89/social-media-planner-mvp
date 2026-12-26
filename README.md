@@ -73,7 +73,9 @@ Unter **KI-Wissen → Dokumente** pflegst du Markdown-Notizen. Über **Web & Git
 
 Für alle elf Kanäle kannst du Termine vormerken und Inhalte [manuell übergeben](docs/manuelle-kanaluebergabe.md). Die [Funktionsübersicht](docs/funktionen.md) beschreibt die unterstützten Formate und Grenzen je Dienst.
 
-**Nach der Veröffentlichung** findest du im [Kommentar-Postfach](docs/versand.md#kommentar-postfach) Facebook, Instagram über Facebook und LinkedIn-Unternehmensseiten. Aktiviere Hinweise pro Kanal und filtere nach **Nur neue**. Hinweise erfordern einen geöffneten Planer, ein Postfach oder einen Meta-Beleg. Die [Beitragsleistung](docs/versand.md#beitragsleistung) vergleicht Beiträge auf allen elf Kanälen, sofern Konto und API die passenden Leserechte haben. Du wählst das Ziel pro Marke und Kanal. Die [intelligenten Posting-Zeiten](docs/ki-studio.md#intelligente-posting-zeiten) zeigen dir, wann bisherige Beiträge besonders gut ankamen. Übernimm passende Zeiten direkt in deinen Wochenplan.
+Die [Social Inbox](docs/versand.md#kommentar-postfach) bündelt Kommentare aus sieben Kanälen. Suche nach Namen, Beiträgen oder Text, aktiviere Hinweise pro Kanal und markiere Gespräche als erledigt. Auf Facebook, Instagram über Facebook und LinkedIn-Unternehmensseiten kannst du mit passenden Rechten direkt antworten. Für YouTube, Threads, Bluesky und Mastodon bereitest du Antworten zum Kopieren vor. Auf Wunsch entwirft die KI eine Antwort in deinem Ton.
+
+Die [Beitragsleistung](docs/versand.md#beitragsleistung) vergleicht Beiträge auf allen elf Kanälen, sofern Konto und API die passenden Leserechte haben. Du wählst das Ziel pro Marke und Kanal. Die [intelligenten Posting-Zeiten](docs/ki-studio.md#intelligente-posting-zeiten) zeigen dir, wann bisherige Beiträge besonders gut ankamen. Übernimm passende Zeiten direkt in deinen Wochenplan.
 
 <details>
 <summary><strong>Facebook und Instagram einrichten</strong></summary>

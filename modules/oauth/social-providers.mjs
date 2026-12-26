@@ -53,13 +53,13 @@ function reject() { throw Error('Die Kontoverbindung konnte nicht bestätigt wer
 const matches = (value,pattern) => typeof value === 'string' && pattern.test(value);
 const decimalId = value => matches(value,/^[1-9][0-9]{0,39}$/);
 
-export function insightsScope(provider,write=false){
-  if(provider==='threads')return (write?THREADS_WRITE_SCOPE:providers.threads.scope)+',threads_manage_insights';
+export function insightsScope(provider,write=false,readReplies=false){
+  if(provider==='threads')return (write?THREADS_WRITE_SCOPE:providers.threads.scope)+',threads_manage_insights'+(readReplies?',threads_read_replies':'');
   if(provider==='tiktok')return (write?TIKTOK_UPLOAD_SCOPE:providers.tiktok.scope)+',video.list';
   reject();
 }
 
-function client(provider,clientId,redirectUri,{threadsPublishing,pinterestPublishing,redditPublishing,tiktokUpload,insights}) {
+function client(provider,clientId,redirectUri,{threadsPublishing,pinterestPublishing,redditPublishing,tiktokUpload,insights,readReplies}) {
   if (provider === 'instagram') {
     if (!matches(clientId,/^[1-9][0-9]{0,30}$/)) reject();
   } else if (!SOCIAL_PROVIDERS.includes(provider) || !matches(clientId,/^[A-Za-z0-9_-]{1,256}$/)) reject();
@@ -67,7 +67,7 @@ function client(provider,clientId,redirectUri,{threadsPublishing,pinterestPublis
   try { uri = new URL(redirectUri); } catch { reject(); }
   if (uri.protocol !== 'https:' || redirectUri !== uri.origin+'/api/providers/'+provider+'/oauth/callback') reject();
   if(insights===true&&['threads','tiktok'].includes(provider)){
-    return {...providers[provider],scope:insightsScope(provider,provider==='threads'?threadsPublishing:tiktokUpload)};
+    return {...providers[provider],scope:insightsScope(provider,provider==='threads'?threadsPublishing:tiktokUpload,readReplies)};
   }
   if (provider === 'threads' && threadsPublishing === true) return {...providers.threads,scope:THREADS_WRITE_SCOPE};
   if (provider === 'tiktok' && tiktokUpload === true) return {...providers.tiktok,scope:TIKTOK_UPLOAD_SCOPE};

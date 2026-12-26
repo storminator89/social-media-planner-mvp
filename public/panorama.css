@@ -451,3 +451,5 @@ body[data-planner-view=home] #main #workspace-tools>.ui-disclosure-body {right:0
   #main .backlog-layout:not([hidden]) {display:grid;grid-template-columns:1fr 1fr;width:100%}
   #main .backlog-layout button {justify-content:center}
 }
+
+.comment-badge {margin-inline-start:auto;border-radius:10px;background:#e3fbf2;color:#11624c;padding:2px 7px;font-size:.8rem;font-weight:700;font-variant-numeric:tabular-nums}

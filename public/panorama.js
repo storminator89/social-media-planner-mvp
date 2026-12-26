@@ -1,3 +1,4 @@
+import './comment-alerts.js';
 import {installPlanTimeline} from './plan-timeline.js';
 import {installMotion,dissolveSky} from './motion.js';
 import {installComposerShelf} from './composer-shelf.js';
@@ -13,7 +14,7 @@ const primary=[
   ['queue','Queue','layers'],['backlog','Inhalte','copy'],['studio.html','Studio','sparkles']
 ];
 const more=[
-  ['media','Medien','image'],['comments.html?provider=facebook','Kommentare','inbox'],
+  ['media','Medien','image'],['comments.html','Kommentare','inbox'],
   ['connections','Verbindungen','link'],['ideas','Ideen','edit'],
   ['archive','Archiv','archive'],['insights','Statistik','chart']
 ];
