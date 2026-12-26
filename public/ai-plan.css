@@ -110,3 +110,26 @@ body dialog.redplan .rp-brief .rp-settings select:not([multiple],[size]) {
 @media (max-width:510px){
   .redplan .rp-per-network small {flex-basis:100%;margin-left:30px}
 }
+
+.redplan .rp-batch>.rp-timing {background:#f6f5fc;border-radius:16px;padding:12px;gap:14px;justify-content:space-between}
+.redplan .rp-timing label {display:flex;align-items:center;min-height:42px;padding-inline:4px;cursor:pointer}
+.redplan .rp-choice {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;max-width:100%}
+.redplan .rp-choice button {border-radius:18px;min-height:44px;font-size:.92rem;padding:8px 14px;flex-wrap:nowrap}
+.redplan .rp-choice button[aria-pressed=true] {background:white;color:#392a84;box-shadow:0 2px 6px #211a4014}
+.redplan .rp-choice button:focus-visible {outline:3px solid #8271d5;outline-offset:2px}
+.redplan .rp-batch>div:has(>[data-adapt][hidden]+[data-all-images][hidden]) {display:none}
+.redplan article>.rp-appointments {display:grid;grid-template-columns:minmax(0,1fr);margin:14px 0;}
+.redplan .rp-appointments label {
+  display:grid;column-gap:12px;row-gap:3px;padding:10px 12px;border-radius:14px;
+  background:#f6f5fc;grid-template-columns:minmax(0,1fr) minmax(0,245px);align-items:center;min-width:0
+}
+.redplan .rp-appointments label span {display:flex;align-items:center;gap:8px;grid-column:1;grid-row:1}
+.redplan .rp-appointments input[type=datetime-local] {grid-column:2;grid-row:1/3;min-width:0;width:100%;margin:0;min-height:44px;background:white}
+.redplan .rp-appointments small {font-size:.84rem;text-align:left;font-weight:450;grid-column:1;grid-row:2}
+@media (max-width:540px){
+  .redplan .rp-batch>.rp-timing {gap:4px}
+  .redplan .rp-choice {flex-basis:100%}
+  .redplan .rp-choice button {font-size:.875rem;padding-inline:5px;gap:6px}
+  .redplan .rp-appointments label {grid-template-columns:minmax(0,1fr);gap:6px}
+  .redplan .rp-appointments input[type=datetime-local] {grid-row:3;grid-column:1}
+}

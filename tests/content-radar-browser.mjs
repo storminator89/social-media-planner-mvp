@@ -57,7 +57,7 @@ try{
       await ui.getByRole('button',{name:'Quelle',exact:true}).click();
       await ui.locator('.ed-row select').first().selectOption('release');
       await ui.locator('[name=url]').fill('https://github.com/acme/academy');
-      await ui.locator('input[type=checkbox]').check();
+      await ui.getByRole('checkbox',{name:'Beim Öffnen der Übersicht täglich prüfen'}).check();
       await capture('radar-config','dialog.ed-dialog');
       await ui.getByRole('button',{name:'Speichern'}).click();
       await ui.locator('.ed-story summary').click();

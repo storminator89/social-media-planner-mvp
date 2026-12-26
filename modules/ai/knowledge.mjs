@@ -1,3 +1,4 @@
+import {CHANNELS} from '../data/planner-targets.mjs';
 import {validIdentity,identityReference} from '../workflows/brand-identity.mjs';
 import {publicSource} from './web-source.mjs';
 import {encryptedRecord} from './openai-account.mjs';
@@ -168,7 +169,8 @@ export async function knowledge(env,owner,origin){
   const summary=()=>({version:record.version,brands:brands.map(({id,name})=>({id,name})),legacy:!!site.legacy});
   const get=id=>requireBrand(brands,id);
   const postRows=async ids=>{
-    if(!Array.isArray(ids)||!ids.length||ids.length>28||new Set(ids).size!==ids.length||
+    // Four weeks of up to five posts per network in one assignment.
+    if(!Array.isArray(ids)||!ids.length||ids.length>20*CHANNELS.length||new Set(ids).size!==ids.length||
       !ids.every(id=>typeof id==='string'&&postKey.test(id)))fail('Bitte den Beitrag erneut öffnen.');
     const {results}=await env.DB.prepare('SELECT id,created_at AS createdAt FROM planner_posts WHERE owner_id=? AND id IN (SELECT value FROM json_each(?))').bind(owner,JSON.stringify(ids)).all();
     if(!Array.isArray(results)||results.length!==ids.length)fail('Beitrag nicht verfügbar. Bitte erneut öffnen.');
