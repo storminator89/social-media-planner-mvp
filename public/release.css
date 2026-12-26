@@ -80,3 +80,21 @@ dialog.ed-dialog.release-dialog[open] {
   .launch-option {transition:background .16s ease}
   @keyframes launch-enter {from{opacity:0;transform:translateY(4px)}}
 }
+
+.launch-project {display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;padding:14px 16px;border:1px solid var(--edge);border-radius:16px}
+.launch-project .ed-opt:first-child {font-weight:650}
+.launch-project .ed-opt:has(input:disabled) {opacity:.62}
+.launch-project small {flex-basis:100%}
+#radar-home .launch-waiting {flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:12px}
+#radar-home .launch-waiting .ed-story {background:#f7f6fe;gap:12px;padding:17px}
+#radar-home .launch-waiting .ed-story .ed-actions {justify-content:start}
+#radar-home .ed-lead>.ed-button {justify-content:start;font-size:.88rem;padding:4px 0;min-height:36px;color:#514390}
+#radar-home .ed-lead>.ed-button:hover {background:transparent;text-decoration:underline}
+#radar-home .launch-excerpt,.ed-dialog .launch-excerpt {color:#45405f;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+
+@media (max-width:380px) {
+  #radar-home .launch-tools {gap:4px;flex-wrap:nowrap;max-width:100%}
+  #radar-home .launch-tools .ed-button {font-size:.84rem;padding-inline:9px;gap:4px;flex-wrap:nowrap}
+  #radar-home .launch-tools .ed-button.ed-icon {padding:0;width:36px}
+  #radar-home .launch-tools .ed-button:first-child:not(:only-child) svg {display:none}
+}

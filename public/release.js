@@ -47,7 +47,10 @@ export function openRelease({zone,posts,channels,source,commit,show,changed}){
     catch(e){if(active.signal.aborted)message('Abgebrochen. Bereits gesendete Anfragen können Kosten verursachen.');else throw e}
     finally{active=null;stop.hidden=true;shortEditor?.sync()}
   },label);
-  const open=id=>{dirty=false;dialog.close();show(id)};
+  const open=id=>{
+    dirty=false;dialog.close();show(id);
+    void source.handled?.().catch(()=>{});
+  };
   const existing=()=>state.items.find(c=>c.id===prefix);
 
   function settings(){
@@ -212,7 +215,22 @@ export function openRelease({zone,posts,channels,source,commit,show,changed}){
     [state,status]=await Promise.all([campaignRequest(),api('status').catch(()=>({enabled:false}))]);
     if(existing()){open(prefix);return}
     if(posts.some(p=>p.id.startsWith(prefix+'-')))throw Error('Entwürfe für dieses Release sind vorhanden. Unter Kampagnen → Beiträge zuordnen prüfen.');
-    settings();
+    if(source.prepared){
+      await brands.refresh(source.brandId);
+      brands.headers();
+      if(brands.id!==source.brandId)throw Error('Marke nicht mehr verfügbar. Bitte den Content Radar prüfen.');
+      const {copy,model:used}=source.prepared;
+      showModels(model,status,'text',used);
+      rows=makeReleaseRows({start:start.value,posts,channels,zone});
+      if(!rows.length)throw Error('Bitte zuerst einen passenden Kanal aktivieren.');
+      fillRelease(rows,copy);
+      for(const row of rows)if(['facebook','linkedin'].includes(row.channel)&&!row.parts[0].includes(linkUrl))
+        row.parts[0]+='\n\n'+linkUrl;
+      review(copy);
+      dirty=false;
+      main.addEventListener('input',()=>{dirty=true});
+      message('Vorbereitet · '+used+' · '+brands.name);
+    }else settings();
   }
   tools.append(action('Erneut laden',()=>run(load),'refresh'));
   void run(load);

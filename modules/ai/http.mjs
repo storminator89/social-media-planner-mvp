@@ -350,6 +350,7 @@ export async function handleAIRequest(request,env={},options={}) {
     if(!read&&!contentType.test(request.headers.get('Content-Type')??''))return error(415,'JSON_REQUIRED','JSON erforderlich.');
     try{
       return await research({env,owner,origin:url.origin,now:performanceScope.clock(),json,error,
+        ...(research===radar?{performanceScope,generate:(profile,model,input)=>respondText(input,{...personalConfig(profile),model},transport,timeoutMs??60000)}:{}),
         transport:options.publicTransport,body:read?undefined:await boundedJSON(request,research===teams?131072:research===outcomes?65536:16384,5000)});
     }catch(cause){
       if(cause instanceof OAuthHttpError)return error(cause.status,cause.code,'Bitte Eingabe prüfen.');
