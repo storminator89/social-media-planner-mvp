@@ -2621,7 +2621,7 @@ if(studioDraftLink)view='drafts';
 // Resolve navigation to a registered view. A URL can never supply an arbitrary view ID.
 function captureAutopilot(){
   if(!config.enableHostedProviderCallbacks||!plannerLoaded||localFallback||config.storageMode!=='server')return false;
-  autopilotStart=location.hash==='#morgen'?{morning:true}:autopilotEntry(location.hash);
+  autopilotStart=location.hash==='#markt'?{market:true}:location.hash==='#morgen'?{morning:true}:autopilotEntry(location.hash);
   if(!autopilotStart)return false;
   view='home';return true;
 }
@@ -2657,7 +2657,7 @@ if(plannerLoaded&&Object.hasOwn(communityTopics,faqTopic)){
   showCampaigns({title:topic,body:'Häufige Fragen aus der Community zu „'+topic+'“. ',goal:'Häufige Fragen zu „'+topic+'“ beantworten.'});
 }
 window.addEventListener('hashchange',()=>{
-  if((location.hash.startsWith('#autopilot')||location.hash==='#morgen')&&captureAutopilot())render();
+  if((location.hash.startsWith('#autopilot')||location.hash==='#morgen'||location.hash==='#markt')&&captureAutopilot())render();
 });
 window.addEventListener('hashchange',openYoutubeReference);
 // render() normalizes the fragment to #queue. Resolve a copied link from the

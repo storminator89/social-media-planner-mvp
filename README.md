@@ -65,6 +65,7 @@ Auf der geschützten Takt-Seite bündelt **Dein Briefing** die vorbereiteten Tex
 | Vorschläge prüfen, wichtige Kommentare öffnen und Erfolge wiederverwenden | [Übersicht → Briefing](docs/ki-studio.md#dein-briefing) |
 | Texte und Termine je Kanal prüfen und gemeinsam einplanen | [KI-Plan → Termine je Kanal](docs/ki-studio.md#termine-je-kanal) |
 | Ein Monatsziel setzen und bis zu zwölf Wochen vorausplanen | [Autopilot → Strategie](docs/ki-studio.md#monatsziel-und-strategie) |
+| Wettbewerb beobachten und Themenlücken finden | [Autopilot → Markt](docs/ki-studio.md#markt-und-wettbewerb) |
 | Eigene Quellen, RSS und GitHub-Releases verfolgen | [Übersicht → Autopilot](docs/ki-studio.md#autopilot-und-content-radar) |
 | Neue Releases erkennen und Beiträge, X-Thread und Short vorbereiten | [Autopilot → Releases](docs/ki-studio.md#neue-releases-vorbereiten) · [Kampagne prüfen](docs/ki-studio.md#release-kampagne) |
 | Aus einem Artikel eine Serie mit bis zu zehn Formaten erstellen | [Übersicht → Kampagnen](docs/ki-studio.md#content-recycling-und-kampagnen) |

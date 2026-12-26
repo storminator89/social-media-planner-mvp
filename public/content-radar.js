@@ -1,3 +1,4 @@
+import {marketPanel} from './market-radar.js';
 import {action,iconAction,node,sourceLink,field,input,choose,editorialDialog} from './editorial-ui.js';
 import {objectiveButton,objectiveFields,strategyPanel} from './strategy.js';
 import {pilotTab,releaseSource,reviewCard,waitingLabel} from './release-pilot.js';
@@ -31,9 +32,9 @@ function openRadar(start,{update,plan,campaigns,access},firstTab,entry){
   const ui=editorialDialog('Autopilot','sparkles'),{main,tools,panel,tab,message,run,close}=ui;
   let data=start,archived=false,query='',mode='all';
   const save=value=>{data=value;update(data);void access.morning?.refresh()};
-  const select=name=>{
+  const select=(name,options)=>{
     const editing=name==='config';
-    const tabs=[tab('Content Radar',()=>select('feed'),name==='feed'),tab('Ziel & Quellen',()=>select('config'),editing)];
+    const tabs=[tab('Content Radar',()=>select('feed'),name==='feed'),tab('Markt',()=>select('market'),name==='market'),tab('Ziel & Quellen',()=>select('config'),editing)];
     if(data.strategy)tabs.push(tab('Strategie',()=>select('strategy'),name==='strategy'));
     if(data.config?.sources.some(item=>item.kind==='release')||data.release)
       tabs.push(tab('Releases',()=>select('releases'),name==='releases'));
@@ -46,7 +47,17 @@ function openRadar(start,{update,plan,campaigns,access},firstTab,entry){
         try{save(await radarRequest());if(ui.dialog.open)select('strategy')}
         catch{message('Bitte die Monatswerte erneut laden.',true)}
       })});
-    else if(editing)configure();else feed();
+    else if(name==='market')marketPanel({ui,data,edit:opts=>select('config',{...opts,market:true}),
+      refresh:()=>refresh('market'),plan:(story,topic)=>{
+        const source=brief(data,story,false);
+        // Keep discovered terms and third-party copy in the untrusted source excerpt.
+        if(topic&&!topic.discovered)source.topics=[topic.label];
+        else source.topics=[];
+        source.prompt=[data.config.goal,topic&&!topic.discovered?'Schwerpunkt: '+topic.label:'',
+          'Ordne das Thema aus eigener Sicht ein. Gib ein konkretes Praxisbeispiel und einen nächsten Schritt. Übernimm keine Formulierungen der Quelle.'].filter(Boolean).join('\n');
+        close();plan(false,source);
+      }});
+    else if(editing)configure(options);else feed();
   };
   function launch(story){close();campaigns(releaseSource(data,story,update,radarRequest))}
   function transfer(story,repeat=false){
@@ -54,9 +65,9 @@ function openRadar(start,{update,plan,campaigns,access},firstTab,entry){
     const source=brief(data,story,repeat);
     close();plan(false,source);
   }
-  async function refresh(){
+  async function refresh(target='feed'){
     save(await radarRequest(data,'refresh'));
-    archived=false;query='';mode='all';select('feed');
+    archived=false;query='';mode='all';select(target);
     if(data.checks.some(c=>!c.ok))message('Einige Quellen sind nicht erreichbar. Adressen unter „Ziel & Quellen“ prüfen.',true);
     else message('Aktualisiert · '+date(data.last));
   }
@@ -128,7 +139,7 @@ function openRadar(start,{update,plan,campaigns,access},firstTab,entry){
     tools.append(action('Einmal planen',()=>transfer(null),'calendar'),
       action('Wöchentlich vorbereiten',()=>transfer(null,true),'sparkles','primary'));
   }
-  function configure(){
+  function configure(options={}){
     const preview=entry?.proposal?previewConfig(data.config,entry.proposal):null;
     const config=preview?.config??data.config??{};
     if(entry?.invalid)message('Vorlage ungültig. Bitte die Quellen selbst eintragen.',true);
@@ -187,6 +198,16 @@ function openRadar(start,{update,plan,campaigns,access},firstTab,entry){
     }
     for(const entry of config.sources||[])append(entry);
     count();
+    if(options.add&&sources.childElementCount<8)append({kind:options.add,url:''},true);
+    if(options.topic||options.topics){
+      const values=topics.value.split(/[,\n]+/).map(x=>x.trim()).filter(Boolean);
+      if(options.topic){
+        const next=[...values,options.topic].join(', ');
+        if(values.length>=12||next.length>240)message('Bitte zuerst die Schwerpunkte kürzen. Maximal 12 Begriffe und 240 Zeichen.',true);
+        else topics.value=next;
+      }
+      topics.focus();
+    }
     if(data.config)tools.append(iconAction('Ziel und Radar löschen',()=>{
       if(confirm('Ziel, Quellen, Themen und offene Release-Vorschläge löschen? Bereits erstellte Wochenvorschläge bleiben erhalten.'))
         void run(async()=>{save(await radarRequest(data,'clear'));close()});
@@ -204,8 +225,8 @@ function openRadar(start,{update,plan,campaigns,access},firstTab,entry){
         !confirm('Neue Quellen zur täglichen Prüfung hinzufügen? Für die automatische Vorbereitung ist eine neue Freigabe nötig.'))return;
       save(await radarRequest(data,'save',{config:next}));
       entry=null;
-      if(links.length&&!data.last){message('Prüfe Quellen …');await refresh()}
-      else{select(data.strategy?'strategy':'feed');if(!data.strategy)message('Gespeichert.')}
+      if(links.length&&!data.last){message('Prüfe Quellen …');await refresh(options.market?'market':'feed')}
+      else{select(options.market?'market':data.strategy?'strategy':'feed');if(options.market||!data.strategy)message('Gespeichert.')}
     },'Speichern …'),'check','primary'));
   }
   select(firstTab??(data.config?'feed':'config'));
@@ -230,7 +251,7 @@ export async function showRadarHome(root,openPlan,campaigns,{entry,...access}={z
     summary.append(node('small','','Autopilot'),node('h3','',available?.goal||'Dein Content Radar'));
     const controls=node('div','ed-actions launch-tools');
     const open=(tab,entry)=>openRadar(value,{update,plan:openPlan,campaigns,access},tab,entry);
-    controls.append(action('Kampagnen',()=>campaigns(),'layers'));
+    controls.append(action('Kampagnen',()=>campaigns(),'layers'),action('Markt',()=>open('market'),'chart'));
     if(available){
       controls.append(action(items.length+' '+(items.length===1?'Thema':'Themen'),()=>open('feed'),'search'),
         iconAction('Ziel & Quellen',()=>open('config'),'settings','quiet'));
@@ -276,7 +297,7 @@ export async function showRadarHome(root,openPlan,campaigns,{entry,...access}={z
   try{
     if(entry){
       const open=paint(await radarRequest());
-      if(!entry.morning&&open&&!document.querySelector('dialog[open]'))open('config',entry);
+      if(!entry.morning&&open&&!document.querySelector('dialog[open]'))open(entry.market?'market':'config',entry);
       return;
     }
     checking??=check().finally(()=>{checking=null});
