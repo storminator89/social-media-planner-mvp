@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import {inspectEditorial} from './ai/editorial-browser.mjs';
+
+let actor='alice';
+await inspectEditorial({
+  user:()=>actor,
+  allow:(method,url)=>method==='POST'&&['/api/ai/teams','/api/ai/knowledge/brands'].includes(url),
+  async test({page,app,capture,origin}){
+    actor='alice';
+    const button=(name,target=page)=>target.getByRole('button',{name,exact:true});
+    const modal=page.locator('dialog.ed-dialog');
+    const fill=(name,value)=>modal.locator('[name="'+name+'"]').fill(value);
+    const review=page.locator('article.team-review');
+    const comment=()=>page.getByRole('textbox',{name:'Kommentar'});
+    const reload=async next=>{actor=next;await page.reload();await review.waitFor()};
+    await page.goto(origin+'/team.html');
+    await page.locator('#team-create').click();
+    await fill('customer','Papierwerk Mitte');
+    await fill('alias','Johanna');
+    await modal.locator('select:enabled').waitFor();
+    await button('Anlegen',modal).click();
+    await button('Team verwalten').click();
+    await button('Einladen',modal).click();
+    await fill('member','Ben');
+    await button('Code erstellen',modal).click();
+    const code=await modal.locator('[name="copy-code"]').inputValue();
+    assert.equal(code.length,69);
+    await button('Schließen',modal).click();
+    await button('Zur Freigabe').click();
+    await button('Text schreiben',modal.locator('.ed-nav')).click();
+    await fill('title','So entsteht ein Buch');
+    await fill('text','Ein Blick hinter die Kulissen unserer Buchbinderei.');
+    await button('Einreichen',modal).click();
+    await review.waitFor();
+    assert.equal(await button('Freigeben').count(),0);
+    actor='bob';
+    await page.goto(origin+'/team.html');
+    await page.locator('#team-join').click();
+    await fill('invite-code',code);
+    await button('Beitreten',modal).click();
+    await button('Freigeben').waitFor();
+    assert.equal(await button('Zur Freigabe').count(),0);
+    await comment().fill('Bitte die neue Werkstatt erwähnen.');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await button('Offen 1').click();
+    assert.equal(await comment().inputValue(),'Bitte die neue Werkstatt erwähnen.');
+    await capture('team','#team-content');
+    await button('Änderung anfordern').click();
+    await review.getByText('Änderungen',{exact:true}).waitFor();
+    await reload('alice');
+    await button('Überarbeiten',review).click();
+    const updated='Ein Blick hinter die Kulissen unserer neuen Werkstatt.';
+    await fill('text',updated);
+    await capture('edit');
+    await button('Einreichen',modal).click();
+    await review.getByText(updated,{exact:true}).waitFor();
+    await reload('bob');
+    await button('Freigeben').click();
+    await review.locator('.team-label.approved').waitFor();
+    assert.equal((await app.load()).posts.length,0);
+    await reload('alice');
+    await button('In Entwürfe übernehmen').click();
+    await review.locator('.team-label.imported').waitFor();
+    const {posts}=await app.load();
+    assert.equal(posts.length,1);
+    assert.equal(posts[0].stage,'draft');
+    assert.equal(await review.getByRole('link').getAttribute('href'),'/#drafts?post='+posts[0].id);
+    assert.equal(posts[0].variants[0].body,updated);
+    assert.equal(posts[0].variants[0].channelId,'linkedin');
+    assert.equal(app.calls.length,0);
+    await button('Zur Freigabe').click();
+    await button('Fassung teilen',modal).click();
+    await page.locator('.team-entry').nth(1).waitFor();
+    await capture('approved','#team-content');
+    assert.equal((await app.load()).posts.length,1);
+  }
+});
+console.log('Team review, revision, approval and draft handoff verified.');
