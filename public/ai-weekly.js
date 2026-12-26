@@ -1,3 +1,5 @@
+import {action,iconAction,node} from './editorial-ui.js';
+import {channelIconName,createActionIcon} from './takt-icons.js';
 import {actionIcon as icon} from './takt-icons.js';
 import {CHANNELS} from './data-client/planner-targets.mjs';
 
@@ -5,7 +7,7 @@ export async function weeklyRequest(action,state,settings){
   const res=await fetch('/api/ai/weekly',{method:action?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
     headers:{'X-Planner-Request':'1',...(action?{'Content-Type':'application/json'}:{})},
     signal:AbortSignal.timeout(action==='prepare'?75000:12000),
-    body:action?JSON.stringify({action,version:state.version,...(settings?{settings}:{})}):undefined});
+    body:action?JSON.stringify({action,version:state.version,...(action==='resolve'?{indices:settings}:settings?{settings}:{})}):undefined});
   const data=await res.json();
   if(!res.ok)throw Object.assign(Error(data?.error?.message||'Wochenplan nicht verfügbar.'),{code:data?.error?.code});
   if(!data?.version||!Array.isArray(data.rows))throw Error('Wochenplan nicht bestätigt.');
@@ -20,6 +22,47 @@ function summary(state){
   if(state.status==='full')return 'Keine freien Termine ab '+short(state.week);
   if(state.status==='failed')return 'Keine Vorschläge erhalten · nächste Woche neuer Versuch';
   return state.settings?'Wochenplan aktiv':'Jede Woche vorbereiten';
+}
+
+// Suggestions stay in the encrypted review queue until the selected rows
+// have been accepted as drafts or explicitly dismissed.
+function proposals(root,state,open){
+  const cards=node('section','daily-proposals');
+  cards.setAttribute('aria-label','Vorbereitete Beiträge');
+  const label=new Intl.DateTimeFormat('de-DE',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'});
+  for(const [index,row] of state.rows.entries()){
+    const item=node('article','daily-proposal'),bar=node('div','daily-bar');
+    const [day,clock]=row.local.split('T');
+    const targets=node('span','daily-channels');
+    for(const id of state.settings.targets){
+      const name=CHANNELS.find(c=>c.id===id)?.name;
+      if(name){
+        const icon=node('span');icon.title=name;icon.setAttribute('aria-label',name);
+        icon.append(createActionIcon(channelIconName(id)));targets.append(icon);
+      }
+    }
+    const meta=node('time','',label.format(new Date(day+'T12:00Z'))+' · '+clock);
+    meta.dateTime=row.local;meta.title=state.settings.zone;
+    const discard=iconAction('Vorschlag verwerfen · '+row.title,async()=>{
+      if(!confirm('Nur diesen Vorschlag verwerfen?'))return;
+      root.inert=true;
+      try{
+        await weeklyRequest('resolve',state,[index]);
+        if(root.isConnected)await showWeeklyHome(root,open);
+      }catch(error){
+        if(root.isConnected){
+          const status=node('p','daily-error',error.message||'Bitte Vorschläge erneut öffnen.');
+          status.setAttribute('role','alert');root.querySelector('.daily-error')?.remove();root.append(status);
+        }
+      }finally{root.inert=false}
+    },'trash','quiet');
+    bar.append(targets,discard);
+    const select=action('',()=>open({version:state.version,index}),'','daily-edit');
+    select.append(meta,node('strong','',row.title),node('span','daily-text',row.text));
+    const edit=node('span','daily-caption','Bearbeiten');edit.prepend(createActionIcon('edit'));
+    select.append(edit);item.append(bar,select);cards.append(item);
+  }
+  root.append(cards);
 }
 
 let loading;
@@ -52,7 +95,10 @@ export async function showWeeklyHome(root,open){
     const result=await loading;
     if(!root.isConnected)return;
     if(result.issue)paint(result.issue);
-    else if(result.settings)paint(summary(result),!!result.rows.length);
+    else if(result.settings){
+      paint(summary(result),!!result.rows.length);
+      if(result.rows.length)proposals(root,result,open);
+    }
     else root.hidden=true;
     if(result.due&&document.hidden){
       document.addEventListener('visibilitychange',()=>{

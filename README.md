@@ -57,6 +57,7 @@ Unter **KI-Wissen → Dokumente** pflegst du Markdown-Notizen. Über **Web & Git
 
 | Aufgabe | Einstieg |
 | --- | --- |
+| Vorschläge prüfen, wichtige Kommentare öffnen und Erfolge wiederverwenden | [Übersicht → Briefing](docs/ki-studio.md#dein-briefing) |
 | Eigene Quellen, RSS und GitHub-Releases verfolgen | [Übersicht → Autopilot](docs/ki-studio.md#autopilot-und-content-radar) |
 | Aus einem Artikel eine Serie mit bis zu zehn Formaten erstellen | [Übersicht → Kampagnen](docs/ki-studio.md#content-recycling-und-kampagnen) |
 | Aus einem längeren Video einen Hochkantclip mit Untertiteln schneiden | [Studio → Shorts](docs/ki-studio.md#video-in-shorts) |

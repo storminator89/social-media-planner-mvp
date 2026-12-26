@@ -64,7 +64,7 @@ try{
       await page.reload();
       await page.locator('#weekly-home').getByText('Vorschläge prüfen').waitFor();
       await capture('weekly-home','#weekly-home');
-      await page.locator('#weekly-home button').click();
+      await page.locator('#weekly-home').getByRole('button',{name:'Vorschläge prüfen'}).click();
       await page.locator('.rp-results article').first().waitFor();
       assert.equal(await page.locator('.rp-results article').count(),3);
       await capture('weekly-review','dialog.redplan');

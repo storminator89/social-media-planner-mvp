@@ -1,3 +1,4 @@
+import {briefing,briefingScope} from './briefing.mjs';
 import {applyLearning,learningSettings} from './post-learning.mjs';
 import {teams,reviewAsset} from './team-space.mjs';
 import {identityReference} from '../workflows/brand-identity.mjs';
@@ -310,7 +311,7 @@ export async function handleAIRequest(request,env={},options={}) {
   const {transport = outbound=>globalThis.fetch(outbound),allowLoopbackHttp = false,timeoutMs} = options;
   const url = new URL(request.url);
   if(url.pathname.startsWith('/api/ai/review-asset/'))return await reviewAsset(request,env);
-  const research=new Map([['/api/ai/teams',teams],['/api/ai/experiments',experiments],['/api/ai/results',outcomes],['/api/ai/radar',radar],['/api/ai/campaigns',campaigns]]).get(url.pathname);
+  const research=new Map([['/api/ai/briefing',briefing],['/api/ai/teams',teams],['/api/ai/experiments',experiments],['/api/ai/results',outcomes],['/api/ai/radar',radar],['/api/ai/campaigns',campaigns]]).get(url.pathname);
   const weekly=url.pathname==='/api/ai/weekly';
   const status = url.pathname === statusPath;
   const image = url.pathname === imagePath;
@@ -352,6 +353,7 @@ export async function handleAIRequest(request,env={},options={}) {
     }catch(cause){
       if(cause instanceof OAuthHttpError)return error(cause.status,cause.code,'Bitte Eingabe prüfen.');
       if(cause instanceof BrandError)return invalidBrand(cause);
+      if(research===briefing)return error(503,'BRIEFING_UNAVAILABLE','Briefing momentan nicht verfügbar.');
       if(research===teams)return error(503,'TEAM_UNAVAILABLE','Kundenbereich momentan nicht verfügbar.');
       if(research===experiments)return error(503,'TRIALS_UNAVAILABLE','Tests momentan nicht verfügbar.');
       if(research===outcomes)return error(503,'RESULTS_UNAVAILABLE','Messwerte momentan nicht verfügbar.');
@@ -433,7 +435,8 @@ export async function handleAIRequest(request,env={},options={}) {
   }
   const config=profile?personalConfig(profile):readAIConfig(env,allowLoopbackHttp);
   if(status)return json({enabled:!!config?.model,...(config?.image?{imageEnabled:true}:{}),
-    ...(profile?{choices:profile.choices,selected:profile.selected}:{})});
+    ...(profile?{choices:profile.choices,selected:profile.selected}:{})},200,
+    request.headers.get('X-Takt-Inbox')==='1'?{'X-Takt-Briefing':await briefingScope(env,owner,url.origin)}:{});
   if(!config)return error(503,'AI_NOT_CONFIGURED','Die KI ist noch nicht eingerichtet.');
   if(!transcribe&&!contentType.test(request.headers.get('Content-Type')??''))return error(415,'JSON_REQUIRED','Erwarte JSON als Anfrageinhalt.');
   if(image&&!config.image)return error(503,'AI_IMAGE_NOT_CONFIGURED','Die Bilderzeugung ist noch nicht eingerichtet.');

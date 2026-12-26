@@ -134,6 +134,15 @@ export function renderHomeOverview(state,now=new Date(),{available=true,expanded
      <button type="button" data-setup-set><span>${icon('layers')}</span><span>Kanäle &amp; Signatur<strong data-set-title>Kanalset anlegen</strong></span>${icon('chevron-right')}</button>
      <button type="button" data-home-view="connections"><span>${icon('link')}</span><span>Verbindungen<strong>Konten verwalten</strong></span>${icon('chevron-right')}</button>
    </section>`}
+   <section id="daily-home" aria-labelledby="daily-title">
+     <header class="daily-heading">
+       <h2 id="daily-title" tabindex="-1">Dein Briefing</h2>
+       <time datetime="${dateKey(zonedNow(zone,now))}">${esc(new Intl.DateTimeFormat('de-DE',{timeZone:zone,weekday:'long',day:'numeric',month:'long'}).format(now))}</time>
+     </header>
+     <section id="weekly-home" aria-label="KI-Wochenplan" hidden></section>
+     <div id="daily-tasks" hidden></div>
+     <section id="radar-home" aria-label="Autopilot und Content Radar" hidden></section>
+   </section>
    ${next||!model.drafts.length?`<section class="deck-hero" aria-labelledby="home-next-post">
      ${feature}
      <div class="deck-actions">
@@ -146,8 +155,6 @@ export function renderHomeOverview(state,now=new Date(),{available=true,expanded
      <div class="deck-metrics">${counts.map(([view,label,value])=>`<button type="button" ${view==='calendar'&&next?`data-home-date="${esc(next.calendarTime.local.slice(0,10))}" `:''}data-home-view="${view}"><strong>${value}</strong>${label}</button>`).join('')}</div>
    </section>
    <div class="deck-feed">
-     <section id="radar-home" aria-label="Autopilot und Content Radar" hidden></section>
-     <section id="weekly-home" aria-label="KI-Wochenplan" hidden></section>
      <section id="delivery-watch" aria-label="Terminversand" hidden></section>
      <section id="home-actions" aria-labelledby="home-actions-title" hidden></section>
      ${sections?`<div class="home-sections">${sections}</div>`:''}

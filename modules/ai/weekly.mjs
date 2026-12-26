@@ -50,8 +50,15 @@ export async function weeklyPlan({env,owner,origin,now,body,performanceScope,gen
     return version?view(next,version):conflict();
   }
   if(body===undefined)return view(state,record.version);
-  if(!exact(body,body?.action==='enable'?['action','version','settings']:['action','version']))return invalid();
+  if(!exact(body,['action','version',...(body?.action==='enable'?['settings']:body?.action==='resolve'?['indices']:[])]))return invalid();
   if(body.version!==record.version)return conflict();
+  if(body.action==='resolve'){
+    const {indices}=body;
+    if(!Array.isArray(indices)||!indices.length||new Set(indices).size!==indices.length||
+      !indices.every(i=>Number.isSafeInteger(i)&&i>=0&&i<state.rows.length))return invalid();
+    const rows=state.rows.filter((_,i)=>!indices.includes(i));
+    return save({...state,status:rows.length?'ready':'reviewed',rows});
+  }
   if(body.action==='stop')return save({settings:null,week:state.week,status:'off',rows:[]});
   if(body.action==='dismiss'&&state.rows.length)
     return save({...state,status:'reviewed',rows:[]});

@@ -1,6 +1,6 @@
 import {node,action,iconAction,editorialDialog,field,input,choose} from './editorial-ui.js';
 import {openResults} from './outcomes.js';
-import {brandPicker} from './ai-brands.js';
+import {brandPicker,savedBrand} from './ai-brands.js';
 import {angles} from './recycling.js';
 import {metricName,metrics,measures,api,campaignRequest} from './campaign-core.js';
 import {CHANNELS,displayTitle} from './model.js';
@@ -31,6 +31,7 @@ function campaignStats(data,posts,zone,report){
 
 export function openCampaigns({posts,zone,plan,edit,schedule,experiments,source=null,selected=null,changed=()=>{}}){
   const ui=editorialDialog('Kampagnen','layers');
+  ui.dialog.addEventListener('close',()=>changed(),{once:true});
   const {main,tools,tab,panel,close,run,message}=ui;
   let state,report;
   function paint(mode){
@@ -236,6 +237,7 @@ export function openCampaigns({posts,zone,plan,edit,schedule,experiments,source=
   function load(){
     return run(async()=>{
       [state,report]=await Promise.all([campaignRequest(),api('results').catch(()=>null)]);
+      if(source?.reusePost)source={...source,brandId:await savedBrand(source.reusePost)};
       const item=state.items.find(c=>c.id===selected);
       if(item)details(item);else if(source)compose();else list();
     });
