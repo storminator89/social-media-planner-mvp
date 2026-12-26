@@ -33,7 +33,7 @@
 | Wiederkehrende Studio-Rezepte | Teilweise | Lokale FFmpeg- und KI-Rezepte, Wiederaufnahme und Entwurfsübergabe. Ein grafischer Aufgabenplaner mit laufender Überwachung und Benachrichtigungen fehlt. |
 | Schnittstelle für Beiträge | Vorhanden | Authentifizierte API mit OpenAPI, Upload, Entwurf, Kalenderplanung, Terminfreigabe für Facebook, Instagram, LinkedIn, Threads und Pinterest sowie kanalweisem Ergebnis. |
 | MCP für lokale Werkzeuge | Teilweise | Kanalliste, Medien und Text als Shorts-Entwurf übergeben, Beitragsstatus abfragen. Werkzeuge für Recherche, Kommentar-Postfach und weitergehende Auswertungen fehlen. |
-| Analyse und Wochenlernen | Teilweise | Planungsstatistik, aktuelle Beitragsleistung für bestätigte Facebook- und Instagram-Beiträge und KI-Übergabe. Reichweite, Aufrufe, Follower-Entwicklung, historische Zeitreihen und automatisches Wochenlernen fehlen. |
+| Analyse und Wochenlernen | Teilweise | Planungsstatistik, aktuelle Beitragsleistung und [Erfolgsmuster je Marke](ki-studio.md#aus-erfolgreichen-beiträgen-lernen) für bestätigte Facebook- und Instagram-Beiträge. Auf Wunsch nutzt der Wochenplan den Vergleich. Reichweite, Aufrufe, Follower-Entwicklung und historische Zeitreihen fehlen. |
 | Kommentare | Teilweise | Kommentare für bestätigte Beiträge bei Facebook, Instagram und LinkedIn-Unternehmensseiten, Antworten im Verlauf, optionale KI-Entwürfe und bestätigter Versand. Threads, YouTube und automatischer Eingang per Webhook sind offen. |
 | Recherche, Wettbewerber und Reddit | Offen | Beobachtungslisten, YouTube-Wettbewerberanalyse, Reddit-Recherche und die Übernahme der Funde in Ideen fehlen. |
 

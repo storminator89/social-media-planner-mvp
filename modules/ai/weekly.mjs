@@ -1,3 +1,4 @@
+import {applyLearning} from './post-learning.mjs';
 import {encryptedRecord,accountVault} from './openai-account.mjs';
 import {knowledge} from './knowledge.mjs';
 import {normalizeAIInput} from './contracts.mjs';
@@ -23,7 +24,7 @@ function validSettings(s,profile){
 
 // One encrypted, versioned review per owner and site. No scheduler, provider
 // posting permission, or credentials in this record. A GET never incurs cost.
-export async function weeklyPlan({env,owner,origin,now,body,generate,json,error}){
+export async function weeklyPlan({env,owner,origin,now,body,performanceScope,generate,json,error}){
   if(!origin.startsWith('https://')||env.TAKT_SITE_ORIGIN&&env.TAKT_SITE_ORIGIN!==origin)
     return error(403,'WEEKLY_ORIGIN','Bitte die ursprüngliche Takt-Seite öffnen.');
   const scope=JSON.stringify([env.TAKT_SITE_ID??'',origin,owner]);
@@ -77,6 +78,7 @@ export async function weeklyPlan({env,owner,origin,now,body,generate,json,error}
     source:JSON.stringify({slots,zone,previousTopics:state.topics??[]})});
   if(!input)return invalid();
   if(brandId)input.reference=await (await knowledge(env,owner,origin)).context(brandId,null,'text',prompt);
+  if(brandId)await applyLearning(input,env,performanceScope,brandId);
   // Claim the week before the one paid call. A timeout, reload or second tab
   // cannot cause a second charge. Stopping invalidates a late result.
   const claim={...state,week,status:'preparing',startedAt:now,rows:[]};

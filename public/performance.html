@@ -13,6 +13,7 @@
   <script type="module" src="./panorama.js"></script>
   <link rel="stylesheet" href="./takt-ui.css">
   <link rel="stylesheet" href="./tools-ui.css">
+  <link rel="stylesheet" href="./post-learning.css">
 </head>
 <body class="takt-scene--insights">
   <header class="performance-topbar">
@@ -33,6 +34,11 @@
       <select id="performance-mode" aria-label="Ansicht" hidden><option value="metrics">Interaktionen</option><option value="history">Versand</option></select>
       <button type="button" class="icon-button" id="performance-refresh" title="Aktualisieren" aria-label="Aktualisieren"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#refresh"></use></svg></button>
     </div>
+    <nav id="performance-discover" aria-label="Erfolgsmuster" hidden>
+      <strong>Was funktioniert?</strong>
+      <a href="?provider=facebook">Facebook auswerten</a>
+      <a href="?provider=instagram">Instagram auswerten</a>
+    </nav>
     <div id="performance-filters" role="group" aria-label="Versandstatus" hidden></div>
     <div class="performance-state">
       <svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#chart"></use></svg>
@@ -41,8 +47,28 @@
       <a class="button subtle" id="performance-settings" href="/#connections" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#settings"></use></svg>Verbindungen</a>
     </div>
     <div id="performance-summary" role="group" aria-label="Beiträge sortieren" hidden></div>
+    <section id="performance-learning" aria-label="Erfolgsmuster" hidden></section>
     <ol class="performance-posts" id="performance-posts" aria-label="Beiträge und Versandstatus" role="list"></ol>
   </main>
+  <template id="learning-template">
+    <div class="learn-head">
+      <h2><svg aria-hidden="true" class="takt-icon"><use href="./takt-icons.svg#sparkles"></use></svg>Was funktioniert?</h2>
+      <label>Ziel <select data-goal></select></label>
+    </div>
+    <div class="learn-content" aria-live="polite"></div>
+    <details>
+      <summary></summary>
+      <p>Bis zu 20 der neuesten in Takt bestätigten Beiträge dieses Kontos. Der Median ist der mittlere Wert. Interaktionen zählen Reaktionen bzw. Likes und Kommentare zusammen. Alter und Reichweite können die Zahlen beeinflussen.</p>
+      <p>Für ein Muster braucht es je zwei Beiträge mit und ohne das Merkmal. Die stärkere Gruppe muss mindestens zwei von drei Einzelvergleichen gewinnen. Die Unterschiede liefern Ideen zum Testen, keinen Beweis für die Ursache.</p>
+    </details>
+    <div class="learn-options">
+      <select aria-label="Marke für Erfolgsmuster" disabled><option value="">Marke wählen</option></select>
+      <button class="button primary" type="button" data-enable disabled>Für KI verwenden</button>
+      <button class="button quiet" type="button" data-remove hidden>Deaktivieren</button>
+      <button type="button" class="button subtle" data-knowledge hidden>Marke in KI-Wissen anlegen</button>
+    </div>
+    <div role="status"></div>
+  </template>
   <template id="performance-post">
     <li class="performance-post">
       <div class="performance-post-title"><span class="network"></span><div><time></time><h2></h2></div></div>

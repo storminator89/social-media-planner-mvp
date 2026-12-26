@@ -336,3 +336,7 @@ dialog.kn-import #kn-url[readonly] {min-height:44px}
 .kn-import .kn-source-list textarea {min-height:135px}
 .kn-import .kn-source-list[hidden] {display:none!important}
 @media (max-width:540px){.kn-import .kn-fetch-row button{width:100%;justify-content:center}.kn-import .kn-source-head label{min-height:44px}}
+.knowledge .kn-learning {background:#f4f4fc;border-radius:16px;padding:16px;margin-bottom:20px;line-height:1.55}
+.kn-learning>div {font-size:.875rem;color:#514e71;margin:6px 0}
+.kn-learning>div>div {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-block:6px}
+.kn-learning a {display:inline-block;font-size:.875rem;color:#5140ae;font-weight:650;margin:6px 14px 0 0;text-underline-offset:4px}

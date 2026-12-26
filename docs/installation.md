@@ -8,7 +8,7 @@ Für die lokale Vorschau genügt der [Schnellstart](../README.md#lokal-starten).
 
 1. Verwende eine aktuelle, gepatchte Version von Node.js ab 22.13. Baue den ausgecheckten Stand mit `npm run build`. Dabei entstehen die vier unten aufgeführten Einstiegspunkte. Der Befehl lädt nichts hoch.
 2. Richte eine private Site mit authentifiziertem Dispatch ein. Binde die D1-Datenbank als `DB` und für Bilder und Videos einen privaten R2-Bucket als `BUCKET` ein.
-3. Sichere bei einem Update zuerst die Datenbank, Medien und Schlüssel. Wende auf der gehosteten Datenbank nur ausstehende SQL-Migrationen in der Reihenfolge des [Drizzle-Journals](../drizzle/meta/_journal.json) an. Der aktuelle Stand endet bei [0040_ai_weekly_plans](../drizzle/0040_ai_weekly_plans.sql). Die lokale SQLite-Datenbank hat eine eigene Migrationshistorie.
+3. Sichere bei einem Update zuerst die Datenbank, Medien und Schlüssel. Wende auf der gehosteten Datenbank nur ausstehende SQL-Migrationen in der Reihenfolge des [Drizzle-Journals](../drizzle/meta/_journal.json) an. Der aktuelle Stand endet bei [0041_ai_post_learning](../drizzle/0041_ai_post_learning.sql). Die lokale SQLite-Datenbank hat eine eigene Migrationshistorie.
 4. Setze `TAKT_SITE_ID` und `TAKT_SITE_ORIGIN` für die Site. Registriere die Rückkehradressen für die benötigten Dienste und hinterlege die passenden Secrets auf dem Server. Die folgenden Befehle helfen bei der Vorbereitung.
 5. Stelle den Planer mit dem geprüften Build bereit. Melde dich über die Site an und speichere einen Testentwurf. Prüfe nach dem Neuladen Text und Medien. Öffne **Verbindungen → Einrichtung**, bevor du die Freigabe für einen Dienst anforderst.
 

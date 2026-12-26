@@ -49,7 +49,7 @@ Im Editor kannst du denselben Beitrag mit unterschiedlichen Anhängen vorbereite
 
 ### KI mit Markenwissen
 
-Unter **KI-Wissen → Dokumente** pflegst du Markdown-Notizen. Über **Web & GitHub** prüfst du öffentliche Quellen und gibst einzelne Dokumente für die KI frei. Optional dienen frühere Veröffentlichungen als Stilbeispiele. Der **KI-Plan** schlägt Texte für freie Termine vor. Du entscheidest, welche Entwürfe du übernimmst.
+Unter **KI-Wissen → Dokumente** pflegst du Markdown-Notizen. Über **Web & GitHub** prüfst du öffentliche Quellen und gibst einzelne Dokumente für die KI frei. Optional dienen frühere Veröffentlichungen als Stilbeispiele. In der [Beitragsleistung](docs/ki-studio.md#aus-erfolgreichen-beiträgen-lernen) kannst du der KI zeigen, welche Textmerkmale auf deinem Facebook- oder Instagram-Konto mit mehr Kommentaren oder Reaktionen einhergehen. Der **KI-Plan** schlägt Texte für freie Termine vor. Du entscheidest, welche Entwürfe du übernimmst.
 
 [OpenAI verbinden und Modelle wählen](docs/ki-studio.md#persönlicher-openai-zugang) · [Markenwissen pflegen](docs/ki-studio.md#ki-wissen-nach-marke) · [Eigenes Modell verwenden](docs/ki-studio.md#eigenes-ki-modell)
 
