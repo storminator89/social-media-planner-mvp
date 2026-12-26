@@ -24,7 +24,7 @@ export async function weeklyFixture({before=async()=>{},clock=Date.now,publicTra
       const body=await req.json();
       calls.push(body);
       await before(body);
-      const posts=Array.from({length:JSON.parse(body.input).count},(_,i)=>postAt?postAt(calls.length,i,body):({title:'Motiv '+(i+1),text:'Neues aus dem Atelier '+(i+1)}));
+      const posts=resultFor?[]:Array.from({length:JSON.parse(body.input).count},(_,i)=>postAt?postAt(calls.length,i,body):({title:'Motiv '+(i+1),text:'Neues aus dem Atelier '+(i+1)}));
       return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(resultFor?resultFor(body):{posts})}]}]});
     }
   });

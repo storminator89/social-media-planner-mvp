@@ -1,3 +1,4 @@
+import {openExperiments} from './experiments.js';
 import {communityTopics} from './workflows/community-topics.mjs';
 import {openResults} from './outcomes.js';
 import {insertAttribution} from './outcome-stats.js';
@@ -2588,6 +2589,7 @@ const initialYoutubeReference=config.enableHostedProviderCallbacks===true && !lo
 if(initialYoutubeReference)view='queue';
 if(studioDraftLink)view='drafts';
 // Resolve navigation to a registered view. A URL can never supply an arbitrary view ID.
+const trialRoute=location.hash==='#experiments';
 const faqTopic=/^#faq=([a-z]+)$/.exec(location.hash)?.[1];
 const viewFromHash=()=>Object.keys(plannerViews).find(id=>location.hash==='#'+id);
 view=viewFromHash()??view;
@@ -2612,6 +2614,7 @@ if(range==='day')anchor=zonedNow(currentZone());
 render();
 $('.app-shell').inert=false;
 $('#planner-loading').remove();
+if(plannerLoaded&&trialRoute)showCampaigns(null,null,true);
 if(plannerLoaded&&Object.hasOwn(communityTopics,faqTopic)){
   const topic=communityTopics[faqTopic];
   showCampaigns({title:topic,body:'Häufige Fragen aus der Community zu „'+topic+'“. ',goal:'Häufige Fragen zu „'+topic+'“ beantworten.'});
@@ -2865,10 +2868,33 @@ function applyCaption(text){
   field.dispatchEvent(new Event('input',{bubbles:true}));
 }
 $('#ai-plan').onclick=()=>openEditorialPlan();
-function showCampaigns(source=null,selected=null){
+async function saveEditorialDrafts(drafts,brands,revision,zone){
+  if(saving||workspacePlannerReading||revision!==state.revision||zone!==currentZone())
+    throw Error('Planung geändert. Bitte den aktuellen Stand prüfen.');
+  saving=true;
+  try{
+    const ok=await persist({...state,posts:[...state.posts,...drafts]},{requireReceipt:config.storageMode==='server'&&!localFallback});
+    if(!ok||!drafts.every(d=>state.posts.some(p=>p.id===d.id&&p.status==='draft')))
+      throw Error('Speicherung nicht bestätigt. Bitte vor erneutem Speichern den Stand prüfen.');
+    if(brands?.id)try{await brands.bind(drafts.map(d=>d.id))}
+    catch{notify('Entwürfe gespeichert. Markenzuordnung bitte in den Beiträgen prüfen.');return false}
+    return true;
+  }finally{saving=false}
+}
+function showCampaigns(source=null,selected=null,experiments=false){
   if(calendarRescheduleBusy())return;
-  const revision=state.revision,zone=currentZone();
-  openCampaigns({posts:state.posts,zone,source,selected,plan:openEditorialPlan,
+  let revision=state.revision;
+  const zone=currentZone();
+  const open=experiments?openExperiments:openCampaigns;
+  open({posts:state.posts,zone,channels:state.channels,source,selected,plan:openEditorialPlan,
+    experiments:()=>showCampaigns(null,null,true),
+    async commit(drafts,brands){
+      const assigned=await saveEditorialDrafts(drafts,brands,revision,zone);
+      revision=state.revision;
+      if(!assigned)notify('Entwürfe gespeichert. Bitte die Marke im Editor erneut wählen.');
+      render();
+      return state.posts;
+    },
     edit:id=>{
       const post=state.posts.find(p=>p.id===id);
       if(!post||calendarRescheduleBusy())return;
@@ -2905,20 +2931,11 @@ function openEditorialPlan(openWeek=false,radar=null){
     },
     setup:()=>openAIDesk({mode:'settings',source:'',target:null}),
     async commit(drafts,brands){
-      if(saving||workspacePlannerReading||revision!==state.revision||zone!==currentZone())
-        throw Error('Planung geändert. Bitte den aktuellen Stand prüfen.');
       const first=drafts.map(p=>proposalTime(p,zone).local).sort()[0];
-      saving=true;
-      try{
-        const ok=await persist({...state,posts:[...state.posts,...drafts]},{requireReceipt:config.storageMode==='server'&&!localFallback});
-        if(!ok||!drafts.every(d=>state.posts.some(p=>p.id===d.id&&p.status==='draft')))
-          throw Error('Speicherung nicht bestätigt. Bitte vor erneutem Speichern den Stand prüfen.');
-        anchor=new Date(first.slice(0,10)+'T12:00');range='week';channel='all';postTag='';query='';calendarStatus='all';
-        goView('calendar');
-        if(brands?.id)try{await brands.bind(drafts.map(d=>d.id))}
-        catch{notify('Entwürfe gespeichert. Markenzuordnung bitte in den Beiträgen prüfen.');return}
-        notify(drafts.length+' Entwürfe im Kalender · kein Versand');
-      }finally{saving=false}
+      const assigned=await saveEditorialDrafts(drafts,brands,revision,zone);
+      anchor=new Date(first.slice(0,10)+'T12:00');range='week';channel='all';postTag='';query='';calendarStatus='all';
+      goView('calendar');
+      if(assigned)notify(drafts.length+' Entwürfe im Kalender · kein Versand');
     }
   });
 };

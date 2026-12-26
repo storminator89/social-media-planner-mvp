@@ -53,7 +53,35 @@ const player = scenePlayer(byId('studio-player'), {
 });
 const selected = new Set();
 const channelTexts = new Map();
-const brands=brandPicker(byId('studio-brand'),{warn:notice});
+let paletteVersion=0,studioPreset=null;
+async function brandColors(id){
+  const version=++paletteVersion;
+  const host=byId('studio-palette'),picker=byId('studio-color');
+  host.replaceChildren();host.hidden=true;
+  const apply=color=>{
+    if(activeOperation)return;
+    picker.value=color;
+    picker.dispatchEvent(new Event('input',{bubbles:true}));
+    studioPreset=picker.value;
+  };
+  if(!id){if(studioPreset&&picker.value===studioPreset)apply(picker.defaultValue);return}
+  try{
+    const reply=await fetch('/api/ai/knowledge/palette',{credentials:'same-origin',cache:'no-store',redirect:'error',
+      headers:{'X-Planner-Request':'1','X-Takt-Brand':id},signal:AbortSignal.timeout(10000)});
+    const {colors}=await reply.json();
+    if(version!==paletteVersion||brands.id!==id)return;
+    if(!reply.ok||!Array.isArray(colors)||!colors.length){if(studioPreset&&picker.value===studioPreset)apply(picker.defaultValue);return}
+    for(const color of colors){
+      const choice=document.createElement('button');
+      choice.type='button';choice.title='Akzent '+color;choice.setAttribute('aria-label',choice.title);
+      choice.style.backgroundColor=color;choice.onclick=()=>apply(color);
+      host.append(choice);
+    }
+    host.hidden=false;
+    if(picker.value===(studioPreset||picker.defaultValue))apply(colors[0]);
+  }catch{if(version===paletteVersion&&studioPreset&&picker.value===studioPreset)apply(picker.defaultValue)}
+}
+const brands=brandPicker(byId('studio-brand'),{warn:notice,changed:brandColors});
 
 for (const node of document.querySelectorAll('[data-icon]')) node.prepend(createActionIcon(node.dataset.icon));
 for (const node of document.querySelectorAll('[data-trailing-icon]')) node.append(createActionIcon(node.dataset.trailingIcon));

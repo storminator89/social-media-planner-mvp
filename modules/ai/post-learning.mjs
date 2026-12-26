@@ -1,4 +1,5 @@
 import {collectHistory,historicalTimes} from './posting-history.mjs';
+import {applyExperiments} from './experiments.mjs';
 import {channelReport,validTarget} from '../performance/http.mjs';
 import {channels,activeAccount} from '../performance/accounts.mjs';
 import {createDeadline} from '../oauth/x/http.mjs';
@@ -91,6 +92,7 @@ export async function learningSettings(env,scope,brand,body,{json,error}){
 
 export async function applyLearning(input,env,scope,brand){
   if(!brand||!['caption','improve','short','adapt','plan'].includes(input.kind))return;
+  await applyExperiments(input,env,scope,brand);
   const selected=networks.filter(channel=>input.channels.includes(channel));
   if(!selected.length)return;
   // A disabled, disconnected or slow provider must not block drafting. Scope

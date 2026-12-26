@@ -135,3 +135,23 @@ Die Werkzeuge übergeben Entwürfe zur Prüfung. Über MCP kannst du auch Kalend
 Wird dasselbe Thema in mehreren Fragen erkannt, kannst du es unter **Häufige Fragen** auswählen. **Serie erstellen** übernimmt die Themenbezeichnung in eine Kampagne. Ergänze dort deine eigenen Antworten und überprüfe die Fakten. Namen und Kommentartexte werden bei diesem Wechsel verworfen.
 
 **Mit KI prüfen** öffnet die ersten zwölf sichtbaren Texte zur Kontrolle. Takt entfernt separate Autorenfelder und blendet gängige Kontaktangaben aus. Entferne persönliche Details, die im Text geblieben sind. Leere Felder werden übersprungen. Erst **Jetzt prüfen** übermittelt die Auswahl an das gewählte Modell. Die Antwort darf nur die drei Hinweise und eine vordefinierte Themenkategorie enthalten. Die Einordnung gilt für die aktuelle Ansicht. Sie löst weder eine Antwort noch eine Änderung des Gesprächsstatus aus.
+
+## A/B-Tests
+
+Unter **Übersicht → Kampagnen → A/B-Tests** oder **Beitragsleistung → A/B-Tests** kannst du zwei verschiedene Texte auf demselben Kanal vergleichen. Wähle **Varianten schreiben** für ein neues Paar oder **Beiträge vergleichen** für zwei vorhandene Beiträge.
+
+1. Wähle ein Merkmal aus Einstieg, Aufbau, Ton oder Abschluss. Prüfe bei der Erstellung, ob sich die beiden Fassungen tatsächlich nur in diesem Merkmal unterscheiden. Die optionale KI-Anfrage erzeugt einen bearbeitbaren Vorschlag. Das Speichern legt beide Fassungen als Entwürfe mit Terminvorschlag an.
+2. Wähle ein identisches Zeitfenster von 1, 3, 7, 14 oder 30 Tagen je Variante und als Messbeginn den tatsächlichen Veröffentlichungstag in der Zeitzone des Planers. Über **Beide einplanen** kannst du die Termine in den Kalender übernehmen. Der Versand erfordert eine separate Freigabe.
+3. Übertrage die Messwerte für beide Zeiträume. Zähle pro Beobachtung höchstens ein Zielereignis, etwa Besuche mit Anfrage. Bei **Messlinks** verwendet Takt alle Messcodes des jeweiligen Beitrags und Kanals. Hier müssen für jeden Tag und jeden Messcode Werte vorliegen, einschließlich Tagen mit null Besuchen.
+4. Takt zeigt die Ereignisraten und 95-%-Wilson-Intervalle an. Nur bei abgeschlossenen Zeitfenstern mit mindestens 100 Beobachtungen je Variante, mindestens zehn Zielereignissen insgesamt und getrennten Intervallen hebt Takt einen Vorsprung hervor. Organische Posts erreichen unterschiedliche Menschen zu unterschiedlichen Zeiten. Auch ein großer Abstand kann an anderen Faktoren liegen.
+5. Sind beide Beiträge derselben ausgewählten Marke zugeordnet, übernimmt **Für KI übernehmen** die geprüfte Gestaltungsregel für diese Marke und diesen Kanal. Es werden nur die Merkmalsbezeichnung und die bevorzugte Umsetzung weitergereicht. Die detaillierten Zahlen bleiben in Takt. **Lernhinweis entfernen** widerruft die Präferenz. Geänderte Fassungen oder Werte machen die Übernahme ungültig. Mit **Messbeginn ändern** kannst du die aktuellen Fassungen neu vergleichen.
+
+## Brand DNA
+
+Öffne **KI-Wissen → Brand DNA** und wähle oben eine Marke aus. Ergänze Ton, Ansprache, Satzlänge, Emoji-Einsatz und Bildsprache. Alle Angaben sind freiwillig. Änderungen werden erst mit **Speichern** wirksam.
+
+- **Farben aus Bild** ermittelt Farben und Licht lokal aus JPEG, PNG oder WebP bis 12 MiB. Das Referenzbild bleibt im Dialog. Takt speichert Farbwerte und Textvorgaben. Tippe auf die Farbfelder, um Farben anzupassen. Der Pfeil legt die Akzentfarbe für das Short-Studio fest.
+- **Bildstil ableiten** ist eine optionale Vision-Anfrage mit einem persönlichen, bildfähigen Textmodell. Nach deiner Bestätigung erhält das Modell das ausgewählte Motiv mit maximal 720 Pixeln Kantenlänge. Überprüfe den vorgeschlagenen Text vor dem Speichern.
+- **Aus Beiträgen lernen** untersucht lokal die verfügbaren bestätigten Stilbeispiele der gewählten Marke und schlägt eine Anrede, Satzlänge und Emoji-Häufigkeit vor. Über **Beiträge → Stil ableiten** kannst du zusätzlich eine ausführliche Stilanleitung erstellen lassen.
+- Für Textaufträge nutzt Takt die Schreibpräferenzen. Bildaufträge erhalten die visuelle Richtung samt Palette. Die Sprachausgabe berücksichtigt den Ton, soweit er zur gewählten Sprechweise passt. Für die Transkription gilt das Glossar.
+- In **Studio → Shorts** wird die Akzentfarbe beim Markenwechsel übernommen. Eine eigene, abweichende Farbauswahl bleibt erhalten. Unter **Eigene Vorgaben** kannst du eine andere Markenfarbe wählen.

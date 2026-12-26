@@ -62,6 +62,8 @@ Unter **KI-Wissen → Dokumente** pflegst du Markdown-Notizen. Über **Web & Git
 | Aus einem längeren Video einen Hochkantclip mit Untertiteln schneiden | [Studio → Shorts](docs/ki-studio.md#video-in-shorts) |
 | Besuche und Anfragen aus der Webanalyse je Beitrag zuordnen | [Beitragsleistung → Website-Erfolg](docs/automations-api.md#website-erfolg-messen) |
 | Kaufinteresse, Kritik und wiederkehrende Fragen erkennen | [Kommentare](docs/ki-studio.md#themen-in-kommentaren-erkennen) |
+| Varianten im selben Kanal vergleichen und Lernhinweise freigeben | [Kampagnen → A/B-Tests](docs/ki-studio.md#ab-tests) |
+| Farbpalette, Ton und Bildsprache je Marke speichern | [KI-Wissen → Brand DNA](docs/ki-studio.md#brand-dna) |
 
 ## Konten verbinden
 

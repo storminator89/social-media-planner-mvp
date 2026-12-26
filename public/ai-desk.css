@@ -340,3 +340,49 @@ dialog.kn-import #kn-url[readonly] {min-height:44px}
 .kn-learning>div {font-size:.875rem;color:#514e71;margin:6px 0}
 .kn-learning>div>div {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-block:6px}
 .kn-learning a {display:inline-block;font-size:.875rem;color:#5140ae;font-weight:650;margin:6px 14px 0 0;text-underline-offset:4px}
+
+/* Brand preview and editable swatches */
+body .kn-dna,body .dna-block {display:grid;grid-template-columns:minmax(0,1fr);gap:15px;min-width:0}
+body .kn-dna * {min-width:0}
+.dna-board {
+  display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px;
+  min-height:146px;border-radius:20px;overflow:hidden;padding:24px 37% 24px 24px;position:relative;
+  isolation:isolate;box-shadow:inset 0 0 0 1px #1f1b3217;
+}
+.dna-board strong {font-weight:740;font-size:clamp(1.3rem,3.8vw,2.4rem);line-height:1.04;letter-spacing:-.05em;overflow-wrap:anywhere}
+.dna-board>span {font-size:.875rem;line-height:1.45;overflow-wrap:anywhere}
+.dna-board img {position:absolute;inset:50% 4% auto auto;transform:translateY(-50%);width:29%;max-height:80%;object-fit:contain;border-radius:12px;box-shadow:0 3px 24px #12112b24}
+.dna-board:has(img:not([hidden])) .dna-art {opacity:.35}
+.dna-art {position:absolute;inset:0 0 0 auto;width:35%;z-index:-1;overflow:hidden}
+.dna-art>* {display:block;position:absolute;border-radius:50%;aspect-ratio:1}
+.dna-art b {background:var(--dna-2);width:100%;right:-18%;top:-19%}
+.dna-art i {background:var(--dna-3);width:65%;bottom:-27%;left:0}
+.dna-art span {background:var(--dna-4);width:38%;bottom:22%;right:12%}
+body .dna-bar,body .dna-sample:not(:empty) {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+body .dna-sample:empty {display:none}
+body .dna-sample:not(:empty) {padding:16px;border-radius:16px;background:#f4f3fc}
+body .dna-sample small {line-height:1.45;width:100%}
+body .knowledge .kn-dna button {min-height:44px;background:#f3f2fc;color:#413581;font-size:.88rem;justify-content:center;border-radius:24px;font-weight:650;line-height:1.3;padding-inline:15px}
+body .knowledge .kn-dna button:hover {background:#e2dffe}
+body .knowledge .kn-dna>button:last-child {justify-self:start;background:none}
+body .dna-fields,body .dna-swatches {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+body .kn-dna label.ed-field {display:grid;gap:7px;line-height:1.4;font-size:.92rem;font-weight:640;color:#44415e}
+body .knowledge .kn-dna :is(select,textarea) {width:100%;min-height:44px;margin:0;font:inherit;font-weight:450;font-size:1rem;background:#fbfbff;border:1px solid #e1dfef;border-radius:14px;padding:11px 15px}
+body .knowledge .kn-dna select {padding-right:34px}
+body .knowledge .kn-dna textarea:focus {outline:3px solid #8272da;outline-offset:1px}
+body .dna-swatches {grid-template-columns:repeat(auto-fit,minmax(102px,1fr));gap:8px}
+body .dna-swatches:empty {display:none}
+body .dna-swatches>div {border-radius:16px;border:1px solid #e4e3ec;background:white;overflow:hidden}
+body .knowledge .dna-swatches>div>label {height:67px;display:grid;place-items:center;position:relative;font-size:.82rem;font-weight:650}
+body .knowledge .dna-swatches label input[type=color] {position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;padding:0}
+body .dna-swatches>div:focus-within {outline:3px solid #8272da;outline-offset:1px}
+body .dna-swatches>div>div {display:flex;align-items:center;justify-content:space-evenly}
+body .knowledge .dna-swatches button {padding:0;width:41px;min-height:41px;background:none}
+body .dna-bar select {flex:1}
+@media (max-width:560px) {
+  body .dna-fields {grid-template-columns:1fr}
+  .dna-board {padding:20px 36% 20px 16px}
+  .dna-board>span {font-size:.8rem}
+  body .dna-bar select {flex-basis:100%}
+  body .knowledge .kn-dna button {padding-inline:11px}
+}

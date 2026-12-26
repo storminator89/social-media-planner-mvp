@@ -162,3 +162,14 @@ dialog.ed-dialog select:not([multiple],[size]) {
   .ed-totals>div {padding:10px}
   .ed-totals>div small {font-size:.78rem}
 }
+
+.ed-trial-metrics {grid-template-columns:1.55fr 1.15fr .85fr}
+.ed-pair-start {align-items:start}
+.ed-dialog .ed-rate {line-height:1;font-size:clamp(2rem,4vw,2.7rem);font-weight:690;letter-spacing:-.05em;color:#3e3577}
+.ed-story progress {accent-color:#7560d3;width:100%;height:13px;border:0;border-radius:20px;overflow:hidden}
+.ed-story progress::-webkit-progress-bar {background:#eceaf6}
+.ed-story progress::-webkit-progress-value {background:#7560d3}
+.ed-dialog .ed-story .ed-field input[type=date],.ed-dialog .ed-story .ed-field input[type=time] {max-width:100%;width:100%;min-height:44px}
+@media (max-width:410px) {
+  .ed-numbers.ed-trial-metrics:not(:has([hidden])) {grid-template-columns:minmax(0,1fr)}
+}
