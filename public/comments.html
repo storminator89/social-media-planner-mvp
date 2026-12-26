@@ -41,6 +41,10 @@
       <a href="/meta.html" class="button subtle" id="inbox-connect" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#link"></use></svg>Konto verbinden</a>
       <a class="button subtle" id="inbox-settings" href="/#connections" hidden><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./takt-icons.svg#settings"></use></svg>Verbindungen</a>
     </div>
+    <div id="inbox-unread" hidden>
+      <button type="button" class="button subtle" id="inbox-only" aria-pressed="false">Nur neue</button>
+      <button type="button" class="button quiet" id="inbox-read"><svg aria-hidden="true" class="takt-icon" viewBox="0 0 24 24"><use href="./takt-icons.svg#check"></use></svg>Als gelesen markieren</button>
+    </div>
     <p id="inbox-count" role="status" hidden></p>
     <div id="inbox-posts" role="region" aria-label="Kommentare nach Beitrag"></div>
   </main>

@@ -25,3 +25,13 @@
   .inbox-toolbar [data-comment-alerts] {grid-column:1/-1;min-height:44px}
   #inbox-dialog .performance-actions .button {min-height:44px;flex:auto}
 }
+
+#inbox-unread:not([hidden]) {display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin-block:.6rem}
+#inbox-unread .button {min-height:40px;font-size:.86rem}
+#inbox-only[aria-pressed=true] {background:var(--ink,#211f38);color:white}
+.inbox-new {padding:.18rem .55rem;font-weight:650;font-size:.75rem;border-radius:1rem;color:#085843;background:#d6f7ec}
+body .inbox-comment[data-new] {background:#f7fcfb}
+@media (max-width:540px) {
+  #inbox-unread .button {flex:auto;min-height:44px}
+}
+body .inbox-post:has([data-new]) {overflow:hidden}

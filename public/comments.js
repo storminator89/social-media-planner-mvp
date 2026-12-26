@@ -1,3 +1,4 @@
+import {trackInbox,markViewed} from './comment-alerts.js';
 import {brandPicker} from './ai-brands.js';
 import {showModels, modelHeader} from './ai-model.js';
 import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
@@ -20,6 +21,41 @@ const dateFormat = new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',timeStyle
 const names = {facebook:'Facebook',instagram:'Instagram',linkedin:'LinkedIn'};
 const defaultPost = 'Beitrag ohne Text';
 let generation = 0;
+let snapshot,queued;
+
+const unreadOnly=()=>nodes.only.getAttribute('aria-pressed')==='true';
+nodes.only.addEventListener('click',()=>{
+  nodes.only.setAttribute('aria-pressed',String(!unreadOnly()));
+  filterInbox();
+});
+nodes.read.addEventListener('click',()=>{
+  const visible=new Set([...nodes.posts.querySelectorAll('.inbox-comment[data-new]:not([hidden])')].map(node=>node.dataset.new));
+  if(!markViewed(nodes.provider.value,visible)){
+    nodes.status.textContent='Lesestatus konnte nicht gespeichert werden.';
+    return;
+  }
+  void refreshBadges();
+});
+async function refreshBadges(){
+  const data=snapshot;
+  if(!data)return;
+  const activity=await trackInbox(data.provider,data.posts).catch(()=>null);
+  if(snapshot!==data)return;
+  const badges=activity?.badges||new Map();
+  const comments=data.posts.flatMap(post=>post.comments||[]);
+  const rows=nodes.posts.querySelectorAll('.inbox-comment');
+  rows.forEach((row,index)=>{
+    const id=badges.get(comments[index]);
+    if(id)row.dataset.new=id;
+    else delete row.dataset.new;
+    row.querySelector('.inbox-new').hidden=!id;
+  });
+  nodes.unread.hidden=!badges.size;
+  if(!badges.size)nodes.only.setAttribute('aria-pressed','false');
+  nodes.only.textContent='Nur neue · '+badges.size;
+  filterInbox();
+  window.dispatchEvent(new Event('takt-inbox-render'));
+}
 let activeComment;
 let pending = false;
 let finished = false;
@@ -72,6 +108,11 @@ function writeReply(post,comment,provider,refreshThread) {
 function renderComment(post,comment,provider,canPublish) {
   const card = nodes.comment.content.cloneNode(true);
   displayComment(card,comment);
+  const label=document.createElement('span');
+  label.className='inbox-new';
+  label.textContent='Neu';
+  label.hidden=true;
+  card.querySelector('.inbox-byline').append(label);
   const initials = card.querySelector('.inbox-initials');
   const words = comment.author?.trim().split(/\s+/u) || [];
   const letters = words.length > 1 ? [words[0],words.at(-1)] : words;
@@ -116,14 +157,14 @@ function renderComment(post,comment,provider,canPublish) {
 function filterInbox() {
   const clean = value => value.normalize('NFC').toLocaleLowerCase('de-DE');
   const query = clean(nodes.query.value.trim());
-  let matches = 0;
+  let matches = 0, visibleNew = 0;
   for (const post of nodes.posts.children) {
     const all = !query || clean(post.querySelector('h2').textContent).includes(query);
     let count = 0;
     for (const comment of post.querySelectorAll('.inbox-comment')) {
-      comment.hidden = !all && !['.inbox-byline strong','.inbox-message'].some(selector=>
+      comment.hidden = (unreadOnly()&&!comment.dataset.new)||!all && !['.inbox-byline strong','.inbox-message'].some(selector=>
         clean(comment.querySelector(selector).textContent).includes(query));
-      if (!comment.hidden) count++;
+      if (!comment.hidden) {count++;if(comment.dataset.new)visibleNew++;}
     }
     const total = post.querySelector('.inbox-total');
     total.textContent = String(count);
@@ -131,6 +172,7 @@ function filterInbox() {
     post.hidden = count === 0;
     matches += count;
   }
+  nodes.read.disabled=!visibleNew;
   nodes.count.hidden = !query || nodes.search.hidden;
   nodes.count.textContent = !query ? '' : !matches ? 'Keine passenden Kommentare.' : matches + ' Treffer';
 }
@@ -168,7 +210,7 @@ function renderInbox({posts,hasMore,provider,canPublish,pages}) {
     : hasMore ? 'Kommentare zu den letzten 12 bestätigten Beiträgen.' : '';
 }
 
-async function load() {
+async function load(fresh) {
   const version = ++generation;
   const provider = nodes.provider.value;
   nodes.refresh.disabled = true;
@@ -176,14 +218,23 @@ async function load() {
   nodes.connect.href = provider==='linkedin'?'/linkedin.html':'/meta.html';
   nodes.performance.href = '/performance.html' + reportQuery({...report, provider});
   nodes.settings.hidden = nodes.connect.hidden = true;
-  if (nodes.search.dataset.channel !== provider) nodes.query.value = '';
+  if (nodes.search.dataset.channel !== provider) {
+    nodes.query.value = '';
+    nodes.only.setAttribute('aria-pressed','false');
+  }
+  snapshot=undefined;
+  nodes.unread.hidden=true;
   nodes.search.dataset.channel = provider;
   nodes.count.hidden = nodes.search.hidden = true;
   nodes.posts.replaceChildren();
   nodes.status.textContent = 'Kommentare werden geladen …';
   try {
-    const data = await request(`${root(provider)}?${new URLSearchParams({provider})}`);
-    if (version === generation) renderInbox(data);
+    const data = fresh?.provider===provider?fresh:await request(`${root(provider)}?${new URLSearchParams({provider})}`);
+    if (version !== generation) return;
+    if(data.provider!==provider)throw Error('UNAVAILABLE');
+    renderInbox(data);
+    snapshot=data;
+    await refreshBadges();
   } catch (error) {
     if (version !== generation) return;
     const connect = ['META_CONNECTION_REQUIRED','LINKEDIN_CONNECTION_REQUIRED','LINKEDIN_PAGE_UNAVAILABLE','LINKEDIN_COMMENT_PERMISSION'].includes(error.message);
@@ -236,10 +287,22 @@ nodes.close.addEventListener('click',() => nodes.dialog.close());
 nodes.draft.addEventListener('input',updateReply);
 if (new URLSearchParams(location.search).get('provider')==='linkedin') nodes.provider.value='linkedin';
 else if (report.provider) nodes.provider.value = report.provider;
-function syncAlerts(){document.querySelector('[data-comment-alerts]').hidden=location.protocol!=='https:'||nodes.provider.value!=='facebook';}
+function syncAlerts(){window.dispatchEvent(new Event('takt-inbox-render'));document.querySelector('[data-comment-alerts]').hidden=location.protocol!=='https:';}
 syncAlerts();
 nodes.provider.addEventListener('change',()=>{syncAlerts();void load();});
-window.addEventListener('takt-comments',()=>{if(!nodes.dialog.open && nodes.provider.value==='facebook')void load();});
+window.addEventListener('takt-inbox-state',event=>{
+  if(!event.detail||event.detail===nodes.provider.value)void refreshBadges();
+});
+window.addEventListener('takt-inbox-update',({detail})=>{
+  if(detail.provider!==nodes.provider.value)return;
+  if(nodes.dialog.open)queued=detail;
+  else void load(detail.data);
+});
+nodes.dialog.addEventListener('close',()=>{
+  const pendingUpdate=queued;
+  queued=undefined;
+  if(pendingUpdate?.provider===nodes.provider.value)void load(pendingUpdate.data);
+});
 nodes.refresh.addEventListener('click',load);
 function refreshAI(){void request('/api/ai/status').then(data => { aiEnabled = data.enabled === true; showModels(nodes.model,data,'text'); updateReply(); }).catch(() => {});}
 document.addEventListener('takt-ai-changed',refreshAI);
