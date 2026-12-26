@@ -26,6 +26,16 @@ Der lokale Server ist ausschließlich für Entwicklung auf Loopback gedacht. Er 
 
 `npm test` erzeugt den Worker und prüft unter anderem die Zugriffsgrenzen, die Auslieferung privater Medien sowie die Größen- und Zeitlimits beim Einlesen von Anfragen.
 
+## Speicher und Terminversand
+
+Im **Archiv** und unter **Medien** siehst du die Belegung deines Planers. Pro Nutzer stehen bis zu 1.000 aktive Beiträge, 5.000 Kanalvarianten und insgesamt 6 MiB Planungsdaten zur Verfügung. Für Medien gelten insgesamt 1.000 Dateien und 2 GiB. Die Größen- und Formatgrenzen pro Upload und Zielkanal gelten weiterhin. Die Anzeige warnt ab 85 Prozent Auslastung.
+
+Archivieren gibt Platz in der aktiven Planung frei. Das Archiv lädt jeweils zwölf Beiträge und durchsucht auch die Kanaltexte. **Als neuen Entwurf übernehmen** kopiert den Inhalt mit neuen IDs und ohne Versandfreigabe. Die Dateien bleiben erhalten und zählen weiterhin zum Medienspeicher. Der JSON-Export lädt auch die weiteren Archivseiten. Er enthält keine Mediendateien. Archivierte Beiträge lassen sich über die Entwurfskopie wiederverwenden, der JSON-Import unterstützt sie nicht.
+
+Die **Übersicht** prüft bei geplanten Beiträgen die offenen, bereits freigegebenen Takt-Aufträge für Facebook, Instagram, LinkedIn, Threads und Pinterest. Sie meldet deaktivierten Versand, ausbleibende Läufe und überfällige Aufträge. Optionale Browserhinweise funktionieren bei geöffneter, sichtbarer Übersicht. Die Prüfung läuft dort jede Minute und nach Rückkehr in den Tab. Bei Unklarheiten öffne den **Verlauf** und prüfe den Versandbeleg. Für die automatische Ausführung wird weiterhin ein eingerichteter Zeitdienst benötigt. Direkt bei Facebook geplante Beiträge laufen bei Meta.
+
+Nach einem Ausfall bearbeitet Takt abgelaufene Aufträge und fällige Aufträge mit gültiger Freigabe im selben Durchlauf. Die Fristen und der Schutz vor doppeltem Versand bleiben erhalten.
+
 ## Redaktioneller Ablauf
 
 - **Übersicht → Veröffentlicht** zeigt bestätigte Veröffentlichungen der letzten sieben Kalendertage in deiner Planungszeitzone. Wähle einen Tag zum Filtern. Ein zweiter Klick zeigt wieder die ganze Woche. Takt nutzt dafür die bereits geladenen Belege der aktiven Dienste. Bei Lücken erscheint der Hinweis „Versandverlauf unvollständig“.

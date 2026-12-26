@@ -1,3 +1,4 @@
+import {LIMITS} from '../../modules/data/domain.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createPlannerClient} from '../../modules/data/client.mjs';
@@ -34,11 +35,11 @@ for(const [label,factory] of [['server',serverStore],['browser',browserStore]]){
  test(label+': title-only idea is copied without synthesizing text or channels',async t=>{
   const s=await seed(t,factory,{body:''}),out=await s.store.reuseIdea(s.ui,{postId:'idea'}),copy=out.state.posts.find(p=>p.id===out.copyId);assert.equal(copy.text,'');assert.equal(copy.title,idea().title);assert.deepEqual(copy.channels,[]);
  });
- test(label+': missing/nonidea/dirty/stale source and 100-post quota reject before write',async t=>{
+ test(label+': missing/nonidea/dirty/stale source and post quota reject before write',async t=>{
   const s=await seed(t,factory);for(const postId of ['missing','other',null])await assert.rejects(s.store.reuseIdea(s.ui,{postId}),code('IDEA_REQUIRED'));
   await assert.rejects(s.store.reuseIdea({...s.ui,revision:0},{postId:'idea'}),code('REVISION_CONFLICT'));
   const dirty=structuredClone(s.ui);dirty.posts.find(p=>p.id==='idea').text+='unsaved';await assert.rejects(s.store.reuseIdea(dirty,{postId:'idea'}),code('IDEA_STATE_CHANGED'));assert.equal(s.calls.length,0);
-  const state=await s.client.load();state.posts=Array.from({length:100},(_,i)=>({...idea(),id:i?'archived-'+i:'idea',stage:i?'archived':'idea'}));await s.client.save(state);const ui=await s.store.load();s.calls.length=0;await assert.rejects(s.store.reuseIdea(ui,{postId:'idea'}),code('IDEA_LIMIT'));assert.equal(s.calls.length,0);
+  const state=await s.client.load();state.posts=Array.from({length:LIMITS.posts},(_,i)=>({...idea(),id:i?'archived-'+i:'idea',stage:i?'archived':'idea'}));await s.client.save(state);const ui=await s.store.load();s.calls.length=0;await assert.rejects(s.store.reuseIdea(ui,{postId:'idea'}),code('IDEA_LIMIT'));assert.equal(s.calls.length,0);
  });
  test(label+': source cover or empty content is refused rather than rewritten',async t=>{
   for(const patch of [{cover:'studio'},{title:'',body:''}]){const s=await seed(t,factory,patch);await assert.rejects(s.store.reuseIdea(s.ui,{postId:'idea'}),code('IDEA_REQUIRED'));assert.equal(s.calls.length,0);}

@@ -1,3 +1,4 @@
+import {LIMITS} from '../../modules/data/domain.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createPlannerClient} from '../../modules/data/client.mjs';
@@ -82,8 +83,8 @@ test('pending archive serializes double clicks, reads and ordinary writes',async
  const s=await seeded(t);let release;const gate=new Promise(r=>release=r);s.intercept(async(path,options,fetch)=>{if(options.method==='PUT')await gate;return fetch(path,options);});const pending=s.store.archiveAction(s.ui,{postId:'source',action:'archive'});
  await assert.rejects(s.store.archiveAction(s.ui,{postId:'source',action:'archive'}),e=>e.code==='BUSY');await assert.rejects(s.store.load(),e=>e.code==='BUSY');await assert.rejects(s.store.save(s.ui),e=>e.code==='BUSY');release();await pending;
 });
-test('copy respects total post limit including archive, while archive remains available at limit',async t=>{
- const s=await seeded(t,serverStore,{count:1});let state=await s.client.load();state.posts=Array.from({length:100},(_,i)=>({...draft('p'+i),variants:[{...variant('v'+i,'instagram','text'),timezone:'Asia/Kathmandu'}]}));await s.client.save(state);let ui=await s.store.load();({state:ui}=await s.store.archiveAction(ui,{postId:'p0',action:'archive'}));const count=s.calls.length;await assert.rejects(s.store.archiveAction(ui,{postId:'p0',action:'copy'}),e=>e.code==='ARCHIVE_LIMIT');assert.equal(s.calls.length,count);
+test('legacy full-state copy respects the total post limit, while archive remains available at limit',async t=>{
+ const s=await seeded(t,serverStore,{count:1});let state=await s.client.load();state.posts=Array.from({length:LIMITS.posts},(_,i)=>({...draft('p'+i),variants:[{...variant('v'+i,'instagram','text'),timezone:'Asia/Kathmandu'}]}));await s.client.save(state);let ui=await s.store.load();({state:ui}=await s.store.archiveAction(ui,{postId:'p0',action:'archive'}));const count=s.calls.length;await assert.rejects(s.store.archiveAction(ui,{postId:'p0',action:'copy'}),e=>e.code==='ARCHIVE_LIMIT');assert.equal(s.calls.length,count);
 });
 test('uncertain archive reload refuses malformed canonical hidden metadata and stays fenced',async t=>{
  const s=await seeded(t);s.intercept(async(path,options,fetch)=>{const response=await fetch(path,options);if(options.method==='PUT')throw Error('lost');return response;});await assert.rejects(s.store.archiveAction(s.ui,{postId:'source',action:'archive'}));

@@ -1,3 +1,4 @@
+import {LIMITS} from '../../modules/data/domain.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createPlannerClient} from '../../modules/data/client.mjs';
@@ -23,7 +24,7 @@ for(const type of Object.keys(formats))for(const blank of [false,true])test(`exp
  const row=h.env.DB.sql.prepare('SELECT * FROM planner_media WHERE id=?').get(edited.mediaItems[0].id);assert.deepEqual(h.env.BUCKET.data.get(row.object_key).value,h.bytes);assert.deepEqual(h.env.BUCKET.data.get('original-key').value,h.bytes);assert.equal(after.media.length,2);assert.deepEqual(after.media.find(m=>m.id==='image'),before.media[0]);
 });
 test('full media quota rejects copy save without replacing either post or original bytes',async t=>{
- const h=await setup(t);for(let n=1;n<100;n++)h.env.DB.sql.prepare('INSERT INTO planner_media VALUES(?,?,?,?,?,?,?,?)').run('alice','quota'+n,'quota-key'+n,'q.png','image/png',png.length,'Quota','2030-01-01T00:00:00.000Z');
+ const h=await setup(t);for(let n=1;n<LIMITS.mediaCount;n++)h.env.DB.sql.prepare('INSERT INTO planner_media VALUES(?,?,?,?,?,?,?,?)').run('alice','quota'+n,'quota-key'+n,'q.png','image/png',png.length,'Quota','2030-01-01T00:00:00.000Z');
  const before=await h.client.load(),next=await stage(h);await assert.rejects(h.store.save(next),e=>e.code==='MEDIA_LIMIT');assert.deepEqual(await h.client.load(),before);assert.deepEqual(h.env.BUCKET.data.get('original-key').value,h.bytes);assert.equal(h.env.BUCKET.data.size,1);
 });
 test('stale revision rejects post changes without retry; uploaded unreferenced copy remains accounted for',async t=>{

@@ -1,3 +1,4 @@
+import {socialSite as resolveSite} from './site.mjs';
 import {linkedInTarget,validLinkedInPost} from './linkedin.mjs';
 import {threadsTarget,validThreadsPost} from './threads.mjs';
 import {pinterestTarget} from './pinterest.mjs';
@@ -51,12 +52,4 @@ export async function dispatch(db,row,target,clock,env,submission=null) {
   return claimed;
 }
 
-export function socialSite(env,provider) {
-  if (provider==='linkedin' && env.TAKT_LINKEDIN_CONFIGURATION) {
-    try {
-      const {siteId,siteOrigin}=JSON.parse(env.TAKT_LINKEDIN_CONFIGURATION);
-      return {siteId,siteOrigin};
-    } catch { return {}; }
-  }
-  return {siteId:env.TAKT_SITE_ID,siteOrigin:env.TAKT_SITE_ORIGIN};
-}
+export const socialSite=resolveSite;

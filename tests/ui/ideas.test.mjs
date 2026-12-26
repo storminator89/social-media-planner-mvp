@@ -1,3 +1,4 @@
+import {LIMITS as plannerLimits} from '../../public/data-client/domain.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -43,18 +44,18 @@ test('deleting an idea only removes it after persistence succeeds',async()=>{let
 
 
 test('actual idea renderer can filter a real label named all without colliding with All labels',()=>{
-  const c=vm.createContext({ideaReuseUI:null,state:{posts:[{...idea(),id:'selected',tags:['all']},{...idea(),id:'other',tags:['different']}]},ideaTag:'all',query:'',filterIdeas,ideaTitle,Date,JSON,icon:()=>'',esc:value=>String(value).replaceAll('&','&amp;').replaceAll('\"','&quot;'),dateLabel:()=>'',emptyState:()=>''});
+  const c=vm.createContext({plannerLimits,ideaReuseUI:null,state:{posts:[{...idea(),id:'selected',tags:['all']},{...idea(),id:'other',tags:['different']}]},ideaTag:'all',query:'',filterIdeas,ideaTitle,Date,JSON,icon:()=>'',esc:value=>String(value).replaceAll('&','&amp;').replaceAll('\"','&quot;'),dateLabel:()=>'',emptyState:()=>''});
   vm.runInContext(functionSource('renderIdeas'),c);const html=c.renderIdeas();assert.match(html,/<option value="">Alle Labels/);assert.match(html,/value="&quot;all&quot;" selected/);assert.match(html,/data-idea-id="selected"/);assert.doesNotMatch(html,/data-idea-id="other"/);assert.equal(c.ideaTag,'all');
 });
 
 
 test('failed Undo exposes the removed content for recovery instead of losing its only visible copy',async()=>{
-  const removed=idea();let writes=0,recovered=null;const c=vm.createContext({ideaReuseUI:null,state:{posts:[]},saving:false,persist:async()=>{writes++;return false},notify:()=>{},showDeletedRecovery:post=>{recovered=post}});
+  const removed=idea();let writes=0,recovered=null;const c=vm.createContext({plannerLimits,ideaReuseUI:null,state:{posts:[]},saving:false,persist:async()=>{writes++;return false},notify:()=>{},showDeletedRecovery:post=>{recovered=post}});
   vm.runInContext(functionSource('restoreDeletedPost'),c);await c.restoreDeletedPost(removed);assert.equal(writes,1);assert.equal(recovered,removed);assert.equal(c.saving,false);assert.equal(c.state.posts.length,0);
 });
 
 test('Undo never overwrites an existing same-ID record and preserves recovery during another save',async()=>{
-  const removed=idea();let writes=0,recovered=0;const c=vm.createContext({ideaReuseUI:null,state:{posts:[{...removed,text:'Newer content'}]},saving:false,persist:async()=>{writes++;return true},notify:()=>{},showDeletedRecovery:()=>{recovered++}});
+  const removed=idea();let writes=0,recovered=0;const c=vm.createContext({plannerLimits,ideaReuseUI:null,state:{posts:[{...removed,text:'Newer content'}]},saving:false,persist:async()=>{writes++;return true},notify:()=>{},showDeletedRecovery:()=>{recovered++}});
   vm.runInContext(functionSource('restoreDeletedPost'),c);await c.restoreDeletedPost(removed);assert.equal(writes,0);assert.equal(recovered,1);assert.equal(c.state.posts[0].text,'Newer content');
   c.state.posts=[];c.saving=true;await c.restoreDeletedPost(removed);assert.equal(writes,0);assert.equal(recovered,2);assert.equal(c.saving,true);
 });
@@ -77,14 +78,14 @@ test('title-only edit does not rewrite untouched CRLF note text',async()=>{
 
 test('label option values retain CRLF and lone surrogates without URI encoding failure',()=>{
   for(const label of ['A\r\nB','\ud800']){
-    const c=vm.createContext({ideaReuseUI:null,state:{posts:[{...idea(),tags:[label]}]},ideaTag:label,query:'',filterIdeas,ideaTitle,Date,JSON,icon:()=>'',esc:value=>String(value).replaceAll('&','&amp;').replaceAll('"','&quot;'),dateLabel:()=>'',emptyState:()=>''});
+    const c=vm.createContext({plannerLimits,ideaReuseUI:null,state:{posts:[{...idea(),tags:[label]}]},ideaTag:label,query:'',filterIdeas,ideaTitle,Date,JSON,icon:()=>'',esc:value=>String(value).replaceAll('&','&amp;').replaceAll('"','&quot;'),dateLabel:()=>'',emptyState:()=>''});
     vm.runInContext(functionSource('renderIdeas'),c);const html=c.renderIdeas();const encoded=html.match(/<option value="([^"]+)" selected/)[1].replaceAll('&quot;','"').replaceAll('&amp;','&');assert.equal(JSON.parse(encoded),label);
   }
 });
 
 test('idea cards do not repeat the title and preserve different first lines and accessible copy action',()=>{
   const post={...idea(),title:'',text:'Ein Gedanke\nZweite Zeile'};
-  const c=vm.createContext({ideaReuseUI:{available:()=>true}, state:{posts:[post]},ideaTag:'',query:'',filterIdeas,ideaTitle,Date,JSON,icon:()=>'',esc:x=>x,dateLabel:()=>''});
+  const c=vm.createContext({plannerLimits,ideaReuseUI:{available:()=>true}, state:{posts:[post]},ideaTag:'',query:'',filterIdeas,ideaTitle,Date,JSON,icon:()=>'',esc:x=>x,dateLabel:()=>''});
   vm.runInContext(functionSource('renderIdeas'),c);
   const html=c.renderIdeas();
   assert.match(html,/<h3>Ein Gedanke<\/h3><p>Zweite Zeile<\/p>/);

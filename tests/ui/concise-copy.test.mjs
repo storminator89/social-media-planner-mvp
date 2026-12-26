@@ -19,7 +19,7 @@ test('the profile page discloses the writing grant before consent and leaves pub
  assert.match(page,/<button id="preview"[^>]+type="submit".*Vorschau öffnen/);
  assert.match(page,/<section id="review"[^>]*hidden[^>]*>[\s\S]*?<button id="publish"[^>]+type="button".*Jetzt veröffentlichen/);
 });
-test('archive-rejecting carousel import pins public/planner-import.js',()=>assert.equal(createHash('sha256').update(read('public/planner-import.js')).digest('hex'),'a8256b6e6467104ec8debe452b18cf5419c82c596254d4704c3169a66c20d52f'));
+test('archive-rejecting carousel import pins public/planner-import.js',()=>assert.equal(createHash('sha256').update(read('public/planner-import.js')).digest('hex'),'1c45846b0846403f71a87f5f372c3f98acb6e1c79704df0f0f9c0c8d9db27bc8'));
 test('reviewed CSV time, saved-image, encoding and row-error import UI remains pinned',()=>assert.equal(createHash('sha256').update(read('public/planner-import-ui.js')).digest('hex'),'02c6deb1caafe7e2c352d5f7bd23c9ac08a983c801745ba43beb3c448c41d163'));
 test('reviewed channel-specific Mastodon handoff pins public/mastodon-handoff.js',()=>assert.equal(createHash('sha256').update(read('public/mastodon-handoff.js')).digest('hex'),'be75ba8af9e6e2ba8aadcd38499598c7d3c40f3a28e40c2935af0765d5e6e717'));
 // v71 explicit channel media: pinned changed import/handoff guards and unsupported workspace safety.

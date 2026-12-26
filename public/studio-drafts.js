@@ -139,7 +139,7 @@ export function newStudioDraftId() {
   return 'studio-' + crypto.randomUUID();
 }
 
-export function createStudioDraftStore({ client = createPlannerClient(), clock = Date.now } = {}) {
+export function createStudioDraftStore({ client = createPlannerClient({activeOnly:true}), clock = Date.now } = {}) {
   const planner = () => createTaktStore({ client, channels: CHANNELS, timezone: 'Europe/Berlin' });
   const remembered = new Map();
   const videoIdentities = new WeakMap();

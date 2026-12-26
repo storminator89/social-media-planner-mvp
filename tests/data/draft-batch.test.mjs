@@ -152,8 +152,9 @@ test('adapter eligibility refuses empty/overlong own text and missing image alt 
 test('canonical UTF-8 byte growth is rejected before PUT instead of truncating or partially planning',async t=>{
  const s=await setup(t),data=await s.client.load();
  const bytes=value=>new TextEncoder().encode(JSON.stringify({schemaVersion:value.schemaVersion,revision:value.revision,settings:value.settings,channels:value.channels,posts:value.posts})).byteLength;
- while(bytes(data)<1024*1024-44000)data.posts.push({...draft('large-'+data.posts.length),body:'界'.repeat(6500),variants:[]});
- const filler={...draft('last'),body:'',variants:[]};data.posts.push(filler);const room=1024*1024-bytes(data)-240;assert.ok(room>0);filler.body='界'.repeat(Math.floor(room/3))+'x'.repeat(room%3);assert.ok(bytes(data)<1024*1024);await s.client.save({schemaVersion:data.schemaVersion,revision:data.revision,settings:data.settings,channels:data.channels,posts:data.posts});
+ for(let i=0;i<300;i++)data.posts.push({...draft('initial-'+i),body:'界'.repeat(6500),variants:[]});
+ while(bytes(data)<6*1024*1024-44000)data.posts.push({...draft('large-'+data.posts.length),body:'界'.repeat(6500),variants:[]});
+ const filler={...draft('last'),body:'',variants:[]};data.posts.push(filler);const room=6*1024*1024-bytes(data)-240;assert.ok(room>0);filler.body='界'.repeat(Math.floor(room/3))+'x'.repeat(room%3);assert.ok(bytes(data)<6*1024*1024);await s.client.save({schemaVersion:data.schemaVersion,revision:data.revision,settings:data.settings,channels:data.channels,posts:data.posts});
  const ui=await s.store.load();s.calls.length=0;assert.throws(()=>s.store.previewDraftBatch(ui,{postIds:['one','two']}),e=>e.code==='BATCH_LIMIT'&&e.status===413);assert.deepEqual(s.calls,[]);
 });
 

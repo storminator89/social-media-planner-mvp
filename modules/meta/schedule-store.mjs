@@ -1,3 +1,4 @@
+import {dueBatch} from '../automation/due-batch.mjs';
 import {heartbeatAge,cloudTarget,cloudMinutes} from '../automation/cloud-config.mjs';
 import {coversVideo} from '../automation/site-wakeups.mjs';
 import {metaGrantTable} from '../instagram/direct-config.mjs';
@@ -223,13 +224,18 @@ export async function armScheduleJob(db, {row, connection, now, immediate = fals
 
 export async function listDueScheduleJobs(db, siteOrigin, now, owner) {
   if (!milliseconds(now)) return [];
-  const {results} = await stmt(db, `SELECT job.* FROM meta_scheduled_publications AS job
-    JOIN meta_publications AS r ON r.id=job.id AND r.site_origin=job.site_origin AND r.owner_id=job.owner_id
-    WHERE job.site_origin=? ${owner?'AND job.owner_id=?':''} AND job.state='active' AND job.scheduled_at_ms<=? AND COALESCE(r.warning,'') NOT IN ('FACEBOOK_NATIVE','FACEBOOK_NATIVE_REEL') AND r.status IN ('review','processing')
-    AND (r.status='review' OR MAX(job.updated_at_ms,r.recorded_at_ms)<=? OR job.deadline_at_ms<=?)
-    ORDER BY CASE WHEN job.deadline_at_ms<=? THEN 0 ELSE 1 END,
-      MAX(job.scheduled_at_ms,job.updated_at_ms),job.id LIMIT ?`, siteOrigin, ...(owner?[owner]:[]), now, now - minLeadMs, now, now, dueLimit).all();
-  return results;
+  return dueBatch(async (liveOnly,limit)=>{
+    const {results} = await stmt(db, `SELECT job.* FROM meta_scheduled_publications AS job
+      JOIN meta_publications AS r ON r.id=job.id AND r.site_origin=job.site_origin AND r.owner_id=job.owner_id
+      WHERE job.site_origin=? ${owner?'AND job.owner_id=?':''} AND job.state='active' AND job.scheduled_at_ms<=?
+      ${liveOnly?'AND job.deadline_at_ms>?':''}
+      AND COALESCE(r.warning,'') NOT IN ('FACEBOOK_NATIVE','FACEBOOK_NATIVE_REEL') AND r.status IN ('review','processing')
+      AND (r.status='review' OR MAX(job.updated_at_ms,r.recorded_at_ms)<=? OR job.deadline_at_ms<=?)
+      ORDER BY CASE WHEN job.deadline_at_ms<=? THEN 0 ELSE 1 END,
+        MAX(job.scheduled_at_ms,job.updated_at_ms),job.id LIMIT ?`,siteOrigin,...(owner?[owner]:[]),
+        now,...(liveOnly?[now]:[]),now-minLeadMs,now,now,limit).all();
+    return results;
+  },job=>job.deadline_at_ms<=now,dueLimit);
 }
 
 export async function reserveSchedulePoll(db, job, now) {

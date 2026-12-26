@@ -1,3 +1,4 @@
+import {LIMITS as plannerLimits} from './data-client/domain.mjs';
 import {normalizeState,zonedInstant,validatePost} from './model.js';
 export const IMPORT_MAX_BYTES=1024*1024;
 const fail=message=>{throw Error(message);};
@@ -6,7 +7,7 @@ const stable=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x
 function parseJSON(source){
  let i=0,nodes=0;const ws=()=>{while(/[\t\r\n ]/.test(source[i]??'')&&i<source.length)i++;};
  function string(){const start=i++;while(i<source.length){const c=source[i++];if(c==='"'){try{return JSON.parse(source.slice(start,i));}catch{fail('Ungültiges JSON: doppelte Felder, ungültige Zeichen oder zu komplexe Struktur.');}}if(c==='\\'){if(source[i]==='u')i+=5;else i++;}else if(c.charCodeAt(0)<32)fail('Ungültiges JSON: doppelte Felder, ungültige Zeichen oder zu komplexe Struktur.');}fail('Ungültiges JSON: doppelte Felder, ungültige Zeichen oder zu komplexe Struktur.');}
- function value(depth){if(depth>24||++nodes>10000)fail('Ungültiges JSON: doppelte Felder, ungültige Zeichen oder zu komplexe Struktur.');ws();const c=source[i];if(c==='"')return string();if(c==='{'){i++;ws();const result=Object.create(null),keys=new Set();if(source[i]==='}'){i++;return result;}while(true){ws();if(source[i]!=='"')fail('Ungültiges JSON: doppelte Felder, ungültige Zeichen oder zu komplexe Struktur.');const key=string();if(keys.has(key))fail('Ungültiges JSON: doppelte Felder, ungültige Zeichen oder zu komplexe Struktur.');keys.add(key);ws();if(source[i++]!==':')fail('Ungültiges JSON: doppelte Felder, ungültige Zeichen oder zu komplexe Struktur.');result[key]=value(depth+1);ws();const end=source[i++];if(end==='}')return result;if(end!==',')fail('Ungültiges JSON: doppelte Felder, ungültige Zeichen oder zu komplexe Struktur.');}}if(c==='['){i++;ws();const result=[];if(source[i]===']'){i++;return result;}while(true){result.push(value(depth+1));ws();const end=source[i++];if(end===']')return result;if(end!==',')fail('Ungültiges JSON: doppelte Felder, ungültige Zeichen oder zu komplexe Struktur.');}}for(const [token,out] of [['true',true],['false',false],['null',null]])if(source.startsWith(token,i)){i+=token.length;return out;}const match=source.slice(i).match(/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/);if(!match)fail('Ungültiges JSON: doppelte Felder, ungültige Zeichen oder zu komplexe Struktur.');i+=match[0].length;const n=Number(match[0]);if(!Number.isFinite(n))fail('Ungültiges JSON: doppelte Felder, ungültige Zeichen oder zu komplexe Struktur.');return n;}
+ function value(depth){if(depth>24||++nodes>100000)fail('Ungültiges JSON: doppelte Felder, ungültige Zeichen oder zu komplexe Struktur.');ws();const c=source[i];if(c==='"')return string();if(c==='{'){i++;ws();const result=Object.create(null),keys=new Set();if(source[i]==='}'){i++;return result;}while(true){ws();if(source[i]!=='"')fail('Ungültiges JSON: doppelte Felder, ungültige Zeichen oder zu komplexe Struktur.');const key=string();if(keys.has(key))fail('Ungültiges JSON: doppelte Felder, ungültige Zeichen oder zu komplexe Struktur.');keys.add(key);ws();if(source[i++]!==':')fail('Ungültiges JSON: doppelte Felder, ungültige Zeichen oder zu komplexe Struktur.');result[key]=value(depth+1);ws();const end=source[i++];if(end==='}')return result;if(end!==',')fail('Ungültiges JSON: doppelte Felder, ungültige Zeichen oder zu komplexe Struktur.');}}if(c==='['){i++;ws();const result=[];if(source[i]===']'){i++;return result;}while(true){result.push(value(depth+1));ws();const end=source[i++];if(end===']')return result;if(end!==',')fail('Ungültiges JSON: doppelte Felder, ungültige Zeichen oder zu komplexe Struktur.');}}for(const [token,out] of [['true',true],['false',false],['null',null]])if(source.startsWith(token,i)){i+=token.length;return out;}const match=source.slice(i).match(/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/);if(!match)fail('Ungültiges JSON: doppelte Felder, ungültige Zeichen oder zu komplexe Struktur.');i+=match[0].length;const n=Number(match[0]);if(!Number.isFinite(n))fail('Ungültiges JSON: doppelte Felder, ungültige Zeichen oder zu komplexe Struktur.');return n;}
  const result=value(0);ws();if(i!==source.length)fail('Ungültiges JSON: doppelte Felder, ungültige Zeichen oder zu komplexe Struktur.');return result;
 }
 
@@ -15,7 +16,7 @@ export function parsePlanningExport(text){
  let raw;try{raw=parseJSON(text);}catch{fail('Die Datei enthält kein gültiges JSON.');}
  const queue=[[raw,0]];while(queue.length){const [v,depth]=queue.pop();if(depth>30)fail('Datei ist zu tief verschachtelt.');if(v&&typeof v==='object')for(const [k,x] of Object.entries(v)){if(['__proto__','constructor','prototype'].includes(k))fail('Unzulässiger Objektschlüssel.');queue.push([x,depth+1]);}}
  fields(raw,['schemaVersion','revision','channels','settings','posts','exportedAt'],'Export');
- if(![2,3].includes(raw.schemaVersion)||!Array.isArray(raw.posts)||raw.posts.length>100)fail('Nur Takt-Planungsexporte mit Schema 2 oder 3 und höchstens 100 Einträgen werden unterstützt.');
+ if(![2,3].includes(raw.schemaVersion)||!Array.isArray(raw.posts)||raw.posts.length>plannerLimits.posts)fail('Nur Takt-Planungsexporte mit Schema 2 oder 3 und höchstens 1.000 Einträgen werden unterstützt.');
  fields(raw.settings,['timezone'],'Einstellungen');
  if(!Array.isArray(raw.channels)||raw.channels.length>20)fail('Ungültige Kanäle.');
  for(const c of raw.channels)fields(c,['id','platform','name','handle','color','enabled','connectionStatus','postingSchedule'],'Kanal');
@@ -36,7 +37,7 @@ export function parsePlanningExport(text){
  if(raw.exportedAt!==undefined&&(typeof raw.exportedAt!=='string'||!Number.isFinite(Date.parse(raw.exportedAt))))fail('Exportzeit ungültig.');
  const normalized=normalizeState(raw);
  for(const p of normalized.posts){const errors=validatePost(p,new Date(0));if(errors.length)fail(errors.join(' '));}
- if(normalized.posts.reduce((n,p)=>n+p.channels.length,0)>300)fail('Höchstens 300 Kanalvarianten werden unterstützt.');
+ if(normalized.posts.reduce((n,p)=>n+p.channels.length,0)>plannerLimits.variants)fail('Höchstens 5.000 Kanalvarianten werden unterstützt.');
  return normalized;
 }
 // The server regenerates updatedAt and loads variants by generated ID, not
@@ -60,7 +61,7 @@ export function previewPlanningImport(current,imported){
   else{const addition=structuredClone(post);if(post.status==='scheduled'){expectedInstants[post.id]=resolved;addition.scheduledInstant=null;}additions.push(addition);}
  }
  if(conflicts.length)fail(`${conflicts.length} ID-Konflikt(e): bestehende Einträge unterscheiden sich. Kein Überschreiben, kein Teilimport. Betroffene IDs: ${conflicts.slice(0,5).join(', ')}`);
- if(current.posts.length+additions.length>100||[...current.posts,...additions].reduce((n,p)=>n+p.channels.length,0)>300)fail('Der Import würde die Grenze von 100 Einträgen oder 300 Kanalvarianten überschreiten.');
+ if(current.posts.length+additions.length>plannerLimits.posts||[...current.posts,...additions].reduce((n,p)=>n+p.channels.length,0)>plannerLimits.variants)fail('Der Import würde die Grenze von 1.000 Einträgen oder 5.000 Kanalvarianten überschreiten.');
  for(const p of additions)if(p.channels.some(id=>!current.channels.some(c=>c.id===id)))fail('Ein Importkanal ist im aktuellen Planer nicht vorhanden.');
  return {revision:current.revision,baseline:stable(current),additions,duplicates,expectedInstants};
 }

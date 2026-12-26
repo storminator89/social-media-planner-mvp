@@ -5,7 +5,7 @@ import {prepareDraftReplace} from '../workflows/draft-replace.mjs';
 import {prepareDraftLabels} from '../workflows/draft-labels.mjs';
 import {prepareReturnDrafts} from '../workflows/return-drafts.mjs';
 import {prepareQueueReflow} from '../workflows/queue-reflow.mjs';
-import {LIMITS,validateState} from './domain.mjs';
+import {LIMITS,validateState,planningBytes} from './domain.mjs';
 import {prepareQueueSwap} from '../workflows/queue-swap.mjs';
 import {prepareQueuePriority} from '../workflows/queue-priority.mjs';
 import {prepareDraftBatch} from '../workflows/draft-batch.mjs';
@@ -24,7 +24,7 @@ function sameData(a,b){
   const ak=Object.keys(a).sort(),bk=Object.keys(b).sort();
   return ak.length===bk.length&&ak.every((key,index)=>key===bk[index]&&sameData(a[key],b[key]));
 }
-// The repository orders records and updates bookkeeping timestamps on every save.
+// The repository orders records and timestamps modified groups on save.
 // Everything else in a split receipt must match the requested canonical state.
 function splitReceipt(state){
   if(!state||!Array.isArray(state.channels)||!Array.isArray(state.media)||!Array.isArray(state.posts)||state.posts.some(post=>!post||!Array.isArray(post.variants)))return null;
@@ -32,7 +32,15 @@ function splitReceipt(state){
   return {schemaVersion:state.schemaVersion,settings:state.settings,channels:byId(state.channels),media:byId(state.media),posts:byId(state.posts).map(post=>{delete post.updatedAt;post.variants=byId(post.variants);return post;})};
 }
 const canonicalUtc=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString()===value;
-function snapshotBookkeepingValid(state){return state.revision===0?state.updatedAt===null&&state.posts.length===0:canonicalUtc(state.updatedAt)&&state.posts.every(post=>post.updatedAt===state.updatedAt);}
+function snapshotBookkeepingValid(state,prior){
+  if(state.revision===0)return state.updatedAt===null&&state.posts.length===0;
+  if(!canonicalUtc(state.updatedAt))return false;
+  const previous=new Map(prior?.posts.map(p=>[p.id,p.updatedAt]));
+  // createdAt can be imported from a different clock. Only server update
+  // timestamps provide a reliable ordering for the same persisted record.
+  return state.posts.every(p=>canonicalUtc(p.updatedAt)&&(p.updatedAt===state.updatedAt||
+    (p.updatedAt<=state.updatedAt&&(!previous.has(p.id)||p.updatedAt>=previous.get(p.id)))));
+}
 const MEDIA_PATH=/^\/api\/planner\/media\/[A-Za-z0-9_-]{1,100}$/;
 function error(message,code='UI_SCHEMA_UNSUPPORTED',status=400){throw new PlannerClientError(message,status,code);}
 function scheduling(fn){try{return fn();}catch(e){error(e.message,e.code??'INVALID_SCHEDULE');}}
@@ -61,7 +69,7 @@ function decodeMedia(media){
  * normalizeState must preserve media.id/url from this adapter, not require dataUrl.
  * Unsupported richer state is rejected rather than silently flattened on save.
  */
-export function createTaktStore({client=createPlannerClient(),timezone,channels,onTimezone=()=>{}}){
+export function createTaktStore({activeOnly=false,client=createPlannerClient({activeOnly}),timezone,channels,onTimezone=()=>{}}){
   if(!timezone)error('Eine sichtbare IANA-Zeitzone ist erforderlich.','TIMEZONE_REQUIRED');
   new Intl.DateTimeFormat('de',{timeZone:timezone}).format();
   let archivePreview=null;let replaceNeedsReload=false;let replacePreview=null;let shiftNeedsReload=false;let shiftPreview=null;let labelsNeedsReload=false;let labelsPreview=null;let snapshot=null;let currentZone=timezone;let busy=false;let splitNeedsReload=false;let batchNeedsReload=false;let importNeedsReload=false;let swapNeedsReload=false;let swapPreview=null;let priorityNeedsReload=false;let reflowNeedsReload=false;let returnPreview=null;let returnNeedsReload=false;let reflowPreview=null;let priorityPreview=null;let batchPreview=null;let pendingDelete=null;const uploadedImages=new Map();
@@ -112,6 +120,14 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
     const uiChannels=loadedChannels.map(c=>{if(!Object.hasOwn(c,'postingSchedule'))error('Posting-Zeiten fehlen.','STATE_SCHEMA_CHANGED');return{...structuredClone(c),postingSchedule:scheduling(()=>normalizePostingSchedule(c.postingSchedule))};});
     return{schemaVersion:3,revision:state.revision,channels:uiChannels,settings:{timezone:currentZone},posts};
   }
+  // Keep the freshly archived rows until the exact write receipt has been
+  // checked. Subsequent saves must only carry the active working set.
+  let archiveCache=null;
+  function activeSnapshot(saved){
+    if(!Number.isSafeInteger(saved.capabilities?.archiveCount))return saved;
+    archiveCache=null;
+    return {...saved,posts:saved.posts.filter(post=>post.stage!=='archived')};
+  }
   function stageBatch({next,entries,skipped},series=false){
     for(const entry of entries){
       const source=next.posts.find(post=>post.id===entry.postId);
@@ -122,18 +138,48 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       }
     }
     const intended={schemaVersion:DATA_SCHEMA_VERSION,revision:next.revision,settings:next.settings,channels:next.channels,posts:next.posts};
-    if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>1024*1024)error('Die Stapelplanung überschreitet die Speichergrenze.','BATCH_LIMIT',413);
+    if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>LIMITS.planBytes)error('Die Stapelplanung überschreitet die Speichergrenze.','BATCH_LIMIT',413);
     const preview={token:crypto.randomUUID(),revision:snapshot.revision,entries,...(skipped?{skipped}:{}),...(series?{series:true}:{})};
     batchPreview={preview:structuredClone(preview),intended,source:structuredClone(snapshot)};
     return preview;
   }
   const requiresReload=()=>replaceNeedsReload||shiftNeedsReload||labelsNeedsReload||swapNeedsReload||returnNeedsReload||batchNeedsReload||splitNeedsReload||importNeedsReload||priorityNeedsReload||reflowNeedsReload;
+  let usageSource,usage;
   return{
     get timezone(){return currentZone;},
     get mutationRequiresReload(){return requiresReload();},
     get plannerRevision(){return snapshot?.revision??null;},
+    get archiveCount(){return snapshot?.capabilities?.archiveCount??null;},
+    get usage(){
+      if(!snapshot)return null;
+      if(usageSource===snapshot)return usage;
+      const {posts,media,capabilities}=snapshot;
+      usageSource=snapshot;
+      return usage=Object.freeze({posts:posts.length,variants:posts.reduce((n,p)=>n+p.variants.length,0),
+        planBytes:planningBytes(snapshot),
+        mediaCount:media.length,mediaTotalBytes:media.reduce((n,m)=>n+m.size,0),limits:capabilities?.limits??LIMITS});
+    },
+    async readArchive({query,channel,tag,offset,signal,cache=true}){
+      if(!snapshot||busy||requiresReload())error('Planung neu laden.','RELOAD_REQUIRED');
+      const current=snapshot;
+      const page=await client.archive({query,channel,tag,offset,revision:current.revision},signal);
+      if(signal?.aborted||snapshot!==current||page?.revision!==current.revision)error('Planung geändert. Bitte neu laden.','REVISION_CONFLICT',409);
+      if(!Array.isArray(page.posts)||page.posts.length>12||!Number.isSafeInteger(page.total)||page.total<page.posts.length||
+         page.offset!==offset||page.limit!==12||!Array.isArray(page.tags)||page.tags.some(t=>typeof t!=='string')||
+         page.posts.some(p=>p.stage!=='archived'))error('Archivantwort ungültig.','INVALID_RESPONSE');
+      const source={...current,posts:page.posts};
+      const verified=validateState(source);
+      if(!sameData(splitReceipt(source),splitReceipt({...verified,media:source.media})))error('Archivdaten nicht bestätigt.','INVALID_RESPONSE');
+      const posts=toUI(source).posts;
+      if(cache)archiveCache={source:current,posts:page.posts};
+      return {...page,posts};
+    },
+    get galleryVideos(){
+      return (snapshot?.media??[]).filter(m=>['video/mp4','video/webm'].includes(m.mimeType))
+        .map(m=>({id:m.id,url:m.url,name:m.filename,alt:m.altText,type:m.mimeType}));
+    },
     get galleryImages(){
-      return (snapshot?.media??[]).filter(m=>m.mimeType==='image/png'&&/^Takt-KI-.*\.png$/.test(m.filename))
+      return (snapshot?.media??[]).filter(m=>(['image/jpeg','image/webp','image/png'].includes(m.mimeType)&&m.altText?.trim())||(m.mimeType==='image/png'&&/^Takt-KI-.*\.png$/.test(m.filename)))
         .map(m=>({id:m.id,url:m.url,name:m.filename,alt:m.altText,type:m.mimeType}));
     },
     rememberGalleryImage(media){
@@ -143,7 +189,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       else snapshot.media[index]=structuredClone(media);
     },
     getStoredMediaSize(id){return snapshot?.media.find(item=>item.id===id)?.size??null;},
-    async load(){if(busy)error('Speicherung läuft noch.','BUSY');busy=true;try{pruneDeleted();const loaded=await client.load();if(requiresReload()){const verified=scheduling(()=>validateState(loaded));if(!Number.isSafeInteger(loaded.revision)||loaded.revision<0||!snapshotBookkeepingValid(loaded)||!sameData(splitReceipt(loaded),splitReceipt({...verified,media:loaded.media})))error('Ladeantwort nicht bestätigt.','INVALID_RESPONSE');}currentZone=loaded.revision===0?timezone:loaded.settings.timezone;const state=toUI(loaded);
+    async load(){if(busy)error('Speicherung läuft noch.','BUSY');busy=true;try{pruneDeleted();const loaded=await client.load();if(requiresReload()){const verified=scheduling(()=>validateState(loaded));if(!Number.isSafeInteger(loaded.revision)||loaded.revision<0||!snapshotBookkeepingValid(loaded,snapshot)||!sameData(splitReceipt(loaded),splitReceipt({...verified,media:loaded.media})))error('Ladeantwort nicht bestätigt.','INVALID_RESPONSE');}currentZone=loaded.revision===0?timezone:loaded.settings.timezone;const state=toUI(loaded);
       const restoreCandidates=await Promise.all([...deletedPosts.values()].filter(item=>item.post.scheduleBinding&&item.expiresAt>Date.now()).map(async item=>({post:item.post,digest:await scheduleRestoreDigest(item.post),expiresAt:item.expiresAt})));
       if(pendingDelete&&pendingDelete.expiresAt>Date.now())restoreCandidates.push(...pendingDelete.candidates.map(candidate=>({...candidate,expiresAt:pendingDelete.expiresAt})));
       deletedPosts.clear();
@@ -173,7 +219,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       const intended=structuredClone(snapshot);delete intended.media;delete intended.capabilities;delete intended.restoreProofs;delete intended.updatedAt;
       intended.posts.find(p=>p.id===postId).variants.forEach(v=>{v.mediaIds=map[v.channelId].map(item=>item.id);});
       const canonical=scheduling(()=>validateState(intended));
-      if(new TextEncoder().encode(JSON.stringify(canonical)).byteLength>1024*1024)error('Speichergrenze erreicht.','CHANNEL_MEDIA_LIMIT',413);
+      if(new TextEncoder().encode(JSON.stringify(canonical)).byteLength>LIMITS.planBytes)error('Speichergrenze erreicht.','CHANNEL_MEDIA_LIMIT',413);
       busy=true;
       try{
         let saved,received=false;
@@ -205,7 +251,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
         return {postId,title:post.title,text:post.body,tags:[...post.tags],channels:post.variants.map(v=>({channelId:v.channelId,text:v.body,inheritsBody:v.inheritsBody,mediaItems:v.mediaIds.map(id=>{const m=snapshot.media.find(m=>m.id===id);if(!m)error('Ein gespeichertes Medium fehlt.','ARCHIVE_STATE_CHANGED');return{id:m.id,url:m.url,alt:m.altText,name:m.filename,type:m.mimeType};})}))};
       });
       scheduling(()=>validateState(intended));
-      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>1024*1024)error('Speichergrenze erreicht.','ARCHIVE_LIMIT',413);
+      if(planningBytes(intended,Number.isSafeInteger(snapshot.capabilities?.archiveCount))>LIMITS.planBytes)error('Speichergrenze erreicht.','ARCHIVE_LIMIT',413);
       const preview={token:crypto.randomUUID(),revision:snapshot.revision,entries};
       archivePreview={preview:structuredClone(preview),intended,source:structuredClone(snapshot)};
       return preview;
@@ -226,7 +272,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
           let matches=false;
           try{
             const canonical=validateState(saved);
-            matches=saved.revision===intended.revision+1&&snapshotBookkeepingValid(saved)&&sameData(splitReceipt(saved),splitReceipt({...canonical,media:saved.media}))&&sameData(splitReceipt(saved),splitReceipt({...intended,media:snapshot.media}));
+            matches=saved.revision===intended.revision+1&&snapshotBookkeepingValid(saved,snapshot)&&sameData(splitReceipt(saved),splitReceipt({...canonical,media:saved.media}))&&sameData(splitReceipt(saved),splitReceipt({...intended,media:snapshot.media}));
           }catch{/* Missing or normalized hidden data is not an exact receipt. */}
           if(!matches)error('Archivierung nicht bestätigt. Neu laden und prüfen.','INVALID_RESPONSE');
           toUI(saved);
@@ -236,7 +282,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
           if(received||!DEFINITIVE_SAVE_REJECTIONS.has(`${cause?.status}:${cause?.code}`))splitNeedsReload=true;
           throw cause;
         }
-        snapshot=saved;currentZone=saved.settings.timezone;onTimezone(currentZone);return toUI(saved);
+        snapshot=activeSnapshot(saved);currentZone=saved.settings.timezone;onTimezone(currentZone);return toUI(snapshot);
       }finally{busy=false;}
     },
     /** Reuse one saved idea without consuming its identity or reconstructing history. */
@@ -250,7 +296,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       if(!snapshotBookkeepingValid(snapshot)||!sameData(splitReceipt(snapshot),splitReceipt({...verified,media:snapshot.media})))error('Planung zuerst neu laden.','IDEA_STATE_CHANGED');
       const source=snapshot.posts.find(p=>p.id===postId);
       if(!source||source.stage!=='idea'||source.variants.length||source.scheduledAt!==null||source.scheduleBinding!==null||source.cover!==null||!source.title.trim()&&!source.body.trim())error('Nur eine gespeicherte Idee ohne Kanäle, Medien oder Termin ist möglich.','IDEA_REQUIRED');
-      if(snapshot.posts.length>=100)error('Limit von 100 Beiträgen erreicht. Auch archivierte Beiträge zählen.','IDEA_LIMIT');
+      if(snapshot.posts.length>=LIMITS.posts)error('Die Planung ist voll. Bitte Beiträge archivieren.','IDEA_LIMIT');
       const ids=new Set(snapshot.posts.flatMap(p=>[p.id,...p.variants.map(v=>v.id)])),copyId=crypto.randomUUID();
       if(ids.has(copyId))error('Neue ID nicht verfügbar.','IDEA_ID_COLLISION');
       const intended=structuredClone(snapshot);delete intended.media;delete intended.capabilities;delete intended.restoreProofs;delete intended.updatedAt;
@@ -258,7 +304,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       intended.posts.push({...structuredClone(source),id:copyId,stage:'draft',createdAt:now,updatedAt:now});
       // Validate without using its normalized copy: existing records stay exact.
       scheduling(()=>validateState(intended));
-      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>1024*1024)error('Speichergrenze erreicht.','IDEA_LIMIT',413);
+      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>LIMITS.planBytes)error('Speichergrenze erreicht.','IDEA_LIMIT',413);
       busy=true;
       try{
         let saved,received=false;
@@ -267,7 +313,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
           let matches=false;
           try{
             const canonical=validateState(saved);
-            matches=saved.revision===intended.revision+1&&snapshotBookkeepingValid(saved)&&sameData(splitReceipt(saved),splitReceipt({...canonical,media:saved.media}))&&sameData(splitReceipt(saved),splitReceipt({...intended,media:snapshot.media}));
+            matches=saved.revision===intended.revision+1&&snapshotBookkeepingValid(saved,snapshot)&&sameData(splitReceipt(saved),splitReceipt({...canonical,media:saved.media}))&&sameData(splitReceipt(saved),splitReceipt({...intended,media:snapshot.media}));
           }catch{/* Missing, altered or normalized hidden data is not a receipt. */}
           if(!matches)error('Neuer Entwurf nicht bestätigt. Neu laden und prüfen.','INVALID_RESPONSE');
           toUI(saved);
@@ -288,14 +334,14 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       if(!sameData(ui,toUI(snapshot)))error('Änderungen zuerst speichern.','ARCHIVE_STATE_CHANGED');
       const verified=scheduling(()=>validateState(snapshot));
       if(!sameData(splitReceipt(snapshot),splitReceipt({...verified,media:snapshot.media})))error('Planung zuerst neu laden.','ARCHIVE_STATE_CHANGED');
-      const source=snapshot.posts.find(p=>p.id===postId);
+      const source=snapshot.posts.find(p=>p.id===postId)??(action==='copy'&&archiveCache?.source===snapshot?archiveCache.posts.find(p=>p.id===postId):null);
       if(!source||!['archive','copy'].includes(action)||(action==='archive'?!['draft','planned'].includes(source.stage):source.stage!=='archived'))error('Archivaktion nicht verfügbar.','ARCHIVE_NOT_ALLOWED');
       const intended=structuredClone(snapshot);delete intended.media;delete intended.capabilities;delete intended.restoreProofs;delete intended.updatedAt;
       let copyId=null;
       if(action==='archive'){
         const post=intended.posts.find(p=>p.id===postId);post.stage='archived';post.scheduleBinding=null;
       }else{
-        if(snapshot.posts.length>=100||snapshot.posts.reduce((n,p)=>n+p.variants.length,0)+source.variants.length>300)error('Beitrags- oder Variantenlimit erreicht.','ARCHIVE_LIMIT');
+        if(snapshot.posts.length>=LIMITS.posts||snapshot.posts.reduce((n,p)=>n+p.variants.length,0)+source.variants.length>LIMITS.variants)error('Beitrags- oder Variantenlimit erreicht.','ARCHIVE_LIMIT');
         const ids=new Set(snapshot.posts.flatMap(p=>[p.id,...p.variants.map(v=>v.id)]));
         const fresh=()=>{const id=crypto.randomUUID();if(ids.has(id))error('Neue ID nicht verfügbar.','ARCHIVE_ID_COLLISION');ids.add(id);return id;};
         const copy=structuredClone(source);copy.id=fresh();copyId=copy.id;copy.stage='draft';copy.scheduleBinding=null;copy.scheduledAt=null;copy.createdAt=new Date().toISOString();
@@ -303,7 +349,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
         intended.posts.push(copy);
       }
       const canonical=scheduling(()=>validateState(intended));
-      if(new TextEncoder().encode(JSON.stringify(canonical)).byteLength>1024*1024)error('Speichergrenze erreicht.','ARCHIVE_LIMIT',413);
+      if(planningBytes(canonical,Number.isSafeInteger(snapshot.capabilities?.archiveCount))>LIMITS.planBytes)error('Speichergrenze erreicht.','ARCHIVE_LIMIT',413);
       busy=true;
       try{
         let saved,received=false;
@@ -314,7 +360,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
           if(!matches)error('Archivaktion nicht bestätigt. Neu laden und prüfen.','INVALID_RESPONSE');
           toUI(saved);
         }catch(cause){if(received||!DEFINITIVE_SAVE_REJECTIONS.has(`${cause?.status}:${cause?.code}`))splitNeedsReload=true;throw cause;}
-        snapshot=saved;currentZone=saved.settings.timezone;onTimezone(currentZone);return {state:toUI(saved),copyId};
+        snapshot=activeSnapshot(saved);currentZone=saved.settings.timezone;onTimezone(currentZone);return {state:toUI(snapshot),copyId};
       }finally{busy=false;}
     },
     /** Split only an unchanged, saved draft. Never reconstruct moved variants
@@ -332,7 +378,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       const source=snapshot.posts.find(post=>post.id===postId);
       if(!source||source.stage!=='draft'||source.scheduledAt!==null||source.scheduleBinding!==null||source.variants.length<2||
         source.variants.some(v=>v.status!=='draft'||v.scheduledAt!==null||v.publishedAt!==null||v.publishedUrl!==null))error('Nur gespeicherte Entwürfe ohne Termin mit mehreren Kanälen lassen sich aufteilen.','SPLIT_NOT_ALLOWED');
-      if(snapshot.posts.length+source.variants.length-1>100||snapshot.posts.reduce((count,post)=>count+post.variants.length,0)>300)error('Das Beitrags- oder Variantenlimit würde überschritten.','SPLIT_LIMIT');
+      if(snapshot.posts.length+source.variants.length-1>LIMITS.posts||snapshot.posts.reduce((count,post)=>count+post.variants.length,0)>LIMITS.variants)error('Das Beitrags- oder Variantenlimit würde überschritten.','SPLIT_LIMIT');
       const ids=new Set(snapshot.posts.map(post=>post.id));
       const pieces=source.variants.map((variant,index)=>{
         const id=index===0?source.id:crypto.randomUUID();
@@ -340,7 +386,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
         ids.add(id);return {...structuredClone(source),id,variants:[structuredClone(variant)]};
       });
       const intended={schemaVersion:DATA_SCHEMA_VERSION,revision:snapshot.revision,settings:structuredClone(snapshot.settings),channels:structuredClone(snapshot.channels),posts:snapshot.posts.flatMap(post=>post.id===source.id?pieces:[structuredClone(post)])};
-      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>1024*1024)error('Die aufgeteilten Entwürfe überschreiten die Speichergrenze.','SPLIT_LIMIT',413);
+      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>LIMITS.planBytes)error('Die aufgeteilten Entwürfe überschreiten die Speichergrenze.','SPLIT_LIMIT',413);
       busy=true;
       try{
         let saved,replyReceived=false;
@@ -418,7 +464,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       if(!sameData(splitReceipt(snapshot),splitReceipt({...verified,media:snapshot.media})))error('Planung zuerst neu laden.','LABELS_STATE_CHANGED');
       const {next,entries}=scheduling(()=>prepareDraftLabels(snapshot,{postIds,add,remove}));
       const intended={schemaVersion:DATA_SCHEMA_VERSION,revision:next.revision,settings:next.settings,channels:next.channels,posts:next.posts};
-      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>1024*1024)error('Speichergrenze erreicht.','LABELS_LIMIT',413);
+      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>LIMITS.planBytes)error('Speichergrenze erreicht.','LABELS_LIMIT',413);
       const preview={token:crypto.randomUUID(),revision:snapshot.revision,postIds,add,remove,entries};
       labelsPreview={preview:structuredClone(preview),intended,source:structuredClone(snapshot)};
       return preview;
@@ -461,7 +507,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       if(!sameData(splitReceipt(snapshot),splitReceipt({...verified,media:snapshot.media})))error('Planung zuerst neu laden.','REPLACE_STATE_CHANGED');
       const {next,entries}=scheduling(()=>prepareDraftReplace(snapshot,{postIds,find,replace,scope}));
       const intended={schemaVersion:DATA_SCHEMA_VERSION,revision:next.revision,settings:next.settings,channels:next.channels,posts:next.posts};
-      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>1024*1024)error('Speichergrenze erreicht.','REPLACE_LIMIT',413);
+      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>LIMITS.planBytes)error('Speichergrenze erreicht.','REPLACE_LIMIT',413);
       const preview={token:crypto.randomUUID(),revision:snapshot.revision,postIds,find,replace,scope,entries};
       replacePreview={preview:structuredClone(preview),intended,source:structuredClone(snapshot)};
       return preview;
@@ -502,7 +548,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       if(!sameData(ui,toUI(snapshot)))error('Änderungen zuerst speichern.','PRIORITY_STATE_CHANGED');
       const {next,entries}=scheduling(()=>prepareQueuePriority(snapshot,{postId,channelId}));
       const intended={schemaVersion:DATA_SCHEMA_VERSION,revision:next.revision,settings:next.settings,channels:next.channels,posts:next.posts};
-      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>1024*1024)error('Speichergrenze erreicht.','PRIORITY_LIMIT',413);
+      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>LIMITS.planBytes)error('Speichergrenze erreicht.','PRIORITY_LIMIT',413);
       const preview={token:crypto.randomUUID(),revision:snapshot.revision,postId,channelId,entries};
       priorityPreview={preview:structuredClone(preview),intended,source:structuredClone(snapshot)};
       return preview;
@@ -546,7 +592,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       if(!sameData(splitReceipt(snapshot),splitReceipt({...verified,media:snapshot.media})))error('Planung zuerst neu laden.','SHIFT_STATE_CHANGED');
       const {next,entries}=scheduling(()=>prepareDateShift(snapshot,{postIds,days}));
       const intended={schemaVersion:DATA_SCHEMA_VERSION,revision:next.revision,settings:next.settings,channels:next.channels,posts:next.posts};
-      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>1024*1024)error('Speichergrenze erreicht.','SHIFT_LIMIT',413);
+      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>LIMITS.planBytes)error('Speichergrenze erreicht.','SHIFT_LIMIT',413);
       scheduling(()=>validateState(intended));
       const preview={token:crypto.randomUUID(),revision:snapshot.revision,postIds,days,entries};
       shiftPreview={preview:structuredClone(preview),intended,source:structuredClone(snapshot)};
@@ -594,7 +640,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       if(!sameData(splitReceipt(snapshot),splitReceipt({...verified,media:snapshot.media})))error('Planung zuerst neu laden.','SWAP_STATE_CHANGED');
       const {next,entries}=scheduling(()=>prepareQueueSwap(snapshot,{postIds,channelId}));
       const intended={schemaVersion:DATA_SCHEMA_VERSION,revision:next.revision,settings:next.settings,channels:next.channels,posts:next.posts};
-      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>1024*1024)error('Speichergrenze erreicht.','SWAP_LIMIT',413);
+      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>LIMITS.planBytes)error('Speichergrenze erreicht.','SWAP_LIMIT',413);
       const preview={token:crypto.randomUUID(),revision:snapshot.revision,postIds,channelId,entries};
       swapPreview={preview:structuredClone(preview),intended,source:structuredClone(snapshot)};
       return preview;
@@ -640,7 +686,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       const intended={schemaVersion:DATA_SCHEMA_VERSION,revision:next.revision,settings:next.settings,channels:next.channels,posts:next.posts};
       // Use the actual server validator, not only the narrower scheduling checks.
       scheduling(()=>validateState(intended));
-      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>1024*1024)error('Speichergrenze erreicht.','RETURN_LIMIT',413);
+      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>LIMITS.planBytes)error('Speichergrenze erreicht.','RETURN_LIMIT',413);
       const preview={token:crypto.randomUUID(),revision:snapshot.revision,entries};
       returnPreview={preview:structuredClone(preview),intended,source:structuredClone(snapshot)};
       return preview;
@@ -657,7 +703,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       const intended=pending.intended,now=new Date().toISOString();
       scheduling(()=>validateState(intended,now));
       scheduling(()=>validateScheduleChanges(intended,snapshot,now));
-      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>1024*1024)error('Speichergrenze erreicht.','RETURN_LIMIT',413);
+      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>LIMITS.planBytes)error('Speichergrenze erreicht.','RETURN_LIMIT',413);
       busy=true;
       try{
         let saved,replyReceived=false;
@@ -686,7 +732,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       const intended={schemaVersion:DATA_SCHEMA_VERSION,revision:next.revision,settings:next.settings,channels:next.channels,posts:next.posts};
       // Use the actual server validator, not only the narrower scheduling checks.
       scheduling(()=>validateState(intended));
-      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>1024*1024)error('Speichergrenze erreicht.','REFLOW_LIMIT',413);
+      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>LIMITS.planBytes)error('Speichergrenze erreicht.','REFLOW_LIMIT',413);
       const preview={token:crypto.randomUUID(),revision:snapshot.revision,channelId,entries,unchanged};
       reflowPreview={preview:structuredClone(preview),intended,source:structuredClone(snapshot)};
       return preview;
@@ -705,7 +751,7 @@ export function createTaktStore({client=createPlannerClient(),timezone,channels,
       if(pending.preview.entries.some(entry=>Date.parse(entry.from.instant)<=Date.parse(now)||Date.parse(entry.to.instant)<=Date.parse(now)))error('Ein Termin ist inzwischen verstrichen. Neu prüfen.','PAST_TIME');
       scheduling(()=>validateState(intended,now));
       scheduling(()=>validateScheduleChanges(intended,snapshot,now));
-      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>1024*1024)error('Speichergrenze erreicht.','REFLOW_LIMIT',413);
+      if(new TextEncoder().encode(JSON.stringify(intended)).byteLength>LIMITS.planBytes)error('Speichergrenze erreicht.','REFLOW_LIMIT',413);
       busy=true;
       try{
         let saved,replyReceived=false;

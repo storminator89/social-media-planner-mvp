@@ -37,6 +37,13 @@ export function editorialMedia(state, {available = true} = {}) {
       }
     }
   }
+  for(const entry of state.galleryVideos??[]){
+    if(videos.has(entry.id))continue;
+    let media;
+    try{[media]=normalizeMediaItems([entry]);}catch{continue;}
+    if(!media.type.startsWith('video/')||!media.id)continue;
+    videos.set(media.id,{id:media.id,kind:'video',media,canPlan:!!media.alt.trim(),postIds:new Set(),sourceTitles:new Set()});
+  }
   return [
     ...images.items.map(item => ({...item, kind: 'image', canPlan:true})),
     ...[...videos.values()].map(item => ({...item, usageCount: item.postIds.size, sourceTitles: [...item.sourceTitles]}))
@@ -88,7 +95,7 @@ export function renderMediaLibrary(state, {available = true, query = '', kind = 
     <div class="library-media-meta">
       <div class="library-media-title">
         <h2 title="${escape(title)}">${escape(title.length>45?title.slice(0,44).toWellFormed()+'…':title)}</h2>
-        <small title="${escape(sourceTitles.join(' · '))}">${usageCount ? usageCount+(usageCount===1?' Beitrag':' Beiträge') : 'Noch ungenutzt'}</small>
+        <small title="${escape(sourceTitles.join(' · '))}">${usageCount ? usageCount+(usageCount===1?' Beitrag':' Beiträge') : 'In der Mediathek'}</small>
       </div>
       ${match ? `<p class="editorial-match"><strong>${escape(match.label)}</strong> · ${escape(match.text)}</p>` : ''}
       ${canPlan ? `<button type="button" class="button subtle" aria-label="Beitrag planen mit ${escape(media.name)}" data-library-copy="${escape(id)}">${actionIcon('plus')}Beitrag planen</button>` : ''}

@@ -52,5 +52,5 @@ test('channel choice is part of identity, current settings cannot silently retar
 });
 test('quota and stale-preview checks remain atomic',async()=>{
  const current=state(),incoming=await csvDraftState(current,'Text\nA\nB','mastodon',{now}),preview=previewPlanningImport(current,incoming);current.revision++;assert.throws(()=>applyPlanningImport(current,preview),/geändert/);
- const full=state();full.posts=Array.from({length:99},(_,i)=>({...incoming.posts[0],id:'old'+i}));assert.throws(()=>previewPlanningImport(full,incoming),/Grenze/);assert.equal(full.posts.length,99);
+ const full=state();full.posts=Array.from({length:999},(_,i)=>({...incoming.posts[0],id:'old'+i}));assert.throws(()=>previewPlanningImport(full,incoming),/Grenze/);assert.equal(full.posts.length,999);
 });

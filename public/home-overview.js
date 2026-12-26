@@ -146,6 +146,7 @@ export function renderHomeOverview(state,now=new Date(),{available=true,expanded
      <div class="deck-metrics">${counts.map(([view,label,value])=>`<button type="button" ${view==='calendar'&&next?`data-home-date="${esc(next.calendarTime.local.slice(0,10))}" `:''}data-home-view="${view}"><strong>${value}</strong>${label}</button>`).join('')}</div>
    </section>
    <div class="deck-feed">
+     <section id="delivery-watch" aria-label="Terminversand" hidden></section>
      <section id="home-actions" aria-labelledby="home-actions-title" hidden></section>
      ${sections?`<div class="home-sections">${sections}</div>`:''}
    </div>

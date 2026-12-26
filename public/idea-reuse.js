@@ -1,8 +1,9 @@
+import {LIMITS as plannerLimits} from './data-client/domain.mjs';
 /** A saved idea can start a new draft. No input is borrowed from an open editor. */
 export function createIdeaReuse({getContext,save,setBusy,onSaved,onFailure,notify}){
   let pending=false,locked=false;
   const signature=context=>JSON.stringify({state:context.state,view:context.view,query:context.query,ideaTag:context.ideaTag,navigation:context.navigation});
-  function available(){const context=getContext();return !pending&&!locked&&!context.busy&&context.view==='ideas'&&context.state.posts.length<100;}
+  function available(){const context=getContext();return !pending&&!locked&&!context.busy&&context.view==='ideas'&&context.state.posts.length<plannerLimits.posts;}
   return {
     get pending(){return pending;},
     get locked(){return locked;},
