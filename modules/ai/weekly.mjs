@@ -12,8 +12,9 @@ import {freePlanSlots,weekDates,nextMonday} from '../workflows/ai-week.mjs';
 const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&
   Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k));
 function validSettings(s,profile){
+  const versions=s?.channelVersions===true;
   const radar=Object.hasOwn(s??{},'radar');
-  if(!exact(s,['prompt','targets','zone','time','days','brandId','model',...(radar?['radar']:[])])||
+  if(!exact(s,['prompt','targets','zone','time','days','brandId','model',...(radar?['radar']:[]),...(versions?['channelVersions']:[])])||
      radar&&(typeof s.radar!=='string'||s.radar.length!==36)||
      !profile?.choices.text.includes(s.model)||!Array.isArray(s.targets)||
      !s.targets.every(id=>CHANNELS.some(c=>c.id===id))||
@@ -22,7 +23,7 @@ function validSettings(s,profile){
      typeof s.prompt!=='string'||s.prompt.length>1800||
      !(s.brandId===null||typeof s.brandId==='string'&&s.brandId.length>0&&s.brandId.length<=64)||
      typeof s.time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(s.time))return false;
-  try{return !!timezone(s.zone)&&!!normalizeAIInput({kind:'plan',channels:s.targets,prompt:s.prompt,count:1})}
+  try{return !!timezone(s.zone)&&!!normalizeAIInput({kind:'plan',channels:s.targets,prompt:s.prompt,count:1,...(versions?{channelVersions:true}:{})})}
   catch{return false}
 }
 
@@ -91,7 +92,7 @@ export async function weeklyPlan({env,owner,origin,now,body,performanceScope,gen
   const brief=settings.radar?await radarBrief(env,owner,origin,settings.radar,brandId,now,state.used):null;
   if(settings.radar&&!brief)return changed();
   const {context,evidence}=editorialAngles(brief,slots,0,{targets,next:week});
-  const input=normalizeAIInput({kind:'plan',prompt,channels:targets,count:slots.length,
+  const input=normalizeAIInput({kind:'plan',prompt,channels:targets,count:slots.length,...(settings.channelVersions?{channelVersions:true}:{}),
     source:JSON.stringify({slots,zone,previousTopics:state.topics??[],...context})});
   if(!input)return invalid();
   if(brandId)input.reference=await (await knowledge(env,owner,origin)).context(brandId,null,'text',prompt);
@@ -106,7 +107,7 @@ export async function weeklyPlan({env,owner,origin,now,body,performanceScope,gen
     const response=await generate(vault.profile,model,input);
     if(response.ok){
       const {result}=await response.json();
-      if(result?.posts?.length===slots.length)rows=result.posts.map(({title,text},i)=>({title,text,local:slots[i],...(evidence[i]?{evidence:evidence[i]}:{})}));
+      if(result?.posts?.length===slots.length)rows=result.posts.map((post,i)=>({...post,local:slots[i],...(evidence[i]?{evidence:evidence[i]}:{})}));
     }
   }catch{/* Retain the claim on an uncertain response. */}
   const current=await encryptedRecord(env,scope,'weekly');

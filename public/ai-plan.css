@@ -97,3 +97,16 @@ body dialog.redplan .rp-brief .rp-settings select:not([multiple],[size]) {
   .redplan .rp-period {grid-column:span 1}
   .redplan [data-enable] {width:100%}
 }
+
+.redplan .rp-per-network {
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  padding:12px 16px;border:1px solid #e8e7f2;border-radius:16px;cursor:pointer
+}
+.redplan .rp-per-network:has(input:checked) {background:#f5f3ff;border-color:#dbd5ff;color:#413577}
+.redplan .rp-per-network small {font-weight:500;line-height:1.45;color:#544f6c;font-size:.86rem;margin-left:auto}
+.redplan .rp-per-network input {flex:none}
+.redplan .rp-per-network:focus-within {outline:3px solid #8271d5;outline-offset:2px}
+.redplan article>.rp-native button {min-height:42px;padding-inline:16px;border-radius:22px;font-size:.92rem}
+@media (max-width:510px){
+  .redplan .rp-per-network small {flex-basis:100%;margin-left:30px}
+}

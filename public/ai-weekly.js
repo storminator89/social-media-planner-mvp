@@ -34,11 +34,22 @@ function proposals(root,state,open){
     const item=node('article','daily-proposal'),bar=node('div','daily-bar');
     const [day,clock]=row.local.split('T');
     const targets=node('span','daily-channels');
+    let channel=state.settings.targets[0];
+    const excerpt=node('span','daily-text',row.text);
     for(const id of state.settings.targets){
       const name=CHANNELS.find(c=>c.id===id)?.name;
       if(name){
-        const icon=node('span');icon.title=name;icon.setAttribute('aria-label',name);
-        icon.append(createActionIcon(channelIconName(id)));targets.append(icon);
+        if(state.settings.channelVersions){
+          const icon=iconAction(name+' anzeigen',()=>{
+            channel=id;
+            excerpt.textContent=row.variantTexts?.[id]??row.text;
+            for(const button of targets.children)button.setAttribute('aria-pressed',String(button===icon));
+          },channelIconName(id),'daily-network');
+          icon.setAttribute('aria-pressed',String(channel===id));targets.append(icon);
+        }else{
+          const icon=node('span');icon.title=name;icon.setAttribute('aria-label',name);
+          icon.append(createActionIcon(channelIconName(id)));targets.append(icon);
+        }
       }
     }
     const meta=node('time','',label.format(new Date(day+'T12:00Z'))+' · '+clock);
@@ -57,8 +68,8 @@ function proposals(root,state,open){
       }finally{root.inert=false}
     },'trash','quiet');
     bar.append(targets,discard);
-    const select=action('',()=>open({version:state.version,index}),'','daily-edit');
-    select.append(meta,node('strong','',row.title),node('span','daily-text',row.text));
+    const select=action('',()=>open({version:state.version,index,channel}),'','daily-edit');
+    select.append(meta,node('strong','',row.title),excerpt);
     const edit=node('span','daily-caption','Bearbeiten');edit.prepend(createActionIcon('edit'));
     select.append(edit);item.append(bar,select);cards.append(item);
   }
@@ -127,7 +138,7 @@ export function weeklyControls({root,getSettings,restore,review,afterChange,setB
     el('info').textContent=ready?'Die Vorschläge bleiben bis zur Prüfung erhalten.':
       'Beim ersten Öffnen der Übersicht pro Woche plant Takt die Folgewoche. Bis zu fünf freie Termine, eine kostenpflichtige Textanfrage, kein Versand.';
     el('stored').textContent=s?[s.days.map(d=>['So','Mo','Di','Mi','Do','Fr','Sa'][d]).join(', '),s.time,s.zone,
-      ...s.targets.map(id=>CHANNELS.find(c=>c.id===id)?.name),s.model].join(' · '):'';
+      ...s.targets.map(id=>CHANNELS.find(c=>c.id===id)?.name),...(s.channelVersions?['Eigener Text je Kanal']:[]),s.model].join(' · '):'';
     el('stored').hidden=!s;
     el('stop').hidden=!s;
     el('discard').hidden=el('review').hidden=!ready;
@@ -160,7 +171,7 @@ export function weeklyControls({root,getSettings,restore,review,afterChange,setB
   }
   el('enable').onclick=()=>run(async()=>{
     const s=getSettings();
-    if(!confirm('Beim Öffnen der Übersicht bis zu eine kostenpflichtige Textanfrage pro Woche mit '+s.model+' erlauben? Takt speichert deine Vorgaben und nutzt die gewählte Wissenseinstellung. '+(s.radar?'Ziel, Zielgruppe und passende Auszüge deiner Radar-Quellen werden an OpenAI übermittelt. ':'')+'Die Vorschläge werden nicht veröffentlicht.'))return;
+    if(!confirm('Beim Öffnen der Übersicht bis zu eine kostenpflichtige Textanfrage pro Woche mit '+s.model+' erlauben? Takt speichert deine Vorgaben und nutzt die gewählte Wissenseinstellung. '+(s.channelVersions?'Jeder Kanal erhält einen eigenen Text. Dafür können höhere Ausgabekosten anfallen. ':'')+(s.radar?'Ziel, Zielgruppe und passende Auszüge deiner Radar-Quellen werden an OpenAI übermittelt. ':'')+'Die Vorschläge werden nicht veröffentlicht.'))return;
     await change('enable',s);
   });
   el('stop').onclick=()=>run(async()=>{
