@@ -8,12 +8,23 @@ export function publicSource(value){
   try{url=new URL(value)}catch{return null}
   if(url.protocol!=='https:'||url.port||url.username||url.password||url.hostname.length>253||!hostname.test(url.hostname)||blocked.test(url.hostname))return null;
   if(url.hostname==='github.com'||url.hostname==='www.github.com'){
-    const match=url.pathname.match(/^\/([a-z0-9-]{1,39})\/([a-z0-9_.-]{1,100})\/?$/i);
-    if(!match)return null;
-    const project=match[2].replace(/\.git$/i,'');
+    const parts=url.pathname.split('/').slice(1);
+    if(parts.at(-1)==='')parts.pop();
+    const [account,name,kind,ref,...path]=parts;
+    if(!account||!name||!/^[a-z0-9-]{1,39}$/i.test(account)||!/^[a-z0-9_.-]{1,100}$/i.test(name))return null;
+    const project=name.replace(/\.git$/i,'');
     if(!project||/^\.+$/.test(project))return null;
-    const repo=match[1]+'/'+project;
-    return {link:'https://github.com/'+repo,repo,target:'https://api.github.com/repos/'+repo+'/readme'};
+    const repo=account+'/'+project,link='https://github.com/'+repo,root='https://api.github.com/repos/'+repo;
+    if(parts.length===2)return {link,repo,target:root+'/readme'};
+    if(parts.length===4&&kind==='releases'&&ref==='latest')
+      return {link:link+'/releases/latest',repo,release:true,target:root+'/releases/latest'};
+    // A GitHub document is an explicit text file on a single branch or commit.
+    // Avoid sending any caller-supplied query or path delimiters to the API.
+    if(kind!=='blob'||!ref||!path.length||path.length>12||
+       ![ref,...path].every(v=>/^[a-z0-9_.-]{1,128}$/i.test(v)&&!/^\.+$/.test(v))||
+       !/\.(?:md|txt|markdown)$/i.test(path.at(-1)))return null;
+    const file=path.join('/');
+    return {link:link+'/blob/'+ref+'/'+file,repo,file,target:root+'/contents/'+file+'?ref='+ref};
   }
   return {link:url.href,target:url.href};
 }
@@ -84,7 +95,7 @@ export async function fetchSource(source,origin,transport){
       if(target.hostname.replace(/^www\./,'')===appHost)throw Error('origin');
       response=await transport(new Request(target.href,{method:'GET',redirect:'manual',signal:control.signal,
         credentials:'omit',referrerPolicy:'no-referrer',
-        headers:{Accept:source.repo?'application/vnd.github.raw+json':'text/html,text/plain,text/markdown','User-Agent':'Takt-Knowledge/1.0'}}));
+        headers:{Accept:source.release?'application/vnd.github+json':source.repo?'application/vnd.github.raw+json':'text/html,text/plain,text/markdown','User-Agent':'Takt-Knowledge/1.0'}}));
       if(response.redirected||response.url&&response.url!==target.href)throw Error('redirect');
       if(response.status===200)break;
       const status=response.status,location=response.headers.get('location');
@@ -97,9 +108,19 @@ export async function fetchSource(source,origin,transport){
     }
     if(response?.status!==200)throw Error('redirect');
     const mime=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
-    if(!['text/html','text/markdown','text/plain','application/vnd.github.raw+json'].includes(mime))throw Error('type');
+    const types=source.release?['application/json','application/vnd.github+json']:['text/html','text/markdown','text/plain','application/vnd.github.raw+json'];
+    if(!types.includes(mime))throw Error('type');
     const text=await readText(response),host=new URL(source.link).hostname;
-    const page=mime==='text/html'?extract(text,host):{title:source.repo||host,body:text};
+    let page;
+    if(source.release){
+      const item=JSON.parse(text);
+      if(!item||item.draft!==false||item.prerelease!==false||typeof item.body!=='string'||!item.body.trim()||
+         typeof item.tag_name!=='string'||!item.tag_name.trim())throw Error('release');
+      page={title:source.repo+' · Release',body:'# '+item.tag_name.trim()+'\n\n'+item.body.trim()};
+    }else{
+      const title=source.file?source.repo+' · '+source.file.split('/').at(-1):source.repo||host;
+      page=mime==='text/html'?extract(text,host):{title,body:text};
+    }
     const body=page.body.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').trim();
     if(!body)throw Error('empty');
     return {url:source.link,title:page.title.replace(/\s+/g,' ').trim().slice(0,80).toWellFormed()||host,

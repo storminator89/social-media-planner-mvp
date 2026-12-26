@@ -104,6 +104,10 @@ Für den Betrieb braucht der HTTPS-Worker eine vertrauenswürdige Kontokennung, 
 
 ### KI-Wissen nach Marke
 
+Unter **KI-Wissen → Dokumente → Web & GitHub** kannst du bis zu zwölf öffentliche HTTPS-Adressen gleichzeitig prüfen. Setze jede Adresse in eine eigene Zeile. Für GitHub genügt die Projektadresse, um die README zu laden. **Release ergänzen** fügt einen Link zur neuesten stabilen Veröffentlichung hinzu. Einzelne Markdown- und Textdateien lassen sich über GitHub-Links im Format `/blob/main/docs/start.md` laden. Private Repositories und Adressen mit Anmeldedaten oder Abfrageparametern werden nicht unterstützt.
+
+Öffne in der Vorschau die gewünschte Quelle, bearbeite bei Bedarf Titel und Text und übernimm die Auswahl. Bestehende Dokumente werden beim Mehrfachimport nur nach Auswahl und Bestätigung ersetzt. Takt lädt pro Dokument bis zu 12.000 Zeichen und speichert insgesamt bis zu 48.000 Dokumentzeichen je Marke. Wähle **Für KI verwenden** pro Dokument und dann **Speichern**. Mit **Quellen prüfen** kannst du später Änderungen vergleichen. Ersetzte Dokumente benötigen eine neue KI-Freigabe.
+
 Unter **KI-Wissen → + Marke** legst du Notizen, Dokumente, Stil und Glossar an. Älteres Wissen bleibt **Nicht zugeordnet**, bis du es beim Anlegen bewusst übernimmst. Den bisherigen kontoweiten Stil kannst du in den OpenAI-Einstellungen kopieren.
 
 Wähle die Marke neben **Kanäle** oder direkt im KI-Werkzeug. Für Text und Bild nutzt Takt die aktiven Quellen dieser Marke. Auf Wunsch fließen bis zu fünf nach der Zuordnung bestätigte Beiträge als Stilbeispiele ein. Für Stimme und Transkript nutzt Takt das Glossar, für Bildbeschreibungen kein gespeichertes Wissen. **Ohne Markenwissen** schaltet die Wissensquellen aus.

@@ -239,12 +239,14 @@ export async function openKnowledge(transport,start='company',task='text',paused
   let selected=0;
   function used(){return docs.reduce((sum,d)=>sum+d.body.length,0)}
   function openSource(url,cached,onApplied){
-    webImport(request,docs,(doc,index)=>{
+    webImport(request,docs,changes=>{
       search.value='';
-      selected=index<0?docs.length:index;
-      docs[selected]=doc;
+      for(const {doc,index} of changes){
+        selected=index<0?docs.length:index;
+        docs[selected]=doc;
+      }
       reading=false;show('documents');
-      status.textContent='Quelle übernommen · prüfen und speichern';
+      status.textContent=(changes.length===1?'Quelle':changes.length+' Quellen')+' übernommen · prüfen und speichern';
       onApplied?.();
     },url,cached);
   }

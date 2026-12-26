@@ -319,3 +319,20 @@ select.brand-picker:disabled {opacity:.78;cursor:default}
 .knowledge:has(.kn-body[hidden]) footer:has([role=status]:empty) {display:none}
 .ai-desk .aid-context {flex-wrap:wrap}
 @media(max-width:600px){.knowledge header {flex-wrap:wrap;gap:8px}.knowledge .kn-brand {order:4;flex-basis:100%}}
+body dialog.knowledge.kn-import {width:min(720px,95vw)}
+dialog.kn-import section {gap:10px;overflow:auto;min-height:0}
+dialog.kn-import #kn-url {min-height:85px;flex:none;margin:0;padding:12px;width:100%;border:1px solid #dedde9;border-radius:12px;background:#fafaff;line-height:1.55;font:inherit;resize:vertical;box-sizing:border-box}
+dialog.kn-import #kn-url[readonly] {min-height:44px}
+.kn-import .kn-fetch-row,.kn-import .kn-source-head {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.kn-import .kn-fetch-row button {background:#eeeaff;color:#43348c;min-height:44px}
+.kn-import .kn-fetch-row small {flex:1 1 200px;line-height:1.55}
+.kn-import .kn-source-list {display:grid;gap:10px;min-width:0}
+.kn-import .kn-source-list article {border:1px solid #e6e5f1;border-radius:14px;padding:12px 14px;min-width:0;overflow-wrap:anywhere;font-size:14px}
+.kn-import .kn-source-list article:has(input:checked) {background:#f8f8ff;border-color:#cbc5f3}
+.kn-import .kn-source-head label {min-width:0;display:flex;align-items:center;gap:10px;cursor:pointer;min-height:32px}
+.kn-import .kn-source-head input {width:18px;height:18px;accent-color:#5142ad;flex:none}
+.kn-import .kn-source-list summary {cursor:pointer;color:#58469d;font-size:13px;padding-block:8px;overflow-wrap:anywhere}
+.kn-import .kn-source-list article>span {display:block;color:#a02942;margin-top:6px}
+.kn-import .kn-source-list textarea {min-height:135px}
+.kn-import .kn-source-list[hidden] {display:none!important}
+@media (max-width:540px){.kn-import .kn-fetch-row button{width:100%;justify-content:center}.kn-import .kn-source-head label{min-height:44px}}
