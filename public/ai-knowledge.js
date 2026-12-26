@@ -40,13 +40,26 @@ export function preview(source){
   return root;
 }
 
-export async function openKnowledge(request,start='company',task='text',paused=false){
+export async function openKnowledge(transport,start='company',task='text',paused=false,brandId=null,onChange=()=>{}){
+  // The dialog owns its original ID, even when other dialogs/tabs change.
+  const request=(path,data,signal,selector)=>transport(path,data,signal,selector,
+    brandId?{'X-Takt-Brand':brandId,...(path==='generate'?{'X-Takt-Style-Examples':version}:{})}:{});
   if(document.querySelector('.knowledge[open]'))return;
   const dialog=element('dialog');
   dialog.className='knowledge';
   dialog.setAttribute('aria-labelledby','kn-title');
   dialog.innerHTML=`<header><h2 id="kn-title">${icon('sparkles')} KI-Wissen</h2>
+    <div class="kn-brand" hidden>
+      <select aria-label="Markenwissen bearbeiten" class="brand-picker"></select>
+      <button data-rename title="Umbenennen" aria-label="Marke umbenennen">${icon('edit')}</button>
+      <button data-new>${icon('plus')}Marke</button>
+    </div>
     <button data-close aria-label="Schließen">${icon('x')}</button></header>
+    <form class="kn-new" hidden>
+      <input aria-label="Markenname" placeholder="Markenname" required maxlength="60" autocomplete="off">
+      <label hidden><input type="checkbox"> Unzugeordnetes Wissen kopieren</label>
+      <button type="button" data-cancel>Abbrechen</button><button type="submit">Anlegen</button>
+    </form>
     <div class="kn-body" hidden>
       <nav aria-label="Wissensbereiche">${Object.entries(sections).map(([id,[label,g]])=>
         `<button data-section="${id}">${icon(g)}${label}<small></small></button>`).join('')}</nav>
@@ -82,7 +95,7 @@ export async function openKnowledge(request,start='company',task='text',paused=f
         <div class="kn-count"><span></span><output></output></div>
         <div class="kn-history" hidden>
           <label><input type="checkbox" role="switch">Aus meinen Beiträgen lernen</label>
-          <p>Bei jedem Textauftrag erhält die KI die fünf neuesten unterschiedlichen Veröffentlichungen aus Takt als Stilbeispiele. Pro Beitrag bis zu 650 Zeichen.</p>
+          <p>Nur bestätigte Beiträge dieser Marke · bis zu 5 × 650 Zeichen.</p>
           <div class="kn-analyse" hidden>
             <select hidden aria-label="Modell für Stilvorschlag"></select>
             <button data-analyse>${icon('sparkles')}Stil ableiten</button>
@@ -95,7 +108,7 @@ export async function openKnowledge(request,start='company',task='text',paused=f
   document.body.append(dialog);
   const find=s=>dialog.querySelector(s),all=s=>dialog.querySelectorAll(s);
   const area=find('textarea'),toggle=find('.kn-history input'),status=find('[role=status]'),save=find('[data-save]');
-  let current=start,reading=false,saving=false,notes,version,original,examples;
+  let current=start,reading=false,saving=false,notes,version,original,examples,brands,legacy;
   const dirty=()=>!!notes&&original!==JSON.stringify(notes);
   function close(){
     if(!saving&&(!dirty()||confirm('Ungespeicherte Änderungen verwerfen?')))dialog.close();
@@ -105,18 +118,68 @@ export async function openKnowledge(request,start='company',task='text',paused=f
   find('[data-close]').onclick=close;
   dialog.showModal();
   try{
-    ({notes,version}=await request('knowledge'));
+    ({notes,version,brands,legacy}=await request('knowledge'));
   }catch(e){
     status.textContent=e.message;
     save.textContent='Erneut versuchen';save.disabled=false;
-    save.onclick=()=>{dialog.close();openKnowledge(request)};
+    save.onclick=()=>{dialog.close();openKnowledge(transport,start,task,paused,brandId,onChange)};
     return;
   }
   if(!dialog.open)return;
+  const brandBox=find('.kn-brand'),brandList=find('.kn-brand select'),create=find('.kn-new');
+  const nameInput=create.querySelector('input'),copy=create.querySelector('input[type=checkbox]');
+  const rename=find('[data-rename]'),body=find('.kn-body');
+  function reopen(id){
+    dialog.close();
+    void openKnowledge(transport,current,task,paused,id,onChange);
+  }
+  if(!brandId&&!legacy&&brands.length){reopen(brands[0].id);return}
   notes.documents??=[];
   original=JSON.stringify(notes);
-  find('.kn-body').hidden=false;
+  brandBox.hidden=false;
+  if(legacy)brandList.append(new Option('Nicht zugeordnet',''));
+  for(const brand of brands)brandList.append(new Option(brand.name,brand.id));
+  brandList.value=brandId||'';
+  brandList.hidden=!brandList.options.length;
+  rename.hidden=!brandId;
+  brandList.onchange=()=>{
+    const id=brandList.value||null;
+    brandList.value=brandId||'';
+    if(!saving&&!pending&&(!dirty()||confirm('Ungespeicherte Änderungen verwerfen?')))reopen(id);
+  };
+  const blank=!legacy&&!brands.length;
+  body.hidden=blank;
   toggle.checked=notes.history;
+  toggle.disabled=!brandId;
+  if(!brandId)find('.kn-history p').textContent='Nicht zugeordnet · kein KI-Versand.';
+  function editName(renaming){
+    if(saving||pending||dirty()&&!confirm('Ungespeicherte Änderungen verwerfen?'))return;
+    create.hidden=false;body.inert=true;brandBox.inert=true;save.disabled=true;
+    nameInput.value=renaming?brands.find(b=>b.id===brandId).name:'';
+    copy.checked=false;copy.parentElement.hidden=renaming||!legacy||!!brandId;
+    create.querySelector('[type=submit]').textContent=renaming?'Umbenennen':'Anlegen';
+    create.querySelector('[data-cancel]').onclick=()=>{
+      if(blank)return close();
+      create.hidden=true;body.inert=brandBox.inert=false;update();
+    };
+    create.onsubmit=async e=>{
+      e.preventDefault();
+      if(saving||pending)return;
+      saving=true;create.inert=true;
+      try{
+        const data={action:renaming?'rename':'create',name:nameInput.value,version,
+          ...(renaming?{brandId}:{copyLegacy:copy.checked})};
+        const next=await transport('knowledge/brands',data);
+        onChange();
+        reopen(next.brandId);
+      }catch(e){status.textContent=e.message}
+      finally{saving=false;create.inert=false}
+    };
+    status.textContent='';
+    nameInput.focus();nameInput.select();
+  }
+  rename.onclick=()=>editName(true);
+  find('[data-new]').onclick=()=>editName(false);
   const analyse=find('[data-analyse]'),picker=find('.kn-history select');
   const posts=find('.kn-posts');
   let loading=false;
@@ -137,13 +200,13 @@ export async function openKnowledge(request,start='company',task='text',paused=f
       retry.type='button';retry.onclick=loadExamples;
       posts.append(element('p','Einige Beiträge konnten nicht geladen werden.'),retry);
     }
-    if(!examples.length&&!partial)posts.append(element('p','Sobald du über Takt veröffentlichst, erscheinen hier deine Beispiele.'));
+    if(!examples.length&&!partial)posts.append(element('p','Keine bestätigten Beiträge für diese Marke.'));
     for(const {channel,excerpt} of examples){
       const row=element('article');
       row.append(element('strong',channel),element('p',excerpt));
       posts.append(row);
     }
-    if(!examples.length)return;
+    if(!examples.length||!brandId)return;
     try{
       const info=await request('status');
       if(!info.enabled||loading||!examples.length)return;
@@ -154,10 +217,10 @@ export async function openKnowledge(request,start='company',task='text',paused=f
   let pending;
   dialog.addEventListener('close',()=>pending?.abort());
   analyse.onclick=async()=>{
-    if(pending||saving)return;
+    if(pending||saving||!brandId||!notes.history)return;
     pending=new AbortController();
     const timer=setTimeout(()=>pending?.abort(),90000);
-    find('.kn-body').inert=true;save.disabled=true;
+    brandBox.inert=find('.kn-body').inert=true;save.disabled=true;
     status.textContent='Stil wird analysiert …';
     try{
       const data={kind:'style',prompt:'Erstelle aus diesen Veröffentlichungen eine kurze Stilanleitung mit maximal 600 Zeichen.',source:JSON.stringify(examples)};
@@ -168,7 +231,7 @@ export async function openKnowledge(request,start='company',task='text',paused=f
       area.scrollTop=area.scrollHeight;
       status.textContent='Stilvorschlag ergänzt · prüfen und speichern';
     }catch(e){update();status.textContent=e.name==='AbortError'?'Analyse abgebrochen.':e.message}
-    finally{clearTimeout(timer);pending=null;find('.kn-body').inert=false}
+    finally{clearTimeout(timer);pending=null;brandBox.inert=find('.kn-body').inert=false}
   };
   const docs=notes.documents;
   const title=find('[data-title]'),active=find('[data-active]'),search=find('[data-search]');
@@ -253,7 +316,7 @@ export async function openKnowledge(request,start='company',task='text',paused=f
       if(notes[key].trim())rows.push([sections[key][0],notes[key]]);
     }
     if(!audio)for(const d of docs)if(d.active&&d.body.trim())rows.push([d.title,d.body]);
-    root.append(element('p',paused?'KI-Wissen ist in diesem Dialog ausgeschaltet. Gespeicherte Quellen':dirty()?'Vorschau nach dem Speichern':audio?'Für Stimme und Transkript':'Für Texte und Bilder'));
+    root.append(element('p',!brandId?'Nicht für KI aktiviert.':paused?'KI-Wissen ist in diesem Dialog ausgeschaltet. Gespeicherte Quellen':dirty()?'Vorschau nach dem Speichern':audio?'Für Stimme und Transkript':'Für Texte und Bilder'));
     if(!audio&&docs.filter(d=>d.active).reduce((sum,d)=>sum+d.body.length,0)>6000)
       root.append(element('p','Pro Anfrage wählt Takt anhand der Stichwörter bis zu 6.000 Zeichen aus den aktiven Dokumenten.'));
     for(const [name,body] of rows){
@@ -268,9 +331,9 @@ export async function openKnowledge(request,start='company',task='text',paused=f
   function update(){
     const issue=used()>48000?'Maximal 48.000 Dokumentzeichen. Bitte kürze einen Text.':
       docs.some(d=>!d.title.trim())?'Gib jedem Dokument einen Titel.':'';
-    save.disabled=!dirty()||!!issue;
-    analyse.disabled=!notes.history;
-    status.textContent=issue||(dirty()?'Ungespeicherte Änderungen':'Aktive Quellen gehen bei KI-Aufträgen an den Anbieter.');
+    save.disabled=!dirty()||!!issue||!create.hidden;
+    analyse.disabled=!brandId||!notes.history;
+    status.textContent=issue||(dirty()?'Ungespeicherte Änderungen':brandId?'Aktiv bei Auswahl dieser Marke.':'Nicht zugeordnet · kein KI-Versand');
     if(current==='documents')find('.kn-count span').textContent=used().toLocaleString('de-DE')+' / 48.000 gesamt';
     if(current==='sources')sources();
     for(const b of all('[data-section]')){
@@ -328,13 +391,13 @@ export async function openKnowledge(request,start='company',task='text',paused=f
   for(const b of all('[data-tool]'))b.onclick=()=>format(b.dataset.tool);
   save.onclick=async()=>{
     if(saving||pending||!dirty()||save.disabled)return;
-    saving=true;save.disabled=true;find('.kn-body').inert=true;status.textContent='Speichern …';
+    saving=true;save.disabled=true;brandBox.inert=find('.kn-body').inert=true;status.textContent='Speichern …';
     try{
       ({version}=await request('knowledge',{notes,version}));
       original=JSON.stringify(notes);update();
-      status.textContent='Gespeichert · aktiv ab der nächsten Anfrage';
+      onChange();status.textContent=brandId?'Gespeichert':'Gespeichert · kein KI-Versand';
     }catch(e){status.textContent=e.message;save.disabled=false}
-    finally{saving=false;find('.kn-body').inert=false}
+    finally{saving=false;brandBox.inert=find('.kn-body').inert=false}
   };
   dialog.onkeydown=e=>{
     if(saving||!(e.ctrlKey||e.metaKey))return;
@@ -342,5 +405,6 @@ export async function openKnowledge(request,start='company',task='text',paused=f
     if(key==='s'){e.preventDefault();save.click()}
     if(e.target===area&&['b','i'].includes(key)){e.preventDefault();format(key==='b'?1:2)}
   };
-  show(current);
+  if(blank){save.hidden=true;editName(false)}
+  else show(current);
 }

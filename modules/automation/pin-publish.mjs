@@ -1,7 +1,8 @@
 import {PlannerError} from '../data/domain.mjs';
 import {preparePin} from '../social/pin-data.mjs';
 import {pinterestTarget,validPinBookmark} from '../social/pinterest.mjs';
-import {reviewTTL,scheduleFresh} from '../social/publication-store.mjs';
+import {heartbeatAge} from './cloud-config.mjs';
+import {scheduleFresh} from '../social/publication-store.mjs';
 
 const unavailable=()=>new PlannerError(409,'SOCIAL_TARGET_UNAVAILABLE','Prüfe die Pinterest-Freigabe, die Laufzeit und den Terminversand.');
 const invalidMedia=()=>new PlannerError(409,'PIN_MEDIA_INVALID','Das Pinterest-Bild ist nicht verfügbar oder wurde geändert.');
@@ -33,7 +34,7 @@ export function createPinAutomation(env,{owner,siteOrigin,enabled},clock,transpo
     if (!enabled || env.TAKT_PINTEREST_AUTOMATION_ENABLED!=='true' || typeof transport!=='function') return null;
     try {
       const target=await pinterestTarget(env,{owner,siteOrigin,clock,transport:boardReader(transport,selector)});
-      if (target && await scheduleFresh(env.DB,siteOrigin,target.siteId,'pinterest',clock())) return target;
+      if (target && await scheduleFresh(env.DB,siteOrigin,target.siteId,'pinterest',clock(),env)) return target;
     } catch { /* Missing migrations or unreadable credentials cannot authorize a Pin. */ }
     return null;
   }
@@ -88,7 +89,7 @@ export function createPinAutomation(env,{owner,siteOrigin,enabled},clock,transpo
 
 // The planner CAS protects the post, not the independently rotating grant or the media library.
 // Preserve a blocked receipt when any of those prerequisites changed before the final batch.
-export function pinGuards({siteOrigin,owner,target,pin,now,due}) {
+export function pinGuards({siteOrigin,owner,target,pin,now,due,env}) {
   const {siteId,connectionId,revision,subject}=target;
   return {
     sql:`OR NOT EXISTS (SELECT 1 FROM planner_social_credentials WHERE site_id=? AND owner_id=? AND provider='pinterest'
@@ -96,7 +97,7 @@ export function pinGuards({siteOrigin,owner,target,pin,now,due}) {
       OR NOT EXISTS (SELECT 1 FROM pinterest_schedule_heartbeats WHERE site_origin=? AND site_id=? AND provider='pinterest'
         AND last_seen_at_ms BETWEEN ? AND ?)
       OR NOT EXISTS (SELECT 1 FROM planner_media WHERE owner_id=? AND id=? AND mime_type=? AND byte_size=? AND alt_text=?)`,
-    values:[siteId,owner,connectionId,revision,subject,Math.max(due,now),siteOrigin,siteId,now-reviewTTL,now,
+    values:[siteId,owner,connectionId,revision,subject,Math.max(due,now),siteOrigin,siteId,now-heartbeatAge(env),now,
       owner,pin.image.id,pin.image.type,pin.image.size,pin.image.alt]
   };
 }

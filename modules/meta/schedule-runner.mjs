@@ -12,18 +12,19 @@ function configuredSiteOrigin(source) {
   }
 }
 
-/** Native event only. A durable publication claim, not this invocation, owns a write attempt. */
+/** Native event or authenticated cloud queue. A durable publication claim, not this invocation, owns a write attempt. */
 export async function runScheduledMetaPublications(env, {
-  transport = request => globalThis.fetch(request), clock = Date.now, loadConnection, runAttempt = runScheduledPublicationAttempt
+  owner,origin,transport = request => globalThis.fetch(request), clock = Date.now, loadConnection, runAttempt = runScheduledPublicationAttempt
 } = {}) {
   if (env?.TAKT_META_ENABLED !== 'true' || env.TAKT_META_PUBLISHING_ENABLED !== 'true' ||
       env.TAKT_META_SCHEDULING_ENABLED !== 'true') return;
   const siteOrigin = configuredSiteOrigin(env.TAKT_META_CONFIGURATION) ?? env.TAKT_SITE_ORIGIN;
+  if (origin && origin!==siteOrigin) return;
   const runtime = await resolveMetaOAuthRuntime(env,siteOrigin);
   if (!runtime && !await directInstagramReady(env,siteOrigin)) return;
 
   const now = metaNow(clock);
-  const due = await listDueScheduleJobs(env.DB,siteOrigin,now);
+  const due = await listDueScheduleJobs(env.DB,siteOrigin,now,owner);
   await markScheduleHeartbeat(env.DB,siteOrigin,now);
   let incomplete = false;
   for (const job of due) {
@@ -41,4 +42,5 @@ export async function runScheduledMetaPublications(env, {
     }
   }
   if (incomplete) throw Error('A scheduled Meta attempt could not be completed.');
+  return due.length;
 }

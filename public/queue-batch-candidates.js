@@ -163,6 +163,8 @@ function readCandidates(state,journal,post,latest,now,getStoredMediaSize,mode) {
       if (immediate && (!joint.has(provider) || !composerReviewHistoryReady(state,journal,
           {postId,provider,channelId,revision:state.revision}))) continue;
       const media=files[0]??null;
+      // Video requires the explicit Page selection and individual review.
+      if(media?.type==='video/mp4' && ['facebook','linkedin'].includes(provider)) continue;
       if (media && (!media.name.trim() || !media.name.isWellFormed() || !media.alt.isWellFormed() ||
           /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(media.name))) continue;
       if (metaHref && media && (getStoredMediaSize || connections || immediate)) {

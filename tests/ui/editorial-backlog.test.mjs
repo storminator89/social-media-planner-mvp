@@ -135,3 +135,12 @@ test('Bluesky handoff keeps the saved revision for native text and approved imag
   post.mediaItems = [{...image,type:'video/mp4'}];
   assert.equal(handoff().blueskyHref,undefined);
 });
+
+test('first use hides empty controls but each populated filter state keeps an appropriate next action',()=>{
+  const state={...fixture(),posts:[]};
+  assert.match(renderBacklog(state),/class="backlog-toolbar" hidden/);
+  assert.match(renderBacklog(state,{stage:'draft'}),/data-action="new-draft"/);
+  assert.match(renderBacklog(state,{stage:'scheduled'}),/data-action="new-post"/);
+  assert.doesNotMatch(renderBacklog(state,{stage:'archived'}),/data-action="new-idea"/);
+  assert.match(renderBacklog(state,{stage:'draft',query:'test'}),/data-action="clear-filters"/);
+});

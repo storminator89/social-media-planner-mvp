@@ -31,9 +31,9 @@ export async function describeImage(media, alt) {
   return remember(result,media.name,alt,media.id);
 }
 
-export function startPost(text, media) {
+export function startPost(text, media, brandId=null) {
   const key = 'ai-post-'+crypto.randomUUID();
-  sessionStorage.setItem(key,JSON.stringify({text,id:media?.id,expires:Date.now()+120000}));
+  sessionStorage.setItem(key,JSON.stringify({text,id:media?.id,brandId,expires:Date.now()+120000}));
   location.assign('/#'+key);
 }
 

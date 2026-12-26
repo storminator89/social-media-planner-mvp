@@ -134,7 +134,6 @@
 .guide-facts > div {display: grid; grid-template-columns: 78px 1fr; gap: 10px;}
 .guide-facts dd {margin: 0; text-wrap: pretty;}
 .guide-facts dt, .guide-url label {color: #645e73; font-weight: 550;}
-.guide-detail h4 {margin: 20px 0 10px; font-size: inherit;}
 .guide-url {margin-block: 12px;}
 .guide-url label {display: block; font-size: .8125rem; margin-bottom: 6px;}
 .guide-url > div {

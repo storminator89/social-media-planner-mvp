@@ -23,7 +23,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp
 export const publicationVariantKey = (postId,channelId) => `${postId}/${channelId}`;
 const isId = value => typeof value === 'string' && idPattern.test(value);
 const isInstant = value => typeof value === 'string' && datePattern.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
-const isRemoteId = (provider,value) => typeof value === 'string' && (provider === 'facebook' ? /^\d{1,40}_\d{1,40}$/ : /^\d{1,40}$/).test(value);
+const isRemoteId = (provider,value,warning) => typeof value === 'string' && (provider === 'facebook' && warning!=='FACEBOOK_REEL' ? /^\d{1,40}_\d{1,40}$/ : /^\d{1,40}$/).test(value);
 const isCode = value => value == null || typeof value === 'string' && /^[A-Z][A-Z_0-9]{0,79}$/.test(value);
 const metaPath = '/api/providers/meta/publishing/';
 const blueskyPath = '/api/providers/bluesky/publishing/';
@@ -69,9 +69,10 @@ export function readMetaHistory(input) {
     const {id,provider,state,postId,variantId,channelId,recordedAt,remoteId,targetLabel,sourceMatches} = row;
     if (postId === null ? variantId !== null || channelId !== null || sourceMatches !== null :
       !isId(postId) || !isId(variantId) || !isId(channelId) || typeof sourceMatches !== 'boolean') throw Error('Ungültiger Bezug zum Planer.');
-    if (state === 'published' ? !isRemoteId(provider,remoteId) : remoteId !== null) throw Error('Ungültige Meta-Beitrags-ID.');
+    if (state === 'published' ? !isRemoteId(provider,remoteId,row.warning) : remoteId !== null) throw Error('Ungültige Meta-Beitrags-ID.');
     ids.add(id);
-    return {id,provider,state,postId,variantId,channelId,recordedAt,remoteId,targetLabel,sourceMatches};
+    return {id,provider,state,postId,variantId,channelId,recordedAt,remoteId,targetLabel,sourceMatches,
+      ...(row.warning==='FACEBOOK_REEL' && provider==='facebook'?{warning:row.warning}:{})};
   });
   return {receipts,hasMore:input.hasMore};
 }
@@ -240,11 +241,11 @@ export function readMetaSchedule(input) {
       !scheduleStates.includes(state) || scheduled !== true || !isInstant(scheduledAt) || !isTimeZone(timezone) ||
       !isId(postId) || !isId(channelId) || variantId != null && !isId(variantId) ||
       recordedAt !== null && !isInstant(recordedAt) || typeof targetLabel !== 'string' || !targetLabel.trim() || targetLabel.length > 255 ||
-      !isCode(reason) || !isCode(warning) || (state === 'published' ? !isRemoteId(provider,remoteId) : remoteId != null)) throw Error('Ungültiger Meta-Versandtermin.');
+      !isCode(reason) || !isCode(warning) || (state === 'published' ? !isRemoteId(provider,remoteId,warning) : remoteId != null)) throw Error('Ungültiger Meta-Versandtermin.');
     ids.add(id);
     return {id,provider,state,scheduled,scheduledAt,timezone,reason,remoteId,warning,postId,channelId,targetLabel,recordedAt,variantId};
   });
-  return {...(input.nativeFacebook===true ? {nativeFacebook:true} : {}),enabled:input.enabled,runnerReady:input.runnerReady,hasMore:input.hasMore,jobs};
+  return {...([1,5,10,15,30,60].includes(input.cloudMinutes)?{cloudMinutes:input.cloudMinutes}:{}),...(input.siteWakeups===true ? {siteWakeups:true} : {}),...(input.nativeFacebook===true ? {nativeFacebook:true} : {}),enabled:input.enabled,runnerReady:input.runnerReady,hasMore:input.hasMore,jobs};
 }
 
 export async function loadMetaSchedule() {
@@ -272,6 +273,24 @@ export function publicationRecords({manual = [],meta = [],bluesky = [],mastodon 
       return {...job,...result,source:'schedule',sourceMatches:receipt?.sourceMatches};
     })
   ];
+}
+
+// A receipt covers one unchanged channel, never a later appointment for the
+// same text. Direct sends have no slot and only settle an already due plan.
+export function appointmentDeliveries(records){
+  const confirmed=new Map();
+  for(const row of records){
+    if(row.state!=='published'||row.sourceMatches!==true||!row.postId||!row.channelId||!row.recordedAt)continue;
+    const key=publicationVariantKey(row.postId,row.channelId);
+    const group=confirmed.get(key)??{slots:new Set(),direct:-Infinity};
+    if(row.scheduledAt)group.slots.add(Date.parse(row.scheduledAt));
+    else group.direct=Math.max(group.direct,Date.parse(row.recordedAt));
+    confirmed.set(key,group);
+  }
+  return (postId,channelId,instant)=>{
+    const record=confirmed.get(publicationVariantKey(postId,channelId));
+    return !!record&&Number.isFinite(instant)&&(record.slots.has(instant)||record.direct>=instant);
+  };
 }
 
 export function publicationRecordHref(row) {
@@ -411,7 +430,8 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
     const handoff = waiting || row.source === 'manual' && editable && row.post.channels.includes(row.channelId);
     let original = null;
     if (['meta','schedule'].includes(row.source) && row.provider === 'facebook' && row.state === 'published') {
-      original = facebookPostUrl(row.remoteId);
+      original = row.warning==='FACEBOOK_REEL' && /^\d{1,40}$/.test(row.remoteId)
+        ? 'https://www.facebook.com/reel/'+row.remoteId+'/' : facebookPostUrl(row.remoteId);
     }
     if (row.source === 'manual' && row.url) {
       try { original = manualPublicationURL(row.url); } catch { /* The raw value is never rendered. */ }
@@ -455,10 +475,16 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
       ${actions ? `<div class="journal-actions">${actions}</div>` : ''}
     </li>`;
   };
-  const timerNote = schedule?.enabled && !schedule.runnerReady ? 'Keine aktuelle Rückmeldung vom Meta-Zeitdienst.' :
+  const timerNote = schedule?.cloudMinutes && schedule.runnerReady ?
+    schedule.cloudMinutes===1 ? 'Cloud-Versand aktiv. Takt prüft jede Minute, welche Beiträge fällig sind.' :
+    schedule.cloudMinutes===60 ? 'Cloud-Versand aktiv. Takt prüft zur vollen Stunde, welche freigegebenen Beiträge fällig sind.' :
+    `Cloud-Versand aktiv. Takt prüft alle ${schedule.cloudMinutes} Minuten, welche freigegebenen Beiträge fällig sind.` :
+    schedule?.siteWakeups && !schedule.runnerReady ? 'Cloud-Versand für einzeln freigegebene Videotermine.' :
+    schedule?.enabled && !schedule.runnerReady ? 'Keine aktuelle Rückmeldung vom Meta-Zeitdienst.' :
     schedule && !schedule.enabled && !schedule.nativeFacebook && schedule.jobs.length ? 'Zeitgesteuerter Meta-Versand deaktiviert.' : '';
+  const plural = errors.length > 1 || ['Manuelle Veröffentlichungen','YouTube-Uploads'].includes(errors[0]);
   const feedback = loading ? [rows.length ? 'Wird aktualisiert …' : 'Wird geladen …'] : [
-    errors.length ? `${errors.join(' · ')} ${errors.length === 1 ? 'konnte' : 'konnten'} nicht geladen werden.` : '',
+    errors.length ? `${errors.join(' · ')} ${plural ? 'konnten' : 'konnte'} nicht geladen werden.` : '',
     partial ? (historyCoverage ? 'Verlauf für einzelne Kanäle gekürzt.' : 'Verlauf gekürzt. Fällige Übergaben sind ausgeblendet.') : '', timerNote
   ].filter(Boolean);
   const countsAvailable = !loading && !partial && !errors.length;
@@ -472,7 +498,7 @@ export function renderPublicationJournal(state,{filter = 'all',phase = 'idle',ma
         <button type="button" class="icon-button" data-journal-refresh aria-label="Versandverlauf aktualisieren" title="Aktualisieren" aria-disabled="${loading}">${actionIcon('refresh')}</button>
       </div>
     </header>
-    <div class="journal-feedback" role="status">${feedback.map(note => `<p>${esc(note)}</p>`).join('')}</div>
+    <div class="journal-feedback" role="status">${feedback.map(note => `<p>${actionIcon(loading ? 'clock' : 'alert')}${esc(note)}</p>`).join('')}</div>
     ${rows.length ? `<ul class="journal-list" role="list">${rows.map(rowMarkup).join('')}</ul>` : !loading && !errors.length && !partial ? `<div class="journal-empty">${actionIcon('inbox')}<p>${emptyLabels[filter] ?? emptyLabels.all}</p></div>` : ''}
   </section>`;
 }

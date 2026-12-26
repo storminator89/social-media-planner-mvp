@@ -188,7 +188,10 @@ test('empty and partial catalogs have distinct honest notices', () => {
  const h = harness({catalog: available()});
  try {
   h.picker.open(); assert.match(h.empty.textContent, /Keine wiederverwendbaren Bilder in den geladenen Beiträgen/); assert.equal(h.notice.hidden, true);
+  const toolbar = h.nodes.find(node => node.className === 'saved-image-toolbar');
+  assert.equal(toolbar.hidden,true); assert.equal(h.apply.hidden,true); assert.equal(h.cancel.textContent,'Zurück');
   h.picker.close(); h.catalog = {...available(item()), hasUnavailableImages: true}; h.picker.open();
+  assert.equal(toolbar.hidden,false); assert.equal(h.apply.hidden,false); assert.equal(h.cancel.textContent,'Abbrechen');
   assert.equal(h.empty.hidden, true); assert.equal(h.notice.hidden, false); assert.match(h.notice.textContent, /Einige Bilder können nicht verwendet werden/);
   h.picker.close(); h.catalog = {...available(), hasUnavailableImages: true}; h.picker.open();
   assert.equal(h.notice.hidden, false); assert.match(h.empty.textContent, /Keine wiederverwendbaren Bilder/); assert.doesNotMatch(h.empty.textContent, /noch keine gespeicherten/);

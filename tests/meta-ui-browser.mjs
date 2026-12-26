@@ -150,7 +150,8 @@ try {
       if (url.pathname.endsWith('/publishing/cancel')) {
         const body = request.postDataJSON();
         assert.equal(body.confirm,true);
-        assert.ok(['scheduled','processing'].includes(published.get(body.id).state));
+        const job = published.get(body.id);
+        assert.ok(job.state === 'scheduled' || (job.provider === 'instagram' && job.state === 'processing'));
         const receipt = {...published.get(body.id),state:'cancelled'};
         published.set(body.id,receipt);
         return json(receipt);
@@ -708,10 +709,19 @@ try {
     await page.keyboard.press('Escape');
     assert.equal(await at('ask-cancel-schedule').evaluate(el=>el===document.activeElement),true);
     assert.equal(writes.filter(([path])=>path.endsWith('/cancel')).length,0);
-    published.set(scheduledId,{...published.get(scheduledId),state:'processing'});
+    const pendingSchedule = published.get(scheduledId);
+    assert.equal(pendingSchedule.provider,'facebook');
+    published.set(scheduledId,{...pendingSchedule,state:'processing'});
     await click('check-status');
     await text('receipt-detail','Automatischer Versand läuft');
     assert.equal(await at('advance').isHidden(),true);
+    assert.equal(await at('ask-cancel-schedule').isHidden(),true);
+    assert.equal(writes.filter(([path])=>path.endsWith('/cancel')).length,0);
+
+    // Restore the pending fixture to test cancellation before Facebook starts processing.
+    published.set(scheduledId,pendingSchedule);
+    await page.reload();
+    await text('receipt-detail','Versand freigegeben');
     await click('ask-cancel-schedule');
     await click('cancel-schedule');
     await text('receipt-detail','Versand abgebrochen');

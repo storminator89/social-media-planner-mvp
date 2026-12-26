@@ -34,3 +34,15 @@ for(const [label,b]of[
 test('PPS/SPS IDs and slice PPS ID must refer to inspected configuration',()=>{
  const pps=land.slice(),av=Buffer.from(pps).indexOf('avcC')+4,dv=new DataView(pps.buffer);let p=av+6;p+=2+dv.getUint16(p);assert.equal(pps[p++],1);p+=2;pps[p+1]&=127;assert.throws(()=>inspectLargeOriginalMP4(pps));
 });
+test('60 fps portrait with Level 4.2 is accepted, higher levels and rates have explicit messages',()=>{
+ const bytes=fixture('high-rate');
+ const info=inspectComposerOriginal(bytes,'video/mp4');
+ assert.deepEqual([info.width,info.height],[1080,1920]);
+ const newer=bytes.slice(),sps=Buffer.from(bytes).indexOf('avcC')+12;
+ newer[sps+3]=50;
+ assert.throws(()=>inspectComposerOriginal(newer,'video/mp4'),/Level 5\.0/);
+ const fast=bytes.slice(),at=Buffer.from(bytes).indexOf('stts')+16;
+ const view=new DataView(fast.buffer);
+ view.setUint32(at,view.getUint32(at)/2);
+ assert.throws(()=>inspectComposerOriginal(fast,'video/mp4'),/60 Bilder/);
+});

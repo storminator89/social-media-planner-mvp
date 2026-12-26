@@ -25,6 +25,7 @@ function validPublicationId(id) {
 export function validateMetaAutomationPayload({provider,text,mediaIds,mediaType} = {}) {
   if (!Array.isArray(mediaIds) || mediaIds.length > 1 || (mediaIds.length && typeof mediaIds[0] !== 'string')) return false;
   const mediaId = mediaIds[0] ?? null;
+  if(provider==='facebook' && mediaType==='video/mp4')return false;
   return validateCompose({provider,text,mediaId}) && (mediaId === null || metaMediaSupported(provider,mediaType));
 }
 
@@ -42,7 +43,7 @@ export function createMetaAutomationPublisher(env,{clock = Date.now,loadConnecti
   return {
     async preflight({siteOrigin,owner}) {
       const enabled = validContext(siteOrigin,owner) && schedulingEnabled(env);
-      const runnerReady = enabled && await scheduleAvailability(env.DB,siteOrigin,clock());
+      const runnerReady = enabled && await scheduleAvailability(env.DB,siteOrigin,clock(),env);
       let connection;
       if (enabled) {
         try {

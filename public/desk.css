@@ -151,3 +151,20 @@ dialog.desk-compare {width:min(840px,94vw)}
 @media(max-width:600px){
   .composer-dialog .editor-sets :is(select,button) {min-height:42px}
 }
+
+/* Highlight only channels whose current copy is too long. */
+.launch .pad-fit:not([hidden]) {
+  display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;
+  padding:6px;margin-block:0 12px;color:#ffebc9;background:#29162a70;border-radius:16px
+}
+.launch .pad-fit button {
+  display:inline-flex;align-items:center;gap:6px;background:transparent;border:0;border-radius:12px;
+  min-height:40px;padding:4px 10px;font-size:.875rem;font-weight:600;color:inherit
+}
+.launch .pad-fit button svg {width:17px;height:17px}
+.launch .pad-fit [data-fit-ai] {background:#fff1dc;color:#452747;margin-inline-start:auto}
+.launch .pad-fit [data-fit-ai]:hover {background:#fff}
+.launch .pad-fit [data-fix-channel]:hover {background:#ffffff19}
+.launch .pad-tabs button.too-long {background:#fff1dc;color:#522140}
+.launch .pad-tabs button.too-long[aria-pressed=true] {box-shadow:inset 0 0 0 2px #f4ac68}
+.launch .pad-tabs button.too-long::after {content:"!";font-weight:750;color:#932d40;background:none;width:auto;height:auto}

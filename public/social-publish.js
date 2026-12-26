@@ -7,7 +7,7 @@ import {socialTextLength,socialTextLimits,validSocialText,validSocialURL} from '
 const names = {linkedin:'LinkedIn',threads:'Threads'};
 const messages = {
   LINKEDIN_PAGE_UNAVAILABLE:'Seitenzugriff nicht bestätigt. Prüfe deine Rolle und die LinkedIn-Freigabe unter Verbindungen.',
-  LINKEDIN_IMAGE_INVALID:'Bitte ein JPG oder PNG bis 10 MB in der Queue speichern.',
+  LINKEDIN_IMAGE_INVALID:'JPG oder PNG bis 10 MB oder für Unternehmensseiten ein MP4 bis 8 MiB wählen.',
   SOCIAL_DISABLED:'Verbinde dein Konto mit Versandfreigabe.',
   SOCIAL_SOURCE_CHANGED:'Der Beitrag hat sich geändert. Öffne ihn erneut in der Queue.',
   SOCIAL_TEXT_INVALID:'Prüfe Text und Zeichenlimit.',
@@ -68,7 +68,7 @@ export function readSocialResult(data,provider,expectedId = null,now = Date.now(
         typeof canSchedule !== 'boolean' || canSchedule && !scheduledAt) throw invalid();
     if (expiresAtMs <= now) throw Error('SOCIAL_REVIEW_EXPIRED');
     const image=data.image;
-    if(image!==undefined&&(provider!=='linkedin'||!matches(image?.id,idPattern)||!['image/jpeg','image/png'].includes(image.type)||
+    if(image!==undefined&&(provider!=='linkedin'||!matches(image?.id,idPattern)||!['image/jpeg','image/png','video/mp4'].includes(image.type)||image.type==='video/mp4'&&!matches(data.organizationId,/^[1-9]\d{0,18}$/)||
        typeof image.alt!=='string'||image.alt.length>2000))throw invalid();
     return {...base,text,expiresAtMs,canSchedule,...(image?{image}:{})};
   }
@@ -78,19 +78,24 @@ export function readSocialResult(data,provider,expectedId = null,now = Date.now(
       state === 'scheduled' && (!scheduledAt || postId === null) ||
       remoteUrl !== null && (state !== 'published' || !validSocialURL(provider,remoteUrl))) throw invalid();
   if(data.failureReason!==undefined&&(provider!=='linkedin'||state!=='rejected'||typeof data.failureReason!=='string'||
-     !/^(?:(?:registration|upload|post)(?:[45]\d{2})?|destination|grant|duplicate)$/.test(data.failureReason)))throw invalid();
+     !/^(?:(?:registration|upload|post|ranges|path|part|finalize|processing)(?:[45]\d{2})?|destination|grant|duplicate)$/.test(data.failureReason)))throw invalid();
   return {...base,postId,channelId,recordedAt,remoteUrl,...(data.failureReason?{failureReason:data.failureReason}:{})};
 }
 
 export function linkedInFailure(reason){
   const [,step,status]=/^([a-z]+)([45]\d{2})?$/.exec(reason??'')??[];
   const messages={
-    registration:'Die Bildregistrierung bei LinkedIn ist fehlgeschlagen.',
+    registration:'Die Medienregistrierung bei LinkedIn ist fehlgeschlagen.',
     destination:'Takt konnte die LinkedIn-Uploadadresse nicht bestätigen.',
-    upload:'Das Bild konnte nicht hochgeladen werden.',
+    upload:'Das Medium konnte nicht hochgeladen oder verarbeitet werden.',
+    ranges:'Die von LinkedIn angegebenen Dateibereiche passen nicht zum Video.',
+    path:'Der LinkedIn-Videopfad passt nicht zum registrierten Upload.',
+    part:'LinkedIn hat keinen gültigen Beleg für einen Videoteil geliefert.',
+    finalize:'LinkedIn konnte den Video-Upload nicht abschließen.',
+    processing:'LinkedIn hat die Videoverarbeitung noch nicht bestätigt. Kein Beitrag erstellt.',
     grant:'Die Kontofreigabe konnte nach dem Upload nicht bestätigt werden.',
     duplicate:'LinkedIn meldet einen doppelten Beitrag. Bitte im Profil prüfen.',
-    post:'LinkedIn hat den Beitrag nach dem Bildupload abgelehnt.'
+    post:'LinkedIn hat den Beitrag nach dem Medienupload abgelehnt.'
   };
   if(!Object.hasOwn(messages,step))return '';
   const hint={401:'Bitte LinkedIn erneut verbinden.',403:'LinkedIn verweigert den Zugriff.',429:'Bitte später erneut versuchen.'};
@@ -201,8 +206,16 @@ function mount() {
     account(data.targetLabel);
     get('body').textContent = data.text;
     const photo=get('review-image');
-    photo.hidden=!data.image;
-    if(data.image){
+    const clip=get('review-video'),video=data.image?.type==='video/mp4';
+    if(clip){
+      clip.hidden=!video;
+      if(video){
+        clip.src='/api/planner/media/'+data.image.id;
+        clip.setAttribute('aria-label',data.image.alt||'LinkedIn-Video');
+      }else clip.removeAttribute('src');
+    }
+    photo.hidden=!data.image||video;
+    if(data.image&&!video){
       photo.alt=data.image.alt||'LinkedIn-Bild';
       photo.src='/api/planner/media/'+data.image.id;
       try{await photo.decode();}

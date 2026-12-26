@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {hash,randomBytes} from 'node:crypto';
+import {validateLinkedInAuthorization} from '../../public/linkedin-connection.js';
+import {normalizeAIInput} from '../../modules/ai/contracts.mjs';
 import test from 'node:test';
 import {createAutomationHandler} from '../../modules/automation/http.mjs';
 import {PlannerRepository} from '../../modules/data/repository.mjs';
@@ -99,7 +101,14 @@ async function harness(t,{includeLinkedIn=false,loseReply=false,lifetime=5183944
         return reply({localizedName:'ForgeIdeas',id:123});
       case 'POST https://api.linkedin.com/rest/images':
         assert.equal((await request.json()).initializeUploadRequest.owner,'urn:li:organization:123');
-        return reply({value:{image:'urn:li:image:abc',uploadUrl:'https://www.linkedin.com/dms-uploads/abc/feedshare-uploadedImage/0'}});
+        return reply({value:{image:'urn:li:image:abc',uploadUrl:li.pageUrl??'https://www.linkedin.com/dms-uploads/abc/feedshare-uploadedImage/0'}});
+      case 'POST https://api.linkedin.com/rest/videos':
+        return reply(url.search.includes('initializeUpload')?{value:{video:'urn:li:video:abc',uploadInstructions:[
+          {firstByte:0,lastByte:19,uploadUrl:'https://www.linkedin.com/dms-uploads/abc/clip'}]}}:{});
+      case 'PUT https://www.linkedin.com/dms-uploads/abc/clip':
+        return fixtureResponse(request.url,{}, {status:201,headers:{etag:'part1'}});
+      case 'GET https://api.linkedin.com/rest/videos/urn%3Ali%3Avideo%3Aabc':
+        return reply({owner:'urn:li:organization:123',id:'urn:li:video:abc',status:'AVAILABLE'});
       case 'POST https://api.linkedin.com/rest/posts':
         writes.push(await request.json());
         return fixtureResponse(request.url,{}, {status:201,headers:{'X-RestLi-Id':'urn:li:share:7456123901234567890'}});
@@ -114,6 +123,10 @@ async function harness(t,{includeLinkedIn=false,loseReply=false,lifetime=5183944
           'com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest':{
             uploadUrl:li.uploadUrl??'https://api.linkedin.com/mediaUpload/abc/feedshare-uploadedImage/0?ticket=1'}}}});
       }
+      case 'PUT https://www.linkedin.com/dms-uploads/sp/v2/abc/uploaded-image/part_1-A/0':
+        assert.equal(url.search,'?ticket=test&sync=0');
+        assert.equal(request.redirect,'manual');
+        // fall through to the shared binary and authentication checks
       case 'PUT https://www.linkedin.com/dms-uploads/abc/feedshare-uploadedImage/0':
       case 'PUT https://api.linkedin.com/mediaUpload/abc/feedshare-uploadedImage/0':{
         assert.equal(request.headers.get('Authorization'),'Bearer '+li.accessToken);
@@ -138,6 +151,12 @@ async function harness(t,{includeLinkedIn=false,loseReply=false,lifetime=5183944
         return fixtureResponse(request.url,{}, {status:201,headers:{'X-RestLi-Id':'urn:li:share:7456123901234567890'}});
       }
       default:
+        if(li?.comments&&url.origin==='https://api.linkedin.com'&&url.pathname.startsWith('/rest/socialActions/')){
+          assert.equal(request.headers.get('LinkedIn-Version'),'202609');
+          assert.equal(request.headers.get('X-Restli-Protocol-Version'),'2.0.0');
+          assert.equal(request.headers.get('Authorization'),'Bearer '+li.accessToken);
+          return li.comments(request,url);
+        }
         if(li&&['www.linkedin.com','api.linkedin.com'].includes(url.host))return li.transport(request);
         assert.fail('Unexpected provider request '+path);
     }
@@ -919,7 +938,9 @@ async function linkPage(h){
   assert.equal(params.has('nonce'),false);
   h.li.options.token.id_token=undefined;
   h.li.options.token.scope=params.get('scope');
-  assert.equal(params.get('scope'),'rw_organization_admin w_organization_social');
+  assert.equal(params.get('scope'),'r_organization_social_feed rw_organization_admin w_organization_social w_organization_social_feed');
+  validateLinkedInAuthorization(start.data,{siteOrigin:origin,now:()=>now,pages:true});
+  assert.throws(()=>validateLinkedInAuthorization(start.data,{siteOrigin:origin,now:()=>now,pages:false}));
   const cookie=start.headers.get('Set-Cookie').split(';')[0];
   const callback=await h.call(auth+'callback?state='+params.get('state')+'&code='+code,undefined,{headers:{...landingHeaders,Cookie:cookie}});
   const landing=new URL(callback.headers.get('Location'));
@@ -934,9 +955,96 @@ async function linkPage(h){
   assert.deepEqual(await h.read(linkedin+'pages'),{configured:true,connected:true,pages:[{id:'123',name:'ForgeIdeas'}]});
 }
 
-test('LinkedIn page · separate consent, role checks and organization-owned image',async t=>{
+test('LinkedIn comments · page inbox, nested replies, no personal fallback or duplicate sends',async t=>{
   const h=await harness(t,{includeLinkedIn:true});
   await linkPage(h);
+  const inbox=root+'linkedin/comments',list=inbox+'?provider=linkedin';
+  const postId='urn:li:share:7456123901234567890';
+  const author='urn:li:organization:123',activity='urn:li:activity:7456123901234567888';
+  const commentId='urn:li:comment:('+activity+',7456123901234567891)';
+  const params={provider:'linkedin',postId,commentId};
+  const data={...params,text:'Danke für die Frage!'};
+  const send=inbox+'/reply';
+  const submitted=[];
+  let mode='ok',reads=0;
+  const message='Wie funktioniert das?';
+  h.li.comments=async(request,url)=>{
+    const path=decodeURIComponent(url.pathname);
+    if(request.method==='POST'){
+      assert.equal(path,'/rest/socialActions/'+commentId+'/comments');
+      const body=await request.json();
+      submitted.push(body);
+      if(mode==='denied')return fixtureResponse(request.url,{status:403},{status:403});
+      if(mode==='lost')return fixtureResponse(request.url,{},{status:502});
+      return fixtureResponse(request.url,{...body,id:'7456123901234567892'},{status:201});
+    }
+    reads++;
+    assert.equal(url.searchParams.get('count'),'12');
+    if(mode==='denied')return fixtureResponse(request.url,{status:403},{status:403});
+    if(path==='/rest/socialActions/'+commentId+'/comments'){
+      return fixtureResponse(request.url,{elements:[{parentComment:commentId,actor:author,object:activity,
+        id:'7456123901234567892',message:{text:data.text}}]});
+    }
+    assert.equal(path,'/rest/socialActions/'+postId+'/comments');
+    return fixtureResponse(request.url,{elements:mode==='empty'?[]:[
+      {actor:'urn:li:person:hidden',object:activity,commentUrn:commentId,id:'7456123901234567891',
+       message:{text:message},created:{time:now}}]});
+  };
+  const personal=await h.read(linkedin+'preview',{text:'Personal'});
+  await h.read(linkedin+'publish',confirm(personal.id));
+  assert.deepEqual((await h.read(list)).posts,[]);
+  assert.equal((await h.call(send,data)).status,404);
+  assert.equal(reads,0);
+  const review=await h.read(linkedin+'preview',{text:'ForgeCommunity',organizationId:'123'});
+  assert.equal((await h.read(linkedin+'publish',confirm(review.id))).state,'published');
+  assert.equal((await h.call(list,undefined,{owner:'bob'})).status,403);
+  assert.equal((await h.call(send,data,{headers:{Origin:'https://example.net'}})).status,403);
+  assert.equal((await h.call(send,{...data,actor:'urn:li:person:thief'})).status,400);
+  assert.equal((await h.call(send,{...data,text:'x'.repeat(1251)})).status,400);
+  assert.equal((await h.call(send,{...data,postId:'urn:li:share:77'})).status,404);
+  assert.equal((await h.call(send,{...data,commentId:commentId.replace('891)','899)')})).status,409);
+  const {posts,canPublish}=await h.read(list);
+  assert.equal(canPublish,true);
+  assert.equal(posts.length,1);
+  assert.equal(posts[0].page,'ForgeIdeas');
+  assert.deepEqual(posts[0].comments,[{id:commentId,text:message,author:'LinkedIn-Mitglied',time:new Date(now).toISOString(),canReply:true}]);
+  assert.ok(normalizeAIInput({kind:'reply',channels:['linkedin'],prompt:'Antworte kurz.',source:message}));
+  mode='empty';
+  assert.deepEqual((await h.read(list)).posts[0].comments,[]);
+  assert.equal((await h.call(send,data)).status,409);
+  mode='denied';
+  assert.equal((await h.call(list)).status,403);
+  mode='ok';
+  h.li.role='ANALYST';
+  assert.equal((await h.call(send,data)).status,409);
+  h.li.role='CONTENT_ADMIN';
+  assert.equal(submitted.length,0);
+  assert.equal((await h.read(send,data)).state,'published');
+  assert.equal((await h.read(send,data)).state,'published');
+  assert.deepEqual(submitted,[{actor:author,parentComment:commentId,object:postId,message:{text:data.text}}]);
+  const thread=await h.read(inbox+'/thread?'+new URLSearchParams(params));
+  assert.equal(thread.comments[0].author,'ForgeIdeas');
+  assert.equal(thread.comments[0].text,data.text);
+  mode='lost';
+  for(let i=0;i<2;i++)assert.equal((await h.call(send,{...data,text:'Ein anderer Text'})).status,202);
+  assert.equal(submitted.length,2);
+  await h.read(root+'linkedin/oauth/pages',{action:'disconnect'});
+  assert.equal((await h.call(list)).status,409);
+  assert.equal((await h.call(send,data)).status,409);
+  assert.equal((await h.read(linkedin+'readiness')).ready,true);
+});
+
+for(const variant of ['legacy','sp/v2','wrong id','foreign host','wrong path'])
+test('LinkedIn page · separate consent, role checks and organization-owned image · '+variant,async t=>{
+  const h=await harness(t,{includeLinkedIn:true});
+  await linkPage(h);
+  const signed='https://www.linkedin.com/dms-uploads/sp/v2/abc/uploaded-image/part_1-A/0?ticket=test&sync=0';
+  h.li.pageUrl={
+    'sp/v2':signed,
+    'wrong id':signed.replace('/abc/','/abcd/'),
+    'foreign host':signed.replace('www.linkedin.com','www.linkedin.com.example.org'),
+    'wrong path':signed.replace('/uploaded-image/','/other/')
+  }[variant];
   for(const organizationId of ['999',null,'',123])assert.ok((await h.call(linkedin+'preview',{text,organizationId})).status>=400);
   await h.env.BUCKET.put('saved',png);
   await h.repository.addMedia('alice',{id:'picture',key:'saved',filename:'photo.png',mimeType:'image/png',size:png.length,altText:'Atelier'});
@@ -949,6 +1057,13 @@ test('LinkedIn page · separate consent, role checks and organization-owned imag
   assert.deepEqual(h.writes,[]);
   h.li.role='CONTENT_ADMIN';
   const result=await h.read(linkedin+'publish',confirm(review.id));
+  if(!['legacy','sp/v2'].includes(variant)){
+    assert.equal(result.state,'rejected');
+    assert.equal(result.failureReason,'destination');
+    assert.deepEqual(h.images,[]);
+    assert.deepEqual(h.writes,[]);
+    return;
+  }
   assert.equal(result.state,'published',JSON.stringify(result));
   assert.equal(h.writes.length,1);
   assert.equal(h.writes[0].author,'urn:li:organization:123');
@@ -972,4 +1087,61 @@ for(const active of [true,false])test('LinkedIn page · scheduled post, page gra
     assert.equal(h.writes[0].author,'urn:li:organization:123');
     assert.equal(h.writes[0].commentary,'ForgeIdeas \\(Test\\)');
   }
+});
+
+for(const cancel of [true,false])test('Sites wake-up · organization video only once, cancelled='+cancel,async t=>{
+  const h=await harness(t,{includeLinkedIn:true});
+  await linkPage(h);
+  const mp4=Buffer.from('00000018667479706d703432000000006d703432','hex');
+  await h.env.BUCKET.put('saved',mp4);
+  const mediaId='clip',scheduledAt=new Date(due).toISOString();
+  await h.repository.addMedia('alice',{id:mediaId,key:'saved',filename:'clip.mp4',mimeType:'video/mp4',size:mp4.length,altText:'Clip'});
+  const source=await h.plan({provider:'linkedin',mediaIds:[mediaId]});
+  const postId=source.source.postId;
+  const input={...source,organizationId:'123'};
+  const review=await h.read(linkedin+'preview',input);
+  assert.equal(review.canSchedule,false);
+  h.env.TAKT_SITE_WAKEUPS=JSON.stringify([{postId,mediaId,scheduledAt}]);
+  const ready=await h.read(linkedin+'preview',input);
+  assert.equal(ready.canSchedule,true,JSON.stringify(ready));
+  const run=async(when=scheduledAt)=>(await h.read('/mcp',{jsonrpc:'2.0',method:'tools/call',id:1,
+    params:{name:'run_due_post',arguments:{postId,scheduledAt:when,channel:'linkedin'}}})).result.structuredContent;
+  assert.equal((await run()).state,'not_approved');
+  assert.equal((await h.read(linkedin+'schedule',confirm(ready.id))).state,'scheduled');
+  assert.equal((await run()).state,'scheduled');
+  if(cancel)await h.read(linkedin+'cancel',confirm(ready.id));
+  h.setTime(due);
+  assert.equal((await run(new Date(due+minute).toISOString())).state,'unavailable');
+  assert.equal(h.writes.length,0);
+  assert.equal((await run()).state,cancel?'cancelled':'published');
+  await run();
+  assert.equal(h.writes.length,cancel?0:1);
+  if(!cancel)assert.equal(h.writes[0].author,'urn:li:organization:123');
+});
+
+for(const cancel of [true,false])test('cloud queue · approved company posts without per-post registration, cancel='+cancel,async t=>{
+  const h=await harness(t,{includeLinkedIn:true});
+  await linkPage(h);
+  h.env.TAKT_CLOUD_QUEUE_MINUTES='60';
+  const tick=(args={},owner='alice')=>h.read('/mcp',{jsonrpc:'2.0',method:'tools/call',id:1,
+    params:{name:'run_due_queue',arguments:args}},{owner});
+  assert.equal((await tick({},'bob')).error.code,-32602);
+  assert.equal((await tick({now:due})).result.isError,true);
+  assert.equal((await tick()).result.structuredContent.examined.linkedin,0);
+  h.setTime(now+6*minute);
+  const input=await h.plan({provider:'linkedin',body:'ForgeIdeas (Test)'});
+  const personal=await h.read(linkedin+'preview',input);
+  assert.equal(personal.canSchedule,false);
+  const review=await h.read(linkedin+'preview',{...input,organizationId:'123'});
+  assert.equal(review.hourly,true);
+  assert.equal(review.canSchedule,true);
+  assert.equal((await h.read(linkedin+'schedule',confirm(review.id))).state,'scheduled');
+  if(cancel)await h.read(linkedin+'cancel',confirm(review.id));
+  await tick();
+  assert.equal(h.writes.length,0);
+  h.setTime(due);
+  assert.equal((await tick()).result.structuredContent.examined.linkedin,cancel?0:1);
+  assert.equal((await tick()).result.structuredContent.examined.linkedin,0);
+  assert.equal(h.writes.length,cancel?0:1);
+  if(!cancel)assert.equal(h.writes[0].author,'urn:li:organization:123');
 });

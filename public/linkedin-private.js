@@ -119,14 +119,15 @@ async function showPages(){
     add.hidden=connected;
     remove.hidden=!connected&&!expired;
     byId('send-page').hidden=!pages.length;
+    byId('page-inbox').hidden=!pages.length;
     if(connected)feedback.textContent=pages.length?'Verbunden · '+pages.map(p=>p.name).join(', '):'Keine freigegebene Seite gefunden. '+help;
     else if(location.hash==='#pages-client')feedback.textContent='LinkedIn hat die Anmeldung abgelehnt. Prüfe Client ID, Secret und Rückkehradresse der Seiten-App.';
-    else if(location.hash==='#pages-scopes')feedback.textContent='Prüfe in der Seiten-App die Freigabe für rw_organization_admin und w_organization_social.';
+    else if(location.hash==='#pages-scopes')feedback.textContent='Prüfe in der Seiten-App die Freigaben für rw_organization_admin, w_organization_social, r_organization_social_feed und w_organization_social_feed.';
     else if(location.hash==='#pages-failed')feedback.textContent='Seitenzugriff nicht bestätigt. '+help;
     else if(location.hash==='#pages-roles')feedback.textContent='Keine verwaltbare Unternehmensseite bestätigt. '+help;
     else if(location.hash==='#pages-cancelled')feedback.textContent='Seitenfreigabe abgebrochen.';
     else if(expired)feedback.textContent='Seitenfreigabe abgelaufen. Bitte erneut verbinden.';
-    else feedback.textContent='Seiten-App gespeichert. Nach Freigabe der Community Management API kannst du die Seiten verbinden.';
+    else feedback.textContent='Verbinde deine Unternehmensseite, um Beiträge zu veröffentlichen und Kommentare als Seite zu lesen und zu beantworten.';
   }catch{feedback.textContent='Seiten konnten nicht geladen werden. '+help;}
 }
 async function confirmProfile(hash,pages){

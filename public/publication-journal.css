@@ -64,6 +64,10 @@
   line-height:1.5;
 }
 .journal-feedback:empty {display:none}
+.journal-feedback:not(:empty):last-child {margin-bottom:var(--journal-gutter)}
+.journal-feedback p {display:flex;gap:9px;align-items:start}
+.journal-feedback .takt-icon {flex:none;width:17px;height:17px;margin-top:1px}
+.publication-journal[aria-busy=false] .journal-feedback {background:#fff7eb;border-color:#f6dfa9;color:#764411}
 .journal-feedback p, .journal-empty p {margin:0}
 .journal-feedback p + p {margin-top:4px}
 .journal-empty {

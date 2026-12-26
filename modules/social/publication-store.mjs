@@ -1,3 +1,5 @@
+import {heartbeatAge,cloudTarget} from '../automation/cloud-config.mjs';
+import {coversVideo} from '../automation/site-wakeups.mjs';
 import {timezone} from '../data/domain.mjs';
 import {randomBrowserBinding} from '../oauth/http-primitives.mjs';
 
@@ -105,24 +107,25 @@ function windowIssue(row,now,expiresAtMs) {
 
 // Check the saved variant and receipts in the same read as the scheduler heartbeat.
 // The preview is advisory. Only the conditional update below may reserve a slot.
-export async function scheduleIssue(db,row,now,expiresAtMs) {
+export async function scheduleIssue(db,row,now,expiresAtMs,env) {
+  if(!cloudTarget(env,row))return 'unavailable';
   const issue=windowIssue(row,now,expiresAtMs);
   if (issue) return issue;
   const result=await statement(db,`SELECT EXISTS (${heartbeat(row.provider)}) AS online,
       ${currentRevision} AND ${validSource(row.provider,false)} AS eligible
     FROM ${publicationTable(row.provider)} AS r WHERE r.id=? AND r.state='review'`,
-    row.site_origin,row.site_id,row.provider,now-reviewTTL,now,now-reviewTTL,row.id).first();
-  if (result?.online===0) return 'offline';
+    row.site_origin,row.site_id,row.provider,now-heartbeatAge(env),now,now-reviewTTL,row.id).first();
+  if (result?.online===0 && !coversVideo(env,row)) return 'offline';
   return result?.eligible===1?null:'unavailable';
 }
 
-export function canSchedule(db,row,now,expiresAtMs) {
-  if (windowIssue(row,now,expiresAtMs)) return false;
-  return scheduleFresh(db,row.site_origin,row.site_id,row.provider,now);
+export function canSchedule(db,row,now,expiresAtMs,env) {
+  if (!cloudTarget(env,row) || windowIssue(row,now,expiresAtMs)) return false;
+  return coversVideo(env,row) || scheduleFresh(db,row.site_origin,row.site_id,row.provider,now,env);
 }
 
-export function scheduleFresh(db,siteOrigin,siteId,provider,now) {
-  return statement(db,heartbeat(provider),siteOrigin,siteId,provider,now-reviewTTL,now).first().then(Boolean);
+export function scheduleFresh(db,siteOrigin,siteId,provider,now,env) {
+  return statement(db,heartbeat(provider),siteOrigin,siteId,provider,now-heartbeatAge(env),now).first().then(Boolean);
 }
 
 function slot(variant) {
@@ -176,7 +179,7 @@ export async function conflicts(db,row,now) {
 
 // One compare-and-set statement is the last operation before an external write. A timeout after
 // acquiring this claim leaves the state at 'sending' (shown as unconfirmed), never retryable by cron.
-export async function claim(db,row,target,now,action,ticketHash=null) {
+export async function claim(db,row,target,now,action,ticketHash=null,env) {
   const scheduled = row.state==='scheduled';
   const arm = action==='schedule';
   const immediate = !arm && !scheduled;
@@ -184,7 +187,7 @@ export async function claim(db,row,target,now,action,ticketHash=null) {
   if (row.provider==='reddit' && (!immediate || action!=='publish')) return false;
   const upload=row.provider==='tiktok';
   if (upload && (!immediate || action!=='upload' || !/^[a-f0-9]{64}$/.test(ticketHash))) return false;
-  if (arm && windowIssue(row,now,target.expiresAtMs)) return false;
+  if (arm && (!cloudTarget(env,row) || windowIssue(row,now,target.expiresAtMs))) return false;
   const org=row.provider==='linkedin'&&row.target_subject.startsWith('urn:li:organization:');
   const identity=org?`g.site_id=? AND g.subject=? AND EXISTS (
     SELECT 1 FROM planner_provider_credentials AS m WHERE m.site_id=r.site_id AND m.provider=g.provider
@@ -193,7 +196,10 @@ export async function claim(db,row,target,now,action,ticketHash=null) {
   const grant = row.provider==='linkedin' ? "planner_provider_credentials AS g WHERE g.lifecycle='active'" :
     'planner_social_credentials AS g WHERE g.connection_id IS NOT NULL';
   const timing=scheduled?'r.due_at_ms<=? AND r.due_at_ms>?':`r.review_until_ms>? AND ${currentRevision}`;
-  const reservation=arm?`AND r.due_at_ms=? AND r.scheduled_at=? AND EXISTS (${heartbeat(row.provider)})`:'';
+  const wake=arm && coversVideo(env,row);
+  const online=wake?"r.provider='linkedin' AND r.source_post_id=? AND r.media_id=? AND r.target_subject=? AND r.media_type='video/mp4'":
+    `EXISTS (${heartbeat(row.provider)})`;
+  const reservation=arm?`AND r.due_at_ms=? AND r.scheduled_at=? AND ${online}`:'';
   const result=await statement(db,`UPDATE ${publicationTable(row.provider)} AS r SET state=?,recorded_at_ms=?
     ${immediate?',scheduled_at=NULL,due_at_ms=NULL,timezone=NULL':''}
     ${row.provider==='reddit'?",post_title='',flair_id=NULL,flair_text=NULL,post_text=CASE WHEN source_variant_id IS NULL THEN '' ELSE post_text END":''}
@@ -205,14 +211,14 @@ export async function claim(db,row,target,now,action,ticketHash=null) {
       AND g.connection_id=r.connection_id AND g.revision=r.connection_revision AND g.expires_at_ms>?)`,
     arm?'scheduled':'sending',now,...(upload?[ticketHash,now+60*minute,now]:[]),
     row.id,row.site_origin,row.owner_id,row.state,now,...(scheduled?[now-lateWindow]:[]),
-    ...(arm?[row.due_at_ms,row.scheduled_at,row.site_origin,row.site_id,row.provider,now-reviewTTL,now]:[]),
+    ...(arm?[row.due_at_ms,row.scheduled_at,...(wake?[row.source_post_id,row.media_id,row.target_subject]:[row.site_origin,row.site_id,row.provider,now-heartbeatAge(env),now])]:[]),
     now-reviewTTL,...(upload?[now-minute,now-day]:[]),...(org?[target.pageSite,target.pageSubject,target.memberSubject,arm?row.due_at_ms:now]:[]),arm?row.due_at_ms:now).run();
   return changed(result);
 }
 
 export async function finish(db,row,from,state,now,remoteId=null,reason=null) {
   const diagnostic=row.provider==='linkedin'&&state==='rejected'&&typeof reason==='string'&&
-    /^(?:(?:registration|upload|post)(?:[45]\d{2})?|destination|grant|duplicate)$/.test(reason);
+    /^(?:(?:registration|upload|post|ranges|path|part|finalize|processing)(?:[45]\d{2})?|destination|grant|duplicate)$/.test(reason);
   return changed(await statement(db,`UPDATE ${publicationTable(row.provider)} SET state=?,recorded_at_ms=?,remote_id=?${diagnostic?',failure_reason=?':''}
     WHERE id=? AND site_origin=? AND owner_id=? AND state=?`,
     state,now,remoteId,...(diagnostic?[reason]:[]),row.id,row.site_origin,row.owner_id,from).run());

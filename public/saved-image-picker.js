@@ -99,8 +99,13 @@ export function createSavedImagePicker({getCatalog, canOpen = () => true, onChoo
   ui.list.replaceChildren();
   ui.notice.hidden = !catalog.partial;
   ui.notice.textContent = catalog.partial ? PARTIAL : '';
-  ui.empty.hidden = catalog.available && catalog.items.length > 0;
-  ui.empty.textContent = !catalog.available ? UNAVAILABLE : 'Keine wiederverwendbaren Bilder in den geladenen Beiträgen.';
+  const hasImages = catalog.items.length > 0;
+  ui.toolbar.hidden = ui.apply.hidden = ui.list.hidden = !hasImages;
+  ui.cancelLabel.textContent = hasImages ? 'Abbrechen' : 'Zurück';
+  if (!hasImages) {
+   ui.title.textContent = 'Gespeicherte Bilder';
+   ui.intro.textContent = '';
+  }
   for (const item of catalog.items) {
    const card = element('button', 'saved-image-card');
    card.type = 'button';
@@ -234,7 +239,8 @@ export function createSavedImagePicker({getCatalog, canOpen = () => true, onChoo
   statusNode.setAttribute('role', 'status'); statusNode.setAttribute('aria-live', 'polite'); statusNode.setAttribute('aria-atomic', 'true');
   const actions = element('div', 'saved-image-actions');
   const cancel = element('button', 'button subtle');
-  cancel.append(createActionIcon('x'), element('span', '', 'Abbrechen'));
+  const cancelLabel = element('span', '', 'Abbrechen');
+  cancel.append(createActionIcon('x'), cancelLabel);
   cancel.type = 'button'; cancel.dataset.savedImageAction = 'cancel';
   const applyButton = element('button', 'button primary');
   const applyLabel = element('span', '', 'Bild übernehmen');
@@ -242,7 +248,7 @@ export function createSavedImagePicker({getCatalog, canOpen = () => true, onChoo
   applyButton.type = 'button'; applyButton.dataset.savedImageAction = 'apply';
   actions.append(cancel, applyButton); footer.append(statusNode, actions);
   dialog.append(header, body, footer);
-  ui = {title, intro, notice, empty, list, search, details: detailsToggle, selected: selectedFilter, selectedLabel, reset, count, status: statusNode, cancel, apply: applyButton, applyLabel};
+  ui = {title, intro, toolbar, cancelLabel, notice, empty, list, search, details: detailsToggle, selected: selectedFilter, selectedLabel, reset, count, status: statusNode, cancel, apply: applyButton, applyLabel};
   detailsToggle.addEventListener('click', () => { if (opened && !pending) { showDetails = !showDetails; renderState(); } });
   search.addEventListener('input', () => { if (opened && !pending) filterRows(); });
   selectedFilter.addEventListener('click', () => { if (opened && !pending) { onlySelected = !onlySelected; filterRows(); } });

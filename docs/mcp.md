@@ -10,7 +10,9 @@
 
 Für eine neue Datei öffne **Einstellungen → MCP & API**, wähle Bild oder Video und ergänze die Beschreibung. Nach dem Upload kannst du den fertigen Auftrag mit der Medien-ID kopieren. Für bereits gespeicherte Dateien reicht der Dateiname im Chat. Bei mehreren Treffern die ID prüfen. Ein Dateianhang im Chat steht Takt nicht automatisch zur Verfügung.
 
-Die Werkzeuge erstellen Entwürfe oder reservieren Kalendertermine. Sie starten keinen Versand, ersetzen keine bestehenden Beiträge und rendern keine Videos. Freigabe und Versand erfolgen in Takt.
+Die Inhaltswerkzeuge erstellen Entwürfe oder reservieren Kalendertermine. Sie ersetzen keine bestehenden Beiträge und rendern keine Videos. Den Versand gibst du in Takt frei.
+
+Auf entsprechend eingerichteten privaten Sites können zusätzlich `run_due_queue` oder `run_due_post` erscheinen. Diese Werkzeuge können fällige, bereits freigegebene Aufträge tatsächlich versenden. Sie erstellen keine Freigabe. Ein erfolgreicher Prüflauf ist kein Veröffentlichungsbeleg. Den Ausgang siehst du im Versandverlauf.
 
 ## Werkzeuge des privaten Servers
 

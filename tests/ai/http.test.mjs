@@ -23,7 +23,8 @@ const short = {
 const blockedTransport = () => assert.fail('Unexpected provider request');
 
 function request(path='/api/ai/generate',{body=prompt,owner='alice',method='POST',headers={}}={}) {
-  const resolvedHeaders = new Headers({'Content-Type':'application/json','X-Planner-Request':'1',Origin:origin,...headers});
+  const withoutBrand=!headers['X-Takt-Brand']?{'X-Takt-Knowledge':'off'}:{};
+  const resolvedHeaders = new Headers({'Content-Type':'application/json','X-Planner-Request':'1',Origin:origin,...withoutBrand,...headers});
   if(owner !== null) resolvedHeaders.set('oai-authenticated-user-id',owner);
   return new Request(origin+path,{
     method,headers:resolvedHeaders,body:['GET','HEAD'].includes(method) ? undefined : JSON.stringify(body)
@@ -333,7 +334,7 @@ test('personal AI settings isolate owners, prevent stale writes and forget encry
   assert.equal((await post(save)).status,409);
 });
 
-test('personal text and vision use Responses, honor brand and reject incomplete or sensitive results',async()=>{
+test('personal text and vision use Responses, exclude legacy account hints and reject incomplete or sensitive results',async()=>{
   const {config,connect,post}=accountTest();
   const {version,selected}=await connect();
   await post({action:'preferences',version,selected,brand:'Markenstil'});
@@ -348,7 +349,7 @@ test('personal text and vision use Responses, honor brand and reject incomplete 
       assert.equal(body.store,false);
       assert.equal(body.model,selected.text);
       if(visual)assert.equal(body.input[0].content[1].image_url,data);
-      else assert.equal(JSON.parse(body.input.split('\n').at(-1)).brand,'Markenstil');
+      assert.doesNotMatch(JSON.stringify(body),/Markenstil/);
       return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(result)}]}]});
     }});
     assert.equal(res.status,200);
@@ -395,7 +396,7 @@ test('personal audio generates a preview, transcribes only allowed audio and use
   }});
   assert.equal(sound.headers.get('content-type'),'audio/mpeg');
   const upload=mime=>new Request(origin+'/api/ai/transcribe',{method:'POST',headers:{Origin:origin,
-    'X-Planner-Request':'1','oai-authenticated-user-id':'alice','Content-Type':mime},body:'sample'});
+    'X-Planner-Request':'1','X-Takt-Knowledge':'off','oai-authenticated-user-id':'alice','Content-Type':mime},body:'sample'});
   assert.equal((await handleAIRequest(upload('text/plain'),config)).status,415);
   const transcript=await handleAIRequest(upload('audio/mpeg'),config,{async transport(req){
     assert.equal(req.url,'https://api.openai.com/v1/audio/transcriptions');
@@ -460,7 +461,7 @@ test('Workers without redirect:error verify credentials and generate without fol
   assert.equal(replacement.status,403);
   assert.deepEqual(await get(),account);
   const audio=new Request(origin+'/api/ai/transcribe',{method:'POST',headers:{Origin:origin,
-    'X-Planner-Request':'1','oai-authenticated-user-id':'alice','Content-Type':'audio/mpeg'},body:'sample'});
+    'X-Planner-Request':'1','X-Takt-Knowledge':'off','oai-authenticated-user-id':'alice','Content-Type':'audio/mpeg'},body:'sample'});
   for(const req of [request(),imageRequest(),speechRequest(),audio]){
     const res=await handleAIRequest(req,config,{transport:redirect});
     assert.equal(res.status,502);
@@ -520,7 +521,13 @@ function knowledgeFixture(config){
       (id,owner_id,site_origin,provider,connection_id,connection_revision,target_id,target_label,post_text,fingerprint,expires_at_ms,status,recorded_at_ms)
       VALUES (?,?,?,'facebook','c',1,'p','Test',?,?,9999999999999,?,?)`).run(String(id),owner,site,text,String(id),status,id);
   };
-  return {read,write,add};
+  const copyToBrand=async()=>{
+    const result=await handleAIRequest(request(knowledgePath+'/brands',{body:{
+      action:'create',name:'Beispiel',copyLegacy:true,version:(await read()).version}}),config);
+    assert.equal(result.status,200);
+    return {'X-Takt-Brand':(await result.json()).brandId};
+  };
+  return {read,write,add,copyToBrand};
 }
 
 test('knowledge is sealed by owner, independent of credentials and rejects stale or invalid writes',async()=>{
@@ -539,25 +546,29 @@ test('knowledge is sealed by owner, independent of credentials and rejects stale
   assert.equal((await handleAIRequest(request(knowledgePath,{headers:{Origin:'https://elsewhere.test'}}),config)).status,403);
 });
 
-test('recent style examples are opt-in, live, published, distinct, owner and site scoped',async()=>{
+test('legacy history remains visible to its owner but is not automatically associated or sent',async()=>{
   const {config,connect}=accountTest();
   await connect();
-  const {read,write,add}=knowledgeFixture(config);
+  const {read,write,add,copyToBrand}=knowledgeFixture(config);
   for(let i=1;i<=7;i++)add(i,'Beitrag '+i);
   add(8,'Beitrag 7');add(9,'Geheim','bob');add(10,'Entwurf','alice','review');add(11,'Fremd','alice','published','https://other.example');
   const history=await handleAIRequest(request(knowledgePath+'/examples',{method:'GET'}),config);
   assert.deepEqual((await history.json()).examples.map(x=>x.excerpt),[7,6,5,4,3].map(i=>'Beitrag '+i));
+  let scoped;
   const capture=async(req)=>{
     let body;
+    if(scoped){req.headers.delete('X-Takt-Knowledge');req.headers.set('X-Takt-Brand',scoped['X-Takt-Brand'])}
     await handleAIRequest(req,config,{async transport(out){body=await out.json();return Response.json({},{status:503})}});
     return body;
   };
   assert.doesNotMatch((await capture(request())).input,/Beitrag 7/);
   await write((await read()).version);
   add(12,'Neu');
+  assert.doesNotMatch((await capture(request())).input,/Beispielfirma|Neu/);
+  scoped=await copyToBrand();
   const shortPayload=await capture(request());
   assert.match(shortPayload.input,/Beispielfirma/);
-  assert.match(shortPayload.input,/Neu/);
+  assert.doesNotMatch(shortPayload.input,/Neu/);
   assert.doesNotMatch(shortPayload.input,/Geheim|Entwurf|Fremd/);
   const image=await capture(imageRequest());
   assert.match(image.prompt,/Beispielfirma/);assert.doesNotMatch(image.prompt,/Beitrag 7/);
@@ -592,14 +603,13 @@ test('knowledge loads and saves without publication access, and partial history 
   await handleAIRequest(request(),config,{async transport(req){
     input=(await req.json()).input;return Response.json({},{status:503});
   }});
-  assert.match(input,/Beispielfirma/);
-  assert.match(input,/Veröffentlicht/);
+  assert.doesNotMatch(input,/Beispielfirma|Veröffentlicht/);
 });
 
 test('knowledge library keeps inactive notes private, supports large imports and one-off opt-out',async()=>{
   const {config,connect}=accountTest();
   await connect();
-  const {read,write}=knowledgeFixture(config);
+  const {read,write,copyToBrand}=knowledgeFixture(config);
   const documents=Array.from({length:12},(_,i)=>({title:'Notiz '+i,body:'Ä'.repeat(3990),active:i===0}));
   const {version}=await read();
   assert.equal((await write(version,{...notes,documents:[...documents,documents[1]]})).status,400);
@@ -616,7 +626,7 @@ test('knowledge library keeps inactive notes private, supports large imports and
     return input;
   }
   assert.doesNotMatch(await capture({'X-Takt-Knowledge':'off'}),/Notiz|Beispielfirma/);
-  const input=await capture({});
+  const input=await capture(await copyToBrand());
   assert.match(input,/Notiz 0/);
   assert.doesNotMatch(input,/Notiz 1/);
 });
@@ -661,7 +671,7 @@ test('GitHub previews request the README and mark truncation, cross-site redirec
 test('editorial plans find late matches and exclude URLs and unapproved sources',async()=>{
   const {config,connect}=accountTest();
   await connect();
-  const {read,write}=knowledgeFixture(config);
+  const {read,write,copyToBrand}=knowledgeFixture(config);
   const documents=[
     {title:'Handbuch',body:'Intro '.repeat(1300)+'\n## Workshops\nPraxisbeispiel',active:true,url:'https://forgeideas.de/'},
     {title:'Intern',body:'Workshops vertraulich',active:false}
@@ -669,7 +679,7 @@ test('editorial plans find late matches and exclude URLs and unapproved sources'
   assert.equal((await write((await read()).version,{...notes,documents})).status,200);
   assert.deepEqual((await read()).notes.documents,documents);
   let input;
-  await handleAIRequest(request('/api/ai/generate',{body:{kind:'plan',channels:['linkedin'],count:1,prompt:'Workshops'}}),config,{async transport(req){
+  await handleAIRequest(request('/api/ai/generate',{headers:await copyToBrand(),body:{kind:'plan',channels:['linkedin'],count:1,prompt:'Workshops'}}),config,{async transport(req){
     input=(await req.json()).input;
     return Response.json({},{status:503});
   }});

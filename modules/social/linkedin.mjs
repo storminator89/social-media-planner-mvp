@@ -1,4 +1,5 @@
 import {privateLinkedInSettings} from '../oauth/linkedin-private.mjs';
+import {uploadPageVideo} from './linkedin-video.mjs';
 import {organizations,organizationPost,pageHeaders} from './linkedin-pages.mjs';
 import {readLinkedInRuntimeConfiguration} from '../oauth/runtime-config.mjs';
 import {LINKEDIN_USERINFO_ENDPOINT} from '../oauth/linkedin-web-transport.mjs';
@@ -50,7 +51,7 @@ function createdResponse(response,endpoint){
   return normalized;
 }
 
-async function publishingRuntime(env,siteOrigin,clock){
+export async function publishingRuntime(env,siteOrigin,clock){
   if(env?.TAKT_LINKEDIN_PUBLISHING_ENABLED!=='true')return null;
   const settings=await readLinkedInRuntimeConfiguration(env);
   if(!settings.ready||siteOrigin!==settings.configuration.siteOrigin)return null;
@@ -165,8 +166,12 @@ export async function linkedInTarget(env,{owner,siteOrigin,transport,clock=Date.
     const dest=new URL(url);
     const prefix=dest.origin==='https://api.linkedin.com'?'/mediaUpload/':
       dest.origin==='https://www.linkedin.com'?'/dms-uploads/':null;
-    if(!prefix||dest.username||dest.password||dest.hash||
-       !dest.pathname.startsWith(prefix+asset.split(':').pop()+'/'))throw withheld();
+    const imageId=asset.split(':').pop();
+    if(!prefix||dest.username||dest.password||dest.hash)throw withheld();
+    // The Images API can also return a signed, versioned DMS path for a Page.
+    const pagePath=org&&prefix==='/dms-uploads/'&&
+      /^\/dms-uploads\/sp\/v2\/([A-Za-z0-9_-]+)\/uploaded-image\/[A-Za-z0-9._~-]+\/0$/.exec(dest.pathname);
+    if(!dest.pathname.startsWith(prefix+imageId+'/')&&pagePath?.[1]!==imageId)throw withheld();
     stage.name='upload';
     const authorization=await currentHeaders(deadline);
     const request=new Request(dest.href,{method:'PUT',redirect:'manual',signal:deadline.signal,
@@ -180,7 +185,8 @@ export async function linkedInTarget(env,{owner,siteOrigin,transport,clock=Date.
 
   async function send({text,beforeSend,image=null}){
     if(!validLinkedInPost(text)||typeof beforeSend!=='function')throw withheld();
-    if(image&&(!['image/jpeg','image/png'].includes(image.type)||!(image.bytes instanceof Uint8Array)||
+    const video=org&&image?.type==='video/mp4';
+    if(image&&(!video&&!['image/jpeg','image/png'].includes(image.type)||!(image.bytes instanceof Uint8Array)||
        !image.bytes.length||image.bytes.length>10000000||typeof image.alt!=='string'))throw withheld();
     if(org)await verifyLabel();
     const destination=org?'https://api.linkedin.com/rest/posts':endpoint;
@@ -192,7 +198,8 @@ export async function linkedInTarget(env,{owner,siteOrigin,transport,clock=Date.
         if(await beforeSend()!==true)throw withheld();
         const stage={};
         try{
-          asset=await upload(image,headers,deadline,stage);
+          asset=video?await uploadPageVideo({transport,deadline,currentHeaders,owner:subject,bytes:image.bytes,stage}):
+            await upload(image,headers,deadline,stage);
           stage.name='grant';
           stage.status=null;
           headers=await currentHeaders(deadline);
@@ -214,7 +221,7 @@ export async function linkedInTarget(env,{owner,siteOrigin,transport,clock=Date.
       });
       const {status,body}=await post(destination,{method:'POST',
         headers:{...headers,...(org?pageHeaders:{}),'Content-Type':'application/json','X-Restli-Protocol-Version':'2.0.0'},
-        body:org?organizationPost(subject,text,asset,image?.alt):publicPost(subject,text,asset,image?.alt)},deadline,{allowEmpty:true});
+        body:org?organizationPost(subject,text,asset,video?undefined:image?.alt):publicPost(subject,text,asset,image?.alt)},deadline,{allowEmpty:true});
       if(status===201){
         const remoteId=publishedId(header,body);
         if(remoteId)return {state:'published',remoteId,remoteUrl:'https://www.linkedin.com/feed/update/'+remoteId+'/'};

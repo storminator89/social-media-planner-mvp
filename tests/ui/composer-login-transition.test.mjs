@@ -175,7 +175,7 @@ test('an explicit X handoff needs a live activation, exactly the selected text a
 
 test('editor login offers match the supported media combinations before a file has a server ID',()=>{
   const types=['image/jpeg','image/png','image/webp','video/mp4','video/webm'];
-  const expected={facebook:[0,1],instagram:[0,3],youtube:[3,4],tiktok:[3,4],pinterest:[0,1],bluesky:[0,1,2]};
+  const expected={facebook:[0,1,3],linkedin:[0,1,3],instagram:[0,3],youtube:[3,4],tiktok:[3,4],pinterest:[0,1],bluesky:[0,1,2]};
   for(const {id} of CHANNELS){
     assert.equal(loginSupportsMedia(id,[]),['facebook','bluesky','linkedin','threads','reddit','mastodon'].includes(id),id);
     for(const [index,type] of types.entries()){

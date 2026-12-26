@@ -48,7 +48,7 @@ export function channelMediaNotes(channelId,items,{size=()=>null,editable=true,g
     if (!checkFiles) return;
     const reasons=[];
     if (meta&&!metaMediaSupported(channelId,item.type)) {
-      reasons.push(instagram?(video?'Für Reels MP4 wählen.':'JPG für den Feed wählen.'):'Für die Meta-Übergabe JPG oder PNG wählen.');
+      reasons.push(instagram?(video?'Für Reels MP4 wählen.':'JPG für den Feed wählen.'):'Für die Meta-Übergabe JPG oder PNG oder ein MP4-Reel wählen.');
     } else if (pinterest&&!pinterestImageType(item.type)) {
       reasons.push('Für einen Pin JPG oder PNG wählen.');
     } else if (item.id&&getStoredMediaSize) {
@@ -67,7 +67,8 @@ export function channelMediaNotes(channelId,items,{size=()=>null,editable=true,g
     if (reasons.length) note(`${label}: ${reasons.join(' ')}`,video?null:'edit-image',index);
   });
   if(channelId==='linkedin'&&items.length){
-    if(items.length!==1||!['image/jpeg','image/png'].includes(items[0].type))note('Ein JPG oder PNG wählen oder Anhänge manuell übergeben.');
+    if(items.length!==1||!['image/jpeg','image/png','video/mp4'].includes(items[0].type))note('JPG, PNG oder ein MP4 für die Unternehmensseite wählen.');
+    else if(items[0].type==='video/mp4' && getStoredMediaSize?.(items[0].id)>8*mib)note('MP4 auf maximal 8 MiB verkleinern.');
     else if(getStoredMediaSize?.(items[0].id)>10000000)note('LinkedIn-Bild auf maximal 10 MB verkleinern.','edit-image',0);
   }
   if (items.length&&manualAttachments.has(channelId)) note('Anhänge manuell übergeben.');

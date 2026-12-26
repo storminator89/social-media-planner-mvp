@@ -133,9 +133,41 @@ async function check(context,DB,width){
   await page.locator('#connections-panel[aria-busy=false] [data-social-action="threads-start"]:focus').waitFor();
   await returnHome();
 
+  const recap=actions.locator('.recap');
+  const pastState=page.locator('.home-section-overdue [data-post-id="atelier"] .home-post-status');
+  assert.equal(await pastState.innerText(),'1 von 2 veröffentlicht');
+  const filterDay=recap.locator('.recap-days button:enabled');
+  assert.equal(await filterDay.count(),1);
+  const historyRequests=reads.length;
+  await filterDay.click();
+  assert.ok(await focused(filterDay));
+  assert.equal(await filterDay.getAttribute('aria-pressed'),'true');
+  await recap.locator('summary').click();
+  assert.equal(await recap.locator('a').getAttribute('href'),'/meta.html#receipt='+'a'.repeat(64));
+  assert.equal(await recap.locator('.recap-content p').textContent(),'Wir zeigen euch unsere neue Druckwerkstatt.');
+  await checkLayout();
+  assert.equal(historyRequests,reads.length,'Inspecting the week never contacts a provider');
+  if(screenshots){
+    mkdirSync(screenshots,{recursive:true});
+    await actions.screenshot({path:join(screenshots,'recap-'+width+'.png'),animations:'disabled'});
+  }
+  await recap.locator('[data-reuse-publication]').click();
+  const composer=page.locator('#composer[open]');
+  await composer.waitFor();
+  assert.equal(await composer.locator('#post-text').inputValue(),'Wir zeigen euch unsere neue Druckwerkstatt.');
+  assert.deepEqual(await composer.locator('#composer-channels input:checked').evaluateAll(nodes=>nodes.map(el=>el.value)),['facebook']);
+  for(const field of ['date','time'])assert.equal(await composer.locator('#post-'+field).inputValue(),'');
+  assert.equal(await composer.locator('#edit-actions').isHidden(),true);
+  await composer.locator('[data-action="close-composer"]').click();
+  await composer.waitFor({state:'hidden'});
+  assert.equal(writes,0,'Reusing a post only opens a draft');
+
   // An older Facebook receipt cannot cover the current version. Both Atelier variants are now due.
   fixtures.get(api+'meta/publishing/history').receipts[0].sourceMatches=false;
   await checkHome(reload,4);
+  assert.match(await recap.innerText(),/Frühere Fassung/);
+  assert.equal(await pastState.innerText(),'Termin vergangen');
+  assert.equal(await recap.locator('[data-reuse-publication]').count(),0);
   const filter=id=>actions.locator('[data-home-filter="'+id+'"]');
   const more=actions.locator('[data-home-more]');
   const afterRefresh=reads.length;

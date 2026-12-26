@@ -1,3 +1,4 @@
+import {cloudMinutes} from './cloud-config.mjs';
 import {PlannerError} from '../data/domain.mjs';
 import {getPublication,publicationTable,receipt,scheduleFresh,reviewTTL} from '../social/publication-store.mjs';
 import {socialSite,socialTargets,validSocialPost} from '../social/publishing.mjs';
@@ -19,10 +20,10 @@ export function createSocialAutomation(env,{owner,siteOrigin,publishEnabled},clo
   const enabled=publishEnabled && env.TAKT_SOCIAL_AUTOMATION_ENABLED==='true' && env.TAKT_SOCIAL_SCHEDULING_ENABLED==='true';
   const pins=createPinAutomation(env,{owner,siteOrigin,enabled},clock,transport);
   async function available(provider,boardId) {
-    if (!enabled) return null;
+    if (!enabled || (cloudMinutes(env) && (owner!==env.TAKT_LINKEDIN_SETUP_OWNER || provider==='linkedin'))) return null;
     if (provider==='pinterest') return pins.available({boardId});
     const target=await socialTargets[provider](env,{owner,siteOrigin,transport:offline,clock});
-    if (!target || !await scheduleFresh(env.DB,siteOrigin,target.siteId,provider,clock())) return null;
+    if (!target || !await scheduleFresh(env.DB,siteOrigin,target.siteId,provider,clock(),env)) return null;
     return target;
   }
   async function channels() {
@@ -54,7 +55,7 @@ export function createSocialAutomation(env,{owner,siteOrigin,publishEnabled},clo
           pin.digest,pin.image.alt,post.title]:[];
         const sameContent=pin?'board_id=? AND media_digest=?':'post_text=?';
         const content=pin?[pin.boardId,pin.digest]:[variant.body];
-        const checks=pin?pinGuards({siteOrigin,owner,target,pin,now,due}):{sql:'',values:[]};
+        const checks=pin?pinGuards({siteOrigin,owner,target,pin,now,due,env}):{sql:'',values:[]};
         // Insert under the same CAS guard as the planner row and its idempotency key.
         // A second key cannot queue the same text or the same image on the same board.
         return repo.stmt(`INSERT INTO ${table}

@@ -197,7 +197,7 @@
           </div>
           <div id="idea-origin" class="idea-origin" hidden></div>
           <fieldset class="channel-picker" aria-label="Kanäle">
-            <legend><span>Kanäle</span><button type="button" class="button quiet" id="add-ready-channels" hidden title="Alle weiteren Kanäle mit Versand- oder Uploadfreigabe auswählen"><span data-icon="plus"></span>Verbundene hinzufügen <span data-ready-count></span></button></legend>
+            <legend><span>Kanäle</span><select id="composer-brand" class="brand-picker" aria-label="Marke für diesen Beitrag" disabled><option>Ohne Markenwissen</option></select><button type="button" class="button quiet" id="add-ready-channels" hidden title="Alle weiteren Kanäle mit Versand- oder Uploadfreigabe auswählen"><span data-icon="plus"></span>Verbundene hinzufügen <span data-ready-count></span></button></legend>
             <div id="composer-channels"></div>
             <div class="editor-sets" hidden>
               <select aria-label="Kanäle aus Set hinzufügen" title="Kanäle aus Set hinzufügen"></select>
@@ -315,7 +315,7 @@
             <button type="button" class="button quiet composer-find-time" data-action="find-posting-time"><span data-icon="search"></span>Freie Zeiten</button>
           </section>
           <section id="composer-preview" class="preview-pane" aria-label="Beitragsvorschau" tabindex="-1">
-            <div class="preview-title"><strong>Planungsvorschau</strong><select id="preview-channel" aria-label="Vorschaukanal"></select></div>
+            <div class="preview-title"><strong>Vorschau</strong><select id="preview-channel" aria-label="Vorschaukanal"></select></div>
             <div class="social-preview">
               <div class="social-preview-head"><span id="preview-avatar" class="preview-platform" aria-hidden="true"></span><strong id="preview-name"></strong><bdi id="preview-account-label" hidden></bdi></div>
               <div id="preview-cover"></div>
@@ -328,7 +328,7 @@
         <button type="button" id="edit-composer-schedule" class="button" aria-controls="composer-appointment"><span data-icon="clock"></span><span id="composer-schedule-label">Termin wählen</span></button>
         <button type="button" id="review-delivery" class="button subtle" hidden><span data-icon="send"></span><span id="review-delivery-label">Zum Versand</span></button>
         <div class="save-actions">
-          <button type="button" id="save-draft" class="button subtle"><span data-icon="file"></span>Als Entwurf speichern</button>
+          <button type="button" id="save-draft" class="button subtle"><span data-icon="file"></span>Entwurf speichern</button>
           <button type="submit" id="schedule-post" class="button primary"><span data-icon="calendar"></span>Lokal einplanen</button>
         </div>
       </footer>
@@ -375,9 +375,9 @@
   <dialog id="idea-dialog" class="idea-dialog" aria-labelledby="idea-dialog-title"><form id="idea-form" novalidate>
     <div class="composer-head"><div><h2 id="idea-dialog-title">Idee festhalten</h2></div><button type="button" class="icon-button" data-action="close-idea" aria-label="Idee schließen"><span data-icon="x"></span></button></div>
     <div class="idea-editor">
-      <label for="idea-title">Titel <span>optional</span></label><textarea id="idea-title" maxlength="200" rows="2" placeholder="Worum geht es?" autocomplete="off"></textarea>
-      <div class="aid-idea"><label for="idea-text">Notiz</label><button type="button" class="button quiet" id="idea-ai"><span data-icon="sparkles"></span>Ideen entwickeln</button></div><textarea id="idea-text" rows="7" maxlength="20000" placeholder="Idee notieren …"></textarea>
-      <label for="idea-tags">Labels <span>optional</span></label><textarea id="idea-tags" rows="2" maxlength="2500" placeholder="z. B. Behind the scenes, Tipps"></textarea>
+      <label for="idea-title">Titel <span>optional</span></label><textarea id="idea-title" maxlength="200" rows="1" autocomplete="off"></textarea>
+      <div class="aid-idea"><label for="idea-text">Notiz</label><button type="button" class="button quiet" id="idea-ai"><span data-icon="sparkles"></span>Ideen entwickeln</button></div><textarea id="idea-text" rows="4" maxlength="20000" placeholder="Was möchtest du teilen?"></textarea>
+      <label for="idea-tags">Labels <span>optional</span></label><textarea id="idea-tags" rows="1" maxlength="2500" placeholder="Einblicke, Tipps"></textarea>
       <div id="idea-errors" class="form-errors" role="alert" aria-label="Hinweis zur Idee" tabindex="-1" hidden></div>
 
     </div><div class="idea-footer"><button type="button" id="delete-idea" class="icon-button danger" data-action="ask-delete-idea" aria-label="Idee löschen" hidden><span data-icon="trash"></span></button><button type="button" id="prepare-idea" class="button subtle"><span data-icon="edit" aria-hidden="true"></span><span>Beitrag vorbereiten</span></button><button type="submit" id="save-idea" class="button primary"><span data-icon="check" aria-hidden="true"></span><span>Idee speichern</span></button></div>

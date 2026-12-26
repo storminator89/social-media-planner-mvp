@@ -87,7 +87,7 @@ test('reviewed Instagram MP4 becomes a Reel with a signed, ranged, owner-bound m
   }});
   h.env.TAKT_AUTOMATION_API_ORIGIN=apiOrigin;
   await h.image('video',clip,'video/mp4');
-  assert.equal((await h.send('preview',{provider:'facebook',text:'Falscher Kanal',mediaId:'video'})).status,400);
+  assert.equal((await h.send('preview',{provider:'facebook',text:'Falscher Kanal',mediaId:'video'})).data.media.kind,'reel');
   const review = await preview(h,'instagram','Neues Reel','video');
   assert.deepEqual(review.media,{id:'video',name:'clip.mp4',kind:'reel'});
   assert.equal(calls.length,0);
@@ -607,4 +607,39 @@ test('Facebook readback tolerates delayed replication, changed timestamps and no
   assert.equal(result.data.text,'Café\r\n\r\n#Neu');
   assert.equal(reads,4);
   assert.equal(updates,1);
+});
+
+test('Page reel uploads once, waits for processing and verifies the published video without posting again',async()=>{
+  const clip=Uint8Array.of(0,0,0,16,102,116,121,112,105,115,111,109,0,0,0,0);
+  const calls=[];
+  const h=harness({fetch:async r=>{
+    calls.push(r.method);
+    if(r.method==='GET'){
+      assert.equal(new URL(r.url).pathname,'/v26.0/7345');
+      return graphResponse(r,{id:'7345',status:{video_status:'ready',publishing_phase:{status:'complete'}}});
+    }
+    const upload='https://rupload.facebook.com/video-upload/v26.0/7345';
+    if(r.url===upload){
+      assert.equal(r.headers.get('file_size'),String(clip.length));
+      assert.deepEqual(new Uint8Array(await r.arrayBuffer()),clip);
+      return graphResponse(r,{success:true});
+    }
+    assert.equal(new URL(r.url).pathname,'/v26.0/123/video_reels');
+    const data=new URLSearchParams(await r.text());
+    if(data.get('upload_phase')==='start')return graphResponse(r,{video_id:'7345',upload_url:upload});
+    assert.equal(data.get('description'),'Bücher');
+    assert.equal(data.get('video_id'),'7345');
+    assert.equal(data.get('video_state'),'PUBLISHED');
+    return graphResponse(r,{success:true});
+  }});
+  h.env.TAKT_META_APP_SECRET='testappsecret123456';
+  await h.image('reelclip',clip,'video/mp4');
+  const {id,media}=await preview(h,'facebook','Bücher','reelclip');
+  assert.equal(media.kind,'reel');
+  assert.equal((await h.send('submit',confirm(id))).data.state,'processing');
+  assert.equal((await h.send('submit',confirm(id))).data.state,'processing');
+  const status=await h.send('status?id='+id);
+  assert.equal(status.data.state,'published');
+  assert.equal(status.data.remoteId,'7345');
+  assert.deepEqual(calls,['POST','POST','POST','GET']);
 });

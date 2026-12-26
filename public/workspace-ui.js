@@ -26,7 +26,7 @@ export function renderWorkspaceStatus(s,{available,omitted=false}={}){
  }
  const title=available?heading:'Arbeitsfassung nicht verfügbar';
  const status=available?(repeatedStatus.has(s.message)||omitted&&s.phase==='saved'?'':s.message):'Die Eingabe bleibt im Editor.';
- const warning=omitted?'<p class="workspace-warning">Arbeitsfassungen können nur Text und Medienangaben sichern. Lokale Mediendateien fehlen. Speichere den Beitrag oder behalte die Dateien.</p>':'';
+ const warning=omitted?'<p class="workspace-warning">Lokale Mediendateien fehlen in der Arbeitsfassung. Beitrag speichern oder Dateien behalten.<span class="sr-only"> Arbeitsfassungen können nur Text und Medienangaben sichern.</span></p>':'';
  const followUp=(s.canReconcile?button('reconcile','Sicherung prüfen'):'')+
    (s.phase==='conflict'?button('read-remote','Serverfassung ansehen'):'')+
    (available&&s.phase==='paused'&&s.activeEditor&&!s.pendingWrite?button('resume','Sicherung fortsetzen'):'')+

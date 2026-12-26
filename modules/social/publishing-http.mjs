@@ -24,17 +24,19 @@ const disabled=()=>fail('SOCIAL_DISABLED',503);
 const expired=()=>fail('SOCIAL_REVIEW_EXPIRED');
 const missing=()=>fail('SOCIAL_REVIEW_MISSING',404);
 
+import {cloudMinutes} from '../automation/cloud-config.mjs';
+
 async function review(env,row,target,clock) {
   const now=clock();
   if (!sameGrant(row,target) || row.review_until_ms<=now) return expired();
   if (row.provider==='reddit') return reply({id:row.id,state:'review',provider:row.provider,targetLabel:row.target_label,
     expiresAtMs:row.review_until_ms,post:reviewedReddit(row),policyId:row.policy_id});
   const issue=env.TAKT_SOCIAL_SCHEDULING_ENABLED==='true'?
-    await scheduleIssue(env.DB,row,now,target.expiresAtMs):'disabled';
+    await scheduleIssue(env.DB,row,now,target.expiresAtMs,env):'disabled';
   const content=row.provider==='pinterest'?{pin:reviewedPin(row)}:{text:row.post_text};
   return reply({id:row.id,state:'review',provider:row.provider,...content,...(row.provider==='linkedin'&&target.subject.startsWith('urn:li:organization:')?{organizationId:target.subject.slice(20)}:{}),targetLabel:row.target_label,
     ...(row.provider==='linkedin'&&row.media_id?{image:{id:row.media_id,type:row.media_type,alt:row.source_alt}}:{}),
-    expiresAtMs:row.review_until_ms,scheduledAt:row.scheduled_at,timezone:row.timezone,canSchedule:issue===null,
+    expiresAtMs:row.review_until_ms,scheduledAt:row.scheduled_at,timezone:row.timezone,canSchedule:issue===null,...(issue===null && cloudMinutes(env)===60?{hourly:true}:{}),
     ...(row.scheduled_at && issue?{scheduleIssue:issue}:{})});
 }
 
@@ -63,6 +65,7 @@ async function preview(env,scope,target,body,action) {
     const [id]=JSON.parse(variant.media_ids_json);
     if(id!==undefined){
       const file=await readImage(env,scope.owner,id,'linkedin');
+      if(file.image.type==='video/mp4'&&!target.subject.startsWith('urn:li:organization:'))return fail('LINKEDIN_PAGE_UNAVAILABLE');
       image={...file.image,digest:file.digest};
     }
   }
@@ -120,7 +123,7 @@ async function handleAction(env,scope,action,body) {
   const now=clock();
   if (now>=row.review_until_ms) return expired();
   if (action==='schedule') {
-    if (env.TAKT_SOCIAL_SCHEDULING_ENABLED!=='true'||!await canSchedule(db,row,now,target.expiresAtMs))
+    if (env.TAKT_SOCIAL_SCHEDULING_ENABLED!=='true'||!await canSchedule(db,row,now,target.expiresAtMs,env))
       return fail('SOCIAL_SCHEDULE_UNAVAILABLE');
     if (provider==='pinterest') {
       await pinRequest(env,row);
@@ -129,7 +132,7 @@ async function handleAction(env,scope,action,body) {
     // Board verification and the initial heartbeat read may both take time.
     // claim checks the current window and heartbeat again for every provider.
     if (env.TAKT_SOCIAL_SCHEDULING_ENABLED!=='true') return fail('SOCIAL_SCHEDULE_UNAVAILABLE');
-    await claim(db,row,target,clock(),'schedule');
+    await claim(db,row,target,clock(),'schedule',null,env);
   } else {
     const submission=provider==='reddit'?await redditRequest(row,target):null;
     await dispatch(db,row,target,clock,env,submission);
@@ -139,7 +142,7 @@ async function handleAction(env,scope,action,body) {
   if (current.state!=='review') return reply(receipt(current));
   if (await conflicts(db,row,clock())) return fail('SOCIAL_DUPLICATE');
   if (clock()>=row.review_until_ms) return expired();
-  if (action==='schedule'&&!await canSchedule(db,current,clock(),target.expiresAtMs)) return fail('SOCIAL_SCHEDULE_UNAVAILABLE');
+  if (action==='schedule'&&!await canSchedule(db,current,clock(),target.expiresAtMs,env)) return fail('SOCIAL_SCHEDULE_UNAVAILABLE');
   return fail('SOCIAL_SOURCE_CHANGED');
 }
 

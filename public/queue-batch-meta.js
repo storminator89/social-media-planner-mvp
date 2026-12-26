@@ -56,6 +56,7 @@ function source(item,immediate) {
         Object.keys(item).sort().join(',') !== 'channelId,media,mode,postId,provider,revision,scheduledAt,text,timezone' ||
         channelId !== provider && CHANNELS.some(channel=>channel.id===channelId)) throw Error(invalid);
   } else if (item.mode !== undefined || !instant(scheduledAt) || !isTimeZone(timezone) || timezone.length > 100) throw Error(invalid);
+  if(provider==='facebook' && media?.type==='video/mp4')throw Error(invalid);
   const items = normalizeMediaItems(media === null ? [] : [media]);
   if (!metaHandoffReference(postId,channelId,revision) || !canSendMetaMedia(provider,items) ||
       items.length && (!label(items[0].name) || !items[0].alt.isWellFormed()) ||

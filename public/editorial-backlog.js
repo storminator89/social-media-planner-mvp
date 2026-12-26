@@ -96,11 +96,15 @@ export function renderBacklog(state, {
     </li>`;
   };
   const hasFilters = !!(query.trim() || channel !== 'all' || tag);
-  return `<div class="backlog-toolbar">
+  const emptyAction = hasFilters ? ['clear-filters', 'Filter zurücksetzen', 'refresh']
+    : stage === 'draft' ? ['new-draft', 'Entwurf erstellen', 'plus']
+    : stage === 'scheduled' ? ['new-post', 'Beitrag erstellen', 'plus']
+    : stage === 'archived' ? null : ['new-idea', 'Idee festhalten', 'plus'];
+  return `<div class="backlog-toolbar"${state.posts.length || stage !== 'all' || hasFilters ? '' : ' hidden'}>
     <div class="backlog-stages" role="group" aria-label="Inhaltsstatus">
-      ${Object.entries(backlogStages).map(([key, title]) => `<button type="button" class="button" data-backlog-stage="${key}" aria-pressed="${key === stage}">${title}<span>${counts[key]}</span></button>`).join('')}
+      ${Object.entries(backlogStages).map(([key, title]) => `<button type="button" class="button" data-backlog-stage="${key}" aria-pressed="${key === stage}">${title}${counts[key] ? `<span>${counts[key]}</span>` : ''}</button>`).join('')}
     </div>
-    <div class="backlog-layout" role="group" aria-label="Darstellung">
+    <div class="backlog-layout" role="group" aria-label="Darstellung"${posts.length ? '' : ' hidden'}>
       <button type="button" class="button" data-backlog-layout="list" aria-pressed="${layout === 'list'}">${actionIcon('list')}Liste</button>
       <button type="button" class="button" data-backlog-layout="grid" aria-pressed="${layout === 'grid'}">${actionIcon('grid')}Karten</button>
     </div>
@@ -108,6 +112,6 @@ export function renderBacklog(state, {
   ${posts.length ? `<ul class="backlog-items backlog-${layout === 'grid' ? 'grid' : 'list'}" role="list">${posts.map(entry).join('')}</ul>` :
     `<div class="editorial-empty editorial-empty--backlog${hasFilters ? ' editorial-empty-filtered' : ''}">
       <h2>${hasFilters ? 'Keine passenden Inhalte' : emptyStages[stage] ?? emptyStages.all}</h2>
-      <button type="button" class="button ${hasFilters ? 'subtle' : 'primary'}" data-action="${hasFilters ? 'clear-filters' : 'new-idea'}">${actionIcon(hasFilters ? 'refresh' : 'plus')}${hasFilters ? 'Filter zurücksetzen' : 'Idee festhalten'}</button>
+      ${emptyAction ? `<button type="button" class="button ${hasFilters ? 'subtle' : 'primary'}" data-action="${emptyAction[0]}">${actionIcon(emptyAction[2])}${emptyAction[1]}</button>` : ''}
     </div>`}`;
 }

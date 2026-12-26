@@ -29,7 +29,7 @@ body[data-editorial-view="ideas"] .idea-card h3{font-size:19px;line-height:1.4;m
 body[data-editorial-view="ideas"] .idea-card p{font-size:14px;line-height:1.7;color:var(--library-muted);-webkit-line-clamp:4}
 body[data-editorial-view="ideas"] .idea-labels{padding:0 22px 18px}
 body[data-editorial-view="ideas"] .idea-labels span{font-size:12px;color:#534779;background:#f3effc;border-color:#ebe4fa}
-body[data-editorial-view="ideas"] .idea-card-footer{padding:16px 22px;border-color:#ebe8f0}
+body[data-editorial-view="ideas"] .idea-card-footer{align-items:center;padding:12px 16px;border-color:#ebe8f0}
 body[data-editorial-view="ideas"] .idea-card-footer .button{font-size:13px}
 body[data-editorial-view="drafts"] .draft-section-head{padding:20px 24px;border-bottom:1px solid #ebe8f0;font-size:14px;color:var(--library-muted)}
 body[data-editorial-view="drafts"] .draft-section-head .button{display:none}
@@ -43,8 +43,12 @@ body[data-editorial-view="drafts"] .cover{margin:0 18px;height:160px;border-radi
 body[data-editorial-view="drafts"] .post-card-footer{padding:14px 18px;gap:8px;flex-wrap:wrap;border-top:1px solid #ebe8f0}
 body[data-editorial-view="drafts"] .draft-continue{font-size:12px;color:#5940ad;margin-left:auto}
 body[data-editorial-view="drafts"] .post-card-footer .status{font-size:12px}
-body[data-editorial-view="ideas"] #idea-dialog #idea-title,body[data-editorial-view="ideas"] #idea-dialog #idea-tags{min-height:72px}
-body[data-editorial-view="ideas"] #idea-dialog #idea-text{min-height:180px}
+#idea-dialog #idea-title,#idea-dialog #idea-tags{min-height:46px;field-sizing:content;max-height:160px}
+#idea-dialog #idea-text{min-height:clamp(115px,20dvh,158px)}
+#idea-dialog .idea-editor textarea{font-size:16px;line-height:1.45;padding:10px 12px}
+#idea-dialog .idea-editor label{margin:14px 0 6px}
+#idea-dialog .idea-footer .button{min-height:44px}
+#idea-dialog .idea-editor textarea:focus-visible{outline:2px solid var(--purple-dark);outline-offset:1px}
 @media(max-width:760px){
  body[data-editorial-view]:not([data-editorial-view=""]) .page-heading h1{font-size:28px}
  body[data-editorial-view]:not([data-editorial-view=""]) .page-heading{align-items:flex-start}
@@ -80,4 +84,7 @@ body[data-editorial-view]:not([data-editorial-view=""]) .button{min-height:44px;
 
 /* Both idea actions remain readable and reachable at narrow widths and zoom. */
 body[data-editorial-view="ideas"] .idea-card-footer{display:flex;flex-wrap:wrap;gap:6px}
+body[data-editorial-view="ideas"] .idea-card-footer [data-prepare-idea]{flex:1 1 124px;width:auto;justify-content:center}
+body[data-editorial-view="ideas"] .idea-card-footer :is([data-reuse-idea],[data-idea-reuse-paused],.icon-button){width:44px;min-height:44px;padding:0;justify-content:center}
+body[data-editorial-view="ideas"] .idea-card-footer .button:disabled{opacity:.55;cursor:not-allowed}
 body[data-editorial-view="ideas"] .idea-card-footer .button{white-space:normal;text-align:left;max-width:100%;height:auto;overflow-wrap:anywhere}

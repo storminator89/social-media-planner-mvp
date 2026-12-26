@@ -1,3 +1,4 @@
+import {brandPicker,withoutBrand} from './ai-brands.js';
 import {saveImage,describeImage} from './ai-gallery.js';
 import {CHANNELS,addDays,dateKey,zonedInstant,zonedNow,validatePost,characterCount} from './model.js';
 import {scheduleLocalTime} from './workflows/posting-schedules.mjs';
@@ -74,7 +75,7 @@ export function planDrafts(rows,channels,zone,posts,now=new Date()){
 async function api(path,data,signal,model,knowledge){
   const response=await fetch('/api/ai/'+path,{method:data?'POST':'GET',signal,cache:'no-store',redirect:'error',
     headers:{'X-Planner-Request':'1',...(data?{'Content-Type':'application/json',...modelHeader(model),
-      ...(!knowledge?{'X-Takt-Knowledge':'off'}:{})}:{})},body:data?JSON.stringify(data):undefined});
+      ...(path==='describe'?withoutBrand():knowledge)}:{})},body:data?JSON.stringify(data):undefined});
   if(path==='image'&&response.ok)return response.blob();
   const value=await response.json();
   if(!response.ok)throw Error(value.error?.message||'KI-Anfrage fehlgeschlagen.');
@@ -98,7 +99,7 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup}){
         `<button data-day="${(i+1)%7}" aria-pressed="${[0,2,4].includes(i)}">${day}</button>`).join('')}</div></fieldset>
       <fieldset><legend>Kanäle</legend><div class="rp-channels">${options.map(c=>
         `<button data-network="${c.id}" aria-pressed="${c.id===channel}">${icon(c.id==='x'?'x-brand':c.id)}${c.name}</button>`).join('')}</div></fieldset>
-      <div class="rp-settings"><label><input type="checkbox" checked>KI-Wissen verwenden</label>
+      <div class="rp-settings"><select class="brand-picker" aria-label="Marke für den Redaktionsplan"></select><label hidden><input type="checkbox" checked>Wissen</label>
         <select aria-label="Textmodell" name="model" hidden></select></div>
     </div>
     <div class="rp-results" hidden></div>
@@ -110,6 +111,9 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup}){
   const note=find('[role=status]'),model=find('[name=model]'),close=find('[data-close]');
   const checked=key=>all('[data-'+key+'][aria-pressed=true]').map(b=>b.dataset[key]);
   const weeks=()=>Number(find('[name=weeks]').value);
+  const useKnowledge=brief.querySelector('input[type=checkbox]');
+  const brands=brandPicker(find('.brand-picker'),{changed:id=>{useKnowledge.parentElement.hidden=!id}});
+  const useNotes=()=>useKnowledge.checked?brands.headers():withoutBrand();
   let pendingArt;
   let status,rows=[],targets=[],saving=false,active=null,ready=false,review=false;
   function dismiss(){
@@ -156,7 +160,7 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup}){
         <label><input type="checkbox" checked data-auto-alt>Alt-Texte mit KI</label>
         <button data-create-images></button>
       </div>`;
-    bar.querySelector('strong').textContent=networks.map(c=>c.name).join(' · ')+' · '+zone;
+    bar.querySelector('strong').textContent=[...networks.map(c=>c.name),zone,brands.name].join(' · ');
     results.replaceChildren(bar);
     const adapt=find('[data-adapt]'),allImages=find('[data-all-images]'),generate=find('[data-create-images]');
     const art=find('[name=art-model]'),autoAlt=find('[data-auto-alt]');
@@ -169,7 +173,6 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup}){
     const available=()=>rows.filter(r=>r.selected&&!r.media);
     const wanted=()=>available().filter(r=>r.wantsImage);
     pendingArt=()=>wanted().length;
-    const useNotes=()=>brief.querySelector('input[type=checkbox]').checked;
     function refresh(){
       const tasks=channelBatches(rows,targets),count=wanted().length;
       adapt.disabled=!tasks.length;
@@ -332,7 +335,7 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup}){
             drafts[index].mediaItems=[row.media];
           }
         }
-        await commit(drafts);dialog.close();
+        await commit(drafts,brands);dialog.close();
       }catch(e){note.textContent=e.message}
       finally{saving=false;results.inert=false;close.disabled=next.disabled=back.disabled=false}
       return;
@@ -351,7 +354,7 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup}){
         note.textContent='Woche '+(i+1)+' von '+weeks()+' · '+rows.length+' Texte fertig';
         const data={kind:'plan',prompt,channels:targets,count:slots.length,
           source:JSON.stringify({slots,zone,previousTopics:rows.map(r=>r.title)})};
-        const {result}=await api('generate',data,active.signal,model,find('input[type=checkbox]').checked);
+        const {result}=await api('generate',data,active.signal,model,useNotes());
         if(result?.posts?.length!==slots.length)throw Error('Unvollständige Woche.');
         rows.push(...result.posts.map((p,j)=>({...p,local:slots[j],selected:true})));
       }

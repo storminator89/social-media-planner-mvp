@@ -1,12 +1,17 @@
 import {CHANNELS} from './model.js';
 import {readDeliveries} from './performance-history.js';
 import {actionIcon,channelIconName} from './takt-icons.js';
+import {reportFilters, reportQuery} from './report-navigation.js';
 import {stageStudioAnalysis} from './editorial-dashboard.js';
 
 const nodes = Object.fromEntries([...document.querySelectorAll('[id^="performance-"]')]
   .map(node => [node.id.slice('performance-'.length),node]));
 const names = Object.fromEntries(CHANNELS.map(({id,name})=>[id,name]));
 for(const channel of CHANNELS) nodes.provider.add(new Option(channel.name,channel.id));
+const report = reportFilters(location.search);
+if (report.provider) nodes.provider.value = report.provider;
+nodes.period.value = report.days;
+nodes.mode.value = report.mode;
 let deliveries = [];
 let filter = 'all';
 function showHistory() {
@@ -168,7 +173,10 @@ async function load() {
   const days = Number(nodes.period.value);
   nodes.status.textContent = 'Beiträge werden geladen …';
   nodes.posts.replaceChildren();
-  nodes.connect.hidden = nodes.analysis.hidden = true;
+  nodes.comments.href = '/comments.html' + reportQuery({
+    provider, days: nodes.period.value, mode: nodes.mode.value
+  });
+  nodes.settings.hidden = nodes.connect.hidden = nodes.analysis.hidden = true;
   nodes.refresh.disabled = true;
   analysis = '';
   try {
@@ -192,10 +200,14 @@ async function load() {
     } else if (response.ok && data.provider === provider && data.days === days && Array.isArray(data.posts)) {
       renderPosts(data);
     } else {
+      nodes.settings.hidden = false;
       nodes.status.textContent = 'Beitragsleistung ist gerade nicht verfügbar.';
     }
   } catch {
-    if (!controller.signal.aborted) nodes.status.textContent = 'Beitragsleistung ist gerade nicht verfügbar.';
+    if (!controller.signal.aborted) {
+      nodes.settings.hidden = false;
+      nodes.status.textContent = nodes.mode.hidden || nodes.mode.value === 'history' ? 'Versandverlauf ist gerade nicht verfügbar.' : 'Beitragsleistung ist gerade nicht verfügbar.';
+    }
   } finally {
     if (currentRequest === controller) nodes.refresh.disabled = false;
   }

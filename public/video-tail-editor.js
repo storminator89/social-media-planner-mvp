@@ -1,3 +1,4 @@
+import {createVideoCutDialog} from './video-cut-dialog.js';
 import {analyzeTailCuts,trimWebMTail,WebMFinalizationError} from './video-tail-packet-editor.mjs';
 export function tailErrorMessage(error,fallback='Dieses WebM kann hier nicht gekürzt werden. Original unverändert.'){
  if(error instanceof WebMFinalizationError){
@@ -44,7 +45,7 @@ export function tailReplacement(result,source){
  return {type:'video/webm',name:source.name,alt:source.alt,dataUrl:'data:video/webm;base64,'+btoa(binary)};
 }
 export function createVideoTailEditor({onApply,onBusy=()=>{},document:doc=document,URL:urls=URL}={}){
- const dialog=doc.createElement('dialog');dialog.className='video-tail-dialog';dialog.setAttribute('aria-labelledby','video-tail-title');dialog.innerHTML=`<h2 id="video-tail-title">WebM-Ende kürzen</h2><p>Nur kompatible VP8/Opus-WebM · max. 8 MiB / 16 s · nur Ende</p><div class="video-tail-previews"><section><h3>Original</h3><video data-tail="source" controls playsinline preload="metadata"></video><a data-tail="download">Original herunterladen</a></section><section><h3>Geprüfter Ausschnitt</h3><video data-tail="output" controls playsinline preload="metadata"></video></section></div><label>Ende (Paketgrenze)<select data-tail="cut" disabled></select></label><p data-tail="detail"></p><p data-tail="status" role="status" aria-live="polite"></p><p>Schnitt an Paketgrenzen; letztes Bild ggf. kürzer. Übernehmen, dann Beitrag speichern.</p><div class="video-tail-actions"><button type="button" data-tail="cancel" class="button subtle">Abbrechen</button><button type="button" data-tail="apply" class="button primary" disabled>Ausschnitt übernehmen</button></div>`;doc.body.append(dialog);
+ const {dialog}=createVideoCutDialog(doc,'webm-tail');
  const $=name=>dialog.querySelector(`[data-tail="${name}"]`);let generation=0,controller=null,sourceURL=null,outputURL=null,source=null,bytes=null,result=null,current=null,working=false,decodedReady=false,outputRevision=0,returnFocus=null;
  const status=text=>{$('status').textContent=text;};
  function clearPlayer(name){const player=$(name);try{player.pause();player.removeAttribute('src');player.load();}catch{}}

@@ -93,7 +93,11 @@ export async function publishFacebookPagePost({
   const scheduled = scheduledAt !== null;
   if (scheduled && (!Number.isSafeInteger(scheduledAt) || scheduledAt <= 0))
     throw new FacebookPublishError('FACEBOOK_INVALID_SCHEDULE',422);
-  const photo = image && photoForm(image,scheduled ? '' : text);
+  const reel = image?.mimeType === 'video/mp4';
+  if (reel && (!(image.bytes instanceof Uint8Array) || image.bytes.length > 8*1024*1024 ||
+      image.bytes.length < 12 || ![102,116,121,112].every((v,i)=>image.bytes[i+4]===v)))
+    throw new FacebookPublishError('FACEBOOK_INVALID_REEL',422);
+  const photo = image && !reel && photoForm(image,scheduled ? '' : text);
   const proof = appSecret === undefined ? null : await metaAppSecretProof(appSecret,token);
   const request = createHTTP(transport, {requestCache:false,requestRedirect:'manual'});
   const deadline = createDeadline(timeoutMs);
@@ -113,6 +117,26 @@ export async function publishFacebookPagePost({
   }
   let externalPostId;
   try {
+    if (reel) {
+      // Only a successful finish can cause publication. Never retry that request.
+      const start = await post('video_reels',new URLSearchParams({upload_phase:'start'}));
+      const videoId = start.video_id;
+      const upload = 'https://rupload.facebook.com/video-upload/'+apiVersion+'/'+videoId;
+      if (!isMetaId(videoId) || upload !== start.upload_url)
+        throw new FacebookPublishError('FACEBOOK_INVALID_UPLOAD',422);
+      const put = await request(upload,{method:'POST',headers:{
+        Authorization:'OAuth '+token,'Content-Type':'application/octet-stream',
+        offset:'0',file_size:String(image.bytes.length)
+      },body:image.bytes},deadline);
+      if (put.status!==200 || put.body.success!==true || put.body.error)
+        throw new FacebookPublishError('FACEBOOK_UPLOAD_FAILED',422);
+      const finish = await post('video_reels',new URLSearchParams({
+        video_id:videoId,upload_phase:'finish',video_state:scheduled?'SCHEDULED':'PUBLISHED',description:text,
+        ...(scheduled?{scheduled_publish_time:String(scheduledAt)}:{})
+      }));
+      if (finish.success!==true) throw unconfirmed();
+      return {provider:'facebook',videoId};
+    }
     if (photo && !scheduled) externalPostId = (await post('photos',photo)).post_id;
     else {
       const feed = new URLSearchParams({message:text,published:String(!scheduled)});
