@@ -81,7 +81,7 @@ try{
       await page.locator('[name=model]').selectOption(settings.model);
       await page.locator('[data-enable]').click();
       await page.locator('dialog.redplan').waitFor({state:'detached'});
-      await page.locator('#weekly-home button').click();
+      await page.locator('#weekly-home').getByRole('button',{name:'Vorschläge prüfen'}).click();
       const evidence=page.locator('.rp-results article .rp-evidence').first();
       await evidence.locator('summary').click();
       assert.equal(await evidence.locator('a').getAttribute('href'),'https://github.com/acme/academy/releases/latest');

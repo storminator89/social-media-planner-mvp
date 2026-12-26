@@ -1,3 +1,4 @@
+import {keepInboxBrief} from './inbox-brief.js';
 import {createSignalUI,enrichComment} from './inbox-insights.js';
 import {workKey,completed,setCompleted,sortedPosts} from './inbox-work.js';
 import {trackInbox,markViewed,names,inboxRoot as root,current} from './comment-alerts.js';
@@ -25,7 +26,11 @@ const drafts=new Map();
 const queued=new Map();
 const reports=new Map(), failures=new Map();
 const includes=id=>nodes.provider.value==='all'||nodes.provider.value===id;
-let view='all';
+let view=new URLSearchParams(location.search).get('view')==='open'?'open':'all';
+let inboxScope=null,lastLoaded=0;
+function briefCounts(done=completed()){
+  if(inboxScope&&lastLoaded)keepInboxBrief(inboxScope,entries,done,lastLoaded,nodes.provider.value);
+}
 nodes.sources.open=matchMedia('(min-width: 900px)').matches;
 nodes.tabs.onclick=event=>{
   const button=event.target.closest('[data-view]');
@@ -89,11 +94,17 @@ let aiEnabled = false,brands;
 async function request(path,data,timeoutMs = 18000) {
   const {response,value} = await boundedRequest(path,{
     method:data ? 'POST' : 'GET',headers:{Accept:'application/json','X-Planner-Request':'1',
+      ...(path==='/api/ai/status'?{'X-Takt-Inbox':'1'}:{}),
       ...(path==='/api/ai/generate'?{...modelHeader(nodes.model),...brands.headers()}:{}),
       ...(data ? {'Content-Type':'application/json','X-Planner-Request':'1'} : {})},
     body:data ? JSON.stringify(data) : undefined,redirect:'error',cache:'no-store',credentials:'same-origin',
   },{timeoutMs});
   if (!response.ok) throw new Error(value?.error?.code || 'UNAVAILABLE');
+  if(path==='/api/ai/status'){
+    const scope=response.headers?.get?.('X-Takt-Briefing');
+    inboxScope=inboxScope&&inboxScope!==scope?'changed':scope;
+    briefCounts();
+  }
   return value;
 }
 
@@ -244,6 +255,7 @@ function filterInbox(){
     button.querySelector('b').textContent=String(counts[button.dataset.view]);
   }
   signals.update(visible);
+  briefCounts(done);
   nodes.read.disabled=!visibleNew;
   nodes.count.hidden=!entries.length||(!query&&!!matches);
   nodes.count.textContent=matches?matches+' Treffer':query||signals.active||unreadOnly()?'Keine passenden Kommentare.':
@@ -318,6 +330,7 @@ async function renderInbox(){
     card.querySelector('.inbox-post > .inbox-status').hidden=!post.hasMore;
     return card;
   });
+  lastLoaded=Date.now();
   nodes.posts.replaceChildren(...cards);
   signals.restore(previous);
   for(const e of entries)if(expanded.has(e.key))e.row.querySelector('details').open=true;
@@ -336,6 +349,7 @@ async function renderInbox(){
 let loadId=0,deferredRender=false;
 async function load(){
   const id=++loadId;
+  lastLoaded=0;
   deferredRender=false;
   generation++;
   const provider=nodes.provider.value;
@@ -347,7 +361,7 @@ async function load(){
   if(nodes.search.dataset.channel!==provider){
     nodes.query.value='';
     nodes.only.setAttribute('aria-pressed','false');
-    view='all';
+    if(nodes.search.dataset.channel)view='all';
   }
   nodes.search.dataset.channel=provider;
   nodes.unread.hidden=nodes.count.hidden=nodes.search.hidden=nodes.tabs.hidden=nodes.settings.hidden=true;

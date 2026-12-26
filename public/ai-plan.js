@@ -262,7 +262,10 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
     },
     review(state){
       weeklyReview=state;
-      rows=state.rows.map(row=>({...row,selected:true}));
+      const single=typeof openWeek==='object'&&openWeek?.version===state.version&&state.rows[openWeek.index];
+      rows=state.rows.map((row,index)=>({...row,index,selected:true})).filter(row=>!single||row.index===openWeek.index);
+      if(typeof openWeek==='object'&&!single)warn('Vorschläge aktualisiert. Bitte die neue Auswahl prüfen.');
+      openWeek=false;
       targets=state.settings.targets;
       showReview();
     }
@@ -485,7 +488,7 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
         if(series)try{
           await series.remember(drafts.map((d,i)=>({id:d.id,format:selected[i].evidence.focus})));
         }catch{warn('Entwürfe gespeichert. Zuordnung unter Kampagnen → Beiträge zuordnen prüfen.')}
-        if(weeklyReview)try{await weeklyRequest('dismiss',weeklyReview)}
+        if(weeklyReview)try{await weeklyRequest('resolve',weeklyReview,selected.map(row=>row.index))}
         catch{warn('Entwürfe gespeichert. Offene Wochenvorschläge bitte prüfen.')}
         dialog.close();
       }catch(e){note.textContent=e.message}

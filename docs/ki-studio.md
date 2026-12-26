@@ -2,6 +2,16 @@
 
 [Zurück zur README](../README.md)
 
+## Dein Briefing
+
+Öffne in der Übersicht **Briefing**. Auf dem Handy führt der Pfeil unter den Werkzeugen direkt dorthin. Die Aufgaben entstehen aus deinen Daten.
+
+- **Wochenplan**. Öffne eine einzelne Karte, ergänze bei Bedarf ein Bild und speichere den Entwurf. Mit **Vorschläge prüfen** kannst du mehrere auf einmal bearbeiten. Nur gespeicherte oder ausdrücklich verworfene Vorschläge verschwinden. Der Kalender übernimmt Entwürfe ohne Versand.
+- **Kommentare**. Nach dem Öffnen des Postfachs zeigt das Briefing im selben Tab mögliche Kundenanfragen aus der zuletzt geladenen Kanalauswahl. Der Link öffnet die offenen Treffer. Die Zahl ist ein Texthinweis, keine bestätigte Anfrage. Im Tab bleiben bis zu 24 Stunden nur Anzahl, Kanalfilter, Zeitpunkt und eine kontogebundene Kennung. Das Briefing ruft keine zusätzlichen Kommentare ab.
+- **Kunden & Freigaben**. Du siehst nur Bereiche, in denen du gerade prüfen, überarbeiten oder eine Freigabe übernehmen kannst.
+- **Kampagnen**. Takt zeigt dir fällige Auswertungen und Ziele mit Rückstand. Bei fehlenden Zahlen kannst du Messwerte ergänzen.
+- **Wiederverwenden**. Beiträge mit erfassten Verkäufen, Anfragen oder Anmeldungen aus den letzten 30 Kalendertagen (UTC) kannst du als Serie weiterentwickeln. Takt übernimmt den aktuellen Kanaltext und die zugeordnete Marke. Alte Takt-Messparameter werden aus der Kopie entfernt.
+
 ## Autopilot und Content Radar
 
 Öffne **Übersicht → Autopilot → Ziel & Quellen**. Beschreibe dein Ziel, deine Zielgruppe und bis zu zwölf Schwerpunkte, durch Kommas getrennt. Wähle bei Bedarf eine Marke. Auf der gehosteten Site nutzt Takt dafür den verschlüsselten Speicher aus [Migration 0044](../drizzle/0044_editorial_records.sql).

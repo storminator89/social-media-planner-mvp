@@ -5,6 +5,7 @@ import {insertAttribution} from './outcome-stats.js';
 import {openCampaigns} from './campaigns.js';
 import {calendarBatch} from './campaign-core.js';
 import {showRadarHome} from './content-radar.js';
+import {showDaily} from './daily.js';
 import {showWeeklyHome} from './ai-weekly.js';
 import {createDeliveryWatch} from './delivery-health.js';
 import {storageSummary,createArchiveBrowser,archiveNavigation} from './planner-storage.js';
@@ -587,8 +588,10 @@ function render(){
       void homeActions.show($('#home-actions'),state);
       if(config.enableHostedProviderCallbacks){
         deliveryWatch.show($('#delivery-watch'),state);
+        refreshBriefing();
+        const holder=$('#weekly-home');
         void showRadarHome($('#radar-home'),openEditorialPlan,showCampaigns).then(()=>{
-          if(view==='home')void showWeeklyHome($('#weekly-home'),openEditorialPlan);
+          if(view==='home'&&holder?.isConnected)void showWeeklyHome(holder,openEditorialPlan);
         });
       }
     }
@@ -2867,6 +2870,12 @@ function applyCaption(text){
   field.value=text;
   field.dispatchEvent(new Event('input',{bubbles:true}));
 }
+$('#daily-jump').onclick=()=>{
+  const target=$('#daily-title');
+  if(!target)return;
+  target.focus({preventScroll:true});
+  $('#daily-home').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+};
 $('#ai-plan').onclick=()=>openEditorialPlan();
 async function saveEditorialDrafts(drafts,brands,revision,zone){
   if(saving||workspacePlannerReading||revision!==state.revision||zone!==currentZone())
@@ -2881,12 +2890,16 @@ async function saveEditorialDrafts(drafts,brands,revision,zone){
     return true;
   }finally{saving=false}
 }
+function refreshBriefing(){
+  if(view==='home'&&plannerLoaded&&!localFallback&&config.enableHostedProviderCallbacks)
+    void showDaily($('#daily-tasks'),{posts:state.posts,zone:currentZone(),campaigns:showCampaigns});
+}
 function showCampaigns(source=null,selected=null,experiments=false){
   if(calendarRescheduleBusy())return;
   let revision=state.revision;
   const zone=currentZone();
   const open=experiments?openExperiments:openCampaigns;
-  open({posts:state.posts,zone,channels:state.channels,source,selected,plan:openEditorialPlan,
+  open({posts:state.posts,zone,channels:state.channels,source,selected,plan:openEditorialPlan,changed:refreshBriefing,
     experiments:()=>showCampaigns(null,null,true),
     async commit(drafts,brands){
       const assigned=await saveEditorialDrafts(drafts,brands,revision,zone);

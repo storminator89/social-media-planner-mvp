@@ -22,6 +22,8 @@ async function directory(postId,body){
   return result;
 }
 
+export async function savedBrand(postId){return (await directory(postId)).brandId??null}
+
 export function brandPicker(select,{postId=null,initial=null,changed=()=>{},warn=()=>{},manage=true}={}){
   let selected=null,version,change=0,busy=false,blocked=false,binding=false;
   const alive=()=>instances.get(select)===api;
