@@ -1,0 +1,39 @@
+.strategy-setup {border-radius:16px;background:#f6f5fd;padding:8px 16px}
+.strategy-setup>summary {color:#463687;cursor:pointer;font-size:.94rem;font-weight:650;line-height:1.55;padding-block:6px}
+.strategy-setup[open]>*+* {margin-block:12px}
+.strategy-setup .ed-field :is(input,select) {background-color:white}
+.strategy-setup .ed-field input:disabled {opacity:.5}
+#radar-home .ed-button.strategy-button {justify-content:space-between;gap:14px;padding:12px 18px;border-radius:16px;text-align:left;background:#f4f2ff;flex-wrap:nowrap}
+#radar-home .ed-button.strategy-button:hover {background:#eae6ff}
+#radar-home .strategy-button span {display:grid;gap:4px;overflow-wrap:anywhere}
+#radar-home .strategy-button strong {font-size:1rem;font-variant-numeric:tabular-nums;color:#312858}
+#radar-home .strategy-button small {font-weight:500}
+.strategy-goal {display:grid;border-radius:22px;background:#f3f1fc;gap:12px;padding:14px 22px 20px}
+.strategy-goal .ed-line>strong:first-child {color:#483e7b}
+.strategy-goal>.ed-button {justify-self:start;margin:-6px 0 -12px -12px}
+.strategy-goal .ed-line:first-child .ed-button {padding-inline:6px;margin-block:-6px}
+.strategy-goal .ed-line:first-child {gap:4px}
+.strategy-goal .strategy-value {font-size:clamp(1.45rem,3vw,2rem);font-weight:700;letter-spacing:-.04em;overflow-wrap:anywhere}
+.strategy-goal .ed-badge {background:#fff;font-size:.9rem}
+.strategy-goal progress {width:100%;height:10px;border:0;border-radius:9px;overflow:hidden;background:#dedaef;accent-color:#6853c8}
+.strategy-goal progress::-webkit-progress-bar {background:#dedaef}
+.strategy-goal progress::-webkit-progress-value {background:#6853c8;border-radius:9px}
+.strategy-goal progress::-moz-progress-bar {background:#6853c8;border-radius:9px}
+.strategy-weeks {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.strategy-week {display:grid;gap:9px;border-radius:18px;border:1px solid var(--edge);padding:16px;grid-template-rows:auto auto 1fr auto;overflow-wrap:anywhere}
+.strategy-week>strong {font-size:1.1rem;letter-spacing:-.02em}
+.strategy-week .ed-badge {font-size:.82rem}
+.strategy-week:nth-child(4n+2) .ed-badge {background:#e7f7f1;color:#21624c}
+.strategy-week:nth-child(4n+3) .ed-badge {background:#fff2e1;color:#835519}
+.strategy-week:nth-child(4n) .ed-badge {background:#e9f1fb;color:#225690}
+.strategy-week p {color:#564f70}
+.strategy-week .ed-button {justify-self:start}
+@media (max-width:640px){
+  .strategy-weeks {grid-template-columns:minmax(0,1fr);gap:10px}
+  .strategy-goal {padding:12px 16px 16px;gap:10px}
+  #radar-home .ed-button.strategy-button {flex-basis:100%}
+  .ed-dialog[aria-label=Autopilot] .ed-nav:has(>.ed-button:nth-child(3)):not(:has(>.ed-button:nth-child(4))) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ed-dialog[aria-label=Autopilot] .ed-nav .ed-button {padding-inline:4px;line-height:1.2}
+  .ed-dialog:has(.strategy-goal) .ed-foot :is(.ed-actions,.primary) {width:100%}
+  .ed-nav:has(>.ed-button:nth-child(4)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}

@@ -1,3 +1,5 @@
+import {strategyReport,validObjective} from './strategy.mjs';
+import {nextMonday} from '../workflows/ai-week.mjs';
 import {releaseStatus,releaseAction,changedSetup} from './release-pilot.mjs';
 import {knowledge} from './knowledge.mjs';
 import {editorialRecord,exactFields,validLine} from './editorial.mjs';
@@ -10,7 +12,9 @@ const sourceKinds=['own','industry','competitor','release'];
 const bounded=(value,max)=>value.replace(/\s+/gu,' ').trim().slice(0,max).toWellFormed();
 const terms=value=>[...new Set(value.split(/[,\n]+/).map(x=>x.trim()).filter(Boolean))].slice(0,12);
 function settings(data,origin){
-  if(!exactFields(data,saveFields)||!validLine(data.goal,600)||!validLine(data.audience,300)||!validLine(data.topics,240)||
+  const withObjective=Object.hasOwn(data??{},'objective');
+  if(!exactFields(data,withObjective?[...saveFields,'objective']:saveFields)||
+     !validLine(data.goal,600)||withObjective&&(!validObjective(data.objective)||!data.goal.trim())||!validLine(data.audience,300)||!validLine(data.topics,240)||
      typeof data.auto!=='boolean'||!(data.brandId===null||validLine(data.brandId,64)&&data.brandId.trim())||
      !Array.isArray(data.sources)||data.sources.length>8||!data.goal.trim()&&!data.sources.length||
      data.auto&&!data.sources.length)return null;
@@ -52,7 +56,8 @@ export async function radarBrief(env,owner,origin,edition,brandId,now,used=[]){
   const {goal,audience,topics}=data.config;
   const stories=rankedStories(data,now).filter(s=>!s.hidden&&!used.includes(s.id)&&
     (s.date??s.found)<=now+hour&&now-(s.date??s.found)<30*24*hour);
-  return {goal,audience,topics:terms(topics),stories};
+  const strategy=await strategyReport(env,owner,origin,data,now,terms(topics));
+  return {goal,audience,topics:terms(topics),stories,...(strategy?{plan:strategy.plan}:{})};
 }
 async function storyId(page){
   const data=new TextEncoder().encode(JSON.stringify([page.url,page.title,page.body]));
@@ -102,13 +107,15 @@ export async function radar(context){
   const {store,data}=saved;
   const conflict=()=>error(409,'RADAR_CHANGED','Radar wurde geändert. Bitte neu laden.');
   const invalid=()=>error(400,'RADAR_INPUT','Bitte Ziel und eindeutige öffentliche HTTPS-Adressen ohne URL-Parameter prüfen.');
-  function view(state,version){
+  async function view(state,version){
     const {config,last,edition,checks}=state;
     const running=!!state.running&&now-state.running<60000;
     const due=!!config?.auto&&!running&&(!last||now-last>=24*hour);
     const items=rankedStories(state,now).map(({score,...item})=>item);
     const release=releaseStatus(state,now);
-    return json({config,edition,items,last,version,checks,running,due,web:!!transport,...(release?{release}:{})});
+    const strategy=config?.objective?await strategyReport(env,owner,origin,state,now,terms(config.topics)):null;
+    return json({config,edition,items,last,version,checks,running,due,web:!!transport,
+      ...(release?{release}:{}),...(strategy?{strategy}:{})});
   }
   async function save(next,target=store){
     const version=await target.save(next);
@@ -127,8 +134,17 @@ export async function radar(context){
     const sameBrand=data.config?.brandId===config.brandId;
     const keep=item=>sameBrand&&config.sources.some(s=>s.url===item.source);
     const changed=!sameBrand||JSON.stringify(data.config.sources)!==JSON.stringify(config.sources);
-    const edition=Object.keys(config).every(key=>JSON.stringify(config[key])===JSON.stringify(data.config?.[key]))?data.edition:crypto.randomUUID();
-    return save({...(edition===data.edition?data:changedSetup(data,config)),config,edition,last:changed?null:data.last,
+    const edition=Object.keys(config).length===Object.keys(data.config??{}).length&&Object.keys(config).every(key=>JSON.stringify(config[key])===JSON.stringify(data.config?.[key]))?data.edition:crypto.randomUUID();
+    const sameCycle=sameBrand&&config.objective?.metric===data.config.objective?.metric&&config.goal===data.config.goal;
+    let cycleStart=null;
+    if(config.objective){
+      if(sameCycle&&data.cycleStart)cycleStart=data.cycleStart;
+      else{
+        const profile=await env.DB.prepare('SELECT timezone FROM planner_profiles WHERE owner_id=?').bind(owner).first();
+        cycleStart=nextMonday(now,profile?.timezone||'UTC');
+      }
+    }
+    return save({...(edition===data.edition?data:changedSetup(data,config)),config,cycleStart,edition,last:changed?null:data.last,
       checks:data.checks.filter(keep),history:data.history.filter(keep),
       items:data.items.filter(keep).map(item=>({...item,kind:config.sources.find(s=>s.url===item.source).kind}))});
   }

@@ -69,7 +69,8 @@ export function planDrafts(rows,channels,zone,posts,now=new Date()){
     if(texts.has(text.trim()))fail('Doppelter Beitrag.');
     texts.add(text.trim());
     const draft={id:crypto.randomUUID(),title:title.trim(),text:text.trim(),channels:[...channels],
-      status:'draft',tags:['Vorschlag '+local.replace('T',' ')],variantTexts,mediaItems:media?[{...media,alt}]:[],cover:null,
+      status:'draft',tags:['Vorschlag '+local.replace('T',' '),
+        ...(row.evidence?.phase&&row.evidence.topic&&row.evidence.topic.length<=52?['Thema · '+row.evidence.topic]:[])],variantTexts,mediaItems:media?[{...media,alt}]:[],cover:null,
       scheduledAt:null,scheduledInstant:null,scheduleBinding:null,timeZone:zone,createdAt:stamp,updatedAt:stamp};
     const errors=validatePost(draft);
     if(errors.length)fail(errors[0]);
@@ -94,6 +95,8 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
   dialog.setAttribute('aria-labelledby','rp-heading');
   const tomorrow=dateKey(addDays(zonedNow(zone),1));
   const options=CHANNELS.filter(c=>channels.some(x=>x.id===c.id&&x.enabled));
+  if(radar?.range?.start===nextMonday(Date.now(),zone)&&radar?.plan?.topic&&
+     options.some(c=>c.id===radar.plan.channel))channel=radar.plan.channel;
   dialog.innerHTML=`<header><h2 id="rp-heading">${icon('sparkles')} KI-Redaktionsplan</h2>
     <button data-close aria-label="Schließen">${icon('x')}</button></header>
     <details class="rp-weekly" hidden></details>
@@ -139,6 +142,10 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
       for(const b of all('[data-day]'))b.setAttribute('aria-pressed',String(Number(b.dataset.day)>=1&&Number(b.dataset.day)<=Math.min(n,5)));
       find('.brand-picker').inert=useKnowledge.inert=true;
       find('#rp-heading').lastChild.textContent=' Serie planen';
+    }else if(radar.range){
+      find('[type=date]').value=radar.range.start;
+      find('[name=weeks]').value=String(radar.range.weeks);
+      context.append(node('span','','Strategie · '+(radar.range.weeks===1?'eine Woche':radar.range.weeks+' Wochen')));
     }else if(story&&radar.stories.length===1&&!radar.repeat){
       context.append(sourceLink(story),node('p','',story.title));
       const first=all('[data-day]').find(b=>b.dataset.day===String(new Date(tomorrow+'T12:00').getDay()));
@@ -508,7 +515,7 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
       weekly.inert=true;
       for(const [i,slots] of batches.entries()){
         note.textContent='Woche '+(i+1)+' von '+batches.length+' · '+rows.length+' Texte fertig';
-        const {context,evidence}=series?recycleBrief(series,slots,rows.length):editorialAngles(radar,slots,rows.length);
+        const {context,evidence}=series?recycleBrief(series,slots,rows.length):editorialAngles(radar,slots,rows.length,{targets,next:nextMonday(Date.now(),zone)});
         const data={kind:'plan',prompt,channels:targets,count:slots.length,
           source:JSON.stringify({slots,zone,previousTopics:rows.map(r=>r.title),...context})};
         const {result}=await api('generate',data,active.signal,model,useNotes());
