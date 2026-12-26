@@ -2,6 +2,7 @@ import {action,iconAction,node,sourceLink,field,input,choose,editorialDialog} fr
 import {objectiveButton,objectiveFields,strategyPanel} from './strategy.js';
 import {pilotTab,releaseSource,reviewCard,waitingLabel} from './release-pilot.js';
 import {brandPicker} from './ai-brands.js';
+import {previewConfig} from './autopilot-start.js';
 
 const kinds=[['own','Eigene Website'],['release','GitHub-Releases'],['industry','News & RSS'],['competitor','Wettbewerb']];
 const date=ms=>new Intl.DateTimeFormat('de-DE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(ms);
@@ -26,7 +27,7 @@ function brief(data,story,repeat){
     prompt:[goal,angle].filter(Boolean).join('\n'),stories:story?[story]:active(data)};
 }
 
-function openRadar(start,{update,plan,campaigns,access},firstTab){
+function openRadar(start,{update,plan,campaigns,access},firstTab,entry){
   const ui=editorialDialog('Autopilot','sparkles'),{main,tools,panel,tab,message,run,close}=ui;
   let data=start,archived=false,query='',mode='all';
   const save=value=>{data=value;update(data)};
@@ -127,7 +128,18 @@ function openRadar(start,{update,plan,campaigns,access},firstTab){
       action('Wöchentlich vorbereiten',()=>transfer(null,true),'sparkles','primary'));
   }
   function configure(){
-    const config=data.config||{};
+    const preview=entry?.proposal?previewConfig(data.config,entry.proposal):null;
+    const config=preview?.config??data.config??{};
+    if(entry?.invalid)message('Vorlage ungültig. Bitte die Quellen selbst eintragen.',true);
+    const shortcuts=node('div','ed-actions radar-shortcuts');
+    if(preview){
+      const top=node('div','ed-line radar-preview');
+      const status=preview.changed?'Vorlage aus Link · Nicht gespeichert':'Keine neuen Angaben';
+      top.append(node('strong','ed-meta',status));
+      if(preview.changed)top.append(iconAction('Zurücksetzen',()=>{entry=null;select('config')},'undo','quiet'));
+      main.append(top,shortcuts);
+      if(preview.full)message('Maximal acht Quellen. Nicht alle Adressen passen in den Radar.',true);
+    }
     const goal=input('goal',config.goal,'Was möchtest du mit deinen Beiträgen erreichen?',600,2);
     const audience=input('audience',config.audience,'z. B. IT-Leitungen im Mittelstand',300);
     const topics=input('topics',config.topics,'KI, Entwicklung, Open Source',240);
@@ -149,13 +161,25 @@ function openRadar(start,{update,plan,campaigns,access},firstTab){
       const kind=choose(kinds,source.kind,'Art der Quelle');
       const address=input('url',source.url,'https://…',1024);address.type='url';address.setAttribute('aria-label','Öffentliche HTTPS-Adresse');
       const check=data.checks.find(c=>c.source===source.url);
-      const remove=iconAction('Quelle entfernen',()=>{row.remove();count()},'trash','quiet');
+      let shortcut;
+      const remove=iconAction('Quelle entfernen',()=>{shortcut?.remove();row.remove();count()},'trash','quiet');
       row.append(kind,address,remove);
+      if(preview?.extra.includes(source)){
+        const url=new URL(source.url);
+        const label=source.kind==='release'?url.pathname.split('/').slice(1,3).join('/'):url.hostname;
+        shortcut=action('',()=>{
+          address.focus({preventScroll:true});row.scrollIntoView({block:'center'});
+        },source.kind==='release'?'tag':'link');
+        shortcut.append(node('span','',label));
+        shortcut.setAttribute('aria-label','Quelle prüfen · '+label);
+        shortcuts.append(shortcut);
+        row.append(node('small','ed-meta','Neu · '+label));
+      }
       if(check&&!check.ok){
         row.append(node('small','ed-problem','Nicht erreichbar · Adresse und Format prüfen.'));
         address.setAttribute('aria-invalid','true');
       }else if(waitingLabel(check))row.append(node('small','ed-meta',waitingLabel(check)));
-      const clearStatus=()=>{row.querySelector('small')?.remove();address.removeAttribute('aria-invalid')};
+      const clearStatus=()=>{shortcut?.remove();row.querySelector('small')?.remove();address.removeAttribute('aria-invalid')};
       address.oninput=kind.onchange=clearStatus;
       sources.append(row);count();
       if(focus)address.focus();
@@ -166,7 +190,7 @@ function openRadar(start,{update,plan,campaigns,access},firstTab){
       if(confirm('Ziel, Quellen, Themen und offene Release-Vorschläge löschen? Bereits erstellte Wochenvorschläge bleiben erhalten.'))
         void run(async()=>{save(await radarRequest(data,'clear'));close()});
     },'trash','quiet'));
-    tools.append(action('Speichern',()=>run(async()=>{
+    tools.append(action(preview?.extra.length?'Speichern & prüfen':'Speichern',()=>run(async()=>{
       brands.headers();
       const links=[...sources.children].map(row=>({kind:row.querySelector('select').value,url:row.querySelector('input').value.trim()}));
       const next={goal:goal.value.trim(),audience:audience.value.trim(),topics:topics.value.trim(),brandId:brands.id,auto:auto.checked&&!!links.length,sources:links,...objective()};
@@ -175,7 +199,10 @@ function openRadar(start,{update,plan,campaigns,access},firstTab){
       if(data.config&&data.config.brandId!==brands.id&&!confirm('Marke wechseln? Bisherige Radar-Treffer und offene Release-Vorschläge werden gelöscht.'))return;
       if(data.config?.brandId===brands.id&&data.release?.reviews.some(r=>!links.some(l=>l.url===r.story.source))&&
         !confirm('Die offenen Vorschläge der entfernten Projekte verwerfen?'))return;
+      if(preview&&data.config?.auto&&next.auto&&links.some(item=>!data.config.sources.some(s=>s.url===item.url))&&
+        !confirm('Neue Quellen zur täglichen Prüfung hinzufügen? Für die automatische Vorbereitung ist eine neue Freigabe nötig.'))return;
       save(await radarRequest(data,'save',{config:next}));
+      entry=null;
       if(links.length&&!data.last){message('Prüfe Quellen …');await refresh()}
       else{select(data.strategy?'strategy':'feed');if(!data.strategy)message('Gespeichert.')}
     },'Speichern …'),'check','primary'));
@@ -184,7 +211,7 @@ function openRadar(start,{update,plan,campaigns,access},firstTab){
 }
 
 let checking,preparing;
-export async function showRadarHome(root,openPlan,campaigns,access={zone:'UTC'}){
+export async function showRadarHome(root,openPlan,campaigns,{entry,...access}={zone:'UTC'}){
   if(!root)return;
   function paint(value){
     if(!root.isConnected)return;
@@ -201,7 +228,7 @@ export async function showRadarHome(root,openPlan,campaigns,access={zone:'UTC'})
     const summary=node('div','ed-lead');
     summary.append(node('small','','Autopilot'),node('h3','',available?.goal||'Dein Content Radar'));
     const controls=node('div','ed-actions launch-tools');
-    const open=tab=>openRadar(value,{update,plan:openPlan,campaigns,access},tab);
+    const open=(tab,entry)=>openRadar(value,{update,plan:openPlan,campaigns,access},tab,entry);
     controls.append(action('Kampagnen',()=>campaigns(),'layers'));
     if(available){
       controls.append(action(items.length+' '+(items.length===1?'Thema':'Themen'),()=>open('feed'),'search'),
@@ -237,6 +264,7 @@ export async function showRadarHome(root,openPlan,campaigns,access={zone:'UTC'})
       root.append(topics);
     }
     if(value.checks.some(c=>!c.ok))summary.append(node('small','ed-problem','Quellen prüfen'));
+    return open;
   }
   async function check(){
     const data=await radarRequest();
@@ -244,6 +272,11 @@ export async function showRadarHome(root,openPlan,campaigns,access={zone:'UTC'})
     try{return await radarRequest(data,'refresh')}catch{return radarRequest()}
   }
   try{
+    if(entry){
+      const open=paint(await radarRequest());
+      if(open&&!document.querySelector('dialog[open]'))open('config',entry);
+      return;
+    }
     checking??=check().finally(()=>{checking=null});
     const result=await checking;
     paint(result);
@@ -256,5 +289,5 @@ export async function showRadarHome(root,openPlan,campaigns,access={zone:'UTC'})
     if((result.due||result.release?.due)&&document.hidden)document.addEventListener('visibilitychange',()=>{
       if(root.isConnected&&!document.hidden)void showRadarHome(root,openPlan,campaigns,access);
     },{once:true});
-  }catch{/* The encrypted workspace is optional for the planner. */}
+  }catch{if(entry&&root.isConnected)access.notify?.('Autopilot konnte nicht geladen werden.')}
 }

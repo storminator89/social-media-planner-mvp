@@ -77,7 +77,7 @@ function proposals(root,state,open){
 }
 
 let loading;
-export async function showWeeklyHome(root,open){
+export async function showWeeklyHome(root,open,readOnly=false){
   if(!root)return;
   function paint(label,review=false){
     if(!root.isConnected)return;
@@ -102,8 +102,8 @@ export async function showWeeklyHome(root,open){
     return state;
   }
   try{
-    loading??=check().finally(()=>{loading=null});
-    const result=await loading;
+    if(!readOnly)loading??=check().finally(()=>{loading=null});
+    const result=await (readOnly?weeklyRequest():loading);
     if(!root.isConnected)return;
     if(result.issue)paint(result.issue);
     else if(result.settings){
@@ -111,12 +111,12 @@ export async function showWeeklyHome(root,open){
       if(result.rows.length)proposals(root,result,open);
     }
     else root.hidden=true;
-    if(result.due&&document.hidden){
+    if(!readOnly&&result.due&&document.hidden){
       document.addEventListener('visibilitychange',()=>{
         if(root.isConnected&&!document.hidden)void showWeeklyHome(root,open);
       },{once:true});
     }
-    if(result.status==='preparing')setTimeout(()=>{if(root.isConnected)void showWeeklyHome(root,open)},10000);
+    if(result.status==='preparing')setTimeout(()=>{if(root.isConnected)void showWeeklyHome(root,open,readOnly)},10000);
   }catch{/* The regular planner remains available without the optional vault. */}
 }
 

@@ -5,6 +5,7 @@ import {insertAttribution} from './outcome-stats.js';
 import {openCampaigns} from './campaigns.js';
 import {calendarBatch} from './campaign-core.js';
 import {showRadarHome} from './content-radar.js';
+import {autopilotEntry} from './autopilot-start.js';
 import {openRelease} from './release.js';
 import {showDaily} from './daily.js';
 import {showWeeklyHome} from './ai-weekly.js';
@@ -124,6 +125,7 @@ const mediaSource=media=>(isVideoMedia(media)&&media?.dataUrl?videoPreviewURLs.s
 const config=window.TaktConfig||{};
 const store=window.TaktStore||browserStore;
 const archiveBrowser=createArchiveBrowser();
+let autopilotStart=null;
 let plannerLoaded=false;const homeExpanded=new Set();
 const composerImages=createComposerMedia();
 let imageStudioTicket=null;
@@ -590,11 +592,12 @@ function render(){
       if(config.enableHostedProviderCallbacks){
         deliveryWatch.show($('#delivery-watch'),state);
         refreshBriefing();
-        const holder=$('#weekly-home');
+        const holder=$('#weekly-home'),entry=autopilotStart;
+        autopilotStart=null;
         void showRadarHome($('#radar-home'),openEditorialPlan,showCampaigns,{
-          zone:currentZone(),results:changed=>openResults({posts:state.posts,zone:currentZone(),changed})
+          entry,notify,zone:currentZone(),results:changed=>openResults({posts:state.posts,zone:currentZone(),changed})
         }).then(()=>{
-          if(view==='home'&&holder?.isConnected)void showWeeklyHome(holder,openEditorialPlan);
+          if(view==='home'&&holder?.isConnected)void showWeeklyHome(holder,openEditorialPlan,!!entry);
         });
       }
     }
@@ -2595,6 +2598,13 @@ const initialYoutubeReference=config.enableHostedProviderCallbacks===true && !lo
 if(initialYoutubeReference)view='queue';
 if(studioDraftLink)view='drafts';
 // Resolve navigation to a registered view. A URL can never supply an arbitrary view ID.
+function captureAutopilot(){
+  if(!config.enableHostedProviderCallbacks||!plannerLoaded||localFallback||config.storageMode!=='server')return false;
+  autopilotStart=autopilotEntry(location.hash);
+  if(!autopilotStart)return false;
+  view='home';return true;
+}
+if(!aiPost&&!returningToQueue)captureAutopilot();
 const trialRoute=location.hash==='#experiments';
 const faqTopic=/^#faq=([a-z]+)$/.exec(location.hash)?.[1];
 const viewFromHash=()=>Object.keys(plannerViews).find(id=>location.hash==='#'+id);
@@ -2625,6 +2635,9 @@ if(plannerLoaded&&Object.hasOwn(communityTopics,faqTopic)){
   const topic=communityTopics[faqTopic];
   showCampaigns({title:topic,body:'Häufige Fragen aus der Community zu „'+topic+'“. ',goal:'Häufige Fragen zu „'+topic+'“ beantworten.'});
 }
+window.addEventListener('hashchange',()=>{
+  if(location.hash.startsWith('#autopilot')&&captureAutopilot())render();
+});
 window.addEventListener('hashchange',openYoutubeReference);
 // render() normalizes the fragment to #queue. Resolve a copied link from the
 // captured initial value, including when the page loaded in a new tab.
