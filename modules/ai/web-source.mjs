@@ -29,7 +29,7 @@ export function publicSource(value){
   return {link:url.href,target:url.href};
 }
 
-function decode(text){
+export function decode(text){
   const entities={amp:'&',lt:'<',gt:'>',nbsp:' ',quot:'"',apos:"'",ndash:'–',mdash:'—',auml:'ä',ouml:'ö',uuml:'ü',szlig:'ß',Auml:'Ä',Ouml:'Ö',Uuml:'Ü'};
   return text.replace(/&(#x[\da-f]{1,6}|#\d{1,7}|[a-z]{2,12});/gi,(all,key)=>{
     if(key[0]!=='#')return Object.hasOwn(entities,key)?entities[key]:all;
@@ -37,7 +37,7 @@ function decode(text){
     return n>0&&n<=0x10ffff?String.fromCodePoint(n):' ';
   });
 }
-function extract(html,host){
+export function extract(html,host){
   const title=html.match(/<title\b[^>]{0,512}>([^<]{1,512})<\/title>/i)?.[1];
   const start=html.search(/<main\b/i),end=html.toLowerCase().indexOf('</main>',start);
   const main=start>=0&&end>start?html.slice(start,end):html;
@@ -81,7 +81,7 @@ async function readText(response){
   }finally{void reader.cancel().catch(()=>{});reader.releaseLock()}
 }
 
-export async function fetchSource(source,origin,transport){
+export async function fetchSource(source,origin,transport,feedReader=null){
   // Always derive the network destination from the visible link, even when
   // a caller hands us an already-parsed source with additional properties.
   source=publicSource(source?.link);
@@ -95,7 +95,7 @@ export async function fetchSource(source,origin,transport){
       if(target.hostname.replace(/^www\./,'')===appHost)throw Error('origin');
       response=await transport(new Request(target.href,{method:'GET',redirect:'manual',signal:control.signal,
         credentials:'omit',referrerPolicy:'no-referrer',
-        headers:{Accept:source.release?'application/vnd.github+json':source.repo?'application/vnd.github.raw+json':'text/html,text/plain,text/markdown','User-Agent':'Takt-Knowledge/1.0'}}));
+        headers:{Accept:source.release?'application/vnd.github+json':source.repo?'application/vnd.github.raw+json':feedReader?'application/rss+xml,application/atom+xml,application/xml,text/html,text/plain,text/markdown':'text/html,text/plain,text/markdown','User-Agent':'Takt-Knowledge/1.0'}}));
       if(response.redirected||response.url&&response.url!==target.href)throw Error('redirect');
       if(response.status===200)break;
       const status=response.status,location=response.headers.get('location');
@@ -109,14 +109,18 @@ export async function fetchSource(source,origin,transport){
     if(response?.status!==200)throw Error('redirect');
     const mime=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
     const types=source.release?['application/json','application/vnd.github+json']:['text/html','text/markdown','text/plain','application/vnd.github.raw+json'];
-    if(!types.includes(mime))throw Error('type');
+    const xml=feedReader&&!source.repo&&['application/rss+xml','application/atom+xml','application/xml','text/xml'].includes(mime);
+    if(!types.includes(mime)&&!xml)throw Error('type');
     const text=await readText(response),host=new URL(source.link).hostname;
+    if(xml||feedReader&&!source.repo&&/^\s*(?:<\?xml[^>]*>\s*)?<(rss|feed)\b/i.test(text))
+      return feedReader(text,source.link);
     let page;
     if(source.release){
       const item=JSON.parse(text);
       if(!item||item.draft!==false||item.prerelease!==false||typeof item.body!=='string'||!item.body.trim()||
          typeof item.tag_name!=='string'||!item.tag_name.trim())throw Error('release');
-      page={title:source.repo+' · Release',body:'# '+item.tag_name.trim()+'\n\n'+item.body.trim()};
+      const title=feedReader?source.repo+' · '+item.tag_name.trim():source.repo+' · Release';
+      page={title,body:'# '+item.tag_name.trim()+'\n\n'+item.body.trim()};
     }else{
       const title=source.file?source.repo+' · '+source.file.split('/').at(-1):source.repo||host;
       page=mime==='text/html'?extract(text,host):{title,body:text};

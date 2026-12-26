@@ -1,3 +1,5 @@
+import {radarBrief} from './radar.mjs';
+import {editorialAngles} from '../workflows/editorial-angles.mjs';
 import {applyLearning} from './post-learning.mjs';
 import {encryptedRecord,accountVault} from './openai-account.mjs';
 import {knowledge} from './knowledge.mjs';
@@ -10,7 +12,9 @@ import {freePlanSlots,weekDates,nextMonday} from '../workflows/ai-week.mjs';
 const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&
   Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k));
 function validSettings(s,profile){
-  if(!exact(s,['prompt','targets','zone','time','days','brandId','model'])||
+  const radar=Object.hasOwn(s??{},'radar');
+  if(!exact(s,['prompt','targets','zone','time','days','brandId','model',...(radar?['radar']:[])])||
+     radar&&(typeof s.radar!=='string'||s.radar.length!==36)||
      !profile?.choices.text.includes(s.model)||!Array.isArray(s.targets)||
      !s.targets.every(id=>CHANNELS.some(c=>c.id===id))||
      !Array.isArray(s.days)||s.days.length<1||s.days.length>5||
@@ -32,6 +36,7 @@ export async function weeklyPlan({env,owner,origin,now,body,performanceScope,gen
   if(!record)return error(503,'WEEKLY_UNAVAILABLE','Der verschlüsselte Speicher ist nicht verfügbar.');
   const state=record.profile??{settings:null,week:null,status:'off',rows:[]};
   const conflict=()=>error(409,'WEEKLY_CHANGED','Wochenplan geändert. Bitte erneut öffnen.');
+  const changed=()=>error(409,'RADAR_SETUP','Ziel oder Quellen geändert. Bitte den Autopiloten neu bestätigen.');
   const invalid=()=>error(400,'WEEKLY_INPUT','Bitte Thema, Modell, Kanäle und Wochentage prüfen.');
   function view(profile,version){
     const {settings,week,status,rows}=profile;
@@ -56,8 +61,10 @@ export async function weeklyPlan({env,owner,origin,now,body,performanceScope,gen
     if(state.rows.length||state.status==='preparing'&&now-state.startedAt<120000)return conflict();
     if(!validSettings(body.settings,vault?.profile))return invalid();
     const settings=body.settings;
+    if(settings.radar&&!await radarBrief(env,owner,origin,settings.radar,settings.brandId,now))return changed();
     if(settings.brandId)(await knowledge(env,owner,origin)).notes(settings.brandId);
-    return save({settings,accountVersion:vault.version,week:state.week,status:'enabled',rows:[]});
+    const used=settings.radar&&state.settings?.radar===settings.radar?state.used:[];
+    return save({settings,accountVersion:vault.version,week:state.week,status:'enabled',rows:[],used});
   }
   const {settings}=state;
   if(!settings||state.rows.length)return conflict();
@@ -74,8 +81,11 @@ export async function weeklyPlan({env,owner,origin,now,body,performanceScope,gen
   if(!slots.length)return save({...state,week,status:'full',rows:[]});
   if(plan.posts.length+slots.length>LIMITS.posts||plan.posts.reduce((n,p)=>n+p.variants.length,0)+slots.length*targets.length>LIMITS.variants)
     return error(409,'WEEKLY_CAPACITY','Bitte vor der Wochenplanung Beiträge archivieren.');
+  const brief=settings.radar?await radarBrief(env,owner,origin,settings.radar,brandId,now,state.used):null;
+  if(settings.radar&&!brief)return changed();
+  const {context,evidence}=editorialAngles(brief,slots);
   const input=normalizeAIInput({kind:'plan',prompt,channels:targets,count:slots.length,
-    source:JSON.stringify({slots,zone,previousTopics:state.topics??[]})});
+    source:JSON.stringify({slots,zone,previousTopics:state.topics??[],...context})});
   if(!input)return invalid();
   if(brandId)input.reference=await (await knowledge(env,owner,origin)).context(brandId,null,'text',prompt);
   if(brandId)await applyLearning(input,env,performanceScope,brandId);
@@ -89,10 +99,11 @@ export async function weeklyPlan({env,owner,origin,now,body,performanceScope,gen
     const response=await generate(vault.profile,model,input);
     if(response.ok){
       const {result}=await response.json();
-      if(result?.posts?.length===slots.length)rows=result.posts.map(({title,text},i)=>({title,text,local:slots[i]}));
+      if(result?.posts?.length===slots.length)rows=result.posts.map(({title,text},i)=>({title,text,local:slots[i],...(evidence[i]?{evidence:evidence[i]}:{})}));
     }
   }catch{/* Retain the claim on an uncertain response. */}
   const current=await encryptedRecord(env,scope,'weekly');
   if(current.version!==token)return conflict();
-  return save({...claim,status:rows.length?'ready':'failed',rows,topics:rows.map(r=>r.title)},current);
+  const used=[...(state.used??[]),...rows.map(r=>r.evidence?.id).filter(Boolean)].slice(-128);
+  return save({...claim,status:rows.length?'ready':'failed',rows,used,topics:rows.map(r=>r.title)},current);
 }

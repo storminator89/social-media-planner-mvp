@@ -1,3 +1,5 @@
+import {node,sourceLink} from './editorial-ui.js';
+import {editorialAngles} from './workflows/editorial-angles.mjs';
 import {freePlanSlots,nextMonday} from './workflows/ai-week.mjs';
 import {weeklyControls,weeklyRequest} from './ai-weekly.js';
 import {brandPicker,withoutBrand} from './ai-brands.js';
@@ -84,7 +86,7 @@ async function api(path,data,signal,model,knowledge){
   return value;
 }
 
-export async function openAIPlan({zone,channels,channel,posts,commit,setup,openWeek=false,refreshWeekly=()=>{},warn=()=>{}}){
+export async function openAIPlan({zone,channels,channel,posts,commit,setup,openWeek=false,radar=null,refreshWeekly=()=>{},warn=()=>{}}){
   const dialog=document.createElement('dialog');
   dialog.className='redplan';
   dialog.setAttribute('aria-labelledby','rp-heading');
@@ -116,12 +118,29 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
   const checked=key=>all('[data-'+key+'][aria-pressed=true]').map(b=>b.dataset[key]);
   const weeks=()=>Number(find('[name=weeks]').value);
   const useKnowledge=brief.querySelector('input[type=checkbox]');
-  const brands=brandPicker(find('.brand-picker'),{changed:id=>{useKnowledge.parentElement.hidden=!id}});
-  const useNotes=()=>useKnowledge.checked?brands.headers():withoutBrand();
+  const brands=brandPicker(find('.brand-picker'),{initial:radar?.brandId,changed:id=>{useKnowledge.parentElement.hidden=!id}});
+  const useNotes=()=>{
+    const headers=useKnowledge.checked?brands.headers():withoutBrand();
+    if(radar&&(headers['X-Takt-Brand']??null)!==radar.brandId)
+      throw Error('Bitte die Marke des Radars beibehalten oder das Ziel dort ändern.');
+    return headers;
+  };
+  if(radar){
+    find('textarea').value=radar.prompt;
+    const context=node('div','rp-evidence');
+    context.append(node('strong','',radar.repeat?'Autopilot · Content Radar':'Content Radar'));
+    const story=radar.stories[0];
+    if(story&&radar.stories.length===1&&!radar.repeat){
+      context.append(sourceLink(story),node('p','',story.title));
+      const first=all('[data-day]').find(b=>b.dataset.day===String(new Date(tomorrow+'T12:00').getDay()));
+      for(const b of all('[data-day]'))b.setAttribute('aria-pressed',String(b===first));
+    }else context.append(node('span','',radar.stories.length+' Themen · '+(radar.audience||'Eigene Schwerpunkte')));
+    brief.prepend(context);
+  }
   const weekly=find('.rp-weekly'),calendar=find('.rp-slot-check');
   const enable=find('[data-enable]');
   function repeating(){return !review&&!enable.hidden}
-  let weeklyReview=null,weekBusy=false;
+  let weeklyReview=null,weekBusy=false,edition=radar?.edition;
   let pendingArt;
   let status,rows=[],targets=[],saving=false,active=null,ready=false,review=false;
   function dismiss(){
@@ -207,12 +226,14 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
       if(!prompt||!targets.length||days.length<1||days.length>5||!time||!model.value)
         throw Error('Thema, Uhrzeit, Modell, Kanäle und ein bis fünf Tage auswählen.');
       const headers=useNotes();
-      return {prompt,targets,days,time,zone,model:model.value,brandId:headers['X-Takt-Brand']??null};
+      return {prompt,targets,days,time,zone,model:model.value,brandId:headers['X-Takt-Brand']??null,...(edition?{radar:edition}:{})};
     },
     async restore(settings){
       if(!ready||!status.choices?.text?.includes(settings.model))throw Error('Bitte OpenAI-Modell prüfen.');
       if(settings.zone!==zone||settings.targets.some(id=>!options.some(c=>c.id===id)))
         throw Error('Kanäle oder Zeitzone geändert. Bitte Vorgaben prüfen.');
+      radar=null;edition=settings.radar;
+      brief.querySelector('.rp-evidence')?.remove();
       await brands.refresh(settings.brandId);
       if(brands.id!==settings.brandId)throw Error('Bitte Marke prüfen.');
       useKnowledge.checked=true;
@@ -308,6 +329,14 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
         <label><input type="checkbox" data-want>Bild erstellen</label>
         <textarea data-idea aria-label="Bildidee ${i+1}" rows="2" maxlength="1800" placeholder="Optionales Motiv · sonst passend zum Basistext"></textarea>
         <div class="rp-image" hidden></div>`;
+      if(row.evidence){
+        const source=node('details','rp-evidence');
+        const {focus,topic,title,url,excerpt}=row.evidence;
+        source.append(node('summary','',[focus,title||topic].filter(Boolean).join(' · ')));
+        if(url)source.append(sourceLink(row.evidence),node('p','',excerpt));
+        else source.append(node('p','','Aus Ziel und Schwerpunkten'));
+        card.querySelector('div').after(source);
+      }
       const [include,date,title,want]=card.querySelectorAll('input'),copy=card.querySelector('textarea');
       const idea=card.querySelector('[data-idea]'),tabs=card.querySelector('.rp-versions'),reset=card.querySelector('[data-reset]');
       date.value=row.local;title.value=row.title;copy.value=row.text;
@@ -456,11 +485,12 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
       weekly.inert=true;
       for(const [i,slots] of batches.entries()){
         note.textContent='Woche '+(i+1)+' von '+batches.length+' · '+rows.length+' Texte fertig';
+        const {context,evidence}=editorialAngles(radar,slots,rows.length);
         const data={kind:'plan',prompt,channels:targets,count:slots.length,
-          source:JSON.stringify({slots,zone,previousTopics:rows.map(r=>r.title)})};
+          source:JSON.stringify({slots,zone,previousTopics:rows.map(r=>r.title),...context})};
         const {result}=await api('generate',data,active.signal,model,useNotes());
         if(result?.posts?.length!==slots.length)throw Error('Unvollständige Woche.');
-        rows.push(...result.posts.map((p,j)=>({...p,local:slots[j],selected:true})));
+        rows.push(...result.posts.map((p,j)=>({...p,local:slots[j],selected:true,evidence:evidence[j]})));
       }
     }catch(e){failure=e.name==='AbortError'?'Erstellung gestoppt.':e.message}
     finally{active=null;weekly.inert=brief.inert=false}
@@ -480,6 +510,10 @@ export async function openAIPlan({zone,channels,channel,posts,commit,setup,openW
     if(status.choices?.text?.length){
       next.disabled=true;brief.inert=true;
       await loadWeekly(openWeek);
+      if(radar&&!weekly.hidden){
+        weekly.open=!!radar.repeat;
+        if(radar.repeat)weekly.querySelector('strong').textContent='Autopilot · jede Woche vorbereiten';
+      }
       if(!weekBusy){brief.inert=false;update()}
     }
   }catch{note.textContent='KI-Status nicht verfügbar.'}
