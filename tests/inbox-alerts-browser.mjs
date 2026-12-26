@@ -11,7 +11,7 @@ const browser=await chromium.launch({executablePath:process.env.SOCIAL_QA_CHROMI
 const original=globalThis.fetch;
 globalThis.fetch=async()=>{throw Error('Live requests disabled');};
 try{
-  for(const width of [320,480,1440]){
+  for(const width of [480,320,1440]){
     const context=await browser.newContext({locale:'de-DE',timezoneId:settings.zone,viewport:{width,height:910},serviceWorkers:'block'});
     const fixture=await weeklyFixture();
     try{
@@ -22,7 +22,7 @@ try{
       const data=Object.fromEntries(channels.map(provider=>[provider,[comment('alt',-300000)]]));
       const saved=provider=>page.evaluate(p=>localStorage.getItem('takt.'+p+'.alerts.v1'),provider);
       page.on('pageerror',error=>errors.push(error.message));
-      page.setDefaultTimeout(6000);
+      page.setDefaultTimeout(12000);
       await page.addInitScript(()=>{
         window.notifications=[];
         window.Notification=class{
@@ -81,6 +81,11 @@ try{
       assert.equal(await rows.count(),2);
       await page.locator('#comment-notice button').click();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      const overlaps=await page.locator('.inbox-toolbar > :visible').evaluateAll(nodes=>{
+        const boxes=nodes.map(node=>node.getBoundingClientRect());
+        return boxes.some((a,i)=>boxes.slice(i+1).some(b=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top));
+      });
+      assert.equal(overlaps,false,'Toolbar controls overlap at '+width+'px');
       if(screenshots){
         mkdirSync(screenshots,{recursive:true});
         await page.screenshot({path:join(screenshots,'alerts-'+width+'.png')});

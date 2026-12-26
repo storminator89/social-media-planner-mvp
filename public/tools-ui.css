@@ -146,7 +146,8 @@ body #inbox-form #inbox-close {margin-right:auto}
   body.satellite main .performance-toolbar {display:grid;grid-template-columns:minmax(0,1fr) 44px}
   body.satellite main .performance-toolbar select {font-size:.94rem}
   body .performance-toolbar .icon-button {grid-area:1/2}
-  body .performance-toolbar :is(#inbox-search,[data-comment-alerts],#performance-period,#performance-mode) {grid-column:1/-1}
+  body .performance-toolbar :is(#inbox-search,#performance-period,#performance-mode),
+  body .performance-toolbar [data-comment-alerts] {grid-column:1/-1}
   body .performance-toolbar.inbox-toolbar #inbox-search {grid-row:3}
   body .inbox-post header {padding-block:14px;gap:10px}
   body .inbox-post .network {width:34px;height:34px;border-radius:11px}
