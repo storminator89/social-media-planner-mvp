@@ -1,3 +1,6 @@
+import {publicationWeek,renderPublicationWeek,reusePublication} from './home-recap.js';
+import {appointmentDeliveries,publicationRecords} from './publication-journal.js';
+import {calendarTime} from './calendar-model.js';
 import {homeDeleteButton} from './home-overview.js';
 import {CHANNELS} from './data-client/planner-targets.mjs';
 import {actionIcon,channelIconName} from './takt-icons.js';
@@ -75,10 +78,27 @@ function renderPanel({tasks,filter,limit,loading,incomplete,timeZone}){
       ${more?'Weitere anzeigen · '+(rows.length-limit):'Weniger anzeigen'}${actionIcon(more?'chevron-down':'chevron-up')}</button>`:'');
 }
 
+function showPastResults(root,plan,journal) {
+  const section=root.parentElement?.querySelector('.home-section-overdue');
+  if(!section)return;
+  const delivered=appointmentDeliveries(publicationRecords(journal??{}));
+  for(const button of section.querySelectorAll('button.home-post[data-post-id]')){
+    const post=plan.posts.find(p=>p.id===button.dataset.postId);
+    const status=button.querySelector('.home-post-status');
+    if(!status||post?.status!=='scheduled')continue;
+    const instant=Date.parse(calendarTime(post,plan.settings.timezone)?.instant);
+    const count=post.channels.filter(id=>delivered(post.id,id,instant)).length;
+    status.classList.toggle('has-delivery',count>0);
+    status.textContent=!count?'Termin vergangen':count===post.channels.length?
+      'Veröffentlicht':count+' von '+post.channels.length+' veröffentlicht';
+  }
+}
+
 // A short-lived, read-only view of the current plan. A late refresh cannot
 // replace another screen or provide evidence for starting an upload.
 export function createHomeActions({siteOrigin,readJournal,readAccounts=readHomeAccounts,now=Date.now,onOpen}){
   let root,plan,providers,controller,completedAt,filter,limit,rows=[],journal,accounts=[];
+  let recap,day='',expanded=false;
   function hide(){
     controller?.abort();
     controller=null;
@@ -89,16 +109,28 @@ export function createHomeActions({siteOrigin,readJournal,readAccounts=readHomeA
     rows=[];
     journal=null;
     accounts=[];
+    recap=null;
+    day='';
+    expanded=false;
   }
   function draw(){
     if(!root)return;
     const active=root.ownerDocument.activeElement;
     const restore=root.contains(active)&&['data-home-refresh','data-home-journal'].find(attr=>active?.hasAttribute(attr));
     const loading=!!controller;
-    rows=loading?[]:orderedTasks(plan,journal,accounts,now());
+    const at=now();
+    rows=loading?[]:orderedTasks(plan,journal,accounts,at);
+    recap=loading?null:publicationWeek(plan,journal,at);
+    if(!recap?.days.some(d=>d.key===day&&d.count))day='';
     const incomplete=!loading&&(!journal||!!journal.errors?.length||journal.historyPartial||journal.schedule?.hasMore);
     root.setAttribute('aria-busy',String(loading));
-    root.innerHTML=renderPanel({tasks:rows,filter,limit,loading,incomplete,timeZone:plan.settings.timezone});
+    const tasks=renderPanel({tasks:rows,filter,limit,loading,incomplete,timeZone:plan.settings.timezone});
+    root.innerHTML='<div class="home-triage">'+tasks+'</div>'+renderPublicationWeek(recap,day,expanded);
+    for(const video of root.querySelectorAll?.('.recap video')??[]){
+      const details=video.closest('details');
+      details.ontoggle=()=>{if(!details.open)video.pause()};
+    }
+    showPastResults(root,plan,loading?null:journal);
     root.hidden=false;
     if(restore)root.querySelector('['+restore+']')?.focus({preventScroll:true});
   }
@@ -108,6 +140,7 @@ export function createHomeActions({siteOrigin,readJournal,readAccounts=readHomeA
     const snapshot=plan;
     filter='all';
     limit=pageSize;
+    expanded=false;
     draw();
     const results=await Promise.allSettled([
       readJournal(snapshot,providers),
@@ -138,7 +171,27 @@ export function createHomeActions({siteOrigin,readJournal,readAccounts=readHomeA
     if(button.hasAttribute('data-home-refresh'))return void refresh();
     if(button.hasAttribute('data-home-journal'))return onOpen({kind:'journal'});
     if(controller)return;
-    const {homeFilter,homeIndex}=button.dataset;
+    const {homeFilter,homeIndex,recapDay,reusePublication:reuse}=button.dataset;
+    if(recap && recapDay!==undefined){
+      if(recapDay&&!recap.days.some(d=>d.key===recapDay&&d.count))return;
+      day=recapDay===day?'':recapDay;
+      expanded=false;
+      draw();
+      root.querySelector('[data-recap-day="'+recapDay+'"]')?.focus({preventScroll:true});
+      return;
+    }
+    if(recap && button.hasAttribute('data-recap-more')){
+      expanded=!expanded;
+      draw();
+      const items=root.querySelectorAll('#recap-list li');
+      (items[expanded?3:0]?.querySelector('summary,a,button')??root.querySelector('[data-recap-more]'))?.focus();
+      return;
+    }
+    if(recap && /^\d+$/.test(reuse)){
+      const draft=reusePublication(plan,recap,recap.items[reuse]);
+      if(draft)onOpen({kind:'reuse',draft});
+      return;
+    }
     if(Object.hasOwn(filters,homeFilter)){
       filter=homeFilter;
       limit=pageSize;

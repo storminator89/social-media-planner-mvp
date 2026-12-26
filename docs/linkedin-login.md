@@ -63,6 +63,13 @@ Die private Einrichtung nutzt den [Web-Flow für vertrauliche Apps](https://lear
 
 Nach der persönlichen Anmeldung in der privaten Takt-Instanz unter Verbindungen → LinkedIn → Unternehmensseiten eine separate Entwickler-App für die Community Management API einrichten. In der zweiten App die angezeigte HTTPS-Rückkehradresse unter Auth registrieren. Die Client ID und das Secret dieser App im geschützten Formular speichern. Nur der Einrichtungsinhaber kann die App-Daten ändern. Die Zugangsdaten liegen in getrennten verschlüsselten Objekten.
 
-Nach Freigabe durch LinkedIn „Unternehmensseiten verbinden“ wählen. Takt fordert nur `rw_organization_admin` und `w_organization_social` an. Die zweite App benötigt kein OpenID-Produkt. LinkedIn vergibt app-spezifische Mitglieds-IDs. Daher prüft Takt die Rollen des angemeldeten Mitglieds über die Seiten-App. Vor der Bestätigung die angezeigten Seitennamen und IDs prüfen. Zum Wechsel der App zuerst den Seitenzugriff entfernen.
+Nach Freigabe durch LinkedIn „Unternehmensseiten verbinden“ wählen. Für Seitenverwaltung und Beiträge fordert Takt `rw_organization_admin` und `w_organization_social` an. Für Kommentare kommen `r_organization_social_feed` und `w_organization_social_feed` hinzu. Die zweite App benötigt kein OpenID-Produkt. LinkedIn vergibt app-spezifische Mitglieds-IDs. Daher prüft Takt die Rollen des angemeldeten Mitglieds über die Seiten-App. Vor der Bestätigung die angezeigten Seitennamen und IDs prüfen. Zum Wechsel der App zuerst den Seitenzugriff entfernen.
 
 Im LinkedIn-Einzelversand den Absender ausdrücklich wählen. Takt prüft die genehmigte Administrator- oder Inhaltsadministratorrolle vor Vorschau und Versand. Die Organisations-ID bleibt an die Vorschau und den Termin gebunden. Bilder werden im Namen der Seite registriert. Die automatische Planung setzt einen aktiven Scheduler voraus. Bei fehlender Freigabe wird kein Seitenbeitrag gesendet.
+
+
+## Video und Kommentare für Seiten
+
+Öffne für einen gespeicherten MP4-Beitrag die LinkedIn-Einzelvorschau und wähle die Unternehmensseite als Absender. Bei fehlender Seitenfreigabe sendet Takt das Video auch dann nicht, wenn ein persönliches Profil verbunden ist.
+
+Für Antworten im Postfach benötigt der Worker die Migration `0039_linkedin_comment_replies.sql`. Fehlen einer älteren Verbindung die Kommentarrechte, erneuere die Seitenfreigabe. Ob die App diese Rechte verwenden darf, entscheidet LinkedIn.

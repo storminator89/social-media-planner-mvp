@@ -5,7 +5,7 @@ import {CHANNELS,addDays,dateKey,zonedNow} from './model.js';
 import {actionIcon as icon,channelIconName} from './takt-icons.js';
 import {isFileDrag,snapshotLaunchFiles} from './composer-file-drop.js';
 import {attachLandscape} from './horizon.js';
-import {effectiveText} from './variants.js';
+import {effectiveText,inheritedChannels} from './variants.js';
 
 const pad=n=>String(n).padStart(2,'0');
 export const clockValue=m=>pad(Math.floor(m/60))+':'+pad(m%60);
@@ -37,6 +37,10 @@ export function launchpad(week,zone){
           <div class="pad-tabs" role="group" aria-label="Kanaltexte" hidden></div>
           <textarea rows="2" maxlength="20000" aria-label="Beitragstext" placeholder="Was möchtest du teilen?"></textarea>
           <div class="pad-info"><button type="button" data-inherit hidden>${icon('undo')}Basistext</button><span data-length></span></div>
+        </div>
+        <div class="pad-fit" hidden>
+          <button type="button" data-fix-channel>${icon('edit')}<span></span></button>
+          <button type="button" data-fit-ai>${icon('sparkles')}KI kürzen</button>
         </div>
         <div class="desk-retry" role="alert" hidden></div>
         <div class="slot-advice" role="status" hidden></div>
@@ -95,6 +99,37 @@ export function quickText(initial={}){
     inherit(){delete data.variantTexts[target]},
     snapshot(){return structuredClone(data)}
   };
+}
+
+// The shared text only affects channels without their own variant. Keep
+// individual limits visible even after switching back to the shared tab.
+export function padLimits(post, target) {
+  const affected=target==='base'?inheritedChannels(post):[target];
+  const baseCount=Array.from(post.text).length;
+  const counts=new Map();
+  for(const id of post.channels){
+    const channel=CHANNELS.find(c=>c.id===id);
+    if(!channel)continue;
+    const length=Object.hasOwn(post.variantTexts,id)?Array.from(post.variantTexts[id]).length:baseCount;
+    if(length>channel.limit)counts.set(id,{...channel,over:length-channel.limit});
+  }
+  const channels=CHANNELS.filter(c=>affected.includes(c.id));
+  const limit=Math.min(20000,...channels.map(c=>c.limit));
+  const length=target==='base'?baseCount:Array.from(effectiveText(post,target)).length;
+  const worst=counts.get(target)??Array.from(counts.values()).sort((a,b)=>b.over-a.over)[0];
+  return {counts,worst,limit,length,affected};
+}
+
+export function padAIContext(copy){
+  const target=copy.target,source=copy.value;
+  const {limit,affected}=padLimits(copy.snapshot(),target);
+  const channel=CHANNELS.find(c=>c.id===target);
+  const tooLong=channel && Array.from(source).length>limit;
+  return {channels:affected,source,channelLabel:channel?.name,
+    ...(tooLong?{task:'Kürzen',shorten:'Kürze den Text für '+channel.name+' auf höchstens '+limit+
+      ' Zeichen inklusive Leerzeichen. Erhalte Fakten und Links. Gib nur den fertigen Beitrag zurück.'}:{}),
+    stillCurrent:()=>target===copy.target && source===copy.value &&
+      JSON.stringify(affected)===JSON.stringify(padLimits(copy.snapshot(),target).affected)};
 }
 
 export function installLaunchpad(root,zone,proceed,{posts=()=>[],enabled=true}={}){
@@ -278,13 +313,24 @@ export function installLaunchpad(root,zone,proceed,{posts=()=>[],enabled=true}={
     find('[data-launch=plan]').title=label+' · Im Editor prüfen';
   }
   function counter(){
-    const defs=CHANNELS.filter(c=>copy.target===c.id||copy.target==='base'&&copy.channels.includes(c.id)&&!copy.own(c.id));
-    const max=Math.min(20000,...defs.map(c=>c.limit)),length=Array.from(copy.value).length;
+    const {counts,worst,limit,length}=padLimits(copy.snapshot(),copy.target);
     const info=find('[data-length]');
-    info.textContent=length||copy.target!=='base'?length+' / '+max.toLocaleString('de-DE'):'';
-    info.classList.toggle('over',length>max);
+    info.textContent=length||copy.target!=='base'?length+' / '+limit.toLocaleString('de-DE'):'';
+    info.classList.toggle('over',length>limit);
+    const fit=find('.pad-fit');
+    fit.hidden=!worst;
+    if(worst){
+      find('[data-fix-channel] span').textContent=worst.name+' · '+worst.over+' Zeichen zu lang';
+      find('[data-fit-ai]').setAttribute('aria-label','Text für '+worst.name+' mit KI kürzen');
+    }
     find('[data-inherit]').hidden=!copy.own(copy.target);
-    for(const b of stage.querySelectorAll('[data-pad-target]'))b.classList.toggle('custom',copy.own(b.dataset.padTarget));
+    for(const tab of stage.querySelectorAll('[data-pad-target]')){
+      const id=tab.dataset.padTarget;
+      tab.classList.toggle('custom',copy.own(id));
+      tab.classList.toggle('too-long',counts.has(id));
+      if(counts.has(id))tab.setAttribute('aria-label',name(id)+' · '+counts.get(id).over+' Zeichen zu lang');
+      else tab.removeAttribute('aria-label');
+    }
     find('[data-launch=draft]').disabled=!copy.dirty;
   }
   function controls(){
@@ -425,6 +471,15 @@ export function installLaunchpad(root,zone,proceed,{posts=()=>[],enabled=true}={
       }else if(padTarget){copy.select(padTarget);controls();find('textarea').focus({preventScroll:true})}
       else if(b.hasAttribute('data-inherit')){
         if(confirm('Eigenen Text durch den Basistext ersetzen?')){copy.inherit();controls();changed()}
+      }else if(b.hasAttribute('data-fix-channel')||b.hasAttribute('data-fit-ai')){
+        const issue=padLimits(copy.snapshot(),copy.target).worst;
+        if(!issue)return;
+        copy.select(issue.id);
+        controls();
+        const field=find('textarea');
+        field.focus({preventScroll:true});
+        if(b.hasAttribute('data-fit-ai'))send('ai');
+        else field.setSelectionRange(Array.from(copy.value).slice(0,issue.limit).join('').length,copy.value.length);
       }else if(launch)send(launch);
     };
   }
@@ -441,7 +496,11 @@ export function installLaunchpad(root,zone,proceed,{posts=()=>[],enabled=true}={
     if(enabled?backup.unsafe:copy.dirty){event.preventDefault();event.returnValue=true}
   });
   return {
-    edit(){send('ai-image')},
+    aiContext(){
+      const source=copy,context=padAIContext(source);
+      return {...context,stillCurrent:()=>copy===source && stage?.isConnected && context.stillCurrent()};
+    },
+    edit(){send('ai-image');return copy.target},
     get slot(){return slot&&{...slot,clock:clockValue(slot.minute)}},
     saved(token){
       if(!token||token!==handedOff)return;

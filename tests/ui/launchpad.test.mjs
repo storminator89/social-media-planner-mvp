@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dialMinute,clockValue,quickText,defaultSlot,launchpad} from '../../public/launchpad.js';
+import {dialMinute,clockValue,quickText,defaultSlot,launchpad,padLimits,padAIContext} from '../../public/launchpad.js';
 import {draftProjection} from '../../public/draft-viewer.js';
 import {snapshotLaunchFiles} from '../../public/composer-file-drop.js';
 import {CHANNELS} from '../../public/model.js';
@@ -65,4 +65,29 @@ test('home drop accepts a single movie or images, rejects mixed files, folders a
   const directory=drag(movie);
   directory.items[0].webkitGetAsEntry=()=>({isDirectory:true});
   assert.throws(()=>snapshotLaunchFiles(directory));
+});
+
+test('home flags overlong variants by code point and the AI suggestion addresses only the affected channel',()=>{
+  const editor=quickText({text:'📅'.repeat(301),channels:['facebook','x','bluesky']});
+  let limits=padLimits(editor.snapshot(),'base');
+  assert.equal(limits.length,301);
+  assert.equal(limits.limit,280);
+  assert.equal(limits.worst.id,'x');
+  assert.equal(limits.worst.over,21);
+  editor.select('x');
+  const ctx=padAIContext(editor);
+  assert.deepEqual(ctx.channels,['x']);
+  assert.match(ctx.shorten,/280 Zeichen/);
+  assert.equal(ctx.stillCurrent(),true);
+  editor.input('Nur für X');
+  assert.equal(ctx.stillCurrent(),false);
+  editor.select('base');
+  limits=padLimits(editor.snapshot(),'base');
+  assert.equal(limits.limit,300);
+  assert.deepEqual(limits.affected,['facebook','bluesky']);
+  assert.equal(limits.worst.id,'bluesky');
+  const shared=padAIContext(editor);
+  editor.toggle('facebook');
+  assert.equal(shared.stillCurrent(),false);
+  assert.deepEqual(editor.snapshot().variantTexts,{x:'Nur für X'});
 });

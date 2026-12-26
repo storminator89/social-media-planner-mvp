@@ -103,6 +103,43 @@ async function check(width,mode){
     await page.locator('[data-planner-view=backlog]').waitFor();
     await page.locator('.sky-outgoing').waitFor({state:'detached'});
     assert.equal(await page.locator('.panoramic .sky-landscape canvas').count(),1);
+    // Exercise channel-specific shortening in the same Worker, without an
+    // external AI account or any provider writes.
+    const prompts=[];
+    await page.route(origin+'/api/ai/**',route=>{
+      const req=route.request(),path=new URL(req.url()).pathname;
+      if(path==='/api/ai/openai')return route.fulfill({json:{connected:true,selected:{text:'demo'},choices:{text:['demo']}}});
+      if(path==='/api/ai/knowledge/brands')return route.fulfill({json:{version:1,brands:[]}});
+      if(path==='/api/ai/generate'){
+        prompts.push(req.postDataJSON());
+        return route.fulfill({json:{result:{text:'Neue Fassung für X'}}});
+      }
+      return route.fallback();
+    });
+    await page.locator(nav+' [data-view=home]').click();
+    const base='Gemeinsame Fassung. '.repeat(16);
+    for(const id of ['facebook','x'])await page.locator('[data-pick-network='+id+']').click();
+    const pad=page.locator('.write-pad textarea');
+    await pad.fill(base);
+    assert.match(await page.locator('[data-fix-channel]').innerText(),/X · 40 Zeichen zu lang/);
+    await page.locator('[data-fix-channel]').click();
+    assert.equal(await pad.evaluate(node=>node.selectionStart),280);
+    assert.equal(await page.locator('[data-pad-target=x]').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await page.locator('[data-fit-ai]').click();
+    const ai=page.locator('.ai-desk[open]');
+    assert.match(await ai.locator('[name=prompt]').inputValue(),/280 Zeichen/);
+    assert.equal(prompts.length,0);
+    await ai.locator('[data-cmd=generate]').click();
+    await ai.locator('[data-cmd=draft]').click();
+    assert.equal(prompts.length,1);
+    assert.deepEqual(prompts[0].channels,['x']);
+    const editor=page.locator('#composer[open]');
+    assert.equal(await editor.locator('#post-text').inputValue(),'Neue Fassung für X');
+    await editor.locator('#text-tab-base').click();
+    assert.equal(await editor.locator('#post-text').inputValue(),base);
+    await editor.locator('#text-tab-facebook').click();
+    assert.equal(await editor.locator('#post-text').inputValue(),base);
     assert.deepEqual(errors,[]);
     console.log(width,mode,'time, uncut digits, stable drag, daylight and keyboard wrap passed');
   }finally{await context.close();DB.sql.close()}

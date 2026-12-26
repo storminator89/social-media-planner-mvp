@@ -275,6 +275,24 @@ export function publicationRecords({manual = [],meta = [],bluesky = [],mastodon 
   ];
 }
 
+// A receipt covers one unchanged channel, never a later appointment for the
+// same text. Direct sends have no slot and only settle an already due plan.
+export function appointmentDeliveries(records){
+  const confirmed=new Map();
+  for(const row of records){
+    if(row.state!=='published'||row.sourceMatches!==true||!row.postId||!row.channelId||!row.recordedAt)continue;
+    const key=publicationVariantKey(row.postId,row.channelId);
+    const group=confirmed.get(key)??{slots:new Set(),direct:-Infinity};
+    if(row.scheduledAt)group.slots.add(Date.parse(row.scheduledAt));
+    else group.direct=Math.max(group.direct,Date.parse(row.recordedAt));
+    confirmed.set(key,group);
+  }
+  return (postId,channelId,instant)=>{
+    const record=confirmed.get(publicationVariantKey(postId,channelId));
+    return !!record&&Number.isFinite(instant)&&(record.slots.has(instant)||record.direct>=instant);
+  };
+}
+
 export function publicationRecordHref(row) {
   if (row.provider === 'mastodon') {
     return row.source === 'mastodon' && row.channelId === 'mastodon' && typeof row.id === 'string' && receiptPattern.test(row.id)

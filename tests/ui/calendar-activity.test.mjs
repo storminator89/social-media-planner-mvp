@@ -55,3 +55,31 @@ test('a later appointment is separate and a partial channel result cannot consum
   assert.equal(entries({},snapshot,[{...appointment,channels:['facebook','x']}]).length,2);
   assert.equal(entries({},snapshot,[{...appointment,calendarTime:{instant:'2026-12-15T11:00:00.000Z'}}]).length,2);
 });
+
+test('a fulfilled part of one appointment only removes that target from its planning cards',()=>{
+  const appointment={...post,status:'scheduled',calendarTime:{instant:'2026-12-12T11:00:00.000Z'}};
+  const before=structuredClone(appointment);
+  for(const status of ['all','past']){
+    const result=entries({status},snapshot,[appointment]);
+    const card=result.find(item=>!item.activity);
+    assert.deepEqual(card.calendarChannels,['x']);
+    assert.equal(card.calendarText,'Nur X');
+    assert.equal(card.calendarTitle,'Nur X');
+    assert.deepEqual(card.channels,['facebook','x']);
+  }
+  assert.deepEqual(appointment,before);
+  assert.equal(entries({channel:'facebook'},snapshot,[appointment]).length,1);
+  assert.equal(entries({status:'past',channel:'facebook'},snapshot,[appointment]).length,0);
+  assert.equal(entries({status:'past'},snapshot,[{...appointment,calendarTime:{instant:'2026-12-13T11:00:00.000Z'}}])[0].calendarChannels,undefined);
+});
+
+test('a direct publication only covers a matching, already due variant',()=>{
+  const past={...post,calendarTime:{instant:'2026-12-12T11:00:00.000Z'}};
+  const history={plannerState:plan,meta:[receipt]};
+  assert.deepEqual(entries({},history,[past])[0].calendarChannels,['x']);
+  const future={...past,calendarTime:{instant:'2026-12-14T11:00:00.000Z'}};
+  assert.equal(entries({},history,[future])[1],future);
+  for(const patch of [{sourceMatches:false},{state:'uploaded'},{state:'processing'}]){
+    assert.equal(entries({},{...history,meta:[{...receipt,...patch}]},[past])[0],past);
+  }
+});

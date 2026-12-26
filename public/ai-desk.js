@@ -195,7 +195,7 @@ function inputBlock(){
       <div class="aid-in">
         <section data-panel="text">
           <div class="aid-tools">${[...new Set([task,...ideas,'Beitrag','Überarbeiten','Hook'])].slice(0,5).map(label=>button('task',label)).join('')}</div>
-          <label>Text oder Thema<textarea rows="6" name="source" maxlength="20000" placeholder="Worum geht es?"></textarea></label>
+          <label>${ctx.channelLabel?'Text für '+esc(ctx.channelLabel):'Text oder Thema'}<textarea rows="6" name="source" maxlength="20000" placeholder="Worum geht es?"></textarea></label>
           <label>Auftrag<textarea name="prompt" rows="2" maxlength="2000"></textarea></label>
         </section>
         <section data-panel="image">
@@ -222,7 +222,7 @@ function inputBlock(){
     </div>`;
 }
 function useTask(name){
-  task=name;field('prompt').value=tasks[name];
+  task=name;field('prompt').value=name==='Kürzen'&&ctx.shorten?ctx.shorten:tasks[name];
   for(const el of panel.querySelectorAll('[data-cmd=task]'))el.setAttribute('aria-pressed',String(el.textContent===name));
 }
 function result(value){
@@ -438,7 +438,7 @@ panel.addEventListener('click',async event=>{
   }
   if(action==='insert'||action==='append'){
     const target=ctx.target;
-    if(!target?.isConnected||!target.getClientRects().length||target.readOnly||target.disabled||target.value!==ctx.original)
+    if((ctx.stillCurrent&&!ctx.stillCurrent())||!target?.isConnected||!target.getClientRects().length||target.readOnly||target.disabled||target.value!==ctx.original)
       return message('Der Ausgangstext hat sich geändert. Bitte den Vorschlag kopieren.',true);
     const value=action==='append'?target.value.trimEnd()+'\n\n'+answer:answer;
     if(target.maxLength>=0&&value.length>target.maxLength)return message('Zu lang für dieses Feld. Kürze den Vorschlag.',true);

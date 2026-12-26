@@ -1,6 +1,6 @@
 # Takt · Social-Media-Planer
 
-Der Quellstand basiert auf v92. Zugangsdaten, Nutzerdaten und Hosting-Konfiguration werden separat eingerichtet. Provider-Verbindungen und Veröffentlichungen sind standardmäßig deaktiviert.
+Zugangsdaten, Nutzerdaten und Hosting-Konfiguration werden separat eingerichtet. Provider-Verbindungen und Veröffentlichungen sind standardmäßig deaktiviert.
 
 Der [Funktionsabgleich mit Publit.si](docs/funktionsabgleich-publit.md) dokumentiert vorhandene Abläufe und offene Funktionen.
 
@@ -27,6 +27,11 @@ Der lokale Server ist ausschließlich für Entwicklung auf Loopback gedacht. Er 
 `npm test` erzeugt den Worker und prüft unter anderem die Zugriffsgrenzen, die Auslieferung privater Medien sowie die Größen- und Zeitlimits beim Einlesen von Anfragen.
 
 ## Redaktioneller Ablauf
+
+- **Übersicht → Veröffentlicht** zeigt bestätigte Veröffentlichungen der letzten sieben Kalendertage in deiner Planungszeitzone. Wähle einen Tag zum Filtern. Ein zweiter Klick zeigt wieder die ganze Woche. Takt nutzt dafür die bereits geladenen Belege der aktiven Dienste. Bei Lücken erscheint der Hinweis „Versandverlauf unvollständig“.
+- **Als Entwurf öffnen** übernimmt den Text und die Medien des ausgewählten Kanals zusammen mit Titel und Labels. Du kannst im Editor die Kanäle ändern, einen neuen Termin wählen oder als Entwurf speichern. Freigaben gehören immer zum Original. Bei manuellen Bestätigungen, fehlenden Medien oder abweichender Quellfassung bleibt der Beleg zugänglich, die Kopierfunktion entfällt.
+- **KI kürzen** öffnet den Auftrag für den Kanal, dessen Text zu lang ist. Ein Klick auf den Hinweis markiert den Überhang zum manuellen Kürzen. Erst mit **Vorschlag erstellen** schickst du den Auftrag ab. Im Editor bleibt der Basistext für die anderen Kanäle erhalten.
+- **Kalender** zeigt eine bestätigte Veröffentlichung zum tatsächlichen Zeitpunkt. Bei einem teilweise veröffentlichten Beitrag enthält die Terminkarte die verbleibenden Kanäle. Bearbeiten oder Verschieben bezieht sich weiterhin auf den gespeicherten Beitrag.
 
 - **Übersicht → Offen** zeigt, was bei deinen Entwürfen und Terminen ansteht. Öffne das betroffene Konto, den Beleg oder genau den fälligen Kanal in der Queue. **Verlauf** öffnet alle Versandbelege. Der Server prüft nur Kanäle aus der aktuellen Planung. Bei einem unvollständigen Verlauf bleiben ungesicherte Fälligkeiten ausgeblendet. Die Aktualisierung sendet keine Beiträge.
 - **Kalender** mit Tag, Woche und Monat, Zeitraster und Kanalauswahl. Ein Klick auf eine freie Wochenzeit übernimmt den Termin und die zugehörige Kanalregel in den Editor. Ein Zug auf eine Uhrzeit im Tagesraster öffnet den Beitrag zur Prüfung. Speichern bestätigt die Änderung.
@@ -71,9 +76,17 @@ Im gehosteten Takt öffnest du **Einstellungen → OpenAI** oder das Zahnrad in 
 - Im Beitragseditor übernimmt **KI-Bild** den Text als bearbeitbare Bildidee. Wähle Format und Qualität, prüfe das Motiv und ergänze den Alternativtext. **Bild hinzufügen** hängt es an die vorhandenen Bilder an. Speichere den Entwurf, damit die Medien dauerhaft verfügbar bleiben.
 - **KI** in der Navigation oder **Strg/⌘ + Umschalt + K** öffnet Text, Bild, Stimme und Transkript. Beim Erstellen gehen der sichtbare Auftrag, das ausgewählte Material und gegebenenfalls der Markenstil an OpenAI. Die Bildbeschreibung übermittelt das Bild erst auf Anfrage. Transkripte unterstützen Audiodateien bis 20 MiB.
 - Für Shorts erzeugt das Studio ein Storyboard und auf Wunsch Szenenbilder. Über **Marke und Medien → KI-Stimme** kannst du den Sprechtext bearbeiten, anhören und als Tonspur übernehmen. Kennzeichne die synthetische Stimme bei Veröffentlichung. Das Video entsteht im Browser.
-- Du kannst den Schlüssel ersetzen, unterstützte Modelle auswählen, deinen Markenstil speichern oder das Profil in Takt löschen. Einen Schlüssel kannst du bei OpenAI widerrufen. Kein KI-Auftrag löst eine Veröffentlichung aus.
+- Du kannst den Schlüssel ersetzen, unterstützte Modelle auswählen, deinen Markenstil unter **KI-Wissen** speichern oder das Profil in Takt löschen. Einen Schlüssel kannst du bei OpenAI widerrufen. Kein KI-Auftrag löst eine Veröffentlichung aus.
 
 Für den Betrieb braucht der HTTPS-Worker eine vertrauenswürdige Kontokennung, die Datenbankmigration `0037_openai_profiles` und das Server-Secret `TAKT_AI_VAULT_KEY` mit 32 zufälligen Bytes in Base64. Erzeuge es einmalig in einer geschützten Umgebung und sichere es getrennt von der Datenbank. Ein Austausch ohne Migration macht vorhandene Profile unlesbar. Die Anwendung verschlüsselt je Konto und Version per AES-GCM. Sie liefert keine gespeicherten API-Schlüssel an den Browser zurück. Ein persönliches Profil hat Vorrang vor der folgenden Serverkonfiguration.
+
+### KI-Wissen nach Marke
+
+Unter **KI-Wissen → + Marke** legst du Notizen, Dokumente, Stil und Glossar an. Älteres Wissen bleibt **Nicht zugeordnet**, bis du es beim Anlegen bewusst übernimmst. Den bisherigen kontoweiten Stil kannst du in den OpenAI-Einstellungen kopieren.
+
+Wähle die Marke neben **Kanäle** oder direkt im KI-Werkzeug. Für Text und Bild nutzt Takt die aktiven Quellen dieser Marke. Auf Wunsch fließen bis zu fünf nach der Zuordnung bestätigte Beiträge als Stilbeispiele ein. Für Stimme und Transkript nutzt Takt das Glossar, für Bildbeschreibungen kein gespeichertes Wissen. **Ohne Markenwissen** schaltet die Wissensquellen aus.
+
+Der Betrieb benötigt die Migration `0038_ai_knowledge`. Takt prüft die gespeicherte Zuordnung beim Öffnen eines Beitrags und verschlüsselt Notizen und Zuordnungen je Konto und Site.
 
 ### Eigenes KI-Modell
 
@@ -146,12 +159,12 @@ Bei Mastodon kannst du nach dem Profil-Login direkt **Schreibzugriff einrichten*
 
 | Dienst | Anmeldung und Kontotyp | Versand nach Freischaltung |
 | --- | --- | --- |
-| [Facebook](#facebook-und-instagram-einrichten) | Facebook Login, automatische Auswahl bei einer passenden Seite | Text und Bild, sofort oder geplant |
+| [Facebook](#facebook-und-instagram-einrichten) | Facebook Login, automatische Auswahl bei einer passenden Seite | Text, Bild oder Reel, sofort oder geplant |
 | [Instagram](docs/instagram-login.md) | Business oder Creator direkt bei Instagram oder über eine verknüpfte Facebook-Seite | Bild und Reel, sofort oder geplant |
 | [Bluesky](docs/bluesky-login.md) | Von Bluesky gehostetes Konto | Text und bis zu vier Bilder |
 | [YouTube](docs/youtube-login.md) | Kanal beim ersten Google-Login wählen oder einen fest vorgegebenen Kanal verwenden | Video, Titel und Beschreibung aus der Queue übernehmen, Upload separat freigeben |
 | [Mastodon](docs/mastodon-login.md) | Profil bei kanoa.de | Text nach zusätzlicher Schreibfreigabe |
-| [LinkedIn](docs/linkedin-login.md) | Persönliches Profil | Text, sofort oder geplant |
+| [LinkedIn](docs/linkedin-login.md) | Profil oder getrennt freigegebene Unternehmensseite | Text und Bild, MP4-Video für Seiten |
 | [Threads](docs/social-providers.md#threads-direkt-veröffentlichen) | Profil mit optionaler Schreibfreigabe | Text, sofort oder geplant |
 | [X](docs/x-login.md) | Im X-Editor anmelden. Optionale Profilprüfung per API nach Kostenfreigabe | Text vorausfüllen und bei X bestätigen |
 | [Pinterest](docs/pinterest-login.md) | Profil mit optionaler Freigabe für Pinnwände und Pins | Bild auf eigener öffentlicher Pinnwand, sofort oder geplant |
@@ -195,6 +208,12 @@ Die **Manuelle Übergabe** in der Inhaltsübersicht übernimmt auf Wunsch eine g
 
 [Facebook Login for Business](https://developers.facebook.com/documentation/facebook-login/facebook-login-for-business/) · [Pages API](https://developers.facebook.com/documentation/pages-api/posts) · [Instagram Content Publishing](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
 
+### Optionaler Cloud-Versand
+
+Der private Cloud-Timer ist für einen einzelnen Eigentümer hinter einem authentifizierenden Sites Dispatch vorgesehen. `TAKT_CLOUD_QUEUE_MINUTES` muss zum tatsächlich eingerichteten Intervall passen. Ein gesetzter Wert startet keinen Zeitgeber. Nur bereits freigegebene Aufträge für die hinterlegte Site und den Betreiber kommen infrage. Für LinkedIn sind das ausschließlich Unternehmensseiten. Den Dienstaufruf `/api/cloud/tick` nur hinter der vorgelagerten Dienstauthentifizierung betreiben und bei einem frei erreichbaren Worker den Cloud-Timer deaktiviert lassen.
+
+Bei aktivierter nativer Terminplanung übergibt Takt neue Facebook-Reels mit dem gewählten UTC-Zeitpunkt direkt an Meta. Nach der Übergabe verwaltet Meta den Termin. Prüfe bei einer Änderung oder Stornierung den Status bei Facebook.
+
 ## Beitragsleistung
 
 Unter **Statistik → Beitragsleistung** zeigt Takt die aktuellen Reaktionen und Kommentare von Facebook und Instagram sowie die von Facebook gelieferten Teilungszahlen. Wähle die Plattform und einen Zeitraum von 7, 30 oder 90 Tagen. Der Zeitraum grenzt nach dem Bestätigungsdatum ein und zeigt bis zu 20 Beiträge des verbundenen Kontos. Ein Gedankenstrich steht für einen von Meta nicht gelieferten Wert. **KI-Analyse** übernimmt die Zahlen zur Prüfung ins Studio.
@@ -233,7 +252,7 @@ Ohne eingerichtete Anbieter-App startet **Verbindungen → Beitrag planen** bei 
 
 ## LinkedIn und Threads direkt veröffentlichen
 
-In **Verbindungen → Versand öffnen** erstellst du einen Textbeitrag. Bei einem vorhandenen Entwurf oder Termin wählst du in der Queue **Versand prüfen**. Prüfe den Profilnamen und die Kanalvariante. **Jetzt veröffentlichen** sendet den Beitrag öffentlich. Für gespeicherte Termine steht zusätzlich **Zum Termin veröffentlichen** bereit, wenn die Freigabe über den Termin hinaus gültig ist. Medienbeiträge kannst du weiterhin manuell übergeben.
+In **Verbindungen → Versand öffnen** erstellst du einen Textbeitrag. Bei einem vorhandenen Entwurf oder Termin wählst du in der Queue **Versand prüfen**. Prüfe den Profilnamen und die Kanalvariante. **Jetzt veröffentlichen** sendet den Beitrag öffentlich. Für gespeicherte Termine steht zusätzlich **Zum Termin veröffentlichen** bereit, wenn die Freigabe über den Termin hinaus gültig ist. LinkedIn unterstützt Bilder und für freigegebene Unternehmensseiten auch MP4-Videos. Prüfe bei Seitenbeiträgen vor der Freigabe den Absender.
 
 - Aktiviere für die gewünschten Dienste [LinkedIn](docs/linkedin-login.md#versand-freischalten) oder [Threads](docs/social-providers.md#threads-direkt-veröffentlichen). Die Kontoanmeldung allein startet keinen Versand.
 - Für Termine aktiviere `TAKT_SOCIAL_SCHEDULING_ENABLED=true` auf dem Planer und dem [Scheduler](#meta-versand-zum-kalendertermin). Beide brauchen dieselbe Datenbank und die jeweilige Anbieter-Konfiguration mit übereinstimmender Site-ID, Planer-Adresse und Schlüsselbund. Der gemeinsame Cron-Handler unterstützt den Betrieb ohne Facebook und Instagram. Richte einen Lauf pro Minute ein.
