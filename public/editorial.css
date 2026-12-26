@@ -34,6 +34,7 @@ dialog.ed-dialog[open] {
 .ed-nav {padding:0 28px 18px;gap:6px;border-bottom:1px solid var(--edge)}
 .ed-dialog .ed-nav .ed-button:not([aria-pressed=true]) {background:white;color:var(--tone)}
 .ed-nav:empty {display:none}
+dialog.ed-dialog[open]:has(>.ed-nav:empty) {grid-template-rows:auto minmax(0,1fr) auto}
 .ed-body {padding:22px 28px;display:grid;align-content:start;gap:18px;overflow:auto;overscroll-behavior:contain}
 .ed-body>* {min-width:0}
 .ed-foot {padding:16px 28px;border-top:1px solid var(--edge);background:#fcfcfe}

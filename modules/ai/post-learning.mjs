@@ -91,7 +91,7 @@ export async function learningSettings(env,scope,brand,body,{json,error}){
 }
 
 export async function applyLearning(input,env,scope,brand){
-  if(!brand||!['caption','improve','short','adapt','plan'].includes(input.kind))return;
+  if(!brand||!['caption','improve','short','adapt','plan','release'].includes(input.kind))return;
   await applyExperiments(input,env,scope,brand);
   const selected=networks.filter(channel=>input.channels.includes(channel));
   if(!selected.length)return;

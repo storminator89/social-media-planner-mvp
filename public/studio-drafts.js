@@ -70,7 +70,7 @@ function prepareInput({
   };
 }
 
-function storedMedia(receipt, file, alt) {
+export function storedMedia(receipt, file, alt) {
   if (!receipt || typeof receipt.id !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(receipt.id) ||
       receipt.url !== `/api/planner/media/${receipt.id}` || receipt.size !== file.size ||
       receipt.altText !== alt || receipt.filename !== file.name || receipt.mimeType !== file.type) {

@@ -65,6 +65,7 @@ async function readStories(config,state,origin,transport,now){
     const pages=page.pages??[page];
     return Promise.all(pages.map(async p=>({
       id:await storyId(p),source:source.url,kind:source.kind,url:p.url,found:now,
+      ...(source.kind==='release'&&p.tagUrl?{tagUrl:p.tagUrl}:{}),
       title:bounded(p.title,120),body:bounded(p.body,3200),
       date:p.date&&p.date<=now+hour?p.date:null,hidden:false
     })));

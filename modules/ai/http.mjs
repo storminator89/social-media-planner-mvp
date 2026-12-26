@@ -1,3 +1,4 @@
+import {releaseFormat} from './release-copy.mjs';
 import {briefing,briefingScope} from './briefing.mjs';
 import {applyLearning,learningSettings} from './post-learning.mjs';
 import {teams,reviewAsset} from './team-space.mjs';
@@ -226,7 +227,7 @@ function draftResponse(result,input){
 
 function respondText(input,config,transport,timeoutMs,visual){
   const [task,brief]=buildAIMessages(input);
-  const format=input.kind==='triage'?triageFormat:['plan','adapt','experiment'].includes(input.kind)?{
+  const format=input.kind==='release'?releaseFormat:input.kind==='triage'?triageFormat:['plan','adapt','experiment'].includes(input.kind)?{
     type:'json_schema',name:'takt_plan',strict:true,
     schema:{type:'object',additionalProperties:false,required:['posts'],properties:{
       posts:{type:'array',items:{type:'object',additionalProperties:false,required:['title','text'],
@@ -239,7 +240,7 @@ function respondText(input,config,transport,timeoutMs,visual){
   if(input.kind==='short')brief.content='Return the storyboard as JSON.\n'+brief.content;
   const payload={store:false,instructions:task.content,
     input:visual?[{role:'user',content:[{type:'input_text',text:brief.content},{type:'input_image',image_url:visual}]}]:brief.content,
-    text:{format},max_output_tokens:['plan','adapt','experiment','short'].includes(input.kind)?6000:3200};
+    text:{format},max_output_tokens:['plan','adapt','experiment','short','release'].includes(input.kind)?6000:3200};
   if(/^gpt-[56]/.test(config.model))payload.reasoning={effort:'low'};
   return requestProvider(payload,config,transport,timeoutMs,responseLimit,body=>{
     const parts=Array.isArray(body?.output)?body.output.filter(item=>item.type==='message').flatMap(item=>item.content??[]):[];
@@ -251,7 +252,7 @@ function respondText(input,config,transport,timeoutMs,visual){
 }
 
 function generate(input,config,transport,timeoutMs) {
-  return requestProvider({messages:buildAIMessages(input),stream:false,[config.maxTokensField]:['plan','adapt','experiment'].includes(input.kind)?6000:2400},
+  return requestProvider({messages:buildAIMessages(input),stream:false,[config.maxTokensField]:['plan','adapt','experiment','release'].includes(input.kind)?6000:2400},
     config,transport,timeoutMs,responseLimit,body=>{
     const choice = body?.choices?.[0];
     if(choice?.message?.refusal || choice?.finish_reason === 'content_filter') {
