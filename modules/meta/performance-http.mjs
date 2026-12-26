@@ -1,3 +1,4 @@
+import {postPatterns} from './post-patterns.mjs';
 import {OAUTH_HTTP_HEADERS, trustedRequestOwner} from '../oauth/http-primitives.mjs';
 import {createDeadline, createHTTP} from '../oauth/x/http.mjs';
 import {isMetaId, isMetaOwner, META_GRAPH_ORIGIN, metaAppSecretProof} from './oauth-contract.mjs';
@@ -55,11 +56,15 @@ export async function handleMetaPerformance(request,env,{clock=Date.now,transpor
   if (url.searchParams.size !== 2 || !Object.hasOwn(fields,provider) || !['7','30','90'].includes(days)) {
     return failure(400,'INVALID_REQUEST');
   }
+  return metaReport(env,{owner,siteOrigin:url.origin,provider,days,clock,transport,loadConnection});
+}
+
+export async function metaReport(env,{owner,siteOrigin,provider,days,clock,transport,loadConnection=getMetaConnection,expectedTarget,timeoutMs=12000}) {
   if (env.TAKT_META_ENABLED !== 'true' || typeof transport !== 'function') return failure(503,'META_UNAVAILABLE');
-  const scope = {owner,siteOrigin:url.origin,clock,provider};
+  const scope = {owner,siteOrigin,clock,provider};
   const connection = await loadConnection(env,scope);
   const targetId = provider === 'facebook' ? connection?.pageId : connection?.instagramAccountId;
-  if (!isMetaId(targetId) || !/^v(?:25|26|27)\.0$/.test(connection.apiVersion)) {
+  if (!isMetaId(targetId) || (expectedTarget!==undefined&&targetId!==expectedTarget) || !/^v(?:25|26|27)\.0$/.test(connection.apiVersion)) {
     return failure(409,'META_CONNECTION_REQUIRED');
   }
   const now = clock();
@@ -69,7 +74,7 @@ export async function handleMetaPerformance(request,env,{clock=Date.now,transpor
   const rows = [...new Map(results.slice(0,maximumPosts).filter(row => isMetaPostId(provider,targetId,row.remote_id))
     .map(row => [row.remote_id,row])).values()];
   if (rows.length) {
-    const deadline = createDeadline(12000);
+    const deadline = createDeadline(timeoutMs);
     try {
       const readGraph = createHTTP(transport,{requestCache:false,requestRedirect:'manual'});
       const proof = await deadline.run(metaAppSecretProof(
@@ -85,5 +90,7 @@ export async function handleMetaPerformance(request,env,{clock=Date.now,transpor
       return failure(409,'META_CONNECTION_REQUIRED');
     }
   }
-  return json({provider,days:Number(days),posts,hasMore:results.length > maximumPosts});
+  const learning=postPatterns(provider,posts,rows,now);
+  const account=provider==='facebook'?connection.pageName:connection.instagramUsername;
+  return json({provider,days:Number(days),posts,learning,targetId,account:account||null,hasMore:results.length > maximumPosts});
 }

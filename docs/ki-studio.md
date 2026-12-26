@@ -45,6 +45,21 @@ Wähle die Marke neben **Kanäle** oder direkt im KI-Werkzeug. Für Text und Bil
 
 Der Betrieb benötigt die Migration `0038_ai_knowledge`. Takt prüft die gespeicherte Zuordnung beim Öffnen eines Beitrags und verschlüsselt Notizen und Zuordnungen je Konto und Site.
 
+### Aus erfolgreichen Beiträgen lernen
+
+1. Öffne **Statistik → Beitragsleistung** oder **KI-Wissen → Beiträge**. Wähle Facebook oder Instagram und 7, 30 oder 90 Tage.
+2. Unter **Was funktioniert?** wählst du ein Ziel. Interaktionen addieren Reaktionen bzw. Likes und Kommentare. Du kannst diese Werte auch einzeln vergleichen. Facebook bietet zusätzlich Teilungen an, sofern Meta sie liefert.
+3. Wähle eine Marke und klicke auf **Für KI verwenden**. Die Analyse umfasst das gesamte verbundene Konto, auch frühere Beiträge ohne Markenzuordnung. Bei einem gemeinsam genutzten Konto können deshalb mehrere Marken in den Vergleich einfließen.
+4. Wähle dieselbe Marke und den passenden Kanal beim Schreiben, Überarbeiten oder Planen. Im Beitragseditor zeigt **KI-Kontext** an, welche Auswertung die KI für den Vorschlag erhalten hat. Unter **KI-Wissen → Beiträge** entfernt **Deaktivieren** die Einstellung und die gespeicherte Auswertung sofort.
+
+**Beispiel** · Wenn Beiträge mit einer Frage im Median 16 Kommentare erhalten und Beiträge ohne Frage 1,5, schlägt Takt eine konkrete Frage als nächsten Test vor. Das Modell darf das Muster aufgreifen. Dein Auftrag hat Vorrang.
+
+Takt berücksichtigt unter den letzten 20 bestätigten Veröffentlichungen Beiträge mit Text, die mindestens 24 Stunden alt sind und Messwerte für das Ziel haben. Ab drei Beiträgen kann ein eindeutiger Spitzenwert eine erste Idee liefern. Für ein wiederkehrendes Muster vergleicht Takt je mindestens zwei Texte mit und ohne Frage, Link, Hashtag, Liste, Absatz oder maximal 280 Zeichen. Die Mediane müssen sich um mindestens einen Zähler und bei positivem Ausgangswert um mindestens 25 Prozent unterscheiden. Die stärkere Gruppe muss mindestens zwei Drittel aller paarweisen Vergleiche gewinnen. Takt zeigt bis zu drei Muster. Alter, Werbung und Reichweite können die absoluten Zahlen beeinflussen.
+
+Der gehostete Planer benötigt [Migration 0041](../drizzle/0041_ai_post_learning.sql), den Wissensspeicher und eine aktive Meta-Verbindung. Takt speichert die Einstellung und die Zusammenfassung verschlüsselt. Nach 24 Stunden lädt Takt bei der nächsten passenden Anfrage neue Zahlen. Bei einem Kontowechsel oder fehlender Verbindung wird die gespeicherte Auswertung übersprungen. **Neu auswerten** stößt den Abruf sofort an.
+
+Das Modell erhält Merkmale und Zahlen als Kontext. Es findet kein Modelltraining statt. Volltexte, Kontonamen und Links aus der Analyse bleiben außen vor. Die separate Freigabe für Stilbeispiele bleibt unabhängig davon. **Ohne Markenwissen** schaltet beides aus.
+
 ### Eigenes KI-Modell
 
 Hinterlege die Konfiguration auf dem gehosteten Planer-Worker oder in der Umgebung von `npm run dev`. Bei deaktivierter KI kannst du Szenen und Captions manuell erstellen und rendern.

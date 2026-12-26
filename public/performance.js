@@ -1,3 +1,4 @@
+import {mountLearning} from './post-learning.js';
 import {CHANNELS} from './model.js';
 import {readDeliveries} from './performance-history.js';
 import {actionIcon,channelIconName} from './takt-icons.js';
@@ -67,7 +68,7 @@ const numberFormat = new Intl.NumberFormat('de-DE');
 let currentRequest;
 let analysis = '';
 
-let dataset;
+let dataset,learning;
 let sort = 'date';
 
 function renderSummary(posts,keys,labels) {
@@ -169,6 +170,15 @@ async function load() {
   nodes.filters.hidden = true;
   filter='all';
   dataset = null;
+  learning = null;
+  nodes.learning.hidden = true;
+  nodes.learning.replaceChildren();
+  nodes.discover.hidden = provider !== 'all';
+  for (const link of nodes.discover.querySelectorAll('a')) {
+    const url = new URL(link.href);
+    url.searchParams.set('days',nodes.period.value);
+    link.href = url.href;
+  }
   nodes.summary.hidden = true;
   const days = Number(nodes.period.value);
   nodes.status.textContent = 'Beiträge werden geladen …';
@@ -199,6 +209,7 @@ async function load() {
       nodes.connect.hidden = false;
     } else if (response.ok && data.provider === provider && data.days === days && Array.isArray(data.posts)) {
       renderPosts(data);
+      if(data.learning)learning=mountLearning(nodes.learning,data);
     } else {
       nodes.settings.hidden = false;
       nodes.status.textContent = 'Beitragsleistung ist gerade nicht verfügbar.';
@@ -224,5 +235,5 @@ nodes.summary.addEventListener('click',event=>{
 nodes.mode.addEventListener('change',load);
 nodes.period.addEventListener('change',load);
 nodes.refresh.addEventListener('click',load);
-nodes.analysis.addEventListener('click',() => stageStudioAnalysis(analysis));
+nodes.analysis.addEventListener('click',() => stageStudioAnalysis(((learning?.brief()||'')+analysis).slice(0,2000).toWellFormed()));
 void load();

@@ -1,4 +1,4 @@
-import {withoutBrand} from './ai-brands.js';
+import {withoutBrand,evidenceLabel} from './ai-brands.js';
 import {showModels, modelHeader} from './ai-model.js';
 const modes = {
   caption: {label:'Thema oder Vorgabe', placeholder:'Worum geht der Beitrag?', prompt:'Schreibe einen passenden Beitragstext.', apply:'Text übernehmen'},
@@ -146,7 +146,7 @@ export function installComposerAI({dialog, launcher, composer, getContext, onApp
       }
       result.value = text;
       preview.hidden = actions.hidden = false;
-      progress.textContent = 'Vorschlag bereit.';
+      progress.textContent = evidenceLabel(data.evidence) || 'Vorschlag bereit.';
       result.focus();
     } catch (error) {
       if (opened === session && request === opened.request) {

@@ -127,7 +127,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
           if(url.search)return error(400,'INVALID_REQUEST','Dieser Endpunkt erwartet keine URL-Parameter.');
           return secure(Response.json({ownerId:request.headers.get('oai-authenticated-user-id'),siteOrigin:url.origin}));
         }
-        const ai=await handleAIRequest(request,env,{transport:aiTransport,publicTransport,clock});if(ai)return secure(ai);
+        const ai=await handleAIRequest(request,env,{transport:aiTransport,publicTransport,oauthTransport,clock});if(ai)return secure(ai);
         const blueskyOAuth=await handleBlueskyOAuth(request,env,{transport:oauthTransport,clock});if(blueskyOAuth)return secure(blueskyOAuth);
         const bluesky=await handleBlueskyPublishing(request,env,{transport:oauthTransport,clock});if(bluesky)return secure(bluesky);
         const publishing=await handleHostedPublishing(request,env,{clock});if(publishing)return secure(publishing);

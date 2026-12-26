@@ -1,3 +1,4 @@
+import {applyLearning,learningSettings} from './post-learning.mjs';
 import {weeklyPlan} from './weekly.mjs';
 import {publicSource,fetchSource} from './web-source.mjs';
 import {knowledge,validNotes,BrandError} from './knowledge.mjs';
@@ -209,6 +210,13 @@ function personalConfig(profile){
     image:profile.selected.image?{...config,url:base+'/images/generations',model:profile.selected.image}:null};
 }
 
+function draftResponse(result,input){
+  const performance=input.reference?.performance;
+  if(!performance)return json({result});
+  const evidence=Object.entries(performance).map(([provider,{goal,count}])=>({provider,goal,count}));
+  return json({result,evidence});
+}
+
 function respondText(input,config,transport,timeoutMs,visual){
   const [task,brief]=buildAIMessages(input);
   const format=['plan','adapt'].includes(input.kind)?{
@@ -231,7 +239,7 @@ function respondText(input,config,transport,timeoutMs,visual){
     if(parts.some(item=>item.type==='refusal'))return error(422,'AI_PROVIDER_REFUSED','Für diesen Auftrag ist kein Vorschlag verfügbar.');
     const content=parts.filter(item=>item.type==='output_text').map(item=>item.text).join('');
     const result=body?.status==='completed'&&!content.includes(config.key)?parseAIResult(content,input):null;
-    return result?json({result}):error(502,'AI_OUTPUT_INVALID','Unvollständige Antwort. Bitte Auftrag präzisieren.');
+    return result?draftResponse(result,input):error(502,'AI_OUTPUT_INVALID','Unvollständige Antwort. Bitte Auftrag präzisieren.');
   });
 }
 
@@ -245,7 +253,7 @@ function generate(input,config,transport,timeoutMs) {
     const result = choice?.finish_reason !== 'length' && !choice?.message?.tool_calls?.length
       ? parseAIResult(choice?.message?.content,input) : null;
     if(!result) return error(502,'AI_OUTPUT_INVALID','Der KI-Vorschlag war unvollständig. Bitte erneut versuchen.');
-    return json({result});
+    return draftResponse(result,input);
   });
 }
 
@@ -298,12 +306,13 @@ export async function handleAIRequest(request,env={},options={}) {
   const weekly=url.pathname==='/api/ai/weekly';
   const status = url.pathname === statusPath;
   const image = url.pathname === imagePath;
+  const learning=url.pathname==='/api/ai/knowledge/learning';
   const history=url.pathname==='/api/ai/knowledge/examples';
   const importing=url.pathname==='/api/ai/knowledge/import';
   const directory=url.pathname==='/api/ai/knowledge/brands';
   const brand=request.headers.get('X-Takt-Brand');
   const postId=request.headers.get('X-Takt-Post');
-  const memory=directory||history||importing||url.pathname==='/api/ai/knowledge';
+  const memory=learning||directory||history||importing||url.pathname==='/api/ai/knowledge';
   const account=url.pathname==='/api/ai/openai';
   const speech=url.pathname==='/api/ai/speech',transcribe=url.pathname==='/api/ai/transcribe';
   const vision=url.pathname==='/api/ai/describe';
@@ -319,6 +328,8 @@ export async function handleAIRequest(request,env={},options={}) {
      !read&&request.headers.get('X-Planner-Request')!=='1'||(weekly||account||memory)&&!read&&origin!==url.origin)
     return error(403,'CROSS_ORIGIN_REQUEST','Diese Anfrage ist nicht erlaubt.');
   if(url.search)return error(400,'INVALID_REQUEST','Dieser Endpunkt erwartet keine URL-Parameter.');
+  const performanceScope={owner,siteOrigin:url.origin,clock:options.clock??Date.now,transport:options.oauthTransport,
+    loadConnection:options.loadConnection};
   const unavailable=()=>error(503,'AI_KNOWLEDGE','KI-Wissen konnte nicht geladen werden. Bitte erneut versuchen.');
   const invalidBrand=cause=>error(409,'AI_BRAND',cause.message);
   const staleKnowledge=()=>error(409,'AI_CHANGED','Wissen wurde anderswo geändert. Kopiere deine Änderungen und öffne das Wissen erneut.');
@@ -327,7 +338,7 @@ export async function handleAIRequest(request,env={},options={}) {
     try{
       return await weeklyPlan({env,owner,origin:url.origin,now:(options.clock??Date.now)(),json,error,
         body:read?undefined:await boundedJSON(request,16384,5000),
-        generate:(profile,model,input)=>respondText(input,{...personalConfig(profile),model},transport,timeoutMs??60000)});
+        performanceScope,generate:(profile,model,input)=>respondText(input,{...personalConfig(profile),model},transport,timeoutMs??60000)});
     }catch(cause){
       if(cause instanceof OAuthHttpError)return error(cause.status,cause.code,'Bitte Eingabe prüfen.');
       if(cause instanceof BrandError)return invalidBrand(cause);
@@ -339,6 +350,13 @@ export async function handleAIRequest(request,env={},options={}) {
       const state=await knowledge(env,owner,url.origin);
       if(!state)return error(503,'AI_KNOWLEDGE_CONFIG','Der verschlüsselte Wissensspeicher ist nicht eingerichtet.');
       if(url.protocol!=='https:')return error(403,'HTTPS_REQUIRED','Bitte Takt über HTTPS öffnen.');
+      if(learning){
+        if(!brand)return error(400,'AI_BRAND_REQUIRED','Bitte eine Marke auswählen.');
+        state.notes(brand);
+        if(!read&&!contentType.test(request.headers.get('Content-Type')??''))return error(415,'JSON_REQUIRED','JSON erforderlich.');
+        const body=read?undefined:await boundedJSON(request,2048,5000);
+        return await learningSettings(env,performanceScope,brand,body,{json,error});
+      }
       if(directory&&read)return json({...state.summary(),brandId:postId===null?null:await state.assigned(postId)});
       if(history)return json(await state.examples(brand));
       const notes=state.notes(brand);
@@ -435,6 +453,7 @@ export async function handleAIRequest(request,env={},options={}) {
     const input=normalizeAIInput(vision?{kind:'caption',prompt:'Verfasse ausschließlich einen deutschen Alternativtext für das Bild, maximal 300 Zeichen. Beschreibe sichtbare Inhalte sachlich, ohne Namen oder Eigenschaften zu erfinden.'}:body);
     if(!input)return error(400,'INVALID_AI_INPUT','Bitte prüfe Deinen KI-Auftrag und die Textlängen.');
     if(context)input.reference=context;
+    if(!vision)await applyLearning(input,env,performanceScope,brand);
     if(profile){
       return await respondText(input,config,transport,timeoutMs??60000,vision?body.image:null);
     }

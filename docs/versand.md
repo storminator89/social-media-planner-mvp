@@ -87,7 +87,7 @@ Bei aktivierter nativer Terminplanung übergibt Takt neue Facebook-Reels mit dem
 
 ## Beitragsleistung
 
-Unter **Statistik → Beitragsleistung** zeigt Takt die aktuellen Reaktionen und Kommentare von Facebook und Instagram sowie die von Facebook gelieferten Teilungszahlen. Wähle die Plattform und einen Zeitraum von 7, 30 oder 90 Tagen. Der Zeitraum grenzt nach dem Bestätigungsdatum ein und zeigt bis zu 20 Beiträge des verbundenen Kontos. Ein Gedankenstrich steht für einen von Meta nicht gelieferten Wert. **KI-Analyse** übernimmt die Zahlen zur Prüfung ins Studio.
+Unter **Statistik → Beitragsleistung** zeigt Takt die aktuellen Reaktionen und Kommentare von Facebook und Instagram sowie die von Facebook gelieferten Teilungszahlen. Wähle die Plattform und einen Zeitraum von 7, 30 oder 90 Tagen. Der Zeitraum grenzt nach dem Bestätigungsdatum ein und zeigt bis zu 20 Beiträge des verbundenen Kontos. Ein Gedankenstrich steht für einen von Meta nicht gelieferten Wert. **KI-Analyse** übernimmt die Zahlen und den Vergleich zur Prüfung ins Studio. Mit **Für KI verwenden** aktivierst du [Erfolgsmuster für eine Marke](ki-studio.md#aus-erfolgreichen-beiträgen-lernen).
 
 Die Auswertung verwendet die bestehende Meta-Verbindung und serverseitig bestätigte Veröffentlichungsbelege ab `0016_meta_publication_history`. Dafür werden keine neuen Veröffentlichungen ausgelöst. [Meta Graph API für Seitenbeiträge](https://developers.facebook.com/docs/graph-api/reference/page-post/) · [Instagram Media](https://developers.facebook.com/docs/instagram-platform/reference/instagram-media/)
 

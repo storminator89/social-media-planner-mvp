@@ -111,3 +111,12 @@ export function brandPicker(select,{postId=null,initial=null,changed=()=>{},warn
   void load(initial);
   return api;
 }
+
+export function evidenceLabel(evidence){
+  if(!Array.isArray(evidence)||!evidence.length)return '';
+  return 'KI-Kontext · '+evidence.map(({provider,goal,count})=>{
+    const fb=provider==='facebook';
+    const label={comments:'Kommentare',interactions:'Interaktionen',shares:'Teilungen',reactions:fb?'Reaktionen':'Likes'}[goal];
+    return (fb?'Facebook':'Instagram')+' · '+label+' aus '+count+' Beiträgen';
+  }).join(' / ');
+}

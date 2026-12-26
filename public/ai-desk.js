@@ -1,4 +1,4 @@
-import {brandPicker,withoutBrand} from './ai-brands.js';
+import {brandPicker,withoutBrand,evidenceLabel} from './ai-brands.js';
 import {openKnowledge} from './ai-knowledge.js';
 import {saveImage,describeImage,startPost} from './ai-gallery.js';
 import {showModels, modelHeader} from './ai-model.js';
@@ -261,6 +261,12 @@ function result(value){
       ${ctx.target?`<div class="aid-row">${ctx.source?button('append','Anhängen','plus'):''}${button('insert',ctx.source?'Text ersetzen':'Übernehmen','check','solid')}</div>`:''}
       ${ctx.inEditor?'':button('draft','Beitrag planen','calendar','solid')}`;
     field('answer').value=value.result.text;
+    const label=evidenceLabel(value.evidence);
+    if(label){
+      const hint=document.createElement('small');
+      hint.textContent=label;
+      out.prepend(hint);
+    }
   }
   if(matchMedia('(max-width:740px)').matches)out.scrollIntoView({block:'start'});
   else out.scrollIntoView({block:'nearest'});
@@ -475,7 +481,10 @@ export function installAIDesk(){
     if(knowledgeButton){
       const picker=panel.open?ctx?.brands:null;
       const paused=panel.open&&(!picker?.id||!find('[data-use-notes]')?.checked);
-      return openKnowledge(request,knowledgeButton.dataset.knowledge||'company',panel.open?mode:'text',paused,picker?.id,()=>picker?.refresh());
+      return openKnowledge(request,knowledgeButton.dataset.knowledge||'company',panel.open?mode:'text',paused,picker?.id,()=>{
+        picker?.refresh();
+        knowledgeButton.dispatchEvent(new Event('brands-updated'));
+      });
     }
     if(e.target.closest('[data-new-ai-image]'))return openPlannerAI();
     const trigger=e.target.closest('[data-ai-settings]');

@@ -94,7 +94,13 @@ export async function openKnowledge(transport,start='company',task='text',paused
         </div>
         <div class="kn-count"><span></span><output></output></div>
         <div class="kn-history" hidden>
-          <label><input type="checkbox" role="switch">Aus meinen Beiträgen lernen</label>
+          <div class="kn-learning" hidden>
+            <strong>Erfolgsmuster</strong>
+            <div aria-live="polite"></div>
+            <a href="/performance.html?provider=facebook" target="_blank" rel="noopener">Facebook auswerten</a>
+            <a href="/performance.html?provider=instagram" target="_blank" rel="noopener">Instagram auswerten</a>
+          </div>
+          <label><input type="checkbox" role="switch">Texte als Stilbeispiele verwenden</label>
           <p>Nur bestätigte Beiträge dieser Marke · bis zu 5 × 650 Zeichen.</p>
           <div class="kn-analyse" hidden>
             <select hidden aria-label="Modell für Stilvorschlag"></select>
@@ -181,6 +187,32 @@ export async function openKnowledge(transport,start='company',task='text',paused
   rename.onclick=()=>editName(true);
   find('[data-new]').onclick=()=>editName(false);
   const analyse=find('[data-analyse]'),picker=find('.kn-history select');
+  const learning=find('.kn-learning'),rules=learning.querySelector('div');
+  learning.hidden=!brandId;
+  async function loadRules(body){
+    if(!brandId||learning.hasAttribute('aria-busy'))return;
+    learning.setAttribute('aria-busy','true');
+    rules.textContent=body?'Wird deaktiviert …':'Wird geladen …';
+    try{
+      const data=await request('knowledge/learning',body);
+      rules.replaceChildren();
+      for(const [provider,rule] of Object.entries(data.rules)){
+        const fb=provider==='facebook';
+        const goal={interactions:'Interaktionen',comments:'Kommentare',shares:'Teilungen',reactions:fb?'Reaktionen':'Likes'}[rule.goal];
+        const row=element('div');
+        const off=element('button','Deaktivieren');
+        off.type='button';
+        off.onclick=()=>loadRules({action:'remove',provider,version:data.version});
+        row.append(element('span',[fb?'Facebook':'Instagram',goal,rule.days+' Tage',rule.ready?rule.count+' Beiträge':'Noch kein Muster'].join(' · ')),off);
+        rules.append(row);
+      }
+      if(!rules.children.length)rules.textContent='Noch keine Auswertung für diese Marke aktiviert.';
+    }catch(error){rules.textContent=error.message}
+    finally{learning.removeAttribute('aria-busy')}
+  }
+  const refreshRules=()=>{if(current==='history'&&dialog.open)void loadRules()};
+  window.addEventListener('focus',refreshRules);
+  dialog.addEventListener('close',()=>window.removeEventListener('focus',refreshRules),{once:true});
   const posts=find('.kn-posts');
   let loading=false;
   async function loadExamples(){
@@ -325,8 +357,8 @@ export async function openKnowledge(transport,start='company',task='text',paused
       const detail=element('details');
       detail.append(element('summary',name),preview(body));root.append(detail);
     }
-    if(!audio&&task!=='image'&&notes.history){
-      const b=element('button','Stilbeispiele für Texte ansehen');
+    if(!audio&&task!=='image'&&brandId){
+      const b=element('button','Erfolgsmuster und Stilbeispiele ansehen');
       b.onclick=()=>show('history');root.append(b);
     }else if(!rows.length)root.append(element('p','Keine Quellen aktiv.'));
   }
@@ -340,13 +372,14 @@ export async function openKnowledge(transport,start='company',task='text',paused
     if(current==='sources')sources();
     for(const b of all('[data-section]')){
       const id=b.dataset.section;
-      b.querySelector('small').textContent=id==='documents'?docs.length:id==='sources'?'':id==='history'?(notes.history?'An':'Aus'):notes[id].trim()?'✓':'';
+      b.querySelector('small').textContent=id==='documents'?docs.length:id==='sources'?'':id==='history'?(notes.history?'✓':''):notes[id].trim()?'✓':'';
     }
     find('output').textContent=area.value.length+' / '+area.maxLength;
   }
   function show(id){
     current=id;
     const history=id==='history';
+    if(history)void loadRules();
     if(history&&!examples)void loadExamples();
     for(const b of all('[data-section]'))b.setAttribute('aria-pressed',String(b.dataset.section===id));
     const library=id==='documents',summary=id==='sources';
