@@ -90,7 +90,7 @@ export async function weeklyPlan({env,owner,origin,now,body,performanceScope,gen
     return error(409,'WEEKLY_CAPACITY','Bitte vor der Wochenplanung Beiträge archivieren.');
   const brief=settings.radar?await radarBrief(env,owner,origin,settings.radar,brandId,now,state.used):null;
   if(settings.radar&&!brief)return changed();
-  const {context,evidence}=editorialAngles(brief,slots);
+  const {context,evidence}=editorialAngles(brief,slots,0,{targets,next:week});
   const input=normalizeAIInput({kind:'plan',prompt,channels:targets,count:slots.length,
     source:JSON.stringify({slots,zone,previousTopics:state.topics??[],...context})});
   if(!input)return invalid();

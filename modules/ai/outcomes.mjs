@@ -1,3 +1,4 @@
+import {knowledge} from './knowledge.mjs';
 import {PlannerRepository} from '../data/repository.mjs';
 import {editorialRecord,exactFields,validLine} from './editorial.mjs';
 
@@ -30,7 +31,7 @@ export async function outcomes({env,owner,origin,now,body,json,error,ingest=fals
   const invalid=()=>error(400,'RESULTS_INPUT','Kanal, Link, Datum und Tageswerte prüfen.');
   const stale=()=>error(409,'RESULTS_CHANGED','Ergebnisse geändert. Bitte neu laden.');
   const limit=()=>error(409,'RESULTS_FULL','Bitte zuerst ältere Links und Werte entfernen.');
-  const show=(data,version)=>json({...data,version});
+  const show=(data,version)=>json({...data,links:data.links.map(({scope,...link})=>link),version});
   const save=async data=>{
     const version=await store.save(data);
     if(!version)return stale();
@@ -54,7 +55,10 @@ export async function outcomes({env,owner,origin,now,body,json,error,ingest=fals
     const url=trackedURL(body.url,channel,campaign,code);
     if(!url)return invalid();
     if(links.length>=200)return limit();
-    const entry={code,post,channel,campaign:campaign.trim(),created:now,url};
+    const binding=(await knowledge(env,owner,origin)).binding(target);
+    const theme=target.tags?.find(v=>v.startsWith('Thema · '))?.slice(8)??null;
+    const scope={born:target.createdAt,brandId:binding?.brandId??null,assignment:binding?.assignedAt??null,theme};
+    const entry={code,post,channel,campaign:campaign.trim(),created:now,url,scope};
     return save({links:[entry,...links],days});
   }
   if(body.action!=='import'||!exactFields(body,ingest?['action','rows']:['action','rows','version'])||

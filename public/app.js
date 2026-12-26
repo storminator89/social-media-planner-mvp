@@ -591,7 +591,9 @@ function render(){
         deliveryWatch.show($('#delivery-watch'),state);
         refreshBriefing();
         const holder=$('#weekly-home');
-        void showRadarHome($('#radar-home'),openEditorialPlan,showCampaigns).then(()=>{
+        void showRadarHome($('#radar-home'),openEditorialPlan,showCampaigns,{
+          zone:currentZone(),results:changed=>openResults({posts:state.posts,zone:currentZone(),changed})
+        }).then(()=>{
           if(view==='home'&&holder?.isConnected)void showWeeklyHome(holder,openEditorialPlan);
         });
       }

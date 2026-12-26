@@ -174,11 +174,15 @@ export async function knowledge(env,owner,origin){
     if(!Array.isArray(results)||results.length!==ids.length)fail('Beitrag nicht verfügbar. Bitte erneut öffnen.');
     return results;
   };
-  async function assigned(id){
-    const [post]=await postRows([id]);
+  function binding(post){
     const matches=bindings.filter(b=>b.id===post.id&&b.createdAt===post.createdAt);
     if(matches.length>1)fail('Bitte die Markenzuordnung prüfen.');
-    return matches.length?get(matches[0].brandId).id:null;
+    if(!matches.length)return null;
+    return {brandId:get(matches[0].brandId).id,assignedAt:matches[0].assignedAt};
+  }
+  async function assigned(id){
+    const [post]=await postRows([id]);
+    return binding(post)?.brandId??null;
   }
   async function commit(){
     // Stay below D1's row ceiling after encryption and base64 encoding.
@@ -223,7 +227,7 @@ export async function knowledge(env,owner,origin){
     const brand=get(id);
     return scopedExamples(env,owner,bindings.filter(b=>b.brandId===brand.id));
   }
-  return {summary,change,assigned,save,version:record.version,
+  return {summary,change,assigned,binding,save,version:record.version,
     notes:id=>id===null?site.legacy??empty:get(id).notes,
     examples:history,
     async context(id,postId,mode,query){
