@@ -21,8 +21,9 @@ export async function channelReport(env,scope){
     const posts=rows.map(({id,recorded_at_ms,post_text,link,metrics})=>({
       id,date:new Date(recorded_at_ms).toISOString(),title:metaPostTitle(post_text),link,metrics
     }));
-    return json({provider,days,account:account.label,targetId:account.id,choices:account.choices,
-      posts,learning:postPatterns(provider,posts,rows,clock()),partial,hasMore});
+    const measuredAt=clock();
+    return json({provider,days,measuredAt,account:account.label,targetId:account.id,choices:account.choices,
+      posts,learning:postPatterns(provider,posts,rows,measuredAt),partial,hasMore});
   }catch{return fail(502,'CHANNEL_METRICS_UNAVAILABLE')}
   finally{deadline.close()}
 }

@@ -1,3 +1,4 @@
+import {collectHistory,historicalTimes} from './posting-history.mjs';
 import {channelReport,validTarget} from '../performance/http.mjs';
 import {channels,activeAccount} from '../performance/accounts.mjs';
 import {createDeadline} from '../oauth/x/http.mjs';
@@ -22,7 +23,7 @@ function publicSettings({profile,version}){
   return {version,rules};
 }
 
-async function measure(env,scope,provider,{targetId,days,goal}){
+async function measure(env,scope,provider,{targetId,days,goal},previous){
   const reportFor=channels.includes(provider)?channelReport:metaReport;
   const response=await reportFor(env,{...scope,provider,days,expectedTarget:targetId,timeoutMs:6500});
   if(!response.ok)return null;
@@ -33,7 +34,25 @@ async function measure(env,scope,provider,{targetId,days,goal}){
   const signal=count>=3&&(patterns.length||leader?.tied===1&&leader.traits.length)?
     {goal,days,count,median,patterns,
       ...(leader?.tied===1?{best:{score:leader.value,traits:leader.traits}}:{})}:null;
-  return {goal,days,targetId,updated:scope.clock(),count,signal};
+  const updated=scope.clock();
+  const history=await collectHistory(previous,report,goal,updated);
+  return {goal,days,targetId,updated,count,signal,history};
+}
+
+async function currentLabel(env,scope,provider,rule){
+  if(channels.includes(provider)){
+    const deadline=createDeadline(4500);
+    try{
+      const account=await deadline.run(activeAccount(env,{...scope,provider,expectedTarget:rule.targetId}));
+      return account && (account.label||provider);
+    }finally{deadline.close()}
+  }
+  if(env.TAKT_META_ENABLED!=='true')return null;
+  const load=scope.loadConnection??getMetaConnection;
+  const connection=await load(env,{owner:scope.owner,siteOrigin:scope.siteOrigin,clock:scope.clock,provider});
+  const fb=provider==='facebook';
+  const target=fb?connection?.pageId:connection?.instagramAccountId;
+  return target && target===rule.targetId && ((fb?connection.pageName:connection.instagramUsername)||provider);
 }
 
 // Caller resolves the brand in this owner's encrypted library first. All counts
@@ -45,13 +64,24 @@ export async function learningSettings(env,scope,brand,body,{json,error}){
   const stale=()=>error(409,'LEARNING_CHANGED','Einstellungen geändert. Bitte neu laden.');
   const provider=body?.provider;
   if(!networks.includes(provider))return invalid();
+  if(body.action==='timing'){
+    const {zone}=body;
+    if(Object.keys(body).length!==3||typeof zone!=='string'||!zone||zone.length>80||/^[+-]/.test(zone))return invalid();
+    try{new Intl.DateTimeFormat('de',{timeZone:zone})}catch{return invalid()}
+    const rule=record.profile?.[provider];
+    if(!rule)return error(409,'NO_HISTORY','Aktiviere für diese Marke zuerst das Lernen in der Beitragsleistung.');
+    const account=await currentLabel(env,scope,provider,rule);
+    if(!account)return error(409,'ACCOUNT_CHANGED','Bitte das hinterlegte Konto erneut verbinden.');
+    if((await store(env,scope.owner,scope.siteOrigin,brand)).version!==record.version)return stale();
+    return json({...historicalTimes(rule,zone,scope.clock()),account});
+  }
   if(body.version!==record.version)return stale();
   const next={...record.profile};
   if(body.action==='remove'&&Object.keys(body).length===3){
     delete next[provider];
   }else if(body.action==='enable'&&Object.keys(body).length===6){
     if(!learningGoals(provider).includes(body.goal)||![7,30,90].includes(body.days)||!(channels.includes(provider)?validTarget:isMetaId)(body.targetId))return invalid();
-    const result=await measure(env,scope,provider,body);
+    const result=await measure(env,scope,provider,body,next[provider]);
     if(!result)return error(409,'LEARNING_UNAVAILABLE','Konto oder Kennzahlen nicht verfügbar. Bitte die Beitragsleistung neu laden.');
     next[provider]=result;
   }else return invalid();
@@ -76,22 +106,11 @@ export async function applyLearning(input,env,scope,brand){
       if(!rule)return;
       const age=scope.clock()-rule.updated;
       if(age<0||age>=day){
-        rule=await measure(env,scope,provider,rule);
+        rule=await measure(env,scope,provider,rule,rule);
         if(!rule)return;
         next[provider]=rule;
         changed=true;
-      }else if(channels.includes(provider)){
-        const deadline=createDeadline(4500);
-        try{
-          if(!await deadline.run(activeAccount(env,{...scope,provider,expectedTarget:rule.targetId})))return;
-        }finally{deadline.close()}
-      }else{
-        if(env.TAKT_META_ENABLED!=='true')return;
-        const load=scope.loadConnection??getMetaConnection;
-        const connection=await load(env,{owner:scope.owner,siteOrigin:scope.siteOrigin,clock:scope.clock,provider});
-        const target=provider==='facebook'?connection?.pageId:connection?.instagramAccountId;
-        if(!target||target!==rule.targetId)return;
-      }
+      }else if(!await currentLabel(env,scope,provider,rule))return;
       if(rule.signal)signals[provider]=rule.signal;
     }));
     if(changed){

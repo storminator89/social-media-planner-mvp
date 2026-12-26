@@ -93,6 +93,7 @@ import { createConnectionsPanel } from './connections.js';
 import { parseIdeaTags, formatIdeaTags, createIdea, updateIdea, prepareIdeaDraft, commitIdeaDraft, filterIdeas } from './workflows/ideas.mjs';
 import { validateIdea, ideaTitle } from './ideas.js';
 import { createSavedQueuePanel } from './saved-queue-panel.js';
+import { createTimingPanel } from './posting-insights.js';
 import { createPostingTimesUI } from './posting-times-ui.js';
 import { createEditorTiming } from './editor-timing.js';
 import { inspectScheduleBinding } from './workflows/posting-schedules.mjs';
@@ -2689,7 +2690,7 @@ void workspaceUI.init();
 for(const type of ['input','change'])$('#composer-form').addEventListener(type,()=>{if(!saving&&!workspaceRestoring)workspaceUI.captureChanged();});
 $('#workspace-without-image').addEventListener('click',()=>{if(saving)return;composerMissingMedia=false;$('#workspace-missing-media').hidden=true;workspaceUI.captureChanged();});
 
-postingTimesUI=createPostingTimesUI({fallbackFocus:()=>$('#composer').open?$('#post-date'):view==='insights'?$('#insights-period'):$('#open-posting-times'),dialog:$('#posting-times-dialog'),openButton:$('#open-posting-times'),getState:()=>state,isBusy:()=>saving||workspacePlannerReading||mediaLoading,
+postingTimesUI=createPostingTimesUI({createTimingPanel,fallbackFocus:()=>$('#composer').open?$('#post-date'):view==='insights'?$('#insights-period'):$('#open-posting-times'),dialog:$('#posting-times-dialog'),openButton:$('#open-posting-times'),getState:()=>state,isBusy:()=>saving||workspacePlannerReading||mediaLoading,
   saveState:async next=>{if(saving)throw Error('Eine Speicherung läuft noch.');saving=true;if($('#composer').open)setComposerBusy(true);try{const saved=normalizeState(await store.save(normalizeState(next)));state=saved;render();queuePanel?.invalidate();if($('#composer').open)renderTimingStatus();return saved;}finally{saving=false;if($('#composer').open)setComposerBusy(false);}},
   onSaved:()=>{queuePanel?.invalidate({force:true});if($('#composer').open)renderTimingStatus();}
 });

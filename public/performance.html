@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="./takt-ui.css">
   <link rel="stylesheet" href="./tools-ui.css">
   <link rel="stylesheet" href="./post-learning.css">
+  <link rel="stylesheet" href="./posting-times.css">
 </head>
 <body class="takt-scene--insights">
   <header class="performance-topbar">
@@ -58,6 +59,10 @@
       <label>Ziel <select data-goal></select></label>
     </div>
     <div class="learn-content" aria-live="polite"></div>
+    <div class="learn-time">
+      <div><strong data-best-time></strong><small data-time-context></small></div>
+      <button type="button" class="button subtle" data-time-plan>Posting-Zeiten</button>
+    </div>
     <details>
       <summary></summary>
       <p data-source></p>
@@ -79,5 +84,6 @@
       <a class="icon-button" hidden aria-label="Originalbeitrag öffnen" title="Original öffnen" target="_blank" rel="noopener noreferrer"><svg class="takt-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/takt-icons.svg#link"></use></svg></a>
     </li>
   </template>
+  <dialog id="posting-times-dialog" class="posting-times-dialog" aria-labelledby="posting-times-title"></dialog>
 </body>
 </html>

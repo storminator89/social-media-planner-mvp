@@ -60,6 +60,18 @@ Der gehostete Planer benötigt [Migration 0041](../drizzle/0041_ai_post_learning
 
 Das Modell erhält Merkmale und Zahlen als Kontext. Es findet kein Modelltraining statt. Volltexte, Kontonamen und Links aus der Analyse bleiben außen vor. Die separate Freigabe für Stilbeispiele bleibt unabhängig davon. **Ohne Markenwissen** schaltet beides aus.
 
+### Intelligente Posting-Zeiten
+
+Unter **Statistik → Beitragsleistung** wählst du einen Kanal, den Zeitraum und das Ziel. Der Bericht zeigt die stärkste Zeit in **Europe/Berlin**. Über **Posting-Zeiten** öffnest du die Wochenplanung mit denselben Messwerten. Im Editor kannst du auch direkt unter **Posting-Zeiten → Beste Zeiten ermitteln** die letzten 90 Tage prüfen. Der einmalige Abruf bei X erfordert einen eigenen Klick und kann kostenpflichtig sein.
+
+- Im Dialog gilt die eingestellte Kanalzeitzone. Eine Änderung berechnet die Zeitfenster neu. Takt zeigt bis zu drei Vorschläge und den nächsten freien Termin in den kommenden vier Wochen. Belegte Zeiten, Mindestabstand, Pausen und die Regeln für die Zeitumstellung werden berücksichtigt.
+- **Übernehmen** ergänzt die Wochenzeit für diesen Kanal. Du kannst sie vor **Zeiten speichern** ändern. Im Editor schlägt **Freie Zeiten suchen** anschließend die nächsten freien Termine vor. Für mehrere Kanäle brauchen die Wochenpläne eine gemeinsame freie Zeit. Bestehende Beiträge behalten ihren Termin. Das Speichern löst keinen Versand aus.
+- Takt vergleicht pro Konto bis zu 20 Beiträge je Abruf, auch Medien ohne Text. Mindestens sechs Beiträge müssen 24 Stunden alt sein und einen Messwert für das Ziel haben. Fehlende Zahlen zählen weder als Erfolg noch als Null.
+- Takt gruppiert die Veröffentlichungen nach Wochentag und zweistündigen Fenstern ab Mitternacht. Jede Gruppe und die übrigen Beiträge müssen jeweils mindestens drei verschiedene Veröffentlichungstage abdecken. Der Median im Fenster muss um mindestens einen Zähler und bei positivem Vergleichswert um mindestens 25 Prozent höher liegen. Das Fenster muss mindestens zwei Drittel der paarweisen Vergleiche gewinnen.
+- Gibt es keinen klaren Wochentag, prüft Takt die Uhrzeiten über mehrere Wochentage hinweg. Der angegebene Tag ist dann ein Testvorschlag. Die Uhrzeit stammt aus einem tatsächlich beobachteten Beitrag nahe der Fenstermitte. Unterschiede in Alter, Inhalt oder Reichweite können das Ergebnis beeinflussen.
+
+Mit **Für KI verwenden** aktiviert die Marke auch den verschlüsselten Verlauf für das gewählte Konto, Ziel und Zeitfenster. **Verlauf** im Dialog wertet bis zu 120 Beiträge aus mehreren Abrufen aus. Gespeichert werden ein Hash der Beitrags-ID, der Veröffentlichungszeitpunkt und der letzte gültige Messwert. Jeder Beitrag zählt einmal. Bei einer Aktualisierung fallen ältere Einträge aus dem gewählten Zeitraum heraus. Ein Wechsel von Konto, Ziel oder Zeitraum beginnt einen neuen Verlauf. **Deaktivieren** entfernt ihn zusammen mit der Auswertung. Für bereits aktivierte Marken startet der Verlauf bei der nächsten Auswertung. **Neu auswerten** lädt die Messwerte sofort.
+
 ### Eigenes KI-Modell
 
 Hinterlege die Konfiguration auf dem gehosteten Planer-Worker oder in der Umgebung von `npm run dev`. Bei deaktivierter KI kannst du Szenen und Captions manuell erstellen und rendern.

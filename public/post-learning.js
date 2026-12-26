@@ -1,3 +1,7 @@
+import {reportTimes,timeLabel,timeEvidence,timingStatus,createTimingPanel} from './posting-insights.js';
+import {createPostingTimesUI} from './posting-times-ui.js';
+import {createTaktStore} from './data-client/takt-adapter.mjs';
+import {CHANNELS} from './model.js';
 import {metricLabels,sourceLabel} from './report-channels.js';
 const names={
   question:['Mit Frage','Ohne Frage','Stelle eine konkrete Frage.','Teste einen Abschluss ohne Frage.'],
@@ -23,7 +27,8 @@ async function request(brand,body){
   return data;
 }
 
-export function mountLearning(root,{learning,provider,account,targetId,days,posts}){
+export function mountLearning(root,report){
+  const {learning,provider,account,targetId,days,posts}=report;
   const panel=document.getElementById('learning-template').content.cloneNode(true);
   const find=s=>panel.querySelector(s);
   const goal=find('[data-goal]'),result=find('.learn-content'),summary=find('summary');
@@ -34,10 +39,32 @@ export function mountLearning(root,{learning,provider,account,targetId,days,post
   formula.hidden=!learning.interactions;
   formula.textContent='Interaktionen = '+labels.reactions+' + '+labels.comments+'.';
   for(const key of Object.keys(learning))goal.add(new Option(labels[key],key));
+  const best=find('[data-best-time]'),context=find('[data-time-context]'),plan=find('[data-time-plan]');
+  const zone='Europe/Berlin';
+  plan.onclick=async()=>{
+    plan.disabled=true;
+    try{
+      const store=createTaktStore({timezone:zone,channels:CHANNELS});
+      let state=await store.load();
+      if(!plan.isConnected)return;
+      const dialog=document.getElementById('posting-times-dialog');
+      const ui=createPostingTimesUI({dialog,getState:()=>state,saveState:async next=>state=await store.save(next),
+        createTimingPanel:(id,add)=>createTimingPanel(id,add,report,goal.value)});
+      if(!ui.open(provider)){ui.destroy();throw Error()}
+      const guard=event=>{if(ui.dirty){event.preventDefault();event.returnValue=''}};
+      window.addEventListener('beforeunload',guard);
+      dialog.addEventListener('close',()=>{window.removeEventListener('beforeunload',guard);ui.destroy()},{once:true});
+    }catch{context.textContent='Planung konnte nicht geladen werden. Bitte erneut versuchen.'}
+    finally{plan.disabled=false}
+  };
   let settings,brief='',sequence=0;
   function render(){
     const {leader,patterns,count,median,recent}=learning[goal.value];
     const label=labels[goal.value];
+    const insight=reportTimes(report,goal.value,zone);
+    const top=insight.suggestions[0];
+    best.textContent=top?timeLabel(top)+' · '+zone:'Beste Posting-Zeit';
+    context.textContent=top?timeEvidence(top,label):timingStatus(insight);
     brief='';
     result.replaceChildren();
     const skipped=posts.length-count-recent;
@@ -81,6 +108,7 @@ export function mountLearning(root,{learning,provider,account,targetId,days,post
       }
       result.append(comparisons);
     }
+    if(top)brief+='Zeitfenster '+timeLabel(top)+' ('+zone+'). '+timeEvidence(top,label)+'. ';
     brief+='Schlage einen konkreten Vergleichstest vor. Keine kausalen Schlüsse.\n';
   }
   function controls(){
@@ -90,7 +118,7 @@ export function mountLearning(root,{learning,provider,account,targetId,days,post
     enable.textContent=!rule?'Für KI verwenden':same&&rule.goal===goal.value&&days===rule.days?'Neu auswerten':'Einstellung ersetzen';
     remove.hidden=!rule;
     const active=rule?(!same?'Für anderes Konto hinterlegt':rule.ready?'Aktiv':'Gespeichert, noch kein Muster')+' · '+labels[rule.goal]+' · '+rule.days+' Tage · '+rule.count+' Beiträge. ':'';
-    status.textContent=active+'Die KI erhält nur Muster und Zahlen. Aktualisierung bei der nächsten passenden Anfrage nach 24 Std.'+
+    status.textContent=active+'Takt speichert auch Zeit und Messwert je Beitrag verschlüsselt. Die KI erhält nur Muster und Zahlen. Aktualisierung bei der nächsten passenden Anfrage nach 24 Std.'+
       (provider==='x'?' X kann das Speichern und weitere Abrufe berechnen.':'');
   }
   async function sync(action){
