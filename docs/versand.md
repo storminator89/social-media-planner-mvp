@@ -83,6 +83,10 @@ Die **Manuelle Übergabe** in der Inhaltsübersicht übernimmt auf Wunsch eine g
 
 Der private Cloud-Timer ist für einen einzelnen Eigentümer hinter einem authentifizierenden Sites Dispatch vorgesehen. `TAKT_CLOUD_QUEUE_MINUTES` muss zum tatsächlich eingerichteten Intervall passen. Ein gesetzter Wert startet keinen Zeitgeber. Nur bereits freigegebene Aufträge für die hinterlegte Site und den Betreiber kommen infrage. Für LinkedIn sind das ausschließlich Unternehmensseiten. Den Dienstaufruf `/api/cloud/tick` nur hinter der vorgelagerten Dienstauthentifizierung betreiben und bei einem frei erreichbaren Worker den Cloud-Timer deaktiviert lassen.
 
+Das [Morgenbriefing](ki-studio.md#morgenbriefing) nutzt auf der privaten Einzelkonto-Site denselben Timer. Der Hauptworker startet die redaktionelle Vorbereitung unabhängig vom Ergebnis der Versandwarteschlange. Die separaten Artefakte `dist/scheduler` und `dist/automation` haben keinen Zugriff auf die KI-Funktionen. Nur der ausdrücklich aktivierte Auftrag des konfigurierten Betreibers kommt infrage. Die verschlüsselten Aufträge, Prüfstände und Vorschläge liegen in D1 unter `ai_editorial_records` und `ai_weekly_plans`.
+
+Für die Betriebsprüfung akzeptiert die private Site hinter Sites Dispatch einen leeren `POST /api/cloud/morning-check` mit dem Dienstzugang der Site und `X-Takt-Morning: check-v1`. Verwende keine Browser-Cookies, Identitätsheader, Parameter oder Nutzdaten. Der Test schreibt und liest einen eigenen verschlüsselten Zeitstempel. Er startet keine Quellenabfragen, Modellaufrufe oder Versandläufe. Er ersetzt kein echtes Timersignal. Prüfe dieses in **Morgenbriefing → Verlauf**. Ein wiederholter Timeraufruf beansprucht denselben Kalendertag nur einmal.
+
 Bei aktivierter nativer Terminplanung übergibt Takt neue Facebook-Reels mit dem gewählten UTC-Zeitpunkt direkt an Meta. Nach der Übergabe verwaltet Meta den Termin. Prüfe bei einer Änderung oder Stornierung den Status bei Facebook.
 
 ## Beitragsleistung

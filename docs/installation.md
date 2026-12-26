@@ -19,6 +19,8 @@ Für die lokale Vorschau genügt der [Schnellstart](../README.md#lokal-starten).
 | `dist/automation/index.js` | Separate [Automations-API](automations-api.md) mit Token und optionaler Medienauslieferung |
 | `dist/tiktok-media/index.js` | Separater [Medienabruf für TikTok](tiktok-login.md) |
 
+Für das [Morgenbriefing](ki-studio.md#morgenbriefing) auf einer privaten Einzelkonto-Site nutzt der Hauptworker den [vorhandenen Cloud-Timer](versand.md#optionaler-cloud-versand). Die Installation braucht `TAKT_SITE_ORIGIN`, `TAKT_SITE_ID`, `TAKT_LINKEDIN_SETUP_OWNER` als Betreiberkennung, `TAKT_CLOUD_QUEUE_MINUTES`, `TAKT_AI_VAULT_KEY` und die Migrationen bis einschließlich 0044. Für die Textaufträge hinterlegt der Betreiber seinen OpenAI-Zugang in Takt. Eine reine Quellenprüfung benötigt keinen Modellzugang. Die Funktion ist standardmäßig ausgeschaltet.
+
 Plane den Scheduler und die zusätzlichen Worker nur für die benötigten Funktionen ein. Verwende für die beteiligten Worker dieselbe Arbeitsbereichszuordnung und konsistente Schlüssel. [KI und Markenwissen](ki-studio.md#persönlicher-openai-zugang) haben eigene Voraussetzungen.
 
 ## Bestehende Installation aktualisieren

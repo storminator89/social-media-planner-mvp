@@ -122,11 +122,14 @@ export async function radar(context){
   async function view(state,version){
     const {config,last,edition,checks}=state;
     const running=!!state.running&&now-state.running<60000;
-    const due=!!config?.auto&&!running&&(!last||now-last>=24*hour);
+    const due=!context.managed?.sources&&!!config?.auto&&!running&&(!last||now-last>=24*hour);
     const items=rankedStories(state,now).map(({score,...item})=>item);
     const release=releaseStatus(state,now);
+    if(release&&context.managed?.releases)release.due=false;
     const strategy=config?.objective?await strategyReport(env,owner,origin,state,now,terms(config.topics)):null;
     return json({config,edition,items,last,version,checks,running,due,web:!!transport,
+      ...(context.managed?.available?{morningReady:true}:{}),
+      ...(context.managed?.sources?{morning:context.managed.sources}:{}),
       ...(release?{release}:{}),...(strategy?{strategy}:{})});
   }
   async function save(next,target=store){

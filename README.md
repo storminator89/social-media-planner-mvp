@@ -61,6 +61,7 @@ Auf der geschützten Takt-Seite bündelt **Dein Briefing** die vorbereiteten Tex
 
 | Aufgabe | Einstieg |
 | --- | --- |
+| Quellen und Beiträge bei geschlossenem Takt vorbereiten | [Briefing → Morgenbriefing](docs/ki-studio.md#morgenbriefing) |
 | Vorschläge prüfen, wichtige Kommentare öffnen und Erfolge wiederverwenden | [Übersicht → Briefing](docs/ki-studio.md#dein-briefing) |
 | Texte und Termine je Kanal prüfen und gemeinsam einplanen | [KI-Plan → Termine je Kanal](docs/ki-studio.md#termine-je-kanal) |
 | Ein Monatsziel setzen und bis zu zwölf Wochen vorausplanen | [Autopilot → Strategie](docs/ki-studio.md#monatsziel-und-strategie) |

@@ -2,7 +2,7 @@ import {receiveInboxEvent,readInboxSignals} from '../modules/meta/inbox-events.m
 import {handleCommunityInbox} from '../modules/social/community-inbox.mjs';
 import {handlePerformance} from '../modules/performance/http.mjs';
 import {BROWSER_HEADERS,foreignBrowserRequest,validOwnerId} from '../modules/security/http-policy.mjs';
-import {serviceTick} from '../modules/automation/cloud-queue.mjs';
+import {serviceTick,serviceCheck} from '../modules/automation/cloud-queue.mjs';
 import {handleMcp} from '../modules/automation/mcp.mjs';
 import {handlePrivateLinkedIn} from '../modules/oauth/linkedin-private.mjs';
 import {handleHostedPublishing} from '../modules/mastodon/publishing-hosted.mjs';
@@ -26,7 +26,8 @@ import {handleLinkedInOAuth} from '../modules/oauth/http-router.mjs';
 import {LINKEDIN_CALLBACK_PATH} from '../modules/oauth/linkedin-contract.mjs';
 import {handleProviderStatus} from '../modules/providers/status-api.mjs';
 import { handlePlannerRequest } from '../modules/data/api.mjs';
-import {handleAIRequest} from '../modules/ai/http.mjs';
+import {checkMorningStorage} from '../modules/ai/morning-access.mjs';
+import {handleAIRequest,runMorningTick} from '../modules/ai/http.mjs';
 import {handleBlueskyOAuth} from '../modules/bluesky/oauth-http.mjs';
 import {BLUESKY_CALLBACK_PATH,BLUESKY_METADATA_PATH} from '../modules/bluesky/client-metadata.mjs';
 import {handleBlueskyPublishing} from '../modules/bluesky/publishing-http.mjs';
@@ -72,11 +73,21 @@ function landingDocument(request,url,assets){
 
 /** Hosted-only entry: trust identity solely behind Sites Dispatch, never expose directly. */
 export function createSitesHandler({assets={},providerStatus=handleProviderStatus,oauthTransport,xAuthorizeAction,aiTransport,publicTransport=request=>globalThis.fetch(request),clock=Date.now,runMetaSchedule}={}){
+  const prepareMorning=(env,{owner,origin})=>runMorningTick(env,{owner,origin,clock,aiTransport,publicTransport,oauthTransport});
   return {
     async scheduled(_controller,env){
-      await runSchedules(env,{transport:oauthTransport,clock},runMetaSchedule);
+      const [delivery]=await Promise.allSettled([
+        runSchedules(env,{transport:oauthTransport,clock},runMetaSchedule),
+        prepareMorning(env,{owner:env.TAKT_LINKEDIN_SETUP_OWNER,origin:env.TAKT_SITE_ORIGIN})
+      ]);
+      if(delivery.status==='rejected')throw delivery.reason;
     },
-    async fetch(request,env={}){
+    async fetch(request,env={},execution){
+      function morningTask(env,scope){
+        const work=prepareMorning(env,scope);
+        execution?.waitUntil?.(work.catch(()=>{}));
+        return work;
+      }
       const url=new URL(request.url);
       if(url.pathname.startsWith(TIKTOK_MEDIA_PREFIX))return secure(await handleTikTokMedia(request,env,{clock}),{publicResource:true});
       if(url.origin===env.TAKT_TIKTOK_MEDIA_ORIGIN&&url.origin!==env.TAKT_SITE_ORIGIN)return error(404,'NOT_FOUND','Endpunkt nicht vorhanden.');
@@ -114,7 +125,8 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
       if(url.pathname===X_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleXOAuth(request,env,{transport:oauthTransport,authorizeAction:xAuthorizeAction,clock}));}catch{return error(503,'X_OAUTH_UNAVAILABLE','Die X-Verbindung ist nicht verfügbar.');}}
       if(url.pathname===YOUTUBE_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleYouTube(request,env,{transport:oauthTransport,clock}));}catch{return error(503,'YOUTUBE_UNAVAILABLE','Die YouTube-Verbindung ist nicht verfügbar.');}}
       if(url.pathname===META_OAUTH_CALLBACK_PATH&&request.method==='GET'){try{return secure(await handleMetaOAuth(request,env,{transport:oauthTransport,clock}));}catch{return error(503,'META_UNAVAILABLE','Die Meta-Verbindung ist nicht verfügbar.');}}
-      if(url.pathname==='/api/cloud/tick')return secure(await serviceTick(request,env,{clock,transport:oauthTransport}));
+      if(url.pathname==='/api/cloud/morning-check')return secure(await serviceCheck(request,env,clock,checkMorningStorage));
+      if(url.pathname==='/api/cloud/tick')return secure(await serviceTick(request,env,{clock,transport:oauthTransport,prepareMorning:morningTask}));
       const hostedDocument=landingDocument(request,url,assets);
       if(!owner){
         if((url.pathname==='/'&&request.method==='GET')||hostedDocument){
@@ -140,7 +152,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
           if(!providerStatus)return error(503,'PROVIDER_STATUS_UNAVAILABLE','Der Verbindungsstatus ist noch nicht verfügbar.');
           return secure(await providerStatus(request,env));
         }
-        if(url.pathname==='/mcp')return secure(await handleMcp(request,env,{owner:request.headers.get('oai-authenticated-user-id'),clock,hosted:true,transport:oauthTransport}));
+        if(url.pathname==='/mcp')return secure(await handleMcp(request,env,{owner:request.headers.get('oai-authenticated-user-id'),clock,hosted:true,transport:oauthTransport,prepareMorning:morningTask}));
         if(url.pathname==='/api/automation/setup'){
           if(request.method!=='GET')return error(405,'METHOD_NOT_ALLOWED','Nur lesender Zugriff ist verfügbar.');
           if(url.search)return error(400,'INVALID_REQUEST','Dieser Endpunkt erwartet keine URL-Parameter.');

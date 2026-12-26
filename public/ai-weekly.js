@@ -21,25 +21,29 @@ function summary(state){
   if(state.status==='preparing')return 'Woche wird vorbereitet …';
   if(state.status==='full')return 'Keine freien Termine ab '+short(state.week);
   if(state.status==='failed')return 'Keine Vorschläge erhalten · nächste Woche neuer Versuch';
+  if(state.settings&&state.morning)return state.morning==='paused'?'Morgenbriefing pausiert':'Wochenplan im Morgenbriefing';
   return state.settings?'Wochenplan aktiv':'Jede Woche vorbereiten';
 }
 
 // Suggestions stay in the encrypted review queue until the selected rows
 // have been accepted as drafts or explicitly dismissed.
-function proposals(root,state,open){
+export function proposalCards(root,state,open,discardRow){
+  const morning=!!state.pending;
   const cards=node('section','daily-proposals');
-  cards.setAttribute('aria-label','Vorbereitete Beiträge');
+  cards.setAttribute('aria-label',morning?'Tagesvorschläge':'Vorbereitete Beiträge');
   const label=new Intl.DateTimeFormat('de-DE',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'});
-  for(const [index,row] of state.rows.entries()){
+  for(const [index,entry] of (morning?state.pending:state.rows).entries()){
+    const settings=morning?entry:state.settings;
+    const row=morning?entry.row:entry;
     const item=node('article','daily-proposal'),bar=node('div','daily-bar');
     const [day,clock]=row.local.split('T');
     const targets=node('span','daily-channels');
-    let channel=state.settings.targets[0];
+    let channel=settings.targets[0];
     const excerpt=node('span','daily-text',row.text);
-    for(const id of state.settings.targets){
+    for(const id of settings.targets){
       const name=CHANNELS.find(c=>c.id===id)?.name;
       if(name){
-        if(state.settings.channelVersions){
+        if(morning?settings.targets.length>1:settings.channelVersions){
           const icon=iconAction(name+' anzeigen',()=>{
             channel=id;
             excerpt.textContent=row.variantTexts?.[id]??row.text;
@@ -53,11 +57,12 @@ function proposals(root,state,open){
       }
     }
     const meta=node('time','',label.format(new Date(day+'T12:00Z'))+' · '+clock);
-    meta.dateTime=row.local;meta.title=state.settings.zone;
+    meta.dateTime=row.local;meta.title=settings.zone;
     const discard=iconAction('Vorschlag verwerfen · '+row.title,async()=>{
       if(!confirm('Nur diesen Vorschlag verwerfen?'))return;
       root.inert=true;
       try{
+        if(morning)return await discardRow(entry);
         await weeklyRequest('resolve',state,[index]);
         if(root.isConnected)await showWeeklyHome(root,open);
       }catch(error){
@@ -68,7 +73,7 @@ function proposals(root,state,open){
       }finally{root.inert=false}
     },'trash','quiet');
     bar.append(targets,discard);
-    const select=action('',()=>open({version:state.version,index,channel}),'','daily-edit');
+    const select=action('',()=>open(morning?{morning:entry,channel}:{version:state.version,index,channel}),'','daily-edit');
     select.append(meta,node('strong','',row.title),excerpt);
     const edit=node('span','daily-caption','Bearbeiten');edit.prepend(createActionIcon('edit'));
     select.append(edit);item.append(bar,select);cards.append(item);
@@ -108,7 +113,7 @@ export async function showWeeklyHome(root,open,readOnly=false){
     if(result.issue)paint(result.issue);
     else if(result.settings){
       paint(summary(result),!!result.rows.length);
-      if(result.rows.length)proposals(root,result,open);
+      if(result.rows.length)proposalCards(root,result,open);
     }
     else root.hidden=true;
     if(!readOnly&&result.due&&document.hidden){
@@ -136,6 +141,7 @@ export function weeklyControls({root,getSettings,restore,review,afterChange,setB
     const s=state.settings,ready=!!state.rows.length;
     root.querySelector('strong').textContent=summary(state);
     el('info').textContent=ready?'Die Vorschläge bleiben bis zur Prüfung erhalten.':
+      state.morning?'Vorbereitung im Morgenbriefing. Änderungen dort erneut bestätigen.':
       'Beim ersten Öffnen der Übersicht pro Woche plant Takt die Folgewoche. Bis zu fünf freie Termine, eine kostenpflichtige Textanfrage, kein Versand.';
     el('stored').textContent=s?[s.days.map(d=>['So','Mo','Di','Mi','Do','Fr','Sa'][d]).join(', '),s.time,s.zone,
       ...s.targets.map(id=>CHANNELS.find(c=>c.id===id)?.name),...(s.channelVersions?['Eigener Text je Kanal']:[]),s.model].join(' · '):'';

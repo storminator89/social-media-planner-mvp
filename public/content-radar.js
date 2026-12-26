@@ -30,13 +30,14 @@ function brief(data,story,repeat){
 function openRadar(start,{update,plan,campaigns,access},firstTab,entry){
   const ui=editorialDialog('Autopilot','sparkles'),{main,tools,panel,tab,message,run,close}=ui;
   let data=start,archived=false,query='',mode='all';
-  const save=value=>{data=value;update(data)};
+  const save=value=>{data=value;update(data);void access.morning?.refresh()};
   const select=name=>{
     const editing=name==='config';
     const tabs=[tab('Content Radar',()=>select('feed'),name==='feed'),tab('Ziel & Quellen',()=>select('config'),editing)];
     if(data.strategy)tabs.push(tab('Strategie',()=>select('strategy'),name==='strategy'));
     if(data.config?.sources.some(item=>item.kind==='release')||data.release)
       tabs.push(tab('Releases',()=>select('releases'),name==='releases'));
+    if(access.morning&&(access.morning.available||data.morningReady))tabs.push(action('Morgenbriefing',()=>{close();void access.morning.open()},'clock','quiet'));
     panel(tabs);
     if(name==='releases')void pilotTab({ui,data,request:radarRequest,save,select,open:launch});
     else if(name==='strategy'&&data.strategy)strategyPanel({ui,data,edit:()=>select('config'),zone:access.zone,
@@ -153,7 +154,7 @@ function openRadar(start,{update,plan,campaigns,access},firstTab,entry){
     const add=action('Quelle',()=>append({kind:'industry',url:''},true),'plus');
     head.append(node('h3','','Quellen'),add);
     const opt=node('label','ed-opt'),auto=node('input');auto.type='checkbox';auto.checked=!!config.auto;
-    opt.append(auto,document.createTextNode('Beim Öffnen der Übersicht täglich prüfen'));
+    opt.append(auto,document.createTextNode(data.morning?'Tägliche Prüfung für Release-Aufträge erlauben':'Beim Öffnen der Übersicht täglich prüfen'));
     main.append(head,sources,opt);
     function count(){add.disabled=sources.children.length>=8;opt.hidden=!sources.childElementCount}
     function append(source,focus=false){
@@ -234,6 +235,7 @@ export async function showRadarHome(root,openPlan,campaigns,{entry,...access}={z
       controls.append(action(items.length+' '+(items.length===1?'Thema':'Themen'),()=>open('feed'),'search'),
         iconAction('Ziel & Quellen',()=>open('config'),'settings','quiet'));
     }else controls.append(action('Ziel & Quellen',()=>open('config'),'plus'));
+    controls.lastElementChild.dataset.radarSettings='';
     root.append(node('div','ed-beacon'),summary);
     if(value.strategy)root.append(objectiveButton(value,()=>open('strategy')));
     root.append(controls);
@@ -241,7 +243,7 @@ export async function showRadarHome(root,openPlan,campaigns,{entry,...access}={z
       const label=release?.waiting?'Wird vorbereitet …':release?.paused?'Freigabe erneuern':
         ready.length?ready.length+' bereit':release?.failed?'Prüfen':release?.settings?'Aktiv':'Einrichten';
       const link=action('Releases · '+label,()=>open('releases'),'sparkles','quiet');
-      summary.append(link);
+      link.dataset.radarReleases='';summary.append(link);
     }
     if(ready.length){
       const wrap=node('section','launch-waiting');
@@ -274,7 +276,7 @@ export async function showRadarHome(root,openPlan,campaigns,{entry,...access}={z
   try{
     if(entry){
       const open=paint(await radarRequest());
-      if(open&&!document.querySelector('dialog[open]'))open('config',entry);
+      if(!entry.morning&&open&&!document.querySelector('dialog[open]'))open('config',entry);
       return;
     }
     checking??=check().finally(()=>{checking=null});

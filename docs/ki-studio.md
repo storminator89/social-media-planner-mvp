@@ -1,6 +1,6 @@
 # KI und Kurzvideos
 
-[Zurück zur README](../README.md) · [Autopilot](#autopilot-und-content-radar) · [Strategie](#monatsziel-und-strategie) · [GitHub-Releases](#neue-releases-vorbereiten) · [Wochenplan](#ki-wochenplan) · [Kurzvideos](#video-in-shorts)
+[Zurück zur README](../README.md) · [Morgenbriefing](#morgenbriefing) · [Autopilot](#autopilot-und-content-radar) · [Strategie](#monatsziel-und-strategie) · [GitHub-Releases](#neue-releases-vorbereiten) · [Wochenplan](#ki-wochenplan) · [Kurzvideos](#video-in-shorts)
 
 Die Beispiele zeigen den geschützten Planer mit Testdaten. Für einen ersten Durchlauf ohne Modellkosten kannst du ein Ziel und eine öffentliche Quelle speichern, das Thema im Radar öffnen und bei einem GitHub-Release **Selbst schreiben** wählen.
 
@@ -13,6 +13,24 @@ Die Beispiele zeigen den geschützten Planer mit Testdaten. Für einen ersten Du
 - Unter **Kunden & Freigaben** siehst du nur Bereiche, in denen du gerade prüfen, überarbeiten oder eine Freigabe übernehmen kannst.
 - Unter **Kampagnen** zeigt Takt fällige Auswertungen und Ziele mit Rückstand. Bei fehlenden Zahlen kannst du Messwerte ergänzen.
 - Mit **Wiederverwenden** kannst du Beiträge mit erfassten Verkäufen, Anfragen oder Anmeldungen aus den letzten 30 Kalendertagen (UTC) als Serie weiterentwickeln. Takt übernimmt den aktuellen Kanaltext und die zugeordnete Marke. Alte Takt-Messparameter werden aus der Kopie entfernt.
+
+## Morgenbriefing
+
+Öffne **Übersicht → Dein Briefing → Morgenbriefing** oder hänge `/#morgen` an die Adresse deiner privaten Takt-Site an. Der Link öffnet die Einstellungen. Erst **Aktivieren** speichert deinen Auftrag. Danach kannst du den Browser schließen.
+
+1. Wähle **Bereit bis** und die Wochentage. Die Uhrzeit gilt in der angezeigten Planer-Zeitzone. Bei einem stündlichen Timer und 07:00 Uhr als Ziel beginnt die Vorbereitung frühestens um 05:00 Uhr. Ein verspäteter Timer kann den Lauf bis knapp drei Stunden nach dem Ziel nachholen. Takt arbeitet ältere Tage nicht nach.
+2. Aktiviere **Quellen** für die gespeicherten Webseiten, Feeds oder GitHub-Projekte. Dafür brauchst du keinen OpenAI-Zugang. Neue Quellen hinterlegst du unter [Ziel & Quellen](#ziel-und-quellen).
+3. Für einen **Tagesbeitrag** brauchst du ein eigenes OpenAI-Textmodell. Gib ein Thema ein oder verwende dein Radar-Ziel. Wähle die Kanäle und eine Wunschzeit. Takt berücksichtigt belegte Termine, offene Vorschläge, pausierte Kanäle und Mindestabstände. Ist der Termin belegt, sucht Takt innerhalb von sieben Tagen nach der nächsten freien Wunschzeit. Erst beim Speichern im Kalender entsteht ein Termin.
+4. Übernimm bei Bedarf deinen eingerichteten [Wochenplan](#ki-wochenplan) oder [Release-Auftrag](#neue-releases-vorbereiten). Die jeweiligen Freigaben und Kostenlimits gelten weiter. Ein Release benötigt die Quellenprüfung. Für übernommene Aufgaben entfällt der automatische Start beim Öffnen.
+5. Prüfe das angezeigte Kostenlimit und bestätige kostenpflichtige Anfragen ausdrücklich. Unter **Verlauf** siehst du das letzte Timersignal und die letzten sieben Läufe. **Pausieren** stoppt die Vorbereitung und lässt vorhandene Vorschläge stehen. Bereits gestartete Anfragen können Kosten verursachen.
+
+**Morgens prüfen** – Öffne den Vorschlag im Briefing. Wechsle zwischen den Kanaltexten, passe Text und Termin an und füge bei Bedarf ein Bild hinzu. Wähle **Entwurf** oder **Kalender**. Der Versand erfordert eine eigene Freigabe. Bereits freigegebene Versandaufträge laufen unabhängig weiter.
+
+[![Im Morgenbriefing lässt sich der vorbereitete Text für Facebook und LinkedIn vor der Übernahme prüfen.](bilder/morgenbriefing.png)](bilder/morgenbriefing.png)
+
+**Kosten und Daten** – Ein Tagesbeitrag benötigt höchstens eine Textanfrage je ausgewähltem Kalendertag, auch bei mehreren Kanaltexten. Bei fünf offenen Tagesvorschlägen wartet Takt auf deine Prüfung. Der Wochenplan nutzt höchstens eine Anfrage pro Zielwoche und der Release-Auftrag höchstens eine in 24 Stunden. Bilder und Stimme bleiben manuell. Je nach Auftrag erhält das gewählte Modell deinen Prompt, Kanalnamen, Termine, frühere Vorschlagstitel, Ziel und Zielgruppe, passende Radar-Auszüge und den ausgewählten Markenkontext. Bei Änderungen am Zugang oder an den verknüpften Vorgaben prüfst du den Auftrag erneut. Takt wiederholt unklare Modellaufrufe nicht automatisch.
+
+**Voraussetzungen** – Die private Einzelkonto-Site braucht einen [aktiven Cloud-Timer](versand.md#optionaler-cloud-versand), die hinterlegte Site-Adresse, den Betreiber, D1 mit Migration 0044 und den Tresorschlüssel. Lokale Installationen ohne Timer behalten die Vorbereitung beim Öffnen.
 
 ## Autopilot und Content Radar
 
@@ -33,7 +51,7 @@ Hänge `/#autopilot` an die Adresse deiner Takt-Site an. Eine Vorlage öffnet **
 Öffne **Übersicht → Autopilot → Ziel & Quellen**. Beschreibe dein Ziel, deine Zielgruppe und bis zu zwölf Schwerpunkte, durch Kommas getrennt. Wähle bei Bedarf eine Marke. Auf der gehosteten Site nutzt Takt dafür den verschlüsselten Speicher aus [Migration 0044](../drizzle/0044_editorial_records.sql).
 
 - Hinterlege bis zu acht öffentliche HTTPS-Adressen ohne Anmeldedaten oder Abfrageparameter. Für **GitHub-Releases** genügt die Projektadresse. Auch öffentliche Webseiten, RSS und Atom funktionieren. Für Wettbewerber kannst du eine öffentliche Seite oder einen Feed auswählen.
-- Takt liest die Quellen nach dem Hinzufügen. Mit **Beim Öffnen der Übersicht täglich prüfen** aktualisiert Takt sie nach 24 Stunden beim nächsten sichtbaren Aufruf. Du kannst sie jederzeit manuell aktualisieren. Es läuft kein Hintergrunddienst bei geschlossenem Takt.
+- Takt liest die Quellen nach dem Hinzufügen. Mit **Beim Öffnen der Übersicht täglich prüfen** aktualisiert Takt sie nach 24 Stunden beim nächsten sichtbaren Aufruf. Du kannst sie jederzeit manuell aktualisieren. Für die Prüfung bei geschlossener App wähle **Quellen** im [Morgenbriefing](#morgenbriefing).
 - **Content Radar** gewichtet aktuelle Themen, passende Begriffe und eigene Releases. Der Radar speichert bis zu 40 Treffer. Klappe einen Titel auf, um den Auszug zu lesen. Ausgeblendete Themen kannst du im Archiv wiederherstellen. Der Quellenabruf allein ruft kein KI-Modell auf.
 - **Beitrag planen** startet mit einem Thema. **Wöchentlich vorbereiten** verknüpft das Ziel und die Quellen mit dem Wochenplan. Bestätige Kanäle, Tage, Modell und die kostenpflichtige Anfrage ausdrücklich. Takt übermittelt Ziel, Zielgruppe, Schwerpunkte und passende Auszüge an OpenAI. Die Originalquelle bleibt am Vorschlag sichtbar. Prüfe Aktualität und Rechte vor der Übernahme.
 - Bei einer Änderung der Vorgaben bestätigst du den automatischen Wochenplan erneut. Durch **Ziel und Radar löschen** entfernst du die Quellen und Treffer. Bereits erstellte Wochenvorschläge kannst du getrennt unter **KI-Plan** verwerfen.
@@ -70,7 +88,7 @@ Mit **Einplanen** übernimmst du bis zu sechs Terminvorschläge gemeinsam in den
 Aktiviere unter **Autopilot → Ziel & Quellen** die tägliche Prüfung. Öffne anschließend **Releases**. Wähle die erreichbaren Projekte, kennzeichne eigene Projekte und bestätige das Textmodell. Das Einrichten kostet keine Modellanfrage. Bereits bekannte Versionen kannst du weiterhin manuell öffnen.
 
 - Öffentliche Projekte kannst du schon **vor der ersten stabilen Version** hinzufügen. Takt zeigt im Radar „Noch keine stabile Version“ oder „Wartet auf Release-Notizen“. Bis eine stabile Version mit Beschreibung vorliegt, entsteht dafür keine Modellanfrage. Für Inhalte aus der README kannst du dieselbe Projektadresse zusätzlich als **Eigene Website** eintragen.
-- Beim nächsten sichtbaren Aufruf der Übersicht nach 24 Stunden prüft Takt die Quellen. Bei einer neuen stabilen Version darf Takt für alle ausgewählten Projekte zusammen **höchstens eine Textanfrage in 24 Stunden** stellen. Diese Freigabe ist unabhängig vom Wochenplan. Takt prüft die von GitHub als aktuell markierte stabile Version. Zwischenversionen können entfallen. Private Projekte, Vorabversionen und erneut sichtbare ältere Versionen lösen keine automatische Kampagne aus.
+- Takt prüft die Quellen beim nächsten sichtbaren Aufruf nach 24 Stunden oder an den ausgewählten Tagen im [Morgenbriefing](#morgenbriefing). Bei einer neuen stabilen Version darf Takt für alle ausgewählten Projekte zusammen **höchstens eine Textanfrage in 24 Stunden** stellen. Diese Freigabe ist unabhängig vom Wochenplan. Takt prüft die von GitHub als aktuell markierte stabile Version. Zwischenversionen können entfallen. Private Projekte, Vorabversionen und erneut sichtbare ältere Versionen lösen keine automatische Kampagne aus.
 - Takt übermittelt die Release-Notizen samt Projektnamen, Ziel, Zielgruppe und dem freigegebenen Markenkontext an das gewählte OpenAI-Modell. Ein unklarer oder fehlgeschlagener Aufruf wird für diese Version nicht automatisch wiederholt. Bilder, Bildbeschreibungen und Sprachaufnahmen erfordern jeweils eine zusätzliche Aktion.
 - Bis zu sechs Pakete warten verschlüsselt auf deine Prüfung. **Kampagne prüfen** öffnet die vorbereiteten Texte, Bildidee und das Drehbuch ohne erneute Textgenerierung. Du kannst einen Vorschlag verwerfen oder als Entwürfe übernehmen.
 - **Deaktivieren** beendet die Vorbereitung. Offene Vorschläge bleiben erhalten. Änderst du Ziel, Quellen oder OpenAI-Zugang, ist eine neue Freigabe nötig. Entfernst du eine Quelle, werden ihre offenen Pakete mit entfernt. Ein Markenwechsel oder Löschen des Radars entfernt alle offenen Pakete. Bereits gespeicherte Kampagnen und Entwürfe bleiben bestehen.
@@ -107,7 +125,7 @@ Mit **Kalender → Einplanen** übernimmst du alle ausgewählten Termine in eine
 
 Mit einem persönlichen OpenAI-Zugang auf der gehosteten Takt-Seite kannst du **Jede Woche vorbereiten** aufklappen. Wähle Thema, Wochentage, Uhrzeit, Kanäle, Modell und optional eine Marke. Bestätige **Wöchentlich aktivieren** erst, wenn dafür wöchentlich API-Kosten anfallen dürfen. Die Funktion ist anfangs ausgeschaltet.
 
-- Beim ersten Öffnen der Übersicht pro Woche erstellt Takt bis zu fünf Vorschläge für die folgende Woche ab Montag. Das funktioniert bei sichtbarer Übersicht, auch direkt nach dem Aktivieren dort. Bei geschlossener App läuft keine Generierung.
+- Beim ersten Öffnen der Übersicht pro Woche erstellt Takt bis zu fünf Vorschläge für die folgende Woche ab Montag. Das funktioniert bei sichtbarer Übersicht, auch direkt nach dem Aktivieren dort. Für die Vorbereitung bei geschlossener App aktiviere **Wochenplan** zusätzlich im [Morgenbriefing](#morgenbriefing).
 - Takt reserviert die Woche vor dem Aufruf. Es gibt höchstens eine automatische Textanfrage je Zielwoche. Offene Vorschläge bleiben erhalten und blockieren die nächste Erstellung. Nach einer unklaren Antwort erfolgt für die gleiche Woche keine automatische Wiederholung.
 - Takt speichert die Vorgaben und Vorschläge verschlüsselt pro Konto und Site. An das Modell gehen Thema, Kanäle, freie Termine, Titel der vorherigen Vorschläge und gegebenenfalls das ausgewählte Markenwissen. Der Belegungsabgleich benötigt keine Übermittlung fremder Beitragstexte.
 - Wähle **Vorschläge prüfen**, bearbeite die Texte und speichere deine Auswahl als Entwürfe oder bestätige die Kalendertermine. Zusätzliche Bilder und Kanaltexte werden nur auf Wunsch erzeugt. Den Versand gibst du separat frei.
