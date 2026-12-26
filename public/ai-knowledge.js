@@ -1,3 +1,5 @@
+import {brandEditor} from './brand-editor.js';
+import {identityReference} from './workflows/brand-identity.mjs';
 import {channelNames,metricLabels} from './report-channels.js';
 import {checkSources} from './ai-source-review.js';
 import {webImport} from './ai-web-import.js';
@@ -7,6 +9,7 @@ import {actionIcon as icon} from './takt-icons.js';
 const sections={
   company:['Firma','layers',4000,'Was macht deine Firma besonders?','## Angebot\nWas bietest du an?\n\n## Zielgruppe\nWem hilfst du und wobei?'],
   personal:['Über mich','bookmark',3000,'Was sollen Menschen über dich wissen?','## Meine Rolle\nWoran arbeitest du?\n\n## Perspektive\nWas ist dir wichtig?'],
+  identity:['Brand DNA','image'],
   style:['Schreibstil','edit',2000,'Wie sollen deine Beiträge klingen?','## Ton und Ansprache\nZum Beispiel: direkt, warm, per Du.\n\n## Vermeiden\nWelche Formulierungen passen nicht zu dir?'],
   terms:['Glossar','tag',600,'Namen, Schreibweisen und Aussprache','Produktname – Aussprache\nAbkürzung – Bedeutung'],
   documents:['Dokumente','folder',12000,'','Schreibe hier deine Notizen in Markdown …'],
@@ -69,6 +72,7 @@ export async function openKnowledge(transport,start='company',task='text',paused
           <button data-mode="write">${icon('edit')}Bearbeiten</button><button data-mode="read">${icon('eye')}Ansicht</button>
         </div></div>
         <div class="kn-sources" hidden></div>
+        <div class="kn-dna" hidden></div>
         <div class="kn-library" hidden>
           <div class="kn-doc-row">
             <input data-search type="search" aria-label="Dokumente durchsuchen" placeholder="Titel oder Inhalt suchen">
@@ -351,6 +355,9 @@ export async function openKnowledge(transport,start='company',task='text',paused
     for(const key of audio?['terms']:['company','personal','style','terms']){
       if(notes[key].trim())rows.push([sections[key][0],notes[key]]);
     }
+    const identity=identityReference(notes.identity,task==='image');
+    if(identity&&!audio)rows.push(['Brand DNA',Object.values(identity).flat().join(' · ')]);
+    if(identity?.tone&&task==='voice')rows.push(['Brand DNA',identity.tone]);
     if(!audio)for(const d of docs)if(d.active&&d.body.trim())rows.push([d.title,d.body]);
     root.append(element('p',!brandId?'Nicht für KI aktiviert.':paused?'KI-Wissen ist in diesem Dialog ausgeschaltet. Gespeicherte Quellen':dirty()?'Vorschau nach dem Speichern':audio?'Für Stimme und Transkript':'Für Texte und Bilder'));
     if(!audio&&docs.filter(d=>d.active).reduce((sum,d)=>sum+d.body.length,0)>6000)
@@ -374,7 +381,7 @@ export async function openKnowledge(transport,start='company',task='text',paused
     if(current==='sources')sources();
     for(const b of all('[data-section]')){
       const id=b.dataset.section;
-      b.querySelector('small').textContent=id==='documents'?docs.length:id==='sources'?'':id==='history'?(notes.history?'✓':''):notes[id].trim()?'✓':'';
+      b.querySelector('small').textContent=id==='documents'?docs.length:id==='sources'?'':id==='identity'?(notes.identity?'✓':''):id==='history'?(notes.history?'✓':''):notes[id].trim()?'✓':'';
     }
     find('output').textContent=area.value.length+' / '+area.maxLength;
   }
@@ -389,7 +396,21 @@ export async function openKnowledge(transport,start='company',task='text',paused
     find('.kn-sources').hidden=!summary;
     if(library)documentView();
 
-    const editing=!history&&!summary&&(!library||docs.length>0);
+    const dna=find('.kn-dna');
+    dna.hidden=id!=='identity';
+    if(!dna.hidden&&!dna.childElementCount)brandEditor(dna,{
+      brandId,name:brands.find(b=>b.id===brandId)?.name,notes,request,transport,status,mode:show,change:update,
+      setBusy(controller){
+        if(controller&&(saving||pending))return false;
+        pending=controller;
+        brandBox.inert=body.inert=!!controller;
+        const prior=status.textContent;
+        update();if(controller)save.disabled=true;
+        status.textContent=prior;
+        return true;
+      }
+    });
+    const editing=dna.hidden&&!history&&!summary&&(!library||docs.length>0);
     find('h3').textContent=sections[id][0];
     for(const el of all('.kn-editor,.kn-mode,.kn-count'))el.hidden=!editing;
     find('.kn-history').hidden=!history;

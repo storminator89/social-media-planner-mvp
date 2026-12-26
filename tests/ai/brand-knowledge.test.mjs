@@ -230,3 +230,33 @@ test('Worker · auch ein konfiguriertes Servermodell erhält nur das bestätigte
   const body=JSON.stringify(f.calls[0].body);
   assert.match(body,/NORD_DOC/);assert.doesNotMatch(body,/WEST|UNASSIGNED|OLD_ACCOUNT|NORD_HIDDEN/);
 });
+
+test('Brand DNA is optional, isolated by account and limited to the chosen medium',async t=>{
+  const f=await fixture(t),id=await f.add('NORD'),b=await f.add('WEST');
+  const scope=brandHeaders(id);
+  const {version,notes}=await f.ok('knowledge',undefined,scope);
+  const identity={tone:'warm',address:'du',rhythm:'short',icons:'none',motif:'technical',light:'cool',palette:['#12678b','#ffea00'],
+    visual:'Tiefblaue Linien',avoid:'Phrasen'};
+  for(const bad of [{tone:'other'},{palette:['red']},{palette:Array(7).fill('#010101')},{visual:'x'.repeat(1001)},{image:'url()'}]){
+    assert.equal((await f.send('knowledge',{notes:{...notes,identity:{...identity,...bad}},version},scope)).status,400);
+  }
+  await f.ok('knowledge',{notes:{...notes,identity},version},scope);
+  assert.deepEqual((await f.ok('knowledge',undefined,scope)).notes.identity,identity);
+  assert.deepEqual(await f.ok('knowledge/palette',undefined,scope),{colors:identity.palette});
+  assert.deepEqual(await f.ok('knowledge/palette',undefined,brandHeaders(b)),{colors:[]});
+  assert.equal((await f.send('knowledge/palette',{} ,scope)).status,405);
+  for(const [mode,path,data] of modes){
+    assert.equal((await f.send(path,data,scope)).status,200);
+    const encoded=JSON.stringify(f.calls.at(-1).body);
+    assert.equal(encoded.includes('Tiefblaue Linien'),mode==='Bild',mode);
+    assert.equal(encoded.includes('#12678b'),mode==='Bild',mode);
+    assert.equal(encoded.includes('Herzlich'),['Text','Stil','Stimme'].includes(mode),mode);
+    assert.equal(encoded.includes('Kurze Sätze'),['Text','Stil'].includes(mode),mode);
+  }
+  const vision={purpose:'brand',image:'data:image/png;base64,AAAA'};
+  assert.equal((await f.send('describe',vision,scope)).status,400);
+  assert.equal((await f.send('describe',vision,disabled)).status,200);
+  const content=JSON.stringify(f.calls.at(-1).body);
+  assert.match(content,/visuelle Stilrichtung/);
+  assert.doesNotMatch(content,/NORD|WEST|Herzlich|Tiefblaue/);
+});

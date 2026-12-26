@@ -1,3 +1,4 @@
+import {validIdentity,identityReference} from '../workflows/brand-identity.mjs';
 import {publicSource} from './web-source.mjs';
 import {encryptedRecord} from './openai-account.mjs';
 
@@ -13,7 +14,8 @@ function validDocuments(docs=[]){
 }
 export function validNotes(notes){
   return notes&&typeof notes.history==='boolean'&&validDocuments(notes.documents)&&
-    Object.keys(notes).every(k=>k==='documents'||Object.hasOwn(empty,k))&&
+    (notes.identity===undefined||validIdentity(notes.identity))&&
+    Object.keys(notes).every(k=>k==='identity'||k==='documents'||Object.hasOwn(empty,k))&&
     Object.entries(limits).every(([k,n])=>typeof notes[k]==='string'&&notes[k].length<=n&&
       notes[k].isWellFormed()&&!notes[k].includes('\0'));
 }
@@ -230,6 +232,8 @@ export async function knowledge(env,owner,origin){
       if(mode==='describe')return null;
       if(mode==='audio')return notes.terms.trim();
       const data=Object.fromEntries(Object.keys(limits).filter(k=>notes[k].trim()).map(k=>[k,notes[k].trim()]));
+      const identity=identityReference(notes.identity,mode==='visual');
+      if(identity)data.identity=identity;
       const documents=relevantDocuments(notes.documents,query);
       if(documents.length)data.documents=documents;
       if(mode==='text'&&notes.history){

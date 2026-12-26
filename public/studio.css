@@ -412,3 +412,7 @@ body { margin: 0; }
   .studio-channel:has(input:checked) { border-color: Highlight; }
   .studio-channel input {opacity:1}
 }
+
+#studio-palette:not([hidden]) {display:flex;flex-wrap:wrap;gap:6px;max-width:100%}
+#studio-palette button {width:42px;height:42px;border-radius:50%;border:5px solid white;box-shadow:0 0 0 1px #e0dfeb,inset 0 0 0 1px #17182718;cursor:pointer}
+#studio-palette button:is(:hover,:focus-visible) {outline:2px solid #62509a;outline-offset:1px}

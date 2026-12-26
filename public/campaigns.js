@@ -29,12 +29,12 @@ function campaignStats(data,posts,zone,report){
   return card;
 }
 
-export function openCampaigns({posts,zone,plan,edit,schedule,source=null,selected=null,changed=()=>{}}){
+export function openCampaigns({posts,zone,plan,edit,schedule,experiments,source=null,selected=null,changed=()=>{}}){
   const ui=editorialDialog('Kampagnen','layers');
   const {main,tools,tab,panel,close,run,message}=ui;
   let state,report;
   function paint(mode){
-    panel([tab('Kampagnen',list,mode==='list'),tab('Content-Recycling',()=>compose(),mode==='new')]);
+    panel([tab('Kampagnen',list,mode==='list'),tab('Content-Recycling',()=>compose(),mode==='new'),tab('A/B-Tests',()=>{close();experiments()},false)]);
   }
   function update(data){
     state=data;changed(data);
