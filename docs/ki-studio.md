@@ -1,6 +1,6 @@
 # KI und Kurzvideos
 
-[Zurück zur README](../README.md) · [Morgenbriefing](#morgenbriefing) · [Autopilot](#autopilot-und-content-radar) · [Strategie](#monatsziel-und-strategie) · [GitHub-Releases](#neue-releases-vorbereiten) · [Wochenplan](#ki-wochenplan) · [Kurzvideos](#video-in-shorts)
+[Zurück zur README](../README.md) · [Morgenbriefing](#morgenbriefing) · [Autopilot](#autopilot-und-content-radar) · [Markt](#markt-und-wettbewerb) · [Strategie](#monatsziel-und-strategie) · [GitHub-Releases](#neue-releases-vorbereiten) · [Wochenplan](#ki-wochenplan) · [Kurzvideos](#video-in-shorts)
 
 Die Beispiele zeigen den geschützten Planer mit Testdaten. Für einen ersten Durchlauf ohne Modellkosten kannst du ein Ziel und eine öffentliche Quelle speichern, das Thema im Radar öffnen und bei einem GitHub-Release **Selbst schreiben** wählen.
 
@@ -59,6 +59,17 @@ Hänge `/#autopilot` an die Adresse deiner Takt-Site an. Eine Vorlage öffnet **
 | Ziel und öffentliche Quellen | Monatsziel und Wochenvorschau |
 | --- | --- |
 | [![Ziel und Zielgruppe, Themen und eine öffentliche GitHub-Quelle](bilder/autopilot.png)](bilder/autopilot.png) | [![Drei von zwölf Anfragen und eine Themenempfehlung für Facebook](bilder/strategie.png)](bilder/strategie.png) |
+
+## Markt und Wettbewerb
+
+1. Öffne **Übersicht → Autopilot → Markt** oder hänge `/#markt` an die Adresse deiner Takt-Site an. Wähle **Wettbewerber hinzufügen** und trage die öffentliche HTTPS-Adresse eines Blogs oder Feeds ein. RSS und Atom liefern meist bessere Datumsangaben als eine Startseite.
+2. Ergänze unter **Quelle** bei Bedarf einen Branchenfeed als **News & RSS** und deinen Blog als **Eigene Website**. Alle Radar-Funktionen teilen sich bis zu acht Quellen. Gib unter **Schwerpunkte** z. B. „KI, Barrierefreiheit, Open Source“ ein und speichere.
+3. Öffne ein Thema, lies den Auszug oder prüfe den Originallink. **Beitrag planen** übernimmt eine Quelle und dein Ziel in den KI-Plan. Den Vorschlag prüfst du vor dem Speichern. Der Marktvergleich selbst benötigt kein Modell.
+4. Über **Markt aktualisieren** rufst du alle Radar-Quellen ab. Für regelmäßige Abrufe kannst du die Quellenprüfung im [Morgenbriefing](#morgenbriefing) aktivieren.
+
+Der Markt zählt Fundstellen der letzten sieben Tage je Internetadresse einmal. Die Vorwoche erscheint bei datierten Treffern in beiden Zeiträumen. Bei undatierten Seiten zählt die erste Erfassung der jeweiligen Textversion. Der Vergleich nutzt die bis zu 40 gespeicherten Radar-Treffer. Ausgeblendete Beiträge, Releases und Quellen mit fehlgeschlagenem letztem Abruf bleiben außen vor.
+
+**Entdeckt** markiert bis zu sechs weitere Begriffe, die in Überschriften auf mindestens zwei Domains auftauchen. **Schwerpunkt hinzufügen** übernimmt den Begriff zur Prüfung in die Einstellungen. **Themenlücke** erscheint nur bei erfolgreichen Quellenprüfungen und mindestens einem eigenen Treffer innerhalb von 30 Tagen, wenn keiner der eigenen Texte das Thema wörtlich nennt. Der Vergleich berücksichtigt ausschließlich die hinterlegten öffentlichen Quellen. Private Netzwerkdaten, Reichweite und der vollständige eigene Beitragsverlauf fließen nicht ein.
 
 ## Monatsziel und Strategie
 

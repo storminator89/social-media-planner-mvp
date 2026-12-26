@@ -1,3 +1,4 @@
+import {marketReport,matchingTopics} from './market-radar.mjs';
 import {strategyReport,validObjective} from './strategy.mjs';
 import {nextMonday} from '../workflows/ai-week.mjs';
 import {releaseStatus,releaseAction,changedSetup} from './release-pilot.mjs';
@@ -36,8 +37,7 @@ function settings(data,origin){
 export function rankedStories(state,now){
   const words=terms(state.config?.topics??'');
   return state.items.map(item=>{
-    const haystack=(item.title+' '+item.body).toLocaleLowerCase('de');
-    const matches=words.filter(word=>haystack.includes(word.toLocaleLowerCase('de')));
+    const matches=matchingTopics(item,words);
     const score=Math.min(4,matches.length)*3+(item.kind==='release'?3:item.kind==='own'?1:0)-
       Math.max(0,now-(item.date??item.found))/(24*hour);
     return {...item,matches,score};
@@ -74,7 +74,7 @@ async function readStories(config,state,origin,transport,now){
       id:await storyId(p),source:source.url,kind:source.kind,url:p.url,found:now,
       ...(source.kind==='release'&&p.tagUrl?{tagUrl:p.tagUrl}:{}),
       title:bounded(p.title,120),body:bounded(p.body,3200),
-      date:p.date&&p.date<=now+hour?p.date:null,hidden:false
+      date:p.date??null,hidden:false
     })));
     return {items,waitingFor:source.kind==='release'?page.waitingFor:null};
   }));
@@ -128,6 +128,7 @@ export async function radar(context){
     if(release&&context.managed?.releases)release.due=false;
     const strategy=config?.objective?await strategyReport(env,owner,origin,state,now,terms(config.topics)):null;
     return json({config,edition,items,last,version,checks,running,due,web:!!transport,
+      ...(config?.sources.some(s=>s.kind==='competitor'||s.kind==='industry')?{market:marketReport(state,now)}:{}),
       ...(context.managed?.available?{morningReady:true}:{}),
       ...(context.managed?.sources?{morning:context.managed.sources}:{}),
       ...(release?{release}:{}),...(strategy?{strategy}:{})});
