@@ -27,14 +27,14 @@ export function validOwnerId(owner){
 }
 
 // A sibling subdomain isn't this application. Keep ordinary navigations
-// distinct from API calls, and let the caller identify exact OAuth returns.
+// distinct from API calls, and let the caller identify approved hosted documents.
 // Native clients need not send browser metadata.
-export function foreignBrowserRequest(request,url,oauthReturn=false){
+export function foreignBrowserRequest(request,url,hostedDocument=false){
   const origin=request.headers.get('Origin');
   if(origin!==null && origin!==url.origin)return true;
   const site=request.headers.get('Sec-Fetch-Site');
   if(site===null || site==='same-origin' || site==='none')return false;
-  if(site==='cross-site')return !oauthReturn;
+  if(site==='cross-site')return !hostedDocument;
   return !(site==='same-site' && request.method==='GET' &&
     request.headers.get('Sec-Fetch-Mode')==='navigate' && request.headers.get('Sec-Fetch-Dest')==='document' &&
     !url.pathname.startsWith('/api/') && url.pathname!=='/mcp');
