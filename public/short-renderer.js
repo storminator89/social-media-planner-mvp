@@ -18,7 +18,7 @@ const audioFormats = [mp4+';codecs=avc1.42001f,mp4a.40.2',mp4+';codecs=avc1,mp4a
   webm+';codecs=vp8,opus',webm+';codecs=vp9,opus'];
 const font = 'system-ui, sans-serif';
 
-function chooseMimeType(audio) {
+export function chooseMimeType(audio) {
   if(typeof globalThis.MediaRecorder?.isTypeSupported !== 'function') return null;
   return (audio ? audioFormats : videoFormats).find(type => MediaRecorder.isTypeSupported(type)) ?? null;
 }
@@ -321,7 +321,7 @@ async function prepareAudio(context,file,signal) {
   return {source,track:destination.stream.getAudioTracks()[0]};
 }
 
-function record(recorder,{storyboard,paint,activate,startAudio,signal,onProgress}) {
+export function record(recorder,{storyboard,paint,activate,startAudio,signal,onProgress,mediaClock}) {
   return new Promise((resolve,reject)=>{
     const chunks = [];
     const durationMs = storyboard.duration * 1000;
@@ -363,7 +363,7 @@ function record(recorder,{storyboard,paint,activate,startAudio,signal,onProgress
     if(document.hidden){visibility();return;}
     function tick(now){
       try{
-        const elapsed = Math.max(0,now-start);
+        const elapsed = Math.max(0,mediaClock?mediaClock():now-start);
         if(elapsed>=durationMs){recorder.stop();return;}
         const previous = index;
         while(elapsed>=end && index+1<storyboard.scenes.length){
@@ -392,7 +392,7 @@ function record(recorder,{storyboard,paint,activate,startAudio,signal,onProgress
   });
 }
 
-async function inspectOutput(blob,signal) {
+export async function inspectOutput(blob,signal) {
   const inspected = inspectStillSource(new Uint8Array(await blob.arrayBuffer()),blob.type);
   const video = document.createElement('video');
   video.muted = true;

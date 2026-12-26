@@ -8,6 +8,7 @@ import {createTaktStore} from './data-client/takt-adapter.mjs';
 import {channelDisclosure} from './composer-shelf.js';
 import {scenePlayer} from './scene-player.js';
 import {shortPreviewPainter, renderShort, shortRenderCapability} from './short-renderer.js';
+import {openClips} from './clips.js';
 import {loadStudioChannels, newStudioDraftId, saveStudioDraft, studioTikTokHandoff, studioVideoCaptionOptional} from './studio-drafts.js';
 
 const byId = id => document.getElementById(id);
@@ -118,6 +119,7 @@ function totalSeconds() {
 
 function updateControls() {
   const busy = Boolean(activeOperation);
+  byId('clips-open').disabled=busy;
   byId('studio-player').inert = busy;
   if (busy) player.pause();
   byId('studio-brand').inert=busy;
@@ -858,6 +860,9 @@ byId('studio-channels').addEventListener('change', event => {
 });
 for (const id of ['studio-caption', 'studio-tags', 'studio-alt']) byId(id).addEventListener('input', invalidateSave);
 for (const id of ['studio-prompt', 'studio-text-source', 'studio-text-result']) byId(id).addEventListener('input', updateControls);
+byId('clips-open').addEventListener('click',()=>{
+  if(!activeOperation)openClips({brandId:brands.id,selected:[...selected],channels});
+});
 byId('studio-render').addEventListener('click', makeVideo);
 byId('studio-save-guidance').addEventListener('click', event => {
   const id = event.currentTarget.getAttribute('aria-controls');
