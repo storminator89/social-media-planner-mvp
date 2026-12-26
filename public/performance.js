@@ -1,3 +1,4 @@
+import {fetchReport} from './posting-insights.js';
 import {metricLabels,metricIcons,metricOrder,needsAccess,sourceLabel} from './report-channels.js';
 import {mountLearning} from './post-learning.js';
 import {CHANNELS} from './model.js';
@@ -219,13 +220,7 @@ async function load(confirmX=false) {
       nodes.read.hidden=nodes.history.hidden=false;
       return;
     }
-    const query=new URLSearchParams({provider,days});
-    if(provider==='linkedin'&&nodes.page.value)query.set('target',nodes.page.value);
-    const endpoint=meta?'/api/providers/meta/performance':'/api/providers/performance';
-    const response=await fetch(endpoint+'?'+query,{
-      signal:controller.signal,cache:'no-store',redirect:'error',
-      headers:{Accept:'application/json','X-Planner-Request':'1',...(provider==='x'?{'X-Takt-X-Read':'1'}:{})}
-    });
+    const response=await fetchReport(provider,days,nodes.page.value,controller.signal);
     const data = await response.json();
     if (controller.signal.aborted) return;
     if (response.status === 409 && data.error?.code === 'META_CONNECTION_REQUIRED') {

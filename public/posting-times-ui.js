@@ -12,11 +12,24 @@ export function postingTimesStatus(s){
   if(!s.draft.slots.length)return s.draft.paused?'Vorschläge pausiert. Keine Wochenzeiten eingerichtet.':'Gespeicherter Stand · keine Wochenzeiten.';
   return s.draft.paused?'Gespeicherter Stand · Vorschläge pausiert.':'Gespeicherter Stand.';
 }
-export function createPostingTimesUI({dialog,openButton,getState,saveState,isBusy=()=>false,onSaved=()=>{},fallbackFocus=()=>null}) {
+export function createPostingTimesUI({dialog,openButton,getState,saveState,createTimingPanel,isBusy=()=>false,onSaved=()=>{},fallbackFocus=()=>null}) {
   let disposed=false,returnFocus=null,guardReturnFocus=null,pendingClose=false,pendingChannel=null,lastChannel=null,copyExpanded=false,copySource=null;
   const controller=createPostingTimesController({getState,saveState,onChange:updateStatus});
   const find=selector=>dialog.querySelector(selector);
   const selectZones=selected=>[...new Set([selected,'UTC','Europe/Berlin',...(Intl.supportedValuesOf?.('timeZone')||[])])].sort();
+  let insight;
+  function resetInsights(){
+    insight?.dispose();
+    insight=null;
+  }
+  function addSuggested(slot){
+    if(disposed||isBusy()||!dialog.open||controller.snapshot.copyPreview)return;
+    if(controller.addSlot(slot)){
+      render();
+      find('.times-slot:last-child input')?.focus();
+    }
+  }
+  dialog.addEventListener('close',resetInsights);
   function render(){
     if(disposed)return;copyExpanded=find('.times-copy-source')?.open??copyExpanded;copySource=find('[data-times-source]')?.value??copySource;const s=controller.snapshot;if(!s.open)return;
     const sources=s.channels.filter(c=>c.id!==s.channelId&&c.postingSchedule?.slots?.length),d=s.draft||emptyPostingSchedule(getState().settings.timezone);
@@ -26,6 +39,7 @@ export function createPostingTimesUI({dialog,openButton,getState,saveState,isBus
       <div class="times-settings-grid"><label class="times-field">Kanal<select data-times-field="channel">${s.channels.map(c=>`<option value="${esc(c.id)}" ${c.id===s.channelId?'selected':''}>${esc(c.name)} · ${esc(postingScheduleSummary(c.postingSchedule))}</option>`).join('')}</select></label>
       <label class="times-field">Zeitzone<select data-times-field="timezone">${selectZones(d.timezone).map(z=>`<option ${z===d.timezone?'selected':''}>${esc(z)}</option>`).join('')}</select></label></div>
       <div data-times-guard hidden role="alert"></div>
+      <div data-insight-panel></div>
       <div class="times-section-heading"><h3>Wochenzeiten</h3>${d.slots.length?addTime:''}</div>
       <div class="times-slots">${d.slots.map((slot,i)=>`<div class="times-slot" data-slot="${esc(slot.id)}"><label><span class="times-slot-label">Wochentag</span><select data-slot-field="weekday" aria-label="Wochentag ${i+1}">${weekdays.map(([day,label])=>`<option value="${day}" ${day===slot.weekday?'selected':''}>${label}</option>`).join('')}</select></label><label><span class="times-slot-label">Uhrzeit</span><input type="time" value="${esc(slot.time)}" data-slot-field="time" aria-label="Uhrzeit ${i+1}"></label><button type="button" class="icon-button times-remove" data-times="remove" aria-label="Wochenzeit ${i+1} entfernen">${actionIcon('trash')}</button></div>`).join('')||`<div class="times-empty">${addTime}<span class="takt-art takt-art--calendar" aria-hidden="true"></span></div>`}</div>
       <label class="times-pause"><input type="checkbox" data-times-field="paused" ${d.paused?'checked':''}><span>Vorschläge pausieren</span></label>
@@ -35,6 +49,11 @@ export function createPostingTimesUI({dialog,openButton,getState,saveState,isBus
       <div data-times-copy-wrap hidden><label for="times-copy">Zeiten kopieren</label><textarea id="times-copy" readonly rows="7"></textarea></div>
       </div>
       <footer class="posting-times-footer"><p data-times-status class="times-status" role="status" aria-live="polite"></p><div class="times-footer-actions"><button type="button" class="button quiet" data-times="close">Schließen</button><button type="button" class="button primary" data-times="save">Zeiten speichern</button></div></footer>`;
+    if(createTimingPanel&&insight?.provider!==s.channelId){
+      resetInsights();
+      insight={provider:s.channelId,...createTimingPanel(s.channelId,addSuggested)};
+    }
+    if(insight)find('[data-insight-panel]').append(insight.root);
     updateStatus();
   }
   function updateStatus(){
@@ -45,6 +64,10 @@ export function createPostingTimesUI({dialog,openButton,getState,saveState,isBus
     const error=find('[data-times-error]');error.hidden=!s.error;error.textContent=s.error;
     const confirm=find('[data-times-confirm]');confirm.hidden=!s.confirmation;
     confirm.textContent=s.confirmation?`${s.confirmation.affected.length} ${s.confirmation.affected.length===1?'bestehender Termin passt':'bestehende Termine passen'} danach nicht mehr zu diesen Regeln. Die Uhrzeiten bleiben unverändert.`:'';
+    if(insight?.provider===s.channelId){
+      insight.root.hidden=!!s.copyPreview;
+      insight.update(getState(),s.draft||emptyPostingSchedule(getState().settings.timezone));
+    }
     for(const control of dialog.querySelectorAll('button,input,select'))control.disabled=s.busy||(s.blocked&&!['close'].includes(control.dataset.times));
     find('[data-times="save"]').disabled=s.busy||s.blocked||!s.dirty||!!s.copyPreview;
     find('[data-times="save"]').textContent=s.confirmation?'Trotzdem Zeiten speichern':'Zeiten speichern';
@@ -85,6 +108,6 @@ export function createPostingTimesUI({dialog,openButton,getState,saveState,isBus
     if(slot){controller.updateSlot(event.target.closest('[data-slot]').dataset.slot,{[slot]:slot==='weekday'?Number(event.target.value):event.target.value});}
   }
   const cancel=event=>{event.preventDefault();close();},entry=()=>open();
-  dialog.addEventListener('click',click);dialog.addEventListener('input',change);dialog.addEventListener('change',change);dialog.addEventListener('cancel',cancel);openButton.addEventListener('click',entry);
-  return {open,get dirty(){return controller.snapshot.dirty;},get busy(){return controller.snapshot.busy;},destroy(){if(disposed)return;disposed=true;controller.destroy();dialog.removeEventListener('click',click);dialog.removeEventListener('input',change);dialog.removeEventListener('change',change);dialog.removeEventListener('cancel',cancel);openButton.removeEventListener('click',entry);}};
+  dialog.addEventListener('click',click);dialog.addEventListener('input',change);dialog.addEventListener('change',change);dialog.addEventListener('cancel',cancel);openButton?.addEventListener('click',entry);
+  return {open,get dirty(){return controller.snapshot.dirty;},get busy(){return controller.snapshot.busy;},destroy(){if(disposed)return;disposed=true;dialog.removeEventListener('close',resetInsights);resetInsights();controller.destroy();dialog.removeEventListener('click',click);dialog.removeEventListener('input',change);dialog.removeEventListener('change',change);dialog.removeEventListener('cancel',cancel);openButton?.removeEventListener('click',entry);}};
 }

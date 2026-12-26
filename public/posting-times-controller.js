@@ -49,11 +49,13 @@ export function createPostingTimesController({getState,saveState,onChange=()=>{}
     const slots=copyPreview.slots.map(slot=>({id:target.slots.find(s=>s.weekday===slot.weekday&&s.time===slot.time)?.id||newId(),weekday:slot.weekday,time:slot.time}));
     return patch({slots});
   }
-  function addSlot() {
+  function addSlot(suggestion) {
+    const {weekday,time}=suggestion??{weekday:1,time:'09:00'};
     if(disposed||busy||blocked||!base)return;
     const value=draft||emptyPostingSchedule(base.settings.timezone);
     if(value.slots.length>=56){error='Höchstens 56 Wochenzeiten pro Kanal.';emit();return;}
-    patch({...value,slots:[...value.slots,{id:newId(),weekday:1,time:'09:00'}]});
+    if(suggestion&&value.slots.some(s=>s.weekday===weekday&&s.time===time))return false;
+    return patch({...value,slots:[...value.slots,{id:newId(),weekday,time}]});
   }
   function updateSlot(id,fields) {if(draft)patch({slots:draft.slots.map(slot=>slot.id===id?{...slot,...copy(fields),id:slot.id}:slot)});}
   function removeSlot(id) {if(draft)patch({slots:draft.slots.filter(slot=>slot.id!==id)});}

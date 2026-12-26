@@ -92,5 +92,5 @@ export async function metaReport(env,{owner,siteOrigin,provider,days,clock,trans
   }
   const learning=postPatterns(provider,posts,rows,now);
   const account=provider==='facebook'?connection.pageName:connection.instagramUsername;
-  return json({provider,days:Number(days),posts,learning,targetId,account:account||null,hasMore:results.length > maximumPosts});
+  return json({provider,days:Number(days),measuredAt:now,posts,learning,targetId,account:account||null,hasMore:results.length > maximumPosts});
 }

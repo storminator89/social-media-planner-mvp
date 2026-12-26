@@ -43,3 +43,6 @@ body .performance-post dt {overflow-wrap:anywhere;flex-wrap:wrap}
   #performance-discover strong {grid-column:1/-1}
   #performance-discover a {padding:10px 6px;font-size:.81rem}
 }
+.learn-time {display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:15px 18px;background:#f3f2ff;border-radius:15px}
+.learn-time div {flex:1 1 15rem}
+.learn-time small {display:block;margin-top:4px}

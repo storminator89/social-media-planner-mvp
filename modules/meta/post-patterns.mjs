@@ -1,3 +1,4 @@
+import {metricScore} from '../workflows/posting-insights.mjs';
 // Fixed features only. Never return post text, URLs, tags or identities to a model.
 const traits = {
   question: text => /[?？]/u.test(text.replace(/https?:\/\/\S+/giu,'')),
@@ -21,13 +22,6 @@ function median(values) {
   if(!values.length)return null;
   const sorted=[...values].sort((a,b)=>a-b);
   return (sorted[Math.floor((sorted.length-1)/2)]+sorted[Math.floor(sorted.length/2)])/2;
-}
-
-function score(metrics,goal) {
-  const values=goal==='interactions'?[metrics.reactions,metrics.comments]:[metrics[goal]];
-  if(!values.every(n=>Number.isSafeInteger(n)&&n>=0))return null;
-  const sum=values.reduce((a,b)=>a+b,0);
-  return Number.isSafeInteger(sum)?sum:null;
 }
 
 // Compare medians within one account. Require replication and majority support
@@ -54,7 +48,7 @@ export function postPatterns(provider,posts,rows,now) {
   }
   const results={};
   for(const goal of learningGoals(provider)){
-    const ranked=eligible.map(row=>({...row,value:score(row.metrics,goal)}))
+    const ranked=eligible.map(row=>({...row,value:metricScore(row.metrics,goal)}))
       .filter(row=>row.value!==null).sort((a,b)=>b.value-a.value);
     const typical=median(ranked.map(row=>row.value));
     const top=ranked[0];
