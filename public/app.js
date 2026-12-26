@@ -1,3 +1,4 @@
+import {showRadarHome} from './content-radar.js';
 import {showWeeklyHome} from './ai-weekly.js';
 import {createDeliveryWatch} from './delivery-health.js';
 import {storageSummary,createArchiveBrowser,archiveNavigation} from './planner-storage.js';
@@ -580,7 +581,9 @@ function render(){
       void homeActions.show($('#home-actions'),state);
       if(config.enableHostedProviderCallbacks){
         deliveryWatch.show($('#delivery-watch'),state);
-        void showWeeklyHome($('#weekly-home'),openEditorialPlan);
+        void showRadarHome($('#radar-home'),openEditorialPlan).then(()=>{
+          if(view==='home')void showWeeklyHome($('#weekly-home'),openEditorialPlan);
+        });
       }
     }
     return;
@@ -2835,10 +2838,10 @@ function applyCaption(text){
   field.dispatchEvent(new Event('input',{bubbles:true}));
 }
 $('#ai-plan').onclick=()=>openEditorialPlan();
-function openEditorialPlan(openWeek=false){
+function openEditorialPlan(openWeek=false,radar=null){
   if(calendarRescheduleBusy())return;
   const revision=state.revision,zone=currentZone();
-  openAIPlan({zone,channels:state.channels,channel,posts:state.posts,openWeek,warn:notify,
+  openAIPlan({zone,channels:state.channels,channel,posts:state.posts,openWeek,radar,warn:notify,
     refreshWeekly:action=>{
       if(action==='enable')notify('Wochenplan aktiviert. Vorschläge erscheinen in der Übersicht.');
       if(view==='home')void showWeeklyHome($('#weekly-home'),openEditorialPlan);

@@ -114,7 +114,7 @@ export function weeklyControls({root,getSettings,restore,review,afterChange,setB
   }
   el('enable').onclick=()=>run(async()=>{
     const s=getSettings();
-    if(!confirm('Beim Öffnen der Übersicht bis zu eine kostenpflichtige Textanfrage pro Woche mit '+s.model+' erlauben? Takt speichert deine Vorgaben und nutzt die gewählte Wissenseinstellung. Die Vorschläge werden nicht veröffentlicht.'))return;
+    if(!confirm('Beim Öffnen der Übersicht bis zu eine kostenpflichtige Textanfrage pro Woche mit '+s.model+' erlauben? Takt speichert deine Vorgaben und nutzt die gewählte Wissenseinstellung. '+(s.radar?'Ziel, Zielgruppe und passende Auszüge deiner Radar-Quellen werden an OpenAI übermittelt. ':'')+'Die Vorschläge werden nicht veröffentlicht.'))return;
     await change('enable',s);
   });
   el('stop').onclick=()=>run(async()=>{

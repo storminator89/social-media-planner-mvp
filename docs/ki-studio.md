@@ -2,6 +2,16 @@
 
 [Zurück zur README](../README.md)
 
+## Autopilot und Content Radar
+
+Öffne **Übersicht → Autopilot → Ziel & Quellen**. Beschreibe dein Ziel, deine Zielgruppe und bis zu zwölf Schwerpunkte, durch Kommas getrennt. Wähle bei Bedarf eine Marke. Auf der gehosteten Site nutzt Takt dafür den verschlüsselten Speicher aus [Migration 0044](../drizzle/0044_editorial_records.sql).
+
+- Hinterlege bis zu acht öffentliche HTTPS-Adressen ohne Anmeldedaten oder Abfrageparameter. Für **GitHub-Releases** genügt die Projektadresse. Auch öffentliche Webseiten, RSS und Atom funktionieren. Für Wettbewerber kannst du eine öffentliche Seite oder einen Feed auswählen.
+- Takt liest die Quellen nach dem Hinzufügen. Mit **Beim Öffnen der Übersicht täglich prüfen** aktualisiert Takt sie nach 24 Stunden beim nächsten sichtbaren Aufruf. Du kannst sie jederzeit manuell aktualisieren. Es läuft kein Hintergrunddienst bei geschlossenem Takt.
+- **Content Radar** gewichtet aktuelle Themen, passende Begriffe und eigene Releases. Der Radar speichert bis zu 40 Treffer. Klappe einen Titel auf, um den Auszug zu lesen. Ausgeblendete Themen kannst du im Archiv wiederherstellen. Der Quellenabruf allein ruft kein KI-Modell auf.
+- **Beitrag planen** startet mit einem Thema. **Wöchentlich vorbereiten** verknüpft das Ziel und die Quellen mit dem Wochenplan. Bestätige Kanäle, Tage, Modell und die kostenpflichtige Anfrage ausdrücklich. Takt übermittelt Ziel, Zielgruppe, Schwerpunkte und passende Auszüge an OpenAI. Die Originalquelle bleibt am Vorschlag sichtbar. Prüfe Aktualität und Rechte vor der Übernahme.
+- Bei einer Änderung der Vorgaben bestätigst du den automatischen Wochenplan erneut. Durch **Ziel und Radar löschen** entfernst du die Quellen und Treffer. Bereits erstellte Wochenvorschläge kannst du getrennt unter **KI-Plan** verwerfen.
+
 ## KI-Wochenplan
 
 Für den automatischen Wochenplan benötigt der gehostete Planer [Migration 0040](../drizzle/0040_ai_weekly_plans.sql) und einen [persönlichen OpenAI-Zugang](#persönlicher-openai-zugang).
