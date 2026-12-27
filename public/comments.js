@@ -4,7 +4,7 @@ import {workKey,completed,setCompleted,sortedPosts} from './inbox-work.js';
 import {trackInbox,markViewed,names,inboxRoot as root,current} from './comment-alerts.js';
 import {brandPicker} from './ai-brands.js';
 import {showModels, modelHeader} from './ai-model.js';
-import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
+import {boundedRequest} from './request-deadline.js';
 import {createActionIcon,channelIconName} from './takt-icons.js';
 import {reportFilters, reportQuery} from './report-navigation.js';
 

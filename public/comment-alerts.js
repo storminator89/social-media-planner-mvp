@@ -1,4 +1,4 @@
-import {boundedMastodonRequest as request} from './mastodon-request.js';
+import {boundedRequest as request} from './request-deadline.js';
 
 export const names={facebook:'Facebook',instagram:'Instagram',linkedin:'LinkedIn',youtube:'YouTube',threads:'Threads',bluesky:'Bluesky',mastodon:'Mastodon',reddit:'Reddit',x:'X'};
 export const inboxRoot=provider=>'/api/providers/'+(provider==='linkedin'?'linkedin':['facebook','instagram'].includes(provider)?'meta':'community')+'/comments';

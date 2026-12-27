@@ -1,7 +1,7 @@
 import {linkBackToPost} from './queue-return.js';
 import {continueMetaBatchLogin,forgetBatchLogin,takeMetaBatchLogin} from './queue-batch-return.js';
 import {scheduleIssueMessage,scheduleTooSoon,watchScheduleDeadline} from './schedule-feedback.js';
-import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
+import {boundedRequest} from './request-deadline.js';
 import {isSavedImage} from './saved-images.js';
 import {facebookTextKey,facebookPostUrl,META_TEXT_LIMITS,metaMediaLimit,metaMediaSupported} from './data-client/planner-targets.mjs';
 import {rememberPost,rememberMetaAccount,restorePost,metaRetryHandoff,metaPublicationSource,readMetaHandoff,savedMetaPost} from './meta-handoff.js';

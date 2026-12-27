@@ -5,7 +5,7 @@ import {redditName} from './data-client/reddit-rules.mjs';
 import {calendarTime} from './calendar-model.js';
 import {CHANNELS,displayTitle,isTimeZone} from './model.js';
 import {effectiveText} from './variants.js';
-import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
+import {boundedRequest} from './request-deadline.js';
 import {mastodonOriginal,mastodonVisibility,readMastodonReceipt} from './mastodon-receipt.js';
 import {manualPublicationURL} from './manual-publication.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';

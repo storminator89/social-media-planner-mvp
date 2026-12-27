@@ -1,5 +1,5 @@
 import {linkBackToPost} from './queue-return.js';
-import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
+import {boundedRequest} from './request-deadline.js';
 import {createActionIcon} from './takt-icons.js';
 import {redditName,redditPostError,validRedditCommunity} from './data-client/reddit-rules.mjs';
 import {validSocialURL} from './social-text.js';
