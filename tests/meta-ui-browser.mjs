@@ -1,19 +1,12 @@
 // Run with Node and local Chromium/Playwright. All provider endpoints are mocked.
 import assert from 'node:assert/strict';
-import {readFile,mkdir} from 'node:fs/promises';
+import {collectAssets} from '../scripts/build/assets.mjs';
+import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 
 const {chromium} = await import(process.env.META_QA_PLAYWRIGHT || '/opt/codex/cua_node/lib/node_modules/playwright/index.mjs');
-const publicFiles = new Map([
-  ['comment-alerts.js','text/javascript'],
-  ['queue-batch-return.js','text/javascript'],['account-guide-addresses.js','text/javascript'],
-  ['queue-return.js','text/javascript'],['schedule-feedback.js','text/javascript'],
-  ['meta.html','text/html'],['meta.js','text/javascript'],['meta.css','text/css'],['takt-controls.css','text/css'],['takt-icons.svg','image/svg+xml'],
-  ['takt-scenes.css','text/css'],['art/scene-connections.webp','image/webp'],
-  ['mastodon-request.js','text/javascript'],['saved-images.js','text/javascript'],['meta-handoff.js','text/javascript'],
-  ['meta-auth.js','text/javascript'],['data-client/planner-targets.mjs','text/javascript'],
-  ['social-accounts.js','text/javascript'],['connection-card.js','text/javascript'],['provider-setup.js','text/javascript'],['takt-icons.js','text/javascript']
-]);
+// Serve the same fixed public inventory as the deployed Worker, including transitive modules.
+const publicFiles=await collectAssets();
 const base = 'https://planner.example';
 const screenshots = process.env.META_QA_SCREENSHOTS;
 if (screenshots) await mkdir(screenshots,{recursive:true});
@@ -68,9 +61,10 @@ try {
       }
       if (url.origin !== base) { external.push(url.href); return route.abort(); }
       if (!url.pathname.startsWith('/api/')) {
-        const file = url.pathname.slice(1);
-        if (request.method() !== 'GET' || !publicFiles.has(file)) return route.fulfill({status:404});
-        return route.fulfill({body:await readFile(new URL('../public/'+file,import.meta.url)),contentType:publicFiles.get(file)});
+        const asset=publicFiles[url.pathname];
+        if(request.method()!=='GET'||!asset)return route.fulfill({status:404});
+        const body=asset.encoding==='base64'?Buffer.from(asset.body,'base64'):asset.body;
+        return route.fulfill({body,contentType:asset.type});
       }
       if (request.method() === 'POST') writes.push([url.pathname,request.postDataJSON()]);
       assert.equal(request.headers()['x-planner-request'],url.pathname.includes('/planner/media/') ? undefined : '1');
