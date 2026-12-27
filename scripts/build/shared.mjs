@@ -9,7 +9,8 @@ const root=fileURLToPath(new URL('../../',import.meta.url));
 // modules/data contains repositories and authenticated request handlers too.
 export const browserSources=[
   ['modules/data','data-client',[
-    'client.mjs','domain.mjs','planner-targets.mjs','reddit-rules.mjs','takt-adapter.mjs'
+    'client.mjs','domain.mjs','planner-targets.mjs','reddit-rules.mjs','takt-adapter.mjs',
+    'planner-media.mjs','planner-previews.mjs','planner-projection.mjs','planner-receipts.mjs','planner-save.mjs'
   ]],
   ['modules/workflows','workflows',[
     'ai-week.mjs','brand-identity.mjs','community-topics.mjs','date-shift.mjs',
