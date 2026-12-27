@@ -19,8 +19,16 @@ import {handleLinkedInOAuth} from '../modules/oauth/http-router.mjs';
 import {handleBlueskyOAuth} from '../modules/bluesky/oauth-http.mjs';
 import {handleBlueskyPublishing} from '../modules/bluesky/publishing-http.mjs';
 
-export async function providerRequest(request,env,path,{providerStatus,oauthTransport:transport,clock,xAuthorizeAction}){
-  const options={transport,clock};
+// A custom X authorizer selects a different policy than the hosted profile
+// flow. Resolve it identically at the start of a login and on the return trip.
+export function providerOptions(path,{oauthTransport:transport,clock,xAuthorizeAction}){
+  if(path.startsWith('/api/providers/x/'))return {transport,clock,authorizeAction:xAuthorizeAction};
+  return {transport,clock};
+}
+
+export async function providerRequest(request,env,path,services){
+  const {providerStatus,clock}=services;
+  const options=providerOptions(path,services);
   switch(path){
     case '/api/providers/status':
       if(request.method!=='GET')return error(405,'METHOD_NOT_ALLOWED','Nur lesender Zugriff ist verfügbar.');
@@ -58,7 +66,7 @@ export async function providerRequest(request,env,path,{providerStatus,oauthTran
       // Direct login gets first refusal over legacy readiness.
       return await handleSocialOAuth(request,env,options)??handleInstagramOAuth(request);
     case 'x':
-      return handleXOAuth(request,env,{...options,authorizeAction:xAuthorizeAction});
+      return handleXOAuth(request,env,options);
     case 'youtube':
       return handleYouTube(request,env,options);
     default:

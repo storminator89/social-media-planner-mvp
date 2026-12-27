@@ -1,3 +1,4 @@
+import {providerOptions} from './providers.mjs';
 import {SECURITY,error,secure,notFound} from './http.mjs';
 import {handleHostedPublishing} from '../modules/mastodon/publishing-hosted.mjs';
 import {handleHostedMastodon} from '../modules/mastodon/hosted.mjs';
@@ -36,8 +37,9 @@ const callbacks=new Map([
 
 // Only exact GET callbacks precede the same-origin gate. Their handlers
 // independently validate state, configuration and the attempt cookie.
-export async function oauthReturn(request,env,path,{assets,oauthTransport:transport,clock}){
+export async function oauthReturn(request,env,path,services){
   if(request.method!=='GET')return null;
+  const {assets,oauthTransport:transport,clock}=services;
   if(path==='/api/providers/mastodon/publishing/oauth/callback')return secure(await handleHostedPublishing(request,env,{clock}));
   if(path==='/api/providers/mastodon/oauth/callback')return secure(await handleHostedMastodon(request,env,{clock}));
   if(path===BLUESKY_METADATA_PATH||path===BLUESKY_CALLBACK_PATH){
@@ -52,6 +54,6 @@ export async function oauthReturn(request,env,path,{assets,oauthTransport:transp
   const entry=callbacks.get(path);
   if(!entry)return null;
   const [handler,code,message]=entry;
-  try{return secure(await handler(request,env,{transport,clock}))}
+  try{return secure(await handler(request,env,providerOptions(path,services)))}
   catch{return error(503,code,message)}
 }
