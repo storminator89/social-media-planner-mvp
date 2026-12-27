@@ -1,3 +1,4 @@
+import {readAI} from './ai-request.js';
 import {keepInboxBrief} from './inbox-brief.js';
 import {createSignalUI,enrichComment} from './inbox-insights.js';
 import {workKey,completed,setCompleted,sortedPosts} from './inbox-work.js';
@@ -92,13 +93,17 @@ let finished = false;
 let aiEnabled = false,brands;
 
 async function request(path,data,timeoutMs = 18000) {
-  const {response,value} = await boundedRequest(path,{
-    method:data ? 'POST' : 'GET',headers:{Accept:'application/json','X-Planner-Request':'1',
-      ...(path==='/api/ai/status'?{'X-Takt-Inbox':'1'}:{}),
-      ...(path==='/api/ai/generate'?{...modelHeader(nodes.model),...brands.headers()}:{}),
-      ...(data ? {'Content-Type':'application/json','X-Planner-Request':'1'} : {})},
-    body:data ? JSON.stringify(data) : undefined,redirect:'error',cache:'no-store',credentials:'same-origin',
-  },{timeoutMs});
+  const headers={Accept:'application/json','X-Planner-Request':'1',
+    ...(path==='/api/ai/status'?{'X-Takt-Inbox':'1'}:{}),
+    ...(path==='/api/ai/generate'?{...modelHeader(nodes.model),...brands.headers()}:{}),
+    ...(data?{'Content-Type':'application/json'}:{})};
+  const {response,value}=path.startsWith('/api/ai/')
+    ? await readAI(path.slice('/api/ai/'.length),{data,headers,timeoutMs})
+    : await boundedRequest(path,{
+        method:data?'POST':'GET',headers,body:data?JSON.stringify(data):undefined,
+        redirect:'error',cache:'no-store',credentials:'same-origin'
+      },{timeoutMs});
+  if(value==null)throw new Error('UNAVAILABLE');
   if (!response.ok) throw new Error(value?.error?.code || 'UNAVAILABLE');
   if(path==='/api/ai/status'){
     const scope=response.headers?.get?.('X-Takt-Briefing');

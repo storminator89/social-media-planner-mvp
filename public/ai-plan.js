@@ -1,3 +1,4 @@
+import {requestAI} from './ai-request.js';
 import {timingOptions,validateAppointments} from './plan-timing.js';
 import {recycleBrief} from './recycling.js';
 import {node,sourceLink} from './editorial-ui.js';
@@ -100,13 +101,10 @@ export function reviewDrafts({rows,targets,zone,posts,channels,separate,now=new 
 }
 
 async function api(path,data,signal,model,knowledge){
-  const response=await fetch('/api/ai/'+path,{method:data?'POST':'GET',signal,cache:'no-store',redirect:'error',
-    headers:{'X-Planner-Request':'1',...(data?{'Content-Type':'application/json',...modelHeader(model),
-      ...(path==='describe'?withoutBrand():knowledge)}:{})},body:data?JSON.stringify(data):undefined});
-  if(path==='image'&&response.ok)return response.blob();
-  const value=await response.json();
-  if(!response.ok)throw Error(value.error?.message||'KI-Anfrage fehlgeschlagen.');
-  return value;
+  return requestAI(path,{
+    data,signal,
+    headers:data?{...modelHeader(model),...(path==='describe'?withoutBrand():knowledge)}:{}
+  });
 }
 
 export async function openAIPlan({zone,channels,channel,posts,commit,setup,openWeek=false,radar=null,refreshWeekly=()=>{},warn=()=>{}}){

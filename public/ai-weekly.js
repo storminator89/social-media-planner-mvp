@@ -1,15 +1,14 @@
+import {requestAI} from './ai-request.js';
 import {action,iconAction,node} from './editorial-ui.js';
 import {channelIconName,createActionIcon} from './takt-icons.js';
 import {actionIcon as icon} from './takt-icons.js';
 import {CHANNELS} from './data-client/planner-targets.mjs';
 
 export async function weeklyRequest(action,state,settings){
-  const res=await fetch('/api/ai/weekly',{method:action?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
-    headers:{'X-Planner-Request':'1',...(action?{'Content-Type':'application/json'}:{})},
-    signal:AbortSignal.timeout(action==='prepare'?75000:12000),
-    body:action?JSON.stringify({action,version:state.version,...(action==='resolve'?{indices:settings}:settings?{settings}:{})}):undefined});
-  const data=await res.json();
-  if(!res.ok)throw Object.assign(Error(data?.error?.message||'Wochenplan nicht verfügbar.'),{code:data?.error?.code});
+  const data=await requestAI('weekly',{
+    data:action?{action,version:state.version,...(action==='resolve'?{indices:settings}:settings?{settings}:{})}:null,
+    timeoutMs:action==='prepare'?75000:12000,fallback:'Wochenplan nicht verfügbar.'
+  });
   if(!data?.version||!Array.isArray(data.rows))throw Error('Wochenplan nicht bestätigt.');
   return data;
 }

@@ -1,3 +1,4 @@
+import {requestAI} from './ai-request.js';
 import {totals} from './outcome-stats.js';
 import {zonedInstant,validatePost} from './model.js';
 import {freePlanSlots} from './workflows/ai-week.mjs';
@@ -8,13 +9,7 @@ export function campaignRequest(state,action,id,data){
   return api('campaigns',action?{action,version:state.version,id,...(data?{data}:{})}:null);
 }
 export async function api(endpoint,payload){
-  const res=await fetch('/api/ai/'+endpoint,{credentials:'same-origin',cache:'no-store',redirect:'error',
-    method:payload?'POST':'GET',signal:AbortSignal.timeout(24000),
-    headers:{'X-Planner-Request':'1',...(payload?{'Content-Type':'application/json'}:{})},
-    body:payload?JSON.stringify(payload):undefined});
-  const body=await res.json();
-  if(!res.ok)throw Error(body?.error?.message||'Bitte erneut versuchen.');
-  return body;
+  return requestAI(endpoint,{data:payload,timeoutMs:24000,fallback:'Bitte erneut versuchen.'});
 }
 export function measures(campaign,posts,now=Date.now(),report=null){
   const byId=new Map(posts.map(p=>[p.id,p]));

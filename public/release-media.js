@@ -1,3 +1,4 @@
+import {requestAI} from './ai-request.js';
 import {createPlannerClient} from './data-client/client.mjs';
 import {node,input,action,field,choose} from './editorial-ui.js';
 import {showModels,modelHeader} from './ai-model.js';
@@ -8,13 +9,13 @@ import {storedMedia} from './studio-drafts.js';
 import {speechTrack,voiceKey,captions} from './release-sound.js';
 
 export async function propose(path,body,model,brands,signal){
-  const res=await fetch('/api/ai/'+path,{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
-    headers:{'X-Planner-Request':'1','Content-Type':'application/json',...modelHeader(model),
-      ...(path==='describe'?withoutBrand():brands.headers())},
-    signal:AbortSignal.any([signal,AbortSignal.timeout(105000)]),body:JSON.stringify(body)});
-  if(res.ok&&['image','speech'].includes(path))return res.blob();
-  const data=await res.json().catch(()=>null);
-  if(!res.ok||!data?.result)throw Error(data?.error?.message||'Keine vollständige Antwort erhalten.');
+  const data=await requestAI(path,{
+    data:body,signal,timeoutMs:105000,
+    headers:{...modelHeader(model),...(path==='describe'?withoutBrand():brands.headers())},
+    fallback:'Keine vollständige Antwort erhalten.'
+  });
+  if(data instanceof Blob)return data;
+  if(!data?.result)throw Error('Keine vollständige Antwort erhalten.');
   return data.result;
 }
 function asImage(blob){
@@ -200,10 +201,9 @@ export function releaseMedia({ui,copy,brands,status,textModel,job,title,update})
       fields.append(row);
     });
     for(const ctrl of [model,voice,style,accent,useImage])ctrl.onchange=()=>{invalidate();refreshFrame()};
-    if(brands.id)void fetch('/api/ai/knowledge/palette',{credentials:'same-origin',cache:'no-store',redirect:'error',
-      headers:{'X-Planner-Request':'1',...brands.headers()},signal:AbortSignal.timeout(9000)})
-      .then(async r=>{if(!r.ok||!box.isConnected||file||accent.value!=='#bcabff'||ui.main.inert)return;
-        const color=(await r.json()).colors?.[0];
+    if(brands.id)void requestAI('knowledge/palette',{headers:brands.headers(),timeoutMs:9000})
+      .then(data=>{if(!box.isConnected||file||accent.value!=='#bcabff'||ui.main.inert)return;
+        const color=data.colors?.[0];
         if(/^#[\da-f]{6}$/i.test(color)&&!file&&accent.value==='#bcabff'){accent.value=color;refreshFrame()}
       }).catch(()=>{});
     editor.append(fields,preview);

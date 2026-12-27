@@ -1,3 +1,4 @@
+import {requestAI} from './ai-request.js';
 import {editorialDialog,node,field,input,choose,action,iconAction} from './editorial-ui.js';
 import {api} from './campaign-core.js';
 import {dimensions,trialMetrics,onlineMetrics,trialDay} from './workflows/trial-results.mjs';
@@ -123,11 +124,10 @@ export function openExperiments({posts,channels,zone,commit,edit,schedule}){
       const generate=action('A und B erstellen',()=>run(async()=>{
         if(!draft.value.trim())throw Error('Bitte das Thema oder den Ausgangstext ergänzen.');
         if(parts.some(p=>p.text.value.trim())&&!confirm('Beide Varianten durch neue Vorschläge ersetzen?'))return;
-        const response=await fetch('/api/ai/generate',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
-          signal:AbortSignal.timeout(70000),headers:{'X-Planner-Request':'1','Content-Type':'application/json',...modelHeader(model),...picker.headers()},
-          body:JSON.stringify({kind:'experiment',channel:channel.value,axis:axis.value,source:draft.value.trim()})});
-        const data=await response.json();
-        if(!response.ok)throw Error(data.error?.message||'KI-Vorschlag nicht verfügbar.');
+        const data=await requestAI('generate',{
+          data:{kind:'experiment',channel:channel.value,axis:axis.value,source:draft.value.trim()},
+          headers:{...modelHeader(model),...picker.headers()},timeoutMs:70000,fallback:'KI-Vorschlag nicht verfügbar.'
+        });
         parts.forEach((v,i)=>v.text.value=data.result.posts[i].text);
         if(!name.value)name.value=data.result.posts[0].title.slice(0,60).toWellFormed();
         message('Prüfe, ob sich nur das Testmerkmal unterscheidet.');

@@ -1,3 +1,4 @@
+import {readAI, requestAI} from './ai-request.js';
 import {findNextPostingSlots} from './workflows/posting-schedules.mjs';
 import {metricLabels,needsAccess} from './report-channels.js';
 import {recommendTimes,timingSamples} from './workflows/posting-insights.mjs';
@@ -111,11 +112,14 @@ export function createTimingPanel(provider,add,initial,initialGoal){
   }
   async function brands(){
     try{
-      const response=await fetch('/api/ai/knowledge/brands',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(9000)});
-      if(!response.ok)return;
-      for(const b of (await response.json()).brands)source.add(new Option('Verlauf · '+b.name,b.id));
+      const {brands}=await requestAI('knowledge/brands',{timeoutMs:9000});
+      for(const b of brands)source.add(new Option('Verlauf · '+b.name,b.id));
       source.hidden=source.length<2;
     }catch{ /* Live reports also work without a configured knowledge vault. */ }
+  }
+  async function readReport(provider,period,account,signal){
+    const response=await fetchReport(provider,period,account,signal);
+    return {response,value:await response.json()};
   }
   function showReport(data,previous){
     if(data.provider!==provider||!data.learning)throw Error();
@@ -146,11 +150,11 @@ export function createTimingPanel(provider,add,initial,initialGoal){
     goal.hidden=account.hidden=true;
     live.hidden=true;
     try{
-      const res=brand?await fetch('/api/ai/knowledge/learning',{method:'POST',signal,cache:'no-store',redirect:'error',
-        headers:{'X-Planner-Request':'1','X-Takt-Brand':brand,'Content-Type':'application/json'},
-        body:JSON.stringify({action:'timing',zone,provider})}):await fetchReport(provider,period,account.value,signal);
-      const data=await res.json();
+      const {response:res,value:data}=brand
+        ?await readAI('knowledge/learning',{signal,headers:{'X-Takt-Brand':brand},data:{action:'timing',zone,provider}})
+        :await readReport(provider,period,account.value,signal);
       if(request.signal.aborted)return;
+      if(!data)throw Error();
       if(!res.ok){
         status.textContent=data.error?.message||(res.status===409?needsAccess[provider]||'Bitte das Konto verbinden.':'Kennzahlen gerade nicht verfügbar.');
         return;
