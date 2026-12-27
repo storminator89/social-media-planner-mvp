@@ -1,7 +1,10 @@
+import {callbackClock} from '../oauth/transport-deadlines.mjs';
+import {setImmediate as nextTurn} from 'node:timers/promises';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createKanoaSitesTransport,probeKanoaSitesMetadata} from '../../modules/mastodon/sites-transport.mjs';
-import {createHTTP,createDeadline} from '../../modules/oauth/x/http.mjs';
+import {createHTTP} from '../../modules/oauth/provider-http.mjs';
+import {createDeadline} from '../../modules/oauth/deadline.mjs';
 const base='https://kanoa.de',metadata='/.well-known/oauth-authorization-server';
 const capabilities={issuer:base+'/',authorization_endpoint:base+'/oauth/authorize',token_endpoint:base+'/oauth/token',app_registration_endpoint:base+'/api/v1/apps',scopes_supported:['profile'],code_challenge_methods_supported:['S256']};
 function response(request,body='{}',options={}){const r=new Response(body,{headers:{'Content-Type':'application/json'},...options});Object.defineProperty(r,'url',{value:request.url});return r;}
@@ -35,13 +38,46 @@ test('form uploads are bounded; authorization is accepted only for profile',asyn
 test('shared response gate rejects redirects, wrong origin, oversized and duplicate JSON',async()=>{
  for(const fixture of [r=>response(r,'{}',{status:302,headers:{Location:'http://127.0.0.1/'}}),r=>response(new Request('https://other.test'),'{}'),r=>response(r,'{"a":"'+'x'.repeat(65536)+'"}'),r=>response(r,'{"a":1,"a":2}')])await assert.rejects(probeKanoaSitesMetadata({fetchImpl:async r=>fixture(r)}));
 });
-test('shared deadline aborts stalled fetch even if implementation ignores signal',async()=>{
- const d=createDeadline(25);let signal;
- try{await assert.rejects(createHTTP(createKanoaSitesTransport({fetchImpl:r=>{signal=r.signal;return new Promise(()=>{});}}))(base+metadata,{method:'GET'},d),/DEADLINE_EXCEEDED/);assert.equal(signal.aborted,true);}finally{d.close();}
+// Do not expire the request during fixture setup on a loaded runner. A zero
+// high-water mark lets the test wait for a reader, not the stream constructor.
+function stalledBody(started,onCancel) {
+ return new ReadableStream({
+   pull(){started.resolve();return new Promise(()=>{});},
+   cancel:onCancel
+ }, {highWaterMark:0});
+}
+
+test('shared deadline aborts stalled fetch even if implementation ignores signal',async t=>{
+ const tick=callbackClock(t), d=createDeadline(25), started=Promise.withResolvers();
+ let signal;
+ try{
+   const transport=createKanoaSitesTransport({fetchImpl:r=>{
+     signal=r.signal;
+     started.resolve();
+     return new Promise(()=>{});
+   }});
+   const pending=assert.rejects(createHTTP(transport)(base+metadata,{method:'GET'},d),/DEADLINE_EXCEEDED/);
+   await started.promise;
+   assert.equal(signal.aborted,false);
+   tick(25);
+   await pending;
+   assert.equal(signal.aborted,true);
+ }finally{d.close();}
 });
-test('shared deadline aborts stalled response stream and rejects already-aborted request',async()=>{
- const d=createDeadline(25);let cancelled=false;
- try{await assert.rejects(createHTTP(createKanoaSitesTransport({fetchImpl:async r=>response(r,new ReadableStream({pull(){return new Promise(()=>{});},cancel(){cancelled=true;}}))}))(base+metadata,{method:'GET'},d),/DEADLINE_EXCEEDED/);assert.equal(cancelled,true);}finally{d.close();}
+
+test('shared deadline aborts stalled response stream and rejects already-aborted request',async t=>{
+ const tick=callbackClock(t), d=createDeadline(25), started=Promise.withResolvers();
+ let cancelled=false;
+ try{
+   const body=stalledBody(started,()=>{cancelled=true;});
+   const transport=createKanoaSitesTransport({fetchImpl:async r=>response(r,body)});
+   const pending=assert.rejects(createHTTP(transport)(base+metadata,{method:'GET'},d),/DEADLINE_EXCEEDED/);
+   await started.promise;
+   assert.equal(cancelled,false);
+   tick(25);
+   await pending;
+   assert.equal(cancelled,true);
+ }finally{d.close();}
  const controller=new AbortController();controller.abort();let calls=0;
  await assert.rejects(createKanoaSitesTransport({fetchImpl:()=>{calls++;}})(new Request(base+metadata,{signal:controller.signal})));assert.equal(calls,0);
 });
@@ -54,14 +90,19 @@ test('metadata probe requires 2xx and every expected capability',async()=>{
  }
  for(const changed of [{issuer:'https://evil.test'},{token_endpoint:base+'/other'},{authorization_endpoint:base+'/other'},{app_registration_endpoint:base+'/other'},{scopes_supported:['read']},{scopes_supported:'profile'},{scopes_supported:['profile',7]},{code_challenge_methods_supported:['plain']},{code_challenge_methods_supported:'S256'}])await assert.rejects(probeKanoaSitesMetadata({fetchImpl:async r=>response(r,JSON.stringify({...capabilities,...changed}))}),/KANOA_METADATA_UNCONFIRMED/);
 });
-test('deadline cancels stalled upload reader and never dispatches after abort',async()=>{
- const d=createDeadline(25);let cancelled=false,calls=0,transportSettled=false;
+test('deadline cancels stalled upload reader and never dispatches after abort',async t=>{
+ const tick=callbackClock(t), d=createDeadline(25), started=Promise.withResolvers();
+ let cancelled=false,calls=0,transportSettled=false;
  const adapter=createKanoaSitesTransport({fetchImpl:async r=>{calls++;return response(r);}});
- const body=new ReadableStream({pull(){return new Promise(()=>{});},cancel(){cancelled=true;}});
+ const body=stalledBody(started,()=>{cancelled=true;});
  const transport=async r=>{try{return await adapter(r);}finally{transportSettled=true;}};
  try{
-  await assert.rejects(createHTTP(transport)(base+'/api/v1/apps',{method:'POST',body,duplex:'half',headers:{'Content-Type':'application/x-www-form-urlencoded'}},d),/DEADLINE_EXCEEDED/);
-  await new Promise(resolve=>setTimeout(resolve,0));
+  const pending=assert.rejects(createHTTP(transport)(base+'/api/v1/apps',{method:'POST',body,duplex:'half',headers:{'Content-Type':'application/x-www-form-urlencoded'}},d),/DEADLINE_EXCEEDED/);
+  await started.promise;
+  assert.equal(cancelled,false);
+  tick(25);
+  await pending;
+  await nextTurn();
   assert.equal(cancelled,true);assert.equal(transportSettled,true);assert.equal(calls,0);
  }finally{d.close();}
 });
