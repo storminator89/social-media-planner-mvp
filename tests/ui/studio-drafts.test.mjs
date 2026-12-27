@@ -1,8 +1,8 @@
 import {createStudioAI} from '../../public/studio-ai.js';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {createStudioReview,readStudioSource} from '../../public/studio-channels.js';
 import test from 'node:test';
-import vm from 'node:vm';
+import {sceneButton} from '../../public/studio-preview.js';
 import { createStudioDraftStore, studioVideoCaptionOptional } from '../../public/studio-drafts.js';
 import { createPlannerClient, PlannerClientError } from '../../public/data-client/client.mjs';
 import { handlePlannerRequest } from '../../modules/data/api.mjs';
@@ -148,35 +148,33 @@ test('Studio skips the provider lookup for other destinations, unsaved media and
 });
 
 test('Studio hides the review link on return and discards stale checks after editing or switching tabs', async () => {
-  const script = readFileSync(new URL('../../public/studio.js',import.meta.url),'utf8');
-  const source = script.slice(script.indexOf('async function refreshTikTokReview()'),script.indexOf('function clearRendered()'));
   const link = {hidden:true,removeAttribute(name) {delete this[name];}};
   const href = '/tiktok-upload.html#planner=studio-sample&channel=tiktok&revision=1';
   const requests = [];
-  const ui = vm.createContext({
-    byId:id => id === 'studio-tiktok-upload' ? link : {},savedId:'studio-sample',draftId:'studio-sample',
-    document:{hidden:false},selected:new Set(['tiktok']),rendered:{},reviewVersion:0,updateControls(){},
-    studioTikTokHandoff:() => new Promise(resolve => requests.push(resolve))
+  let id='studio-sample',visible=true;
+  const refresh=createStudioReview({
+    link,eligibleDraft:()=>visible?id:null,
+    lookup:()=>new Promise(resolve=>requests.push(resolve))
   });
-  vm.runInContext(source,ui);
-  const first = ui.refreshTikTokReview();
+  const first=refresh();
   requests.shift()(href);
   await first;
   assert.equal(link.href,href);
   assert.equal(link.hidden,false);
-  const before = ui.refreshTikTokReview();
-  ui.document.hidden = true;
-  await ui.refreshTikTokReview();
+  const before = refresh();
+  visible = false;
+  await refresh();
   assert.equal(link.hidden,true);
   assert.equal(link.href,undefined);
-  ui.document.hidden = false;
-  const after = ui.refreshTikTokReview();
+  visible = true;
+  const after = refresh();
   requests.pop()(null);
   requests.shift()(href);
   await Promise.all([before,after]);
   assert.equal(link.hidden,true);
-  const stale = ui.refreshTikTokReview();
-  ui.invalidateSave();
+  const stale = refresh();
+  id=null;
+  await refresh();
   requests.shift()(href);
   await stale;
   assert.equal(link.hidden,true);
@@ -312,25 +310,17 @@ test('Studio switches to a usable manual workspace when text AI is unavailable, 
 });
 
 test('scenario tiles retain an accessible scene number, literal heading, and duration after changes',()=>{
-  const script=readFileSync(new URL('../../public/studio.js',import.meta.url),'utf8');
-  const scene=script.slice(script.indexOf('function sceneButton('),script.indexOf('function showAssetNames('));
-  const ui=vm.createContext({
-    scenes:[{heading:'<em>Start</em>',seconds:3},{heading:'',seconds:10}],sceneIndex:0,
-    document:{createElement:()=>({dataset:{},setAttribute(name,value){this[name]=value;},append(...nodes){this.children=nodes;}})}
-  });
-  vm.runInContext(scene,ui);
-  const tile=ui.sceneButton(0);
+  const makeNode=()=>({dataset:{},setAttribute(name,value){this[name]=value;},append(...nodes){this.children=nodes;}});
+  const document={createElement:makeNode};
+  const tile=sceneButton({heading:'<em>Start</em>',seconds:3},0,true,document);
   assert.equal(tile.children[0].textContent,'<em>Start</em>');
   assert.equal(tile.children[1].textContent,'3 s');
   assert.equal(tile['aria-pressed'],'true');
   assert.equal(tile['aria-label'],'Szene 1, <em>Start</em>, 3 s');
-  ui.scenes[1].seconds=4;
-  assert.equal(ui.sceneButton(1)['aria-label'],'Szene 2, 4 s');
+  assert.equal(sceneButton({heading:'',seconds:4},1,false,document)['aria-label'],'Szene 2, 4 s');
 });
 
 test('idea handoff keeps the title once without dropping a distinct first line or overwriting new typing',async()=>{
-  const script=readFileSync(new URL('../../public/studio.js',import.meta.url),'utf8');
-  const refresh=script.slice(script.indexOf('async function refreshChannels('),script.indexOf('function showChannelTexts('));
   for (const [title,text,expected,initial=''] of [
     ['Start','Start\nHeute','Start\nHeute'],
     ['Start','Start\r\nHeute','Start\r\nHeute'],
@@ -340,15 +330,11 @@ test('idea handoff keeps the title once without dropping a distinct first line o
     ['Start','Start\nHeute','Schon getippt','Schon getippt']
   ]) {
     const post={id:'a',status:'idea',title,text};
-    const prompt={value:initial};
-    const ui=vm.createContext({
-      URLSearchParams,location:{search:'?idea=a'},CHANNELS:[],
-      createTaktStore:()=>({load:async()=>({channels:[],posts:[post]})}),
-      byId:()=>({hidden:false}),value:()=>prompt.value,
-      setValue:(_,next)=>{prompt.value=next;},channelList(){},updateControls(){}
+    let prompt='';
+    const {source}=await readStudioSource({
+      search:'?idea=a',canImport:()=>!prompt,
+      load:async()=>{prompt=initial;return {channels:[],posts:[post]};}
     });
-    vm.runInContext(refresh,ui);
-    await ui.refreshChannels();
-    assert.equal(prompt.value,expected);
+    assert.equal(source?.prompt??prompt,expected);
   }
 });
