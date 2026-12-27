@@ -2,8 +2,8 @@ import {requestAI} from './ai-request.js';
 import {editorialDialog,node,field,input,choose,action,iconAction} from './editorial-ui.js';
 import {api} from './campaign-core.js';
 import {dimensions,trialMetrics,onlineMetrics,trialDay} from './workflows/trial-results.mjs';
-import {planDrafts} from './ai-plan.js';
-import {nextMonday} from './workflows/ai-week.mjs';
+import {planDrafts} from './plan-proposals.js';
+import {nextMonday,proposalLabel} from './workflows/ai-week.mjs';
 import {displayTitle,dateKey,zonedNow,CHANNELS} from './model.js';
 import {effectiveText} from './variants.js';
 import {brandPicker} from './ai-brands.js';
@@ -224,7 +224,7 @@ export function openExperiments({posts,channels,zone,commit,edit,schedule}){
       openResults({posts:posts.filter(p=>subset.includes(p.id)),zone,subset,channel:entry.channel,
         changed:()=>void load(entry.id)});
     },'link'));
-    if(entry.pair.every(row=>byId(row.post)?.status==='draft'&&byId(row.post).tags.some(t=>t.startsWith('Vorschlag '))))
+    if(entry.pair.every(row=>byId(row.post)?.status==='draft'&&byId(row.post).tags.some(proposalLabel)))
       actions.append(action('Beide einplanen',()=>run(async()=>{
         if(!confirm('Beide Termine im Kalender einplanen? Du gibst den Versand separat frei.'))return;
         await schedule(entry.pair.map(v=>v.post));dialog.close();

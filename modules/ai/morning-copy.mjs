@@ -1,6 +1,6 @@
 import {PlannerRepository} from '../data/repository.mjs';
 import {LIMITS} from '../data/domain.mjs';
-import {freePlanSlots,nextMonday,weekDates} from '../workflows/ai-week.mjs';
+import {proposalTag,freePlanSlots,nextMonday,weekDates} from '../workflows/ai-week.mjs';
 import {shiftDay} from '../workflows/morning-time.mjs';
 import {editorialAngles} from '../workflows/editorial-angles.mjs';
 import {knowledge} from './knowledge.mjs';
@@ -16,7 +16,7 @@ function slotFor(plan,state,window,week,now,reviewHolds,preparingWeek){
   // until the owner uses the regular review dialog and saves.
   const posts=[...plan.posts,...reviewHolds];
   function hold(local,channels,timeZone){
-    posts.push({channels,timeZone,status:'draft',tags:['Vorschlag '+local.replace('T',' ')]});
+    posts.push({channels,timeZone,status:'draft',tags:[proposalTag(local)]});
   }
   // Both writers can run in parallel. Give this week's selected weekdays
   // priority over a daily slot that would spill into the following week.

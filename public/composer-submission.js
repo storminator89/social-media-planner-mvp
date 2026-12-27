@@ -1,4 +1,4 @@
-import {proposalLabel} from './ai-plan.js';
+import {proposalLabel} from './workflows/ai-week.mjs';
 import {calendarTime} from './calendar-model.js';
 import {editedPostLabels} from './post-labels.js';
 import {commitIdeaDraft} from './workflows/ideas.mjs';

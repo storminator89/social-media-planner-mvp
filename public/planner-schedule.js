@@ -1,7 +1,8 @@
 import {dateLabel} from './planner-presentation.js';
 import {renderMonth, renderWeek} from './planner-calendar.js';
 import {escapeText as esc} from './html.js';
-import {proposalTime, proposalLabel} from './ai-plan.js';
+import {proposalTime} from './plan-proposals.js';
+import {proposalLabel} from './workflows/ai-week.mjs';
 import {calendarActivity} from './calendar-activity.js';
 import {actionIcon as icon} from './takt-icons.js';
 import {calendarSlots, renderDayPlan} from './calendar-appointments.js';

@@ -1,104 +1,19 @@
 import {requestAI} from './ai-request.js';
-import {timingOptions,validateAppointments} from './plan-timing.js';
+import {timingOptions} from './plan-timing.js';
 import {recycleBrief} from './recycling.js';
-import {node,sourceLink} from './editorial-ui.js';
+import {node, sourceLink} from './editorial-ui.js';
 import {editorialAngles} from './workflows/editorial-angles.mjs';
-import {freePlanSlots,nextMonday} from './workflows/ai-week.mjs';
-import {weeklyControls,weeklyRequest} from './ai-weekly.js';
-import {morningState,resolveMorning} from './morning-api.js';
-import {brandPicker,withoutBrand} from './ai-brands.js';
-import {saveImage,describeImage} from './ai-gallery.js';
-import {CHANNELS,addDays,dateKey,zonedInstant,zonedNow,validatePost,characterCount} from './model.js';
-import {scheduleLocalTime} from './workflows/posting-schedules.mjs';
+import {freePlanSlots, nextMonday} from './workflows/ai-week.mjs';
+import {weeklyControls, weeklyRequest} from './ai-weekly.js';
+import {morningState, resolveMorning} from './morning-api.js';
+import {brandPicker, withoutBrand} from './ai-brands.js';
+import {saveImage, describeImage} from './ai-gallery.js';
+import {CHANNELS, addDays, dateKey, zonedNow, characterCount} from './model.js';
 import {actionIcon as icon} from './takt-icons.js';
-import {showModels,modelHeader} from './ai-model.js';
-
-const labelPattern=/^Vorschlag (\d{4}-\d\d-\d\d) (\d\d:\d\d)$/;
-export const proposalLabel=tag=>labelPattern.test(tag);
-export function proposalTime(post,zone){
-  if(post?.status!=='draft')return null;
-  const match=post.tags?.find(proposalLabel)?.match(labelPattern);
-  if(!match)return null;
-  try{
-    const instant=zonedInstant(match[1]+'T'+match[2],post.timeZone).toISOString();
-    return {instant,local:scheduleLocalTime(instant,zone)};
-  }catch{return null}
-}
-
-export function planDates(start,weeks,days,time){
-  const first=new Date(start+'T12:00');
-  return Array.from({length:weeks*7},(_,i)=>addDays(first,i))
-    .filter(date=>days.includes(date.getDay())).map(date=>dateKey(date)+'T'+time);
-}
-
-export function channelBatches(rows,targets){
-  const tasks=[];
-  for(const id of targets){
-    const missing=rows.filter(r=>r.selected&&!Object.hasOwn(r.variantTexts??{},id));
-    while(missing.length)tasks.push({id,batch:missing.splice(0,5)});
-  }
-  return tasks;
-}
-
-export function planDrafts(rows,channels,zone,posts,now=new Date()){
-  const occupied=new Map(),texts=new Set();
-  for(const p of posts){
-    const instant=proposalTime(p,zone)?.instant||(p.status==='scheduled'?
-      p.scheduledInstant||zonedInstant(p.scheduledAt,p.timeZone).toISOString():null);
-    if(instant)occupied.set(Date.parse(instant),[...occupied.get(Date.parse(instant))??[],...p.channels]);
-  }
-
-  return rows.filter(r=>r.selected).map(row=>{
-    const {local,title,text,media}=row,i=rows.indexOf(row);
-    const variantTexts={};
-    const instant=zonedInstant(local,zone).getTime(),stamp=now.toISOString();
-    const fail=reason=>{throw Error('Beitrag '+(i+1)+' · '+reason)};
-    if(instant<=now.getTime())fail('Wähle einen zukünftigen Termin.');
-    if(occupied.get(instant)?.some(id=>channels.includes(id)))fail('Termin auf diesem Kanal bereits belegt.');
-    occupied.set(instant,channels);
-    if(!title.trim()||!text.trim())fail('Titel und Text ergänzen.');
-    for(const id of channels){
-      const target=CHANNELS.find(c=>c.id===id);
-      if(!target)fail('Kanal fehlt.');
-      const own=Object.hasOwn(row.variantTexts??{},id);
-      const value=(own?row.variantTexts[id]:text).trim();
-      if(!value)fail(target.name+' · Text ergänzen.');
-      if(characterCount(value)>target.limit)fail(target.name+' · maximal '+target.limit+' Zeichen.');
-      if(own)variantTexts[id]=value;
-    }
-    const alt=row.alt?.trim();
-    if(!media&&row.wantsImage)fail('Bitte Bild erstellen oder Auswahl aufheben.');
-    if(media&&!alt)fail('Bitte den Alternativtext ergänzen.');
-    if(texts.has(text.trim()))fail('Doppelter Beitrag.');
-    texts.add(text.trim());
-    const draft={id:crypto.randomUUID(),title:title.trim(),text:text.trim(),channels:[...channels],
-      status:'draft',tags:['Vorschlag '+local.replace('T',' '),
-        ...(row.evidence?.phase&&row.evidence.topic&&row.evidence.topic.length<=52?['Thema · '+row.evidence.topic]:[])],variantTexts,mediaItems:media?[{...media,alt}]:[],cover:null,
-      scheduledAt:null,scheduledInstant:null,scheduleBinding:null,timeZone:zone,createdAt:stamp,updatedAt:stamp};
-    const errors=validatePost(draft);
-    if(errors.length)fail(errors[0]);
-    return draft;
-  });
-}
-
-export function reviewDrafts({rows,targets,zone,posts,channels,separate,now=new Date()}){
-  const selected=rows.filter(row=>row.selected);
-  const items=[];
-  for(const ids of separate?targets.map(id=>[id]):[targets]){
-    const id=ids[0];
-    const prepared=separate?rows.map(row=>({...row,local:row.appointments?.[id]?.value,
-      text:row.variantTexts?.[id]??row.text,variantTexts:{}})):rows;
-    try{
-      validateAppointments({rows:prepared,targets:ids,posts,channels,zone,now:now.getTime()});
-      const drafts=planDrafts(prepared,ids,zone,posts,now);
-      drafts.forEach((draft,i)=>items.push({draft,source:selected[i]}));
-    }catch(error){
-      const name=separate?CHANNELS.find(c=>c.id===id)?.name:null;
-      throw Error(name&&!error.message.startsWith(name)?name+' · '+error.message:error.message);
-    }
-  }
-  return items;
-}
+import {showModels, modelHeader} from './ai-model.js';
+import {channelBatches,planDates,reviewDrafts} from './plan-proposals.js';
+export {planDrafts,proposalTime,planDates,channelBatches,reviewDrafts} from './plan-proposals.js';
+export {proposalLabel} from './workflows/ai-week.mjs';
 
 async function api(path,data,signal,model,knowledge){
   return requestAI(path,{
