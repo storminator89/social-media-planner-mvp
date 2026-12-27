@@ -1,3 +1,4 @@
+import {createPlannerEditorial} from './planner-editorial.js';
 import {createQueueRefresh} from './queue-refresh.js';
 import {createQueueReviews, queueBatchCurrent} from './queue-reviews.js';
 import {createYouTubeHandoff, youtubeReceiptId} from './youtube-handoff.js';
@@ -18,22 +19,15 @@ import {mountHomeReviews} from './planner-home.js';
 import {platform, dateLabel} from './planner-presentation.js';
 import {createPostCards} from './planner-cards.js';
 import {escapeText as esc} from './html.js';
-import {openExperiments} from './experiments.js';
 import {communityTopics} from './workflows/community-topics.mjs';
 import {openResults} from './outcomes.js';
 import {insertAttribution} from './outcome-stats.js';
-import {openCampaigns} from './campaigns.js';
-import {calendarBatch} from './campaign-core.js';
 import {autopilotEntry} from './autopilot-start.js';
-import {openRelease} from './release.js';
-import {showDaily} from './daily.js';
-import {showWeeklyHome} from './ai-weekly.js';
 import {createDeliveryWatch} from './delivery-health.js';
 import {storageSummary, createArchiveBrowser} from './planner-storage.js';
 import {plannerKey} from './planner-keys.js';
 import {showGalleryPreview} from './gallery-viewer.js';
 import {brandPicker} from './ai-brands.js';
-import {openAIPlan, proposalTime} from './ai-plan.js';
 import {takePost,describeImage} from './ai-gallery.js';
 import {openAIDesk,registerAIComposer,openPlannerAI} from './ai-desk.js';
 import {activitySummary} from './calendar-activity.js';
@@ -2248,6 +2242,21 @@ queuePanel=createSavedQueuePanel({
 });
 for(const selector of ['#post-date','#post-time'])$(selector).addEventListener('input',composerTimeChanged);
 
+const {refreshBriefing,showCampaigns,openEditorialPlan,editProposal}=createPlannerEditorial({
+  query:$,persist,notify,render,openComposer,blocked:calendarRescheduleBusy,
+  setSaving:value=>{saving=value},
+  refreshMorning:()=>{void homeMorning?.refresh()},
+  read:()=>({
+    state,view,zone:currentZone(),channel,busy:saving||workspacePlannerReading,
+    hosted:plannerLoaded&&!localFallback&&config.enableHostedProviderCallbacks,
+    requireReceipt:config.storageMode==='server'&&!localFallback
+  }),
+  showWeek(date){
+    anchor=date;range='week';channel='all';postTag='';query='';calendarStatus='all';
+    goView('calendar');
+  }
+});
+
 try{state=await loadInitialState(store);plannerLoaded=true}catch(error){state=normalizeState({schemaVersion:2,revision:0,channels:CHANNELS.map(({id,name,handle,color})=>({id,platform:id,name,handle,color,enabled:true,connectionStatus:'manual',postingSchedule:null})),settings:{timezone:config.timezone||defaultTimeZone()},posts:[]});if(store!==browserStore){showInfo('Planung konnte nicht geladen werden',`<p><a href="/post-groups.html">Kanalstatus ansehen</a></p><p>${esc(error?.message||'Der Speicher ist gerade nicht erreichbar.')}</p><p>Damit keine vorhandenen Daten überschrieben werden, ist das Speichern vorerst gesperrt. Lade die Seite erneut, sobald die Verbindung wieder verfügbar ist.</p>`);store.save=async()=>{throw new Error('Bitte lade die Seite neu, bevor du Änderungen speicherst.')};}else{localFallback=true;showInfo('Speicheradapter fehlt',`<p>${esc(error?.message||'Der serverseitige Speicheradapter ist nicht verfügbar.')}</p><p>Speichern bleibt gesperrt. Starte den vollständigen lokalen Planer mit seinem Serveradapter.</p>`);store.save=async()=>{throw new Error('Der serverseitige Speicheradapter fehlt. Speichern ist gesperrt.')}}}
 const aiPost=plannerLoaded&&!localFallback?takePost():null;
 const studioDraftLink=/^#drafts\?post=(studio-[A-Za-z0-9_-]{1,93}|review-[a-f0-9-]{36}-[0-9]{1,12})$/.exec(location.hash)?.[1];
@@ -2556,84 +2565,6 @@ $('#daily-jump').onclick=()=>{
   $('#daily-home').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 };
 $('#ai-plan').onclick=()=>openEditorialPlan();
-async function saveEditorialDrafts(drafts,brands,revision,zone,scheduled=false){
-  if(saving||workspacePlannerReading||revision!==state.revision||zone!==currentZone())
-    throw Error('Planung geändert. Bitte den aktuellen Stand prüfen.');
-  saving=true;
-  try{
-    const combined=[...state.posts,...drafts];
-    const posts=scheduled?calendarBatch(combined,state.channels,drafts.map(d=>d.id)):combined;
-    const ok=await persist({...state,posts},{requireReceipt:config.storageMode==='server'&&!localFallback});
-    if(!ok||!drafts.every(d=>state.posts.some(p=>p.id===d.id&&(scheduled?
-      p.status==='scheduled'&&p.scheduledInstant===proposalTime(d,zone).instant:p.status==='draft'))))
-      throw Error('Speicherung nicht bestätigt. Bitte vor erneutem Speichern den Stand prüfen.');
-    if(brands?.id)try{await brands.bind(drafts.map(d=>d.id))}
-    catch{notify('Beiträge gespeichert. Markenzuordnung bitte in den Beiträgen prüfen.');return false}
-    return true;
-  }finally{saving=false}
-}
-function refreshBriefing(){
-  if(view==='home'&&plannerLoaded&&!localFallback&&config.enableHostedProviderCallbacks)
-    void showDaily($('#daily-tasks'),{posts:state.posts,zone:currentZone(),campaigns:showCampaigns});
-}
-function showCampaigns(source=null,selected=null,experiments=false){
-  if(calendarRescheduleBusy())return;
-  let revision=state.revision;
-  const zone=currentZone();
-  const open=experiments?openExperiments:source?.bundle?openRelease:openCampaigns;
-  open({posts:state.posts,zone,channels:state.channels,source,selected,plan:openEditorialPlan,changed:refreshBriefing,show:id=>showCampaigns(null,id),
-    experiments:()=>showCampaigns(null,null,true),
-    async commit(drafts,brands){
-      const assigned=await saveEditorialDrafts(drafts,brands,revision,zone);
-      revision=state.revision;
-      if(!assigned)notify('Entwürfe gespeichert. Bitte die Marke im Editor erneut wählen.');
-      render();
-      return state.posts;
-    },
-    edit:id=>{
-      const post=state.posts.find(p=>p.id===id);
-      if(!post||calendarRescheduleBusy())return;
-      const appointment=proposalTime(post,currentZone());
-      openComposer(id,appointment?.local.slice(0,10),false,appointment?{timeZone:currentZone(),appointment}:null);
-    },
-    async schedule(ids){
-      if(saving||workspacePlannerReading||revision!==state.revision||zone!==currentZone())
-        throw Error('Planung geändert. Bitte den aktuellen Stand prüfen.');
-      const posts=calendarBatch(state.posts,state.channels,ids);
-      saving=true;
-      try{
-        const ok=await persist({...state,posts},{requireReceipt:true});
-        if(!ok||!ids.every(id=>{
-          const before=posts.find(p=>p.id===id);
-          const expected=zonedInstant(before.scheduledAt,before.timeZone).toISOString();
-          return state.posts.some(p=>p.id===id&&p.status==='scheduled'&&p.scheduledInstant===expected);
-        }))
-          throw Error('Terminierung nicht bestätigt. Bitte Kalender prüfen.');
-        const first=state.posts.filter(p=>ids.includes(p.id)).map(p=>p.scheduledInstant).sort()[0];
-        anchor=zonedNow(zone,new Date(first));range='week';channel='all';postTag='';query='';calendarStatus='all';
-        goView('calendar');notify(ids.length+' Termine im Kalender · kein automatischer Versand');
-      }finally{saving=false}
-    }
-  });
-}
-function openEditorialPlan(openWeek=false,radar=null){
-  if(calendarRescheduleBusy())return;
-  const revision=state.revision,zone=currentZone();
-  openAIPlan({zone,channels:state.channels,channel,posts:state.posts,openWeek,radar,warn:notify,
-    refreshWeekly:action=>{
-      if(action==='enable')notify('Wochenplan aktiviert. Vorschläge erscheinen in der Übersicht.');
-      if(view==='home'){void showWeeklyHome($('#weekly-home'),openEditorialPlan);void homeMorning?.refresh()}
-    },
-    setup:()=>openAIDesk({mode:'settings',source:'',target:null}),
-    async commit(drafts,brands,scheduled){
-      const first=drafts.map(p=>proposalTime(p,zone).local).sort()[0];
-      const assigned=await saveEditorialDrafts(drafts,brands,revision,zone,scheduled);
-      anchor=new Date(first.slice(0,10)+'T12:00');range='week';channel='all';postTag='';query='';calendarStatus='all';
-      goView('calendar');
-      if(assigned)notify(drafts.length+(scheduled?' eingeplant':' Entwürfe im Kalender')+' · kein Versand');
-    }
-  });
-};
 $('#content').addEventListener('click',event=>{
   if(view==='archive'&&!saving){
     const control=event.target.closest('button');
@@ -2644,10 +2575,7 @@ $('#content').addEventListener('click',event=>{
   const jump=event.target.closest('[data-jump-proposal]')?.dataset.jumpProposal;
   if(jump&&!calendarRescheduleBusy()){anchor=new Date(jump+'T12:00');render();return}
   const id=event.target.closest('[data-proposal]')?.dataset.proposal;
-  if(!id||calendarRescheduleBusy())return;
-  const post=state.posts.find(p=>p.id===id);
-  const appointment=proposalTime(post,currentZone());
-  if(appointment)openComposer(id,appointment.local.slice(0,10),false,{timeZone:currentZone(),appointment});
+  if(id)editProposal(id,true);
 });
 registerAIComposer(()=>{
   const start=view;
