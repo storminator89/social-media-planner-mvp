@@ -1,3 +1,6 @@
+import {renderComposerPreview} from './composer-preview.js';
+import {renderMediaPanel} from './composer-media-view.js';
+import {renderPostCover} from './planner-cover.js';
 import {mountPlannerBatches} from './planner-batches.js';
 import {prepareComposerPost, persistSubmission, savedPostMatches, afterSubmission} from './composer-submission.js';
 import {createQueueAccounts} from './queue-accounts.js';
@@ -39,7 +42,6 @@ import {batchConnectionsButton,openBatchConnections} from './queue-batch-connect
 import {captureBatchConnection,startBatchConnection} from './queue-batch-login.js';
 import {batchShortcut,openBatchSchedule,immediateShortcut,openBatchImmediate} from './queue-batch.js';
 import {actionIcon as icon} from './takt-icons.js';
-import {imageOnlyPlanningAllowed} from './image-only-planning.js';
 import {canHandoffMastodon, sameComposerRoute, queueDeliveryRenderer, openQueuedX, queuedAccount, queuedReturnProvider} from './queue-delivery.js';
 import {consumeBlueskyLogin} from './bluesky-login.js';
 import {consumeQueueLogin, createQueueLoginRetry, forgetQueueLogin, readQueueLogins} from './queue-login.js';
@@ -89,7 +91,7 @@ import {loadedImageSize,renderChannelMediaReview} from './channel-media-review.j
 import {renderPlanningGuidance} from './planning-guidance.js';
 import {channelQueue, queueCalendarDay, queuePriorityAvailable, QUEUE_STATUSES} from './channel-queue.js';
 import {createImageStudio} from './image-studio.js';
-import {installVisualEditor,updateVisualPresentation} from './visual-editor.js';
+import {installVisualEditor} from './visual-editor.js';
 import {draftSequence,installDraftViewer} from './draft-viewer.js';
 import {homeOverview,renderHomeOverview} from './home-overview.js';
 import {createHomeActions} from './home-actions.js';
@@ -248,7 +250,9 @@ function updateSaveAvailability(){
 }
 function setComposerBusy(busy){if(busy){savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});}if($('#workspace-status'))$('#workspace-status').inert=busy;const form=$('#composer-form');form.setAttribute('aria-busy',String(busy));if(busy){for(const control of $$('#composer-form button, #composer-form input, #composer-form textarea, #composer-form select')){disabledDuringCommit.set(control,control.disabled);control.disabled=true;}}else{for(const [control,disabled] of disabledDuringCommit)control.disabled=disabled;disabledDuringCommit.clear();updateSaveAvailability();}}
 function currentZone(){return state?.settings?.timezone||config.timezone||defaultTimeZone()}
-function cover(post,extra='',playable=false){const items=post.channelMediaItems?.[typeof channel!=='undefined'&&channel!=='all'?channel:(post.calendarChannels??post.channels)?.[0]]||post.mediaItems||[],first=items[0];const src=mediaSource(first);if(src&&isVideoMedia(first)&&!playable&&extra==='agenda-cover')return `<div class="cover agenda-cover agenda-video" data-poster-src="${esc(src)}" role="img" aria-label="${esc(first.alt||first.name)}" title="Video · ${esc(first.name)}">${icon('video')}</div>`;if(src&&isVideoMedia(first)&&!playable)return `<div class="cover ${extra}" data-poster-src="${esc(src)}" role="img" aria-label="${esc(first.alt||first.name)}"><span class="video-card-label">▶ Video · ${esc(first.name)}</span></div>`;if(src&&isVideoMedia(first))return `<div class="cover ${extra}"><video class="cover-image" src="${esc(src)}" controls playsinline preload="metadata" aria-label="${esc(first.alt||first.name)}"></video></div>`;if(src)return `<div class="cover ${extra}"><img class="cover-image" src="${esc(src)}" alt="${esc(first.alt)}" loading="lazy">${items.length>1?`<span class="media-count">${items.length} Bilder</span>`:''}</div>`;return post.cover&&!post.channelMediaItems?`<div class="cover cover-${post.cover} ${extra}" role="img" aria-label="Abstrakte Demo-Illustration"></div>`:''}
+function cover(post, extra = '', playable = false) {
+  return renderPostCover(post, {extra, playable, channel, mediaSource});
+}
 function scheduleNeedsReview(post){return !!post.scheduleBinding&&inspectScheduleBinding(post,state.channels).state==='needs_review';}
 
 function renderCalendarSummary(visiblePosts){
@@ -538,47 +542,14 @@ function calendarRescheduleBusy(fromAI=false){
 }
 function askDiscard(){if(saving)return;if(editorSnapshot()===initialEditor&&!workspaceUI?.hasUnsavedLocalInput||workspaceUI?.canCloseSafely&&!savedAltEdit&&!composerImages.items.some(item=>item.dataUrl)&&!composerMissingMedia){closeComposer();return}showInfo('Änderungen verwerfen?',`<p>Nicht bestätigte Änderungen und lokale Mediendateien gehen beim Schließen verloren. Bereits gesicherte Arbeitsfassungen bleiben zur Wiederaufnahme erhalten. Möchtest du den Editor trotzdem schließen?</p><div class="settings-actions"><button class="button subtle" data-action="close-info">Weiter bearbeiten</button><button class="button primary" data-action="discard-composer">Änderungen verwerfen</button></div>`)}
 function closeComposer(){videoTailEditor.close();videoTailTarget=null;videoSelectionController?.abort();videoSelectionController=null;for(const v of $$('#composer video'))v.pause();videoPreviewURLs.clear();clearMastodonPlanningStatus();composerFileDrop.reset();if(typeof channelMediaUI!=='undefined'&&channelMediaUI?.isOpen&&!channelMediaUI.close())return;if(typeof composerAccounts!=='undefined')composerAccounts?.close();if(typeof composerLogin!=='undefined')composerLogin.clear();composerChannelMedia=null;channelPreviewIndex={};cancelSavedAlt(false);savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});closeDraftSplit();imageStudio.close({force:true});composerTiming.open();workspaceUI?.editorClosed();queuePanel?.reset();composerGeneration++;mediaGeneration++;mediaLoading=false;if($('#info-dialog').open)$('#info-dialog').close();$('#composer').close();editingId=null;composerIdeaFingerprint=null;composerRestoredWorkspace=false;composerImages.reset();composerMedia=null;composerCover=null;returnFocus?.isConnected?returnFocus.focus():(view==='drafts'&&returnFocus?.dataset?.draftOccurrence&&restoreDraftCardFocus(returnFocus,$('#content')))||$('#main').focus()}
-function renderImageReorderControls(count,index){
- if(count<2)return '';
- return `<div class="media-reorder" role="group" aria-label="Bildreihenfolge"><button type="button" class="icon-button" data-action="move-media-left" aria-label="Bild nach links verschieben" title="Bild nach links verschieben" ${index===0?'disabled':''}>${icon('chevron-left')}</button><button type="button" class="icon-button" data-action="move-media-right" aria-label="Bild nach rechts verschieben" title="Bild nach rechts verschieben" ${index===count-1?'disabled':''}>${icon('chevron-right')}</button></div>`;
+function renderMediaEditor() {
+  if (!composerChannelMedia) composerMedia = composerImages.selected;
+  renderMediaPanel({
+    query: $, images: composerImages, cover: composerCover, channelMedia: composerChannelMedia,
+    draft: state.posts?.find(post => post.id === editingId)?.status === 'draft',
+    saving, mediaSource, videoURLs: videoPreviewURLs, preservedOriginalLink
+  });
 }
-function renderMediaEditor(){const rich=typeof composerChannelMedia!=='undefined'&&!!composerChannelMedia;$('#media-total').hidden=rich||!composerImages.length;for(const id of ['add-media','add-video','add-media-batch','choose-saved-image','generate-post-image']){const el=$('#'+id);if(el)el.disabled=rich||saving;}const lock=$('#channel-media-lock');if(lock){lock.hidden=!rich;lock.textContent=state.posts?.find(p=>p.id===editingId)?.status==='draft'?'Medien je Kanal · unter „Weitere Optionen“ bearbeiten.':'Medien je Kanal · Vorschau wechseln.';}const drop=$('#composer-file-drop');if(drop)drop.hidden=rich;if(rich){$('#media-strip').innerHTML='';$('#media-total').textContent='';$('#media-editor').hidden=true;return;}composerMedia=composerImages.selected;if(isVideoMedia(composerMedia)){
- const m=composerMedia,mp4=m.type==='video/mp4';
- $('#media-strip').innerHTML='';
- $('#media-total').textContent='1 Video';
- const media=$('#media-editor');
- media.hidden=false;
- media.className='media-editor video-attachment';
- media.innerHTML=`
-   <div class="video-file-name">${icon('video')}<strong><bdi>${esc(m.name)}</bdi></strong>
-     <button type="button" class="icon-button" data-action="remove-media" aria-label="Video entfernen" title="Video entfernen">${icon('x')}</button>
-   </div>
-   <div class="media-alt">
-     ${m.id?`<span class="video-description-label">Beschreibung ${icon('lock')}<span class="sr-only">(schreibgeschützt)</span></span>
-       <p id="media-alt" tabindex="-1">${esc(m.alt||'Keine Beschreibung hinterlegt.')}</p>`:
-       `<label for="media-alt">Beschreibung</label><textarea id="media-alt" rows="3" maxlength="2000" placeholder="Was ist im Video zu sehen?">${esc(m.alt||'')}</textarea>`}
-   </div>
-   <details class="ui-disclosure composer-video-tools">
-     <summary>Video bearbeiten${icon('chevron-down')}</summary>
-     <div class="video-tool-group" role="group" aria-labelledby="video-backup-label">
-       <strong id="video-backup-label">Original sichern</strong>
-       <div class="video-tool-actions">
-         <a class="button subtle" href="${esc(mediaSource(m))}" download="${esc(m.name)}">${icon('download')}Original herunterladen</a>
-         <button type="button" class="button subtle" data-action="preserve-video-original" aria-describedby="preserve-original-status">${icon('copy')}Als Entwurf sichern</button>
-       </div>
-       <div id="preserve-original-status" role="status" class="field-hint">${m.id?'Speichere offene Änderungen, bevor du das Original als Entwurf sicherst.':'Für eine Kopie als Entwurf speichere den Beitrag und öffne ihn erneut.'}${preservedOriginalLink()}</div>
-     </div>
-     <div class="video-tool-group" role="group" aria-labelledby="video-trim-label">
-       <strong id="video-trim-label">${mp4?'MP4':'WebM'} kürzen</strong>
-       <div class="video-tool-actions">
-         ${mp4?`<button type="button" class="button subtle" data-action="trim-video-start">${icon('scissors')}Anfang kürzen (ohne Ton)</button>`:''}
-         <button type="button" class="button subtle" data-action="trim-video-tail">${icon('scissors')}Ende kürzen</button>
-       </div>
-     </div>
-   </details>`;
- return;
-}
-videoPreviewURLs.clear();const strip=$('#media-strip');strip.innerHTML=composerImages.rows.map((row,index)=>`<button type="button" class="carousel-thumb" data-media-key="${esc(row.key)}" aria-label="Bild ${index+1} auswählen" aria-pressed="${row.key===composerImages.selectedKey}"><img src="${esc(mediaSource(row.media))}" alt=""><span>${index+1}</span></button>`).join('');$('#media-total').textContent=`${composerImages.length} / 10 Bilder`;const media=$('#media-editor');if(composerMedia){media.hidden=false;media.className='media-editor';media.innerHTML=`<img class="media-thumbnail" src="${esc(mediaSource(composerMedia))}" alt="${esc(composerMedia.alt)}"><div class="media-alt"><label for="media-alt">Alternativtext${imageAltIsReadOnly(composerMedia)?' (schreibgeschützt)':''}</label><input id="media-alt" maxlength="${imageAltIsReadOnly(composerMedia)?2000:500}" ${imageAltIsReadOnly(composerMedia)?'readonly':''} placeholder="Was ist auf dem Bild zu sehen?" value="${esc(composerMedia.alt||'')}"></div>${imageAltIsReadOnly(composerMedia)?`<button type="button" class="button subtle" data-action="edit-saved-alt">${icon('edit')}Beschreibung ändern</button>`:''}<button type="button" class="button subtle media-edit-action" data-action="edit-image">${icon('crop')}Bild bearbeiten / ersetzen</button>${renderImageReorderControls(composerImages.length,composerImages.index)}<button type="button" class="icon-button" data-action="remove-media" aria-label="Bild entfernen">${icon('x')}</button>`}else if(composerCover){media.hidden=false;media.className='media-editor';media.innerHTML=`<div class="cover cover-${composerCover}" data-demo-cover role="img" aria-label="Demo-Illustration"></div><div class="media-alt"><label>Demo-Illustration</label><span class="field-hint">Abstraktes Beispielbild</span></div><button type="button" class="icon-button" data-action="remove-media" aria-label="Demo-Illustration entfernen">${icon('x')}</button>`}else{media.hidden=true;media.innerHTML=''}}
 function refreshMediaFocus(action=null){
   renderMediaEditor();renderPreview();
   const requested=action?Array.from(document.querySelectorAll('#media-editor [data-action], #preview-cover [data-action]')).find(button=>button.dataset.action===action&&!button.disabled):null;
@@ -629,47 +600,14 @@ function renderPreview(preferredChannel=null){
   updateDraftSplitAvailability();
   if(typeof updateChannelMediaAvailability==='function')updateChannelMediaAvailability();
   queuePanel?.invalidate();
-  const post=editorPost(),selected=post.channels,choice=$('#preview-channel'),previous=preferredChannel||choice.value;
+  const post = editorPost(), selected = post.channels;
   if(typeof updateDeliveryAction==='function')updateDeliveryAction(selected);
   if(typeof syncComposerTitle==='function')syncComposerTitle(selected);
-  const mastodonSelected=selected.includes('mastodon');
-  $('#mastodon-planning-status').hidden=!mastodonSelected;
-  $('#composer-mastodon-details').hidden=!mastodonSelected;
-  const options=selected.map(id=>CHANNELS.find(c=>c.id===id)).filter(Boolean)
-    .map(c=>`<option value="${c.id}">${c.name}</option>`).join('')||'<option value="">Basistext</option>';
-  if(choice.innerHTML!==options)choice.innerHTML=options;
-  if(!saving)choice.disabled=!selected.length;
-  choice.hidden=selected.length<2;
-  if(selected.includes(previous))choice.value=previous;
-  const active=CHANNELS.find(c=>selected.includes(c.id)&&c.id===choice.value)||{id:'base',name:'Basistext'};
-  const text=active.id==='base'?composerBaseText:effectiveText(post,active.id)||'';
-  const bodyOptional=!text.trim()&&imageOnlyPlanningAllowed(post,active.id);
-  const titleOnly=active.id==='reddit'&&bodyOptional;
-  const placeholder=!text&&!bodyOptional;
-  $('#preview-name').textContent=active.name;
-  if(typeof composerAccounts!=='undefined')composerAccounts?.updateSelection(active.id);
-  const platformMark=$('#preview-avatar');
-  if(platformMark.dataset.channel!==active.id){
-    platformMark.dataset.channel=active.id;
-    platformMark.innerHTML=active.id==='base'?'':platform(active.id);
-    platformMark.hidden=active.id==='base';
-  }
-  $('#preview-text').textContent=titleOnly?post.title.trim():placeholder?'Noch kein Text':text||(active.id==='youtube'?post.title:'');
-  $('#preview-text').classList.toggle('placeholder',placeholder);
-  const rich=typeof composerChannelMedia!=='undefined'&&composerChannelMedia;
-  const previewItems=rich?(composerChannelMedia[active.id]||[]):composerImages.items;
-  const previewIndex=rich?Math.min(channelPreviewIndex[active.id]||0,Math.max(0,previewItems.length-1)):composerImages.index;
-  const previewMedia=rich?previewItems[previewIndex]:composerMedia;
-  const previewMarkup=cover({mediaItems:previewMedia?[previewMedia]:[],cover:rich?null:composerCover},'',true)+(previewItems.length>1?`<div class="carousel-navigation" role="group" aria-label="Bildervorschau"><button type="button" class="icon-button" data-action="${rich?'previous-channel-media':'previous-media'}" aria-label="Vorheriges Bild" title="Vorheriges Bild" ${previewIndex===0?'disabled':''}>${icon('chevron-left')}</button><span aria-live="polite">${previewIndex+1} / ${previewItems.length}</span><button type="button" class="icon-button" data-action="${rich?'next-channel-media':'next-media'}" aria-label="Nächstes Bild" title="Nächstes Bild" ${previewIndex===previewItems.length-1?'disabled':''}>${icon('chevron-right')}</button></div>`:'');
-  if(!isVideoMedia(previewMedia)||$('#preview-cover').dataset.videoSource!==mediaSource(previewMedia)){
-    $('#preview-cover').innerHTML=previewMarkup;
-    $('#preview-cover').dataset.videoSource=isVideoMedia(previewMedia)?mediaSource(previewMedia):'';
-  }
-  if(isVideoMedia(previewMedia))$('#preview-cover video')?.setAttribute('aria-label',previewMedia.alt||previewMedia.name);
-  updateVisualPresentation({channelId:active.id,preview:$('.social-preview')});
-  const currentText=activeTextTarget==='base'?composerBaseText:effectiveText(post,activeTextTarget),count=characterCount(currentText),inherit=inheritedChannels(post);const target=CHANNELS.find(c=>c.id===activeTextTarget),limit=target?target.limit:inherit.length?Math.min(...inherit.map(id=>CHANNELS.find(c=>c.id===id).limit)):null;
-  $('#character-counter').textContent=limit?`${count.toLocaleString('de-DE')} / ${limit.toLocaleString('de-DE')} Zeichen`:`${count.toLocaleString('de-DE')} Zeichen`;$('#character-counter').classList.toggle('over-limit',limit&&count>limit);
-  $('#character-hint').textContent=!selected.length?'':limit&&count>limit?'Zeichenlimit überschritten. Als Entwurf speicherbar.':'';
+  renderComposerPreview({
+    query: $, post, preferredChannel, saving, activeTextTarget, images: composerImages,
+    selectedMedia: composerMedia, coverName: composerCover, cover, mediaSource, channelPreviewIndex,
+    updateSelection: id => composerAccounts?.updateSelection(id)
+  });
   if(typeof renderComposerAttachmentReview==='function')renderComposerAttachmentReview(post);
   renderTimingStatus();updateVariantSummary();if($('#composer').open&&!workspaceRestoring&&!saving)workspaceUI?.captureChanged();
 }
