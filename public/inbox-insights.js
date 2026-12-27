@@ -1,3 +1,4 @@
+import {requestAI} from './ai-request.js';
 import {signalNames,detectSignals,frequentTopics,fitsSignal,previewText} from './inbox-signals.js';
 import {communityTopics} from './workflows/community-topics.mjs';
 import {action,node,editorialDialog,field,input} from './editorial-ui.js';
@@ -96,11 +97,10 @@ export function createSignalUI({host,refresh,entries}){
       if(snapshot!==entries())throw Error('Kommentare aktualisiert. Bitte Auswahl erneut öffnen.');
       const current=selected();
       if(!current.length)throw Error('Wähle mindestens einen Kommentar.');
-      const reply=await fetch('/api/ai/generate',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
-        signal:AbortSignal.timeout(70000),headers:{'X-Planner-Request':'1','Content-Type':'application/json',...withoutBrand(),...modelHeader(model)},
-        body:JSON.stringify({kind:'triage',source:current.map(item=>item.text)})});
-      const data=await reply.json();
-      if(!reply.ok)throw Error(data.error?.message||'Prüfung nicht möglich.');
+      const data=await requestAI('generate',{
+        data:{kind:'triage',source:current.map(item=>item.text)}, timeoutMs:70000,
+        headers:{...withoutBrand(),...modelHeader(model)},fallback:'Prüfung nicht möglich.'
+      });
       if(snapshot!==entries()||data.result?.items?.length!==current.length)
         throw Error('Zuordnung nicht mehr eindeutig. Bitte erneut öffnen.');
       data.result.items.forEach((signals,i)=>{

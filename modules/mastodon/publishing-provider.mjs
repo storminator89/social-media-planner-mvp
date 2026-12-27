@@ -1,4 +1,5 @@
-import {createHTTP,createDeadline} from '../oauth/x/http.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
+import {createHTTP} from '../oauth/provider-http.mjs';
 import {createKanoaSitesTransport} from './sites-transport.mjs';
 const origin='https://kanoa.de';
 // Fixed destination and minimal outgoing headers. Never retries a write.

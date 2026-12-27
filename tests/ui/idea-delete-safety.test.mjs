@@ -1,3 +1,4 @@
+import {bindPlannerUnload} from '../../public/planner-inputs.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -32,7 +33,7 @@ async function harness(t){
  const notices=[],warnings=[],recovery=[],locks=[],prepared=[];let created=0,unload;
  const c=vm.createContext({splitPending:false,closeDraftSplit(){},updateDraftSplitAvailability(){},state,store,normalizeState,createIdea,updateIdea,parseIdeaTags,validateIdea,Date,Promise,structuredClone,crypto:{randomUUID:()=>`new-idea-${++created}`},currentZone:()=> 'Europe/Berlin',saving:false,editingIdeaId:original.id,initialIdeaEditor:'',ideaReturnFocus:null,view:'ideas',query:'',ideaTag:'',initialEditor:'',editorSnapshot:()=>'',imageStudio:{hasPendingWork:false},postingTimesUI:null,workspaceUI:null,$:s=>fields[s],$$:()=>[],setIdeaBusy:value=>locks.push(value),render(){},notify:(message,undo)=>notices.push({message,undo}),showInfo:(...args)=>warnings.push(args),showDeletedRecovery:post=>recovery.push(post),beginIdeaPost:id=>prepared.push(id),window:{addEventListener:(name,fn)=>{assert.equal(name,'beforeunload');unload=fn}}});
  for(const name of ['ideaEditorSnapshot','closeIdea','askDiscardIdea','saveIdea','deleteIdea','persist','restoreDeletedPost'])vm.runInContext(actual(name),c);
- c.initialIdeaEditor=c.ideaEditorSnapshot();const unloadSource=source.match(/window\.addEventListener\('beforeunload',e=>\{.*?\}\);/);assert.ok(unloadSource);vm.runInContext(unloadSource[0],c);
+ c.initialIdeaEditor=c.ideaEditorSnapshot();bindPlannerUnload({window:c.window,query:c.$,read:()=>c});
  const warning=()=>{let prevented=false;const event={preventDefault:()=>prevented=true};unload(event);return prevented};
  return {c,fields,notices,warnings,recovery,locks,prepared,requests,repo,env,behavior,ready,gate,original,warning,get puts(){return requests.filter(x=>x.method==='PUT').length},get created(){return created}};
 }

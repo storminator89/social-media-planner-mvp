@@ -1,3 +1,6 @@
+import {profileRequest} from './profile-request.mjs';
+import {afterEach, mock} from 'node:test';
+afterEach(()=>mock.restoreAll());
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -9,8 +12,10 @@ const defer=()=>{let resolve,reject;const promise=new Promise((r,j)=>{resolve=r;
 function runtime(fetch){
  let serial=0;const timers=new Map();
  const context=vm.createContext({URL,AbortController,Date,Error,Promise,fetch,setTimeout(fn,ms){const id=++serial;timers.set(id,{fn,ms});return id;},clearTimeout(id){timers.delete(id);}});
- vm.runInContext(read('mastodon-request.js').replace(/^export /gm,''),context);
- return{context,timers,request:vm.runInContext('boundedMastodonRequest',context),expire(){const next=timers.entries().next().value;assert.ok(next,'a deadline must be pending');timers.delete(next[0]);next[1].fn();}};
+ mock.method(globalThis,'setTimeout',context.setTimeout);
+ mock.method(globalThis,'clearTimeout',context.clearTimeout);
+ context.boundedMastodonRequest=profileRequest(fetch);
+ return{context,timers,request:context.boundedMastodonRequest,expire(){const next=timers.entries().next().value;assert.ok(next,'a deadline must be pending');timers.delete(next[0]);next[1].fn();}};
 }
 for(const stage of ['fetch','json'])test(`single request deadline settles a hanging ${stage}, aborts and ignores late success`,async()=>{
  const pending=defer();let signal,calls=0;const response={ok:true,json:()=>stage==='json'?pending.promise:Promise.resolve({late:true})};

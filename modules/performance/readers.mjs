@@ -1,4 +1,4 @@
-import {createHTTP} from '../oauth/x/http.mjs';
+import {createHTTP} from '../oauth/provider-http.mjs';
 import {blueskyRecordLink} from '../bluesky/publishing-provider.mjs';
 import {INSTANCE} from '../mastodon/publishing-oauth.mjs';
 

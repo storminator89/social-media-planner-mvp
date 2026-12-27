@@ -1,3 +1,4 @@
+import {transportDeadlineTests} from './transport-deadlines.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes, createHash} from 'node:crypto';
@@ -228,58 +229,9 @@ test('userinfo and JWKS response origin, duplicates and byte limits are enforced
   }
 });
 
-test('total deadline includes a transport that ignores AbortSignal', async t => {
-  const c = await setup(t, {deadlineMs: 40});
-  c.provider.overrides.set(LINKEDIN_TOKEN_ENDPOINT, () => new Promise(() => {}));
-  const start = performance.now(), result = await c.flow.completeCallback(c.context);
-  assert.equal(result.status, 'exchange_outcome_unknown'); assert.equal(result.code, 'DEADLINE_EXCEEDED');
-  assert.ok(performance.now() - start < 1000); assert.equal(c.provider.requests.length, 1);
-  assert.equal((await c.flow.completeCallback(c.context)).status, 'invalid_attempt');
-});
-
-test('total deadline includes a stalled streaming body and cancels it', async t => {
-  let cancelled = 0;
-  const c = await setup(t, {deadlineMs: 40});
-  c.provider.overrides.set(LINKEDIN_TOKEN_ENDPOINT, () => fixtureResponse(LINKEDIN_TOKEN_ENDPOINT, null, {body: new ReadableStream({start(controller) {controller.enqueue(new TextEncoder().encode('{'));}, cancel() {cancelled++;}})}));
-  const result = await c.flow.completeCallback(c.context);
-  assert.equal(result.status, 'exchange_outcome_unknown'); assert.equal(result.code, 'DEADLINE_EXCEEDED'); assert.equal(cancelled, 1);
-  assert.equal(c.provider.requests.length, 1);
-});
-
-test('one deadline is shared across stages, not reset for JWKS or userinfo', async t => {
-  const c = await setup(t, {deadlineMs: 90}), original = c.provider.transport;
-  const delayed = async request => {await new Promise(r => setTimeout(r, 55)); return original(request);};
-  const flow = createLinkedInConfidentialWebFlow(c.db, c.config, {...c.dependencies, transport: delayed});
-  const start = performance.now(), result = await flow.completeCallback(c.context);
-  assert.equal(result.status, 'verification_failed'); assert.equal(result.code, 'DEADLINE_EXCEEDED');
-  assert.ok(performance.now() - start < 1000);
-  await new Promise(r => setTimeout(r, 80));
-  assert.ok(!c.provider.requests.some(r => r.url === LINKEDIN_USERINFO_ENDPOINT));
-});
-
-test('late successful exchange response never advances after deadline', async t => {
-  const c = await setup(t, {deadlineMs: 25}), original = c.provider.transport;
-  const flow = createLinkedInConfidentialWebFlow(c.db, c.config, {...c.dependencies, transport: async request => {await new Promise(r => setTimeout(r, 60)); return original(request);}});
-  assert.equal((await flow.completeCallback(c.context)).status, 'exchange_outcome_unknown');
-  await new Promise(r => setTimeout(r, 80));
-  assert.equal(c.provider.requests.length, 1);
-});
-
-test('required pre-exchange fence runs after claim; rejection or uncertainty never calls provider', async t => {
-  for (const [beforeExchange, expected] of [[() => false, 'before_exchange_rejected'], [() => ({}), 'before_exchange_rejected'], [() => {throw new Error('sensitive-fence-detail');}, 'before_exchange_outcome_unknown'], [() => new Promise(() => {}), 'before_exchange_outcome_unknown']]) {
-    const c = await setup(t, {beforeExchange, deadlineMs: 30});
-    const result = await c.flow.completeCallback(c.context);
-    assert.equal(result.status, expected); assert.equal(c.provider.requests.length, 0);
-    assert.equal((await c.flow.completeCallback(c.context)).status, 'invalid_attempt');
-  }
-});
-
-test('claim deadline cannot lead to a late provider call', async t => {
-  const c = await setup(t, {deadlineMs: 25}), original = c.db.batch.bind(c.db);
-  c.db.batch = async statements => {await new Promise(r => setTimeout(r, 60)); return original(statements);};
-  assert.equal((await c.flow.completeCallback(c.context)).status, 'claim_outcome_unknown');
-  await new Promise(r => setTimeout(r, 80)); assert.equal(c.hookCalls, 0); assert.equal(c.provider.requests.length, 0);
-  c.db.batch = original; assert.equal((await c.flow.completeCallback(c.context)).status, 'invalid_attempt');
+transportDeadlineTests({
+  setup,createFlow:createLinkedInConfidentialWebFlow,fixtureResponse,
+  tokenEndpoint:LINKEDIN_TOKEN_ENDPOINT,keysEndpoint:LINKEDIN_JWKS_ENDPOINT
 });
 
 test('configuration must be explicit, server-owned, immutable primitives; never default to global fetch', async t => {

@@ -1,3 +1,4 @@
+import {escapeText as escape} from './html.js';
 import {renderProviderSetup} from './provider-setup.js';
 import {YOUTUBE_SETUP_DATA} from './youtube-setup.js';
 import {actionIcon} from './takt-icons.js';
@@ -214,7 +215,6 @@ export function createYouTubeConnectionController({returnOutcome=null,siteOrigin
   };
 }
 
-const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function renderYouTubeConnection({phase='idle',readiness=null,operation='idle',message=''}={}, {expanded=false,siteOrigin=null,setupExpanded=[]}={}){
  const status=youTubeStatusCopy({phase,readiness}),state={phase,readiness,operation},busy=['starting','disconnecting','navigating'].includes(operation);
  const stage=phase==='ready'?readiness?.stage:null,linked=stage==='linked';

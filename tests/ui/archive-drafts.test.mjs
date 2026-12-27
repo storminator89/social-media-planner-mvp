@@ -1,3 +1,5 @@
+import {installPlannerClicks} from './planner-commands-fixture.mjs';
+import {renderLibrary} from './library-modes.mjs';
 import {verifyModalKeys} from './planner-keys.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -65,8 +67,8 @@ test('non-drafts are blocked and source caps/duplicates/missing IDs cannot open'
 test('disconnected opener returns focus to stable fallback',t=>{const h=harness(t);h.open();h.opener.isConnected=false;h.cancel();assert.equal(document.activeElement,h.fallback);});
 test('real app captures exact currently filtered rows inside existing disclosure and guards pending/hotkeys/reload/workspace',async()=>{
  const vm=await import('node:vm'),app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');let handler,opened;
- const context=vm.createContext({document:{addEventListener:(name,fn)=>handler=fn},relevantPosts:()=>[{id:'second',updatedAt:'2026-01-01'},{id:'first',updatedAt:'2026-01-02'}],archiveDraftsUI:{open:ids=>opened=ids}});vm.runInContext(app.split('\n').find(line=>line.startsWith("document.addEventListener('click',async")),context);await handler({target:{closest:()=>({dataset:{action:'archive-drafts'}})}});assert.deepEqual(JSON.parse(JSON.stringify(opened)),['first','second']);
- assert.match(app,/<summary>Mehrere bearbeiten<\/summary>[^\n]*data-action="archive-drafts"/);assert.match(app,/archiveDraftsUI\?\.checkState\(\)/);assert.match(app,/beforeunload[^\n]*archiveDraftsUI\?\.pending/);verifyModalKeys('archive-drafts-dialog');assert.match(app,/store\.cancelArchiveDrafts\(preview\)/);assert.match(app,/if\(store.mutationRequiresReload\)\{workspaceUI\?\.destroy\(\);\$\('#open-workspaces'\).disabled=true;/);
+ const context=vm.createContext({document:{addEventListener:(name,fn)=>handler=fn},relevantPosts:()=>[{id:'second',updatedAt:'2026-01-01'},{id:'first',updatedAt:'2026-01-02'}],archiveDraftsUI:{open:ids=>opened=ids}});installPlannerClicks(context,app);await handler({target:{closest:()=>({dataset:{action:'archive-drafts'}})}});assert.deepEqual(JSON.parse(JSON.stringify(opened)),['first','second']);
+ assert.match(renderLibrary().drafts,/<summary>Mehrere bearbeiten<\/summary>[^\n]*data-action="archive-drafts"/);assert.match(app,/archiveDraftsUI\?\.checkState\(\)/);verifyModalKeys('archive-drafts-dialog');assert.match(app,/onArchiveFence\(\) \{\s*workspaceUI\?\.destroy\(\);\s*\$\('#open-workspaces'\).disabled = true;/);
  const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8'),css=readFileSync(new URL('../../public/draft-batch.css',import.meta.url),'utf8');assert.match(html,/id="archive-drafts-dialog" class="info-dialog draft-batch-dialog" aria-labelledby="archive-drafts-title"/);assert.doesNotMatch(html,/Archivierte Beiträge zählen weiterhin zum Limit von 100 Beiträgen/);assert.match(css,/#archive-drafts-dialog .draft-batch-list p\{max-height:none/);
 });
 

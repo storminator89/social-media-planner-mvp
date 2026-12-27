@@ -1,4 +1,5 @@
 /** Informational setup only. No status evidence, secrets, persistence or OAuth. */
+import {escapeHTML as escape} from './html.js';
 export const YOUTUBE_SETUP_CALLBACK_PATH = '/api/providers/youtube/oauth/callback';
 export const YOUTUBE_SETUP_SCOPES = Object.freeze([
   'openid',
@@ -83,7 +84,6 @@ export function getYouTubeSetup({siteOrigin} = {}) {
   return freeze({...YOUTUBE_SETUP_DATA, callbackUrl: youtubeSetupCallback(siteOrigin)});
 }
 
-const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /** Optional pure renderer. The parent can render the same declarative data instead. */
 export function renderYouTubeSetup({siteOrigin} = {}) {

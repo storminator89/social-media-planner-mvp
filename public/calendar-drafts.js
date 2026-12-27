@@ -1,9 +1,9 @@
+import {escapeText as esc} from './html.js';
 import {dateKey,zonedNow,displayTitle} from './model.js';
 import {actionIcon} from './takt-icons.js';
 import {queueCalendarDay} from './channel-queue.js';
 
 const type='application/x-takt-draft';
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 export function draftShelf(posts,cover,series=''){
   const drafts=posts.filter(p=>p.status==='draft').sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''));

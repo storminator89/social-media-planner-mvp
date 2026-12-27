@@ -1,6 +1,6 @@
+import {createQueueAccounts} from '../../public/queue-accounts.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {CHANNELS} from '../../public/model.js';
 import {queueDeliveryRenderer,openQueuedX,queuedAccount,queuedRenewal,queuedLogin,queuedLoginReview,queuedReturnProvider} from '../../public/queue-delivery.js';
@@ -482,8 +482,6 @@ test('an expired TikTok grant opens a fresh preview only without an active uploa
 });
 
 test('one TikTok queue renewal reopens only the selected receipt and never redirects after leaving the planner',async()=>{
-  const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
-  const source=app.slice(app.indexOf('let renewingQueue='),app.indexOf('\nfunction openEditorialHandoff('));
   const grant={provider:'tiktok',connectionId:'34da1302-adf9-412e-8888-e965a4d288c1',revision:4};
   for (const action of ['stay','hidden','pagehide','changed','different-provider','unconfirmed']) {
     const journal={phase:'ready',plannerState:tiktokPlan,readyProviders:[],renewableProviders:[grant],social:[tiktokRecord]};
@@ -498,9 +496,12 @@ test('one TikTok queue renewal reopens only the selected receipt and never redir
       config:{enableHostedProviderCallbacks:true},saving:false,view:'queue',queueMode:'plan',
       renewSocialPublisher:(provider,input,{signal})=>new Promise(resolve=>{requests.push({provider,...input,signal});confirm=resolve;}),
       notify(){},refreshJournal(){},location:{assign:path=>opened.push(path)}});
-    vm.runInContext(source,context);
-    const pending=context.renewQueueAccount(button);
-    await context.renewQueueAccount(button);
+    const {renewQueueAccount}=createQueueAccounts({
+      session:()=>context,store:context.store,hosted:true,browser:window,document,location:context.location,
+      notify:context.notify, refresh:context.refreshJournal,renew:context.renewSocialPublisher
+    });
+    const pending=renewQueueAccount(button);
+    await renewQueueAccount(button);
     assert.equal(requests.length,1);
     assert.equal(requests[0].provider,'tiktok');
     assert.equal(requests[0].connectionId,grant.connectionId);

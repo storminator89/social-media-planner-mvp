@@ -9,7 +9,7 @@ import {metaMediaLimit} from '../data/planner-targets.mjs';
 import {boundedJSON,OAuthHttpError} from '../oauth/http-primitives.mjs';
 import {createMetaAutomationPublisher,validateMetaAutomationPayload} from '../meta/automation-publish.mjs';
 import {BLUESKY_METADATA_PATH,serveBlueskyMetadata} from '../bluesky/client-metadata.mjs';
-import {handleMetaMedia,META_MEDIA_PREFIX,metaAutomationMediaOrigin} from '../meta/publication-http.mjs';
+import {handleMetaMedia, META_MEDIA_PREFIX, metaAutomationMediaOrigin} from '../meta/publication-media.mjs';
 import {createAutomationPost,getAutomationPost,listAutomationChannels} from './post-service.mjs';
 import {automationOpenAPI} from './openapi.mjs';
 

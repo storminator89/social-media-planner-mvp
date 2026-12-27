@@ -1,13 +1,12 @@
+import {cardsFor} from './planner-render-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {groupDraftsByLabel,renderDraftGroups,restoreDraftCardFocus} from '../../public/draft-groups.js';
 import {filterPosts} from '../../public/model.js';
 
 const draft=(id,tags=[],extra={})=>({id,status:'draft',tags,text:'Saved '+id,channels:['bluesky'],updatedAt:'2026-01-01T10:00:00Z',...extra});
 const source=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
-const fn=name=>{const start=source.search(new RegExp(`(?:async )?function ${name}\\(`));assert.ok(start>=0);const end=source.slice(start+1).search(/\n(?:async )?function /);return source.slice(start,end<0?undefined:start+1+end);};
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const unescape=value=>value.replaceAll('&quot;','"').replaceAll('&#39;',"'").replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&');
 
@@ -56,8 +55,8 @@ test('100 drafts with 20 memberships each render 2000 cards without inventing qu
  assert.equal(groupDraftsByLabel(posts).length,20);let n=0;renderDraftGroups(posts,()=>{n++;return '';});assert.equal(n,2000);assert.equal(posts.length,100);assert.equal(JSON.stringify(posts),before);
 });
 test('postCard ignores Array.map numeric arguments and adds identity only for grouped occurrences',()=>{
- const context=vm.createContext({view:'drafts',isPreservedOriginalCopy:()=>false,esc,displayTitle:p=>p.text,postLabelDescription:()=>'',icon:()=>'',stack:()=>'',cover:()=>'',calendarContext:()=>'',postLabels:()=>'',badge:()=>'',variantCount:()=>0,channel:'all',currentZone:()=> 'UTC'});
- vm.runInContext(fn('postCard'),context);const p=draft('one',['A','B']);
+ const context=cardsFor({view:'drafts'});
+ const p=draft('one',['A','B']);
  for(const index of [0,1,20])assert.doesNotMatch(context.postCard(p,index),/data-draft-occurrence| id=|draggable/);
  const first=context.postCard(p,JSON.stringify(['A',p.id])),second=context.postCard(p,JSON.stringify(['B',p.id]));assert.notEqual(first,second);assert.match(first,/data-post-id="one"/);assert.doesNotMatch(first,/ id=/);
 });

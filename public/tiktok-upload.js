@@ -1,5 +1,5 @@
 import {linkBackToPost} from './queue-return.js';
-import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
+import {boundedRequest} from './request-deadline.js';
 import {createActionIcon} from './takt-icons.js';
 import {createPlannerClient} from './data-client/client.mjs';
 

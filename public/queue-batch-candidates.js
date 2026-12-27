@@ -2,7 +2,7 @@ import {metaMediaLimit} from './data-client/planner-targets.mjs';
 import {postHandoff} from './editorial-handoff.js';
 import {validPinField} from './pinterest-publish.js';
 import {composerLoginSelection,composerReviewHistoryReady,latestDeliveries,matchingComposerSelection} from './queue-delivery.js';
-import {canCheckDue,publicationVariantKey} from './publication-journal.js';
+import {canCheckDue,publicationVariantKey} from './publication-records.js';
 import {inspectScheduleBinding,scheduleLocalTime} from './workflows/posting-schedules.mjs';
 
 const social=['linkedin','threads','pinterest'];

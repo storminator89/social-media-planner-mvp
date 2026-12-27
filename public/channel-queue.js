@@ -1,3 +1,4 @@
+import {escapeText as esc} from './html.js';
 import {calendarPosts,planningStatus} from './calendar-model.js';
 import {filterPosts,dateKey,displayTitle} from './model.js';
 import {effectiveText} from './variants.js';
@@ -6,7 +7,6 @@ import {actionIcon} from './takt-icons.js';
 import {queueDestinationMatch} from './queue-delivery.js';
 
 export const QUEUE_STATUSES=Object.freeze({planned:'Kommend',review:'Termin prüfen',draft:'Entwürfe',past:'Vergangen',all:'Alle Termine'});
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const emptyMessages={
   planned:'Keine kommenden Beiträge.',
   review:'Keine Termine zur Prüfung.',

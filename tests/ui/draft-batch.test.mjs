@@ -1,3 +1,5 @@
+import {clickAction} from './planner-commands-fixture.mjs';
+import {renderLibrary} from './library-modes.mjs';
 import {verifyModalKeys} from './planner-keys.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -86,14 +88,14 @@ test('a failed/incomplete preparation has zero writes and enables safe selection
 test('disconnected opener falls back to a stable focus target',t=>{
  const h=harness(t);h.open();h.opener.isConnected=false;h.cancel();assert.equal(document.activeElement,h.fallback);
 });
-test('actual app wiring is filtered, loaded-only, blocks shortcuts and unload while pending, and uses dedicated intent',()=>{
- const source=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8'),html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8'),css=readFileSync(new URL('../../public/draft-batch.css',import.meta.url),'utf8');
- assert.match(source,/case'batch-drafts':draftBatchUI\?\.open\(relevantPosts\(\)/);assert.match(source,/store\.previewDraftBatch\(ui,options\)/);assert.match(source,/store\.scheduleDraftBatch\(ui,preview\)/);assert.match(source,/canOpen:\(\)=>plannerLoaded&&!localFallback&&!saving/);assert.match(source,/beforeunload[^\n]*draftBatchUI\?\.pending/);verifyModalKeys('draft-batch-dialog');assert.match(html,/id="draft-batch-dialog"[^>]*aria-labelledby="draft-batch-title"/);assert.match(css,/100dvh/);assert.match(css,/overflow-wrap:anywhere/);assert.match(css,/min-height:44px/);
+test('actual app wiring is filtered, loaded-only, blocks shortcuts and unload while pending, and uses dedicated intent',async()=>{
+ const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8'),css=readFileSync(new URL('../../public/draft-batch.css',import.meta.url),'utf8');
+ const seen=[];await clickAction('batch-drafts',{relevantPosts:()=>[{id:'visible'}],draftBatchUI:{open:ids=>seen.push(...ids)}});assert.deepEqual(seen,['visible']);verifyModalKeys('draft-batch-dialog');assert.match(html,/id="draft-batch-dialog"[^>]*aria-labelledby="draft-batch-title"/);assert.match(css,/100dvh/);assert.match(css,/overflow-wrap:anywhere/);assert.match(css,/min-height:44px/);
 });
 
 
 test('draft library keeps batch actions and removes the redundant new-draft entry',()=>{
- const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8'),source=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8'),source=renderLibrary().drafts;
  const inherited=readFileSync(new URL('../../public/editorial-library.css',import.meta.url),'utf8'),feature=readFileSync(new URL('../../public/draft-batch.css',import.meta.url),'utf8');
  const hiddenSelector='body[data-editorial-view="drafts"] .draft-section-head .button',visibleSelector=hiddenSelector+'[data-action="batch-drafts"]';
  assert.ok(inherited.includes(hiddenSelector+'{display:none}'));
@@ -104,8 +106,8 @@ test('draft library keeps batch actions and removes the redundant new-draft entr
  const weight=selector=>(selector.match(/\.[\w-]+|\[[^\]]+\]/g)||[]).length;
  assert.ok(weight(visibleSelector)>weight(hiddenSelector));
  assert.doesNotMatch(feature,/\.draft-section-head\s+\.button\s*\{[^}]*display:/);
- assert.match(source,/class="button subtle" data-action="batch-drafts">[^<]*Entwürfe einplanen<\/button>/);
- assert.doesNotMatch(source,/data-action="new-draft">\$\{icon\('plus'\)\}Neuer Entwurf/);assert.match(source,/<summary>Mehrere bearbeiten<\/summary>/);
+ assert.match(source,/class="button subtle" data-action="batch-drafts">.*?Entwürfe einplanen<\/button>/);
+ assert.doesNotMatch(source,/data-action="new-draft"/);assert.match(source,/<summary>Mehrere bearbeiten<\/summary>/);
 });
 test('batch readiness inspects every carousel image, not just the cover',()=>{
  const state=base(),p=state.posts[0],saved={id:'a',url:'/api/planner/media/a',name:'a.png',type:'image/png',alt:'First'};

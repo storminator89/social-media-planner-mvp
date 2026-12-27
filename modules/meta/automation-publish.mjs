@@ -2,7 +2,9 @@ import {directInstagramEnabled} from '../instagram/direct-config.mjs';
 import {hasMetaMediaStorage,isMetaOwner} from './oauth-contract.mjs';
 import {getMetaConnection} from './oauth-store.mjs';
 import {metaMediaSupported} from '../data/planner-targets.mjs';
-import {prepareMetaPublicationReview,readMetaPublicationReceipt,scheduleMetaPublicationReview,schedulingEnabled,validateCompose} from './publication-http.mjs';
+import {prepareMetaPublicationReview, readMetaPublicationReceipt, scheduleMetaPublicationReview} from './publication-review.mjs';
+import {schedulingEnabled} from './publication-contract.mjs';
+import {validateCompose} from './publication-media.mjs';
 import {scheduleAvailability} from './schedule-store.mjs';
 
 const idPattern = /^[a-f0-9]{64}$/;

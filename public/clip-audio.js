@@ -1,3 +1,4 @@
+import {requestAI} from './ai-request.js';
 import {subdivide} from './clip-highlights.js';
 
 const rate=16000;
@@ -46,11 +47,9 @@ export async function transcribeVideo(mono,{signal,headers,progress}){
     signal.throwIfAborted();
     progress(i/length+1,Math.ceil(mono.length/length));
     const part=mono.subarray(i,i+length),from=i/rate,to=(i+part.length)/rate;
-    const response=await fetch('/api/ai/transcribe',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
-      signal:AbortSignal.any([signal,AbortSignal.timeout(100000)]),
-      headers:{...headers,'Content-Type':'audio/wav','X-Planner-Request':'1'},body:asWave(part)});
-    const data=await response.json();
-    if(!response.ok)throw Error(data?.error?.message||'Transkription nicht verfügbar.');
+    const data=await requestAI('transcribe',{
+      data:asWave(part),signal,headers,timeoutMs:100000,fallback:'Transkription nicht verfügbar.'
+    });
     const {text,segments}=data.result;
     if(segments?.length){
       for(const row of segments)if(row.start<part.length/rate)

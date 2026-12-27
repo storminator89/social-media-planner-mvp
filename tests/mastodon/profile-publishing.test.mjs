@@ -1,3 +1,4 @@
+import {profileRequest} from './profile-request.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -6,7 +7,7 @@ import {readMastodonPublishing,canStartMastodonPublishing,startMastodonPublishin
 import {takeMastodonDraft,mastodonDraftHash} from '../../public/mastodon-return.js';
 
 const asset=name=>readFileSync(new URL('../../public/'+name,import.meta.url),'utf8');
-const source=asset('mastodon-request.js').replace(/^export /gm,'')+'\n'+asset('mastodon.js').replace(/^import .*;$/gm,'');
+const source=asset('mastodon.js').replace(/^import .*;$/gm,'');
 const origin='https://planner.example',account='atelier_nord',base='/api/providers/mastodon/';
 const profilePath=base+'oauth/readiness',publishingPath=base+'publishing/readiness',startPath=base+'publishing/oauth/start';
 const linked={provider:'mastodon',account,verifiedAtMs:1000,phase:'linked',canStart:false,canPublish:false,scope:'profile',instance:'https://kanoa.de'};
@@ -37,7 +38,7 @@ async function page({profile=linked,initial=available,recheck=available,authoriz
     throw Error('Unexpected request');
   };
   const location={href:origin+'/mastodon.html?outcome=linked',origin,assign:url=>navigation.push(url),replace:url=>navigation.push(url)};
-  runInNewContext(source,{URL,Date,AbortController,setTimeout,clearTimeout,fetch,location,
+  runInNewContext(source,{URL,Date,AbortController,setTimeout,clearTimeout,fetch,boundedMastodonRequest:profileRequest(fetch),location,
     history:{replaceState:(_,__,url)=>{location.href=new URL(url,origin).href;}},
     window:{location,sessionStorage:{getItem(){return null;},removeItem(){}},addEventListener:(event,fn)=>{events[event]=fn;},confirm:()=>true},
     document:{getElementById:get,addEventListener(){}},setProfileLinked(value){get('profile-panel').hidden=!value;},

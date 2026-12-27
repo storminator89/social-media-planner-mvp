@@ -4,10 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
 const css=readFileSync(new URL('../../public/composer.css',import.meta.url),'utf8');
-const helper=app.slice(app.indexOf('function renderImageReorderControls('),app.indexOf('function renderMediaEditor('));
-const context=vm.createContext({icon:name=>`<svg aria-hidden="true" data-icon="${name}"></svg>`});
-vm.runInContext(helper,context);
-const render=(n,i)=>context.renderImageReorderControls(n,i);
+import {renderImageReorderControls as render,renderMediaPanel} from '../../public/composer-media-view.js';
 for(const n of [0,1])test(`no unnecessary reorder controls for ${n} images`,()=>assert.equal(render(n,0),''));
 for(const [count,index] of [[2,0],[2,1],[3,1],[10,9]])test(`carousel ${index+1}/${count} keeps exact boundary guards and accessible actions`,()=>{
  const html=render(count,index),buttons=html.match(/<button[^>]*>/g);
@@ -18,11 +15,15 @@ for(const [count,index] of [[2,0],[2,1],[3,1],[10,9]])test(`carousel ${index+1}/
  for(const [direction,label] of [['left','links'],['right','rechts']]){
   assert.match(html,new RegExp(`data-action="move-media-${direction}" aria-label="Bild nach ${label} verschieben"`));
   assert.match(html,new RegExp(`title="Bild nach ${label} verschieben"`));
-  assert.match(html,new RegExp(`data-icon="chevron-${direction}"`));
+  assert.match(html,new RegExp(`#chevron-${direction}"`));
  }
 });
 test('composer uses real carousel selection and keeps established focus and handler paths',()=>{
- assert.match(app,/renderImageReorderControls\(composerImages.length,composerImages.index\)/);
+ const rows=['a','b'].map(key=>({key,media:{url:'/api/planner/media/'+key,name:key,type:'image/png',alt:''}}));
+ const fields={};
+ renderMediaPanel({query:id=>fields[id]??={},images:{length:2,index:1,rows,selected:rows[1].media,selectedKey:'b'},mediaSource:m=>m.url,videoURLs:{clear(){}}});
+ assert.ok(fields['#media-editor'].innerHTML.includes(render(2,1)));
+ assert.match(fields['#media-strip'].innerHTML,/data-media-key="b"[^>]+aria-pressed="true"/);
  assert.match(app,/function refreshMediaFocus\(action=null\)/);
  assert.match(app,/requested\|\|selected\|\|\$\('#add-media'\)/);
  assert.match(css,/\.media-reorder \.icon-button\{min-width:44px;min-height:44px\}/);

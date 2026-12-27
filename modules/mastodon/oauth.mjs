@@ -1,5 +1,6 @@
 import {beginMastodon} from './oauth-start.mjs';
-import {createHTTP,createDeadline} from '../oauth/x/http.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
+import {createHTTP} from '../oauth/provider-http.mjs';
 import {hashOAuthState as hash} from '../oauth/http-primitives.mjs';
 export const INSTANCE='https://kanoa.de';
 export const CALLBACK='/api/providers/mastodon/oauth/callback';

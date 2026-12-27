@@ -1,6 +1,6 @@
 import {dateKey,zonedNow,addDays,zonedInstant,validatePost,characterCount,CHANNELS} from './model.js';
 import {findNextPostingSlots} from './workflows/posting-schedules.mjs';
-import {freePlanSlots} from './workflows/ai-week.mjs';
+import {proposalTag,freePlanSlots} from './workflows/ai-week.mjs';
 
 export const releaseFormats=[
   {id:'linkedin',channel:'linkedin',name:'Persönlicher Beitrag',day:0,time:'09:00'},
@@ -35,7 +35,7 @@ export function makeReleaseRows({start,posts,channels,zone,now=Date.now()}){
     const local=freePlanSlots({posts:pool,channels,zone,targets,dates:candidates,now}).find(slot=>!slot.reason)?.local||'';
     const row={...format,selected:true,local,custom,parts:format.id==='thread'?['','','']:['']};
     rows.push(row);
-    if(local)pool.push({status:'draft',tags:['Vorschlag '+local.replace('T',' ')],channels:targets,timeZone:zone});
+    if(local)pool.push({status:'draft',tags:[proposalTag(local)],channels:targets,timeZone:zone});
   }
   return rows;
 }
@@ -69,7 +69,7 @@ export function releaseDrafts({rows,posts,channels,zone,name,prefix,image,video,
       const key=prefix+'-'+id+'-'+part;
       if(posts.some(p=>p.id===key))throw Error('Diese Kampagne ist bereits in der Planung. Bitte neu laden.');
       const tags=['Kampagne · '+name,format];
-      if(local&&!part&&!needsFile)tags.unshift('Vorschlag '+local.replace('T',' '));
+      if(local&&!part&&!needsFile)tags.unshift(proposalTag(local));
       if(needsFile)tags.push(id==='short'?'Video ergänzen':'Bild ergänzen');
       const draft={id:key,title:id==='short'?name:name+' · '+format,text:body,tags,
         channels:[channel],status:'draft',variantTexts:{},mediaItems:medium?[medium]:[],cover:null,

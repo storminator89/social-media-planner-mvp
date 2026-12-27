@@ -1,9 +1,9 @@
+import {escapeHTML as esc} from './html.js';
 import {effectiveText} from './variants.js';
 import {BLUESKY_MAX_IMAGES,BLUESKY_MAX_IMAGE_BYTES,blueskyImageType,metaMediaLimit,metaMediaSupported,
   PINTEREST_MAX_IMAGE_BYTES,pinterestImageType} from './data-client/planner-targets.mjs';
 import {YT_MAX_BYTES} from './youtube-upload-data.js';
 
-const esc=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
 export function loadedImageSize(image,source) {
   if (!source || image?.getAttribute('src')!==source || !image.complete) return null;

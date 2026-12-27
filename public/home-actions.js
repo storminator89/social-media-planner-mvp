@@ -1,5 +1,6 @@
+import {escapeText as escape} from './html.js';
 import {publicationWeek,renderPublicationWeek,reusePublication} from './home-recap.js';
-import {appointmentDeliveries,publicationRecords} from './publication-journal.js';
+import {appointmentDeliveries,publicationRecords} from './publication-records.js';
 import {calendarTime} from './calendar-model.js';
 import {homeDeleteButton} from './home-overview.js';
 import {CHANNELS} from './data-client/planner-targets.mjs';
@@ -8,7 +9,6 @@ import {homeDeliveries} from './home-delivery.js';
 import {readHomeAccounts} from './home-accounts.js';
 
 const names=new Map(CHANNELS.map(channel=>[channel.id,channel.name]));
-const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const labels={
   rejected:'Versand abgelehnt',blocked:'Versand blockiert',unconfirmed:'Ausgang offen',
   expired:'Versandfrist abgelaufen',waiting:'Übergabe fällig',inbox:'Im TikTok-Postfach',

@@ -1,3 +1,6 @@
+import {hasPendingPlannerWork} from '../../public/planner-inputs.js';
+import {installPlannerClicks} from './planner-commands-fixture.mjs';
+import {renderLibrary} from './library-modes.mjs';
 import {LIMITS} from '../../modules/data/domain.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,9 +34,9 @@ test('presentation failure after confirmed write stays committed and is never re
 });
 test('real delegated card action remains secondary with escaped identity and routes to its own controller',async()=>{
  const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');let handler,received;
- const context=vm.createContext({document:{addEventListener:(_name,fn)=>handler=fn},ideaReuseUI:{run:async id=>received=id}});vm.runInContext(app.split('\n').find(line=>line.startsWith("document.addEventListener('click',async")),context);await handler({target:{closest:()=>({dataset:{reuseIdea:'idea'}})}});assert.equal(received,'idea');
- assert.match(app,/Als Beitrag vorbereiten<\/button><button type="button" class="button subtle" data-reuse-idea="\$\{esc\(idea.id\)\}"/);
- assert.match(app,/beforeunload[^\n]*ideaReuseUI\?\.pending/);assert.match(app,/onFailure:[^\n]*store.mutationRequiresReload[^\n]*workspaceUI\?\.destroy/);
+ const context=vm.createContext({document:{addEventListener:(_name,fn)=>handler=fn},ideaReuseUI:{run:async id=>received=id}});installPlannerClicks(context,app);await handler({target:{closest:()=>({dataset:{reuseIdea:'idea'}})}});assert.equal(received,'idea');
+ assert.match(renderLibrary().ideas,/Als Beitrag vorbereiten<\/button><button type="button" class="button subtle" data-reuse-idea="idea&quot;"/);
+ assert.ok(hasPendingPlannerWork({ideaReuseUI:{pending:true}}));assert.match(app,/onFailure:[^\n]*store.mutationRequiresReload[^\n]*workspaceUI\?\.destroy/);
  assert.match(app,/onSaved:\(result,\{open\}\)[^\n]*openComposer\(result.copyId\)/);
  assert.match(app,/workspaceUI\?\.editorOpened\(\{sourcePostId:post\?\.id\|\|null,basePlannerRevision/);
  const css=readFileSync(new URL('../../public/editorial-library.css',import.meta.url),'utf8');assert.match(css,/\.idea-card-footer\{display:flex;flex-wrap:wrap;gap:6px\}/);assert.match(css,/\.idea-card-footer .button\{white-space:normal/);
@@ -47,7 +50,7 @@ test('actual app success wiring uses the fresh post as ordinary composer and wor
  const fresh={id:'fresh',status:'draft',title:'Copied',text:'Exact copied text',tags:[' A '],channels:[],variantTexts:{},mediaItems:[],cover:null,scheduledAt:null,scheduledInstant:null,scheduleBinding:null,timeZone:'UTC'},idea={...fresh,id:'idea',status:'idea'};
  const ctx=vm.createContext({createIdeaReuse:value=>{options=value;return {available:()=>true};},state:{revision:8,posts:[idea,fresh]},store:{plannerRevision:8},view:'ideas',query:'',postTag:'',channel:'all',ideaTag:'',ideaReuseNavigation:0,ideaReuseUI:null,plannerLoaded:true,localFallback:false,saving:false,workspacePlannerReading:false,workspaceRestoring:false,mediaLoading:false,splitPending:false,
  workspaceUI:{controller:{snapshot:{}},editorOpened:origin=>origins.push(origin)},normalizeState:value=>value,render:noop,history:{replaceState:noop},$:element,$$:()=>[],window:{addEventListener:noop},notify:noop,document:{activeElement:null,querySelector:()=>null},
- structuredClone,videoWorkspaceVersion:2,cancelSavedAlt:noop,savedTextPicker:null,postTemplatePicker:null,closeDraftSplit:noop,composerSavedRevision:null,queuePanel:null,composerGeneration:0,mediaGeneration:0,returnFocus:null,editingId:null,composerChannelMedia:null,channelPreviewIndex:{},composerRestoredWorkspace:false,composerTiming:{open:noop},composerIdeaFingerprint:null,composerBaseText:'',composerVariantTexts:{},activeTextTarget:'base',formatIdeaTags:tags=>tags.join(', '),composerLabelState:null,composerMissingMedia:false,composerImages:{reset:noop,selected:null},composerMedia:null,composerCover:null,renderComposerChannels:noop,addDays:value=>value,zonedNow:()=>new Date(),currentZone:()=> 'UTC',setComposerDate:noop,dateKey:()=> '2026-01-01',populateZoneSelect:noop,renderMediaEditor:noop,renderVariantTabs:noop,renderPreview:noop,editorSnapshot:()=> 'snapshot',initialEditor:null,refreshMastodonPlanningStatus:noop,updateDraftSplitAvailability:noop,requestAnimationFrame:noop,
+ structuredClone,videoWorkspaceVersion:2,attachments:{reset:noop},cancelSavedAlt:noop,savedTextPicker:null,postTemplatePicker:null,closeDraftSplit:noop,composerSavedRevision:null,queuePanel:null,composerGeneration:0,mediaGeneration:0,returnFocus:null,editingId:null,composerChannelMedia:null,channelPreviewIndex:{},composerRestoredWorkspace:false,composerTiming:{open:noop},composerIdeaFingerprint:null,composerBaseText:'',composerVariantTexts:{},activeTextTarget:'base',formatIdeaTags:tags=>tags.join(', '),composerLabelState:null,composerMissingMedia:false,composerImages:{reset:noop,selected:null},composerMedia:null,composerCover:null,renderComposerChannels:noop,addDays:value=>value,zonedNow:()=>new Date(),currentZone:()=> 'UTC',setComposerDate:noop,dateKey:()=> '2026-01-01',populateZoneSelect:noop,renderMediaEditor:noop,renderVariantTabs:noop,renderPreview:noop,editorSnapshot:()=> 'snapshot',initialEditor:null,refreshMastodonPlanningStatus:noop,updateDraftSplitAvailability:noop,requestAnimationFrame:noop,
  });
  const begin=app.indexOf('ideaReuseUI=createIdeaReuse({'),end=app.indexOf('// The first render',begin);vm.runInContext(app.slice(begin,end),ctx);
  const start=app.indexOf('function openComposer('),finish=app.indexOf('\nfunction ',start+1);vm.runInContext(app.slice(start,finish),ctx);

@@ -1,5 +1,5 @@
 import {MastodonPreflightError} from './diagnostics.mjs';
-import {createDeadline} from '../oauth/x/http.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
 import {randomBrowserBinding as random,hashOAuthState as hash} from '../oauth/http-primitives.mjs';
 
 const instance='https://kanoa.de';

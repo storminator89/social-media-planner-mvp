@@ -1,8 +1,8 @@
+import {escapeHTML as esc} from './html.js';
 import {CHANNELS} from './model.js';
 import {actionIcon as icon,channelIconName} from './takt-icons.js';
 import {deskRequest} from './desk-store.js';
 
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const network=id=>icon(channelIconName(id));
 const target=id=>CHANNELS.find(c=>c.id===id)?.name;
 export function channelSets({current,apply,refresh}){

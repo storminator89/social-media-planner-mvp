@@ -1,7 +1,7 @@
+import {escapeText as esc} from './html.js';
 import {calendarTime} from './calendar-model.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const general={
   TARGETS_CHANGED:'Die ausgewählten Planungsziele passen nicht mehr zur Terminbindung.',
   INSTANT_CHANGED:'Die angezeigte Zeit passt nicht mehr zur Terminbindung.',

@@ -1,3 +1,4 @@
+import {requestAI} from './ai-request.js';
 import {channelNames,metricLabels} from './report-channels.js';
 // No "last brand" in storage, cookies, or a shared global. Each window, post
 // and workflow starts independently. A persisted post is resolved by the server.
@@ -10,14 +11,10 @@ export function brandHeaders(id,postId){
 }
 
 async function directory(postId,body){
-  const res=await fetch('/api/ai/knowledge/brands',{
-    method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
-    headers:{'X-Planner-Request':'1',...(postId?{'X-Takt-Post':postId}:{}),
-      ...(body?{'Content-Type':'application/json'}:{})},
-    signal:AbortSignal.timeout(12000),body:body?JSON.stringify(body):undefined
+  const result=await requestAI('knowledge/brands',{
+    data:body,headers:postId?{'X-Takt-Post':postId}:{},timeoutMs:12000,fallback:'Marken nicht verfügbar.'
   });
-  const result=await res.json().catch(()=>null);
-  if(!res.ok||!Array.isArray(result?.brands)||!result.version)
+  if(!Array.isArray(result?.brands)||!result.version)
     throw Object.assign(Error(result?.error?.message||'Marken nicht verfügbar.'),{code:result?.error?.code});
   return result;
 }

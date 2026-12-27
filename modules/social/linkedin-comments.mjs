@@ -1,5 +1,6 @@
 import {boundedJSON,OAuthHttpError,OAUTH_HTTP_HEADERS,trustedRequestOwner} from '../oauth/http-primitives.mjs';
-import {createDeadline,createHTTP} from '../oauth/x/http.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
+import {createHTTP} from '../oauth/provider-http.mjs';
 import {publishingRuntime} from './linkedin.mjs';
 import {organizations,pageHeaders} from './linkedin-pages.mjs';
 

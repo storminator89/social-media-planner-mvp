@@ -1,9 +1,9 @@
+import {escapeText as esc} from './html.js';
 import {actionIcon,channelIconName} from './takt-icons.js';
 import {META_TEXT_LIMITS} from './data-client/planner-targets.mjs';
 import {imageOnlyPlanningAllowed} from './image-only-planning.js';
 import {channelTextChecks,effectiveText} from './variants.js';
 
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const number=value=>value.toLocaleString('de-DE');
 
 // Read-only projection of the same effective text and code-point limits used

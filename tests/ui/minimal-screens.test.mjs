@@ -8,8 +8,8 @@ test('routine screens remove explanatory paragraphs, not validation and recovery
  for(const hook of ['form-errors','workspace-missing-media','character-hint','post-tags','idea-errors','channel-checks'])assert.ok(html.includes(`id="${hook}"`),hook);
  assert.match(html,/aria-describedby="variant-mode-hint character-hint"/);
  for(const removed of ['post-tags-hint','idea-tags-hint','idea-text-hint','visual-text-note'])assert.ok(!html.includes(removed),removed);
- assert.match(read('app.js'),/\(schreibgeschützt\)/);
- assert.doesNotMatch(read('app.js'),/\$\('\.preview-disclaimer'\)\.textContent/);
+ assert.match(read('composer-media-view.js'),/\(schreibgeschützt\)/);
+ assert.doesNotMatch(read('app.js')+read('composer-preview.js'),/\$\('\.preview-disclaimer'\)\.textContent/);
 });
 test('image, posting-time and workspace screens retain actionable states without tutorials',()=>{
  assert.doesNotMatch(read('image-studio.js'),/Ausschnitt im Bild ziehen|Der Text wird sichtbar|WENIGER KLICKS/);

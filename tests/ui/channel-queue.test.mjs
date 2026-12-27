@@ -1,3 +1,7 @@
+import {bindDynamicFilters} from '../../public/planner-inputs.js';
+import {installPlannerClicks} from './planner-commands-fixture.mjs';
+import {shellFor} from './planner-render-fixture.mjs';
+import {renderPlanningQueue} from '../../public/planner-schedule.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -95,14 +99,39 @@ test('draft rows render edit and date controls, safe media previews, labels and 
  assert.doesNotMatch(noMatches,/data-queue-plan-draft/);
 });
 test('Queue is directly reachable on desktop and mobile without a duplicate global view tab',()=>{assert.match(html,/data-view="queue" class="nav-item"/);assert.doesNotMatch(html,/data-view="queue" class="view-tab"/);const mobile=html.match(/<nav class="mobile-nav"[^>]*>(.*?)<\/nav>/s)[1];assert.match(mobile,/data-view="queue"/);assert.equal((app.match(/viewFromHash\(\)/g)||[]).length,2);assert.match(app,/let queueStatus='planned'/);});
-test('queue render branch never applies calendar date-window/status, hides its toolbar, preserves loaded gate',()=>{const body=app.slice(app.indexOf("if(view==='queue'){"),app.indexOf("  $('#page-title').textContent=view==='ideas'?"));const fields=new Map(),$=key=>{if(!fields.has(key))fields.set(key,{dataset:{},setAttribute(){}});return fields.get(key);};const s=state(),before=structuredClone(s),c=vm.createContext({planningRenderedAt:String(now.getTime()),expandedActions:new Set(),view:'queue',state:s,channel:'all',query:'',postTag:'',queueStatus:'all',queueMode:'plan',calendarStatus:'past',plannerLoaded:true,journal:{plannerState:s},currentQueueDeliveryRenderer:()=>()=>'',renderAgenda,renderQueueModes,$,renderChannelQueue:(s,options)=>renderChannelQueue(s,{...options,now}),periodPosts:()=>assert.fail('date window called')});vm.runInContext('(function(){'+body+'})()',c);assert.equal($('#calendar-toolbar').hidden,true);assert.equal($('#post-filter-summary').hidden,true);assert.match($('#content').innerHTML,/\[later\]/);assert.equal(c.calendarStatus,'past');assert.deepEqual(s,before);});
-test('channel sidebar labels planning targets, not fabricated connected accounts',()=>{const line=app.split('\n').find(line=>line.includes("$('#sidebar-channels').innerHTML="));assert.match(line,/state.channels.map/);assert.match(line,/\$\{esc\(c.name\)\}/);assert.match(html,/id="planning-goals-title"[^>]*aria-label="[^"]*Planungsziele[^"]*"/);assert.match(html,/id="sidebar-channels"[^>]+aria-labelledby="planning-goals-title"/);assert.doesNotMatch(line,/channel-indicator|c.handle|verbunden/);});
-test('queue action handlers only open existing surfaces or clear local filters',async()=>{const handlers=new Map(),c=vm.createContext({document:{addEventListener:(name,fn)=>handlers.set(name,fn)},channel:'instagram',query:'old',postTag:'old',calendarStatus:'past',queueStatus:'review',$:()=>({value:'old',focus(){}}),goView:view=>c.opened=view,postingTimesUI:{open:id=>c.times=id},render:()=>{}});const line=app.split('\n').find(l=>l.startsWith("document.addEventListener('click',async"));vm.runInContext(line,c);const click=handlers.get('click');const e=action=>({target:{closest:()=>({dataset:{action}})}});await click(e('queue-drafts'));assert.equal(c.opened,'drafts');assert.equal(c.channel,'instagram');assert.equal(c.query,'');assert.equal(c.postTag,'');assert.equal(c.calendarStatus,'past');await click(e('queue-times'));assert.equal(c.times,'instagram');c.channel='all';await click(e('queue-times'));assert.equal(c.times,null);c.query='q';await click(e('queue-clear'));assert.equal(c.query,'');assert.equal(c.queueStatus,'review');assert.equal(c.calendarStatus,'past');});
+test('queue render branch never applies calendar date-window/status, hides its toolbar, preserves loaded gate',()=>{
+ const s=state(),before=structuredClone(s);
+ const model=shellFor({state:s,view:'queue',calendarStatus:'past'});
+ const options={queueStatus:'all',queueMode:'plan',journal:{plannerState:s},renderAgenda};
+ const result=renderPlanningQueue(model,options);
+ assert.equal(model.$('#calendar-toolbar').hidden,true);
+ assert.equal(model.$('#post-filter-summary').hidden,true);
+ assert.match(result,/\[later\]/);
+ assert.doesNotMatch(renderPlanningQueue({...model,plannerLoaded:false},options),/\[later\]/);
+ assert.equal(model.calendarStatus,'past');
+ assert.deepEqual(s,before);
+});
+test('channel sidebar labels planning targets, not fabricated connected accounts',()=>{
+ const s=state();
+ s.channels[0].name='Instagram <test>';
+ s.channels[0].handle='@test';
+ const {$}=shellFor({state:s});
+ const line=$('#sidebar-channels').innerHTML;
+ assert.match(line,/Instagram &lt;test&gt;/);
+ assert.equal((line.match(/data-channel=/g)??[]).length,s.channels.length);
+ assert.match(html,/id="planning-goals-title"[^>]*aria-label="[^"]*Planungsziele[^"]*"/);
+ assert.match(html,/id="sidebar-channels"[^>]+aria-labelledby="planning-goals-title"/);
+ assert.doesNotMatch(line,/channel-indicator|@test|verbunden/);
+});
+test('queue action handlers only open existing surfaces or clear local filters',async()=>{const handlers=new Map(),c=vm.createContext({document:{addEventListener:(name,fn)=>handlers.set(name,fn)},channel:'instagram',query:'old',postTag:'old',calendarStatus:'past',queueStatus:'review',$:()=>({value:'old',focus(){}}),goView:view=>c.opened=view,postingTimesUI:{open:id=>c.times=id},render:()=>{}});installPlannerClicks(c,app);const click=handlers.get('click');const e=action=>({target:{closest:()=>({dataset:{action}})}});await click(e('queue-drafts'));assert.equal(c.opened,'drafts');assert.equal(c.channel,'instagram');assert.equal(c.query,'');assert.equal(c.postTag,'');assert.equal(c.calendarStatus,'past');await click(e('queue-times'));assert.equal(c.times,'instagram');c.channel='all';await click(e('queue-times'));assert.equal(c.times,null);c.query='q';await click(e('queue-clear'));assert.equal(c.query,'');assert.equal(c.queueStatus,'review');assert.equal(c.calendarStatus,'past');});
 test('native status selectors reject unknown values, preserve calendar state and restore focus',()=>{
  const handlers=new Map(),focused=[];
  const c=vm.createContext({document:{addEventListener:(name,fn)=>handlers.set(name,fn)},$:key=>({addEventListener(){},focus:()=>focused.push(key)}),
   saveIdea(){},askDiscardIdea(){},QUEUE_STATUSES,JOURNAL_FILTERS,queueStatus:'planned',journalFilter:'all',calendarStatus:'past',view:'queue',queueMode:'plan',render(){},renderJournalChange(){}});
- vm.runInContext(app.split('\n').find(line=>line.startsWith("$('#idea-form').addEventListener")),c);
+ bindDynamicFilters({document:c.document,query:c.$,read:()=>c,change:{
+   queueStatus(value){c.queueStatus=value;c.render();},
+   journalFilter(value){c.journalFilter=value;c.renderJournalChange();}
+ }});
  const change=(name,value)=>handlers.get('change')({target:{name,id:name,tagName:'SELECT',value}});
  change('queue-status','review');change('queue-status','published');change('other','past');
  assert.equal(c.queueStatus,'review');assert.equal(c.calendarStatus,'past');assert.deepEqual(focused,['#queue-status']);

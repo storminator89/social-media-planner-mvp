@@ -1,3 +1,5 @@
+import {setImmediate as nextTurn} from 'node:timers/promises';
+import {transportDeadlineTests,callbackClock} from '../oauth/transport-deadlines.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes, createHash} from 'node:crypto';
@@ -229,66 +231,9 @@ test('userinfo and JWKS response origin, duplicates and byte limits are enforced
   }
 });
 
-test('total deadline includes a transport that ignores AbortSignal', async t => {
-  const c = await setup(t, {deadlineMs: 40});
-  c.provider.overrides.set(GOOGLE_TOKEN_ENDPOINT, () => new Promise(() => {}));
-  const start = performance.now(), result = await c.flow.completeCallback(c.context);
-  assert.equal(result.status, 'exchange_outcome_unknown'); assert.equal(result.code, 'DEADLINE_EXCEEDED');
-  assert.ok(performance.now() - start < 1000); assert.equal(c.provider.requests.length, 1);
-  assert.equal((await c.flow.completeCallback(c.context)).status, 'invalid_attempt');
-});
-
-test('total deadline includes a stalled streaming body and cancels it', async t => {
-  let cancelled = 0;
-  const c = await setup(t, {deadlineMs: 40});
-  c.provider.overrides.set(GOOGLE_TOKEN_ENDPOINT, () => fixtureResponse(GOOGLE_TOKEN_ENDPOINT, null, {body: new ReadableStream({start(controller) {controller.enqueue(new TextEncoder().encode('{'));}, cancel() {cancelled++;}})}));
-  const result = await c.flow.completeCallback(c.context);
-  assert.equal(result.status, 'exchange_outcome_unknown'); assert.equal(result.code, 'DEADLINE_EXCEEDED'); assert.equal(cancelled, 1);
-  assert.equal(c.provider.requests.length, 1);
-});
-
-test('one deadline is shared across stages, not reset for JWKS or userinfo', async t => {
-  // Charge the same monotonic time for both responses. A loaded CI host must
-  // not move the failure into the token exchange before verification starts.
-  const c = await setup(t, {deadlineMs: 900}), original = c.provider.transport;
-  const wallTime = performance.now.bind(performance);
-  let elapsed = 0;
-  t.mock.method(performance, 'now', () => elapsed);
-  const delayed = async request => {
-    const response = await original(request);
-    elapsed += 550;
-    return response;
-  };
-  const flow = createYouTubeConfidentialWebFlow(c.db, c.config, {...c.dependencies, transport: delayed});
-  const start = wallTime(), result = await flow.completeCallback(c.context);
-  assert.equal(result.status, 'verification_failed'); assert.equal(result.code, 'DEADLINE_EXCEEDED');
-  assert.ok(wallTime() - start < 1000);
-  assert.deepEqual(c.provider.requests.map(r=>r.url),[GOOGLE_TOKEN_ENDPOINT,YOUTUBE_JWKS_ENDPOINT]);
-});
-
-test('late successful exchange response never advances after deadline', async t => {
-  const c = await setup(t, {deadlineMs: 25}), original = c.provider.transport;
-  const flow = createYouTubeConfidentialWebFlow(c.db, c.config, {...c.dependencies, transport: async request => {await new Promise(r => setTimeout(r, 60)); return original(request);}});
-  assert.equal((await flow.completeCallback(c.context)).status, 'exchange_outcome_unknown');
-  await new Promise(r => setTimeout(r, 80));
-  assert.equal(c.provider.requests.length, 1);
-});
-
-test('required pre-exchange fence runs after claim; rejection or uncertainty never calls provider', async t => {
-  for (const [beforeExchange, expected] of [[() => false, 'before_exchange_rejected'], [() => ({}), 'before_exchange_rejected'], [() => {throw new Error('sensitive-fence-detail');}, 'before_exchange_outcome_unknown'], [() => new Promise(() => {}), 'before_exchange_outcome_unknown']]) {
-    const c = await setup(t, {beforeExchange, deadlineMs: 30});
-    const result = await c.flow.completeCallback(c.context);
-    assert.equal(result.status, expected); assert.equal(c.provider.requests.length, 0);
-    assert.equal((await c.flow.completeCallback(c.context)).status, 'invalid_attempt');
-  }
-});
-
-test('claim deadline cannot lead to a late provider call', async t => {
-  const c = await setup(t, {deadlineMs: 25}), original = c.db.batch.bind(c.db);
-  c.db.batch = async statements => {await new Promise(r => setTimeout(r, 60)); return original(statements);};
-  assert.equal((await c.flow.completeCallback(c.context)).status, 'claim_outcome_unknown');
-  await new Promise(r => setTimeout(r, 80)); assert.equal(c.hookCalls, 0); assert.equal(c.provider.requests.length, 0);
-  c.db.batch = original; assert.equal((await c.flow.completeCallback(c.context)).status, 'invalid_attempt');
+transportDeadlineTests({
+  setup,createFlow:createYouTubeConfidentialWebFlow,fixtureResponse,
+  tokenEndpoint:GOOGLE_TOKEN_ENDPOINT,keysEndpoint:YOUTUBE_JWKS_ENDPOINT
 });
 
 test('begin deadline reports unknown storage outcome; an already started late commit yields no auth attempt or retry', async t => {
@@ -298,6 +243,7 @@ test('begin deadline reports unknown storage outcome; an already started late co
   const dispatched = new Promise(r => { started = r; });
   const finished = new Promise(r => { committed = r; });
   c.db.batch = async statements => { batchCalls++; started(); await gate; const result = await original(statements); committed(); return result; };
+  const tick=callbackClock(t);
   const flow = createYouTubeConfidentialWebFlow(c.db, c.config, {...c.dependencies, deadlineMs: 30});
   const pending = flow.begin('alice', c.context.browserBinding).then(value => { returnedAttempt = value; return value; });
   const rejected = assert.rejects(pending, error => {
@@ -307,9 +253,9 @@ test('begin deadline reports unknown storage outcome; an already started late co
     assert.equal(error.cause, undefined); assert.equal(error.state, undefined); assert.equal(error.nonce, undefined);
     return true;
   });
-  await dispatched; await rejected;
+  await dispatched; tick(30); await rejected;
   assert.equal(c.db.sql.prepare('SELECT count(*) AS n FROM planner_youtube_oauth_states').get().n, 1);
-  release(); await finished; await new Promise(r => setTimeout(r, 10));
+  release(); await finished; await nextTurn();
   assert.equal(c.db.sql.prepare('SELECT count(*) AS n FROM planner_youtube_oauth_states').get().n, 2);
   assert.equal(returnedAttempt, undefined); assert.equal(batchCalls, 1); assert.equal(c.provider.requests.length, 0);
 });
@@ -324,9 +270,10 @@ test('begin deadline before PKCE encryption finishes prevents any late database 
     entered(); await gate; const value = await originalEncrypt(...args); encrypted(); return value;
   });
   c.db.batch = async statements => { batchCalls++; return originalBatch(statements); };
+  const tick=callbackClock(t);
   const flow = createYouTubeConfidentialWebFlow(c.db, c.config, {...c.dependencies, deadlineMs: 30});
   const rejected = assert.rejects(flow.begin('alice', c.context.browserBinding), error => error.code === 'STATE_BEGIN_OUTCOME_UNKNOWN');
-  await encryptionStarted; await rejected; release(); await encryptionFinished; await new Promise(r => setTimeout(r, 10));
+  await encryptionStarted; tick(30); await rejected; release(); await encryptionFinished; await nextTurn();
   assert.equal(batchCalls, 0);
   assert.equal(c.db.sql.prepare('SELECT count(*) AS n FROM planner_youtube_oauth_states').get().n, 1);
   assert.equal(c.provider.requests.length, 0);
@@ -338,12 +285,13 @@ test('begin checks its deadline immediately before batch dispatch, not only befo
   c.db.prepare = (...args) => {
     const statement = originalPrepare(...args), originalBind = statement.bind;
     statement.bind = function (...values) {
-      if (++prepared === 2) { const until = performance.now() + 50; while (performance.now() < until) {} }
+      if (++prepared === 2) tick(50, {fireTimers:false});
       return originalBind.apply(this, values);
     };
     return statement;
   };
   c.db.batch = async () => { batchCalls++; throw new Error('must not dispatch'); };
+  const tick=callbackClock(t);
   const flow = createYouTubeConfidentialWebFlow(c.db, c.config, {...c.dependencies, deadlineMs: 30});
   await assert.rejects(flow.begin('alice', c.context.browserBinding), error => error.code === 'STATE_BEGIN_OUTCOME_UNKNOWN');
   assert.equal(prepared, 2); assert.equal(batchCalls, 0); assert.equal(c.provider.requests.length, 0);
@@ -568,9 +516,21 @@ test('token expiring during channel verification is not returned to the credenti
   const result=await c.flow.completeCallback(c.context);assert.equal(result.status,'verification_failed');assert.equal(result.code,'ACCESS_TOKEN_EXPIRED');assert.equal(result.accessToken,undefined);
 });
 
-test('stalled channel verification shares the callback deadline, never returns credentials',async t=>{
-  const c=await setup(t,{deadlineMs:50});
-  c.provider.overrides.set(YOUTUBE_CHANNELS_ENDPOINT,()=>new Promise(()=>{}));
-  const result=await c.flow.completeCallback(c.context);assert.equal(result.status,'verification_failed');assert.equal(result.code,'DEADLINE_EXCEEDED');assert.equal(result.accessToken,undefined);
-  assert.equal((await c.flow.completeCallback(c.context)).status,'invalid_attempt');
+test('stalled channel verification shares the callback deadline, never returns credentials',{timeout:5000}, async t=>{
+  const c=await setup(t);
+  const started=Promise.withResolvers();
+  c.provider.overrides.set(YOUTUBE_CHANNELS_ENDPOINT,()=>{
+    started.resolve();
+    return new Promise(()=>{});
+  });
+  const tick=callbackClock(t);
+  const flow=createYouTubeConfidentialWebFlow(c.db,c.config,{...c.dependencies,deadlineMs:50});
+  const pending=flow.completeCallback(c.context);
+  await started.promise;
+  tick(50);
+  const result=await pending;
+  assert.equal(result.status,'verification_failed');
+  assert.equal(result.code,'DEADLINE_EXCEEDED');
+  assert.equal(result.accessToken,undefined);
+  assert.equal((await flow.completeCallback(c.context)).status,'invalid_attempt');
 });

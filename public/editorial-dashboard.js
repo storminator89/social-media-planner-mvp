@@ -1,3 +1,4 @@
+import {escapeText as escape} from './html.js';
 import {addDays, dateKey, displayTitle, zonedNow, normalizeMediaItems} from './model.js';
 import {calendarSlots} from './calendar-appointments.js';
 import {calendarPosts, periodSummary} from './calendar-model.js';
@@ -7,9 +8,6 @@ import {savedImageCatalog} from './saved-images.js';
 import {actionIcon, channelIconName} from './takt-icons.js';
 import {editorialMatchContext, editorialSearchWords, foldSearchText} from './editorial-search-context.js';
 
-const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-})[char]);
 
 export function editorialMedia(state, {available = true} = {}) {
   const images = savedImageCatalog(state, {available});

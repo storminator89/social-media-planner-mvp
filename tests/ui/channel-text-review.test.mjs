@@ -1,3 +1,4 @@
+import {installPlannerClicks} from './planner-commands-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -100,8 +101,8 @@ test('warning refresh preserves disclosure state, editor focus and inputs',()=>{
  current=freeze(post({channels:[]}));context.activeTextTarget='base';context.update();assert.equal(elements['#channel-review-summary'].hidden,true);assert.match(elements['#channel-review-items'].innerHTML,/Wähle oben/);
 });
 test('real delegated edit handler selects channel and focuses existing editor only',async()=>{
- const source=app.slice(app.indexOf("document.addEventListener('click',async event=>{const button"),app.indexOf("\n$('#composer-form').addEventListener"));let handler;const calls=[];
- vm.runInNewContext(source,{document:{addEventListener:(type,callback)=>{assert.equal(type,'click');handler=callback}},switchTextTarget:(...args)=>calls.push(args)});
+ let handler;const calls=[];
+ installPlannerClicks({document:{addEventListener:(type,callback)=>{assert.equal(type,'click');handler=callback}},switchTextTarget:(...args)=>calls.push(args)});
  await handler({target:{closest:()=>({dataset:{textTarget:'bluesky'},classList:{contains:name=>name==='channel-check'}})}});
  assert.deepEqual(calls,[['bluesky',true]]);
 });

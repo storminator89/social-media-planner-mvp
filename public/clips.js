@@ -1,3 +1,4 @@
+import {requestAI} from './ai-request.js';
 import {node,input,field,action,iconAction,choose,editorialDialog} from './editorial-ui.js';
 import {brandPicker} from './ai-brands.js';
 import {showModels,modelHeader} from './ai-model.js';
@@ -262,7 +263,7 @@ export function openClips({brandId,selected,channels}){
       message(tenths(result.duration)+' Sek. · 720 × 1280');
     });
   }
-  void fetch('/api/ai/status',{cache:'no-store',redirect:'error'}).then(r=>r.json()).then(data=>{
+  void requestAI('status').then(data=>{
     showModels(models,data,'transcribe');
     audioSettings.hidden=ai.hidden=!models.value;
   }).catch(()=>{audioSettings.hidden=ai.hidden=true});

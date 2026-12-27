@@ -1,3 +1,4 @@
+import {proposalTag} from '../workflows/ai-week.mjs';
 import {cloudMinutes} from '../automation/cloud-config.mjs';
 import {morningWindow} from '../workflows/morning-time.mjs';
 import {allowed,morningRecord,dependencies,validSettings,changed,statusOf,describe} from './morning-access.mjs';
@@ -123,7 +124,7 @@ export async function prepareMorning(ctx){
     return (await morningRecord(ctx,'radar')).profile?.edition===deps.data?.edition;
   }
   const reviewHolds=state.pending.map(({zone,targets,row})=>({status:'draft',channels:targets,timeZone:zone,
-    tags:['Vorschlag '+row.local.replace('T',' ')]}));
+    tags:[proposalTag(row.local)]}));
   const job={...ctx,current,reviewHolds};
   let item=null;
   const run=async(task,fn)=>{

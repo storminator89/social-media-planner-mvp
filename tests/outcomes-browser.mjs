@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import {inspectEditorial} from './ai/editorial-browser.mjs';
 
+const workspaces=/^\/api\/planner\/workspaces\/[a-f0-9-]{36}$/;
+const discard=/^\/api\/planner\/workspaces\/[a-f0-9-]{36}\/discard$/;
 await inspectEditorial({
-  allow:(method,url)=>method==='POST'&&['/api/ai/results','/api/planner/resolve-time'].includes(url),
+  allow:(method,url)=>(method==='PUT'&&workspaces.test(url))||
+    (method==='POST'&&(discard.test(url)||['/api/ai/results','/api/planner/resolve-time'].includes(url))),
   async test({app,page,capture,origin,width}){
     const text='Unser neuer Kurs https://atelier.de/neues';
     const timezone='Europe/Berlin';
@@ -27,7 +30,14 @@ await inspectEditorial({
     assert.equal(await ui.locator('[name=url]').inputValue(),'https://atelier.de/neues');
     await capture('create');
     await ui.locator('.ed-foot').getByRole('button',{name:'Link erstellen'}).click();
+    // Exercise the real autosave before committing, regardless of browser speed.
+    const autosave=page.waitForResponse(response=>{
+      const req=response.request();
+      return req.method()==='PUT'&&workspaces.test(new URL(response.url()).pathname)&&
+        req.postDataJSON().payload.variantTexts.facebook?.includes('utm_campaign=kurse');
+    });
     await button('Einfügen').click();
+    assert.ok((await autosave).ok());
     assert.match(await page.locator('#post-text').inputValue(),/utm_source=facebook.*utm_campaign=kurse/);
     await page.locator('#text-tab-linkedin').click();
     assert.equal(await page.locator('#post-text').inputValue(),text);

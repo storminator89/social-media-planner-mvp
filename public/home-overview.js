@@ -1,3 +1,4 @@
+import {escapeText as esc} from './html.js';
 import {launchpad} from './launchpad.js';
 import {calendarPosts,planningStatus} from './calendar-model.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
@@ -18,7 +19,6 @@ export function homeOverview(state,now=new Date()){
  const drafts=state.posts.filter(p=>p.status==='draft').slice().sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||'')||a.id.localeCompare(b.id));
  return {upcoming,overdue,review,drafts};
 }
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function homeDeleteButton(id,title){
  const label=esc('„'+title+'“ aus Takt löschen');
  return `<button type="button" class="icon-button home-delete" data-home-delete="${esc(id)}" aria-label="${label}" title="Aus Takt löschen">${actionIcon('trash')}</button>`;

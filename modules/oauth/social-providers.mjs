@@ -1,4 +1,5 @@
-import {createDeadline,createHTTP} from './x/http.mjs';
+import {createDeadline} from './deadline.mjs';
+import {createHTTP} from './provider-http.mjs';
 import {validateAccessToken} from '../providers/token-cipher.mjs';
 import {INSTAGRAM_API_VERSION,INSTAGRAM_SCOPES} from '../instagram/contract.mjs';
 

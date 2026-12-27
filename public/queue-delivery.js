@@ -1,13 +1,13 @@
+import {escapeText as esc} from './html.js';
 import {isInstagramUpgrade} from './queue-login-meta.js';
 import {postHandoff,nativePublicationHandoff,openXComposer} from './editorial-handoff.js';
-import {canCheckDue,publicationDestination,publicationRecords,publicationRecordHref,publicationVariantKey,renewalProviders,socialProviders} from './publication-journal.js';
+import {canCheckDue,publicationDestination,publicationRecords,publicationRecordHref,publicationVariantKey,renewalProviders,socialProviders} from './publication-records.js';
 import {inspectScheduleBinding,scheduleLocalTime} from './workflows/posting-schedules.mjs';
 import {BLUESKY_MAX_IMAGE_BYTES,CHANNELS,metaMediaLimit} from './data-client/planner-targets.mjs';
 import {displayTitle} from './model.js';
 import {planningStatus} from './calendar-model.js';
 import {actionIcon,channelIconName} from './takt-icons.js';
 
-const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 const states = {
   scheduled:{label:'Versand geplant',icon:'calendar',rank:4},
   processing:{label:'In Verarbeitung',icon:'clock',rank:4},

@@ -1,3 +1,4 @@
+import {requestAI} from './ai-request.js';
 import {reportTimes,timeLabel,timeEvidence,timingStatus,createTimingPanel} from './posting-insights.js';
 import {createPostingTimesUI} from './posting-times-ui.js';
 import {createTaktStore} from './data-client/takt-adapter.mjs';
@@ -18,13 +19,9 @@ function element(tag,text){
   return node;
 }
 async function request(brand,body){
-  const url='/api/ai/knowledge/'+(brand?'learning':'brands');
-  const response=await fetch(url,{method:body?'POST':'GET',cache:'no-store',
-    headers:{...(brand?{'X-Takt-Brand':brand}:{}),...(body?{'Content-Type':'application/json','X-Planner-Request':'1'}:{})},
-    body:JSON.stringify(body)});
-  const data=await response.json();
-  if(!response.ok)throw Error(data.error?.message||'KI-Wissen nicht verfügbar.');
-  return data;
+  return requestAI(brand?'knowledge/learning':'knowledge/brands',{
+    data:body,headers:brand?{'X-Takt-Brand':brand}:{},fallback:'KI-Wissen nicht verfügbar.'
+  });
 }
 
 export function mountLearning(root,report){

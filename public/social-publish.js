@@ -1,6 +1,6 @@
 import {linkBackToPost} from './queue-return.js';
 import {createSocialSchedule,readScheduleIssue,showSocialTime} from './social-schedule.js';
-import {boundedMastodonRequest as boundedRequest} from './mastodon-request.js';
+import {boundedRequest} from './request-deadline.js';
 import {createActionIcon} from './takt-icons.js';
 import {socialTextLength,socialTextLimits,validSocialText,validSocialURL} from './social-text.js';
 

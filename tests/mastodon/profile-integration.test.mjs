@@ -1,3 +1,4 @@
+import {profileRequest} from './profile-request.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -10,7 +11,7 @@ function harness(){
  const node=()=>({hidden:false,disabled:false,textContent:'',children:[],listeners:{},focus(){},addEventListener(k,v){this.listeners[k]=v;},replaceChildren(){this.children=[];},append(...n){this.children.push(...n);}});
  let phase='linked';const pending=[];
  const context=vm.createContext({AbortController,setTimeout,clearTimeout,URL,Date,describeMastodonFailure,document:{getElementById(id){if(!elements.has(id))elements.set(id,node());return elements.get(id);},createElement:node,addEventListener(){}},window:{addEventListener(k,f){events.set(k,[...(events.get(k)||[]),f]);},confirm:()=>true},location:{href:'https://planner.example/mastodon.html',origin:'https://planner.example'},history:{replaceState(){}},fetch:async path=>{calls.push(path);if(path.endsWith('/readiness'))return{ok:true,json:async()=>({provider:'mastodon',scope:'profile',canPublish:false,instance:'https://kanoa.de',phase,canStart:phase==='not_connected'})};return new Promise(resolve=>pending.push(resolve));}});
- vm.runInContext(script('mastodon-request.js'),context);
+ context.boundedMastodonRequest=profileRequest(context.fetch);
  // Separate scopes mirror ES module lexical isolation while sharing the state setter.
  vm.runInContext('{'+script('mastodon-profile.js')+';globalThis.setProfileLinked=setProfileLinked;}',context);
  vm.runInContext('{'+script('mastodon.js')+'}',context);

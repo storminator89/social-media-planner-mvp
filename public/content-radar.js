@@ -1,3 +1,4 @@
+import {requestAI} from './ai-request.js';
 import {marketPanel} from './market-radar.js';
 import {action,iconAction,node,sourceLink,field,input,choose,editorialDialog} from './editorial-ui.js';
 import {objectiveButton,objectiveFields,strategyPanel} from './strategy.js';
@@ -11,12 +12,11 @@ const active=data=>data.items.filter(item=>!item.hidden);
 const titles={own:'Website',release:'Release',industry:'News',competitor:'Wettbewerb'};
 
 export async function radarRequest(data,action,params){
-  const res=await fetch('/api/ai/radar',{method:action?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
-    headers:{'X-Planner-Request':'1',...(action?{'Content-Type':'application/json'}:{})},
-    signal:AbortSignal.timeout(action==='prepare'?92000:action==='refresh'?45000:12000),
-    body:action?JSON.stringify({action,version:data.version,...params}):undefined});
-  const body=await res.json();
-  if(!res.ok)throw Object.assign(Error(body?.error?.message||'Radar nicht verfügbar.'),{code:body?.error?.code});
+  const body=await requestAI('radar',{
+    data:action?{action,version:data.version,...params}:null,
+    timeoutMs:action==='prepare'?92000:action==='refresh'?45000:12000,
+    fallback:'Radar nicht verfügbar.'
+  });
   if(!body?.version||!Array.isArray(body.items))throw Error('Radar nicht verfügbar.');
   return body;
 }

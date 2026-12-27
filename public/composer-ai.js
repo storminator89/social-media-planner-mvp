@@ -1,3 +1,4 @@
+import {readAI, requestAI} from './ai-request.js';
 import {withoutBrand,evidenceLabel} from './ai-brands.js';
 import {showModels, modelHeader} from './ai-model.js';
 const modes = {
@@ -74,9 +75,7 @@ export function installComposerAI({dialog, launcher, composer, getContext, onApp
 
   async function checkStatus(opened) {
     try {
-      const response = await fetcher('/api/ai/status', {credentials:'same-origin',cache:'no-store',signal:opened.status.signal});
-      if (!response.ok) throw Error();
-      const readiness = await response.json();
+      const readiness=await requestAI('status',{signal:opened.status.signal,fetcher});
       if (opened !== session) return;
       opened.enabled = readiness?.enabled === true;
       if(model)showModels(model,readiness,'text');
@@ -128,12 +127,11 @@ export function installComposerAI({dialog, launcher, composer, getContext, onApp
     progress.textContent = 'Vorschlag wird erstellt …';
     updateButtons();
     try {
-      const response = await fetcher('/api/ai/generate',{
-        method:'POST',credentials:'same-origin',cache:'no-store',signal:request.signal,
-        headers:{...(opened.context.brands?.headers()??withoutBrand()),...modelHeader(model),'Content-Type':'application/json','X-Planner-Request':'1'},
-        body:JSON.stringify({kind:kind.value,prompt:value || modes[kind.value].prompt,source,channels})
+      const {response,value:data}=await readAI('generate',{
+        signal:request.signal,fetcher,
+        headers:{...(opened.context.brands?.headers()??withoutBrand()),...modelHeader(model)},
+        data:{kind:kind.value,prompt:value || modes[kind.value].prompt,source,channels}
       });
-      const data = await response.json().catch(()=>null);
       if (opened !== session || request !== opened.request) return;
       if (!matches(opened.context,getContext())) {
         progress.textContent = staleMessage;

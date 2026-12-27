@@ -1,7 +1,7 @@
+import {escapeText as escape} from './html.js';
 import {validateState} from './data-client/domain.mjs';
 const statuses={draft:'Entwurf',ready:'Bereit',planned:'Eingeplant',published:'Als veröffentlicht markiert',failed:'Fehlgeschlagen'};
 const formats={post:'Beitrag',story:'Story',reel:'Reel',video:'Video',carousel:'Karussell',article:'Artikel'};
-const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function readPostGroups(input){
  const data=validateState(input),channels=new Map(data.channels.map(c=>[c.id,c]));
  if(!Array.isArray(input.media)||input.media.length>100||input.media.some(m=>!m||typeof m.id!=='string'||typeof m.filename!=='string'||m.filename.length>1000)||new Set(input.media.map(m=>m.id)).size!==input.media.length)throw Error('Invalid media');

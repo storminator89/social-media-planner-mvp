@@ -1,5 +1,5 @@
 /** Read-only view of already-filtered drafts. Stored label spelling is identity. */
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+import {escapeText as esc} from './html.js';
 const exactOrder=(a,b)=>a<b?-1:a>b?1:0;
 
 export function groupDraftsByLabel(posts){

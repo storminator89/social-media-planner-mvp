@@ -1,3 +1,4 @@
+import {renderLibrary} from '../ui/library-modes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
@@ -22,6 +23,12 @@ test('deterministic current-source fallback disables idea reuse UI and denies a 
  const client=createPlannerClient({fetcher:(path,options)=>handlePlannerRequest(req(path,options),env)}),initial=fixture();initial.posts[0]={...initial.posts[0],id:'idea',stage:'idea',variants:[],scheduledAt:null,scheduleBinding:null,cover:null};await client.save(initial);
  const before=await client.load(),paused=createPlannerClient({fetcher:(path,options)=>ctx.app.fetch(req(path,options),env)}),store=createTaktStore({client:paused,timezone:'Europe/Berlin',channels:CHANNELS}),ui=await store.load();
  await assert.rejects(store.reuseIdea(ui,{postId:'idea'}),e=>e.code==='PLANNER_WRITES_PAUSED');assert.deepEqual(await client.load(),before);
- const app=await(await ctx.app.fetch(req('/app.js'),env)).text();assert.ok(app.includes('disabled data-idea-reuse-paused="${esc(idea.id)}"'));assert.ok(!app.includes('data-reuse-idea="${esc(idea.id)}"'));
+ const response=await ctx.app.fetch(req('/archive-controls.js'),env);
+ assert.equal(response.status,200);
+ const {archiveControls}=await import('data:text/javascript;base64,'+Buffer.from(await response.text()).toString('base64'));
+ assert.equal(archiveControls.writable,false);
+ const {ideas}=renderLibrary(archiveControls);
+ assert.match(ideas,/disabled data-idea-reuse-paused="idea&quot;"/);
+ assert.doesNotMatch(ideas,/data-reuse-idea/);
  for(const path of ['/idea-reuse.js','/workspace-client.js','/workspace-channel-media.js','/workspace-restore.js','/editorial-library.css','/data-client/takt-adapter.mjs'])assert.equal(await(await ctx.app.fetch(req(path),env)).text(),await readFile(new URL('../../public'+path,import.meta.url),'utf8'));
 });

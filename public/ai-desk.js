@@ -1,9 +1,10 @@
+import {requestAI} from './ai-request.js';
+import {escapeText as esc} from './html.js';
 import {brandPicker,withoutBrand,evidenceLabel} from './ai-brands.js';
 import {openKnowledge} from './ai-knowledge.js';
 import {saveImage,describeImage,startPost} from './ai-gallery.js';
 import {showModels, modelHeader} from './ai-model.js';
 import {actionIcon as icon} from './takt-icons.js';
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const modes={text:['Text','edit'],image:['Bild','image'],voice:['Stimme','mic'],transcribe:['Transkript','file']};
 const prompts={
   home:['Beitrag','Ideen','Hook'],drafts:['Überarbeiten','Kürzen','Hook'],calendar:['Wochenplan','Ideen','Serie'],
@@ -43,17 +44,10 @@ async function request(path,data,signal,selector,scope){
     const use=path!=='describe'&&find('[data-use-notes]')?.checked;
     scope=use?ctx.brands.headers():withoutBrand();
   }
-  const file=data instanceof Blob;
-  const res=await fetch('/api/ai/'+path,{method:data?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
-    headers:{'X-Planner-Request':'1',...modelHeader(selector),
-      ...scope,...(data?{'Content-Type':file?data.type:'application/json'}:{})},
-    signal,body:data?file?data:JSON.stringify(data):undefined});
-  if(!res.ok){
-    const reason=await res.json().catch(()=>null);
-    throw Error(reason?.error?.message||'Verbindung fehlgeschlagen. Bitte erneut öffnen.');
-  }
-  if(path==='image'||path==='speech')return res.blob();
-  return res.json();
+  return requestAI(path,{
+    data,signal,headers:{...modelHeader(selector),...scope},
+    fallback:'Verbindung fehlgeschlagen. Bitte erneut öffnen.'
+  });
 }
 function resetMedia(){
   find('audio')?.pause();

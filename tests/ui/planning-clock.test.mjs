@@ -132,7 +132,7 @@ test('unchanged periodic hints do not mutate the live-region text repeatedly',()
 });
 test('only successful render exits publish the content timestamp, not failed subsequent starts',()=>{
  const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
- assert.equal((app.match(/\$\('#content'\)\.dataset\.planningRenderedAt=planningRenderedAt/g)||[]).length,3);
+ assert.equal((app.match(/root\.dataset\.planningRenderedAt=planningRenderedAt/g)||[]).length,3);
  assert.match(app,/renderedAt:\(\)=>\$\('#content'\)\.dataset\.planningRenderedAt/);
 });
 

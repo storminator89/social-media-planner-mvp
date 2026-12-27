@@ -1,5 +1,5 @@
 import {OAUTH_HTTP_HEADERS,trustedRequestOwner} from '../oauth/http-primitives.mjs';
-import {createDeadline} from '../oauth/x/http.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
 import {metaPostTitle} from '../meta/confirmed-posts.mjs';
 import {postPatterns} from '../meta/post-patterns.mjs';
 import {channels,activeAccount} from './accounts.mjs';

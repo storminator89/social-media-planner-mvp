@@ -1,3 +1,4 @@
+import {hasPendingPlannerWork} from '../../public/planner-inputs.js';
 import {createComposerMedia} from '../../public/composer-media.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -69,7 +70,7 @@ test('new composer generation cannot be closed or relabeled by earlier completio
  const held=deferred();const c=harness({store:{plannerRevision:7,splitDraft:()=>held.promise}});c.openDraftSplit();const pending=confirm(c);c.composerGeneration++;c.editingId='other';c.currentEditor='other';held.resolve({...c.state,revision:8});await pending;assert.equal(c.editingId,'other');assert.equal(c.closed,0);assert.equal(c.retained,0);
 });
 test('unload protects pending split, styles wrap action, and Escape cancellation is prevented while pending',()=>{
- assert.match(source,/beforeunload[\s\S]*if\(splitPending\|\|imageStudio.hasPendingWork/);
+ assert.ok(hasPendingPlannerWork({splitPending:true}));
  assert.match(source,/channel-split-dialog'\).addEventListener\('cancel',event=>\{event.preventDefault\(\);closeDraftSplit\(\);\}/);
  const css=readFileSync(new URL('../../public/composer.css',import.meta.url),'utf8');assert.match(css,/#split-draft\{white-space:normal;overflow-wrap:anywhere\}/);
 });

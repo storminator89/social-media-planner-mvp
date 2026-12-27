@@ -1,3 +1,7 @@
+import {bindPlannerUnload} from '../../public/planner-inputs.js';
+import {installAttachments} from './composer-attachments-fixture.mjs';
+import {composerSubmission} from './composer-submission-fixture.mjs';
+import {renderWeek} from '../../public/planner-calendar.js';
 import {PLANNER_IMAGE_BYTES} from '../../public/data-client/planner-targets.mjs';
 import {preservationContext} from './preservation-context.mjs';
 import {videoContext} from './video-context.mjs';
@@ -19,10 +23,10 @@ const source=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8')
 function functionSource(name){const start=source.search(new RegExp(`(?:async )?function ${name}\\(`));assert.ok(start>=0);const next=source.slice(start+1).search(/\n(?:async )?function /);return source.slice(start,next<0?undefined:start+1+next);}
 function context(extra={}){
   const fields={'#post-tags':{value:'',focus(){}},'#form-errors':{hidden:true,focus(){this.focused=true},scrollIntoView(options){this.scrollOptions=options}},'#search':{value:'Suchfilter'},'#post-text':{value:'Gesendete Fassung'},'#post-date':{value:'2027-01-15'},'#post-time':{value:'10:30'},'#post-zone':{value:'Europe/Berlin'},'#composer':{open:true},'#workspace-missing-media':{hidden:true},'#media-alt':{focus(){}},'#media-file':{value:'file'},'#save-draft':{},'#schedule-post':{}};
-  const c={PLANNER_IMAGE_BYTES,...videoContext(),imageStudioTicket:null,composerImages:createComposerMedia(),savedTextPicker:null,postTemplatePicker:null,setTimeout,clearTimeout,focusComposerErrors,composerTiming:createEditorTiming(),fields,$:selector=>fields[selector],$$:selector=>selector==='#composer video'?[]:[{value:'instagram'}],state:{posts:[]},editingId:null,composerIdeaFingerprint:null,composerMissingMedia:false,composerRestoredWorkspace:false,composerLabelState:null,workspaceUI:null,currentComposerRawTags:()=>fields['#post-tags'].value,composerMedia:null,composerCover:null,composerBaseText:'Gesendete Fassung',composerVariantTexts:{},editedPostLabels,selectedVariantTexts,commitIdeaDraft,CHANNELS,saving:false,mediaLoading:false,composerGeneration:1,mediaGeneration:0,initialEditor:'',view:'drafts',crypto:{randomUUID:()=> 'new-post'},Date,Map,Promise,structuredClone,validatePost:()=>[],notify:()=>{},render:()=>{},renderMediaEditor:()=>{},renderPreview:()=>{},setComposerBusy:()=>{},updateSaveAvailability:()=>{},closeCount:0,closeComposer:()=>c.closeCount++,editorSnapshot:()=>JSON.stringify({tags:fields['#post-tags'].value,text:c.composerBaseText,variantTexts:c.composerVariantTexts}),...extra};
+  const c={...composerSubmission,PLANNER_IMAGE_BYTES,...videoContext(),imageStudioTicket:null,composerImages:createComposerMedia(),savedTextPicker:null,postTemplatePicker:null,setTimeout,clearTimeout,focusComposerErrors,composerTiming:createEditorTiming(),fields,$:selector=>fields[selector],$$:selector=>selector==='#composer video'?[]:[{value:'instagram'}],state:{posts:[]},editingId:null,composerIdeaFingerprint:null,composerMissingMedia:false,composerRestoredWorkspace:false,composerLabelState:null,workspaceUI:null,currentComposerRawTags:()=>fields['#post-tags'].value,composerMedia:null,composerCover:null,composerBaseText:'Gesendete Fassung',composerVariantTexts:{},editedPostLabels,selectedVariantTexts,commitIdeaDraft,CHANNELS,saving:false,mediaLoading:false,composerGeneration:1,mediaGeneration:0,initialEditor:'',view:'drafts',crypto:{randomUUID:()=> 'new-post'},Date,Map,Promise,structuredClone,validatePost:()=>[],notify:()=>{},render:()=>{},renderMediaEditor:()=>{},renderPreview:()=>{},setComposerBusy:()=>{},updateSaveAvailability:()=>{},closeCount:0,closeComposer:()=>c.closeCount++,editorSnapshot:()=>JSON.stringify({tags:fields['#post-tags'].value,text:c.composerBaseText,variantTexts:c.composerVariantTexts}),...extra};
   fields['#post-tags'].value=formatIdeaTags(c.state.posts.find(p=>p.id===c.editingId)?.tags||[]);
   if(!c.initialEditor)c.initialEditor=c.editorSnapshot();
-  c.composerImages.reset(c.composerMedia?[c.composerMedia]:[]);c.imageStudioTicket=c.composerImages.ticket('replace');c.closeDraftSplit=()=>{};const result=vm.createContext(Object.assign(c,{...preservationContext(),savedAltEdit:null,cancelSavedAlt(){},composerFileDrop:{reset(){}}}));vm.runInContext(functionSource('prepareMediaCommit'),result);return result;
+  c.composerImages.reset(c.composerMedia?[c.composerMedia]:[]);c.imageStudioTicket=c.composerImages.ticket('replace');c.closeDraftSplit=()=>{};const result=vm.createContext(Object.assign(c,{...preservationContext(),savedAltEdit:null,cancelSavedAlt(){},composerFileDrop:{reset(){}}}));installAttachments(result);return result;
 }
 
 test('successful delayed save cannot close over a newer editor value',async()=>{
@@ -43,7 +47,7 @@ test('commit lock disables every editor control and restores its previous state'
 });
 
 test('late image decode from a previous composer cannot replace the current image',async()=>{
-  const readers=[],images=[];const c=context({FileReader:class{readAsDataURL(){readers.push(this);}},Image:class{naturalWidth=100;naturalHeight=100;set src(value){images.push(this);}}});vm.runInContext(functionSource('readMedia'),c);
+  const readers=[],images=[];const c=context({FileReader:class{readAsDataURL(){readers.push(this);}},Image:class{naturalWidth=100;naturalHeight=100;set src(value){images.push(this);}}});
   const pending=c.readMedia({name:'old.png',type:'image/png',size:10});assert.equal(c.mediaLoading,true);
   readers[0].result='data:image/png;base64,OLD';readers[0].onload();await new Promise(setImmediate);assert.equal(images.length,1);
   c.composerGeneration++;c.mediaGeneration++;c.mediaLoading=false;c.composerMedia={name:'new.png'};
@@ -51,10 +55,10 @@ test('late image decode from a previous composer cannot replace the current imag
 });
 
 test('newer file selection wins even if an older read finishes last',async()=>{
-  const readers=[],images=[];const c=context({FileReader:class{readAsDataURL(){readers.push(this);}},Image:class{naturalWidth=100;naturalHeight=100;set src(value){images.push(this);}}});vm.runInContext(functionSource('readMedia'),c);
-  const old=c.readMedia({name:'old.png',type:'image/png',size:10});const newer=c.readMedia({name:'new.png',type:'image/png',size:10});
+  const readers=[],images=[];const c=context({FileReader:class{readAsDataURL(){readers.push(this);}},Image:class{naturalWidth=100;naturalHeight=100;set src(value){images.push(this);}}});
+  const old=c.readMedia({name:'old.png',type:'image/png',size:10});const late=readers[0].onload;const newer=c.readMedia({name:'new.png',type:'image/png',size:10});
   readers[1].result='data:image/png;base64,NEW';readers[1].onload();await new Promise(setImmediate);images[0].onload();await newer;
-  readers[0].result='data:image/png;base64,OLD';readers[0].onload();await old;assert.equal(c.composerMedia.name,'new.png');assert.equal(images.length,1);
+  assert.equal(readers[0].onload,null);readers[0].result='data:image/png;base64,OLD';late();await old;assert.equal(c.composerMedia.name,'new.png');assert.equal(images.length,1);
 });
 
 test('pending image decode blocks save, and dirty duplicate never discards current edits',async()=>{
@@ -70,11 +74,11 @@ test('delayed save preserves a newer individual channel text',async()=>{
 });
 
 test('mobile week agenda receives only the selected week, not all posts',()=>{
-  const dateKey=d=>new Date(d).toISOString().slice(0,10),addDays=(d,n)=>new Date(new Date(d).getTime()+n*86400000);
-  const c=vm.createContext({...preservationContext(),...videoContext(),savedAltEdit:null,cancelSavedAlt(){},composerFileDrop:{reset(){}},splitPending:false,closeDraftSplit(){},updateDraftSplitAvailability(){},anchor:new Date('2026-11-02T00:00:00Z'),startOfWeek:d=>d,addDays,dateKey,Date,days:['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'],dateLabel:d=>dateKey(d),icon:()=>'',postCard:()=>'',currentZone:()=> 'UTC',zonedNow:()=>new Date('2026-11-02T00:00Z'),renderMobileWeek:posts=>{c.received=posts;return '';},periodPosts:posts=>posts.filter(p=>p.scheduledAt>='2026-11-02'&&p.scheduledAt<'2026-11-09')});
-  vm.runInContext(functionSource('renderWeek'),c);
-  c.renderWeek([{id:'before',scheduledAt:'2026-11-01T10:00'},{id:'inside',scheduledAt:'2026-11-08T10:00'},{id:'after',scheduledAt:'2026-11-09T10:00'}]);
-  assert.deepEqual(c.received.map(p=>p.id),['inside']);
+  const rows=['2026-11-01','2026-11-08','2026-11-09'].map(local=>({calendarTime:{local:local+'T10:00'}}));
+  const html=renderWeek(rows,[],{anchor:new Date(2026,10,2,12),zone:'UTC',postCard:p=>'<b>'+p.calendarTime.local+'</b>'});
+  const mobile=html.split('<div class="mobile-agenda">')[1];
+  assert.match(mobile,/<b>2026-11-08T10:00<\/b>/);
+  assert.doesNotMatch(mobile,/<b>2026-11-(01|09)/);
 });
 
 
@@ -96,42 +100,42 @@ test('actual composer rejects changed idea before any write',async()=>{
 
 test('single-image editor adoption swaps image and alt only after successful decode',async()=>{
  const original={id:'saved-image',url:'/api/planner/media/saved-image',name:'original.png',type:'image/png',alt:'Original alt'},readers=[],images=[];let captures=0;
- const c=context({composerMedia:original,composerCover:'forms',workspaceUI:{captureChanged:()=>captures++},FileReader:class{readAsDataURL(){readers.push(this);}},Image:class{naturalWidth=100;naturalHeight=100;set src(value){if(value)images.push(this);}}});vm.runInContext(functionSource('readMedia'),c);
+ const c=context({composerMedia:original,composerCover:'forms',workspaceUI:{captureChanged:()=>captures++},FileReader:class{readAsDataURL(){readers.push(this);}},Image:class{naturalWidth=100;naturalHeight=100;set src(value){if(value)images.push(this);}}});
  const pending=c.readMedia({name:'edited.jpg',type:'image/jpeg',size:10},'New alt',()=>true,c.composerImages.ticket('replace'));assert.equal(c.composerMedia,original);readers[0].result='data:image/jpeg;base64,dGVzdA==';readers[0].onload();await new Promise(setImmediate);assert.equal(c.composerMedia,original);assert.equal(c.composerCover,'forms');images[0].onload();assert.equal(await pending,true);assert.equal(c.composerMedia.alt,'New alt');assert.equal(c.composerMedia.name,'edited.jpg');assert.equal(original.alt,'Original alt');assert.equal(c.composerCover,null);assert.equal(captures,1);
 });
 for(const stage of ['read','decode'])test(`single-image ${stage} deadline preserves existing image, alt and cover and ignores late callback`,async t=>{
  t.mock.timers.enable({apis:['setTimeout']});const original={id:'saved-image',alt:'Keep'},readers=[],images=[];let aborts=0,captures=0;
- const c=context({setTimeout,clearTimeout,composerMedia:original,composerCover:'forms',workspaceUI:{captureChanged:()=>captures++},FileReader:class{readAsDataURL(){readers.push(this);}abort(){aborts++;}},Image:class{naturalWidth=100;naturalHeight=100;set src(value){if(value)images.push(this);}}});vm.runInContext(functionSource('readMedia'),c);
+ const c=context({setTimeout,clearTimeout,composerMedia:original,composerCover:'forms',workspaceUI:{captureChanged:()=>captures++},FileReader:class{readAsDataURL(){readers.push(this);}abort(){aborts++;}},Image:class{naturalWidth=100;naturalHeight=100;set src(value){if(value)images.push(this);}}});
  const pending=c.readMedia({name:'new.jpg',type:'image/jpeg',size:10},'New',()=>true,c.composerImages.ticket('replace'));let late=readers[0].onload;readers[0].result='data:image/jpeg;base64,dGVzdA==';if(stage==='decode'){late();await new Promise(setImmediate);late=images[0].onload;}
  t.mock.timers.tick(15000);assert.equal(await pending,false);assert.equal(c.composerMedia,original);assert.equal(c.composerCover,'forms');assert.equal(c.mediaLoading,false);assert.equal(captures,0);assert.equal(aborts,stage==='read'?1:0);late();await new Promise(setImmediate);assert.equal(c.composerMedia,original);assert.equal(captures,0);
 });
 test('editor bridge rejects failed or stale adoption and leaves the source image unchanged',async()=>{
- const original={id:'saved-image',alt:'Keep'};let calls=0;const c=context({composerMedia:original,imageStudioTarget:original,imageStudioGeneration:1,readMedia:async()=>{calls++;return false;}});vm.runInContext(functionSource('applyEditedImage'),c);
+ const original={id:'saved-image',alt:'Keep'};let calls=0;const c=context({composerMedia:original,imageStudioTarget:original,imageStudioGeneration:1,readMedia:async()=>{calls++;return false;}});
  await assert.rejects(c.applyEditedImage({type:'image/jpeg'},'New'),/nicht übernommen/);assert.equal(calls,1);assert.equal(c.composerMedia,original);c.composerGeneration=2;await assert.rejects(c.applyEditedImage({},''),/inzwischen geändert/);assert.equal(calls,1);c.composerGeneration=1;c.composerMedia={...original};await assert.rejects(c.applyEditedImage({},''),/inzwischen geändert/);assert.equal(calls,1);
 });
 test('image studio captures the current composer identity; add starts blank and edit reads existing image only',async()=>{
- const original={id:'saved-image',alt:'Keep'},opened=[];const c=context({composerMedia:original,imageStudioTarget:null,imageStudioGeneration:0,imageStudio:{open:async media=>opened.push(media)}});vm.runInContext(functionSource('openImageStudio'),c);
+ const original={id:'saved-image',alt:'Keep'},opened=[];const c=context({composerMedia:original,imageStudioTarget:null,imageStudioGeneration:0,imageStudio:{open:async media=>opened.push(media)}});
  await c.openImageStudio();assert.deepEqual(opened,[null]);assert.equal(c.imageStudioTarget,original);assert.equal(c.imageStudioGeneration,1);await c.openImageStudio(true);assert.equal(opened[1],original);c.saving=true;await c.openImageStudio();assert.equal(opened.length,2);
 });
 test('composer closure force-closes image studio before invalidating session and clearing its image',()=>{
- let closed=0;const c=context({imageStudio:{close:options=>{assert.equal(options.force,true);closed++;}},clearMastodonPlanningStatus(){},queuePanel:null,returnFocus:null});c.fields['#info-dialog']={open:false};c.fields['#composer'].close=()=>{};c.fields['#main']={focus(){}};vm.runInContext(functionSource('closeComposer'),c);c.closeComposer();assert.equal(closed,1);assert.equal(c.composerGeneration,2);assert.equal(c.mediaGeneration,1);assert.equal(c.composerMedia,null);
+ let closed=0;const c=context({imageStudio:{close:options=>{assert.equal(options.force,true);closed++;}},clearMastodonPlanningStatus(){},queuePanel:null,returnFocus:null});c.fields['#info-dialog']={open:false};c.fields['#composer'].close=()=>{};c.fields['#main']={focus(){}};vm.runInContext(functionSource('closeComposer'),c);c.closeComposer();assert.equal(closed,1);assert.equal(c.composerGeneration,2);assert.equal(c.attachments.pendingBatch,null);assert.equal(c.imageStudioTicket,null);assert.equal(c.composerMedia,null);
 });
 for(const stage of ['editor','preview','workspace'])test(`failed ${stage} update rolls back image, alt, cover and missing warning`,async()=>{
  const original={id:'saved-image',alt:'Keep'},readers=[],images=[];const c=context({composerMedia:original,composerCover:'forms',composerMissingMedia:true,FileReader:class{readAsDataURL(){readers.push(this);}},Image:class{naturalWidth=100;naturalHeight=100;set src(value){if(value)images.push(this);}}});
- const fail=()=>{throw Error('Synthetic UI failure');};if(stage==='editor')c.renderMediaEditor=fail;if(stage==='preview')c.renderPreview=fail;if(stage==='workspace')c.workspaceUI={captureChanged:fail};vm.runInContext(functionSource('readMedia'),c);
+ const fail=()=>{throw Error('Synthetic UI failure');};if(stage==='editor')c.renderMediaEditor=fail;if(stage==='preview')c.renderPreview=fail;if(stage==='workspace')c.workspaceUI={captureChanged:fail};
  const pending=c.readMedia({name:'edited.jpg',type:'image/jpeg',size:10},'New',()=>true,c.composerImages.ticket('replace'));readers[0].result='data:image/jpeg;base64,dGVzdA==';readers[0].onload();await new Promise(setImmediate);images[0].onload();assert.equal(await pending,false);assert.deepEqual(c.composerMedia,original);assert.equal(c.composerMedia.alt,'Keep');assert.equal(c.composerCover,'forms');assert.equal(c.composerMissingMedia,true);assert.equal(c.fields['#workspace-missing-media'].hidden,false);
 });
 test('beforeunload warns for unadopted image studio work even with an unchanged composer',()=>{
- const match=source.match(/window\.addEventListener\('beforeunload',e=>\{.*?\}\);/);assert.ok(match);let guard;const c=vm.createContext({...preservationContext(),...videoContext(),savedAltEdit:null,cancelSavedAlt(){},composerFileDrop:{reset(){}},splitPending:false,closeDraftSplit(){},updateDraftSplitAvailability(){},window:{addEventListener:(_name,fn)=>guard=fn},imageStudio:{hasPendingWork:true},postingTimesUI:{dirty:false},workspaceUI:{hasUnsavedLocalInput:false},$:selector=>({open:selector==='#composer'}),initialEditor:'saved',editorSnapshot:()=> 'saved'});vm.runInContext(match[0],c);let prevented=0;const event={preventDefault:()=>prevented++};guard(event);assert.equal(prevented,1);assert.equal(event.returnValue,'');c.imageStudio.hasPendingWork=false;guard({preventDefault:()=>assert.fail('No pending work')});
+ let guard;const c=vm.createContext({...composerSubmission,...preservationContext(),...videoContext(),savedAltEdit:null,cancelSavedAlt(){},composerFileDrop:{reset(){}},splitPending:false,closeDraftSplit(){},updateDraftSplitAvailability(){},window:{addEventListener:(_name,fn)=>guard=fn},imageStudio:{hasPendingWork:true},postingTimesUI:{dirty:false},workspaceUI:{hasUnsavedLocalInput:false},$:selector=>({open:selector==='#composer'}),initialEditor:'saved',editorSnapshot:()=> 'saved'});bindPlannerUnload({window:c.window,query:c.$,read:()=>c});let prevented=0;const event={preventDefault:()=>prevented++};guard(event);assert.equal(prevented,1);assert.equal(event.returnValue,'');c.imageStudio.hasPendingWork=false;guard({preventDefault:()=>assert.fail('No pending work')});
 });
 for(const mutation of ['move','remove','select','session'])test(`actual file decoder cannot overwrite carousel after ${mutation}`,async()=>{
  const readers=[],images=[],c=context({FileReader:class{readAsDataURL(){readers.push(this);}},Image:class{naturalWidth=100;naturalHeight=100;set src(value){if(value)images.push(this);}}});
- c.composerImages.reset([{id:'one',alt:'One'},{id:'two',alt:'Two'}]);c.composerMedia=c.composerImages.selected;vm.runInContext(functionSource('readMedia'),c);
+ c.composerImages.reset([{id:'one',alt:'One'},{id:'two',alt:'Two'}]);c.composerMedia=c.composerImages.selected;
  const pending=c.readMedia({name:'late.png',type:'image/png',size:10},'Late',()=>true,c.composerImages.ticket('replace'));readers[0].result='data:image/png;base64,AAAA';readers[0].onload();await new Promise(setImmediate);
  if(mutation==='move')c.composerImages.move(1);if(mutation==='remove')c.composerImages.remove();if(mutation==='select')c.composerImages.select(c.composerImages.rows[1].key);if(mutation==='session')c.composerImages.reset();c.composerMedia=c.composerImages.selected;const before=c.composerImages.items;images[0].onload();assert.equal(await pending,false);assert.deepEqual(c.composerImages.items,before);
 });
 test('second-image adoption does not retire or replace a workspace',async()=>{
- const readers=[],images=[],c=context({workspaceUI:{prepareCarousel:async()=>assert.fail('No retirement'),captureChanged(){}},FileReader:class{readAsDataURL(){readers.push(this);}},Image:class{naturalWidth=100;naturalHeight=100;set src(value){if(value)images.push(this);}}});c.composerImages.reset([{id:'one',alt:'One'}]);c.composerMedia=c.composerImages.selected;vm.runInContext(functionSource('readMedia'),c);const before=c.composerImages.items;
+ const readers=[],images=[],c=context({workspaceUI:{prepareCarousel:async()=>assert.fail('No retirement'),captureChanged(){}},FileReader:class{readAsDataURL(){readers.push(this);}},Image:class{naturalWidth=100;naturalHeight=100;set src(value){if(value)images.push(this);}}});c.composerImages.reset([{id:'one',alt:'One'}]);c.composerMedia=c.composerImages.selected;const before=c.composerImages.items;
  const pending=c.readMedia({name:'second.png',type:'image/png',size:10},'Second');readers[0].result='data:image/png;base64,AAAA';readers[0].onload();await new Promise(setImmediate);images[0].onload();assert.equal(await pending,true);assert.equal(c.composerImages.length,2);assert.deepEqual(c.composerImages.items[0],before[0]);
 });
 
@@ -139,7 +143,7 @@ function carouselStudioContext(extra={}){
  const c=context({imageStudioGeneration:1,imageAltIsReadOnly:media=>!!media.id,copySavedImage:async()=>assert.fail('Unexpected saved-image copy'),readMedia:async()=>assert.fail('Unexpected byte decoding'),...extra});
  c.composerImages.reset([{dataUrl:'data:image/png;base64,AAAA',name:'one.png',type:'image/png',alt:'One'},{dataUrl:'data:image/png;base64,BBBB',name:'two.png',type:'image/png',alt:'Two'}]);
  c.composerMedia=c.composerImages.selected;c.imageStudioTarget=c.composerMedia;c.imageStudioTicket=c.composerImages.ticket('replace');
- for(const name of ['imageStudioSnapshot','selectStudioImage','applyEditedImage'])vm.runInContext(functionSource(name),c);
+
  return c;
 }
 for(const change of ['move','remove','select','alt','session'])test(`studio snapshot never renews a ticket after external ${change}`,()=>{
@@ -215,10 +219,53 @@ test('failed alt-only render cannot roll back a newer successful media commit or
 });
 for(const failure of ['renderMediaEditor','renderPreview','workspace'])test(`processed studio apply ${failure} failure restores references and permits pixel retry`,async()=>{
  let fail=true,captures=0;const readers=[],images=[],c=carouselStudioContext({FileReader:class{readAsDataURL(){readers.push(this);}},Image:class{naturalWidth=100;naturalHeight=100;set src(value){if(value)images.push(this);}},workspaceUI:{captureChanged(){captures++;if(fail&&failure==='workspace')throw Error('Synthetic pixel failure');}}});
- vm.runInContext(functionSource('readMedia'),c);if(failure!=='workspace')c[failure]=()=>{if(fail)throw Error('Synthetic pixel failure');};
+ c.readMedia=c.attachments.readMedia;
+ if(failure!=='workspace')c[failure]=()=>{if(fail)throw Error('Synthetic pixel failure');};
  const before=c.imageStudioSnapshot(),target=c.composerMedia;
  async function finishIO(){const reader=readers.at(-1);reader.result='data:image/png;base64,EDIT';reader.onload();await new Promise(setImmediate);images.at(-1).onload();}
  const failed=c.applyEditedImage({name:'edit.png',type:'image/png',size:10},'Edited');await finishIO();await assert.rejects(failed,/nicht übernommen/);
  const after=c.imageStudioSnapshot();assert.ok(after);assert.equal(c.composerMedia,target);assert.equal(after.key,before.key);for(let i=0;i<before.items.length;i++)assert.equal(after.items[i].media,before.items[i].media);assert.equal(captures,failure==='workspace'?2:1);
  fail=false;const retry=c.applyEditedImage({name:'edit.png',type:'image/png',size:10},'Edited');await finishIO();await retry;assert.ok(c.imageStudioSnapshot());assert.equal(c.composerMedia.alt,'Edited');assert.equal(c.composerMedia.dataUrl,'data:image/png;base64,EDIT');assert.equal(c.composerImages.items[1].alt,'Two');
+});
+
+test('save highlights rejected channel copy and returns focus on a failed write', async()=>{
+  const validation=context({
+    $$:()=>[{value:'mastodon'}],
+    composerBaseText:'a'.repeat(501),
+    validatePost:post=>['Mastodon: maximal 500 Zeichen (aktuell 501).','<img>'],
+    persist:()=>assert.fail('validation must stop the write')
+  });
+  vm.runInContext(functionSource('savePost'),validation);
+  await validation.savePost('scheduled');
+  const feedback=validation.fields['#form-errors'];
+  assert.equal(feedback.hidden,false);
+  assert.equal(feedback.focused,true);
+  assert.match(feedback.innerHTML,/Mastodon/);
+  assert.match(feedback.innerHTML,/&lt;img&gt;/);
+  assert.doesNotMatch(feedback.innerHTML,/<img>/);
+  const failed=context({persist:async()=>false});
+  Object.assign(failed.fields['#form-errors'],{hidden:false,textContent:'Nicht gespeichert'});
+  vm.runInContext(functionSource('savePost'),failed);
+  await failed.savePost('draft');
+  assert.equal(failed.fields['#form-errors'].focused,true);
+  assert.equal(failed.closeCount,0);
+});
+
+for (const stage of ['write','workspace']) test('a different editor with identical text survives a late '+stage,async()=>{
+  const gate=Promise.withResolvers(),started=Promise.withResolvers();
+  const wait=()=>{started.resolve();return gate.promise};
+  const c=context({
+    persist:stage==='write'?wait:async()=>true,
+    workspaceUI:{beforePostSave(){},afterPostSave:stage==='workspace'?wait:async()=>true}
+  });
+  vm.runInContext(functionSource('savePost'),c);
+  const saving=c.savePost('draft');
+  await started.promise;
+  c.composerGeneration++;
+  c.editingId='different';
+  gate.resolve(true);
+  await saving;
+  assert.equal(c.editingId,'different');
+  assert.equal(c.closeCount,0);
+  assert.equal(c.saving,false);
 });

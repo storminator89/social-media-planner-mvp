@@ -1,4 +1,5 @@
-import {appointmentDeliveries,journalRows,publicationRecordHref} from './publication-journal.js';
+import {escapeText as escape} from './html.js';
+import {appointmentDeliveries,journalRows,publicationRecordHref} from './publication-records.js';
 import {scheduleLocalTime} from './workflows/posting-schedules.mjs';
 import {actionIcon,channelIconName} from './takt-icons.js';
 import {effectiveText} from './variants.js';
@@ -9,7 +10,6 @@ const states={
   unconfirmed:['pending','Unbestätigt','help'],processing:['pending','In Verarbeitung','clock'],
   uploaded:['other','Hochgeladen','video'],inbox:['other','Im TikTok-Postfach','inbox'],cancelled:['other','Storniert','x']
 };
-const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // Only presentation data. Never feed these rows back into editing, export or scheduling.
 export function calendarActivity(plan,snapshot,planned,{zone,channel,query,tag,status='all'}){

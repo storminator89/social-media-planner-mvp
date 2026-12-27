@@ -1,8 +1,10 @@
+import {ProviderError,fail as reject} from '../provider-error.mjs';
 const configurations = new WeakSet();
 export const X_ENDPOINTS = Object.freeze({authorize:'https://x.com/i/oauth2/authorize',token:'https://api.x.com/2/oauth2/token',identity:'https://api.x.com/2/users/me',revoke:'https://api.x.com/2/oauth2/revoke'});
 export const X_SCOPES = Object.freeze(['tweet.read','tweet.write','users.read']);
-export class XOAuthError extends Error { constructor(code) { super(code); this.code=code; } }
-export const fail = code => { throw new XOAuthError(code); };
+// Keep the public X error identity for existing consumers and instanceof checks.
+export const XOAuthError = ProviderError;
+export const fail = reject;
 export const own=(obj,key)=>Object.hasOwn(obj,key);
 export function snapshot(input,keys,code='INVALID_INPUT') {
   if(!input||Object.getPrototypeOf(input)!==Object.prototype)fail(code);

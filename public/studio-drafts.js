@@ -230,7 +230,7 @@ export function createStudioDraftStore({ client = createPlannerClient({activeOnl
     if (!attempt?.confirmed || !attempt.media || attempt.size > 8 * 1024 * 1024 ||
         !attempt.fields.channels.includes('tiktok')) return null;
     try {
-      const {loadSocialHistory} = await import('./publication-journal.js');
+      const {loadSocialHistory} = await import('./publication-history.js');
       const {readyProviders, receipts, hasMore} = await (loadHistory ?? loadSocialHistory)();
       if (!readyProviders.includes('tiktok') || hasMore !== false) return null;
       const {createManualPublicationClient} = await import('./manual-publication.js');

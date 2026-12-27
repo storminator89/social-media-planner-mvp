@@ -1,5 +1,5 @@
 import {scheduleTooSoon} from './schedule-feedback.js';
-import {publicationRecordHref} from './publication-journal.js';
+import {publicationRecordHref} from './publication-records.js';
 import {solePinBoard} from './pinterest-publish.js';
 import {isTimeZone} from './model.js';
 

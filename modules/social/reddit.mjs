@@ -1,7 +1,8 @@
 import {redditName,redditPostError,validRedditCommunity} from '../data/reddit-rules.mjs';
 import {getRedditPublishingGrant} from '../oauth/social-http.mjs';
 import {validateRedditUserAgent} from '../oauth/social-providers.mjs';
-import {createDeadline,createHTTP} from '../oauth/x/http.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
+import {createHTTP} from '../oauth/provider-http.mjs';
 import {textId} from '../providers/token-cipher.mjs';
 
 const api = 'https://oauth.reddit.com';

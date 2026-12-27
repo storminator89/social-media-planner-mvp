@@ -1,3 +1,8 @@
+import {bindPlannerUnload} from '../../public/planner-inputs.js';
+import {installAttachments} from './composer-attachments-fixture.mjs';
+import {renderMediaPanel} from '../../public/composer-media-view.js';
+import {renderComposerPreview} from '../../public/composer-preview.js';
+import {installPlannerClicks} from './planner-commands-fixture.mjs';
 import {imageOnlyPlanningAllowed} from '../../public/image-only-planning.js';
 import {createComposerMedia} from '../../public/composer-media.js';
 import {CHANNELS} from '../../public/model.js';
@@ -20,7 +25,6 @@ const root=process.env.WORKSPACE_CLOSE_REVIEW_BASE;
 const app=readFileSync(root?`${root}/public/app.js`:new URL('../../public/app.js',import.meta.url),'utf8');
 const ui=readFileSync(root?`${root}/public/workspace-ui.js`:new URL('../../public/workspace-ui.js',import.meta.url),'utf8');
 function actual(name){const start=app.search(new RegExp(`(?:async )?function ${name}\\(`));assert.ok(start>=0,name);const next=app.slice(start+1).search(/\n(?:async )?function /);return app.slice(start,next<0?undefined:start+1+next);}
-const clickCode=app.slice(app.indexOf("document.addEventListener('click',async event=>"),app.indexOf("\n$('#composer-form').addEventListener('submit'"));
 const getterCode=ui.slice(ui.indexOf('get hasUnsavedLocalInput()'),ui.indexOf(',destroy(){',ui.indexOf('get hasUnsavedLocalInput()')));
 const owned={id:'image-1',url:'/api/planner/media/image-1',alt:'Original alt',name:'My image.png',type:'image/png'};
 const clone=value=>structuredClone(value);
@@ -44,14 +48,15 @@ async function harness(t,{kind='none',available=true,channel='instagram'}={}){
  const getterContext=vm.createContext({imageOnlyPlanningAllowed,isVideoMedia:m=>['video/mp4','video/webm'].includes(m?.type),videoWorkspaceVersion:2,videoSelectionController:null,videoPreviewURLs:{clear(){}},savedAltEdit:null,cancelSavedAlt(){},composerFileDrop:{reset(){}},splitPending:false,closeDraftSplit(){},updateDraftSplitAvailability(){},controller,workspaceHasOmissions,disposed:false,available,carouselMode:false,carouselPreparing:false,carouselEditorOpen:false});
  const workspaceUI=vm.runInContext(`({${getterCode}})`,getterContext);
  const composerImages=createComposerMedia();composerImages.reset(kind==='owned'?[clone(owned)]:kind==='local'?[{dataUrl:'data:image/png;base64,T0xE',alt:'Local',name:'local.png',type:'image/png'}]:[]);
- const c=vm.createContext({platform:()=>'',imageOnlyPlanningAllowed,isVideoMedia:m=>['video/mp4','video/webm'].includes(m?.type),videoWorkspaceVersion:2,videoSelectionController:null,videoPreviewURLs:{clear(){}},composerImages,savedAltEdit:null,cancelSavedAlt(){},composerFileDrop:{reset(){}},splitPending:false,closeDraftSplit(){},updateDraftSplitAvailability(){},structuredClone,composerMedia:kind==='owned'?clone(owned):kind==='local'?{dataUrl:'data:image/png;base64,T0xE',alt:'Local',name:'local.png',type:'image/png'}:null,composerCover:kind==='cover'?'forms':null,composerMissingMedia:false,composerTiming:createEditorTiming(),composerBaseText:'Initial body',composerVariantTexts:{},composerLabelState:{title:'',tags:[],baseline:''},activeTextTarget:'base',workspaceRestoring:false,saving:false,mediaLoading:false,mediaGeneration:0,mediaBatchGeneration:null,queuePanel:null,state:{channels:[]},imageStudio:{hasPendingWork:false},postingTimesUI:null,initialIdeaEditor:'',ideaEditorSnapshot:()=>'',CHANNELS,icon:()=>'',esc:String,$: $, $$:()=>[{value:channel,checked:true}],
+ const c=vm.createContext({renderMediaPanel,renderComposerPreview,composerAccounts:null,composerChannelMedia:null,channelPreviewIndex:{},mediaSource:m=>m?.url||m?.dataUrl,preservedOriginalLink:()=>'',editingId:null,platform:()=>'',imageOnlyPlanningAllowed,isVideoMedia:m=>['video/mp4','video/webm'].includes(m?.type),videoWorkspaceVersion:2,videoSelectionController:null,videoPreviewURLs:{clear(){}},composerImages,savedAltEdit:null,cancelSavedAlt(){},composerFileDrop:{reset(){}},splitPending:false,closeDraftSplit(){},updateDraftSplitAvailability(){},structuredClone,composerMedia:kind==='owned'?clone(owned):kind==='local'?{dataUrl:'data:image/png;base64,T0xE',alt:'Local',name:'local.png',type:'image/png'}:null,composerCover:kind==='cover'?'forms':null,composerMissingMedia:false,composerTiming:createEditorTiming(),composerBaseText:'Initial body',composerVariantTexts:{},composerLabelState:{title:'',tags:[],baseline:''},activeTextTarget:'base',workspaceRestoring:false,saving:false,mediaLoading:false,mediaGeneration:0,mediaBatchGeneration:null,queuePanel:null,state:{channels:[]},imageStudio:{hasPendingWork:false},postingTimesUI:null,initialIdeaEditor:'',ideaEditorSnapshot:()=>'',CHANNELS,icon:()=>'',esc:String,$: $, $$:()=>[{value:channel,checked:true}],
   document:{querySelectorAll:()=>[],addEventListener(type,handler){assert.equal(type,'click');click=handler}},window:{addEventListener(type,handler){assert.equal(type,'beforeunload');unload=handler}},
   updateSaveAvailability(){},hasTextVariant,effectiveText,cover:()=>'',updateVisualPresentation(){},characterCount:v=>v.length,inheritedChannels:()=>[channel],updateVariantSummary(){},renderTimingStatus(){},
   closeComposer(){closed++;$('#composer').open=false;controller.close()},showInfo(){warnings++},workspaceUI});
  workspaceUI.captureChanged=()=>{captures++;controller.changed(clone(c.captureWorkspacePayload()))};
- for(const name of ['editorPost','editorSnapshot','currentComposerRawTags','captureWorkspacePayload','renderPreview','renderVariantTabs','switchTextTarget','renderMediaEditor','refreshMediaFocus','invalidatePendingImageBatch','handleTextInput','askDiscard'])vm.runInContext(actual(name),c);
- vm.runInContext(clickCode,c);
- const unloadCode=app.match(/window\.addEventListener\('beforeunload',e=>\{.*?\}\);/);assert.ok(unloadCode);vm.runInContext(unloadCode[0],c);
+ for(const name of ['editorPost','editorSnapshot','currentComposerRawTags','captureWorkspacePayload','renderPreview','renderVariantTabs','switchTextTarget','renderMediaEditor','refreshMediaFocus','handleTextInput','askDiscard'])vm.runInContext(actual(name),c);
+ installAttachments(c);
+ installPlannerClicks(c);
+ bindPlannerUnload({window:c.window,query:c.$,read:()=>c});
  c.initialEditor=c.editorSnapshot();
  const initial=clone(c.captureWorkspacePayload());
  const restored=await client.save({workspaceId:'close-review-workspace',expectedRevision:0,writeId:'close-review-initial-write',sourcePostId:'post-1',basePlannerRevision:7,payload:initial});

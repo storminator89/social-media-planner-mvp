@@ -1,7 +1,8 @@
 import {validMediaSignature} from '../data/api.mjs';
 import {PINTEREST_MAX_IMAGE_BYTES,pinterestImageType} from '../data/planner-targets.mjs';
 import {getPinterestPublishingGrant,pinterestPublishingReady as isReady} from '../oauth/social-http.mjs';
-import {createDeadline,createHTTP} from '../oauth/x/http.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
+import {createHTTP} from '../oauth/provider-http.mjs';
 import {textId} from '../providers/token-cipher.mjs';
 
 const api = 'https://api.pinterest.com/v5';

@@ -1,4 +1,5 @@
 /** Public instructions only. No status authority, grant, runtime configuration or transport. */
+import {escapeHTML as escape} from './html.js';
 function freeze(value){
   for(const child of Object.values(value))if(child!==null&&typeof child==='object')freeze(child);
   return Object.freeze(value);
@@ -50,7 +51,6 @@ export const X_SETUP_DATA=freeze({
   ]
 });
 
-function escape(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 /** Optional static rendering. The host owns expansion/focus and authoritative status. */
 export function renderXSetup(){
   const data=X_SETUP_DATA;

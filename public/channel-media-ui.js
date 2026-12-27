@@ -1,8 +1,8 @@
+import {escapeText as esc} from './html.js';
 import {prepareChannelMedia,channelMediaMatches,validateChannelMediaSelection,channelMediaRecovery,decodeChannelVideo} from './channel-media.js';
 import {decodeSavedImage} from './saved-images.js';
 import {actionIcon,channelIconName} from './takt-icons.js';
 
-const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const isVideo=item=>item?.type.startsWith('video/');
 const summary=items=>!items.length?'Ohne Medien':isVideo(items[0])?'Video':items.length===1?'1 Bild':items.length+' Bilder';
 const disabled=condition=>condition?'disabled':'';

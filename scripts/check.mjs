@@ -1,15 +1,49 @@
-import { readdir } from 'node:fs/promises';
-import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
-async function check(directory) {
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) await check(path);
-    else if (/\.(mjs|js)$/.test(path)) {
-      const result = spawnSync(process.execPath, ['--check', path], { stdio: 'inherit' });
-      if (result.status !== 0) process.exit(result.status || 1);
+import {readFile,readdir} from 'node:fs/promises';
+import {dirname,join,normalize,sep} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import vm from 'node:vm';
+import {syncBrowserModules} from './build/shared.mjs';
+
+// Parse all files once. Link the two production graphs independently without
+// executing a single module (no DOM, environment reads or network effects).
+const root=fileURLToPath(new URL('../',import.meta.url));
+const modules=new Map();
+
+async function parse(directory){
+  for(const entry of await readdir(join(root,directory),{withFileTypes:true})){
+    const path=join(directory,entry.name);
+    if(entry.isDirectory())await parse(path);
+    else if(/\.(mjs|js)$/.test(path)){
+      const source=await readFile(join(root,path),'utf8');
+      try{
+        modules.set(path,new vm.SourceTextModule(source,{identifier:path}));
+      }catch(error){
+        console.error(path);
+        throw error;
+      }
     }
   }
 }
-for (const directory of ['server', 'public', 'modules', 'tests', 'scripts', 'worker']) await check(directory);
-console.log('All JavaScript syntax checks passed.');
+
+function layer(path){
+  const [directory]=path.split(sep);
+  if(directory==='public'||path===join('worker','bootstrap.mjs'))return 'browser';
+  if(directory==='modules'||directory==='worker')return 'worker';
+}
+
+function resolveImport(specifier,referrer){
+  const path=referrer.identifier;
+  const from=path===join('worker','bootstrap.mjs')?'public':dirname(path);
+  const target=normalize(join(from,specifier));
+  if(!/^\.\.?\//.test(specifier)||layer(path)!==layer(target)||!modules.has(target)){
+    throw Error('Unsupported or missing '+layer(path)+' dependency: '+path+' → '+specifier);
+  }
+  return modules.get(target);
+}
+
+await syncBrowserModules();
+for(const directory of ['server','public','modules','tests','scripts','worker'])await parse(directory);
+for(const [path,module] of modules){
+  if(layer(path)&&module.status==='unlinked')await module.link(resolveImport);
+}
+console.log(modules.size+' JavaScript files checked. Browser and Worker imports linked.');

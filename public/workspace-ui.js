@@ -1,8 +1,8 @@
+import {escapeText as esc} from './html.js';
 import {createWorkspaceClient,workspaceReceiptMatches,closedDiscardMatches} from './workspace-client.js';
 import {createWorkspaceController} from './workspace-controller.js';
 import {restoredWorkspacePayload,workspaceHasOmissions} from './workspace-restore.js';
 import {actionIcon} from './takt-icons.js';
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=ms=>new Date(ms).toLocaleString('de-DE');
 const stackIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z M3 12l9 5 9-5 M3 16l9 5 9-5"/></svg>';
 const workspaceIcons={
