@@ -1,6 +1,6 @@
 import {directInstagramReady} from '../oauth/social-http.mjs';
 import {metaNow,resolveMetaOAuthRuntime} from './oauth-contract.mjs';
-import {runScheduledPublicationAttempt} from './publication-http.mjs';
+import {runScheduledPublicationAttempt} from './publication-execution.mjs';
 import {finishScheduleJob,listDueScheduleJobs,markScheduleHeartbeat} from './schedule-store.mjs';
 
 function configuredSiteOrigin(source) {

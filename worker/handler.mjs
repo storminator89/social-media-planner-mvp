@@ -2,7 +2,7 @@ import {receiveInboxEvent} from '../modules/meta/inbox-events.mjs';
 import {foreignBrowserRequest,validOwnerId} from '../modules/security/http-policy.mjs';
 import {serviceTick,serviceCheck} from '../modules/automation/cloud-queue.mjs';
 import {handleMcp} from '../modules/automation/mcp.mjs';
-import {handleMetaMedia,META_MEDIA_PREFIX} from '../modules/meta/publication-http.mjs';
+import {handleMetaMedia, META_MEDIA_PREFIX} from '../modules/meta/publication-media.mjs';
 import {handleTikTokMedia} from '../modules/social/tiktok-media.mjs';
 import {TIKTOK_MEDIA_PREFIX} from '../modules/social/tiktok-config.mjs';
 import {handleHostedWorkspaces} from '../modules/workspaces/runtime.mjs';
