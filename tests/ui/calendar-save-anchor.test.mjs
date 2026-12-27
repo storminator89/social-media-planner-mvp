@@ -1,3 +1,4 @@
+import {attachPlannerViews} from './planner-render-fixture.mjs';
 import {proposalLabel,proposalTime} from '../../public/ai-plan.js';
 import {preservationContext} from './preservation-context.mjs';
 import {createComposerMedia} from '../../public/composer-media.js';
@@ -43,7 +44,7 @@ async function harness(t,{local='2026-12-01T10:00',postZone='Europe/Berlin',cale
   $:s=>fields[s],$$:()=>[{value:'mastodon'}],setComposerBusy(){},focusComposerErrors(){},notify:x=>notices.push(x),currentZone:()=>calendarZone,closeComposer(){closes++},render(){},workspaceUI:{beforePostSave(){},afterPostSave(){cleanups++},retainNewerInput(){retains++}},
   days:['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'],dateLabel:(d,o)=>new Intl.DateTimeFormat('de-DE',o).format(d),esc:s=>String(s??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;'),icon:()=>'',platform:()=>'',scheduleNeedsReview:()=>false,postLabelDescription:()=>'',renderAgenda:posts=>posts.map(p=>p.id).join(',')});
  c.composerImages.reset(post.mediaItems);c.composerMedia=c.composerImages.selected;
- for(const name of ['currentComposerRawTags','editorSnapshot','savePost','persist','visiblePeriod','periodPosts','renderMonth'])vm.runInContext(actual(name),c);
+ for(const name of ['currentComposerRawTags','editorSnapshot','savePost','persist','visiblePeriod','periodPosts'])vm.runInContext(actual(name),c);
  c.initialEditor=c.editorSnapshot();
  return {c,fields,requests,store,repo,env,before,mediaBefore,ready,resolveWrite,notices,get closes(){return closes},get retains(){return retains},get cleanups(){return cleanups}};
 }
@@ -56,7 +57,7 @@ async function assertPreserved(h,local,zone){
 for(const date of ['2026-12-01','2027-01-01','2027-08-01','2027-02-01','2028-02-29','2027-12-31'])test(`actual scheduled save retains displayed month for ${date}`,async t=>{
  const local=date+'T10:00',h=await harness(t,{local});await h.c.savePost('scheduled');const post=await assertPreserved(h,local,'Europe/Berlin');
  assert.equal(dateKey(h.c.anchor),date);const period=h.c.visiblePeriod();assert.equal(dateKey(period.start),date.slice(0,7)+'-01');const projected=calendarPosts([post],'Europe/Berlin');assert.equal(h.c.periodPosts(projected).length,1);
- const html=h.c.renderMonth(projected),label=new Intl.DateTimeFormat('de-DE',{day:'numeric',month:'long'}).format(h.c.anchor);assert.match(html,new RegExp(`<section class="month-cell [^"]*" aria-label="${label}"[^>]*>[\\s\\S]*?data-post-id="keep-post"`));const cell=html.split(`<section `).find(x=>x.includes(`aria-label="${label}"`));assert.ok(cell);assert.doesNotMatch(cell.split('>')[0],/muted/);assert.equal(h.c.calendarStatus,'all');
+ const html=attachPlannerViews(h.c).renderMonth(projected),label=new Intl.DateTimeFormat('de-DE',{day:'numeric',month:'long'}).format(h.c.anchor);assert.match(html,new RegExp(`<section class="month-cell [^"]*" aria-label="${label}"[^>]*>[\\s\\S]*?data-post-id="keep-post"`));const cell=html.split(`<section `).find(x=>x.includes(`aria-label="${label}"`));assert.ok(cell);assert.doesNotMatch(cell.split('>')[0],/muted/);assert.equal(h.c.calendarStatus,'all');
 });
 for(const range of ['week','month'])test(`week/month switching after save retains the saved day from ${range}`,async t=>{
  const h=await harness(t,{range});await h.c.savePost('scheduled');assert.equal(dateKey(h.c.anchor),'2026-12-01');h.c.range='week';let p=h.c.visiblePeriod();assert.equal(dateKey(p.start),'2026-11-30');assert.equal(dateKey(p.end),'2026-12-06');h.c.range='month';p=h.c.visiblePeriod();assert.equal(dateKey(p.start),'2026-12-01');assert.equal(dateKey(p.end),'2026-12-31');

@@ -1,3 +1,7 @@
+import {actionIcon as icon} from '../../public/takt-icons.js';
+import {escapeText as esc} from '../../public/html.js';
+import {dateLabel,days,platform,stack} from '../../public/planner-presentation.js';
+import {attachPlannerViews} from './planner-render-fixture.mjs';
 import {plannerKey} from '../../public/planner-keys.js';
 import {proposalLabel,proposalTime} from '../../public/ai-plan.js';
 import {calendarActivity,renderActivity,activitySummary} from '../../public/calendar-activity.js';
@@ -53,8 +57,13 @@ function harness(t,{state=fixture(),status='all',channel='all',query='',tag='',s
   const c=vm.createContext({proposalLabel,proposalTime,...videoContext(),ideaReuseNavigation:0,ideaReuseUI:null,draftShelf:()=>'',calendarActivity,renderActivity,activitySummary,activitySnapshot:null,activityRequest:null,refreshCalendarActivity(){},draftGrouping:'none',dateShiftUI:null,draftLabelsUI:null,draftReplaceUI:null,archiveDraftsUI:null,queueSwapUI:null,queuePriorityUI:null,queueReflowUI:null,returnDraftsUI:null,state:freeze(state),view:'queue',range:'month',anchor:new Date('2026-10-15T12:00'),channel,query,postTag:tag,ideaTag:'',calendarStatus:'review',queueStatus:status,queueMode:'plan',queueCalendarReturnDay:null,plannerLoaded:true,journal:{},refreshJournal(){},currentQueueDeliveryRenderer:()=>()=>'',saving:false,workspacePlannerReading:false,config:{},Date,Intl,Set,Map,document:doc,window:{addEventListener:(name,fn)=>windowHandlers.set(name,fn)},location,history,$,$$:()=>[],
     channelQueue,renderChannelQueue,queueCalendarDay,queuePriorityAvailable,QUEUE_STATUSES,dateShiftProblem,plannerViews,calendarTime,calendarPosts,planningStatus,periodSummary,CHANNELS,dateKey,addDays,startOfWeek,zonedNow,filterPosts,displayTitle,effectiveText,variantCount,postLabelOptions,inspectScheduleBinding,renderPlanningHint,
     renderQueueModes,connectionsPanel:{hide(){},show(){}},openComposer:forbidden('composer'),persist:forbidden('persist'),fetch:forbidden('fetch'),store:{save:forbidden('store.save'),uploadMedia:forbidden('upload')},localStorage:{setItem:forbidden('storage')},sessionStorage:{setItem:forbidden('storage')},requestAnimationFrame:forbidden('deferred focus'),
-    days:['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'],dateLabel:(d,o={})=>new Date(d).toLocaleDateString('de-DE',o),esc:value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),icon:name=>`<svg aria-hidden="true" data-test-icon="${name}"></svg>`,platform:()=>'',stack:()=>''});
-  for(const name of ['currentZone','mediaSource','cover','scheduleNeedsReview','badge','shownTime','calendarContext','renderCalendarSummary','postLabelDescription','postLabels','postCard','relevantPosts','visiblePeriod','periodPosts','emptyState','renderWeek','renderMobileWeek','renderMonth','renderAgenda','renderPostLabelFilter','renderPlanningChannelControls','render','goView','openQueueCalendar']){
+    days,dateLabel,esc,icon,platform,stack});
+  const modular=source.includes('planner-cards.js');
+  if(modular)attachPlannerViews(c);
+  const oldCardFns=['badge','shownTime','calendarContext','postLabelDescription','postLabels','postCard','renderWeek','renderMobileWeek','renderMonth','renderAgenda'];
+  for(const name of ['currentZone','mediaSource','cover','scheduleNeedsReview','renderCalendarSummary','relevantPosts',
+    'visiblePeriod','periodPosts','emptyState',...(modular?[]:oldCardFns),'renderPostLabelFilter','renderPlanningChannelControls',
+    'render','goView','openQueueCalendar']){
     if(name==='mediaSource'){vm.runInContext(source.split('\n').find(l=>l.startsWith('const mediaSource=')),c);continue;}
     if(name==='openQueueCalendar'&&!source.includes('function openQueueCalendar('))continue;
     vm.runInContext(actual(name,source),c);

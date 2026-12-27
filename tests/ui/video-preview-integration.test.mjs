@@ -1,3 +1,4 @@
+import {cardsFor} from './planner-render-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -27,8 +28,14 @@ test('actual cover is noninteractive in card/agenda and playable only when expli
  assert.match(compact,/class="takt-icon/);
  assert.doesNotMatch(compact,/class="video-card-label"/);
  const playable=context.cover({mediaItems:[media]},'',true);assert.match(playable,/<video[^>]+controls playsinline/);assert.match(playable,/src="\/api\/planner\/media\/video"/);
- // The two clickable list renderers must not opt into the playable branch.
- assert.doesNotMatch(actual('postCard'),/cover\([^)]*,[^)]*,\s*true\)/);assert.doesNotMatch(actual('renderAgenda'),/cover\([^)]*,[^)]*,\s*true\)/);
+ // Verify the rendered content, including the actual non-playable cover branch.
+ const row={...context.editorPost(),status:'scheduled',id:'video-entry',mediaItems:[media],
+   calendarTime:{local:'2027-01-01T12:00',sourceZone:'UTC'},tags:[]};
+ const cards=cardsFor({cover:context.cover});
+ for(const markup of [cards.postCard(row),cards.renderAgenda([row])]){
+   assert.match(markup,/data-poster-src=/);
+   assert.doesNotMatch(markup,/<video/);
+ }
 });
 test('actual renderPreview keeps controls/player position while updating description safely',()=>{
  const h=harness();h.context.renderPreview();assert.match(h.$('#preview-cover').innerHTML,/<video[^>]+controls/);const player=h.video;player.currentTime=3.5;

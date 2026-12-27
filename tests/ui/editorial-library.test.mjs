@@ -1,3 +1,4 @@
+import {attachPlannerViews} from './planner-render-fixture.mjs';
 import {proposalLabel,proposalTime} from '../../public/ai-plan.js';
 import {calendarActivity,renderActivity,activitySummary} from '../../public/calendar-activity.js';
 import test from 'node:test';
@@ -11,7 +12,7 @@ function harness(view){
  const fields=new Map();
  const $=selector=>{if(!fields.has(selector))fields.set(selector,{hidden:false,dataset:{},classList:{toggle(){}},setAttribute(name,value){this[name]=value;},replaceChildren(child){this.child=child;}});return fields.get(selector);};
  const context=vm.createContext({proposalLabel,proposalTime,plannerLoaded:true,cover:()=>'',draftShelf:()=>'',calendarActivity,renderActivity,activitySummary,activitySnapshot:null,activityRequest:null,refreshCalendarActivity(){},draftGrouping:'none',dateShiftUI:null,draftLabelsUI:null,draftReplaceUI:null,archiveDraftsUI:null,queueSwapUI:null,queuePriorityUI:null,queueReflowUI:null,returnDraftsUI:null,view,$,$$:()=>[],document:{body:{dataset:{}}},history:{replaceState(){}},renderPostLabelFilter(){},renderPlanningChannelControls(){},connectionsPanel:{show(){},hide(){}},state:{posts:[],channels:[]},CHANNELS:[],channel:'all',query:'',ideaTag:'',postTag:'',calendarStatus:'all',range:'week',anchor:new Date('2026-11-09'),currentZone:()=> 'Europe/Berlin',visiblePeriod:()=>({start:new Date('2026-11-09'),end:new Date('2026-11-15')}),dateLabel:()=> '15. November',dateKey:()=> '2026-11-09',filterPosts,relevantPosts:()=>[],periodPosts:posts=>posts,renderIdeas:()=>'<label>Test filter</label>',emptyState:(title,action,label)=>JSON.stringify({title,action,label}),renderHomeOverview:()=>'<div>Overview</div>'});
- vm.runInContext(renderer,context);context.render();return {context,$};
+ attachPlannerViews(context);vm.runInContext(renderer,context);context.render();return {context,$};
 }
 test('ideas library keeps label filtering, focused heading and existing creation action',()=>{
  const {context,$}=harness('ideas');assert.equal(context.document.body.dataset.editorialView,'ideas');assert.equal($('.overview').hidden,true);assert.equal($('#page-title').textContent,'Ideen');assert.equal($('.create-post').dataset.action,'new-idea');assert.equal($('#idea-label-filter-wrap').hidden,false);assert.equal($('#idea-label-filter-wrap').child,$('#content .idea-label-filter'));assert.equal($('#channel-filter-wrap').hidden,true);
@@ -38,7 +39,7 @@ test('library additions are bundled by normal stylesheet entry and do not invent
 });
 test('zero matching drafts expose only the empty-state reset, while matching results keep their summary',()=>{
  const {context,$}=harness('drafts');context.query='missing';context.render();assert.equal($('#post-filter-summary').hidden,true);assert.equal(JSON.parse($('#content').innerHTML).action,'clear-filters');
- context.relevantPosts=()=>[{id:'draft',updatedAt:'2026-11-09T10:00:00Z'}];context.esc=String;context.displayTitle=()=> 'Test';context.postCard=()=>'<button>Existing draft</button>';context.icon=()=>'';context.render();assert.equal($('#post-filter-summary').hidden,false);assert.match($('#content').innerHTML,/Existing draft/);assert.match($('#content').innerHTML,/data-watch="draft"/);assert.doesNotMatch($('#content').innerHTML,/clear-filters/);
+ context.relevantPosts=()=>[{id:'draft',status:'draft',text:'Existing draft',channels:['facebook'],tags:[],updatedAt:'2026-11-09T10:00:00Z'}];context.esc=String;context.displayTitle=()=> 'Test';context.icon=()=>'';context.render();assert.equal($('#post-filter-summary').hidden,false);assert.match($('#content').innerHTML,/Existing draft/);assert.match($('#content').innerHTML,/data-watch="draft"/);assert.doesNotMatch($('#content').innerHTML,/clear-filters/);
 });
 test('mobile high-zoom library creation action stays in flow and content clears bottom navigation',()=>{
  const css=readFileSync(new URL('../../public/editorial-library.css',import.meta.url),'utf8');const fix=css.slice(css.indexOf('/* Review fix:'));
@@ -57,7 +58,7 @@ test('leaving libraries restores calendar and list controls without losing plann
  context.plannerLoaded=true;
  context.state.posts.push({id:'draft',status:'draft',channels:['bluesky']});
  context.renderCalendarSummary=()=>'<div>Safe planning summary</div>';
- context.renderWeek=()=>'<div>Week</div>';context.renderMonth=()=>'<div>Month</div>';context.renderAgenda=()=>'<div>Agenda</div>';
+ context.renderWeek=()=>'<div>Week</div>';context.renderMonth=()=>'<div>Month</div>';
  context.view='calendar';context.render();
  assert.equal(context.document.body.dataset.editorialView,'');
  assert.equal(context.document.body.dataset.plannerView,'calendar');
@@ -68,8 +69,10 @@ test('leaving libraries restores calendar and list controls without losing plann
  assert.equal($('#timezone').textContent,'Europe/Berlin');
  assert.equal($('.create-post').dataset.action,'new-post');
  assert.match($('#content').innerHTML,/Safe planning summary.*Week/);
+ context.relevantPosts=()=>[{id:'test',status:'scheduled',channels:['facebook'],text:'Agenda',
+   calendarTime:{local:'2026-11-09T12:00',instant:'2026-11-09T11:00:00Z',sourceZone:'Europe/Berlin'}}];
  context.view='list';context.channel='facebook';context.render();
  assert.equal($('#page-title').textContent,'Beitragsliste');
  assert.equal($('#fill-calendar-slots').hidden,true);
- assert.match($('#content').innerHTML,/Safe planning summary.*Agenda/);
+ assert.match($('#content').innerHTML,/Safe planning summary[\s\S]*Agenda/);
 });

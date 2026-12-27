@@ -1,14 +1,10 @@
-import {queuePriorityAvailable} from '../../public/channel-queue.js';
+import {attachPlannerViews} from './planner-render-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {proposeCalendarReschedule,rescheduleDay} from '../../public/calendar-reschedule.js';
 import {createCalendarRescheduler,CALENDAR_DRAG_TYPE} from '../../public/calendar-reschedule-ui.js';
-import {calendarTime,calendarPosts,planningStatus} from '../../public/calendar-model.js';
-import {CHANNELS,dateKey,addDays,startOfWeek,zonedNow,displayTitle} from '../../public/model.js';
-import {scheduleLocalTime} from '../../public/workflows/posting-schedules.mjs';
-const app=readFileSync(process.env.CALENDAR_RESCHEDULE_REVIEW_BASE?`${process.env.CALENDAR_RESCHEDULE_REVIEW_BASE}/public/app.js`:new URL('../../public/app.js',import.meta.url),'utf8');
+import {calendarTime, calendarPosts} from '../../public/calendar-model.js';
 const freeze=value=>{if(value&&typeof value==='object'){Object.freeze(value);Object.values(value).forEach(freeze);}return value;};
 function post(local='2027-01-31T10:15',zone='Europe/Berlin',extra={}){return {id:'p',status:'scheduled',text:'Original',title:'Title',channels:['mastodon'],variantTexts:{mastodon:'Different'},tags:['One'],media:{id:'img',url:'/api/planner/media/img',alt:'Original'},scheduledAt:local,timeZone:zone,scheduledInstant:calendarTime({status:'scheduled',scheduledAt:local,timeZone:zone},zone).instant,scheduleBinding:null,...extra};}
 for(const value of [null,undefined,{},[],9,'','2027-02-29','2027-04-31','2027-13-01','2027-01-00','2027-1-01','2027-01-01\n','0000-01-01','999-01-01','2027-01-01T12:00','2027-01-01" bad'])test(`reschedule rejects malformed day ${JSON.stringify(value)}`,()=>assert.throws(()=>rescheduleDay(value)));
@@ -44,8 +40,10 @@ test('busy or existing own dialog does not replace current intent',()=>{const h=
 test('double drop, post-drag click and stale replay cannot reopen or replace editor',()=>{const h=uiHarness();h.start();h.drop();h.drop();assert.equal(h.container.emit('click',{target:h.source}).stopped,true);assert.equal(h.applied.length,1);h.container.emit('dragend');h.drop();assert.equal(h.applied.length,1);h.tick();assert.equal(h.container.emit('click',{target:h.source}).stopped,false);});
 test('DST drag failure keeps original and opens date field for another choice',()=>{const h=uiHarness({original:post('2027-03-27T02:30')});h.day.dataset.calendarDay='2027-03-28';h.start();h.drop();assert.equal(h.applied.length,0);assert.equal(h.dialog.open,true);assert.match(h.fields.get('[data-reschedule-error]').textContent,/Zeitumstellung/);h.submit('2027-03-29');assert.equal(h.applied.length,1);});
 
-function actual(name){const start=app.search(new RegExp(`(?:async )?function ${name}\\(`));assert.ok(start>=0,name);const next=app.slice(start+1).search(/\n(?:async )?function /);return app.slice(start,next<0?undefined:start+next+1);}
-function renderHarness(){const c=vm.createContext({queuePriorityAvailable,view:'calendar',range:'week',anchor:new Date('2027-01-31T12:00'),channel:'all',query:'',postTag:'',calendarStatus:'all',state:{channels:[]},dateKey,startOfWeek,addDays,zonedNow,displayTitle,calendarTime,planningStatus,CHANNELS,days:['Mo','Di','Mi','Do','Fr','Sa','So'],currentZone:()=> 'Europe/Berlin',dateLabel:(d,o)=>new Intl.DateTimeFormat('de-DE',o).format(d),esc:s=>String(s??'').replaceAll('"','&quot;').replaceAll('<','&lt;'),icon:()=>'',platform:()=>'',stack:()=>'',cover:()=>'',calendarContext:()=>'',postLabels:()=>'',postLabelDescription:()=>'',scheduleNeedsReview:()=>false,variantCount:()=>0,queueCalendarDay:()=>null,renderPlanningHint:()=>''});for(const name of ['shownTime','badge','postCard','visiblePeriod','periodPosts','renderWeek','renderMobileWeek','renderMonth','renderAgenda'])vm.runInContext(actual(name),c);return c;}
+function renderHarness(){
+  return attachPlannerViews({view:'calendar',anchor:new Date('2027-01-31T12:00'),
+    state:{channels:[]},currentZone:()=> 'Europe/Berlin'});
+}
 function noNestedButtons(value){let open=0;for(const tag of value.match(/<\/?button\b[^>]*>/g)||[]){if(tag.startsWith('</')){assert.equal(open,1);open--;}else{assert.equal(open,0);open++;}}assert.equal(open,0);}
 for(const method of ['renderWeek','renderMonth','renderMobileWeek','renderAgenda'])test(`actual ${method} exposes sibling keyboard/mobile action`,()=>{const c=renderHarness(),rows=calendarPosts([post()], 'Europe/Berlin'),html=method==='renderMobileWeek'?c[method](rows,new Date('2027-01-25T12:00')):c[method](rows);assert.match(html,/data-reschedule-post="p"[^>]*aria-label="Original verschieben"/);assert.match(html,/>Verschieben<\/button>/);noNestedButtons(html);if(method==='renderWeek'||method==='renderMonth'){assert.match(html,/data-calendar-day="2027-01-31"/);assert.match(html,/draggable="true" data-calendar-post="p"/);}});
 for(const view of ['queue','list','drafts'])test(`no new reschedule action leaks into ${view}`,()=>{const c=renderHarness();c.view=view;const html=c.renderAgenda(calendarPosts([post()], 'Europe/Berlin'));assert.doesNotMatch(html,/data-reschedule-post|data-calendar-post/);});

@@ -1,3 +1,6 @@
+import {platform,stack,dateLabel,postLabels} from './planner-presentation.js';
+import {createPostCards} from './planner-cards.js';
+import {renderMonth, renderWeek} from './planner-calendar.js';
 import {escapeText as esc} from './html.js';
 import {openExperiments} from './experiments.js';
 import {communityTopics} from './workflows/community-topics.mjs';
@@ -20,7 +23,7 @@ import {brandPicker} from './ai-brands.js';
 import {openAIPlan,proposalTime,proposalLabel} from './ai-plan.js';
 import {takePost,describeImage} from './ai-gallery.js';
 import {openAIDesk,registerAIComposer,openPlannerAI} from './ai-desk.js';
-import {calendarActivity,renderActivity,activitySummary} from './calendar-activity.js';
+import {calendarActivity, activitySummary} from './calendar-activity.js';
 import {PLANNER_IMAGE_BYTES} from './data-client/planner-targets.mjs';
 import {createComposerConnection,createComposerReview,createComposerAccountReview,createComposerImmediateReview,loginSupportsMedia} from './composer-review.js';
 import {createComposerLogin} from './composer-login.js';
@@ -29,9 +32,8 @@ import {batchCandidates,createBatchCandidateReader,batchConnections,createBatchC
 import {batchConnectionsButton,openBatchConnections} from './queue-batch-connections.js';
 import {captureBatchConnection,startBatchConnection} from './queue-batch-login.js';
 import {batchShortcut,openBatchSchedule,immediateShortcut,openBatchImmediate} from './queue-batch.js';
-import {actionIcon as icon,channelIconName} from './takt-icons.js';
+import {actionIcon as icon} from './takt-icons.js';
 import {imageOnlyPlanningAllowed} from './image-only-planning.js';
-import {effectiveMediaItems} from './workflows/media-items.mjs';
 import {canHandoffMastodon,sameComposerRoute,queueDeliveryRenderer,openQueuedX,queuedAccount,queuedRenewal,queuedLogin,queuedLoginReview,queuedReturnProvider} from './queue-delivery.js';
 import {consumeBlueskyLogin} from './bluesky-login.js';
 import {consumeQueueLogin,createQueueLoginRetry,forgetQueueLogin,queueLoginProviders,readQueueLogins,rememberQueueLogin,startQueueLogin} from './queue-login.js';
@@ -62,7 +64,7 @@ import {createPostTemplatePicker} from './post-template-picker.js';
 import {createDraftBatchUI} from './draft-batch-ui.js';
 import {createArchiveDraftsUI} from './archive-drafts-ui.js';
 import {createDateShiftUI, dateShiftProblem} from './date-shift-ui.js';
-import {calendarSlots, selectCalendarSlot, renderDayPlan, renderCalendarEntries, loadCalendarRange, rememberCalendarRange} from './calendar-appointments.js';
+import {calendarSlots, selectCalendarSlot, renderDayPlan, loadCalendarRange, rememberCalendarRange} from './calendar-appointments.js';
 import {createPlannerSearch,plannerSearchPage,plannerViews} from './planner-search.js';
 import {defaultPostChannels} from './composer-shelf.js';
 import {editorialMedia, videoDraftChannels, renderMediaLibrary, insightPeriods, renderPlanningInsights, stageStudioAnalysis} from './editorial-dashboard.js';
@@ -86,8 +88,8 @@ import {createSavedImagePicker} from './saved-image-picker.js';
 import {installPlanningClock,planningClockKey} from './planning-clock.js';
 import {renderChannelTextReview} from './channel-text-review.js';
 import {loadedImageSize,renderChannelMediaReview} from './channel-media-review.js';
-import {renderPlanningGuidance,renderPlanningHint} from './planning-guidance.js';
-import {renderChannelQueue,renderQueueDeliveryGroup,channelQueue,queueCalendarDay,queuePriorityAvailable,QUEUE_STATUSES} from './channel-queue.js';
+import {renderPlanningGuidance} from './planning-guidance.js';
+import {renderChannelQueue, channelQueue, queueCalendarDay, queuePriorityAvailable, QUEUE_STATUSES} from './channel-queue.js';
 import {createImageStudio} from './image-studio.js';
 import {installVisualEditor,updateVisualPresentation} from './visual-editor.js';
 import {draftSequence,installDraftViewer} from './draft-viewer.js';
@@ -110,15 +112,11 @@ import { createPostingTimesUI } from './posting-times-ui.js';
 import { createEditorTiming } from './editor-timing.js';
 import { inspectScheduleBinding } from './workflows/posting-schedules.mjs';
 import { duplicateTaktDraft } from './workflows/queue.mjs';
-import { effectiveText, hasTextVariant, selectedVariantTexts, variantCount, inheritedChannels } from './variants.js';
-import { CHANNELS, dateKey, addDays, startOfWeek, localDateTime, displayTitle, characterCount, validatePost, filterPosts, normalizeState, defaultTimeZone, zonedNow, zonedInstant, isTimeZone } from './model.js';
+import {effectiveText, hasTextVariant, selectedVariantTexts, inheritedChannels} from './variants.js';
+import {CHANNELS, dateKey, addDays, startOfWeek, displayTitle, characterCount, validatePost, filterPosts, normalizeState, defaultTimeZone, zonedNow, zonedInstant, isTimeZone} from './model.js';
 import { browserStore, loadInitialState } from './store.js';
 const $=s=>document.querySelector(s);const $$=s=>[...document.querySelectorAll(s)];
 const hydrateIcons=(root=document)=>root.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
-const platform=(id,size='')=>{const c=CHANNELS.find(c=>c.id===id);return c?`<span class="platform-icon ${size}" data-platform-color="${c.id}" title="${esc(c.name)}" ${size==='small'?`role="img" aria-label="${esc(c.name)}"`:'aria-hidden="true"'}>${icon(channelIconName(id))}</span>`:''};
-const stack=channels=>`<span class="platform-stack">${channels.map(id=>platform(id,'small')).join('')}</span>`;
-const days=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
-const dateLabel=(date,options={})=>new Date(date).toLocaleDateString('de-DE',options);
 const videoPreviewURLs=createVideoPreviewURLs();
 let videoSelectionController=null,videoWorkspaceVersion=2;
 let composerChannelMedia=null,channelMediaUI=null,channelPreviewIndex={},channelMediaFenced=false;
@@ -253,13 +251,15 @@ function setComposerBusy(busy){if(busy){savedTextPicker?.close({restoreFocus:fal
 function currentZone(){return state?.settings?.timezone||config.timezone||defaultTimeZone()}
 function cover(post,extra='',playable=false){const items=post.channelMediaItems?.[typeof channel!=='undefined'&&channel!=='all'?channel:(post.calendarChannels??post.channels)?.[0]]||post.mediaItems||[],first=items[0];const src=mediaSource(first);if(src&&isVideoMedia(first)&&!playable&&extra==='agenda-cover')return `<div class="cover agenda-cover agenda-video" data-poster-src="${esc(src)}" role="img" aria-label="${esc(first.alt||first.name)}" title="Video · ${esc(first.name)}">${icon('video')}</div>`;if(src&&isVideoMedia(first)&&!playable)return `<div class="cover ${extra}" data-poster-src="${esc(src)}" role="img" aria-label="${esc(first.alt||first.name)}"><span class="video-card-label">▶ Video · ${esc(first.name)}</span></div>`;if(src&&isVideoMedia(first))return `<div class="cover ${extra}"><video class="cover-image" src="${esc(src)}" controls playsinline preload="metadata" aria-label="${esc(first.alt||first.name)}"></video></div>`;if(src)return `<div class="cover ${extra}"><img class="cover-image" src="${esc(src)}" alt="${esc(first.alt)}" loading="lazy">${items.length>1?`<span class="media-count">${items.length} Bilder</span>`:''}</div>`;return post.cover&&!post.channelMediaItems?`<div class="cover cover-${post.cover} ${extra}" role="img" aria-label="Abstrakte Demo-Illustration"></div>`:''}
 function scheduleNeedsReview(post){return !!post.scheduleBinding&&inspectScheduleBinding(post,state.channels).state==='needs_review';}
-function badge(post){const status=planningStatus(post,{needsReview:scheduleNeedsReview(post)});return `<span class="status ${status.kind}" title="Planungsstatus · kein Veröffentlichungsnachweis">${status.label}</span>`}
-function shownTime(post){return post.calendarTime||calendarTime(post,currentZone())}
-function calendarContext(post){const t=shownTime(post);return t&&t.sourceZone!==currentZone()?`<span class="calendar-source-time">Original: ${esc(t.sourceLocal.slice(0,10))} · ${esc(t.sourceLocal.slice(11))} ${esc(t.sourceZone)}</span>`:''}
+
 function renderCalendarSummary(visiblePosts){
-  const canShift=visiblePosts.filter(post=>post.status!=='activity'&&!dateShiftProblem(post)&&
-    state.channels.some(item=>item.id===post.channels[0]&&item.enabled)).length>=2;
-  return activitySummary(visiblePosts,activitySnapshot,canShift);
+  const enabled = new Set(state.channels.filter(c=>c.enabled).map(c=>c.id));
+  let eligible = 0;
+  for(const post of visiblePosts){
+    if(post.status==='activity'||dateShiftProblem(post)||!enabled.has(post.channels[0]))continue;
+    if(++eligible===2)break;
+  }
+  return activitySummary(visiblePosts,activitySnapshot,eligible>=2);
 }
 function downloadCalendar(){
   if(!plannerLoaded||!['calendar','list'].includes(view))return;
@@ -279,37 +279,6 @@ function downloadCalendar(){
   const label=count===1?'1 Termin':`${count} Termine`;
   notify(`${label} exportiert.${skipped?` ${skipped} ohne eindeutigen Zeitpunkt ausgelassen.`:''}`);
 }
-function postLabelDescription(post){return `${scheduleNeedsReview(post)?', Termin prüfen':''}${post.tags?.length?`, Labels: ${post.tags.join(', ')}`:''}`}
-function postLabels(post){const tags=post.tags||[];return tags.length?`<span class="post-labels" aria-label="Redaktionelle Labels: ${esc(tags.join(', '))}">${tags.slice(0,2).map(tag=>`<span title="${esc(tag)}">${esc(tag)}</span>`).join('')}${tags.length>2?`<span>+${tags.length-2}</span>`:''}</span>`:''}
-function proposalCard(post){
-  const names=post.channels.map(id=>CHANNELS.find(c=>c.id===id)?.name).join(' · ');
-  return `<button type="button" data-proposal="${esc(post.id)}"><small>${esc(post.calendarTime.local.slice(11,16))} · Entwurf</small>
-    <strong>${esc(post.title||displayTitle(post))}</strong><small>${esc(names)}</small></button>`;
-}
-function postCard(post,occurrence=null,editedAt=null){
-  if(post.suggested)return proposalCard(post);
-  if(post.status==='activity')return renderActivity(post);
-  const draft=post.status==='draft',original=draft&&isPreservedOriginalCopy(post.id),title=draft&&post.title?.trim();
-  const clock=draft?'':shownTime(post)?.local.slice(11,16);
-  const updated=draft&&editedAt?.format&&Number.isFinite(Date.parse(post.updatedAt))
-    ?editedAt.format(new Date(post.updatedAt)):'';
-  const content=post.calendarText??(channel==='all'?post.text:effectiveText(post,channel));
-  const variants=post.calendarChannels?post.calendarChannels.filter(id=>hasTextVariant(post,id)).length:variantCount(post);
-  const preview=content||(!title?(post.calendarTitle??displayTitle(post)):'');
-  return `${view==='calendar'?'<div class="calendar-post-wrap">':''}<button class="post-card" data-post-id="${esc(post.id)}" ${typeof occurrence==='string'?`data-draft-occurrence="${esc(occurrence)}" `:''}${view==='calendar'?`draggable="true" data-calendar-post="${esc(post.id)}"`: ''} aria-label="${title?esc(title)+', ':''}${original?'Original-Entwurf, ':''}${esc((post.calendarTitle??displayTitle(post)))}, ${draft?'Entwurf'+(updated?', bearbeitet '+esc(updated):''):`geplant ${esc(clock)} Uhr, ${esc(currentZone())}`}${esc(postLabelDescription(post))}">
-    <div class="post-card-head">
-      <span class="post-time" title="${draft?'Zuletzt bearbeitet · ':''}${esc(currentZone())}">${icon(draft?'edit':'clock')}${updated?`<time datetime="${esc(post.updatedAt)}">${esc(updated)}</time>`:draft?'Entwurf':esc(clock)}</span>
-      ${post.status==='draft'&&!post.channels.length?'<span class="draft-continue">Ohne Kanal</span>':stack(post.calendarChannels??post.channels)}
-    </div>
-    ${cover(post)}${title?`<strong class="post-card-title">${esc(title)}</strong>`:''}${original?'<span class="original-draft-badge">Original-Entwurf</span>':''}
-    ${preview?`<p class="post-card-text">${esc(preview)}</p>`:''}${calendarContext(post)}${postLabels(post)}
-    <div class="post-card-footer">
-      ${draft?'':badge(post)}
-      ${variants?`<span class="variant-count" title="${variants} individuelle Kanaltexte">${icon('layers')}${variants}</span>`:''}
-      ${draft?`<span class="draft-continue">${icon('edit')} Bearbeiten</span>`:''}
-    </div>
-  </button>${view==='calendar'?`<button type="button" class="calendar-reschedule" data-reschedule-post="${esc(post.id)}" aria-label="${esc((post.calendarTitle??displayTitle(post)))} verschieben">Verschieben</button></div>`:''}`
-}
 function relevantPosts(){
   if(view==='calendar'&&query&&queueCalendarReturnDay&&['all','planned','past','review'].includes(calendarStatus)){
     return channelQueue(state,{channel,query,tag:postTag,status:calendarStatus,journal}).rows;
@@ -317,124 +286,19 @@ function relevantPosts(){
   return calendarPosts(filterPosts(state.posts,{channel,query,tag:postTag,status:view==='drafts'?'draft':'scheduled'}),currentZone()).filter(p=>view==='drafts'||calendarStatus==='all'||planningStatus(p,{needsReview:scheduleNeedsReview(p)}).kind===calendarStatus);
 }
 function visiblePeriod(){if(range==='day')return {start:anchor,end:anchor};if(range==='month'){const start=new Date(anchor.getFullYear(),anchor.getMonth(),1);return {start,end:new Date(anchor.getFullYear(),anchor.getMonth()+1,0)}}return {start:startOfWeek(anchor),end:addDays(startOfWeek(anchor),6)}}
-function periodPosts(posts){const p=visiblePeriod();return posts.filter(x=>x.calendarTime&&x.calendarTime.local.slice(0,10)>=dateKey(p.start)&&x.calendarTime.local.slice(0,10)<=dateKey(p.end))}
+
+function periodPosts(posts){
+  const {start,end}=visiblePeriod(),from=dateKey(start),through=dateKey(end);
+  return posts.filter(post=>{
+    const date=post.calendarTime?.local.slice(0,10);
+    return date>=from&&date<=through;
+  });
+}
 function emptyState(title,action='new-post',label='Beitrag erstellen'){
   const art=view==='calendar'||view==='list'?'calendar':'flow';
   const filtered=action?.startsWith('clear-');
   if(view==='archive'&&!filtered&&!action)return `<div class="empty-state"><span class="archive-empty-icon" aria-hidden="true">${icon('archive')}</span><p class="empty-state-label">${esc(title)}</p><button type="button" class="button subtle" data-view="backlog">${icon('layers')}Inhalte öffnen</button></div>`;
   return `<div class="empty-state">${filtered?`<div class="empty-icon" aria-hidden="true">${icon('search')}</div>`:`<span class="takt-art takt-art--${art}" aria-hidden="true"></span>`}<p class="empty-state-label">${esc(title)}</p>${action?`<button type="button" class="button ${filtered?'subtle':'primary'}" data-action="${esc(action)}">${icon(filtered?"x":"plus")}${esc(label)}</button>`:''}</div>`;
-}
-function renderWeek(posts,slots=[]){
-  const start=startOfWeek(anchor);
-  const today=dateKey(zonedNow(currentZone()));
-  const columns=Array.from({length:7},(_,i)=>{
-    const day=addDays(start,i),key=dateKey(day);
-    const isToday=key===today;
-    const entries=posts.filter(p=>p.calendarTime?.local.startsWith(key));
-    const offered=slots.filter(slot=>slot.candidate.local.startsWith(key));
-    return `<section class="day-column ${i>4?'weekend':''} ${isToday?'is-today':''}" aria-label="${dateLabel(day,{weekday:'long',day:'numeric',month:'long'})}" data-calendar-day="${key}">
-      <div class="day-heading">
-        <button type="button" class="day-date" data-open-day="${key}" aria-label="${dateLabel(day,{weekday:'long',day:'numeric',month:'long'})} öffnen"${isToday?' aria-current="date"':''}><span class="day-name">${days[i].slice(0,2)}</span><span class="day-number">${day.getDate()}</span></button>
-        ${key<today?'':`<button type="button" class="icon-button day-create" data-new-date="${key}" aria-label="Beitrag für ${dateLabel(day,{day:'numeric',month:'long'})} erstellen">${icon('plus')}</button>`}
-      </div>
-      <div class="day-cards">${offered.length?renderCalendarEntries(entries,offered,postCard,renderSlotButton):entries.map(postCard).join('')}</div>
-    </section>`;
-  }).join('');
-  return `<div class="week-grid desktop-week">${columns}</div><div class="mobile-agenda">${renderMobileWeek(periodPosts(posts),start,slots)}</div>`;
-}
-function renderMobileWeek(posts,start,slots=[]){
-  const today=dateKey(zonedNow(currentZone()));
-  return Array.from({length:7},(_,i)=>{
-    const day=addDays(start,i),key=dateKey(day);
-    const entries=posts.filter(p=>p.calendarTime?.local.startsWith(key));
-    const offered=slots.filter(slot=>slot.candidate.local.startsWith(key));
-    return `<section class="mobile-plan-day">
-      <div class="mobile-plan-heading">
-        <h3><button type="button" data-open-day="${key}"${key===today?' aria-current="date"':''}>${dateLabel(day,{weekday:'short',day:'numeric',month:'short'})}${key===today?' <span>Heute</span>':''}</button></h3>
-        ${key<today?'':`<button type="button" class="icon-button" data-new-date="${key}" aria-label="Beitrag für ${dateLabel(day,{day:'numeric',month:'long'})} erstellen">${icon('plus')}</button>`}
-      </div>
-      ${offered.length?renderCalendarEntries(entries,offered,postCard,renderSlotButton):entries.map(postCard).join('')}
-    </section>`;
-  }).join('');
-}
-function renderMonth(posts){
-  const monthStart=new Date(anchor.getFullYear(),anchor.getMonth(),1),start=startOfWeek(monthStart);
-  const monthEnd=new Date(anchor.getFullYear(),anchor.getMonth()+1,0);
-  const cells=Math.ceil((((monthStart.getDay()+6)%7)+monthEnd.getDate())/7)*7;
-  const today=dateKey(zonedNow(currentZone()));
-  const headings=days.map(d=>`<div class="month-weekday">${d.slice(0,2)}</div>`).join('');
-  const byDay=new Map();
-  for(const post of posts){
-    const key=post.calendarTime?.local.slice(0,10);
-    if(!key)continue;
-    if(!byDay.has(key))byDay.set(key,[]);
-    byDay.get(key).push(post);
-  }
-  const compact=[];
-  const grid=Array.from({length:cells},(_,i)=>{
-    const day=addDays(start,i),key=dateKey(day),entries=byDay.get(key)||[];
-    const outside=day.getMonth()!==anchor.getMonth(),label=dateLabel(day,{day:'numeric',month:'long'});
-    const total=entries.length;
-    const hint=total?` · ${total} ${total===1?'Eintrag':'Einträge'}`:'';
-    const dayAction=`data-open-day="${key}" aria-label="${label} öffnen${hint}"${key===today?' aria-current="date"':''}`;
-    compact.push(outside?'<span aria-hidden="true"></span>':
-      `<button type="button" class="month-tap" ${dayAction}>${day.getDate()}${total?'<i aria-hidden="true"></i>':''}</button>`);
-    return `<section class="month-cell ${outside?'muted':''} ${key===today?'is-today':''}" aria-label="${label}" data-calendar-day="${key}">
-      <button type="button" class="month-day-number" ${dayAction}>${day.getDate()}</button>
-      ${key<today?'':`<button type="button" class="icon-button month-add" data-new-date="${key}" aria-label="Beitrag für ${label} erstellen">${icon('plus')}</button>`}
-      ${entries.map(p=>p.suggested?proposalCard(p):p.status==='activity'?renderActivity(p,'month'):`<div class="calendar-post-wrap month-post-wrap"><button class="month-post" draggable="true" data-calendar-post="${esc(p.id)}" data-post-id="${esc(p.id)}" aria-label="${esc(p.calendarTitle??displayTitle(p))}, ${esc(p.calendarTime.local.slice(11,16))} Uhr ${esc(currentZone())}, ${planningStatus(p,{needsReview:scheduleNeedsReview(p)}).label}${esc(postLabelDescription(p))}" title="${esc(p.calendarTitle??displayTitle(p))} · ${planningStatus(p,{needsReview:scheduleNeedsReview(p)}).label}">${scheduleNeedsReview(p)?'<span class="schedule-review-badge" aria-label="Termin prüfen">!</span>':''}${platform((p.calendarChannels??p.channels)[0],'tiny')}<span>${esc(p.calendarTime.local.slice(11,16))} ${esc(p.calendarTitle??displayTitle(p))}</span></button><button type="button" class="calendar-reschedule" data-reschedule-post="${esc(p.id)}" aria-label="${esc(p.calendarTitle??displayTitle(p))} verschieben">Verschieben</button></div>`).join('')}
-    </section>`;
-  }).join('');
-  const agenda=periodPosts(posts);
-  return `<div class="desktop-month"><div class="month-grid" aria-label="Monatsübersicht">${headings}${grid}</div></div>
-    <div class="mobile-month">
-      <div class="month-touch-grid" role="group" aria-label="Monatsübersicht">${headings}${compact.join('')}</div>
-      ${agenda.length?renderAgenda(agenda):'<p class="archive-empty">Keine Einträge im Monat</p>'}
-    </div>`;
-}
-function renderAgenda(posts,{renderDelivery=()=>''}={}){
-  const isQueue=view==='queue';
-  const isCalendar=view==='calendar';
-  if(!posts.length){
-    const filtered=query||channel!=='all'||postTag!==''||((isCalendar||view==='list')&&calendarStatus!=='all');
-    return emptyState(filtered?'Keine passenden Beiträge':'Keine geplanten Beiträge',
-      filtered?'clear-filters':'new-post',filtered?'Filter zurücksetzen':'Beitrag erstellen');
-  }
-  const grouped=new Map();
-  for(const post of posts){
-    const day=post.calendarTime.local.slice(0,10);
-    if(!grouped.has(day))grouped.set(day,[]);
-    grouped.get(day).push(post);
-  }
-  return `<div class="agenda-list">${[...grouped].map(([key,entries])=>{
-    const date=new Date(`${key}T12:00`);
-    const dayLabel=dateLabel(date,{weekday:'long',day:'numeric',month:'long',...(isQueue?{year:'numeric'}:{})});
-    const dayTitle=view==='list'
-      ?`<button type="button" class="agenda-open-day" data-open-day="${esc(key)}" aria-label="${esc(dayLabel)} im Kalender öffnen">${icon('calendar')}${esc(dayLabel)}${icon('chevron-right')}</button>`
-      :esc(dayLabel);
-    const heading=`<h3 class="agenda-day">${dayTitle}<span>${entries.length} ${entries.length===1?'Beitrag':'Beiträge'}</span></h3>`;
-    const jump=isQueue&&queueCalendarDay(key)?`<button type="button" class="button subtle queue-calendar-jump" data-action="queue-calendar" data-queue-day="${esc(key)}" aria-label="${esc(dateLabel(date,{day:'numeric',month:'long',year:'numeric'}))} im Kalender öffnen">${icon('calendar')}Im Kalender</button>`:'';
-    const rows=entries.map(post=>{
-      if(post.suggested)return proposalCard(post);
-      if(post.status==='activity')return renderActivity(post,'list');
-      const delivery=isQueue?renderDelivery(post):'';
-      const names=delivery?'':(post.calendarChannels??post.channels).map(id=>CHANNELS.find(c=>c.id===id)?.name).filter(Boolean).join(' · ');
-      const context=names;
-      const descriptionId=esc('planning-hint-'+post.id);
-      const time=post.calendarTime.local.slice(11,16);
-      const title=(isQueue&&post.title?.trim())||post.calendarTitle||displayTitle(post);
-      const editor=`<button class="agenda-post" data-post-id="${esc(post.id)}" ${isQueue?`aria-describedby="${descriptionId}"`:''} aria-label="${esc(title)}, ${esc(time)} Uhr, ${esc(currentZone())}${esc(postLabelDescription(post))}"><span class="agenda-time">${esc(time)}</span>${cover(post,'agenda-cover')}<div class="agenda-body"><strong>${esc(title)}</strong>${context?`<p>${esc(context)}</p>`:''}${calendarContext(post)}${postLabels(post)}${isQueue?renderPlanningHint(post,state.channels,{compact:true}):''}</div>${delivery?'':stack(post.calendarChannels??post.channels)}${badge(post)}${icon('chevron-right')}</button>`;
-      if(isQueue){
-        const priority=queuePriorityAvailable(state,post,channel)?`<button type="button" class="button subtle queue-priority-action" data-queue-priority="${esc(post.id)}" aria-label="${esc(title)} priorisieren">Priorisieren</button>`:'';
-        if(!delivery&&!priority)return editor;
-        const actions=delivery?renderQueueDeliveryGroup(post,delivery):'';
-        return `<article class="queue-planned-card">${editor}<div class="queue-planned-actions">${actions}${priority}</div></article>`;
-      }
-      if(!isCalendar)return editor;
-      return `<div class="calendar-post-wrap">${editor}<button type="button" class="calendar-reschedule" data-reschedule-post="${esc(post.id)}" aria-label="${esc(title)} verschieben">Verschieben</button></div>`;
-    }).join('');
-    return (isQueue?`<div class="queue-day-heading">${heading}${jump}</div>`:heading)+rows;
-  }).join('')}</div>`;
 }
 function ideaEditorSnapshot(){return JSON.stringify({title:$('#idea-title').value,text:$('#idea-text').value,tags:$('#idea-tags').value})}
 function setIdeaBusy(busy){$('#idea-form').setAttribute('aria-busy',String(busy));for(const control of $$('#idea-form button, #idea-form input, #idea-form textarea'))control.disabled=busy;}
@@ -688,6 +552,11 @@ function render(){
     }
     return;
   }
+
+  const {postCard,monthCard,renderAgenda}=createPostCards({
+    state,view,zone:currentZone(),channel,query,postTag,calendarStatus,
+    cover,emptyState,isPreservedOriginalCopy,scheduleNeedsReview
+  });
   if(view==='queue'){
     $('#page-title').textContent='Queue';
     $('.create-post').dataset.action='new-post';$('.create-post span:last-child').textContent='Beitrag erstellen';
@@ -755,9 +624,12 @@ function render(){
   else if(view==='list')$('#content').innerHTML=summary+renderAgenda(displayPeriod);
   else{
     const slots=range!=='month'&&state.channels.some(c=>c.postingSchedule?.slots?.length)?calendarSlots(state,p,{channel}):[];
+
+    const grid={anchor,zone:currentZone(),renderSlotButton,postCard,monthCard,renderAgenda};
     const calendar=range==='day'
       ?renderDayPlan(displayPeriod,slots,{day:dateKey(anchor),zone:currentZone(),renderPost:postCard,renderSlot:renderSlotButton})
-      :range==='month'?renderMonth(displayPosts):renderWeek(displayPosts,slots);
+
+      :range==='month'?renderMonth(displayPosts,grid):renderWeek(displayPosts,slots,grid);
     const shelf=plannerLoaded&&!filtered?draftShelf(state.posts.filter(p=>!p.tags?.some(proposalLabel)),cover,series):'';
     $('#content').innerHTML=summary+jumpSuggestion+calendar+shelf;
   }

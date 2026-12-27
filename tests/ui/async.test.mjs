@@ -1,3 +1,4 @@
+import {renderWeek} from '../../public/planner-calendar.js';
 import {PLANNER_IMAGE_BYTES} from '../../public/data-client/planner-targets.mjs';
 import {preservationContext} from './preservation-context.mjs';
 import {videoContext} from './video-context.mjs';
@@ -70,11 +71,11 @@ test('delayed save preserves a newer individual channel text',async()=>{
 });
 
 test('mobile week agenda receives only the selected week, not all posts',()=>{
-  const dateKey=d=>new Date(d).toISOString().slice(0,10),addDays=(d,n)=>new Date(new Date(d).getTime()+n*86400000);
-  const c=vm.createContext({...preservationContext(),...videoContext(),savedAltEdit:null,cancelSavedAlt(){},composerFileDrop:{reset(){}},splitPending:false,closeDraftSplit(){},updateDraftSplitAvailability(){},anchor:new Date('2026-11-02T00:00:00Z'),startOfWeek:d=>d,addDays,dateKey,Date,days:['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'],dateLabel:d=>dateKey(d),icon:()=>'',postCard:()=>'',currentZone:()=> 'UTC',zonedNow:()=>new Date('2026-11-02T00:00Z'),renderMobileWeek:posts=>{c.received=posts;return '';},periodPosts:posts=>posts.filter(p=>p.scheduledAt>='2026-11-02'&&p.scheduledAt<'2026-11-09')});
-  vm.runInContext(functionSource('renderWeek'),c);
-  c.renderWeek([{id:'before',scheduledAt:'2026-11-01T10:00'},{id:'inside',scheduledAt:'2026-11-08T10:00'},{id:'after',scheduledAt:'2026-11-09T10:00'}]);
-  assert.deepEqual(c.received.map(p=>p.id),['inside']);
+  const rows=['2026-11-01','2026-11-08','2026-11-09'].map(local=>({calendarTime:{local:local+'T10:00'}}));
+  const html=renderWeek(rows,[],{anchor:new Date(2026,10,2,12),zone:'UTC',postCard:p=>'<b>'+p.calendarTime.local+'</b>'});
+  const mobile=html.split('<div class="mobile-agenda">')[1];
+  assert.match(mobile,/<b>2026-11-08T10:00<\/b>/);
+  assert.doesNotMatch(mobile,/<b>2026-11-(01|09)/);
 });
 
 
