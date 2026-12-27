@@ -1,3 +1,4 @@
+import {mountPlannerBatches} from './planner-batches.js';
 import {prepareComposerPost, persistSubmission, savedPostMatches, afterSubmission} from './composer-submission.js';
 import {createQueueAccounts} from './queue-accounts.js';
 import {createJournalController} from './journal-controller.js';
@@ -60,15 +61,10 @@ import {installComposerFileDrop} from './composer-file-drop.js';
 import {prepareImageBatch} from './composer-image-batch.js';
 import {createComposerMedia} from './composer-media.js';
 import {copySavedImage} from './saved-alt-copy.js';
-import {createDraftLabelsUI} from './draft-labels-ui.js';
-import {createDraftReplaceUI} from './draft-replace-ui.js';
-import {createReturnDraftsUI} from './return-drafts-ui.js';
 import {savedTextCatalog,resolveSavedText,insertSavedText} from './saved-texts.js';
 import {createSavedTextPicker} from './saved-text-picker.js';
 import {createPostTemplatePicker} from './post-template-picker.js';
-import {createDraftBatchUI} from './draft-batch-ui.js';
-import {createArchiveDraftsUI} from './archive-drafts-ui.js';
-import {createDateShiftUI, dateShiftProblem} from './date-shift-ui.js';
+import {dateShiftProblem} from './date-shift-ui.js';
 import {selectCalendarSlot, loadCalendarRange, rememberCalendarRange} from './calendar-appointments.js';
 import {createPlannerSearch,plannerSearchPage,plannerViews} from './planner-search.js';
 import {defaultPostChannels} from './composer-shelf.js';
@@ -78,9 +74,6 @@ import {backlogStages, renderBacklog} from './editorial-backlog.js';
 import {canPrefillX,editorialHandoff, mountEditorialHandoff} from './editorial-handoff.js';
 import {createManualPublicationClient} from './manual-publication.js';
 import {JOURNAL_FILTERS,socialProviders} from './publication-records.js';
-import {createQueueSwapUI} from './queue-swap-ui.js';
-import {createQueuePriorityUI} from './queue-priority-ui.js';
-import {createQueueReflowUI} from './queue-reflow-ui.js';
 import {splitDraftEligible,prepareDraftSplit,draftSplitMatches} from './channel-draft-split.js';
 import {editorSets} from './channel-sets.js';
 import {editorSlotCheck} from './slot-check.js';
@@ -3116,14 +3109,6 @@ ideaReuseUI=createIdeaReuse({
 for(const button of $$('[data-reuse-idea]'))button.disabled=!ideaReuseUI.available();
 window.addEventListener('beforeunload',event=>{if(ideaReuseUI?.pending){event.preventDefault();event.returnValue='';}});
 
-archiveDraftsUI=createArchiveDraftsUI({
-  dialog:$('#archive-drafts-dialog'),getState:()=>state,getContext:()=>({view,channel,query,postTag,revision:store.plannerRevision}),
-  canOpen:()=>plannerLoaded&&!localFallback&&!saving&&!workspacePlannerReading&&!workspaceRestoring&&!mediaLoading&&!splitPending&&!workspaceUI?.controller.snapshot.pendingWrite&&view==='drafts'&&!document.querySelector('dialog[open]')&&typeof store.previewArchiveDrafts==='function'&&typeof store.archiveDrafts==='function',
-  prepare:(ui,options)=>store.previewArchiveDrafts(ui,options),cancel:preview=>store.cancelArchiveDrafts(preview),
-  save:async(ui,preview)=>{if(saving)throw Error('Speicherung läuft.');saving=true;try{return await store.archiveDrafts(ui,preview);}catch(error){if(store.mutationRequiresReload){workspaceUI?.destroy();$('#open-workspaces').disabled=true;}throw error;}finally{saving=false;}},
-  onSaved:saved=>{state=normalizeState(saved);render();queuePanel?.invalidate();},fallbackFocus:()=>$('#content [data-action="archive-drafts"]')||$('#main')
-});
-window.addEventListener('beforeunload',event=>{if(archiveDraftsUI?.pending){event.preventDefault();event.returnValue='';}});
 
 function seriesReady(){
   return !saving&&!workspacePlannerReading&&!workspaceRestoring&&!mediaLoading&&!splitPending&&
@@ -3165,80 +3150,32 @@ installSeries($('#content'),{
   }
 });
 
-draftBatchUI=createDraftBatchUI({
-  dialog:$('#draft-batch-dialog'),getState:()=>state,getContext:()=>({view,channel,query,postTag,revision:store.plannerRevision}),
-  canOpen:()=>plannerLoaded&&!localFallback&&!saving&&!workspacePlannerReading&&!workspaceRestoring&&!mediaLoading&&!splitPending&&!workspaceUI?.controller.snapshot.pendingWrite&&(['drafts','calendar','list'].includes(view)||view==='queue'&&queueMode==='plan')&&!document.querySelector('dialog[open]')&&typeof store.previewDraftBatch==='function'&&typeof store.scheduleDraftBatch==='function',
-  prepare:(ui,options)=>store.previewDraftBatch(ui,options),
-  save:async(ui,preview)=>{if(saving)throw Error('Speicherung läuft.');saving=true;try{return await store.scheduleDraftBatch(ui,preview);}finally{saving=false;}},
-  onSaved:saved=>{state=normalizeState(saved);render();queuePanel?.invalidate();},fallbackFocus:()=>$('#content [data-action="batch-drafts"], #content [data-action="fill-draft-slots"]')||$('#main')
-});
 
-window.addEventListener('beforeunload',e=>{if(draftBatchUI?.pending){e.preventDefault();e.returnValue='';}});
-
-queueSwapUI=createQueueSwapUI({
-  dialog:$('#queue-swap-dialog'),getState:()=>state,getContext:()=>({view,channel,query,postTag,queueStatus,zone:currentZone()}),
-  canOpen:()=>plannerLoaded&&!localFallback&&!saving&&!workspacePlannerReading&&!workspaceRestoring&&!mediaLoading&&!splitPending&&!draftBatchUI?.pending&&view==='queue'&&channel!=='all'&&!document.querySelector('dialog[open]:not(#queue-swap-dialog)')&&typeof store.previewQueueSwap==='function'&&typeof store.swapQueue==='function'&&typeof store.cancelQueueSwap==='function',
-  prepare:(ui,options)=>store.previewQueueSwap(ui,options),cancel:preview=>store.cancelQueueSwap(preview),
-  save:async(ui,preview)=>{if(saving)throw Error('Speicherung läuft.');saving=true;try{return await store.swapQueue(ui,preview);}finally{saving=false;}},
-  onSaved:saved=>{state=normalizeState(saved);render();queuePanel?.invalidate();},fallbackFocus:()=>$('#queue-status')||$('#main')
-});
-window.addEventListener('beforeunload',e=>{if(queueSwapUI?.pending){e.preventDefault();e.returnValue='';}});
-
-queueReflowUI=createQueueReflowUI({
-  dialog:$('#queue-reflow-dialog'),getState:()=>state,getContext:()=>({view,channel,query,postTag,queueStatus,zone:currentZone()}),
-  canOpen:()=>plannerLoaded&&!localFallback&&!saving&&!workspacePlannerReading&&!workspaceRestoring&&!mediaLoading&&!splitPending&&!draftBatchUI?.pending&&!queuePriorityUI?.pending&&view==='queue'&&channel!=='all'&&!document.querySelector('dialog[open]:not(#queue-reflow-dialog)')&&typeof store.previewQueueReflow==='function'&&typeof store.reflowQueue==='function'&&typeof store.cancelQueueReflow==='function',
-  prepare:(ui,options)=>store.previewQueueReflow(ui,options),cancel:preview=>store.cancelQueueReflow(preview),
-  save:async(ui,preview)=>{if(saving)throw Error('Speicherung läuft.');saving=true;try{return await store.reflowQueue(ui,preview);}finally{saving=false;}},
-  onSaved:saved=>{state=normalizeState(saved);render();queuePanel?.invalidate();},fallbackFocus:()=>$('#content [data-action="queue-reflow"]')||$('#queue-status')||$('#main')
-});
-window.addEventListener('beforeunload',e=>{if(queueReflowUI?.pending){e.preventDefault();e.returnValue='';}});
-
-queuePriorityUI=createQueuePriorityUI({
-  dialog:$('#queue-priority-dialog'),getState:()=>state,getContext:()=>({view,channel,query,postTag,queueStatus,zone:currentZone()}),
-  canOpen:()=>plannerLoaded&&!localFallback&&!saving&&!workspacePlannerReading&&!workspaceRestoring&&!mediaLoading&&!splitPending&&!draftBatchUI?.pending&&view==='queue'&&channel!=='all'&&!document.querySelector('dialog[open]:not(#queue-priority-dialog)')&&typeof store.previewQueuePriority==='function'&&typeof store.prioritizeQueue==='function'&&typeof store.cancelQueuePriority==='function',
-  prepare:(ui,options)=>store.previewQueuePriority(ui,options),cancel:preview=>store.cancelQueuePriority(preview),
-  save:async(ui,preview)=>{if(saving)throw Error('Speicherung läuft.');saving=true;try{return await store.prioritizeQueue(ui,preview);}finally{saving=false;}},
-  onSaved:saved=>{state=normalizeState(saved);render();queuePanel?.invalidate();},fallbackFocus:()=>$('#queue-status')||$('#main')
-});
-window.addEventListener('beforeunload',e=>{if(queuePriorityUI?.pending){e.preventDefault();e.returnValue='';}});
-
-returnDraftsUI=createReturnDraftsUI({
-  dialog:$('#return-drafts-dialog'),getState:()=>state,getContext:()=>({view,channel,query,postTag,queueStatus,revision:store.plannerRevision}),
-  canOpen:()=>plannerLoaded&&!localFallback&&!saving&&!workspacePlannerReading&&!workspaceRestoring&&!mediaLoading&&!splitPending&&view==='queue'&&!document.querySelector('dialog[open]')&&typeof store.previewReturnDrafts==='function'&&typeof store.returnDrafts==='function',
-  prepare:(ui,options)=>store.previewReturnDrafts(ui,options),cancel:preview=>store.cancelReturnDrafts(preview),
-  save:async(ui,preview)=>{if(saving)throw Error('Speicherung läuft.');saving=true;try{return await store.returnDrafts(ui,preview);}finally{saving=false;}},
-  onSaved:saved=>{state=normalizeState(saved);render();queuePanel?.invalidate();},fallbackFocus:()=>$('#content [data-action="return-drafts"]')||$('#queue-status')||$('#main')
-});
-window.addEventListener('beforeunload',e=>{if(returnDraftsUI?.pending){e.preventDefault();e.returnValue='';}});
-
-
-draftLabelsUI=createDraftLabelsUI({
- dialog:$('#draft-labels-dialog'),getState:()=>state,getContext:()=>({view,channel,query,postTag,revision:store.plannerRevision}),
- canOpen:()=>plannerLoaded&&!localFallback&&!saving&&!workspacePlannerReading&&!workspaceRestoring&&!mediaLoading&&!splitPending&&view==='drafts'&&!document.querySelector('dialog[open]')&&typeof store.previewDraftLabels==='function',
- prepare:(ui,options)=>store.previewDraftLabels(ui,options),cancel:preview=>store.cancelDraftLabels(preview),
- save:async(ui,preview)=>{if(saving)throw Error('Speicherung läuft.');saving=true;try{return await store.applyDraftLabels(ui,preview);}finally{saving=false;}},
- onSaved:saved=>{state=normalizeState(saved);render();queuePanel?.invalidate();},fallbackFocus:()=>$('#content [data-action="label-drafts"]')||$('#main')
-});
-window.addEventListener('beforeunload',e=>{if(draftLabelsUI?.pending){e.preventDefault();e.returnValue='';}});
-
-draftReplaceUI=createDraftReplaceUI({
- dialog:$('#draft-replace-dialog'),getState:()=>state,getContext:()=>({view,channel,query,postTag,revision:store.plannerRevision}),
- canOpen:()=>plannerLoaded&&!localFallback&&!saving&&!workspacePlannerReading&&!workspaceRestoring&&!mediaLoading&&!splitPending&&view==='drafts'&&!document.querySelector('dialog[open]')&&typeof store.previewDraftReplace==='function',
- prepare:(ui,options)=>store.previewDraftReplace(ui,options),cancel:preview=>store.cancelDraftReplace(preview),
- save:async(ui,preview)=>{if(saving)throw Error('Speicherung läuft.');saving=true;try{return await store.applyDraftReplace(ui,preview);}finally{saving=false;}},
- onSaved:saved=>{state=normalizeState(saved);render();queuePanel?.invalidate();},fallbackFocus:()=>$('#content [data-action="replace-drafts"]')||$('#main')
-});
-window.addEventListener('beforeunload',e=>{if(draftReplaceUI?.pending){e.preventDefault();e.returnValue='';}});
-
-// Capture only the explicitly visible period and current filters; opening selects nothing.
-dateShiftUI=createDateShiftUI({
-  dialog:$('#date-shift-dialog'),getState:()=>state,getContext:()=>({view,channel,query,postTag,calendarStatus,range,anchor:dateKey(anchor),zone:currentZone()}),
-  canOpen:()=>plannerLoaded&&!localFallback&&!saving&&!workspacePlannerReading&&!workspaceRestoring&&!mediaLoading&&!splitPending&&['calendar','list'].includes(view)&&!document.querySelector('dialog[open]:not(#date-shift-dialog)')&&typeof store.previewDateShift==='function'&&typeof store.shiftDates==='function'&&typeof store.cancelDateShift==='function',
-  prepare:(ui,options)=>store.previewDateShift(ui,options),cancel:preview=>store.cancelDateShift(preview),
-  save:async(ui,preview)=>{if(saving)throw Error('Speicherung läuft.');saving=true;try{return await store.shiftDates(ui,preview);}finally{saving=false;}},
-  onSaved:saved=>{state=normalizeState(saved);render();queuePanel?.invalidate();},fallbackFocus:()=>$('#content [data-action="date-shift"]')||$('#main')
-});
-window.addEventListener('beforeunload',e=>{if(dateShiftUI?.pending){e.preventDefault();e.returnValue='';}});
+({archiveDraftsUI, draftBatchUI, queueSwapUI, queuePriorityUI, queueReflowUI,
+  returnDraftsUI, draftLabelsUI, draftReplaceUI, dateShiftUI} = mountPlannerBatches({
+  store,
+  query: $,
+  getState: () => state,
+  getZone: currentZone,
+  getAnchor: () => dateKey(anchor),
+  read: () => ({
+    plannerLoaded, localFallback, saving, workspacePlannerReading, workspaceRestoring, mediaLoading, splitPending,
+    view, channel, query, postTag, queueStatus, queueMode, calendarStatus, range,
+    workspacePending: workspaceUI?.controller.snapshot.pendingWrite,
+    priorityPending: queuePriorityUI?.pending,
+    batchPending: draftBatchUI?.pending
+  }),
+  setSaving(value) { saving = value; },
+  onSaved(saved) {
+    state = normalizeState(saved);
+    render();
+    queuePanel?.invalidate();
+  },
+  onArchiveFence() {
+    workspaceUI?.destroy();
+    $('#open-workspaces').disabled = true;
+  }
+}));
 
 if(studioDraftLink&&plannerLoaded&&!document.querySelector('dialog[open]')){
   const draft=state.posts.find(post=>post.id===studioDraftLink&&post.status==='draft');
