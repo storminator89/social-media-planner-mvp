@@ -108,7 +108,7 @@ export function createComposerMediaEdits({
       target.generation === read().generation &&
       query('#composer').open &&
       images.current(target.ticket) &&
-      JSON.stringify(images.selected) === target.identity
+      JSON.stringify(images.comparisonItems[0]) === target.identity
     );
   }
 
@@ -129,7 +129,7 @@ export function createComposerMediaEdits({
     const target = {
       ...transaction.checkpoint(),
       ticket: images.ticket('replace'),
-      identity: JSON.stringify(media)
+      identity: JSON.stringify(images.comparisonItems[0])
     };
     targets.videoTailTarget = target;
     for (const video of queryAll('#composer video')) video.pause();

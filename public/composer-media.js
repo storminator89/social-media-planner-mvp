@@ -2,12 +2,51 @@ const checkVideoMix = items => {
   if (items.some(m => ['video/mp4', 'video/webm'].includes(m?.type)) && items.length !== 1)
     throw Error('Ein Video oder bis zu 10 Bilder. Entferne zuerst die vorhandenen Medien.');
 };
+// String payloads are immutable. Clone mutable fields, but do not copy several
+// megabytes of base64 whenever a view only needs to read a title or a type.
+function readCopy(media, identify) {
+  if (!media || typeof media !== 'object') return structuredClone(media);
+  const fields = {...media};
+  const bytes = fields.dataUrl;
+  if (typeof bytes !== 'string') return structuredClone(fields);
+  fields.dataUrl = null;
+  const copy = structuredClone(fields);
+  copy.dataUrl = identify ? identify(bytes) : bytes;
+  return copy;
+}
+
+// A dirty check compares content, not row keys. Use exact string equality for
+// bytes and serialize only small, local IDs. Keep at most the initial selection
+// and the latest one so repeated replacements cannot retain an upload history.
+function createMediaComparison() {
+  let baseline, previous;
+  let nextId = 0;
+  return {
+    clear() {
+      baseline = previous = undefined;
+    },
+    snapshot(rows) {
+      const current = new Map();
+      const identify = bytes => {
+        const id = current.get(bytes) ?? previous?.get(bytes) ?? baseline?.get(bytes) ?? ++nextId;
+        current.set(bytes, id);
+        return {local: id};
+      };
+      const items = rows.map(row => readCopy(row.media, identify));
+      baseline ??= current;
+      previous = current;
+      return items;
+    }
+  };
+}
+
 /** Editor-only identities never enter persisted media records. Every mutation invalidates producer tickets. */
 export function createComposerMedia({key = () => crypto.randomUUID()} = {}) {
   let rows = [],
     selected = null,
     session = 0,
     revision = 0;
+  const comparison = createMediaComparison();
   const newRow = media => ({key: key(), media: structuredClone(media)});
   const stale = () => Error('Die Bildauswahl wurde inzwischen geändert.');
   const current = t => !!t && t.session === session && t.revision === revision && t.target === selected;
@@ -20,6 +59,7 @@ export function createComposerMedia({key = () => crypto.randomUUID()} = {}) {
       if (!Array.isArray(items) || items.length > 10) throw Error('Ein Beitrag erlaubt höchstens 10 Bilder.');
       checkVideoMix(items);
       rows = items.map(newRow);
+      comparison.clear();
       selected = rows[0]?.key ?? null;
       session++;
       revision++;
@@ -37,7 +77,12 @@ export function createComposerMedia({key = () => crypto.randomUUID()} = {}) {
       return true;
     },
     get items() {
-      return rows.map(row => structuredClone(row.media));
+      return rows.map(row => readCopy(row.media));
+    },
+    // Never use comparisonItems as the payload for previews, workspace recovery
+    // or uploads. The real, detached selection is always available via items.
+    get comparisonItems() {
+      return comparison.snapshot(rows);
     },
     get rows() {
       return rows.map(row => ({key: row.key, media: row.media}));

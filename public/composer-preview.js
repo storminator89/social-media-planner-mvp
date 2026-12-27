@@ -80,13 +80,21 @@ function renderCover($, gallery, coverName, cover, mediaSource) {
     !video &&
     source &&
     frame?.source === source &&
-    frame.alt === media.alt &&
     frame.index === index &&
     frame.count === items.length &&
     frame.channelSpecific === channelSpecific &&
     frame.node === target.firstElementChild
-  )
-    return;
+  ) {
+    if (frame.alt === media.alt) return;
+    const image = frame.node?.querySelector?.('img.cover-image');
+    if (image) {
+      // Changing the description should never send a local data URL back
+      // through the HTML parser or restart the browser's image decoder.
+      image.alt = media.alt ?? '';
+      frame.alt = media.alt;
+      return;
+    }
+  }
 
   // Keep the active player and its position while editing the caption.
   if (!video || target.dataset.videoSource !== source) {

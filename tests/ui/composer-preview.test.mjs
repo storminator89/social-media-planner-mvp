@@ -27,7 +27,7 @@ test('per-channel selection is clamped after removal without filling an empty ga
   );
 });
 
-test('typing keeps the same image and carousel controls, while source, selection, channel mode and alt text invalidate the frame', () => {
+test('typing and editing descriptions keep the decoded image and controls, while selection and channel changes replace them', () => {
   const fields = new Map();
   let frames = 0;
   function query(id) {
@@ -72,6 +72,19 @@ test('typing keeps the same image and carousel controls, while source, selection
   }
   assert.equal(frames, 1);
   assert.equal(query('#preview-text').textContent, post.text);
+  const decodedImage = {};
+  const frame = query('#preview-cover').firstElementChild;
+  frame.querySelector = selector => (selector === 'img.cover-image' ? decodedImage : null);
+  first.alt = 'Ein Motiv mit <Zeichen> & Text';
+  render();
+  assert.equal(decodedImage.alt, first.alt);
+  assert.equal(frames, 1);
+  first.alt = '';
+  render();
+  assert.equal(decodedImage.alt, '');
+  assert.equal(frames, 1);
+  // A removed child invalidates the cache and requires a fully escaped rebuild.
+  frame.querySelector = () => null;
   first.alt = 'Ein "Zitat"';
   assert.match(render(), /Ein &quot;Zitat&quot;/);
   assert.equal(frames, 2);

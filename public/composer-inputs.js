@@ -46,6 +46,8 @@ export function bindMediaInputs({query, attachments, read, updateAlt}) {
     if (channelMedia || imageAltIsReadOnly(media)) return;
     attachments.invalidatePendingImageBatch();
     updateAlt(event.target.value);
+    const thumbnail = query('#media-editor img.media-thumbnail');
+    if (thumbnail) thumbnail.alt = event.target.value;
   });
   query('#add-video').addEventListener('click', () => {
     const {channelMedia, saving, loading} = read();

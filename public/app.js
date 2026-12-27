@@ -507,7 +507,28 @@ function render(){
 }
 function notify(message,undo){clearTimeout(toastTimer);$('#toast-text').textContent=message;$('#toast').hidden=false;undoAction=undo||null;$('#toast-undo').hidden=!undo;toastTimer=setTimeout(()=>{$('#toast').hidden=true;undoAction=null},undo?12000:6500)}
 async function persist(next,{requireReceipt=false}={}){try{const result=await store.save(normalizeState(next));if(requireReceipt&&(!result||!Number.isSafeInteger(result.revision)||result.revision!==next.revision+1||!Array.isArray(result.posts)))throw Error('Speicherbestätigung unklar. Bitte neu laden und den gespeicherten Stand prüfen; nicht erneut speichern.');state=normalizeState(result||next);render();return true}catch(error){const editing=$('#composer').open||$('#idea-dialog').open;const message=error?.status===409||error?.code==='CONFLICT'?(editing?'Die Planung wurde inzwischen geändert. Deine Eingabe bleibt hier erhalten. Kopiere sie vor dem Neuladen und übernimm sie anschließend in die aktuelle Fassung.':'Die Planung wurde inzwischen geändert. Diese Änderung wurde nicht gespeichert. Lade den aktuellen Stand, bevor du es erneut versuchst.'):error?.message||(editing?'Speichern fehlgeschlagen. Deine Eingabe bleibt geöffnet.':'Speichern fehlgeschlagen. Die Änderung wurde nicht übernommen.');if($('#composer').open){$('#form-errors').hidden=false;$('#form-errors').textContent=message;}if($('#idea-dialog').open){$('#idea-errors').hidden=false;$('#idea-errors').textContent=message;}notify(message);return false}}
-function editorSnapshot(){return JSON.stringify({title:typeof composerLabelState==='undefined'?'':composerLabelState?.title??'',savedAlt:typeof savedAltEdit!=='undefined'&&savedAltEdit&&$('#media-alt')?.value!==composerMedia?.alt?$('#media-alt')?.value:null,planning:composerTiming.snapshot,tags:$('#post-tags').value,text:composerBaseText,variantTexts:composerVariantTexts,channels:$$('#composer-channels input:checked').map(i=>i.value),date:$('#post-date').value,time:$('#post-time').value,zone:$('#post-zone').value,mediaItems:composerImages.items,...(typeof composerChannelMedia!=='undefined'&&composerChannelMedia?{channelMediaItems:composerChannelMedia}:{}),cover:composerCover})}
+function editorSnapshot() {
+  return JSON.stringify({
+    title: typeof composerLabelState === 'undefined' ? '' : (composerLabelState?.title ?? ''),
+    savedAlt:
+      typeof savedAltEdit !== 'undefined' && savedAltEdit && $('#media-alt')?.value !== composerMedia?.alt
+        ? $('#media-alt')?.value
+        : null,
+    planning: composerTiming.snapshot,
+    tags: $('#post-tags').value,
+    text: composerBaseText,
+    variantTexts: composerVariantTexts,
+    channels: $$('#composer-channels input:checked').map(i => i.value),
+    date: $('#post-date').value,
+    time: $('#post-time').value,
+    zone: $('#post-zone').value,
+    mediaItems: composerImages.comparisonItems,
+    ...(typeof composerChannelMedia !== 'undefined' && composerChannelMedia
+      ? {channelMediaItems: composerChannelMedia}
+      : {}),
+    cover: composerCover
+  });
+}
 function setComposerDate(date){$('#post-date').value=date;$('#post-time').value='10:00'}
 function populateZoneSelect(el,selected){const common=[defaultTimeZone(),'Europe/Berlin','Europe/Vienna','Europe/Zurich','Europe/London','America/New_York','America/Los_Angeles','Asia/Tokyo','Australia/Sydney','UTC',selected];const zones=[...new Set(common)].filter(isTimeZone);el.innerHTML=zones.map(zone=>`<option value="${esc(zone)}" ${zone===selected?'selected':''}>${esc(zone)}</option>`).join('')}
 function renderComposerChannels(channels){
@@ -571,7 +592,22 @@ function refreshMediaFocus(action=null){
     Array.from(document.querySelectorAll('#media-strip [data-media-key]')).find(button=>button.dataset.mediaKey===composerImages.selectedKey);
   (requested||selected||$('#add-media'))?.focus({preventScroll:true});
 }
-function editorPost(){return{...(typeof composerLabelState!=='undefined'&&composerLabelState?.title?{title:composerLabelState.title}:{}),...(typeof editingId!=='undefined'&&editingId?{id:editingId}:{}),text:composerBaseText,variantTexts:composerVariantTexts,channels:$$('#composer-channels input:checked').map(i=>i.value),mediaItems:composerImages.items,...(typeof composerCover!=='undefined'&&composerCover?{cover:composerCover}:{}),...(typeof composerChannelMedia!=='undefined'&&composerChannelMedia?{channelMediaItems:composerChannelMedia}:{})}}
+function editorPost() {
+  return {
+    ...(typeof composerLabelState !== 'undefined' && composerLabelState?.title
+      ? {title: composerLabelState.title}
+      : {}),
+    ...(typeof editingId !== 'undefined' && editingId ? {id: editingId} : {}),
+    text: composerBaseText,
+    variantTexts: composerVariantTexts,
+    channels: $$('#composer-channels input:checked').map(i => i.value),
+    mediaItems: composerImages.items,
+    ...(typeof composerCover !== 'undefined' && composerCover ? {cover: composerCover} : {}),
+    ...(typeof composerChannelMedia !== 'undefined' && composerChannelMedia
+      ? {channelMediaItems: composerChannelMedia}
+      : {})
+  };
+}
 function renderVariantTabs(){
   const post=editorPost();if(activeTextTarget!=='base'&&!post.channels.includes(activeTextTarget))activeTextTarget='base';
   const tracker=typeof document!=='undefined'&&document.getElementById?.('compose-link');
@@ -700,7 +736,36 @@ function composerTimeChanged(event){
   updateDeliveryAction(editorPost().channels);
 }
 function currentComposerRawTags(){const value=$('#post-tags').value;return composerLabelState&&value===composerLabelState.rendered?composerLabelState.raw:value;}
-function captureWorkspacePayload(){if(videoWorkspaceVersion<4&&composerImages.items.some(isVideoMedia))videoWorkspaceVersion=3;const metadata=item=>({alt:item.alt??'',name:item.name??'',type:item.type??''});return {schemaVersion:videoWorkspaceVersion,planning:composerTiming.planning,title:composerLabelState?.title||'',tags:[...(composerLabelState?.tags||[])],rawTags:currentComposerRawTags(),baselineRenderedTags:composerLabelState?.baseline||'',text:composerBaseText,variantTexts:structuredClone(composerVariantTexts),channels:$$('#composer-channels input:checked').map(x=>x.value),date:$('#post-date').value,time:$('#post-time').value,timeZone:$('#post-zone').value,mediaItems:composerImages.items.map(item=>item.id&&item.url&&!item.dataUrl?{kind:isVideoMedia(item)?'planner_video':'planner_image',id:item.id,...metadata(item)}:{kind:'local_omitted',...metadata(item)}),cover:composerCover,activeTextTarget,...(typeof composerChannelMedia!=='undefined'&&composerChannelMedia?captureWorkspaceChannelMedia(composerChannelMedia,$$('#composer-channels input:checked').map(x=>x.value),videoWorkspaceVersion):{})};}
+function captureWorkspacePayload() {
+  const items = composerImages.items,
+    channels = $$('#composer-channels input:checked').map(x => x.value);
+  if (videoWorkspaceVersion < 4 && items.some(isVideoMedia)) videoWorkspaceVersion = 3;
+  const metadata = item => ({alt: item.alt ?? '', name: item.name ?? '', type: item.type ?? ''});
+  return {
+    schemaVersion: videoWorkspaceVersion,
+    planning: composerTiming.planning,
+    title: composerLabelState?.title || '',
+    tags: [...(composerLabelState?.tags || [])],
+    rawTags: currentComposerRawTags(),
+    baselineRenderedTags: composerLabelState?.baseline || '',
+    text: composerBaseText,
+    variantTexts: structuredClone(composerVariantTexts),
+    channels,
+    date: $('#post-date').value,
+    time: $('#post-time').value,
+    timeZone: $('#post-zone').value,
+    mediaItems: items.map(item =>
+      item.id && item.url && !item.dataUrl
+        ? {kind: isVideoMedia(item) ? 'planner_video' : 'planner_image', id: item.id, ...metadata(item)}
+        : {kind: 'local_omitted', ...metadata(item)}
+    ),
+    cover: composerCover,
+    activeTextTarget,
+    ...(typeof composerChannelMedia !== 'undefined' && composerChannelMedia
+      ? captureWorkspaceChannelMedia(composerChannelMedia, channels, videoWorkspaceVersion)
+      : {})
+  };
+}
 function canRestoreWorkspace(){return !saving&&!mediaLoading&&!$('#composer').open&&!$('#idea-dialog').open&&!workspacePlannerReading;}
 async function refreshWorkspacePlanner(workspace){if(!canRestoreWorkspace())throw Error('Schließe zuerst den aktuellen Editor.');workspacePlannerReading=true;try{const loaded=await store.load();state=normalizeState(loaded);render();const accepts=(type,value)=>{const input=document.createElement('input');input.type=type;input.value=value;return input.value===value;};return workspaceRestoreDecision(workspace,{posts:state.posts,revision:store.plannerRevision,allowedChannels:CHANNELS.map(c=>c.id),isTimeZone,dateAccepts:v=>accepts('date',v),timeAccepts:v=>accepts('time',v)});}finally{workspacePlannerReading=false;}}
 function applyWorkspaceRestore(workspace,payload,{asCopy}){if(!asCopy&&![4,5].includes(payload.schemaVersion)&&state.posts.find(p=>p.id===workspace.sourcePostId)?.channelMediaItems)throw Error('Kanalmedien können nicht durch eine frühere Arbeitsfassung ersetzt werden. Als neue Kopie öffnen.');const restoredMedia=workspaceRestoreMedia(workspace,payload),restoredChannels=[4,5].includes(payload.schemaVersion)?projectWorkspaceChannelMedia(payload,restoredMedia):null;workspaceRestoring=true;try{openComposer(asCopy?null:workspace.sourcePostId,null,true);videoWorkspaceVersion=payload.schemaVersion>=3?payload.schemaVersion:2;composerLabelState={title:payload.title,tags:[...payload.tags],raw:payload.rawTags,baseline:payload.baselineRenderedTags};$('#post-tags').value=payload.rawTags;composerLabelState.rendered=$('#post-tags').value;composerBaseText=payload.text;composerVariantTexts=structuredClone(payload.variantTexts);renderComposerChannels(payload.channels);activeTextTarget=payload.activeTextTarget;$('#post-text').value=activeTextTarget==='base'?composerBaseText:effectiveText(editorPost(),activeTextTarget);$('#post-date').value=payload.date;$('#post-time').value=payload.time;populateZoneSelect($('#post-zone'),payload.timeZone);composerChannelMedia=restoredChannels;composerImages.reset(restoredChannels?restoredChannels[payload.channels[0]]:restoredMedia);composerMedia=composerImages.selected;composerCover=payload.cover;composerMissingMedia=false;$('#workspace-missing-media').hidden=!composerMissingMedia;composerRestoredWorkspace=true;$('#composer-title').textContent=asCopy?'Arbeitsfassung als neuer Beitrag':'Arbeitsfassung weiterbearbeiten';composerTiming.restore(workspace,payload,{asCopy,source:asCopy?null:state.posts.find(p=>p.id===workspace.sourcePostId)});renderMediaEditor();renderVariantTabs();renderPreview();initialEditor=editorSnapshot();}finally{workspaceRestoring=false;}}
