@@ -1,3 +1,5 @@
+import {createYouTubeHandoff, youtubeReceiptId} from './youtube-handoff.js';
+import {createEditorialHandoff} from './planner-handoff.js';
 import {renderComposerPreview} from './composer-preview.js';
 import {renderMediaPanel} from './composer-media-view.js';
 import {renderPostCover} from './planner-cover.js';
@@ -42,11 +44,9 @@ import {batchConnectionsButton,openBatchConnections} from './queue-batch-connect
 import {captureBatchConnection,startBatchConnection} from './queue-batch-login.js';
 import {batchShortcut,openBatchSchedule,immediateShortcut,openBatchImmediate} from './queue-batch.js';
 import {actionIcon as icon} from './takt-icons.js';
-import {canHandoffMastodon, sameComposerRoute, queueDeliveryRenderer, openQueuedX, queuedAccount, queuedReturnProvider} from './queue-delivery.js';
+import {sameComposerRoute, queueDeliveryRenderer, openQueuedX, queuedAccount, queuedReturnProvider} from './queue-delivery.js';
 import {consumeBlueskyLogin} from './bluesky-login.js';
-import {consumeQueueLogin, createQueueLoginRetry, forgetQueueLogin, readQueueLogins} from './queue-login.js';
-import {youtubePlannerReference,loadYoutubePlannerVideo} from './youtube-planner.js';
-import {createYouTubeConnectionClient} from './youtube-connection.js';
+import {consumeQueueLogin, createQueueLoginRetry, forgetQueueLogin} from './queue-login.js';
 import {createLatestRead} from './latest-read.js';
 import {readPublicationSnapshot} from './publication-history.js';
 import {preparePlanningExport,includeArchivedPosts} from './planning-export.js';
@@ -73,9 +73,9 @@ import {defaultPostChannels} from './composer-shelf.js';
 import {editorialMedia, videoDraftChannels, renderMediaLibrary, insightPeriods, renderPlanningInsights, stageStudioAnalysis} from './editorial-dashboard.js';
 import {readFolderDraft} from './folder-draft.js';
 import {backlogStages, renderBacklog} from './editorial-backlog.js';
-import {canPrefillX,editorialHandoff, mountEditorialHandoff} from './editorial-handoff.js';
+import {canPrefillX} from './editorial-handoff.js';
 import {createManualPublicationClient} from './manual-publication.js';
-import {JOURNAL_FILTERS,socialProviders} from './publication-records.js';
+import {JOURNAL_FILTERS} from './publication-records.js';
 import {splitDraftEligible,prepareDraftSplit,draftSplitMatches} from './channel-draft-split.js';
 import {editorSets} from './channel-sets.js';
 import {editorSlotCheck} from './slot-check.js';
@@ -1781,6 +1781,16 @@ function renderJournalChange() {
   else if (Object.hasOwn(JOURNAL_FILTERS,filter)) $(`[data-journal-filter="${filter}"]`)?.focus();
 }
 
+const {openYoutubeReceipt, openYoutubePlanner, activateYoutubePlanner, openYoutubeReference} =
+  createYouTubeHandoff({
+    query: $, connectionsPanel, goView, notify, showInfo,
+    read: () => ({
+      plannerLoaded, saving, view, state, hosted: config.enableHostedProviderCallbacks === true,
+      requiresReload: store.mutationRequiresReload
+    }),
+    refreshJournal: options => refreshJournal(options)
+  });
+
 const queueAccounts=createQueueAccounts({
   session:()=>({state,journal,view,queueMode,saving}),
   store,hosted:config.enableHostedProviderCallbacks===true,
@@ -1801,135 +1811,13 @@ function readJournalSnapshot(plannerState,providers=null,signal) {
   });
 }
 
-function openEditorialHandoff(postId,initialChannelId) {
-  if (!plannerLoaded||saving||document.querySelector('dialog[open]')) return;
-  const hosted=config.enableHostedProviderCallbacks===true;
-  const snapshot=state;
-  const known=hosted&&journal.plannerState===state&&journal.phase==='ready';
-  const checked=known&&!!journal.accountIssues;
-  const options={metaEnabled:checked,blueskyEnabled:checked,mastodonEnabled:known&&canHandoffMastodon(snapshot,journal,postId),youtubeEnabled:checked,
-    accountIssues:known?journal.accountIssues:undefined,
-    readyProviders:known?journal.readyProviders:[],social:known?journal.social:[],mastodon:known?journal.mastodon:[],getStoredMediaSize:store.getStoredMediaSize};
-  const choices=editorialHandoff(snapshot,postId,options);
-  if (!choices.length) return;
-  const revision=store.plannerRevision??state.revision;
-  let changed=false;
-  const controller=new AbortController();
-  showInfo('Übergabe','');
-  $('#info-dialog').addEventListener('close',()=>{
-    controller.abort();
-    if (!changed||journal.phase==='idle') return;
-    if (view==='queue'&&queueMode==='journal') $('[data-queue-mode="journal"]')?.focus();
-    void refreshJournal({keepKnown:true});
-  },{once:true});
-  const updateNative=mountEditorialHandoff($('#info-content'),choices,{
-    initialChannelId,manualClient:manualPublications,timeZone:currentZone(),
-    manualReference:Number.isSafeInteger(revision)?{postId,revision}:null,
-    onManualChanged:()=>{changed=true;}
-  });
-  // The content library can open a handoff without visiting the queue first.
-  // Keep the manual tools usable while the server checks the connected accounts.
-  if(hosted&&!checked){
-    const ids=choices.map(choice=>choice.provider);
-    const live=()=>!controller.signal.aborted&&state===snapshot&&$('#info-dialog').open;
-    const sync=()=>{if(live())updateNative(editorialHandoff(snapshot,postId,options));};
-    const providers=ids.filter(id=>id==='mastodon'||socialProviders.includes(id));
-    if(!known&&providers.length)void readJournalSnapshot(snapshot,providers).then(history=>{
-      Object.assign(options,{mastodonEnabled:providers.includes('mastodon')&&canHandoffMastodon(snapshot,history,postId),
-        readyProviders:history.readyProviders,social:history.social,mastodon:history.mastodon});
-      sync();
-    }).catch(()=>{});
-    const targets=ids.filter(id=>['facebook','instagram','bluesky','youtube'].includes(id));
-    if(targets.length){
-      const accountIssues={};
-      void readQueueLogins(targets,{siteOrigin:location.origin,signal:controller.signal,
-        onIssue:(id,issue)=>{accountIssues[id]=issue;}}).then(()=>{
-        Object.assign(options,{accountIssues,metaEnabled:true,blueskyEnabled:true,youtubeEnabled:true});
-        sync();
-      }).catch(()=>{});
-    }
-  }
-  $('#handoff-channel').focus();
-}
+const openEditorialHandoff = createEditorialHandoff({
+  query: $, showInfo, manualPublications, currentZone, readJournalSnapshot, refreshJournal,
+  siteOrigin: location.origin,
+  read: () => ({plannerLoaded, saving, hosted: config.enableHostedProviderCallbacks === true,
+    state, journal, view, queueMode, store})
+});
 
-let loadingYoutubeVideo=null;
-function youtubeReceiptId(hash){
-  return /^#youtube-upload=([A-Za-z0-9_-]{43})$/.exec(hash)?.[1];
-}
-async function openYoutubeReceipt(id){
-  if(!id||!plannerLoaded||saving||loadingYoutubeVideo||config.enableHostedProviderCallbacks!==true||
-     document.querySelector('dialog[open]')||view!=='queue')return;
-  const controller=loadingYoutubeVideo=new AbortController();
-  const cancel=()=>controller.abort();
-  window.addEventListener('pagehide',cancel,{once:true});
-  window.addEventListener('hashchange',cancel,{once:true});
-  try{
-    const readiness=await createYouTubeConnectionClient().load({signal:controller.signal});
-    if(controller.signal.aborted||document.hidden||view!=='queue'||saving||document.querySelector('dialog[open]'))return;
-    if(!await connectionsPanel.showYoutubeReceipt(readiness,id)&&!document.querySelector('dialog[open]'))throw Error();
-  }catch{
-    if(view==='queue'&&!controller.signal.aborted)notify('YouTube-Upload nicht verfügbar.');
-  }finally{
-    window.removeEventListener('pagehide',cancel);
-    window.removeEventListener('hashchange',cancel);
-    if(loadingYoutubeVideo===controller)loadingYoutubeVideo=null;
-  }
-}
-// A completed upload may already be durable even if the last response was lost.
-// Reload the ledger after closing, without repeating any upload request.
-document.addEventListener('close',event=>{
-  if(view==='queue'&&event.target.matches?.('dialog.youtube-upload-dialog')&&!event.target.open&&
-     plannerLoaded&&config.enableHostedProviderCallbacks===true)void refreshJournal({keepKnown:true});
-},true);
-async function openYoutubePlanner(hash) {
-  const info=$('#info-dialog');
-  if (!plannerLoaded || saving || loadingYoutubeVideo || config.enableHostedProviderCallbacks!==true ||
-      document.querySelector('dialog[open]:not(#info-dialog)')) return;
-  const ref=youtubePlannerReference(hash);
-  const snapshot=state;
-  const controller=new AbortController();
-  loadingYoutubeVideo=controller;
-  const cancel=()=>controller.abort();
-  const cleanup=()=>{
-    clearTimeout(timer);
-    info.removeEventListener('close',cancel);
-    window.removeEventListener('pagehide',cancel);
-    window.removeEventListener('hashchange',cancel);
-    if (loadingYoutubeVideo===controller) loadingYoutubeVideo=null;
-  };
-  const timer=setTimeout(()=>controller.abort('timeout'),30000);
-  showInfo('YouTube','<p role="status">Video wird geladen …</p>');
-  info.addEventListener('close',cancel,{once:true});
-  window.addEventListener('pagehide',cancel,{once:true});
-  window.addEventListener('hashchange',cancel,{once:true});
-  try {
-    if (!ref || ref.revision!==snapshot.revision || store.mutationRequiresReload) throw Error();
-    const {readiness,draft}=await loadYoutubePlannerVideo(ref,{signal:controller.signal});
-    controller.signal.throwIfAborted();
-    if (!info.open || state!==snapshot || saving || store.mutationRequiresReload) throw Error();
-    cleanup();
-    info.close();
-    const opened=await connectionsPanel.showPlannerUpload(readiness,draft);
-    if (!opened && !document.querySelector('dialog[open]')) notify('Video konnte nicht übernommen werden.');
-  } catch (error) {
-    if (controller.signal.aborted && controller.signal.reason!=='timeout') return;
-    if (error?.message==='YOUTUBE_NOT_READY') {
-      showInfo('YouTube verbinden','<p>Prüfe den Kanal und die Upload-Freigabe.</p><a class="button primary" href="#connections" data-youtube-setup>Zu den Konten</a>');
-      $('[data-youtube-setup]').addEventListener('click',()=>info.close(),{once:true});
-    } else if (info.open) showInfo('Video nicht verfügbar','<p>Lade die Queue neu und prüfe das gespeicherte Video.</p>');
-    else notify('Video konnte nicht übernommen werden.');
-  } finally { cleanup(); }
-}
-
-function activateYoutubePlanner(event) {
-  const link=event.target.closest('a[data-youtube-planner],a[href^="#youtube-upload="]');
-  if (!link || event.defaultPrevented || event.button!==0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-  event.preventDefault();
-  const id=youtubeReceiptId(link.hash);
-  if(id&&view==='home')goView('queue');
-  if(id)return void openYoutubeReceipt(id);
-  void openYoutubePlanner(link.hash);
-}
 $('#review-delivery').addEventListener('click',reviewDelivery);
 // A provider can be connected or revoked in another tab while this editor is open.
 document.addEventListener('visibilitychange',()=>{
@@ -1975,17 +1863,6 @@ $('#connections-panel').addEventListener('click',event=>{
   }
   if(view==='connections')startChannelDraft(event.target.closest('button[data-account-plan]')?.dataset.accountPlan);
 });
-
-function openYoutubeReference() {
-  const id=youtubeReceiptId(location.hash);
-  if ((!id&&!location.hash.startsWith('#youtube-planner=')) || location.search ||
-      !plannerLoaded || config.enableHostedProviderCallbacks!==true || document.querySelector('dialog[open]')) return;
-  const hash=location.hash;
-  history.replaceState(history.state,'','#queue');
-  if(view!=='queue') goView('queue');
-  if(id)return void openYoutubeReceipt(id);
-  void openYoutubePlanner(hash);
-}
 
 $('#content').addEventListener('click',event=>{
   const button=event.target.closest('button');
