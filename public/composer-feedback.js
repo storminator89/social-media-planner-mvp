@@ -7,9 +7,9 @@ export function focusComposerErrors(element,details){
  return true;
 }
 
+import {escapeHTML} from './html.js';
 import {CHANNELS} from './model.js';
 import {channelTextChecks} from './variants.js';
-const escapeHTML=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /** Enhance only exact, known validation failures. Unknown failures remain intact. */
 export function composerErrorItems(errors,post){
  const actions=new Map();

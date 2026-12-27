@@ -1,3 +1,4 @@
+import {escapeText as esc} from './html.js';
 import {calendarTime, planningStatus} from './calendar-model.js';
 import {displayTitle, filterPosts} from './model.js';
 import {actionIcon} from './takt-icons.js';
@@ -13,9 +14,6 @@ const emptyStages = {
   scheduled: 'Keine geplanten Beiträge', archived: 'Keine archivierten Beiträge'
 };
 
-const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-})[char]);
 
 export function backlogRecords(state, {channel = 'all', tag = '', query = '', stage = 'all'} = {}) {
   const tokens = editorialSearchWords(query);

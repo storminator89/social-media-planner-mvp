@@ -1,7 +1,7 @@
+import {escapeText as esc} from './html.js';
 import {createPostingTimesController,emptyPostingSchedule} from './posting-times-controller.js';
 import {actionIcon} from './takt-icons.js';
 
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const weekdays=[[1,'Montag'],[2,'Dienstag'],[3,'Mittwoch'],[4,'Donnerstag'],[5,'Freitag'],[6,'Samstag'],[0,'Sonntag']];
 export function postingScheduleSummary(schedule){return !schedule?'Noch keine Zeiten':schedule.paused?'Pausiert':!schedule.slots.length?'Keine Wochenzeiten':`${schedule.slots.length} ${schedule.slots.length===1?'Wochenzeit':'Wochenzeiten'} · ${schedule.timezone}`;}
 export function postingTimesStatus(s){

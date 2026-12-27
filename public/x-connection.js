@@ -1,3 +1,4 @@
+import {escapeText as escape} from './html.js';
 import {renderProviderSetup} from './provider-setup.js';
 import {X_SETUP_DATA} from './x-setup.js';
 import {actionIcon} from './takt-icons.js';
@@ -6,7 +7,6 @@ const invalid=()=>new Error('X-Status konnte nicht sicher geprüft werden.');
 const integer=v=>Number.isSafeInteger(v)&&v>=0;
 const connectionId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
 const exact=(v,keys)=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
-const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const BLOCKERS={X_RUNTIME_AND_AUTHORIZATION_REQUIRED:'Sichere Servereinrichtung und Aktionsfreigabe fehlen.',X_COST_APPROVAL_REQUIRED:'API-Zugang und mögliches Kostenlimit müssen ausdrücklich freigegeben werden.',PUBLISHING_DISABLED:'Direktversand aus Takt deaktiviert.'};
 export function normalizeXReadiness(v){
  const profile=v?.profileOnly===true;

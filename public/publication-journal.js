@@ -1,3 +1,4 @@
+import {escapeText as esc} from './html.js';
 import {facebookPostUrl} from './data-client/planner-targets.mjs';
 import {socialPublishPaths,validSocialURL} from './social-text.js';
 import {redditName} from './data-client/reddit-rules.mjs';
@@ -19,7 +20,6 @@ const journalPriority = row => awaitingUser(row) ? 0 : attentionStates.includes(
 const idPattern = /^[A-Za-z0-9_-]{1,100}$/;
 const receiptPattern = /^[a-f0-9]{64}$/;
 const datePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
-const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 export const publicationVariantKey = (postId,channelId) => `${postId}/${channelId}`;
 const isId = value => typeof value === 'string' && idPattern.test(value);
 const isInstant = value => typeof value === 'string' && datePattern.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;

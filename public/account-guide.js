@@ -1,3 +1,4 @@
+import {escapeHTML as esc} from './html.js';
 import {CHANNELS} from './data-client/planner-targets.mjs';
 import {actionIcon,channelIconName} from './takt-icons.js';
 import {guideAddresses,guideOrigin} from './account-guide-addresses.js';
@@ -18,7 +19,6 @@ const descriptions={
   choose:'Eine freigegebene Facebook-Seite auswählen.',renew:'Kontozugriff erneuern.',
   ready:'Konto für Beiträge freigegeben.',manual:'Text im X-Editor öffnen und dort veröffentlichen.'
 };
-const esc=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 
 export function accountGuideButton(origin) {
   if(!guideOrigin(origin))return '';

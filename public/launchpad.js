@@ -1,3 +1,4 @@
+import {escapeHTML as esc} from './html.js';
 import {channelSets,withSignature} from './channel-sets.js';
 import {createPadStore} from './desk-store.js';
 import {slotCheck,busySlots,renderSlotHint} from './slot-check.js';
@@ -17,7 +18,6 @@ export function defaultSlot(zone,now){
   return {day:dateKey(today.getHours()<18?today:addDays(today,1)),minute:1080};
 }
 const name=id=>CHANNELS.find(c=>c.id===id)?.name;
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const order=['instagram','facebook','linkedin','tiktok','youtube','x','bluesky','threads','mastodon','pinterest','reddit'];
 export function launchpad(week,zone){
   return `<section class="launch" aria-label="Beitrag vorbereiten">

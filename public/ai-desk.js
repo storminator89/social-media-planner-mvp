@@ -1,9 +1,9 @@
+import {escapeText as esc} from './html.js';
 import {brandPicker,withoutBrand,evidenceLabel} from './ai-brands.js';
 import {openKnowledge} from './ai-knowledge.js';
 import {saveImage,describeImage,startPost} from './ai-gallery.js';
 import {showModels, modelHeader} from './ai-model.js';
 import {actionIcon as icon} from './takt-icons.js';
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const modes={text:['Text','edit'],image:['Bild','image'],voice:['Stimme','mic'],transcribe:['Transkript','file']};
 const prompts={
   home:['Beitrag','Ideen','Hook'],drafts:['Überarbeiten','Kürzen','Hook'],calendar:['Wochenplan','Ideen','Serie'],

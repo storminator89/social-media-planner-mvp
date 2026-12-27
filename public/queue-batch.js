@@ -1,3 +1,4 @@
+import {escapeText as esc} from './html.js';
 import {actionIcon} from './takt-icons.js';
 import {createBatchSession,validBatchItems} from './queue-batch-session.js';
 import {previewMetaSlot,approveMetaSlot,previewMetaNow,publishMetaNow} from './queue-batch-meta.js';
@@ -6,7 +7,6 @@ import {readBatchBoards,previewPinSlot,approvePinSlot,previewPinNow,publishPinNo
 
 const names={facebook:'Facebook',instagram:'Instagram',linkedin:'LinkedIn · Persönliches Profil',threads:'Threads',pinterest:'Pinterest'};
 const meta=item=>item.provider==='facebook'||item.provider==='instagram';
-const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
 const states={
   loading:'Wird geprüft …',choose:'',ready:'',saving:'Wird geplant …',skipped:'Abgewählt',
   scheduled:'Versand geplant',blocked:'Termin nicht freigegeben',unconfirmed:'Ausgang offen',

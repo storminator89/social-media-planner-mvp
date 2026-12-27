@@ -1,3 +1,4 @@
+import {escapeText as escape} from './html.js';
 import {accountGuideButton,createAccountGuide} from './account-guide.js';
 import {createMastodonStatusReader,mastodonStatusCopy} from './mastodon-status.js';
 import {createXConnectionController,renderXConnection,consumeXReturn} from './x-connection.js';
@@ -17,7 +18,6 @@ import {canStartMastodonProfile,renderHostedMastodon,startMastodonProfile,readMa
 import {createHostedAccounts,renderMetaAccount,renderBlueskyAccount} from './hosted-accounts.js';
 import {accountPlanButton,renderConnectionCard} from './connection-card.js';
 import {connectionGroup,connectionList,filterIds,filterSelector,mastodonGroup,socialGroup} from './connection-health.js';
-const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const PROVIDERS=Object.freeze([
   {id:'instagram',name:'Instagram'},
   {id:'linkedin',name:'LinkedIn'},

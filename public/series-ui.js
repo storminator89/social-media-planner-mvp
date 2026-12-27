@@ -1,8 +1,8 @@
+import {escapeText as esc} from './html.js';
 import {CHANNELS,displayTitle,validatePost,filterPosts} from './model.js';
 import {actionIcon as icon,channelIconName} from './takt-icons.js';
 import {SERIES_LIMIT} from './workflows/draft-series.mjs';
 
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const title=post=>post.title?.trim()||displayTitle(post);
 const labels=['Mo','Di','Mi','Do','Fr','Sa','So'];
 const timeLabel=(instant,zone)=>new Intl.DateTimeFormat('de-DE',{timeZone:zone,weekday:'short',day:'2-digit',month:'short'}).format(new Date(instant));

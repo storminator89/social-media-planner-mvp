@@ -1,3 +1,4 @@
+import {escapeText as esc} from './html.js';
 import {openExperiments} from './experiments.js';
 import {communityTopics} from './workflows/community-topics.mjs';
 import {openResults} from './outcomes.js';
@@ -113,7 +114,6 @@ import { effectiveText, hasTextVariant, selectedVariantTexts, variantCount, inhe
 import { CHANNELS, dateKey, addDays, startOfWeek, localDateTime, displayTitle, characterCount, validatePost, filterPosts, normalizeState, defaultTimeZone, zonedNow, zonedInstant, isTimeZone } from './model.js';
 import { browserStore, loadInitialState } from './store.js';
 const $=s=>document.querySelector(s);const $$=s=>[...document.querySelectorAll(s)];
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hydrateIcons=(root=document)=>root.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 const platform=(id,size='')=>{const c=CHANNELS.find(c=>c.id===id);return c?`<span class="platform-icon ${size}" data-platform-color="${c.id}" title="${esc(c.name)}" ${size==='small'?`role="img" aria-label="${esc(c.name)}"`:'aria-hidden="true"'}>${icon(channelIconName(id))}</span>`:''};
 const stack=channels=>`<span class="platform-stack">${channels.map(id=>platform(id,'small')).join('')}</span>`;

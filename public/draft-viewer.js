@@ -1,8 +1,8 @@
+import {escapeText as esc} from './html.js';
 import {CHANNELS,displayTitle,effectiveMediaItems} from './model.js';
 import {actionIcon as icon,channelIconName} from './takt-icons.js';
 import {effectiveText} from './variants.js';
 
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const local=/^\/api\/planner\/media\/[A-Za-z0-9_-]+$/;
 const button=(action,label,glyph)=>`<button type="button" data-viewer="${action}" title="${label}" aria-label="${label}">${icon(glyph)}</button>`;
 

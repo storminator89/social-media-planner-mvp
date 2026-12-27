@@ -1,7 +1,7 @@
+import {escapeHTML as escape} from './html.js';
 import {actionIcon} from './takt-icons.js';
 import {CHANNELS} from './data-client/planner-targets.mjs';
 
-const escape=value=>String(value).replace(/[&<>"']/g,character=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
 
 // Open the planner with one channel selected. No credential or publishing action.
 export function accountPlanButton(id,{compact=false,icon='edit',manual=false}={}){

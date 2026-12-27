@@ -1,4 +1,5 @@
 /** Static guidance for planning and the separate Meta connection. */
+import {escapeText as escape} from './html.js';
 function freeze(value){if(value&&typeof value==='object'){for(const child of Object.values(value))freeze(child);Object.freeze(value);}return value;}
 export const INSTAGRAM_SETUP=freeze({
   provider:'instagram',
@@ -22,7 +23,6 @@ export const INSTAGRAM_SETUP=freeze({
   limitations:['Kalendertermine für Instagram und Facebook dienen der Planung. Im lokalen Prototyp ist die Meta-Verbindung nicht verfügbar. Auf der eingerichteten Site löst erst deine ausdrückliche Bestätigung einen Versand aus.']
 });
 
-const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function renderInstagramSetup(){
   const guide=INSTAGRAM_SETUP;
   return `<section class="instagram-setup-guide" aria-label="${escape(guide.title)}"><h3>${escape(guide.title)}</h3><p>${escape(guide.summary)}</p><ol class="connection-steps">${guide.steps.map(step=>`<li><strong>${escape(step.title)}</strong><p>${escape(step.description)}</p><details class="instagram-setup-technical"><summary>Details zu „${escape(step.title)}“</summary><ul>${step.details.map(detail=>`<li>${escape(detail)}</li>`).join('')}</ul>${step.links.map(link=>`<p><a href="${escape(link.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${escape(link.label)}</a></p>`).join('')}</details></li>`).join('')}</ol>${guide.limitations.map(note=>`<p class="connection-purpose">${escape(note)}</p>`).join('')}</section>`;

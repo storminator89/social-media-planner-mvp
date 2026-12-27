@@ -1,3 +1,4 @@
+import {escapeText as escape} from './html.js';
 import {renderProviderSetup} from './provider-setup.js';
 import {LINKEDIN_SETUP_DATA} from './linkedin-setup.js';
 import {actionIcon} from './takt-icons.js';
@@ -259,4 +260,3 @@ export function renderLinkedInConnection({phase='idle',readiness=null,operation=
     <div class="linkedin-feedback ${error?'has-error':''}" role="${error?'alert':'status'}" aria-live="polite">${escape(message)}</div>`;
   return renderConnectionCard({id:'linkedin',name:'LinkedIn',shortcut,tone:status.className,label:shortcut?'Persönliches Profil':status.label,busy:phase==='loading'||busy,className:'linkedin-connection-card',primary,notice,options,open:expanded,optionsLabel:showDisconnect?'Zugriff verwalten':primary?'Optionen':'Einrichtung'});
 }
-function escape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
