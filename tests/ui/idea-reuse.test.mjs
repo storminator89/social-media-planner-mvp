@@ -1,3 +1,4 @@
+import {hasPendingPlannerWork} from '../../public/planner-inputs.js';
 import {installPlannerClicks} from './planner-commands-fixture.mjs';
 import {renderLibrary} from './library-modes.mjs';
 import {LIMITS} from '../../modules/data/domain.mjs';
@@ -35,7 +36,7 @@ test('real delegated card action remains secondary with escaped identity and rou
  const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');let handler,received;
  const context=vm.createContext({document:{addEventListener:(_name,fn)=>handler=fn},ideaReuseUI:{run:async id=>received=id}});installPlannerClicks(context,app);await handler({target:{closest:()=>({dataset:{reuseIdea:'idea'}})}});assert.equal(received,'idea');
  assert.match(renderLibrary().ideas,/Als Beitrag vorbereiten<\/button><button type="button" class="button subtle" data-reuse-idea="idea&quot;"/);
- assert.match(app,/beforeunload[^\n]*ideaReuseUI\?\.pending/);assert.match(app,/onFailure:[^\n]*store.mutationRequiresReload[^\n]*workspaceUI\?\.destroy/);
+ assert.ok(hasPendingPlannerWork({ideaReuseUI:{pending:true}}));assert.match(app,/onFailure:[^\n]*store.mutationRequiresReload[^\n]*workspaceUI\?\.destroy/);
  assert.match(app,/onSaved:\(result,\{open\}\)[^\n]*openComposer\(result.copyId\)/);
  assert.match(app,/workspaceUI\?\.editorOpened\(\{sourcePostId:post\?\.id\|\|null,basePlannerRevision/);
  const css=readFileSync(new URL('../../public/editorial-library.css',import.meta.url),'utf8');assert.match(css,/\.idea-card-footer\{display:flex;flex-wrap:wrap;gap:6px\}/);assert.match(css,/\.idea-card-footer .button\{white-space:normal/);

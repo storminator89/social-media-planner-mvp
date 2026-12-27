@@ -1,3 +1,4 @@
+import {bindDynamicFilters} from '../../public/planner-inputs.js';
 import {installPlannerClicks} from './planner-commands-fixture.mjs';
 import {shellFor} from './planner-render-fixture.mjs';
 import {renderPlanningQueue} from '../../public/planner-schedule.js';
@@ -127,7 +128,10 @@ test('native status selectors reject unknown values, preserve calendar state and
  const handlers=new Map(),focused=[];
  const c=vm.createContext({document:{addEventListener:(name,fn)=>handlers.set(name,fn)},$:key=>({addEventListener(){},focus:()=>focused.push(key)}),
   saveIdea(){},askDiscardIdea(){},QUEUE_STATUSES,JOURNAL_FILTERS,queueStatus:'planned',journalFilter:'all',calendarStatus:'past',view:'queue',queueMode:'plan',render(){},renderJournalChange(){}});
- vm.runInContext(app.split('\n').find(line=>line.startsWith("$('#idea-form').addEventListener")),c);
+ bindDynamicFilters({document:c.document,query:c.$,read:()=>c,change:{
+   queueStatus(value){c.queueStatus=value;c.render();},
+   journalFilter(value){c.journalFilter=value;c.renderJournalChange();}
+ }});
  const change=(name,value)=>handlers.get('change')({target:{name,id:name,tagName:'SELECT',value}});
  change('queue-status','review');change('queue-status','published');change('other','past');
  assert.equal(c.queueStatus,'review');assert.equal(c.calendarStatus,'past');assert.deepEqual(focused,['#queue-status']);

@@ -26,7 +26,8 @@ import {insertAttribution} from './outcome-stats.js';
 import {autopilotEntry} from './autopilot-start.js';
 import {createDeliveryWatch} from './delivery-health.js';
 import {storageSummary, createArchiveBrowser} from './planner-storage.js';
-import {plannerKey} from './planner-keys.js';
+import {bindPlannerInputs, bindPlannerUnload} from './planner-inputs.js';
+import {bindComposerInputs, bindComposerChanges} from './composer-inputs.js';
 import {showGalleryPreview} from './gallery-viewer.js';
 import {brandPicker} from './ai-brands.js';
 import {takePost,describeImage} from './ai-gallery.js';
@@ -80,7 +81,7 @@ import {installPlanningClock,planningClockKey} from './planning-clock.js';
 import {renderChannelTextReview} from './channel-text-review.js';
 import {loadedImageSize,renderChannelMediaReview} from './channel-media-review.js';
 import {renderPlanningGuidance} from './planning-guidance.js';
-import {channelQueue, queueCalendarDay, queuePriorityAvailable, QUEUE_STATUSES} from './channel-queue.js';
+import {channelQueue, queueCalendarDay, queuePriorityAvailable} from './channel-queue.js';
 import {createImageStudio} from './image-studio.js';
 import {installVisualEditor} from './visual-editor.js';
 import {draftSequence,installDraftViewer} from './draft-viewer.js';
@@ -93,7 +94,7 @@ import {calendarPosts, planningStatus} from './calendar-model.js';
 import {refreshMastodonPlanningStatus,clearMastodonPlanningStatus} from './mastodon-planning.js';
 import {createWorkspaceUI} from './workspace-ui.js';
 import {workspaceRestoreDecision,workspaceRestoreMedia} from './workspace-restore.js';
-import {postLabelOptions, imageAltIsReadOnly} from './post-labels.js';
+import {postLabelOptions} from './post-labels.js';
 import { createConnectionsPanel } from './connections.js';
 import {parseIdeaTags, formatIdeaTags, createIdea, updateIdea, prepareIdeaDraft} from './workflows/ideas.mjs';
 import { validateIdea, ideaTitle } from './ideas.js';
@@ -179,7 +180,7 @@ const attachments=createComposerAttachments({
   picker:()=>savedImagePicker,studio:()=>imageStudio,trimmer:()=>videoTailEditor
 });
 const {
-  readMediaBatch,readMedia,readVideo,invalidatePendingImageBatch,openVideoTail,applyVideoTail,
+  readMediaBatch,readVideo,invalidatePendingImageBatch,openVideoTail,applyVideoTail,
   canChooseSavedImage,openSavedImages,applySavedImage,cancelSavedAlt,openSavedAlt,applySavedAlt,
   imageStudioSnapshot,selectStudioImage,openImageStudio,applyEditedImage
 }=attachments;
@@ -696,9 +697,7 @@ function composerTimeChanged(event){
     {userInput:event?.type==='input'&&!saving&&!workspaceRestoring});
   queuePanel?.invalidate();
   renderTimingStatus();
-  if(typeof updateVariantMedia==='function')updateVariantMedia();
   updateDeliveryAction(editorPost().channels);
-  if(!saving&&!workspaceRestoring)workspaceUI?.captureChanged();
 }
 function currentComposerRawTags(){const value=$('#post-tags').value;return composerLabelState&&value===composerLabelState.rendered?composerLabelState.raw:value;}
 function captureWorkspacePayload(){if(videoWorkspaceVersion<4&&composerImages.items.some(isVideoMedia))videoWorkspaceVersion=3;const metadata=item=>({alt:item.alt??'',name:item.name??'',type:item.type??''});return {schemaVersion:videoWorkspaceVersion,planning:composerTiming.planning,title:composerLabelState?.title||'',tags:[...(composerLabelState?.tags||[])],rawTags:currentComposerRawTags(),baselineRenderedTags:composerLabelState?.baseline||'',text:composerBaseText,variantTexts:structuredClone(composerVariantTexts),channels:$$('#composer-channels input:checked').map(x=>x.value),date:$('#post-date').value,time:$('#post-time').value,timeZone:$('#post-zone').value,mediaItems:composerImages.items.map(item=>item.id&&item.url&&!item.dataUrl?{kind:isVideoMedia(item)?'planner_video':'planner_image',id:item.id,...metadata(item)}:{kind:'local_omitted',...metadata(item)}),cover:composerCover,activeTextTarget,...(typeof composerChannelMedia!=='undefined'&&composerChannelMedia?captureWorkspaceChannelMedia(composerChannelMedia,$$('#composer-channels input:checked').map(x=>x.value),videoWorkspaceVersion):{})};}
@@ -2014,20 +2013,72 @@ function bindWorkspaceActions({action}) {
   action('save-timezone', () => saveTimezone());
 }
 document.addEventListener('click', plannerClickHandler());
-$('#composer-form').addEventListener('submit',e=>{e.preventDefault();savePost('scheduled')});$('#save-draft').addEventListener('click',()=>savePost('draft'));$('#post-text').addEventListener('input',handleTextInput);$('#composer-channels').addEventListener('change',handleChannelChange);$('#preview-channel').addEventListener('change',()=>renderPreview());$('#reset-variant').addEventListener('click',askResetVariant);$('#media-editor').addEventListener('input',e=>{if(!composerChannelMedia&&e.target.id==='media-alt'&&!imageAltIsReadOnly(composerMedia)){invalidatePendingImageBatch();composerImages.updateAlt(e.target.value);composerMedia=composerImages.selected;renderPreview()}});$('#add-video').addEventListener('click',()=>{if(!composerChannelMedia&&!saving&&!mediaLoading)$('#video-file').click();});$('#video-file').addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';void readVideo(file);});$('#add-media').addEventListener('click',()=>openImageStudio());$('#add-media-batch').addEventListener('click',()=>{if(!composerChannelMedia&&!saving)$('#media-files').click();});$('#media-files').addEventListener('change',e=>{const files=Array.from(e.target.files||[]);e.target.value='';void readMediaBatch(files);});$('#media-file').addEventListener('change',e=>{cancelSavedAlt();readMedia(e.target.files[0]);});$('#composer').addEventListener('cancel',e=>{if(e.target!==$('#composer'))return;e.preventDefault();askDiscard()});$('#composer').addEventListener('click',e=>{if(e.target===$('#composer')){const rect=$('#composer').getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)askDiscard()}});$('#search').addEventListener('input',e=>{if(view==='media')mediaQuery=e.target.value;else query=e.target.value;render()});$('#post-label-filter').addEventListener('change',e=>{postTag=e.target.value===''?'':JSON.parse(e.target.value);render()});$('#channel-filter').addEventListener('change',e=>{channel=e.target.value;render()});$('#calendar-status').addEventListener('change',event=>{calendarStatus=event.target.value;render()});$('#jump-date').addEventListener('change',event=>{if(/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)){anchor=new Date(`${event.target.value}T12:00`);render()}});$('#today').addEventListener('click',()=>{anchor=zonedNow(currentZone());render()});$('#previous').addEventListener('click',()=>stepCalendar(-1));$('#next').addEventListener('click',()=>stepCalendar(1));$('#toast-close').addEventListener('click',()=>{$('#toast').hidden=true;undoAction=null});$('#toast-undo').addEventListener('click',async()=>{const action=undoAction;undoAction=null;$('#toast').hidden=true;if(action)await action()});
-document.addEventListener('keydown',event=>plannerKey(event,document,view,openComposer,openIdea));
-window.addEventListener('beforeunload',e=>{if(splitPending||imageStudio.hasPendingWork||postingTimesUI?.dirty||($('#composer').open&&(workspaceUI?.hasUnsavedLocalInput||initialEditor!==editorSnapshot()))||($('#idea-dialog').open&&initialIdeaEditor!==ideaEditorSnapshot())){e.preventDefault();e.returnValue=''}});
-$('#draft-grouping').addEventListener('change',event=>{if(view!=='drafts'||!['none','labels'].includes(event.target.value))return;draftGrouping=event.target.value;render();$('#draft-grouping').focus();});
-$('#idea-form').addEventListener('submit',e=>{e.preventDefault();saveIdea()});$('#prepare-idea').addEventListener('click',()=>saveIdea(true));$('#idea-dialog').addEventListener('cancel',e=>{e.preventDefault();askDiscardIdea()});document.addEventListener('change',e=>{if(e.target.name==='queue-status'&&(e.target.checked||e.target.tagName==='SELECT')&&Object.hasOwn(QUEUE_STATUSES,e.target.value)){queueStatus=e.target.value;render();$('#queue-status')?.focus();return;}if(e.target.id==='journal-filter'&&view==='queue'&&queueMode==='journal'&&Object.hasOwn(JOURNAL_FILTERS,e.target.value)){journalFilter=e.target.value;renderJournalChange();$('#journal-filter')?.focus();return;}if(e.target.id==='idea-label-filter'){ideaTag=e.target.value===''?'':JSON.parse(e.target.value);render();$('#idea-label-filter').focus();}});
+bindComposerInputs({
+  query: $,
+  save: savePost,
+  updateText: handleTextInput,
+  updateChannels: handleChannelChange,
+  preview: renderPreview,
+  resetVariant: askResetVariant,
+  discard: askDiscard,
+  timeChanged: composerTimeChanged,
+  media: {
+    attachments,
+    read: () => ({channelMedia: composerChannelMedia, saving, loading: mediaLoading, media: composerMedia}),
+    updateAlt(value) {
+      composerImages.updateAlt(value);
+      composerMedia = composerImages.selected;
+      renderPreview();
+    }
+  }
+});
+bindPlannerInputs({
+  document,
+  query: $,
+  read: () => ({view, queueMode}),
+  change: {
+    search(value) {
+      if (view === 'media') mediaQuery = value;
+      else query = value;
+      render();
+    },
+    postTag(value) { postTag = value; render(); },
+    channel(value) { channel = value; render(); },
+    calendarStatus(value) { calendarStatus = value; render(); },
+    draftGrouping(value) { draftGrouping = value; render(); },
+    queueStatus(value) { queueStatus = value; render(); },
+    journalFilter(value) { journalFilter = value; renderJournalChange(); },
+    ideaTag(value) { ideaTag = value; render(); }
+  },
+  calendar: {
+    now: () => zonedNow(currentZone()),
+    go(day) { anchor = day; render(); },
+    step: stepCalendar
+  },
+  openComposer,
+  idea: {open: openIdea, save: saveIdea, discard: askDiscardIdea},
+  takeUndo() {
+    const action = undoAction;
+    undoAction = null;
+    $('#toast').hidden = true;
+    return action;
+  }
+});
+bindPlannerUnload({
+  window,
+  query: $,
+  read: () => ({
+    splitPending, imageStudio, postingTimesUI, channelMediaUI, ideaReuseUI, workspaceUI,
+    initialEditor, editorSnapshot, initialIdeaEditor, ideaEditorSnapshot
+  })
+});
 hydrateIcons();
-$('#post-zone').addEventListener('change',()=>{$('#post-date').min=dateKey(zonedNow($('#post-zone').value));composerTimeChanged();renderPreview()});
 queuePanel=createSavedQueuePanel({
   container:$('#queue-panel'),disclosure:$('#composer-actions'),getState:()=>state,isBusy:()=>saving||mediaLoading,
   getPost:()=>({...editorPost(),id:editingId||`composer-${composerGeneration}`,status:state.posts.find(p=>p.id===editingId)?.status||'draft',scheduledAt:$('#post-date').value&&$('#post-time').value?`${$('#post-date').value}T${$('#post-time').value}`:null,timeZone:$('#post-zone').value,mediaItems:composerImages.items,cover:composerCover,...composerTiming.snapshot}),
   onSettings:()=>postingTimesUI?.open(state.channels.find(c=>editorPost().channels.includes(c.id)&&!c.postingSchedule)?.id||editorPost().channels[0]),
   onApply:post=>{$('#calendar-reschedule-summary').hidden=true;composerTiming.select(post);$('#post-date').value=post.scheduledAt.slice(0,10);$('#post-time').value=post.scheduledAt.slice(11);populateZoneSelect($('#post-zone'),post.timeZone);renderPreview();}
 });
-for(const selector of ['#post-date','#post-time'])$(selector).addEventListener('input',composerTimeChanged);
 
 const {refreshBriefing,showCampaigns,openEditorialPlan,editProposal}=createPlannerEditorial({
   query:$,persist,notify,render,openComposer,blocked:calendarRescheduleBusy,
@@ -2183,7 +2234,12 @@ $('#variant-tabs').addEventListener('keydown',event=>{const tabs=$$('#variant-ta
 
 workspaceUI=createWorkspaceUI({statusContainer:$('#workspace-status'),dialog:$('#workspace-dialog'),openButton:$('#open-workspaces'),capture:captureWorkspacePayload,canRestore:canRestoreWorkspace,refreshPlanner:refreshWorkspacePlanner,applyRestore:applyWorkspaceRestore,onStatusChange:()=>{if($('#composer').open){updateDraftSplitAvailability();updateChannelMediaAvailability();}}});
 void workspaceUI.init();
-for(const type of ['input','change'])$('#composer-form').addEventListener(type,()=>{if(!saving&&!workspaceRestoring)workspaceUI.captureChanged();});
+bindComposerChanges({
+  query: $,
+  capture: () => { if (!saving && !workspaceRestoring) workspaceUI.captureChanged(); },
+  updateSplit: updateDraftSplitAvailability,
+  updateVariant: updateVariantMedia
+});
 $('#workspace-without-image').addEventListener('click',()=>{if(saving)return;composerMissingMedia=false;$('#workspace-missing-media').hidden=true;workspaceUI.captureChanged();});
 
 postingTimesUI=createPostingTimesUI({createTimingPanel,fallbackFocus:()=>$('#composer').open?$('#post-date'):view==='insights'?$('#insights-period'):$('#open-posting-times'),dialog:$('#posting-times-dialog'),openButton:$('#open-posting-times'),getState:()=>state,isBusy:()=>saving||workspacePlannerReading||mediaLoading,
@@ -2416,12 +2472,9 @@ connectDraftShelf($('#content'),{
 });
 createCalendarRescheduler({container:$('#content'),dialog:$('#calendar-reschedule-dialog'),getContext:()=>({view,range,anchor:dateKey(anchor),channel,query,postTag,calendarStatus,zone:currentZone(),revision:state.revision,storeRevision:store.plannerRevision}),getPost:id=>state.posts.find(p=>p.id===id),isBusy:calendarRescheduleBusy,onApply:applyCalendarReschedule,onError:message=>notify(message),fallbackFocus:()=>$('#main')});
 
-for(const type of ['input','change'])$('#composer-form').addEventListener(type,event=>{if(['post-date','post-time','post-zone'].includes(event.target.id))$('#calendar-reschedule-summary').hidden=true;});
 
 $('#channel-split-dialog').addEventListener('cancel',event=>{event.preventDefault();closeDraftSplit();});
 $('#channel-split-dialog').addEventListener('close',()=>{if(!$('#channel-split-dialog').open&&!splitPending){splitPreview=null;splitToken++;}});
-$('#composer-form').addEventListener('input',updateDraftSplitAvailability);
-$('#composer-form').addEventListener('change',updateDraftSplitAvailability);
 
 // A dedicated intent keeps the displayed canonical draft batch intact through one CAS write.
 function channelMediaContext(){
@@ -2475,8 +2528,6 @@ async function editVariantMedia(){
 }
 
 $('#variant-media').addEventListener('click',editVariantMedia);
-$('#composer-form').addEventListener('input',updateVariantMedia);
-$('#composer-form').addEventListener('change',updateVariantMedia);
 
 function updateChannelMediaAvailability(){updateVariantMedia();const button=$('#edit-channel-media');if(!button)return;const post=state.posts.find(p=>p.id===editingId);button.hidden=!post||post.status!=='draft'||post.channels.length<2;button.disabled=!channelMediaEligible(channelMediaContext());button.title=button.disabled?'Gespeicherten Entwurf ohne offene Änderungen verwenden.':'';const continuation=$('#continue-composer');if(continuation&&!saving){continuation.disabled=!!composerChannelMedia;if(composerChannelMedia)continuation.checked=false;}}
 channelMediaUI=createChannelMediaUI({dialog:$('#channel-media-dialog'),getContext:channelMediaContext,channels:CHANNELS,
@@ -2496,7 +2547,6 @@ channelMediaUI=createChannelMediaUI({dialog:$('#channel-media-dialog'),getContex
    notify('Kanalmedien gespeichert.');
  }
 });
-window.addEventListener('beforeunload',event=>{if(channelMediaUI?.hasUnsavedInput){event.preventDefault();event.returnValue='';}});
 
 // Only the committed new ID becomes the workspace origin. The idea is never edited here.
 ideaReuseUI=createIdeaReuse({
@@ -2509,7 +2559,6 @@ ideaReuseUI=createIdeaReuse({
 });
 // The first render precedes controller setup; enable only eligible card actions now.
 for(const button of $$('[data-reuse-idea]'))button.disabled=!ideaReuseUI.available();
-window.addEventListener('beforeunload',event=>{if(ideaReuseUI?.pending){event.preventDefault();event.returnValue='';}});
 
 
 function seriesReady(){

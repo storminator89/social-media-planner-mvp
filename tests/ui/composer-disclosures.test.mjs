@@ -1,3 +1,5 @@
+import {bindComposerTiming} from '../../public/composer-inputs.js';
+import {dateKey, zonedNow} from '../../public/model.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -16,7 +18,17 @@ test('timezone is a visible labelled field with its existing change handler', ()
     html,
     /<div id="schedule-timezone"[^>]*><label for="post-zone">Zeitzone<\/label><select id="post-zone"><\/select><\/div>/
   );
-  assert.ok(app.includes("$('#post-zone').addEventListener('change'"));
+  const events = [];
+  const fields = Object.fromEntries(['#post-zone', '#post-date', '#post-time'].map(id => [id, new EventTarget()]));
+  bindComposerTiming({
+    query: id => fields[id],
+    timeChanged: () => events.push('time'),
+    preview: () => events.push('preview')
+  });
+  fields['#post-zone'].value = 'Pacific/Auckland';
+  fields['#post-zone'].dispatchEvent(new Event('change'));
+  assert.equal(fields['#post-date'].min, dateKey(zonedNow('Pacific/Auckland')));
+  assert.deepEqual(events, ['time', 'preview']);
   assert.doesNotMatch(app, /const zoneField=/);
 });
 test('video tools keep loss warning and remove action outside disclosure', () => {

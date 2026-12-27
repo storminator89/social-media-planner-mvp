@@ -1,3 +1,4 @@
+import {bindPlannerUnload} from '../../public/planner-inputs.js';
 import {installAttachments} from './composer-attachments-fixture.mjs';
 import {renderMediaPanel} from '../../public/composer-media-view.js';
 import {renderComposerPreview} from '../../public/composer-preview.js';
@@ -55,7 +56,7 @@ async function harness(t,{kind='none',available=true,channel='instagram'}={}){
  for(const name of ['editorPost','editorSnapshot','currentComposerRawTags','captureWorkspacePayload','renderPreview','renderVariantTabs','switchTextTarget','renderMediaEditor','refreshMediaFocus','handleTextInput','askDiscard'])vm.runInContext(actual(name),c);
  installAttachments(c);
  installPlannerClicks(c);
- const unloadCode=app.match(/window\.addEventListener\('beforeunload',e=>\{.*?\}\);/);assert.ok(unloadCode);vm.runInContext(unloadCode[0],c);
+ bindPlannerUnload({window:c.window,query:c.$,read:()=>c});
  c.initialEditor=c.editorSnapshot();
  const initial=clone(c.captureWorkspacePayload());
  const restored=await client.save({workspaceId:'close-review-workspace',expectedRevision:0,writeId:'close-review-initial-write',sourcePostId:'post-1',basePlannerRevision:7,payload:initial});

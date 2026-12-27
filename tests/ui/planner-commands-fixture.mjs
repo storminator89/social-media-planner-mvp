@@ -6,7 +6,7 @@ const app = readFileSync(new URL('../../public/app.js', import.meta.url), 'utf8'
 
 export function installPlannerClicks(ctx, source = app) {
   const start = source.indexOf('function plannerClickHandler()');
-  const end = source.indexOf("\n$('#composer-form').addEventListener", start);
+  const end = source.indexOf('\nbindComposerInputs(', start);
   if (start < 0) {
     // Optional old-version comparison supplied to queue-calendar-jump.test.
     if (source === app) throw new Error('Missing planner click handler');
