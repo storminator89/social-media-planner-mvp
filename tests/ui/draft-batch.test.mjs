@@ -1,3 +1,4 @@
+import {renderLibrary} from './library-modes.mjs';
 import {verifyModalKeys} from './planner-keys.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -93,7 +94,7 @@ test('actual app wiring is filtered, loaded-only, blocks shortcuts and unload wh
 
 
 test('draft library keeps batch actions and removes the redundant new-draft entry',()=>{
- const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8'),source=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8'),source=renderLibrary().drafts;
  const inherited=readFileSync(new URL('../../public/editorial-library.css',import.meta.url),'utf8'),feature=readFileSync(new URL('../../public/draft-batch.css',import.meta.url),'utf8');
  const hiddenSelector='body[data-editorial-view="drafts"] .draft-section-head .button',visibleSelector=hiddenSelector+'[data-action="batch-drafts"]';
  assert.ok(inherited.includes(hiddenSelector+'{display:none}'));
@@ -104,8 +105,8 @@ test('draft library keeps batch actions and removes the redundant new-draft entr
  const weight=selector=>(selector.match(/\.[\w-]+|\[[^\]]+\]/g)||[]).length;
  assert.ok(weight(visibleSelector)>weight(hiddenSelector));
  assert.doesNotMatch(feature,/\.draft-section-head\s+\.button\s*\{[^}]*display:/);
- assert.match(source,/class="button subtle" data-action="batch-drafts">[^<]*Entwürfe einplanen<\/button>/);
- assert.doesNotMatch(source,/data-action="new-draft">\$\{icon\('plus'\)\}Neuer Entwurf/);assert.match(source,/<summary>Mehrere bearbeiten<\/summary>/);
+ assert.match(source,/class="button subtle" data-action="batch-drafts">.*?Entwürfe einplanen<\/button>/);
+ assert.doesNotMatch(source,/data-action="new-draft"/);assert.match(source,/<summary>Mehrere bearbeiten<\/summary>/);
 });
 test('batch readiness inspects every carousel image, not just the cover',()=>{
  const state=base(),p=state.posts[0],saved={id:'a',url:'/api/planner/media/a',name:'a.png',type:'image/png',alt:'First'};

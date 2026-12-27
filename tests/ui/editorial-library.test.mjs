@@ -56,9 +56,8 @@ test('v11 Mastodon planning lifecycle and dynamic channel controls remain presen
 test('leaving libraries restores calendar and list controls without losing planning context',()=>{
  const {context,$}=harness('ideas');
  context.plannerLoaded=true;
- context.state.posts.push({id:'draft',status:'draft',channels:['bluesky']});
+ context.state.posts.push({id:'draft',text:'Neuer Entwurf',tags:[],status:'draft',channels:['bluesky']});
  context.renderCalendarSummary=()=>'<div>Safe planning summary</div>';
- context.renderWeek=()=>'<div>Week</div>';context.renderMonth=()=>'<div>Month</div>';
  context.view='calendar';context.render();
  assert.equal(context.document.body.dataset.editorialView,'');
  assert.equal(context.document.body.dataset.plannerView,'calendar');
@@ -68,7 +67,7 @@ test('leaving libraries restores calendar and list controls without losing plann
  assert.equal($('#idea-label-filter-wrap').hidden,true);
  assert.equal($('#timezone').textContent,'Europe/Berlin');
  assert.equal($('.create-post').dataset.action,'new-post');
- assert.match($('#content').innerHTML,/Safe planning summary.*Week/);
+ assert.match($('#content').innerHTML,/Safe planning summary[\s\S]*week-grid desktop-week/);
  context.relevantPosts=()=>[{id:'test',status:'scheduled',channels:['facebook'],text:'Agenda',
    calendarTime:{local:'2026-11-09T12:00',instant:'2026-11-09T11:00:00Z',sourceZone:'Europe/Berlin'}}];
  context.view='list';context.channel='facebook';context.render();

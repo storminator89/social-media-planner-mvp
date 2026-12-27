@@ -1,6 +1,10 @@
-import {platform,stack,dateLabel,postLabels} from './planner-presentation.js';
+import {archiveControls} from './archive-controls.js';
+import {renderPlannerShell, renderPeriod, updateResultCount} from './planner-shell.js';
+import {renderArchivePage, renderDraftLibrary, renderIdeaLibrary} from './planner-library.js';
+import {renderPlanningQueue, renderSchedule} from './planner-schedule.js';
+import {mountHomeReviews} from './planner-home.js';
+import {platform, dateLabel} from './planner-presentation.js';
 import {createPostCards} from './planner-cards.js';
-import {renderMonth, renderWeek} from './planner-calendar.js';
 import {escapeText as esc} from './html.js';
 import {openExperiments} from './experiments.js';
 import {communityTopics} from './workflows/community-topics.mjs';
@@ -8,22 +12,19 @@ import {openResults} from './outcomes.js';
 import {insertAttribution} from './outcome-stats.js';
 import {openCampaigns} from './campaigns.js';
 import {calendarBatch} from './campaign-core.js';
-import {morningHome} from './morning.js';
-import {showRadarHome} from './content-radar.js';
 import {autopilotEntry} from './autopilot-start.js';
 import {openRelease} from './release.js';
 import {showDaily} from './daily.js';
 import {showWeeklyHome} from './ai-weekly.js';
 import {createDeliveryWatch} from './delivery-health.js';
-import {storageSummary,createArchiveBrowser,archiveNavigation} from './planner-storage.js';
-import {LIMITS as plannerLimits} from './data-client/domain.mjs';
+import {storageSummary, createArchiveBrowser} from './planner-storage.js';
 import {plannerKey} from './planner-keys.js';
 import {showGalleryPreview} from './gallery-viewer.js';
 import {brandPicker} from './ai-brands.js';
 import {openAIPlan,proposalTime,proposalLabel} from './ai-plan.js';
 import {takePost,describeImage} from './ai-gallery.js';
 import {openAIDesk,registerAIComposer,openPlannerAI} from './ai-desk.js';
-import {calendarActivity, activitySummary} from './calendar-activity.js';
+import {activitySummary} from './calendar-activity.js';
 import {PLANNER_IMAGE_BYTES} from './data-client/planner-targets.mjs';
 import {createComposerConnection,createComposerReview,createComposerAccountReview,createComposerImmediateReview,loginSupportsMedia} from './composer-review.js';
 import {createComposerLogin} from './composer-login.js';
@@ -43,7 +44,7 @@ import {createYouTubeConnectionClient} from './youtube-connection.js';
 import {loadYouTubeHistory} from './publication-journal.js';
 import {preparePlanningExport,includeArchivedPosts} from './planning-export.js';
 import {createCalendarFile} from './calendar-export.js';
-import {renderDraftGroups,restoreDraftCardFocus} from './draft-groups.js';
+import {restoreDraftCardFocus} from './draft-groups.js';
 import {createIdeaReuse} from './idea-reuse.js';
 import {captureWorkspaceChannelMedia,projectWorkspaceChannelMedia} from './workspace-channel-media.js';
 import {channelMediaEligible} from './channel-media.js';
@@ -64,7 +65,7 @@ import {createPostTemplatePicker} from './post-template-picker.js';
 import {createDraftBatchUI} from './draft-batch-ui.js';
 import {createArchiveDraftsUI} from './archive-drafts-ui.js';
 import {createDateShiftUI, dateShiftProblem} from './date-shift-ui.js';
-import {calendarSlots, selectCalendarSlot, renderDayPlan, loadCalendarRange, rememberCalendarRange} from './calendar-appointments.js';
+import {selectCalendarSlot, loadCalendarRange, rememberCalendarRange} from './calendar-appointments.js';
 import {createPlannerSearch,plannerSearchPage,plannerViews} from './planner-search.js';
 import {defaultPostChannels} from './composer-shelf.js';
 import {editorialMedia, videoDraftChannels, renderMediaLibrary, insightPeriods, renderPlanningInsights, stageStudioAnalysis} from './editorial-dashboard.js';
@@ -72,7 +73,7 @@ import {readFolderDraft} from './folder-draft.js';
 import {backlogStages, renderBacklog} from './editorial-backlog.js';
 import {canPrefillX,editorialHandoff, mountEditorialHandoff} from './editorial-handoff.js';
 import {createManualPublicationClient} from './manual-publication.js';
-import {JOURNAL_FILTERS,loadBlueskyHistory,loadMastodonHistory,loadMetaHistory,loadMetaSchedule,loadSocialHistory,renderPublicationJournal,renderQueueModes,socialProviders} from './publication-journal.js';
+import {JOURNAL_FILTERS, loadBlueskyHistory, loadMastodonHistory, loadMetaHistory, loadMetaSchedule, loadSocialHistory, socialProviders} from './publication-journal.js';
 import {createQueueSwapUI} from './queue-swap-ui.js';
 import {createQueuePriorityUI} from './queue-priority-ui.js';
 import {createQueueReflowUI} from './queue-reflow-ui.js';
@@ -81,7 +82,7 @@ import {editorSets} from './channel-sets.js';
 import {editorSlotCheck} from './slot-check.js';
 import {defaultSlot,clockValue,installLaunchpad} from './launchpad.js';
 import {seriesButton,installSeries} from './series-ui.js';
-import {draftShelf,connectDraftShelf} from './calendar-drafts.js';
+import {connectDraftShelf} from './calendar-drafts.js';
 import {createCalendarRescheduler} from './calendar-reschedule-ui.js';
 import {savedImageCatalog,resolveSavedImage,decodeSavedImage} from './saved-images.js';
 import {createSavedImagePicker} from './saved-image-picker.js';
@@ -89,7 +90,7 @@ import {installPlanningClock,planningClockKey} from './planning-clock.js';
 import {renderChannelTextReview} from './channel-text-review.js';
 import {loadedImageSize,renderChannelMediaReview} from './channel-media-review.js';
 import {renderPlanningGuidance} from './planning-guidance.js';
-import {renderChannelQueue, channelQueue, queueCalendarDay, queuePriorityAvailable, QUEUE_STATUSES} from './channel-queue.js';
+import {channelQueue, queueCalendarDay, queuePriorityAvailable, QUEUE_STATUSES} from './channel-queue.js';
 import {createImageStudio} from './image-studio.js';
 import {installVisualEditor,updateVisualPresentation} from './visual-editor.js';
 import {draftSequence,installDraftViewer} from './draft-viewer.js';
@@ -104,7 +105,7 @@ import {createWorkspaceUI} from './workspace-ui.js';
 import {workspaceRestoreDecision,workspaceRestoreMedia} from './workspace-restore.js';
 import { postLabelOptions, editedPostLabels, imageAltIsReadOnly } from './post-labels.js';
 import { createConnectionsPanel } from './connections.js';
-import { parseIdeaTags, formatIdeaTags, createIdea, updateIdea, prepareIdeaDraft, commitIdeaDraft, filterIdeas } from './workflows/ideas.mjs';
+import {parseIdeaTags, formatIdeaTags, createIdea, updateIdea, prepareIdeaDraft, commitIdeaDraft} from './workflows/ideas.mjs';
 import { validateIdea, ideaTitle } from './ideas.js';
 import { createSavedQueuePanel } from './saved-queue-panel.js';
 import { createTimingPanel } from './posting-insights.js';
@@ -361,31 +362,6 @@ function beginIdeaPost(id){
   if(saving)return;const idea=state.posts.find(p=>p.id===id&&p.status==='idea');if(!idea)return;
   openComposer(id,null,true);
 }
-function renderIdeas(){
-  const all=state.posts.filter(p=>p.status==='idea');const labels=[...new Set(all.flatMap(p=>p.tags))].sort((a,b)=>a.localeCompare(b,'de'));
-  if(ideaTag!==''&&!labels.includes(ideaTag))ideaTag='';
-  const ideas=filterIdeas(all,{query,tag:ideaTag});
-  const toolbar=`<label class="idea-label-filter"><span class="sr-only">Ideen nach Label filtern</span><select id="idea-label-filter"><option value="">Alle Labels</option>${labels.map(tag=>`<option value="${esc(JSON.stringify(tag))}" ${tag===ideaTag?'selected':''}>${esc(tag)}</option>`).join('')}</select></label>`;
-  if(!ideas.length)return toolbar+emptyState(query||ideaTag!==''?'Keine passenden Ideen':'Noch keine Ideen.',query||ideaTag!==''?'clear-idea-filters':'new-idea',query||ideaTag!==''?'Filter zurücksetzen':'Erste Idee festhalten');
-  const atLimit=state.posts.length>=plannerLimits.posts;
-  const copyTitle=atLimit?'Aktive Planung voll. Bitte Beiträge archivieren.':'Als neuen Entwurf verwenden';
-  return toolbar+`<div class="ideas-grid">${ideas.map(idea=>{
-    const title=ideaTitle(idea), text=idea.text.trim(), firstLine=text.split('\n',1)[0];
-    const preview=firstLine.trim()===title?text.slice(firstLine.length).trim():text;
-    return `<article class="idea-card">
-      <button class="idea-card-main" data-idea-id="${esc(idea.id)}" aria-label="Idee bearbeiten: ${esc(title)}">
-        <span class="idea-card-meta">${dateLabel(new Date(idea.updatedAt),{day:'numeric',month:'short'})}</span>
-        <h3>${esc(title)}</h3>${preview?`<p>${esc(preview)}</p>`:''}
-      </button>
-      ${idea.tags.length?`<div class="idea-labels" aria-label="Labels">${idea.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}
-      <div class="idea-card-footer">
-        <button class="button subtle" data-prepare-idea="${esc(idea.id)}">${icon('file')}Als Beitrag vorbereiten</button><button type="button" class="button subtle" data-reuse-idea="${esc(idea.id)}" ${ideaReuseUI?.available()?'':'disabled'} title="${copyTitle}" aria-label="Als neuen Entwurf verwenden">${icon('copy')}</button>
-        <a class="icon-button" href="./studio.html?idea=${esc(encodeURIComponent(idea.id))}" aria-label="Short aus dieser Idee erstellen" title="Short aus Idee">${icon("sparkles")}</a>
-      </div>
-    </article>`;
-  }).join('')}</div>`;
-}
-
 function renderPostLabelFilter(){
   const paged=view==='archive'&&Number.isSafeInteger(store.archiveCount);
   const labels=paged?(archiveBrowser.page?.tags??(postTag?[postTag]:[])):postLabelOptions(state.posts);
@@ -412,231 +388,103 @@ function render(){
   const expandedActions=new Set($$('details[data-ui-actions][open]').map(el=>el.dataset.uiActions));
   if(document.body.dataset.plannerView==='archive'&&view!=='archive')archiveBrowser.hide();
   if(document.body.dataset.plannerView==='home'&&view!=='home'){homeActions.hide();deliveryWatch.hide();}
-  document.body.dataset.plannerView=view;
-  document.body.dataset.editorialView=['ideas','drafts'].includes(view)?view:'';
-  $('#idea-label-filter-wrap').hidden=view!=='ideas';
-  $('#draft-grouping-wrap').hidden=view!=='drafts';$('#draft-grouping').value=draftGrouping;$('#draft-grouping-status').hidden=view!=='drafts'||draftGrouping!=='labels';
   history.replaceState(null,'',`#${view}`);
   const connections=view==='connections';
   const calendarView=view==='calendar'||view==='list';
   if(calendarView)refreshCalendarActivity();
   else activityRequest=activitySnapshot=null;
-  const calendarFill=$('#fill-calendar-slots');
-  if(calendarFill)calendarFill.hidden=!calendarView||!plannerLoaded||!filterPosts(state.posts,{channel,query,tag:postTag,status:'draft'}).length;
-  $('#calendar-status-wrap').hidden=!calendarView;
-  $('#planning-filters').hidden=view==='media';
-  const searchValue=view==='media'?mediaQuery:query;
-  if($('#search').value!==searchValue)$('#search').value=searchValue;
   renderPostLabelFilter();renderPlanningChannelControls();
-  $('#ai-plan').hidden=!plannerLoaded||!['home','drafts','calendar','list'].includes(view);
-  $('.overview').hidden=true;$('.view-tabs').hidden=!calendarView;$('.view-toolbar').hidden=connections||['home','insights'].includes(view);$('.planner-panel').hidden=connections;$('.create-post').hidden=connections||['media','insights'].includes(view);
-  if(connections)connectionsPanel.show();else connectionsPanel.hide();
-  const ideas=state.posts.filter(p=>p.status==='idea').length;$('#idea-count').textContent=ideas;$('#idea-count').hidden=ideas===0;
-  const drafts=state.posts.filter(p=>p.status==='draft').length;$('#draft-count').textContent=drafts;$('#draft-count').hidden=drafts===0;$('#draft-tab-count').textContent=drafts;$('#draft-stat').textContent=drafts;$('#planned-stat').textContent=state.posts.filter(p=>p.status==='scheduled').length;
-  $$('[data-view]').forEach(button=>{const active=button.dataset.view===view||(view==='list'&&button.dataset.view==='calendar'&&!button.classList.contains('view-tab'));button.classList.toggle('active',active);button.setAttribute('aria-current',active?'page':'false')});
-  $('#sidebar-channels').innerHTML=state.channels.map(c=>`<button class="channel-row ${channel===c.id?'active':''}" data-channel="${esc(c.id)}" aria-pressed="${channel===c.id}">${platform(c.id)}<strong>${esc(c.name)}</strong></button>`).join('');
   if(view==='ideas'&&ideaTag!==''&&!state.posts.some(p=>p.status==='idea'&&p.tags.includes(ideaTag)))ideaTag='';
-  const filterCount=(view==='ideas'?Number(ideaTag!==''):Number(channel!=='all')+Number(postTag!=='')+Number(calendarView&&calendarStatus!=='all'));
-  $('#active-filter-count').textContent=String(filterCount);$('#active-filter-count').hidden=filterCount===0;$('#reset-view-filters').hidden=filterCount===0&&!query;$('#reset-view-filters').dataset.action=view==='ideas'?'clear-idea-filters':'clear-filters';
+
+  const model={$, $$, state, view, query, channel, postTag, calendarStatus, plannerLoaded, zone:currentZone()};
+  const matchingDrafts=calendarView&&(plannerLoaded||calendarStatus==='all')
+    ?filterPosts(state.posts,{channel,query,tag:postTag,status:'draft'}):[];
+  renderPlannerShell(model,{
+    body:document.body, ideaTag, draftGrouping, searchValue:view==='media'?mediaQuery:query, matchingDrafts
+  });
   if(connections){
-    $('#page-title').textContent='Verbindungen';
+    connectionsPanel.show();
     // A changed account can invalidate both readiness and existing review actions.
     if(journal.phase!=='idle'){journalRequest++;journal={phase:'idle'};}
     return;
   }
+  connectionsPanel.hide();
+  const root=$('#content');
+
   if(view==='home'){
-    $('#page-title').textContent='Übersicht';
-    $('.create-post').dataset.action='new-post';
-    $('.create-post span:last-child').textContent='Beitrag erstellen';
-    $('#calendar-toolbar').hidden=true;
-    $('#post-filter-summary').hidden=true;
-    $('#content').innerHTML=renderHomeOverview(state,new Date(),{available:plannerLoaded,expanded:homeExpanded,icon,series});
-    $('#content').dataset.planningRenderedAt=planningRenderedAt;
+    root.innerHTML=renderHomeOverview(state,new Date(),{available:plannerLoaded,expanded:homeExpanded,icon,series});
+    root.dataset.planningRenderedAt=planningRenderedAt;
     if(plannerLoaded&&!localFallback&&config.storageMode==='server'){
       void homeActions.show($('#home-actions'),state);
       if(config.enableHostedProviderCallbacks){
         deliveryWatch.show($('#delivery-watch'),state);
         refreshBriefing();
-        const holder=$('#weekly-home'),entry=autopilotStart;
+        const entry=autopilotStart;
         autopilotStart=null;
-        const radarRoot=$('#radar-home');
-        const radarAccess={notify,zone:currentZone(),results:changed=>openResults({posts:state.posts,zone:currentZone(),changed})};
-        const morning=morningHome($('#morning-home'),{
-          reloadReviews:()=>{
-            if(view!=='home'||!holder.isConnected)return;
-            void showRadarHome(radarRoot,openEditorialPlan,showCampaigns,{...radarAccess,morning,entry:{morning:true}});
-            void showWeeklyHome(holder,openEditorialPlan,true);
-          },
-          zone:currentZone(),channels:state.channels,channel,open:openEditorialPlan,notify,entry:entry?.morning,
-          setup:()=>openAIDesk({mode:'settings',source:'',target:null}),
-          radar:()=>radarRoot?.querySelector('[data-radar-settings]')?.click(),
-          releases:()=>radarRoot?.querySelector('[data-radar-releases]')?.click()
-        });
-        homeMorning=morning;
-        void showRadarHome(radarRoot,openEditorialPlan,showCampaigns,{...radarAccess,entry,morning}).then(()=>{
-          if(view==='home'&&holder?.isConnected)void showWeeklyHome(holder,openEditorialPlan,!!entry);
+        homeMorning=mountHomeReviews(model,{
+          entry,notify,openEditorialPlan,showCampaigns,
+          getState:()=>state,getZone:currentZone,isHome:()=>view==='home',
+          setup:()=>openAIDesk({mode:'settings',source:'',target:null})
         });
       }
     }
     return;
   }
   if(view==='backlog'){
-    $('#page-title').textContent=plannerViews.backlog;
-    $('.create-post').dataset.action='new-post';
-    $('.create-post span:last-child').textContent='Beitrag erstellen';
-    $('#calendar-toolbar').hidden=true;
-    $('#post-filter-summary').hidden=true;
-    $('#channel-filter-wrap').hidden=false;
-    $('#search').placeholder='Inhalte durchsuchen';
-    $('#search').setAttribute('aria-label','Inhaltsübersicht durchsuchen');
-    $('#content').innerHTML=renderBacklog(state,{available:plannerLoaded,channel,query,tag:postTag,
+    root.innerHTML=renderBacklog(state,{available:plannerLoaded,channel,query,tag:postTag,
       stage:backlogStage,layout:backlogLayout,formatChannel:(id,name)=>`<span>${platform(id,'tiny')}${esc(name)}</span>`});
     return;
   }
   if(view==='media'||view==='insights'){
-    $('#page-title').textContent=plannerViews[view];
-    $('.create-post').dataset.action='new-post';
-    $('.create-post span:last-child').textContent='Beitrag erstellen';
-    $('#calendar-toolbar').hidden=true;
-    $('#post-filter-summary').hidden=true;
-    $('#search').placeholder='Dateiname, Beschreibung oder Beitrag';
-    $('#search').setAttribute('aria-label','Medien durchsuchen');
-    $('#content').innerHTML=view==='media'
+    root.innerHTML=view==='media'
       ?(plannerLoaded?storageSummary(store.usage,'media'):'')+renderMediaLibrary(galleryState(),{available:plannerLoaded,query:mediaQuery,kind:mediaKind})
       :renderPlanningInsights(state,{available:plannerLoaded,days:insightsDays});
     return;
   }
   if(view==='archive'){
-    $('#page-title').textContent='Archiv';$('.create-post').hidden=true;
-    $('#calendar-toolbar').hidden=true;$('#post-filter-summary').hidden=true;$('#channel-filter-wrap').hidden=false;
-    $('#search').placeholder='Archiv durchsuchen';$('#search').setAttribute('aria-label','Archiv durchsuchen');
-    if(!plannerLoaded){$('#content').innerHTML='<p class="home-unavailable" role="status">Planung nicht verfügbar.</p>';return;}
-
-    const formatter=new Intl.DateTimeFormat('de-DE',{timeZone:currentZone(),day:'numeric',month:'short',year:'numeric'});
-    const archiveCard=post=>{
-      const title=post.title?.trim()||displayTitle(post);
-      const text=post.text?.trim()||'';
-      const firstLine=text.split('\n',1)[0];
-      const body=firstLine.trim()===title?text.slice(firstLine.length).trim():text;
-      const updated=Number.isFinite(Date.parse(post.updatedAt))?formatter.format(new Date(post.updatedAt)):'';
-      return `<article class="post-card archive-card">
-        <div class="post-card-head">
-          <span class="post-time" title="Zuletzt bearbeitet · ${esc(currentZone())}">${icon('archive')}${esc(updated)}</span>
-          ${stack(post.channels)}
-        </div>
-        ${cover(post)}
-        <strong>${esc(title)}</strong>
-        ${body?`<p class="post-card-text">${esc(body)}</p>`:''}
-        ${postLabels(post)}
-        <button type="button" class="button subtle" data-action="copy-archive" data-archive-id="${esc(post.id)}">${icon("copy")}Als neuen Entwurf übernehmen</button>
-      </article>`;
-    };
-    const root=$('#content');
-    function list(archived){
-      return archived.length?`<div class="draft-grid">${archived.map(archiveCard).join('')}</div>`:
-        query||channel!=='all'||postTag!==''?emptyState('Keine passenden Beiträge','clear-filters','Filter zurücksetzen'):emptyState('Archiv leer',null);
-    }
-    if(Number.isSafeInteger(store.archiveCount)){
-      archiveBrowser.show({store,state,channel,query,tag:postTag,root,
-        onPage:page=>{
-          renderPostLabelFilter();
-          root.innerHTML=storageSummary(store.usage,'archive')+archiveNavigation(page)+list(page.posts);
-        },
-        onError:error=>{
-          root.innerHTML='<p role="status" class="archive-empty">'+esc(error?.code==='REVISION_CONFLICT'?'Planung geändert. Bitte neu laden.':'Archiv konnte nicht geladen werden.')+
-            ' <button type="button" class="button subtle" data-archive-retry>Erneut versuchen</button></p>';
-        }});
-    }else{
-      const archived=filterPosts(state.posts,{channel,query,tag:postTag,status:'archived'}).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
-      root.innerHTML=list(archived);
-    }
+    renderArchivePage(model,{root,store,archiveBrowser,cover,emptyState,renderPostLabelFilter});
     return;
   }
 
-  const {postCard,monthCard,renderAgenda}=createPostCards({
-    state,view,zone:currentZone(),channel,query,postTag,calendarStatus,
-    cover,emptyState,isPreservedOriginalCopy,scheduleNeedsReview
-  });
+  const cards=createPostCards({...model,cover,emptyState,isPreservedOriginalCopy,scheduleNeedsReview});
   if(view==='queue'){
-    $('#page-title').textContent='Queue';
-    $('.create-post').dataset.action='new-post';$('.create-post span:last-child').textContent='Beitrag erstellen';
-    $('#channel-filter-wrap').hidden=false;$('#search').placeholder='Queue durchsuchen';$('#search').setAttribute('aria-label','Queue durchsuchen');
-    $('#calendar-toolbar').hidden=true;$('#post-filter-summary').hidden=true;
-    const modeControls=plannerLoaded?renderQueueModes(queueMode):'';
-    const queue=queueMode==='journal'&&plannerLoaded
-      ?renderPublicationJournal(state,{
-        ...(journal.plannerState===state?journal:{phase:'loading'}),
-        channel,query,tag:postTag,filter:journalFilter,modeControls
-      })
-      :renderChannelQueue(state,{channel,query,tag:postTag,status:queueStatus,journal,available:plannerLoaded,renderAgenda,
-        renderDelivery:plannerLoaded?currentQueueDeliveryRenderer():undefined,actionsExpanded:expandedActions.has('queue'),modeControls});
-    $('#content').innerHTML=queue;
-    $('#content').dataset.planningRenderedAt=planningRenderedAt;
+    root.innerHTML=renderPlanningQueue(model,{
+      queueMode,queueStatus,journal,journalFilter,renderAgenda:cards.renderAgenda,
+      renderDelivery:plannerLoaded&&queueMode!=='journal'?currentQueueDeliveryRenderer():undefined,
+      actionsExpanded:expandedActions.has('queue')
+    });
+    root.dataset.planningRenderedAt=planningRenderedAt;
     if(plannerLoaded&&journal.plannerState!==state)deliveryCheck=refreshJournal();
     return;
   }
-  $('#page-title').textContent=view==='ideas'?'Ideen':view==='drafts'?'Entwürfe':view==='calendar'?'Planung':'Beitragsliste';
-  $('.create-post').dataset.action=view==='ideas'?'new-idea':view==='drafts'?'new-draft':'new-post';$('.create-post span:last-child').textContent=view==='ideas'?'Idee festhalten':view==='drafts'?'Entwurf erstellen':'Beitrag erstellen';$('#channel-filter-wrap').hidden=view==='ideas';$('#search').placeholder=view==='ideas'?'Ideen suchen':view==='drafts'?'Entwürfe durchsuchen':'Beiträge suchen';$('#search').setAttribute('aria-label',view==='ideas'?'Ideen durchsuchen':view==='drafts'?'Entwürfe durchsuchen':'Beiträge durchsuchen');
-  $('#calendar-status').value=calendarStatus;$('#calendar-toolbar').hidden=['drafts','ideas'].includes(view);$('#channel-filter').value=channel;
-  $('#timezone').textContent=currentZone();$('#timezone').title='Alle Kalenderzeiten in dieser Zeitzone. Die ursprünglichen Beitragstermine bleiben erhalten.';
-  const p=visiblePeriod();
-  const weekStart=p.start.getMonth()===p.end.getMonth()?`${p.start.getDate()}.`:dateLabel(p.start,{day:'numeric',month:'short'});
-  $('#period-title').textContent=range==='day'
-    ?dateLabel(anchor,{weekday:'short',day:'numeric',month:'short',year:'numeric'})
-    :range==='month'?dateLabel(anchor,{month:'long',year:'numeric'})
-    :`${weekStart} – ${dateLabel(p.end,{day:'numeric',month:'short',year:'numeric'})}`;
-  $$('[data-range]').forEach(b=>{b.classList.toggle('selected',b.dataset.range===range);b.setAttribute('aria-pressed',String(b.dataset.range===range))});
-  const plans=relevantPosts();
-  const posts=calendarView?calendarActivity(state,activitySnapshot,plans,{
-    zone:currentZone(),channel,query,tag:postTag,status:calendarStatus
-  }):plans;
-  const suggestions=calendarView&&calendarStatus==='all'?filterPosts(state.posts,{channel,query,tag:postTag,status:'draft'})
-    .map(p=>({...p,suggested:true,calendarTime:proposalTime(p,currentZone())})).filter(p=>p.calendarTime):[];
-  const displayPosts=suggestions.length?[...posts,...suggestions].sort((a,b)=>a.calendarTime.local.localeCompare(b.calendarTime.local)):posts;
-  const displayPeriod=calendarView?periodPosts(displayPosts):[];
-  const upcoming=suggestions.map(p=>p.calendarTime.local.slice(0,10)).filter(day=>day>dateKey(p.end)).sort()[0];
-  const jumpSuggestion=upcoming&&!displayPeriod.some(p=>p.suggested)?
-    `<button class="button subtle rp-jump" data-jump-proposal="${esc(upcoming)}">${icon('calendar')}Nächster Entwurf · ${dateLabel(new Date(upcoming+'T12:00'),{day:'numeric',month:'short'})}${icon('arrow-right')}</button>`:'';
-  const visiblePosts=calendarView?periodPosts(posts):[];
-  const summary=calendarView?renderCalendarSummary(visiblePosts):'';
+
+  const filtered=!!query||channel!=='all'||postTag!==''||(calendarView&&calendarStatus!=='all');
   const calendarExport=$('#export-calendar');
-  if(calendarExport)calendarExport.disabled=!calendarView||!plannerLoaded||!visiblePosts.some(p=>p.status==='scheduled');
-  const filtered=!!query||channel!=='all'||postTag!==''||(view!=='drafts'&&calendarStatus!=='all');
-  $('#post-filter-summary').hidden=['ideas','connections'].includes(view)||!filtered||(view==='drafts'&&posts.length===0);
-  const count=view==='drafts'?posts.length:displayPeriod.length;
-  $('#post-filter-result').textContent=`${count} Treffer${postTag!==''?` · ${postTag}`:''}`;
-  if(view==='ideas')$('#content').innerHTML=renderIdeas();
-  else if(view==='drafts'){
-    if(!posts.length){
-      $('#content').innerHTML=emptyState(filtered?'Keine passenden Entwürfe':'Noch keine Entwürfe.',
-        filtered?'clear-filters':'new-draft',filtered?'Filter zurücksetzen':'Entwurf erstellen');
-    }else{
-      const editedAt=new Intl.DateTimeFormat('de-DE',{timeZone:currentZone(),day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-      const renderDraft=(post,occurrence)=>`<article class="draft-tile">
-        ${postCard(post,occurrence,editedAt)}
-        <button type="button" class="tile-preview" data-watch="${esc(post.id)}" aria-label="Vorschau · ${esc(displayTitle(post))}">${icon('eye')} Vorschau</button>
-      </article>`;
-      const recent=[...posts].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
-      const cards=draftGrouping==='labels'?renderDraftGroups(recent,renderDraft):`<div class="draft-grid">${recent.map(renderDraft).join('')}</div>`;
-      $('#content').innerHTML=`<div class="draft-section-head"><span>${posts.length} ${posts.length===1?'Entwurf':'Entwürfe'}</span>${series}<details class="ui-disclosure" data-ui-actions="drafts" ${expandedActions.has('drafts')?'open':''}><summary>Mehrere bearbeiten</summary><div class="ui-disclosure-body"><button type="button" class="button subtle" data-action="batch-drafts">${icon("calendar")}Entwürfe einplanen</button><button type="button" class="button subtle" data-action="replace-drafts">${icon("edit")}Text ersetzen</button><button type="button" class="button subtle" data-action="label-drafts">${icon("tag")}Labels bearbeiten</button><button type="button" class="button subtle" data-action="archive-drafts">${icon("archive")}Entwürfe archivieren</button></div></details></div>${cards}`;
-    }
+  if(calendarExport)calendarExport.disabled=true;
+  if(view==='ideas'){
+    root.innerHTML=renderIdeaLibrary(model,{ideaTag,emptyState,canReuse:ideaReuseUI?.available()});
+    $('#idea-label-filter-wrap').replaceChildren($('#content .idea-label-filter'));
+  }else if(view==='drafts'){
+    const posts=relevantPosts();
+    updateResultCount(model,posts.length,filtered);
+    root.innerHTML=renderDraftLibrary(model,{
+      posts,filtered,series,draftGrouping,actionsExpanded:expandedActions.has('drafts'),
+      postCard:cards.postCard,emptyState
+    });
+  }else{
+    const period=visiblePeriod();
+    renderPeriod(model,{anchor,range,period});
+    const result=renderSchedule(model,{
+      anchor,range,period,plans:relevantPosts(),matchingDrafts,activitySnapshot,cover,
+      series,filtered,renderSlotButton,renderCalendarSummary,periodPosts,cards
+    });
+    if(calendarExport)calendarExport.disabled=!result.canExport;
+    updateResultCount(model,result.count,filtered);
+    root.innerHTML=result.html;
+    $('#jump-date').value=dateKey(anchor);
   }
-  else if(view==='list')$('#content').innerHTML=summary+renderAgenda(displayPeriod);
-  else{
-    const slots=range!=='month'&&state.channels.some(c=>c.postingSchedule?.slots?.length)?calendarSlots(state,p,{channel}):[];
-
-    const grid={anchor,zone:currentZone(),renderSlotButton,postCard,monthCard,renderAgenda};
-    const calendar=range==='day'
-      ?renderDayPlan(displayPeriod,slots,{day:dateKey(anchor),zone:currentZone(),renderPost:postCard,renderSlot:renderSlotButton})
-
-      :range==='month'?renderMonth(displayPosts,grid):renderWeek(displayPosts,slots,grid);
-    const shelf=plannerLoaded&&!filtered?draftShelf(state.posts.filter(p=>!p.tags?.some(proposalLabel)),cover,series):'';
-    $('#content').innerHTML=summary+jumpSuggestion+calendar+shelf;
-  }
-  $('#jump-date').value=dateKey(anchor);
-  if(view==='ideas')$('#idea-label-filter-wrap').replaceChildren($('#content .idea-label-filter'));
-  $('#content').dataset.planningRenderedAt=planningRenderedAt;
-  if(draftFocus&&!restoreDraftCardFocus(draftFocus,$('#content')))$('#main').focus();
+  root.dataset.planningRenderedAt=planningRenderedAt;
+  if(draftFocus&&!restoreDraftCardFocus(draftFocus,root))$('#main').focus();
 }
 function notify(message,undo){clearTimeout(toastTimer);$('#toast-text').textContent=message;$('#toast').hidden=false;undoAction=undo||null;$('#toast-undo').hidden=!undo;toastTimer=setTimeout(()=>{$('#toast').hidden=true;undoAction=null},undo?12000:6500)}
 async function persist(next,{requireReceipt=false}={}){try{const result=await store.save(normalizeState(next));if(requireReceipt&&(!result||!Number.isSafeInteger(result.revision)||result.revision!==next.revision+1||!Array.isArray(result.posts)))throw Error('Speicherbestätigung unklar. Bitte neu laden und den gespeicherten Stand prüfen; nicht erneut speichern.');state=normalizeState(result||next);render();return true}catch(error){const editing=$('#composer').open||$('#idea-dialog').open;const message=error?.status===409||error?.code==='CONFLICT'?(editing?'Die Planung wurde inzwischen geändert. Deine Eingabe bleibt hier erhalten. Kopiere sie vor dem Neuladen und übernimm sie anschließend in die aktuelle Fassung.':'Die Planung wurde inzwischen geändert. Diese Änderung wurde nicht gespeichert. Lade den aktuellen Stand, bevor du es erneut versuchst.'):error?.message||(editing?'Speichern fehlgeschlagen. Deine Eingabe bleibt geöffnet.':'Speichern fehlgeschlagen. Die Änderung wurde nicht übernommen.');if($('#composer').open){$('#form-errors').hidden=false;$('#form-errors').textContent=message;}if($('#idea-dialog').open){$('#idea-errors').hidden=false;$('#idea-errors').textContent=message;}notify(message);return false}}
@@ -1010,6 +858,7 @@ async function savePost(status,{delivery=false,review=null,variantMedia=null}={}
   }
 }
 async function archivePostAction(action,id=editingId){
+ if(!archiveControls.writable){notify('Bearbeitung pausiert.');return;}
  if(saving||mediaLoading||workspacePlannerReading||workspaceRestoring||!plannerLoaded)return;
  const post=state.posts.find(p=>p.id===id)??(action==='copy'&&view==='archive'?archiveBrowser.page?.posts.find(p=>p.id===id):null);if(!post)return;
  const inComposer=$('#composer').open;

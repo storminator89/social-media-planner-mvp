@@ -1,3 +1,5 @@
+import {cardsFor} from './planner-render-fixture.mjs';
+import {calendarPosts} from '../../public/calendar-model.js';
 import {verifyModalKeys} from './planner-keys.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -36,7 +38,14 @@ test('integration allows its own dialog, rejects other dialogs/dirty activities,
  assert.match(code,/beforeunload.*queuePriorityUI\?\.pending/);assert.match(app,/function render\(\)\{\s*queuePriorityUI\?\.checkState\(\)/);
 });
 test('minimal queue markup wires sibling action and labelled preview, not publishing or a new route',()=>{
- assert.match(app,/if\(isQueue\)\{\s+const priority=queuePriorityAvailable\(state,post,channel\)/);assert.match(app,/data-queue-priority=.*?Priorisieren<\/button>/);assert.match(html,/href="\.\/queue-priority.css"/);
+ const s=fixture();
+ const posts=calendarPosts(s.posts.map(post=>({...post,text:post.id,tags:[]})),'UTC');
+ const show=(view,channel)=>cardsFor({state:s,view,channel}).renderAgenda(posts);
+ const actions=show('queue','bluesky');
+ assert.match(actions,/data-queue-priority="second".*?Priorisieren<\/button>/);
+ assert.doesNotMatch(actions,/data-queue-priority="first"/);
+ assert.doesNotMatch(show('queue','all')+show('list','bluesky'),/data-queue-priority/);
+ assert.match(html,/href="\.\/queue-priority.css"/);
  const dialog=html.match(/<dialog id="queue-priority-dialog"[\s\S]*?<\/dialog>/)[0];assert.match(dialog,/aria-labelledby="queue-priority-title"/);assert.match(dialog,/data-priority-confirm disabled><span[^>]*aria-hidden="true"[^>]*><\/span><span data-control-label>Termine übernehmen<\/span>/);assert.match(dialog,/data-priority-close><span[^>]*aria-hidden="true"[^>]*><\/span><span data-control-label>Abbrechen<\/span>/);assert.match(dialog,/aria-label="Bisherige und neue Termine"/);assert.doesNotMatch(dialog,/veröffentlichen|Versand|API|\bhref=/i);
  verifyModalKeys('queue-priority-dialog');
 });

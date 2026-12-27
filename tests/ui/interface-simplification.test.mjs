@@ -1,3 +1,4 @@
+import {shellFor} from './planner-render-fixture.mjs';
 import {verifyModalKeys} from './planner-keys.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,7 +45,14 @@ test('selecting a More destination dismisses only that menu and focuses the new 
 });
 test('filter summary reports hidden criteria and leaves search directly visible',()=>{
  assert.deepEqual(inDetails('search'),[]);assert.deepEqual(inDetails('channel-filter'),['planning-filters']);assert.deepEqual(inDetails('post-label-filter'),['planning-filters']);
- assert.match(html,/id="active-filter-count"/);assert.match(app,/Number\(channel!=='all'\)\+Number\(postTag!==''\)/);assert.match(app,/view==='ideas'\?Number\(ideaTag!==''\)/);
+ assert.match(html,/id="active-filter-count"/);
+ const filters={channel:'instagram',postTag:'launch',query:'test',calendarStatus:'past'};
+ for(const [view,ideaTag,count] of [['ideas','',0],['ideas','test',1],['calendar','',3],['drafts','',2]]){
+  const {$}=shellFor({...filters,view,ideaTag});
+  assert.equal($('#active-filter-count').textContent,String(count));
+  assert.equal($('#active-filter-count').hidden,count===0);
+  assert.equal($('#reset-view-filters').hidden,false);
+ }
  assert.match(css,/summary:focus-visible/);assert.match(css,/min-height:44px/);
 });
 test('queue actions disclose without changing conditional availability or data',()=>{

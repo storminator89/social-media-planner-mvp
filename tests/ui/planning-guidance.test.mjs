@@ -1,3 +1,5 @@
+import {cardsFor} from './planner-render-fixture.mjs';
+import {calendarPosts} from '../../public/calendar-model.js';
 import {actionIcon} from '../../public/takt-icons.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -46,10 +48,11 @@ test('queue describes every appointment and keeps actual warnings visible in its
  f.post.scheduleBinding=null;
  const past=renderPlanningHint(f.post,f.channels,{now:new Date('2027-01-05T00:00Z'),compact:true});
  assert.match(past,/id="planning-hint-p" class="sr-only">Termin vergangen/);
- const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
- assert.match(app,/const descriptionId=esc\('planning-hint-'\+post.id\)/);
- assert.match(app,/aria-describedby="\$\{descriptionId\}"/);
- assert.match(app,/renderPlanningHint\(post,state.channels,\{compact:true\}\)/);
+ const sample=fixture();
+ sample.channels[0].postingSchedule.paused=true;
+ const agenda=cardsFor({state:sample.state,view:'queue'}).renderAgenda(calendarPosts(sample.state.posts,'UTC'));
+ assert.match(agenda,/aria-describedby="planning-hint-p"/);
+ assert.match(agenda,/id="planning-hint-p" class="planning-row-hint review"/);
  const css=readFileSync(new URL('../../public/planning-guidance.css',import.meta.url),'utf8');
  assert.match(css,/\.agenda-body \.planning-row-hint\{display:block;white-space:normal/);
 });

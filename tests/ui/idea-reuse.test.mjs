@@ -1,3 +1,4 @@
+import {renderLibrary} from './library-modes.mjs';
 import {LIMITS} from '../../modules/data/domain.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,7 +33,7 @@ test('presentation failure after confirmed write stays committed and is never re
 test('real delegated card action remains secondary with escaped identity and routes to its own controller',async()=>{
  const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');let handler,received;
  const context=vm.createContext({document:{addEventListener:(_name,fn)=>handler=fn},ideaReuseUI:{run:async id=>received=id}});vm.runInContext(app.split('\n').find(line=>line.startsWith("document.addEventListener('click',async")),context);await handler({target:{closest:()=>({dataset:{reuseIdea:'idea'}})}});assert.equal(received,'idea');
- assert.match(app,/Als Beitrag vorbereiten<\/button><button type="button" class="button subtle" data-reuse-idea="\$\{esc\(idea.id\)\}"/);
+ assert.match(renderLibrary().ideas,/Als Beitrag vorbereiten<\/button><button type="button" class="button subtle" data-reuse-idea="idea&quot;"/);
  assert.match(app,/beforeunload[^\n]*ideaReuseUI\?\.pending/);assert.match(app,/onFailure:[^\n]*store.mutationRequiresReload[^\n]*workspaceUI\?\.destroy/);
  assert.match(app,/onSaved:\(result,\{open\}\)[^\n]*openComposer\(result.copyId\)/);
  assert.match(app,/workspaceUI\?\.editorOpened\(\{sourcePostId:post\?\.id\|\|null,basePlannerRevision/);

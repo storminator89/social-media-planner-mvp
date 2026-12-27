@@ -1,3 +1,4 @@
+import {archiveControls} from './archive-controls.js';
 import {escapeText as esc} from './html.js';
 import {calendarTime, planningStatus} from './calendar-model.js';
 import {displayTitle, filterPosts} from './model.js';
@@ -34,7 +35,7 @@ export function backlogRecords(state, {channel = 'all', tag = '', query = '', st
 
 export function renderBacklog(state, {
   channel = 'all', tag = '', query = '', stage = 'all', layout = 'list', available = true,
-  formatChannel = (_, name) => `<span>${esc(name)}</span>`
+  controls = archiveControls, formatChannel = (_, name) => `<span>${esc(name)}</span>`
 } = {}) {
   if (!available) return '<p class="archive-empty" role="status">Die Inhaltsübersicht konnte nicht geladen werden.</p>';
   const {posts, counts} = backlogRecords(state, {channel, tag, query, stage});
@@ -82,7 +83,7 @@ export function renderBacklog(state, {
           ${post.channels.length ? `<span class="backlog-channels">${post.channels.map(id => formatChannel(id, channelNames.get(id) ?? id)).join('')}</span>` : post.status === 'draft' ? '<span>Ohne Kanal</span>' : ''}
           ${post.tags.length ? `<ul class="backlog-tags" role="list" aria-label="Labels">${post.tags.map(tag => `<li>${esc(tag)}</li>`).join('')}</ul>` : ''}
         </div>
-        ${archive ? `<div class="backlog-actions backlog-archive-action"><button type="button" class="button subtle" data-action="copy-archive" data-archive-id="${esc(post.id)}" aria-label="${esc('Als Entwurf übernehmen: ' + title)}">${actionIcon('copy')}Als Entwurf übernehmen</button></div>` : ''}
+        ${archive ? `<div class="backlog-actions backlog-archive-action"><button type="button" class="button subtle" ${controls.copy} data-archive-id="${esc(post.id)}" aria-label="${esc('Als Entwurf übernehmen: ' + title)}">${actionIcon('copy')}Als Entwurf übernehmen</button></div>` : ''}
         ${canShare ? `<details class="backlog-actions backlog-disclosure">
           <summary class="icon-button" aria-label="${esc('Weitere Aktionen: ' + title)}" title="Weitere Aktionen">${actionIcon('more')}</summary>
           <div class="backlog-action-menu">

@@ -1,3 +1,8 @@
+import {archiveControls} from '../../public/archive-controls.js';
+import {renderPlannerShell, renderPeriod, updateResultCount} from '../../public/planner-shell.js';
+import {renderArchivePage, renderDraftLibrary, renderIdeaLibrary} from '../../public/planner-library.js';
+import {renderPlanningQueue, renderSchedule} from '../../public/planner-schedule.js';
+import {mountHomeReviews} from '../../public/planner-home.js';
 import {createPostCards} from '../../public/planner-cards.js';
 import {renderMonth, renderWeek} from '../../public/planner-calendar.js';
 import {postLabels} from '../../public/planner-presentation.js';
@@ -29,6 +34,23 @@ export function attachPlannerViews(ctx) {
     renderSlotButton: ctx.renderSlotButton,
     ...cardsFor(ctx)
   });
+  Object.assign(ctx, {
+    archiveControls,
+    renderPlannerShell,
+    renderPeriod,
+    updateResultCount,
+    renderArchivePage,
+    renderDraftLibrary,
+    renderIdeaLibrary,
+    renderPlanningQueue,
+    renderSchedule,
+    mountHomeReviews
+  });
+  ctx.currentZone ??= () => 'UTC';
+  ctx.ideaTag ??= '';
+  ctx.ideaReuseUI ??= null;
+  ctx.journalFilter ??= 'all';
+  ctx.calendarStatus ??= 'all';
   ctx.createPostCards = createPostCards;
   ctx.postLabels = postLabels;
   ctx.cover ??= () => '';
@@ -45,4 +67,35 @@ export function attachPlannerViews(ctx) {
       .split('<div class="mobile-agenda">')[1]
       .slice(0, -6);
   return ctx;
+}
+
+// Run the production shell against cheap field doubles. The controller handles
+// persistent state and view transitions separately.
+export function shellFor(options = {}) {
+  const fields = new Map();
+  const $ = key => {
+    if (!fields.has(key)) fields.set(key, {dataset: {}, setAttribute() {}});
+    return fields.get(key);
+  };
+  const body = {dataset:{}};
+  const model = {
+    $,
+    $$: () => [],
+    state: {posts: [], channels: []},
+    view: 'calendar',
+    channel: 'all',
+    query: '',
+    postTag: '',
+    calendarStatus: 'all',
+    plannerLoaded: true,
+    ...options
+  };
+  renderPlannerShell(model, {
+    body,
+    ideaTag: options.ideaTag ?? '',
+    draftGrouping: 'none',
+    searchValue: model.query,
+    matchingDrafts: []
+  });
+  return {...model,body};
 }

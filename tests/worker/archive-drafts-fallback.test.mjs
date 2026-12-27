@@ -1,3 +1,4 @@
+import {renderLibrary} from '../ui/library-modes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
@@ -38,5 +39,15 @@ test('candidate-built paused fallback preserves v4 workspace, archived history a
  for(const item of [first,second]){assert.deepEqual(new Uint8Array(await (await call(item.url)).arrayBuffer()),png);assert.equal((await call(item.url,'GET',undefined,'bob')).status,404);assert.equal((await call(item.url,'GET',undefined,null)).status,401);}
  for(const [header,value] of [['Origin','https://foreign.example'],['Sec-Fetch-Site','cross-site'],['X-Planner-Request','']])assert.equal((await call('/api/planner/state','PUT','{}','alice',{[header]:value})).status,403);
  for(const path of ['/workspace-client.js','/workspace-channel-media.js','/workspace-restore.js','/data-client/takt-adapter.mjs'])assert.equal(await (await call(path)).text(),await readFile(new URL('../../public'+path,import.meta.url),'utf8'));
- const app=await(await call('/app.js')).text();assert.ok(!app.includes('data-action="archive-drafts">Entwürfe archivieren</button>'));assert.ok(app.includes('disabled data-action="archive-copy-paused"'));assert.equal(snapshot(),before);
+ const response=await call('/archive-controls.js');
+ assert.equal(response.status,200);
+ const {archiveControls}=await import('data:text/javascript;base64,'+Buffer.from(await response.text()).toString('base64'));
+ assert.equal(archiveControls.writable,false);
+ const {drafts,archive,backlog}=renderLibrary(archiveControls);
+ assert.doesNotMatch(drafts,/data-action="archive-drafts"/);
+ for(const body of [archive,backlog]){
+   assert.match(body,/disabled data-action="archive-copy-paused"/);
+   assert.doesNotMatch(body,/data-action="copy-archive"/);
+ }
+ assert.equal(snapshot(),before);
 });

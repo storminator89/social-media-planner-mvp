@@ -1,3 +1,4 @@
+import {cardsFor} from './planner-render-fixture.mjs';
 import {defaultPostChannels} from '../../public/composer-shelf.js';
 import {preservationContext} from './preservation-context.mjs';
 import {createComposerMedia} from '../../public/composer-media.js';
@@ -38,7 +39,10 @@ test('a new post uses the current channel only when the project supports it',()=
   assert.deepEqual(defaultPostChannels([{id:'instagram',enabled:false}],'instagram',false),[]);
   assert.match(app,/continuation\?\.channels\|\|post\?\.channels\|\|defaultPostChannels/);
 });
-test('save restores all-channel visibility and cards label missing channel without added prose',()=>{assert.match(app,/previous\?\.status==='idea'\|\|\(status==='draft'&&!post\.channels\.length\)/);assert.match(app,/post.status==='draft'&&!post.channels.length\?'<span class="draft-continue">Ohne Kanal<\/span>'/);});
+test('save restores all-channel visibility and cards label missing channel without added prose',()=>{assert.match(app,/previous\?\.status==='idea'\|\|\(status==='draft'&&!post\.channels\.length\)/);const cards=cardsFor({view:'drafts'}), draft={id:'a',text:'Entwurf',tags:[],status:'draft'};
+ assert.match(cards.postCard({...draft,channels:[]}),/<span class="draft-continue">Ohne Kanal<\/span>/);
+ assert.doesNotMatch(cards.postCard({...draft,channels:['facebook']}),/Ohne Kanal/);
+});
 
 function actualFunction(name){const start=app.search(new RegExp(`(?:async )?function ${name}\\(`));assert.ok(start>=0,name);const next=app.slice(start+1).search(/\n(?:async )?function /);return app.slice(start,next<0?undefined:start+1+next);}
 async function saveHarness(t,{mode='normal'}={}){
