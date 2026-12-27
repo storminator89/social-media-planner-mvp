@@ -1,3 +1,5 @@
+import {createQueueAccounts} from './queue-accounts.js';
+import {createJournalController} from './journal-controller.js';
 import {createPlannerCommands, recentDraftIds, focusComposerField} from './planner-commands.js';
 import {archiveControls} from './archive-controls.js';
 import {renderPlannerShell, renderPeriod, updateResultCount} from './planner-shell.js';
@@ -36,13 +38,13 @@ import {captureBatchConnection,startBatchConnection} from './queue-batch-login.j
 import {batchShortcut,openBatchSchedule,immediateShortcut,openBatchImmediate} from './queue-batch.js';
 import {actionIcon as icon} from './takt-icons.js';
 import {imageOnlyPlanningAllowed} from './image-only-planning.js';
-import {canHandoffMastodon,sameComposerRoute,queueDeliveryRenderer,openQueuedX,queuedAccount,queuedRenewal,queuedLogin,queuedLoginReview,queuedReturnProvider} from './queue-delivery.js';
+import {canHandoffMastodon, sameComposerRoute, queueDeliveryRenderer, openQueuedX, queuedAccount, queuedReturnProvider} from './queue-delivery.js';
 import {consumeBlueskyLogin} from './bluesky-login.js';
-import {consumeQueueLogin,createQueueLoginRetry,forgetQueueLogin,queueLoginProviders,readQueueLogins,rememberQueueLogin,startQueueLogin} from './queue-login.js';
-import {renewSocialPublisher,socialIds} from './social-accounts.js';
+import {consumeQueueLogin, createQueueLoginRetry, forgetQueueLogin, readQueueLogins} from './queue-login.js';
 import {youtubePlannerReference,loadYoutubePlannerVideo} from './youtube-planner.js';
 import {createYouTubeConnectionClient} from './youtube-connection.js';
-import {loadYouTubeHistory} from './publication-journal.js';
+import {createLatestRead} from './latest-read.js';
+import {readPublicationSnapshot} from './publication-history.js';
 import {preparePlanningExport,includeArchivedPosts} from './planning-export.js';
 import {createCalendarFile} from './calendar-export.js';
 import {restoreDraftCardFocus} from './draft-groups.js';
@@ -74,7 +76,7 @@ import {readFolderDraft} from './folder-draft.js';
 import {backlogStages, renderBacklog} from './editorial-backlog.js';
 import {canPrefillX,editorialHandoff, mountEditorialHandoff} from './editorial-handoff.js';
 import {createManualPublicationClient} from './manual-publication.js';
-import {JOURNAL_FILTERS, loadBlueskyHistory, loadMastodonHistory, loadMetaHistory, loadMetaSchedule, loadSocialHistory, socialProviders} from './publication-journal.js';
+import {JOURNAL_FILTERS,socialProviders} from './publication-records.js';
 import {createQueueSwapUI} from './queue-swap-ui.js';
 import {createQueuePriorityUI} from './queue-priority-ui.js';
 import {createQueueReflowUI} from './queue-reflow-ui.js';
@@ -142,6 +144,7 @@ let plannerImportUI=null;
 let archiveDraftsUI=null;let draftBatchUI=null;let draftLabelsUI=null;let draftReplaceUI=null;
 let returnDraftsUI=null;
 let calendarStatus='all';
+const activityReads=createLatestRead();
 let activitySnapshot=null,activityRequest=null;
 function refreshCalendarActivity(){
   if(!plannerLoaded||activityRequest===state)return;
@@ -152,10 +155,10 @@ function refreshCalendarActivity(){
     activitySnapshot=snapshot;
     render();
   };
-  readJournalSnapshot(plan).then(finish,()=>finish({plannerState:plan,errors:['Verlauf']}));
+  activityReads.run(signal=>readJournalSnapshot(plan,null,signal)).then(snapshot=>{if(snapshot)finish(snapshot);},()=>finish({plannerState:plan,errors:['Verlauf']}));
 }
 let queueStatus='planned';
-let queueMode='plan', journalFilter='all', journalRequest=0;
+let queueMode='plan', journalFilter='all';
 let deliveryCheck=null;
 let journal={phase:'idle',manual:[],meta:[],errors:[]};
 const manualPublications=createManualPublicationClient();
@@ -393,7 +396,10 @@ function render(){
   const connections=view==='connections';
   const calendarView=view==='calendar'||view==='list';
   if(calendarView)refreshCalendarActivity();
-  else activityRequest=activitySnapshot=null;
+  else {
+    activityReads.cancel();
+    activityRequest=activitySnapshot=null;
+  }
   renderPostLabelFilter();renderPlanningChannelControls();
   if(view==='ideas'&&ideaTag!==''&&!state.posts.some(p=>p.status==='idea'&&p.tags.includes(ideaTag)))ideaTag='';
 
@@ -406,7 +412,7 @@ function render(){
   if(connections){
     connectionsPanel.show();
     // A changed account can invalidate both readiness and existing review actions.
-    if(journal.phase!=='idle'){journalRequest++;journal={phase:'idle'};}
+    if(journal.phase!=='idle')resetJournal();
     return;
   }
   connectionsPanel.hide();
@@ -1541,12 +1547,12 @@ function openSavedDelivery(id,review) {
   notify(queueStatus==='review'?'Bitte prüfe zuerst den Termin.':
     queueStatus==='draft'?'Entwurf gespeichert.':'Termin gespeichert.');
   if(!review||queueStatus==='review'||!deliveryCheck)return;
-  const plan=state,history=deliveryCheck,generation=journalRequest;
+  const plan=state,history=deliveryCheck,generation=journalController.generation;
   return review.open({
     state:plan,postId:id,history,getStoredMediaSize:store.getStoredMediaSize,
-    current:snapshot=>view==='queue'&&queueMode==='plan'&&channel==='all'&&!saving&&!renewingQueue&&
+    current:snapshot=>view==='queue'&&queueMode==='plan'&&channel==='all'&&!saving&&!queueAccounts.busy&&
       config.enableHostedProviderCallbacks===true&&plannerLoaded&&plan===state&&history===deliveryCheck&&
-      generation===journalRequest&&(!snapshot||snapshot===journal)&&!store.mutationRequiresReload&&
+      generation===journalController.generation&&(!snapshot||snapshot===journal)&&!store.mutationRequiresReload&&
       !document.querySelector('dialog[open]'),
     openSingle:(href,provider)=>{
       if(provider==='youtube')void openYoutubePlanner(href);
@@ -1578,8 +1584,7 @@ function openHomeTask(task) {
     return;
   }
   // The full queue must recheck all receipts, even after a prior visit.
-  journalRequest++;
-  journal={phase:'idle'};
+  resetJournal();
   if(task.kind==='journal'){
     channel='all';
     query=postTag=$('#search').value='';
@@ -1613,7 +1618,7 @@ function currentQueueDeliveryRenderer() {
 }
 
 function batchQueueCurrent(plan,snapshot,revision) {
-  return view==='queue'&&queueMode==='plan'&&channel==='all'&&!saving&&!renewingQueue&&
+  return view==='queue'&&queueMode==='plan'&&channel==='all'&&!saving&&!queueAccounts.busy&&
     config.enableHostedProviderCallbacks===true&&plannerLoaded&&plan===state&&snapshot===journal&&
     snapshot.batchLoaded&&revision===String(plan.revision)&&!store.mutationRequiresReload;
 }
@@ -1734,166 +1739,24 @@ function renderJournalChange() {
   else if (Object.hasOwn(JOURNAL_FILTERS,filter)) $(`[data-journal-filter="${filter}"]`)?.focus();
 }
 
-let accountChecks;
-async function loadQueueRoutes(snapshot) {
-  accountChecks?.abort();
-  const controller=accountChecks=new AbortController();
-  const ref=returningToQueue;
-  const current=()=>!controller.signal.aborted && snapshot===journal && snapshot.plannerState===state;
-  const issues={};
-  const read=ids=>readQueueLogins(ids,{siteOrigin:location.origin,signal:controller.signal,
-    onIssue:(id,issue)=>{if(ids.includes(id))issues[id]=issue;}});
-  // Threads, TikTok, Pinterest and Reddit share one response. Keep its other
-  // routes so a cancelled return never has to request that endpoint again.
-  const providers=ref?(socialIds.includes(ref.provider)?socialIds:[ref.provider]):queueLoginProviders(snapshot.plannerState,snapshot);
-  if (!providers.length) {
-    snapshot.batchLoaded=true;
-    if(view==='queue'&&queueMode==='plan'&&!renewingQueue)renderQueueDeliveryChange();
-    return;
-  }
-  const routes=await read(providers);
-  if(!current()) return;
-  snapshot.loginRoutes=routes;
-  snapshot.accountIssues={...issues};
-  if(ref && returningToQueue===ref){
-    returningToQueue=null;
-    if(view==='queue' && queueMode==='plan' && !document.hidden && !saving && !document.querySelector('dialog[open]')){
-      const href=!store.mutationRequiresReload && queuedLoginReview(state,snapshot,ref,store.getStoredMediaSize);
-      if(!href) notify(ref.revision===state.revision?'Prüfe Konto und Versandverlauf.':'Beitrag oder Plan geändert. Öffne den Beitrag erneut.');
-      else if(ref.provider!=='youtube') return location.replace(href);
-      else {
-        await openYoutubePlanner(href);
-        // Closing the upload dialog already refreshes the complete journal.
-        if(!current() || document.querySelector('dialog.youtube-upload-dialog[open]')) return;
-      }
-    }
-  }
-  const show=complete=>{
-    snapshot.batchLoaded=complete;
-    if(!renewingQueue && view==='queue' && queueMode==='plan') renderQueueDeliveryChange();
-  };
-  if(!current())return;
-  // The user stayed in the queue. Complete the other checks only now.
-  const remaining=ref?queueLoginProviders(snapshot.plannerState,snapshot).filter(id=>!providers.includes(id)):[];
-  show(!remaining.length);
-  if(!remaining.length) return;
-  const more=await read(remaining);
-  if(!current()) return;
-  snapshot.loginRoutes={...routes,...more};
-  snapshot.accountIssues=issues;
-  show(true);
-}
+const queueAccounts=createQueueAccounts({
+  session:()=>({state,journal,view,queueMode,saving}),
+  store,hosted:config.enableHostedProviderCallbacks===true,
+  getReturn:()=>returningToQueue,clearReturn:()=>{returningToQueue=null;},
+  openYoutubePlanner,notify,refresh:options=>refreshJournal(options),renderChange:renderQueueDeliveryChange
+});
+const journalController=createJournalController({
+  getState:()=>state,getJournal:()=>journal,setJournal:next=>{journal=next;},
+  read:readJournalSnapshot,render:renderJournalChange,loadRoutes:queueAccounts.loadRoutes
+});
+const {refresh:refreshJournal,reset:resetJournal}=journalController;
 
-async function refreshJournal({keepKnown=false}={}) {
-  const generation=++journalRequest;
-  const plannerState=state;
-  const prior=keepKnown&&journal.plannerState===plannerState?journal:{};
-  journal={...prior,phase:'loading',plannerState,errors:[]};
-  renderJournalChange();
-  const snapshot=await readJournalSnapshot(plannerState);
-  if (generation!==journalRequest) return;
-  journal=snapshot;
-  renderJournalChange();
-  if (config.enableHostedProviderCallbacks===true) await loadQueueRoutes(journal);
-  return generation===journalRequest&&snapshot===journal?snapshot:null;
-}
-
-// Home asks only for the histories used by active posts. Keep that partial
-// snapshot separate from the complete Queue, including its delivery controls.
-async function readJournalSnapshot(plannerState,providers=null) {
-  const hosted=config.enableHostedProviderCallbacks===true;
-  const needs=id=>hosted&&(!providers||providers.includes(id));
-  const meta=needs('facebook')||needs('instagram');
-  const social=hosted&&(!providers||socialProviders.some(needs));
-  const [manualResult,metaResult,scheduleResult,blueskyResult,socialResult,youtubeResult,mastodonResult]=await Promise.allSettled([
-    manualPublications.list(),meta?loadMetaHistory():null,meta?loadMetaSchedule():null,
-    needs('bluesky')?loadBlueskyHistory():null,social?loadSocialHistory():null,needs('youtube')?loadYouTubeHistory():null,
-    needs('mastodon')?loadMastodonHistory(plannerState.revision):null
-  ]);
-  const snapshot={phase:'ready',plannerState,manual:manualResult.value??[],meta:metaResult.value?.receipts??[],
-    bluesky:blueskyResult.value?.receipts??[],schedule:scheduleResult.value??null,
-    youtube:youtubeResult.value?.receipts??[],mastodon:mastodonResult.value?.receipts??[],
-    social:socialResult.value?.receipts??[],readyProviders:socialResult.value?.readyProviders??[],
-    renewableProviders:socialResult.value?.renewableProviders??[],
-    historyPartial:[metaResult,blueskyResult,socialResult,youtubeResult,mastodonResult].some(result=>result.value?.hasMore===true),
-    historyCoverage:{
-      manual:manualResult.status==='fulfilled',
-      meta:metaResult.status==='fulfilled'&&!metaResult.value?.hasMore,
-      bluesky:blueskyResult.status==='fulfilled'&&!blueskyResult.value?.hasMore,
-      social:socialResult.status==='fulfilled'&&!socialResult.value?.hasMore,
-      mastodon:mastodonResult.status==='fulfilled'&&(!mastodonResult.value?.hasMore||mastodonResult.value.activeComplete===true),
-      youtube:youtubeResult.status==='fulfilled'&&!youtubeResult.value?.hasMore,
-      schedule:scheduleResult.status==='fulfilled'&&!scheduleResult.value?.hasMore
-    },errors:[]};
-  if (manualResult.status==='rejected') snapshot.errors.push('Manuelle Veröffentlichungen');
-  if (metaResult.status==='rejected') snapshot.errors.push('Meta-Verlauf');
-  if (scheduleResult.status==='rejected') snapshot.errors.push('Geplanter Meta-Versand');
-  if (blueskyResult.status==='rejected') snapshot.errors.push('Bluesky-Verlauf');
-  if (mastodonResult.status==='rejected') snapshot.errors.push('Mastodon-Verlauf');
-  if (youtubeResult.status==='rejected') snapshot.errors.push('YouTube-Uploads');
-  if (socialResult.status==='rejected') snapshot.errors.push('Verlauf für LinkedIn, Threads, Pinterest, Reddit und TikTok');
-  return snapshot;
-}
-
-let renewingQueue=false;
-async function renewQueueAccount(button) {
-  if (renewingQueue || saving || document.hidden || config.enableHostedProviderCallbacks!==true || journal.phase!=='ready' ||
-      journal.plannerState!==state || document.querySelector('dialog[open]')) return;
-  const connect=!!button.dataset.queueConnect;
-  const select=connect?queuedLogin:queuedRenewal;
-  const selection=select(state,journal,button,store.getStoredMediaSize);
-  if (!selection) return;
-  const {href}=selection;
-  const original=journal;
-  const controller=new AbortController();
-  const cancel=()=>controller.abort();
-  let left=false,opening=false;
-  const visibility=()=>{if(document.hidden)left=true;};
-  const current=()=>!left && !document.hidden && !controller.signal.aborted && view==='queue' && queueMode==='plan' &&
-    button.isConnected && !saving && journal===original && state===original.plannerState && !document.querySelector('dialog[open]');
-  renewingQueue=true;
-  button.disabled=true;
-  button.setAttribute('aria-busy','true');
-  const label=button.querySelector('small');
-  const previous=label.textContent;
-  label.textContent=connect?'Anmeldung startet …':'Wird erneuert …';
-  window.addEventListener('pagehide',cancel,{once:true});
-  document.addEventListener('visibilitychange',visibility);
-  try {
-    if(connect){
-      if(store.mutationRequiresReload) return notify('Bitte lade die Queue neu.');
-      const {provider,route}=selection;
-      const authorization=await startQueueLogin(selection,{signal:controller.signal,siteOrigin:location.origin});
-      if(!current() || store.mutationRequiresReload) return;
-      const rechecked=queuedLogin(state,journal,button,store.getStoredMediaSize);
-      if(rechecked?.provider!==provider || rechecked.route!==route || rechecked.href!==href) return;
-      rememberQueueLogin(window,{provider,route,postId:button.dataset.queueConnect,
-        channelId:button.dataset.queueDeliveryChannel,revision:state.revision});
-      window.top.location.href=authorization;
-      opening=true;
-      return;
-    }
-    const {provider,connectionId,revision}=selection.grant;
-    const {publisher}=await renewSocialPublisher(provider,{connectionId,revision},{signal:controller.signal});
-    if (current() && publisher && href.startsWith(publisher+'#') &&
-        queuedRenewal(state,journal,button,store.getStoredMediaSize)?.href===href) {
-      location.assign(href);
-      opening=true;
-      return;
-    }
-    if (current()) notify('Zugriff nicht bestätigt. Prüfe das Konto unter Verbindungen.');
-  } catch {
-    if (connect) forgetQueueLogin(window);
-    if (current()) notify(connect?'Anmeldung nicht gestartet. Prüfe das Konto unter Verbindungen.':'Kontostatus unklar. Prüfe das Konto unter Verbindungen.');
-  } finally {
-    window.removeEventListener('pagehide',cancel);
-    document.removeEventListener('visibilitychange',visibility);
-    renewingQueue=false;
-    button.disabled=false;
-    button.removeAttribute('aria-busy');
-    label.textContent=previous;
-    if (!opening && !controller.signal.aborted && original===journal && view==='queue') void refreshJournal({keepKnown:true});
-  }
+// Home and editorial reviews can request a scoped read. Only refreshJournal
+// replaces the complete Queue snapshot and its delivery controls.
+function readJournalSnapshot(plannerState,providers=null,signal) {
+  return readPublicationSnapshot(plannerState,{
+    hosted:config.enableHostedProviderCallbacks===true,manual:manualPublications,providers,signal
+  });
 }
 
 function openEditorialHandoff(postId,initialChannelId) {
@@ -2106,8 +1969,8 @@ $('#content').addEventListener('click',event=>{
   } else if (button.dataset.queueBatch) {
     reviewBatch(button);
   } else if ((button.dataset.queueConnect || button.dataset.queueRenew) && queueDeliveryChannel && !saving) {
-    void renewQueueAccount(button);
-  } else if (button.dataset.queueAccount && queueDeliveryChannel && !saving && !renewingQueue &&
+    void queueAccounts.renewQueueAccount(button);
+  } else if (button.dataset.queueAccount && queueDeliveryChannel && !saving && !queueAccounts.busy &&
       config.enableHostedProviderCallbacks===true && !document.querySelector('dialog[open]')) {
     const provider=queuedAccount(state,journal,button);
     if(provider){
@@ -2127,8 +1990,7 @@ $('#content').addEventListener('click',event=>{
 
 $('#content').addEventListener('click',event=>{
   if(!['calendar','list'].includes(view)||!event.target.closest('[data-calendar-journal]'))return;
-  journalRequest++;
-  journal={phase:'idle'};
+  resetJournal();
   journalFilter='all';
   queueMode='journal';
   goView('queue');

@@ -8,7 +8,7 @@ import {redditTitleOnlyAllowed} from './data-client/reddit-rules.mjs';
 import {isSavedImage} from './saved-images.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 import {CHANNELS,META_TEXT_LIMITS,PINTEREST_MAX_IMAGE_BYTES,pinterestImageType,tiktokCaptionOptionalMedia} from './data-client/planner-targets.mjs';
-import {publicationRecordHref} from './publication-journal.js';
+import {publicationRecordHref} from './publication-records.js';
 import {createManualPublicationClient,manualPublicationURL} from './manual-publication.js';
 import {createActionIcon} from './takt-icons.js';
 import {YT_MAX_BYTES} from './youtube-upload-data.js';

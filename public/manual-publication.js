@@ -78,7 +78,7 @@ export function createManualPublicationClient({
   fetcher = globalThis.fetch.bind(globalThis),
   timeoutMs = 10000
 } = {}) {
-  async function request(method, body) {
+  async function request(method, body, parentSignal) {
     const headers = {Accept: 'application/json', 'X-Planner-Request': '1'};
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     return withinRequestDeadline(
@@ -100,12 +100,12 @@ export function createManualPublicationClient({
         if (result === undefined || method === 'DELETE') throw invalid();
         return result;
       },
-      {timeoutMs, timeoutMessage: 'Zeitlimit für die Anfrage erreicht.'}
+      {signal: parentSignal, timeoutMs, timeoutMessage: 'Zeitlimit für die Anfrage erreicht.'}
     );
   }
   return {
-    async list() {
-      return readManualPublicationList(await request('GET'));
+    async list({signal} = {}) {
+      return readManualPublicationList(await request('GET', undefined, signal));
     },
     async confirm({postId, channelId, expectedPlannerRevision, url}) {
       if (

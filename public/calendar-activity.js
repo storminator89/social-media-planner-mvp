@@ -1,5 +1,5 @@
 import {escapeText as escape} from './html.js';
-import {appointmentDeliveries,journalRows,publicationRecordHref} from './publication-journal.js';
+import {appointmentDeliveries,journalRows,publicationRecordHref} from './publication-records.js';
 import {scheduleLocalTime} from './workflows/posting-schedules.mjs';
 import {actionIcon,channelIconName} from './takt-icons.js';
 import {effectiveText} from './variants.js';

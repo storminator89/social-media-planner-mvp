@@ -1,3 +1,5 @@
+import {createLatestRead} from '../../public/latest-read.js';
+import {attachJournalController} from './journal-controller.mjs';
 import {archiveControls} from '../../public/archive-controls.js';
 import {renderPlannerShell, renderPeriod, updateResultCount} from '../../public/planner-shell.js';
 import {renderArchivePage, renderDraftLibrary, renderIdeaLibrary} from '../../public/planner-library.js';
@@ -46,6 +48,8 @@ export function attachPlannerViews(ctx) {
     renderSchedule,
     mountHomeReviews
   });
+  ctx.activityReads ??= createLatestRead();
+  if (!ctx.resetJournal) attachJournalController(ctx);
   ctx.currentZone ??= () => 'UTC';
   ctx.ideaTag ??= '';
   ctx.ideaReuseUI ??= null;
@@ -77,7 +81,7 @@ export function shellFor(options = {}) {
     if (!fields.has(key)) fields.set(key, {dataset: {}, setAttribute() {}});
     return fields.get(key);
   };
-  const body = {dataset:{}};
+  const body = {dataset: {}};
   const model = {
     $,
     $$: () => [],
@@ -97,5 +101,5 @@ export function shellFor(options = {}) {
     searchValue: model.query,
     matchingDrafts: []
   });
-  return {...model,body};
+  return {...model, body};
 }

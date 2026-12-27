@@ -1,6 +1,6 @@
 import {escapeText as escape} from './html.js';
 import {publicationWeek,renderPublicationWeek,reusePublication} from './home-recap.js';
-import {appointmentDeliveries,publicationRecords} from './publication-journal.js';
+import {appointmentDeliveries,publicationRecords} from './publication-records.js';
 import {calendarTime} from './calendar-model.js';
 import {homeDeleteButton} from './home-overview.js';
 import {CHANNELS} from './data-client/planner-targets.mjs';

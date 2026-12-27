@@ -1,7 +1,7 @@
 import {escapeText as esc} from './html.js';
 import {isInstagramUpgrade} from './queue-login-meta.js';
 import {postHandoff,nativePublicationHandoff,openXComposer} from './editorial-handoff.js';
-import {canCheckDue,publicationDestination,publicationRecords,publicationRecordHref,publicationVariantKey,renewalProviders,socialProviders} from './publication-journal.js';
+import {canCheckDue,publicationDestination,publicationRecords,publicationRecordHref,publicationVariantKey,renewalProviders,socialProviders} from './publication-records.js';
 import {inspectScheduleBinding,scheduleLocalTime} from './workflows/posting-schedules.mjs';
 import {BLUESKY_MAX_IMAGE_BYTES,CHANNELS,metaMediaLimit} from './data-client/planner-targets.mjs';
 import {displayTitle} from './model.js';

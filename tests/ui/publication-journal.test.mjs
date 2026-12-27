@@ -1,6 +1,6 @@
+import {attachJournalController} from './journal-controller.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {journalRows,loadSocialHistory,readSocialHistory,readBlueskyHistory,readMetaHistory,readMetaSchedule,renderPublicationJournal,renderQueueModes} from '../../public/publication-journal.js';
 
@@ -175,15 +175,14 @@ test('refresh keeps confirmed rows in view without stale actions or counts', () 
 });
 
 test('only the current Journal refresh can replace receipts and errors', async () => {
-  const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
-  const source=app.slice(app.indexOf('async function refreshJournal('),app.indexOf('\nfunction openEditorialHandoff('));
+
   const requests=[];
   const ctx=vm.createContext({
-    state:plan,journalRequest:0,journal:{phase:'ready',plannerState:plan,manual:[manual],errors:[]},
+    state:plan,journal:{phase:'ready',plannerState:plan,manual:[manual],errors:[]},
     config:{enableHostedProviderCallbacks:false},manualPublications:{list:()=>new Promise((resolve,reject)=>requests.push({resolve,reject}))},
     renderJournalChange(){}
   });
-  vm.runInContext(source,ctx);
+  attachJournalController(ctx);
 
   const first=ctx.refreshJournal({keepKnown:true});
   assert.equal(ctx.journal.phase,'loading');
@@ -399,15 +398,14 @@ test('Reddit history validates community and immediate outcomes and links only t
 });
 
 test('social history failures remove stale readiness and suppress false due notices only for the affected providers',async()=>{
-  const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
-  const source=app.slice(app.indexOf('async function refreshJournal('),app.indexOf('\nfunction openEditorialHandoff('));
+
   const journal={phase:'ready',plannerState:socialPlan,readyProviders:['linkedin'],social:[linkedin]};
-  const ctx=vm.createContext({state:socialPlan,journalRequest:0,journal,renderJournalChange(){},loadQueueRoutes(){},
+  const ctx=vm.createContext({state:socialPlan,journal,renderJournalChange(){},loadQueueRoutes(){},
     config:{enableHostedProviderCallbacks:true},manualPublications:{list:async()=>[]},
     loadMetaSchedule:async()=>schedule([]),loadBlueskyHistory:async()=>({receipts:[]}),loadMetaHistory:async()=>({receipts:[]}),
     loadMastodonHistory:async()=>({receipts:[],hasMore:false}),
     loadYouTubeHistory:async()=>({receipts:[],hasMore:false}),loadSocialHistory:async()=>{throw Error('offline');}});
-  vm.runInContext(source,ctx);
+  attachJournalController(ctx);
   await ctx.refreshJournal({keepKnown:true});
   assert.equal(ctx.journal.readyProviders.length,0);
   assert.equal(ctx.journal.historyCoverage.social,false);

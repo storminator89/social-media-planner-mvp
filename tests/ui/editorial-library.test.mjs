@@ -24,14 +24,14 @@ test('draft creation uses draft mode and preserves channel/label search controls
 test('navigating out clears the library CSS scope and ideas filter visibility',()=>{
  const {context,$}=harness('ideas');
  context.journal={phase:'ready',readyProviders:['linkedin']};
- context.journalRequest=3;
+ const generation=context.journalController.generation;
  context.view='connections';
  context.render();
  assert.equal(context.journal.phase,'idle');
  assert.equal(context.journal.readyProviders,undefined);
- assert.equal(context.journalRequest,4);
+ assert.equal(context.journalController.generation,generation+1);
  context.render();
- assert.equal(context.journalRequest,4);
+ assert.equal(context.journalController.generation,generation+1);
  assert.equal(context.document.body.dataset.editorialView,'');assert.equal($('.create-post').hidden,true);
 });
 test('library additions are bundled by normal stylesheet entry and do not invent sort controls',()=>{

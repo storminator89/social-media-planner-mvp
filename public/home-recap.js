@@ -2,7 +2,7 @@ import {escapeText as escape} from './html.js';
 import {LIMITS as plannerLimits} from './data-client/domain.mjs';
 import {addDays, dateKey, zonedNow} from './model.js';
 import {scheduleLocalTime} from './workflows/posting-schedules.mjs';
-import {publicationRecords, publicationRecordHref} from './publication-journal.js';
+import {publicationRecords, publicationRecordHref} from './publication-records.js';
 import {manualPublicationURL} from './manual-publication.js';
 import {draftProjection} from './draft-viewer.js';
 import {actionIcon as icon, channelIconName} from './takt-icons.js';

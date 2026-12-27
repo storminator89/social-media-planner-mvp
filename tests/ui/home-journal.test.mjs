@@ -1,13 +1,12 @@
+import {attachJournalController} from './journal-controller.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createManualPublicationClient} from '../../public/manual-publication.js';
 import {homeDeliveries} from '../../public/home-delivery.js';
 import {loadMetaHistory,loadMetaSchedule,loadBlueskyHistory,loadMastodonHistory,loadSocialHistory,loadYouTubeHistory,socialProviders} from '../../public/publication-journal.js';
 
-const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');
-const source=app.slice(app.indexOf('async function refreshJournal('),app.indexOf('\nfunction openEditorialHandoff('));
+
 const paths={
   manual:'/api/planner/publications/manual',
   meta:'/api/providers/meta/publishing/history',
@@ -42,12 +41,12 @@ function setup(t,{hosted=true,reply=key=>Response.json(replies[key])}={}) {
     return reply(Object.keys(paths).find(key=>paths[key]===path));
   });
   const ctx=vm.createContext({
-    config:{enableHostedProviderCallbacks:hosted},state:plan(all),journalRequest:0,journal:{phase:'idle'},
+    config:{enableHostedProviderCallbacks:hosted},state:plan(all),journal:{phase:'idle'},
     fetch,manualPublications:createManualPublicationClient(),socialProviders,
     loadMetaHistory,loadMetaSchedule,loadBlueskyHistory,loadMastodonHistory,loadSocialHistory,loadYouTubeHistory,
     renderJournalChange(){},loadQueueRoutes(snapshot){routes.push(snapshot);}
   });
-  vm.runInContext(source,ctx);
+  attachJournalController(ctx);
   const expectReads=(...keys)=>assert.deepEqual(calls.splice(0).sort(),keys.map(key=>['GET',paths[key]]).sort());
   return {ctx,expectReads,routes};
 }

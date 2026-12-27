@@ -1,4 +1,4 @@
-import {journalRows,publicationRecordHref,publicationVariantKey} from './publication-journal.js';
+import {journalRows,publicationRecordHref,publicationVariantKey} from './publication-records.js';
 import {latestDeliveries} from './queue-delivery.js';
 
 function order(a,b) {
