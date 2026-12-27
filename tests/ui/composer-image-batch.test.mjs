@@ -34,8 +34,7 @@ test('newer batch retains pending lock after old batch resolves',async()=>{const
 for(const change of ['close','reopen','select','move','remove','alt'])test(`actual app late batch after ${change} leaves current editor untouched`,async()=>{let finish;const {c,events}=appHarness({prepareImageBatch:()=>new Promise(resolve=>finish=resolve)});const pending=c.readMediaBatch([file('late')]);if(change==='close'){c.$('#composer').open=false;c.mediaGeneration++;c.mediaLoading=false;}if(change==='reopen'){c.composerGeneration++;c.mediaGeneration++;c.composerImages.reset([media('new session')]);c.mediaLoading=false;}if(change==='select')c.composerImages.select(c.composerImages.selectedKey);if(change==='move'){c.composerImages.commit(c.composerImages.ticket(),media('other'));c.composerImages.move(-1);}if(change==='remove')c.composerImages.remove();if(change==='alt')c.composerImages.updateAlt('New alt');const before=c.composerImages.checkpoint();finish([media('late')]);assert.equal(await pending,false);assert.deepEqual(c.composerImages.checkpoint(),before);assert.deepEqual(events,[]);});
 test('failed item leaves application warnings, cover, selection and rows unchanged with safe filename text',async()=>{const {c,fields,events,notifications}=appHarness();const before=c.composerImages.checkpoint(),cover=c.composerCover;await c.readMediaBatch([file('<img onerror=bad>',{type:'text/html'})]);assert.deepEqual(c.composerImages.checkpoint(),before);assert.equal(c.composerCover,cover);assert.equal(c.composerMissingMedia,true);assert.equal(fields['#workspace-missing-media'].hidden,false);assert.deepEqual(events,[]);assert.match(notifications[0],/<img onerror=bad>/);assert.match(app,/function notify\([^]*?\.textContent=/);});
 test('dedicated multiple input snapshots before reset and studio input remains singular',()=>{const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8');assert.match(html,/<input[^>]*id="media-files"[^>]*multiple/);assert.doesNotMatch(html.match(/<input[^>]*id="media-file"[^>]*>/)[0],/multiple/);assert.match(app,/const files=Array\.from\(e\.target\.files\|\|\[\]\);e\.target\.value='';[^]*?readMediaBatch\(files\)/);});
-const decoderSource=readFileSync(new URL('../../public/composer-image-batch.js',import.meta.url),'utf8').replace(/^import .*;/,'').replaceAll('export ','');
-function decoderHarness(){const readers=[],images=[],timers=new Map();let timer=0;const c=vm.createContext({FileReader:class{readAsDataURL(){readers.push(this);}abort(){this.aborted=true;}},Image:class{naturalWidth=100;naturalHeight=100;set src(value){this.value=value;if(value)images.push(this);}},setTimeout:fn=>{timers.set(++timer,fn);return timer;},clearTimeout:id=>timers.delete(id)});vm.runInContext(decoderSource,c);return {c,readers,images,timers};}
+function decoderHarness(){const readers=[],images=[],timers=new Map();let timer=0;const c=vm.createContext({FileReader:class{readAsDataURL(){readers.push(this);}abort(){this.aborted=true;}},Image:class{naturalWidth=100;naturalHeight=100;set src(value){this.value=value;if(value)images.push(this);}},setTimeout:fn=>{timers.set(++timer,fn);return timer;},clearTimeout:id=>timers.delete(id)});c.decodeComposerImage=(file,options)=>decodeComposerImage(file,{runtime:c,...options});return {c,readers,images,timers};}
 for(const mode of ['abort','read error','read timeout','decode timeout','decode error','oversize','pixel cap','zero dimension'])test(`real decoder rejects ${mode} and clears handlers/timers`,async()=>{const {c,readers,images,timers}=decoderHarness();const pending=c.decodeComposerImage(file());const rejection=assert.rejects(pending);const reader=readers[0];if(mode==='abort')reader.onabort();else if(mode==='read error')reader.onerror();else if(mode==='read timeout')[...timers.values()][0]();else{reader.result='data:image/png;base64,AA==';reader.onload();await new Promise(setImmediate);const image=images[0];if(mode==='decode timeout')[...timers.values()][0]();else if(mode==='decode error')image.onerror();else{if(mode==='oversize')image.naturalWidth=16385;if(mode==='pixel cap'){image.naturalWidth=10000;image.naturalHeight=4001;}if(mode==='zero dimension')image.naturalWidth=0;image.onload();}assert.equal(image.onload,null);assert.equal(image.onerror,null);}await rejection;assert.equal(reader.onload,null);assert.equal(reader.onerror,null);assert.equal(reader.onabort,null);assert.equal(timers.size,0);if(mode==='read timeout')assert.equal(reader.aborted,true);});
 
 test('invalidating a pending batch immediately unlocks save and stale finalizer cannot clear newer pending',async()=>{const releases=[];const {c}=appHarness({prepareImageBatch:()=>new Promise(resolve=>releases.push(resolve))});const start=app.indexOf('function invalidatePendingImageBatch(');vm.runInContext(app.slice(start,app.indexOf('\nasync function readMediaBatch(',start)),c);const old=c.readMediaBatch([file('old')]);assert.equal(c.mediaLoading,true);c.invalidatePendingImageBatch();assert.equal(c.mediaLoading,false);assert.equal(c.mediaBatchGeneration,null);const newer=c.readMediaBatch([file('new')]);const generation=c.mediaBatchGeneration;releases[0]([media('old')]);await old;assert.equal(c.mediaLoading,true);assert.equal(c.mediaBatchGeneration,generation);releases[1]([media('new')]);await newer;assert.equal(c.mediaLoading,false);assert.equal(c.mediaBatchGeneration,null);});
@@ -59,4 +58,57 @@ test('native-like file change resets selection immediately and accepts the same 
  const registration=app.match(/\$\('#media-files'\)\.addEventListener\('change',e=>\{[^\n]*?\}\);/)[0];vm.runInContext(registration,c);
  const same=file('same.png');for(let i=0;i<2;i++){input.files.push(same);handler({target:input});assert.equal(input.files.length,0);}
  assert.equal(selected.length,2);assert.equal(selected[0][0],same);assert.equal(selected[1][0],same);
+});
+
+for(const stage of ['read','decode'])test('cancelling during '+stage+' releases decoder handlers and timers',async()=>{
+  const {c,readers,images,timers}=decoderHarness();
+  const controller=new AbortController();
+  const pending=c.decodeComposerImage(file(),{signal:controller.signal});
+  if(stage==='decode'){
+    readers[0].result='data:image/png;base64,AA==';
+    readers[0].onload();
+    await new Promise(setImmediate);
+  }
+  controller.abort();
+  await assert.rejects(pending,/abgebrochen/);
+  assert.equal(timers.size,0);
+  assert.equal(readers[0].onload,null);
+  if(stage==='read')assert.ok(readers[0].aborted);
+  else{
+    assert.equal(images[0].onload,null);
+    assert.equal(images[0].value,'');
+  }
+});
+
+test('a stale file never starts a fresh image decode',async()=>{
+  const {c,readers,images}=decoderHarness();
+  let active=true;
+  const pending=c.decodeComposerImage(file(),{current:()=>active});
+  active=false;
+  readers[0].onload();
+  assert.equal(await pending,null);
+  assert.equal(images.length,0);
+});
+
+test('media additions do not deep copy previous image bytes just to check the video rule',()=>{
+  const gallery=setup([media()]);
+  const item=gallery.selected;
+  let reads=0;
+  Object.defineProperty(item,'dataUrl',{get(){reads++;return 'data:image/png;base64,AA==';},enumerable:true});
+  const checkpoint=gallery.checkpoint({retainMedia:true});
+  gallery.commit(gallery.ticket(),media('new.png'));
+  assert.equal(reads,0);
+  assert.ok(gallery.rollback(checkpoint));
+  assert.equal(gallery.selected,item);
+  assert.notEqual(gallery.items[0],item);
+  assert.equal(reads,1);
+});
+
+test('a selection change during a single copy never lets an older file replace it',()=>{
+  const gallery=setup([media('a.png'),media('b.png')]);
+  const ticket=gallery.ticket('replace');
+  const stale={...media('old.png'),get alt(){gallery.select(gallery.rows[1].key);return 'old'}};
+  assert.throws(()=>gallery.commit(ticket,stale),/geändert/);
+  assert.equal(gallery.selected.name,'b.png');
+  assert.equal(gallery.rows[0].media.name,'a.png');
 });
