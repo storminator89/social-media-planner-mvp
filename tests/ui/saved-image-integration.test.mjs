@@ -1,3 +1,4 @@
+import {installAttachments} from './composer-attachments-fixture.mjs';
 import {preservationContext} from './preservation-context.mjs';
 import {videoContext} from './video-context.mjs';
 import {createComposerMedia} from '../../public/composer-media.js';
@@ -16,7 +17,8 @@ function harness(extra={}){
  const c=vm.createContext({...preservationContext(),...videoContext(),composerImages,editorSnapshot:()=>JSON.stringify({mediaItems:composerImages.items}),structuredClone,savedAltEdit:null,plannerLoaded:true,localFallback:false,saving:false,mediaLoading:false,workspacePlannerReading:false,composerGeneration:10,mediaGeneration:20,composerMedia:composerImages.selected,composerCover:'forms',composerMissingMedia:true,composerBaseText:'Current text',composerVariantTexts:{mastodon:'Current variant'},composerLabelState:{title:'Current title',tags:['Current label'],baseline:'Current label'},activeTextTarget:'base',composerTiming:{planning:{kind:'manual'}},editingId:'current',initialEditor:'UNCHANGED BASELINE',state:{posts:[{id:'source',title:'Source',text:'Source content',mediaItems:[stored]}]},savedImageTarget:null,savedImagePicker:{isOpen:false,open(){opens++}},document:{querySelector:()=>otherDialog?{}:null},$:selector=>fields[selector],$$:()=>[{value:'mastodon'}],currentComposerRawTags:()=>fields['#post-tags'].value,resolveSavedImage,
  async decodeSavedImage(value,{signal}){decoded.push(clone(value));if(extra.decode)await extra.decode(value,signal)},
  updateSaveAvailability(){availability.push(c.mediaLoading)},renderMediaEditor(){renderCalls++;if(extra.render)extra.render(c)},renderPreview(){previewCalls++;if(extra.preview)extra.preview(c)},notify:value=>notices.push(value),workspaceUI:{async prepareCarousel(){return true},captureChanged(){captures.push(clone(c.captureWorkspacePayload()));if(extra.capture)extra.capture(c)}}});
- for(const name of ['canChooseSavedImage','openSavedImages','applySavedImage','captureWorkspacePayload','prepareMediaCommit'])vm.runInContext(actual(name),c);
+ installAttachments(c);
+ vm.runInContext(actual('captureWorkspacePayload'),c);
  return {c,fields,old:c.composerMedia,stored,notices,captures,availability,decoded,get opens(){return opens},get renderCalls(){return renderCalls},get previewCalls(){return previewCalls},set otherDialog(value){otherDialog=value}};
 }
 function start(h){h.c.openSavedImages();assert.equal(h.opens,1)}
@@ -58,10 +60,10 @@ for(const stage of ['render','preview','capture'])test(`${stage} failure rolls e
 });
 test('double apply produces one decode and no automatic save/upload path',async()=>{
  let finish;const h=harness({decode:()=>new Promise(resolve=>{finish=resolve})});start(h);const pending=h.c.applySavedImage(h.stored);await assert.rejects(h.c.applySavedImage(h.stored));assert.equal(h.decoded.length,1);finish();await pending;assert.equal(h.notices.length,1);
- const body=actual('applySavedImage');assert.doesNotMatch(body,/\b(?:persist|uploadMedia|savePost|fetch|openComposer)\s*\(/);
+ const body=readFileSync(new URL('../../public/composer-gallery.js',import.meta.url),'utf8');assert.doesNotMatch(body,/\b(?:persist|uploadMedia|savePost|fetch|openComposer)\s*\(/);
 });
 test('installer uses full loaded planning and closes picker when parent composer closes',()=>{
- assert.match(source,/getCatalog:\(\)=>savedImageCatalog\(galleryState\(\),\{available:plannerLoaded&&!localFallback\}\)/);assert.match(source,/\$\('#composer'\)\.addEventListener\('close',\(\)=>savedImagePicker\.close\(\{force:true\}\)\)/);assert.match(source,/dialog\[open\]:not\(#composer\):not\(#saved-image-picker\)/);
+ assert.match(source,/getCatalog:\(\)=>savedImageCatalog\(galleryState\(\),\{available:plannerLoaded&&!localFallback\}\)/);assert.match(source,/\$\('#composer'\)\.addEventListener\('close',\(\)=>savedImagePicker\.close\(\{force:true\}\)\)/);assert.match(readFileSync(new URL('../../public/composer-gallery.js',import.meta.url),'utf8'),/dialog\[open\]:not\(#composer\):not\(#saved-image-picker\)/);
 });
 
 

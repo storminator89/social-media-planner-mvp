@@ -1,3 +1,4 @@
+import {createComposerAttachments} from './composer-attachments.js';
 import {createPlannerEditorial} from './planner-editorial.js';
 import {createQueueRefresh} from './queue-refresh.js';
 import {createQueueReviews, queueBatchCurrent} from './queue-reviews.js';
@@ -31,7 +32,6 @@ import {brandPicker} from './ai-brands.js';
 import {takePost,describeImage} from './ai-gallery.js';
 import {openAIDesk,registerAIComposer,openPlannerAI} from './ai-desk.js';
 import {activitySummary} from './calendar-activity.js';
-import {PLANNER_IMAGE_BYTES} from './data-client/planner-targets.mjs';
 import {createComposerConnection,createComposerReview,createComposerAccountReview,createComposerImmediateReview,loginSupportsMedia} from './composer-review.js';
 import {createComposerLogin} from './composer-login.js';
 import {createComposerAccounts} from './composer-accounts.js';
@@ -51,11 +51,9 @@ import {channelMediaEligible} from './channel-media.js';
 import {createChannelMediaUI} from './channel-media-ui.js';
 import { createOriginalPreservation } from './preserve-video-original.js';
 import {createVideoTailEditor} from './video-tail-editor-router.js';
-import {isVideoMedia,prepareComposerVideo,createVideoPreviewURLs} from './composer-video.js';
+import {isVideoMedia, createVideoPreviewURLs} from './composer-video.js';
 import {installComposerFileDrop} from './composer-file-drop.js';
-import {prepareImageBatch} from './composer-image-batch.js';
 import {createComposerMedia} from './composer-media.js';
-import {copySavedImage} from './saved-alt-copy.js';
 import {savedTextCatalog,resolveSavedText,insertSavedText} from './saved-texts.js';
 import {createSavedTextPicker} from './saved-text-picker.js';
 import {createPostTemplatePicker} from './post-template-picker.js';
@@ -76,7 +74,7 @@ import {defaultSlot,clockValue,installLaunchpad} from './launchpad.js';
 import {seriesButton,installSeries} from './series-ui.js';
 import {connectDraftShelf} from './calendar-drafts.js';
 import {createCalendarRescheduler} from './calendar-reschedule-ui.js';
-import {savedImageCatalog,resolveSavedImage,decodeSavedImage} from './saved-images.js';
+import {savedImageCatalog} from './saved-images.js';
 import {createSavedImagePicker} from './saved-image-picker.js';
 import {installPlanningClock,planningClockKey} from './planning-clock.js';
 import {renderChannelTextReview} from './channel-text-review.js';
@@ -111,7 +109,7 @@ import { browserStore, loadInitialState } from './store.js';
 const $=s=>document.querySelector(s);const $$=s=>[...document.querySelectorAll(s)];
 const hydrateIcons=(root=document)=>root.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 const videoPreviewURLs=createVideoPreviewURLs();
-let videoSelectionController=null,videoWorkspaceVersion=2;
+let videoWorkspaceVersion=2;
 let composerChannelMedia=null,channelMediaUI=null,channelPreviewIndex={},channelMediaFenced=false;
 const mediaSource=media=>(isVideoMedia(media)&&media?.dataUrl?videoPreviewURLs.source(media):media?.dataUrl)||(media?.url&&/^\/api\/planner\/media\/[A-Za-z0-9_-]+$/.test(media.url)?media.url:null);
 const config=window.TaktConfig||{};
@@ -120,12 +118,10 @@ const archiveBrowser=createArchiveBrowser();
 let autopilotStart=null,homeMorning=null;
 let plannerLoaded=false;const homeExpanded=new Set();
 const composerImages=createComposerMedia();
-let imageStudioTicket=null;
-let mediaBatchGeneration=null;
 let draftGrouping='none';
 let backlogStage='all',backlogLayout='list';
 let mediaKind='all', mediaQuery='', insightsDays=30, folderImportRun=0;
-let state,view='home',range='week',anchor=startOfWeek(addDays(new Date(),7)),channel='all',query='',editingId=null,composerMedia=null,composerCover=null,initialEditor='',toastTimer,undoAction=null,saving=false,returnFocus=null,localFallback=false,composerBaseText='',composerVariantTexts={},activeTextTarget='base',composerGeneration=0,mediaGeneration=0,mediaLoading=false;
+let state,view='home',range='week',anchor=startOfWeek(addDays(new Date(),7)),channel='all',query='',editingId=null,composerMedia=null,composerCover=null,initialEditor='',toastTimer,undoAction=null,saving=false,returnFocus=null,localFallback=false,composerBaseText='',composerVariantTexts={},activeTextTarget='base',composerGeneration=0,mediaLoading=false;
 const composerTiming=createEditorTiming();
 let composerBrands;
 let postingTimesUI=null;
@@ -158,13 +154,37 @@ let queueReflowUI=null;
 let queueCalendarReturnDay=null;
 let queuePanel=null,workspaceUI=null,workspaceRestoring=false,workspacePlannerReading=false,composerRestoredWorkspace=false,composerMissingMedia=false,composerLabelState=null;
 let savedAltEdit=null;
-let imageStudioTarget=null,imageStudioGeneration=0;
-let savedImagePicker=null,savedImageTarget=null;
+let savedImagePicker=null;
 let savedTextPicker=null,savedTextTarget=null,postTemplatePicker=null;
 let splitPreview=null,splitToken=0,splitPending=false,splitNeedsReload=false,composerSavedRevision=null;
+const mediaTargets={};
+const attachments=createComposerAttachments({
+  images:composerImages, targets:mediaTargets,document,query:$,queryAll:$,notify,
+  read:()=>({
+    generation:composerGeneration, media:composerMedia,cover:composerCover,missing:composerMissingMedia,
+    channelMedia:composerChannelMedia,saving,loading:mediaLoading,editingAlt:!!savedAltEdit,
+    workspaceReading:workspacePlannerReading,available:plannerLoaded&&!localFallback,planner:state,
+    get gallery(){return globalThis.TaktStore?.galleryImages}
+  }),
+  select({media,cover,missing}){
+    composerMedia=media;composerCover=cover;composerMissingMedia=missing;
+  },
+  activity(loading,split){
+    mediaLoading=loading;savedAltEdit=mediaTargets.savedAltEdit??null;
+    updateSaveAvailability();
+    if(split)updateDraftSplitAvailability();
+  },
+  renderEditor:renderMediaEditor,renderPreview:()=>renderPreview(null,{capture:false}),
+  capture:()=>{if($('#composer').open&&!workspaceRestoring&&!saving)workspaceUI?.captureChanged()},
+  picker:()=>savedImagePicker,studio:()=>imageStudio,trimmer:()=>videoTailEditor
+});
+const {
+  readMediaBatch,readMedia,readVideo,invalidatePendingImageBatch,openVideoTail,applyVideoTail,
+  canChooseSavedImage,openSavedImages,applySavedImage,cancelSavedAlt,openSavedAlt,applySavedAlt,
+  imageStudioSnapshot,selectStudioImage,openImageStudio,applyEditedImage
+}=attachments;
 const composerFileDrop=installComposerFileDrop({dialog:$('#composer'),indicator:$('#composer-file-drop'),count:()=>composerImages.length,readBatch:readMediaBatch,status:$('#composer-file-drop-error'),canAccept:()=>(typeof composerChannelMedia==='undefined'||!composerChannelMedia)&&(typeof channelMediaUI==='undefined'||!channelMediaUI?.isOpen)&&!saving&&!mediaLoading&&!savedAltEdit&&!workspaceRestoring&&!workspacePlannerReading&&!splitPending&&!splitNeedsReload});
 const imageStudio=createImageStudio({isBusy:()=>saving||mediaLoading,onApply:applyEditedImage,carousel:{snapshot:imageStudioSnapshot,select:selectStudioImage},fallbackFocus:()=>{if($('#composer').open)($('#media-alt')||$('#add-media')).focus();}});
-let videoTailTarget=null;
 const videoTailEditor=createVideoTailEditor({onApply:applyVideoTail,onBusy:busy=>{mediaLoading=busy;updateSaveAvailability();updateDraftSplitAvailability();}});
 
 const batchReturn=config.enableHostedProviderCallbacks===true?captureBatchConnection(window):null;
@@ -497,7 +517,7 @@ function renderComposerChannels(channels){
     <span class="composer-channel-label"><span>${c.name}</span><small hidden id="account-hint-${c.id}" data-composer-account="${c.id}"></small></span>
     <input type="checkbox" name="channels" value="${c.id}" ${channels.includes(c.id)?'checked':''} aria-label="${c.name} auswählen" aria-describedby="account-hint-${c.id}"></label>`).join('');
 }
-function openComposer(id=null,date=null,draft=false,continuation=null){if(!state||saving||workspacePlannerReading)return;videoWorkspaceVersion=2;cancelSavedAlt(false);savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});closeDraftSplit();composerSavedRevision=state.revision;queuePanel?.reset();composerGeneration++;mediaGeneration++;mediaLoading=false;returnFocus=document.activeElement;editingId=id;const post=id?state.posts.find(p=>p.id===id):null;if(id&&(!post||post.status==='archived'))return;composerChannelMedia=post?.channelMediaItems?structuredClone(post.channelMediaItems):null;channelPreviewIndex={};composerRestoredWorkspace=false;$('#calendar-reschedule-summary').hidden=true;composerTiming.open(post,{appointment:!!date||!!continuation?.appointment});composerIdeaFingerprint=post?.status==='idea'?prepareIdeaDraft(post).sourceFingerprint:null;$('#composer-title').textContent=post?.status==='idea'?'Aus Idee wird Beitrag':post?'Beitrag bearbeiten':draft?'Entwurf erstellen':'Beitrag erstellen';$('#idea-origin').hidden=post?.status!=='idea';$('#idea-origin').textContent=post?.status==='idea'?`Beim Speichern wird „${ideaTitle(post)}“ zum Beitrag.`:'';$('#variant-announcement').textContent='';composerBaseText=post?.text??continuation?.seed?.text??'';composerVariantTexts=structuredClone(post?.variantTexts??continuation?.seed?.variantTexts??{});activeTextTarget='base';$('#post-text').value=composerBaseText;$('#post-tags').value=formatIdeaTags(post?.tags||[]);$('#composer-actions').open=$('#continue-composer').checked;composerLabelState={title:post?.title||'',tags:[...(post?.tags||[])],raw:formatIdeaTags(post?.tags||[]),rendered:$('#post-tags').value,baseline:formatIdeaTags(post?.tags||[])};composerMissingMedia=false;$('#workspace-missing-media').hidden=true;composerImages.reset(post?.mediaItems||[]);composerMedia=composerImages.selected;composerCover=post?.cover||null;const channels=continuation?.channels||post?.channels||defaultPostChannels(state.channels,channel,draft);
+function openComposer(id=null,date=null,draft=false,continuation=null){if(!state||saving||workspacePlannerReading)return;videoWorkspaceVersion=2;attachments.reset();savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});closeDraftSplit();composerSavedRevision=state.revision;queuePanel?.reset();composerGeneration++;mediaLoading=false;returnFocus=document.activeElement;editingId=id;const post=id?state.posts.find(p=>p.id===id):null;if(id&&(!post||post.status==='archived'))return;composerChannelMedia=post?.channelMediaItems?structuredClone(post.channelMediaItems):null;channelPreviewIndex={};composerRestoredWorkspace=false;$('#calendar-reschedule-summary').hidden=true;composerTiming.open(post,{appointment:!!date||!!continuation?.appointment});composerIdeaFingerprint=post?.status==='idea'?prepareIdeaDraft(post).sourceFingerprint:null;$('#composer-title').textContent=post?.status==='idea'?'Aus Idee wird Beitrag':post?'Beitrag bearbeiten':draft?'Entwurf erstellen':'Beitrag erstellen';$('#idea-origin').hidden=post?.status!=='idea';$('#idea-origin').textContent=post?.status==='idea'?`Beim Speichern wird „${ideaTitle(post)}“ zum Beitrag.`:'';$('#variant-announcement').textContent='';composerBaseText=post?.text??continuation?.seed?.text??'';composerVariantTexts=structuredClone(post?.variantTexts??continuation?.seed?.variantTexts??{});activeTextTarget='base';$('#post-text').value=composerBaseText;$('#post-tags').value=formatIdeaTags(post?.tags||[]);$('#composer-actions').open=$('#continue-composer').checked;composerLabelState={title:post?.title||'',tags:[...(post?.tags||[])],raw:formatIdeaTags(post?.tags||[]),rendered:$('#post-tags').value,baseline:formatIdeaTags(post?.tags||[])};composerMissingMedia=false;$('#workspace-missing-media').hidden=true;composerImages.reset(post?.mediaItems||[]);composerMedia=composerImages.selected;composerCover=post?.cover||null;const channels=continuation?.channels||post?.channels||defaultPostChannels(state.channels,channel,draft);
   if(!post&&continuation?.reuse){
     const {mediaItems,tags,title}=continuation.reuse;
     composerImages.reset(mediaItems);
@@ -534,7 +554,7 @@ function calendarRescheduleBusy(fromAI=false){
   return !plannerLoaded||saving||mediaLoading||workspacePlannerReading||workspaceRestoring||!!document.querySelector(blocking);
 }
 function askDiscard(){if(saving)return;if(editorSnapshot()===initialEditor&&!workspaceUI?.hasUnsavedLocalInput||workspaceUI?.canCloseSafely&&!savedAltEdit&&!composerImages.items.some(item=>item.dataUrl)&&!composerMissingMedia){closeComposer();return}showInfo('Änderungen verwerfen?',`<p>Nicht bestätigte Änderungen und lokale Mediendateien gehen beim Schließen verloren. Bereits gesicherte Arbeitsfassungen bleiben zur Wiederaufnahme erhalten. Möchtest du den Editor trotzdem schließen?</p><div class="settings-actions"><button class="button subtle" data-action="close-info">Weiter bearbeiten</button><button class="button primary" data-action="discard-composer">Änderungen verwerfen</button></div>`)}
-function closeComposer(){videoTailEditor.close();videoTailTarget=null;videoSelectionController?.abort();videoSelectionController=null;for(const v of $$('#composer video'))v.pause();videoPreviewURLs.clear();clearMastodonPlanningStatus();composerFileDrop.reset();if(typeof channelMediaUI!=='undefined'&&channelMediaUI?.isOpen&&!channelMediaUI.close())return;if(typeof composerAccounts!=='undefined')composerAccounts?.close();if(typeof composerLogin!=='undefined')composerLogin.clear();composerChannelMedia=null;channelPreviewIndex={};cancelSavedAlt(false);savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});closeDraftSplit();imageStudio.close({force:true});composerTiming.open();workspaceUI?.editorClosed();queuePanel?.reset();composerGeneration++;mediaGeneration++;mediaLoading=false;if($('#info-dialog').open)$('#info-dialog').close();$('#composer').close();editingId=null;composerIdeaFingerprint=null;composerRestoredWorkspace=false;composerImages.reset();composerMedia=null;composerCover=null;returnFocus?.isConnected?returnFocus.focus():(view==='drafts'&&returnFocus?.dataset?.draftOccurrence&&restoreDraftCardFocus(returnFocus,$('#content')))||$('#main').focus()}
+function closeComposer(){videoTailEditor.close();for(const v of $$('#composer video'))v.pause();videoPreviewURLs.clear();clearMastodonPlanningStatus();composerFileDrop.reset();if(typeof channelMediaUI!=='undefined'&&channelMediaUI?.isOpen&&!channelMediaUI.close())return;if(typeof composerAccounts!=='undefined')composerAccounts?.close();if(typeof composerLogin!=='undefined')composerLogin.clear();composerChannelMedia=null;channelPreviewIndex={};attachments.reset();savedTextPicker?.close({restoreFocus:false});postTemplatePicker?.close({restoreFocus:false});closeDraftSplit();imageStudio.close({force:true});composerTiming.open();workspaceUI?.editorClosed();queuePanel?.reset();composerGeneration++;mediaLoading=false;if($('#info-dialog').open)$('#info-dialog').close();$('#composer').close();editingId=null;composerIdeaFingerprint=null;composerRestoredWorkspace=false;composerImages.reset();composerMedia=null;composerCover=null;returnFocus?.isConnected?returnFocus.focus():(view==='drafts'&&returnFocus?.dataset?.draftOccurrence&&restoreDraftCardFocus(returnFocus,$('#content')))||$('#main').focus()}
 function renderMediaEditor() {
   if (!composerChannelMedia) composerMedia = composerImages.selected;
   renderMediaPanel({
@@ -589,7 +609,7 @@ function syncComposerTitle(selected) {
   field.hidden=!selected.some(id=>['youtube','pinterest','reddit'].includes(id));
   if (input.value!==composerLabelState.title) input.value=composerLabelState.title;
 }
-function renderPreview(preferredChannel=null){
+function renderPreview(preferredChannel=null,{capture=true}={}){
   updateDraftSplitAvailability();
   if(typeof updateChannelMediaAvailability==='function')updateChannelMediaAvailability();
   queuePanel?.invalidate();
@@ -602,7 +622,7 @@ function renderPreview(preferredChannel=null){
     updateSelection: id => composerAccounts?.updateSelection(id)
   });
   if(typeof renderComposerAttachmentReview==='function')renderComposerAttachmentReview(post);
-  renderTimingStatus();updateVariantSummary();if($('#composer').open&&!workspaceRestoring&&!saving)workspaceUI?.captureChanged();
+  renderTimingStatus();updateVariantSummary();if(capture&&$('#composer').open&&!workspaceRestoring&&!saving)workspaceUI?.captureChanged();
 }
 function renderComposerAttachmentReview(post=editorPost()){
   if(saving)return;
@@ -1156,239 +1176,6 @@ function closeSavedTexts(origin,{restoreFocus}){
   // Only restore the old range if no newer editor input has replaced it.
   if(origin.applied||origin.editor===editorSnapshot()&&origin.value===input.value){input.setSelectionRange(origin.start,origin.end,origin.direction);input.scrollTop=origin.scrollTop;input.scrollLeft=origin.scrollLeft;}
   input.focus({preventScroll:true});
-}
-function canChooseSavedImage(){if(typeof composerChannelMedia!=='undefined'&&composerChannelMedia)return false;if(savedAltEdit)return false;return !saving&&!mediaLoading&&!workspacePlannerReading&&$('#composer').open&&!document.querySelector('dialog[open]:not(#composer):not(#saved-image-picker):not(.ai-desk)');}
-function openSavedImages(selection=null){
-  if(!canChooseSavedImage()||savedImagePicker?.isOpen)return;
-  savedImageTarget={ticket:composerImages.ticket('add'),generation:composerGeneration,media:composerMedia,mediaState:composerMedia?{...composerMedia}:null,cover:composerCover,missing:composerMissingMedia};
-  if(selection)return applySavedImage(selection);
-  savedImagePicker.open({intent:savedImageTarget.ticket.intent,remaining:10-composerImages.length});
-}
-async function applySavedImage(selected,{signal}={}){
-  const origin=savedImageTarget;
-  if(!plannerLoaded||localFallback||!canChooseSavedImage()||!origin||signal?.aborted)throw Error('Der Editor ist nicht mehr für diese Bildauswahl verfügbar. Öffne die Auswahl erneut.');
-  const unchanged=()=>composerImages.current(origin.ticket)&&origin===savedImageTarget&&origin.generation===composerGeneration&&composerMedia===origin.media&&Object.keys(composerMedia||{}).length===Object.keys(origin.mediaState||{}).length&&Object.entries(origin.mediaState||{}).every(([key,value])=>composerMedia?.[key]===value)&&composerCover===origin.cover&&composerMissingMedia===origin.missing&&$('#composer').open&&!signal?.aborted;
-  if(!unchanged())throw Error('Der Beitrag oder sein Bild wurde inzwischen geändert. Öffne die Auswahl erneut.');
-  const selection=(Array.isArray(selected)?selected:[selected]).map(item=>({...item}));
-  if(!selection.length||selection.length>(origin.ticket.intent==='add'?10-composerImages.length:1)||new Set(selection.map(item=>item?.id)).size!==selection.length)throw Error('Ungültige Bildauswahl.');
-  const resolveAll=()=>{
-    const existing=new Set(composerImages.rows.filter(row=>origin.ticket.intent!=='replace'||row.key!==origin.ticket.target).map(row=>row.media?.id).filter(id=>typeof id==='string'));
-    if(selection.some(item=>existing.has(item.id)))throw Error('Dieses Bild ist bereits im Beitrag enthalten.');
-    return selection.map(item=>resolveSavedImage({...state,galleryImages:globalThis.TaktStore?.galleryImages},item,{available:plannerLoaded&&!localFallback}));
-  };
-  const media=resolveAll(),session=composerGeneration,generation=++mediaGeneration;
-  const current=()=>session===composerGeneration&&generation===mediaGeneration;
-  const previousImages=composerImages.checkpoint();let adopted=null,committed=false;mediaLoading=true;updateSaveAvailability();
-  try{
-    for(const item of media){
-      if(!current()||!unchanged()||saving)throw Error('Die Bildauswahl wurde inzwischen geändert.');
-      resolveAll();
-      await decodeSavedImage(item,{signal});
-      if(!current()||!unchanged()||saving)throw Error('Die Bildauswahl wurde inzwischen geändert.');
-      resolveAll();
-    }
-    if(!current()||!unchanged()||saving)throw Error('Die Bildauswahl wurde inzwischen geändert.');
-    await prepareMediaCommit(origin.ticket);if(!current()||!unchanged()||saving)throw Error('Die Bildauswahl wurde inzwischen geändert.');adopted=resolveAll();composerMedia=origin.ticket.intent==='add'?composerImages.commitMany(origin.ticket,adopted):composerImages.commit(origin.ticket,adopted[0]);committed=true;composerCover=null;composerMissingMedia=false;$('#workspace-missing-media').hidden=true;
-    renderMediaEditor();renderPreview();workspaceUI?.captureChanged();
-    notify('Gespeichertes Bild übernommen. Speichere den Beitrag, um die Auswahl zu behalten.');
-    return true;
-  }catch{
-    if(committed&&current()&&composerImages.rollback(previousImages)){
-      composerMedia=composerImages.selected;composerCover=origin.cover;composerMissingMedia=origin.missing;$('#workspace-missing-media').hidden=!composerMissingMedia;
-      try{renderMediaEditor();}catch{}try{renderPreview();}catch{}try{workspaceUI?.captureChanged();}catch{}
-    }
-    throw Error('Das Bild konnte nicht übernommen werden. Die bisherige Auswahl bleibt erhalten. Öffne die Auswahl bei Bedarf erneut.');
-  }finally{if(current()){mediaLoading=false;updateSaveAvailability();}}
-}
-function cancelSavedAlt(render=true){
-  const edit=savedAltEdit;if(!edit)return;savedAltEdit=null;edit.controller.abort();mediaGeneration++;mediaLoading=false;updateSaveAvailability();
-  if(render){renderMediaEditor();$('#media-alt')?.focus();}
-}
-function openSavedAlt(){if(typeof composerChannelMedia!=='undefined'&&composerChannelMedia)return false;
-  if(savedAltEdit||saving||mediaLoading||!$('#composer').open||!imageAltIsReadOnly(composerMedia))return;
-  savedAltEdit={ticket:composerImages.ticket('replace'),media:composerMedia,identity:JSON.stringify(composerMedia),session:composerGeneration,controller:new AbortController(),pending:false};
-  const field=$('#media-alt');field.parentElement.querySelector('label').textContent='Alternativtext';field.readOnly=false;field.maxLength=500;field.setAttribute('aria-label','Bildbeschreibung ändern');
-  const actions=document.createElement('div');actions.id='saved-alt-actions';actions.innerHTML='<button type="button" class="button subtle" data-action="cancel-saved-alt">Abbrechen</button><button type="button" class="button primary" data-action="apply-saved-alt">Übernehmen</button><span id="saved-alt-error" role="alert"></span>';
-  field.parentElement.append(actions);$('#media-editor [data-action="edit-saved-alt"]').hidden=true;updateSaveAvailability();field.focus();
-}
-async function applySavedAlt(){if(typeof composerChannelMedia!=='undefined'&&composerChannelMedia)return false;
-  const edit=savedAltEdit;if(!edit||edit.pending||saving||mediaLoading)return;
-  const alt=$('#media-alt').value;
-  if(alt===edit.media.alt){cancelSavedAlt();return;}
-  const current=()=>composerImages.current(edit.ticket)&&savedAltEdit===edit&&composerGeneration===edit.session&&composerMedia===edit.media&&JSON.stringify(composerMedia)===edit.identity&&$('#composer').open&&!edit.controller.signal.aborted;
-  if(!current()){cancelSavedAlt();return;}
-  edit.pending=true;mediaLoading=true;updateSaveAvailability();$('#media-alt').readOnly=true;$('#saved-alt-actions [data-action="apply-saved-alt"]').disabled=true;
-  try{
-    const file=await copySavedImage(edit.media,alt,{signal:edit.controller.signal});
-    if(!current())return;
-    if(!await readMedia(file,alt,current,edit.ticket))throw Error('Die Beschreibung konnte nicht übernommen werden.');
-    if(savedAltEdit===edit){savedAltEdit=null;edit.controller.abort();mediaLoading=false;updateSaveAvailability();}
-  }catch(error){if(current()){if($('#saved-alt-error'))$('#saved-alt-error').textContent=error.message||'Die Beschreibung konnte nicht übernommen werden.';}}
-  finally{if(savedAltEdit===edit){edit.pending=false;mediaLoading=false;updateSaveAvailability();$('#media-alt').readOnly=false;const button=$('#saved-alt-actions [data-action="apply-saved-alt"]');if(button)button.disabled=false;}}
-}
-// Reads never renew a ticket: outside edits must invalidate an open studio.
-function imageStudioSnapshot(){
-  if(imageStudioGeneration!==composerGeneration||!$('#composer').open||!composerImages.current(imageStudioTicket)||composerMedia!==imageStudioTarget)return null;
-  return {items:composerImages.rows,key:composerImages.selectedKey};
-}
-function selectStudioImage(key){
-  if(saving||mediaLoading||!imageStudioSnapshot())return false;
-  if(!composerImages.rows.some(row=>row.key===key))return false;
-  if(key===composerImages.selectedKey)return true;
-  // Preserve media references as well as position if rendering the selection fails.
-  const checkpoint=composerImages.checkpoint();checkpoint.rows=composerImages.rows;
-  if(!composerImages.select(key))return false;
-  try{
-    composerMedia=composerImages.selected;renderMediaEditor();renderPreview();
-    imageStudioTicket=composerImages.ticket('replace');imageStudioTarget=composerMedia;
-    return true;
-  }catch{
-    if(composerImages.rollback(checkpoint)){
-      composerMedia=composerImages.selected;imageStudioTicket=composerImages.ticket('replace');imageStudioTarget=composerMedia;
-      try{renderMediaEditor();}catch{}try{renderPreview();}catch{}
-    }
-    return false;
-  }
-}
-function openImageStudio(edit=false){if(typeof composerChannelMedia!=='undefined'&&composerChannelMedia)return false;
-  if(savedAltEdit||saving||mediaLoading||!$('#composer').open)return;
-  if(composerImages.items.some(isVideoMedia)){notify('Entferne zuerst das Video, bevor du Bilder hinzufügst.');return;}
-  imageStudioTicket=composerImages.ticket(edit?'replace':'add');imageStudioTarget=composerMedia;imageStudioGeneration=composerGeneration;
-  return imageStudio.open(edit?composerMedia:null,{carousel:edit});
-}
-async function applyEditedImage(file,alt,options={}){if(typeof composerChannelMedia!=='undefined'&&composerChannelMedia)return false;
-  // Capture before any asynchronous work; a later selection must not redirect an apply.
-  const ticket=imageStudioTicket,target=imageStudioTarget,session=imageStudioGeneration;
-  const current=()=>imageStudioTicket===ticket&&composerImages.current(ticket)&&session===composerGeneration&&composerMedia===target&&$('#composer').open;
-  if(saving||mediaLoading||!current())throw Error('Der Beitrag oder sein Bild wurde inzwischen geändert. Öffne den Bildeditor erneut.');
-  if(options.unchanged&&ticket.intent==='replace'&&target){
-    if(alt===target.alt)return;
-    if(typeof alt!=='string'||alt.length>500)throw Error('Die Bildbeschreibung darf höchstens 500 Zeichen haben.');
-    if(imageAltIsReadOnly(target)){
-      // Saved bytes stay untouched. Only a local byte-identical copy is prepared.
-      const generation=++mediaGeneration;mediaLoading=true;updateSaveAvailability();
-      try{
-        file=await copySavedImage(target,alt);
-        if(!current()||generation!==mediaGeneration)throw Error('Der Beitrag oder sein Bild wurde inzwischen geändert. Öffne den Bildeditor erneut.');
-      }finally{if(session===composerGeneration&&generation===mediaGeneration){mediaLoading=false;updateSaveAvailability();}}
-    }else{
-      const previousImages=composerImages.checkpoint();previousImages.rows=composerImages.rows;let committed=false;
-      try{composerMedia=composerImages.commit(ticket,{...target,alt});committed=true;renderMediaEditor();renderPreview();workspaceUI?.captureChanged();}
-      catch(error){
-        if(committed&&imageStudioTicket===ticket&&session===composerGeneration&&composerImages.rollback(previousImages)){
-          composerMedia=composerImages.selected;imageStudioTicket=composerImages.ticket('replace');imageStudioTarget=composerMedia;
-          try{renderMediaEditor();}catch{}try{renderPreview();}catch{}try{workspaceUI?.captureChanged();}catch{}
-        }
-        throw error;
-      }
-      if(imageStudioTicket===ticket&&session===composerGeneration){imageStudioTicket=composerImages.ticket('replace');imageStudioTarget=composerMedia;}
-      return;
-    }
-  }
-  const rolledBack=()=>{if(imageStudioTicket===ticket&&session===composerGeneration&&composerMedia===target){imageStudioTicket=composerImages.ticket('replace');imageStudioTarget=composerMedia;}};
-  if(!current()||!await readMedia(file,alt,current,ticket,rolledBack))throw Error('Das Bild konnte nicht übernommen werden. Die bisherige Auswahl bleibt unverändert.');
-  // Only an acknowledged commit renews the target for subsequent carousel edits.
-  if(imageStudioTicket===ticket&&session===composerGeneration){imageStudioTicket=composerImages.ticket('replace');imageStudioTarget=composerMedia;}
-}
-async function prepareMediaCommit(ticket){if(!composerImages.current(ticket))throw Error('Die Bildauswahl wurde inzwischen geändert.');if(ticket.intent==='add'&&composerImages.length>=10)throw Error('Ein Beitrag erlaubt höchstens 10 Bilder.');if(!composerImages.current(ticket))throw Error('Die Bildauswahl wurde inzwischen geändert.');}
-function invalidatePendingImageBatch(){
-  if(mediaBatchGeneration!==mediaGeneration)return;
-  mediaBatchGeneration=null;mediaGeneration++;mediaLoading=false;updateSaveAvailability();updateDraftSplitAvailability();
-}
-async function readMediaBatch(files,initialAlt=''){if(typeof composerChannelMedia!=='undefined'&&composerChannelMedia)return false;
-  // Snapshot synchronously: resetting the input or a later picker cannot change this batch.
-  const selected=Array.from(files||[]);
-  if(!selected.length||saving)return false;
-  cancelSavedAlt();
-  const ticket=composerImages.ticket('add'),checkpoint=composerImages.checkpoint();
-  const previousCover=composerCover,previousMissingMedia=composerMissingMedia;
-  const session=composerGeneration,generation=++mediaGeneration;
-  const active=()=>session===composerGeneration&&generation===mediaGeneration&&$('#composer').open;
-  const current=()=>active()&&composerImages.current(ticket);
-  let committed=false;mediaBatchGeneration=generation;
-  mediaLoading=true;updateSaveAvailability();updateDraftSplitAvailability();
-  try{
-    const items=await prepareImageBatch(selected,{count:composerImages.length,current});
-    if(!items||!current())return false;
-    if(initialAlt&&items.length===1)items[0]={...items[0],alt:initialAlt};
-    composerMedia=composerImages.commitMany(ticket,items);committed=true;
-    composerCover=null;composerMissingMedia=false;$('#workspace-missing-media').hidden=true;
-    renderMediaEditor();renderPreview();$('#media-alt')?.focus();
-    return true;
-  }catch(error){
-    if(active()){
-      if(committed&&composerImages.rollback(checkpoint)){
-        composerMedia=composerImages.selected;composerCover=previousCover;composerMissingMedia=previousMissingMedia;
-        $('#workspace-missing-media').hidden=!composerMissingMedia;
-        try{renderMediaEditor();}catch{}try{renderPreview();}catch{}
-      }
-      if(committed||composerImages.current(ticket))notify(error.message||'Die Bilder konnten nicht hinzugefügt werden.');
-    }
-    return false;
-  }finally{if(active()){mediaBatchGeneration=null;mediaLoading=false;updateSaveAvailability();updateDraftSplitAvailability();}}
-}
-async function readMedia(file,alt='',stillCurrent=()=>true,ticket=composerImages.ticket('add'),onRollback=()=>{}){if(typeof composerChannelMedia!=='undefined'&&composerChannelMedia)return false;
-  if(!file||saving)return false;
-  const previousImages=composerImages.checkpoint(),previousMedia=composerMedia,previousCover=composerCover,previousMissingMedia=composerMissingMedia;previousImages.rows=composerImages.rows;let committed=false;
-  const session=composerGeneration,generation=++mediaGeneration;
-  const active=()=>session===composerGeneration&&generation===mediaGeneration&&$('#composer').open;
-  mediaLoading=false;updateSaveAvailability();
-  if(!['image/png','image/jpeg','image/webp'].includes(file.type)){notify('Bitte wähle ein JPG-, PNG- oder WebP-Bild.');return false;}
-  if(!Number.isFinite(file.size)||file.size<=0||file.size>PLANNER_IMAGE_BYTES){notify('Bitte wähle ein Bild mit höchstens 8 MiB.');return false;}
-  if(typeof alt!=='string'||alt.length>500){notify('Die Bildbeschreibung darf höchstens 500 Zeichen haben.');return false;}
-  mediaLoading=true;updateSaveAvailability();
-  try{
-    const dataUrl=await new Promise((resolve,reject)=>{
-      const reader=new FileReader();let settled=false;
-      const finish=(error,abort=false)=>{if(settled)return;settled=true;clearTimeout(timer);reader.onload=null;reader.onerror=null;reader.onabort=null;if(abort){try{reader.abort?.();}catch{}}error?reject(error):resolve(reader.result);};
-      const timer=setTimeout(()=>finish(Error('Das Bild konnte nicht rechtzeitig gelesen werden.'),true),15000);
-      reader.onload=()=>finish();reader.onerror=()=>finish(Error('Das Bild konnte nicht gelesen werden.'));reader.onabort=()=>finish(Error('Dateiauswahl wurde abgebrochen.'));
-      try{reader.readAsDataURL(file);}catch(error){finish(error);}
-    });
-    if(!active()||!stillCurrent()||!composerImages.current(ticket))return false;
-    await new Promise((resolve,reject)=>{
-      const img=new Image();let settled=false;
-      const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);img.onload=null;img.onerror=null;if(error){img.src='';reject(error);}else resolve();};
-      const timer=setTimeout(()=>finish(Error('Das Bild konnte nicht rechtzeitig geladen werden.')),15000);
-      img.onload=()=>finish(!Number.isInteger(img.naturalWidth)||!Number.isInteger(img.naturalHeight)||img.naturalWidth<=0||img.naturalHeight<=0||img.naturalWidth>16384||img.naturalHeight>16384||img.naturalWidth*img.naturalHeight>40_000_000?Error('Dieses Bild ist zu groß oder kann nicht gelesen werden.'):null);img.onerror=()=>finish(Error('Dieses Bild konnte nicht geladen werden.'));
-      try{img.src=dataUrl;}catch(error){finish(error);}
-    });
-    if(!active()||!stillCurrent()||!composerImages.current(ticket))return false;
-    await prepareMediaCommit(ticket);if(!active()||!stillCurrent())return false;composerMedia=composerImages.commit(ticket,{dataUrl,name:file.name,type:file.type,alt});committed=true;composerCover=null;composerMissingMedia=false;$('#workspace-missing-media').hidden=true;renderMediaEditor();renderPreview();workspaceUI?.captureChanged();$('#media-alt').focus();return true;
-  }catch(error){if(active()){if(committed&&composerImages.rollback(previousImages)){composerMedia=composerImages.selected;composerCover=previousCover;composerMissingMedia=previousMissingMedia;$('#workspace-missing-media').hidden=!composerMissingMedia;onRollback();try{renderMediaEditor();}catch{}try{renderPreview();}catch{}try{workspaceUI?.captureChanged();}catch{}}notify(error.message||'Dieses Bild konnte nicht geladen werden. Wähle eine andere Datei.');}return false;}
-  finally{if(active()){mediaLoading=false;updateSaveAvailability();$('#media-file').value='';}}
-}
-function openVideoTail(mode='tail'){if(typeof composerChannelMedia!=='undefined'&&composerChannelMedia)return false;
- if(saving||mediaLoading||savedAltEdit||!$('#composer').open||composerImages.length!==1||!['video/webm','video/mp4'].includes(composerMedia?.type)||document.querySelector('dialog[open]:not(#composer)'))return;
- if(mode==='start'&&composerMedia.type!=='video/mp4')return;
- const target={session:composerGeneration,ticket:composerImages.ticket('replace'),identity:JSON.stringify(composerMedia),checkpoint:composerImages.checkpoint(),cover:composerCover,missing:composerMissingMedia};
- videoTailTarget=target;
- for(const video of $$('#composer video'))video.pause();
- const current=()=>videoTailTarget===target&&target.session===composerGeneration&&$('#composer').open&&composerImages.current(target.ticket)&&JSON.stringify(composerImages.selected)===target.identity;
- void (mode==='start'?videoTailEditor.openStart(composerMedia,{isCurrent:current}):videoTailEditor.open(composerMedia,{isCurrent:current}));
-}
-function applyVideoTail(media){if(typeof composerChannelMedia!=='undefined'&&composerChannelMedia)return false;
- const target=videoTailTarget;
- if(!target||saving||target.session!==composerGeneration||!$('#composer').open||!composerImages.current(target.ticket)||JSON.stringify(composerImages.selected)!==target.identity)throw Error('Der ursprüngliche Videostand wurde geändert. Bitte erneut öffnen.');
- let committed=false;
- try{composerMedia=composerImages.commit(target.ticket,media);committed=true;composerCover=null;composerMissingMedia=false;$('#workspace-missing-media').hidden=true;renderMediaEditor();renderPreview();}
- catch(error){if(committed&&composerImages.rollback(target.checkpoint)){composerMedia=composerImages.selected;composerCover=target.cover;composerMissingMedia=target.missing;$('#workspace-missing-media').hidden=!target.missing;try{renderMediaEditor();renderPreview();}catch{}}throw error;}
- videoTailTarget=null;
-}
-async function readVideo(file){if(typeof composerChannelMedia!=='undefined'&&composerChannelMedia)return false;
- if(!file||saving||mediaLoading||savedAltEdit||!$('#composer').open)return false;
- if(composerImages.length){notify('Entferne zuerst die vorhandenen Medien. Ein Beitrag enthält ein Video oder Bilder.');return false;}
- const session=composerGeneration,generation=++mediaGeneration,ticket=composerImages.ticket('add');
- const checkpoint=composerImages.checkpoint(),previousCover=composerCover,previousMissing=composerMissingMedia;let committed=false;
- const controller=new AbortController();videoSelectionController?.abort();videoSelectionController=controller;
- const current=()=>!controller.signal.aborted&&session===composerGeneration&&generation===mediaGeneration&&$('#composer').open&&composerImages.current(ticket);
- mediaLoading=true;updateSaveAvailability();updateDraftSplitAvailability();
- try{const item=await prepareComposerVideo(file,{current,signal:controller.signal});if(!item||!current())return false;
- await prepareMediaCommit(ticket);if(!current())return false;
- composerMedia=composerImages.commit(ticket,item);committed=true;composerCover=null;composerMissingMedia=false;$('#workspace-missing-media').hidden=true;
- renderMediaEditor();renderPreview();$('#media-alt').focus();return true;
- }catch(error){if(session===composerGeneration&&generation===mediaGeneration&&$('#composer').open){if(committed&&composerImages.rollback(checkpoint)){composerMedia=composerImages.selected;composerCover=previousCover;composerMissingMedia=previousMissing;$('#workspace-missing-media').hidden=!previousMissing;try{renderMediaEditor();renderPreview();}catch{}}notify(error.message||'Video konnte nicht geladen werden.');}return false;}
- finally{if(videoSelectionController===controller)videoSelectionController=null;if(session===composerGeneration&&generation===mediaGeneration){mediaLoading=false;updateSaveAvailability();updateDraftSplitAvailability();}$('#video-file').value='';}
 }
 function renderSlotButton({target,candidate}){
   const time=candidate.local.slice(11);
@@ -1964,7 +1751,7 @@ function plannerClickHandler() {
   const {field, action} = commands;
 
   field('mediaKey', button => {
-    if (saving || (mediaLoading && mediaBatchGeneration !== mediaGeneration) || savedAltEdit) return;
+    if (saving || (mediaLoading && !attachments.pendingBatch) || savedAltEdit) return;
     invalidatePendingImageBatch();
     composerImages.select(button.dataset.mediaKey);
     refreshMediaFocus();
@@ -2174,7 +1961,7 @@ function bindMediaActions({action}) {
     openImageStudio(true);
   });
   action(['previous-media', 'next-media', 'move-media-left', 'move-media-right'], button => {
-    if (saving || (mediaLoading && mediaBatchGeneration !== mediaGeneration) || savedAltEdit) return;
+    if (saving || (mediaLoading && !attachments.pendingBatch) || savedAltEdit) return;
     invalidatePendingImageBatch();
     const direction = ['previous-media', 'move-media-left'].includes(button.dataset.action) ? -1 : 1;
     if (button.dataset.action.startsWith('move')) composerImages.move(direction);
@@ -2185,12 +1972,12 @@ function bindMediaActions({action}) {
     refreshMediaFocus(button.dataset.action);
   });
   action('remove-media', () => {
-    if (saving || (mediaLoading && mediaBatchGeneration !== mediaGeneration)) return;
+    if (saving || (mediaLoading && !attachments.pendingBatch)) return;
     invalidatePendingImageBatch();
     cancelSavedAlt(false);
     composerMissingMedia = false;
     $('#workspace-missing-media').hidden = true;
-    mediaGeneration++;
+    attachments.reset();
     mediaLoading = false;
     updateSaveAvailability();
     composerImages.remove();

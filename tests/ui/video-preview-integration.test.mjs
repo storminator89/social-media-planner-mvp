@@ -1,3 +1,4 @@
+import {installAttachments} from './composer-attachments-fixture.mjs';
 import {cardsFor} from './planner-render-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -45,8 +46,8 @@ test('actual renderPreview keeps controls/player position while updating descrip
 });
 for(const type of ['video/webm','video/mp4'])test('tail adoption reaches actual renderPreview workspace capture exactly once as local omission: '+type,()=>{
  const h=harness(),c=h.context;c.composerImages.reset([media]);c.composerMedia=c.composerImages.selected;c.composerGeneration=1;c.composerVariantTexts={};c.composerCover=null;c.composerMissingMedia=false;c.composerTiming={planning:{kind:'manual'}};c.composerLabelState={title:'Keep',tags:[]};c.currentComposerRawTags=()=>'';c.structuredClone=structuredClone;c.$$=()=>[{value:'instagram'}];h.$('#composer').open=true;c.renderMediaEditor=()=>{};
- c.videoTailTarget={session:1,ticket:c.composerImages.ticket('replace'),identity:JSON.stringify(c.composerMedia),checkpoint:c.composerImages.checkpoint(),cover:null,missing:false};const captures=[];c.workspaceUI={captureChanged(){captures.push(c.captureWorkspacePayload());}};
- vm.runInContext(actual('captureWorkspacePayload')+'\n'+actual('applyVideoTail'),c);
+ c.videoTailTarget={ticket:c.composerImages.ticket('replace'),identity:JSON.stringify(c.composerMedia),generation:1,collection:c.composerImages.checkpoint(),cover:null,missing:false};const captures=[];c.workspaceUI={captureChanged(){captures.push(c.captureWorkspacePayload());}};
+ installAttachments(c);vm.runInContext(actual('captureWorkspacePayload'),c);
  const replacement={type,name:type==='video/mp4'?'trim.mp4':'trim.webm',alt:'x'.repeat(2000),dataUrl:type==='video/mp4'?'data:video/mp4;base64,AAAAFGZ0eXBpc29tAAAAAGlzb20=':'data:video/webm;base64,GkXfow=='};c.applyVideoTail(replacement);
  assert.equal(captures.length,1);assert.equal(captures[0].schemaVersion,3);assert.deepEqual(JSON.parse(JSON.stringify(captures[0].mediaItems)),[{kind:'local_omitted',name:replacement.name,type:replacement.type,alt:replacement.alt}]);assert.equal(captures[0].mediaItems[0].id,undefined);assert.equal(captures[0].mediaItems[0].dataUrl,undefined);c.videoPreviewURLs.clear();
 });

@@ -1,3 +1,4 @@
+import {installAttachments} from './composer-attachments-fixture.mjs';
 import {renderMediaPanel} from '../../public/composer-media-view.js';
 import {renderComposerPreview} from '../../public/composer-preview.js';
 import {installPlannerClicks} from './planner-commands-fixture.mjs';
@@ -51,7 +52,8 @@ async function harness(t,{kind='none',available=true,channel='instagram'}={}){
   updateSaveAvailability(){},hasTextVariant,effectiveText,cover:()=>'',updateVisualPresentation(){},characterCount:v=>v.length,inheritedChannels:()=>[channel],updateVariantSummary(){},renderTimingStatus(){},
   closeComposer(){closed++;$('#composer').open=false;controller.close()},showInfo(){warnings++},workspaceUI});
  workspaceUI.captureChanged=()=>{captures++;controller.changed(clone(c.captureWorkspacePayload()))};
- for(const name of ['editorPost','editorSnapshot','currentComposerRawTags','captureWorkspacePayload','renderPreview','renderVariantTabs','switchTextTarget','renderMediaEditor','refreshMediaFocus','invalidatePendingImageBatch','handleTextInput','askDiscard'])vm.runInContext(actual(name),c);
+ for(const name of ['editorPost','editorSnapshot','currentComposerRawTags','captureWorkspacePayload','renderPreview','renderVariantTabs','switchTextTarget','renderMediaEditor','refreshMediaFocus','handleTextInput','askDiscard'])vm.runInContext(actual(name),c);
+ installAttachments(c);
  installPlannerClicks(c);
  const unloadCode=app.match(/window\.addEventListener\('beforeunload',e=>\{.*?\}\);/);assert.ok(unloadCode);vm.runInContext(unloadCode[0],c);
  c.initialEditor=c.editorSnapshot();

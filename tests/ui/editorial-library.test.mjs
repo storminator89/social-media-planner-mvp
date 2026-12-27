@@ -50,7 +50,7 @@ test('v11 Mastodon planning lifecycle and dynamic channel controls remain presen
  assert.match(source,/import \{refreshMastodonPlanningStatus,clearMastodonPlanningStatus\} from '\.\/mastodon-planning\.js'/);
  assert.match(source,/renderPostLabelFilter\(\);renderPlanningChannelControls\(\)/);
  assert.match(source,/refreshMastodonPlanningStatus\(\$\('#composer'\)\)/);
- assert.match(source,/function closeComposer\(\)\{videoTailEditor.close\(\);videoTailTarget=null;videoSelectionController\?\.abort\(\);videoSelectionController=null;for\(const v of \$\$\(\x27#composer video\x27\)\)v.pause\(\);videoPreviewURLs.clear\(\);clearMastodonPlanningStatus\(\)/);
+ assert.match(source,/function closeComposer\(\)\{videoTailEditor.close\(\);for\(const v of \$\$\(\x27#composer video\x27\)\)v.pause\(\);videoPreviewURLs.clear\(\);clearMastodonPlanningStatus\(\)/);
  const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8');assert.match(html,/id="mastodon-planning-status"/);assert.match(html,/id="planning-channel-count"/);
 });
 test('leaving libraries restores calendar and list controls without losing planning context',()=>{

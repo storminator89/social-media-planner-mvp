@@ -81,6 +81,7 @@ test('all thumbnail navigation/reorder/remove handlers use focus-preserving refr
     savedAltEdit: null,
     mediaLoading: false,
     mediaGeneration: 0,
+    attachments: {reset() {}, pendingBatch:null},
     invalidatePendingImageBatch() {},
     cancelSavedAlt() {},
     updateSaveAvailability() {},
