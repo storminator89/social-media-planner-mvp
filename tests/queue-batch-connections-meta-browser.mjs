@@ -234,6 +234,12 @@ async function check(browser,width,scenario){
         await page.locator('body[data-planner-view=drafts] .create-post[data-action=new-draft]').click();
       }
       const composer=page.locator('#composer[open]'),submit=composer.locator('#review-delivery');
+      const selectText=async target=>{
+        const tab=composer.locator('#text-tab-'+target);
+        await tab.click();
+        await composer.locator('#text-tab-'+target+'[aria-selected="true"]').waitFor();
+        assert.equal(await composer.locator('#variant-panel').getAttribute('aria-labelledby'),'text-tab-'+target);
+      };
       for(const id of providers){
         const state=edit&&id==='instagram'?'ready':'login';
         await composer.locator('[data-composer-account='+id+'][data-account-state='+state+']').waitFor({state:'attached'});
@@ -247,11 +253,13 @@ async function check(browser,width,scenario){
         await picker.locator('[data-saved-image-id=bild]').click();
         await picker.locator('[data-saved-image-action=apply]').click();
         await picker.waitFor({state:'hidden'});
+        await composer.locator('#text-tab-base[aria-selected="true"]').waitFor();
         await composer.locator('#post-text').fill(captions.facebook);
-        await composer.locator('#text-tab-instagram').click();
+        await selectText('instagram');
+        assert.equal(await composer.locator('#post-text').inputValue(),captions.facebook);
         await composer.locator('#post-text').fill(captions.instagram);
       }else{
-        await composer.locator('#text-tab-facebook').click();
+        await selectText('facebook');
         captions.facebook='Neuer Termin für die offene Druckwerkstatt.';
         await composer.locator('#post-text').fill(captions.facebook);
       }
@@ -262,7 +270,7 @@ async function check(browser,width,scenario){
       assert.equal(await composer.locator('#review-delivery-label').textContent(),'Planen & prüfen');
       // The separate, explicit tab login must not be used by the review action.
       if(width===390)await composer.locator('#composer-login').waitFor();
-      else await composer.locator('#text-tab-base').click();
+      else await selectText('base');
       saveGate=Promise.withResolvers();
       const [save]=await Promise.all([page.waitForRequest(req=>req.url()===origin+planner&&req.method()==='PUT'),submit.click()]);
       assert.ok(await submit.isDisabled());

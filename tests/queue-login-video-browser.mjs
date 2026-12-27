@@ -213,7 +213,8 @@ async function reuseFromLibrary(page,repo,width){
   }else await page.locator('[data-library-copy="clip"]').click();
   const editor=page.locator('#composer[open]');
   assert.equal(await editor.locator('#preview-cover video').getAttribute('src'),'/api/planner/media/clip');
-  assert.equal(await editor.locator('#media-alt').inputValue(),title);
+  assert.equal(await editor.locator('p#media-alt').textContent(),title);
+  assert.equal(await editor.locator('textarea#media-alt').count(),0);
   assert.deepEqual(await editor.locator('#composer-channels input:checked').evaluateAll(nodes=>nodes.map(item=>item.value)),['youtube']);
   const caption='Noch ein Blick in unser Atelier.';
   await editor.locator('#post-text').fill(caption);
@@ -225,8 +226,9 @@ async function reuseFromLibrary(page,repo,width){
   assert.equal(posts.length,before.posts.length+1);
   assert.equal(draft.stage,'draft');
   assert.deepEqual(draft.variants[0].mediaIds,['clip']);
-  // D1 timestamps all posts with the same snapshot revision.
-  for(const post of before.posts)assert.deepEqual(posts.find(p=>p.id===post.id),{...post,updatedAt:snapshot.updatedAt});
+  // Reusing the clip must not alter any previously saved post, including its timestamp.
+  assert.equal(draft.updatedAt,snapshot.updatedAt);
+  for(const post of before.posts)assert.deepEqual(posts.find(p=>p.id===post.id),post);
 }
 
 async function checkQueue(DB,context,width,googleSelection,editor) {
