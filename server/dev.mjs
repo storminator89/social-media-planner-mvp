@@ -1,3 +1,4 @@
+import '../scripts/sync-browser.mjs';
 import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
 import { createLocalHandler } from './handler.mjs';

@@ -1,3 +1,4 @@
+import {assetType} from '../modules/security/asset-type.mjs';
 import {BROWSER_HEADERS,foreignBrowserRequest} from '../modules/security/http-policy.mjs';
 import {handleXOAuth} from '../modules/oauth/x/http-router.mjs';
 import {handleInstagramOAuth} from '../modules/instagram/http-router.mjs';
@@ -17,7 +18,6 @@ import { LocalDatabase, LocalBucket } from './storage.mjs';
 
 export const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const LOCAL_OWNER = 'local-preview-workspace';
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff':'font/woff', '.webp': 'image/webp' };
 const SECURITY = { ...BROWSER_HEADERS, 'Cache-Control':'no-store' };
 const errorResponse = (status, message) => new Response(JSON.stringify({ error: { code: 'LOCAL_PREVIEW_ONLY', message } }), { status, headers: { ...SECURITY, 'Content-Type': 'application/json' } });
 const MASTODON_PROFILE_STATUS = '/api/providers/mastodon/oauth/readiness';
@@ -87,11 +87,11 @@ export function createLocalHandler({ directory = join(ROOT, '.local'), publicDir
       try { pathname = decodeURIComponent(url.pathname); } catch { return errorResponse(400, 'Ungültiger Pfad.'); }
       const base = await realpath(publicDirectory);
       const target = resolve(base, '.' + (pathname === '/' ? '/index.html' : pathname));
-      if (!target.startsWith(base + sep) || !TYPES[extname(target)]) return errorResponse(404, 'Datei nicht vorhanden.');
+      if (!target.startsWith(base + sep) || !assetType(extname(target))) return errorResponse(404, 'Datei nicht vorhanden.');
       try {
         const actual = await realpath(target);
         if (!actual.startsWith(base + sep)) return errorResponse(404, 'Datei nicht vorhanden.');
-        return new Response(request.method === 'HEAD' ? null : await readFile(actual), { headers: { ...SECURITY, 'Content-Type': TYPES[extname(actual)] } });
+        return new Response(request.method === 'HEAD' ? null : await readFile(actual), { headers: { ...SECURITY, 'Content-Type': assetType(extname(actual)) } });
       } catch (error) { if (['ENOENT', 'ENOTDIR'].includes(error.code)) return errorResponse(404, 'Datei nicht vorhanden.'); throw error; }
     }
   };

@@ -31,3 +31,8 @@ dist/
 .wrangler/
 .sites-runtime/
 .dev.vars*
+
+# Generated from the explicit portable module list in scripts/build/shared.mjs
+/public/workflows/
+/public/data-client/
+/public/mp4-tail/vendor/
