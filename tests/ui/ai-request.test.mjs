@@ -5,7 +5,7 @@ import {brandHeaders, withoutBrand} from '../../public/ai-brands.js';
 
 test('same-origin AI requests scope model and brand settings to a single operation', async t => {
   const fetcher = t.mock.fn(async () => Response.json({result: 'ok'}));
-  const choice = {...brandHeaders('brand1', 'post2'), 'X-Takt-Model': 'model-3'};
+  const choice = {...brandHeaders('brand1', 'post2'), 'X-Takt-AI-Model': 'model-3'};
   await Promise.all([
     requestAI('generate', {fetcher, data: {kind: 'caption'}, headers: choice}),
     requestAI('knowledge/brands', {fetcher}),

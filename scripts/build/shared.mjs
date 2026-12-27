@@ -15,7 +15,7 @@ export const browserSources=[
   ['modules/workflows','workflows',[
     'ai-week.mjs','brand-identity.mjs','community-topics.mjs','date-shift.mjs',
     'draft-batch.mjs','draft-labels.mjs','draft-replace.mjs','draft-series.mjs',
-    'editorial-angles.mjs','ideas.mjs','media-items.mjs','posting-insights.mjs',
+    'editorial-angles.mjs','generated-copy.mjs','ideas.mjs','media-items.mjs','posting-insights.mjs',
     'posting-schedules.mjs','queue-priority.mjs','queue-reflow.mjs','queue-swap.mjs',
     'queue.mjs','return-drafts.mjs','strategy.mjs','trial-results.mjs','workflows.mjs'
   ]],

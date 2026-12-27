@@ -1,3 +1,4 @@
+import {createStudioAI} from '../../public/studio-ai.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
@@ -286,28 +287,26 @@ test('input and stay-with-draft validation runs before uploading or saving', asy
 });
 
 test('Studio switches to a usable manual workspace when text AI is unavailable, retaining notes',async()=>{
-  const script=readFileSync(new URL('../../public/studio.js',import.meta.url),'utf8');
-  const probe=script.slice(script.indexOf('async function probeAI()'),script.indexOf('function totalSeconds()'));
   for(const enabled of [false,true]){
     const nodes=new Map();
     function byId(id){
-      if(!nodes.has(id)) nodes.set(id,{classList:{toggle(){}},parent:{hidden:false},closest(){return this.parent;}});
+      if(!nodes.has(id)) nodes.set(id,{replaceChildren(){},classList:{toggle(){}},parent:{hidden:false},closest(){return this.parent;}});
       return nodes.get(id);
     }
     byId('studio-text-source').value='Bestehende Notizen';
-    const ui=vm.createContext({
-      byId,aiEnabled:false,imageEnabled:false,location:{hash:'#analysis'},writingTask:null,
+    let status;
+    const ai=createStudioAI({
+      byId,readHash:()=>'#analysis',
       updateTask(){byId('studio-text-source-label').textContent='Kennzahlen';},
-      fetch:async path=>{assert.equal(path,'/api/ai/status');return Response.json({enabled});},
-      updateControls(){}
+      request:async path=>{assert.equal(path,'status');return {enabled};},
+      applyStatus:modes=>{status=modes;}
     });
-    vm.runInContext(probe,ui);
-    await ui.probeAI();
+    await ai.probeAI();
     assert.equal(byId('studio-generate').hidden,!enabled);
     assert.equal(byId('studio-text-source').value,'Bestehende Notizen');
     assert.equal(byId('studio-text-mode').parent.hidden,!enabled);
     assert.equal(byId('studio-text-generate').parent.hidden,!enabled);
-    assert.equal(ui.writingTask,enabled?null:'caption');
+    assert.deepEqual(status,{aiEnabled:enabled,imageEnabled:false});
     if(!enabled)assert.equal(byId('studio-text-source-label').textContent,'Kennzahlen');
   }
 });
