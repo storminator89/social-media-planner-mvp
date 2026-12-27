@@ -1,3 +1,4 @@
+import {installPlannerClicks} from './planner-commands-fixture.mjs';
 import {imageOnlyPlanningAllowed} from '../../public/image-only-planning.js';
 import {createComposerMedia} from '../../public/composer-media.js';
 import {CHANNELS} from '../../public/model.js';
@@ -20,7 +21,6 @@ const root=process.env.WORKSPACE_CLOSE_REVIEW_BASE;
 const app=readFileSync(root?`${root}/public/app.js`:new URL('../../public/app.js',import.meta.url),'utf8');
 const ui=readFileSync(root?`${root}/public/workspace-ui.js`:new URL('../../public/workspace-ui.js',import.meta.url),'utf8');
 function actual(name){const start=app.search(new RegExp(`(?:async )?function ${name}\\(`));assert.ok(start>=0,name);const next=app.slice(start+1).search(/\n(?:async )?function /);return app.slice(start,next<0?undefined:start+1+next);}
-const clickCode=app.slice(app.indexOf("document.addEventListener('click',async event=>"),app.indexOf("\n$('#composer-form').addEventListener('submit'"));
 const getterCode=ui.slice(ui.indexOf('get hasUnsavedLocalInput()'),ui.indexOf(',destroy(){',ui.indexOf('get hasUnsavedLocalInput()')));
 const owned={id:'image-1',url:'/api/planner/media/image-1',alt:'Original alt',name:'My image.png',type:'image/png'};
 const clone=value=>structuredClone(value);
@@ -50,7 +50,7 @@ async function harness(t,{kind='none',available=true,channel='instagram'}={}){
   closeComposer(){closed++;$('#composer').open=false;controller.close()},showInfo(){warnings++},workspaceUI});
  workspaceUI.captureChanged=()=>{captures++;controller.changed(clone(c.captureWorkspacePayload()))};
  for(const name of ['editorPost','editorSnapshot','currentComposerRawTags','captureWorkspacePayload','renderPreview','renderVariantTabs','switchTextTarget','renderMediaEditor','refreshMediaFocus','invalidatePendingImageBatch','handleTextInput','askDiscard'])vm.runInContext(actual(name),c);
- vm.runInContext(clickCode,c);
+ installPlannerClicks(c);
  const unloadCode=app.match(/window\.addEventListener\('beforeunload',e=>\{.*?\}\);/);assert.ok(unloadCode);vm.runInContext(unloadCode[0],c);
  c.initialEditor=c.editorSnapshot();
  const initial=clone(c.captureWorkspacePayload());

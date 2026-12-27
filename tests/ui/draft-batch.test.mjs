@@ -1,3 +1,4 @@
+import {clickAction} from './planner-commands-fixture.mjs';
 import {renderLibrary} from './library-modes.mjs';
 import {verifyModalKeys} from './planner-keys.mjs';
 import test from 'node:test';
@@ -87,9 +88,9 @@ test('a failed/incomplete preparation has zero writes and enables safe selection
 test('disconnected opener falls back to a stable focus target',t=>{
  const h=harness(t);h.open();h.opener.isConnected=false;h.cancel();assert.equal(document.activeElement,h.fallback);
 });
-test('actual app wiring is filtered, loaded-only, blocks shortcuts and unload while pending, and uses dedicated intent',()=>{
+test('actual app wiring is filtered, loaded-only, blocks shortcuts and unload while pending, and uses dedicated intent',async()=>{
  const source=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8'),html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8'),css=readFileSync(new URL('../../public/draft-batch.css',import.meta.url),'utf8');
- assert.match(source,/case'batch-drafts':draftBatchUI\?\.open\(relevantPosts\(\)/);assert.match(source,/store\.previewDraftBatch\(ui,options\)/);assert.match(source,/store\.scheduleDraftBatch\(ui,preview\)/);assert.match(source,/canOpen:\(\)=>plannerLoaded&&!localFallback&&!saving/);assert.match(source,/beforeunload[^\n]*draftBatchUI\?\.pending/);verifyModalKeys('draft-batch-dialog');assert.match(html,/id="draft-batch-dialog"[^>]*aria-labelledby="draft-batch-title"/);assert.match(css,/100dvh/);assert.match(css,/overflow-wrap:anywhere/);assert.match(css,/min-height:44px/);
+ const seen=[];await clickAction('batch-drafts',{relevantPosts:()=>[{id:'visible'}],draftBatchUI:{open:ids=>seen.push(...ids)}});assert.deepEqual(seen,['visible']);assert.match(source,/store\.previewDraftBatch\(ui,options\)/);assert.match(source,/store\.scheduleDraftBatch\(ui,preview\)/);assert.match(source,/canOpen:\(\)=>plannerLoaded&&!localFallback&&!saving/);assert.match(source,/beforeunload[^\n]*draftBatchUI\?\.pending/);verifyModalKeys('draft-batch-dialog');assert.match(html,/id="draft-batch-dialog"[^>]*aria-labelledby="draft-batch-title"/);assert.match(css,/100dvh/);assert.match(css,/overflow-wrap:anywhere/);assert.match(css,/min-height:44px/);
 });
 
 

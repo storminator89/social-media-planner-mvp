@@ -1,3 +1,4 @@
+import {installPlannerClicks} from './planner-commands-fixture.mjs';
 import {actionIcon as icon} from '../../public/takt-icons.js';
 import {escapeText as esc} from '../../public/html.js';
 import {dateLabel,days,platform,stack} from '../../public/planner-presentation.js';
@@ -68,7 +69,7 @@ function harness(t,{state=fixture(),status='all',channel='all',query='',tag='',s
     if(name==='openQueueCalendar'&&!source.includes('function openQueueCalendar('))continue;
     vm.runInContext(actual(name,source),c);
   }
-  vm.runInContext(source.split('\n').find(l=>l.startsWith("document.addEventListener('click',async")),c);
+  installPlannerClicks(c,source);
   vm.runInContext(source.split('\n').find(l=>l.startsWith('const viewFromHash=')),c);
   vm.runInContext(source.split('\n').find(l=>l.startsWith("window.addEventListener('hashchange'")),c);
   c.render();calls.length=0;

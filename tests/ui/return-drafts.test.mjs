@@ -1,3 +1,4 @@
+import {installPlannerClicks} from './planner-commands-fixture.mjs';
 import {verifyModalKeys} from './planner-keys.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -68,7 +69,7 @@ test('disconnected opener falls back to a stable focus target',t=>{
 test('real Queue action captures exactly filtered visible IDs and opens unchecked selection',async()=>{
  const vm=await import('node:vm'),app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8');let handler,opened,options;
  const context=vm.createContext({document:{addEventListener:(name,fn)=>handler=fn},state:{},channel:'bluesky',journal:undefined,query:'campaign',postTag:'label',queueStatus:'past',channelQueue:(state,filters)=>{options=filters;return{rows:[{id:'past-selected'},{id:'visible-fixed'}]};},returnDraftsUI:{open:ids=>opened=ids}});
- vm.runInContext(app.split('\n').find(line=>line.startsWith("document.addEventListener('click',async")),context);await handler({target:{closest:()=>({dataset:{action:'return-drafts'}})}});
+ installPlannerClicks(context,app);await handler({target:{closest:()=>({dataset:{action:'return-drafts'}})}});
  assert.deepEqual(JSON.parse(JSON.stringify(opened)),['past-selected','visible-fixed']);assert.deepEqual(JSON.parse(JSON.stringify(options)),{channel:'bluesky',query:'campaign',tag:'label',status:'past'});
  assert.match(app,/beforeunload[^\n]*returnDraftsUI\?\.pending/);verifyModalKeys('return-drafts-dialog');assert.match(app,/returnDraftsUI\?\.checkState\(\)/);assert.match(app,/store\.cancelReturnDrafts\(preview\)/);
  const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8');assert.match(html,/id="return-drafts-dialog" class="info-dialog draft-batch-dialog" aria-labelledby="return-drafts-title"/);

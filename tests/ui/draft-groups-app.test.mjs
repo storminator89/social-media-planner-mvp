@@ -1,3 +1,4 @@
+import {installPlannerClicks} from './planner-commands-fixture.mjs';
 import {attachPlannerViews} from './planner-render-fixture.mjs';
 import {createArchiveBrowser} from '../../public/planner-storage.js';
 import {proposalLabel,proposalTime} from '../../public/ai-plan.js';
@@ -50,7 +51,7 @@ function harness(posts=[draft('one'),draft('two',['B']),draft('none',[])]){
  };
  Object.assign(ctx,{proposalLabel,proposalTime});attachPlannerViews(ctx);vm.createContext(ctx);for(const name of ['relevantPosts','renderPostLabelFilter','renderPlanningChannelControls','render','closeComposer','savePost','duplicatePost','archivePostAction'])vm.runInContext(fn(name),ctx);
  vm.runInContext(source.split('\n').find(line=>line.startsWith("$('#draft-grouping').addEventListener")),ctx);
- vm.runInContext(source.split('\n').find(line=>line.startsWith("document.addEventListener('click'")),ctx);
+ installPlannerClicks(ctx,source);
  return {ctx,fields,$,document,writes,opened,notices,get cards(){return cards;},render:()=>ctx.render(),toggle(value){$('#draft-grouping').value=value;$('#draft-grouping').events.change({target:$('#draft-grouping')});},click:async dataset=>{const button={dataset,isConnected:true};await events.click({target:{closest:()=>button}});},edit(card){card.focus();ctx.returnFocus=card;ctx.editingId=card.dataset.postId;const post=ctx.state.posts.find(p=>p.id===ctx.editingId);ctx.composerBaseText=post.text;ctx.composerVariantTexts=structuredClone(post.variantTexts);ctx.composerImages.reset(post.mediaItems);ctx.selectedChannels=[...post.channels];$('#post-tags').value=formatIdeaTags(post.tags);$('#post-date').value='2099-01-15';$('#post-time').value='10:00';$('#post-zone').value='UTC';ctx.initialEditor=ctx.editorSnapshot();$('#composer').open=true;$('#post-text').focus();}};
 }
 test('actual render defaults flat and toggles grouping without any writes or source mutations',()=>{

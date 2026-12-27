@@ -1,3 +1,4 @@
+import {installPlannerClicks} from './planner-commands-fixture.mjs';
 import {verifyModalKeys} from './planner-keys.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,7 +24,7 @@ test('stale and multi-channel entries remain actionable for canonical validation
  const past=fixture();past.posts.forEach(p=>p.scheduledInstant=NOW);assert.equal(queueReflowAvailable(past,'bluesky',new Date(NOW)),false);
 });
 test('action delegates only concrete channel, never visible/filtered IDs or a direct save',async()=>{
- const handlers=new Map(),opened=[],c=vm.createContext({document:{addEventListener:(name,fn)=>handlers.set(name,fn)},channel:'bluesky',query:'hidden',postTag:'label',queueStatus:'past',queueReflowUI:{open:id=>opened.push(id)}});const line=app.split('\n').find(l=>l.startsWith("document.addEventListener('click',async"));vm.runInContext(line,c);await handlers.get('click')({target:{closest:()=>({dataset:{action:'queue-reflow'}})}});assert.deepEqual(opened,['bluesky']);assert.equal(c.query,'hidden');assert.equal(c.postTag,'label');
+ const handlers=new Map(),opened=[],c=vm.createContext({document:{addEventListener:(name,fn)=>handlers.set(name,fn)},channel:'bluesky',query:'hidden',postTag:'label',queueStatus:'past',queueReflowUI:{open:id=>opened.push(id)}});installPlannerClicks(c,app);await handlers.get('click')({target:{closest:()=>({dataset:{action:'queue-reflow'}})}});assert.deepEqual(opened,['bluesky']);assert.equal(c.query,'hidden');assert.equal(c.postTag,'label');
 });
 test('app integrates private methods, excludes other busy work/dialogs and warns during pending write',async()=>{
  const start=app.indexOf('queueReflowUI=createQueueReflowUI({'),end=app.indexOf('queuePriorityUI=createQueuePriorityUI({'),code=app.slice(start,end),nodes=new Map(),$=id=>{if(!nodes.has(id))nodes.set(id,{id});return nodes.get(id);};let config,selector,otherDialog=null,cancelled,savedCalls=0,prepared,unload;

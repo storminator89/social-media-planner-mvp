@@ -21,7 +21,7 @@ test('priority action availability uses the complete channel, never all-channel 
  const changed=structuredClone(s);changed.channels[0].postingSchedule.paused=true;assert.equal(queuePriorityAvailable(changed,changed.posts[1],'bluesky',now),false);assert.deepEqual(s,before);
 });
 test('opener validates specific queue context, connected owned visible row and controller scope',()=>{
- const fn=app.slice(app.indexOf('function openQueuePriority(button){'),app.indexOf("document.addEventListener('click',async event=>")),opened=[];
+ const fn=app.slice(app.indexOf('function openQueuePriority(button){'),app.indexOf('function plannerClickHandler()')),opened=[];
  const button={dataset:{queuePriority:'two'},isConnected:true},state={posts:[{id:'two'}]},content={contains:b=>b===button};
  const c=vm.createContext({view:'queue',plannerLoaded:true,localFallback:false,saving:false,workspacePlannerReading:false,mediaLoading:false,channel:'bluesky',journal:undefined,query:'needle',postTag:'tag',queueStatus:'planned',state,$:()=>content,document:{querySelector:()=>null},queuePriorityAvailable:()=>true,channelQueue:(s,o)=>{assert.equal(o.query,'needle');assert.equal(o.tag,'tag');return{rows:[{id:'two'}]};},queuePriorityUI:{open:(...args)=>opened.push(args)}});vm.runInContext(fn,c);c.openQueuePriority(button);assert.deepEqual(opened,[['two','bluesky']]);
  for(const key of ['saving','workspacePlannerReading','mediaLoading','localFallback']){c[key]=true;c.openQueuePriority(button);c[key]=false;}

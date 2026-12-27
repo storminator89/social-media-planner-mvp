@@ -1,3 +1,4 @@
+import {createPlannerCommands, recentDraftIds, focusComposerField} from './planner-commands.js';
 import {archiveControls} from './archive-controls.js';
 import {renderPlannerShell, renderPeriod, updateResultCount} from './planner-shell.js';
 import {renderArchivePage, renderDraftLibrary, renderIdeaLibrary} from './planner-library.js';
@@ -2311,7 +2312,274 @@ function openQueuePriority(button){
   if(!queuePriorityAvailable(state,post,channel)||!channelQueue(state,{channel,query,tag:postTag,status:queueStatus,journal}).rows.some(item=>item.id===post.id))return;
   queuePriorityUI?.open(post.id,channel);
 }
-document.addEventListener('click',async event=>{const button=event.target.closest('button');if(!button)return;if(typeof composerChannelMedia!=='undefined'&&composerChannelMedia&&(['remove-media','move-media-left','move-media-right','remove-variant-channel','edit-image','edit-saved-alt','apply-saved-alt','trim-video-start','trim-video-tail'].includes(button.dataset.action)||button.dataset.mediaKey))return;if(button.dataset.mediaKey){if(saving||(mediaLoading&&mediaBatchGeneration!==mediaGeneration)||savedAltEdit)return;invalidatePendingImageBatch();composerImages.select(button.dataset.mediaKey);refreshMediaFocus();return;}if(button.dataset.ideaId){openIdea(button.dataset.ideaId);return}if(button.dataset.prepareIdea){beginIdeaPost(button.dataset.prepareIdea);return}if(button.dataset.reuseIdea){await ideaReuseUI?.run(button.dataset.reuseIdea);return}if(button.dataset.composerFocus){if(saving||mediaLoading||!$('#composer').open)return;const target=button.dataset.composerFocus==='date'?$('#post-date'):button.dataset.composerFocus==='channels'?$('#composer-channels input'):null;if(target&&!target.disabled){target.focus({preventScroll:true});target.scrollIntoView({block:'center',behavior:'instant'});}return;}if(button.dataset.textTarget){switchTextTarget(button.dataset.textTarget,button.classList.contains('channel-check'));return}if(button.dataset.homeExpand){const key=button.dataset.homeExpand;if(['upcoming','overdue','review','drafts'].includes(key)){homeExpanded.has(key)?homeExpanded.delete(key):homeExpanded.add(key);render();$(`[data-home-expand="${key}"]`)?.focus();}return;}if(button.dataset.openDay){openPlannerDay(button);return;}if(button.dataset.homeView){channel='all';query='';postTag='';ideaTag='';calendarStatus='all';$('#search').value='';anchor=queueCalendarDay(button.dataset.homeDate)||zonedNow(currentZone());goView(button.dataset.homeView);return;}if(button.dataset.view){goView(button.dataset.view);return}if(button.dataset.queuePriority){openQueuePriority(button);return}if(button.dataset.postId){openComposer(button.dataset.postId);return}if(button.dataset.slotInstant||button.dataset.calendarHour){openCalendarAppointment(button);return}if(button.dataset.backlogStage||button.dataset.backlogLayout||button.dataset.backlogPlan||button.dataset.backlogHandoff){backlogAction(button);return}if(button.dataset.libraryPreview||button.dataset.libraryCopy||button.dataset.libraryKind||button.dataset.action==='library-reset'){await libraryAction(button);return}if(button.dataset.insightDay){const day=queueCalendarDay(button.dataset.insightDay);if(view==='insights'&&day){anchor=day;range='day';channel='all';postTag='';query='';calendarStatus='all';$('#search').value='';goView('calendar');}return}if(button.dataset.newDate){openComposer(null,button.dataset.newDate);return}if(button.dataset.channel){channel=channel===button.dataset.channel?'all':button.dataset.channel;goView('queue');return}if(button.dataset.range){range=button.dataset.range;rememberCalendarRange(range);render();return}switch(button.dataset.action){case'edit-channel-media':channelMediaUI?.open();break;case'previous-channel-media':case'next-channel-media':{const id=$('#preview-channel').value,items=composerChannelMedia?.[id]||[];channelPreviewIndex[id]=Math.max(0,Math.min(items.length-1,(channelPreviewIndex[id]||0)+(button.dataset.action==='previous-channel-media'?-1:1)));renderPreview(id);break;}case'date-shift':dateShiftUI?.open(periodPosts(relevantPosts()).map(post=>post.id));break;case'queue-calendar':openQueueCalendar(button);break;case'find-posting-time':if(!saving&&!mediaLoading&&queuePanel?.openSearch())$('#queue-panel').scrollIntoView({block:'nearest',behavior:'instant'});break;case'review-posting-times':if(!saving&&!mediaLoading&&state.channels.some(c=>c.id===button.dataset.reviewChannel))postingTimesUI?.open(button.dataset.reviewChannel);break;case'queue-clear':query='';postTag='';$('#search').value='';render();$('#search').focus();break;case'queue-drafts':query='';postTag='';$('#search').value='';goView('drafts');break;case'queue-times':postingTimesUI?.open(channel==='all'?null:channel);break;case'return-drafts':returnDraftsUI?.open(channelQueue(state,{channel,query,tag:postTag,status:queueStatus,journal}).rows.map(post=>post.id));break;case'queue-swap':queueSwapUI?.open(channelQueue(state,{channel,query,tag:postTag,status:queueStatus,journal}).rows.map(post=>post.id),channel);break;case'queue-reflow':queueReflowUI?.open(channel);break;case'new-idea':openIdea();break;case'ask-delete-idea':showInfo('Idee löschen?',`<p>Die gespeicherte Idee und ungespeicherte Änderungen werden entfernt. Du kannst die gespeicherte Idee anschließend kurz über „Rückgängig“ wiederherstellen.</p><div class="settings-actions"><button class="button subtle" data-action="close-info">Idee behalten</button><button class="button primary" data-action="delete-idea-confirm">Idee löschen</button></div>`);break;case'delete-idea-confirm':await deleteIdea();break;case'close-idea':askDiscardIdea();break;case'discard-idea':closeIdea();break;case'clear-idea-filters':ideaTag='';query='';$('#search').value='';render();dismissFilterMenu();break;case'reset-variant-confirm':{const id=button.dataset.variantChannel;delete composerVariantTexts[id];$('#info-dialog').close();switchTextTarget(id,true);$('#variant-announcement').textContent=`${CHANNELS.find(c=>c.id===id).name} verwendet wieder den Basistext.`;break}case'remove-variant-channel':{const id=button.dataset.variantChannel;delete composerVariantTexts[id];const input=$(`#composer-channels input[value="${id}"]`);if(input)input.checked=false;$('#info-dialog').close();switchTextTarget('base',true);$('#variant-announcement').textContent='Kanal und eigener Text entfernt.';break}case'manual-time':manualComposerTime();break;case'new-post':openComposer();break;case'new-draft':openComposer(null,null,true);break;case'replace-drafts':draftReplaceUI?.open(relevantPosts().sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).map(post=>post.id));break;case'label-drafts':draftLabelsUI?.open(relevantPosts().sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).map(post=>post.id));break;case'archive-drafts':archiveDraftsUI?.open(relevantPosts().sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).map(post=>post.id));break;case'batch-drafts':draftBatchUI?.open(relevantPosts().sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).map(post=>post.id));break;case'fill-draft-slots':draftBatchUI?.open((view==='queue'?channelQueue(state,{channel,query,tag:postTag,status:'draft',journal}).rows:filterPosts(state.posts,{channel,query,tag:postTag,status:'draft'})).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id)).map(post=>post.id));break;case'close-composer':askDiscard();break;case'close-info':$('#info-dialog').close();break;case'discard-composer':closeComposer();break;case'channels':showChannels();break;case'connections':if($('#info-dialog').open)$('#info-dialog').close();goView('connections');break;case'open-more':{const dialog=$('#more-dialog');dialog.showModal();dialog.querySelector('[aria-current="page"]')?.focus();break;}case'settings':if($('#more-dialog').open)$('#more-dialog').close();showSettings();break;case'close-more':$('#more-dialog').close();break;case'help':showHelp();break;case'preserve-video-original':await preserveVideoOriginal();break;case'open-preserved-original':openPreservedOriginal(button.dataset.originalId);break;case'trim-video-start':openVideoTail('start');break;case'trim-video-tail':openVideoTail();break;case'edit-saved-alt':openSavedAlt();break;case'cancel-saved-alt':cancelSavedAlt();break;case'apply-saved-alt':await applySavedAlt();break;case'edit-image':cancelSavedAlt();openImageStudio(true);break;case'previous-media':case'next-media':case'move-media-left':case'move-media-right':{if(saving||(mediaLoading&&mediaBatchGeneration!==mediaGeneration)||savedAltEdit)break;invalidatePendingImageBatch();const direction=['previous-media','move-media-left'].includes(button.dataset.action)?-1:1;if(button.dataset.action.startsWith('move'))composerImages.move(direction);else{const row=composerImages.rows[composerImages.index+direction];if(row)composerImages.select(row.key);}refreshMediaFocus(button.dataset.action);break;}case'remove-media':if(saving||(mediaLoading&&mediaBatchGeneration!==mediaGeneration))break;invalidatePendingImageBatch();cancelSavedAlt(false);composerMissingMedia=false;$('#workspace-missing-media').hidden=true;mediaGeneration++;mediaLoading=false;updateSaveAvailability();composerImages.remove();composerMedia=composerImages.selected;composerCover=null;refreshMediaFocus();break;case'archive-post':await archivePostAction('archive');break;case'copy-archive':await archivePostAction('copy',button.dataset.archiveId);break;case'delete-post':await deletePost();break;case'duplicate-post':await duplicatePost();break;case'split-draft':openDraftSplit();break;case'cancel-draft-split':closeDraftSplit();break;case'confirm-draft-split':await confirmDraftSplit(button.dataset.splitToken);break;case'export-calendar':downloadCalendar();break;case'export':exportData();break;case'open-folder-import':$('#folder-import-file').click();break;case'import-planning':if($('#info-dialog').open)$('#info-dialog').close();plannerImportUI?.open();break;case'save-timezone':await saveTimezone();break;case'clear-filters':channel='all';query='';postTag='';calendarStatus='all';$('#calendar-status').value='all';$('#search').value='';render();dismissFilterMenu();break}});
+function plannerClickHandler() {
+  const commands = createPlannerCommands(() => Boolean(composerChannelMedia));
+  const {field, action} = commands;
+
+  field('mediaKey', button => {
+    if (saving || (mediaLoading && mediaBatchGeneration !== mediaGeneration) || savedAltEdit) return;
+    invalidatePendingImageBatch();
+    composerImages.select(button.dataset.mediaKey);
+    refreshMediaFocus();
+  });
+  field('ideaId', button => openIdea(button.dataset.ideaId));
+  field('prepareIdea', button => beginIdeaPost(button.dataset.prepareIdea));
+  field('reuseIdea', button => ideaReuseUI?.run(button.dataset.reuseIdea));
+  field('composerFocus', button => {
+    if (!saving && !mediaLoading && $('#composer').open) focusComposerField($, button.dataset.composerFocus);
+  });
+  field('textTarget', button =>
+    switchTextTarget(button.dataset.textTarget, button.classList.contains('channel-check'))
+  );
+  field('homeExpand', button => {
+    const key = button.dataset.homeExpand;
+    if (['upcoming', 'overdue', 'review', 'drafts'].includes(key)) {
+      homeExpanded.has(key) ? homeExpanded.delete(key) : homeExpanded.add(key);
+      render();
+      $(`[data-home-expand="${key}"]`)?.focus();
+    }
+  });
+  field('openDay', button => openPlannerDay(button));
+  field('homeView', button => {
+    channel = 'all';
+    query = '';
+    postTag = '';
+    ideaTag = '';
+    calendarStatus = 'all';
+    $('#search').value = '';
+    anchor = queueCalendarDay(button.dataset.homeDate) || zonedNow(currentZone());
+    goView(button.dataset.homeView);
+  });
+  field('view', button => goView(button.dataset.view));
+  field('queuePriority', button => openQueuePriority(button));
+  field('postId', button => openComposer(button.dataset.postId));
+  field(['slotInstant', 'calendarHour'], button => openCalendarAppointment(button));
+  field(['backlogStage', 'backlogLayout', 'backlogPlan', 'backlogHandoff'], button => backlogAction(button));
+  field(['libraryPreview', 'libraryCopy', 'libraryKind'], button => libraryAction(button));
+  action('library-reset', button => libraryAction(button));
+  field('insightDay', button => {
+    const day = queueCalendarDay(button.dataset.insightDay);
+    if (view === 'insights' && day) {
+      anchor = day;
+      range = 'day';
+      channel = 'all';
+      postTag = '';
+      query = '';
+      calendarStatus = 'all';
+      $('#search').value = '';
+      goView('calendar');
+    }
+  });
+  field('newDate', button => openComposer(null, button.dataset.newDate));
+  field('channel', button => {
+    channel = channel === button.dataset.channel ? 'all' : button.dataset.channel;
+    goView('queue');
+  });
+  field('range', button => {
+    range = button.dataset.range;
+    rememberCalendarRange(range);
+    render();
+  });
+
+  bindScheduleActions(commands);
+  bindEditorialActions(commands);
+  bindComposerActions(commands);
+  bindMediaActions(commands);
+  bindWorkspaceActions(commands);
+  return commands.handle;
+}
+
+function bindScheduleActions({action}) {
+  const queuedIds = () =>
+    channelQueue(state, {channel, query, tag: postTag, status: queueStatus, journal}).rows.map(post => post.id);
+  function clearQueueFilters() {
+    query = '';
+    postTag = '';
+    $('#search').value = '';
+  }
+  action('date-shift', () => dateShiftUI?.open(periodPosts(relevantPosts()).map(post => post.id)));
+  action('queue-calendar', button => openQueueCalendar(button));
+  action('find-posting-time', () => {
+    if (!saving && !mediaLoading && queuePanel?.openSearch())
+      $('#queue-panel').scrollIntoView({block: 'nearest', behavior: 'instant'});
+  });
+  action('review-posting-times', button => {
+    if (!saving && !mediaLoading && state.channels.some(c => c.id === button.dataset.reviewChannel))
+      postingTimesUI?.open(button.dataset.reviewChannel);
+  });
+  action('queue-clear', () => {
+    clearQueueFilters();
+    render();
+    $('#search').focus();
+  });
+  action('queue-drafts', () => {
+    clearQueueFilters();
+    goView('drafts');
+  });
+  action('queue-times', () => postingTimesUI?.open(channel === 'all' ? null : channel));
+  action('return-drafts', () => returnDraftsUI?.open(queuedIds()));
+  action('queue-swap', () => queueSwapUI?.open(queuedIds(), channel));
+  action('queue-reflow', () => queueReflowUI?.open(channel));
+  action('export-calendar', () => downloadCalendar());
+  action('clear-filters', () => {
+    channel = 'all';
+    query = '';
+    postTag = '';
+    calendarStatus = 'all';
+    $('#calendar-status').value = 'all';
+    $('#search').value = '';
+    render();
+    dismissFilterMenu();
+  });
+}
+
+function bindEditorialActions({action}) {
+  action('new-idea', () => openIdea());
+  action('ask-delete-idea', () =>
+    showInfo(
+      'Idee löschen?',
+      `<p>Die gespeicherte Idee und ungespeicherte Änderungen werden entfernt. Du kannst die gespeicherte Idee anschließend kurz über „Rückgängig“ wiederherstellen.</p><div class="settings-actions"><button class="button subtle" data-action="close-info">Idee behalten</button><button class="button primary" data-action="delete-idea-confirm">Idee löschen</button></div>`
+    )
+  );
+  action('delete-idea-confirm', () => deleteIdea());
+  action('close-idea', () => askDiscardIdea());
+  action('discard-idea', () => closeIdea());
+  action('clear-idea-filters', () => {
+    ideaTag = '';
+    query = '';
+    $('#search').value = '';
+    render();
+    dismissFilterMenu();
+  });
+
+  const drafts = () => recentDraftIds(relevantPosts());
+  action('new-post', () => openComposer());
+  action('new-draft', () => openComposer(null, null, true));
+  action('replace-drafts', () => draftReplaceUI?.open(drafts()));
+  action('label-drafts', () => draftLabelsUI?.open(drafts()));
+  action('archive-drafts', () => archiveDraftsUI?.open(drafts()));
+  action('batch-drafts', () => draftBatchUI?.open(drafts()));
+  action('fill-draft-slots', () =>
+    draftBatchUI?.open(
+      recentDraftIds(
+        view === 'queue'
+          ? channelQueue(state, {channel, query, tag: postTag, status: 'draft', journal}).rows
+          : filterPosts(state.posts, {channel, query, tag: postTag, status: 'draft'}),
+        true
+      )
+    )
+  );
+  action('archive-post', () => archivePostAction('archive'));
+  action('copy-archive', button => archivePostAction('copy', button.dataset.archiveId));
+  action('delete-post', () => deletePost());
+  action('duplicate-post', () => duplicatePost());
+  action('split-draft', () => openDraftSplit());
+  action('cancel-draft-split', () => closeDraftSplit());
+  action('confirm-draft-split', button => confirmDraftSplit(button.dataset.splitToken));
+}
+
+function bindComposerActions({action}) {
+  action('reset-variant-confirm', button => {
+    const id = button.dataset.variantChannel;
+    delete composerVariantTexts[id];
+    $('#info-dialog').close();
+    switchTextTarget(id, true);
+    $('#variant-announcement').textContent =
+      `${CHANNELS.find(c => c.id === id).name} verwendet wieder den Basistext.`;
+  });
+  action('remove-variant-channel', button => {
+    const id = button.dataset.variantChannel;
+    delete composerVariantTexts[id];
+    const input = $(`#composer-channels input[value="${id}"]`);
+    if (input) input.checked = false;
+    $('#info-dialog').close();
+    switchTextTarget('base', true);
+    $('#variant-announcement').textContent = 'Kanal und eigener Text entfernt.';
+  });
+  action('manual-time', () => manualComposerTime());
+  action('close-composer', () => askDiscard());
+  action('discard-composer', () => closeComposer());
+}
+
+function bindMediaActions({action}) {
+  action('edit-channel-media', () => channelMediaUI?.open());
+  action(['previous-channel-media', 'next-channel-media'], button => {
+    const id = $('#preview-channel').value,
+      items = composerChannelMedia?.[id] || [];
+    channelPreviewIndex[id] = Math.max(
+      0,
+      Math.min(
+        items.length - 1,
+        (channelPreviewIndex[id] || 0) + (button.dataset.action === 'previous-channel-media' ? -1 : 1)
+      )
+    );
+    renderPreview(id);
+  });
+  action('preserve-video-original', () => preserveVideoOriginal());
+  action('open-preserved-original', button => openPreservedOriginal(button.dataset.originalId));
+  action('trim-video-start', () => openVideoTail('start'));
+  action('trim-video-tail', () => openVideoTail());
+  action('edit-saved-alt', () => openSavedAlt());
+  action('cancel-saved-alt', () => cancelSavedAlt());
+  action('apply-saved-alt', () => applySavedAlt());
+  action('edit-image', () => {
+    cancelSavedAlt();
+    openImageStudio(true);
+  });
+  action(['previous-media', 'next-media', 'move-media-left', 'move-media-right'], button => {
+    if (saving || (mediaLoading && mediaBatchGeneration !== mediaGeneration) || savedAltEdit) return;
+    invalidatePendingImageBatch();
+    const direction = ['previous-media', 'move-media-left'].includes(button.dataset.action) ? -1 : 1;
+    if (button.dataset.action.startsWith('move')) composerImages.move(direction);
+    else {
+      const row = composerImages.rows[composerImages.index + direction];
+      if (row) composerImages.select(row.key);
+    }
+    refreshMediaFocus(button.dataset.action);
+  });
+  action('remove-media', () => {
+    if (saving || (mediaLoading && mediaBatchGeneration !== mediaGeneration)) return;
+    invalidatePendingImageBatch();
+    cancelSavedAlt(false);
+    composerMissingMedia = false;
+    $('#workspace-missing-media').hidden = true;
+    mediaGeneration++;
+    mediaLoading = false;
+    updateSaveAvailability();
+    composerImages.remove();
+    composerMedia = composerImages.selected;
+    composerCover = null;
+    refreshMediaFocus();
+  });
+}
+
+function bindWorkspaceActions({action}) {
+  action('close-info', () => $('#info-dialog').close());
+  action('channels', () => showChannels());
+  action('connections', () => {
+    if ($('#info-dialog').open) $('#info-dialog').close();
+    goView('connections');
+  });
+  action('open-more', () => {
+    const dialog = $('#more-dialog');
+    dialog.showModal();
+    dialog.querySelector('[aria-current="page"]')?.focus();
+  });
+  action('settings', () => {
+    if ($('#more-dialog').open) $('#more-dialog').close();
+    showSettings();
+  });
+  action('close-more', () => $('#more-dialog').close());
+  action('help', () => showHelp());
+  action('export', () => exportData());
+  action('open-folder-import', () => $('#folder-import-file').click());
+  action('import-planning', () => {
+    if ($('#info-dialog').open) $('#info-dialog').close();
+    plannerImportUI?.open();
+  });
+  action('save-timezone', () => saveTimezone());
+}
+document.addEventListener('click', plannerClickHandler());
 $('#composer-form').addEventListener('submit',e=>{e.preventDefault();savePost('scheduled')});$('#save-draft').addEventListener('click',()=>savePost('draft'));$('#post-text').addEventListener('input',handleTextInput);$('#composer-channels').addEventListener('change',handleChannelChange);$('#preview-channel').addEventListener('change',()=>renderPreview());$('#reset-variant').addEventListener('click',askResetVariant);$('#media-editor').addEventListener('input',e=>{if(!composerChannelMedia&&e.target.id==='media-alt'&&!imageAltIsReadOnly(composerMedia)){invalidatePendingImageBatch();composerImages.updateAlt(e.target.value);composerMedia=composerImages.selected;renderPreview()}});$('#add-video').addEventListener('click',()=>{if(!composerChannelMedia&&!saving&&!mediaLoading)$('#video-file').click();});$('#video-file').addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';void readVideo(file);});$('#add-media').addEventListener('click',()=>openImageStudio());$('#add-media-batch').addEventListener('click',()=>{if(!composerChannelMedia&&!saving)$('#media-files').click();});$('#media-files').addEventListener('change',e=>{const files=Array.from(e.target.files||[]);e.target.value='';void readMediaBatch(files);});$('#media-file').addEventListener('change',e=>{cancelSavedAlt();readMedia(e.target.files[0]);});$('#composer').addEventListener('cancel',e=>{if(e.target!==$('#composer'))return;e.preventDefault();askDiscard()});$('#composer').addEventListener('click',e=>{if(e.target===$('#composer')){const rect=$('#composer').getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)askDiscard()}});$('#search').addEventListener('input',e=>{if(view==='media')mediaQuery=e.target.value;else query=e.target.value;render()});$('#post-label-filter').addEventListener('change',e=>{postTag=e.target.value===''?'':JSON.parse(e.target.value);render()});$('#channel-filter').addEventListener('change',e=>{channel=e.target.value;render()});$('#calendar-status').addEventListener('change',event=>{calendarStatus=event.target.value;render()});$('#jump-date').addEventListener('change',event=>{if(/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)){anchor=new Date(`${event.target.value}T12:00`);render()}});$('#today').addEventListener('click',()=>{anchor=zonedNow(currentZone());render()});$('#previous').addEventListener('click',()=>stepCalendar(-1));$('#next').addEventListener('click',()=>stepCalendar(1));$('#toast-close').addEventListener('click',()=>{$('#toast').hidden=true;undoAction=null});$('#toast-undo').addEventListener('click',async()=>{const action=undoAction;undoAction=null;$('#toast').hidden=true;if(action)await action()});
 document.addEventListener('keydown',event=>plannerKey(event,document,view,openComposer,openIdea));
 window.addEventListener('beforeunload',e=>{if(splitPending||imageStudio.hasPendingWork||postingTimesUI?.dirty||($('#composer').open&&(workspaceUI?.hasUnsavedLocalInput||initialEditor!==editorSnapshot()))||($('#idea-dialog').open&&initialIdeaEditor!==ideaEditorSnapshot())){e.preventDefault();e.returnValue=''}});

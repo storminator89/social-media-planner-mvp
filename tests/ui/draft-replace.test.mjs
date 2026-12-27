@@ -1,3 +1,4 @@
+import {clickAction} from './planner-commands-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -68,8 +69,8 @@ test('unavailable or non-draft scheduled contexts cannot open',t=>{
  const unavailable=harness(t,{canOpen:()=>false});assert.equal(unavailable.open(),false);
  for(const change of [p=>p.status='idea',p=>p.status='scheduled',p=>p.scheduledAt='2026-01-01',p=>p.scheduledInstant='2026-01-01T00:00:00Z',p=>p.scheduleBinding={}]){const h=harness(t);change(h.state.posts[0]);assert.equal(h.open(['one']),false);assert.equal(h.dialog.open,false);assert.equal(h.writes,0);}
 });
-test('draft replace application wiring captures filtered IDs, guard context and no open dialog',()=>{
- const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8'),html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8');assert.match(app,/case'replace-drafts':draftReplaceUI\?\.open\(relevantPosts\(\)/);assert.match(app,/draftReplaceUI=createDraftReplaceUI/);assert.match(app,/typeof store.previewDraftReplace==='function'/);assert.match(app,/draftReplaceUI\?\.checkState\(\)/);assert.match(app,/draftReplaceUI\?\.pending/);assert.match(html,/data-replace-find maxlength="20000"/);assert.match(html,/value="all">Basistext \+ eigene Kanaltexte/);
+test('draft replace application wiring captures filtered IDs, guard context and no open dialog',async()=>{
+ const app=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8'),html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8');const seen=[];await clickAction('replace-drafts',{relevantPosts:()=>[{id:'visible'}],draftReplaceUI:{open:ids=>seen.push(...ids)}});assert.deepEqual(seen,['visible']);assert.match(app,/draftReplaceUI=createDraftReplaceUI/);assert.match(app,/typeof store.previewDraftReplace==='function'/);assert.match(app,/draftReplaceUI\?\.checkState\(\)/);assert.match(app,/draftReplaceUI\?\.pending/);assert.match(html,/data-replace-find maxlength="20000"/);assert.match(html,/value="all">Basistext \+ eigene Kanaltexte/);
 });
 
 test('replacement warnings distinguish newly empty, already empty, no channels and channel limits',()=>{
