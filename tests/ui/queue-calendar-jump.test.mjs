@@ -1,3 +1,4 @@
+import {createQueueRefresh} from '../../public/queue-refresh.js';
 import {installPlannerClicks} from './planner-commands-fixture.mjs';
 import {actionIcon as icon} from '../../public/takt-icons.js';
 import {escapeText as esc} from '../../public/html.js';
@@ -112,8 +113,11 @@ test('community-filtered Queue picks up late receipts and keeps the selected day
   h.c.journal={phase:'ready',plannerState:h.c.state,social:[{
     provider:'reddit',postId:'keep',channelId:'reddit',state:'published',sourceMatches:true,community:'Nord'
   }]};
-  vm.runInContext(actual('renderQueueDeliveryChange'),h.c);
-  h.c.renderQueueDeliveryChange();
+  const {renderQueueDeliveryChange}=createQueueRefresh({
+    session:()=>h.c,query:h.c.$,queryAll:h.c.$,currentQueueDeliveryRenderer:h.c.currentQueueDeliveryRenderer,
+    documentTarget:h.c.document,render:h.c.render
+  });
+  renderQueueDeliveryChange();
   assert.ok(h.dayButton(day));
   await h.click(h.dayButton(day));
   assert.equal(h.c.view,'calendar');assert.equal(h.c.query,'r/nord');

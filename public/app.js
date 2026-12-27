@@ -1,3 +1,5 @@
+import {createQueueRefresh} from './queue-refresh.js';
+import {createQueueReviews, queueBatchCurrent} from './queue-reviews.js';
 import {createYouTubeHandoff, youtubeReceiptId} from './youtube-handoff.js';
 import {createEditorialHandoff} from './planner-handoff.js';
 import {renderComposerPreview} from './composer-preview.js';
@@ -39,12 +41,9 @@ import {PLANNER_IMAGE_BYTES} from './data-client/planner-targets.mjs';
 import {createComposerConnection,createComposerReview,createComposerAccountReview,createComposerImmediateReview,loginSupportsMedia} from './composer-review.js';
 import {createComposerLogin} from './composer-login.js';
 import {createComposerAccounts} from './composer-accounts.js';
-import {batchCandidates,createBatchCandidateReader,batchConnections,createBatchConnectionsReader,immediateCandidates,createImmediateReader} from './queue-batch-candidates.js';
-import {batchConnectionsButton,openBatchConnections} from './queue-batch-connections.js';
-import {captureBatchConnection,startBatchConnection} from './queue-batch-login.js';
-import {batchShortcut,openBatchSchedule,immediateShortcut,openBatchImmediate} from './queue-batch.js';
+import {captureBatchConnection} from './queue-batch-login.js';
 import {actionIcon as icon} from './takt-icons.js';
-import {sameComposerRoute, queueDeliveryRenderer, openQueuedX, queuedAccount, queuedReturnProvider} from './queue-delivery.js';
+import {sameComposerRoute, openQueuedX, queuedAccount, queuedReturnProvider} from './queue-delivery.js';
 import {consumeBlueskyLogin} from './bluesky-login.js';
 import {consumeQueueLogin, createQueueLoginRetry, forgetQueueLogin} from './queue-login.js';
 import {createLatestRead} from './latest-read.js';
@@ -1638,148 +1637,21 @@ function openHomeTask(task) {
   }
 }
 
-function currentQueueDeliveryRenderer() {
-  const hosted=config.enableHostedProviderCallbacks===true;
-  const single=queueDeliveryRenderer(state,{channel,hosted,
-    journal:journal.plannerState===state?journal:undefined,getStoredMediaSize:store.getStoredMediaSize});
-  if(!hosted||!journal.batchLoaded||channel!=='all'||journal.plannerState!==state)return single;
-  const options={getStoredMediaSize:store.getStoredMediaSize};
-  const candidates=createBatchCandidateReader(state,journal,options);
-  const accounts=createBatchConnectionsReader(state,journal,options);
-  const immediate=createImmediateReader(state,journal,options);
-  return post=>{
-    const buttons=single(post);
-    if(!buttons||post.channels.length<2)return buttons;
-    if(post.status==='draft'&&!store.mutationRequiresReload)return immediateShortcut(immediate(post.id))+buttons;
-    if(post.status!=='scheduled')return buttons;
-    const ready=candidates(post.id);
-    const connect=ready.length===post.channels.length||window.opener||store.mutationRequiresReload
-      ?'':batchConnectionsButton(accounts(post.id));
-    return connect+batchShortcut(ready)+buttons;
+function queueSession() {
+  return {
+    state, journal, view, queueMode, channel, query, saving, plannerLoaded, store,
+    hosted: config.enableHostedProviderCallbacks === true, accountsBusy: queueAccounts.busy
   };
 }
 
-function batchQueueCurrent(plan,snapshot,revision) {
-  return view==='queue'&&queueMode==='plan'&&channel==='all'&&!saving&&!queueAccounts.busy&&
-    config.enableHostedProviderCallbacks===true&&plannerLoaded&&plan===state&&snapshot===journal&&
-    snapshot.batchLoaded&&revision===String(plan.revision)&&!store.mutationRequiresReload;
-}
-
-function connectBatchPost(postId,revision,returning=null){
-  const plan=state,original=journal,dialog=$('#batch-connections');
-  const current=()=>batchQueueCurrent(plan,original,revision)&&!window.opener&&!document.hidden&&
-    !document.querySelector('dialog[open]:not(#batch-connections)');
-  if(!current()||dialog.open)return;
-  const getRows=()=>batchConnections(plan,original,postId,{getStoredMediaSize:store.getStoredMediaSize});
-  const rows=getRows();
-  const target=returning&&rows.find(row=>row.channelId===returning.channelId&&row.provider===returning.provider);
-  if(!rows.length||returning&&!target){
-    renderQueueDeliveryChange();
-    return notify('Prüfe Termin, Konten und Versandverlauf.');
-  }
-  const group=$$('[data-queue-delivery-post]').find(node=>node.dataset.queueDeliveryPost===postId);
-  if(!group)return;
-  const focus=()=>group.querySelector('[data-queue-accounts],[data-queue-batch],.queue-delivery-action')?.focus({preventScroll:true});
-  if(returning){
-    focus();
-    group.scrollIntoView({block:'center',behavior:'instant'});
-  }
-  if(rows.every(row=>row.route==='linked')){
-    // A successful login can open the joint preview only for the complete
-    // original appointment. A cancellation must never lead to a preview.
-    if(returning?.outcome==='linked')return reviewBatchPost(postId,revision,rows.length);
-    return notify('Konten aktualisiert. Prüfe den Termin in der Queue.');
-  }
-  const key=JSON.stringify(rows);
-  const valid=()=>current()&&JSON.stringify(getRows())===key;
-  openBatchConnections(dialog,rows,{
-    returning:target&&target.route!=='linked'&&returning.outcome==='linked'?{...returning,outcome:'failed'}:returning,
-    current:valid,
-    onLogin:(row,{signal})=>startBatchConnection(row,{
-      signal,current:item=>dialog.open&&item.route!=='linked'&&rows.includes(item)&&valid()
-    }),
-    onClose:()=>{if(current())focus();}
-  });
-}
-
-function reviewBatch(button){
-  if(!button.isConnected)return;
-  const {queueBatch:postId,revision}=button.dataset;
-  reviewBatchPost(postId,revision);
-}
-
-function reviewBatchPost(postId,revision,expectedCount=null,mode='schedule'){
-  const plan=state,original=journal;
-  const immediate=mode==='immediate';
-  const read=immediate?immediateCandidates:batchCandidates;
-  const current=()=>batchQueueCurrent(plan,original,revision);
-  if(!current()||document.querySelector('dialog[open]'))return;
-  const candidates=()=>read(plan,original,postId,{getStoredMediaSize:store.getStoredMediaSize});
-  const items=candidates();
-  if(expectedCount!==null&&items.length!==expectedCount)return;
-  if(items.length<2){
-    renderQueueDeliveryChange();
-    return notify(immediate?'Prüfe den Entwurf und die einzelnen Kanäle.':'Prüfe den Termin und die einzelnen Kanäle.');
-  }
-  const key=JSON.stringify(items);
-  const show=immediate?openBatchImmediate:openBatchSchedule;
-  show($('#batch-schedule'),items,{
-    current:()=>current()&&JSON.stringify(candidates())===key,
-    onClose:changed=>{
-      if(changed)void refreshJournal({keepKnown:true});
-      if(view==='queue'&&queueMode==='plan'){
-        const group=$$('[data-queue-delivery-post]').find(node=>node.dataset.queueDeliveryPost===postId);
-        const focus=group?.querySelector(changed?'.queue-delivery-action':immediate?'[data-queue-now]':'[data-queue-batch]')??group?.querySelector('.queue-delivery-action');
-        focus?.focus({preventScroll:true});
-      }
-    }
-  });
-}
-
-function renderQueueDeliveryChange() {
-  if(journal.phase!=='ready'||journal.plannerState!==state)return;
-  const active=document.activeElement;
-  // An arriving board or community can change the matching rows and counters.
-  if(query.trim()){
-    render();
-    if(active?.id==='queue-status')$('#queue-status')?.focus();
-    return;
-  }
-  const posts=new Map(state.posts.map(post=>[post.id,post]));
-  const renderDelivery=currentQueueDeliveryRenderer();
-  for(const group of $$('[data-queue-delivery-post]')){
-    const post=posts.get(group.dataset.queueDeliveryPost);
-    if(!post)continue;
-    const html=renderDelivery(post);
-    if(group.innerHTML===html)continue;
-    const focusChannel=group.contains(active)?active.dataset.queueDeliveryChannel:null;
-    const batch=group.contains(active)&&(active.dataset.queueBatch||active.dataset.queueAccounts||active.dataset.queueNow);
-    const accounts=group.contains(active)&&active.dataset.queueAccounts;
-    const manual=focusChannel&&active.hasAttribute('data-queue-manual');
-    group.innerHTML=html;
-    if(batch)(group.querySelector(accounts?'[data-queue-accounts]':active.dataset.queueNow?'[data-queue-now]':'[data-queue-batch]')??
-      group.querySelector('[data-queue-accounts],[data-queue-batch],[data-queue-now],.queue-delivery-action'))?.focus({preventScroll:true});
-    if(focusChannel){
-      const choices=[...group.querySelectorAll('[data-queue-delivery-channel]')].filter(item=>item.dataset.queueDeliveryChannel===focusChannel);
-      (choices.find(item=>item.hasAttribute('data-queue-manual')===manual)??choices[0])?.focus();
-    }
-  }
-}
-
-function renderJournalChange() {
-  if (view!=='queue') return;
-  if (queueMode!=='journal') {
-    renderQueueDeliveryChange();
-    return;
-  }
-  const active=document.activeElement;
-  const {queueMode:mode,journalFilter:filter}=active?.dataset??{};
-  render();
-  if (active?.id==='journal-filter') $('#journal-filter')?.focus();
-  else if (active?.hasAttribute('data-journal-refresh')) $('[data-journal-refresh]')?.focus();
-  else if (mode==='journal') $('[data-queue-mode="journal"]')?.focus();
-  else if (Object.hasOwn(JOURNAL_FILTERS,filter)) $(`[data-journal-filter="${filter}"]`)?.focus();
-}
+const {currentQueueDeliveryRenderer, connectBatchPost, reviewBatch, reviewBatchPost} = createQueueReviews({
+  session: queueSession, query: $, queryAll: $$, notify,
+  renderQueueDeliveryChange: () => renderQueueDeliveryChange(),
+  refreshJournal: options => refreshJournal(options)
+});
+const {renderQueueDeliveryChange, renderJournalChange} = createQueueRefresh({
+  session: queueSession, query: $, queryAll: $$, currentQueueDeliveryRenderer, render
+});
 
 const {openYoutubeReceipt, openYoutubePlanner, activateYoutubePlanner, openYoutubeReference} =
   createYouTubeHandoff({
@@ -2441,7 +2313,7 @@ if(batchReturn){
   if(view==='queue'&&plannerLoaded&&deliveryCheck){
     const plan=state;
     void batchReturn.resume(deliveryCheck,{
-      current:snapshot=>batchQueueCurrent(plan,snapshot,String(plan.revision))&&!document.querySelector('dialog[open]'),
+      current:snapshot=>queueBatchCurrent(queueSession(),plan,snapshot,String(plan.revision))&&!document.querySelector('dialog[open]'),
       open:ref=>{connectBatchPost(ref.postId,String(ref.revision),ref);return true;},
       unavailable:()=>notify('Der Plan wurde geändert oder konnte nicht geprüft werden. Prüfe den Termin erneut.')
     });
