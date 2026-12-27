@@ -7,7 +7,8 @@ import {facebookTextKey,META_TEXT_LIMITS,metaMediaLimit,metaMediaSupported} from
 import {boundedJSON, OAUTH_HTTP_HEADERS, trustedRequestOwner} from '../oauth/http-primitives.mjs';
 import {isMetaPostId} from './confirmed-posts.mjs';
 import {META_GRAPH_ORIGIN,metaAppSecretProof} from './oauth-contract.mjs';
-import {createDeadline,createHTTP} from '../oauth/x/http.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
+import {createHTTP} from '../oauth/provider-http.mjs';
 import {hasMetaMediaStorage,isMetaOwner} from './oauth-contract.mjs';
 import {getMetaConnection} from './oauth-store.mjs';
 import {createInstagramPublisher, exactMediaOrigin, InstagramPublishError} from './instagram-publish.mjs';

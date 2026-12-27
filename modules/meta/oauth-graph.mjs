@@ -1,4 +1,5 @@
-import {createDeadline,createHTTP} from '../oauth/x/http.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
+import {createHTTP} from '../oauth/provider-http.mjs';
 import {validateAccessToken} from '../providers/token-cipher.mjs';
 import {META_GRAPH_ORIGIN,META_TARGET_LIMIT,failMetaOAuth,isMetaId,isMetaPageName,isMetaUsername,metaAppSecretProof,metaInstagramScopes,metaNow} from './oauth-contract.mjs';
 

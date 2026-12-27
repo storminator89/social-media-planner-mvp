@@ -1,4 +1,5 @@
-import {createDeadline,createHTTP} from '../oauth/x/http.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
+import {createHTTP} from '../oauth/provider-http.mjs';
 import {blueskyBlob,matchesBlueskyBlob} from './publishing-images.mjs';
 
 const collection = 'app.bsky.feed.post';

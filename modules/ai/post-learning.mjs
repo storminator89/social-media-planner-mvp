@@ -2,7 +2,7 @@ import {collectHistory,historicalTimes} from './posting-history.mjs';
 import {applyExperiments} from './experiments.mjs';
 import {channelReport,validTarget} from '../performance/http.mjs';
 import {channels,activeAccount} from '../performance/accounts.mjs';
-import {createDeadline} from '../oauth/x/http.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
 import {encryptedRecord} from './openai-account.mjs';
 import {getMetaConnection} from '../meta/oauth-store.mjs';
 import {isMetaId} from '../meta/oauth-contract.mjs';

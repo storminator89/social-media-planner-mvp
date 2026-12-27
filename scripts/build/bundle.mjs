@@ -47,5 +47,12 @@ export async function createBundle(entryFile,exportEntry){
     return id;
   }
   const entry=await bundle(resolve(root,entryFile));
-  return output+exportEntry(entry);
+  // Some entry points expose more than one factory from the same graph.
+  // Never load a second copy: module-private configuration identity matters.
+  function reference(name) {
+    const id=ids.get(resolve(root,name));
+    if(!id)throw Error('Module outside this entry graph: '+name);
+    return id;
+  }
+  return output+exportEntry(entry,reference);
 }

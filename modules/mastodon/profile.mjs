@@ -1,4 +1,5 @@
-import {createHTTP,createDeadline} from '../oauth/x/http.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
+import {createHTTP} from '../oauth/provider-http.mjs';
 import {INSTANCE,SCOPE} from './oauth.mjs';
 const invalid=()=>{throw new Error('PROFILE_UNAVAILABLE');};
 // Explicit response allowlist. Never forward CredentialAccount.source, roles,

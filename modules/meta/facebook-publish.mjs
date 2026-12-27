@@ -1,5 +1,6 @@
 import {LIMITS} from '../data/domain.mjs';
-import {createDeadline, createHTTP} from '../oauth/x/http.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
+import {createHTTP} from '../oauth/provider-http.mjs';
 import {META_GRAPH_ORIGIN, isMetaId, isMetaOwner, metaAppSecretProof} from './oauth-contract.mjs';
 
 export const FACEBOOK_GRAPH_API_VERSION = 'v27.0';

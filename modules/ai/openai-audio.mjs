@@ -1,5 +1,5 @@
 import {providerRequest} from '../oauth/provider-request.mjs';
-import {createDeadline} from '../oauth/x/http.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
 
 const cap=8*1024*1024;
 const types={'audio/mpeg':'mp3','audio/webm':'webm','audio/wav':'wav','audio/x-wav':'wav','audio/ogg':'ogg','audio/mp4':'m4a','audio/flac':'flac','audio/x-m4a':'m4a'};

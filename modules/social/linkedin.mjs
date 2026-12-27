@@ -3,7 +3,8 @@ import {uploadPageVideo} from './linkedin-video.mjs';
 import {organizations,organizationPost,pageHeaders} from './linkedin-pages.mjs';
 import {readLinkedInRuntimeConfiguration} from '../oauth/runtime-config.mjs';
 import {LINKEDIN_USERINFO_ENDPOINT} from '../oauth/linkedin-web-transport.mjs';
-import {createDeadline,createHTTP} from '../oauth/x/http.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
+import {createHTTP} from '../oauth/provider-http.mjs';
 import {CredentialStore} from '../providers/credential-store.mjs';
 import {createTokenCipherFromRuntime,textId} from '../providers/token-cipher.mjs';
 

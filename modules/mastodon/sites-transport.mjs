@@ -1,4 +1,5 @@
-import {createHTTP,createDeadline} from '../oauth/x/http.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
+import {createHTTP} from '../oauth/provider-http.mjs';
 
 const ORIGIN='https://kanoa.de';
 const METADATA='/.well-known/oauth-authorization-server';

@@ -1,7 +1,7 @@
 import {PlannerRepository} from '../data/repository.mjs';
 import {mediaRange,validMediaSignature} from '../data/api.mjs';
 import {hashOAuthState,OAuthHttpError,OAUTH_HTTP_HEADERS} from '../oauth/http-primitives.mjs';
-import {createDeadline} from '../oauth/x/http.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
 import {TIKTOK_MEDIA_PREFIX,tiktokUploadEnabled} from './tiktok-config.mjs';
 
 const invalid=()=>new OAuthHttpError(409,'TIKTOK_MEDIA_INVALID');

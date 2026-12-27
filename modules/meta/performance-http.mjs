@@ -1,6 +1,7 @@
 import {postPatterns} from './post-patterns.mjs';
 import {OAUTH_HTTP_HEADERS, trustedRequestOwner} from '../oauth/http-primitives.mjs';
-import {createDeadline, createHTTP} from '../oauth/x/http.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
+import {createHTTP} from '../oauth/provider-http.mjs';
 import {isMetaId, isMetaOwner, META_GRAPH_ORIGIN, metaAppSecretProof} from './oauth-contract.mjs';
 import {getMetaConnection} from './oauth-store.mjs';
 import {confirmedMetaPosts,isMetaPostId,metaPostTitle} from './confirmed-posts.mjs';

@@ -1,5 +1,6 @@
 import {X_ENDPOINTS,assertConfiguration,snapshot,freeze,opaque,hash,challenge,fingerprint,textId,xId,localId,binding,verifier,token,now,ownerContext,parseCallback,tokenResponse,scopesFromResponse,fail,XOAuthError} from './contract.mjs';
-import {createDeadline,createHTTP} from './http.mjs';
+import {createDeadline} from '../deadline.mjs';
+import {createHTTP} from '../provider-http.mjs';
 export const X_OAUTH_CAPABILITIES=Object.freeze({provider:'x',version:'0.6.0-candidate',liveVerified:false,httpRoutesImplemented:false,durableStoreImplemented:false,credentialEncryptionImplemented:false,publishing:false,automaticRefresh:false,automaticRetries:false});
 const STORE_METHODS=['beginAttempt','claimAttempt','commitNewGrant','reserveRefresh','commitRefresh','disconnect','finishRevocation'];
 const SENSITIVE_CODES=new Set(['ACTION_NOT_AUTHORIZED','INVALID_CALLBACK','ATTEMPT_INVALID','TOKEN_RESPONSE_INVALID','SCOPES_INVALID','REFRESH_TOKEN_INVALID','UNREQUESTED_REFRESH_TOKEN','IDENTITY_INVALID','SUBJECT_CHANGED','TOKEN_EXPIRED','INVALID_STORED_GRANT','STORE_OUTCOME_UNKNOWN','STORAGE_RECEIPT_INVALID','TRANSPORT_OUTCOME_UNKNOWN','DEADLINE_EXCEEDED','RESPONSE_ORIGIN_INVALID','REDIRECT_REJECTED','RESPONSE_TYPE_INVALID','RESPONSE_TOO_LARGE','RESPONSE_MALFORMED','RESPONSE_LENGTH_INVALID','CLOCK_INVALID','PROVIDER_REJECTED','PROVIDER_AUTH_REQUIRED','PROVIDER_RATE_LIMITED','PROVIDER_CREDITS_REQUIRED']);

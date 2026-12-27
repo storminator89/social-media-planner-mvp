@@ -1,4 +1,4 @@
-import {createHTTP} from '../oauth/x/http.mjs';
+import {createHTTP} from '../oauth/provider-http.mjs';
 import {pageHeaders} from './linkedin-pages.mjs';
 
 const videos='https://api.linkedin.com/rest/videos';

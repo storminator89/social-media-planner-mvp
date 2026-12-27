@@ -1,5 +1,6 @@
 import {getTikTokPublishingGrant} from '../oauth/social-http.mjs';
-import {createDeadline,createHTTP} from '../oauth/x/http.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
+import {createHTTP} from '../oauth/provider-http.mjs';
 import {textId} from '../providers/token-cipher.mjs';
 import {TIKTOK_MEDIA_PREFIX,tiktokUploadEnabled} from './tiktok-config.mjs';
 

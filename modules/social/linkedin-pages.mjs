@@ -1,4 +1,5 @@
-import {createDeadline,createHTTP} from '../oauth/x/http.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
+import {createHTTP} from '../oauth/provider-http.mjs';
 
 export const pageHeaders={'LinkedIn-Version':'202609','X-Restli-Protocol-Version':'2.0.0'};
 const unavailable=()=>Error('LINKEDIN_PAGE_UNAVAILABLE');

@@ -1,4 +1,4 @@
-import {createHTTP} from '../oauth/x/http.mjs';
+import {createHTTP} from '../oauth/provider-http.mjs';
 import {validThreadsPost} from './threads.mjs';
 import {INSTANCE} from '../mastodon/publishing-oauth.mjs';
 import {blueskyConfiguration,createBlueskyPublisher,blueskyRecordKey,validBlueskyPost} from '../bluesky/publishing-provider.mjs';

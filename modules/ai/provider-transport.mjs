@@ -1,17 +1,9 @@
-import {providerRequest} from '../oauth/provider-request.mjs';
-import {createDeadline} from '../oauth/x/http.mjs';
+import {providerRequest, cancelBody} from '../oauth/provider-request.mjs';
+import {createDeadline} from '../oauth/deadline.mjs';
 import {contentType, error} from './http-response.mjs';
 
 // A deadline covers the request, streaming body and conversion. Provider errors
 // are translated here so neither response bytes nor keys reach application logs.
-function cancelBody(body) {
-  try {
-    void body?.cancel().catch(() => {});
-  } catch {
-    // Transport may not expose a cancellable body.
-  }
-}
-
 function isProviderResponse(response, config) {
   return (
     response instanceof Response &&
