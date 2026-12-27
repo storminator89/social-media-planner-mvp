@@ -1,3 +1,4 @@
+import {composerSubmission} from './composer-submission-fixture.mjs';
 import {renderWeek} from '../../public/planner-calendar.js';
 import {PLANNER_IMAGE_BYTES} from '../../public/data-client/planner-targets.mjs';
 import {preservationContext} from './preservation-context.mjs';
@@ -20,7 +21,7 @@ const source=readFileSync(new URL('../../public/app.js',import.meta.url),'utf8')
 function functionSource(name){const start=source.search(new RegExp(`(?:async )?function ${name}\\(`));assert.ok(start>=0);const next=source.slice(start+1).search(/\n(?:async )?function /);return source.slice(start,next<0?undefined:start+1+next);}
 function context(extra={}){
   const fields={'#post-tags':{value:'',focus(){}},'#form-errors':{hidden:true,focus(){this.focused=true},scrollIntoView(options){this.scrollOptions=options}},'#search':{value:'Suchfilter'},'#post-text':{value:'Gesendete Fassung'},'#post-date':{value:'2027-01-15'},'#post-time':{value:'10:30'},'#post-zone':{value:'Europe/Berlin'},'#composer':{open:true},'#workspace-missing-media':{hidden:true},'#media-alt':{focus(){}},'#media-file':{value:'file'},'#save-draft':{},'#schedule-post':{}};
-  const c={PLANNER_IMAGE_BYTES,...videoContext(),imageStudioTicket:null,composerImages:createComposerMedia(),savedTextPicker:null,postTemplatePicker:null,setTimeout,clearTimeout,focusComposerErrors,composerTiming:createEditorTiming(),fields,$:selector=>fields[selector],$$:selector=>selector==='#composer video'?[]:[{value:'instagram'}],state:{posts:[]},editingId:null,composerIdeaFingerprint:null,composerMissingMedia:false,composerRestoredWorkspace:false,composerLabelState:null,workspaceUI:null,currentComposerRawTags:()=>fields['#post-tags'].value,composerMedia:null,composerCover:null,composerBaseText:'Gesendete Fassung',composerVariantTexts:{},editedPostLabels,selectedVariantTexts,commitIdeaDraft,CHANNELS,saving:false,mediaLoading:false,composerGeneration:1,mediaGeneration:0,initialEditor:'',view:'drafts',crypto:{randomUUID:()=> 'new-post'},Date,Map,Promise,structuredClone,validatePost:()=>[],notify:()=>{},render:()=>{},renderMediaEditor:()=>{},renderPreview:()=>{},setComposerBusy:()=>{},updateSaveAvailability:()=>{},closeCount:0,closeComposer:()=>c.closeCount++,editorSnapshot:()=>JSON.stringify({tags:fields['#post-tags'].value,text:c.composerBaseText,variantTexts:c.composerVariantTexts}),...extra};
+  const c={...composerSubmission,PLANNER_IMAGE_BYTES,...videoContext(),imageStudioTicket:null,composerImages:createComposerMedia(),savedTextPicker:null,postTemplatePicker:null,setTimeout,clearTimeout,focusComposerErrors,composerTiming:createEditorTiming(),fields,$:selector=>fields[selector],$$:selector=>selector==='#composer video'?[]:[{value:'instagram'}],state:{posts:[]},editingId:null,composerIdeaFingerprint:null,composerMissingMedia:false,composerRestoredWorkspace:false,composerLabelState:null,workspaceUI:null,currentComposerRawTags:()=>fields['#post-tags'].value,composerMedia:null,composerCover:null,composerBaseText:'Gesendete Fassung',composerVariantTexts:{},editedPostLabels,selectedVariantTexts,commitIdeaDraft,CHANNELS,saving:false,mediaLoading:false,composerGeneration:1,mediaGeneration:0,initialEditor:'',view:'drafts',crypto:{randomUUID:()=> 'new-post'},Date,Map,Promise,structuredClone,validatePost:()=>[],notify:()=>{},render:()=>{},renderMediaEditor:()=>{},renderPreview:()=>{},setComposerBusy:()=>{},updateSaveAvailability:()=>{},closeCount:0,closeComposer:()=>c.closeCount++,editorSnapshot:()=>JSON.stringify({tags:fields['#post-tags'].value,text:c.composerBaseText,variantTexts:c.composerVariantTexts}),...extra};
   fields['#post-tags'].value=formatIdeaTags(c.state.posts.find(p=>p.id===c.editingId)?.tags||[]);
   if(!c.initialEditor)c.initialEditor=c.editorSnapshot();
   c.composerImages.reset(c.composerMedia?[c.composerMedia]:[]);c.imageStudioTicket=c.composerImages.ticket('replace');c.closeDraftSplit=()=>{};const result=vm.createContext(Object.assign(c,{...preservationContext(),savedAltEdit:null,cancelSavedAlt(){},composerFileDrop:{reset(){}}}));vm.runInContext(functionSource('prepareMediaCommit'),result);return result;
@@ -123,7 +124,7 @@ for(const stage of ['editor','preview','workspace'])test(`failed ${stage} update
  const pending=c.readMedia({name:'edited.jpg',type:'image/jpeg',size:10},'New',()=>true,c.composerImages.ticket('replace'));readers[0].result='data:image/jpeg;base64,dGVzdA==';readers[0].onload();await new Promise(setImmediate);images[0].onload();assert.equal(await pending,false);assert.deepEqual(c.composerMedia,original);assert.equal(c.composerMedia.alt,'Keep');assert.equal(c.composerCover,'forms');assert.equal(c.composerMissingMedia,true);assert.equal(c.fields['#workspace-missing-media'].hidden,false);
 });
 test('beforeunload warns for unadopted image studio work even with an unchanged composer',()=>{
- const match=source.match(/window\.addEventListener\('beforeunload',e=>\{.*?\}\);/);assert.ok(match);let guard;const c=vm.createContext({...preservationContext(),...videoContext(),savedAltEdit:null,cancelSavedAlt(){},composerFileDrop:{reset(){}},splitPending:false,closeDraftSplit(){},updateDraftSplitAvailability(){},window:{addEventListener:(_name,fn)=>guard=fn},imageStudio:{hasPendingWork:true},postingTimesUI:{dirty:false},workspaceUI:{hasUnsavedLocalInput:false},$:selector=>({open:selector==='#composer'}),initialEditor:'saved',editorSnapshot:()=> 'saved'});vm.runInContext(match[0],c);let prevented=0;const event={preventDefault:()=>prevented++};guard(event);assert.equal(prevented,1);assert.equal(event.returnValue,'');c.imageStudio.hasPendingWork=false;guard({preventDefault:()=>assert.fail('No pending work')});
+ const match=source.match(/window\.addEventListener\('beforeunload',e=>\{.*?\}\);/);assert.ok(match);let guard;const c=vm.createContext({...composerSubmission,...preservationContext(),...videoContext(),savedAltEdit:null,cancelSavedAlt(){},composerFileDrop:{reset(){}},splitPending:false,closeDraftSplit(){},updateDraftSplitAvailability(){},window:{addEventListener:(_name,fn)=>guard=fn},imageStudio:{hasPendingWork:true},postingTimesUI:{dirty:false},workspaceUI:{hasUnsavedLocalInput:false},$:selector=>({open:selector==='#composer'}),initialEditor:'saved',editorSnapshot:()=> 'saved'});vm.runInContext(match[0],c);let prevented=0;const event={preventDefault:()=>prevented++};guard(event);assert.equal(prevented,1);assert.equal(event.returnValue,'');c.imageStudio.hasPendingWork=false;guard({preventDefault:()=>assert.fail('No pending work')});
 });
 for(const mutation of ['move','remove','select','session'])test(`actual file decoder cannot overwrite carousel after ${mutation}`,async()=>{
  const readers=[],images=[],c=context({FileReader:class{readAsDataURL(){readers.push(this);}},Image:class{naturalWidth=100;naturalHeight=100;set src(value){if(value)images.push(this);}}});
@@ -222,4 +223,46 @@ for(const failure of ['renderMediaEditor','renderPreview','workspace'])test(`pro
  const failed=c.applyEditedImage({name:'edit.png',type:'image/png',size:10},'Edited');await finishIO();await assert.rejects(failed,/nicht übernommen/);
  const after=c.imageStudioSnapshot();assert.ok(after);assert.equal(c.composerMedia,target);assert.equal(after.key,before.key);for(let i=0;i<before.items.length;i++)assert.equal(after.items[i].media,before.items[i].media);assert.equal(captures,failure==='workspace'?2:1);
  fail=false;const retry=c.applyEditedImage({name:'edit.png',type:'image/png',size:10},'Edited');await finishIO();await retry;assert.ok(c.imageStudioSnapshot());assert.equal(c.composerMedia.alt,'Edited');assert.equal(c.composerMedia.dataUrl,'data:image/png;base64,EDIT');assert.equal(c.composerImages.items[1].alt,'Two');
+});
+
+test('save highlights rejected channel copy and returns focus on a failed write', async()=>{
+  const validation=context({
+    $$:()=>[{value:'mastodon'}],
+    composerBaseText:'a'.repeat(501),
+    validatePost:post=>['Mastodon: maximal 500 Zeichen (aktuell 501).','<img>'],
+    persist:()=>assert.fail('validation must stop the write')
+  });
+  vm.runInContext(functionSource('savePost'),validation);
+  await validation.savePost('scheduled');
+  const feedback=validation.fields['#form-errors'];
+  assert.equal(feedback.hidden,false);
+  assert.equal(feedback.focused,true);
+  assert.match(feedback.innerHTML,/Mastodon/);
+  assert.match(feedback.innerHTML,/&lt;img&gt;/);
+  assert.doesNotMatch(feedback.innerHTML,/<img>/);
+  const failed=context({persist:async()=>false});
+  Object.assign(failed.fields['#form-errors'],{hidden:false,textContent:'Nicht gespeichert'});
+  vm.runInContext(functionSource('savePost'),failed);
+  await failed.savePost('draft');
+  assert.equal(failed.fields['#form-errors'].focused,true);
+  assert.equal(failed.closeCount,0);
+});
+
+for (const stage of ['write','workspace']) test('a different editor with identical text survives a late '+stage,async()=>{
+  const gate=Promise.withResolvers(),started=Promise.withResolvers();
+  const wait=()=>{started.resolve();return gate.promise};
+  const c=context({
+    persist:stage==='write'?wait:async()=>true,
+    workspaceUI:{beforePostSave(){},afterPostSave:stage==='workspace'?wait:async()=>true}
+  });
+  vm.runInContext(functionSource('savePost'),c);
+  const saving=c.savePost('draft');
+  await started.promise;
+  c.composerGeneration++;
+  c.editingId='different';
+  gate.resolve(true);
+  await saving;
+  assert.equal(c.editingId,'different');
+  assert.equal(c.closeCount,0);
+  assert.equal(c.saving,false);
 });

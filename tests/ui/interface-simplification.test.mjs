@@ -26,7 +26,7 @@ test('primary composing controls and save buttons stay outside advanced disclosu
  assert.deepEqual(inDetails('continue-composer'),['composer-actions']);
  assert.match(app,/\$\('#post-tags'\)\.value=formatIdeaTags\(post\?\.tags\|\|\[\]\)/);
  assert.match(app,/\$\('#post-tags'\)\.value=payload.rawTags/);
- assert.match(app,/catch\(error\)\{\$\('#composer-actions'\)\.open=true/);
+ assert.match(app,/submission.field === 'tags'.*\$\('#composer-actions'\).open = true/);
 });
 test('each main destination is reachable on small screens without the duplicate six-tab strip',()=>{
  const mobile=html.match(/<nav class="mobile-nav"[^>]*>(.*?)<\/nav>/s)[1];

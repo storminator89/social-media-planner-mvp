@@ -1,3 +1,4 @@
+import {composerSubmission} from './composer-submission-fixture.mjs';
 import {preservationContext} from './preservation-context.mjs';
 import {createComposerMedia} from '../../public/composer-media.js';
 import {createEditorTiming} from '../../public/editor-timing.js';
@@ -596,7 +597,7 @@ test('actual post-save bridge locks cleanup and rechecks unexpected late local c
     '#post-date': { value: '' }, '#post-time': { value: '' }, '#search': { value: '' },
     '#form-errors': { hidden: true, textContent: '', innerHTML: '' },
   };
-  const context = vm.createContext({...preservationContext(),isVideoMedia:m=>['video/mp4','video/webm'].includes(m?.type),videoWorkspaceVersion:2,videoSelectionController:null,videoPreviewURLs:{clear(){}},savedAltEdit:null,cancelSavedAlt(){},
+  const context = vm.createContext({...composerSubmission,...preservationContext(),isVideoMedia:m=>['video/mp4','video/webm'].includes(m?.type),videoWorkspaceVersion:2,videoSelectionController:null,videoPreviewURLs:{clear(){}},savedAltEdit:null,cancelSavedAlt(){},
     composerImages:createComposerMedia(),composerTiming:createEditorTiming(),saving: false, mediaLoading: false, composerMissingMedia: false,
     state: { posts: [{ id: 'post-1', status: 'draft', createdAt: '2026-01-01' }] },
     editingId: 'post-1', initialEditor: '{}', composerLabelState: { title: '', tags: [], baseline: '' },

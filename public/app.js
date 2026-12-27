@@ -1,3 +1,4 @@
+import {prepareComposerPost, persistSubmission, savedPostMatches, afterSubmission} from './composer-submission.js';
 import {createQueueAccounts} from './queue-accounts.js';
 import {createJournalController} from './journal-controller.js';
 import {createPlannerCommands, recentDraftIds, focusComposerField} from './planner-commands.js';
@@ -24,7 +25,7 @@ import {storageSummary, createArchiveBrowser} from './planner-storage.js';
 import {plannerKey} from './planner-keys.js';
 import {showGalleryPreview} from './gallery-viewer.js';
 import {brandPicker} from './ai-brands.js';
-import {openAIPlan,proposalTime,proposalLabel} from './ai-plan.js';
+import {openAIPlan, proposalTime} from './ai-plan.js';
 import {takePost,describeImage} from './ai-gallery.js';
 import {openAIDesk,registerAIComposer,openPlannerAI} from './ai-desk.js';
 import {activitySummary} from './calendar-activity.js';
@@ -102,13 +103,13 @@ import {createHomeActions} from './home-actions.js';
 import {createPlannerImportUI} from './planner-import-ui.js';
 import {focusComposerErrors} from './composer-feedback.js';
 import {installComposerAI} from './composer-ai.js';
-import { calendarPosts, calendarTime, planningStatus } from './calendar-model.js';
+import {calendarPosts, planningStatus} from './calendar-model.js';
 import {refreshMastodonPlanningStatus,clearMastodonPlanningStatus} from './mastodon-planning.js';
 import {createWorkspaceUI} from './workspace-ui.js';
 import {workspaceRestoreDecision,workspaceRestoreMedia} from './workspace-restore.js';
-import { postLabelOptions, editedPostLabels, imageAltIsReadOnly } from './post-labels.js';
+import {postLabelOptions, imageAltIsReadOnly} from './post-labels.js';
 import { createConnectionsPanel } from './connections.js';
-import {parseIdeaTags, formatIdeaTags, createIdea, updateIdea, prepareIdeaDraft, commitIdeaDraft} from './workflows/ideas.mjs';
+import {parseIdeaTags, formatIdeaTags, createIdea, updateIdea, prepareIdeaDraft} from './workflows/ideas.mjs';
 import { validateIdea, ideaTitle } from './ideas.js';
 import { createSavedQueuePanel } from './saved-queue-panel.js';
 import { createTimingPanel } from './posting-insights.js';
@@ -116,7 +117,7 @@ import { createPostingTimesUI } from './posting-times-ui.js';
 import { createEditorTiming } from './editor-timing.js';
 import { inspectScheduleBinding } from './workflows/posting-schedules.mjs';
 import { duplicateTaktDraft } from './workflows/queue.mjs';
-import {effectiveText, hasTextVariant, selectedVariantTexts, inheritedChannels} from './variants.js';
+import {effectiveText, hasTextVariant, inheritedChannels} from './variants.js';
 import {CHANNELS, dateKey, addDays, startOfWeek, displayTitle, characterCount, validatePost, filterPosts, normalizeState, defaultTimeZone, zonedNow, zonedInstant, isTimeZone} from './model.js';
 import { browserStore, loadInitialState } from './store.js';
 const $=s=>document.querySelector(s);const $$=s=>[...document.querySelectorAll(s)];
@@ -761,108 +762,218 @@ function canRestoreWorkspace(){return !saving&&!mediaLoading&&!$('#composer').op
 async function refreshWorkspacePlanner(workspace){if(!canRestoreWorkspace())throw Error('Schließe zuerst den aktuellen Editor.');workspacePlannerReading=true;try{const loaded=await store.load();state=normalizeState(loaded);render();const accepts=(type,value)=>{const input=document.createElement('input');input.type=type;input.value=value;return input.value===value;};return workspaceRestoreDecision(workspace,{posts:state.posts,revision:store.plannerRevision,allowedChannels:CHANNELS.map(c=>c.id),isTimeZone,dateAccepts:v=>accepts('date',v),timeAccepts:v=>accepts('time',v)});}finally{workspacePlannerReading=false;}}
 function applyWorkspaceRestore(workspace,payload,{asCopy}){if(!asCopy&&![4,5].includes(payload.schemaVersion)&&state.posts.find(p=>p.id===workspace.sourcePostId)?.channelMediaItems)throw Error('Kanalmedien können nicht durch eine frühere Arbeitsfassung ersetzt werden. Als neue Kopie öffnen.');const restoredMedia=workspaceRestoreMedia(workspace,payload),restoredChannels=[4,5].includes(payload.schemaVersion)?projectWorkspaceChannelMedia(payload,restoredMedia):null;workspaceRestoring=true;try{openComposer(asCopy?null:workspace.sourcePostId,null,true);videoWorkspaceVersion=payload.schemaVersion>=3?payload.schemaVersion:2;composerLabelState={title:payload.title,tags:[...payload.tags],raw:payload.rawTags,baseline:payload.baselineRenderedTags};$('#post-tags').value=payload.rawTags;composerLabelState.rendered=$('#post-tags').value;composerBaseText=payload.text;composerVariantTexts=structuredClone(payload.variantTexts);renderComposerChannels(payload.channels);activeTextTarget=payload.activeTextTarget;$('#post-text').value=activeTextTarget==='base'?composerBaseText:effectiveText(editorPost(),activeTextTarget);$('#post-date').value=payload.date;$('#post-time').value=payload.time;populateZoneSelect($('#post-zone'),payload.timeZone);composerChannelMedia=restoredChannels;composerImages.reset(restoredChannels?restoredChannels[payload.channels[0]]:restoredMedia);composerMedia=composerImages.selected;composerCover=payload.cover;composerMissingMedia=false;$('#workspace-missing-media').hidden=!composerMissingMedia;composerRestoredWorkspace=true;$('#composer-title').textContent=asCopy?'Arbeitsfassung als neuer Beitrag':'Arbeitsfassung weiterbearbeiten';composerTiming.restore(workspace,payload,{asCopy,source:asCopy?null:state.posts.find(p=>p.id===workspace.sourcePostId)});renderMediaEditor();renderVariantTabs();renderPreview();initialEditor=editorSnapshot();}finally{workspaceRestoring=false;}}
 function continueComposerBlocked(){return (typeof composerChannelMedia!=='undefined'&&!!composerChannelMedia)||!$('#composer').open||workspacePlannerReading||workspaceRestoring||splitPending||splitNeedsReload||imageStudio.hasPendingWork||!!document.querySelector('dialog[open]:not(#composer)');}
-function continueSavedPostMatches(post){
-  const saved=state.posts.find(value=>value.id===post.id);
-  const sameChannels=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&new Set(a).size===a.length&&new Set(b).size===b.length&&a.every(id=>typeof id==='string'&&b.includes(id));
-  const sameVariants=(a={},b={})=>a!==null&&b!==null&&!Array.isArray(a)&&!Array.isArray(b)&&typeof a==='object'&&typeof b==='object'&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(id=>Object.hasOwn(b,id)&&typeof a[id]==='string'&&a[id]===b[id]);
-  return !!saved&&JSON.stringify(saved.channelMediaItems??null)===JSON.stringify(post.channelMediaItems??null)&&sameChannels(saved.channels,post.channels)&&sameVariants(saved.variantTexts,post.variantTexts)&&saved.mediaItems?.length===post.mediaItems.length&&post.mediaItems.every((item,index)=>{const actual=saved.mediaItems[index];return actual.alt===item.alt&&(!item.id||actual.id===item.id);})&&(!post.scheduledInstant||saved.scheduledInstant===post.scheduledInstant)&&['scheduleBinding','title','tags','text','status','scheduledAt','timeZone','cover'].every(key=>JSON.stringify(saved[key]??null)===JSON.stringify(post[key]??null));
+function continueSavedPostMatches(post) {
+  return savedPostMatches(
+    state.posts.find(item => item.id === post.id),
+    post
+  );
 }
-async function savePost(status,{delivery=false,review=null,variantMedia=null}={}){
-  if(typeof channelMediaUI!=='undefined'&&channelMediaUI?.isOpen)return;
-  if(saving||mediaLoading||savedAltEdit)return;
-  try{const check=originalPreservationController().status(state,state.posts.find(p=>p.id===editingId));if(check.kind==='blocked'){notify(check.message);return;}}catch{/* Ordinary Save remains available when tab storage is disabled and preservation could not start. */}
-  const continueAfterSave=!delivery&&status==='scheduled'&&!!$('#continue-composer')?.checked;
-  const advancing=continueAfterSave||delivery;
-  const blocked=()=>delivery?deliveryBlocked():continueComposerBlocked();
-  if(advancing&&blocked())return;
-  const submittedGeneration=advancing?composerGeneration:null;
-  if(composerMissingMedia){$('#form-errors').hidden=false;$('#form-errors').textContent='Das Bild aus der Arbeitsfassung fehlt. Wähle es erneut aus oder bestätige bewusst, ohne dieses Bild weiterzuarbeiten.';focusComposerErrors($('#form-errors'));return;}
-  const brandScope=typeof composerBrands==='undefined'?null:composerBrands;
-  if(brandScope?.binding||brandScope?.busy&&brandScope.id){notify('Marke wird gesichert. Bitte kurz warten.');return}
-  const previous=state.posts.find(p=>p.id===editingId),now=new Date().toISOString();
-  let initial;try{initial=JSON.parse(initialEditor)}catch{initial={}}
-  let tags;try{tags=editedPostLabels(composerLabelState?.tags??previous?.tags,currentComposerRawTags(),composerLabelState?.baseline??initial.tags);}catch(error){$('#composer-actions').open=true;$('#form-errors').hidden=false;$('#form-errors').textContent=error.message;focusComposerErrors($('#form-errors'));return;}
-  let timing;try{timing=composerTiming.forSave({status,local:`${$('#post-date').value}T${$('#post-time').value}`,zone:$('#post-zone').value,channels:$$('#composer-channels input:checked').map(i=>i.value)});}catch(error){$('#form-errors').hidden=false;$('#form-errors').textContent=error.message;focusComposerErrors($('#form-errors'));return;}
-  if(status==='scheduled'&&previous?.status==='draft')tags=tags.filter(tag=>!proposalLabel(tag));
-  const post={...timing,id:editingId||crypto.randomUUID(),title:composerLabelState?.title??previous?.title??'',tags,text:composerBaseText,variantTexts:selectedVariantTexts(composerVariantTexts,$$('#composer-channels input:checked').map(i=>i.value)),channels:$$('#composer-channels input:checked').map(i=>i.value),status,scheduledAt:status==='scheduled'&&$('#post-date').value&&$('#post-time').value?`${$('#post-date').value}T${$('#post-time').value}`:null,timeZone:$('#post-zone').value,mediaItems:typeof composerChannelMedia!=='undefined'&&composerChannelMedia?structuredClone(composerChannelMedia[$$('#composer-channels input:checked')[0]?.value]||[]):composerImages.items,...(typeof composerChannelMedia!=='undefined'&&composerChannelMedia?{channelMediaItems:structuredClone(composerChannelMedia)}:{}),cover:composerCover,createdAt:previous?.createdAt||now,updatedAt:now};
-  const errors=validatePost(post);
-  if(errors.length){$('#form-errors').hidden=false;$('#form-errors').innerHTML=`<ul>${errors.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`;focusComposerErrors($('#form-errors'),{errors,post});return;}
-  workspaceUI?.beforePostSave();const submittedEditor=editorSnapshot();saving=true;setComposerBusy(true);let success=false;
-  try { let posts;if(composerIdeaFingerprint){posts=commitIdeaDraft(state.posts,post,{sourceFingerprint:composerIdeaFingerprint,now,allowedChannels:CHANNELS.map(c=>c.id)});}else{posts=state.posts.filter(p=>p.id!==post.id);posts.push(post);}success=await persist({...state,posts},{requireReceipt:advancing});if(success){
-    composerIdeaFingerprint=null;
-    if(brandScope?.id&&!brandScope.postId){
-      try{await brandScope.bind([post.id])}
-      catch{
-        // Planner writes have already committed. Do not retry or publish: leave
-        // the saved draft open and resolve its actual server assignment afresh.
-        editingId=post.id;initialEditor=submittedEditor;
-        const text='Beitrag gespeichert. Marke nicht bestätigt. Bitte erneut auswählen.';
-        $('#form-errors').hidden=false;$('#form-errors').textContent=text;notify(text);
-        composerBrands=brandPicker($('#composer-brand'),{postId:post.id,warn:notify});
-        return;
-      }
-    }
-  }}catch(error){$('#form-errors').hidden=false;$('#form-errors').textContent=error.message;notify(error.message);}
-  finally { saving=false;setComposerBusy(false); }
-  if(!success)focusComposerErrors($('#form-errors'));
-  if(success){
-    if(typeof padSession!=='undefined'&&padSession?.generation===composerGeneration)homePad.saved(padSession.token);
-    composerRestoredWorkspace=false;
-    if(advancing&&(composerGeneration!==submittedGeneration||blocked()||!continueSavedPostMatches(post))){
-      if(composerGeneration===submittedGeneration){editingId=post.id;initialEditor=submittedEditor;workspaceUI?.retainNewerInput?.();}
-      notify(delivery?'Bitte prüfe den gespeicherten Stand vor dem Versand.':'Der Speichervorgang ist beendet. Bitte den gespeicherten Stand prüfen; der nächste Beitrag wurde nicht geöffnet.');return;
-    }
-    // Defense in depth for delayed events: never close over an unsubmitted edit.
-    if(editorSnapshot()!==submittedEditor){editingId=post.id;initialEditor=submittedEditor;workspaceUI?.retainNewerInput?.();notify('Die gesendete Fassung wurde gespeichert. Neuere Änderungen sind noch offen.');return;}
-    let workspaceCompleted=false;
-    saving=true;setComposerBusy(true);try{workspaceCompleted=await workspaceUI?.afterPostSave();}catch{workspaceCompleted=false;}finally{saving=false;setComposerBusy(false);}
-    if(advancing&&composerGeneration!==submittedGeneration){notify('Der Beitrag ist gespeichert. Der neuere Editor bleibt unverändert.');return;}
-    if(workspaceCompleted===false||(advancing&&workspaceCompleted!==true)){
-      editingId=post.id;initialEditor=submittedEditor;if(editorSnapshot()!==submittedEditor)workspaceUI?.retainNewerInput?.();
-      notify('Der Beitrag ist gespeichert. Das Schließen der Arbeitsfassung ist noch nicht bestätigt. Bitte die Sicherung prüfen; den Beitrag nicht erneut speichern.');return;
-    }
-    if(editorSnapshot()!==submittedEditor){editingId=post.id;initialEditor=submittedEditor;workspaceUI?.retainNewerInput?.();notify('Der Beitrag ist gespeichert. Neuere Eingaben bleiben geöffnet und wurden nicht verworfen.');return;}
-    if(delivery){
-      if(blocked()||!continueSavedPostMatches(post)){
-        editingId=post.id;initialEditor=submittedEditor;
-        notify('Prüfe den gespeicherten Beitrag vor dem Versand.');return;
-      }
-      if(variantMedia){
-        if(status!=='draft'||activeTextTarget!==variantMedia.target||!post.channels.includes(variantMedia.target)||
-            !variantMedia.current()){
-          editingId=post.id;initialEditor=submittedEditor;
-          return notify('Entwurf gespeichert. Öffne die Medien im gewünschten Kanal.');
-        }
-        closeComposer();
-        render();
-        openComposer(post.id);
-        if(editingId!==post.id||!$('#composer').open)return;
-        switchTextTarget(variantMedia.target);
-        if(!channelMediaUI.open(variantMedia.target))notify('Entwurf gespeichert. Prüfe die Kanalmedien erneut.');
-        return;
-      }
-      closeComposer();
-      return openSavedDelivery(post.id,review);
-    }
-    const fromAccount=view==='connections' && !previous && post.channels.length>0;
-    if(fromAccount || previous?.status==='idea'||(status==='draft'&&!post.channels.length)){
-      channel=fromAccount && post.channels.length===1 ? post.channels[0] : 'all';
-      query='';postTag='';$('#search').value='';
-    }
-    if(status==='scheduled'){anchor=new Date(`${calendarTime(post,currentZone()).local.slice(0,10)}T12:00`);calendarStatus='all';if(['drafts','ideas'].includes(view))view='calendar';}else view='drafts';
-    if(fromAccount){
-      view='queue';
-      queueMode='plan';
-      queueStatus=status==='draft'?'draft':'planned';
-    }
-    if(continueAfterSave){
-      if(composerGeneration!==submittedGeneration||continueComposerBlocked()||!$('#continue-composer').checked){editingId=post.id;initialEditor=submittedEditor;notify('Der Beitrag ist gespeichert. Der Editor bleibt geöffnet.');return;}
-      closeComposer();render();openComposer(null,null,false,{channels:[...post.channels],timeZone:post.timeZone});
-      $('#variant-announcement').textContent='Beitrag lokal eingeplant. Neuer leerer Beitrag. Bitte einen neuen Termin wählen.';
-      notify('Beitrag lokal eingeplant. Der nächste Beitrag ist leer; bitte einen neuen Termin wählen.');return;
-    }
-    closeComposer();render();notify(previous?.status==='idea'?(status==='draft'?'Deine Idee ist jetzt ein Entwurf.':'Deine Idee ist jetzt im Kalender eingeplant.'):(status==='draft'?'Beitrag als Entwurf gespeichert.':'Beitrag eingeplant. Es wird nichts automatisch veröffentlicht.'));
+
+async function savePost(status, {delivery = false, review = null, variantMedia = null} = {}) {
+  if (channelMediaUI?.isOpen || saving || mediaLoading || savedAltEdit) return;
+  const previous = state.posts.find(item => item.id === editingId);
+  try {
+    const check = originalPreservationController().status(state, previous);
+    if (check.kind === 'blocked') return notify(check.message);
+  } catch {
+    // Ordinary saves are still available if tab storage prevented preservation.
   }
+  const continueAfterSave = !delivery && status === 'scheduled' && !!$('#continue-composer')?.checked;
+  const advancing = continueAfterSave || delivery;
+  const blocked = () => (delivery ? deliveryBlocked() : continueComposerBlocked());
+  if (advancing && blocked()) return;
+  const generation = composerGeneration;
+  const errors = $('#form-errors');
+  function fail(message) {
+    errors.hidden = false;
+    errors.textContent = message;
+    focusComposerErrors(errors);
+  }
+  if (composerMissingMedia) {
+    return fail(
+      'Das Bild aus der Arbeitsfassung fehlt. Wähle es erneut aus oder bestätige bewusst, ohne dieses Bild weiterzuarbeiten.'
+    );
+  }
+  const brand = composerBrands;
+  if (brand?.binding || (brand?.busy && brand.id)) return notify('Marke wird gesichert. Bitte kurz warten.');
+
+  const input = {
+    id: editingId,
+    previous,
+    status,
+    initialEditor,
+    labels: composerLabelState,
+    rawTags: currentComposerRawTags(),
+    channels: $$('#composer-channels input:checked').map(i => i.value),
+    clock: composerTiming,
+    date: $('#post-date').value,
+    time: $('#post-time').value,
+    zone: $('#post-zone').value,
+    text: composerBaseText,
+    variants: composerVariantTexts,
+    channelMedia: composerChannelMedia,
+    items: composerChannelMedia ? null : composerImages.items,
+    cover: composerCover
+  };
+  const submission = prepareComposerPost(input, {
+    now: new Date().toISOString(),
+    createId: () => crypto.randomUUID()
+  });
+  if (!submission.post) {
+    if (submission.field === 'tags') $('#composer-actions').open = true;
+    return fail(submission.error);
+  }
+  const {post} = submission;
+  const problems = validatePost(post);
+  if (problems.length) {
+    errors.hidden = false;
+    errors.textContent = problems.join('\n');
+    focusComposerErrors(errors, {errors: problems, post});
+    return;
+  }
+
+  function busy(value) {
+    saving = value;
+    setComposerBusy(value);
+  }
+  workspaceUI?.beforePostSave();
+  const submittedEditor = editorSnapshot();
+  const rememberSubmission = () => {
+    editingId = post.id;
+    initialEditor = submittedEditor;
+    if (editorSnapshot() !== submittedEditor) workspaceUI?.retainNewerInput?.();
+  };
+  const stale = () => composerGeneration !== generation;
+  const canAdvance = () => !blocked() && continueSavedPostMatches(post);
+  const replaced = 'Der Beitrag ist gespeichert. Der neuere Editor bleibt unverändert.';
+  let result;
+  busy(true);
+  try {
+    result = await persistSubmission(
+      {state, post, ideaFingerprint: composerIdeaFingerprint, brand, requireReceipt: advancing},
+      persist
+    );
+  } catch (error) {
+    errors.hidden = false;
+    errors.textContent = error.message;
+    notify(error.message);
+    result = 'failed';
+  } finally {
+    busy(false);
+  }
+  if (result === 'failed') {
+    if (!stale()) focusComposerErrors(errors);
+    return;
+  }
+  if (stale()) return notify(replaced);
+  composerIdeaFingerprint = null;
+  if (result === 'brand-pending') {
+    rememberSubmission();
+    const message = 'Beitrag gespeichert. Marke nicht bestätigt. Bitte erneut auswählen.';
+    errors.hidden = false;
+    errors.textContent = message;
+    notify(message);
+    composerBrands = brandPicker($('#composer-brand'), {postId: post.id, warn: notify});
+    return;
+  }
+
+  if (padSession?.generation === generation) homePad.saved(padSession.token);
+  composerRestoredWorkspace = false;
+  if (advancing && !canAdvance()) {
+    rememberSubmission();
+    return notify(
+      delivery
+        ? 'Bitte prüfe den gespeicherten Stand vor dem Versand.'
+        : 'Der Speichervorgang ist beendet. Bitte den gespeicherten Stand prüfen; der nächste Beitrag wurde nicht geöffnet.'
+    );
+  }
+  if (editorSnapshot() !== submittedEditor) {
+    rememberSubmission();
+    return notify('Die gesendete Fassung wurde gespeichert. Neuere Änderungen sind noch offen.');
+  }
+
+  // This is a second, independent acknowledgement. Never discard newer input
+  // or switch to a different post while closing the working copy.
+  let completed;
+  busy(true);
+  try {
+    completed = await workspaceUI?.afterPostSave();
+  } catch {
+    completed = false;
+  } finally {
+    busy(false);
+  }
+  if (stale()) return notify(replaced);
+  if (completed === false || (advancing && completed !== true)) {
+    rememberSubmission();
+    return notify(
+      'Der Beitrag ist gespeichert. Das Schließen der Arbeitsfassung ist noch nicht bestätigt. Bitte die Sicherung prüfen; den Beitrag nicht erneut speichern.'
+    );
+  }
+  if (editorSnapshot() !== submittedEditor) {
+    rememberSubmission();
+    return notify('Der Beitrag ist gespeichert. Neuere Eingaben bleiben geöffnet und wurden nicht verworfen.');
+  }
+
+  if (delivery) {
+    if (!canAdvance()) {
+      rememberSubmission();
+      return notify('Prüfe den gespeicherten Beitrag vor dem Versand.');
+    }
+    if (!variantMedia) {
+      closeComposer();
+      return openSavedDelivery(post.id, review);
+    }
+    const target = variantMedia.target;
+    if (
+      status !== 'draft' ||
+      activeTextTarget !== target ||
+      !post.channels.includes(target) ||
+      !variantMedia.current()
+    ) {
+      rememberSubmission();
+      return notify('Entwurf gespeichert. Öffne die Medien im gewünschten Kanal.');
+    }
+    closeComposer();
+    render();
+    openComposer(post.id);
+    if (editingId !== post.id || !$('#composer').open) return;
+    switchTextTarget(target);
+    if (!channelMediaUI.open(target)) notify('Entwurf gespeichert. Prüfe die Kanalmedien erneut.');
+    return;
+  }
+
+  const next = afterSubmission(post, previous, view, status === 'scheduled' ? currentZone() : null);
+  if (next.resetChannel) {
+    channel = next.resetChannel;
+    query = '';
+    postTag = '';
+    $('#search').value = '';
+  }
+  if (next.day) {
+    anchor = new Date(next.day + 'T12:00');
+    calendarStatus = 'all';
+  }
+  view = next.view;
+  if (next.queueStatus) {
+    queueMode = 'plan';
+    queueStatus = next.queueStatus;
+  }
+  if (continueAfterSave) {
+    if (stale() || continueComposerBlocked() || !$('#continue-composer').checked) {
+      rememberSubmission();
+      return notify('Der Beitrag ist gespeichert. Der Editor bleibt geöffnet.');
+    }
+    closeComposer();
+    render();
+    openComposer(null, null, false, {channels: [...post.channels], timeZone: post.timeZone});
+    $('#variant-announcement').textContent =
+      'Beitrag lokal eingeplant. Neuer leerer Beitrag. Bitte einen neuen Termin wählen.';
+    return notify('Beitrag lokal eingeplant. Der nächste Beitrag ist leer; bitte einen neuen Termin wählen.');
+  }
+  closeComposer();
+  render();
+  notify(next.message);
 }
 async function archivePostAction(action,id=editingId){
  if(!archiveControls.writable){notify('Bearbeitung pausiert.');return;}
