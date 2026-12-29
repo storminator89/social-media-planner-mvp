@@ -5,7 +5,7 @@ import {defaultSize, designFormats, safeArea} from '../../modules/workflows/desi
 import {inspectDesign} from '../../modules/workflows/design-model.mjs';
 import {seasons} from '../../public/designer/seasons.js';
 import {storySize, seasonPicker} from '../../public/designer/season-picker.js';
-import {newDesign, resizeDesign, templateById} from '../../public/designer/templates.js';
+import {newDesign, resizeDesign, templateById, templates} from '../../public/designer/templates.js';
 import {searchTemplates, templatePreferences} from '../../public/designer/template-search.js';
 import {applyMarket, shopInfo, storeColors} from '../../public/designer/market.js';
 import {
@@ -14,6 +14,7 @@ import {
   productSlots,
   readProduct,
   readProducts,
+  saleInfo,
   updateField,
   replaceProductPhoto
 } from '../../public/designer/offers.js';
@@ -26,6 +27,47 @@ const size = defaultSize();
 const prefs = templatePreferences('');
 const browse = (season = '', query = '') => searchTemplates({size, category: 'Saison', season, query}, prefs);
 const field = (p, name) => p.layers.find(l => l.id === name);
+
+test('all template unit prices follow price changes, including descriptive units, without guessing multipacks', () => {
+  let checked = 0;
+  for (const t of templates) {
+    for (const p of newDesign(t).pages) {
+      for (const id of productSlots(p)) {
+        const prior = readProduct(p, id);
+        if (!prior.base) continue;
+        checked++;
+        assert.equal(saleInfo(prior).base, prior.base, t.id + ' ' + prior.unit);
+        adjustProduct(p, id, 'price', '1,00 €');
+        assert.equal(readProduct(p, id).base, saleInfo({...prior, price: '1,00 €'}).base);
+        adjustProduct(p, id, 'base', 'eigener Hinweis');
+        adjustProduct(p, id, 'price', '1,09 €');
+        assert.equal(readProduct(p, id).base, 'eigener Hinweis');
+      }
+    }
+  }
+  assert.ok(checked > 20);
+  for (const [unit, expected] of [
+    ['500 g mit Marzipan', '2,00 €/kg'],
+    ['Vollmilch · 150 g', '6,67 €/kg'],
+    ['2 kg · aus der Region', '0,50 €/kg'],
+    ['GESICHTSÖL / 30 ML', '33,33 €/l']
+  ]) {
+    assert.equal(saleInfo({unit, price: '1'}).base, expected);
+  }
+  for (const unit of [
+    '2 × 500 g',
+    '1,5 – 2 l',
+    '500 g mit 20 g extra',
+    '300 g / 150 g',
+    '2 Stück · 200 g',
+    'ab · 100 g',
+    'ca. 1 kg',
+    '500 g · je 1 Packung',
+    '250 g / kg'
+  ]) {
+    assert.equal(saleInfo({unit, price: '1,04'}).base, undefined, unit);
+  }
+});
 
 test('example price lists reflect the chosen seasonal theme and import with prices and photos intact', () => {
   for (const t of seasons) {

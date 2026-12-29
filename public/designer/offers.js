@@ -175,11 +175,31 @@ export function showPrevious(offer) {
     price = cents(offer.price);
   return !!offer.old?.trim() && !!offer.price?.trim() && (old === null || price === null || old > price);
 }
+// A label can describe the product on either side of one exact quantity.
+// Don't infer a weight from multipacks, ranges or competing measurements.
+function packSize(unit) {
+  const parts = (unit || '')
+    .trim()
+    .split(/[·/]/)
+    .map(s => s.trim());
+  if (parts.length > 2) return null;
+  const words = s =>
+    /^[\p{L}][\p{L} -]+$/u.test(s) && !/^(?:ab|bis|ca|statt|etwa|circa|oder|je|kg|ml|liter)$/i.test(s);
+  let amount = parts[0];
+  if (parts.length === 2) {
+    if (words(parts[0])) amount = parts[1];
+    else if (!words(parts[1])) return null;
+  } else {
+    const [size, detail, ...rest] = amount.split(/\bmit\b/i);
+    if (detail !== undefined && !rest.length && words(detail.trim())) amount = size.trim();
+  }
+  return /^(\d{1,6})(?:[.,](\d{1,3}))?\s*(kg|g|l|ml|liter)$/i.exec(amount);
+}
 export function saleInfo(offer) {
   const n = cents(offer.price),
     was = cents(offer.reference?.trim() || offer.old);
   if (!n) return {};
-  const quantity = /^(\d{1,6})(?:[.,](\d{1,3}))?\s*(kg|g|l|ml|liter)$/i.exec(offer.unit?.trim() || '');
+  const quantity = packSize(offer.unit);
   let base;
   const count = quantity && Number(quantity[1]) * 1000 + Number((quantity[2] || '').padEnd(3, '0'));
   if (count) {
