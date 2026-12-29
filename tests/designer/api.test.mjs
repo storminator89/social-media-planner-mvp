@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {handlePlannerRequest} from '../../modules/data/api.mjs';
+import {newDesign, templateById} from '../../public/designer/templates.js';
 import {asElement} from '../../public/designer/elements.js';
 import {designLimits} from '../../modules/workflows/design-model.mjs';
 import {D1TestAdapter, R2TestAdapter, request, png} from '../data/support.mjs';
@@ -175,6 +176,25 @@ test('private multi-page masters retain media ownership, type, scope and optimis
   assert.equal((await send('DELETE', {version: latest.version})).status, 200);
   assert.deepEqual((await list()).designs, []);
 });
+test('photo fills obey media ownership checks on text and shape layers, including hidden ones', async t => {
+  const {send, media} = await fixture(t);
+  const own = await media(),
+    other = await media('bob');
+  let version = null;
+  for (const [index, key] of ['mask-coast', 'mask-heart'].entries()) {
+    const data = newDesign(templateById(key));
+    const layer = data.pages[0].layers.find(l => l.photoFill);
+    layer.hidden = !!index;
+    layer.photoFill.source = 'media:' + other.id;
+    await expectCode(await send('PUT', {version, data}), 400, 'DESIGN_IMAGE_MISSING');
+    layer.photoFill.source = 'media:' + own.id;
+    const saved = await send('PUT', {version, data});
+    assert.equal(saved.status, 200);
+    version = (await saved.json()).version;
+    assert.deepEqual((await (await send('GET')).json()).data, data);
+  }
+});
+
 test('elements check photo ownership and only allow the single transparent snapshot format', async t => {
   const {send, media} = await fixture(t);
   const theirs = await media('bob'),

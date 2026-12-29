@@ -1,3 +1,4 @@
+import {imageSource} from './photo-fill.js';
 import {btn, esc, icon, popup, small} from './ui.js';
 import {rewrite, textMatches} from './text-tools.js';
 import {designLimits, designArtwork} from '../workflows/design-model.mjs';
@@ -9,15 +10,15 @@ export const findButton = () => btn('find', 'search', 'Suchen und ersetzen', 'gd
 export function quickPanel(s) {
   const available = s.layers.filter(l => !l.locked && !l.hidden);
   const fields = available.filter(l => l.type === 'text').sort((a, b) => a.y - b.y || a.x - b.x);
-  const photos = available.filter(l => l.type === 'photo');
+  const photos = available.filter(imageSource);
   return `<div class="gd-panel-stack gd-quick-edit">
     ${
       photos.length
         ? `<section><h3>Fotos</h3><div class="gd-quick-pics">${photos
             .map(
               (item, i) =>
-                `<button type="button" class="gd-pic" data-gd="quick-photo" data-value="${item.id}" aria-label="Foto ${i + 1} ersetzen" title="${esc(designArtwork[item.source.slice(4)] || 'Foto ersetzen')}">
-       <canvas data-art="${esc(item.source)}" aria-hidden="true"></canvas><span>${icon('image-plus')}</span></button>`
+                `<button type="button" class="gd-pic" data-gd="quick-photo" data-value="${item.id}" aria-label="Foto ${i + 1} ersetzen" title="${esc(designArtwork[imageSource(item).slice(4)] || 'Foto ersetzen')}">
+       <canvas data-art="${esc(imageSource(item))}" aria-hidden="true"></canvas><span>${icon('image-plus')}</span></button>`
             )
             .join('')}</div></section>`
         : ''

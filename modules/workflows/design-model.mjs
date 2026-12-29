@@ -429,6 +429,20 @@ export const designShapes = Object.freeze({
 
 // Motion is optional and declarative. Positions are relative to the page
 // duration, so resizing a clip or reusing an element keeps its timing.
+export const designBlends = Object.freeze({
+  normal: 'Normal',
+  multiply: 'Multiplizieren',
+  screen: 'Negativ multiplizieren',
+  overlay: 'Ineinanderkopieren',
+  darken: 'Abdunkeln',
+  lighten: 'Aufhellen',
+  'soft-light': 'Weiches Licht',
+  'hard-light': 'Hartes Licht',
+  difference: 'Differenz',
+  exclusion: 'Ausschluss',
+  color: 'Farbe',
+  luminosity: 'Helligkeit'
+});
 export const motionLooks = Object.freeze({
   still: 'Ruhig',
   editorial: 'Magazin',
@@ -597,6 +611,7 @@ function layerOptions(item, keys) {
       between(value.start, 0, 950);
       between(value.end, value.start + 50, 1000);
     });
+  if (item.type !== 'blank') choice('blend', designBlends);
   optional('label', value => {
     string(value, designLimits.layerName);
     expect(value.trim() && !/[\t\r\n\u2028\u2029]/.test(value));
@@ -669,10 +684,36 @@ function layerOptions(item, keys) {
     });
   }
 }
+function validateSource(source, media) {
+  string(source, 106);
+  if (source.startsWith('art:')) {
+    expect(Object.hasOwn(designArtwork, source.slice(4)));
+    return;
+  }
+  expect(source.startsWith('media:'));
+  const key = source.slice(6);
+  id(key);
+  media.add(key);
+}
 function validateLayer(item, media) {
   expect(typeof item?.type === 'string' && Object.hasOwn(types, item.type));
   const keys = [...types[item.type]];
   layerOptions(item, keys);
+  if (Object.hasOwn(item, 'photoFill')) {
+    keys.push('photoFill');
+    expect(!item.gradient);
+    expect(
+      (item.type === 'shape' && item.shape !== 'ink') ||
+        (item.type === 'text' && !['hollow', 'gradient'].includes(item.effect))
+    );
+    fields(item.photoFill, ['source', 'panX', 'panY', 'zoom', 'flip']);
+    const {source, panX, panY, zoom, flip} = item.photoFill;
+    validateSource(source, media);
+    between(panX, 0, 1);
+    between(panY, 0, 1);
+    between(zoom, 1, 6);
+    expect(typeof flip === 'boolean');
+  }
   if (Object.hasOwn(item, 'group')) {
     keys.push('group');
     id(item.group);
@@ -715,17 +756,13 @@ function validateLayer(item, media) {
   between(item.brightness, 0, 2);
   between(item.contrast, 0, 2);
   between(item.saturation, 0, 2);
-  string(item.source, 106);
-  if (item.source.startsWith('art:')) {
-    expect(Object.hasOwn(designArtwork, item.source.slice(4)));
-  } else {
-    expect(item.source.startsWith('media:'));
-    const key = item.source.slice(6);
-    id(key);
-    media.add(key);
-  }
+  validateSource(item.source, media);
 }
 
+// A layer can have an editable caption and a different editable image.
+// Colons are excluded from layer IDs, so these two addresses never collide.
+export const fillField = key => 'fill:' + key;
+export const fieldLayer = key => (typeof key === 'string' && key.startsWith('fill:') ? key.slice(5) : key);
 // Quick fields are local references to editable layers of this master.
 // Never follow paths, share references between users or silently rewrite locked artwork.
 function validatePrompts({prompts, pages}) {
@@ -743,12 +780,16 @@ function validatePrompts({prompts, pages}) {
       expect(Array.isArray(target) && target.length === 2);
       const [i, key] = target;
       expect(Number.isInteger(i) && i >= 0 && i < pages.length);
-      id(key);
+      const layerKey = fieldLayer(key);
+      id(layerKey);
       const ref = i + ':' + key;
       expect(!seen.has(ref));
       seen.add(ref);
-      const l = pages[i].layers.find(l => l.id === key);
-      expect(l && !l.locked && !l.hidden && l.opacity > 0 && ['text', 'photo'].includes(l.type));
+      const item = pages[i].layers.find(l => l.id === layerKey);
+      expect(item && !item.locked && !item.hidden && item.opacity > 0);
+      const l = key === layerKey ? item : {type: 'fill', source: item.photoFill?.source};
+      if (key !== layerKey) expect(l.source);
+      else expect(['text', 'photo'].includes(item.type));
       if (first)
         expect(
           first.type === l.type && (l.type === 'text' ? first.text === l.text : first.source === l.source)

@@ -1,3 +1,5 @@
+import {fieldLayer} from '../workflows/design-model.mjs';
+import {imageSource} from './photo-fill.js';
 import {popup} from './ui.js';
 import {sheetText, tableWithHeader} from './sheet-table.js';
 import {sheetFile} from './sheet-file.js';
@@ -103,12 +105,12 @@ export function seriesDialog(ctx) {
     for (const field of fields) {
       const el = controls.get(field.id),
         label = el.closest('[data-bind-id]');
-      const item = page?.layers.find(l => l.id === field.id);
+      const item = page?.layers.find(l => l.id === fieldLayer(field.id));
       const description =
         field.id === altField
           ? page?.alt
           : field.photo
-            ? images.name(item?.source || field.source)
+            ? images.name(item ? imageSource(item) : field.source)
             : item?.text;
       const content = description ?? field.value;
       label.dataset.bound = !!links.get(field.id) || !!override.get(view)?.has(field.id);

@@ -1,3 +1,4 @@
+import {fieldLayer, fillField} from '../workflows/design-model.mjs';
 import {hits} from './layers.js';
 import {paint} from './render.js';
 import {esc, icon} from './ui.js';
@@ -33,7 +34,7 @@ export function seriesPreview({s, pictures}, modal, {choose, fields, noun = 'Zei
     {once: true}
   );
   function highlight(id) {
-    const item = page?.layers.find(l => l.id === id);
+    const item = page?.layers.find(l => l.id === fieldLayer(id));
     outline.hidden = !item;
     if (!item) return;
     Object.assign(outline.style, {
@@ -51,7 +52,10 @@ export function seriesPreview({s, pictures}, modal, {choose, fields, noun = 'Zei
       x: ((event.clientX - r.left) * size.width) / r.width,
       y: ((event.clientY - r.top) * size.height) / r.height
     };
-    return hits(page.layers, point).find(l => ids.has(l.id))?.id;
+    for (const layer of hits(page.layers, point)) {
+      if (ids.has(layer.id)) return layer.id;
+      if (ids.has(fillField(layer.id))) return fillField(layer.id);
+    }
   }
   canvas.onpointermove = event => {
     if (event.pointerType === 'mouse') highlight(find(event));

@@ -1,3 +1,4 @@
+import {showBlends} from './blend-panel.js';
 import {rulerPanel} from './ruler-panel.js';
 import {supportsGradient} from './gradients.js';
 import {gradientsPanel, showGradients, paintGradientLink} from './gradient-panel.js';
@@ -340,6 +341,7 @@ export function sidePanels(ctx) {
       }
     };
     body.innerHTML = markup();
+    if (next === 'opacity') showBlends(ctx, body, thumbs);
     if (next === 'draw' || next === 'stroke') paintNibs(body);
     if (next === 'gradient') showGradients(ctx, body);
     if (next === 'colors' || next === 'effects') paintGradientLink(s, body);

@@ -1,3 +1,4 @@
+import {photoTemplates} from './templates-textures.js';
 import {defaultSize, designSize, formatFor} from '../workflows/design-formats.mjs';
 import {createLayer, normalizeLayer, shorter, centerBox} from './layers.js';
 import {
@@ -35,6 +36,7 @@ const all = [
   ...seasonSeries,
   ...campaignTemplates,
   ...studioTemplates,
+  ...photoTemplates,
   ...storyTemplates,
   ...seriesTemplates,
   ...priceTemplates,
@@ -51,6 +53,7 @@ const featured = [
   'smash',
   'mothersday-event',
   'christmas-event',
+  'mask-coast',
   'carnival-event',
   'offers-school-4',
   'newyear-event',
@@ -81,6 +84,7 @@ const featured = [
   'recipe',
   'sprint',
   'shop-series',
+  'mask-garden',
   'voice',
   'artisan',
   'better-photos',
@@ -164,8 +168,13 @@ export function newDesign(item, size = defaultSize(), source) {
   const page = item ? item.create(size) : blankPage();
   if (source) {
     const hero = page.layers.find(l => l.type === 'photo' && l.id !== 'logo');
+    const mask = page.layers.find(l => l.photoFill);
     if (hero) hero.source = 'media:' + source.id;
-    else {
+    else if (mask) {
+      const first = mask.photoFill.source;
+      for (const layer of page.layers)
+        if (layer.photoFill?.source === first) layer.photoFill.source = 'media:' + source.id;
+    } else {
       const k = shorter(size) * 0.7;
       const frame = item ? centerBox(size, k, k) : {x: 0, y: 0, w: size.width, h: size.height};
       page.layers.unshift(

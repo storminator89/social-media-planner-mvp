@@ -1,3 +1,4 @@
+import {imageSource} from './photo-fill.js';
 import {drawLayer} from './render.js';
 import {gradientPaint} from './gradients.js';
 import {motionPlan, pose, frameAt, fps} from './motion.js';
@@ -43,8 +44,9 @@ function animatedLayer(ctx, plan, frame, pictures) {
   const {turn, scale, alpha, portion} = value;
   const mx = box.x + box.w / 2,
     my = box.y + box.h / 2;
-  const photo = layer.type === 'photo' ? pictures.get(layer.source) : null;
-  if (layer.type === 'photo' && !photo) throw Error('Das Foto fehlt. Bitte ersetze es vor dem Export.');
+  const source = imageSource(layer);
+  const photo = source ? pictures.get(source) : null;
+  if (source && !photo) throw Error('Das Foto fehlt. Bitte ersetze es vor dem Export.');
   ctx.save();
   try {
     if (value.x || value.y || turn || scale !== 1) {

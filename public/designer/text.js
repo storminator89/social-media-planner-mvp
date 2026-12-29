@@ -347,7 +347,7 @@ function lettering(ctx, layer, layout, run, x, mid, fill) {
     ctx.lineJoin = 'round';
     ctx.strokeText(text, x, y);
   }
-  ctx.fillStyle = style.color ?? fill;
+  ctx.fillStyle = layer.photoFill ? fill : (style.color ?? fill);
   if (layer.effect !== 'hollow') ctx.fillText(text, x, y);
   if (style.underline ?? layer.underline) ctx.fillRect(x, y + em * 0.09, width, stroke);
   if (style.strike ?? layer.strike) ctx.fillRect(x, y - em * 0.29, width, stroke);
@@ -357,7 +357,7 @@ function lettering(ctx, layer, layout, run, x, mid, fill) {
 // Keep emoji and accents together and distribute each run by its measured
 // advances. Bending never changes the string, marks or text box.
 const segments = new Intl.Segmenter('de', {granularity: 'grapheme'});
-function arc(ctx, layer, layout, row, mid, fill, textEnd) {
+function arc(ctx, layer, layout, row, mid, fill, textEnd, texture) {
   const direction = Math.sign(layer.bend);
   const width = 2 * row.radius * Math.sin(row.width / (2 * row.radius));
   const cx = startX(layer, width) + width / 2;
@@ -380,7 +380,7 @@ function arc(ctx, layer, layout, row, mid, fill, textEnd) {
       ctx.save();
       ctx.translate(cx + Math.sin(angle) * row.radius, cy + direction * row.radius * (1 - Math.cos(angle)));
       ctx.rotate(angle * direction);
-      let glyphFill = fill;
+      let glyphFill = texture ? texture() : fill;
       if (layer.effect === 'gradient') {
         // Each glyph is drawn in its own coordinate system. Offset the
         // gradient by the unrolled advance so it spans the whole word.
@@ -408,7 +408,7 @@ function arc(ctx, layer, layout, row, mid, fill, textEnd) {
 }
 
 // A partial reveal keeps the full original wrapping, alignment and glyph metrics.
-export function drawText(ctx, layer, textEnd = Infinity) {
+export function drawText(ctx, layer, textEnd = Infinity, texture) {
   const layout = layoutText(ctx, layer);
   const {lines, height, size, lh, tallest} = layout;
   let top = textTop(layer, height) + (tallest ?? size) / 2;
@@ -417,7 +417,7 @@ export function drawText(ctx, layer, textEnd = Infinity) {
     top += lh + (row.rise || 0);
     if (!row.width || row.runs[0]?.from >= textEnd) continue;
     let x = startX(layer, row.width);
-    let fill = layer.color;
+    let fill = texture ? texture() : layer.color;
     if (layer.gradient) fill = gradientPaint(ctx, layer.gradient, layer.w, layer.h);
     else if (layer.effect === 'gradient') {
       fill = ctx.createLinearGradient(x, mid, x + row.width, mid);
@@ -425,7 +425,7 @@ export function drawText(ctx, layer, textEnd = Infinity) {
       fill.addColorStop(1, layer.accent);
     }
     if (layer.bend) {
-      arc(ctx, layer, layout, row, mid, fill, textEnd);
+      arc(ctx, layer, layout, row, mid, fill, textEnd, texture);
       continue;
     }
     if (layer.effect === 'highlight') {

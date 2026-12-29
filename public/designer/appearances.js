@@ -1,3 +1,5 @@
+import {blendPanel} from './blend-panel.js';
+import {canFill} from './photo-fill.js';
 import {gradientLink} from './gradient-panel.js';
 import {newLayerStyle} from './style-engine.js';
 import {designShapes, designWeights, textEffects} from '../workflows/design-model.mjs';
@@ -83,6 +85,11 @@ export function currentColor(s, ink, range) {
   if (ink === 'accent') return s.item.accent;
   return activeValue(s.item, range, ink) || '#ffe770';
 }
+function textureLink(item) {
+  if (!canFill(item)) return '';
+  return `<div class="gd-fill-links">${btn('photo-fill', 'image', item.photoFill ? 'Fotofüllung ändern' : 'Fotofüllung', item.photoFill ? 'gd-soft' : 'gd-outline')}
+  ${item.photoFill ? small('photo-fill-reset', 'x', 'Fotofüllung entfernen') : ''}</div>`;
+}
 export function colorPanel(s, field, range, photoColors = [], brandColors = [], swap) {
   const color = currentColor(s, field, range),
     item = s.item;
@@ -101,6 +108,7 @@ export function colorPanel(s, field, range, photoColors = [], brandColors = [], 
   return `<div class="gd-panel-stack">
     ${options.length ? `<div class="gd-mode-row">${options.map(([k, label]) => btn('colors', '', label, 'gd-tab', k, `aria-pressed="${k === field}"`)).join('')}</div>` : ''}
     ${gradientLink(s, field)}
+    ${field === 'color' ? textureLink(item) : ''}
     <div class="gd-color-row"><input type="color" aria-label="Farbe wählen" value="${hue}" data-hue>
       <input type="text" aria-label="Hex-Farbcode" data-hex value="${hue}" maxlength="7" spellcheck="false">
       ${typeof window.EyeDropper === 'function' ? small('eyedropper', 'palette', 'Farbe vom Bildschirm aufnehmen') : ''}
@@ -199,7 +207,7 @@ export function lookPanel(key, s, selection) {
     case 'position':
       return position(s);
     case 'opacity':
-      return range('Deckkraft', 'opacity', s.selected[0], 0, 100, 1, 100, '%');
+      return `<div class="gd-panel-stack">${range('Deckkraft', 'opacity', s.selected[0], 0, 100, 1, 100, '%')}${blendPanel(s)}</div>`;
     case 'lists':
       return `<div class="gd-actions">${btn('letters', 'bullets', 'Aufzählung', '', 'bullet')}
       ${btn('letters', 'numbered', 'Nummerierung', '', 'number')}
@@ -241,7 +249,7 @@ export function lookPanel(key, s, selection) {
     case 'shape':
       return `<div class="gd-panel-stack">${radius(item)}${shapeGrid(item.shape)}</div>`;
     case 'effects':
-      return `<div class="gd-panel-stack"><div class="gd-effects">${effectLook.map(k => `<button data-gd="effect" data-value="${k}" aria-pressed="${item.effect === k}"><b>Aa</b><span>${esc(textEffects[k])}</span></button>`).join('')}</div>
+      return `<div class="gd-panel-stack">${textureLink(item)}<div class="gd-effects">${effectLook.map(k => `<button data-gd="effect" data-value="${k}" aria-pressed="${item.effect === k}"><b>Aa</b><span>${esc(textEffects[k])}</span></button>`).join('')}</div>
       ${!['none', 'gradient'].includes(item.effect) ? range('Stärke', 'strength', {strength: item.strength ?? 1}, 5, 250, 1, 100, '%') : ''}
       ${item.effect === 'gradient' ? gradientLink(s, 'color') : !['none', 'hollow'].includes(item.effect) ? btn('colors', 'palette', 'Effektfarbe', 'gd-outline', 'accent') : ''}
       <div class="gd-separator"></div>

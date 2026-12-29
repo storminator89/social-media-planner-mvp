@@ -1,3 +1,4 @@
+import {imageSource, patternFor} from './photo-fill.js';
 import {gradientPaint} from './gradients.js';
 import {designArtwork, designFonts, marketArtwork} from '../workflows/design-model.mjs';
 import {radians, clamp} from './layers.js';
@@ -22,12 +23,14 @@ export function drawLayer(ctx, item, image, textEnd) {
   if (item.type === 'blank' || item.hidden || !item.opacity) return;
   ctx.save();
   ctx.globalAlpha *= item.opacity;
+  if (item.blend && item.blend !== 'normal') ctx.globalCompositeOperation = item.blend;
   ctx.translate(item.x + item.w / 2, item.y + item.h / 2);
   ctx.rotate(radians(item.angle));
   ctx.translate(-item.w / 2, -item.h / 2);
   try {
-    if (item.type === 'text') drawText(ctx, item, textEnd);
-    else if (item.type === 'shape') drawShape(ctx, item);
+    const texture = item.photoFill && image ? patternFor(ctx, item, image) : null;
+    if (item.type === 'text') drawText(ctx, item, textEnd, texture);
+    else if (item.type === 'shape') drawShape(ctx, item, texture);
     else drawPhoto(ctx, item, image);
   } finally {
     ctx.restore();
@@ -53,8 +56,9 @@ export function paint(canvas, page, size, pictures, {maxSide, omit} = {}) {
   const missing = new Set();
   for (const item of page.layers) {
     if (item.id === omit || item.hidden || !item.opacity) continue;
-    const picture = item.type === 'photo' ? pictures?.get(item.source) : null;
-    if (item.type === 'photo' && !picture) missing.add(item.source);
+    const source = imageSource(item);
+    const picture = source ? pictures?.get(source) : null;
+    if (source && !picture) missing.add(source);
     drawLayer(ctx, item, picture);
   }
   return missing;
@@ -121,8 +125,9 @@ export function pictureStore() {
   }
   function page(value) {
     const refs = value.layers
-      .filter(l => l.type === 'photo' && !l.hidden && l.opacity > 0)
-      .map(l => l.source);
+      .filter(l => !l.hidden && l.opacity > 0)
+      .map(imageSource)
+      .filter(Boolean);
     const fonts = value.layers
       .filter(l => l.type === 'text' && !l.hidden && l.opacity > 0)
       .flatMap(typefaces);
@@ -130,9 +135,7 @@ export function pictureStore() {
     return Promise.all([loadDesignFonts(fonts), ...[...new Set(refs)].map(load)]);
   }
   function trim(keep) {
-    const used = new Set(
-      keep.flatMap(p => p.layers.filter(l => l.type === 'photo').map(l => pictureUrl(l.source)))
-    );
+    const used = new Set(keep.flatMap(p => p.layers.map(imageSource).filter(Boolean).map(pictureUrl)));
     for (const url of cache.keys()) if (url.startsWith('/') && !used.has(url)) cache.delete(url);
   }
   return {

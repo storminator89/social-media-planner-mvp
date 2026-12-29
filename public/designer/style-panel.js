@@ -1,3 +1,4 @@
+import {imageSource} from './photo-fill.js';
 import {designFonts} from '../workflows/design-model.mjs';
 import {styleCatalog} from './style-catalog.js';
 import {currentStyle, styleSession, styleVariant, brandPair, paletteFrom} from './style-engine.js';
@@ -49,10 +50,10 @@ function derived(ctx) {
   if (pair && (!pair.only || looks.mode === 'both' || looks.mode === pair.only)) list.push(pair);
   if (looks.mode !== 'fonts') {
     const photo = s.layers.find(
-      l => l.type === 'photo' && l.id !== 'logo' && !l.hidden && l.opacity && pictures.get(l.source)
+      l => imageSource(l) && l.id !== 'logo' && !l.hidden && l.opacity && pictures.get(imageSource(l))
     );
     if (photo) {
-      const palette = imagePalette(pictures.get(photo.source), photo.source);
+      const palette = imagePalette(pictures.get(imageSource(photo)), imageSource(photo));
       if (palette.length)
         list.push({
           id: 'photo',
@@ -146,7 +147,7 @@ export function showLooks(ctx, body, thumbs) {
   if (
     !catalog.some(style => style.id === 'photo') &&
     mode !== 'fonts' &&
-    page.layers.some(l => l.type === 'photo' && !l.hidden && l.id !== 'logo' && !pictures.get(l.source))
+    page.layers.some(l => imageSource(l) && !l.hidden && l.id !== 'logo' && !pictures.get(imageSource(l)))
   ) {
     pictures.page(page).then(
       () => {
