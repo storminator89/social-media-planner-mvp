@@ -6,6 +6,8 @@ import {chooseSlides} from './series.js';
 import {thumbnails} from './thumbnails.js';
 import {uid} from './layers.js';
 import {searchTerms, searchTemplates, templateCategories} from './template-search.js';
+import {seasonById} from './seasons.js';
+import {seasonPicker, storySize} from './season-picker.js';
 
 export const wordmark = `<span class="gd-word">takt<span>.</span></span>`;
 function favoriteName(item, liked) {
@@ -20,21 +22,31 @@ export function toggleTemplate(container, id, prefs) {
   button.setAttribute('aria-label', button.title);
   button.setAttribute('aria-pressed', String(liked));
 }
-export function templateCards(items, prefs, preview = false) {
+export function templateCards(items, prefs, preview = false, seasonalSize) {
+  const story = seasonalSize && storySize(seasonalSize);
   return items
     .map(t => {
       const n = t.slides?.length + 1;
       const label = n ? `${icon('layers')} ${n} Seiten` : '';
+      const meta =
+        seasonalSize && t.season && !n && !(story && t.kind === 'Story')
+          ? `<small>${esc(seasonById(t.season).name)} · ${esc(t.kind)}</small>`
+          : '';
       const card = `<button type="button" class="gd-card" data-gd="template" data-value="${t.id}">
           <span class="gd-sheet"><canvas aria-hidden="true"></canvas>
-          ${n && !preview ? `<span class="gd-page-count">${label}</span>` : ''}</span><b>${esc(t.name)}</b></button>`;
+          ${n && !preview ? `<span class="gd-page-count">${label}</span>` : ''}</span><b>${esc(t.name)}</b>${meta}</button>`;
       const liked = prefs.liked.has(t.id);
       const pages =
         n && preview
           ? `<button type="button" class="gd-page-count" data-gd="preview-series" data-value="${t.id}"
           aria-label="${esc(t.name)} · ${n} Seiten ansehen">${label}</button>`
           : '';
-      return `<div class="gd-set-card">${card}${pages}
+      const portrait =
+        story && t.kind === 'Story'
+          ? `<button type="button" class="gd-page-count" data-gd="portrait-story" data-value="${t.id}"
+        aria-label="${esc(t.name)} als ${esc(formatTitle(story))} in 9:16 öffnen">${icon('portrait')} Story in 9:16</button>`
+          : '';
+      return `<div class="gd-set-card">${card}${pages}${portrait}
         ${small('favorite-template', 'heart', favoriteName(t, liked), t.id, `aria-pressed="${liked}"`)}
       </div>`;
     })
@@ -55,7 +67,6 @@ function tile(meta) {
 }
 
 export function gallery({root, settings, host, library, pictures, open, exit, task, templatePrefs}) {
-  const thumbs = thumbnails(pictures);
   const items = library.index;
   const get = id => library.get(id);
   const source = host.source;
@@ -80,12 +91,15 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
         ${btn('blank', 'plus', 'Leere Fläche', 'gd-primary')}</div>
       </div>
       <div class="gd-continue"></div><div class="gd-categories" aria-label="Kategorien"></div>
+      <div class="gd-seasons" role="group" aria-label="Saisonthema" hidden></div>
       <div class="gd-cards"></div>
     </main></div></div>`;
   const q = sel => root.querySelector(sel);
+  const thumbs = thumbnails(pictures, q('.gd-home-scroll'));
   const search = q('input[type=search]'),
     cards = q('.gd-cards');
   const filters = q('.gd-categories');
+  const seasons = q('.gd-seasons');
   function fitCategories() {
     if (filters.hidden || !filters.clientWidth) return;
     const buttons = [...filters.querySelectorAll('button')],
@@ -136,6 +150,8 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
         ? `<div class="gd-source">${icon('shop')}<b>${esc(current.name)}</b>${btn('next-week', 'calendar', 'Für nächste Woche kopieren', 'gd-soft', current.id)}</div>`
         : '';
     filters.hidden = saved;
+    seasons.hidden = saved || settings.category !== 'Saison';
+    seasons.innerHTML = seasons.hidden ? '' : seasonPicker(settings.season);
     const groups = templateCategories(templatePrefs);
     filters.innerHTML =
       tabs(groups, settings.category, 'category') +
@@ -154,6 +170,7 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
       ? items.designs.filter(d => matches(d.name + ' ' + formatTitle(d.size)))
       : searchTemplates(settings, templatePrefs, formatTitle(size));
     cards.classList.toggle('gd-mixed', saved);
+    cards.classList.toggle('gd-season-cards', !seasons.hidden);
     cards.classList.toggle('gd-wide', !saved && size.width / size.height > 1.3);
     cards.classList.toggle('gd-tall', !saved && size.height / size.width > 1.46);
     if (!searchItems.length) {
@@ -163,7 +180,7 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
     }
     cards.innerHTML = saved
       ? searchItems.map(tile).join('')
-      : templateCards(searchItems, templatePrefs, true);
+      : templateCards(searchItems, templatePrefs, true, seasons.hidden ? null : size);
     [...cards.querySelectorAll('canvas')].forEach((canvas, i) => {
       const item = searchItems[i];
       thumbs.add(
@@ -189,20 +206,21 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
   }
   search.oninput = () => {
     settings.query = search.value;
-    if (settings.query && !['Alle', 'Favoriten', 'Zuletzt'].includes(settings.category)) {
+    if (settings.query && !['Alle', 'Favoriten', 'Zuletzt', 'Saison'].includes(settings.category)) {
       settings.category = 'Alle';
       show();
     } else showCards();
   };
   function reset() {
     settings.category = 'Alle';
+    settings.season = '';
     settings.section = 'templates';
     settings.query = '';
     search.value = '';
     show();
   }
-  function create(item, withPhoto) {
-    const data = newDesign(item, settings.size, withPhoto ? source : null);
+  function create(item, withPhoto, size = settings.size) {
+    const data = newDesign(item, size, withPhoto ? source : null);
     if (item && weeklyPage(data.pages[0])) applyMarket(data, items.market?.profile);
     if (item) templatePrefs.use(item.id);
     open({id: uid(), version: null, data});
@@ -241,9 +259,19 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
     }
     if (key === 'category') {
       settings.category = id;
+      settings.season = '';
       settings.query = '';
       search.value = '';
       show();
+      filters.querySelector('button[aria-pressed="true"]')?.focus({preventScroll: true});
+      return;
+    }
+    if (key === 'season') {
+      settings.season = id;
+      settings.query = search.value = '';
+      for (const button of seasons.querySelectorAll('button'))
+        button.setAttribute('aria-pressed', String(button.dataset.value === id));
+      showCards();
       return;
     }
     if (key === 'reset') return reset();
@@ -256,7 +284,7 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
       return;
     }
     if (key === 'blank' || key === 'with-photo') return create(null, key === 'with-photo');
-    if (key === 'template' || key === 'preview-series') {
+    if (key === 'template' || key === 'preview-series' || key === 'portrait-story') {
       const item = templateById(id);
       // A gallery photo replaces a suitable main picture, never a product
       // belonging to an entirely different food or a customer's logo.
@@ -280,7 +308,7 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
         }
         return;
       }
-      return create(item, fit);
+      return create(item, fit, key === 'portrait-story' ? storySize(settings.size) : settings.size);
     }
     if (key === 'resume' || key === 'copy-design' || key === 'next-week') {
       return task('Design wird geöffnet', async () => {

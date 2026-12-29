@@ -1,3 +1,9 @@
+## Seasonal campaigns
+
+- Added 28 editable offers, posters, stories and four-page carousels for Christmas, Easter, carnival, Halloween, summer, spring and autumn. Includes 24 locally served images and cutouts.
+- Browse a matching collection in the gallery and the insert panel. Open the selected size or start a 9:16 story for Instagram and Facebook.
+- Keep prices readable against the actual background when applying store colors. Product photos, previous prices, reference prices and discounts remain editable.
+
 ## Custom layers and template shortcuts
 
 - Add text, photos, uploads, shapes, color overlays and empty layers from the layer panel. Empty layers keep their name, transform and stacking position when filled. Added thumbnails, renaming, precise drag placement and touch multi-selection.

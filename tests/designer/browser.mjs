@@ -60,6 +60,30 @@ export async function designerBrowser(context, origin, shots) {
       return Object.keys(designFonts).length;
     });
     assert.ok(loaded >= 62);
+    await click('category', 'Saison');
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('.gd-cards canvas')].slice(0, 4).every(c => c.dataset.ready)
+    );
+    await shot('saison');
+    await click('season', 'carnival');
+    assert.equal(await page.locator('.gd-cards .gd-card').count(), 4);
+    const search = locate('.gd-gallery-tools input[type="search"]');
+    await search.fill('Fasching Duell');
+    assert.equal(await page.locator('.gd-cards .gd-card').count(), 1);
+    await click('portrait-story', 'carnival-story');
+    await wait('.gd-viewer.gd-fitted');
+    assert.match(await locate('.gd-bar .gd-format').getAttribute('aria-label'), /Story.*1080 × 1920/);
+    await click('panel', 'templates');
+    const filter = locate('[data-template-filter]');
+    assert.equal(await filter.inputValue(), 'season:carnival');
+    await filter.selectOption('season:christmas');
+    await wait('.gd-inserts [data-value="christmas-event"]');
+    assert.equal(await page.locator('.gd-inserts .gd-card').count(), 4);
+    await click('back');
+    await click('section', 'templates');
+    await click('category', 'Alle');
+    await click('format');
+    await locate('[data-format="instagram-feed"]').click();
     await click('template', 'offers-ernte-4');
     await field('price').fill('1,25');
     await field('old').fill('2');
