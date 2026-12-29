@@ -295,9 +295,9 @@ export function editor(shared, entry, index = 0, saveNow = false) {
       ctx.photoTarget = target;
       panels.show('photos');
     },
-    copy(data, index = s.index) {
+    copy(data, index = s.index, {saveOriginal = true} = {}) {
       return task('Kopie wird gespeichert', async () => {
-        await save();
+        if (saveOriginal || saver.unsaved) await save();
         if (saver.unsaved) return;
         const copy = {id: uid(), version: null, data};
         copy.version = await library.save(copy.id, null, copy.data);

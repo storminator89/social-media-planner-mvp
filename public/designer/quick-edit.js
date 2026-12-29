@@ -37,6 +37,7 @@ export function quickPanel(s) {
         : ''
     }
     ${!photos.length && !fields.length ? '<small>Keine bearbeitbaren Texte oder Fotos auf dieser Seite.</small>' : ''}
+    ${photos.length || fields.length ? btn('series', 'table', 'Serie aus Tabelle', 'gd-soft') : ''}
     ${findButton()}
   </div>`;
 }

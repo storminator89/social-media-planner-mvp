@@ -1,3 +1,5 @@
+import {fileTypes} from './sheet-table.js';
+import {sheetFile} from './sheet-file.js';
 import {allProducts, buildFlyer} from './market.js';
 import {assignFiles, keepsLayout, productKey} from './product-list.js';
 import {uploadPhoto} from './photos.js';
@@ -70,8 +72,8 @@ export function offerTable({root, s, pictures, notify, library, retail}, paste =
       <section class="gd-import" hidden>
         <label>Aus Excel oder als CSV<textarea rows="6" name="paste" maxlength="64000" placeholder="${esc(sampleList(initial.style, s.size))}"></textarea></label>
         <div class="gd-row">
-          ${btn('pick-csv', 'upload', 'CSV laden', 'gd-outline')}
-          <input type="file" name="upload" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" hidden>
+          ${btn('pick-csv', 'upload', 'Excel oder CSV', 'gd-outline')}
+          <input type="file" name="upload" accept="${fileTypes}" hidden>
           ${btn('sample', '', 'Beispiel')}
           ${btn('read-csv', 'check', 'Liste prüfen', 'gd-primary')}
         </div>
@@ -238,13 +240,12 @@ export function offerTable({root, s, pictures, notify, library, retail}, paste =
     e.target.value = '';
     if (!file) return;
     try {
-      if (file.size > 192000) throw Error('Datei ist zu groß.');
-      const text = new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer());
-      if (text.length > 64000) throw Error('Zu viele Zeichen.');
+      const text = await sheetFile(modal, file);
+      if (text === null || !modal.open) return;
       csv.value = text;
       read(text);
-    } catch {
-      message('Bitte eine UTF-8-Datei mit maximal 64.000 Zeichen wählen.', true);
+    } catch (error) {
+      message(error.message, true);
     }
   };
   modal.addEventListener('input', adjust);

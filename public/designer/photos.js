@@ -15,7 +15,7 @@ function picture(key, title) {
   return `<button type="button" class="gd-pic" data-gd="use-image" data-value="${esc(key)}"
     title="${esc(title)}" aria-label="${esc(title)}" draggable="true"><canvas data-art="${esc(key)}" aria-hidden="true"></canvas></button>`;
 }
-const isProduct = key =>
+export const isProduct = key =>
   marketArtwork.includes(key) ||
   ['burger', 'butterroll', 'smoothie', 'mango'].includes(key) ||
   !!seasonalProduct(key);

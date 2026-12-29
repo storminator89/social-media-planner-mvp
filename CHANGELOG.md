@@ -1,3 +1,10 @@
+## Designer series from spreadsheets
+
+- Turn one design page into a separate, editable series. Map columns to visible text and photos, fill inline placeholders, edit values and pick up to ten rows. Keep product prices and discount labels in sync.
+- Read a visible worksheet from a local XLSX, use CSV or paste cells. Download an Excel template with the current page’s fields. The weekly flyer importer now supports the same file picker.
+- Process bounded worksheets on the device. Refuse formula cells, never resolve spreadsheet links, and require a library image or explicit upload for missing photos.
+- Include a sample workbook with 32 products for eight seasonal campaigns.
+
 ## Editable gradients
 
 - Choose from 12 gradient presets or start with brand and photo colors. Adjust the angle, opacity and up to five stops on backgrounds, text and shapes.

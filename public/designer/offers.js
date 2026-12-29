@@ -1,3 +1,4 @@
+import {readTable} from './sheet-table.js';
 import {storeHeader, arrangeProducts} from './market-layout.js';
 import {seasonalStyles, seasonTrim, finishCircular, circularTemplates} from './season-market.js';
 import {designLimits} from '../workflows/design-model.mjs';
@@ -219,35 +220,7 @@ export function readProducts(source, capacity = 4) {
   const error = message => {
     throw Error(message);
   };
-  const text = source.replace(/^\uFEFF/, '').trim();
-  if (!text || text.length > 64000) error('Bitte eine Produktliste bis 64.000 Zeichen einfügen.');
-  const first = text.split(/\r?\n/)[0];
-  const delimiter = first.includes('\t') ? '\t' : first.includes(';') ? ';' : ',';
-  const lines = [];
-  let row = [],
-    cell = '',
-    quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (c === '"' && (quoted || !cell)) {
-      if (quoted && text[i + 1] === '"') {
-        cell += '"';
-        i++;
-      } else quoted = !quoted;
-    } else if (!quoted && c === delimiter) {
-      row.push(cell.trim());
-      cell = '';
-    } else if (!quoted && (c === '\n' || c === '\r')) {
-      row.push(cell.trim());
-      cell = '';
-      if (row.some(Boolean)) lines.push(row);
-      row = [];
-      if (text[i + 1] === '\n') i++;
-    } else cell += c;
-  }
-  if (quoted) error('Eine Zelle hat ein offenes Anführungszeichen.');
-  row.push(cell.trim());
-  if (row.some(Boolean)) lines.push(row);
+  const lines = readTable(source);
   const keys = ['name', 'price', 'unit', 'old', 'base', 'reference'];
   const aliases = [
     /^(?:produkt|artikel|name|produktname|artikelname|bezeichnung)$/,

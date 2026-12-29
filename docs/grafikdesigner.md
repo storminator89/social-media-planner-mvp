@@ -40,13 +40,32 @@ Auch „Black Week“, „Einschulung“, „BBQ“ oder „Wiesn“ führen zum
 
 ### Vom Prospekt zum Produktpost
 
-1. Öffne einen Saisonprospekt, zum Beispiel **Sommer → Sommerfrische**. Über **Angebote → Liste einfügen** übernimmst du deine Preise. Die Tabelle bietet unter **Saison** alle sieben Gestaltungen.
+1. Öffne einen Saisonprospekt, zum Beispiel **Sommer → Sommerfrische**. Über **Angebote → Liste einfügen** übernimmst du deine Preise. Die Tabelle bietet unter **Saison** alle 15 Gestaltungen.
 2. Wähle **Angebote → Einzelmotive erstellen**. Takt zeigt dir für jedes Produkt der aktuellen Seite eine Vorschau mit deinem Logo, dem Aktionszeitraum und den Preisen.
 3. Lass die gewünschten Motive ausgewählt und klicke auf **Als neues Design speichern**. Ein Motiv ergibt einen Einzelbeitrag, mehrere ergeben ein Karussell. Der Prospekt bleibt separat gespeichert.
 
 [![Die Motivauswahl mit Wassermelone, Eis, Orangenlimonade und Pfirsichen](bilder/designer-einzelmotive.jpg)](bilder/designer-einzelmotive.jpg)
 
 Vor der Veröffentlichung ersetzt du die Beispiele für Preise, Codes, Fristen und Teilnahmebedingungen. Der Designer erstellt Grafiken. Einen interaktiven Umfrage-Sticker fügst du in der jeweiligen Plattform hinzu.
+
+## Serie aus Tabelle
+
+Gestalte eine Seite. Wähle **Serie** in der Werkzeugleiste über der Seite. Das funktioniert auch mit eigenen Fotos und Texten. Jede ausgewählte Zeile wird zu einer bearbeitbaren Seite eines neuen Designs.
+
+1. Probiere es mit **Saison → Black Friday → Audio** und der [Preisliste mit acht Aktionen und 32 Artikeln](vorlagen/Takt-Aktionspreise.xlsx). Klicke auf **Excel oder CSV öffnen** und wähle das Blatt **Black Friday**. Mit **Beispiel** kannst du den Ablauf auch ohne Datei ausprobieren.
+2. Unter **Felder** siehst du die Zuordnung zu den Spalten. Klicke im Motiv auf einen Text oder ein Foto, um direkt zur zugehörigen Auswahl zu springen. **Wie Vorlage** lässt das Feld unverändert.
+3. Über das kleine Bildsymbol neben **Foto** kannst du für die gezeigte Zeile ein anderes Bild aus der Mediathek wählen oder eines hochladen. Bei einem fehlenden oder mehrdeutigen Treffer fordert Takt dich zur Auswahl auf.
+4. Über **Zeilen** wählst du bis zu zehn Seiten aus. Mit dem Stift änderst du zum Beispiel den Preis einer Zeile. Prüfe die Vorschau, die Angaben zum niedrigsten Preis und den Gültigkeitszeitraum.
+5. Mit **Seiten erstellen** öffnest du die Serie als neues Design. Die Vorlage bleibt erhalten. Unter **Verwenden** kannst du einzelne Seiten oder ein Karussell für einen Beitrag auswählen.
+
+[![Die Black-Friday-Serie mit Spaltenzuordnung, vier Produktmotiven und der Vorschau eines Lautsprechers](bilder/designer-serie.jpg)](bilder/designer-serie.jpg)
+
+### Eigene Daten und Platzhalter
+
+- **Excel-Vorlage** lädt eine XLSX-Datei mit den Feldern der aktuellen Seite herunter. Benenne deine Ebenen vorher über **Ebenen → Stift**, etwa „Filiale“ und „Angebot“. Auch eine eingefügte Tabelle mit Spaltennamen ist möglich.
+- Schreibe zum Beispiel `Hallo {{Vorname}} in {{Stadt}}!` in eine Textebene. Die Spalten **Vorname** und **Stadt** füllen die Platzhalter. Schriftart und Formatierung des ersten Zeichens eines Platzhalters bleiben erhalten. Für eigene Bildbeschreibungen verwendest du die Spalte **Alternativtext**.
+- Die Spalte **Foto** kann den vollständigen Dateinamen eines Bildes aus der Mediathek enthalten. Für bekannte Produktnamen findet Takt auch ohne eigene Fotospalte passende Bilder. Gesperrte und ausgeblendete Texte und Fotos stehen für die direkte Zuordnung nicht zur Wahl.
+- Takt liest XLSX-Dateien bis 4 MB im Browser. Pro Tabelle sind bis zu 80 Spalten, 100 Datenzeilen und 64.000 Zeichen möglich. Kopiere bei Formeln die berechneten Werte als Text. Takt speichert die ausgewählten Motive und ausdrücklich hochgeladene Fotos. Die Tabellendatei selbst bleibt auf deinem Gerät.
 
 ## Eigene Ebenen hinzufügen
 
@@ -76,9 +95,9 @@ Unter **Farben & Schriften** kannst du mit **Farben aus Logo** die Hausfarben di
 
 [Excel-Vorlage mit Preischeck](vorlagen/Takt-Wochenangebote.xlsx) · [CSV zum direkten Import](vorlagen/Takt-Wochenangebote.csv)
 
-Beide Dateien enthalten dieselben acht Beispielartikel. In Excel bearbeitest du zuerst das Blatt **Angebote**. Das Blatt **Preischeck** berechnet den Rabatt und weist auf fehlende Werte hin. Kopiere aus **Angebote** die Spalten A bis F mit der Kopfzeile bis zum letzten Artikel. Mit vier Artikeln pro Seite erhältst du zwei Grafiken.
+Beide Dateien enthalten dieselben acht Beispielartikel. In Excel bearbeitest du zuerst das Blatt **Angebote**. Das Blatt **Preischeck** berechnet den Rabatt und weist auf fehlende Werte hin. Öffne **Angebote → Liste einfügen → Excel oder CSV** und wähle das Blatt **Angebote**. Mit vier Artikeln pro Seite erhältst du zwei Grafiken.
 
-Kopiere deine Tabelle einschließlich der Überschriften aus Excel oder einem Tabellenprogramm. Öffne **Liste einfügen** und füge sie ein. Du kannst auch eine UTF-8-Datei mit **CSV laden** einlesen. Takt versteht Tabulatoren, Semikolon und Komma. Bei Dezimalkommas empfiehlt sich Semikolon als Trennzeichen.
+Kopiere deine Tabelle einschließlich der Überschriften aus Excel oder einem Tabellenprogramm. Öffne **Liste einfügen** und füge sie ein. Über **Excel oder CSV** kannst du auch eine UTF-8-Datei einlesen. Takt versteht Tabulatoren, Semikolon und Komma. Bei Dezimalkommas empfiehlt sich Semikolon als Trennzeichen.
 
 ```csv
 Produkt;Neuer Preis;Einheit;Alter Preis;Grundpreis;Tiefstpreis

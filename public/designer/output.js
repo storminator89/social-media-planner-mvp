@@ -2,52 +2,8 @@ import {BLUESKY_MAX_IMAGE_BYTES, PINTEREST_MAX_IMAGE_BYTES} from '../data-client
 import {isSavedImage} from '../saved-images.js';
 import {exportImage} from './render.js';
 
-const crcTable = Uint32Array.from({length: 256}, (_, i) => {
-  let entry = i;
-  for (let bit = 0; bit < 8; bit++) entry = entry & 1 ? 0xedb88320 ^ (entry >>> 1) : entry >>> 1;
-  return entry >>> 0;
-});
-function checksum(bytes) {
-  let sum = 0xffffffff;
-  for (const byte of bytes) sum = crcTable[(sum ^ byte) & 0xff] ^ (sum >>> 8);
-  return (sum ^ 0xffffffff) >>> 0;
-}
-function words(...values) {
-  const bytes = new Uint8Array(values.reduce((n, value) => n + (Array.isArray(value) ? 4 : 2), 0));
-  const view = new DataView(bytes.buffer);
-  let offset = 0;
-  for (const value of values) {
-    if (Array.isArray(value)) {
-      view.setUint32(offset, value[0], true);
-      offset += 4;
-    } else {
-      view.setUint16(offset, value, true);
-      offset += 2;
-    }
-  }
-  return bytes;
-}
-// PNG and JPEG are already compressed. Write a standard UTF-8 ZIP (store)
-// one file at a time and retain Blob slices instead of growing a byte array.
-export async function pictureArchive(files) {
-  const parts = [],
-    directory = [];
-  let offset = 0,
-    bytes = 0;
-  for (const file of files) {
-    const name = new TextEncoder().encode(file.name);
-    const crc = checksum(new Uint8Array(await file.arrayBuffer()));
-    const common = [20, 0x800, 0, 0, 33, [crc], [file.size], [file.size], name.length, 0];
-    const head = words([0x04034b50], ...common);
-    const entry = words([0x02014b50], 20, ...common, 0, 0, 0, [0], [offset]);
-    parts.push(head, name, file);
-    directory.push(entry, name);
-    offset += head.length + name.length + file.size;
-    bytes += entry.length + name.length;
-  }
-  const end = words([0x06054b50], 0, 0, files.length, files.length, [bytes], [offset], 0);
-  return new Blob([...parts, ...directory, end], {type: 'application/zip'});
-}
+import {zipFiles as pictureArchive} from './archive.js';
+export {pictureArchive};
 export function exportName(name) {
   return (
     name

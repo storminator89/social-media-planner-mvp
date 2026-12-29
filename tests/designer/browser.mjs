@@ -82,6 +82,27 @@ export async function designerBrowser(context, origin, shots) {
     await shot('themen-mobil');
     await page.setViewportSize(originalSize);
     assert.equal(await el('season', 'school').getAttribute('aria-pressed'), 'true');
+    await click('template', 'school-offer');
+    await click('series');
+    await locate('[data-batch-file]').setInputFiles(
+      new URL('../../docs/vorlagen/Takt-Aktionspreise.xlsx', import.meta.url).pathname
+    );
+    await click('load-sheet', '5');
+    await wait('[data-gd=batch-create]:enabled');
+    assert.equal(await page.locator('.gd-batch-thumbs canvas').count(), 4);
+    await click('batch-view', '1');
+    assert.equal(await locate('[data-bind-id=item0-name] small').innerText(), 'Buntstifte');
+    await shot('serie');
+    await click('batch-tab', 'rows');
+    await click('batch-edit', '1');
+    await locate('[data-cell-number="1"]').fill('2,59');
+    await wait('[data-gd=batch-create]:enabled');
+    await click('batch-create');
+    await wait('.gd-page[data-value="3"]');
+    await click('page', '1');
+    assert.equal(await field('price').inputValue(), '2,59 €');
+    await click('back');
+    await click('section', 'templates');
     await click('season', 'carnival');
     assert.equal(await page.locator('.gd-cards .gd-card').count(), 5);
     await click('template', 'offers-carnival-4');
