@@ -1,3 +1,10 @@
+## Designer animation and short clips
+
+- Animate a single design, a carousel or selected pages. Adjust page and layer timing, preserve price groups, preview page transitions and add one of five optional seasonal effects.
+- Save validated, reversible motion settings with the design. Keep all existing still exports independent of animation.
+- Render silent, frame-timed H.264 MP4 or VP8 WebM locally where the browser supports WebCodecs. Download or open the clip in the composer without replacing existing media. Accept the sRGB and BT.709 combination used by browser canvas encoders in the original-video preflight.
+- Stabilize the X lifecycle regression test by advancing its fixture clock only once the transport is pending. Production authentication behavior is unchanged.
+
 ## Designer layout tools
 
 - Arrange selected photos and grouped elements in a grid. Preview cropping, margins, gaps and order, apply in one undoable step and optionally keep the guides.

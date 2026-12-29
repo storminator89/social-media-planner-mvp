@@ -268,6 +268,21 @@ Doppelklicke auf einen Strich oder wähle ihn und öffne **Strich**. Ändere Far
 
 Auf dem Mac nutze die Befehlstaste für die Strg-Kürzel. Weitere Befehle findest du über das Fragezeichen im Designer.
 
+## Animieren und als Video verwenden
+
+Öffne eine Angebotsseite, ein Karussell oder eine Serie aus der Preisliste und klicke auf **Animieren**. Für einen Ausschnitt wählst du unter **Verwenden → Seiten → Auswahl** die gewünschten Seiten und wechselst zu **Video**.
+
+[![Die Vorschau von vier Angeboten mit Zeitleiste, Effekten und Seitendauer](bilder/designer-animieren.jpg)](bilder/designer-animieren.jpg)
+
+1. Wähle unter **Seite** einen Look, etwa **Pop**. Stelle die Dauer von 1 bis 12 Sekunden ein. Bei mehreren Seiten wählst du zusätzlich einen Übergang. Auf der ersten Seite gilt die Übergangswahl für die Serie. Auf einer Folgeseite änderst du nur deren Einstieg.
+2. Aktiviere bei Bedarf **Glanz**, **Schnee**, **Konfetti**, **Feuerwerk** oder **Blüten**. Über **Auf alle Seiten anwenden** übernimmst du Look, Dauer, Übergang und Effekt für die gesamte Auswahl.
+3. Klicke im Motiv auf einen Preis oder wähle unter **Ebene** eine Gruppe. Stelle Einstieg und Ausgang ein. Ziehe die beiden Griffe, um festzulegen, wann das Element sichtbar ist. Probiere **Tippen** für Text und **Zeichnen** für eigene Striche.
+4. Überprüfe den Ablauf mit der Wiedergabetaste, der Zeitleiste und den kleinen Seitenvorschauen. **Übernehmen** speichert alle Einstellungen in einem Bearbeitungsschritt. Mit **Rückgängig** stellst du den vorigen Stand wieder her.
+
+Unter **Video** kannst du den stummen Clip mit 25 Bildern pro Sekunde herunterladen oder mit **Beitrag planen** in den Beitragseditor übernehmen. Speichere dort den Entwurf oder lege einen Termin fest. Ein Klick im Designer veröffentlicht nichts. Ein bestehender Beitrag mit Anhängen muss vor der Videoübernahme frei von anderen Medien sein.
+
+Der Export läuft lokal mit WebCodecs. Abhängig vom Browser stehen MP4 mit H.264 bis 1080p und WebM mit VP8 bis 720p zur Verfügung. Transparente Bereiche erscheinen im Video weiß. Die Auflösung steht am jeweiligen Format. Für die Übernahme in Takt gilt die Videogrenze von 8 MiB, für den Download 64 MiB. Bei größeren Dateien kürze die Dauer oder wähle eine kleinere Auflösung. Der direkte Versand hängt vom gewählten Kanal ab.
+
 ## Formate und Ausgabe
 
 Die Formatwahl enthält 77 Voreinstellungen für alle elf Takt-Kanäle, darunter ein Instagram-Karussell mit 1080 × 1350 Pixeln, eine Story mit 1080 × 1920 und eine Facebook-Linkvorschau mit 1200 × 630. Eigene Größen dürfen je Seite 160 bis 4096 Pixel und insgesamt bis zu zwölf Megapixel haben. Das längste Seitenverhältnis beträgt 6 zu 1.
@@ -278,6 +293,7 @@ Wenn du das Format wechselst, kannst du eine Kopie anlegen und für diesen Kanal
 
 | Unter **Verwenden** | Ergebnis |
 | --- | --- |
+| **Video** | Die gewählten Seiten als Clip animieren, herunterladen oder in einen Beitrag übernehmen. |
 | **Beitrag planen** oder **In Beitrag übernehmen** | Öffnet den Editor oder fügt die gewählten Bilder in den geöffneten Beitrag ein. Die Veröffentlichung braucht weiterhin deine Freigabe. |
 | **In Mediathek** | Speichert die fertigen Bilder mit Alternativtext. Die Ebenen bleiben unter **Meine Designs** bearbeitbar. |
 | **Download** | Gibt JPEG oder PNG aus. PNG kann Transparenz bewahren. Mehrere Seiten erhältst du als ZIP. |

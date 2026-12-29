@@ -18,15 +18,15 @@ export function pictureUrl(source) {
   throw Error('Bildquelle prüfen.');
 }
 
-export function drawLayer(ctx, item, image) {
+export function drawLayer(ctx, item, image, textEnd) {
   if (item.type === 'blank' || item.hidden || !item.opacity) return;
   ctx.save();
-  ctx.globalAlpha = item.opacity;
+  ctx.globalAlpha *= item.opacity;
   ctx.translate(item.x + item.w / 2, item.y + item.h / 2);
   ctx.rotate(radians(item.angle));
   ctx.translate(-item.w / 2, -item.h / 2);
   try {
-    if (item.type === 'text') drawText(ctx, item);
+    if (item.type === 'text') drawText(ctx, item, textEnd);
     else if (item.type === 'shape') drawShape(ctx, item);
     else drawPhoto(ctx, item, image);
   } finally {

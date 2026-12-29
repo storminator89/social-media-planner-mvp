@@ -2835,6 +2835,7 @@ async function showDesigner(button,season){
       assist(options){
         openAIDesk({...options,inEditor:true,channels,...(inEditor?{brands:composerBrands}:{})});
       },
+      canAttachVideo:!replacing&&(!inEditor||composerImages.length===0),
       hasText:!!previousCaption.trim(),linkedCaption:replacing&&composerImages.length===1?previousCaption:null,
       remaining:replacing?1:inEditor?10-composerImages.length:10,
       remember(record){
@@ -2842,10 +2843,14 @@ async function showDesigner(button,season){
         document.dispatchEvent(new Event('takt-gallery-changed'));
       },
       async attach(media,caption,platform){
+        // A clip enters the same transaction as a local video. Do not silently
+        // discard existing media, channels or the user's pending caption.
+        const clip=media instanceof File&&isVideoMedia(media);
+        if(clip&&(replacing||inEditor&&composerImages.length))throw Error('Entferne zuerst die Medien im Beitrag.');
         if(blocked()||!plannerLoaded||localFallback||generation!==composerGeneration||inEditor!==$('#composer').open||
           (replacing&&(!composerImages.current(target)||media.length!==1))||
           (inEditor&&(editorSnapshot()!==original||activeTextTarget!==textTarget||composerChannelMedia))){
-          throw Error('Beitrag geändert. Die Bilder sind in der Mediathek verfügbar.');
+          throw Error(clip?'Beitrag geändert. Bitte öffne ihn erneut.':'Beitrag geändert. Die Bilder sind in der Mediathek verfügbar.');
         }
         let created=false;
         if(!inEditor){
@@ -2853,10 +2858,12 @@ async function showDesigner(button,season){
           const targets=enabled?[enabled.id]:defaultPostChannels(state.channels,channel,false);
           openComposer(null,null,false,{fromLibrary:true,channels:targets});
           created=$('#composer').open&&!editingId&&!composerImages.length;
-          if(!created)throw Error('Bitte die Bilder aus der Mediathek wählen.');
+          if(!created)throw Error(clip?'Bitte öffne einen leeren Beitrag.':'Bitte die Bilder aus der Mediathek wählen.');
         }
         try{
-          if(!await openSavedImages(media,replacing?'replace':'add'))throw Error('Bilder in der Mediathek gespeichert. Bitte erneut auswählen.');
+          if(clip){
+            if(!await readVideo(media))throw Error('Video konnte nicht übernommen werden. Bitte eine andere Ausgabe wählen.');
+          }else if(!await openSavedImages(media,replacing?'replace':'add'))throw Error('Bilder in der Mediathek gespeichert. Bitte erneut auswählen.');
         }catch(error){
           if(created&&!composerImages.length&&!$('#post-text').value)closeComposer();
           throw error;

@@ -29,6 +29,11 @@ function validatePPS(nal){
 }
 function validateSlicePrefix(nal){const b=bitReader(nal,64);const first=b.ue(),kind=b.ue(),pps=b.ue();if(first>8160||kind>9||pps!==0)fail();return kind%5;}
 
+// WebCodecs exports an sRGB canvas as IEC 61966-2-1 with BT.709
+// primaries and matrix. Keep other unrecognized and HDR combinations out.
+function standardColor(p,t,m){
+ return (p===1&&t===13&&m===1)||[p,t,m].every(value=>[1,2,6].includes(value));
+}
 function spsMetadata(nal){
  if(nal.length<5||nal.length>4096||(nal[0]&0x9f)!==7)fail();
  const rb=[];let zeros=0;
@@ -48,7 +53,7 @@ function spsMetadata(nal){
  if(read(1)){
   if(read(1)){const idc=read(8);if(idc===255){const a=read(16),b=read(16);if(!a||a!==b)fail();}else if(idc!==1)fail();}
   if(read(1))read(1);
-  if(read(1)){read(3);read(1);if(read(1)){if(![1,2,6].includes(read(8))||![1,2,6].includes(read(8))||![1,2,6].includes(read(8)))fail();}}
+  if(read(1)){read(3);read(1);if(read(1)){if(!standardColor(read(8),read(8),read(8)))fail();}}
   if(read(1)){if(ue()>5||ue()>5)fail();}
   if(read(1)){const units=read(32),scale=read(32),fixed=read(1);if(!units||!scale)fail();if(scale/(2*units)>60)unsupported('Das Video überschreitet 60 Bilder/s.');}
   // HRD and custom bitstream restrictions are outside this initial profile.
@@ -113,7 +118,7 @@ function inspectLargeMP4(bytes){
   if(dv.getUint32(matrix+36)!==video.width*65536||dv.getUint32(matrix+40)!==video.height*65536)fail();
   if(mdia.some(b=>!['mdhd','hdlr','minf'].includes(b.name)))fail();
   const stbl=children(one(children(one(mdia,'minf')),'stbl'));if(stbl.some(b=>!['stsd','stts','ctts','stss','stsc','stsz','stco','co64'].includes(b.name)))fail();const stsd=one(stbl,'stsd'),entry=one(boxes(stsd.data+8,stsd.end),'avc1'),extras=boxes(entry.data+78,entry.end);
-  for(const ex of extras){if(!['avcC','pasp','btrt','colr'].includes(ex.name))fail();if(ex.name==='pasp'){need(ex.data,8,ex.end);const a=dv.getUint32(ex.data),b=dv.getUint32(ex.data+4);if(ex.end-ex.data!==8||!a||a!==b)fail();}if(ex.name==='colr'){const n=dv.getUint32(ex.data);if(![0x6e636c78,0x6e636c63].includes(n)||ex.end-ex.data!==(n===0x6e636c78?11:10))fail();for(let p=ex.data+4;p<ex.data+10;p+=2)if(![1,2,6].includes(dv.getUint16(p)))fail();}}
+  for(const ex of extras){if(!['avcC','pasp','btrt','colr'].includes(ex.name))fail();if(ex.name==='pasp'){need(ex.data,8,ex.end);const a=dv.getUint32(ex.data),b=dv.getUint32(ex.data+4);if(ex.end-ex.data!==8||!a||a!==b)fail();}if(ex.name==='colr'){const n=dv.getUint32(ex.data);if(![0x6e636c78,0x6e636c63].includes(n)||ex.end-ex.data!==(n===0x6e636c78?11:10))fail();if(!standardColor(dv.getUint16(ex.data+4),dv.getUint16(ex.data+6),dv.getUint16(ex.data+8)))fail();}}
   if(extras.filter(x=>x.name==='pasp').length>1||extras.filter(x=>x.name==='colr').length>1)fail();
   const avcc=one(extras,'avcC');let p=avcc.data;if((bytes[p+4]&255)!==255||(bytes[p+5]&255)!==225)fail();p+=6;need(p,2,avcc.end);const length=dv.getUint16(p);p+=2;need(p,length,avcc.end);const sps=spsMetadata(bytes.subarray(p,p+length));if(sps.width!==video.width||sps.height!==video.height||sps.constraints!==bytes[avcc.data+2]||sps.profile!==bytes[avcc.data+1]||sps.level!==bytes[avcc.data+3])fail();p+=length;need(p,3,avcc.end);if(bytes[p++]!==1)fail();const plen=dv.getUint16(p);p+=2;need(p,plen,avcc.end);if(!plen||(bytes[p]&0x9f)!==8)fail();validatePPS(bytes.subarray(p,p+plen));p+=plen;
   if(p!==avcc.end){if(sps.profile!==100||avcc.end-p!==4||bytes[p]!==253||bytes[p+1]!==248||bytes[p+2]!==248||bytes[p+3]!==0)fail();}

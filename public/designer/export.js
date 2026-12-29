@@ -1,3 +1,4 @@
+import {motionDialog} from './motion-dialog.js';
 import {formatFor} from '../workflows/design-formats.mjs';
 import {btn, esc, icon, formatTitle, pixels, popup} from './ui.js';
 import {suggestedAlt, suggestedCaption} from './market.js';
@@ -33,7 +34,7 @@ export function outputOptions(ctx) {
     </div>
     <div class="gd-share-controls">
       <div class="gd-row gd-share-kind"><b>Dateiformat</b><div class="gd-mode-row">
-        ${btn('file-type', '', 'JPEG', 'gd-tab', 'image/jpeg')}${btn('file-type', '', 'PNG', 'gd-tab', 'image/png')}
+        ${btn('file-type', '', 'JPEG', 'gd-tab', 'image/jpeg')}${btn('file-type', '', 'PNG', 'gd-tab', 'image/png')}${btn('video-export', 'film', 'Video', 'gd-tab')}
       </div></div>
       ${
         multi
@@ -149,6 +150,18 @@ export function outputOptions(ctx) {
       type = button.dataset.value;
       show();
       return;
+    }
+    if (key === 'video-export') {
+      const indices = selection();
+      if (!indices.length) {
+        note.textContent = 'Wähle mindestens eine Seite.';
+        return;
+      }
+      return motionDialog(ctx, {
+        indices,
+        previous: modal,
+        caption: q('[name=with-caption]')?.checked ? caption.value.trim() : ''
+      });
     }
     if (key === 'save-master') {
       const subset = selection().map(i => ({
