@@ -1,3 +1,5 @@
+import {drawControls, moveControl} from './stroke-nodes.js';
+import {startStroke} from './stroke-input.js';
 import {safeArea} from '../workflows/design-formats.mjs';
 import {findGroup, clamp, hits, selectionBox, outerBounds, containsPoint, radians} from './layers.js';
 import {gestureFor, previewTransform, enclosed, marquee} from './transforms.js';
@@ -22,10 +24,13 @@ export const surfaceHTML = `<div class="gd-viewer" tabindex="0" role="group" ari
   <div class="gd-room"><div class="gd-paper">
     <canvas aria-label="Aktuelles Motiv"></canvas>
     <canvas class="gd-crop-preview" hidden aria-hidden="true"></canvas>
+    <canvas class="gd-draw-canvas" hidden aria-hidden="true"></canvas>
+    <div class="gd-nib" hidden aria-hidden="true"></div>
     <div class="gd-clip"><div class="gd-safe" hidden></div></div>
     <div class="gd-hover" hidden></div>
     <div class="gd-drop-target" hidden><span>Foto ersetzen</span></div>
     <div class="gd-guides"></div>
+    <div class="gd-stroke-nodes"></div>
     <div class="gd-selection" hidden>${handles}</div>
     <div class="gd-float" hidden></div>
     <div class="gd-measure" hidden></div>
@@ -107,6 +112,9 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     canvas = first('.gd-paper canvas');
   const frame = first('.gd-selection'),
     cropCanvas = first('.gd-crop-preview'),
+    drawingCanvas = first('.gd-draw-canvas'),
+    controls = first('.gd-stroke-nodes'),
+    nib = first('.gd-nib'),
     dropFrame = first('.gd-drop-target'),
     hover = first('.gd-hover'),
     guides = first('.gd-guides'),
@@ -121,6 +129,8 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     manual = null,
     drag = null,
     brush = null,
+    drawing = null,
+    editingNodes = false,
     ghost = null,
     grab = false,
     crop = null,
@@ -190,6 +200,8 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     paintID = null;
     const maxSide = clamp(pageSize() * scale * (window.devicePixelRatio || 1) * 1.5, 1024, 4096);
     let active = pagePreview || s.page;
+    if (drag?.ink?.removed)
+      active = {...active, layers: active.layers.filter(l => !drag.ink.removed.has(l.id))};
     const draft = crop && (ghost?.items?.[0] || crop.draft);
     cropPreview(cropCanvas, viewer, paper, draft, draft && pictures.get(draft.source), scale);
     if (draft) {
@@ -245,7 +257,10 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
   function overlay() {
     hover.hidden = true;
     const items = ghost?.items || (crop ? [crop.draft] : s.selected.filter(l => !l.hidden));
-    const box = ghost?.marquee || selectionBox(items);
+    const selectedNode =
+      editingNodes && !s.locked && items.length === 1 && items[0].shape === 'ink' ? items[0] : null;
+    drawControls(controls, selectedNode, scale);
+    const box = drawing || selectedNode ? null : ghost?.marquee || selectionBox(items);
     const state = ghost?.marquee
       ? 'marquee'
       : edit.active
@@ -423,6 +438,8 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
       return true;
     }
     if (!drag && !pinch) return false;
+    drag?.ink?.clear();
+    nib.hidden = true;
     ghost = null;
     drag = null;
     pinch = null;
@@ -435,8 +452,36 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     grab = value;
     viewer.classList.toggle('gd-grab', value);
   }
+  function editNodes(value) {
+    if (value === editingNodes) return;
+    editingNodes = value;
+    overlay();
+  }
+  function drawingMode(value = null) {
+    if (drawing === value) return;
+    if (drag?.ink) cancel();
+    drawing = value;
+    viewer.classList.toggle('gd-drawing', !!drawing);
+    nib.hidden = true;
+    overlay();
+  }
+  function showTip(e) {
+    if (!drawing || grab || e.pointerType === 'touch' || pinch || (e.target !== canvas && !drag?.ink)) {
+      nib.hidden = true;
+      return;
+    }
+    const p = point(e);
+    const erase = drawing.brush === 'erase';
+    const width = erase ? 20 : Math.max(3, scale * drawing.width);
+    nib.hidden = p.x < 0 || p.y < 0 || p.x > s.size.width || p.y > s.size.height;
+    nib.style.left = px(p.x * scale);
+    nib.style.top = px(p.y * scale);
+    nib.style.width = nib.style.height = px(width);
+    nib.style.backgroundColor = erase ? '#ffffff66' : drawing.color + '88';
+  }
   function pointerDown(e) {
-    if (e.button > 1 || e.target.closest('button,.gd-inline')) return;
+    const node = e.target.closest('[data-ink-point]');
+    if (e.button > 1 || (!node && e.target.closest('button,.gd-inline'))) return;
     if (e.pointerType === 'touch') {
       touches.set(e.pointerId, e);
       if (touches.size >= 2) {
@@ -488,6 +533,21 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
       } else cropMode(false, true);
       return;
     }
+    if (drawing) {
+      if (!paper.contains(e.target)) return;
+      try {
+        lastTap = null;
+        drag = {...start, kind: 'ink', ink: startStroke(s, from, drawing, scale, drawingCanvas, schedule)};
+        showTip(e);
+      } catch (error) {
+        notify(error.message);
+      }
+      return;
+    }
+    if (node && editingNodes && s.item?.shape === 'ink' && !s.locked) {
+      drag = {...start, kind: 'node', item: s.item, index: Number(node.dataset.inkPoint)};
+      return;
+    }
     if (handle && s.ids.length && !s.locked) {
       drag = {...start, ...gestureFor(s, handle, from)};
       return;
@@ -537,6 +597,17 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
       });
       return;
     }
+    if (drawing) {
+      showTip(e);
+      if (!drag) return;
+      if (drag.ink) {
+        if (drag.pointer === e.pointerId) {
+          for (const sample of e.getCoalescedEvents?.() || []) drag.ink.move(point(sample), e.shiftKey);
+          drag.ink.move(point(e), e.shiftKey);
+        }
+        return;
+      }
+    }
     if (!drag) {
       const inside =
         !crop && e.pointerType !== 'touch' && !e.buttons && !edit.active && !grab && e.target === canvas;
@@ -561,7 +632,9 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     }
     const to = point(e);
     if (!ghost && Math.hypot(dx, dy) < (e.pointerType === 'touch' ? 6 : 3)) return;
-    if (drag.kind === 'box') ghost = {marquee: marquee(drag.from, to)};
+    if (drag.kind === 'node')
+      ghost = {items: [moveControl(drag.item, drag.index, to.x - drag.from.x, to.y - drag.from.y)]};
+    else if (drag.kind === 'box') ghost = {marquee: marquee(drag.from, to)};
     else ghost = previewTransform(drag, to, e, s.size, scale);
     overlay();
     schedule();
@@ -572,9 +645,11 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     if (!drag || drag.pointer !== e.pointerId) return;
     const prior = drag,
       final = ghost;
+    if (prior.ink && e.type === 'pointerup') prior.ink.move(point(e), e.shiftKey);
     cancel();
     if (e.type !== 'pointerup') return;
     try {
+      if (prior.ink) return prior.ink.finish();
       if (crop && final?.items) {
         adjustCrop(final.items[0]);
       } else if (final?.items) {
@@ -597,6 +672,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
         if (double || prior.drill) s.select([id]);
         if (double && item.type === 'text') startText(item);
         if (double && item.type === 'photo') dispatch('crop');
+        if (double && item.shape === 'ink' && !item.locked) dispatch('edit-stroke');
       } else lastTap = null;
     } catch (error) {
       notify(error.message);
@@ -607,6 +683,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
   listen(viewer, 'pointermove', pointerMove);
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(viewer, name, pointerUp);
   listen(viewer, 'pointerleave', () => {
+    nib.hidden = true;
     hover.hidden = true;
     if (brush) layerPreview(null);
   });
@@ -643,6 +720,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
   listen(viewer, 'contextmenu', e => {
     if (e.target.closest('.gd-inline')) return;
     e.preventDefault();
+    if (drawing || editingNodes) return;
     const item = hits(s.layers, point(e))[0];
     if (item && !s.ids.includes(item.id)) s.select(findGroup(s.layers, item).map(l => l.id));
     if (item) dispatch('tools');
@@ -677,6 +755,11 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     dropPreview,
     cancel,
     point,
+    editNodes,
+    drawingMode,
+    get drawing() {
+      return drawing;
+    },
     previewPage,
     previewFont,
     focus() {

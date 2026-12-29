@@ -50,7 +50,7 @@ Die Screenshots zeigen die aktuelle Oberfläche mit Beispieldaten aus der fiktiv
 | [Gestalten](docs/grafikdesigner.md) | [Angebote vorbereiten](docs/grafikdesigner.md#wochenangebote) |
 | --- | --- |
 | [![Galerie mit editierbaren Produktmotiven, Plakaten, Veranstaltungen und Angeboten](docs/bilder/designer-vorlagen.jpg)](docs/bilder/designer-vorlagen.jpg) | [![Wochenangebot mit vier Produkten, altem und neuem Preis sowie Grundpreis](docs/bilder/designer-wochenangebote.jpg)](docs/bilder/designer-wochenangebote.jpg) |
-| Einzelne Wörter gestalten, Bilder freistellen und aus Fotos eine Collage machen. | Liste aus Excel einfügen, Produktfotos zuordnen und für die nächste Woche kopieren. |
+| Einzelne Wörter gestalten, Fotos freistellen und [auf dem Motiv zeichnen](docs/grafikdesigner.md#zeichnen). | Liste aus Excel einfügen, Produktfotos zuordnen und für die nächste Woche kopieren. |
 
 ### Eine Woche freigeben
 

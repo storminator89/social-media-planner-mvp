@@ -378,6 +378,16 @@ export const photoFilters = Object.freeze({
   paper: 'Sepia',
   citrus: 'Sommer'
 });
+export const designBrushes = Object.freeze({
+  pen: 'Stift',
+  brush: 'Pinsel',
+  marker: 'Marker',
+  neon: 'Neon',
+  dots: 'Punkte',
+  dashes: 'Gestrichelt',
+  arrow: 'Pfeil'
+});
+export const strokePoints = 320;
 export const designShapes = Object.freeze({
   rect: 'Rechteck',
   ellipse: 'Kreis',
@@ -499,7 +509,28 @@ function layerOptions(item, keys) {
     string(value, designLimits.layerName);
     expect(value.trim() && !/[\t\r\n\u2028\u2029]/.test(value));
   });
-  if (item.type === 'text') {
+  if (item.type === 'shape' && item.shape === 'ink') {
+    // Compact normalized coordinates, not arbitrary paths or render commands.
+    expect(Object.hasOwn(item, 'stroke'));
+    optional('stroke', stroke => {
+      fields(stroke, ['brush', 'width', 'smooth', 'points']);
+      const {brush, width, smooth, points} = stroke;
+      expect(typeof brush === 'string' && Object.hasOwn(designBrushes, brush));
+      expect(Number.isInteger(width));
+      between(width, 1, 100000);
+      expect(typeof smooth === 'boolean');
+      expect(
+        Array.isArray(points) &&
+          points.length >= 2 &&
+          points.length <= strokePoints * 2 &&
+          points.length % 2 === 0
+      );
+      for (const n of points) {
+        expect(Number.isInteger(n));
+        between(n, 0, 10000);
+      }
+    });
+  } else if (item.type === 'text') {
     number('weight', 100, 1000);
     number('bend', -180, 180);
     number('strength', 0, 2.5);
@@ -577,7 +608,9 @@ function validateLayer(item, media) {
   between(item.radius, 0, 50);
   if (item.type === 'shape') {
     color(item.color);
-    expect(typeof item.shape === 'string' && Object.hasOwn(designShapes, item.shape));
+    expect(
+      typeof item.shape === 'string' && (item.shape === 'ink' || Object.hasOwn(designShapes, item.shape))
+    );
     expect(typeof item.outline === 'boolean');
     return;
   }

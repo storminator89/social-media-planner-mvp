@@ -1,3 +1,9 @@
+## Editable drawing layers
+
+- Draw on a design with seven brushes, including markers, arrows and neon. Pause to straighten a line or finish a geometric shape. The eraser targets unlocked drawing strokes.
+- Edit the points and brush of a stroke after saving. Drawing layers use bounded numeric coordinates, fit with the page, and follow the same undo, preview and export path as other graphics.
+- Added touch gestures, keyboard access to control points, and drawing tests for the shared design model.
+
 ## Designer styles
 
 - Preview 16 color and font pairings on the current design. Apply both or just one, try palette variants, and restyle a whole carousel in one undoable step.

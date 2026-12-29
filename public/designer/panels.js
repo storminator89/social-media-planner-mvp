@@ -1,3 +1,4 @@
+import {drawPanel, drawEntry, drawingOptions, paintNibs} from './stroke-panel.js';
 import {stylePanel, showLooks} from './style-panel.js';
 import {layerList, layerPreviews} from './layer-panel.js';
 import {templateCards, toggleTemplate} from './gallery.js';
@@ -48,6 +49,8 @@ const names = {
   spacing: 'Stärke und Abstände',
   lists: 'Listen',
   shape: 'Form ändern',
+  draw: 'Zeichnen',
+  stroke: 'Strich bearbeiten',
   opacity: 'Deckkraft',
   actions: 'Aktionen'
 };
@@ -189,11 +192,13 @@ export async function insertTemplate(ctx, id) {
 const accepts = (panel, s) => {
   if (panel === 'quick') return !productPage(s.page);
   if (panel === 'offers') return productPage(s.page);
-  if (['layers', 'templates', 'styles', 'text', 'shapes', 'photos', 'colors'].includes(panel)) return true;
+  if (['layers', 'templates', 'styles', 'text', 'shapes', 'draw', 'photos', 'colors'].includes(panel))
+    return true;
   if (!s.ids.length || (s.locked && panel !== 'actions')) return false;
   if (['spacing', 'effects', 'fonts', 'lists'].includes(panel)) return s.item?.type === 'text';
   if (panel === 'photo') return s.item?.type === 'photo';
-  if (panel === 'shape') return s.item?.type === 'shape';
+  if (panel === 'stroke') return s.item?.shape === 'ink';
+  if (panel === 'shape') return s.item?.type === 'shape' && s.item.shape !== 'ink';
   return true;
 };
 export function sidePanels(ctx) {
@@ -207,7 +212,12 @@ export function sidePanels(ctx) {
     stage.previewPage();
     if (next && !accepts(next, s)) next = '';
     const scroll = keep && next === ctx.panel ? body.scrollTop : 0;
+    const wasDrawing = ctx.panel === 'draw';
     ctx.panel = next;
+    stage.drawingMode(next === 'draw' ? drawingOptions(ctx) : null);
+    stage.editNodes(next === 'stroke');
+    if (wasDrawing || next === 'draw') ctx.update('tools');
+    drawer.classList.toggle('gd-draw-open', next === 'draw' || next === 'stroke');
     if (next !== 'layers') ctx.multiLayers = false;
     if (next !== 'colors') ctx.colorSwap = null;
     if (next !== 'photos') ctx.photoTarget = null;
@@ -221,7 +231,10 @@ export function sidePanels(ctx) {
         )
         .join('');
     for (const button of rail.children)
-      button.setAttribute('aria-pressed', String(next === button.dataset.value));
+      button.setAttribute(
+        'aria-pressed',
+        String((next === 'draw' || next === 'stroke' ? 'shapes' : next) === button.dataset.value)
+      );
     const active = rail.querySelector('[aria-pressed=true]');
     if (active && !keep && rail.scrollWidth > rail.clientWidth) {
       const railBox = rail.getBoundingClientRect(),
@@ -252,7 +265,10 @@ export function sidePanels(ctx) {
         case 'templates':
           return templateFilter(ctx);
         case 'shapes':
-          return shapeGrid();
+          return drawEntry() + shapeGrid();
+        case 'draw':
+        case 'stroke':
+          return drawPanel(ctx);
         case 'photos':
           return photosPanel(ctx);
         case 'offers':
@@ -278,6 +294,7 @@ export function sidePanels(ctx) {
       }
     };
     body.innerHTML = markup();
+    if (next === 'draw' || next === 'stroke') paintNibs(body);
     if (next === 'styles') showLooks(ctx, body, thumbs);
     const look = body.querySelector('.gd-brand-look');
     if (look)
@@ -309,13 +326,14 @@ export function sidePanels(ctx) {
     if (event === 'page' || event === 'restore') {
       if (
         productPage(s.page) &&
-        !['layers', 'styles'].includes(target) &&
+        !['layers', 'styles', 'draw'].includes(target) &&
         (event === 'page' || !s.ids.length)
       )
         target = 'offers';
       ctx.retail.slot = null;
     }
     if (event === 'select' || event === 'add') {
+      if (target === 'draw' && s.ids.length) target = '';
       if (target === 'colors') ctx.ink = s.item?.color ? 'color' : 'background';
       if (target === 'offers') {
         const slot = s.ids[0]?.match(/^(item\d)-/)?.[1];

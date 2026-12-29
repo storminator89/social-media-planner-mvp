@@ -1,4 +1,4 @@
-import {designShapes, designArtwork, designLimits} from '../workflows/design-model.mjs';
+import {designBrushes, designShapes, designArtwork, designLimits} from '../workflows/design-model.mjs';
 import {btn, esc, icon, small, popup} from './ui.js';
 import {centerBox, createLayer, pageLayersAllowed, shorter} from './layers.js';
 import {shapeElement} from './appearances.js';
@@ -10,6 +10,7 @@ export function layerTitle(item) {
   if (item.type === 'text')
     return item.text.trim().replace(/\s+/g, ' ').slice(0, 55).toWellFormed() || 'Leerer Text';
   if (item.type === 'photo') return designArtwork[item.source.slice(4)] || 'Foto';
+  if (item.shape === 'ink') return designBrushes[item.stroke.brush] + ' · Zeichnung';
   return designShapes[item.shape] || kinds[item.type];
 }
 const options = [

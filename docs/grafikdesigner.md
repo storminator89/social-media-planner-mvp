@@ -159,6 +159,20 @@ Das Freistellen läuft lokal im Browser. **Als Kopie verwenden** speichert eine 
 
 [![Collage mit austauschbaren Bildern und wählbaren Rastern](bilder/designer-collage.jpg)](bilder/designer-collage.jpg)
 
+## Zeichnen
+
+Öffne **Elemente → Zeichnen** oder drücke `D`. Wähle eine Farbe und die Strichstärke. Mit der Maus, einem Stift oder dem Finger zeichnest du direkt auf dem Motiv.
+
+[![Ein Neonoval betont den Angebotspreis, ein Pfeil zeigt auf die Kopfhörer](bilder/designer-zeichnen.jpg)](bilder/designer-zeichnen.jpg)
+
+Zum Unterstreichen eignet sich der Pinsel. Der Marker bleibt durchsichtig. Für eine Verbindung gibt es Punkte, Strichelung und Pfeile. Aktiviere **Gerade** oder halte beim Ziehen die Umschalttaste für eine gerade Linie. **Halten für Formen** erkennt nach einer kurzen Pause am Strichende eine Linie, ein Oval, ein Rechteck oder ein Dreieck. Zeichne einfach weiter, um die freie Linie zu behalten.
+
+Jeder Strich hat eine eigene Ebene. **Radierer** entfernt berührte Striche. Gesperrte Ebenen und deine Fotos bleiben erhalten. Mit **Fertig** verlässt du den Zeichenmodus.
+
+Doppelklicke auf einen Strich oder wähle ihn und öffne **Strich**. Ändere Farbe und Spitze oder ziehe die Punkte auf der Arbeitsfläche. Ziehe den mittleren Punkt einer Geraden, um sie zu biegen. Bei angewähltem Punkt bewegen ihn die Pfeiltasten pixelweise. Für größere Schritte halte zusätzlich die Umschalttaste.
+
+[![Bearbeitbare Punkte an einem handgezeichneten Pfeil und Werkzeug zum Wechseln der Strichform](bilder/designer-strich.jpg)](bilder/designer-strich.jpg)
+
 ## Elemente und Tastatur
 
 - Wähle mehrere Elemente mit der Umschalttaste aus. Richte sie aus, verteile sie oder gruppiere sie. Unter **Ebenen** kannst du Objekte sperren, ausblenden oder neu anordnen.
@@ -166,6 +180,9 @@ Das Freistellen läuft lokal im Browser. **Als Kopie verwenden** speichert eine 
 | Aufgabe | Tastatur |
 | --- | --- |
 | Text, Rechteck oder Kreis hinzufügen | `T`, `R` oder `C` |
+| Zeichnen ein- oder ausschalten | `D` |
+| Gerade Linie zeichnen | `Umschalt` beim Ziehen |
+| Laufenden Strich abbrechen | `Esc` |
 | Auf allen Seiten suchen und ersetzen | `Strg + F` |
 | Nummern, Aufzählung oder Checkliste im Text | `Strg + Umschalt + 7`, `8` oder `9` |
 | Textbearbeitung abschließen | `Strg + Eingabe` |

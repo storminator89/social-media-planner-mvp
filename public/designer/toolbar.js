@@ -128,6 +128,12 @@ function textTools(item) {
     ${btn('panel', '', 'Effekte', 'gd-plain', 'effects')}`;
 }
 function shapeTools(item) {
+  if (item.shape === 'ink')
+    return (
+      colorButton('Strichfarbe') +
+      btn('panel', 'draw', 'Strich', 'gd-plain', 'stroke') +
+      btn('start-draw', 'plus', 'Zeichnen')
+    );
   return (
     colorButton('Füllfarbe') +
     btn('panel', 'shape', 'Form', 'gd-plain', 'shape') +
@@ -147,6 +153,15 @@ function photoTools(item) {
 }
 function toolbarContent(s, stage) {
   const item = s.item;
+  if (stage.drawing)
+    return (
+      small('fit', 'size', 'Ansicht einpassen', '', 'data-ink-fit') +
+      (stage.drawing.brush === 'erase'
+        ? btn('choose-tip', 'draw', 'Stift', 'gd-plain', stage.drawing.previous || 'pen')
+        : btn('choose-tip', 'eraser', 'Radierer', 'gd-plain', 'erase')) +
+      divider +
+      btn('close-panel', 'check', 'Fertig', 'gd-primary')
+    );
   if (stage.crop)
     return (
       btn('cancel-crop', 'x', 'Abbrechen') +
