@@ -159,6 +159,21 @@ Das Freistellen läuft lokal im Browser. **Als Kopie verwenden** speichert eine 
 
 [![Collage mit austauschbaren Bildern und wählbaren Rastern](bilder/designer-collage.jpg)](bilder/designer-collage.jpg)
 
+## Eigene Elemente
+
+Öffne im Motiv **Elemente** und suche nach „Streichpreis“, „Gutschein“ oder „Kaffee“. Zu den 34 Grundformen kommen jeweils zwölf Preisetiketten, Sticker, gezeichnete Motive und Fotomontagen. Über **Alle 12** siehst du die ganze Kategorie.
+
+[![Die Elementauswahl mit Preisen, Stickern, Deko und Fotorahmen](bilder/designer-elemente.jpg)](bilder/designer-elemente.jpg)
+
+1. Ziehe ein Etikett auf den Artikel oder tippe es zum Einfügen an.
+2. Ersetze beide Preise und die Mengenangabe unter **Element bearbeiten**. Die Farbpunkte färben nur die Auswahl um. Bei einem Rahmen kannst du direkt das Foto ersetzen.
+3. Über **Auswahl speichern** gibst du dem Etikett einen Namen. Für eine Einzelgrafik findest du **Als Element speichern** unter **…** in der Werkzeugleiste.
+4. Öffne das nächste Motiv und gehe auf **Elemente → Eigene**. Ein Klick setzt eine unabhängige Kopie in das Design. Über **…** auf der Kachel kannst du den Eintrag umbenennen oder löschen.
+
+Die Kopie enthält sichtbare, ausgefüllte Ebenen. Der Hintergrund der Seite bleibt außen vor. Mit **Gruppe auflösen** bearbeitest du die Ebenen einzeln. Bei einem selbst gespeicherten Preisetikett sind Beträge und Rabatte freie Texte. Für berechnete Grundpreise und Rabatte verwende [Wochenangebote](#wochenangebote).
+
+**Eigene Elemente** gehören zum aktuellen Konto und belegen zusammen mit **Meine Designs** bis zu 200 Speicherplätze. Fotos aus der Mediathek bleiben verknüpft. Wenn du das Originalfoto entfernst, fehlt es auch im gespeicherten Element. Deine anderen Entwürfe bleiben bestehen, wenn du ein gespeichertes Element entfernst.
+
 ## Zeichnen
 
 Öffne **Elemente → Zeichnen** oder drücke `D`. Wähle eine Farbe und die Strichstärke. Mit der Maus, einem Stift oder dem Finger zeichnest du direkt auf dem Motiv.

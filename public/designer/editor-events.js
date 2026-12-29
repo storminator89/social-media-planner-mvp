@@ -1,3 +1,4 @@
+import {insertElement} from './element-panel.js';
 import {nudgeControl} from './stroke-nodes.js';
 import {action, inputAction, keepTyping} from './actions.js';
 import {hits} from './layers.js';
@@ -302,7 +303,9 @@ export function eventBindings(ctx) {
         ? {page: Number(value)}
         : gd === 'use-image'
           ? {source: value}
-          : null;
+          : gd === 'use-element'
+            ? {element: value}
+            : null;
     if (dragged) e.dataTransfer.setData('text/plain', 'Takt');
   });
   function layerDrop(e) {
@@ -334,6 +337,10 @@ export function eventBindings(ctx) {
         if (active !== place?.row) active?.removeAttribute('data-drop-side');
         if (place && place.row.dataset.layerId !== dragged.layerId)
           place.row.dataset.dropSide = place.above ? 'above' : 'below';
+        return;
+      }
+      if (inside && dragged?.element && !stage.crop) {
+        root.classList.add('gd-dropping');
         return;
       }
       if (inside && (dragged?.source || e.dataTransfer.types.includes('Files')) && !stage.crop) {
@@ -372,6 +379,10 @@ export function eventBindings(ctx) {
     const item = targetAt(e);
     const target = item ? {id: item.id} : null;
     stage.stopText();
+    if (current?.element) {
+      void task('Element wird eingefügt', () => insertElement(ctx, current.element, at));
+      return;
+    }
     if (current?.source) void task('Bild wird geladen', () => insertPhoto(ctx, current.source, target, at));
     else upload(e.dataTransfer.files[0], target, at);
   });

@@ -1,3 +1,9 @@
+## Reusable designer elements
+
+- Added 48 searchable, editable pieces and 12 new vector shapes. Insert by click, tap or drag, edit grouped text and colors in one panel, and change frame photos without breaking the group.
+- Save visible layers, strokes and images as independent, reusable elements in the signed-in planner. Copies receive fresh layer, group and grid identities.
+- Keep element snapshots separate from saved designs and export receipts. Both share the existing quota, ownership, media and version checks. No database migration is required.
+
 ## Editable drawing layers
 
 - Draw on a design with seven brushes, including markers, arrows and neon. Pause to straighten a line or finish a geometric shape. The eraser targets unlocked drawing strokes.

@@ -1,4 +1,5 @@
-import {drawPanel, drawEntry, drawingOptions, paintNibs} from './stroke-panel.js';
+import {adjustPanel, elementPanel, fillElements} from './element-panel.js';
+import {drawPanel, drawingOptions, paintNibs} from './stroke-panel.js';
 import {stylePanel, showLooks} from './style-panel.js';
 import {layerList, layerPreviews} from './layer-panel.js';
 import {templateCards, toggleTemplate} from './gallery.js';
@@ -19,7 +20,7 @@ import {
 } from './market.js';
 import {pagePalette} from './palette.js';
 import {btn, esc, icon, small, decide, formatTitle} from './ui.js';
-import {drawShapes, shapeGrid, colorPanel, lookPanel, paintSamples} from './appearances.js';
+import {drawShapes, colorPanel, lookPanel, paintSamples} from './appearances.js';
 import {fontPanel, listFonts, pairStyles, typePanel} from './typography.js';
 import {photosPanel, previewArt} from './photos.js';
 import {offersPanel} from './retail.js';
@@ -52,6 +53,7 @@ const names = {
   draw: 'Zeichnen',
   stroke: 'Strich bearbeiten',
   opacity: 'Deckkraft',
+  adjust: 'Element bearbeiten',
   actions: 'Aktionen'
 };
 
@@ -61,6 +63,7 @@ function actions(s) {
     ${item?.type === 'text' ? btn('edit', 'edit', 'Text bearbeiten') : ''}
     ${item?.type === 'photo' ? btn('replace', 'image-plus', 'Foto ersetzen') + btn('background-photo', 'full', 'Als Hintergrund') : ''}
     ${item && !item.locked ? btn('rename-layer', 'edit', 'Ebene umbenennen') : ''}
+    ${s.selected.some(l => l.type !== 'blank' && !l.hidden && l.opacity > 0) ? btn('save-element', 'folder', 'Als Element speichern') : ''}
     ${btn('duplicate', 'copy', 'Duplizieren')}
     ${btn('lock', s.locked ? 'unlock' : 'lock', s.locked ? 'Entsperren' : 'Sperren')}
     ${btn('hide', 'hidden', 'Ausblenden')}
@@ -196,6 +199,7 @@ const accepts = (panel, s) => {
     return true;
   if (!s.ids.length || (s.locked && panel !== 'actions')) return false;
   if (['spacing', 'effects', 'fonts', 'lists'].includes(panel)) return s.item?.type === 'text';
+  if (panel === 'adjust') return s.ids.length > 1;
   if (panel === 'photo') return s.item?.type === 'photo';
   if (panel === 'stroke') return s.item?.shape === 'ink';
   if (panel === 'shape') return s.item?.type === 'shape' && s.item.shape !== 'ink';
@@ -214,6 +218,7 @@ export function sidePanels(ctx) {
     const scroll = keep && next === ctx.panel ? body.scrollTop : 0;
     const wasDrawing = ctx.panel === 'draw';
     ctx.panel = next;
+    ctx.recolor = null;
     stage.drawingMode(next === 'draw' ? drawingOptions(ctx) : null);
     stage.editNodes(next === 'stroke');
     if (wasDrawing || next === 'draw') ctx.update('tools');
@@ -233,7 +238,10 @@ export function sidePanels(ctx) {
     for (const button of rail.children)
       button.setAttribute(
         'aria-pressed',
-        String((next === 'draw' || next === 'stroke' ? 'shapes' : next) === button.dataset.value)
+        String(
+          (next === 'draw' || next === 'stroke' || next === 'adjust' ? 'shapes' : next) ===
+            button.dataset.value
+        )
       );
     const active = rail.querySelector('[aria-pressed=true]');
     if (active && !keep && rail.scrollWidth > rail.clientWidth) {
@@ -249,7 +257,12 @@ export function sidePanels(ctx) {
       body.replaceChildren();
       return;
     }
-    drawer.querySelector('h2').textContent = stage.crop ? 'Zuschneiden' : names[next];
+    const group = next === 'shapes' && ctx.elements?.group;
+    drawer.querySelector('h2').textContent = stage.crop
+      ? 'Zuschneiden'
+      : group === 'Eigene'
+        ? 'Eigene Elemente'
+        : group || names[next];
     const markup = () => {
       switch (next) {
         case 'quick':
@@ -265,7 +278,9 @@ export function sidePanels(ctx) {
         case 'templates':
           return templateFilter(ctx);
         case 'shapes':
-          return drawEntry() + shapeGrid();
+          return elementPanel(ctx);
+        case 'adjust':
+          return adjustPanel(ctx);
         case 'draw':
         case 'stroke':
           return drawPanel(ctx);
@@ -304,7 +319,8 @@ export function sidePanels(ctx) {
     if (next === 'layers') layerPreviews(body, thumbs, s);
     if (next === 'fonts') listFonts(body, ctx);
     if (next === 'text') pairStyles(body);
-    if (next === 'shape' || next === 'shapes') drawShapes(body);
+    if (next === 'shapes') fillElements(ctx, body, thumbs);
+    if (next === 'shape') drawShapes(body);
     if (next === 'colors') paintSamples(body);
     if (next === 'templates') browseTemplates(ctx, body, thumbs);
     previewArt(body, thumbs, s.item);
@@ -326,7 +342,7 @@ export function sidePanels(ctx) {
     if (event === 'page' || event === 'restore') {
       if (
         productPage(s.page) &&
-        !['layers', 'styles', 'draw'].includes(target) &&
+        !['layers', 'styles', 'draw', 'shapes'].includes(target) &&
         (event === 'page' || !s.ids.length)
       )
         target = 'offers';

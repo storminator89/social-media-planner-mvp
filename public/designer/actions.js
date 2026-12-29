@@ -1,3 +1,4 @@
+import {elementAction, editElementColor} from './element-panel.js';
 import {reshapeStroke} from './stroke-nodes.js';
 import {chooseTip, strokeInput} from './stroke-panel.js';
 import {styleAction} from './style-panel.js';
@@ -259,6 +260,13 @@ export async function action(ctx, key, value = '', e) {
   if (!keepTyping(key, value)) stage.stopText();
   if (offerKeys.includes(key)) return offerAction(ctx, key, value);
   switch (key) {
+    case 'browse-elements':
+    case 'use-element':
+    case 'manage-element':
+    case 'save-element':
+    case 'element-type':
+    case 'element-photo':
+      return elementAction(ctx, key, value);
     case 'start-draw':
       if (ctx.panel === 'draw') return selectPanel('');
       if (s.ids.length) s.select([]);
@@ -424,6 +432,7 @@ export async function action(ctx, key, value = '', e) {
       return;
     case 'add-mode':
       if (ctx.photoTarget?.asLayer) return selectPanel('layers');
+      if (ctx.photoTarget?.parts) return selectPanel('adjust');
       if (ctx.photoTarget?.quick) return selectPanel('quick');
       ctx.photoTarget = null;
       return selectPanel(ctx.narrow() ? '' : 'photos');
@@ -533,6 +542,11 @@ export async function action(ctx, key, value = '', e) {
 export function inputAction(ctx, input, commit = false) {
   const {s, root, stage} = ctx;
   const has = k => input.hasAttribute('data-' + k);
+  if (has('piece-text') && ctx.panel === 'adjust' && s.ids.includes(input.dataset.pieceText)) {
+    if (!commit) s.setText(input.dataset.pieceText, input.value);
+    return;
+  }
+  if (has('piece-color')) return editElementColor(ctx, input, commit);
   if (has('stroke')) return strokeInput(ctx, input, commit);
   if (has('filename')) {
     const name = input.value.trim();

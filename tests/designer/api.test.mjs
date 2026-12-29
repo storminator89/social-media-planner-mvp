@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {handlePlannerRequest} from '../../modules/data/api.mjs';
+import {asElement} from '../../public/designer/elements.js';
 import {designLimits} from '../../modules/workflows/design-model.mjs';
 import {D1TestAdapter, R2TestAdapter, request, png} from '../data/support.mjs';
 
@@ -51,8 +52,11 @@ async function fixture(t) {
   };
   const id = crypto.randomUUID();
   const {scope} = await list();
-  const send = async (method, body, {path = '/designs/' + id, owner = 'alice', key = scope, headers = {}} = {}) =>
-    api(path, {owner, body, method, headers: {'X-Planner-Design-Scope': key, ...headers}});
+  const send = async (
+    method,
+    body,
+    {path = '/designs/' + id, owner = 'alice', key = scope, headers = {}} = {}
+  ) => api(path, {owner, body, method, headers: {'X-Planner-Design-Scope': key, ...headers}});
   const media = async (owner = 'alice') =>
     (await api('/media', {method: 'POST', owner, body: png, headers: {'content-type': 'image/png'}})).json();
   return {DB, BUCKET, api, send, list, media, id, scope};
@@ -89,12 +93,59 @@ test('new designs are durable per owner, independently of planner revisions and 
   );
   assert.deepEqual(await (await api('/revision')).json(), {revision: 0});
 });
+test('reusable elements are account-scoped, indexed separately and cannot be output receipts or regular designs', async t => {
+  const {send, list, media, id} = await fixture(t);
+  const part = asElement([photo('art:coffee')], 'Café');
+  const response = await send('PUT', {version: null, data: part});
+  assert.equal(response.status, 200);
+  const {version} = await response.json();
+  const [stored] = (await list()).designs;
+  assert.equal(stored.kind, 'element');
+  assert.deepEqual(stored.size, part.size);
+  assert.deepEqual((await (await send('GET')).json()).data, part);
+  const bob = await list('bob');
+  assert.deepEqual(bob.designs, []);
+  await expectCode(await send('GET', undefined, {owner: 'bob', key: bob.scope}), 404, 'DESIGN_MISSING');
+  await expectCode(await send('PUT', {data: art(), version}), 409, 'DESIGN_CHANGED');
+  const uploaded = await media();
+  const link = await send(
+    'POST',
+    {version, items: [{mediaId: uploaded.id, page: 0}]},
+    {path: '/designs/' + id + '/outputs'}
+  );
+  assert.notEqual(link.status, 200);
+  assert.deepEqual((await list()).outputs, []);
+  const renamed = await (await send('PUT', {version, data: {...part, name: 'Frühstück'}})).json();
+  assert.ok(renamed.version);
+  await expectCode(await send('DELETE', {version}), 409, 'DESIGN_CHANGED');
+  assert.equal((await send('DELETE', {version: renamed.version})).status, 200);
+  assert.deepEqual((await list()).designs, []);
+});
+
+test('elements check photo ownership and only allow the single transparent snapshot format', async t => {
+  const {send, media} = await fixture(t);
+  const theirs = await media('bob'),
+    mine = await media();
+  const asPiece = record => asElement([photo('media:' + record.id)], 'Produktfotos');
+  await expectCode(await send('PUT', {version: null, data: asPiece(theirs)}), 400, 'DESIGN_IMAGE_MISSING');
+  await expectCode(
+    await send('PUT', {version: null, data: {...art(), kind: 'element'}}),
+    400,
+    'INVALID_DESIGN'
+  );
+  const data = asPiece(mine);
+  assert.equal((await send('PUT', {version: null, data})).status, 200);
+  assert.deepEqual((await (await send('GET')).json()).data, data);
+});
+
 test('optimistic concurrency excludes stale saves, deletes, retries and resurrection', async t => {
   const {send, list} = await fixture(t);
   const data = art();
   const {version} = await (await send('PUT', {data, version: null})).json();
   await expectCode(await send('PUT', {data, version: null}), 409, 'DESIGN_CHANGED');
-  const results = await Promise.all(['Eins', 'Zwei'].map(name => send('PUT', {data: {...data, name}, version})));
+  const results = await Promise.all(
+    ['Eins', 'Zwei'].map(name => send('PUT', {data: {...data, name}, version}))
+  );
   assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
   await expectCode(await send('DELETE', {version}), 409, 'DESIGN_CHANGED');
   const latest = (await list()).designs[0];
@@ -183,7 +234,11 @@ test('strict request and schema bounds reject URLs, forged preset sizes and unex
     Object.assign(data.pages[0].layers[0], values);
     await expectCode(await put(data), 400, 'INVALID_DESIGN');
   }
-  await expectCode(await put({...art(), name: 'x'.repeat(designLimits.bytes + 300)}), 413, 'PAYLOAD_TOO_LARGE');
+  await expectCode(
+    await put({...art(), name: 'x'.repeat(designLimits.bytes + 300)}),
+    413,
+    'PAYLOAD_TOO_LARGE'
+  );
   assert.deepEqual((await list()).designs, []);
 });
 test('limit is per account and still permits updates', async t => {

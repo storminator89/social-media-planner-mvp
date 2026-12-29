@@ -410,7 +410,19 @@ export const designShapes = Object.freeze({
   wash: 'Verlauf',
   haze: 'Licht',
   stripes: 'Streifen',
-  quote: 'Anführungszeichen'
+  quote: 'Anführungszeichen',
+  leaf: 'Blatt',
+  bolt: 'Blitz',
+  bubble: 'Sprechblase',
+  ticket: 'Preisschild',
+  ribbon: 'Banner',
+  pin: 'Ortsmarke',
+  seal: 'Abzeichen',
+  scallop: 'Wellenrand',
+  drop: 'Tropfen',
+  hex: 'Sechseck',
+  diamond: 'Raute',
+  petal: 'Blüte'
 });
 
 function expect(ok) {
@@ -633,13 +645,36 @@ function validateLayer(item, media) {
 }
 
 export function inspectDesign(data) {
-  fields(data, ['schema', 'name', 'size', 'pages']);
+  const element = Object.hasOwn(data ?? {}, 'kind');
+  fields(data, ['schema', 'name', 'size', 'pages', ...(element ? ['kind'] : [])]);
+  if (element) expect(data.kind === 'element');
   expect(data.schema === 1);
   string(data.name, 90);
   expect(data.name.trim() && !/[\r\n]/.test(data.name));
   fields(data.size, ['id', 'width', 'height']);
   expect(formatFor(data.size));
   expect(Array.isArray(data.pages) && data.pages.length >= 1 && data.pages.length <= designLimits.pages);
+  if (element) {
+    const page = data.pages[0];
+    expect(
+      data.pages.length === 1 &&
+        data.size.id === 'custom' &&
+        page?.background === 'transparent' &&
+        page.template === 'blank'
+    );
+    expect(!Object.hasOwn(page, 'style') && Array.isArray(page.layers) && page.layers.length > 0);
+    expect(
+      page.layers.every(
+        l =>
+          l &&
+          !l.hidden &&
+          !l.locked &&
+          l.opacity > 0 &&
+          l.type !== 'blank' &&
+          (l.type !== 'text' || (typeof l.text === 'string' && l.text.trim()))
+      )
+    );
+  }
   const media = new Set();
   let total = 0;
   for (const page of data.pages) {
