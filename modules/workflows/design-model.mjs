@@ -557,7 +557,104 @@ export function qrContrast(ink, paper) {
   };
   return (light(paper) + 0.05) / (light(ink) + 0.05);
 }
+export const chartTypes = Object.freeze({
+  table: 'Tabelle',
+  bars: 'Balken',
+  columns: 'Säulen',
+  line: 'Linie',
+  area: 'Fläche',
+  ring: 'Ring',
+  pie: 'Kreis',
+  stack: 'Anteile'
+});
+export const tableStyles = Object.freeze({band: 'Streifen', lines: 'Linien', box: 'Raster', cards: 'Karten'});
+export const chartLimits = Object.freeze({rows: 17, columns: 6, length: 80, colors: 6});
+// The label remains exactly as typed. Only a separate number drives the
+// geometry. Currency, percent and short unit labels are plain text.
+export function chartAmount(raw) {
+  if (typeof raw !== 'string' || raw.length > chartLimits.length) return null;
+  const match =
+    /^(?:[€$£]\s*)?([+\-−]?(?:\d{1,3}(?:\.\d{3})+,\d+|\d+(?:[.,]\d+)?))(?:\s*(?:[%€$£‰°]|[\p{Letter}]{1,10}(?:\/[\p{Letter}]{1,6})?))?$/u.exec(
+      raw.trim()
+    );
+  if (!match) return null;
+  const token = match[1].replace('−', '-');
+  const value = Number(token.includes(',') ? token.replaceAll('.', '').replace(',', '.') : token);
+  if (!Number.isFinite(value) || Math.abs(value) > 1e12) return null;
+  const unit = raw.trim().replace(match[1], '').trim();
+  if (unit.length > 0 && /^[€$£].+/u.test(unit)) return null;
+  return {value, unit};
+}
+export function chartNumber(raw) {
+  return chartAmount(raw)?.value ?? null;
+}
+export function chartIssue({chart, cells}) {
+  const {rows, columns, length} = chartLimits;
+  if (!Array.isArray(cells) || cells.length < 2 || cells.length > rows)
+    return 'Bitte eine Kopfzeile und 1 bis ' + (rows - 1) + ' Zeilen verwenden.';
+  const count = cells[0]?.length;
+  if (!Array.isArray(cells[0]) || count < 2 || count > columns)
+    return 'Bitte 2 bis ' + columns + ' Spalten verwenden.';
+  const circular = ['ring', 'pie', 'stack'].includes(chart);
+  if (circular && count !== 2)
+    return 'Für Anteile bitte genau zwei Spalten verwenden oder den Diagrammtyp wechseln.';
+  if (circular && cells.length - 1 > chartLimits.colors)
+    return 'Für Anteile bitte bis zu sechs Zeilen verwenden oder zu Balken wechseln.';
+  let positive = false;
+  const units = new Set();
+  for (const [i, row] of cells.entries()) {
+    if (!Array.isArray(row) || row.length !== count) return 'Spaltenzahl in Zeile ' + (i + 1) + ' prüfen.';
+    for (const [j, value] of row.entries()) {
+      if (
+        typeof value !== 'string' ||
+        !value.isWellFormed() ||
+        value.length > length ||
+        /[\u0000-\u001f\u007f]/.test(value)
+      )
+        return 'Bitte eine Textzeile mit bis zu ' + length + ' Zeichen pro Zelle verwenden.';
+      if (i === 0 || j === 0 || chart === 'table') continue;
+      const amount = chartAmount(value);
+      if (amount === null) return 'Zahl in ' + String.fromCharCode(65 + j) + (i + 1) + ' prüfen.';
+      const number = amount.value;
+      if (amount.unit) units.add(amount.unit);
+      if (units.size > 1) return 'Bitte eine gemeinsame Einheit für das Diagramm verwenden.';
+      if (circular && number < 0) return 'Anteile dürfen nicht negativ sein.';
+      if (number > 0) positive = true;
+    }
+  }
+  if (circular && !positive) return 'Mindestens ein Anteil muss größer als 0 sein.';
+  return '';
+}
+export const chartKeys = Object.freeze([
+  'chart',
+  'cells',
+  'font',
+  'swatches',
+  'ink',
+  'paper',
+  'legend',
+  'numbers',
+  'tableStyle',
+  'emphasis',
+  'labelScale'
+]);
+function validateChart(item) {
+  inList(item.chart, chartTypes);
+  inList(item.tableStyle, tableStyles);
+  inList(item.font, designFonts);
+  expect(!chartIssue(item));
+  expect(Array.isArray(item.swatches) && item.swatches.length === chartLimits.colors);
+  for (const paint of item.swatches) color(paint);
+  color(item.ink);
+  if (item.paper !== 'transparent') color(item.paper);
+  for (const key of ['legend', 'numbers']) expect(typeof item[key] === 'boolean');
+  expect(Number.isInteger(item.emphasis));
+  between(item.emphasis, 0, item.cells.length - 1);
+  between(item.labelScale, 0.65, 1.5);
+}
+
 const types = {
+  chart: [...shared, ...chartKeys],
   blank: [...shared],
   qr: [...shared, 'link', 'qrInk', 'qrPaper', 'pattern'],
   text: [
@@ -771,6 +868,7 @@ function validateLayer(item, media) {
   between(item.opacity, 0, 1);
   expect(typeof item.locked === 'boolean' && typeof item.hidden === 'boolean');
   if (item.type === 'blank') return;
+  if (item.type === 'chart') return validateChart(item);
   if (item.type === 'qr') {
     string(item.link, qrLinkLimit);
     if (item.link) {

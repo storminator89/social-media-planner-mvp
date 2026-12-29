@@ -34,7 +34,7 @@ export function elementPanel(ctx) {
     ${group ? btn('browse-elements', 'chevron-left', 'Alle Elemente', 'gd-plain') : ''}
     <label class="gd-search">${icon('search')}<input type="search" data-element-query aria-label="Elemente suchen" placeholder="${group === own ? 'Eigene Elemente' : group || 'Elemente'} suchen" maxlength="80" value="${esc(query)}"></label>
     ${group === own && canSave(ctx.s) ? saveButton() : ''}
-    ${!group ? `<div class="gd-piece-links" ${query ? 'hidden' : ''}>${drawEntry()}${btn('new-qr', 'qr', 'QR-Code', 'gd-soft')}${btn('browse-elements', 'folder', own, 'gd-soft', own)}</div>` : ''}
+    ${!group ? `<div class="gd-piece-links" ${query ? 'hidden' : ''}>${drawEntry()}${btn('new-qr', 'qr', 'QR-Code', 'gd-soft')}${btn('new-chart', 'chart', 'Diagramme & Tabellen', 'gd-soft gd-data-entry')}${btn('browse-elements', 'folder', own, 'gd-soft', own)}</div>` : ''}
     <div data-piece-list></div>
   </div>`;
 }
@@ -113,6 +113,26 @@ export function fillElements(ctx, body, thumbs) {
     const empty = list.querySelector('.gd-empty');
     if (empty) empty.remove();
     list.insertAdjacentHTML('afterbegin', btn('new-qr', 'qr', 'QR-Code', 'gd-soft'));
+  }
+  if (
+    query &&
+    !group &&
+    matches(
+      'Tabellen Tabelle Preise Daten Grafik Info Diagramme Diagramm Chart Excel CSV Balken Säulen Verlauf Statistiken Linien Kreis Ring'
+    )
+  ) {
+    list.querySelector('.gd-empty')?.remove();
+    const isTable = matches('Tabellen Tabelle Preislisten Excel CSV');
+    list.insertAdjacentHTML(
+      'afterbegin',
+      btn(
+        'new-chart',
+        isTable ? 'table' : 'chart',
+        isTable ? 'Tabelle' : 'Diagramm',
+        'gd-soft',
+        isTable ? 'table' : 'bars'
+      )
+    );
   }
   drawShapes(list);
   for (const canvas of list.querySelectorAll('.gd-piece-face canvas')) {

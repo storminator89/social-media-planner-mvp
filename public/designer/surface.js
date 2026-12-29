@@ -60,6 +60,9 @@ function quickButtons(s, cropping) {
   const slot = s.selected[0]?.id.match(/^(item\d)-/)?.[1];
   return [
     slot ? small('offer', 'tag', 'Angebot anpassen', slot) : '',
+    item?.type === 'chart'
+      ? small('edit-chart', item.chart === 'table' ? 'table' : 'chart', 'Daten bearbeiten')
+      : '',
     item?.type === 'qr' ? small('edit-qr', 'qr', 'QR-Code bearbeiten') : '',
     item?.type === 'text' ? small('edit', 'edit', 'Text bearbeiten') : '',
     item?.type === 'photo' ? small('replace', 'image-plus', 'Foto ersetzen') : '',
@@ -725,6 +728,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
         if (double || prior.drill) s.select([id]);
         if (double && item.type === 'text') startText(item);
         if (double && item.type === 'photo') dispatch('crop');
+        if (double && item.type === 'chart' && !item.locked) dispatch('edit-chart');
         if (double && item.type === 'qr' && !item.locked) dispatch('edit-qr');
         if (double && item.shape === 'ink' && !item.locked) dispatch('edit-stroke');
       } else lastTap = null;

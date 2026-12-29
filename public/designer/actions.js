@@ -1,3 +1,4 @@
+import {chartDialog} from './chart-dialog.js';
 import {qrDialog} from './qr-dialog.js';
 import {fillDialog} from './fill-dialog.js';
 import {designBlends} from '../workflows/design-model.mjs';
@@ -331,6 +332,13 @@ export async function action(ctx, key, value = '', e) {
     case 'remix-style':
     case 'edit-style':
       return styleAction(ctx, key, value, e);
+    case 'new-chart':
+      return chartDialog(ctx, null, value || 'bars');
+    case 'edit-chart': {
+      const target = value ? s.layers.find(l => l.id === value) : s.item;
+      if (target?.type === 'chart') return chartDialog(ctx, target);
+      return;
+    }
     case 'new-qr':
       return qrDialog(ctx);
     case 'edit-qr': {
@@ -342,6 +350,7 @@ export async function action(ctx, key, value = '', e) {
       return newLayerMenu(ctx);
     case 'add-layer':
     case 'fill-layer':
+      if (value === 'chart') return chartDialog(ctx, key === 'fill-layer' ? s.item : null);
       if (value === 'qr') return qrDialog(ctx, key === 'fill-layer' ? s.item : null);
       return addLayer(ctx, value, key === 'fill-layer');
     case 'multi-layers':

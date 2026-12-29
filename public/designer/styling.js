@@ -31,6 +31,7 @@ export function layerStyle(layer) {
   if (!layer) return null;
   const keys = {
     blank: [],
+    chart: ['ink', 'paper', 'swatches', 'font', 'tableStyle', 'labelScale'],
     qr: ['qrInk', 'qrPaper', 'pattern'],
     shape: ['color', 'radius', 'outline'],
     photo: ['radius', ...Object.keys(photoLook(layer))],
@@ -58,7 +59,9 @@ export function layerStyle(layer) {
   return {
     type: layer.type,
     values: {
-      ...Object.fromEntries(['opacity', ...keys[layer.type]].map(k => [k, layer[k]])),
+      ...Object.fromEntries(
+        ['opacity', ...keys[layer.type]].map(k => [k, k === 'swatches' ? [...layer[k]] : layer[k]])
+      ),
       ...(layer.blend ? {blend: layer.blend} : {}),
       ...(layer.photoFill ? {photoFill: structuredClone(layer.photoFill)} : {}),
       ...(layer.gradient ? {gradient: structuredClone(layer.gradient)} : {})
@@ -81,5 +84,6 @@ export function applyStyle(layer, style) {
   const {gradient, photoFill, ...values} = style.values;
   if (photoFill && layer.shape !== 'ink') layer.photoFill = structuredClone(photoFill);
   Object.assign(layer, values);
+  if (values.swatches) layer.swatches = [...values.swatches];
   if (gradient && layer.shape !== 'ink') layer.gradient = structuredClone(gradient);
 }
