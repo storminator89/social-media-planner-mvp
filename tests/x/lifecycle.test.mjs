@@ -28,7 +28,28 @@ for(const [status,expected]of [[400,'PROVIDER_REJECTED'],[401,'PROVIDER_AUTH_REQ
 for(const [label,make]of [['duplicate JSON',url=>rawResponse(url,'{"access_token":"one","access_token":"two"}')],['malformed JSON',url=>rawResponse(url,'{')],['oversized',url=>response(url,{x:'a'.repeat(70000)})],['HTML',url=>rawResponse(url,'text',200,{'Content-Type':'text/html'})],['wrong origin',url=>response('https://evil.example/',grantBody())],['redirect',url=>response(url,{},302)],['network error',()=>{throw new Error('fixture-client-secret');}]])test(`provider ${label} is fail closed without leaking`,async()=>{const calls=[],h=await harness({transport:async req=>{calls.push(req);return make(req.url);}}),done=await h.connect();assert.equal(done.result.state,'outcome_unknown');assert.equal(h.store.connections.size,0);assert.equal(calls.length,1);noSecrets(done.result);});
 test('concurrent callbacks yield only one token exchange',async()=>{const h=await harness(),a=await h.flow.begin({ownerId:OWNER,browserBinding:BROWSER});const results=await Promise.all([h.flow.completeCallback(cb(a)),h.flow.completeCallback(cb(a))]);assert.equal(results.filter(r=>r.state==='credentials_committed').length,1);assert.equal(h.calls.filter(r=>r.url===X_ENDPOINTS.token).length,1);});
 test('commit failure or uncertain persistence never reports connected or retries',async()=>{const s=fixtureStore();s.commitNewGrant=async()=>{throw new Error('fixture-access-token');};const h=await harness({store:s}),done=await h.connect();assert.equal(done.result.code,'STORE_OUTCOME_UNKNOWN');assert.equal(done.result.connected,false);assert.equal(h.calls.length,2);noSecrets(done.result);});
-test('uncooperative transport timeout prevents late identity and commit',async()=>{let release;const calls=[],h=await harness({timeoutMs:20,transport:req=>{calls.push(req);return new Promise(resolve=>release=()=>resolve(response(req.url,grantBody())));}}),done=await h.connect();assert.equal(done.result.code,'DEADLINE_EXCEEDED');release();await new Promise(r=>setTimeout(r,15));assert.equal(calls.length,1);assert.equal(h.store.connections.size,0);});
+test('uncooperative transport timeout prevents late identity and commit',async t=>{
+  const entered=Promise.withResolvers(),release=Promise.withResolvers();
+  const calls=[],timeoutMs=10000;
+  const h=await harness({timeoutMs,transport:async req=>{
+    calls.push(req);
+    entered.resolve(req);
+    await release.promise;
+    return response(req.url,grantBody());
+  }});
+  const attempt=await h.flow.begin({ownerId:OWNER,browserBinding:BROWSER});
+  // Expire the callback with an outstanding token exchange, even when setup is slow.
+  t.mock.timers.enable({apis:['setTimeout']});
+  const result=h.flow.completeCallback(cb(attempt));
+  const pending=await Promise.race([entered.promise,result.then(()=>null)]);
+  assert.equal(pending?.url,X_ENDPOINTS.token);
+  t.mock.timers.tick(timeoutMs);
+  assert.equal((await result).code,'DEADLINE_EXCEEDED');
+  release.resolve();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(calls.length,1);
+  assert.equal(h.store.connections.size,0);
+});
 test('uncooperative store timeout prevents late provider exchange',async t=>{
   const store=fixtureStore(),claim=store.claimAttempt;
   const entered=Promise.withResolvers(),release=Promise.withResolvers();

@@ -1,3 +1,4 @@
+import {motionDialog} from './motion-dialog.js';
 import {seriesDialog} from './series-dialog.js';
 import {gradientAction, gradientInput} from './gradient-panel.js';
 import {clearFill} from './gradients.js';
@@ -278,6 +279,7 @@ export async function action(ctx, key, value = '', e) {
   }
   if (!keepTyping(key, value)) stage.stopText();
   if (key === 'arrange') return arrangeDialog(ctx);
+  if (key === 'animate') return motionDialog(ctx);
   if (key.startsWith('guide-')) return guideAction(ctx, key, value);
   if (key === 'panel' && value === 'guides' && ctx.panel !== 'guides') {
     stage.rulers.show();

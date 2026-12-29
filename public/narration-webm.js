@@ -43,11 +43,22 @@ export function narratedWebM({video,audio,opus,duration}){
   const skip=opus[10]+opus[11]*256;
   const delay=Math.round(skip*1e9/48000);
   const discard=Math.max(0,Math.round((audio.length*960-skip-ms*48)*1e9/48000));
+  return webmFile({video,audio,opus,delay,discard,width:720,height:1280,ms});
+}
+
+// Silent clips use the same validated frame clock and seek index.
+export function silentWebM({video,width,height}){
+  if(![width,height].every(n=>Number.isInteger(n)&&n>=2&&n<=1280&&!(n%2))||width*height>1280*720||
+    !video.length||video.length>3000||!video[0].key||video.some(f=>!(f.data instanceof Uint8Array)||!f.data.length))
+    throw Error('Videobild fehlt.');
+  return webmFile({video,width,height,ms:video.length*40});
+}
+function webmFile({video,audio,opus,delay,discard,width,height,ms}){
   const info=element(0x1549a966,u(0x2ad7b1,1000000),element(0x4489,float64(ms)),text(0x4d80,'Takt'),text(0x5741,'Takt'));
   const tracks=element(0x1654ae6b,
     element(0xae,u(0xd7,1),u(0x73c5,1),u(0x83,1),u(0x9c,0),text(0x86,'V_VP8'),u(0x23e383,40000000),
-      element(0xe0,u(0xb0,720),u(0xba,1280))),
-    element(0xae,u(0xd7,2),u(0x73c5,2),u(0x83,2),u(0x9c,0),text(0x86,'A_OPUS'),element(0x63a2,opus),
+      element(0xe0,u(0xb0,width),u(0xba,height))),
+    !audio?bytes():element(0xae,u(0xd7,2),u(0x73c5,2),u(0x83,2),u(0x9c,0),text(0x86,'A_OPUS'),element(0x63a2,opus),
       u(0x56aa,delay),u(0x56bb,80000000),element(0xe1,element(0xb5,float64(48000)),u(0x9f,1))));
   const begin=indexTable(0,0,0).length;
   const clusters=[],cues=[];
@@ -59,7 +70,8 @@ export function narratedWebM({video,audio,opus,duration}){
     cues.push(element(0xbb,u(0xb3,base),element(0xb7,u(0xf7,1),u(0xf1,position),u(0xf0,timecode.length))));
     clusters.push(cluster);position+=cluster.length;blocks=[];
   }
-  for(let i=0;i<audio.length;i++){
+  const ticks=audio?.length??video.length*2;
+  for(let i=0;i<ticks;i++){
     const at=i*20;
     if(i%2===0&&i/2<video.length){
       const frame=video[i/2];
@@ -67,6 +79,7 @@ export function narratedWebM({video,audio,opus,duration}){
       if(frame.timestamp!==at*1000||at-base>32000)throw Error('Videobild außerhalb der Reihenfolge.');
       blocks.push(element(0xa3,bytes(0x81),unsigned(at-base,2),bytes(frame.key?0x80:0),frame.data));
     }
+    if(!audio)continue;
     const last=i===audio.length-1&&discard>0;
     const packet=join(bytes(0x82),unsigned(at-base,2),bytes(last?0:0x80),audio[i]);
     blocks.push(last?element(0xa0,element(0xa1,packet),u(0x75a2,discard,4)):element(0xa3,packet));

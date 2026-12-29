@@ -427,6 +427,53 @@ export const designShapes = Object.freeze({
   petal: 'Blüte'
 });
 
+// Motion is optional and declarative. Positions are relative to the page
+// duration, so resizing a clip or reusing an element keeps its timing.
+export const motionLooks = Object.freeze({
+  still: 'Ruhig',
+  editorial: 'Magazin',
+  burst: 'Pop',
+  flow: 'Gleiten',
+  launch: 'Auftakt',
+  reveal: 'Enthüllen',
+  story: 'Erzählen',
+  sketch: 'Skizze'
+});
+export const motionEffects = Object.freeze({
+  auto: 'Automatisch',
+  still: 'Ruhig',
+  fade: 'Einblenden',
+  lift: 'Aufsteigen',
+  left: 'Von links',
+  right: 'Von rechts',
+  pop: 'Springen',
+  stamp: 'Stempel',
+  wipe: 'Wischen',
+  turn: 'Drehen',
+  pulse: 'Pulsieren',
+  swing: 'Pendeln',
+  type: 'Tippen',
+  trace: 'Zeichnen'
+});
+export const motionTransitions = Object.freeze({
+  cut: 'Schnitt',
+  fade: 'Überblenden',
+  slide: 'Schieben',
+  rise: 'Nach oben',
+  wipe: 'Vorhang',
+  circle: 'Kreis'
+});
+export const motionOverlays = Object.freeze({
+  none: 'Ohne',
+  sparkle: 'Glanz',
+  snow: 'Schnee',
+  confetti: 'Konfetti',
+  fireworks: 'Feuerwerk',
+  petals: 'Blüten'
+});
+function inList(key, choices) {
+  expect(typeof key === 'string' && Object.hasOwn(choices, key));
+}
 function expect(ok) {
   if (!ok) throw new TypeError('Design prüfen. Eine Größe oder ein Element ist ungültig.');
 }
@@ -539,6 +586,17 @@ function layerOptions(item, keys) {
   const number = (name, min, max) => optional(name, value => between(value, min, max));
   const choice = (name, options) =>
     optional(name, value => expect(typeof value === 'string' && Object.hasOwn(options, value)));
+  if (item.type !== 'blank')
+    optional('motion', value => {
+      fields(value, ['effect', 'start', 'end', 'exit']);
+      inList(value.effect, motionEffects);
+      expect(['none', 'fade', 'lift', 'shrink'].includes(value.exit));
+      if (value.effect === 'type') expect(item.type === 'text');
+      if (value.effect === 'trace') expect(item.type === 'shape' && item.shape === 'ink');
+      expect(Number.isInteger(value.start) && Number.isInteger(value.end));
+      between(value.start, 0, 950);
+      between(value.end, value.start + 50, 1000);
+    });
   optional('label', value => {
     string(value, designLimits.layerName);
     expect(value.trim() && !/[\t\r\n\u2028\u2029]/.test(value));
@@ -744,6 +802,17 @@ export function inspectDesign(data) {
   let total = 0;
   for (const page of data.pages) {
     const keys = ['background', 'layers', 'alt', 'template'];
+    if (page && Object.hasOwn(page, 'motion')) {
+      expect(!element);
+      keys.push('motion');
+      fields(page.motion, ['look', 'frames', 'transition', 'overlay']);
+      const {look, frames, transition, overlay} = page.motion;
+      inList(look, motionLooks);
+      inList(transition, motionTransitions);
+      inList(overlay, motionOverlays);
+      expect(Number.isInteger(frames) && frames % 5 === 0);
+      between(frames, 25, 300);
+    }
     if (page && Object.hasOwn(page, 'guides')) {
       expect(!element);
       keys.push('guides');

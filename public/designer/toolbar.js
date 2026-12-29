@@ -177,6 +177,7 @@ function toolbarContent(s, stage) {
     return (
       colorButton('Hintergrundfarbe', 'background') +
       btn('panel', 'palette', 'Farben', 'gd-plain', 'colors') +
+      btn('animate', 'motion', 'Animieren', 'gd-plain') +
       divider +
       (s.layers.some(l => !l.hidden && !l.locked && ['text', 'photo'].includes(l.type))
         ? btn('series', 'table', 'Serie', 'gd-plain', '', 'title="Serie aus Tabelle"')
@@ -217,6 +218,7 @@ function toolbarContent(s, stage) {
   return (
     main +
     divider +
+    (item?.type === 'blank' ? '' : btn('animate', 'motion', 'Animieren', 'gd-plain')) +
     small('panel', 'opacity', 'Deckkraft', 'opacity') +
     btn('panel', '', 'Position', 'gd-plain', 'position') +
     small('tools', 'more', 'Aktionen')

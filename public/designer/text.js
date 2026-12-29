@@ -357,7 +357,7 @@ function lettering(ctx, layer, layout, run, x, mid, fill) {
 // Keep emoji and accents together and distribute each run by its measured
 // advances. Bending never changes the string, marks or text box.
 const segments = new Intl.Segmenter('de', {granularity: 'grapheme'});
-function arc(ctx, layer, layout, row, mid, fill) {
+function arc(ctx, layer, layout, row, mid, fill, textEnd) {
   const direction = Math.sign(layer.bend);
   const width = 2 * row.radius * Math.sin(row.width / (2 * row.radius));
   const cx = startX(layer, width) + width / 2;
@@ -371,7 +371,10 @@ function arc(ctx, layer, layout, row, mid, fill) {
       width: ctx.measureText(text).width
     }));
     const ratio = run.width / (glyphs.reduce((sum, g) => sum + g.width, 0) || 1);
+    let pos = run.from;
     for (const glyph of glyphs) {
+      pos += glyph.text.length;
+      if (pos > textEnd) return;
       const distance = glyph.width * ratio;
       const angle = (advance + distance / 2) / row.radius;
       ctx.save();
@@ -404,14 +407,15 @@ function arc(ctx, layer, layout, row, mid, fill) {
   }
 }
 
-export function drawText(ctx, layer) {
+// A partial reveal keeps the full original wrapping, alignment and glyph metrics.
+export function drawText(ctx, layer, textEnd = Infinity) {
   const layout = layoutText(ctx, layer);
   const {lines, height, size, lh, tallest} = layout;
   let top = textTop(layer, height) + (tallest ?? size) / 2;
   for (const row of lines) {
     const mid = top + (row.rise || 0) / 2;
     top += lh + (row.rise || 0);
-    if (!row.width) continue;
+    if (!row.width || row.runs[0]?.from >= textEnd) continue;
     let x = startX(layer, row.width);
     let fill = layer.color;
     if (layer.gradient) fill = gradientPaint(ctx, layer.gradient, layer.w, layer.h);
@@ -421,7 +425,7 @@ export function drawText(ctx, layer) {
       fill.addColorStop(1, layer.accent);
     }
     if (layer.bend) {
-      arc(ctx, layer, layout, row, mid, fill);
+      arc(ctx, layer, layout, row, mid, fill, textEnd);
       continue;
     }
     if (layer.effect === 'highlight') {
@@ -432,6 +436,16 @@ export function drawText(ctx, layer) {
       ctx.fill();
     }
     for (const run of row.runs) {
+      if (run.from >= textEnd) break;
+      if (run.to > textEnd) {
+        const text = run.text.slice(0, textEnd - run.from);
+        ctx.save();
+        configure(ctx, layer, size, run.style);
+        const width = ctx.measureText(text).width;
+        ctx.restore();
+        lettering(ctx, layer, layout, {...run, text, width}, x, mid, fill);
+        break;
+      }
       lettering(ctx, layer, layout, run, x, mid, fill);
       x += run.width;
     }

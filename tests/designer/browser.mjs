@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync, mkdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {directEditing} from './direct-browser.mjs';
+import {inspectComposerOriginal} from '../../public/composer-original-profile.js';
 
 export const testDesignAssets = {
   async fetch(request) {
@@ -128,6 +129,33 @@ export async function designerBrowser(context, origin, shots) {
     await wait('[data-save=saved]');
     await click('undo');
     await locate('.gd-rulers [data-guide-mark=x333333]').waitFor({state: 'detached'});
+    await wait('[data-save=saved]');
+    await click('animate');
+    await wait('[data-movie][data-ready]');
+    await click('motion-look', 'burst');
+    await locate('[data-frames]').focus();
+    await page.keyboard.press('Home');
+    await click('motion-to-video');
+    if (await el('motion-download').isEnabled()) {
+      const [clip] = await Promise.all([
+        page.waitForEvent('download', {timeout: 90000}),
+        click('motion-download')
+      ]);
+      const extension = clip.suggestedFilename().split('.').pop();
+      assert.ok(['mp4', 'webm'].includes(extension));
+      const info = inspectComposerOriginal(readFileSync(await clip.path()), 'video/' + extension);
+      assert.ok(info.width > 0 && info.height > 0);
+    }
+    await click('motion-tab', 'page');
+    await click('motion-apply');
+    await wait('[data-save=saved]');
+    await click('animate');
+    await wait('[data-movie][data-ready]');
+    assert.equal(await locate('[data-frames]').inputValue(), '25');
+    assert.equal(await el('motion-look', 'burst').getAttribute('aria-pressed'), 'true');
+    await locate('.gd-motion [data-gd=dismiss]').click();
+    await locate('.gd-motion').waitFor({state: 'detached'});
+    await click('undo');
     await wait('[data-save=saved]');
     await click('back');
     await click('section', 'templates');
