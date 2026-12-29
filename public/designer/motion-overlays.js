@@ -1,3 +1,4 @@
+import {campaignOverlay, seasonalAccent} from './motion-accents.js';
 // Repeatable particles with a per-page seed. Scrubbing, preview and encoding
 // use the same positions and timing without running a simulation in between.
 const turn = Math.PI * 2;
@@ -50,7 +51,8 @@ export function overlay(ctx, mode, size, seconds, index) {
     t = seconds,
     seed = (index + 1) * 20;
   ctx.save();
-  if (mode === 'fireworks') bursts(ctx, w, h, t, seed);
+  if (seasonalAccent(mode)) campaignOverlay(ctx, mode, w, h, t, seed, random);
+  else if (mode === 'fireworks') bursts(ctx, w, h, t, seed);
   else
     for (let i = 0; i < (mode === 'sparkle' ? 25 : 55); i++) {
       const k = seed + 7 * i;

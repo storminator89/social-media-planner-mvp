@@ -1,3 +1,9 @@
+## Seasonal campaign animation
+
+- Suggest a matching page animation for every seasonal template and offer all fifteen looks in any design. Mix duration, transition, product movement and eleven new animated accents.
+- Keep existing custom motion paths and preserve the original artwork. Draw decorative effects below QR codes and foreground type. Preview and encode using identical deterministic artwork.
+- Exercise 75 seasonal templates and every offer theme across 77 formats, as well as manual overrides, persistence, undo and the signed-in editor.
+
 ## Catalog PDFs and printable offer sheets
 
 - Export selected pages as a digital catalog, repeated vouchers, seven paper sizes and one to twelve motifs per sheet. Preview the actual page order, automatic orientation, print density and crop marks.

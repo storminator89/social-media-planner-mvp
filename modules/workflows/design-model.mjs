@@ -453,6 +453,23 @@ export const motionLooks = Object.freeze({
   story: 'Erzählen',
   sketch: 'Skizze'
 });
+export const motionCampaigns = Object.freeze({
+  blackfriday: 'Black Friday',
+  newyear: 'Silvester',
+  valentine: 'Valentinstag',
+  mothersday: 'Muttertag',
+  fathersday: 'Vatertag',
+  school: 'Schulanfang',
+  grill: 'Grillsaison',
+  oktoberfest: 'Oktoberfest',
+  christmas: 'Weihnachten',
+  easter: 'Ostern',
+  carnival: 'Karneval',
+  halloween: 'Halloween',
+  summer: 'Sommer',
+  spring: 'Frühling',
+  autumn: 'Herbst'
+});
 export const motionEffects = Object.freeze({
   auto: 'Automatisch',
   still: 'Ruhig',
@@ -483,7 +500,18 @@ export const motionOverlays = Object.freeze({
   snow: 'Schnee',
   confetti: 'Konfetti',
   fireworks: 'Feuerwerk',
-  petals: 'Blüten'
+  petals: 'Blüten',
+  glow: 'Lichtspuren',
+  hearts: 'Herzen',
+  bubbles: 'Perlen',
+  notes: 'Schulsterne',
+  embers: 'Funken',
+  checks: 'Rauten',
+  eggs: 'Ostereier',
+  bats: 'Fledermäuse',
+  sunbeam: 'Sonnenlicht',
+  flowers: 'Gänseblümchen',
+  leaves: 'Herbstlaub'
 });
 function inList(key, choices) {
   expect(typeof key === 'string' && Object.hasOwn(choices, key));
@@ -1055,7 +1083,7 @@ export function inspectDesign(data) {
       keys.push('motion');
       fields(page.motion, ['look', 'frames', 'transition', 'overlay']);
       const {look, frames, transition, overlay} = page.motion;
-      inList(look, motionLooks);
+      if (typeof look !== 'string' || !Object.hasOwn(motionCampaigns, look)) inList(look, motionLooks);
       inList(transition, motionTransitions);
       inList(overlay, motionOverlays);
       expect(Number.isInteger(frames) && frames % 5 === 0);

@@ -146,7 +146,12 @@ export async function designerBrowser(context, origin, shots) {
     await wait('[data-save=saved]');
     await click('animate');
     await wait('[data-movie][data-ready]');
+    await click('motion-theme', 'school');
+    assert.equal(await locate('[data-overlay]').inputValue(), 'notes');
+    await locate('[data-theme-select]').selectOption('valentine');
+    assert.equal(await locate('[data-overlay]').inputValue(), 'hearts');
     await click('motion-look', 'burst');
+    assert.equal(await locate('[data-overlay]').inputValue(), 'none');
     await locate('[data-frames]').focus();
     await page.keyboard.press('Home');
     await click('motion-tab', 'layer');
