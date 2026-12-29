@@ -17,6 +17,7 @@ const bar = name => `<header class="gd-bar gd-editor-bar">
   ${small('back', 'arrow-left', 'Zur Vorlagenauswahl')}
   <div class="gd-change-format"></div>
   <div class="gd-undo">${small('undo', 'undo', 'Rückgängig (Strg + Z)')}${small('redo', 'redo', 'Wiederholen (Strg + Umschalt + Z)')}</div>
+  ${small('command', 'search', 'Im Designer suchen (Strg + K)')}
   <input data-filename aria-label="Designname" placeholder="Mein Design" autocomplete="off" maxlength="90" value="${esc(name)}">
   <button type="button" class="gd-btn gd-status" data-gd="save" aria-live="polite"></button>
   ${btn('export', 'upload', 'Verwenden', 'gd-cta')}

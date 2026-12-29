@@ -18,6 +18,18 @@ Wenn dein Firmenname auf mehreren Seiten steht, öffne **Suchen und ersetzen**. 
 
 Mit dem Herz unter einer Vorlage legst du sie unter **Favoriten** ab. **Zuletzt** zeigt die letzten zwölf verwendeten Vorlagen. Takt merkt sich beides in diesem Browser pro Konto. Du kannst im geöffneten Design unter **Vorlagen** suchen. Die Suche findet auch Texte auf den hinteren Seiten eines Karussells.
 
+## Im Designer suchen
+
+Öffne die Lupe oben im Editor oder drücke **Strg + K** (Mac **⌘ + K**). Außerhalb eines Textfelds geht auch **/**. Mit den Pfeiltasten wählst du einen Treffer, mit **Enter** öffnest du ihn. **Esc** führt zurück.
+
+- **Rucksack Streichpreis** findet den alten Preis im Schulstart-Prospekt. Die Seitennummer hilft bei ähnlichen Feldern.
+- **Farbtausch** öffnet die Bearbeitung für das ausgewählte Foto. Gibt es mehrere passende Fotos und keines ist ausgewählt, kannst du eines per Vorschau wählen.
+- **Vorlagen** zeigt die Motive als Bilder. Du kannst die Suche auch auf Ebenen, Elemente, Fotos oder Schriften eingrenzen.
+
+Die zuletzt genutzten Aktionen bleiben im Schnellzugriff, solange der Editor geöffnet ist. Takt speichert deine Suchbegriffe nicht.
+
+![Vorlagen für den Schulanfang in der Designersuche](bilder/designer-suche.jpg)
+
 ## Eigene Vorlagen
 
 Lege für wiederkehrende Aktionen ein Muster an. Für einen Wochenprospekt wählst du zum Beispiel den Zeitraum, das Produktfoto, die Einheit und beide Preise als **Schnellfelder**. Logo und Gestaltung bleiben in der Vorlage.

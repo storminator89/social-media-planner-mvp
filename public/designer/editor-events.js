@@ -9,6 +9,7 @@ import {previewOriginal} from './photo-tools.js';
 import {presetPhoto} from './photo-presets.js';
 
 const keyMap = [
+  ['Strg + K · /', 'Im Designer suchen'],
   ['Strg + F', 'Suchen und ersetzen'],
   ['T · R · C', 'Text, Rechteck, Kreis'],
   ['D', 'Zeichnen ein/aus'],
@@ -70,6 +71,7 @@ function shortcuts(e, ctx) {
   }
   if (cmd && k === 's') return fire('save');
   if (cmd && k === 'f') return fire('find');
+  if (cmd && !e.altKey && !shift && k === 'k' && !stage.busy && !stage.crop) return fire('command');
   if (field) {
     if (k === 'enter' && e.target.matches('input:not([type=checkbox])')) {
       e.preventDefault();
@@ -120,6 +122,7 @@ function shortcuts(e, ctx) {
     return;
   }
   if (k === '?') return fire('help');
+  if (!cmd && !e.altKey && k === '/') return fire('command');
   if (k === 't') return fire('add-type', 'body');
   if (k === 'r' || k === 'c') return fire('shape', k === 'r' ? 'rect' : 'ellipse');
   if (!s.ids.length) return;

@@ -45,7 +45,7 @@ Die Screenshots zeigen die aktuelle Oberfläche mit Beispieldaten aus der fiktiv
 
 ### Vom Wochenangebot zum Beitrag
 
-Öffne **Mehr → Designer** oder starte im Beitragseditor. Wähle aus 209 Vorlagen und 77 Formaten.
+Öffne **Mehr → Designer** oder starte im Beitragseditor. Wähle aus 209 Vorlagen und 77 Formaten. Mit **Strg + K** oder **⌘ + K** [findest du Vorlagen, Ebenen und Werkzeuge](docs/grafikdesigner.md#im-designer-suchen).
 
 - Unter **[Saison](docs/grafikdesigner.md#saisonaktionen)** findest du Angebote, Wochenprospekte, Plakate, Storys und Karussells für 15 Anlässe, darunter Black Friday, Silvester und Schulanfang.
 - **[Schriftkunst](docs/grafikdesigner.md#text-auf-pfad)** setzt frei änderbaren Text auf Kreise, Bögen und eigene Linien. Nutze eine der neun Vorlagen oder zeichne den Schriftzug selbst.

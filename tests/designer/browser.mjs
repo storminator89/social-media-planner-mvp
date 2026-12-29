@@ -203,7 +203,11 @@ export async function designerBrowser(context, origin, shots) {
     await wait('[data-save=saved]');
     await click('panel', 'layers');
     await click('layer', 'item0-price');
-    await click('text-path');
+    await page.keyboard.press('Control+k');
+    await wait('[data-command-input]');
+    await locate('[data-command-input]').fill('Textpfad');
+    await locate('[data-command-input]').press('Enter');
+    await locate('.gd-commands').waitFor({state: 'detached'});
     await wait('[data-letters][data-ready]');
     await click('letter-preset', 'swell');
     await click('letter-clear');
