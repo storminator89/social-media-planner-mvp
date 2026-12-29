@@ -428,6 +428,19 @@ async function check(browser, width, partial = false, draftMode = false) {
     assert.equal(await dialog.locator('[data-week-state=scheduled]').count(), partial ? 3 : 5);
     assert.equal(mock.writes.length, partial ? 4 : 5);
     await page.keyboard.press('Escape');
+    if (width === 1440) {
+      await page.locator('#search').fill('keine passenden Termine');
+      await page.getByRole('button', {name: 'Ganze Woche prüfen'}).click();
+      await page.locator('#week-release[data-phase=ready]').waitFor();
+      assert.equal(await dialog.locator('[data-week-state=scheduled]').count(), 5);
+      await dialog.locator('[data-week-step="-1"]').click();
+      await dialog.locator('[data-week-plan]').click();
+      assert.equal(await page.locator('#search').inputValue(), '');
+      const previous = new Date(+data.monday - 7 * 86400000).toISOString().slice(0, 10);
+      assert.equal(await page.locator('#jump-date').inputValue(), previous);
+      assert.equal(mock.writes.length, 5);
+      assert.deepEqual(errors, []);
+    }
     console.log('Weekly release', width, 'passed', partial ? 'partial' : 'full');
   } catch (error) {
     await shot('error');

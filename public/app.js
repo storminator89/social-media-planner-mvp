@@ -1560,9 +1560,9 @@ mountWeekRelease({
   },
   goTo({action,postId,channelId,provider},week){
     if(action==='plan'){
-      anchor=week.first;range='week';channel='all';postTag=query='';calendarStatus='all';goView('calendar');
+      anchor=week.first;range='week';channel='all';postTag=query=$('#search').value='';calendarStatus='all';goView('calendar');
     }else if(action==='connections'){
-      goView('connections');connectionsPanel.focusAccount(provider);
+      goView('connections');connectionsPanel.focusAccount(provider,{channel:true});
     }else if(action==='edit')editProposal(postId);
     else if(action==='queue'){resetJournal();focusDelivery(postId,channelId);}
   }
