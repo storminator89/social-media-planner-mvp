@@ -11,11 +11,13 @@ import {gridBox} from './grids.js';
 import {seriesTemplates} from './templates-series.js';
 import {storyTemplates} from './templates-stories.js';
 import {campaignTemplates} from './templates-campaigns.js';
+import {studioTemplates} from './templates-studio.js';
 import {changeText} from './text.js';
 
 const all = [
   ...marketTemplates,
   ...campaignTemplates,
+  ...studioTemplates,
   ...storyTemplates,
   ...seriesTemplates,
   ...priceTemplates,
@@ -28,12 +30,18 @@ const featured = [
   'offers-ernte-4',
   'scoop',
   'weekend',
-  'sonic',
+  'smash',
   'sun-oil',
+  'open-mic',
   'team',
   'pick',
-  'afterfive',
+  'morning',
   'postcards',
+  'sonic',
+  'pink-shake',
+  'seaside',
+  'fruit-pick',
+  'afterfive',
   'zest',
   'ruby',
   'recipe',
@@ -42,6 +50,8 @@ const featured = [
   'voice',
   'artisan',
   'better-photos',
+  'summer-club',
+  'trunk-show',
   'golden',
   'earth',
   'fete',
@@ -193,6 +203,10 @@ export function adaptPage(page, from, to) {
       if (item.align === a.align) layer.align = b.align;
     }
     if (item.opacity === a.opacity) layer.opacity = b.opacity;
+    if (item.type === 'photo' && item.shadeAngle === a.shadeAngle && b.shadeAngle !== undefined)
+      layer.shadeAngle = b.shadeAngle;
+    if (item.type === 'photo' && item.shadeDepth === a.shadeDepth && b.shadeDepth !== undefined)
+      layer.shadeDepth = b.shadeDepth;
     if (item.radius === a.radius && b.radius !== undefined) layer.radius = b.radius;
     return normalizeLayer(layer);
   });

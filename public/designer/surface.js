@@ -1,5 +1,5 @@
 import {safeArea} from '../workflows/design-formats.mjs';
-import {findGroup, clamp, hits, selectionBox, outerBounds, containsPoint} from './layers.js';
+import {findGroup, clamp, hits, selectionBox, outerBounds, containsPoint, radians} from './layers.js';
 import {gestureFor, previewTransform, enclosed, marquee} from './transforms.js';
 import {inlineEditor} from './inline.js';
 import {paint, loadFont} from './render.js';
@@ -63,6 +63,36 @@ function quickButtons(s, cropping) {
     small('remove', 'trash', 'Löschen'),
     small('tools', 'more', 'Weitere Aktionen')
   ].join('');
+}
+// Keep rotation reachable at a page edge. A rotated item's local bottom
+// can be anywhere on screen, so test the transformed handle positions.
+export function turnHandle(box, scale, area, bar) {
+  const c = Math.cos(radians(box.angle || 0)),
+    d = Math.sin(radians(box.angle || 0));
+  const w = (box.w * scale) / 2,
+    h = (box.h * scale) / 2;
+  const px = box.x * scale + w,
+    py = box.y * scale + h;
+  const fits = ([, u, v]) => {
+    const x = px + u * c - v * d,
+      y = py + v * c + u * d;
+    return (
+      x > area.left + 16 &&
+      x < area.right - 16 &&
+      y > area.top + 16 &&
+      y < area.bottom - 16 &&
+      (x < bar.x - 19 || x > bar.x + bar.w + 19 || y < bar.y - 19 || y > bar.y + bar.h + 19)
+    );
+  };
+  return (
+    [
+      ['bottom', 0, h + 28],
+      ['right', w + 28, 0],
+      ['left', -w - 28, 0],
+      ['top', 0, -h - 28],
+      ['inner', 0, h - 31]
+    ].find(fits)?.[0] || 'bottom'
+  );
 }
 
 export function surface({s, root, pictures, notify, update, dispatch, selectionChange}) {
@@ -244,6 +274,23 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
       const top = above >= topEdge || below > bottomEdge ? above : below;
       floating.style.left = px(clamp(left, leftEdge, rightEdge));
       floating.style.top = px(clamp(top, topEdge, bottomEdge));
+      if (state === 'select')
+        frame.dataset.turn = turnHandle(
+          box,
+          scale,
+          {
+            left: screen.left - sheet.left,
+            right: screen.right - sheet.left,
+            top: screen.top - sheet.top,
+            bottom: screen.bottom - sheet.top
+          },
+          {
+            x: clamp(left, leftEdge, rightEdge),
+            y: clamp(top, topEdge, bottomEdge),
+            w: floating.offsetWidth,
+            h: floating.offsetHeight
+          }
+        );
     }
     measure.hidden = !ghost?.dimensions && ghost?.angle == null;
     if (!measure.hidden && box) {

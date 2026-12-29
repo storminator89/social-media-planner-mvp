@@ -1,3 +1,4 @@
+import {photoPaintKeys} from './photo-presets.js';
 export const cropDefaults = Object.freeze({
   zoom: 1,
   panX: 0.5,
@@ -17,13 +18,14 @@ export const toneDefaults = Object.freeze({
 });
 export const filterDefaults = Object.freeze({filter: 'original', intensity: 1});
 export const fitPhoto = Object.freeze({...cropDefaults, ...toneDefaults, ...filterDefaults, radius: 0});
+const lookKeys = [...Object.keys(toneDefaults), ...Object.keys(filterDefaults), ...photoPaintKeys];
 export function photoLook(layer) {
-  const keys = [...Object.keys(toneDefaults), ...Object.keys(filterDefaults)];
-  return Object.fromEntries(keys.filter(k => Object.hasOwn(layer, k)).map(k => [k, layer[k]]));
+  return Object.fromEntries(lookKeys.filter(k => Object.hasOwn(layer, k)).map(k => [k, layer[k]]));
 }
 export function applyPhotoLook(target, source) {
-  for (const k of [...Object.keys(toneDefaults), ...Object.keys(filterDefaults)]) delete target[k];
-  Object.assign(target, photoLook(source));
+  const look = photoLook(source);
+  for (const k of lookKeys) delete target[k];
+  Object.assign(target, look);
 }
 export function layerStyle(layer) {
   if (!layer) return null;
@@ -63,7 +65,7 @@ export function applyStyle(layer, style) {
     layer.type === 'text'
       ? ['weight', 'valign', 'bend', 'strength']
       : layer.type === 'photo'
-        ? ['frame', 'border', 'edgeColor', ...Object.keys(toneDefaults), ...Object.keys(filterDefaults)]
+        ? ['frame', 'border', 'edgeColor', ...lookKeys]
         : [];
   for (const key of optional) delete layer[key];
   Object.assign(layer, style.values);

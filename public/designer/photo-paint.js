@@ -1,6 +1,7 @@
 import {marketArtwork} from '../workflows/design-model.mjs';
 import {framePath} from './frames.js';
 import {photoPlacement} from './photo-geometry.js';
+import {styledPhoto} from './photo-composite.js';
 import {radians, clamp} from './layers.js';
 
 // Preset multipliers stay separate from the user's corrections. Slider 0 is
@@ -119,6 +120,9 @@ function drawSource(ctx, item, image, all = false) {
 }
 
 export function drawPhoto(ctx, item, image) {
+  styledPhoto(ctx, item, image, drawBase);
+}
+function drawBase(ctx, item, image) {
   const {w, h} = item;
   framePath(ctx, item);
   ctx.clip();
@@ -142,6 +146,7 @@ export function drawPhoto(ctx, item, image) {
   ctx.restore();
   if (item.vignette) {
     ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
     ctx.scale(w, h);
     const shade = ctx.createRadialGradient(0.5, 0.5, 0.18, 0.5, 0.5, 0.7);
     shade.addColorStop(0, 'rgba(12,6,25,0)');

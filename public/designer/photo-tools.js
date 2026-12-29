@@ -1,5 +1,7 @@
 import {photoFrames, photoFilters} from '../workflows/design-model.mjs';
 import {cutout} from './cutout.js';
+import {effectControls} from './effect-controls.js';
+import {presetPhoto, photoPaintKeys} from './photo-presets.js';
 import {range} from './appearances.js';
 import {applyPhotoLook, cropDefaults, filterDefaults, toneDefaults} from './styling.js';
 import {sourceBox} from './photo-paint.js';
@@ -9,7 +11,8 @@ import {btn, small, esc, tabs} from './ui.js';
 
 const imageTabs = [
   ['filter', 'Filter'],
-  ['tone', 'Anpassen'],
+  ['tone', 'Regler'],
+  ['effects', 'Effekte'],
   ['frame', 'Rahmen']
 ];
 const aspects = [
@@ -100,7 +103,7 @@ export function photoPanel({s, stage, photoTab}) {
     l => l.type === 'photo' && !l.locked && !l.hidden && l.id !== 'logo' && l !== item
   ).length;
   return `<div class="gd-panel-stack gd-adjust">
-    <div class="gd-mode-row">${tabs(imageTabs, tab, 'photo-tab')}</div>
+    <div class="gd-mode-row gd-photo-tabs">${tabs(imageTabs, tab, 'photo-tab')}</div>
     ${
       tab === 'frame'
         ? frameControls(item)
@@ -109,7 +112,7 @@ export function photoPanel({s, stage, photoTab}) {
         ${btn('compare', 'eye', 'Vorher', 'gd-outline', '', 'title="Gedrückt halten für das Original" aria-pressed="false"')}
         ${btn('cutout', 'cutout', 'Freistellen', 'gd-outline')}
       </div>
-      ${tab === 'tone' ? toneControls(item) : filterControls(item)}
+      ${tab === 'tone' ? toneControls(item) : tab === 'effects' ? effectControls(item) : filterControls(item)}
       ${counts ? btn('look-page', 'brush', 'Auf ' + counts + ' weitere' + (counts === 1 ? 's Foto' : ' Fotos') + ' anwenden', 'gd-outline') : ''}
     `
     }
@@ -155,7 +158,9 @@ function sample(image, item) {
 export function previewOriginal(ctx, show) {
   const item = ctx.s.item;
   if (item?.type !== 'photo' || ctx.stage.crop) return;
-  ctx.stage.layerPreview(show ? {...item, ...toneDefaults, ...filterDefaults} : null);
+  const original = {...item, ...toneDefaults, ...filterDefaults};
+  for (const key of photoPaintKeys) delete original[key];
+  ctx.stage.layerPreview(show ? original : null);
   ctx.root.querySelector('[data-gd="compare"]')?.setAttribute('aria-pressed', String(show));
 }
 
@@ -215,6 +220,17 @@ export function photoAction(ctx, key, value) {
     case 'filter':
       stage.layerPreview(null);
       return s.patch({filter: value, intensity: 1});
+    case 'photo-preset':
+      stage.layerPreview(null);
+      return s.patch(l => {
+        const next = presetPhoto(l, ...value.split(':'));
+        if (next === l) return;
+        for (const key of photoPaintKeys) delete l[key];
+        Object.assign(l, next);
+      });
+    case 'reverse-duo':
+      if (item.duoLow) return s.patch({duoLow: item.duoHigh, duoHigh: item.duoLow});
+      return;
     case 'reset-tone':
       return s.patch(toneDefaults);
     case 'auto-tone':

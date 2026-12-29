@@ -1,3 +1,9 @@
+## Photo effects and compact screens
+
+- Added editable shadows, sticker outlines, duotone and gradient overlays. Adjustments follow copied styles and exports. The original image remains in the media library.
+- Added eight templates, including four individually priced offers and four original product examples. The gallery now contains 95 templates.
+- Fixed a resize loop affecting smaller windows with native scrollbars and fractional scaling. Added toolbar navigation and adaptive rotation handles near the edge of a page.
+
 ## Direct editing and carousel templates
 
 - Added 20 original, editable templates, including four selectable four-page carousels, and eight bundled example photos. The gallery now contains 87 templates.

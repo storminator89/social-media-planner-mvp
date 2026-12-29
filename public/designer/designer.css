@@ -1738,6 +1738,20 @@ dialog.gd-root:not([open]) {
   width: 15px;
   height: 15px;
 }
+.gd-root [data-turn='left'] .gd-rotate {
+  left: -28px;
+  top: 50%;
+}
+.gd-root [data-turn='right'] .gd-rotate {
+  left: calc(100% + 28px);
+  top: 50%;
+}
+.gd-root [data-turn='top'] .gd-rotate {
+  top: -28px;
+}
+.gd-root [data-turn='inner'] .gd-rotate {
+  top: calc(100% - 31px);
+}
 .gd-root .gd-small-x :is(.gd-n, .gd-s),
 .gd-root .gd-small-y :is(.gd-w, .gd-e),
 .gd-root .gd-selection:not([data-state='select']) .gd-handle,
@@ -3877,4 +3891,59 @@ dialog.gd-root:not([open]) {
 }
 .gd-root .gd-viewer.gd-painting .gd-paper canvas {
   cursor: copy;
+}
+
+/* Photo effects stay within the editing panel, including at the tablet size. */
+.gd-root .gd-adjust .gd-photo-tabs .gd-tab {
+  min-width: 0;
+  padding-inline: 3px;
+  flex: 1;
+  font-size: 13px;
+}
+.gd-root .gd-effect-section {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+.gd-root .gd-effect-section > .gd-row {
+  justify-content: space-between;
+  min-height: 32px;
+}
+.gd-root .gd-effect-section [data-reset-fx] {
+  min-height: 32px;
+  width: 32px;
+  color: var(--gd-active);
+}
+.gd-root .gd-fx-controls {
+  display: grid;
+  gap: 10px;
+  background: var(--gd-bg);
+  padding: 12px;
+  border-radius: 14px;
+}
+.gd-root .gd-fx-controls .gd-fx-color,
+.gd-root .gd-duotone-colors {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.gd-root .gd-fx-controls .gd-fx-color {
+  width: auto;
+  flex: 0 1 auto;
+  font-size: 13px;
+  cursor: pointer;
+}
+.gd-root .gd-duotone-colors {
+  justify-content: space-between;
+  gap: 3px;
+}
+.gd-root .gd-duotone-colors .gd-btn.gd-icon {
+  width: 30px;
+  min-height: 30px;
+}
+.gd-root .gd-fx-color input[type='color'] {
+  min-width: 28px;
+  width: 32px;
+  height: 32px;
+  padding: 2px;
 }

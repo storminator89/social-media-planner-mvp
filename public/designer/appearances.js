@@ -66,6 +66,7 @@ function documentColors(s) {
     for (const l of p.layers) {
       if (l.color) colors.add(l.color);
       if (l.border && l.edgeColor) colors.add(l.edgeColor);
+      for (const name of ['shadowColor', 'duoLow', 'duoHigh', 'shadeColor']) if (l[name]) colors.add(l[name]);
       if (l.effect && l.effect !== 'none') colors.add(l.accent);
       for (const mark of l.marks || [])
         for (const v of [mark.style.color, mark.style.highlight]) if (v) colors.add(v);
