@@ -104,6 +104,7 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
     cards = q('.gd-cards');
   const filters = q('.gd-categories');
   const seasons = q('.gd-seasons');
+  seasons.onchange = event => void act('season', event.target.value);
   function fitCategories() {
     if (filters.hidden || !filters.clientWidth) return;
     const buttons = [...filters.querySelectorAll('button')],
@@ -275,6 +276,7 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
     if (key === 'season') {
       settings.season = id;
       settings.query = search.value = '';
+      seasons.querySelector('select').value = id;
       for (const button of seasons.querySelectorAll('button'))
         button.setAttribute('aria-pressed', String(button.dataset.value === id));
       showCards();

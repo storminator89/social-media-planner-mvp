@@ -6,7 +6,7 @@
 
 ## Eine Vorlage anpassen
 
-Wähle zuerst ein Format, dann ein Motiv. Unter den 130 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei Motiven mit dem Hinweis **4 Seiten** kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
+Wähle zuerst ein Format, dann ein Motiv. Unter den 170 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei Motiven mit dem Hinweis **4 Seiten** kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
 
 [![Drei ausgewählte Seiten aus dem Reisekarussell](bilder/designer-karussell.jpg)](bilder/designer-karussell.jpg)
 
@@ -20,9 +20,15 @@ Mit dem Herz unter einer Vorlage legst du sie unter **Favoriten** ab. **Zuletzt*
 
 ## Saisonaktionen
 
-Öffne **Vorlagen → Saison**. Wähle Weihnachten, Ostern, Karneval, Halloween, Sommer, Frühling oder Herbst. Über die Suche findest du auch „Fasching“, „Fastnacht“ und „Fruehling“. Die Themen stehen im Editor unter **Vorlagen** ebenfalls bereit.
+Öffne **Vorlagen → Saison** für 15 Themen mit je fünf Vorlagen. Auf schmalen Bildschirmen wechselst du über **Alle 15 Themen** zur gewünschten Aktion. Im Editor findest du dieselbe Auswahl unter **Vorlagen**.
 
-[![Die sieben Saisonfilter und die Motive für Weihnachten mit Christstollen, Lichtermarkt, Gutschein und Apfelpunsch](bilder/designer-saison.jpg)](bilder/designer-saison.jpg)
+- Für den Handel gibt es Black Friday, Schulanfang, Grillsaison und Oktoberfest.
+- Für Geschenke und Einladungen stehen Valentinstag, Muttertag und Vatertag bereit.
+- Weihnachten, Silvester, Karneval, Ostern, Halloween, Frühling, Sommer und Herbst ergänzen die Auswahl.
+
+Auch „Black Week“, „Einschulung“, „BBQ“ oder „Wiesn“ führen zum passenden Thema. Ersetze Beispielpreise, Termine und Aktionsbedingungen vor der Veröffentlichung durch deine eigenen Angaben.
+
+[![Im Designer sind alle 15 Themen und die fünf Vorlagen für Black Friday zu sehen](bilder/designer-saison.jpg)](bilder/designer-saison.jpg)
 
 | Motiv | Direkt anpassen |
 | --- | --- |

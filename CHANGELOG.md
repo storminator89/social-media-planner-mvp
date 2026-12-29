@@ -1,3 +1,9 @@
+## Retail and celebration collections
+
+- Added 40 editable templates for Black Friday, New Year's Eve, Valentine's Day, Mother's Day, Father's Day, back to school, grilling season and Oktoberfest. Each collection includes a sale, a four-product flyer, an event poster, a story and a four-page guide.
+- Added 24 transparent product cutouts and 16 photos served locally. The product examples also work with pasted price lists and generated single-product posts.
+- The seasonal gallery now shows 15 themes, with a compact native picker on smaller screens.
+
 ## Seasonal flyers and individual posts
 
 - Seven seasonal flyer styles bring the gallery to 130 templates. The 35 seasonal templates contain 56 editable pages and 36 new local images.

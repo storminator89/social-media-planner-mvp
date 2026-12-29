@@ -4169,7 +4169,10 @@ dialog.gd-root:not([open]) {
   }
 }
 
-/* A row of photo choices appears only while browsing seasonal campaigns. */
+/* Keep all fifteen themes visible on desktop without pushing the designs below the fold. */
+.gd-root .gd-season-picker {
+  display: none;
+}
 .gd-root .gd-seasons {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
@@ -4178,14 +4181,13 @@ dialog.gd-root:not([open]) {
 }
 .gd-root .gd-season {
   position: relative;
-  aspect-ratio: 1.94;
-  min-height: 72px;
+  height: clamp(62px, 5.3vw, 82px);
   isolation: isolate;
   overflow: hidden;
   border-radius: 14px;
   display: flex;
   align-items: flex-end;
-  padding: 12px;
+  padding: 9px 10px;
   color: #fff;
   background: #272542;
   box-shadow: 0 1px 3px #201d4412;
@@ -4221,9 +4223,13 @@ dialog.gd-root:not([open]) {
   height: 23px;
 }
 .gd-root .gd-season b {
-  font-size: clamp(13px, 1vw, 16px);
+  font-size: clamp(12px, 1.09vw, 15px);
+  text-shadow: 0 1px 5px #0f112c66;
   letter-spacing: -0.02em;
   font-weight: 740;
+}
+.gd-root .gd-season[data-value=''] b {
+  text-shadow: none;
 }
 .gd-root .gd-season[aria-pressed='true'] {
   box-shadow:
@@ -4232,6 +4238,12 @@ dialog.gd-root:not([open]) {
 }
 .gd-root .gd-season:focus-visible {
   outline-offset: 6px;
+}
+.gd-root .gd-season:is([data-value='blackfriday'], [data-value='mothersday']) img {
+  object-position: center 23%;
+}
+.gd-root .gd-season[data-value='newyear'] img {
+  object-position: center 30%;
 }
 .gd-root .gd-season:hover img {
   transform: scale(1.075);
@@ -4288,17 +4300,48 @@ dialog.gd-root:not([open]) {
     gap: 9px;
   }
   .gd-root .gd-season {
-    padding: 9px;
+    padding: 7px 5px;
     min-height: 64px;
   }
 }
 @media (max-width: 959px) {
   .gd-root .gd-seasons {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
+    display: block;
+    margin: 0 0 18px;
   }
   .gd-root .gd-season {
-    aspect-ratio: 2.6;
+    display: none;
+  }
+  .gd-root .gd-season-picker {
+    display: flex;
+    align-items: center;
+    position: relative;
+    border-radius: 14px;
+    background: #eeecfb;
+    color: #51408c;
+  }
+  .gd-root .gd-season-picker select {
+    width: 100%;
+    padding: 0 44px;
+    min-height: 46px;
+    background: transparent;
+    border: 0;
+    border-radius: inherit;
+    appearance: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 720;
+    font-size: 15px;
+    cursor: pointer;
+  }
+  .gd-root .gd-season-picker .takt-icon {
+    position: absolute;
+    left: 14px;
+    pointer-events: none;
+  }
+  .gd-root .gd-season-picker .takt-icon:last-child {
+    left: auto;
+    right: 14px;
   }
   .gd-root .gd-season-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4316,20 +4359,6 @@ dialog.gd-root:not([open]) {
   }
 }
 @media (max-width: 620px) {
-  .gd-root .gd-seasons {
-    gap: 10px 8px;
-    margin-bottom: 20px;
-  }
-  .gd-root .gd-season {
-    padding: 6px 1px;
-    aspect-ratio: 1.26;
-    min-height: 56px;
-    justify-content: center;
-    border-radius: 10px;
-  }
-  .gd-root .gd-season b {
-    font-size: clamp(10px, 2.85vw, 13px);
-  }
   .gd-root .gd-season-cards .gd-card > small {
     font-size: 11.5px;
     margin-top: -6px;
@@ -4354,9 +4383,6 @@ dialog.gd-root:not([open]) {
   }
 }
 @media (max-width: 370px) {
-  .gd-root .gd-season b {
-    font-size: 9.5px;
-  }
   .gd-root .gd-season-cards .gd-card > small {
     font-size: 11px;
   }

@@ -8,9 +8,28 @@ export function seasonPicker(active) {
     return `<button type="button" class="gd-season" data-gd="season" data-value="${esc(id)}"
          aria-pressed="${active === id}">${art}<b>${esc(name)}</b></button>`;
   }
+  const options = [{id: '', name: 'Alle ' + seasons.length + ' Themen'}, ...seasons];
+  // Small screens use the platform picker and keep the first designs in view.
+  const compact = `<label class="gd-season-picker">
+    ${icon('design')}
+    <select aria-label="Saisonthema wählen">${options
+      .map(
+        ({id, name}) => `<option value="${esc(id)}" ${id === active ? 'selected' : ''}>${esc(name)}</option>`
+      )
+      .join('')}</select>${icon('chevron-down')}
+  </label>`;
   return (
+    compact +
     tab('', 'Alle Themen', icon('design')) +
-    seasons.map(t => tab(t.id, t.name, `<img src="${esc(pictureUrl('art:' + t.image))}" alt="">`)).join('')
+    seasons
+      .map(t =>
+        tab(
+          t.id,
+          t.name,
+          `<img loading="lazy" decoding="async" src="${esc(pictureUrl('art:' + t.image))}" alt="">`
+        )
+      )
+      .join('')
   );
 }
 

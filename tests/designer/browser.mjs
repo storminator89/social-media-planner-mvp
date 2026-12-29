@@ -65,6 +65,23 @@ export async function designerBrowser(context, origin, shots) {
       [...document.querySelectorAll('.gd-cards canvas')].slice(0, 4).every(c => c.dataset.ready)
     );
     await shot('saison');
+    const originalSize = page.viewportSize();
+    await click('season', 'blackfriday');
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('.gd-card canvas')].slice(0, 5).every(c => c.dataset.ready)
+    );
+    assert.equal(await page.locator('.gd-cards .gd-card').count(), 5);
+    await shot('aktionstage');
+    await page.setViewportSize({width: 390, height: 844});
+    const seasonSelect = locate('.gd-season-picker select');
+    assert.equal(await seasonSelect.inputValue(), 'blackfriday');
+    await seasonSelect.selectOption('school');
+    await wait('.gd-card[data-value="school-offer"] canvas[data-ready]');
+    assert.equal(await page.locator('.gd-cards .gd-card').count(), 5);
+    assert.ok(await locate('.gd-home-scroll').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await shot('themen-mobil');
+    await page.setViewportSize(originalSize);
+    assert.equal(await el('season', 'school').getAttribute('aria-pressed'), 'true');
     await click('season', 'carnival');
     assert.equal(await page.locator('.gd-cards .gd-card').count(), 5);
     await click('template', 'offers-carnival-4');

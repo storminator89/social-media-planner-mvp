@@ -4,7 +4,10 @@ import {seasons, seasonMeta} from './seasons.js';
 import {soft, pop, stars, confetti, checker, petals, stripes} from './season-ornaments.js';
 import {shopHeader, details, saleSeal} from './offer-card.js';
 
+import {actionSales} from './action-sales.js';
+
 const offers = {
+  ...actionSales,
   christmas: {
     name: 'Stollenzeit',
     brand: 'BACKSTUBE № 5',
@@ -174,7 +177,7 @@ export const seasonSales = seasons.map(t => {
           summer: ['sun', '#ffae00'],
           spring: ['flower', '#ff83b4'],
           autumn: ['checkers', t.accent]
-        }[t.id];
+        }[t.id] ?? [p.mark, t.accent];
         const trim = {group: 'edges', square: true, bleed: true, opacity: 0.38};
         a.shape('corner-a', mark, color, [-15, -13, 46, 24], {...trim, angle: 18});
         a.shape('corner-b', mark, color, [59, 84, 53, 29], {...trim, angle: -9});
@@ -183,7 +186,8 @@ export const seasonSales = seasons.map(t => {
       }
       shopHeader(a, p.brand, t.ink, p.dates);
       p.draw(a, t);
-      const accent = ['christmas', 'carnival', 'halloween'].includes(t.id) ? t.accent : t.ink;
+      const accent =
+        p.accentPrice || ['christmas', 'carnival', 'halloween'].includes(t.id) ? t.accent : t.ink;
       details(a, [name, unit, old, price, base], t.ink, accent, p.price);
       saleSeal(a, p.sealBg || t.accent, p.sealInk || t.paper, p.seal);
     },
