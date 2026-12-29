@@ -834,6 +834,27 @@ function layerOptions(item, keys) {
   } else if (item.type === 'text') {
     number('weight', 100, 1000);
     number('bend', -180, 180);
+    optional('letterPath', value => {
+      fields(value, ['points', 'smooth', 'trip', 'upright', 'distributed', 'reverse', 'offset']);
+      const {points, trip, offset} = value;
+      expect(['once', 'loop'].includes(trip));
+      for (const field of ['smooth', 'upright', 'distributed', 'reverse'])
+        expect(typeof value[field] === 'boolean');
+      expect(Number.isInteger(offset));
+      between(offset, 0, 1000);
+      expect(
+        Array.isArray(points) &&
+          points.length >= (trip === 'loop' ? 6 : 4) &&
+          points.length <= 128 &&
+          points.length % 2 === 0
+      );
+      for (let i = 0; i < points.length; i++) {
+        expect(Number.isInteger(points[i]));
+        between(points[i], 0, 10000);
+        if (i >= 2 && i % 2 === 0) expect(points[i] !== points[i - 2] || points[i + 1] !== points[i - 1]);
+      }
+      if (trip === 'loop') expect(points[0] !== points.at(-2) || points[1] !== points.at(-1));
+    });
     number('strength', 0, 2.5);
     optional('autoHeight', value => expect(typeof value === 'boolean'));
     optional('valign', v => expect(['top', 'middle', 'bottom'].includes(v)));

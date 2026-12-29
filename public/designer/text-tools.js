@@ -52,7 +52,7 @@ export function clearStyles(item, range) {
     item.effect = 'none';
     delete item.gradient;
     delete item.photoFill;
-    for (const k of ['weight', 'strength', 'bend']) delete item[k];
+    for (const k of ['weight', 'strength', 'bend', 'letterPath']) delete item[k];
   } else {
     for (const k of [
       'font',

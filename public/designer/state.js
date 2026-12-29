@@ -15,6 +15,14 @@ import {adjustProduct, productSlots, refreshDiscount} from './offers.js';
 import {blankPage, updatePageNumbers} from './templates.js';
 import {changeText, formatRange, inlineStyles, partial} from './text.js';
 
+// Share product calculations with live previews and one-step text edits.
+export function setPageText(active, id, value) {
+  const item = active.layers.find(l => l.id === id);
+  if (!item || item.type !== 'text' || item.locked) return;
+  const match = /^(item[0-5])-(price|old|unit|name|base)$/.exec(id);
+  if (match) adjustProduct(active, match[1], match[2], value);
+  else changeText(item, value);
+}
 // One change boundary for pointer, keyboard, template, panel and text edits.
 // During a pointer gesture the canvas only previews proposed geometry.
 // A cancelled gesture never reaches history, autosave or the exported design.
@@ -101,16 +109,7 @@ export function editorState(entry, index = 0, {onChange = () => {}, refresh = ()
     );
   }
   function setText(id, value, event = 'input') {
-    return change(
-      (doc, active) => {
-        const item = active.layers.find(l => l.id === id);
-        if (!item || item.type !== 'text' || item.locked) return;
-        const match = /^(item[0-5])-(price|old|unit|name|base)$/.exec(id);
-        if (match) adjustProduct(active, match[1], match[2], value);
-        else changeText(item, value);
-      },
-      {key: 'text/' + id, event}
-    );
+    return change((doc, active) => setPageText(active, id, value), {key: 'text/' + id, event});
   }
   function add(items) {
     if (!items.length) return;

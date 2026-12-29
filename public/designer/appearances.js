@@ -253,7 +253,11 @@ export function lookPanel(key, s, selection) {
       ${!['none', 'gradient'].includes(item.effect) ? range('Stärke', 'strength', {strength: item.strength ?? 1}, 5, 250, 1, 100, '%') : ''}
       ${item.effect === 'gradient' ? gradientLink(s, 'color') : !['none', 'hollow'].includes(item.effect) ? btn('colors', 'palette', 'Effektfarbe', 'gd-outline', 'accent') : ''}
       <div class="gd-separator"></div>
-      ${range('Biegung', 'bend', {bend: item.bend || 0}, -180, 180, 1, 1, '°')}
+      ${btn('text-path', 'route', item.letterPath ? 'Textpfad bearbeiten' : 'Text auf Pfad', 'gd-soft')}
+      ${
+        item.letterPath
+          ? btn('unbend', 'undo', 'Gerader Text', 'gd-plain')
+          : `${range('Biegung', 'bend', {bend: item.bend || 0}, -180, 180, 1, 1, '°')}
       <div class="gd-mode-row">${tabs(
         [
           ['100', 'Bogen'],
@@ -262,7 +266,8 @@ export function lookPanel(key, s, selection) {
         ],
         String(item.bend || 0),
         'bend'
-      )}</div>
+      )}</div>`
+      }
       </div>`;
     default:
       return '';

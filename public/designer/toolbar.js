@@ -127,7 +127,8 @@ function textTools(item) {
     ${small('align-text', item.align, 'Text ausrichten', nextAlign[item.align])}
     ${small('panel', 'bullets', 'Listen', 'lists')}
     ${small('panel', 'spacing', 'Schriftstärke und Abstände', 'spacing')}
-    ${btn('panel', '', 'Effekte', 'gd-plain', 'effects')}`;
+    ${btn('panel', '', 'Effekte', 'gd-plain', 'effects')}
+    ${btn('text-path', 'route', item.letterPath ? 'Textpfad bearbeiten' : 'Textpfad', 'gd-plain')}`;
 }
 function shapeTools(item) {
   if (item.shape === 'ink')
