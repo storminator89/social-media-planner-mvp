@@ -192,7 +192,12 @@ function toolbarContent(s, stage) {
       btn('fill-layer', 'shape', 'Form', '', 'shape');
   else if (item?.type === 'photo') main = photoTools(item);
   else if (item?.type === 'shape') main = shapeTools(item);
-  else main = s.grouped ? btn('ungroup', 'ungroup', 'Gruppe auflösen') : btn('group', 'group', 'Gruppieren');
+  else
+    main = s.grouped
+      ? btn('panel', 'adjustments', 'Bearbeiten', 'gd-soft', 'adjust') +
+        btn('ungroup', 'ungroup', 'Gruppe auflösen')
+      : btn('group', 'group', 'Gruppieren') +
+        btn('save-element', 'folder', 'Als Element speichern', 'gd-plain');
   if (s.selected.length === 2 && s.selected.every(l => l.type === 'photo'))
     main = btn('swap-images', 'flip', 'Fotos tauschen') + divider + main;
   return (

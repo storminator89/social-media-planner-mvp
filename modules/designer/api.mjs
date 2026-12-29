@@ -46,12 +46,16 @@ export async function assertDesignScope(request, owner, origin) {
   }
 }
 function summary(row) {
+  // Keep the discriminator with the compact dimensions in the list index.
+  // Never load every full document just to separate elements from designs.
+  const {kind, ...size} = JSON.parse(row.size_json);
   return {
     id: row.id,
     name: row.name,
     version: row.version,
     updatedAt: row.updated_at,
-    size: JSON.parse(row.size_json),
+    size,
+    ...(kind === 'element' ? {kind} : {}),
     count: row.page_count
   };
 }
@@ -153,7 +157,10 @@ async function storeMarket(db, owner, body) {
   return {version, profile};
 }
 async function openDesign(db, owner, id) {
-  const row = await db.prepare('SELECT * FROM planner_designs WHERE owner_id=? AND id=?').bind(owner, id).first();
+  const row = await db
+    .prepare('SELECT * FROM planner_designs WHERE owner_id=? AND id=?')
+    .bind(owner, id)
+    .first();
   if (!row) throw new PlannerError(404, 'DESIGN_MISSING', 'Das Design ist nicht mehr verfügbar.');
   const data = JSON.parse(row.document);
   mediaIn(data);
@@ -212,9 +219,9 @@ async function writeDesign(db, owner, id, body, clock) {
     version,
     updatedAt,
     data.name,
-    JSON.stringify(data.size),
+    JSON.stringify(data.kind ? {...data.size, kind: data.kind} : data.size),
     data.pages.length,
-    productPhotos(data),
+    data.kind ? '[]' : productPhotos(data),
     JSON.stringify(data)
   ];
   const result =
@@ -230,9 +237,9 @@ async function writeDesign(db, owner, id, body, clock) {
       : await db
           .prepare(
             `UPDATE planner_designs SET version=?,updated_at=?,name=?,size_json=?,page_count=?,product_photos=?,document=?
-      WHERE owner_id=? AND id=? AND version=?`
+      WHERE owner_id=? AND id=? AND version=? AND COALESCE(json_extract(size_json,'$.kind'),'design')=?`
           )
-          .bind(...values, owner, id, previous)
+          .bind(...values, owner, id, previous, data.kind || 'design')
           .run();
   if (result.meta?.changes !== 1) {
     if (previous === null) {
@@ -241,7 +248,11 @@ async function writeDesign(db, owner, id, body, clock) {
         .bind(owner)
         .first();
       if (row.n >= designLimits.designs)
-        throw new PlannerError(413, 'DESIGN_LIMIT', 'Bitte Platz in „Meine Designs“ schaffen.');
+        throw new PlannerError(
+          413,
+          'DESIGN_LIMIT',
+          'Bitte Platz in „Meine Designs“ oder „Eigene Elemente“ schaffen.'
+        );
     }
     throw changed();
   }
@@ -268,7 +279,12 @@ async function registerOutputs(db, owner, id, body) {
     throw invalid();
   for (const item of items) {
     requireBody(item, ['page', 'mediaId']);
-    if (!uuid(item.mediaId) || !Number.isInteger(item.page) || item.page < 0 || item.page >= designLimits.pages)
+    if (
+      !uuid(item.mediaId) ||
+      !Number.isInteger(item.page) ||
+      item.page < 0 ||
+      item.page >= designLimits.pages
+    )
       throw invalid();
   }
   if (
@@ -285,6 +301,7 @@ async function registerOutputs(db, owner, id, body) {
     JOIN planner_media m ON m.owner_id=d.owner_id AND m.id=json_extract(i.value,'$.mediaId')
     LEFT JOIN planner_design_outputs o ON o.owner_id=m.owner_id AND o.media_id=m.id
     WHERE d.owner_id=? AND d.id=? AND d.version=? AND m.mime_type IN ('image/jpeg','image/png')
+      AND json_extract(d.size_json,'$.kind') IS NULL
       AND json_extract(i.value,'$.page')<d.page_count
       AND (o.media_id IS NULL OR (o.design_id=d.id AND o.version=d.version AND o.page=json_extract(i.value,'$.page')))
   )

@@ -110,8 +110,9 @@ export function colorPanel(s, field, range, photoColors = [], brandColors = [], 
     <h3>Palette</h3>${swatches(palette)}
   </div>`;
 }
-export function shapeGrid(chosen = '') {
-  return `<div class="gd-shape-grid">${Object.entries(designShapes)
+export function shapeGrid(chosen = '', keys = Object.keys(designShapes)) {
+  return `<div class="gd-shape-grid">${keys
+    .map(k => [k, designShapes[k]])
     .map(
       ([k, name]) =>
         `<button type="button" data-gd="shape" data-value="${k}" title="${name}" aria-label="${name}" aria-pressed="${chosen === k}"><canvas aria-hidden="true"></canvas></button>`

@@ -10,7 +10,11 @@ export async function designLibrary({fetcher = globalThis.fetch.bind(globalThis)
       credentials: 'same-origin',
       cache: 'no-store',
       redirect: 'error',
-      headers: {...options.headers, 'X-Planner-Request': '1', ...(scope ? {'X-Planner-Design-Scope': scope} : {})}
+      headers: {
+        ...options.headers,
+        'X-Planner-Request': '1',
+        ...(scope ? {'X-Planner-Design-Scope': scope} : {})
+      }
     });
   const media = createPlannerClient({fetcher: send});
   async function call(path = '', method = 'GET', body) {
@@ -26,13 +30,19 @@ export async function designLibrary({fetcher = globalThis.fetch.bind(globalThis)
       throw Error('Keine Antwort von Takt. Bitte die Verbindung prüfen.');
     }
     if (!res.ok)
-      throw new PlannerClientError(data.error?.message || 'Design nicht verfügbar.', res.status, data.error?.code);
+      throw new PlannerClientError(
+        data.error?.message || 'Design nicht verfügbar.',
+        res.status,
+        data.error?.code
+      );
     return data;
   }
   const index = await call();
   if (!/^[a-f0-9]{64}$/.test(index.scope) || !Array.isArray(index.designs) || !Array.isArray(index.outputs))
     throw Error('Die Designs konnten nicht geladen werden.');
   scope = index.scope;
+  index.elements = index.designs.filter(d => d.kind === 'element');
+  index.designs = index.designs.filter(d => !d.kind);
   async function get(id) {
     const doc = await call('/' + encodeURIComponent(id));
     if (doc.id !== id || !doc.version) throw Error('Design konnte nicht geöffnet werden.');
@@ -44,12 +54,15 @@ export async function designLibrary({fetcher = globalThis.fetch.bind(globalThis)
     const result = await call('/' + id, 'PUT', {version, data});
     if (result.id !== id || !result.version) throw Error('Speicherung nicht bestätigt.');
     const summary = {...result, size: data.size, count: data.pages.length, name: data.name};
-    index.designs = [summary, ...index.designs.filter(d => d.id !== id)];
+    if (data.kind === 'element')
+      index.elements = [{...summary, kind: 'element'}, ...index.elements.filter(d => d.id !== id)];
+    else index.designs = [summary, ...index.designs.filter(d => d.id !== id)];
     return result.version;
   }
   async function remove({id, version}) {
     await call('/' + id, 'DELETE', {version});
     index.designs = index.designs.filter(d => d.id !== id);
+    index.elements = index.elements.filter(d => d.id !== id);
     index.outputs = index.outputs.filter(o => o.designId !== id);
   }
   async function upload(file, alt) {
@@ -70,7 +83,8 @@ export async function designLibrary({fetcher = globalThis.fetch.bind(globalThis)
     if (!items.length) return;
     await call('/' + designId + '/outputs', 'PUT', {version, items});
     for (const entry of items)
-      if (!index.outputs.some(o => o.mediaId === entry.mediaId)) index.outputs.push({...entry, designId, version});
+      if (!index.outputs.some(o => o.mediaId === entry.mediaId))
+        index.outputs.push({...entry, designId, version});
   }
   async function setMarket(profile) {
     index.market = await call('/market', 'PUT', {version: index.market.version, profile});

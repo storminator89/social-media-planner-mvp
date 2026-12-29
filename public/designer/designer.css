@@ -4916,3 +4916,272 @@ dialog.gd-root:not([open]) {
     display: none;
   }
 }
+
+/* Elements. Each miniature is a real, editable composition. */
+.gd-root .gd-shelf,
+.gd-root [data-piece-list],
+.gd-root .gd-piece-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.gd-root .gd-shelf > button.gd-plain,
+.gd-root .gd-piece-edit > button.gd-plain {
+  justify-self: start;
+  min-height: 32px;
+  padding: 0 6px;
+  font-size: 13px;
+}
+.gd-root .gd-piece-links {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.gd-root .gd-piece-links .gd-draw-start {
+  min-width: 0;
+  margin: 0;
+  padding: 7px;
+  gap: 8px;
+  justify-content: center;
+}
+.gd-root .gd-piece-links .gd-draw-start svg {
+  width: 37px;
+}
+.gd-root .gd-piece-links .gd-draw-start kbd {
+  display: none;
+}
+.gd-root .gd-piece-links .gd-btn {
+  padding: 7px;
+  min-width: 0;
+  border-radius: 13px;
+}
+.gd-root [data-piece-list] section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+}
+.gd-root .gd-piece-head,
+.gd-root [data-piece-list] h3 {
+  min-height: 32px;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0 2px;
+}
+.gd-root .gd-piece-head {
+  background: none;
+  border: 0;
+  justify-content: space-between;
+}
+.gd-root .gd-piece-head small {
+  display: inline-flex;
+  align-items: center;
+  color: var(--gd-active);
+  font-size: 12px;
+  gap: 3px;
+}
+.gd-root .gd-piece-head small .takt-icon {
+  width: 15px;
+}
+.gd-root .gd-piece-head:hover {
+  color: var(--gd-active);
+}
+.gd-root .gd-piece-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.gd-root .gd-piece {
+  min-width: 0;
+}
+.gd-root .gd-piece-face {
+  border: 1px solid transparent;
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  padding: 0;
+  background: #f5f5f9;
+  cursor: grab;
+  border-radius: 12px;
+}
+.gd-root .gd-piece-face canvas {
+  position: absolute;
+  inset: 5%;
+  width: 90%;
+  height: 90%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.gd-root .gd-piece-face:hover,
+.gd-root .gd-piece-face:focus-visible {
+  border-color: #8372e8;
+  background: #efedfc;
+}
+.gd-root .gd-piece-face:active {
+  cursor: grabbing;
+}
+.gd-root .gd-piece-face canvas:not([data-ready]) {
+  visibility: hidden;
+}
+.gd-root .gd-piece > div {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  padding-left: 3px;
+}
+.gd-root .gd-piece > div span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+.gd-root .gd-piece > div .gd-btn {
+  width: 30px;
+  height: 32px;
+  min-height: 32px;
+  padding: 3px;
+  flex: none;
+}
+.gd-root .gd-piece-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.gd-root .gd-piece-palette input[type='color'] {
+  border: 1px solid #d6d5e0;
+  border-radius: 50%;
+  width: 39px;
+  height: 39px;
+  min-height: 0;
+  background: white;
+  cursor: pointer;
+  padding: 2px;
+  overflow: hidden;
+}
+.gd-root .gd-piece-palette input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.gd-root .gd-piece-palette input::-webkit-color-swatch {
+  border: none;
+  border-radius: 50%;
+}
+.gd-root .gd-piece-palette input::-moz-color-swatch {
+  border: none;
+  border-radius: 50%;
+}
+.gd-root .gd-piece-copy label {
+  display: flex;
+  align-items: center;
+  padding: 1px 5px 1px 1px;
+  border-radius: 14px;
+  border: 1px solid #dedde8;
+  gap: 0;
+}
+.gd-root .gd-piece-copy label:focus-within {
+  border-color: #7968dd;
+  box-shadow: 0 0 0 2px #e8e4ff;
+}
+.gd-root .gd-piece-copy label textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 9px;
+  color: inherit;
+  min-height: 43px;
+  line-height: 1.45;
+  border: 0;
+  resize: none;
+  field-sizing: content;
+  max-height: 160px;
+}
+.gd-root .gd-piece-copy label textarea:focus {
+  box-shadow: none;
+  outline: none;
+}
+.gd-root .gd-piece-copy label button {
+  color: #6550b8;
+  flex: none;
+}
+.gd-root .gd-element-name canvas {
+  display: block;
+  width: 100%;
+  height: min(24vh, 192px);
+  padding: 15px;
+  object-fit: contain;
+  border-radius: 14px;
+  background-color: var(--gd-bg);
+  background-image: repeating-conic-gradient(#ededf5 0 25%, #f8f8fc 0 50%);
+  background-size: 18px 18px;
+}
+.gd-root .gd-element-name [data-gd='delete-element'] {
+  color: #b72f4d;
+  margin-right: auto;
+}
+@media (min-width: 480px) and (max-width: 860px) {
+  .gd-root .gd-piece-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .gd-root .gd-piece-grid:has(> .gd-piece:nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .gd-root .gd-piece-face {
+    aspect-ratio: 1.55;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gd-root .gd-piece-face canvas {
+    transition: transform 0.15s ease-out;
+  }
+  .gd-root .gd-piece-face:hover canvas {
+    transform: scale(1.055);
+  }
+}
+.gd-root .gd-piece-grid.gd-mine {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.gd-root .gd-piece-grid.gd-mine .gd-piece-face {
+  aspect-ratio: 1.55;
+}
+.gd-root .gd-shelf .gd-piece-grid.gd-mine .gd-piece:only-child {
+  grid-column: span 2;
+}
+.gd-root .gd-shelf .gd-piece-grid.gd-mine .gd-piece:only-child .gd-piece-face {
+  aspect-ratio: 2;
+}
+@media (min-width: 480px) and (max-width: 860px) {
+  .gd-root .gd-piece-grid.gd-mine {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 480px) and (max-height: 700px) {
+  .gd-root .gd-panel .gd-shelf,
+  .gd-root .gd-panel .gd-piece-edit,
+  .gd-root .gd-piece-copy {
+    gap: 6px;
+  }
+  .gd-root .gd-shelf [data-piece-list] section {
+    gap: 3px;
+  }
+  .gd-root .gd-shelf .gd-piece-face {
+    aspect-ratio: 1.75;
+  }
+  .gd-root .gd-shelf .gd-piece-links button {
+    min-height: 36px;
+    padding: 2px 6px;
+  }
+  .gd-root .gd-shelf .gd-piece-links .gd-draw-start svg {
+    height: 28px;
+  }
+  .gd-root .gd-piece-edit .gd-piece-palette input[type='color'] {
+    width: 34px;
+    height: 34px;
+  }
+  .gd-root .gd-piece-edit .gd-piece-copy label textarea {
+    min-height: 40px;
+    padding-block: 7px;
+  }
+}

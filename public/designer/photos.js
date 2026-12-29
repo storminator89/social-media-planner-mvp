@@ -158,9 +158,9 @@ export async function insertPhoto(ctx, source, target, position) {
         if (!item || item.type !== 'photo' || item.locked) throw Error('Bildrahmen nicht verfügbar.');
         replaceSource(item, source);
       },
-      {select: [target.id]}
+      {select: target.parts ?? [target.id]}
     );
-    selectPanel(target.quick ? 'quick' : ctx.narrow() ? '' : 'photo');
+    selectPanel(target.parts ? 'adjust' : target.quick ? 'quick' : ctx.narrow() ? '' : 'photo');
   } else {
     const {w, h} = sourceBox(image, source),
       k = (shorter(s.size) * 0.65) / Math.max(w, h);
