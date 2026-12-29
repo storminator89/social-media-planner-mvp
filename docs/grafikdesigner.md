@@ -205,6 +205,18 @@ Wähle ein Foto und öffne **Bild bearbeiten → Effekte**. Die Kacheln zeigen d
 
 Du kannst alle drei Effekte kombinieren und unabhängig voneinander zurücksetzen. Der Zuschnitt bleibt erhalten.
 
+### Fotos retuschieren
+
+Wähle ein Foto und öffne **Bild bearbeiten → Retusche**. Die Retusche zeigt das ganze Ausgangsfoto. Im Design bleiben der gewählte Ausschnitt, der Rahmen und die Filter erhalten.
+
+- Streiche mit **Reparieren** über Staub oder einen kleinen Fleck. Der Pinsel nutzt die direkte Umgebung. Für Konturen und größere Muster kannst du mit **Stempel** eine Stelle als Quelle wählen und an der Zielstelle malen. Mit Alt + Klick oder **Quelle neu wählen** setzt du einen neuen Startpunkt.
+- Mit **Licht** hellst du einzelne Bereiche auf oder dunkelst sie ab. **Färben** und **Schwarzweiß** verändern den Farbton unter dem Pinsel. **Unschärfe** und **Verpixeln** vereinfachen Details.
+- Nutze das Mausrad oder zwei Finger zum Zoomen, die Hand zum Verschieben und **Vorher** zum Vergleichen. **Original** malt einzelne Bereiche zurück. Strg bzw. ⌘ + Z nimmt einen Strich zurück. Mit zusätzlicher Umschalttaste holst du ihn wieder.
+
+[![Foto im Retuschefenster mit Farbpinsel, Farbwahl, Pinselgröße und weicher Kante](bilder/designer-retusche.jpg)](bilder/designer-retusche.jpg)
+
+Die Pinsel arbeiten lokal im Browser. **Als Kopie verwenden** speichert eine PNG-Datei in der Mediathek und tauscht das Foto auf der ausgewählten Ebene aus. Das Original bleibt erhalten. Die Kopie hat höchstens 2560 Pixel an der langen Seite und rund vier Megapixel.
+
 ### Ein Motiv freistellen
 
 Wähle das Bild und öffne **Freistellen**. Das funktioniert am besten bei einem farblich gleichmäßigen Hintergrund. Klicke bei Bedarf mit **Farbe wählen** auf den Hintergrund. Regle die Toleranz und korrigiere Details mit **Entfernen** und **Zurückmalen**. Das Schachbrett zeigt die transparenten Bereiche.

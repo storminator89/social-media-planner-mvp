@@ -124,6 +124,36 @@ export async function directEditing({page, wait, locate, click, read, shot}) {
   await click('undo');
   await click('photo-tab', 'filter');
   await click('filter', 'original');
+  await click('retouch');
+  await wait('[data-rt-mask]');
+  await click('retouch-mode', 'tint');
+  await click('tint-swatch', '#2353ee');
+  assert.equal(
+    await locate('[data-gd=tint-swatch][aria-pressed=true]').evaluate(
+      el => getComputedStyle(el).backgroundColor
+    ),
+    'rgb(35, 83, 238)'
+  );
+  await locate('[data-rt-mask]').click();
+  await wait('[data-gd=retouch-apply]:enabled');
+  await click('retouch-undo');
+  assert.equal(await locate('[data-gd=retouch-apply]').isDisabled(), true);
+  await click('retouch-redo');
+  await page.keyboard.press('Control+z');
+  await wait('[data-gd=retouch-redo]:enabled');
+  await page.keyboard.press('Control+Shift+z');
+  await wait('[data-gd=retouch-apply]:enabled');
+  await click('retouch-compare');
+  assert.ok(await locate('[aria-label="Originalfoto"]').isVisible());
+  await click('retouch-compare');
+  await click('retouch-apply');
+  await locate('.gd-rt').waitFor({state: 'detached'});
+  await wait('[data-save=saved]');
+  assert.match((await current()).source, /^media:/);
+  assert.equal((await current()).frame, 'arch');
+  await click('undo');
+  await wait('[data-save=saved]');
+  assert.equal((await current()).source, 'art:gelato');
   await click('cutout');
   await wait('.gd-matte-paper canvas');
   await shot('freistellen');

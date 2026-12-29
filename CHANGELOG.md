@@ -1,3 +1,9 @@
+## Local photo retouching
+
+- Add eight brushes for local healing, cloning, pixelation, soft focus, lighting, tint, greyscale and restoration. Crop the working rectangle and process large strokes off the main thread where supported.
+- Support pinch and wheel zoom, before/after comparison, source selection, an undo budget and discard confirmation. Preserve the original and the selected layer’s position, crop, frame and effects when saving a PNG copy to the media library.
+- Exercise repair quality, alpha handling, undo history, stale selection protection and browser save and undo.
+
 ## Editable data graphics
 
 - Add seven responsive table templates and seven chart layouts. Create and edit data layers in any design, change the visualization, highlight rows and preview the result in place.
