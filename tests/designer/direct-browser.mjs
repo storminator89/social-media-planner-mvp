@@ -1,5 +1,42 @@
 import assert from 'node:assert/strict';
 
+// Native scrollbars and fractional scaling previously caused the viewport to
+// resize on every frame when a longer selection toolbar replaced a short one.
+async function stableViewport({page, locate, click}) {
+  const sheet = locate('.gd-paper');
+  await page.setViewportSize({width: 1024, height: 767});
+  await page.waitForFunction(() => document.querySelector('.gd-viewer.gd-fitted')?.clientWidth < 700);
+  const box = await sheet.boundingBox();
+  for (const [y, button] of [
+    [0.845, '[data-font-size]'],
+    [0.4, '[data-gd="crop"]']
+  ]) {
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * y);
+    await locate(button).waitFor();
+    const positions = await sheet.evaluate(async el => {
+      const positions = new Set();
+      for (let i = 0; i < 12; i++) {
+        await new Promise(requestAnimationFrame);
+        const {x, y, width, height} = el.getBoundingClientRect();
+        positions.add(JSON.stringify({x, y, width, height}));
+      }
+      return [...positions];
+    });
+    assert.deepEqual(positions, [JSON.stringify(box)]);
+    if (y > 0.8) {
+      await locate('[data-tool-scroll="right"]').click();
+      await page.waitForFunction(() => document.querySelector('.gd-toolbar').scrollLeft > 10);
+    }
+  }
+  await click('zoom', 'in');
+  await locate('.gd-viewer:not(.gd-fitted)').waitFor();
+  assert.ok((await sheet.boundingBox()).width > box.width);
+  await click('fit');
+  await locate('.gd-viewer.gd-fitted').waitFor();
+  assert.deepEqual(await sheet.boundingBox(), box);
+  await page.setViewportSize({width: 1440, height: 940});
+}
+
 // Continue in the same authenticated browser. All writes land in the
 // isolated planner fixture, including the transparent copy in the library.
 export async function directEditing({page, wait, locate, click, read, shot}) {
@@ -15,6 +52,7 @@ export async function directEditing({page, wait, locate, click, read, shot}) {
   assert.equal(await page.locator('[data-gd="page"]').count(), 3);
   await click('page', '2');
   assert.equal(await locate('[data-quick="folio"]').inputValue(), '03  /  03');
+  await stableViewport({page, locate, click});
   await page.keyboard.press('Control+f');
   await locate('[data-find]').fill('COSTA');
   await locate('[data-replace]').fill('TRAUMZIEL');

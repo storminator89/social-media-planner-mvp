@@ -3,7 +3,7 @@ import {editorState} from './state.js';
 import {autosave} from './library.js';
 import {surface, surfaceHTML} from './surface.js';
 import {sidePanels} from './panels.js';
-import {drawToolbar, updateMarks} from './toolbar.js';
+import {drawToolbar, updateMarks, toolNavigation, watchToolbar} from './toolbar.js';
 import {productPage, weeklyPage, suggestedCaption} from './market.js';
 import {formatButton} from './formats.js';
 import {btn, esc, icon, small, divider, decide} from './ui.js';
@@ -46,7 +46,7 @@ function editorHTML(name) {
         <div class="gd-panel-body"></div>
       </aside>
       <div class="gd-design-area">
-        <div class="gd-tool-wrap"><div class="gd-toolbar" role="group" aria-label="Auswahl bearbeiten"></div></div>
+        <div class="gd-tool-wrap">${toolNavigation('left')}<div class="gd-toolbar" role="group" aria-label="Auswahl bearbeiten"></div>${toolNavigation('right')}</div>
         ${surfaceHTML}${footer}
       </div>
     </div>${uploadControl}
@@ -62,6 +62,7 @@ export function editor(shared, entry, index = 0, saveNow = false) {
     timeline = q('.gd-timeline'),
     statusButton = q('.gd-status');
   const controller = new AbortController();
+  const syncTools = watchToolbar(toolbar, controller.signal);
   const narrow = () => window.matchMedia('(max-width: 860px)').matches;
   const ctx = {
     ...shared,
@@ -203,6 +204,7 @@ export function editor(shared, entry, index = 0, saveNow = false) {
     }
     if (event === 'select') toolbar.scrollLeft = 0;
     drawToolbar(toolbar, s, stage);
+    syncTools();
     if (event === 'field') quickHighlight(root, s.item?.id);
     else if (event !== 'tools' && panels) panels.refresh(event);
     if (stage.edit.active) stage.edit.update(stage.scale);

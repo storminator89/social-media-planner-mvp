@@ -225,6 +225,10 @@ export function eventBindings(ctx) {
   }
   listen('pointerdown', e => {
     if (!stage.edit.active || e.target.closest('.gd-inline')) return;
+    if (e.target.closest('[data-tool-scroll]')) {
+      e.preventDefault();
+      return;
+    }
     const button = e.target.closest('button[data-gd]');
     if (button && keepTyping(button.dataset.gd, button.dataset.value)) {
       e.preventDefault();
