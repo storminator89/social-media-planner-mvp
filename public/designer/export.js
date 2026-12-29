@@ -3,6 +3,7 @@ import {btn, esc, icon, formatTitle, pixels, popup} from './ui.js';
 import {suggestedAlt, suggestedCaption} from './market.js';
 import {thumbnails} from './thumbnails.js';
 import {createOutputs} from './output.js';
+import {saveTemplate} from './master-dialog.js';
 import {formatSet} from './format-set.js';
 
 export function outputOptions(ctx) {
@@ -55,7 +56,10 @@ export function outputOptions(ctx) {
         ${btn('store', 'image', 'In Mediathek', 'gd-outline')}
         ${btn('download', 'download', 'Download', 'gd-outline')}
       </div>
-      ${btn('formats', 'size', 'Mehrere Formate als ZIP', 'gd-textual')}
+      <div class="gd-more-outputs">
+       ${btn('save-master', 'design', 'Als Vorlage speichern', 'gd-textual')}
+       ${btn('formats', 'size', 'Mehrere Formate als ZIP', 'gd-textual')}
+      </div>
       <small role="status" aria-live="polite"></small>
     </div></div>`,
     'gd-export-modal'
@@ -84,6 +88,7 @@ export function outputOptions(ctx) {
     q('[data-gd="plan"]').disabled = full || missingAlt || !indices.length;
     q('[data-gd="download"]').disabled = !indices.length;
     q('[data-gd="formats"]').disabled = !indices.length;
+    q('[data-gd="save-master"]').disabled = !indices.length;
     const hint = q('[data-output-hint]');
     const transparency = indices.some(i => pages[i].background === 'transparent');
     hint.textContent = !indices.length
@@ -145,6 +150,14 @@ export function outputOptions(ctx) {
       show();
       return;
     }
+    if (key === 'save-master') {
+      const subset = selection().map(i => ({
+        ...pages[i],
+        alt: alts[i] === suggestedAlt(pages[i], name) && !pages[i].alt ? '' : alts[i].trim()
+      }));
+      if (!subset.length) return;
+      return saveTemplate(ctx, {...s.data, pages: subset}, () => modal.close(), modal);
+    }
     if (key === 'formats') return formatSet(modal, ctx, selection(), type);
     if (!['store', 'download', 'plan'].includes(key)) return;
     const indices = selection(),
@@ -167,8 +180,10 @@ export function outputOptions(ctx) {
           if (!s.entry.version && !saver.unsaved) saver.schedule();
           await saver.flush();
         }
-        const results = await createOutputs(ctx, {indices, type, alts: descriptions, download, channels}, (i, n) =>
-          progress('Bild ' + i + ' von ' + n)
+        const results = await createOutputs(
+          ctx,
+          {indices, type, alts: descriptions, download, channels},
+          (i, n) => progress('Bild ' + i + ' von ' + n)
         );
         if (key === 'plan') {
           modal.close();

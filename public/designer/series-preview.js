@@ -3,7 +3,7 @@ import {paint} from './render.js';
 import {esc, icon} from './ui.js';
 import {photoRepair} from './series-ui.js';
 
-export function seriesPreview({s, pictures}, modal, {choose, fields}) {
+export function seriesPreview({s, pictures}, modal, {choose, fields, noun = 'Zeile'}) {
   const frame = modal.querySelector('.gd-batch-frame'),
     box = frame.firstElementChild;
   const canvas = box.querySelector('canvas'),
@@ -89,7 +89,7 @@ export function seriesPreview({s, pictures}, modal, {choose, fields}) {
     const id = ++serial;
     strip.innerHTML = selected
       .map(
-        i => `<button type="button" aria-label="Zeile ${i + 1} ansehen" data-gd="batch-view" data-value="${i}">
+        i => `<button type="button" aria-label="${esc(noun)} ${i + 1} ansehen" data-gd="batch-view" data-value="${i}">
     ${errors.has(i) ? icon('alert') : '<canvas aria-hidden="true"></canvas>'}<span>${i + 1}</span></button>`
       )
       .join('');

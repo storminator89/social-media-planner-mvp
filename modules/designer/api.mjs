@@ -47,7 +47,7 @@ export async function assertDesignScope(request, owner, origin) {
 }
 function summary(row) {
   // Keep the discriminator with the compact dimensions in the list index.
-  // Never load every full document just to separate elements from designs.
+  // Never load every full document just to separate reusable items from designs.
   const {kind, ...size} = JSON.parse(row.size_json);
   return {
     id: row.id,
@@ -55,7 +55,7 @@ function summary(row) {
     version: row.version,
     updatedAt: row.updated_at,
     size,
-    ...(kind === 'element' ? {kind} : {}),
+    ...(kind === 'element' || kind === 'template' ? {kind} : {}),
     count: row.page_count
   };
 }
@@ -251,7 +251,7 @@ async function writeDesign(db, owner, id, body, clock) {
         throw new PlannerError(
           413,
           'DESIGN_LIMIT',
-          'Bitte Platz in „Meine Designs“ oder „Eigene Elemente“ schaffen.'
+          'Bitte Platz bei den Designs, Vorlagen oder Elementen schaffen.'
         );
     }
     throw changed();

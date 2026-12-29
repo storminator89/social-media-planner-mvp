@@ -1,3 +1,4 @@
+import {masterAction, masterTile} from './master-dialog.js';
 import {formatButton, pickFormat} from './formats.js';
 import {templateById, newDesign} from './templates.js';
 import {icon, small, btn, esc, decide, formatTitle, tabs, pixels} from './ui.js';
@@ -64,13 +65,15 @@ function tile(meta) {
       <b>${summary}</b><small>${esc(pixels(meta.size))} · ${meta.count} ${meta.count === 1 ? 'Seite' : 'Seiten'}</small>
     </button>
     <div class="gd-card-actions">
-      ${small('copy-design', 'copy', 'Als Vorlage nutzen', meta.id)}
+      ${small('copy-design', 'copy', 'Design duplizieren', meta.id)}
+      ${small('save-master', 'design', 'Als Vorlage speichern', meta.id)}
       ${small('remove-design', 'trash', 'Design löschen', meta.id)}
     </div>
   </article>`;
 }
 
-export function gallery({root, settings, host, library, pictures, open, exit, task, templatePrefs}) {
+export function gallery(ctx) {
+  const {root, settings, host, library, pictures, open, exit, task, templatePrefs} = ctx;
   const items = library.index;
   const get = id => library.get(id);
   const source = host.source;
@@ -144,7 +147,11 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
     );
     q('.gd-format-host').innerHTML = formatButton(settings.size);
     q('.gd-format-host').hidden = saved;
-    search.placeholder = saved ? 'Meine Designs suchen' : 'Vorlage suchen';
+    search.placeholder = saved
+      ? 'Meine Designs suchen'
+      : settings.category === 'Eigene'
+        ? 'Eigene Vorlage suchen'
+        : 'Vorlage suchen';
     const current = source ? null : weekly();
     q('.gd-continue').innerHTML = source
       ? `<div class="gd-source">
@@ -168,23 +175,29 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
   }
   function showCards() {
     thumbs.clear();
-    const saved = settings.section === 'owned',
+    const master = settings.section === 'templates' && settings.category === 'Eigene';
+    const saved = settings.section === 'owned' || master,
       size = settings.size;
     const matches = searchTerms(settings.query);
     const searchItems = saved
-      ? items.designs.filter(d => matches(d.name + ' ' + formatTitle(d.size)))
+      ? (master ? items.templates : items.designs).filter(d => matches(d.name + ' ' + formatTitle(d.size)))
       : searchTemplates(settings, templatePrefs, formatTitle(size));
     cards.classList.toggle('gd-mixed', saved);
     cards.classList.toggle('gd-season-cards', !seasons.hidden);
     cards.classList.toggle('gd-wide', !saved && size.width / size.height > 1.3);
     cards.classList.toggle('gd-tall', !saved && size.height / size.width > 1.46);
+    if (master && !items.templates.length) {
+      cards.innerHTML = `<div class="gd-empty">${icon('design')}<b>Noch keine eigenen Vorlagen</b><span>Im Design unter „Verwenden“ als Vorlage speichern.</span>
+       ${items.designs.length ? btn('section', 'folder', 'Meine Designs', 'gd-soft', 'owned') : btn('reset', 'design', 'Vorlage auswählen', 'gd-soft')}</div>`;
+      return;
+    }
     if (!searchItems.length) {
       cards.innerHTML = `<div class="gd-empty">${icon('folder')}<b>${saved && !items.designs.length ? 'Noch keine eigenen Designs' : !saved && settings.category === 'Favoriten' && !templatePrefs.liked.size ? 'Mit dem Herz merkst du dir Vorlagen' : 'Keine Treffer'}</b>
       ${btn('reset', 'design', 'Alle Vorlagen', 'gd-soft')}</div>`;
       return;
     }
     cards.innerHTML = saved
-      ? searchItems.map(tile).join('')
+      ? searchItems.map(master ? d => masterTile(d) : tile).join('')
       : templateCards(searchItems, templatePrefs, true, seasons.hidden ? null : size);
     let cover = 0;
     for (const canvas of cards.querySelectorAll('canvas')) {
@@ -195,7 +208,7 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
         async () => {
           if (!saved) return applyMarket({pages: [item.create(size)], size}, items.market?.profile).pages[0];
           const {data} = await get(item.id);
-          if (weeklyPage(data.pages[0])) {
+          if (!master && weeklyPage(data.pages[0])) {
             settings.weekly.add(item.id);
             const actions = canvas.closest('article')?.querySelector('.gd-card-actions');
             if (actions)
@@ -213,7 +226,7 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
   }
   search.oninput = () => {
     settings.query = search.value;
-    if (settings.query && !['Alle', 'Favoriten', 'Zuletzt', 'Saison'].includes(settings.category)) {
+    if (settings.query && !['Alle', 'Favoriten', 'Zuletzt', 'Saison', 'Eigene'].includes(settings.category)) {
       settings.category = 'Alle';
       show();
     } else showCards();
@@ -234,6 +247,15 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
   }
   async function act(key, id) {
     if (key === 'close') return exit();
+    if (key.endsWith('-master'))
+      return masterAction(ctx, key, id, () => {
+        if (key === 'save-master') {
+          settings.section = 'templates';
+          settings.category = 'Eigene';
+          settings.query = search.value = '';
+        }
+        show();
+      });
     if (key === 'favorite-template') {
       toggleTemplate(cards, id, templatePrefs);
       if (settings.category === 'Favoriten') {

@@ -1,3 +1,9 @@
+## Private design templates
+
+- Save a complete design or selected pages as a private template. Choose up to 64 named text or photo fields from the live preview, including shared headers and independent product prices.
+- Reuse the template in another format, select individual pages or insert them in the current design in one undoable step. Preserve the master when editing a copy.
+- Check every saved reference, account, media ID and version. Keep template records separate from ordinary designs, reusable elements and published image links.
+
 ## Designer series from spreadsheets
 
 - Turn one design page into a separate, editable series. Map columns to visible text and photos, fill inline placeholders, edit values and pick up to ten rows. Keep product prices and discount labels in sync.

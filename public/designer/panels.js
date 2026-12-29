@@ -6,7 +6,8 @@ import {stylePanel, showLooks} from './style-panel.js';
 import {layerList, layerPreviews} from './layer-panel.js';
 import {templateCards, toggleTemplate} from './gallery.js';
 import {seasons} from './seasons.js';
-import {searchTemplates, templateCategories} from './template-search.js';
+import {masterTile} from './master-dialog.js';
+import {searchTerms, searchTemplates, templateCategories} from './template-search.js';
 import {templateById, blankPage} from './templates.js';
 import {marketStyles, offerStyle, productSlots, readProduct, makeCatalog} from './offers.js';
 import {
@@ -87,6 +88,7 @@ function templateFilter(ctx) {
       <label class="gd-search">${icon('search')}<input type="search" data-template-query aria-label="Vorlage suchen" placeholder="Vorlage suchen" value="${esc(ctx.templateQuery || '')}"></label>
       <select aria-label="Vorlagenkategorie" data-template-filter>${options}</select>
     </div>
+    ${ctx.filter === 'Eigene' ? btn('save-master', 'design', 'Dieses Design als Vorlage', 'gd-soft') : ''}
     <div class="gd-inserts"></div>
   </div>`;
 }
@@ -96,6 +98,20 @@ function browseTemplates(ctx, body, thumbs) {
   const field = body.querySelector('[data-template-query]');
   function display(top) {
     const size = s.size;
+    if (ctx.filter === 'Eigene') {
+      thumbs.clear();
+      if (top) body.scrollTop = 0;
+      const matches = searchTerms(ctx.templateQuery || '');
+      const choices = library.index.templates.filter(d => matches(d.name + ' ' + formatTitle(d.size)));
+      list.innerHTML = choices.length
+        ? choices.map(d => masterTile(d, true)).join('')
+        : `<div role="status" class="gd-empty">${ctx.templateQuery ? 'Keine Treffer' : 'Noch keine eigenen Vorlagen'}</div>`;
+      for (const [i, c] of list.querySelectorAll('canvas').entries()) {
+        const item = choices[i];
+        thumbs.add(c, async () => (await library.get(item.id)).data.pages[0], item.size, 290);
+      }
+      return;
+    }
     const items = searchTemplates(
       {
         size,

@@ -4,7 +4,7 @@ import {thumbnails} from './thumbnails.js';
 
 // The chooser can disambiguate identical file names visually. Overrides
 // belong to one row and one layer, never to the template or global media.
-export function chooseSeriesImage(ctx, modal, images, index, custom, apply) {
+export function chooseSeriesImage(ctx, modal, images, index, custom, apply, title) {
   const group = (title, kind) => {
     const choices = images.entries.filter(({source}) =>
       kind === 'media'
@@ -18,7 +18,7 @@ export function chooseSeriesImage(ctx, modal, images, index, custom, apply) {
   };
   const picker = popup(
     modal,
-    'Foto für Zeile ' + (index + 1),
+    title || 'Foto für Zeile ' + (index + 1),
     `<div class="gd-pop-body">
   <label class="gd-search">${icon('search')}<input type="search" aria-label="Fotos durchsuchen" placeholder="Fotos durchsuchen"></label>
   ${group('Mediathek', 'media')}${group('Produkte', 'product')}${group('Motive', 'art')}
@@ -59,5 +59,5 @@ export function chooseSeriesImage(ctx, modal, images, index, custom, apply) {
     if (button?.dataset.gd === 'photo-reset') select(null);
   });
   picker.addEventListener('close', () => thumbs.clear(), {once: true});
-  if (!ctx.narrow()) search.focus();
+  if (!ctx.narrow?.()) search.focus();
 }

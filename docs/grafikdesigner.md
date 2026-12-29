@@ -18,6 +18,22 @@ Wenn dein Firmenname auf mehreren Seiten steht, öffne **Suchen und ersetzen**. 
 
 Mit dem Herz unter einer Vorlage legst du sie unter **Favoriten** ab. **Zuletzt** zeigt die letzten zwölf verwendeten Vorlagen. Takt merkt sich beides in diesem Browser pro Konto. Du kannst im geöffneten Design unter **Vorlagen** suchen. Die Suche findet auch Texte auf den hinteren Seiten eines Karussells.
 
+## Eigene Vorlagen
+
+Lege für wiederkehrende Aktionen ein Muster an. Für einen Wochenprospekt wählst du zum Beispiel den Zeitraum, das Produktfoto, die Einheit und beide Preise als **Schnellfelder**. Logo und Gestaltung bleiben in der Vorlage.
+
+1. Öffne dein Design und wähle **Verwenden → Als Vorlage speichern**. Bei mehreren Seiten kannst du vorher einzelne auswählen.
+2. Vergib einen Namen. Klicke in der Vorschau auf ein Foto oder einen Text, um daraus ein Schnellfeld zu machen. Du kannst bis zu 64 Felder wählen und frei benennen. Gesperrte und ausgeblendete Ebenen bleiben außen vor.
+3. Öffne **Vorlagen → Eigene** und wähle das Muster. Fülle die Felder aus, prüfe die Vorschau und wähle **Design erstellen**. Mit der Formatauswahl kannst du gleich eine Story daraus machen.
+
+[![Die eigene Angebotsvorlage mit ausgetauschtem Foto, Aktionstermin, alten und neuen Preisen und laufender Vorschau](bilder/designer-vorlage.jpg)](bilder/designer-vorlage.jpg)
+
+Identische wiederkehrende Ebenen wie Markenname oder Logo änderst du einmal für mehrere Seiten. Preise gelten je Artikel. Beim Wechsel des Produkts prüfe bitte auch Foto, Menge, Grundpreis und Vergleichspreis. Im neuen Design kannst du alle Ebenen weiter bearbeiten.
+
+Über **Vorlagen → Eigene** im geöffneten Editor fügst du einzelne Seiten einer Vorlage in das aktuelle Format ein. Eine leere Seite wird dafür genutzt. Ist sie bereits belegt, stehen die neuen Seiten dahinter. **Rückgängig** nimmt den gesamten Schritt zurück.
+
+Mit dem Stift an der Vorlagenkarte änderst du Namen und Schnellfelder. Um das Layout zu aktualisieren, bearbeite eine Kopie. Wähle beim Speichern als Vorlage die bisherige Fassung aus und bestätige **Ersetzen**. Bereits erstellte Designs bleiben auch nach dem Löschen der Vorlage verfügbar.
+
 ## Saisonaktionen
 
 Öffne **Vorlagen → Saison** für 15 Themen mit je fünf Vorlagen. Auf schmalen Bildschirmen wechselst du über **Alle 15 Themen** zur gewünschten Aktion. Im Editor findest du dieselbe Auswahl unter **Vorlagen**.
@@ -191,7 +207,7 @@ Das Freistellen läuft lokal im Browser. **Als Kopie verwenden** speichert eine 
 
 Die Kopie enthält sichtbare, ausgefüllte Ebenen. Der Hintergrund der Seite bleibt außen vor. Mit **Gruppe auflösen** bearbeitest du die Ebenen einzeln. Bei einem selbst gespeicherten Preisetikett sind Beträge und Rabatte freie Texte. Für berechnete Grundpreise und Rabatte verwende [Wochenangebote](#wochenangebote).
 
-**Eigene Elemente** gehören zum aktuellen Konto und belegen zusammen mit **Meine Designs** bis zu 200 Speicherplätze. Fotos aus der Mediathek bleiben verknüpft. Wenn du das Originalfoto entfernst, fehlt es auch im gespeicherten Element. Deine anderen Entwürfe bleiben bestehen, wenn du ein gespeichertes Element entfernst.
+**Eigene Elemente** gehören zum aktuellen Konto und belegen zusammen mit **Meine Designs** und **eigenen Vorlagen** bis zu 200 Speicherplätze. Fotos aus der Mediathek bleiben verknüpft. Wenn du das Originalfoto entfernst, fehlt es auch im gespeicherten Element. Deine anderen Entwürfe bleiben bestehen, wenn du ein gespeichertes Element entfernst.
 
 ## Farbverläufe
 
