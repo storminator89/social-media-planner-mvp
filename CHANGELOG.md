@@ -1,3 +1,9 @@
+## Designer quick search
+
+- Find tools, layers across pages, templates, elements, images and fonts with the magnifier, Ctrl/Cmd K or slash outside text fields.
+- Match German product names and price fields, show previews for ambiguous photo targets and keep recent actions local to the current editor.
+- Exercise keyboard activation in the signed-in editor and cover search ranking, selection, page identity and media filtering.
+
 ## Editable typography on paths
 
 - Compose text on nine adjustable paths or draw a custom line with a mouse, touch or pen. Preview the curve, type alone or complete page and keep an undo history inside the editor.

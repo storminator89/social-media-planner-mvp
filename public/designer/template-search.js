@@ -82,7 +82,7 @@ export function searchTerms(query) {
 // just their covers, and don't allocate a design for every typed character.
 let cacheKey;
 const cache = new Map();
-function keywords(item, size) {
+export function keywords(item, size) {
   const key = size.id + '/' + size.width + '/' + size.height;
   if (cacheKey !== key) {
     cacheKey = key;

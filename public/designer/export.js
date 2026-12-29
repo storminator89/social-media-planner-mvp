@@ -8,7 +8,7 @@ import {createOutputs} from './output.js';
 import {saveTemplate} from './master-dialog.js';
 import {formatSet} from './format-set.js';
 
-export function outputOptions(ctx) {
+export function outputOptions(ctx, intent = 'export') {
   const {s, root, pictures, host, task, notify, saver} = ctx;
   const {pages, size, name} = s.data;
   const format = formatFor(size),
@@ -226,4 +226,6 @@ export function outputOptions(ctx) {
     caption.value = suggestedCaption({...s.data, pages: [pages[page]]});
     caption.defaultValue = caption.value;
   }
+  if (intent === 'print-pdf') q('[data-gd=pdf-export]').click();
+  if (intent === 'export-video') q('[data-gd=video-export]').click();
 }

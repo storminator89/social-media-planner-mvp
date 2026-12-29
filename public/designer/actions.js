@@ -1,3 +1,4 @@
+import {commandDialog} from './command-dialog.js';
 import {chartDialog} from './chart-dialog.js';
 import {qrDialog} from './qr-dialog.js';
 import {fillDialog} from './fill-dialog.js';
@@ -294,12 +295,14 @@ function onSelection(ctx, key, value, e) {
 export async function action(ctx, key, value = '', e) {
   const {s, stage, root, selectPanel, task, notify} = ctx;
   const hadText = !!stage.edit.active;
+  if (key === 'command' && stage.crop) return notify('Schließe zuerst den Zuschnitt ab.');
   if (cropAction(ctx, key, value)) return;
   if (stage.painting && key !== 'paint-style') {
     stage.styleBrush(null);
     if (key === 'end-brush') return;
   }
   if (!keepTyping(key, value)) stage.stopText();
+  if (key === 'command') return commandDialog(ctx);
   if (key === 'arrange') return arrangeDialog(ctx);
   if (key === 'animate') return motionDialog(ctx);
   if (key === 'text-path') return letterDialog(ctx);
@@ -412,8 +415,10 @@ export async function action(ctx, key, value = '', e) {
         ctx.templateQuery = '';
         ctx.selectPanel('templates');
       });
+    case 'print-pdf':
+    case 'export-video':
     case 'export':
-      return outputOptions(ctx);
+      return outputOptions(ctx, key);
     case 'help':
       return ctx.shortcuts();
     case 'fit':
