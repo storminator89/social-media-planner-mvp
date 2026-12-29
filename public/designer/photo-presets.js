@@ -13,7 +13,7 @@ const base = {
   duo: ['duoLow', 'duoHigh', 'duoMix'],
   shade: ['shadeColor', 'shadeAngle', 'shadeDepth', 'shadeAmount']
 };
-export const photoPaintKeys = Object.values(base).flat();
+export const photoPaintKeys = [...Object.values(base).flat(), 'recolor'];
 export const photoPaintColors = photoPaintKeys.filter(k => /Color$|^duo(High|Low)$/.test(k));
 
 function shadow(

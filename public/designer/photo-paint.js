@@ -2,6 +2,7 @@ import {marketArtwork} from '../workflows/design-model.mjs';
 import {framePath} from './frames.js';
 import {photoPlacement} from './photo-geometry.js';
 import {styledPhoto} from './photo-composite.js';
+import {mappedPhoto} from './recolor.js';
 import {radians, clamp} from './layers.js';
 
 // Preset multipliers stay separate from the user's corrections. Slider 0 is
@@ -74,8 +75,9 @@ function transformPhoto(ctx, item) {
 
 function drawSource(ctx, item, image, all = false) {
   const {w, h} = item;
-  const src = sourceBox(image, item.source);
+  let src = sourceBox(image, item.source);
   const target = photoPlacement(item, src);
+  if (item.recolor) ({image, src} = mappedPhoto(image, src, item.recolor));
   transformPhoto(ctx, item);
   if (all) {
     ctx.drawImage(image, src.x, src.y, src.w, src.h, target.x, target.y, target.w, target.h);

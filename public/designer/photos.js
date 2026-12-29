@@ -72,6 +72,13 @@ export function previewArt(container, thumbs, item) {
       {x: 0, y: 0, w: 220, h: 220},
       {source, fit: contain ? 'contain' : 'cover', filter, frame: canvas.dataset.mask || 'rect'}
     );
+    if (
+      item?.type === 'photo' &&
+      item.source === source &&
+      item.recolor &&
+      (canvas.dataset.filter || canvas.dataset.mask)
+    )
+      photo.recolor = item.recolor;
     const preset = canvas.dataset.fx;
     const shadow = preset?.startsWith('shadow:');
     const example =

@@ -1,5 +1,6 @@
 import {photoFrames, photoFilters} from '../workflows/design-model.mjs';
 import {retouchPhoto} from './retouch.js';
+import {recolorDialog} from './recolor-dialog.js';
 import {cutout} from './cutout.js';
 import {effectControls} from './effect-controls.js';
 import {presetPhoto, photoPaintKeys} from './photo-presets.js';
@@ -114,6 +115,7 @@ export function photoPanel({s, stage, photoTab}) {
         ${small('compare', 'eye', 'Vorher · Gedrückt halten für das Original', '', 'aria-pressed="false"')}
         ${btn('cutout', 'cutout', 'Freistellen', 'gd-outline')}
       </div>
+      ${btn('recolor', 'palette', item.recolor ? 'Farbtausch · ' + item.recolor.spots.length : 'Farbtausch', item.recolor ? 'gd-soft' : 'gd-outline')}
       ${tab === 'tone' ? toneControls(item) : tab === 'effects' ? effectControls(item) : filterControls(item)}
       ${counts ? btn('look-page', 'brush', 'Auf ' + counts + ' weitere' + (counts === 1 ? 's Foto' : ' Fotos') + ' anwenden', 'gd-outline') : ''}
     `
@@ -209,6 +211,8 @@ export function photoAction(ctx, key, value) {
   const item = s.item;
   if (item?.type !== 'photo' || item.locked) return;
   switch (key) {
+    case 'recolor':
+      return recolorDialog(ctx);
     case 'retouch':
       return retouchPhoto(ctx);
     case 'cutout':
