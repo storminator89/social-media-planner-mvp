@@ -1,3 +1,4 @@
+import {stylePanel, showLooks} from './style-panel.js';
 import {layerList, layerPreviews} from './layer-panel.js';
 import {templateCards, toggleTemplate} from './gallery.js';
 import {seasons} from './seasons.js';
@@ -30,6 +31,7 @@ const tools = [
   ['quick', 'Inhalte', 'adjustments'],
   ['offers', 'Angebote', 'shop'],
   ['templates', 'Vorlagen', 'design'],
+  ['styles', 'Stile', 'styles'],
   ['text', 'Text', 'text'],
   ['shapes', 'Elemente', 'shape'],
   ['photos', 'Fotos', 'image'],
@@ -187,7 +189,7 @@ export async function insertTemplate(ctx, id) {
 const accepts = (panel, s) => {
   if (panel === 'quick') return !productPage(s.page);
   if (panel === 'offers') return productPage(s.page);
-  if (['layers', 'templates', 'text', 'shapes', 'photos', 'colors'].includes(panel)) return true;
+  if (['layers', 'templates', 'styles', 'text', 'shapes', 'photos', 'colors'].includes(panel)) return true;
   if (!s.ids.length || (s.locked && panel !== 'actions')) return false;
   if (['spacing', 'effects', 'fonts', 'lists'].includes(panel)) return s.item?.type === 'text';
   if (panel === 'photo') return s.item?.type === 'photo';
@@ -202,6 +204,7 @@ export function sidePanels(ctx) {
   const body = root.querySelector('.gd-panel-body');
   function show(next, keep = false) {
     stage.previewFont();
+    stage.previewPage();
     if (next && !accepts(next, s)) next = '';
     const scroll = keep && next === ctx.panel ? body.scrollTop : 0;
     ctx.panel = next;
@@ -219,6 +222,13 @@ export function sidePanels(ctx) {
         .join('');
     for (const button of rail.children)
       button.setAttribute('aria-pressed', String(next === button.dataset.value));
+    const active = rail.querySelector('[aria-pressed=true]');
+    if (active && !keep && rail.scrollWidth > rail.clientWidth) {
+      const railBox = rail.getBoundingClientRect(),
+        box = active.getBoundingClientRect();
+      if (box.left < railBox.left) rail.scrollLeft -= railBox.left - box.left + 4;
+      else if (box.right > railBox.right) rail.scrollLeft += box.right - railBox.right + 4;
+    }
     drawer.hidden = !next;
     root.querySelector('.gd-editor').classList.toggle('gd-has-panel', !!next);
     thumbs.clear();
@@ -237,6 +247,8 @@ export function sidePanels(ctx) {
           return layerList(ctx);
         case 'actions':
           return actions(s);
+        case 'styles':
+          return stylePanel(ctx);
         case 'templates':
           return templateFilter(ctx);
         case 'shapes':
@@ -266,6 +278,7 @@ export function sidePanels(ctx) {
       }
     };
     body.innerHTML = markup();
+    if (next === 'styles') showLooks(ctx, body, thumbs);
     const look = body.querySelector('.gd-brand-look');
     if (look)
       look.ontoggle = () => {
@@ -294,7 +307,11 @@ export function sidePanels(ctx) {
     if (['select', 'page', 'restore', 'format'].includes(event)) ctx.colorSwap = null;
     let target = ctx.panel;
     if (event === 'page' || event === 'restore') {
-      if (productPage(s.page) && target !== 'layers' && (event === 'page' || !s.ids.length))
+      if (
+        productPage(s.page) &&
+        !['layers', 'styles'].includes(target) &&
+        (event === 'page' || !s.ids.length)
+      )
         target = 'offers';
       ctx.retail.slot = null;
     }

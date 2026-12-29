@@ -12,6 +12,10 @@ export const formatTitle = size => {
   return [channelName(format?.platform), format?.name].filter(Boolean).join(' · ');
 };
 const custom = {
+  styles:
+    'M5 21a3 3 0 0 1-3-3V4a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v14a3 3 0 0 1-3 3H5ZM5.5 17.5v.1M9 10l6-6 5 5-11.5 11.5M14.8 14.5H21a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1H5M2 9h7M2 14h7',
+  shuffle:
+    'M3 6h2.5c4.5 0 8.5 12 13 12H21m-3-3 3 3-3 3M3 18h2.5c1.7 0 3-1.6 4.5-3.4m4-5.2C15.5 7.6 16.8 6 18.5 6H21m-3 3 3-3-3-3',
   portrait: 'M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2Z M11 19h2',
   heart: 'M12 21 3.8 13A5.9 5.9 0 0 1 12 4.6 5.9 5.9 0 0 1 20.2 13Z',
   mask: 'M3 21v-9a9 9 0 0 1 18 0v9Z M3 17l6-6 7 7 M14 16l3-3 4 4 M14 8h.1',

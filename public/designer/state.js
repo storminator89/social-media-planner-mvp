@@ -53,7 +53,7 @@ export function editorState(entry, index = 0, {onChange = () => {}, refresh = ()
           // and locked text, even if a different layout uses the same ID.
           updatePageNumbers(doc.pages);
         }
-        typeset?.(doc, event === 'format' ? null : (nextIndex ?? pageIndex));
+        typeset?.(doc, event === 'format' || event === 'all-styles' ? null : (nextIndex ?? pageIndex));
         inspectDesign(doc);
       },
       key ? String(pageIndex) + '/' + key : ''
@@ -224,6 +224,10 @@ export function editorState(entry, index = 0, {onChange = () => {}, refresh = ()
     }
     if (pages.length >= designLimits.pages) throw Error('Bis zu zehn Seiten pro Design sind möglich.');
     const next = action === 'duplicate' ? structuredClone(pages[from]) : blankPage();
+    if (action === 'add' && pages[from].style) {
+      next.style = structuredClone(pages[from].style);
+      next.background = pages[from].background;
+    }
     return change(doc => doc.pages.splice(from + 1, 0, next), {...options, index: from + 1});
   }
   return {

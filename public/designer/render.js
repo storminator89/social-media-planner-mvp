@@ -123,6 +123,7 @@ export function pictureStore() {
     const fonts = value.layers
       .filter(l => l.type === 'text' && !l.hidden && l.opacity > 0)
       .flatMap(typefaces);
+    if (value.style?.fonts.length) fonts.push(...value.style.fonts);
     return Promise.all([loadDesignFonts(fonts), ...[...new Set(refs)].map(load)]);
   }
   function trim(keep) {

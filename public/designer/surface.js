@@ -180,10 +180,16 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
       }
     );
   }
+  let pagePreview = null;
+  function previewPage(page = null) {
+    if (pagePreview === page) return;
+    pagePreview = page;
+    schedule();
+  }
   function draw() {
     paintID = null;
     const maxSide = clamp(pageSize() * scale * (window.devicePixelRatio || 1) * 1.5, 1024, 4096);
-    let active = s.page;
+    let active = pagePreview || s.page;
     const draft = crop && (ghost?.items?.[0] || crop.draft);
     cropPreview(cropCanvas, viewer, paper, draft, draft && pictures.get(draft.source), scale);
     if (draft) {
@@ -405,7 +411,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     previewFont();
     if (edit.active && edit.active !== s.item?.id) edit.end();
     if (crop && (crop.base !== s.item || s.locked)) crop = null;
-    hoverLayer = drop = null;
+    hoverLayer = drop = pagePreview = null;
     paper.classList.toggle('gd-cropping', !!crop);
     overlay();
     edit.layout(scale);
@@ -671,6 +677,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     dropPreview,
     cancel,
     point,
+    previewPage,
     previewFont,
     focus() {
       viewer.focus({preventScroll: true});

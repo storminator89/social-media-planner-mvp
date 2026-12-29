@@ -183,8 +183,8 @@ export function editor(shared, entry, index = 0, saveNow = false) {
       else stage.fit();
       pictures.trim(s.data.pages);
     }
-    if (full || event === 'change' || event === 'add') stage.load();
-    if (full) paintPages(true);
+    if (full || ['change', 'add', 'all-styles'].includes(event)) stage.load();
+    if (full || event === 'all-styles') paintPages(true);
     else if (changing) {
       clearTimeout(miniTimer);
       miniTimer = setTimeout(() => paintPages(false), 130);

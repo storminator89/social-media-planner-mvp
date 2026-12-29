@@ -610,7 +610,18 @@ export function inspectDesign(data) {
   const media = new Set();
   let total = 0;
   for (const page of data.pages) {
-    fields(page, ['background', 'layers', 'alt', 'template']);
+    const keys = ['background', 'layers', 'alt', 'template'];
+    if (page && Object.hasOwn(page, 'style')) {
+      keys.push('style');
+      fields(page.style, ['colors', 'fonts']);
+      const {colors, fonts} = page.style;
+      expect(Array.isArray(colors) && [0, 5].includes(colors.length));
+      expect(Array.isArray(fonts) && [0, 2, 3].includes(fonts.length));
+      expect(colors.length || fonts.length);
+      for (const value of colors) color(value);
+      for (const font of fonts) expect(typeof font === 'string' && Object.hasOwn(designFonts, font));
+    }
+    fields(page, keys);
     if (page.background !== 'transparent') color(page.background);
     string(page.alt, 500);
     id(page.template);

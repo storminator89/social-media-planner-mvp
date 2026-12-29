@@ -1,3 +1,9 @@
+## Designer styles
+
+- Preview 16 color and font pairings on the current design. Apply both or just one, try palette variants, and restyle a whole carousel in one undoable step.
+- Use colors from a photo or the shop profile. Save and edit up to 16 account-scoped styles in the current browser.
+- Preserve photos, product information, locks, hidden layers and inline typography. Choose readable foregrounds for prices, discounts and solid labels.
+
 ## Retail and celebration collections
 
 - Added 40 editable templates for Black Friday, New Year's Eve, Valentine's Day, Mother's Day, Father's Day, back to school, grilling season and Oktoberfest. Each collection includes a sale, a four-product flyer, an event poster, a story and a four-page guide.

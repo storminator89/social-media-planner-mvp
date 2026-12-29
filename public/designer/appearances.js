@@ -1,3 +1,4 @@
+import {newLayerStyle} from './style-engine.js';
 import {designShapes, designWeights, textEffects} from '../workflows/design-model.mjs';
 import {fontWeight, atStyle} from './text.js';
 import {createLayer, centerBox, shorter} from './layers.js';
@@ -131,7 +132,7 @@ export function shapeElement(s, shape) {
   const w = ['line', 'arrow', 'scribble', 'wave'].includes(shape) ? edge * 1.35 : edge;
   const h = shape === 'line' ? edge * 0.06 : w > edge ? edge * 0.52 : edge;
   const color = s.page.background === '#6852df' ? '#ffbf6b' : '#6852df';
-  return createLayer('shape', centerBox(s.size, w, h), {shape, color});
+  return createLayer('shape', centerBox(s.size, w, h), {shape, color, ...newLayerStyle(s.page, 'shape')});
 }
 const effectLook = Object.keys(textEffects);
 function numeric(label, field, value, min, max) {

@@ -1,3 +1,4 @@
+import {styleAction} from './style-panel.js';
 import {clamp, uid, normalizeLayer, orderLayers} from './layers.js';
 import {layerStyle, applyStyle} from './styling.js';
 import {photoPaintColors} from './photo-presets.js';
@@ -256,6 +257,12 @@ export async function action(ctx, key, value = '', e) {
   if (!keepTyping(key, value)) stage.stopText();
   if (offerKeys.includes(key)) return offerAction(ctx, key, value);
   switch (key) {
+    case 'new-style':
+    case 'style-mode':
+    case 'use-style':
+    case 'remix-style':
+    case 'edit-style':
+      return styleAction(ctx, key, value, e);
     case 'new-layer':
       return newLayerMenu(ctx);
     case 'add-layer':
