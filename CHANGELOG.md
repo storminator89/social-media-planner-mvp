@@ -1,3 +1,9 @@
+## Editable gradients
+
+- Choose from 12 gradient presets or start with brand and photo colors. Adjust the angle, opacity and up to five stops on backgrounds, text and shapes.
+- Position linear, radial and conic gradients on the canvas using a pointer, touch or the keyboard. Live previews, undo, saved elements and image export share the same fill geometry.
+- Keep existing documents readable. Validate the optional numeric fill data in the shared design model.
+
 ## Reusable designer elements
 
 - Added 48 searchable, editable pieces and 12 new vector shapes. Insert by click, tap or drag, edit grouped text and colors in one panel, and change frame photos without breaking the group.

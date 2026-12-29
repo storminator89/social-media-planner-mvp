@@ -1,3 +1,4 @@
+import {paintKey} from './gradient-presets.js';
 import {designFonts} from '../workflows/design-model.mjs';
 import {atStyle, partial} from './text.js';
 import {btn, esc, icon, small, divider} from './ui.js';
@@ -103,11 +104,12 @@ export function watchToolbar(row, signal) {
 export function activeValue(item, range, key) {
   return range && range.from !== range.to ? atStyle(item, range.from, key) : item[key];
 }
-export function darkSample(button, color) {
+export function darkSample(button, color, fill) {
   const sample = button.querySelector('.gd-sample');
   if (!sample) return;
   sample.classList.toggle('gd-transparent', color === 'transparent');
   sample.style.backgroundColor = color === 'transparent' ? '' : color;
+  sample.style.backgroundImage = fill ? paintKey(fill) : '';
 }
 function colorButton(label, value = 'color', word = false) {
   return `<button type="button" class="gd-btn gd-icon gd-paint${word ? ' gd-text-color' : ''}" data-gd="colors" data-value="${value}" title="${label}" aria-label="${label}">${word ? 'A' : ''}<span class="gd-sample"></span></button>`;
@@ -225,7 +227,7 @@ export function updateMarks(container, item, range) {
       .querySelector('[data-gd="mark"][data-value="' + key + '"]')
       ?.setAttribute('aria-pressed', String(activeValue(item, range, key)));
   }
-  darkSample(container, activeValue(item, range, 'color'));
+  darkSample(container, activeValue(item, range, 'color'), item.gradient);
 }
 export function drawToolbar(container, s, stage) {
   const html = toolbarContent(s, stage);
@@ -233,5 +235,5 @@ export function drawToolbar(container, s, stage) {
   container.innerHTML = html;
   container.scrollLeft = old;
   if (s.item?.type === 'text') updateMarks(container, s.item, stage.edit.range);
-  else darkSample(container, s.item?.color ?? s.page.background);
+  else darkSample(container, s.item?.color ?? s.page.background, (s.item || s.page).gradient);
 }

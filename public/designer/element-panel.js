@@ -126,6 +126,7 @@ export function adjustPanel(ctx) {
       items.flatMap(item =>
         [
           item.color,
+          ...(item.gradient?.stops || []).map(s => s.color),
           ...(item.type === 'text'
             ? [
                 ...(!['none', 'hollow'].includes(item.effect) ? [item.accent] : []),

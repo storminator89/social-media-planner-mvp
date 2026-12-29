@@ -1,3 +1,4 @@
+import {gradientPaint} from './gradients.js';
 import {designArtwork, designFonts, marketArtwork} from '../workflows/design-model.mjs';
 import {radians, clamp} from './layers.js';
 import {drawShape} from './shapes.js';
@@ -44,7 +45,9 @@ export function paint(canvas, page, size, pictures, {maxSide, omit} = {}) {
   ctx.clearRect(0, 0, size.width, size.height);
   ctx.imageSmoothingQuality = 'high';
   if (page.background !== 'transparent') {
-    ctx.fillStyle = page.background;
+    ctx.fillStyle = page.gradient
+      ? gradientPaint(ctx, page.gradient, size.width, size.height)
+      : page.background;
     ctx.fillRect(0, 0, size.width, size.height);
   }
   const missing = new Set();

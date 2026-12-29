@@ -1,3 +1,4 @@
+import {gradientPaint} from './gradients.js';
 import {designFonts, designLimits, designWeights} from '../workflows/design-model.mjs';
 import {clamp, round, radians} from './layers.js';
 
@@ -381,9 +382,20 @@ function arc(ctx, layer, layout, row, mid, fill) {
         // Each glyph is drawn in its own coordinate system. Offset the
         // gradient by the unrolled advance so it spans the whole word.
         const left = -glyph.width / 2 - advance - row.width / 2;
-        glyphFill = ctx.createLinearGradient(left, 0, left + row.width, 0);
-        glyphFill.addColorStop(0, layer.color);
-        glyphFill.addColorStop(1, layer.accent);
+        if (layer.gradient)
+          glyphFill = gradientPaint(
+            ctx,
+            layer.gradient,
+            layer.w,
+            layer.h,
+            left - startX(layer, row.width),
+            -mid
+          );
+        else {
+          glyphFill = ctx.createLinearGradient(left, 0, left + row.width, 0);
+          glyphFill.addColorStop(0, layer.color);
+          glyphFill.addColorStop(1, layer.accent);
+        }
       }
       lettering(ctx, layer, layout, glyph, -glyph.width / 2, 0, glyphFill);
       ctx.restore();
@@ -402,7 +414,8 @@ export function drawText(ctx, layer) {
     if (!row.width) continue;
     let x = startX(layer, row.width);
     let fill = layer.color;
-    if (layer.effect === 'gradient') {
+    if (layer.gradient) fill = gradientPaint(ctx, layer.gradient, layer.w, layer.h);
+    else if (layer.effect === 'gradient') {
       fill = ctx.createLinearGradient(x, mid, x + row.width, mid);
       fill.addColorStop(0, layer.color);
       fill.addColorStop(1, layer.accent);

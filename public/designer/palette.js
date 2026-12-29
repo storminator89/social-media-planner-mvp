@@ -60,6 +60,7 @@ export function colorTargets(doc, color) {
   }
   for (const page of doc.pages) {
     add(page, 'background');
+    for (const stop of page.gradient?.stops || []) add(stop, 'color');
     for (const item of page.layers) {
       if (item.locked || item.hidden) continue;
       if (item.type === 'photo') {
@@ -68,6 +69,7 @@ export function colorTargets(doc, color) {
         continue;
       }
       add(item, 'color');
+      for (const stop of item.gradient?.stops || []) add(stop, 'color');
       if (item.type !== 'text') continue;
       if (!['none', 'hollow'].includes(item.effect)) add(item, 'accent');
       for (const mark of item.marks) {

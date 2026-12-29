@@ -3,7 +3,7 @@ import {editorState} from './state.js';
 import {autosave} from './library.js';
 import {surface, surfaceHTML} from './surface.js';
 import {sidePanels} from './panels.js';
-import {drawToolbar, updateMarks, toolNavigation, watchToolbar} from './toolbar.js';
+import {drawToolbar, darkSample, updateMarks, toolNavigation, watchToolbar} from './toolbar.js';
 import {productPage, weeklyPage, suggestedCaption} from './market.js';
 import {formatButton} from './formats.js';
 import {btn, esc, icon, small, divider, decide} from './ui.js';
@@ -198,7 +198,11 @@ export function editor(shared, entry, index = 0, saveNow = false) {
         const field = q('[data-quick="' + s.item.id + '"]');
         if (field) field.value = s.item.text;
       }
-      if (event === 'input') stage.edit.update(stage.scale);
+      if (event === 'input') {
+        stage.edit.update(stage.scale);
+        if (ctx.panel === 'gradient')
+          darkSample(toolbar, s.item?.color ?? s.page.background, (s.item || s.page).gradient);
+      }
       if (event === 'inline' && ctx.panel === 'text' && q('[data-edit-text]'))
         q('[data-edit-text]').value = s.item?.text || '';
       return;

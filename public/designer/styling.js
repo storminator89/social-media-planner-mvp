@@ -56,7 +56,10 @@ export function layerStyle(layer) {
   }
   return {
     type: layer.type,
-    values: Object.fromEntries(['opacity', ...keys[layer.type]].map(k => [k, layer[k]]))
+    values: {
+      ...Object.fromEntries(['opacity', ...keys[layer.type]].map(k => [k, layer[k]])),
+      ...(layer.gradient ? {gradient: structuredClone(layer.gradient)} : {})
+    }
   };
 }
 
@@ -69,5 +72,8 @@ export function applyStyle(layer, style) {
         ? ['frame', 'border', 'edgeColor', ...lookKeys]
         : [];
   for (const key of optional) delete layer[key];
-  Object.assign(layer, style.values);
+  delete layer.gradient;
+  const {gradient, ...values} = style.values;
+  Object.assign(layer, values);
+  if (gradient && layer.shape !== 'ink') layer.gradient = structuredClone(gradient);
 }

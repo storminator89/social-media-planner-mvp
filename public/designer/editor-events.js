@@ -1,3 +1,4 @@
+import {nudgeAxis} from './gradient-handles.js';
 import {insertElement} from './element-panel.js';
 import {nudgeControl} from './stroke-nodes.js';
 import {action, inputAction, keepTyping} from './actions.js';
@@ -76,7 +77,7 @@ function shortcuts(e, ctx) {
     return;
   }
   if (stage.busy) return;
-  if (nudgeControl(ctx, e)) return;
+  if (nudgeAxis(ctx, e) || nudgeControl(ctx, e)) return;
   if (stage.crop && k === 'enter' && !e.target.closest('button')) return fire('finish-crop');
   if (stage.crop && !cmd && !e.target.closest('button')) return;
   if (cmd && shift && s.item?.type === 'text' && !s.locked && ['Digit7', 'Digit8', 'Digit9'].includes(e.code))
