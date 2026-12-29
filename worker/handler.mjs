@@ -56,7 +56,7 @@ async function privateRequest(request,env,url,owner,options,prepareMorning){
   return path.startsWith('/api/')?notFound():serveAsset(request,url,assets);
 }
 
-/** Hosted-only entry. Trust identity solely behind Sites Dispatch. */
+/** Internal planner. Requires Sites Dispatch or the authenticated domain adapter. */
 export function createSitesHandler({assets={},providerStatus=handleProviderStatus,oauthTransport,xAuthorizeAction,aiTransport,
   publicTransport=request=>globalThis.fetch(request),clock=Date.now,runMetaSchedule,recovery,pushTransport}={}){
   const options={assets,providerStatus,oauthTransport,xAuthorizeAction,aiTransport,publicTransport,clock,recovery,pushTransport};

@@ -12,8 +12,8 @@ const PREFIX='/api/planner';
 const HEADERS={'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Vary':'oai-authenticated-user-id'};
 function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:HEADERS});}
 function principal(request){
-  // Only deploy behind Sites Dispatch, which owns authentication and injects
-  // this header. Never derive ownership from JSON, URL, email, or localStorage.
+  // Only trusted ingress can set this value. On a custom domain the outer
+  // handler strips incoming identity headers and verifies the Google session.
   const owner=request.headers.get('oai-authenticated-user-id');
   if(!validOwnerId(owner))throw new PlannerError(401,'SIGN_IN_REQUIRED','Bitte mit ChatGPT anmelden.');
   return owner;

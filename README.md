@@ -2,7 +2,7 @@
 
 Schreibe einen Beitrag, passe Text und Medien für jeden Kanal an und plane die Veröffentlichung im Kalender. Für ein kurzes Video kannst du im selben Arbeitsbereich ein Storyboard erstellen, Szenen vertonen und den fertigen Short als Entwurf übernehmen.
 
-[Lokal starten](#lokal-starten) · [Screenshots](#einblicke) · [11 Kanäle](#konten-verbinden) · [Installation für Betreiber](docs/installation.md) · [API](docs/automations-api.md) · [MCP](docs/mcp.md)
+[Lokal starten](#lokal-starten) · [Screenshots](#einblicke) · [Google & eigene Domain](docs/eigene-domain.md) · [11 Kanäle](#konten-verbinden) · [Installation](docs/installation.md) · [API](docs/automations-api.md) · [MCP](docs/mcp.md)
 
 [![Takt mit einem Beitrag für Instagram und Facebook, der Terminuhr und der Wochenübersicht](docs/bilder/uebersicht.jpg)](docs/bilder/uebersicht.jpg)
 
@@ -97,6 +97,14 @@ Auf der geschützten Takt-Seite bündelt **Dein Briefing** die vorbereiteten Tex
 | Farbpalette, Ton und Bildsprache je Marke speichern | [KI-Wissen → Brand DNA](docs/ki-studio.md#brand-dna) |
 | Kundenbereiche einrichten und Beiträge gemeinsam prüfen | [Mehr → Kunden & Freigaben](docs/agentur.md) |
 
+## Google-Anmeldung und Kundenbereiche
+
+Auf deiner eigenen Domain genügt **Mit Google fortfahren** für Anmeldung und Registrierung. Du entscheidest, ob sich Personen selbst registrieren dürfen oder eine Einladung benötigen. Unter **Einstellungen → Mein Konto** verwaltest du Sitzungen. Als Betreiber kannst du dort auch einladen und Zugänge sperren.
+
+[![Takt-Anmeldung für einen Beispielkunden mit Google](docs/bilder/google-anmeldung.jpg)](docs/eigene-domain.md)
+
+Für getrennte Kundenbereiche erhält jede Subdomain einen eigenen Worker, eine eigene Datenbank, private Medien und eigene Schlüssel. Auch innerhalb einer Domain bleiben die Planer der einzelnen Konten privat. [Eigene Domain einrichten](docs/eigene-domain.md) · [Zugänge verwalten](docs/eigene-domain.md#zugänge-verwalten)
+
 ## Konten verbinden
 
 Öffne im gehosteten Planer **Verbindungen → Einrichtung**. Dort siehst du, ob du dich anmelden kannst und welche Freigaben fehlen. Ein Kalendereintrag allein löst keinen Versand aus. Für den automatischen Versand brauchst du einen eingerichteten Scheduler und einen freigegebenen Auftrag.
@@ -154,7 +162,8 @@ Führe die Befehle im Projektverzeichnis aus. Für die automatisierten Tests bra
 | `npm run check` | JavaScript-Syntax prüfen |
 | `npm test` | Worker bauen und die Testsuite ausführen |
 | `npm run test:channels` | Anmeldung, Planung und Versand mit simulierten Anbietern testen |
-| `npm run build` | Planer, Scheduler, Automations-API und TikTok-Medien-Worker in `dist/` erzeugen |
+| `npm run build` | Planer für Sites und eigene Domains, Scheduler, Automations-API und TikTok-Medien-Worker in `dist/` erzeugen |
+| `npm run setup:domain -- --origin https://takt.example.org` | Google-Rückkehradresse und getrennte Speicher für eine eigene Domain vorbereiten |
 | `npm run check:setup -- --callbacks https://planner.example facebook instagram` | Rückkehradressen für die eigene HTTPS-Domain ermitteln |
 
 [Installation und Updates](docs/installation.md) · [Browser-Tests](docs/installation.md#browser-tests) · [Medienspeicher prüfen](docs/konten-check.md#medienspeicher) · [Letzte Änderungen](https://github.com/storminator89/social-media-planner-mvp/commits/main/)

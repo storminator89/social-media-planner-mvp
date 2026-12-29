@@ -27,13 +27,13 @@ async function parse(directory){
 
 function layer(path){
   const [directory]=path.split(sep);
-  if(directory==='public'||path===join('worker','bootstrap.mjs'))return 'browser';
+  if(directory==='public'||path===join('worker','bootstrap.mjs')||path.startsWith('domain/browser/'))return 'browser';
   if(directory==='modules'||directory==='worker')return 'worker';
 }
 
 function resolveImport(specifier,referrer){
   const path=referrer.identifier;
-  const from=path===join('worker','bootstrap.mjs')?'public':dirname(path);
+  const from=path===join('worker','bootstrap.mjs')?'public':path.startsWith('domain/browser/')?'public/auth':dirname(path);
   const target=normalize(join(from,specifier));
   if(!/^\.\.?\//.test(specifier)||layer(path)!==layer(target)||!modules.has(target)){
     throw Error('Unsupported or missing '+layer(path)+' dependency: '+path+' → '+specifier);
@@ -42,7 +42,7 @@ function resolveImport(specifier,referrer){
 }
 
 await syncBrowserModules();
-for(const directory of ['server','public','modules','tests','scripts','worker'])await parse(directory);
+for(const directory of ['server','public','modules','tests','scripts','worker','domain/browser'])await parse(directory);
 for(const [path,module] of modules){
   if(layer(path)&&module.status==='unlinked')await module.link(resolveImport);
 }

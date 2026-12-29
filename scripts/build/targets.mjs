@@ -3,6 +3,7 @@ import {join} from 'node:path';
 import {collectAssets} from './assets.mjs';
 import {createBundle} from './bundle.mjs';
 import {syncBrowserModules} from './shared.mjs';
+import {buildDomain} from './domain.mjs';
 
 export async function buildHosted({frozenPublic,prepareAssets,recovery}={}){
   if(recovery!==undefined&&!['workspace','archive'].includes(recovery))throw Error('Unknown recovery policy');
@@ -18,6 +19,7 @@ export async function buildHosted({frozenPublic,prepareAssets,recovery}={}){
 
 export const targets=[
   {flag:'--output-directory',folder:'server',build:buildHosted},
+  {flag:'--domain-output-directory',folder:'domain',build:buildDomain},
   {
     flag:'--scheduler-output-directory',folder:'scheduler',label:'scheduled-only Worker',
     entry:'worker/schedules.mjs',expose:entry=>`

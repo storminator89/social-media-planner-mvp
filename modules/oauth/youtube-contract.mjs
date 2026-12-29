@@ -1,12 +1,11 @@
+import {GOOGLE_ISSUER,GOOGLE_AUTHORIZATION_ENDPOINT,GOOGLE_TOKEN_ENDPOINT} from './google-endpoints.mjs';
+export {GOOGLE_ISSUER,GOOGLE_AUTHORIZATION_ENDPOINT,GOOGLE_TOKEN_ENDPOINT};
 /** Offline server-owned contract. No registration, grant, redirect or network. */
 export const YOUTUBE_REQUIRED_SCOPES = Object.freeze(['openid', 'https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.readonly']);
 export const YOUTUBE_WEB_FLOW_VERSION = 'youtube-web-pkce-v1';
 // An explicit policy for a first consent. Never a YouTube channel or upload target.
 export const YOUTUBE_DISCOVERY_TARGET = 'google-selected';
 export const YOUTUBE_CALLBACK_PATH = '/api/providers/youtube/oauth/callback';
-export const GOOGLE_ISSUER = 'https://accounts.google.com';
-export const GOOGLE_AUTHORIZATION_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
-export const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 export const YOUTUBE_OAUTH_CAPABILITIES = Object.freeze({initiation:false, callback:false, tokenExchange:false, accountVerification:false, publishing:false});
 const configurations = new WeakSet();
 export class YouTubeOAuthContractError extends Error {
