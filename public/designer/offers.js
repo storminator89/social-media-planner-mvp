@@ -1,4 +1,5 @@
 import {storeHeader, arrangeProducts} from './market-layout.js';
+import {seasonalStyles, seasonTrim, finishCircular, circularTemplates} from './season-market.js';
 import {designLimits} from '../workflows/design-model.mjs';
 import {artboard, left, right} from './artboard.js';
 import {changeText} from './text.js';
@@ -13,6 +14,7 @@ export const productLabels = Object.freeze({
   reference: '30-Tage-Tiefstpreis'
 });
 export const marketStyles = Object.freeze({
+  ...seasonalStyles,
   markt: {
     name: 'Wochenmarkt',
     bg: '#005a3a',
@@ -357,8 +359,10 @@ export function makeCatalog(
 ) {
   const theme = marketStyles[style];
   const area = artboard(`offers-${style}-${capacity}`, size, theme.bg);
+  if (theme.season) seasonTrim(area, theme.season);
   storeHeader(area, {brand, range, title, logo, address, page, total}, theme);
   arrangeProducts(area, products, theme, productCard);
+  if (theme.season) finishCircular(area, theme.season);
   for (const [index, product] of products.entries()) {
     const slot = 'item' + index;
     if (product.reference) setReference(area.page, slot, product.reference);
@@ -411,6 +415,7 @@ export function replaceSource(layer, source) {
     delete layer.tilt;
   }
 }
+export const seasonalCirculars = circularTemplates(makeCatalog, marketExamples);
 export const marketTemplates = [
   ['ernte', 4, 'Frische der Woche', 'Frische der Woche', 'GRÜNMARKT', [0, 1, 7, 8]],
   ['knall', 4, 'Preisknaller', 'ANGEBOTE DER WOCHE', 'MARKTHALLE', [2, 10, 4, 6]],

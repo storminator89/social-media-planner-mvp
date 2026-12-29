@@ -1,4 +1,5 @@
 import {template} from './artboard.js';
+import {seasonalProduct} from './season-stock.js';
 import {seasons, seasonMeta} from './seasons.js';
 import {soft, pop, stars, confetti, checker, petals, stripes} from './season-ornaments.js';
 import {shopHeader, details, saleSeal} from './offer-card.js';
@@ -8,7 +9,6 @@ const offers = {
     name: 'Stollenzeit',
     brand: 'BACKSTUBE № 5',
     dates: '15.12. – 23.12.',
-    product: ['Christstollen', '500 g mit Marzipan', '9,99 €', '7,49 €', '14,98 €/kg'],
     seal: 'ellipse',
     price: 'fraunces',
     draw(a, t) {
@@ -20,7 +20,7 @@ const offers = {
         weight: 740,
         tracking: -0.067
       });
-      photo('item0-photo', 'stollen', at([6, 28, 85, 43], [46, 13, 51, 78]), {
+      photo('item0-photo', t.product, at([6, 28, 85, 43], [46, 13, 51, 78]), {
         ...soft,
         angle: -5,
         shadowColor: '#001f0e'
@@ -28,10 +28,9 @@ const offers = {
     }
   },
   easter: {
-    name: 'Schokohase im Angebot',
+    name: 'Schokohase',
     brand: 'KAKAO & CO.',
     dates: '22.03. – 27.03.',
-    product: ['Schokohase', 'Vollmilch · 150 g', '4,49 €', '2,99 €', '19,93 €/kg'],
     seal: 'flower',
     sealBg: '#fdedf1',
     sealInk: '#93134e',
@@ -42,7 +41,7 @@ const offers = {
       text('title', 'Ei, wie fein!', at([3, 8, 94, 17], [2, 11, 45, 28]), wide ? 24 : 19, t.ink, 'cookie', {
         angle: -5
       });
-      photo('item0-photo', 'bunny', at([16, 23, 66, 50], [50, 4, 43, 91]), {
+      photo('item0-photo', t.product, at([16, 23, 66, 50], [50, 4, 43, 91]), {
         ...soft,
         angle: 5,
         shadowColor: '#95294c'
@@ -53,7 +52,6 @@ const offers = {
     name: 'Jeck & süß',
     brand: 'KONFETTI BÄCKEREI',
     dates: '04.02. – 09.02.',
-    product: ['Berliner', '2 Stück mit Füllung', '3,80 €', '2,80 €'],
     draw(a, t) {
       const {at, shape, text, photo, wide} = a;
       shape('pow', 'burst', '#f63587', at([8, 19, 80, 54], [49, 8, 45, 84]), {angle: 15, square: true});
@@ -62,14 +60,13 @@ const offers = {
         angle: -4,
         tracking: -0.052
       });
-      photo('item0-photo', 'krapfen', at([5, 27, 84, 46], [42, 13, 54, 76]), {...pop, angle: -12});
+      photo('item0-photo', t.product, at([5, 27, 84, 46], [42, 13, 54, 76]), {...pop, angle: -12});
     }
   },
   halloween: {
     name: 'Kürbisalarm',
     brand: 'KÜRBISHOF',
     dates: '25.10. – 31.10.',
-    product: ['Schnitzkürbis', 'Groß · je Stück', '6,99 €', '4,99 €'],
     sealBg: '#caff40',
     sealInk: '#211235',
     draw(a, t) {
@@ -85,7 +82,7 @@ const offers = {
         'blackopsone',
         {tracking: -0.042}
       );
-      photo('item0-photo', 'pumpkin', at([13, 24, 71, 47], [45, 11, 50, 79]), {
+      photo('item0-photo', t.product, at([13, 24, 71, 47], [45, 11, 50, 79]), {
         ...soft,
         angle: -9,
         shadowColor: '#07021b',
@@ -97,7 +94,6 @@ const offers = {
     name: 'Ciao, Gelato!',
     brand: 'KIOSK AM SEE',
     dates: '12.07. – 18.07.',
-    product: ['Zwei Kugeln', 'In der Waffel', '3,60 €', '2,50 €'],
     sealBg: '#f83922',
     sealInk: '#fff9e2',
     draw(a, t) {
@@ -107,14 +103,13 @@ const offers = {
       text('title', 'Ciao, Gelato!', at([3, 8, 94, 17], [3, 12, 43, 24]), wide ? 22 : 17, t.ink, 'lobster', {
         angle: -4
       });
-      photo('item0-photo', 'sorbet', at([18, 22, 63, 54], [48, 7, 41, 88]), {...pop, angle: 11});
+      photo('item0-photo', t.product, at([18, 22, 63, 54], [48, 7, 41, 88]), {...pop, angle: 11});
     }
   },
   spring: {
     name: 'Tulpenzeit',
     brand: 'BLÜTENWERK',
     dates: '15.03. – 20.03.',
-    product: ['Frische Tulpen', '12 Stiele · je Bund', '12,90 €', '8,90 €'],
     seal: 'ellipse',
     sealBg: '#ae1038',
     sealInk: '#fff9e2',
@@ -126,7 +121,7 @@ const offers = {
         tracking: -0.067,
         weight: 730
       });
-      photo('item0-photo', 'tulips', at([10, 26, 74, 46], [42, 12, 53, 82]), {
+      photo('item0-photo', t.product, at([10, 26, 74, 46], [42, 12, 53, 82]), {
         ...soft,
         angle: -14,
         shadowColor: '#9d1739',
@@ -138,7 +133,6 @@ const offers = {
     name: 'Frisch geerntet',
     brand: 'OBSTHOF AM HANG',
     dates: '04.10. – 09.10.',
-    product: ['Elstar-Äpfel', '2 kg · aus der Region', '5,99 €', '3,99 €', '2,00 €/kg'],
     sealBg: '#256239',
     sealInk: '#fff3df',
     draw(a, t) {
@@ -154,7 +148,7 @@ const offers = {
         'youngserif',
         {tracking: -0.055}
       );
-      photo('item0-photo', 'apples', at([3, 26, 86, 46], [44, 12, 52, 78]), {
+      photo('item0-photo', t.product, at([3, 26, 86, 46], [44, 12, 52, 78]), {
         ...soft,
         angle: -3,
         shadowColor: '#61250d'
@@ -164,6 +158,7 @@ const offers = {
 };
 export const seasonSales = seasons.map(t => {
   const p = offers[t.id];
+  const {name, unit, old, price, base} = seasonalProduct(t.product);
   return template(
     t.id + '-offer',
     p.name,
@@ -189,9 +184,9 @@ export const seasonSales = seasons.map(t => {
       shopHeader(a, p.brand, t.ink, p.dates);
       p.draw(a, t);
       const accent = ['christmas', 'carnival', 'halloween'].includes(t.id) ? t.accent : t.ink;
-      details(a, p.product, t.ink, accent, p.price);
+      details(a, [name, unit, old, price, base], t.ink, accent, p.price);
       saleSeal(a, p.sealBg || t.accent, p.sealInk || t.paper, p.seal);
     },
-    seasonMeta(t, 'Angebot', 'Aktion Rabatt Ware Supermarkt Preis Aktionswoche ' + p.product[0])
+    seasonMeta(t, 'Angebot', 'Aktion Rabatt Ware Supermarkt Preis Aktionswoche ' + name)
   );
 });

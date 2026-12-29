@@ -22,6 +22,7 @@ import {contrastInk} from '../brand-style.js';
 import {designFonts} from '../workflows/design-model.mjs';
 import {imagePalette, logoColors} from './palette.js';
 import {offerTable} from './catalog.js';
+import {seasonOfFlyer, choosePromotions} from './season-campaign.js';
 import {btn, esc, icon, small, decide} from './ui.js';
 
 export function offerInputs(p) {
@@ -64,7 +65,8 @@ function storeCard(page, library, retail) {
     `<label>${label}<input type="text" data-store="${key}" value="${esc(info[name])}" maxlength="140"></label>`;
   const colors = ['Hintergrund', 'Preisschild']
     .map(
-      (l, i) => `<label>${l}<input type="color" data-store-color="${i}" value="${esc(info.colors[i])}"></label>`
+      (l, i) =>
+        `<label>${l}<input type="color" data-store-color="${i}" value="${esc(info.colors[i])}"></label>`
     )
     .join('');
   const fonts = marketFonts(page);
@@ -142,6 +144,7 @@ export function offersPanel(s, library, retail) {
       </div>`;
       })
       .join('')}</div>
+    ${weekly && slots.length && seasonOfFlyer(page) ? btn('product-slides', 'layers', 'Einzelmotive erstellen', 'gd-soft') : ''}
     ${weekly ? btn('week-copy', 'copy', 'Nächste Woche kopieren', 'gd-outline') : ''}
   </div>`;
 }
@@ -153,7 +156,10 @@ export function offerInput({s, root, retail, stage}, input, commit) {
     const value =
       commit && ['price', 'old', 'reference'].includes(field) ? displayPrice(input.value) : input.value;
     if (commit) input.value = value;
-    s.change((doc, page) => adjustProduct(page, slot, field, value), {event: 'input', key: slot + '/' + field});
+    s.change((doc, page) => adjustProduct(page, slot, field, value), {
+      event: 'input',
+      key: slot + '/' + field
+    });
     const p = readProduct(s.page, slot);
     const card = root.querySelector('[data-product="' + slot + '"]');
     if (card) {
@@ -232,6 +238,7 @@ export function offerInput({s, root, retail, stage}, input, commit) {
 
 export async function offerAction(ctx, key, value) {
   const {s, retail, selectPanel, root, library, task, notify, choosePhoto} = ctx;
+  if (key === 'product-slides') return choosePromotions(ctx);
   if (key === 'offer' || key === 'brand-card') {
     if (key === 'brand-card') retail.brand = !retail.brand;
     else {
@@ -239,7 +246,8 @@ export async function offerAction(ctx, key, value) {
       retail.brand = false;
     }
     selectPanel('offers');
-    if (key === 'offer') root.querySelector('[data-slot="' + value + '"]')?.scrollIntoView({block: 'nearest'});
+    if (key === 'offer')
+      root.querySelector('[data-slot="' + value + '"]')?.scrollIntoView({block: 'nearest'});
   }
   if (key === 'offer-table' || key === 'offer-import') offerTable(ctx, key === 'offer-import');
   if (key === 'offer-logo') choosePhoto({logo: true});

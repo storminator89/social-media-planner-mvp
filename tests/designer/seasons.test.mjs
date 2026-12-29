@@ -8,22 +8,44 @@ import {storySize, seasonPicker} from '../../public/designer/season-picker.js';
 import {newDesign, resizeDesign, templateById} from '../../public/designer/templates.js';
 import {searchTemplates, templatePreferences} from '../../public/designer/template-search.js';
 import {applyMarket, shopInfo, storeColors} from '../../public/designer/market.js';
-import {adjustProduct, replaceProductPhoto} from '../../public/designer/offers.js';
+import {
+  adjustProduct,
+  catalogPages,
+  productSlots,
+  readProduct,
+  readProducts,
+  updateField,
+  replaceProductPhoto
+} from '../../public/designer/offers.js';
+import {matchProducts} from '../../public/designer/product-list.js';
+import {promotionSet} from '../../public/designer/season-campaign.js';
+import {seasonStock} from '../../public/designer/season-stock.js';
+import {sampleList} from '../../public/designer/catalog.js';
 import {pictureUrl} from '../../public/designer/render.js';
 const size = defaultSize();
 const prefs = templatePreferences('');
 const browse = (season = '', query = '') => searchTemplates({size, category: 'Saison', season, query}, prefs);
 const field = (p, name) => p.layers.find(l => l.id === name);
 
-test('the gallery and insert filter expose the same themed assets, text search and four editable page types', () => {
+test('example price lists reflect the chosen seasonal theme and import with prices and photos intact', () => {
+  for (const t of seasons) {
+    const data = newDesign(templateById('offers-' + t.id + '-4'), size);
+    const [page] = data.pages;
+    const expected = productSlots(page).map(id => readProduct(page, id));
+    const actual = matchProducts({pages: []}, readProducts(sampleList(t.id, size)));
+    assert.deepEqual(actual, expected);
+  }
+});
+
+test('the gallery and insert filter expose the same themed assets, text search and five editable page types', () => {
   assert.deepEqual(
     seasons.map(s => s.name),
     ['Weihnachten', 'Ostern', 'Karneval', 'Halloween', 'Sommer', 'Frühling', 'Herbst']
   );
-  assert.equal(browse().length, 28);
+  assert.equal(browse().length, 35);
   assert.equal(browse('unknown').length, 0);
-  assert.equal(browse('', 'Fasching').length, 4);
-  assert.equal(browse('spring', 'fruehling tulpen').length, 3);
+  assert.equal(browse('', 'Fasching').length, 5);
+  assert.equal(browse('spring', 'fruehling tulpen').length, 4);
   assert.equal(browse('autumn', 'Haferflocken')[0].id, 'autumn-series');
   assert.equal(browse('summer', 'Haferflocken').length, 0);
   const pictures = new Set();
@@ -31,11 +53,11 @@ test('the gallery and insert filter expose the same themed assets, text search a
     const choices = browse(t.id);
     assert.deepEqual(
       choices.map(c => c.kind),
-      ['Angebot', 'Plakat', 'Story', 'Karussell']
+      ['Angebot', 'Prospekt', 'Plakat', 'Story', 'Karussell']
     );
     assert.ok(seasonPicker(t.id).includes('data-value="' + t.id + '"'));
     const pages = choices.flatMap(c => newDesign(c).pages);
-    assert.equal(pages.length, 7);
+    assert.equal(pages.length, 8);
     for (const page of pages) {
       assert.ok(templateById(page.template));
       assert.ok(field(page, 'title'));
@@ -48,7 +70,7 @@ test('the gallery and insert filter expose the same themed assets, text search a
       }
     }
   }
-  assert.ok(pictures.size >= 24);
+  assert.ok(pictures.size >= 36);
 });
 test('story shortcut keeps the current network and content fits the safe text area for tall formats', () => {
   for (const p of ['instagram', 'facebook']) {
@@ -108,5 +130,129 @@ test('seasonal discounts, shop identity, price contrast and owned images survive
     adjustProduct(post, 'item0', 'price', '11,00 €');
     assert.ok(field(post, 'item0-seal').hidden);
     assert.ok(field(post, 'item0-old').hidden);
+  }
+});
+
+test('each flyer becomes individual, independent promotional slides using the actual shop, product and valid reference', () => {
+  for (const theme of seasons) {
+    const data = applyMarket(newDesign(templateById('offers-' + theme.id + '-4')), {
+      brand: 'Wochenmarkt',
+      address: 'Unter den Linden 11',
+      logo: 'media:logo',
+      matte: 'light',
+      colors: ['#ffffff', '#151617']
+    });
+    const [page] = data.pages;
+    updateField(page, 'title', 'Diese Woche im Angebot');
+    updateField(page, 'week', '5.10. – 10.10.');
+    adjustProduct(page, 'item2', 'name', 'Aus dem Garten');
+    adjustProduct(page, 'item2', 'old', '10,00 €');
+    adjustProduct(page, 'item2', 'price', '6,00 €');
+    adjustProduct(page, 'item2', 'reference', '8,00 €');
+    replaceProductPhoto(page, 'item2', 'media:custom');
+    const before = structuredClone(page);
+    const set = promotionSet(page, data.size);
+    assert.deepEqual(new Set(inspectDesign(set)), new Set(['logo', 'custom']));
+    assert.equal(set.pages.length, 4);
+    for (const [i, p] of set.pages.entries()) {
+      assert.equal(p.template, theme.id + '-offer');
+      assert.deepEqual(shopInfo(p), shopInfo(page));
+      assert.equal(field(p, 'logo').matte, 'light');
+      assert.deepEqual(readProduct(p, 'item0'), readProduct(page, 'item' + i));
+      assert.equal(field(p, 'item0-price').color, '#000000');
+    }
+    assert.equal(field(set.pages[2], 'item0-saving').text, '−25 %');
+    assert.equal(
+      field(set.pages[2], 'item0-photo').shadowOpacity,
+      field(set.pages[0], 'item0-photo').shadowOpacity
+    );
+    const story = resizeDesign(set, storySize(size));
+    inspectDesign(story);
+    assert.equal(field(story.pages[2], 'item0-photo').source, 'media:custom');
+    adjustProduct(set.pages[0], 'item0', 'price', '0,99 €');
+    assert.deepEqual(page, before);
+  }
+  assert.throws(
+    () => promotionSet(newDesign(templateById('summer-event')).pages[0], size),
+    /Saisonangeboten/
+  );
+});
+
+test('each seasonal catalogue can hold sixty offers with real price references and abbreviated final pages', () => {
+  const products = Array.from({length: 60}, (_, i) => ({
+    ...seasonStock[i % seasonStock.length],
+    reference: '4,00 €'
+  }));
+  for (const {id: style} of seasons) {
+    for (const capacity of [1, 2, 3, 4, 5, 6]) {
+      const pages = catalogPages(size, {capacity, style, products: products.slice(0, capacity * 2 + 1)});
+      assert.deepEqual(
+        pages.map(page => productSlots(page).length),
+        [capacity, capacity, 1]
+      );
+      const data = {schema: 1, name: 'Woche', pages, size};
+      inspectDesign(data);
+      inspectDesign(resizeDesign(data, storySize(size)));
+      assert.equal(promotionSet(pages[1], size).pages.length, capacity);
+      assert.equal(promotionSet(pages[2], size).pages.length, 1);
+    }
+    const pages = catalogPages(size, {capacity: 6, style, products});
+    assert.equal(pages.length, 10);
+    inspectDesign({schema: 1, name: 'Voller Prospekt', pages, size});
+    assert.equal(readProduct(pages[9], 'item5').reference, '4,00 €');
+  }
+});
+
+test('exact product photos prefer existing uploads and never inject examples into blank flyer frames', () => {
+  const data = newDesign(templateById('offers-christmas-4'));
+  const products = [
+    {name: 'Zimtsterne'},
+    {name: 'Lebkuchen'},
+    {name: ' Schokoeier '},
+    {name: 'Bio Schokoeier'}
+  ];
+  const recent = [
+    {name: 'Zimtsterne', mediaId: 'recent'},
+    {name: 'Lebkuchen', mediaId: 'other'}
+  ];
+  replaceProductPhoto(data.pages[0], 'item2', 'media:fresh');
+  assert.deepEqual(
+    matchProducts(data, products, recent).map(p => p.source),
+    ['media:recent', 'media:fresh', 'art:chocoeggs', undefined]
+  );
+  const pages = catalogPages(size, {
+    style: 'christmas',
+    capacity: 4,
+    products: matchProducts(data, products, [], false)
+  });
+  const slides = promotionSet(pages[0], size);
+  assert.ok(slides.pages.every(p => field(p, 'item0-photo').type === 'shape'));
+  inspectDesign(slides);
+});
+
+test('changing formats keeps the discount anchored to the hero image on narrow and wide banners', () => {
+  const rect = l => [l.x, l.y, l.w, l.h];
+  for (const {id} of seasons) {
+    const item = templateById('offers-' + id + '-4');
+    const original = newDesign(item);
+    for (const format of designFormats.filter(f => f.width > f.height * 2)) {
+      const banner = resizeDesign(original, format);
+      const back = resizeDesign(banner, original.size);
+      const direct = newDesign(item, format);
+      for (const [result, reference] of [
+        [banner, direct],
+        [back, original]
+      ]) {
+        inspectDesign(result);
+        for (const key of ['item0-glow', 'item0-seal', 'item0-saving']) {
+          const a = rect(field(result.pages[0], key));
+          const b = rect(field(reference.pages[0], key));
+          assert.ok(
+            a.every((value, i) => Math.abs(value - b[i]) < 0.2),
+            id + '/' + format.id + '/' + key
+          );
+        }
+      }
+    }
   }
 });

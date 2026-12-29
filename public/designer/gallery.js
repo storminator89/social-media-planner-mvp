@@ -28,12 +28,16 @@ export function templateCards(items, prefs, preview = false, seasonalSize) {
     .map(t => {
       const n = t.slides?.length + 1;
       const label = n ? `${icon('layers')} ${n} Seiten` : '';
+      const strip =
+        seasonalSize && n
+          ? t.slides.map(s => `<canvas aria-hidden="true" data-extra-page="${s.id}"></canvas>`).join('')
+          : '';
       const meta =
         seasonalSize && t.season && !n && !(story && t.kind === 'Story')
           ? `<small>${esc(seasonById(t.season).name)} · ${esc(t.kind)}</small>`
           : '';
       const card = `<button type="button" class="gd-card" data-gd="template" data-value="${t.id}">
-          <span class="gd-sheet"><canvas aria-hidden="true"></canvas>
+          <span class="gd-sheet"><canvas aria-hidden="true"></canvas>${strip}
           ${n && !preview ? `<span class="gd-page-count">${label}</span>` : ''}</span><b>${esc(t.name)}</b>${meta}</button>`;
       const liked = prefs.liked.has(t.id);
       const pages =
@@ -46,7 +50,7 @@ export function templateCards(items, prefs, preview = false, seasonalSize) {
           ? `<button type="button" class="gd-page-count" data-gd="portrait-story" data-value="${t.id}"
         aria-label="${esc(t.name)} als ${esc(formatTitle(story))} in 9:16 öffnen">${icon('portrait')} Story in 9:16</button>`
           : '';
-      return `<div class="gd-set-card">${card}${pages}${portrait}
+      return `<div class="gd-set-card${strip ? ' gd-series-strip' : ''}">${card}${pages}${portrait}
         ${small('favorite-template', 'heart', favoriteName(t, liked), t.id, `aria-pressed="${liked}"`)}
       </div>`;
     })
@@ -181,8 +185,10 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
     cards.innerHTML = saved
       ? searchItems.map(tile).join('')
       : templateCards(searchItems, templatePrefs, true, seasons.hidden ? null : size);
-    [...cards.querySelectorAll('canvas')].forEach((canvas, i) => {
-      const item = searchItems[i];
+    let cover = 0;
+    for (const canvas of cards.querySelectorAll('canvas')) {
+      const extra = canvas.dataset.extraPage;
+      const item = extra ? templateById(extra) : searchItems[cover++];
       thumbs.add(
         canvas,
         async () => {
@@ -200,9 +206,9 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
           return data.pages[0];
         },
         saved ? item.size : size,
-        528
+        extra ? 384 : 528
       );
-    });
+    }
   }
   search.oninput = () => {
     settings.query = search.value;

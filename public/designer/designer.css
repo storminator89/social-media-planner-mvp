@@ -3887,8 +3887,21 @@ dialog.gd-root:not([open]) {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  min-width: 0;
+  gap: 6px;
   font-size: 14px;
   font-weight: 650;
+}
+.gd-root .gd-slide > span:last-child > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.gd-root .gd-slide svg {
+  flex: none;
 }
 .gd-root .gd-slide[aria-pressed='true'] {
   color: var(--gd-active);
@@ -3909,6 +3922,10 @@ dialog.gd-root:not([open]) {
 @media (max-width: 670px) {
   .gd-root .gd-slides {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gd-root .gd-series-modal .gd-pop-foot .gd-primary {
+    flex-grow: 1;
+    justify-content: center;
   }
 }
 
@@ -4220,7 +4237,12 @@ dialog.gd-root:not([open]) {
   transform: scale(1.075);
 }
 .gd-root .gd-season-cards {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+@media (min-width: 960px) {
+  .gd-root .gd-series-strip [data-extra-page] {
+    display: none;
+  }
 }
 .gd-root .gd-season-cards .gd-card > small {
   font-size: 13px;
@@ -4259,6 +4281,9 @@ dialog.gd-root:not([open]) {
   }
 }
 @media (max-width: 1099px) {
+  .gd-root .gd-season-cards {
+    column-gap: 14px;
+  }
   .gd-root .gd-seasons {
     gap: 9px;
   }
@@ -4277,6 +4302,17 @@ dialog.gd-root:not([open]) {
   }
   .gd-root .gd-season-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gd-root .gd-series-strip {
+    grid-column: 1 / -1;
+  }
+  .gd-root .gd-series-strip .gd-sheet {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    background: transparent;
+  }
+  .gd-root .gd-series-strip canvas {
+    border-radius: 6px;
   }
 }
 @media (max-width: 620px) {

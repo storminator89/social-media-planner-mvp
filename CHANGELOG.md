@@ -1,3 +1,9 @@
+## Seasonal flyers and individual posts
+
+- Seven seasonal flyer styles bring the gallery to 130 templates. The 35 seasonal templates contain 56 editable pages and 36 new local images.
+- Use one to six products per page and up to ten pages. Generate an independent carousel or a single post from the selected flyer page. The preview keeps the store, dates, images, prices and discounts.
+- Added links to individual collections and a four-page carousel strip for compact screens. Imported product names only match full names and prefer customers' own photos.
+
 ## Seasonal campaigns
 
 - Added 28 editable offers, posters, stories and four-page carousels for Christmas, Easter, carnival, Halloween, summer, spring and autumn. Includes 24 locally served images and cutouts.

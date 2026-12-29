@@ -1,3 +1,4 @@
+import {seasonalProduct} from './season-stock.js';
 import {designArtwork, marketArtwork} from '../workflows/design-model.mjs';
 import {isSavedImage} from '../saved-images.js';
 import {centerBox, createLayer, shorter, clamp} from './layers.js';
@@ -16,19 +17,8 @@ function picture(key, title) {
 }
 const isProduct = key =>
   marketArtwork.includes(key) ||
-  [
-    'burger',
-    'butterroll',
-    'smoothie',
-    'mango',
-    'stollen',
-    'bunny',
-    'krapfen',
-    'pumpkin',
-    'sorbet',
-    'tulips',
-    'apples'
-  ].includes(key);
+  ['burger', 'butterroll', 'smoothie', 'mango'].includes(key) ||
+  !!seasonalProduct(key);
 export function photosPanel({host, photoTarget: target}) {
   const own = host.images().filter(isSavedImage);
   const items = Object.entries(designArtwork);

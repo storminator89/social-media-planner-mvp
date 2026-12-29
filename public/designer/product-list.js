@@ -1,8 +1,10 @@
+import {seasonStock} from './season-stock.js';
 import {createLayer} from './layers.js';
 import {
   marketExamples,
   productSlots,
   productLabels,
+  replaceSource,
   readProduct,
   refreshDiscount,
   setReference,
@@ -17,7 +19,7 @@ export function productKey(name) {
 // A product has to match exactly. Guessing by partial name ("Milch" vs
 // "Hafermilch") can advertise the wrong item. The open design takes priority.
 export function matchProducts(doc, rows, recent = [], match = true) {
-  const known = new Map(marketExamples.map(p => [productKey(p.name), p.source]));
+  const known = new Map([...marketExamples, ...seasonStock].map(p => [productKey(p.name), p.source]));
   for (let i = recent.length - 1; i >= 0; i--) {
     const {name, mediaId} = recent[i];
     known.set(productKey(name), 'media:' + mediaId);
@@ -26,7 +28,8 @@ export function matchProducts(doc, rows, recent = [], match = true) {
     for (const slot of productSlots(page)) {
       const {name, source} = readProduct(page, slot);
       const key = productKey(name);
-      if (source && (!known.get(key)?.startsWith('media:') || source.startsWith('media:'))) known.set(key, source);
+      if (source && (!known.get(key)?.startsWith('media:') || source.startsWith('media:')))
+        known.set(key, source);
     }
   }
   return rows.map(p => ({...p, source: p.source || (match && known.get(productKey(p.name))) || undefined}));
@@ -36,7 +39,8 @@ export function assignFiles(rows, files) {
   const names = new Map();
   for (const file of files) {
     const key = productKey(file.name.replace(/\.[^.]+$/, '').replace(/_+/g, ' '));
-    if (names.has(key)) throw Error('Mehrere Dateien für „' + key + '“. Bitte nur ein Foto je Artikel wählen.');
+    if (names.has(key))
+      throw Error('Mehrere Dateien für „' + key + '“. Bitte nur ein Foto je Artikel wählen.');
     if (key) names.set(key, file);
   }
   const matches = new Map();
@@ -64,6 +68,10 @@ function changePicture(page, slot, source) {
   const index = page.layers.findIndex(l => l.id === slot + '-photo');
   const current = page.layers[index];
   if (!current || current.source === source) return;
+  if (current.type === 'photo' && source) {
+    replaceSource(current, source);
+    return;
+  }
   // Preserve the frame, custom rotation and the group. A changed product
   // should not inherit the previous crop or the placeholder opacity.
   const {id, x, y, w, h, angle, group, locked} = current;
@@ -76,7 +84,9 @@ export function fillLayout(doc, index, settings, products) {
   const pages =
     settings.style === 'original'
       ? products.map((_, i) =>
-          structuredClone(doc.pages[i]?.template === doc.pages[index].template ? doc.pages[i] : doc.pages[index])
+          structuredClone(
+            doc.pages[i]?.template === doc.pages[index].template ? doc.pages[i] : doc.pages[index]
+          )
         )
       : structuredClone(doc.pages);
   let row = 0;
@@ -96,7 +106,11 @@ export function fillLayout(doc, index, settings, products) {
         changePicture(page, slot, product.source);
         changed = true;
       }
-      if (before.price !== product.price || before.old !== product.old || before.reference !== product.reference)
+      if (
+        before.price !== product.price ||
+        before.old !== product.old ||
+        before.reference !== product.reference
+      )
         refreshDiscount(page, slot);
     }
     if (changed) page.alt = '';

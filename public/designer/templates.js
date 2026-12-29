@@ -1,6 +1,14 @@
 import {defaultSize, designSize, formatFor} from '../workflows/design-formats.mjs';
 import {createLayer, normalizeLayer, shorter, centerBox} from './layers.js';
-import {marketTemplates, offerStyle, productSlots, makeCatalog, readProduct, setReference} from './offers.js';
+import {
+  marketTemplates,
+  seasonalCirculars,
+  offerStyle,
+  productSlots,
+  makeCatalog,
+  readProduct,
+  setReference
+} from './offers.js';
 import {priceTemplates} from './templates-prices.js';
 import {setShopLogo, weeklyPage} from './market.js';
 import {shopTemplates} from './templates-shop.js';
@@ -20,6 +28,7 @@ import {changeText} from './text.js';
 
 const all = [
   ...marketTemplates,
+  ...seasonalCirculars,
   ...seasonSales,
   ...seasonEvents,
   ...seasonStories,
@@ -45,6 +54,7 @@ const featured = [
   'open-mic',
   'team',
   'easter-offer',
+  'offers-spring-4',
   'pick',
   'morning',
   'postcards',
@@ -57,6 +67,7 @@ const featured = [
   'afterfive',
   'zest',
   'spring-offer',
+  'offers-christmas-4',
   'autumn-series',
   'ruby',
   'recipe',

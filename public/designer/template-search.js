@@ -108,7 +108,7 @@ function keywords(item, size) {
   return cache.get(item.id);
 }
 const seasonIndex = new Map(seasons.map((theme, i) => [theme.id, i]));
-const order = ['Angebot', 'Plakat', 'Story', 'Karussell'];
+const order = ['Angebot', 'Prospekt', 'Plakat', 'Story', 'Karussell'];
 export function searchTemplates({size, category = 'Alle', season = '', query = ''}, prefs, formatName = '') {
   const matches = searchTerms(query);
   const recent = [...prefs.recent];
