@@ -7,6 +7,40 @@ import {fixture} from '../data/support.mjs';
 const path = '/auth/members';
 const update = (f, auth, member, action = 'block') =>
   f.submit(path, {member: member.id, version: member.version, action, proof: auth.proof}, auth);
+
+test('a successful lock is confirmed even when D1 counts the session deletions made by the trigger', async t => {
+  const f = await makeFixture(t);
+  const operator = await f.signIn({invite: await f.makeInvite('operator')});
+  f.google.options.claims = {sub: 'writer', email_verified: true, email: 'writer@example.org'};
+  const first = await f.signIn();
+  const second = await f.signIn();
+  const {
+    members: [member]
+  } = await (await f.fetch(path, operator)).json();
+
+  // Match D1's total changes, including trigger side effects. SQLite's
+  // statement.run().changes by itself only counts the updated account.
+  const total = f.sql.prepare('SELECT total_changes() AS n');
+  const prepare = f.env.DB.prepare.bind(f.env.DB);
+  f.env.DB.prepare = query => {
+    const statement = prepare(query);
+    const run = statement.run.bind(statement);
+    statement.run = async () => {
+      const before = total.get().n;
+      const result = await run();
+      result.meta.changes = total.get().n - before;
+      return result;
+    };
+    return statement;
+  };
+  const before = total.get().n;
+  assert.equal((await update(f, operator, member)).status, 204);
+  assert.equal(total.get().n - before, 3);
+  for (const auth of [first, second]) assert.equal((await f.fetch('/auth/status', auth)).status, 401);
+  assert.equal((await update(f, operator, member)).status, 409);
+  assert.equal((await update(f, operator, {...member, version: member.version + 1}, 'enable')).status, 204);
+});
+
 test('the operator can lock only members, invalidating all sessions and queued jobs without touching prior deliveries', async t => {
   const f = await makeFixture(t);
   const admin = await f.signIn({invite: await f.makeInvite('operator')});

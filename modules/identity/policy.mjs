@@ -1,6 +1,22 @@
 // Configuration comes from the operator. A request can never choose a tenant,
 // an upstream origin, an OAuth client or the storage bindings.
 export const callbackPath = '/auth/google/callback';
+// Fixed read-only destinations. A push or bookmark can resume a screen
+// without carrying post IDs, invite tokens or arbitrary URL data into OAuth.
+export const plannerEntries = Object.freeze([
+  '/#versandwarnungen',
+  '/#home',
+  '/#calendar',
+  '/#list',
+  '/#queue',
+  '/#backlog',
+  '/#ideas',
+  '/#drafts',
+  '/#media',
+  '/#archive',
+  '/#insights',
+  '/#connections'
+]);
 export const opaquePattern = /^[\w-]{43}$/;
 export const invitationAge = 48 * 3600000;
 export const loginAge = 10 * 60000;

@@ -3,9 +3,12 @@ import {paintLandscape} from '../horizon.js';
 const byId = id => document.getElementById(id);
 const login = byId('login');
 if (login) {
-  // The fragment never reaches a server, HTTP referrer, or Google.
+  // Only restore fixed planner screens. Never send the full browser URL.
   const hash = location.hash;
-  if (hash.startsWith('#einladung=')) {
+  if (login.elements.destination.value === '/' && login.dataset.views.split(' ').includes('/' + hash)) {
+    login.elements.destination.value = '/' + hash;
+  } else if (hash.startsWith('#einladung=')) {
+    // Send the invitation in the same-origin form body only.
     history.replaceState(null, '', location.pathname);
     const token = hash.slice('#einladung='.length);
     if (/^[\w-]{43}$/.test(token)) {
@@ -16,6 +19,15 @@ if (login) {
   }
   login.addEventListener('submit', () => (login.querySelector('button').disabled = true));
   window.addEventListener('pageshow', () => (login.querySelector('button').disabled = false));
+  // An expired session may already have the sign-in form at the planner URL.
+  // A notification click focuses that window instead of opening a new one.
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', event => {
+      if (event.data?.type === 'takt-push-open' && !login.elements.invite.value) {
+        login.elements.destination.value = '/#versandwarnungen';
+      }
+    });
+  }
 }
 
 const logout = byId('logout');

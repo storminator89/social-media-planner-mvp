@@ -129,6 +129,28 @@ async function enter(page) {
   assert.ok(!cookies.some(c => c.name === '__Host-takt-login'));
   assert.ok(!(await page.evaluate(() => document.cookie.includes('takt-account'))));
 }
+
+const draftText = 'Unser privater Entwurf für den nächsten Workshop';
+async function drafts(page) {
+  return page.evaluate(async () => {
+    const response = await fetch('/api/planner/state', {cache: 'no-store'});
+    if (!response.ok) throw Error('Could not read the authenticated planner');
+    return (await response.json()).posts.map(post => [post.stage, post.body]);
+  });
+}
+
+async function saveDraft(page) {
+  await page.goto(origin + '/#drafts');
+  await page.locator('.create-post[data-action=new-draft]').click();
+  await page.locator('#post-text').fill(draftText);
+  await page.locator('#composer-channels input[value=facebook]').check();
+  await page.locator('#save-draft').click();
+  await page.locator('#composer').waitFor({state: 'hidden'});
+  await page.reload();
+  await page.locator('.app-shell:not([inert])').waitFor();
+  assert.deepEqual(await drafts(page), [['draft', draftText]]);
+}
+
 try {
   const cert = join(dir, 'cert.pem'),
     key = join(dir, 'key.pem');
@@ -174,7 +196,7 @@ try {
   });
   const context = await newBrowser();
   const page = await context.newPage();
-  await page.goto(origin);
+  await page.goto(origin + '/#versandwarnungen');
   if (!process.env.TAKT_TEST_FAST)
     for (const [w, h] of [
       [1440, 940],
@@ -187,6 +209,10 @@ try {
     }
   await page.setViewportSize({width: 1440, height: 940});
   await enter(page);
+  await page.locator('#delivery-alerts[open]').waitFor();
+  await page.locator('#delivery-alerts [data-da=close]').click();
+  console.log('A push notification reopens delivery alerts after Google sign-in.');
+  await saveDraft(page);
   await page.locator('[data-action=settings]:visible').first().click();
   await page.getByRole('link', {name: 'Mein Konto'}).click();
   await page.getByRole('heading', {name: 'Dein Konto'}).waitFor();
@@ -204,6 +230,7 @@ try {
   assert.equal(page.url(), origin + '/anmelden');
   await page.getByRole('heading', {name: 'Einladung annehmen'}).waitFor();
   await enter(page);
+  assert.deepEqual(await drafts(page), []);
   await page.goto(origin + '/konto');
   await page.locator('#access summary').click();
   await snap(page, 'access', 1440, 940);
@@ -217,6 +244,7 @@ try {
     member = await visitor.newPage();
   await member.goto(invitation);
   await enter(member);
+  assert.deepEqual(await drafts(member), []);
   await member.evaluate(() => {
     sessionStorage.setItem('takt.demo', 'private');
     localStorage.setItem('takt.demo', 'private');
@@ -230,6 +258,8 @@ try {
   await member.waitForURL('**/anmelden**');
   provider.options.claims = {email: 'lina@example.org', email_verified: true, sub: provider.subject};
   await enter(member);
+  assert.deepEqual(await drafts(member), [['draft', draftText]]);
+  console.log('Private draft survives reload and a new browser session, hidden from both other accounts.');
   assert.equal(
     await member.evaluate(() => localStorage.getItem('takt.demo') || sessionStorage.getItem('takt.demo')),
     null

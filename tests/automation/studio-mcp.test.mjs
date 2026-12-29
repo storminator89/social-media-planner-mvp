@@ -126,7 +126,7 @@ test('project boundaries, media size and type, and draft-only arguments are chec
 });
 
 test('MCP executable uses newline-delimited JSON-RPC and drives the real API over loopback',async t=>{
-  const {project,handler,env} = await setup(t);
+  const {root,project,handler,env} = await setup(t);
   const server = createServer(async (req,res)=>{
     const body = req.method === 'POST' ? Readable.toWeb(req) : null;
     const request = new Request(origin+req.url,{body,duplex:'half',headers:req.headers,method:req.method});
@@ -138,7 +138,9 @@ test('MCP executable uses newline-delimited JSON-RPC and drives the real API ove
   await once(server,'listening');
   t.after(()=>server.close());
   const child = spawn(process.execPath,[fileURLToPath(new URL('../../scripts/studio-mcp.mjs',import.meta.url))],{
-    env:{...process.env,TAKT_STUDIO_ROOT:project,
+    // The CLI stores media receipts under the user's home. A reused loopback
+    // port must not import a receipt from an unrelated temporary database.
+    env:{...process.env,HOME:root,USERPROFILE:root,TAKT_STUDIO_ROOT:project,
       TAKT_API_URL:`http://127.0.0.1:${server.address().port}`,TAKT_API_TOKEN:token},
     stdio:['pipe','pipe','pipe'],
   });
@@ -171,6 +173,7 @@ test('MCP executable uses newline-delimited JSON-RPC and drives the real API ove
   assert.ok(output[2].result.structuredContent.channels.some(channel=>channel.id === 'facebook'));
   assert.equal(output[3].result.structuredContent.state,'draft');
   assert.equal(output[4].error.code,-32602);
+  assert.equal(output[6].result.structuredContent.media.length,1);
   assert.equal(output[5].result.structuredContent.id,output[6].result.structuredContent.media[0].id);
   assert.equal(output[7].result.structuredContent.stage,'planned');
   assert.equal(output[8].result.structuredContent.results[0].stage,'draft');

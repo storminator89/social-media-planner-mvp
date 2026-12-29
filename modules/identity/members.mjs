@@ -15,14 +15,12 @@ export async function listMembers(db, session, after) {
     .bind(after)
     .all();
   return {
-    members: results
-      .slice(0, 20)
-      .map(row => ({
-        id: row.owner_id,
-        email: row.email,
-        blocked: row.disabled_ms !== null,
-        version: row.access_version
-      })),
+    members: results.slice(0, 20).map(row => ({
+      id: row.owner_id,
+      email: row.email,
+      blocked: row.disabled_ms !== null,
+      version: row.access_version
+    })),
     more: results.length > 20
   };
 }
@@ -42,13 +40,16 @@ export async function setAccess(db, session, fields, now) {
   const block = action === 'block';
   // The domain_lock_member trigger handles session, device and pending job
   // revocation atomically. A stale tab cannot overwrite a more recent change.
+  // D1 may count every affected row in meta.changes, including the trigger.
+  // Confirm the one account's new revision directly instead.
   const result = await db
     .prepare(
       `UPDATE domain_accounts SET disabled_ms=?,access_version=access_version+1
     WHERE owner_id=? AND role='member' AND access_version=? AND (disabled_ms IS NULL)=?
-      AND EXISTS(SELECT 1 FROM domain_sessions WHERE session_hash=? AND owner_id=? AND expires_ms>?)`
+      AND EXISTS(SELECT 1 FROM domain_sessions WHERE session_hash=? AND owner_id=? AND expires_ms>?)
+    RETURNING owner_id,access_version`
     )
     .bind(block ? now : null, id, Number(version), Number(block), session.sessionHash, session.owner, now)
-    .run();
-  return result.meta?.changes === 1;
+    .first();
+  return result?.owner_id === id && result.access_version === Number(version) + 1;
 }

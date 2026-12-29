@@ -50,6 +50,7 @@ test('provision two isolated Workers with unique storage keys, private files and
     }
     const config = JSON.parse(await readFile(join(dir, 'wrangler.json'), 'utf8'));
     assert.equal(config.main, '../../dist/domain/index.js');
+    assert.deepEqual(config.triggers.crons, ['* * * * *']);
     assert.deepEqual(config.routes, [{pattern: plan.host, custom_domain: true}]);
     assert.ok(!config.workers_dev && !config.preview_urls && !config.observability.enabled);
     assert.doesNotMatch(JSON.stringify(config), /VAULT_KEY|PUSH_KEY|CLIENT_SECRET/);

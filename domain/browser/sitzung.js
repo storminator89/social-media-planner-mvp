@@ -33,7 +33,8 @@
     } catch {
       /* storage blocked */
     }
-    location.replace('/anmelden?notice=timeout');
+    const alerts = document.querySelector('#delivery-alerts[open]');
+    location.replace('/anmelden?notice=timeout' + (alerts ? '#versandwarnungen' : ''));
   }
 
   // A stale tab must never read or write as a different signed-in user.

@@ -58,7 +58,9 @@ export async function planDomain({
       {binding: 'DB', database_name: database, database_id: databaseId, migrations_dir: './migrations'}
     ],
     r2_buckets: [{binding: 'BUCKET', bucket_name: bucket}],
-    triggers: {crons: ['*/5 * * * *']}
+    // The standalone queue and delivery monitor assume a one-minute tick.
+    // Sites uses a separate owner-bound timer with its own grace period.
+    triggers: {crons: ['* * * * *']}
   };
   return {host, origin, id, directory, config, database, bucket, redirect: origin + callbackPath};
 }

@@ -2,11 +2,11 @@ import {readRequestBytes} from '../security/request-body.mjs';
 import {listMembers, setAccess} from './members.mjs';
 import {beginGoogle, finishGoogle} from './google.mjs';
 import {beginSession, endSession, loginAllowed, newInvite, cancelInvites, listAccess} from './accounts.mjs';
-import {callbackPath, loginAge, sessionAge, opaquePattern} from './policy.mjs';
+import {callbackPath, loginAge, sessionAge, opaquePattern, plannerEntries} from './policy.mjs';
 import {flowCookie, sessionCookie, readCookie, cookie, redirect, signInPage, accountPage} from './pages.mjs';
 
 export function safeDestination(path, assets) {
-  if (path === '/konto' || path === '/') return path;
+  if (path === '/konto' || path === '/' || plannerEntries.includes(path)) return path;
   return typeof path === 'string' && /^\/[a-z0-9-]+\.html$/.test(path) && Object.hasOwn(assets, path) ? path : '/';
 }
 
