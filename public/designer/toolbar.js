@@ -10,6 +10,44 @@ const marks = [
   ['case', 'Aa', 'Groß- und Kleinschreibung']
 ];
 const nextAlign = {left: 'center', center: 'right', right: 'left'};
+export function toolNavigation(side) {
+  const label = side === 'left' ? 'Vorherige Werkzeuge' : 'Weitere Werkzeuge';
+  return `<button type="button" class="gd-btn gd-more-tools" data-tool-scroll="${side}" title="${label}" aria-label="${label}" hidden>${icon('chevron-' + side)}</button>`;
+}
+export function watchToolbar(row, signal) {
+  const wrap = row.parentElement;
+  const left = row.previousElementSibling,
+    right = row.nextElementSibling;
+  const edges = () => {
+    left.disabled = row.scrollLeft <= 1;
+    right.disabled = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1;
+  };
+  function sync() {
+    const style = getComputedStyle(wrap);
+    const available = wrap.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const room = available - (row.offsetWidth - row.clientWidth);
+    left.hidden = right.hidden = row.scrollWidth <= room + 1;
+    edges();
+  }
+  const observer = new ResizeObserver(sync);
+  observer.observe(wrap);
+  signal.addEventListener('abort', () => observer.disconnect(), {once: true});
+  row.addEventListener('scroll', edges, {signal, passive: true});
+  for (const button of [left, right]) {
+    button.addEventListener(
+      'click',
+      () => {
+        const by = Math.max(100, row.clientWidth - 85) * (button === left ? -1 : 1);
+        row.scrollBy({
+          left: by,
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+        });
+      },
+      {signal}
+    );
+  }
+  return sync;
+}
 export function activeValue(item, range, key) {
   return range && range.from !== range.to ? atStyle(item, range.from, key) : item[key];
 }

@@ -256,16 +256,19 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     redrawGuides(ghost?.guides);
   }
   function fit() {
-    const w = viewer.clientWidth,
-      h = viewer.clientHeight;
+    // Measure the stable viewport, never the scrollbars created by the last
+    // frame. On fractional desktop zoom they could alternately add/remove
+    // enough space to trigger ResizeObserver on every frame.
+    viewer.classList.toggle('gd-fitted', manual === null);
+    const {width: w, height: h} = viewer.getBoundingClientRect();
     if (w < 1 || h < 1) return;
     const padX = w > 600 ? 58 : 32,
       padY = h > 500 ? 52 : 32;
     const auto = clamp(Math.min((w - padX) / s.size.width, (h - padY) / s.size.height), 0.015, 2);
     scale = manual ?? auto;
     Object.assign(room.style, {
-      width: px(Math.max(w, Math.ceil(s.size.width * scale + padX))),
-      height: px(Math.max(h, Math.ceil(s.size.height * scale + padY)))
+      width: manual === null ? '100%' : px(s.size.width * scale + padX),
+      height: manual === null ? '100%' : px(s.size.height * scale + padY)
     });
     Object.assign(paper.style, {width: px(s.size.width * scale), height: px(s.size.height * scale)});
     const readout = first('[data-gd="fit"] span');
@@ -595,7 +598,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     touches.clear();
   });
   const observer = new ResizeObserver(fit);
-  observer.observe(viewer);
+  observer.observe(viewer, {box: 'border-box'});
   fit();
   return {
     fit,

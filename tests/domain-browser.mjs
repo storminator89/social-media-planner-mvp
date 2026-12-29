@@ -184,7 +184,9 @@ try {
   globalThis.fetch = provider.transport;
   browser = await chromium.launch({
     executablePath: process.env.SOCIAL_QA_CHROMIUM,
+    ...(process.env.TAKT_TEST_DESIGNER ? {ignoreDefaultArgs:['--hide-scrollbars']} : {}),
     args: [
+      ...(process.env.TAKT_TEST_DESIGNER ? ['--force-device-scale-factor=1.65'] : []),
       '--no-proxy-server',
       '--disable-background-networking',
       '--host-resolver-rules=MAP ' +
