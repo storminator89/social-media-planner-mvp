@@ -1,43 +1,3 @@
-.calendar-toolbar {
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px 20px;
-  padding: 14px 18px;
-  background: var(--surface);
-}
-
-.calendar-period,
-.calendar-options {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.calendar-options {
-  margin: 0;
-}
-
-.calendar-date-summary { min-width: 0; }
-
-.calendar-period h2 {
-  margin: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  color: var(--ink);
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -.25px;
-  line-height: 1.3;
-}
-
-.calendar-period #today {
-  min-height: 40px;
-  padding-inline: 12px;
-  font-size: 13px;
-}
-
 .period-arrows {
   display: flex;
   flex: 0 0 auto;
@@ -49,26 +9,6 @@
   width: 40px;
   height: 40px;
   color: var(--purple-dark);
-}
-
-.calendar-options .segmented {
-  display: flex;
-  min-height: 44px;
-}
-
-.calendar-options .segmented button {
-  min-height: 36px;
-  padding: 8px 14px;
-  font-size: 13px;
-}
-
-.calendar-date-summary .timezone-label {
-  display: block;
-  width: auto;
-  margin-top: 3px;
-  color: var(--muted);
-  font-size: 12px;
-  overflow-wrap: anywhere;
 }
 
 .calendar-brief {
@@ -391,46 +331,6 @@ body[data-planner-view="list"] .agenda-day { display:flex; flex-wrap:wrap; align
 }
 
 @media (max-width: 760px) {
-  .calendar-toolbar {
-    padding: 12px;
-    gap: 8px;
-  }
-
-  .calendar-period,
-  .calendar-options {
-    width: 100%;
-    justify-content: space-between;
-    flex-wrap: nowrap;
-    gap: 6px;
-  }
-
-  .calendar-period h2 {
-    font-size: 15px;
-  }
-
-  .calendar-period #today {
-    min-height: 44px;
-  }
-
-  .calendar-jump {
-    margin: 0;
-  }
-
-  .calendar-jump input {
-    width: 128px;
-    padding-inline: 5px;
-    font-size: 16px;
-  }
-
-  .calendar-options .segmented {
-    flex: 0 0 auto;
-  }
-
-  .calendar-options .segmented button {
-    min-height: 44px;
-    padding-inline: 8px;
-  }
-
   .calendar-brief {
     display: flex;
     flex-direction: row;
@@ -474,24 +374,6 @@ body[data-planner-view="list"] .agenda-day { display:flex; flex-wrap:wrap; align
   .agenda-list .agenda-post .status { display: inline-flex; grid-area: status; justify-self: start; }
   .agenda-list .agenda-post > .platform-stack { grid-area: channels; max-width: 44px; }
   .agenda-list .agenda-post > svg { display: none; }
-}
-
-@media (max-width: 480px) {
-  .calendar-options .segmented button > [data-icon],
-  .calendar-period #today > [data-icon] { display: none; }
-  .calendar-options { display: grid; grid-template-columns: minmax(132px, 43%) minmax(0, 1fr); }
-  .calendar-jump { min-width: 0; }
-  .calendar-jump input { min-width: 0; width: 100%; }
-  .calendar-options .segmented {
-    display: grid;
-    grid-template-columns: minmax(44px, .8fr) minmax(0, 1.1fr) minmax(0, 1fr);
-    gap: 1px;
-    padding: 1px;
-  }
-  .calendar-options .segmented button { padding-inline: 0; }
-}
-@media (max-width: 350px) {
-  .calendar-options { grid-template-columns: minmax(0, 1fr); }
 }
 
 .calendar-slot {

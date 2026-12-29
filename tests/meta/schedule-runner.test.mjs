@@ -104,7 +104,8 @@ test('a tick rechecks deadlines after earlier jobs and leaves uncertain claims f
 test('the Sites Worker forwards native scheduled invocations with its configured dependencies', async () => {
   const env = {}, clock = () => now, transport = () => assert.fail('Mock transport is only injected');
   const runs = [];
-  const worker = createSitesHandler({clock,oauthTransport:transport,runMetaSchedule:(...params) => runs.push(params)});
+  const pushTransport = () => assert.fail('No push when notifications are disabled');
+  const worker = createSitesHandler({clock,oauthTransport:transport,pushTransport,runMetaSchedule:(...params) => runs.push(params)});
   await worker.scheduled({scheduledTime:now-600000},env);
   assert.deepEqual(runs,[[env,{clock,transport}]]);
 });

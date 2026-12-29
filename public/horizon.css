@@ -368,12 +368,7 @@ body[data-planner-view=home] #workspace-tools>summary [data-icon] {color:white}
   .screening-copy {max-height:36dvh}
   .screening footer button {padding:0 10px}
 }
-/* Keep every destination visible when the writing surface gets narrow. */
 .write-pad {container-type:inline-size}
-@container (max-width:503px){
-  .pad-platforms {flex-wrap:wrap;justify-content:center;max-width:304px;margin-inline:auto;gap:6px;overflow:visible}
-  .pad-platforms button {width:clamp(36px,14cqw,43px);height:clamp(36px,14cqw,43px)}
-}
 @media(min-width:761px) and (max-width:1080px){
   .pad-edit {min-height:130px;padding-top:16px}
 }

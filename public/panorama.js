@@ -96,75 +96,42 @@ function standaloneNav(){
 // including keyboard changes, resets, and navigation from the queue.
 function installLens(){
   const select=document.querySelector('#channel-filter');
-  const rail=document.querySelector('#network-lens');
-  const strip=document.createElement('div');
-  strip.className='lens-track';
-  const step=(direction,title)=>{
-    const button=document.createElement('button');
-    button.type='button';
-    button.className='lens-step';
-    button.setAttribute('aria-label',title);
-    button.title=title;
-    button.innerHTML=icon(direction===1?'chevron-right':'chevron-left');
-    button.onclick=()=>strip.scrollBy({left:direction*Math.max(44,strip.clientWidth-48),
-      behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
-    return button;
-  };
-  const back=step(-1,'Vorherige Kanäle'),more=step(1,'Weitere Kanäle');
-  rail.replaceChildren(back,strip,more);
-  const edges=()=>{
-    back.disabled=strip.scrollLeft<1;
-    more.disabled=strip.scrollLeft+strip.clientWidth>=strip.scrollWidth-1;
-  };
-  const fit=()=>{
-    if(!rail.clientWidth)return;
-    back.hidden=more.hidden=strip.scrollWidth<=rail.clientWidth+1;
-    edges();
-  };
-  strip.addEventListener('scroll',edges,{passive:true});
-  if(typeof ResizeObserver==='function')new ResizeObserver(fit).observe(rail);
-  else window.addEventListener('resize',fit);
+  const group=document.querySelector('#network-lens');
+  const label=document.querySelector('.filter-label');
+  const grid=document.createElement('div');
+  grid.className='lens-track';
+  group.replaceChildren(grid);
   let keys='';
   const update=()=>{
-    rail.hidden=!['calendar','list','drafts','backlog','queue','archive'].includes(root.dataset.plannerView);
-    if(rail.hidden)return;
+    group.hidden=!['calendar','list','drafts','backlog','queue','archive'].includes(root.dataset.plannerView);
+    label.textContent=!group.hidden&&select.value!=='all'?select.selectedOptions[0]?.label||'Filter':'Filter';
+    if(group.hidden)return;
     const items=[...select.options];
     const signature=JSON.stringify(items.map(item=>[item.value,item.label]));
     if(signature!==keys){
       keys=signature;
-      strip.replaceChildren(...items.map(({label,value})=>{
+      grid.replaceChildren(...items.map(({label,value})=>{
         const item=document.createElement('button');
         item.type='button';
-        item.title=label;
-        item.setAttribute('aria-label',label);
         item.value=value;
-        if(value==='all')item.textContent='Alle';
-        else item.innerHTML=icon(channelIconName(value));
+        if(value!=='all')item.append(createActionIcon(channelIconName(value)));
+        item.append(label);
         return item;
       }));
     }
-    fit();
-    for(const button of strip.children){
-      const on=button.value===select.value;
-      if(on&&button.getAttribute('aria-pressed')!=='true'){
-        const left=button.offsetLeft;
-        if(left<strip.scrollLeft||left+button.offsetWidth>strip.scrollLeft+strip.clientWidth)
-          strip.scrollLeft=left-(strip.clientWidth-button.offsetWidth)/2;
-      }
-      button.setAttribute('aria-pressed',String(on));
-    }
-    edges();
+    for(const button of grid.children)button.setAttribute('aria-pressed',String(button.value===select.value));
   };
-  strip.addEventListener('keydown',event=>{
+  grid.addEventListener('keydown',event=>{
     if(event.altKey||event.metaKey||event.ctrlKey||event.shiftKey)return;
-    const target={ArrowLeft:event.target.previousElementSibling,ArrowRight:event.target.nextElementSibling,
-      Home:strip.firstElementChild,End:strip.lastElementChild}[event.key];
-    if(!target?.focus)return;
+    const buttons=[...grid.children];
+    const index=buttons.indexOf(event.target);
+    const target={ArrowLeft:index-1,ArrowRight:index+1,ArrowUp:index-2,ArrowDown:index+2,
+      Home:0,End:buttons.length-1}[event.key];
+    if(target==null)return;
     event.preventDefault();
-    target.focus({preventScroll:true});
-    target.scrollIntoView({block:'nearest',inline:'nearest'});
+    buttons[target]?.focus();
   });
-  strip.addEventListener('click',event=>{
+  grid.addEventListener('click',event=>{
     const button=event.target.closest('button');
     if(!button)return;
     select.value=select.value===button.value?'all':button.value;

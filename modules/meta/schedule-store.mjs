@@ -274,6 +274,23 @@ export async function finishScheduleJob(db, job, {state, reason, now}) {
   return result?.meta?.changes === 1;
 }
 
+// The alert check and the write must agree on what was approved.
+function scheduledMetaSource(review,job){
+  return `${matchesReview(review)}
+      AND (COALESCE(${review}.warning,'') NOT IN ('FACEBOOK_REEL','FACEBOOK_NATIVE_REEL') OR
+        (c.enabled=1 AND p.cover IS NULL AND v.published_at IS NULL AND v.published_url IS NULL))
+      AND ${noManualReceipt(review)} AND NOT ${confirmedMetaReceiptExists(review)}
+      AND v.scheduled_at=${job}.scheduled_at AND v.timezone=${job}.timezone`;
+}
+
+export function scheduledMetaPreflight(){
+  return `EXISTS (SELECT 1 FROM planner_variants AS v
+    JOIN planner_posts AS p ON p.owner_id=v.owner_id AND p.id=v.post_id
+    JOIN planner_channels AS c ON c.owner_id=v.owner_id AND c.id=v.channel_id
+    WHERE v.owner_id=r.owner_id AND v.id=r.source_variant_id AND v.post_id=r.source_post_id
+      AND v.channel_id=r.source_channel_id AND ${scheduledMetaSource('r','j')})`;
+}
+
 // Append to an UPDATE of the authoritative Meta ledger. The caller separately
 // fences the expected ledger phase and the live credential revision.
 export function scheduleClaimGuard(job, now, native = false) {
@@ -283,11 +300,7 @@ export function scheduleClaimGuard(job, now, native = false) {
       AND job.id=? AND job.site_origin=? AND job.owner_id=? AND job.state='active'
       AND ${native ? "meta_publications.provider='facebook' AND meta_publications.warning IN ('FACEBOOK_NATIVE','FACEBOOK_NATIVE_REEL') AND job.scheduled_at_ms>=?" :
         "COALESCE(meta_publications.warning,'') NOT IN ('FACEBOOK_NATIVE','FACEBOOK_NATIVE_REEL') AND job.scheduled_at_ms<=?"}
-      AND job.deadline_at_ms>? AND ${matchesReview('meta_publications')}
-      AND (COALESCE(meta_publications.warning,'') NOT IN ('FACEBOOK_REEL','FACEBOOK_NATIVE_REEL') OR
-        (c.enabled=1 AND p.cover IS NULL AND v.published_at IS NULL AND v.published_url IS NULL))
-      AND ${noManualReceipt('meta_publications')} AND NOT ${confirmedMetaReceiptExists('meta_publications')}
-      AND v.scheduled_at=job.scheduled_at AND v.timezone=job.timezone)`,
+      AND job.deadline_at_ms>? AND ${scheduledMetaSource('meta_publications','job')})`,
     values: [job.id,job.site_origin,job.owner_id,native ? now+facebookLeadMs : now,now],
   };
 }

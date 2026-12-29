@@ -404,6 +404,7 @@ async function check(browser, width, partial = false, draftMode = false) {
     assert.equal(await ready.count(), partial ? 2 : 0);
     await page.keyboard.press('Escape');
     await page.locator('nav [data-view=calendar]:visible').first().click();
+    await page.locator('#calendar-date > summary').click();
     await page.locator('#jump-date').fill(data.monday.toISOString().slice(0, 10));
     await page.locator('#jump-date').dispatchEvent('change');
     await page.locator('.week-deliveries [data-week-state=scheduled]').first().waitFor({state: 'attached'});
@@ -417,6 +418,7 @@ async function check(browser, width, partial = false, draftMode = false) {
     assert.match(hint, /Instagram · Freigegeben/);
     const details = page.locator('[data-week-receipt=visit]:visible');
     await details.waitFor();
+    await page.keyboard.press('Escape');
     await page.locator('#jump-date').blur();
     await shot('calendar');
     await details.click();

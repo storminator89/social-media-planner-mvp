@@ -100,6 +100,10 @@ export function renderBacklog(state, {
     : stage === 'scheduled' ? ['new-post', 'Beitrag erstellen', 'plus']
     : stage === 'archived' ? null : ['new-idea', 'Idee festhalten', 'plus'];
   return `<div class="backlog-toolbar"${state.posts.length || stage !== 'all' || hasFilters ? '' : ' hidden'}>
+    <select id="backlog-status" aria-label="Inhaltsstatus">
+      ${Object.entries(backlogStages).map(([key,title]) =>
+        `<option value="${key}"${stage===key?' selected':''}>${title} · ${counts[key]}</option>`).join('')}
+    </select>
     <div class="backlog-stages" role="group" aria-label="Inhaltsstatus">
       ${Object.entries(backlogStages).map(([key, title]) => `<button type="button" class="button" data-backlog-stage="${key}" aria-pressed="${key === stage}">${title}${counts[key] ? `<span>${counts[key]}</span>` : ''}</button>`).join('')}
     </div>

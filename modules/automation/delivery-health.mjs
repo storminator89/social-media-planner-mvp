@@ -30,26 +30,34 @@ async function socialJobs(env,provider,owner,origin){
   return result.results;
 }
 
+// One definition for the open dashboard and the background monitor. A cloud
+// queue is owner-bound and can wait for its next real tick before being late.
+export function dispatchRisk(env,owner,origin,job,now){
+  const {provider,due,seen}=job;
+  const row={...job,owner_id:owner,site_origin:origin};
+  const meta=provider==='facebook'||provider==='instagram';
+  const enabled=meta?env.TAKT_META_SCHEDULING_ENABLED==='true'&&env.TAKT_META_ENABLED==='true'&&env.TAKT_META_PUBLISHING_ENABLED==='true':
+    env.TAKT_SOCIAL_SCHEDULING_ENABLED==='true';
+  if(!enabled||!cloudTarget(env,row))return 'disabled';
+  const fresh=Number.isSafeInteger(seen)&&seen>=now-heartbeatAge(env)&&seen<=now;
+  if(!fresh&&!(env.TAKT_SITE_WAKEUPS&&coversVideo(env,row)))return 'offline';
+  const grace=((cloudMinutes(env)||1)+1)*60000;
+  return due+grace<=now?'late':null;
+}
+
 export async function deliveryHealth(env,owner,origin,now){
   if(!Number.isSafeInteger(now)||now<0||!owner)throw Error('Invalid delivery check');
   const results=await Promise.allSettled([metaJobs(env,owner,origin),...['linkedin','threads','pinterest']
     .map(provider=>socialJobs(env,provider,owner,origin))]);
   let incomplete=false;
   const byChannel=new Map();
-  const grace=(cloudMinutes(env)||1)*60000+60000;
   for(const result of results){
     if(result.status!=='fulfilled'||!Array.isArray(result.value)){incomplete=true;continue;}
     if(result.value.length>500)incomplete=true;
     for(const job of result.value.slice(0,500)){
       const {provider,due,seen}=job;
       if(!Number.isSafeInteger(due)||due<0){incomplete=true;continue;}
-      const row={...job,owner_id:owner,site_origin:origin};
-      const meta=provider==='facebook'||provider==='instagram';
-      const enabled=meta?env.TAKT_META_SCHEDULING_ENABLED==='true'&&env.TAKT_META_ENABLED==='true'&&env.TAKT_META_PUBLISHING_ENABLED==='true':
-        env.TAKT_SOCIAL_SCHEDULING_ENABLED==='true';
-      const fresh=Number.isSafeInteger(seen)&&seen>=now-heartbeatAge(env)&&seen<=now;
-      const single=!!env.TAKT_SITE_WAKEUPS&&coversVideo(env,row);
-      const issue=!enabled||!cloudTarget(env,row)?'disabled':!fresh&&!single?'offline':due+grace<=now?'late':null;
+      const issue=dispatchRisk(env,owner,origin,job,now);
       const group=byChannel.get(provider)??{provider,pending:0,late:0,offline:0,disabled:0,next:due,seen:Number.isSafeInteger(seen)&&seen>=0&&seen<=now?seen:null};
       group.pending++;
       if(issue)group[issue]++;

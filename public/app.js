@@ -28,6 +28,7 @@ import {openResults} from './outcomes.js';
 import {insertAttribution} from './outcome-stats.js';
 import {autopilotEntry} from './autopilot-start.js';
 import {createDeliveryWatch} from './delivery-health.js';
+import {mountDeliveryAlerts} from './delivery-alerts.js';
 import {storageSummary, createArchiveBrowser} from './planner-storage.js';
 import {bindPlannerInputs, bindPlannerUnload} from './planner-inputs.js';
 import {bindComposerInputs, bindComposerChanges} from './composer-inputs.js';
@@ -217,7 +218,8 @@ const connectionsPanel=createConnectionsPanel({
   siteOrigin:config.enableHostedProviderCallbacks===true?window.location.origin:null
 });
 if(returnToBluesky)location.replace('/bluesky-publish.html');
-const deliveryWatch=createDeliveryWatch(()=>openHomeTask({kind:'journal'}));
+let deliveryAlerts;
+const deliveryWatch=createDeliveryWatch(()=>openHomeTask({kind:'journal'}),()=>deliveryAlerts?.open());
 const homeActions=createHomeActions({
   siteOrigin:config.enableHostedProviderCallbacks===true?window.location.origin:null,
   readJournal:readJournalSnapshot,onOpen:openHomeTask
@@ -1479,15 +1481,25 @@ function openHomeTask(task) {
     connectionsPanel.focusAccount(task.accountId);
     return;
   }
+  openDeliveryTask(task);
+}
+
+function openDeliveryTask(task) {
+  if(!plannerLoaded||saving||workspacePlannerReading||document.querySelector('dialog[open]'))return;
+  if(task.kind==='account'){
+    goView('connections');
+    connectionsPanel.focusAccount(task.provider,{channel:true});
+    return;
+  }
   // The full queue must recheck all receipts, even after a prior visit.
   resetJournal();
-  if(task.kind==='journal'){
+  if(task.kind==='journal'||!state.posts.some(post=>post.id===task.postId&&post.channels.includes(task.channelId))){
     channel='all';
     query=postTag=$('#search').value='';
     journalFilter='all';
     queueMode='journal';
     goView('queue');
-  }else if(state.posts.some(post=>post.id===task.postId&&post.channels.includes(task.channelId))){
+  }else{
     focusDelivery(task.postId,task.channelId);
   }
 }
@@ -1553,6 +1565,7 @@ mountWeekRelease({
   }),
   onClose(changed){
     if(!changed)return;
+    deliveryAlerts?.refresh();
     resetJournal();
     if(view==='queue')void refreshJournal();
     if(view==='home'){void homeActions.refresh();deliveryWatch.show($('#delivery-watch'),state);}
@@ -1701,9 +1714,10 @@ function backlogAction(button){
     if($('#composer').open)$('#edit-composer-schedule').click();
     return;
   }
-  const stage=button.dataset.backlogStage,layout=button.dataset.backlogLayout;
+  const compact=button.id==='backlog-status';
+  const stage=compact?button.value:button.dataset.backlogStage,layout=button.dataset.backlogLayout;
   if(Object.hasOwn(backlogStages,stage)){
-    backlogStage=stage;render();$('[data-backlog-stage="'+stage+'"]').focus();
+    backlogStage=stage;render();$(compact?'#backlog-status':'[data-backlog-stage="'+stage+'"]').focus();
   }else if(['list','grid'].includes(layout)){
     backlogLayout=layout;render();$('[data-backlog-layout="'+layout+'"]').focus();
   }
@@ -2207,6 +2221,7 @@ try{state=await loadInitialState(store);plannerLoaded=true}catch(error){state=no
 const aiPost=plannerLoaded&&!localFallback?takePost():null;
 const studioDraftLink=/^#drafts\?post=(studio-[A-Za-z0-9_-]{1,93}|review-[a-f0-9-]{36}-[0-9]{1,12})$/.exec(location.hash)?.[1];
 const queuePostLink=/^#queue\?post=([A-Za-z0-9_-]{1,100})$/.exec(location.hash)?.[1];
+const deliveryAlertLink=location.hash==='#versandwarnungen';
 if(queuePostLink){
   view='queue';
   queueStatus=queueStatusForPost(queuePostLink);
@@ -2248,6 +2263,12 @@ if(range==='day')anchor=zonedNow(currentZone());
 render();
 $('.app-shell').inert=false;
 $('#planner-loading').remove();
+if(weekReleaseAvailable()){
+  deliveryAlerts=mountDeliveryAlerts({
+    button:$('#open-delivery-alerts'),dialog:$('#delivery-alerts'),initial:deliveryAlertLink,
+    read:()=>({plan:state,zone:currentZone()}),onOpen:openDeliveryTask
+  });
+}
 if(plannerLoaded&&trialRoute)showCampaigns(null,null,true);
 if(plannerLoaded&&Object.hasOwn(communityTopics,faqTopic)){
   const topic=communityTopics[faqTopic];
@@ -2282,24 +2303,38 @@ if(queuePostLink && plannerLoaded && (!batchReturn||batchReturn.active)){
   } else notify('Der Beitrag ist nicht mehr in der Queue.');
 }
 
-const pageDisclosures=[$('#workspace-tools'),$('#planning-filters'),$('#nav-library')];
+// Include actions rendered on demand in the queue and draft library.
+const pageDisclosures='#workspace-tools,#planning-filters,#nav-library,#calendar-date,#calendar-display,details[data-ui-actions],.pad-chooser';
+function closePlannerMenu(menu){
+  if(!menu.open)return;
+  menu.open=false;
+  menu.querySelector('summary').focus({preventScroll:true});
+}
+$('#calendar-display').addEventListener('click',event=>{
+  if(event.target.closest('button'))closePlannerMenu(event.currentTarget);
+});
+$('#content').addEventListener('click',event=>{
+  const menu=event.target.closest('details[data-ui-actions]');
+  if(menu&&event.target.closest('button,a'))closePlannerMenu(menu);
+},true);
 $('#nav-library').addEventListener('click',event=>{
   if(event.target.closest('button,a'))$('#nav-library').open=false;
 });
-document.addEventListener('click',event=>{
+function dismissOtherMenus(event){
   if(document.querySelector('dialog[open]'))return;
-  for(const disclosure of pageDisclosures){
-    if(!disclosure.contains(event.target))disclosure.open=false;
+  for(const disclosure of $$(pageDisclosures)){
+    if(disclosure.open&&!disclosure.contains(event.target))disclosure.open=false;
   }
-});
-for(const disclosure of pageDisclosures){
-  disclosure.addEventListener('keydown',event=>{
-    if(event.key!=='Escape'||!disclosure.open)return;
-    event.preventDefault();
-    disclosure.open=false;
-    disclosure.querySelector('summary').focus();
-  });
 }
+document.addEventListener('click',dismissOtherMenus);
+document.addEventListener('focusin',dismissOtherMenus);
+document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||event.defaultPrevented)return;
+  const disclosure=event.target.closest(pageDisclosures);
+  if(!disclosure?.open)return;
+  event.preventDefault();
+  closePlannerMenu(disclosure);
+});
 
 createPlannerSearch({
   dialog:$('#planner-search-dialog'),
@@ -2313,7 +2348,7 @@ createPlannerSearch({
 document.addEventListener('keydown',event=>{
   if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||
      !['calendar','list'].includes(view)||document.querySelector('dialog[open]')||
-     pageDisclosures.some(disclosure=>disclosure.open)||
+     $$(pageDisclosures).some(disclosure=>disclosure.open)||
      document.activeElement?.closest('input, select, textarea, [contenteditable="true"]'))return;
   const shortcut={
     arrowleft:'#previous',arrowright:'#next',t:'#today',
@@ -2328,6 +2363,7 @@ $('#folder-import-file').addEventListener('change',event=>{
 });
 
 $('#content').addEventListener('change',event=>{
+  if(event.target.id==='backlog-status')return backlogAction(event.target);
   const days=Number(event.target.value);
   if(view!=='insights'||event.target.id!=='insights-period'||!insightPeriods.includes(days))return;
   insightsDays=days;render();$('#insights-period').focus();

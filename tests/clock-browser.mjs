@@ -117,6 +117,24 @@ async function check(width,mode){
       return route.fallback();
     });
     await page.locator(nav+' [data-view=home]').click();
+    const chooser=page.locator('.pad-chooser summary');
+    const shortcuts=page.locator('[data-pick-network]:visible');
+    await chooser.waitFor();
+    assert.equal(await shortcuts.count(),4);
+    assert.equal(await page.locator('[data-pick-network][aria-pressed=true]').count(),0);
+    await chooser.click();
+    const more=page.locator('[data-pad-choice=reddit]');
+    await more.click();
+    const extra=page.locator('[data-pick-network=reddit]');
+    assert.equal(await extra.getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('[data-pad-choice]:visible').count(),11);
+    assert.ok(await page.locator('.pad-chooser .ui-disclosure-body').evaluate(el=>
+      el.getBoundingClientRect().left>=0&&el.getBoundingClientRect().right<=innerWidth&&el.scrollWidth<=el.clientWidth+1));
+    await page.keyboard.press('Escape');
+    assert.equal(await more.isVisible(),false);
+    assert.equal(await chooser.evaluate(el=>el===document.activeElement),true);
+    await extra.click();
+    assert.equal(await shortcuts.count(),4);
     const base='Gemeinsame Fassung. '.repeat(16);
     for(const id of ['facebook','x'])await page.locator('[data-pick-network='+id+']').click();
     const pad=page.locator('.write-pad textarea');

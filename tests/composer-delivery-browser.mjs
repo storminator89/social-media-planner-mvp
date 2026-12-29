@@ -132,6 +132,7 @@ async function check(browser,width,{conflict=false,scheduled=false,autosave=fals
     } else {
       if(calendar) {
         const hourly=plan==='hour';
+        await page.locator('#calendar-display > summary').click();
         await page.locator(hourly?'[data-range=day]':'[data-range=week]').click();
         await page.locator('#next').click();
         const slot=page.locator(hourly?'[data-calendar-hour="13:00"]':'.day-create[data-new-date]:visible').first();

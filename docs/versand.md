@@ -31,7 +31,7 @@ Erst deine Bestätigung in der jeweiligen Vorschau startet den Versand, den Uplo
 
 Bei Facebook, Instagram, LinkedIn, Threads und Pinterest kannst du einen Termin in der Versandvorschau freigeben. Dafür braucht Takt mindestens eine Minute Vorlauf, einen Termin innerhalb der nächsten 30 Tage, einen aktiven Zeitdienst und eine bis nach dem Termin gültige Kontofreigabe. Bei einem Hindernis zeigt die Vorschau den Grund und führt zurück zum betroffenen Beitrag. Die Queue kennzeichnet Kanäle ohne automatischen Versand mit **Kein Terminversand**.
 
-Fehlen für einen gemeinsamen Termin noch Anmeldungen, zeigt **Queue → Alle Kanäle** zum Beispiel **2 Konten verbinden**. Wähle selbst, mit welchem Dienst du beginnst. Nach jeder Anmeldung siehst du die übrigen Konten. Sind alle bereit, öffnet Takt die gemeinsame Vorschau. Die Rückkehr funktioniert pro Anmeldung fünf Minuten lang im selben Tab, solange der Termin unverändert ist.
+Fehlen für einen gemeinsamen Termin noch Anmeldungen, zeigt **Queue → Filter → Alle Kanäle** zum Beispiel **2 Konten verbinden**. Wähle selbst, mit welchem Dienst du beginnst. Nach jeder Anmeldung siehst du die übrigen Konten. Sind alle bereit, öffnet Takt die gemeinsame Vorschau. Die Rückkehr funktioniert pro Anmeldung fünf Minuten lang im selben Tab, solange der Termin unverändert ist.
 
 Ab zwei passenden Varianten für Facebook, Instagram, LinkedIn, Threads oder Pinterest kannst du die **Kanäle gemeinsam prüfen**. Wähle die öffentliche Pinnwand für Pinterest direkt in der Vorschau. Gibt es genau eine passende Pinnwand, wählt Takt sie vor. Prüfe die Zielkonten, Texte und Medien. Wähle bei Bedarf einzelne Kanäle ab und bestätige mit **Termin freigeben**. Jeder ausgewählte Kanal erhält einen eigenen Auftrag und Beleg. [Ablauf und offene Bestätigungen](manuelle-kanaluebergabe.md#mehrere-kanäle-gemeinsam-prüfen)
 
@@ -81,6 +81,31 @@ Für die erstmalige Einrichtung gibt es eine [Installationsanleitung](installati
 Die Servervorschau prüft die gespeicherte Version, Kontofreigabe, Medien und Zeitgrenzen. Üblich sind eine Minute bis 30 Tage Vorlauf. Die direkte Planung bei Facebook braucht mindestens elf Minuten, für Reels gelten höchstens 29 Tage. **Direkt bei Facebook** bedeutet, dass Facebook den Termin übernimmt. **Nächster Stundenlauf** bedeutet, dass Takt frühestens beim ersten Lauf ab dem Termin sendet. Der tatsächliche Zeitpunkt kann sich dadurch um bis zu knapp eine Stunde verschieben. Verzögerungen beim Anbieter sind zusätzlich möglich.
 
 **Manuell** führt in die Queue. Andere Kanäle und ungeeignete Formate erhalten keinen automatischen Auftrag. Bereits freigegebene, veröffentlichte und stornierte Varianten bleiben bei einem erneuten Aufruf aus der Auswahl. Bei **Status offen** prüft Takt den passenden Beleg. Bleibt die Bestätigung aus, kontrolliere vor einem neuen Versuch den Verlauf und gegebenenfalls das Netzwerk. Takt wiederholt den Auftrag bei unklarem Ausgang nicht automatisch.
+
+## Versandwarnungen
+
+Öffne im gehosteten Planer die **Glocke** oben rechts oder rufe `/#versandwarnungen` auf. Die Zahl zeigt offene Hinweise. Über **Aktualisieren** kannst du den Stand jederzeit neu abfragen.
+
+| Meldung | Nächster Schritt |
+| --- | --- |
+| Freigabe fehlt | Prüfe den geplanten Beitrag in der Queue und gib ihn für das gewünschte Ziel frei. |
+| Zugang läuft vor dem Versand ab, Verbindung ist ungültig | Öffne das betroffene Konto, erneuere den Zugang und prüfe die Freigabe erneut. |
+| Freigabe passt nicht mehr zum Beitrag | Vergleiche Text, Termin und Medien mit dem bestätigten Stand. |
+| Zeitdienst nicht erreichbar, Versand aus oder verspätet | Prüfe den Versandverlauf und die Einrichtung des Zeitdienstes. |
+| Versand abgelehnt, blockiert oder abgelaufen | Öffne den Beleg und kläre die Ursache vor einer neuen Freigabe. |
+| Veröffentlichung unklar | Prüfe zuerst direkt im Kanal, ob der Beitrag bereits erschienen ist. Ein erneuter Versand kann ein Duplikat erzeugen. |
+
+Die Prüfung erfasst Takt-Terminaufträge für Facebook, Instagram, LinkedIn, Threads und Pinterest. Sie berücksichtigt offene Aufträge und Probleme der letzten sieben Tage. Im privaten Cloud-Versand unterstützt LinkedIn nur Unternehmensseiten. Entwürfe, rein manuelle Übergaben und Termine, die Facebook bereits selbst ausführt, brauchen keine Hintergrundfreigabe in Takt.
+
+### Bei geschlossenem Tab
+
+1. Öffne die Glocke im gewünschten Browser. Wähle, ob du auch an fehlende Freigaben für die nächsten 24 Stunden erinnert werden möchtest.
+2. Wähle **Aktivieren** und erlaube dem Browser Benachrichtigungen. Prüfe den Empfang mit **Test senden**. Das löst ausschließlich eine Testmitteilung an diesen Browser aus.
+3. Öffne eine Mitteilung, um in Takt die betroffenen Termine zu prüfen. Ein offener Editor bleibt erhalten. Über **Benachrichtigungen aktiv** kannst du den Empfang erneut testen, die Erinnerung ändern und unter **Geräte** jede der bis zu fünf Registrierungen einzeln entfernen.
+
+Der [eingerichtete Zeitdienst](installation.md#web-push-einrichten) prüft beim nächsten Lauf, im stündlichen Betrieb also einmal pro Stunde. Er bündelt neue Probleme und meldet dieselbe unveränderte Störung nur einmal. Die Aktivierung verschickt keine alten Fehlerbelege. Der Push enthält weder Beitragstexte noch Kontonamen. Die Zugangsdaten des Push-Abos liegen verschlüsselt in der Datenbank.
+
+Die Zustellung hängt vom Browser, den Systemeinstellungen und der Internetverbindung ab. Auf iPhones und iPads ist Web Push nur für unterstützte, zum Home-Bildschirm hinzugefügte Websites verfügbar. Wenn der gesamte Zeitdienst oder die Site ausfällt, kann der Dienst selbst keine Warnung auslösen. Bei der nächsten erreichbaren Abfrage weist Takt auf überfällige Läufe hin.
 
 ## Facebook und Instagram einrichten
 

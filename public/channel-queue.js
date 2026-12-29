@@ -109,8 +109,8 @@ export function renderChannelQueue(state,{channel='all',query='',tag='',status='
         ${draftView?'':weekAction}
         ${context?`<span class="queue-context">${context}</span>`:''}
         ${renderStatusFilters(status,counts)}
-        ${rows.length?fillSlots:''}
         <details class="ui-disclosure channel-queue-actions" data-ui-actions="queue" ${actionsExpanded?'open':''}><summary>Aktionen${actionIcon('chevron-down')}</summary><div class="ui-disclosure-body">
+          ${rows.length?fillSlots:''}
           ${canSwap?`<button type="button" class="button subtle" data-action="queue-swap">${actionIcon('refresh')}Termine tauschen</button>`:''}
           ${!draftView&&rows.length?`<button type="button" class="button subtle" data-action="return-drafts">${actionIcon('undo')}Als Entwürfe speichern</button>`:''}
           ${!draftView&&queueReflowAvailable(state,channel,now)?`<button type="button" class="button subtle" data-action="queue-reflow" aria-label="Gesamte Kanal-Queue neu einplanen">${actionIcon('calendar')}Neu einplanen</button>`:''}

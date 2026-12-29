@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dialMinute,clockValue,quickText,defaultSlot,launchpad,padLimits,padAIContext} from '../../public/launchpad.js';
+import {dialMinute,clockValue,quickText,defaultSlot,launchpad,padLimits,padAIContext,recentNetworks} from '../../public/launchpad.js';
 import {draftProjection} from '../../public/draft-viewer.js';
 import {snapshotLaunchFiles} from '../../public/composer-file-drop.js';
 import {CHANNELS} from '../../public/model.js';
@@ -19,6 +19,20 @@ test('first suggested time rolls to the next planner day at 18:00 including DST 
   assert.deepEqual(slot('2026-03-29T15:59Z'),{day:'2026-03-29',minute:1080});
   assert.deepEqual(slot('2026-03-29T16:00Z'),{day:'2026-03-30',minute:1080});
   assert.deepEqual(slot('2026-12-31T17:00Z'),{day:'2027-01-01',minute:1080});
+});
+test('four shortcuts reflect current work without selecting destinations or reordering saved posts',()=>{
+  assert.deepEqual(recentNetworks([]),['instagram','facebook','linkedin','x']);
+  const posts=[
+    {status:'scheduled',updatedAt:'2026-03-01',channels:['linkedin','facebook']},
+    {status:'draft',updatedAt:'2026-03-02',channels:['threads','unknown','pinterest','threads']},
+    {status:'archived',updatedAt:'2026-03-03',channels:['x']},
+    {status:'idea',updatedAt:'2026-03-04',channels:['bluesky']}
+  ];
+  const before=structuredClone(posts);
+  assert.deepEqual(recentNetworks(posts),['threads','pinterest','linkedin','facebook']);
+  assert.deepEqual(posts,before);
+  const markup=launchpad('','UTC');
+  for(const {id} of CHANNELS)assert.ok(markup.includes('data-pad-choice="'+id+'" aria-pressed="false"'));
 });
 test('all supported channels can be selected and a handoff owns its text snapshot',()=>{
   const editor=quickText(),html=launchpad('','UTC');

@@ -80,19 +80,24 @@ export async function videoLimitReached(db,row,now) {
     row.id,now-minute,now-day).first();
 }
 
-const duplicate = provider => `EXISTS (SELECT 1 FROM ${publicationTable(provider)} AS other
+const duplicate = (provider,cutoff='?') => `EXISTS (SELECT 1 FROM ${publicationTable(provider)} AS other
   WHERE other.site_origin=r.site_origin AND other.site_id=r.site_id AND other.owner_id=r.owner_id AND other.provider=r.provider AND other.id<>r.id
   AND ((other.state IN ('scheduled','sending','unconfirmed','processing','inbox') AND
         (other.source_variant_id=r.source_variant_id OR (other.target_subject=r.target_subject AND ${samePost(provider)})))
     OR (other.state='published' AND other.target_subject=r.target_subject AND ${samePost(provider)}
-      AND (other.source_variant_id=r.source_variant_id OR other.recorded_at_ms>?))))`;
+      AND (other.source_variant_id=r.source_variant_id OR other.recorded_at_ms>${cutoff}))))`;
 
 const currentRevision = '(r.source_revision IS NULL OR r.source_revision=(SELECT revision FROM planner_profiles WHERE owner_id=r.owner_id))';
-const validSource = (provider,immediate) => {
+const validSource = (provider,immediate,cutoff) => {
   const content=immediate?`(r.source_variant_id IS NULL OR EXISTS (SELECT 1 ${matchesContent(provider)}))`:
     `EXISTS (SELECT 1 ${matchesContent(provider)} AND ${matchesSlot})`;
-  return `${content} ${provider==='pinterest'?'AND '+matchesImage:''} AND ${noManual} AND NOT ${duplicate(provider)}`;
+  return `${content} ${provider==='pinterest'?'AND '+matchesImage:''} AND ${noManual} AND NOT ${duplicate(provider,cutoff)}`;
 };
+// Read-only preflight uses the same publication guard. Evaluate the recent
+// duplicate window at the earliest actual dispatch, never at an earlier poll.
+export function scheduledSourceGuard(provider){
+  return validSource(provider,false,'(MAX(?,r.due_at_ms)-?)');
+}
 const heartbeat = provider => `SELECT 1 FROM ${heartbeatTable(provider)} WHERE site_origin=? AND site_id=? AND provider=?
   AND last_seen_at_ms BETWEEN ? AND ?`;
 

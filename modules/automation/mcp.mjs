@@ -158,7 +158,7 @@ async function call(tool,args,ctx){
   }
 }
 
-export async function handleMcp(request,env,{owner,clock=Date.now,hosted=false,transport,prepareMorning}){
+export async function handleMcp(request,env,{owner,clock=Date.now,hosted=false,transport,pushTransport,prepareMorning}){
   const url=new URL(request.url);
   const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
   if(!owner)return new Response(null,{status:401,headers});
@@ -191,7 +191,7 @@ export async function handleMcp(request,env,{owner,clock=Date.now,hosted=false,t
   const tool=available.find(t=>t.name===params?.name);
   if(!tool)return fail(-32602,'Unknown tool.');
   try{
-    const result=await call(tool,params.arguments===undefined?{}:params.arguments,{owner,env,clock,origin:url.origin,hosted,transport,prepareMorning});
+    const result=await call(tool,params.arguments===undefined?{}:params.arguments,{owner,env,clock,origin:url.origin,hosted,transport,pushTransport,prepareMorning});
     return reply({content:[{type:'text',text:JSON.stringify(result)}],structuredContent:result,...(result.failed?{isError:true}:{})});
   }catch(error){
     if(tool===wakeTool||tool===queueTool)return reply({isError:true,content:[{type:'text',text:'Versandstatus unklar. In Takt prüfen. Keinen weiteren Beitrag erstellen.'}]});

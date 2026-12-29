@@ -23,10 +23,47 @@ body .write-pad .pad-edit textarea {caret-color:var(--apricot)}
 body .write-pad .pad-edit textarea::placeholder {color:#fffcf8}
 body .launch .desk-switch {border:1px solid #fff2}
 body .launch .desk-bar {margin-bottom:16px}
-body .launch .pad-platforms button {background:#fff1;border-color:#ffffff21;color:#f7f5ff}
+body .launch .pad-platforms {
+  justify-content:flex-start;flex-wrap:wrap;overflow:visible;gap:6px;
+}
+body .launch .pad-platforms button[hidden] {display:none}
+body .launch .pad-platforms button {
+  width:42px;height:42px;background:#ffffff0c;border-color:transparent;color:#f7f5ff;
+}
 body .launch .pad-platforms button:hover {background:#ffffff24;border-color:#fff5}
 body .launch .pad-platforms button[aria-pressed=true] {
   background:var(--dawn);color:#281c38;border-color:#ffdaab;box-shadow:0 2px 6px #19123640;
+}
+body .launch .pad-chooser summary {
+  min-height:42px;display:flex;list-style:none;align-items:center;gap:5px;
+  padding:0 10px;border-radius:20px;cursor:pointer;font-size:.9rem;font-weight:595;
+}
+.pad-chooser summary::-webkit-details-marker {display:none}
+.pad-chooser summary svg {width:15px;height:15px}
+.pad-chooser[open] summary svg {transform:rotate(180deg)}
+.pad-chooser[open] summary,.pad-chooser summary:hover {background:#fff2}
+.pad-chooser summary:focus-visible {outline:2px solid #fff;outline-offset:2px}
+.write-pad:has(.pad-chooser[open]) {z-index:4}
+body .launch .pad-chooser .ui-disclosure-body {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;
+  position:absolute;z-index:3;top:calc(100% + 3px);left:0;width:min(338px,100%);padding:8px;
+  border:1px solid #ffffff36;border-radius:18px;background:#242440;
+  box-shadow:0 12px 32px #08082850;max-height:58dvh;overflow:auto;
+}
+body .launch .pad-chooser button {
+  width:100%;height:auto;min-height:42px;justify-content:flex-start;gap:9px;
+  padding:7px 10px;border-radius:11px;background:none;font-size:.915rem;
+}
+body .launch .pad-chooser button svg {flex:none;width:17px;height:17px}
+body .launch .pad-chooser button[aria-pressed=true]::after {
+  content:"";width:6px;height:10px;border:solid currentColor;border-width:0 2px 2px 0;
+  transform:rotate(45deg);margin:0 1px 3px auto;
+}
+@container (max-width:295px){
+  body .launch .pad-platforms {gap:4px}
+  body .launch .pad-platforms>[data-pick-network] {width:38px;height:40px}
+  body .launch .pad-chooser summary {font-size:.875rem;padding-inline:5px}
+  body .launch .pad-chooser button {font-size:.86rem;gap:5px;padding-inline:5px}
 }
 body .launch .pad-actions [data-launch=ai] {color:var(--apricot);background:#ffd6b016}
 body .launch .pad-actions [data-launch=ai]:hover {background:#ffe5c830}
@@ -72,13 +109,8 @@ body .landing-body .home-post-copy strong {font-size:1rem}
 body .landing-body .home-section .home-post-copy small {font-size:.875rem}
 @media(min-width:761px){
   body .launch-inner {padding-top:clamp(60px,4.7vw,85px);row-gap:clamp(32px,3vw,54px)}
-  body .launch .pad-platforms {justify-content:space-between}
-  body .launch .pad-platforms button {width:clamp(39px,7cqw,45px);height:clamp(39px,7cqw,45px)}
   body .clock-core .clock-zone {font-size:.875rem}
   body .landing-body .deck-week {justify-self:start}
-}
-@container(max-width:503px){
-  body .launch .pad-platforms {justify-content:center}
 }
 @media(max-width:760px){
   body[data-planner-view=home] .topbar {padding-inline:3.5vw;z-index:15}
@@ -147,38 +179,19 @@ body #main .view-toolbar .search-field:focus-within {background:white;border-col
 body #main .view-toolbar .search-field input:is(:focus,:focus-visible) {outline:none;box-shadow:none}
 body #main .view-toolbar .planning-filters[open]>summary,body #main .view-toolbar .planning-filters>summary:hover {background:var(--purple-light)}
 body #main .view-toolbar .search-field input {font-size:.9375rem;color:var(--ink);background:none}
-body #main .view-toolbar .filter-actions {max-width:415px}
 body #main .view-toolbar .filter-actions:only-child,body[data-planner-view=media] #main .view-toolbar .filter-actions {max-width:none}
-body #main :is(.view-tabs,.segmented,.backlog-layout,.queue-modes) {
+body #main :is(.segmented,.backlog-layout,.queue-modes) {
   padding:4px;box-shadow:none;border:0;border-radius:26px;background:#f0f1f7;
 }
-body #main :is(.view-tabs,.segmented,.backlog-layout,.queue-modes) :is(.view-tab,button) {
+body #main :is(.segmented,.backlog-layout,.queue-modes) :is(.view-tab,button) {
   padding-inline:15px;min-height:38px;line-height:1.2;font-size:.875rem;
 }
-body #main :is(.view-tabs,.segmented,.backlog-layout,.queue-modes) :is(button,.view-tab):not(.active,.selected,[aria-pressed=true]) {
+body #main :is(.segmented,.backlog-layout,.queue-modes) :is(button,.view-tab):not(.active,.selected,[aria-pressed=true]) {
   color:#555971;background:transparent;
 }
-body #main :is(.view-tabs,.segmented,.backlog-layout,.queue-modes) :is(.active,.selected,[aria-pressed=true]) {
+body #main :is(.segmented,.backlog-layout,.queue-modes) :is(.active,.selected,[aria-pressed=true]) {
   color:white;background:var(--night);box-shadow:0 2px 6px #17193515;
 }
-body #network-lens {gap:4px;padding:0;overflow:visible}
-body #network-lens .lens-track {
-  position:relative;display:flex;align-items:center;gap:inherit;min-width:0;padding:4px 3px;overflow-x:auto;
-  scroll-padding-inline:5px;scrollbar-width:none;overscroll-behavior-inline:contain;
-}
-body #network-lens .lens-step {flex:none;width:36px;height:40px;border-radius:20px;background:#f4f4fa;color:var(--purple-dark)}
-body #network-lens .lens-step:disabled {background:none;opacity:.42;cursor:default}
-body #network-lens .lens-step[hidden] {display:none}
-body #network-lens .lens-step svg {width:17px}
-body #network-lens .lens-track:has(+.lens-step:enabled) {mask-image:linear-gradient(to left,transparent,#000 17px)}
-body #network-lens :enabled+.lens-track {mask-image:linear-gradient(to right,transparent,#000 17px)}
-body #network-lens :enabled+.lens-track:has(+.lens-step:enabled) {mask-image:linear-gradient(to right,transparent,#000 17px,#000 calc(100% - 17px),transparent)}
-body #network-lens .lens-track:focus-within {mask-image:none!important}
-body #network-lens button {border:0;box-shadow:none;background:transparent;color:#545873;width:40px;height:40px}
-body #network-lens button:hover {background:#f2f2f9;color:var(--purple-dark)}
-body #network-lens button[aria-pressed=true] {background:var(--purple-light);color:var(--purple-dark);box-shadow:inset 0 0 0 1px #e2defe}
-body #network-lens button[value=all] {width:auto;padding-inline:14px}
-body #network-lens button:is(:hover,[aria-pressed=true]):not([value=all]) {color:var(--platform-ink,var(--purple-dark))}
 :is([value=instagram],[data-queue-delivery-channel=instagram],[data-network=instagram],[data-provider=instagram]) {--platform-ink:#bd2e70}
 :is([value=facebook],[data-queue-delivery-channel=facebook],[data-network=facebook],[data-provider=facebook]) {--platform-ink:#1361d3}
 :is([value=linkedin],[data-queue-delivery-channel=linkedin],[data-network=linkedin],[data-provider=linkedin]) {--platform-ink:#0969aa}
@@ -187,33 +200,14 @@ body #network-lens button:is(:hover,[aria-pressed=true]):not([value=all]) {color
 :is([value=bluesky],[data-queue-delivery-channel=bluesky],[data-network=bluesky]) {--platform-ink:#1474be}
 :is([value=reddit],[data-queue-delivery-channel=reddit],[data-network=reddit]) {--platform-ink:#b63807}
 :is([value=x],[data-queue-delivery-channel=x],[value=tiktok],[data-queue-delivery-channel=tiktok],[value=threads],[data-queue-delivery-channel=threads]) {--platform-ink:#1d1930}
-body #main #planning-filters>.ui-disclosure-body,body #main #workspace-tools>.ui-disclosure-body {
+body #main #workspace-tools>.ui-disclosure-body {
   box-shadow:0 18px 62px -12px #1113334a,0 1px 5px #11133112;
 }
-body #main #planning-filters>.ui-disclosure-body {padding:16px;gap:14px}
 body #main #workspace-tools>.ui-disclosure-body :is(button,a) {border-radius:12px;font-size:.925rem}
 body #main #workspace-tools>.ui-disclosure-body svg {color:var(--purple)}
-@media(min-width:1051px) and (max-width:1340px){
-  body #main .view-toolbar .filter-actions {flex:1 1 232px}
-  body #main .view-toolbar:not([hidden]) {padding:10px;gap:8px}
-  body #network-lens {gap:2px}
-  body #network-lens button {width:35px;height:38px}
-  body #main .view-tabs .view-tab {padding-inline:10px}
-}
-@media(max-width:1050px){
-  body #main .view-toolbar:not([hidden]) {padding:10px 12px;gap:8px}
-  body #main .view-toolbar #network-lens:not([hidden]) {order:3;flex:1 1 100%;scrollbar-width:none;gap:7px}
-  body #main .view-toolbar .filter-actions {max-width:none}
-}
 @media(max-width:760px){
   body[data-planner-view]:not([data-planner-view=home]) #main:has(.view-toolbar:not([hidden])) .panoramic {padding-bottom:32px}
   body #main .view-toolbar:not([hidden]) {margin:-17px 0 13px;border-radius:18px;padding:8px;gap:7px}
-  body #main .view-toolbar .view-tabs .view-tab {font-size:0;padding-inline:0;min-width:39px}
-  body #main .view-toolbar .filter-actions {flex:1 1 130px;gap:5px}
-  body #main .view-toolbar .search-field {padding-inline:10px}
-  body #main .view-toolbar .search-field input {font-size:1rem}
-  body #main .view-toolbar #network-lens:not([hidden]) {gap:4px}
-  body #network-lens button {height:42px;width:42px}
   body #main :is(.segmented,.backlog-layout,.queue-modes) button {padding-inline:10px}
 }
 @media(max-width:380px){
@@ -223,10 +217,6 @@ body #main #workspace-tools>.ui-disclosure-body svg {color:var(--purple)}
 }
 
 /* The calendar keeps published events distinct from editable plans. */
-body #main .calendar-toolbar {padding:15px 20px;gap:12px;border:0}
-body #main .calendar-date-summary #period-title {font-size:clamp(1.05rem,1.45vw,1.35rem);letter-spacing:-.035em;font-weight:700;line-height:1.22}
-body #main .calendar-date-summary .timezone-label {font-size:.8125rem}
-body #main .calendar-period #today {font-size:.875rem;border-color:var(--line)}
 body #main #jump-date {font-size:.9rem;background-color:#f6f7fb;border-color:transparent;border-radius:12px}
 #main .activity-summary {
   font-size:.875rem;gap:6px;padding:8px 18px;background:#fafbfe;
@@ -285,10 +275,6 @@ body #main #jump-date {font-size:.9rem;background-color:#f6f7fb;border-color:tra
   #main .day-column .day-create {width:32px;min-width:32px;height:32px;min-height:32px}
 }
 @media(max-width:760px){
-  body #main .calendar-toolbar {padding:13px 12px;gap:10px}
-  body #main .calendar-options {gap:6px;justify-content:space-between}
-  body #main .calendar-options .segmented button {padding-inline:10px}
-  #main .calendar-options .calendar-jump {min-width:0}
   #main .activity-summary {padding:6px 10px;gap:4px}
   #main .activity-summary>span {padding:5px 7px;font-size:.8125rem}
   #main .activity-tools {gap:1px}
@@ -301,16 +287,8 @@ body #main #jump-date {font-size:.9rem;background-color:#f6f7fb;border-color:tra
 @media(max-width:410px) {
   #main .activity-tools .button[data-action=date-shift] {font-size:0;gap:0;min-width:42px;justify-content:center}
   #main .activity-tools .button[data-action=date-shift] svg {width:19px;height:19px}
-  body #main .calendar-options .segmented button {padding-inline:7px}
 }
-@media(max-width:370px) {
-  body #main .calendar-toolbar {padding-inline:8px}
-  body #main .calendar-options {grid-template-columns: minmax(118px,43%) minmax(0,1fr);gap:4px}
-  body #main .calendar-options .segmented {padding:2px;gap:0}
-  body #main .calendar-options .segmented button {font-size:.8125rem;padding-inline:1px;min-height:44px}
-  body #main .calendar-options #jump-date {font-size:.875rem;padding-inline:4px;margin:0}
-  body #main .calendar-period #today {padding-inline:9px}
-}
+
 
 /* Planning volume. Every bar leads to its actual local calendar day. */
 #main .planning-insights {gap:18px}
@@ -518,7 +496,6 @@ body #info-dialog #info-content:has(.gallery-viewer) {padding:0;gap:0}
   .gallery-viewer .gallery-controls {justify-content:center}
   .gallery-viewer .gallery-controls .button {width:100%;justify-content:center}
 }
-body #main .view-toolbar:not(:has(.view-tabs:not([hidden]),#network-lens:not([hidden]))) :is(.filter-actions,.search-field) {max-width:none}
 
 /* Queue and delivery receipts share a fixed visual order. */
 body #main .queue-toolbar {

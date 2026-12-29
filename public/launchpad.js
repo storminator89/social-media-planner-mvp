@@ -19,6 +19,13 @@ export function defaultSlot(zone,now){
 }
 const name=id=>CHANNELS.find(c=>c.id===id)?.name;
 const order=['instagram','facebook','linkedin','tiktok','youtube','x','bluesky','threads','mastodon','pinterest','reddit'];
+// Shortcuts are presentation only. Never infer a publishing target.
+export function recentNetworks(posts){
+  const recent=posts.filter(p=>p.status!=='archived'&&p.status!=='idea'&&p.channels?.length)
+    .sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||'')).slice(0,20);
+  const ids=new Set(recent.flatMap(p=>p.channels).filter(id=>order.includes(id)));
+  return [...new Set([...ids,'instagram','facebook','linkedin','x'])].slice(0,4);
+}
 export function launchpad(week,zone){
   return `<section class="launch" aria-label="Beitrag vorbereiten">
     <div class="landscape" aria-hidden="true"><canvas></canvas></div>
@@ -31,7 +38,13 @@ export function launchpad(week,zone){
           <button type="button" data-blank aria-label="Text verwerfen" title="Text verwerfen" hidden>${icon('trash')}</button>
         </div>
         <div class="pad-platforms" role="group" aria-label="Kanäle wählen">
-          ${order.map(id=>`<button type="button" data-pick-network="${id}" aria-label="${name(id)}" aria-pressed="false" title="${name(id)}">${icon(channelIconName(id))}</button>`).join('')}
+          ${order.map(id=>`<button type="button" data-pick-network="${id}" aria-label="${name(id)}" aria-pressed="false" title="${name(id)}" hidden>${icon(channelIconName(id))}</button>`).join('')}
+          <details class="pad-chooser">
+            <summary aria-label="Alle Kanäle anzeigen" title="Alle Kanäle">Weitere ${icon('chevron-down')}</summary>
+            <div class="ui-disclosure-body">
+              ${order.map(id=>`<button type="button" data-pad-choice="${id}" aria-pressed="false">${icon(channelIconName(id))}${name(id)}</button>`).join('')}
+            </div>
+          </details>
         </div>
         <div class="pad-edit">
           <div class="pad-tabs" role="group" aria-label="Kanaltexte" hidden></div>
@@ -133,7 +146,7 @@ export function padAIContext(copy){
 }
 
 export function installLaunchpad(root,zone,proceed,{posts=()=>[],enabled=true}={}){
-  let copy=quickText(),slot,stage,landscape,handedOff,dragging=false;
+  let copy=quickText(),slot,stage,landscape,handedOff,dragging=false,shortcuts=[];
   const find=s=>stage.querySelector(s);
   let active='',started=false,edited=false,restored=false,hadText=false,resetTime=false,slots,advice,checkTimer;
   const sets=channelSets({
@@ -334,8 +347,15 @@ export function installLaunchpad(root,zone,proceed,{posts=()=>[],enabled=true}={
     find('[data-launch=draft]').disabled=!copy.dirty;
   }
   function controls(){
-    for(const button of stage.querySelectorAll('[data-pick-network]')){
-      button.setAttribute('aria-pressed',String(copy.channels.includes(button.dataset.pickNetwork)));
+    const selected=copy.channels;
+    const visible=[...new Set([...selected,...shortcuts])].slice(0,Math.max(selected.length,4));
+    for(const button of stage.querySelectorAll('[data-pick-network],[data-pad-choice]')){
+      const {pickNetwork,padChoice}=button.dataset;
+      button.setAttribute('aria-pressed',String(selected.includes(pickNetwork||padChoice)));
+      if(!pickNetwork)continue;
+      const hide=!visible.includes(pickNetwork);
+      if(hide&&button===document.activeElement)find('.pad-chooser summary').focus({preventScroll:true});
+      button.hidden=hide;
     }
     const tabs=find('.pad-tabs');
     tabs.hidden=!copy.channels.length;
@@ -366,7 +386,9 @@ export function installLaunchpad(root,zone,proceed,{posts=()=>[],enabled=true}={
     }
     const dial=find('.clock-face'),ring=find('.clock-ring');
     landscape=attachLandscape(find('canvas'),dial);
-    slots=busySlots(posts(),zone());
+    const currentPosts=posts();
+    slots=busySlots(currentPosts,zone());
+    shortcuts=recentNetworks(currentPosts);
     find('.desk-bar').hidden=!enabled;
     if(!started&&enabled){
       started=true;
@@ -450,7 +472,8 @@ export function installLaunchpad(root,zone,proceed,{posts=()=>[],enabled=true}={
     stage.onclick=event=>{
       const b=event.target.closest('button');
       if(!b)return;
-      const {pickDay,pickNetwork,padTarget,launch}=b.dataset;
+      const {pickDay,padTarget,launch}=b.dataset;
+      const pickNetwork=b.dataset.pickNetwork||b.dataset.padChoice;
       if(b.hasAttribute('data-sets'))void sets.open();
       else if(b.hasAttribute('data-sign'))signature();
       else if(b.hasAttribute('data-blank')){

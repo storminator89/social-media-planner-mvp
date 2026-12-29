@@ -1,4 +1,5 @@
 import {cloudMinutes} from './cloud-config.mjs';
+import {runDeliveryAlerts} from '../alerts/dispatch.mjs';
 import {coversVideo,wakeupFor} from './site-wakeups.mjs';
 import {runScheduledPublicationAttempt} from '../meta/publication-execution.mjs';
 import {schedulingEnabled} from '../meta/publication-contract.mjs';
@@ -8,7 +9,7 @@ import {receipt} from '../social/publication-store.mjs';
 
 // The hosted caller supplies no content, credentials, destination, clock or
 // approval. All of these come from Takt's own records or the Worker runtime.
-export async function siteDispatch(env,{owner,origin,clock=Date.now,transport=request=>globalThis.fetch(request)},args,execute=false) {
+export async function siteDispatch(env,{owner,origin,clock=Date.now,transport=request=>globalThis.fetch(request),pushTransport},args,execute=false) {
   const {postId,scheduledAt,channel}=args;
   const slot=wakeupFor(env,postId,scheduledAt);
   if(!owner || !slot || origin!==env.TAKT_SITE_ORIGIN || !['facebook','linkedin'].includes(channel))return {state:'unavailable'};
@@ -31,12 +32,18 @@ export async function siteDispatch(env,{owner,origin,clock=Date.now,transport=re
   if(!row||(!coversVideo(env,row,scheduledAt) && (execute||!cloudMinutes(env))))return {state:'not_approved'};
   const now=clock();
   if(execute && Number.isSafeInteger(now) && now>=due && now<due+3600000) {
-    if(fb && row.state==='active' && ['review','processing'].includes(row.status)){
-      await runScheduledPublicationAttempt(env,row,{clock,transport});
-    }else if(!fb && row.state==='scheduled'){
-      const target=await publishingTargets.linkedin(env,{owner,siteOrigin:origin,clock,transport,
-        organizationId:row.target_subject.slice('urn:li:organization:'.length)});
-      await dispatch(env.DB,row,target,clock,env);
+    let failed=true;
+    try {
+      if(fb && row.state==='active' && ['review','processing'].includes(row.status)){
+        await runScheduledPublicationAttempt(env,row,{clock,transport});
+      }else if(!fb && row.state==='scheduled'){
+        const target=await publishingTargets.linkedin(env,{owner,siteOrigin:origin,clock,transport,
+          organizationId:row.target_subject.slice('urn:li:organization:'.length)});
+        await dispatch(env.DB,row,target,clock,env);
+      }
+      failed=false;
+    } finally {
+      await runDeliveryAlerts(env,{owner,origin,clock,pushTransport,failed}).catch(()=>{});
     }
   }
   const current=execute?await load():row;

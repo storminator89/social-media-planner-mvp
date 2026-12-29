@@ -8,7 +8,7 @@ Für die lokale Vorschau genügt der [Schnellstart](../README.md#lokal-starten).
 
 1. Verwende eine aktuelle, gepatchte Version von Node.js ab 22.13. Baue den ausgecheckten Stand mit `npm run build`. Dabei entstehen die vier unten aufgeführten Einstiegspunkte. Der Befehl lädt nichts hoch.
 2. Richte eine private Site mit authentifiziertem Dispatch ein. Binde die D1-Datenbank als `DB` und für Bilder und Videos einen privaten R2-Bucket als `BUCKET` ein.
-3. Sichere bei einem Update zuerst die Datenbank, Medien und Schlüssel. Wende auf der gehosteten Datenbank nur ausstehende SQL-Migrationen in der Reihenfolge des [Drizzle-Journals](../drizzle/meta/_journal.json) an. Der aktuelle Stand endet bei [0041_ai_post_learning](../drizzle/0041_ai_post_learning.sql). Die lokale SQLite-Datenbank hat eine eigene Migrationshistorie.
+3. Sichere bei einem Update zuerst die Datenbank, Medien und Schlüssel. Wende auf der gehosteten Datenbank nur ausstehende SQL-Migrationen in der Reihenfolge des [Drizzle-Journals](../drizzle/meta/_journal.json) an. Der aktuelle Stand endet bei [0045_delivery_alerts](../drizzle/0045_delivery_alerts.sql). Die lokale SQLite-Datenbank hat eine eigene Migrationshistorie.
 4. Setze `TAKT_SITE_ID` und `TAKT_SITE_ORIGIN` für die Site. Registriere die Rückkehradressen für die benötigten Dienste und hinterlege die passenden Secrets auf dem Server. Die folgenden Befehle helfen bei der Vorbereitung.
 5. Stelle den Planer mit dem geprüften Build bereit. Melde dich über die Site an und speichere einen Testentwurf. Prüfe nach dem Neuladen Text und Medien. Öffne **Verbindungen → Einrichtung**, bevor du die Freigabe für einen Dienst anforderst.
 
@@ -22,6 +22,15 @@ Für die lokale Vorschau genügt der [Schnellstart](../README.md#lokal-starten).
 Für das [Morgenbriefing](ki-studio.md#morgenbriefing) auf einer privaten Einzelkonto-Site nutzt der Hauptworker den [vorhandenen Cloud-Timer](versand.md#optionaler-cloud-versand). Die Installation braucht `TAKT_SITE_ORIGIN`, `TAKT_SITE_ID`, `TAKT_LINKEDIN_SETUP_OWNER` als Betreiberkennung, `TAKT_CLOUD_QUEUE_MINUTES`, `TAKT_AI_VAULT_KEY` und die Migrationen bis einschließlich 0044. Für die Textaufträge hinterlegt der Betreiber seinen OpenAI-Zugang in Takt. Eine reine Quellenprüfung benötigt keinen Modellzugang. Die Funktion ist standardmäßig ausgeschaltet.
 
 Plane den Scheduler und die zusätzlichen Worker nur für die benötigten Funktionen ein. Verwende für die beteiligten Worker dieselbe Arbeitsbereichszuordnung und konsistente Schlüssel. [KI und Markenwissen](ki-studio.md#persönlicher-openai-zugang) haben eigene Voraussetzungen.
+
+## Web Push einrichten
+
+Für [Versandwarnungen bei geschlossenem Tab](versand.md#versandwarnungen) benötigen der Planer und der ausführende Zeitdienst dieselbe private HTTPS-Site, D1 mit Migration `0045_delivery_alerts` und das gemeinsame Server-Secret `TAKT_DELIVERY_PUSH_KEY`. Die Glocke kann bei gehosteten Installationen auch ohne Push Hinweise anzeigen.
+
+1. Erzeuge pro Site einmalig ein Schlüsselpaar und einen separaten Speicherschlüssel mit [create-delivery-keys.mjs](../scripts/create-delivery-keys.mjs). Leite die Ausgabe von `node scripts/create-delivery-keys.mjs` direkt über die Standardeingabe deines Secret-Managers in das geschützte Secret. Das Skript verweigert die Ausgabe ins Terminal. Schalte die Protokollierung von Befehlsausgaben aus.
+2. Behalte das Secret bei Updates bei. Eine Änderung kann die Entschlüsselung gespeicherter Geräte verhindern und erfordert eine erneute Aktivierung. Browser erhalten nur den öffentlichen Anwendungsschlüssel.
+3. Aktiviere den vorhandenen [Scheduler](versand.md#meta-versand-zum-kalendertermin) oder [privaten Cloud-Timer](versand.md#optionaler-cloud-versand). Die Prüfung läuft nach jedem Versandlauf, auch bei einer leeren Queue. Die Hintergrundprüfung benötigt HTTPS-Zugriff auf den Push-Dienst des Browsers. Takt unterstützt die freigegebenen Adressen von Google, Mozilla, Apple und Microsoft.
+4. Öffne den Planer direkt und aktiviere auf einem Testgerät die Glocke. Prüfe mit **Test senden** den tatsächlichen Empfang. Nach dem nächsten Zeitlauf zeigt die Glocke unter **Letzter Lauf** den Prüfzeitpunkt an. Ein erfolgreicher Push-Test allein belegt keinen laufenden Zeitdienst.
 
 ## Bestehende Installation aktualisieren
 

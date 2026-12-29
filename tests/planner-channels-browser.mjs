@@ -42,6 +42,29 @@ async function check(width) {
         .filter(el=>el.offsetWidth && el.scrollWidth>el.clientWidth+1).map(el=>el.id||el.className||el.tagName),selector);
       assert.deepEqual(overflow,[],width+'px '+selector);
     };
+    const toolbarMenu=async (name,anchor)=>{
+      const menu=page.locator('details[data-ui-actions='+name+']');
+      const toggle=menu.locator('summary');
+      const row=page.locator(anchor).first();
+      await row.waitFor();
+      await page.waitForLoadState('networkidle');
+      // Measure layout independently of the page entrance animation.
+      const position=()=>row.evaluate(el=>{
+        let y=0;
+        for(let node=el;node;node=node.offsetParent)y+=node.offsetTop;
+        return y;
+      });
+      const before=await position();
+      await toggle.click();
+      await menu.locator('button').first().waitFor();
+      await fits('details[data-ui-actions][open] .ui-disclosure-body');
+      const after=await position();
+      assert.ok(Math.abs(before-after)<2,width+'px '+name+' changed layout from '+before+' to '+after);
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Escape');
+      assert.equal(await menu.evaluate(el=>el.open),false);
+      assert.equal(await toggle.evaluate(el=>document.activeElement===el),true);
+    };
 
     await page.goto(origin+'/#calendar');
     await page.locator('#sidebar-channels [data-channel=youtube]').waitFor({state:'attached'});
@@ -67,18 +90,38 @@ async function check(width) {
     const rail=page.locator('#network-lens');
     const track=rail.locator('.lens-track');
     await logos(track.locator('use'));
-    assert.equal(await rail.locator('.lens-step:visible').count(),width<600?2:0);
-    if (width<600) {
-      await rail.getByRole('button',{name:'Weitere Kanäle'}).click();
-      await page.waitForFunction(()=>document.querySelector('.lens-track').scrollLeft>0);
-    }
+    const filters=page.locator('#planning-filters > summary');
+    assert.equal(await rail.isVisible(),false);
+    await filters.click();
+    assert.equal(await rail.isVisible(),true);
+    await fits('#planning-filters .ui-disclosure-body,.lens-track,.lens-track button');
+    await track.locator('button').first().press('ArrowDown');
+    assert.equal(await page.evaluate(()=>document.activeElement.value),ids[1]);
     await track.locator('button').first().press('End');
     await page.keyboard.press('Enter');
     assert.equal(await filter.inputValue(),ids.at(-1));
     await track.locator('button').last().press('Home');
     await page.keyboard.press('Enter');
     assert.equal(await filter.inputValue(),'all');
+    await page.keyboard.press('Escape');
+    assert.equal(await filters.evaluate(el=>document.activeElement===el),true);
+    await page.locator('#calendar-date > summary').click();
     await page.locator('#jump-date').fill(scheduledAt.slice(0,10));
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#calendar-date > summary').evaluate(el=>document.activeElement===el),true);
+    await page.locator('#calendar-display > summary').click();
+    await page.locator('[data-range=week]').click();
+    assert.equal(await page.locator('#calendar-display').evaluate(el=>el.open),false);
+    await fits('#calendar-toolbar,.view-toolbar,.filter-actions');
+    const display=page.locator('#calendar-display > summary');
+    await display.click();
+    await page.locator('.view-tabs [data-view=list]').click();
+    await page.waitForURL(/#list$/);
+    assert.ok((await display.textContent()).includes('Liste'));
+    await display.click();
+    await page.locator('.view-tabs [data-view=calendar]').click();
+    await page.waitForURL(/#calendar$/);
+    await fits('#calendar-toolbar,.view-toolbar,.filter-actions');
     const post=page.locator('[data-post-id=one]:visible').first();
     await post.waitFor();
     await logos(post.locator('.platform-stack use'));
@@ -110,7 +153,7 @@ async function check(width) {
     await page.locator('#composer').waitFor({state:'hidden'});
 
     await page.locator('#planning-filters > summary').click();
-    await filter.selectOption('youtube');
+    await track.locator('button[value=youtube]').click();
     assert.equal(await filter.inputValue(),'youtube');
     await post.waitFor();
     await page.keyboard.press('Control+k');
@@ -122,6 +165,7 @@ async function check(width) {
     await page.waitForURL(/#queue$/);
     assert.equal(await filter.inputValue(),'x');
     await fits('.channel-queue,.agenda-post,.queue-delivery-action');
+    await toolbarMenu('queue','.agenda-post');
 
     // A title entered in the editor must survive a real planner save and re-opening.
     await page.goto(origin+'/#connections');
@@ -138,20 +182,36 @@ async function check(width) {
     await page.locator('[data-queue-handoff="'+saved.id+'"][data-queue-delivery-channel="reddit"]').waitFor();
     await page.goto('about:blank');
     await page.goto(origin+'/#drafts');
+    await toolbarMenu('drafts','.draft-tile');
     await page.locator('[data-post-id="'+saved.id+'"]:visible').first().click();
     assert.equal(await title.inputValue(),saved.title);
     await page.locator('[data-action=close-composer]').click();
+
+    await page.goto(origin+'/#backlog');
+    await page.locator('.backlog-toolbar').waitFor();
+    const status=page.locator('#backlog-status');
+    assert.equal(await status.isVisible(),width<=760);
+    if(width<=760) {
+      await status.selectOption('scheduled');
+      assert.equal(await status.evaluate(el=>el===document.activeElement),true);
+    } else await page.locator('[data-backlog-stage=scheduled]').click();
+    assert.equal(await status.inputValue(),'scheduled');
+    assert.equal(await page.locator('.backlog-items > li').count(),1);
+    await page.locator('[data-backlog-layout=grid]').click();
+    await page.locator('.backlog-grid').waitFor();
+    assert.equal(await status.inputValue(),'scheduled');
+    await fits('.backlog-toolbar,.backlog-layout,.backlog-grid');
 
     await page.goto(origin+'/studio.html');
     await page.locator('.studio-channel input[value=x]').waitFor({state:'attached'});
     await logos(page.locator('.studio-channel use'));
     await fits('#studio-channels,.studio-channel');
     assert.deepEqual(errors,[]);
-    console.log(width,'px calendar, composer, channel filters, search, queue and Studio passed');
+    console.log(width,'px calendar, composer, channel filters, search, queue, backlog and Studio passed');
   } finally {await context.close(); DB.sql.close();}
 }
 
 const realFetch=globalThis.fetch;
 globalThis.fetch=async()=>{throw Error('Provider requests are disabled');};
-try {for(const width of [1440,390,320])await check(width);}
+try {for(const width of [1440,1024,768,390,320])await check(width);}
 finally {globalThis.fetch=realFetch; await browser.close();}
