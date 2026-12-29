@@ -58,7 +58,7 @@ export function offerTable({root, s, pictures, notify, library, retail}, paste =
           ${btn('match-photos', 'image-plus', 'Fotos zuordnen', 'gd-soft')}
           <input type="file" name="photos" multiple hidden accept="image/jpeg,image/png,image/webp">
           <label class="gd-check"><input type="checkbox" name="matches" checked> Fotos wiederverwenden</label>
-          <label class="gd-check"><input type="checkbox" name="base"> Grundpreise ergänzen</label>
+          <label class="gd-check"><input type="checkbox" name="base" checked> Grundpreise ergänzen</label>
         </div>
       </div>
     </div>

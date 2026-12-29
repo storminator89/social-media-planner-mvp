@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import {editorState} from '../../public/designer/state.js';
 import assert from 'node:assert/strict';
 import {newDesign, templateById, resizeDesign} from '../../public/designer/templates.js';
 import {
@@ -22,7 +24,7 @@ import {
 } from '../../public/designer/offers.js';
 import {matchProducts, assignFiles} from '../../public/designer/product-list.js';
 import {inspectDesign, marketArtwork} from '../../modules/workflows/design-model.mjs';
-import {designFormats} from '../../modules/workflows/design-formats.mjs';
+import {designFormats, safeArea} from '../../modules/workflows/design-formats.mjs';
 import {pictureUrl, sourceBox} from '../../public/designer/render.js';
 import {contrastInk} from '../../public/brand-style.js';
 import {marketFonts, setMarketFonts} from '../../public/designer/market.js';
@@ -30,6 +32,51 @@ import {logoColors} from '../../public/designer/palette.js';
 
 const make = (id = 'pick') => newDesign(templateById(id));
 const layer = (page, id) => page.layers.find(l => l.id === id);
+test('example sheet reflows into two story pages with price references and counters inside the overlay guides', () => {
+  const csv = readFileSync(new URL('../../docs/vorlagen/Takt-Wochenangebote.csv', import.meta.url), 'utf8');
+  const rows = readProducts(csv, 4);
+  assert.equal(rows.length, 8);
+  const data = buildFlyer(make('offers-ernte-4'), 0, {style: 'ernte', capacity: 4}, rows);
+  assert.equal(data.pages.length, 2);
+  assert.equal(
+    data.pages.flatMap(p => p.layers).filter(l => l.type === 'photo' && l.source?.startsWith('art:')).length,
+    8
+  );
+  const story = designFormats.find(s => s.id === 'instagram-story'),
+    safe = safeArea(story);
+  const output = resizeDesign(data, story);
+  inspectDesign(output);
+  for (const p of output.pages) {
+    for (const id of ['number', 'address', 'item0-reference', 'item3-reference', 'week', 'item0-price']) {
+      const box = layer(p, id);
+      assert.ok(box.y >= story.height * safe.y - 1, id + ' top');
+      assert.ok(box.y + box.h <= story.height * (safe.y + safe.h) + 1, id + ' bottom');
+    }
+  }
+  const s = editorState({data: output});
+  s.pageAction('move', 0, 1);
+  assert.equal(layer(s.page, 'number').text, '2 / 2');
+  s.pageAction('duplicate');
+  assert.equal(layer(s.page, 'number').text, '3 / 3');
+  s.setText('number', 'Ende');
+  s.pageAction('remove', 0);
+  assert.equal(layer(s.data.pages[1], 'number').text, 'Ende');
+});
+test('standalone reference prices follow their text box across landscape and story formats', () => {
+  const doc = make();
+  adjustProduct(doc.pages[0], 'item0', 'reference', '2,79 €');
+  for (const id of ['linkedin-landscape', 'instagram-story']) {
+    const [page] = resizeDesign(
+      doc,
+      designFormats.find(s => s.id === id)
+    ).pages;
+    const base = layer(page, 'item0-base'),
+      ref = layer(page, 'item0-reference');
+    assert.ok(Math.abs(ref.y - base.y - base.h) < 1);
+    assert.ok(Math.abs(ref.x - base.x) < 1);
+    assert.match(ref.text, /2,79 €/);
+  }
+});
 test('store typography and sampled logo colours apply to recurring offer sheets without overwriting locked elements', () => {
   const fonts = {title: 'lobster', name: 'inter', price: 'montserrat'};
   const colors = logoColors(['#115533', '#125734', '#f7f7f7', '#ee0830'], ['#ffffff', '#23232a']);

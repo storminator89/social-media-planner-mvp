@@ -20,6 +20,10 @@ Unter **Farben & Schriften** kannst du mit **Farben aus Logo** die Hausfarben di
 
 ### Viele Artikel auf einmal
 
+[Excel-Vorlage mit Preischeck](vorlagen/Takt-Wochenangebote.xlsx) · [CSV zum direkten Import](vorlagen/Takt-Wochenangebote.csv)
+
+Beide Dateien enthalten dieselben acht Beispielartikel. In Excel bearbeitest du zuerst das Blatt **Angebote**. Das Blatt **Preischeck** berechnet den Rabatt und weist auf fehlende Werte hin. Kopiere aus **Angebote** die Spalten A bis F mit der Kopfzeile bis zum letzten Artikel. Mit vier Artikeln pro Seite erhältst du zwei Grafiken.
+
 Kopiere deine Tabelle einschließlich der Überschriften aus Excel oder einem Tabellenprogramm. Öffne **Liste einfügen** und füge sie ein. Du kannst auch eine UTF-8-Datei mit **CSV laden** einlesen. Takt versteht Tabulatoren, Semikolon und Komma. Bei Dezimalkommas empfiehlt sich Semikolon als Trennzeichen.
 
 ```csv
@@ -41,7 +45,7 @@ Bananen;1,29;pro kg;1,59;;1,49
 
 - Trage den alten Preis nur ein, wenn der Vergleich zutrifft. Die Vorlagen kennzeichnen ihn bei einer Reduzierung als Streichpreis. Die Prozentangabe im Motiv rundet auf volle Prozent ab.
 - Hinterlege bei Bedarf den **30-Tage-Tiefstpreis**. Ein eingetragener Tiefstpreis dient als Bezugswert für den Rabatt. Takt kennt deine tatsächliche Preishistorie nicht.
-- Bei einfachen Gewichts- und Volumenangaben kann Takt den Grundpreis vorschlagen. Prüfe Packungsgröße, Einheit, Rundung und die Pflichtangaben für dein Sortiment selbst. Für Sonderfälle kannst du den Grundpreis als Text eintragen.
+- Bei einfachen Gewichts- und Volumenangaben kann Takt den Grundpreis vorschlagen. In der Tabelle ist **Grundpreise ergänzen** vorausgewählt und ergänzt leere Felder. Prüfe Packungsgröße, Einheit, Rundung und die Pflichtangaben für dein Sortiment selbst. Für Sonderfälle kannst du den Grundpreis als Text eintragen.
 
 ## Typografie und Bilder
 

@@ -32,10 +32,10 @@ export function artboard(template, size, background) {
       d = (size.height * height) / 100;
     }
     if (!bleed && inset) {
-      a = w * (0.04 + left * 0.0086);
-      c *= 0.86;
-      b = h * (0.12 + top * 0.0069);
-      d *= 0.69;
+      a = w * (safe.x + (left * safe.w) / 100);
+      c *= safe.w;
+      b = h * (safe.y + (top * safe.h) / 100);
+      d *= safe.h;
     }
     if (keepSquare) {
       const side = Math.min(c, d);

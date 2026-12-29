@@ -1,6 +1,6 @@
 import {defaultSize, designSize, formatFor} from '../workflows/design-formats.mjs';
 import {createLayer, normalizeLayer, shorter, centerBox} from './layers.js';
-import {marketTemplates, offerStyle, productSlots, makeCatalog, readProduct} from './offers.js';
+import {marketTemplates, offerStyle, productSlots, makeCatalog, readProduct, setReference} from './offers.js';
 import {priceTemplates} from './templates-prices.js';
 import {setShopLogo, weeklyPage} from './market.js';
 import {shopTemplates} from './templates-shop.js';
@@ -89,9 +89,17 @@ function layoutFor(page, size) {
     const products = productSlots(page).map(slot => readProduct(page, slot));
     if (!products.length) return;
     const logo = page.layers.find(l => l.id === 'logo')?.source;
-    return makeCatalog(size, {...market, products, logo});
+    // Include generated elements in both reference layouts. Otherwise the
+    // page counter keeps a freeform position outside a story's safe area.
+    const total = page.layers.some(l => l.id === 'number') ? 2 : 1;
+    return makeCatalog(size, {...market, products, logo, total});
   }
   const layout = templateById(page.template)?.create(size);
+  if (layout) {
+    for (const slot of productSlots(layout)) {
+      setReference(layout, slot, readProduct(page, slot).reference);
+    }
+  }
   const logo = page.layers.find(l => l.id === 'logo' && l.type === 'photo')?.source;
   if (layout && logo && weeklyPage(layout)) setShopLogo(layout, size, logo);
   return layout;

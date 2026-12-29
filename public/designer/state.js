@@ -48,6 +48,16 @@ export function editorState(entry, index = 0, {onChange = () => {}, refresh = ()
       cursor(),
       doc => {
         fn(doc, page());
+        if (event === 'page') {
+          // Only generated counters follow reordering. Preserve customised
+          // and locked text, even if a different layout uses the same ID.
+          for (const [i, p] of doc.pages.entries()) {
+            if (!p.template?.startsWith('offers-')) continue;
+            const counter = p.layers.find(l => l.id === 'number' && l.type === 'text' && !l.locked);
+            if (counter && /^\d+ \/ \d+$/.test(counter.text))
+              changeText(counter, i + 1 + ' / ' + doc.pages.length);
+          }
+        }
         inspectDesign(doc);
       },
       key ? String(pageIndex) + '/' + key : ''
