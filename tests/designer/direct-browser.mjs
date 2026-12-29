@@ -6,7 +6,14 @@ async function stableViewport({page, locate, click}) {
   const sheet = locate('.gd-paper');
   await page.setViewportSize({width: 1024, height: 767});
   await page.waitForFunction(() => document.querySelector('.gd-viewer.gd-fitted')?.clientWidth < 700);
-  const box = await sheet.boundingBox();
+  // Use DOMRect on both sides. Chromium's protocol boundingBox computes
+  // the bottom edge separately and can differ by 1/65536 of a CSS pixel.
+  const bounds = () =>
+    sheet.evaluate(el => {
+      const {x, y, width, height} = el.getBoundingClientRect();
+      return {x, y, width, height};
+    });
+  const box = await bounds();
   for (const [y, button] of [
     [0.845, '[data-font-size]'],
     [0.4, '[data-gd="crop"]']
@@ -30,10 +37,10 @@ async function stableViewport({page, locate, click}) {
   }
   await click('zoom', 'in');
   await locate('.gd-viewer:not(.gd-fitted)').waitFor();
-  assert.ok((await sheet.boundingBox()).width > box.width);
+  assert.ok((await bounds()).width > box.width);
   await click('fit');
   await locate('.gd-viewer.gd-fitted').waitFor();
-  assert.deepEqual(await sheet.boundingBox(), box);
+  assert.deepEqual(await bounds(), box);
   await page.setViewportSize({width: 1440, height: 940});
 }
 
