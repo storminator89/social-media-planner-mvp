@@ -48,3 +48,32 @@ export function logoColors(palette, old) {
   });
   return [palette[0], different || old[1]];
 }
+
+// One choice can update a recurring brand colour without touching other
+// ink, locked items or photo content. References include word-level marks.
+export function colorTargets(doc, color) {
+  const found = [];
+  if (!color || color === 'transparent') return found;
+  const needle = color.toLowerCase();
+  function add(owner, key) {
+    if (owner[key]?.toLowerCase() === needle) found.push({owner, key});
+  }
+  for (const page of doc.pages) {
+    add(page, 'background');
+    for (const item of page.layers) {
+      if (item.locked || item.hidden) continue;
+      if (item.type === 'photo') {
+        if (item.border) add(item, 'edgeColor');
+        continue;
+      }
+      add(item, 'color');
+      if (item.type !== 'text') continue;
+      if (!['none', 'hollow'].includes(item.effect)) add(item, 'accent');
+      for (const mark of item.marks) {
+        add(mark.style, 'color');
+        add(mark.style, 'highlight');
+      }
+    }
+  }
+  return found;
+}

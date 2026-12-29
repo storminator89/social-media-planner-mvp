@@ -1,8 +1,28 @@
 import {designFonts, designLimits, designWeights} from '../workflows/design-model.mjs';
-import {clamp} from './layers.js';
+import {clamp, round, radians} from './layers.js';
 
-export const inlineStyles = ['bold', 'italic', 'underline', 'strike', 'color', 'highlight'];
-const baseStyle = (layer, key) => (key === 'highlight' ? null : layer[key]);
+export const inlineStyles = [
+  'bold',
+  'italic',
+  'underline',
+  'strike',
+  'color',
+  'highlight',
+  'font',
+  'scale',
+  'script'
+];
+const markOnly = {highlight: null, scale: 1, script: null};
+const baseStyle = (layer, key) => (Object.hasOwn(markOnly, key) ? markOnly[key] : layer[key]);
+export const partial = (layer, range) =>
+  !!range && range.to > range.from && (range.from > 0 || range.to < layer.text.length);
+export const typefaces = layer => [
+  layer.font,
+  ...layer.marks.flatMap(m => (m.style.font ? [m.style.font] : []))
+];
+export const glyphSize = (size, style) => size * (style.scale ?? 1) * (style.script ? 0.62 : 1);
+export const glyphOffset = (size, style) =>
+  (style.script === 'super' ? -0.38 : style.script === 'sub' ? 0.19 : 0) * (style.scale ?? 1) * size;
 export const atStyle = (layer, index, key) =>
   layer.marks.find(m => m.from <= index && index < m.to)?.style[key] ?? baseStyle(layer, key);
 
@@ -33,7 +53,7 @@ export function formatRange(layer, key, value, from = 0, to = layer.text.length)
   if (!inlineStyles.includes(key)) return;
   const next = [];
   const whole = from === to || (from === 0 && to === layer.text.length);
-  if (whole && key !== 'highlight') {
+  if (whole && !Object.hasOwn(markOnly, key)) {
     for (const run of layer.marks) {
       const style = {...run.style};
       delete style[key];
@@ -53,7 +73,7 @@ export function formatRange(layer, key, value, from = 0, to = layer.text.length)
       }
       appendMark(next, run.from, from, run.style);
       const style = {...run.style};
-      if (value === baseStyle(layer, key)) delete style[key];
+      if (value === baseStyle(layer, key) || value == null) delete style[key];
       else style[key] = value;
       appendMark(next, Math.max(run.from, from), Math.min(run.to, to), style);
       appendMark(next, to, run.to, run.style);
@@ -87,17 +107,19 @@ export function changeText(layer, raw) {
 }
 
 export function fontWeight(layer, style = {}) {
-  const bold = layer.font === 'sans' ? 800 : 700;
-  const limits = designWeights[layer.font];
+  const font = style.font ?? layer.font;
+  const bold = font === 'sans' ? 800 : 700;
+  const limits = designWeights[font];
   if (!limits) return (style.bold ?? layer.bold) ? bold : 400;
   const weight = layer.weight ?? (layer.bold ? bold : 400);
-  const actual = style.bold === undefined ? weight : style.bold ? Math.max(weight, bold) : Math.min(weight, 400);
+  const actual =
+    style.bold === undefined ? weight : style.bold ? Math.max(weight, bold) : Math.min(weight, 400);
   return clamp(actual, limits[0], limits[1]);
 }
 export function fontStyle(layer, size = layer.size, style = {}) {
   const italic = style.italic ?? layer.italic;
   const weight = fontWeight(layer, style);
-  return `${italic ? 'italic ' : ''}${weight} ${size}px "${designFonts[layer.font]}", sans-serif`;
+  return `${italic ? 'italic ' : ''}${weight} ${glyphSize(size, style)}px "${designFonts[style.font ?? layer.font]}", sans-serif`;
 }
 function configure(ctx, layer, size, style) {
   ctx.font = fontStyle(layer, size, style);
@@ -109,7 +131,8 @@ function configure(ctx, layer, size, style) {
 
 function wrap(ctx, layer, size) {
   const {w, h, text} = layer,
-    lh = size * layer.leading;
+    tallest = size * Math.max(1, ...layer.marks.map(m => m.style.scale ?? 1)),
+    lh = tallest * layer.leading;
   if (!text) return {lines: [], height: 0, size, lh, overflow: false};
   const measure = (from, to) => {
     const runs = textRuns(layer, from, to);
@@ -126,7 +149,7 @@ function wrap(ctx, layer, size) {
   function line(from, to) {
     const row = measure(from, to);
     lines.push(row);
-    if (row.width > w + 0.25 || size + (lines.length - 1) * lh > h + 0.25) overflow = true;
+    if (row.width > w + 0.25 || tallest + (lines.length - 1) * lh > h + 0.25) overflow = true;
   }
   let offset = 0;
   for (const paragraph of text.split('\n')) {
@@ -174,7 +197,18 @@ function wrap(ctx, layer, size) {
     offset += paragraph.length + 1;
     if (overflow) break;
   }
-  return {lines, height: lines.length ? size + (lines.length - 1) * lh : 0, size, lh, overflow};
+  const sweep = (Math.abs(layer.bend || 0) * Math.PI) / 180;
+  let height = lines.length ? tallest + (lines.length - 1) * lh : 0;
+  if (sweep) {
+    for (const row of lines) {
+      row.radius = row.width / sweep;
+      row.rise = row.radius * (1 - Math.cos(sweep / 2));
+      const span = (2 * row.radius + tallest) * Math.sin(sweep / 2);
+      height += row.rise;
+      if (span > w + 0.25 || height > h + 0.25) overflow = true;
+    }
+  }
+  return {lines, height, size, tallest, lh, overflow};
 }
 
 // Preview, direct text editing, thumbnails and export share the same fit.
@@ -188,7 +222,7 @@ export function layoutText(ctx, layer) {
   const key = JSON.stringify([
     layer.text,
     layer.font,
-    loaded.has(layer.font),
+    typefaces(layer).map(f => loaded.has(f)),
     layer.size,
     layer.w,
     layer.h,
@@ -197,7 +231,8 @@ export function layoutText(ctx, layer) {
     layer.weight,
     layer.bold,
     layer.italic,
-    layer.marks
+    layer.marks,
+    layer.bend
   ]);
   const prev = cache.get(layer);
   if (prev?.key === key) return prev.layout;
@@ -217,7 +252,11 @@ export function layoutText(ctx, layer) {
       }
     }
   }
-  configure(ctx, layer, layout.size, {});
+  const largest = layer.marks.reduce(
+    (prev, mark) => (glyphSize(1, mark.style) > glyphSize(1, prev) ? mark.style : prev),
+    {}
+  );
+  configure(ctx, layer, layout.size, largest);
   const metrics = ctx.measureText('HjgÄ');
   const ascent = metrics.fontBoundingBoxAscent || layout.size * 0.85;
   const descent = metrics.fontBoundingBoxDescent || layout.size * 0.23;
@@ -229,53 +268,158 @@ export function layoutText(ctx, layer) {
 
 const startX = (layer, width) =>
   layer.align === 'center' ? (layer.w - width) / 2 : layer.align === 'right' ? layer.w - width : 0;
+export const textTop = (layer, height) =>
+  (layer.h - height) * (layer.valign === 'top' ? 0 : layer.valign === 'bottom' ? 1 : 0.5);
+
+// Free text boxes expand while typing. Template boxes keep their fixed
+// size. Store the resulting geometry with the edit for exact undo/export.
+export function textSizing(ctx) {
+  const previous = new WeakMap();
+  return (doc, index) => {
+    for (const page of index == null ? doc.pages : [doc.pages[index]]) {
+      for (const item of page?.layers || []) {
+        if (item.type !== 'text' || !item.autoHeight || item.locked || item.hidden) continue;
+        const key = JSON.stringify([
+          item.w,
+          item.size,
+          item.bold,
+          item.italic,
+          item.font,
+          item.leading,
+          item.tracking,
+          item.bend,
+          item.weight,
+          item.text,
+          item.marks,
+          doc.size.height
+        ]);
+        if (previous.get(item) === key) continue;
+        previous.set(item, key);
+        const {height, size} = layoutText(ctx, {...item, h: doc.size.height});
+        const desired = round(clamp((height || size) + size * 0.14, 1, doc.size.height));
+        if (desired === item.h) continue;
+        // Keep the chosen alignment edge fixed even for rotated headings.
+        const shift =
+          (desired - item.h) * (item.valign === 'top' ? 0.5 : item.valign === 'bottom' ? -0.5 : 0);
+        const angle = radians(item.angle);
+        let y = item.y + (item.h - desired) / 2 + shift * Math.cos(angle);
+        if (item.y >= 0 && item.y + item.h <= doc.size.height && !item.angle)
+          y = clamp(y, 0, doc.size.height - desired);
+        item.x = round(clamp(item.x - shift * Math.sin(angle), -16384, 16384));
+        item.y = round(clamp(y, -16384, 16384));
+        item.h = desired;
+      }
+    }
+  };
+}
+
+function lettering(ctx, layer, layout, run, x, mid, fill) {
+  const {size, baseline, lh} = layout;
+  const {text, style, width} = run;
+  const em = glyphSize(size, style);
+  const y = mid + baseline + glyphOffset(size, style);
+  const stroke = Math.max(em * 0.048, 0.5);
+  const amount = (layer.strength ?? 1) * stroke;
+  ctx.save();
+  configure(ctx, layer, size, style);
+  if (style.highlight || (layer.bend && layer.effect === 'highlight')) {
+    ctx.fillStyle = style.highlight || layer.accent;
+    ctx.fillRect(x, mid - lh * 0.5, width, lh);
+  }
+  if (layer.effect === 'shadow' || layer.effect === 'neon') {
+    const {a, b} = ctx.getTransform();
+    const scale = Math.hypot(a, b);
+    ctx.shadowColor = layer.accent;
+    ctx.shadowBlur = clamp(amount * (layer.effect === 'neon' ? 3.75 : 1.67) * scale, 0, 160);
+    if (layer.effect === 'shadow') ctx.shadowOffsetX = ctx.shadowOffsetY = amount * scale;
+  } else if (layer.effect === 'echo' || layer.effect === 'split') {
+    ctx.fillStyle = layer.accent;
+    ctx.fillText(text, x + amount * 1.6, y + (layer.effect === 'split' ? 0 : amount * 1.6));
+    if (layer.effect === 'split') {
+      ctx.fillStyle = '#12dfe3';
+      ctx.fillText(text, x - amount * 1.6, y);
+    }
+  } else if (layer.effect === 'outline' || layer.effect === 'hollow') {
+    const hollow = layer.effect === 'hollow';
+    ctx.strokeStyle = hollow ? (style.color ?? layer.color) : layer.accent;
+    ctx.lineWidth = Math.max(0.01, amount * (hollow ? 0.7 : 2));
+    ctx.lineJoin = 'round';
+    ctx.strokeText(text, x, y);
+  }
+  ctx.fillStyle = style.color ?? fill;
+  if (layer.effect !== 'hollow') ctx.fillText(text, x, y);
+  if (style.underline ?? layer.underline) ctx.fillRect(x, y + em * 0.09, width, stroke);
+  if (style.strike ?? layer.strike) ctx.fillRect(x, y - em * 0.29, width, stroke);
+  ctx.restore();
+}
+
+// Keep emoji and accents together and distribute each run by its measured
+// advances. Bending never changes the string, marks or text box.
+const segments = new Intl.Segmenter('de', {granularity: 'grapheme'});
+function arc(ctx, layer, layout, row, mid, fill) {
+  const direction = Math.sign(layer.bend);
+  const width = 2 * row.radius * Math.sin(row.width / (2 * row.radius));
+  const cx = startX(layer, width) + width / 2;
+  const cy = mid - (direction * row.rise) / 2;
+  let advance = -row.width / 2;
+  for (const run of row.runs) {
+    configure(ctx, layer, layout.size, run.style);
+    const glyphs = Array.from(segments.segment(run.text), ({segment: text}) => ({
+      text,
+      style: run.style,
+      width: ctx.measureText(text).width
+    }));
+    const ratio = run.width / (glyphs.reduce((sum, g) => sum + g.width, 0) || 1);
+    for (const glyph of glyphs) {
+      const distance = glyph.width * ratio;
+      const angle = (advance + distance / 2) / row.radius;
+      ctx.save();
+      ctx.translate(cx + Math.sin(angle) * row.radius, cy + direction * row.radius * (1 - Math.cos(angle)));
+      ctx.rotate(angle * direction);
+      let glyphFill = fill;
+      if (layer.effect === 'gradient') {
+        // Each glyph is drawn in its own coordinate system. Offset the
+        // gradient by the unrolled advance so it spans the whole word.
+        const left = -glyph.width / 2 - advance - row.width / 2;
+        glyphFill = ctx.createLinearGradient(left, 0, left + row.width, 0);
+        glyphFill.addColorStop(0, layer.color);
+        glyphFill.addColorStop(1, layer.accent);
+      }
+      lettering(ctx, layer, layout, glyph, -glyph.width / 2, 0, glyphFill);
+      ctx.restore();
+      advance += distance;
+    }
+  }
+}
+
 export function drawText(ctx, layer) {
-  const {lines, height, size, lh, baseline} = layoutText(ctx, layer);
-  const start = (layer.h - height) / 2 + size / 2;
-  const stroke = Math.max(size * 0.048, 0.5);
-  for (const [i, row] of lines.entries()) {
-    if (!row.runs.length) continue;
+  const layout = layoutText(ctx, layer);
+  const {lines, height, size, lh, tallest} = layout;
+  let top = textTop(layer, height) + (tallest ?? size) / 2;
+  for (const row of lines) {
+    const mid = top + (row.rise || 0) / 2;
+    top += lh + (row.rise || 0);
+    if (!row.width) continue;
     let x = startX(layer, row.width);
-    const mid = start + i * lh,
-      y = mid + baseline;
+    let fill = layer.color;
+    if (layer.effect === 'gradient') {
+      fill = ctx.createLinearGradient(x, mid, x + row.width, mid);
+      fill.addColorStop(0, layer.color);
+      fill.addColorStop(1, layer.accent);
+    }
+    if (layer.bend) {
+      arc(ctx, layer, layout, row, mid, fill);
+      continue;
+    }
     if (layer.effect === 'highlight') {
+      const pad = (layer.strength ?? 1) * 0.1 * size;
       ctx.fillStyle = layer.accent;
       ctx.beginPath();
-      ctx.roundRect(x - 0.1 * size, mid - lh * 0.5, row.width + size * 0.2, lh, 0.07 * size);
+      ctx.roundRect(x - pad, mid - lh * 0.5, row.width + 2 * pad, lh, pad * 0.7);
       ctx.fill();
     }
     for (const run of row.runs) {
-      const style = run.style;
-      ctx.save();
-      configure(ctx, layer, size, style);
-      if (style.highlight) {
-        ctx.fillStyle = style.highlight;
-        ctx.fillRect(x, mid - lh * 0.5, run.width, lh);
-      }
-      if (layer.effect === 'shadow' || layer.effect === 'neon') {
-        ctx.shadowColor = layer.accent;
-        ctx.shadowBlur = clamp(
-          size * (layer.effect === 'neon' ? 0.18 : 0.08) * Math.abs(ctx.getTransform().a || 1),
-          0.01,
-          160
-        );
-        if (layer.effect === 'shadow') {
-          ctx.shadowOffsetX = ctx.shadowOffsetY = stroke * Math.abs(ctx.getTransform().a);
-        }
-      } else if (layer.effect === 'echo') {
-        ctx.fillStyle = layer.accent;
-        ctx.fillText(run.text, x + stroke * 1.6, y + stroke * 1.6);
-      } else if (layer.effect === 'outline') {
-        ctx.strokeStyle = layer.accent;
-        ctx.lineWidth = stroke * 2;
-        ctx.lineJoin = 'round';
-        ctx.strokeText(run.text, x, y);
-      }
-      ctx.fillStyle = style.color ?? layer.color;
-      ctx.fillText(run.text, x, y);
-      if (style.underline ?? layer.underline) ctx.fillRect(x, y + size * 0.09, run.width, stroke);
-      if (style.strike ?? layer.strike) ctx.fillRect(x, y - size * 0.29, run.width, stroke);
-      ctx.restore();
+      lettering(ctx, layer, layout, run, x, mid, fill);
       x += run.width;
     }
   }

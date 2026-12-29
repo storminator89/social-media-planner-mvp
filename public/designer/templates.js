@@ -7,9 +7,17 @@ import {shopTemplates} from './templates-shop.js';
 import {editorialTemplates} from './templates-editorial.js';
 import {businessTemplates} from './templates-business.js';
 import {typeTemplates} from './templates-type.js';
+import {gridBox} from './grids.js';
+import {seriesTemplates} from './templates-series.js';
+import {storyTemplates} from './templates-stories.js';
+import {campaignTemplates} from './templates-campaigns.js';
+import {changeText} from './text.js';
 
 const all = [
   ...marketTemplates,
+  ...campaignTemplates,
+  ...storyTemplates,
+  ...seriesTemplates,
   ...priceTemplates,
   ...typeTemplates,
   ...shopTemplates,
@@ -18,16 +26,39 @@ const all = [
 ];
 const featured = [
   'offers-ernte-4',
+  'scoop',
+  'weekend',
+  'sonic',
+  'sun-oil',
+  'team',
   'pick',
+  'afterfive',
+  'postcards',
+  'zest',
+  'ruby',
+  'recipe',
   'sprint',
+  'shop-series',
   'voice',
-  'escape',
+  'artisan',
+  'better-photos',
+  'golden',
+  'earth',
+  'fete',
   'offers-knall-4',
+  'limone',
+  'workday',
+  'tagliatelle',
+  'paper-note',
+  'opening',
+  'poll',
+  'escape',
   'workshop',
   'cafe',
   'job',
   'offers-lokal-3',
   'spring',
+  'blooms',
   'basket',
   'signal',
   'tips',
@@ -39,6 +70,10 @@ const featured = [
   'studio',
   'goal',
   'go',
+  'offers-korn-4',
+  'release',
+  'dip',
+  'race',
   'festival',
   'bloom-note',
   'change',
@@ -47,6 +82,9 @@ const featured = [
   'travel',
   'live',
   'sale',
+  'soft-launch',
+  'vinyl',
+  'offers-lokal-4',
   'headline',
   'quiz',
   'brief',
@@ -56,14 +94,25 @@ const featured = [
   'kiln',
   'checklist'
 ];
-featured.splice(3, 0, 'limone');
-featured.splice(7, 0, 'fete', 'blooms');
-featured.splice(14, 0, 'offers-korn-4', 'release', 'dip', 'race');
-featured.splice(23, 0, 'soft-launch', 'vinyl', 'offers-lokal-4');
 const priority = t => (featured.includes(t.id) ? featured.indexOf(t.id) : featured.length);
 export const templates = Object.freeze(all.sort((a, b) => priority(a) - priority(b)));
 export const categories = Object.freeze([...new Set(templates.map(t => t.category))]);
-export const templateById = id => templates.find(t => t.id === id);
+const pagesById = new Map(templates.flatMap(t => [t, ...(t.slides || [])]).map(t => [t.id, t]));
+export const templateById = id => pagesById.get(id);
+export function updatePageNumbers(pages) {
+  for (const [i, page] of pages.entries()) {
+    const series = templateById(page.template)?.category === 'Karussell';
+    if (!series && !page.template?.startsWith('offers-')) continue;
+    const pad = n => String(n).padStart(2, '0');
+    for (const item of page.layers) {
+      if (item.type !== 'text' || item.locked) continue;
+      if (item.id === 'number' && /^\d+ \/ \d+$/.test(item.text))
+        changeText(item, i + 1 + ' / ' + pages.length);
+      if (series && item.id === 'folio' && /^\d{2}  \/  \d{2}$/.test(item.text))
+        changeText(item, pad(i + 1) + '  /  ' + pad(pages.length));
+    }
+  }
+}
 export function blankPage() {
   return {template: 'blank', background: '#ffffff', layers: [], alt: ''};
 }
@@ -81,7 +130,8 @@ export function newDesign(item, size = defaultSize(), source) {
     }
     page.alt = source.alt?.slice(0, 500) || '';
   }
-  return {schema: 1, name: item?.name || 'Mein Design', size: designSize(size), pages: [page]};
+  const pages = [page, ...(item?.slides || []).map(slide => slide.create(size))];
+  return {schema: 1, name: item?.name || 'Mein Design', size: designSize(size), pages};
 }
 function layoutFor(page, size) {
   const market = offerStyle(page.template);
@@ -125,8 +175,8 @@ export function adaptPage(page, from, to) {
   const before = layoutFor(page, from),
     after = layoutFor(page, to);
   const layers = page.layers.map(item => {
-    const a = before?.layers.find(l => l.id === item.id),
-      b = after?.layers.find(l => l.id === item.id);
+    const a = item.grid ? gridBox(item.grid, from) : before?.layers.find(l => l.id === item.id),
+      b = item.grid ? gridBox(item.grid, to) : after?.layers.find(l => l.id === item.id);
     if (!a || !b) return freeFit(item, from, to);
     const sx = b.w / a.w,
       sy = b.h / a.h;

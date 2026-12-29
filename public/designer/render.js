@@ -1,7 +1,10 @@
 import {designArtwork, designFonts, marketArtwork} from '../workflows/design-model.mjs';
 import {radians, clamp} from './layers.js';
-import {boxPath, drawShape} from './shapes.js';
-import {drawText, clearTextMeasurements} from './text.js';
+import {drawShape} from './shapes.js';
+import {drawPhoto} from './photo-paint.js';
+export {sourceBox} from './photo-paint.js';
+export {photoPlacement} from './photo-geometry.js';
+import {drawText, clearTextMeasurements, typefaces} from './text.js';
 
 export function pictureUrl(source) {
   if (source.startsWith('art:')) {
@@ -14,72 +17,6 @@ export function pictureUrl(source) {
   throw Error('Bildquelle prüfen.');
 }
 
-export function sourceBox(image, source) {
-  const index = marketArtwork.indexOf(source.slice(4));
-  const width = image.naturalWidth || image.width,
-    height = image.naturalHeight || image.height;
-  if (index < 0) return {x: 0, y: 0, w: width, h: height};
-  const w = width / 3,
-    h = height / 2;
-  return {x: (index % 3) * w + 1, y: Math.floor((index % 6) / 3) * h + 1, w: w - 2, h: h - 2};
-}
-export function photoPlacement(item, box) {
-  const fit = item.fit === 'cover' ? Math.max : Math.min;
-  const scale =
-    fit(item.w / box.w, item.h / box.h) * item.zoom * (item.matte && item.fit === 'contain' ? 0.84 : 1);
-  const w = box.w * scale,
-    h = box.h * scale;
-  return {w, h, x: (item.w - w) * item.panX, y: (item.h - h) * item.panY};
-}
-function drawPhoto(ctx, item, image) {
-  const {w, h} = item;
-  boxPath(ctx, w, h, item.radius);
-  ctx.clip();
-  if (!image) {
-    ctx.fillStyle = '#e7e5ef';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#9690a9';
-    ctx.lineWidth = Math.min(w, h) * 0.014;
-    ctx.beginPath();
-    ctx.moveTo(w * 0.37, h * 0.6);
-    ctx.lineTo(w * 0.45, h * 0.45);
-    ctx.lineTo(w * 0.51, h * 0.54);
-    ctx.lineTo(w * 0.55, h * 0.5);
-    ctx.lineTo(w * 0.63, h * 0.6);
-    ctx.closePath();
-    ctx.stroke();
-    return;
-  }
-  if (item.flip) {
-    ctx.translate(w, 0);
-    ctx.scale(-1, 1);
-  }
-  const src = sourceBox(image, item.source);
-  const target = photoPlacement(item, src);
-  if (item.matte) {
-    // Keep the backing as part of the logo, including on resize and rotation.
-    const inset = Math.min(w, h) * 0.08;
-    const x = Math.max(target.x - inset, 0),
-      y = Math.max(target.y - inset, 0);
-    ctx.fillStyle = item.matte === 'light' ? '#ffffff' : '#17172b';
-    ctx.beginPath();
-    ctx.roundRect(x, y, Math.min(w - x, target.w + inset * 2), Math.min(h - y, target.h + inset * 2), inset * 1.6);
-    ctx.fill();
-  }
-  if (item.brightness !== 1 || item.contrast !== 1 || item.saturation !== 1) {
-    ctx.filter = `brightness(${item.brightness}) contrast(${item.contrast}) saturate(${item.saturation})`;
-  }
-  // Restrict the source rectangle as well as clipping the frame, avoiding
-  // enormous intermediate surfaces with zoomed, filtered artwork.
-  const x = Math.max(target.x, 0),
-    y = Math.max(target.y, 0);
-  const dw = Math.min(target.x + target.w, w) - x,
-    dh = Math.min(target.y + target.h, h) - y;
-  const sx = src.w / target.w,
-    sy = src.h / target.h;
-  if (dw > 0 && dh > 0)
-    ctx.drawImage(image, src.x + (x - target.x) * sx, src.y + (y - target.y) * sy, dw * sx, dh * sy, x, y, dw, dh);
-}
 export function drawLayer(ctx, item, image) {
   if (item.hidden || !item.opacity) return;
   ctx.save();
@@ -162,7 +99,11 @@ export function pictureStore() {
       .then(
         () => {
           if (!active) return;
-          if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth * image.naturalHeight > 40_000_000)
+          if (
+            !image.naturalWidth ||
+            !image.naturalHeight ||
+            image.naturalWidth * image.naturalHeight > 40_000_000
+          )
             throw Error('Dieses Bild ist zu groß. Bitte zuerst verkleinern.');
           cache.set(url, image);
           return image;
@@ -176,8 +117,12 @@ export function pictureStore() {
     return work;
   }
   function page(value) {
-    const refs = value.layers.filter(l => l.type === 'photo' && !l.hidden && l.opacity > 0).map(l => l.source);
-    const fonts = value.layers.filter(l => l.type === 'text' && !l.hidden && l.opacity > 0).map(l => l.font);
+    const refs = value.layers
+      .filter(l => l.type === 'photo' && !l.hidden && l.opacity > 0)
+      .map(l => l.source);
+    const fonts = value.layers
+      .filter(l => l.type === 'text' && !l.hidden && l.opacity > 0)
+      .flatMap(typefaces);
     return Promise.all([loadDesignFonts(fonts), ...[...new Set(refs)].map(load)]);
   }
   function trim(keep) {
@@ -207,7 +152,8 @@ export async function exportImage(
   await pictures.page(page);
   const canvas = document.createElement('canvas');
   try {
-    const background = type === 'image/jpeg' && page.background === 'transparent' ? '#ffffff' : page.background;
+    const background =
+      type === 'image/jpeg' && page.background === 'transparent' ? '#ffffff' : page.background;
     if (paint(canvas, {...page, background}, size, pictures).size)
       throw Error('Bitte die fehlenden Bilder ersetzen.');
     const encode = q =>

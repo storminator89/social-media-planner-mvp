@@ -12,6 +12,14 @@ export const formatTitle = size => {
   return [channelName(format?.platform), format?.name].filter(Boolean).join(' · ');
 };
 const custom = {
+  mask: 'M3 21v-9a9 9 0 0 1 18 0v9Z M3 17l6-6 7 7 M14 16l3-3 4 4 M14 8h.1',
+  'flip-y': 'M3 12h18 M5 9h14L5 3Z M5 15h14L5 21Z',
+  cutout:
+    'M8 3H4a1 1 0 0 0-1 1v4M16 3h4a1 1 0 0 1 1 1v4 M8 21H4a1 1 0 0 1-1-1v-4 M16 21h4a1 1 0 0 0 1-1v-4 M12 6l1.5 4.5L18 12l-4.5 1.5L12 18l-1.5-4.5L6 12l4.5-1.5Z',
+  bullets: 'M4 5h.3M4 12h.3M4 19h.3 M9 5h12M9 12h12M9 19h12',
+  numbered: 'M3 4l1-1v6M3 9h2 M3 15q1-2 2 0l-2 5h3M10 6h11M10 12h11M10 18h11',
+  checklist: 'M2 5l2 2 3-4M2 12l2 2 3-4M2 19l2 2 3-4 M11 5h10M11 12h10M11 19h10',
+  clearType: 'M5 5h14M12 5l-4 14M5 19h5 M15 14l6 6M21 14l-6 6',
   design: 'M3 3h7v18H3z M14 3h7v7h-7z M14 14h7v7h-7z',
   shape: 'M7 3h9l5 8H2L7 3z M3 15h7v6H3z M21 18a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0z',
   text: 'M4 8V5h16v3 M12 5v15 M8 20h8',
@@ -24,7 +32,8 @@ const custom = {
   unlock: 'M7 10V7a5 5 0 0 1 9.8-1 M5 10h14v11H5z M12 14v3',
   hidden:
     'M3 3l18 18 M8 5a12 12 0 0 1 14 7 14 14 0 0 1-3 4 M6 6a13 13 0 0 0-4 6 11 11 0 0 0 15 6 M10 10a3 3 0 0 0 4 4',
-  group: 'M4 7v10 M7 20h10 M20 17V7 M17 4H7 M2 2h5v5H2z M17 2h5v5h-5z M2 17h5v5H2z M17 17h5v5h-5z M9 9h6v6H9z',
+  group:
+    'M4 7v10 M7 20h10 M20 17V7 M17 4H7 M2 2h5v5H2z M17 2h5v5h-5z M2 17h5v5H2z M17 17h5v5h-5z M9 9h6v6H9z',
   ungroup: 'M2 2h8v8H2z M14 14h8v8h-8z M15 9l6-6 M15 4v5h5 M3 21l6-6 M9 20v-5H4',
   left: 'M4 5h16 M4 10h10 M4 15h16 M4 20h10',
   center: 'M3 5h18 M7 10h10 M3 15h18 M7 20h10',
@@ -61,7 +70,9 @@ export function small(action, name, label, value = '', attrs = '') {
 }
 export function tabs(entries, current, action) {
   return entries
-    .map(([value, name, logo]) => btn(action, logo, name, 'gd-tab', value, `aria-pressed="${current === value}"`))
+    .map(([value, name, logo]) =>
+      btn(action, logo, name, 'gd-tab', value, `aria-pressed="${current === value}"`)
+    )
     .join('');
 }
 export const divider = '<span class="gd-divider"></span>';

@@ -2,8 +2,10 @@ import {action, inputAction, keepTyping} from './actions.js';
 import {hits} from './layers.js';
 import {uploadPhoto, insertPhoto} from './photos.js';
 import {popup, esc} from './ui.js';
+import {previewOriginal} from './photo-tools.js';
 
 const keyMap = [
+  ['Strg + F', 'Suchen und ersetzen'],
   ['T · R · C', 'Text, Rechteck, Kreis'],
   ['Doppelklick', 'Text oder Ausschnitt bearbeiten'],
   ['Umschalt + Klick', 'Mehrfachauswahl'],
@@ -11,11 +13,17 @@ const keyMap = [
   ['Alt + Klick', 'Darunterliegendes Element'],
   ['Enter', 'Text bearbeiten oder abschließen'],
   ['Strg + B / I / U', 'Fett, kursiv, unterstrichen'],
+  ['Strg + ⇧ + 7 / 8 / 9', 'Nummern, Punkte, Checkliste'],
+  ['⇧ + Enter', 'Zeilenumbruch ohne Listenpunkt'],
+  ['Strg + Enter', 'Textbearbeitung beenden'],
+  ['Foto ziehen', 'Im Rahmen ersetzen · ⇧ für neue Ebene'],
+  ['Mausrad im Zuschnitt', 'Bild am Zeiger vergrößern'],
   ['Strg + G', 'Gruppieren'],
   ['Strg + Umschalt + G', 'Gruppe auflösen'],
   ['Strg + D', 'Duplizieren'],
   ['Strg + C / V / X', 'Kopieren, einfügen, ausschneiden'],
   ['Alt + Strg + C / V', 'Stil kopieren und einsetzen'],
+  ['Pinsel + Klick', 'Stil übertragen · ⇧ für mehrere Elemente'],
   ['Pfeiltasten', 'Verschieben · Umschalt für 10 px'],
   ['Bild ↑ / Bild ↓', 'Ebene nach vorn oder hinten'],
   ['Leertaste + Ziehen', 'Ansicht verschieben'],
@@ -52,6 +60,7 @@ function shortcuts(e, ctx) {
     return;
   }
   if (cmd && k === 's') return fire('save');
+  if (cmd && k === 'f') return fire('find');
   if (field) {
     if (k === 'enter' && e.target.matches('input:not([type=checkbox])')) {
       e.preventDefault();
@@ -61,6 +70,10 @@ function shortcuts(e, ctx) {
     return;
   }
   if (stage.busy) return;
+  if (stage.crop && k === 'enter' && !e.target.closest('button')) return fire('finish-crop');
+  if (stage.crop && !cmd && !e.target.closest('button')) return;
+  if (cmd && shift && s.item?.type === 'text' && !s.locked && ['Digit7', 'Digit8', 'Digit9'].includes(e.code))
+    return fire('letters', {Digit7: 'number', Digit8: 'bullet', Digit9: 'check'}[e.code]);
   if (cmd && (k === 'z' || k === 'y')) return fire(k === 'z' && !shift ? 'undo' : 'redo');
   if (cmd && s.item?.type === 'text' && ['b', 'i', 'u'].includes(k))
     return fire('mark', {b: 'bold', i: 'italic', u: 'underline'}[k]);
@@ -130,12 +143,78 @@ export function eventBindings(ctx) {
   let dragged = null;
   const dispatch = (key, value, e) => {
     if (ctx.busy()) return;
-    void action(ctx, key, value, e).catch(error => {
-      notify(error.message);
-      ctx.update('change');
-    });
+    void action(ctx, key, value, e)
+      .catch(error => {
+        notify(error.message);
+        ctx.update('change');
+      })
+      .finally(() => {
+        // Re-rendering a toolbar can remove the focused button. Keep shortcuts
+        // in the active designer, without stealing focus from a dialog or field.
+        if (
+          root.open &&
+          root.contains(stageNode) &&
+          !root.querySelector('dialog[open]') &&
+          document.activeElement === document.body &&
+          !ctx.busy()
+        )
+          stage.focus();
+      });
   };
+  const stageNode = root.querySelector('.gd-viewer');
   ctx.dispatch = dispatch;
+  const presets = '[data-gd="filter"],[data-gd="frame"],[data-gd="effect"]';
+  let previewButton = null;
+  listen('pointermove', e => {
+    const option = e.target.closest(presets);
+    const item = s.item;
+    if (
+      !option ||
+      option === previewButton ||
+      e.pointerType !== 'mouse' ||
+      stage.crop ||
+      stage.edit.active ||
+      s.locked ||
+      ctx.busy()
+    )
+      return;
+    previewButton = option;
+    const {gd, value} = option.dataset;
+    if (item?.type === 'photo' && gd === 'filter') stage.layerPreview({...item, filter: value, intensity: 1});
+    if (item?.type === 'photo' && gd === 'frame') stage.layerPreview({...item, frame: value, radius: 0});
+    if (item?.type === 'text' && gd === 'effect') stage.layerPreview({...item, effect: value});
+  });
+  listen('pointerout', e => {
+    if (previewButton && !previewButton.contains(e.relatedTarget)) {
+      stage.layerPreview(null);
+      previewButton = null;
+    }
+  });
+  listen('pointerdown', e => {
+    const button = e.target.closest('[data-gd="compare"]');
+    if (button) {
+      button.setPointerCapture(e.pointerId);
+      previewOriginal(ctx, true);
+    }
+  });
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    listen(name, e => {
+      if (e.target.closest('[data-gd="compare"]')) previewOriginal(ctx, false);
+    });
+  listen('keydown', e => {
+    if (e.target.closest('[data-gd="compare"]') && [' ', 'Enter'].includes(e.key)) previewOriginal(ctx, true);
+  });
+  for (const name of ['keyup', 'focusout'])
+    listen(name, e => {
+      if (e.target.closest('[data-gd="compare"]')) previewOriginal(ctx, false);
+    });
+  listen('focusin', e => {
+    const id = e.target.dataset?.quick;
+    if (id && !ctx.busy()) {
+      stage.stopText();
+      s.select([id], 'field');
+    }
+  });
   function upload(file, target = ctx.photoTarget, point) {
     if (!file || ctx.busy()) return;
     stage.stopText();
@@ -180,7 +259,7 @@ export function eventBindings(ctx) {
     const file = e.clipboardData?.files?.[0];
     if (file?.type.startsWith('image/')) {
       e.preventDefault();
-      upload(file);
+      upload(file, ctx.photoTarget || (s.item?.type === 'photo' && !s.locked ? {id: s.item.id} : null));
     }
   });
   listen('dragstart', e => {
@@ -196,26 +275,38 @@ export function eventBindings(ctx) {
           : null;
     if (dragged) e.dataTransfer.setData('text/plain', 'Takt');
   });
+  function clearDrop() {
+    root.classList.remove('gd-dropping');
+    stage.dropPreview(null);
+  }
+  function targetAt(e) {
+    if (e.shiftKey) return null;
+    return hits(s.layers, stage.point(e)).find(l => l.type === 'photo') || null;
+  }
   listen('dragend', () => {
     dragged = null;
-    root.classList.remove('gd-dropping');
+    clearDrop();
   });
   listen('dragover', e => {
     const inside = e.target.closest('.gd-viewer');
     if ((inside && e.dataTransfer.types.includes('Files')) || dragged) {
       e.preventDefault();
-      if (inside) root.classList.add('gd-dropping');
+      if (inside && (dragged?.source || e.dataTransfer.types.includes('Files')) && !stage.crop) {
+        const target = targetAt(e);
+        root.classList.toggle('gd-dropping', !target);
+        stage.dropPreview(target, dragged?.source);
+      } else clearDrop();
     }
   });
   listen('dragleave', e => {
-    if (!e.relatedTarget?.closest('.gd-viewer')) root.classList.remove('gd-dropping');
+    if (!e.relatedTarget?.closest?.('.gd-viewer')) clearDrop();
   });
   listen('drop', e => {
-    root.classList.remove('gd-dropping');
+    clearDrop();
     const current = dragged;
     dragged = null;
     e.preventDefault();
-    if (e.target.closest('.gd-popup') || ctx.busy()) return;
+    if (e.target.closest('.gd-popup') || ctx.busy() || stage.crop) return;
     if (current?.page != null) {
       const target = e.target.closest('[data-gd="page"]');
       if (target) s.pageAction('move', current.page, Number(target.dataset.value));
@@ -234,8 +325,9 @@ export function eventBindings(ctx) {
     }
     if (!e.target.closest('.gd-viewer')) return;
     const at = stage.point(e);
-    const item = hits(s.layers, at).find(l => l.type === 'photo');
-    const target = ctx.photoTarget || (item && !e.shiftKey ? {id: item.id} : null);
+    const item = targetAt(e);
+    const target = item ? {id: item.id} : null;
+    stage.stopText();
     if (current?.source) void task('Bild wird geladen', () => insertPhoto(ctx, current.source, target, at));
     else upload(e.dataTransfer.files[0], target, at);
   });

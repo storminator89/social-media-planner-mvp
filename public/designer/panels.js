@@ -20,8 +20,12 @@ import {fontPanel, listFonts, pairStyles, typePanel} from './typography.js';
 import {photosPanel, previewArt} from './photos.js';
 import {offersPanel} from './retail.js';
 import {thumbnails} from './thumbnails.js';
+import {quickPanel} from './quick-edit.js';
+import {photoPanel} from './photo-tools.js';
+import {insertSeries} from './series.js';
 
 const tools = [
+  ['quick', 'Inhalte', 'adjustments'],
   ['offers', 'Angebote', 'shop'],
   ['templates', 'Vorlagen', 'design'],
   ['text', 'Text', 'text'],
@@ -32,11 +36,13 @@ const tools = [
 ];
 const names = {
   ...Object.fromEntries(tools.map(([k, name]) => [k, name])),
+  quick: 'Schnell ändern',
   position: 'Position',
   photo: 'Bild anpassen',
   effects: 'Texteffekte',
   fonts: 'Schriftart',
   spacing: 'Stärke und Abstände',
+  lists: 'Listen',
   shape: 'Form ändern',
   opacity: 'Deckkraft',
   actions: 'Aktionen'
@@ -98,13 +104,23 @@ export async function insertTemplate(ctx, id) {
   const {s, root, library} = ctx;
   const item = templateById(id);
   if (!item) return;
+  if (item.slides) return insertSeries(ctx, item);
   const next = offerStyle(id);
   const old = offerStyle(s.page.template);
   let page;
   if (next && old && marketStyles[next.style]) {
     const products = productSlots(s.page).map(slot => readProduct(s.page, slot));
     const {brand, title, range, logo, address} = shopInfo(s.page);
-    page = makeCatalog(s.size, {...next, capacity: products.length, brand, title, range, logo, address, products});
+    page = makeCatalog(s.size, {
+      ...next,
+      capacity: products.length,
+      brand,
+      title,
+      range,
+      logo,
+      address,
+      products
+    });
     if (logo) setLogoMatte(page, logoMatte(s.page));
     if (ctx.retail.fonts) setMarketFonts(page, marketFonts(s.page));
     if (ctx.retail.colors) storeColors(page, shopInfo(s.page).colors);
@@ -133,10 +149,11 @@ export async function insertTemplate(ctx, id) {
   else if (ctx.narrow()) ctx.selectPanel('');
 }
 const accepts = (panel, s) => {
+  if (panel === 'quick') return !productPage(s.page);
   if (panel === 'offers') return productPage(s.page);
   if (['layers', 'templates', 'text', 'shapes', 'photos', 'colors'].includes(panel)) return true;
   if (!s.ids.length || (s.locked && panel !== 'actions')) return false;
-  if (['spacing', 'effects', 'fonts'].includes(panel)) return s.item?.type === 'text';
+  if (['spacing', 'effects', 'fonts', 'lists'].includes(panel)) return s.item?.type === 'text';
   if (panel === 'photo') return s.item?.type === 'photo';
   if (panel === 'shape') return s.item?.type === 'shape';
   return true;
@@ -152,15 +169,19 @@ export function sidePanels(ctx) {
     if (next && !accepts(next, s)) next = '';
     const scroll = keep && next === ctx.panel ? body.scrollTop : 0;
     ctx.panel = next;
+    if (next !== 'colors') ctx.colorSwap = null;
     if (next !== 'photos') ctx.photoTarget = null;
-    const items = tools.filter(([key]) => key !== 'offers' || productPage(s.page));
-    if (rail.childElementCount !== items.length)
+    const items = tools.filter(([key]) =>
+      key === 'quick' ? !productPage(s.page) : key !== 'offers' || productPage(s.page)
+    );
+    if (rail.firstElementChild?.dataset.value !== items[0][0])
       rail.innerHTML = items
         .map(([k, name, glyph]) =>
           btn('panel', glyph, name, 'gd-rail-tool', k, `title="${name}" aria-label="${name}"`)
         )
         .join('');
-    for (const button of rail.children) button.setAttribute('aria-pressed', String(next === button.dataset.value));
+    for (const button of rail.children)
+      button.setAttribute('aria-pressed', String(next === button.dataset.value));
     drawer.hidden = !next;
     root.querySelector('.gd-editor').classList.toggle('gd-has-panel', !!next);
     thumbs.clear();
@@ -168,9 +189,13 @@ export function sidePanels(ctx) {
       body.replaceChildren();
       return;
     }
-    drawer.querySelector('h2').textContent = names[next];
+    drawer.querySelector('h2').textContent = stage.crop ? 'Zuschneiden' : names[next];
     const markup = () => {
       switch (next) {
+        case 'quick':
+          return quickPanel(s);
+        case 'photo':
+          return photoPanel(ctx);
         case 'layers':
           return layerList(s);
         case 'actions':
@@ -195,11 +220,12 @@ export function sidePanels(ctx) {
             ctx.ink,
             stage.edit.range,
             pagePalette(s.page, pictures),
-            ctx.library.index.market?.profile?.colors
+            ctx.library.index.market?.profile?.colors,
+            ctx.colorSwap
           );
         }
         default:
-          return lookPanel(next, s, stage.crop);
+          return lookPanel(next, s, stage.edit.range);
       }
     };
     body.innerHTML = markup();
@@ -232,9 +258,11 @@ export function sidePanels(ctx) {
       body.querySelector('.gd-layer[aria-pressed="true"]')?.scrollIntoView({block: 'nearest'});
   }
   function refresh(event) {
+    if (['select', 'page', 'restore', 'format'].includes(event)) ctx.colorSwap = null;
     let target = ctx.panel;
     if (event === 'page' || event === 'restore') {
-      if (productPage(s.page) && target !== 'layers' && (event === 'page' || !s.ids.length)) target = 'offers';
+      if (productPage(s.page) && target !== 'layers' && (event === 'page' || !s.ids.length))
+        target = 'offers';
       ctx.retail.slot = null;
     }
     if (event === 'select' || event === 'add') {

@@ -10,6 +10,8 @@ import {btn, esc, icon, small, divider, decide} from './ui.js';
 import {uploadControl} from './photos.js';
 import {eventBindings, keyboardHelp} from './editor-events.js';
 import {paint} from './render.js';
+import {quickHighlight} from './quick-edit.js';
+import {textSizing} from './text.js';
 
 const bar = name => `<header class="gd-bar gd-editor-bar">
   ${small('back', 'arrow-left', 'Zur Vorlagenauswahl')}
@@ -97,7 +99,10 @@ export function editor(shared, entry, index = 0, saveNow = false) {
       error: conflict(error) ? 'Kopie sichern' : 'Erneut sichern'
     }[state];
     statusButton.innerHTML =
-      icon(state === 'error' ? 'alert' : state === 'saving' ? 'refresh' : 'save') + '<span>' + label + '</span>';
+      icon(state === 'error' ? 'alert' : state === 'saving' ? 'refresh' : 'save') +
+      '<span>' +
+      label +
+      '</span>';
     statusButton.dataset.save = state;
     statusButton.title = error?.message || label;
     statusButton.setAttribute('aria-label', state === 'error' ? label : 'Design speichern');
@@ -109,7 +114,11 @@ export function editor(shared, entry, index = 0, saveNow = false) {
   }
   const saver = autosave(library, entry, {status: showStatus});
   ctx.saver = saver;
-  const s = editorState(entry, index, {onChange: saver.schedule, refresh: update});
+  const s = editorState(entry, index, {
+    onChange: saver.schedule,
+    refresh: update,
+    typeset: textSizing(document.createElement('canvas').getContext('2d'))
+  });
   ctx.s = s;
   function setFormat() {
     q('.gd-change-format').innerHTML = formatButton(s.size);
@@ -164,7 +173,7 @@ export function editor(shared, entry, index = 0, saveNow = false) {
     if (!active) return;
     const full = ['page', 'restore', 'format', 'start'].includes(event);
     const typing = event === 'inline' || event === 'input';
-    const changing = event !== 'select' && event !== 'tools' && event !== 'crop';
+    const changing = !['select', 'tools', 'crop', 'field'].includes(event);
     if (event === 'restore' || full) {
       stage.stopText();
       name.value = s.data.name;
@@ -183,6 +192,10 @@ export function editor(shared, entry, index = 0, saveNow = false) {
     q('[data-gd="redo"]').disabled = !s.history.canRedo;
     stage.visualize();
     if (typing) {
+      if (event === 'inline' && ctx.panel === 'quick') {
+        const field = q('[data-quick="' + s.item.id + '"]');
+        if (field) field.value = s.item.text;
+      }
       if (event === 'input') stage.edit.update(stage.scale);
       if (event === 'inline' && ctx.panel === 'text' && q('[data-edit-text]'))
         q('[data-edit-text]').value = s.item?.text || '';
@@ -190,7 +203,8 @@ export function editor(shared, entry, index = 0, saveNow = false) {
     }
     if (event === 'select') toolbar.scrollLeft = 0;
     drawToolbar(toolbar, s, stage);
-    if (event !== 'tools' && panels) panels.refresh(event);
+    if (event === 'field') quickHighlight(root, s.item?.id);
+    else if (event !== 'tools' && panels) panels.refresh(event);
     if (stage.edit.active) stage.edit.update(stage.scale);
   }
   async function save() {
@@ -249,7 +263,7 @@ export function editor(shared, entry, index = 0, saveNow = false) {
       return;
     }
     if (stage.crop) {
-      stage.cropMode(false);
+      ctx.dispatch('cancel-crop');
       return;
     }
     if (ctx.panel) {
@@ -288,7 +302,7 @@ export function editor(shared, entry, index = 0, saveNow = false) {
   bindings = eventBindings(ctx);
   showStatus(entry.version ? 'saved' : 'new');
   update('start');
-  panels.show(!narrow() ? (productPage(s.page) ? 'offers' : !s.layers.length ? 'templates' : '') : '');
+  panels.show(!narrow() ? (productPage(s.page) ? 'offers' : !s.layers.length ? 'templates' : 'quick') : '');
   if (saveNow) saver.schedule();
   stage.focus();
   window.addEventListener(

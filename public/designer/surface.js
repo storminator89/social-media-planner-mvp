@@ -4,6 +4,12 @@ import {gestureFor, previewTransform, enclosed, marquee} from './transforms.js';
 import {inlineEditor} from './inline.js';
 import {paint, loadFont} from './render.js';
 import {small, btn, icon} from './ui.js';
+import {replaceFont} from './typography.js';
+import {typefaces, partial, atStyle, formatRange} from './text.js';
+import {applyStyle} from './styling.js';
+import {cropPreview, sourceBox} from './photo-paint.js';
+import {zoomPhoto} from './photo-geometry.js';
+import {replaceSource} from './offers.js';
 
 const px = n => n + 'px';
 const handles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w', 'rotate']
@@ -15,8 +21,10 @@ const handles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w', 'rotate']
 export const surfaceHTML = `<div class="gd-viewer" tabindex="0" role="group" aria-label="Arbeitsfläche">
   <div class="gd-room"><div class="gd-paper">
     <canvas aria-label="Aktuelles Motiv"></canvas>
+    <canvas class="gd-crop-preview" hidden aria-hidden="true"></canvas>
     <div class="gd-clip"><div class="gd-safe" hidden></div></div>
     <div class="gd-hover" hidden></div>
+    <div class="gd-drop-target" hidden><span>Foto ersetzen</span></div>
     <div class="gd-guides"></div>
     <div class="gd-selection" hidden>${handles}</div>
     <div class="gd-float" hidden></div>
@@ -44,6 +52,7 @@ function quickButtons(s, cropping) {
     slot ? small('offer', 'tag', 'Angebot anpassen', slot) : '',
     item?.type === 'text' ? small('edit', 'edit', 'Text bearbeiten') : '',
     item?.type === 'photo' ? small('replace', 'image-plus', 'Foto ersetzen') : '',
+    item ? small('paint-style', 'brush', 'Stil übertragen') : '',
     s.grouped
       ? small('ungroup', 'ungroup', 'Gruppe auflösen')
       : s.ids.length > 1
@@ -63,6 +72,8 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     room = first('.gd-room'),
     canvas = first('.gd-paper canvas');
   const frame = first('.gd-selection'),
+    cropCanvas = first('.gd-crop-preview'),
+    dropFrame = first('.gd-drop-target'),
     hover = first('.gd-hover'),
     guides = first('.gd-guides'),
     safe = first('.gd-safe');
@@ -70,13 +81,17 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     measure = first('.gd-measure');
   const edit = inlineEditor({s, anchor: first('.gd-clip'), canvas, notify, selectionChange});
   const controller = new AbortController();
-  const listen = (el, name, fn, opts = {}) => el.addEventListener(name, fn, {...opts, signal: controller.signal});
+  const listen = (el, name, fn, opts = {}) =>
+    el.addEventListener(name, fn, {...opts, signal: controller.signal});
   let scale = 1,
     manual = null,
     drag = null,
+    brush = null,
     ghost = null,
     grab = false,
     crop = null,
+    hoverLayer = null,
+    drop = null,
     showGuides = false,
     paintID,
     previous = '',
@@ -111,14 +126,19 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     const token = ++previewToken;
     if (fontPreview) {
       fontPreview = null;
+      edit.preview(false);
       schedule();
     }
-    if (!font || s.item?.type !== 'text' || edit.active || s.locked || font === s.item.font) return;
-    const {font: from, id} = s.item;
+    if (!font || s.item?.type !== 'text' || s.locked) return;
+    const {id} = s.item;
+    const range = edit.range;
+    const from = partial(s.item, range) ? atStyle(s.item, range.from, 'font') : s.item.font;
+    if (font === from) return;
     loadFont(font).then(
       () => {
         if (token !== previewToken) return;
-        fontPreview = {font, all, from, id};
+        fontPreview = {font, all, from, id, range};
+        edit.preview(true);
         schedule();
       },
       () => {
@@ -130,19 +150,33 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     paintID = null;
     const maxSide = clamp(pageSize() * scale * (window.devicePixelRatio || 1) * 1.5, 1024, 4096);
     let active = s.page;
-    if (ghost?.items) {
+    const draft = crop && (ghost?.items?.[0] || crop.draft);
+    cropPreview(cropCanvas, viewer, paper, draft, draft && pictures.get(draft.source), scale);
+    if (draft) {
+      paint(canvas, active, s.size, pictures, {maxSide, omit: draft.id});
+      return;
+    }
+    if (drop?.source || hoverLayer) {
+      const item = drop?.source ? drop : hoverLayer;
+      active = {...active, layers: s.layers.map(l => (l.id === item.id ? item : l))};
+    } else if (ghost?.items) {
       const changed = new Map(ghost.items.map(l => [l.id, l]));
       active = {...active, layers: s.layers.map(l => changed.get(l.id) ?? l)};
     } else if (fontPreview) {
-      const {id, from, font, all} = fontPreview;
+      const {id, from, font, all, range} = fontPreview;
       active = {
         ...active,
-        layers: s.layers.map(l =>
-          l.type === 'text' && !l.locked && l.font === from && (all || l.id === id) ? {...l, font} : l
-        )
+        layers: s.layers.map(l => {
+          if (l.type !== 'text' || l.locked || !(all || l.id === id) || !typefaces(l).includes(from))
+            return l;
+          const copy = structuredClone(l);
+          if (all) replaceFont(copy, from, font);
+          else formatRange(copy, 'font', font, range?.from, range?.to);
+          return copy;
+        })
       };
     }
-    paint(canvas, active, s.size, pictures, {maxSide, omit: edit.active});
+    paint(canvas, active, s.size, pictures, {maxSide, omit: fontPreview ? undefined : edit.active});
   }
   function schedule() {
     if (!paintID) paintID = requestAnimationFrame(draw);
@@ -170,17 +204,29 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
   }
   function overlay() {
     hover.hidden = true;
-    const items = ghost?.items || s.selected.filter(l => !l.hidden);
+    const items = ghost?.items || (crop ? [crop.draft] : s.selected.filter(l => !l.hidden));
     const box = ghost?.marquee || selectionBox(items);
-    const state = ghost?.marquee ? 'marquee' : edit.active ? 'edit' : s.locked ? 'lock' : crop ? 'crop' : 'select';
+    const state = ghost?.marquee
+      ? 'marquee'
+      : edit.active
+        ? 'edit'
+        : s.locked
+          ? 'lock'
+          : crop
+            ? 'crop'
+            : 'select';
     place(frame, box, scale);
     frame.dataset.state = state;
     frame.classList.toggle('gd-small-x', !!box && box.w * scale < 56);
     frame.classList.toggle('gd-small-y', !!box && box.h * scale < 56);
     frame.dataset.busy = String(!!ghost);
-    floating.hidden = !box || !!ghost || !!edit.active;
+    floating.hidden = !box || !!ghost || !!edit.active || !!crop || !!drop;
+    frame.hidden ||= !!drop;
+    place(dropFrame, drop, scale);
     if (!floating.hidden) {
-      const next = quickButtons(s, !!crop);
+      const next = brush
+        ? btn('end-brush', 'brush', 'Stil übertragen · Abbrechen', 'gd-primary')
+        : quickButtons(s, !!crop);
       if (next !== previous) {
         floating.innerHTML = next;
         previous = next;
@@ -244,6 +290,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
   }
   function stopText() {
     if (!edit.active) return false;
+    previewFont();
     edit.end();
     schedule();
     overlay();
@@ -258,23 +305,62 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     overlay();
     draw();
   }
-  function cropMode(enabled) {
+  function cropMode(enabled, apply = false) {
     stopText();
-    crop = enabled && s.item?.type === 'photo' && !s.locked ? s.item.id : null;
+    const previous = crop;
+    crop = enabled && s.item?.type === 'photo' && !s.locked ? {base: s.item, draft: {...s.item}} : null;
+    if (!crop && apply && previous && previous.base === s.item && !s.locked) s.patch(previous.draft);
     paper.classList.toggle('gd-cropping', !!crop);
     overlay();
+    schedule();
     update('crop');
+  }
+  function adjustCrop(values, redraw = false) {
+    if (!crop) return;
+    Object.assign(crop.draft, values);
+    for (const input of root.querySelectorAll('[data-crop-range]')) {
+      const value = Number(crop.draft[input.dataset.range] || 0);
+      input.value = String(Math.round(value * Number(input.dataset.scale)));
+      input.closest('label').querySelector('output').textContent = input.value + input.dataset.unit;
+    }
+    if (redraw) update('crop');
+    overlay();
+    schedule();
+  }
+  function layerPreview(item) {
+    if (hoverLayer === item) return;
+    hoverLayer = item || null;
+    schedule();
+  }
+  function styleBrush(style) {
+    brush = style;
+    viewer.classList.toggle('gd-painting', !!brush);
+    layerPreview(null);
+    overlay();
+  }
+  function dropPreview(item, source) {
+    if (item && drop?.id === item.id && (!source || drop.source === source)) return;
+    if (!item && !drop) return;
+    drop = item ? {...item} : null;
+    if (drop && source && pictures.get(source)) replaceSource(drop, source);
+    overlay();
+    schedule();
   }
   function visualize() {
     previewFont();
     if (edit.active && edit.active !== s.item?.id) edit.end();
-    if (crop && crop !== s.item?.id) crop = null;
+    if (crop && (crop.base !== s.item || s.locked)) crop = null;
+    hoverLayer = drop = null;
     paper.classList.toggle('gd-cropping', !!crop);
     overlay();
     edit.layout(scale);
     schedule();
   }
   function cancel() {
+    if (brush) {
+      styleBrush(null);
+      return true;
+    }
     if (!drag && !pinch) return false;
     ghost = null;
     drag = null;
@@ -295,7 +381,12 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
       if (touches.size >= 2) {
         cancel();
         const [a, b] = [...touches.values()];
-        pinch = {width: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)), scale};
+        pinch = {
+          width: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+          scale,
+          item: crop ? {...crop.draft} : null,
+          at: point({clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2})
+        };
         viewer.setPointerCapture(e.pointerId);
         return;
       }
@@ -307,12 +398,35 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     const from = point(e);
     const start = {pointer: e.pointerId, x: e.clientX, y: e.clientY, from};
     const handle = e.target.closest('[data-handle]')?.dataset.handle;
+    if (brush) {
+      const item = paper.contains(e.target) && hits(s.layers, from)[0];
+      if (!item) {
+        styleBrush(null);
+        return;
+      }
+      if (item.type !== brush.type) {
+        notify({text: 'Wähle einen Text.', photo: 'Wähle ein Foto.', shape: 'Wähle eine Form.'}[brush.type]);
+        return;
+      }
+      const style = brush;
+      if (!e.shiftKey) styleBrush(null);
+      s.change(() => applyStyle(item, style), {select: [item.id]});
+      return;
+    }
     if (grab || e.button === 1) {
       drag = {...start, kind: 'hand', left: viewer.scrollLeft, top: viewer.scrollTop};
       viewer.classList.add('gd-grabbing');
       return;
     }
     stopText();
+    if (crop) {
+      const item = crop.draft;
+      if (handle || containsPoint({...item, frame: 'rect', radius: 0}, from)) {
+        const gesture = gestureFor(s, handle ? 'cropZoom' : 'crop', from, pictures.get(item.source));
+        drag = {...start, ...gesture, items: [{...item}]};
+      } else cropMode(false, true);
+      return;
+    }
     if (handle && s.ids.length && !s.locked) {
       drag = {...start, ...gestureFor(s, handle, from)};
       return;
@@ -321,11 +435,6 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     const item = e.altKey
       ? matches[(matches.findIndex(l => s.ids.includes(l.id)) + 1) % matches.length]
       : matches[0];
-    if (crop && s.item && containsPoint(s.item, from)) {
-      drag = {...start, ...gestureFor(s, 'crop', from, pictures.get(s.item.source))};
-      return;
-    }
-    if (crop) cropMode(false);
     if (!item) {
       const initial = e.shiftKey ? s.ids : [];
       s.select(initial);
@@ -348,6 +457,19 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     if (pinch && touches.size >= 2) {
       const [a, b] = [...touches.values()];
       const width = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (crop && pinch.item) {
+        const img = pictures.get(pinch.item.source);
+        if (img)
+          adjustCrop(
+            zoomPhoto(
+              pinch.item,
+              sourceBox(img, pinch.item.source),
+              (pinch.item.zoom * width) / pinch.width,
+              pinch.at
+            )
+          );
+        return;
+      }
       zoom((pinch.scale * width) / pinch.width, {
         clientX: (a.clientX + b.clientX) / 2,
         clientY: (a.clientY + b.clientY) / 2
@@ -355,8 +477,16 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
       return;
     }
     if (!drag) {
-      const inside = e.pointerType !== 'touch' && !e.buttons && !edit.active && !grab && e.target === canvas;
+      const inside =
+        !crop && e.pointerType !== 'touch' && !e.buttons && !edit.active && !grab && e.target === canvas;
       const item = inside ? hits(s.layers, point(e))[0] : null;
+      if (brush) {
+        if (item?.type === brush.type) {
+          const sample = {...item};
+          applyStyle(sample, brush);
+          layerPreview(sample);
+        } else layerPreview(null);
+      }
       place(hover, item && !s.ids.includes(item.id) ? selectionBox(findGroup(s.layers, item)) : null, scale);
       canvas.classList.toggle('gd-move', !!item);
       return;
@@ -384,7 +514,9 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     cancel();
     if (e.type !== 'pointerup') return;
     try {
-      if (final?.items) {
+      if (crop && final?.items) {
+        adjustCrop(final.items[0]);
+      } else if (final?.items) {
         s.patch(item =>
           Object.assign(
             item,
@@ -415,12 +547,14 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(viewer, name, pointerUp);
   listen(viewer, 'pointerleave', () => {
     hover.hidden = true;
+    if (brush) layerPreview(null);
   });
   listen(
     viewer,
     'scroll',
     () => {
       if (!drag) overlay();
+      if (crop) schedule();
     },
     {passive: true}
   );
@@ -428,6 +562,16 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     viewer,
     'wheel',
     e => {
+      if (crop && !e.ctrlKey && !e.metaKey) {
+        const img = pictures.get(crop.draft.source);
+        if (!img) return;
+        e.preventDefault();
+        const item = crop.draft;
+        adjustCrop(
+          zoomPhoto(item, sourceBox(img, item.source), item.zoom * Math.exp(-e.deltaY * 0.002), point(e))
+        );
+        return;
+      }
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
         zoom(scale * Math.exp(-e.deltaY * 0.004), e);
@@ -463,6 +607,13 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     startText,
     space,
     cropMode,
+    adjustCrop,
+    layerPreview,
+    styleBrush,
+    get painting() {
+      return !!brush;
+    },
+    dropPreview,
     cancel,
     point,
     previewFont,
@@ -481,7 +632,10 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
       return showGuides;
     },
     get crop() {
-      return crop;
+      return crop?.draft;
+    },
+    get cropBase() {
+      return crop?.base;
     },
     get busy() {
       return !!(drag || pinch);

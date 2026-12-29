@@ -1,8 +1,21 @@
 import {clamp, uid, normalizeLayer, orderLayers} from './layers.js';
-import {fitPhoto, layerStyle} from './styling.js';
+import {layerStyle, applyStyle} from './styling.js';
+import {collage} from './collage.js';
+import {exchangePhotos} from './grids.js';
 import {offerAction, offerInput} from './retail.js';
-import {filters, shapeElement} from './appearances.js';
-import {newType, changeCase, insertPair, resizeType, listFonts, matchingType} from './typography.js';
+import {shapeElement, currentColor} from './appearances.js';
+import {colorTargets} from './palette.js';
+import {
+  newType,
+  changeCase,
+  insertPair,
+  resizeType,
+  listFonts,
+  matchingType,
+  replaceFont
+} from './typography.js';
+import {clearStyles, toggleList} from './text-tools.js';
+import {partial, atStyle} from './text.js';
 import {searchImages, insertPhoto} from './photos.js';
 import {loadFont} from './render.js';
 import {insertTemplate} from './panels.js';
@@ -12,6 +25,8 @@ import {resizeDesign} from './templates.js';
 import {decide} from './ui.js';
 import {copyWeek} from './market.js';
 import {outputOptions} from './export.js';
+import {findAndReplace} from './quick-edit.js';
+import {cropAction, photoAction} from './photo-tools.js';
 
 const offerKeys = [
   'offer',
@@ -27,16 +42,22 @@ const offerKeys = [
   'forget-market'
 ];
 const keepInline = [
+  'undo',
+  'redo',
+  'text-height',
   'mark',
   'case',
   'colors',
   'font-step',
+  'letters',
+  'script',
+  'valign',
+  'clear-styles',
   'swatch',
   'font',
   'font-group',
   'favorite',
   'align-text',
-  'effect',
   'normal-space',
   'no-mark',
   'eyedropper',
@@ -49,11 +70,19 @@ const keepInline = [
 export function keepTyping(key, value) {
   return (
     keepInline.includes(key) ||
-    (key === 'panel' && ['effects', 'fonts', 'spacing', 'colors', 'opacity'].includes(value))
+    (key === 'panel' && ['fonts', 'spacing', 'colors', 'opacity', 'lists'].includes(value))
   );
 }
 export function editColor(ctx, color, event = 'change') {
   const {s, stage, ink} = ctx;
+  const before = currentColor(s, ink, stage.edit.range);
+  if (color !== before) {
+    const from = ctx.colorSwap?.to === before ? ctx.colorSwap.from : before;
+    ctx.colorSwap =
+      ink !== 'highlight' && color && color !== 'transparent' && from !== 'transparent'
+        ? {from, to: color}
+        : null;
+  }
   if (ink === 'background' || !s.item) {
     s.change(
       (doc, page) => {
@@ -110,6 +139,10 @@ function onSelection(ctx, key, value, e) {
     }
     case 'edit':
       return stage.startText(item);
+    case 'paint-style':
+      ctx.style = layerStyle(item);
+      stage.styleBrush(ctx.style);
+      return;
     case 'copy-style':
       ctx.style = layerStyle(item);
       ctx.notify('Stil kopiert.');
@@ -117,10 +150,7 @@ function onSelection(ctx, key, value, e) {
     case 'paste-style': {
       if (!ctx.style || s.selected.some(l => l.type !== ctx.style.type))
         throw Error('Zuerst den Stil eines passenden Elements kopieren.');
-      return s.patch(l => {
-        if (l.type === 'text') delete l.weight;
-        Object.assign(l, ctx.style.values);
-      });
+      return s.patch(l => applyStyle(l, ctx.style));
     }
     case 'copy':
     case 'cut':
@@ -134,6 +164,7 @@ function onSelection(ctx, key, value, e) {
       if (item?.type === 'photo' && !s.locked)
         s.change(
           (doc, page) => {
+            for (const name of ['grid', 'frame', 'border', 'edgeColor']) delete item[name];
             Object.assign(item, {
               x: 0,
               y: 0,
@@ -152,27 +183,8 @@ function onSelection(ctx, key, value, e) {
     case 'replace':
       if (item?.type === 'photo') ctx.choosePhoto({id: item.id});
       return;
-    case 'photo-fit':
-      return s.patch({fit: value, zoom: 1, panX: 0.5, panY: 0.5});
     case 'flip':
       return s.patch(l => (l.flip = !l.flip));
-    case 'crop':
-      if (item?.type === 'photo') {
-        const current = !!stage.crop;
-        stage.cropMode(!current);
-        ctx.selectPanel(current && ctx.narrow() ? '' : 'photo');
-      }
-      return;
-    case 'finish-crop':
-      stage.cropMode(false);
-      ctx.selectPanel('');
-      return;
-    case 'filter': {
-      const [, brightness, contrast, saturation] = filters[value];
-      return s.patch({brightness, contrast, saturation});
-    }
-    case 'reset-photo':
-      return s.patch(fitPhoto);
     case 'outline':
       return s.patch(l => (l.outline = !l.outline));
     case 'mark': {
@@ -181,31 +193,85 @@ function onSelection(ctx, key, value, e) {
       const next = !activeValue(item, selection, value);
       return s.property(value, next, selection);
     }
-    case 'font-step':
-      return s.patch(l => resizeType(l, l.size + Number(value)), 'font-size');
+    case 'font-step': {
+      const range = stage.edit.range;
+      const scale = partial(item, range) ? atStyle(item, range.from, 'scale') : 1;
+      return s.patch(l => resizeType(l, l.size * scale + Number(value), range), 'font-size');
+    }
+    case 'script': {
+      const range = stage.edit.range;
+      const before = atStyle(item, range?.from || 0, 'script');
+      return s.property('script', before === value ? null : value, range);
+    }
+    case 'valign':
+      return s.patch({valign: value});
+    case 'text-height':
+      return s.patch({autoHeight: value === 'auto'});
+    case 'clear-styles':
+      return s.patch(l => clearStyles(l, stage.edit.range));
     case 'case':
-      return s.patch(l => changeCase(l, stage.edit.range));
+    case 'letters': {
+      if (item?.type !== 'text' || s.locked) return;
+      const range = stage.edit.range;
+      let next;
+      s.patch(l => {
+        next = key === 'case' ? changeCase(l, range) : toggleList(l, range, value);
+      });
+      if (stage.edit.active && next) stage.edit.setRange(next);
+      if (key === 'letters') ctx.selectPanel('');
+      return;
+    }
     case 'align-text':
       return s.patch({align: value});
     case 'effect':
       return s.patch({effect: value});
+    case 'bend':
+      return s.patch({bend: Number(value)});
     case 'normal-space':
       return s.patch(l => {
         delete l.weight;
         l.leading = 1.04;
         l.tracking = 0;
       });
+    default:
+      return photoAction(ctx, key, value);
   }
 }
 
 export async function action(ctx, key, value = '', e) {
   const {s, stage, root, selectPanel, task, notify} = ctx;
   const hadText = !!stage.edit.active;
+  if (cropAction(ctx, key, value)) return;
+  if (stage.painting && key !== 'paint-style') {
+    stage.styleBrush(null);
+    if (key === 'end-brush') return;
+  }
   if (!keepTyping(key, value)) stage.stopText();
   if (offerKeys.includes(key)) return offerAction(ctx, key, value);
   switch (key) {
     case 'back':
       return ctx.leave(true);
+    case 'find':
+      return findAndReplace(ctx);
+    case 'collage':
+      return collage(ctx, value === 'edit');
+    case 'show-frames': {
+      const area = root.querySelector('[data-frames]');
+      area.hidden = !area.hidden;
+      root.querySelector('[data-gd="show-frames"]').setAttribute('aria-expanded', String(!area.hidden));
+      return;
+    }
+    case 'new-frame':
+      return ctx.choosePhoto({frame: value});
+    case 'swap-images':
+      if (s.selected.length === 2) return s.change(() => exchangePhotos(...s.selected));
+      return;
+    case 'quick-photo':
+      return ctx.choosePhoto({id: value, quick: true});
+    case 'quick-type':
+      s.select([value]);
+      if (ctx.narrow()) selectPanel('');
+      return stage.startText(s.item);
     case 'exit':
       return ctx.leave(false);
     case 'save':
@@ -230,17 +296,45 @@ export async function action(ctx, key, value = '', e) {
     case 'tools':
       return selectPanel(ctx.panel === 'actions' ? '' : 'actions');
     case 'undo':
-    case 'redo':
-      return s.travel(key);
+    case 'redo': {
+      const owner = stage.edit.active,
+        index = s.index,
+        range = stage.edit.range;
+      const before = s.item?.text;
+      s.travel(key);
+      if (
+        !owner ||
+        !range ||
+        s.index !== index ||
+        s.item?.id !== owner ||
+        s.locked ||
+        s.item.hidden ||
+        s.item.type !== 'text' ||
+        stage.edit.active
+      )
+        return;
+      const item = s.item;
+      const delta = item.text.length - before.length;
+      const at = clamp(range.to + delta, 0, item.text.length);
+      stage.startText(item);
+      stage.edit.setRange(before === item.text ? range : {from: at, to: at});
+      return;
+    }
     case 'page':
       return s.navigate(Number(value));
     case 'remove-page':
       if (
         s.data.pages.length > 1 &&
-        (await decide(root, 'Seite löschen?', 'Seite ' + (s.index + 1) + ' aus dem Design entfernen?', 'Löschen', {
-          danger: true,
-          icon: 'trash'
-        }))
+        (await decide(
+          root,
+          'Seite löschen?',
+          'Seite ' + (s.index + 1) + ' aus dem Design entfernen?',
+          'Löschen',
+          {
+            danger: true,
+            icon: 'trash'
+          }
+        ))
       )
         s.pageAction('remove');
       return;
@@ -261,7 +355,8 @@ export async function action(ctx, key, value = '', e) {
       if (!result) return;
       const next = resizeDesign(s.data, result.size);
       if (result.copy) {
-        next.name = s.data.name.slice(0, 63).toWellFormed() + ' · ' + next.size.width + ' × ' + next.size.height;
+        next.name =
+          s.data.name.slice(0, 63).toWellFormed() + ' · ' + next.size.width + ' × ' + next.size.height;
         return ctx.copy(next);
       }
       return s.change(doc => Object.assign(doc, next), {event: 'format', select: []});
@@ -288,6 +383,7 @@ export async function action(ctx, key, value = '', e) {
       }
       return;
     case 'add-mode':
+      if (ctx.photoTarget?.quick) return selectPanel('quick');
       ctx.photoTarget = null;
       return selectPanel(ctx.narrow() ? '' : 'photos');
     case 'upload':
@@ -320,19 +416,31 @@ export async function action(ctx, key, value = '', e) {
     case 'font': {
       const id = s.item?.id,
         index = s.index;
+      if (s.item?.type !== 'text' || s.locked) return;
+      const range = stage.edit.range;
       const all = root.querySelector('[name="replace-font"]:checked'),
-        prior = s.item?.font;
+        prior = partial(s.item, range) ? atStyle(s.item, range.from, 'font') : s.item.font;
+      const before = s.item;
+      const serial = (ctx.fontRequest = (ctx.fontRequest || 0) + 1);
       await loadFont(value);
-      if (s.item?.id !== id || index !== s.index || s.item?.type !== 'text' || s.item.font !== prior || s.locked)
+      if (
+        s.item?.id !== id ||
+        index !== s.index ||
+        before !== s.item ||
+        s.locked ||
+        ctx.fontRequest !== serial ||
+        ctx.panel !== 'fonts' ||
+        range !== stage.edit.range
+      )
         return;
       if (all?.isConnected) {
         s.change(
           doc => {
-            for (const l of matchingType(doc, prior)) l.font = value;
+            for (const l of matchingType(doc, prior)) replaceFont(l, prior, value);
           },
           {event: 'format'}
         );
-      } else s.patch({font: value});
+      } else s.property('font', value, range);
       if (ctx.narrow()) selectPanel('');
       if (hadText) stage.edit.focus();
       return;
@@ -345,7 +453,19 @@ export async function action(ctx, key, value = '', e) {
       return selectPanel('fonts');
     case 'colors':
       ctx.ink = value;
+      ctx.colorSwap = null;
       return selectPanel('colors');
+    case 'replace-ink': {
+      if (!ctx.colorSwap) return;
+      const {from, to} = ctx.colorSwap;
+      ctx.colorSwap = null;
+      return s.change(
+        doc => {
+          for (const {owner, key} of colorTargets(doc, from)) owner[key] = to;
+        },
+        {event: 'format'}
+      );
+    }
     case 'swatch':
       return editColor(ctx, value);
     case 'transparent':
@@ -387,12 +507,32 @@ export function inputAction(ctx, input, commit = false) {
       ctx.prefs.query = input.value;
       listFonts(root, ctx);
     }
-  } else if (has('image-search')) searchImages(root, input.value);
+  } else if (has('quick')) s.setText(input.dataset.quick, input.value);
+  else if (has('image-search')) searchImages(root, input.value);
   else if (has('edit-text') && s.item?.type === 'text') s.setText(s.item.id, input.value);
-  else if (has('range')) {
+  else if (has('edge')) {
+    if (s.item?.type === 'photo')
+      s.patch(
+        l => {
+          l.edgeColor = input.value;
+          if (!l.border) l.border = 0.025;
+        },
+        'edgeColor',
+        'input'
+      );
+    const slider = root.querySelector('[data-range="border"]');
+    if (slider) {
+      slider.value = String(100 * s.item.border);
+      slider.closest('label').querySelector('output').textContent = slider.value + '%';
+    }
+  } else if (has('range')) {
     if (!Number.isFinite(input.valueAsNumber)) return;
     const value = input.valueAsNumber / Number(input.dataset.scale);
     input.closest('label').querySelector('output').textContent = input.value + input.dataset.unit;
+    if (has('crop-range')) {
+      stage.adjustCrop({[input.dataset.range]: value});
+      return;
+    }
     if (input.dataset.range === 'weight') {
       s.patch(
         l => {
@@ -403,7 +543,15 @@ export function inputAction(ctx, input, commit = false) {
         'input'
       );
       if (commit) ctx.update('tools');
-    } else s.property(input.dataset.range, value, null, {event: 'input', key: input.dataset.range});
+    } else {
+      const field = input.dataset.range;
+      // Slider properties may be absent on designs saved with older versions.
+      s.patch({[field]: value}, field, 'input');
+      if (field === 'bend') {
+        for (const b of root.querySelectorAll('[data-gd="bend"]'))
+          b.setAttribute('aria-pressed', String(Number(b.dataset.value) === value));
+      }
+    }
   } else if (has('position') || has('font-size')) {
     if (!commit) return;
     const n = input.valueAsNumber;
@@ -411,8 +559,12 @@ export function inputAction(ctx, input, commit = false) {
       ctx.update('change');
       return;
     }
-    if (has('font-size')) s.patch(l => resizeType(l, n), 'font-size');
-    else s.patch({[input.dataset.position]: n});
+    if (has('font-size')) s.patch(l => resizeType(l, n, stage.edit.range), 'font-size');
+    else
+      s.patch(l => {
+        l[input.dataset.position] = n;
+        if (l.type === 'text' && input.dataset.position === 'h' && l.autoHeight) l.autoHeight = false;
+      });
   } else if (has('hex') || has('hue')) {
     const hex = input.value.trim().replace(/^#/, '');
     if (!/^[a-f0-9]{6}$/i.test(hex)) {
@@ -421,6 +573,7 @@ export function inputAction(ctx, input, commit = false) {
     }
     const color = '#' + hex;
     editColor(ctx, color, 'input');
+    if (commit) ctx.update('change');
     const other = root.querySelector(has('hue') ? '[data-hex]' : '[data-hue]');
     if (other) other.value = color;
   } else if (ctx.panel === 'offers') offerInput(ctx, input, commit);

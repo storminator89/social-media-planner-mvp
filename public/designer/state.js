@@ -11,13 +11,13 @@ import {
   uid
 } from './layers.js';
 import {adjustProduct, productSlots, refreshDiscount} from './offers.js';
-import {blankPage} from './templates.js';
+import {blankPage, updatePageNumbers} from './templates.js';
 import {changeText, formatRange, inlineStyles} from './text.js';
 
 // One change boundary for pointer, keyboard, template, panel and text edits.
 // During a pointer gesture the canvas only previews proposed geometry.
 // A cancelled gesture never reaches history, autosave or the exported design.
-export function editorState(entry, index = 0, {onChange = () => {}, refresh = () => {}} = {}) {
+export function editorState(entry, index = 0, {onChange = () => {}, refresh = () => {}, typeset} = {}) {
   const history = designHistory(entry);
   let pageIndex = clamp(index, 0, entry.data.pages.length - 1);
   let ids = [];
@@ -51,13 +51,9 @@ export function editorState(entry, index = 0, {onChange = () => {}, refresh = ()
         if (event === 'page') {
           // Only generated counters follow reordering. Preserve customised
           // and locked text, even if a different layout uses the same ID.
-          for (const [i, p] of doc.pages.entries()) {
-            if (!p.template?.startsWith('offers-')) continue;
-            const counter = p.layers.find(l => l.id === 'number' && l.type === 'text' && !l.locked);
-            if (counter && /^\d+ \/ \d+$/.test(counter.text))
-              changeText(counter, i + 1 + ' / ' + doc.pages.length);
-          }
+          updatePageNumbers(doc.pages);
         }
+        typeset?.(doc, event === 'format' ? null : (nextIndex ?? pageIndex));
         inspectDesign(doc);
       },
       key ? String(pageIndex) + '/' + key : ''
@@ -115,7 +111,10 @@ export function editorState(entry, index = 0, {onChange = () => {}, refresh = ()
     if (!items.length) return;
     if (!pageLayersAllowed(data(), items.length, pageIndex))
       throw Error('Zu viele Elemente. Bitte eine neue Seite hinzufügen.');
-    return change((doc, active) => active.layers.push(...items), {select: items.map(l => l.id), event: 'add'});
+    return change((doc, active) => active.layers.push(...items), {
+      select: items.map(l => l.id),
+      event: 'add'
+    });
   }
   function duplicate(items = selected()) {
     return add(copies(items, shorter(data().size) * 0.035).map(item => ({...item, locked: false})));

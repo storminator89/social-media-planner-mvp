@@ -1,11 +1,11 @@
 import {designArtwork, marketArtwork} from '../workflows/design-model.mjs';
 import {isSavedImage} from '../saved-images.js';
 import {centerBox, createLayer, shorter, clamp} from './layers.js';
-import {replaceProductPhoto} from './offers.js';
+import {replaceProductPhoto, replaceSource} from './offers.js';
 import {setShopLogo, weeklyPage} from './market.js';
 import {sourceBox} from './render.js';
+import {frameOptions} from './photo-tools.js';
 import {btn, icon, esc} from './ui.js';
-import {filters} from './appearances.js';
 
 export const uploadControl =
   '<input type="file" data-photo-input hidden accept="image/png,image/jpeg,image/webp">';
@@ -23,8 +23,16 @@ export function photosPanel({host, photoTarget: target}) {
     `<div class="gd-photo-set"><h3>${name}</h3><div class="gd-pictures">${body}</div></div>`;
   const stock = entries => entries.map(([key, title]) => picture('art:' + key, title)).join('');
   return `<div class="gd-panel-stack">
-    ${target ? `<div class="gd-row gd-photo-target"><b>${target.logo ? 'Logo wählen' : target.slot ? 'Produktfoto wählen' : 'Foto ersetzen'}</b>${btn('add-mode', '', 'Abbrechen')}</div>` : ''}
+    ${target ? `<div class="gd-row gd-photo-target"><b>${target.logo ? 'Logo wählen' : target.slot ? 'Produktfoto wählen' : target.frame ? 'Rahmen füllen' : 'Foto ersetzen'}</b>${btn('add-mode', '', 'Abbrechen')}</div>` : ''}
     ${btn('upload', 'upload', target?.logo ? 'Logo hochladen' : 'Bild hochladen', 'gd-primary')}
+    ${
+      target
+        ? ''
+        : `<div class="gd-row gd-photo-edits">
+      ${btn('collage', 'design', 'Collage', 'gd-soft')}
+      ${btn('show-frames', 'mask', 'Rahmen', 'gd-soft', '', 'aria-expanded="false"')}
+      </div><div data-frames hidden>${frameOptions()}</div>`
+    }
     ${host.assist && !target?.logo && !target?.slot ? btn('assist', 'sparkles', 'KI-Bild erstellen', 'gd-outline', 'image') : ''}
     <label class="gd-search">${icon('search')}<input data-image-search type="search" aria-label="Bilder suchen" placeholder="Bilder suchen"></label>
     ${own.length ? set('Mediathek', own.map(item => picture('media:' + item.id, item.alt || item.name)).join('')) : ''}
@@ -50,14 +58,14 @@ export function searchImages(panel, text) {
 export function previewArt(container, thumbs) {
   for (const canvas of container.querySelectorAll('canvas[data-art]')) {
     const source = canvas.dataset.art;
-    const [, brightness, contrast, saturation] = filters[canvas.dataset.filter] || filters.original;
+    const filter = canvas.dataset.filter || 'original';
     const contain =
       !canvas.dataset.filter &&
       (isProduct(source.slice(4)) || canvas.closest('.gd-logo-image') || canvas.closest('.gd-product-photo'));
     const photo = createLayer(
       'photo',
       {x: 0, y: 0, w: 220, h: 220},
-      {source, fit: contain ? 'contain' : 'cover', brightness, contrast, saturation}
+      {source, fit: contain ? 'contain' : 'cover', filter, frame: canvas.dataset.mask || 'rect'}
     );
     thumbs.add(canvas, () => ({background: 'transparent', layers: [photo]}), {width: 220, height: 220}, 220);
   }
@@ -131,11 +139,11 @@ export async function insertPhoto(ctx, source, target, position) {
       (doc, page) => {
         const item = page.layers.find(l => l.id === target.id);
         if (!item || item.type !== 'photo' || item.locked) throw Error('Bildrahmen nicht verfügbar.');
-        Object.assign(item, {source, zoom: 1, panX: 0.5, panY: 0.5});
+        replaceSource(item, source);
       },
       {select: [target.id]}
     );
-    selectPanel(ctx.narrow() ? '' : 'photo');
+    selectPanel(target.quick ? 'quick' : ctx.narrow() ? '' : 'photo');
   } else {
     const {w, h} = sourceBox(image, source),
       k = (shorter(s.size) * 0.65) / Math.max(w, h);
@@ -146,8 +154,11 @@ export async function insertPhoto(ctx, source, target, position) {
       position ? clamp(position.x / s.size.width, 0.05, 0.95) : 0.5,
       position ? clamp(position.y / s.size.height, 0.05, 0.95) : 0.5
     );
-    s.add([createLayer('photo', frame, {source})]);
-    selectPanel(ctx.narrow() ? '' : 'photos');
+    const shape = target?.frame;
+    const box = shape ? centerBox(s.size, shorter(s.size) * 0.66, shorter(s.size) * 0.66) : frame;
+    s.add([createLayer('photo', box, shape ? {source, frame: shape} : {source})]);
+    if (shape) ctx.photoTab = 'frame';
+    selectPanel(ctx.narrow() ? '' : shape ? 'photo' : 'photos');
   }
   ctx.photoTarget = null;
 }

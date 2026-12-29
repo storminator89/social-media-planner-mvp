@@ -11,7 +11,8 @@ import {
   selectionBox,
   snapMove
 } from './layers.js';
-import {photoPlacement, sourceBox} from './render.js';
+import {sourceBox} from './photo-paint.js';
+import {panPhoto, zoomPhoto} from './photo-geometry.js';
 
 export function marquee(from, to) {
   return {
@@ -44,19 +45,16 @@ export function previewTransform(gesture, to, {shiftKey, altKey}, size, scale) {
     if (shiftKey || (!altKey && Math.abs(nearest - target) < 3)) delta = nearest - box.angle;
     return {items: rotateItems(items, c, delta), angle: round((delta + box.angle + 720) % 360)};
   }
-  if (kind === 'crop') {
+  if (kind === 'crop' || kind === 'cropZoom') {
     const [item] = items;
     if (!image) return {items};
+    const source = sourceBox(image, item.source);
+    if (kind === 'crop') return {items: [panPhoto(item, source, from, to)]};
     const c = center(item);
-    const a = rotate(from, c, -item.angle),
-      b = rotate(to, c, -item.angle);
-    const {w, h} = photoPlacement(item, sourceBox(image, item.source));
-    const panX =
-      Math.abs(w - item.w) < 0.01
-        ? 0.5
-        : clamp(item.panX + ((b.x - a.x) * (item.flip ? -1 : 1)) / (item.w - w), 0, 1);
-    const panY = Math.abs(h - item.h) < 0.01 ? 0.5 : clamp(item.panY + (b.y - a.y) / (item.h - h), 0, 1);
-    return {items: [{...item, panX, panY}]};
+    const length = point => Math.hypot(point.x - c.x, point.y - c.y);
+    const distance = Math.max(1, length(from));
+    const zoom = (item.zoom * length(to)) / distance;
+    return {items: [zoomPhoto(item, source, zoom)]};
   }
   if (kind === 'move') {
     let dx = to.x - from.x,
@@ -72,6 +70,8 @@ export function previewTransform(gesture, to, {shiftKey, altKey}, size, scale) {
   const proportional = corner ? !shiftKey : shiftKey;
   const next = resizeBox(box, kind, from, to, proportional, Math.min(8 / scale, box.w, box.h));
   const result = scaleItems(items, box, next, corner || proportional);
+  if (result.length === 1 && result[0].autoHeight && !proportional && ['n', 's'].includes(kind))
+    result[0].autoHeight = false;
   return {items: result, dimensions: selectionBox(result)};
 }
 
