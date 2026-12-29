@@ -135,6 +135,22 @@ export async function designerBrowser(context, origin, shots) {
     await click('motion-look', 'burst');
     await locate('[data-frames]').focus();
     await page.keyboard.press('Home');
+    await click('motion-tab', 'layer');
+    const chosenMotionTarget = await locate('[data-target]').inputValue();
+    await click('motion-path');
+    await wait('[data-travel-board]');
+    await click('travel-recipe', 'arc');
+    await click('travel-clear');
+    assert.equal(await el('travel-use').isEnabled(), false);
+    await click('travel-undo');
+    await locate('.gd-travel-position summary').click();
+    assert.equal(await locate('[data-node]').locator('option').count(), 3);
+    await locate('[data-node]').selectOption('1');
+    await locate('[data-point=x]').fill('60.1');
+    await locate('[data-point=x]').press('Tab');
+    await click('travel-use');
+    await locate('.gd-travel').waitFor({state: 'detached'});
+    await click('motion-tab', 'page');
     await click('motion-to-video');
     if (await el('motion-download').isEnabled()) {
       const [clip] = await Promise.all([
@@ -153,6 +169,15 @@ export async function designerBrowser(context, origin, shots) {
     await wait('[data-movie][data-ready]');
     assert.equal(await locate('[data-frames]').inputValue(), '25');
     assert.equal(await el('motion-look', 'burst').getAttribute('aria-pressed'), 'true');
+    await click('motion-tab', 'layer');
+    await locate('[data-target]').selectOption(chosenMotionTarget);
+    assert.equal(await el('motion-path').innerText(), 'Pfad bearbeiten');
+    await click('motion-path');
+    await locate('.gd-travel-position summary').click();
+    await locate('[data-node]').selectOption('1');
+    assert.equal(await locate('[data-point=x]').inputValue(), '60.1');
+    await locate('.gd-travel [data-gd=dismiss]').click();
+    await locate('.gd-travel').waitFor({state: 'detached'});
     await locate('.gd-motion [data-gd=dismiss]').click();
     await locate('.gd-motion').waitFor({state: 'detached'});
     await click('undo');

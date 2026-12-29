@@ -118,7 +118,9 @@ export function layerForm(page, target, list) {
       <div class="gd-motion-trim"><i></i><input aria-label="Einblenden ab" type="range" data-time-key="start" min="0" max="1000" step="5" value="${start}">
        <input aria-label="Sichtbar bis" type="range" data-time-key="end" min="0" max="1000" step="5" value="${end}"></div>
     </div>
-    ${btn('motion-reset', 'undo', 'Ebene zurücksetzen', 'gd-soft')}`;
+    <div class="gd-travel-entry">
+    ${btn('motion-path', 'route', target.layers.some(l => l.motion?.path) ? 'Pfad bearbeiten' : 'Bewegungspfad', 'gd-soft')}
+    ${small('motion-reset', 'undo', 'Ebene zurücksetzen')}</div>`;
 }
 export function outputForm(formats, format, frames, caption, canAttach) {
   return `<label>Videoformat<select data-video-format ${formats?.length ? '' : 'disabled'}>${formats?.length ? formats.map((f, i) => `<option value="${i}" ${format === i ? 'selected' : ''}>${f.label} · ${pixels(f.config)}</option>`).join('') : `<option>${formats ? 'Nicht verfügbar' : 'Formate werden geprüft …'}</option>`}</select></label>

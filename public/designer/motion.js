@@ -1,4 +1,5 @@
-import {union, clamp} from './layers.js';
+import {alongPath, travelTable} from './travel.js';
+import {union, clamp, containsPoint} from './layers.js';
 
 export const fps = 25;
 export const pageMotion = page =>
@@ -92,7 +93,8 @@ export function motionPlan(page, size) {
     for (const l of items) {
       const control = itemMotion(l),
         auto = control.effect === 'auto';
-      let effect = auto ? automatic(look, leader, index) : control.effect;
+      const path = control.path ? travelTable(control.path, size) : null;
+      let effect = auto ? (path ? 'still' : automatic(look, leader, index)) : control.effect;
       if (auto && (full || items.some(x => x.locked))) effect = 'still';
       if (auto && items.length > 1 && (effect === 'type' || effect === 'trace')) effect = 'fade';
       const hero =
@@ -116,7 +118,19 @@ export function motionPlan(page, size) {
               Math.max(1, Math.floor((duration - 1) * (expressive ? 0.72 : 0.51)))
             );
       const outro = control.exit === 'none' ? 0 : Math.min(10, Math.floor((duration - 1) * 0.25));
-      layers.set(l, {layer: l, box, hero, effect, begin, last, intro, outro, exit: control.exit});
+      const pivot = path && !control.path.group && items.length > 1 ? union([l]) : box;
+      layers.set(l, {
+        layer: l,
+        box: pivot,
+        hero,
+        effect,
+        begin,
+        last,
+        intro,
+        outro,
+        exit: control.exit,
+        path
+      });
     }
   }
   return visible.map(l => layers.get(l));
@@ -173,9 +187,39 @@ export function pose(plan, frame) {
     value.turn *= 0.12;
     value.alpha = 1 - 0.12 * inverse;
   }
+  if (plan.path) {
+    const travel = alongPath(plan.path, loop);
+    value.x += travel.x;
+    value.y += travel.y;
+    value.turn += travel.turn;
+    value.scale *= travel.scale;
+  }
   if (exit === 'lift') value.y -= box.h * 0.32 * leave ** 2;
   if (exit === 'shrink') value.scale *= 1 - 0.37 * leave ** 2;
   return value;
+}
+// Undo the exact canvas transform when picking a moving item. Hidden
+// layers and the unrevealed part of a wipe must not steal a click.
+export function sceneHit(page, size, frame, point) {
+  const plans = motionPlan(page, size);
+  for (const plan of plans.reverse()) {
+    if (plan.layer.locked) continue;
+    const value = pose(plan, frame);
+    if (!value || value.alpha <= 0 || value.scale <= 0 || value.portion <= 0) continue;
+    const {box, layer} = plan;
+    const mx = box.x + box.w / 2,
+      my = box.y + box.h / 2;
+    const x = (point.x - mx - value.x) / value.scale,
+      y = (point.y - my - value.y) / value.scale;
+    const c = Math.cos(value.turn),
+      s = Math.sin(value.turn);
+    const p = {x: mx + x * c + y * s, y: my + y * c - x * s};
+    if (plan.effect === 'wipe') {
+      const pad = Math.max(box.w, box.h) * 0.1;
+      if (p.x > box.x - pad + (box.w + 2 * pad) * value.portion) continue;
+    }
+    if (containsPoint(layer, p)) return layer;
+  }
 }
 export function videoSize({width, height}, hd = false) {
   const scale = Math.min(
