@@ -101,6 +101,19 @@ Bananen;1,29;pro kg;1,59;;1,49
 - Hinterlege bei Bedarf den **30-Tage-Tiefstpreis**. Ein eingetragener Tiefstpreis dient als Bezugswert für den Rabatt. Takt kennt deine tatsächliche Preishistorie nicht.
 - Bei einfachen Gewichts- und Volumenangaben kann Takt den Grundpreis vorschlagen. In der Tabelle ist **Grundpreise ergänzen** vorausgewählt und ergänzt leere Felder. Prüfe Packungsgröße, Einheit, Rundung und die Pflichtangaben für dein Sortiment selbst. Für Sonderfälle kannst du den Grundpreis als Text eintragen.
 
+## Stile
+
+Öffne ein Motiv und wähle links **Stile**. Probiere einen der 16 Stile mit der Maus oder der Tabulatortaste aus. Die Arbeitsfläche zeigt, wie dein Beitrag damit aussieht. Klicke oder tippe auf eine Vorschau, um sie anzuwenden. Mit **Rückgängig** stellst du die vorige Fassung wieder her.
+
+[![Die Vorschau von Hafenblau zeigt den Black-Friday-Prospekt mit blauen Preisschildern und neuen Schriften](bilder/designer-stile.jpg)](bilder/designer-stile.jpg)
+
+- Lass **Beides** aktiv oder ändere nur **Farben** oder **Schrift**. Über die gekreuzten Pfeile am ausgewählten Stil probierst du vier Farbvarianten durch.
+- Aktiviere bei einem Karussell **Alle Seiten**, bevor du den Stil auswählst. Einmal **Rückgängig** setzt die ganze Serie zurück.
+- **Aus dem Foto** übernimmt Farben aus dem ersten verfügbaren Bild. **Meine Marke** verwendet die gespeicherten Farben oder Schriften deines Marktprofils. Gesperrte und ausgeblendete Ebenen sowie Fotos bleiben unverändert.
+- Unter **Eigener Stil** kannst du fünf Farbfelder anklicken oder die Hexwerte eintragen, etwa `#1358DF`. Wähle eine Schrift für die Überschrift und eine für den Lauftext. Speichere den Stil unter einem Namen und wende ihn über seine Vorschau an. Über das Stiftsymbol änderst oder entfernst du ihn.
+
+Bis zu 16 eigene Stile bleiben für dein Konto in diesem Browser gespeichert. Im Entwurf selbst werden die angewendeten Farben und Schriften gespeichert. Neue Textfelder, Formen und leere Folgeseiten verwenden den gewählten Stil. Kontrolliere Schrift auf Fotos, durchscheinenden Flächen und verschobenen Preisschildern vor dem Export.
+
 ## Text gestalten
 
 Doppelklicke auf eine Überschrift und markiere einzelne Wörter. Ändere Schrift, Größe, Farbe und Hervorhebung für die Auswahl. Du kannst einzelne Zeichen auch hoch- oder tiefstellen. Ziehe an einer Ecke zum Skalieren, an den Seiten zum Verändern der Textbreite. Neue freie Textfelder wachsen beim Tippen mit. In Vorlagen passt der Designer längere Texte in den vorhandenen Rahmen ein.

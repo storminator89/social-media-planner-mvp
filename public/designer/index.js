@@ -1,3 +1,4 @@
+import {styleLibrary} from './style-catalog.js';
 import {defaultSize} from '../workflows/design-formats.mjs';
 import {designLibrary} from './library.js';
 import {loadDesignFonts, pictureStore} from './render.js';
@@ -159,6 +160,7 @@ export async function openDesigner(host) {
       shared.library = library;
       shared.prefs = preferences(library.index.scope);
       shared.templatePrefs = templatePreferences(library.index.scope);
+      shared.styleLibrary = styleLibrary(library.index.scope);
       if (host.replacing) {
         const linked = library.index.outputs.find(o => o.mediaId === host.source.id);
         if (

@@ -1,3 +1,4 @@
+import {newLayerStyle} from './style-engine.js';
 import {designFonts, fontCategories} from '../workflows/design-model.mjs';
 import {btn, esc, icon, small} from './ui.js';
 import {centerBox, createLayer, shorter, uid, clamp} from './layers.js';
@@ -45,6 +46,7 @@ export function newType(s, kind = 'title') {
     autoHeight: true,
     valign: 'top',
     color: light ? '#ffffff' : '#161630',
+    ...newLayerStyle(s.page, kind),
     tracking: kind === 'title' ? -0.035 : 0,
     leading: 1.13
   });
