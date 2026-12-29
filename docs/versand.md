@@ -59,6 +59,29 @@ Bei Mastodon kannst du nach dem Profil-Login direkt **Schreibzugriff einrichten*
 
 Für die erstmalige Einrichtung gibt es eine [Installationsanleitung](installation.md).
 
+## Woche freigeben
+
+Öffne **Planung → Woche prüfen** in der Tages- oder Wochenansicht. Die Pfeile wechseln die Woche von Montag bis Sonntag in deiner Planerzeitzone. In der **Queue** und in der **Übersicht** beginnt die Prüfung mit der nächsten Woche, für die ein künftiger Termin oder ein Terminvorschlag vorliegt. Bei aktiven Filtern heißt die Aktion **Ganze Woche prüfen** und zeigt auch ausgeblendete Kanäle.
+
+1. **Termine übernehmen.** Für Entwürfe mit Terminvorschlag kannst du **Entwürfe einplanen** wählen. Takt prüft die zukünftigen Vorschläge zusammen und speichert sie in einem Schritt. Bei einem Konflikt bleibt die Auswahl unverändert. Damit ist noch kein Versand freigegeben.
+2. **Ziele prüfen.** Klappe einen Text auf, um die vollständige Fassung und ihre Medien zu sehen. Bei mehreren LinkedIn-Seiten oder öffentlichen Pinterest-Pinnwänden wählst du ein Ziel je Dienst. Diese Wahl gilt für alle neuen Freigaben des Dienstes in dieser Woche. Für unterschiedliche Ziele wähle nur die passenden Beiträge aus. Du kannst die übrigen anschließend neu prüfen.
+3. **Woche freigeben.** Alle geeigneten Varianten sind vorausgewählt. Wenn du welche abwählst oder eine Variante offen bleibt, heißt die Aktion **Auswahl freigeben**. Lass das Fenster bis zum Ergebnis geöffnet. Jede Variante erhält eine eigene Bestätigung. Erfolgreiche Freigaben bleiben auch dann bestehen, wenn ein anderer Kanal eine Freigabe ablehnt.
+4. **Versand verfolgen.** Nach der Bestätigung kannst du Takt schließen. **Freigegeben** steht für einen gespeicherten Auftrag. **Veröffentlicht** erscheint nach dem Versandnachweis. Über **Versand ansehen → Beleg** gelangst du zum einzelnen Auftrag. Prüfe dort vor einer Terminänderung, ob du den Auftrag noch stoppen kannst.
+
+### Welche Ziele lassen sich zusammen freigeben?
+
+| Kanal | Wochenfreigabe |
+| --- | --- |
+| Facebook | Seite mit Text, einem geeigneten Bild oder einem unterstützten Reel |
+| Instagram | Verbundenes Profikonto mit einem geeigneten JPEG oder MP4 |
+| LinkedIn | Text oder Bild, auf freigeschalteten Unternehmensseiten auch Video. Der private Stundenlauf unterstützt Unternehmensseiten. Takt wechselt nie automatisch zum persönlichen Profil. |
+| Threads | Text |
+| Pinterest | Bild, Titel und Beschreibung für eine eigene öffentliche Pinnwand |
+
+Die Servervorschau prüft die gespeicherte Version, Kontofreigabe, Medien und Zeitgrenzen. Üblich sind eine Minute bis 30 Tage Vorlauf. Die direkte Planung bei Facebook braucht mindestens elf Minuten, für Reels gelten höchstens 29 Tage. **Direkt bei Facebook** bedeutet, dass Facebook den Termin übernimmt. **Nächster Stundenlauf** bedeutet, dass Takt frühestens beim ersten Lauf ab dem Termin sendet. Der tatsächliche Zeitpunkt kann sich dadurch um bis zu knapp eine Stunde verschieben. Verzögerungen beim Anbieter sind zusätzlich möglich.
+
+**Manuell** führt in die Queue. Andere Kanäle und ungeeignete Formate erhalten keinen automatischen Auftrag. Bereits freigegebene, veröffentlichte und stornierte Varianten bleiben bei einem erneuten Aufruf aus der Auswahl. Bei **Status offen** prüft Takt den passenden Beleg. Bleibt die Bestätigung aus, kontrolliere vor einem neuen Versuch den Verlauf und gegebenenfalls das Netzwerk. Takt wiederholt den Auftrag bei unklarem Ausgang nicht automatisch.
+
 ## Facebook und Instagram einrichten
 
 Wähle im gehosteten Planer **Verbindungen → Mit Facebook verbinden** und erteile die Berechtigungen bei Facebook. Takt übernimmt eine einzelne passende Seite automatisch. Bei mehreren Seiten wählst du die gewünschte Seite und siehst das verknüpfte Instagram-Profikonto direkt daneben. Ab acht Seiten kannst du nach Namen oder Instagram-Konto suchen. Die Auswahl ist bis fünf Minuten nach Beginn der Anmeldung gültig und lässt sich im selben Browser wieder öffnen. Du brauchst weder Seiten-IDs noch Zugangstoken einzugeben.

@@ -15,7 +15,7 @@ import {dateKey} from './model.js';
 // contains suggested drafts. They should never be part of an export.
 export function renderPlanningQueue(
   {state, channel, query, postTag, plannerLoaded},
-  {queueMode, queueStatus, journal, journalFilter, renderAgenda, renderDelivery, actionsExpanded}
+  {queueMode, queueStatus, journal, journalFilter, renderAgenda, renderDelivery, actionsExpanded, weekAction}
 ) {
   const modeControls = plannerLoaded ? renderQueueModes(queueMode) : '';
   return queueMode === 'journal' && plannerLoaded
@@ -36,6 +36,7 @@ export function renderPlanningQueue(
         available: plannerLoaded,
         renderAgenda,
         renderDelivery,
+        weekAction,
         actionsExpanded,
         modeControls
       });

@@ -8,6 +8,8 @@ import {mountHomeReviews} from '../../public/planner-home.js';
 import {createPostCards} from '../../public/planner-cards.js';
 import {renderMonth, renderWeek} from '../../public/planner-calendar.js';
 import {postLabels} from '../../public/planner-presentation.js';
+import {calendarDeliveryBadges, weekReviewButton} from '../../public/week-release-view.js';
+import {heldAppointments} from '../../public/week-release-model.js';
 
 // Exercise the same modules the app imports, including the real escaping, dates,
 // channel icons, time-zone conversion and keyboard actions.
@@ -37,6 +39,11 @@ export function attachPlannerViews(ctx) {
     ...cardsFor(ctx)
   });
   Object.assign(ctx, {
+    weekReviewButton,
+    heldAppointments,
+    calendarDeliveryBadges,
+    weekReleaseAvailable: () => ctx.plannerLoaded && !ctx.localFallback &&
+      ctx.config?.storageMode === 'server' && ctx.config.enableHostedProviderCallbacks === true,
     archiveControls,
     renderPlannerShell,
     renderPeriod,

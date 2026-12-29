@@ -4,6 +4,7 @@ import {calendarPosts,planningStatus} from './calendar-model.js';
 import {inspectScheduleBinding} from './workflows/posting-schedules.mjs';
 import {addDays, dateKey, displayTitle, zonedNow} from './model.js';
 import {actionIcon,channelIconName} from './takt-icons.js';
+import {proposalTime} from './plan-proposals.js';
 
 // Read-only projection of confirmed planner data. No publication/status API calls.
 export function homeOverview(state,now=new Date()){
@@ -52,7 +53,7 @@ function nextWeek(model, zone, now) {
  </div>`;
 }
 
-export function renderHomeOverview(state,now=new Date(),{available=true,expanded=new Set(),icon=actionIcon,series=""}={}){
+export function renderHomeOverview(state,now=new Date(),{available=true,expanded=new Set(),icon=actionIcon,series="",weekAction=""}={}){
  if(!available)return '<p class="home-unavailable" role="status">Planung nicht verfügbar. Lade die Seite erneut.</p>';
  const model=homeOverview(state,now),zone=state.settings.timezone;
  const [next,...upcoming]=model.upcoming;
@@ -106,6 +107,7 @@ export function renderHomeOverview(state,now=new Date(),{available=true,expanded
     ${posts.length>3||view?`<div class="home-section-actions">
       ${posts.length>3?`<button type="button" class="button quiet home-expand" data-home-expand="${key}" aria-controls="home-posts-${key}" aria-expanded="${open}">${open?'Weniger anzeigen':`Alle ${posts.length} anzeigen`}</button>`:''}
       ${view?`<button type="button" class="button quiet" data-home-view="${view}">${link}</button>`:''}
+      ${key==='drafts'&&!next&&weekAction&&posts.some(post=>Date.parse(proposalTime(post,zone)?.instant)>now.getTime())?weekAction:''}
     </div>`:''}
   </section>`;
  };
@@ -147,6 +149,7 @@ export function renderHomeOverview(state,now=new Date(),{available=true,expanded
    ${next||!model.drafts.length?`<section class="deck-hero" aria-labelledby="home-next-post">
      ${feature}
      <div class="deck-actions">
+       ${next?weekAction:''}
        ${next?`<button type="button" class="button primary" data-post-id="${esc(next.id)}">Beitrag öffnen</button>`:''}
        <button type="button" class="button subtle" ${next?`data-home-date="${esc(next.calendarTime.local.slice(0,10))}" `:''}data-home-view="calendar">${next?'Kalender':'Kalender öffnen'}</button>
      </div>

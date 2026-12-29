@@ -105,6 +105,10 @@ test('direct Instagram waits for its own row and Facebook stays on the Meta row'
   assert.equal(h.scroll.length,1);
   h.panel.focusAccount('instagram');
   assert.match(h.focus.at(-1).tag,/data-meta-start/);
+  h.panel.focusAccount('instagram',{channel:true});
+  assert.equal(h.focus.at(-1).id,'instagram-direct');
+  h.panel.focusAccount('facebook',{channel:true});
+  assert.match(h.focus.at(-1).tag,/data-meta-start/);
   assert.equal(h.requests.length,reads);
   assert.equal(h.requests.filter(([,path])=>path.includes('/instagram/oauth/')).length,1);
 });

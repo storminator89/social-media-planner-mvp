@@ -10,7 +10,8 @@ const invalid = () => Error('Anfrage konnte nicht bestätigt werden.');
 function allowed(path, post) {
   if (typeof path !== 'string') return false;
   if (post) return write.test(path) || path === '/api/providers/pinterest/publishing/source';
-  return read.test(path) || boards.test(path) || path === '/api/providers/social/readiness';
+  return read.test(path) || boards.test(path) || path === '/api/providers/social/readiness' ||
+    path === '/api/providers/linkedin/publishing/pages';
 }
 
 function confirmation(path, body) {
@@ -59,6 +60,7 @@ export async function batchRequest(
           credentials: 'same-origin',
           cache: 'no-store',
           redirect: 'error',
+          ...(post && path.endsWith('/schedule') ? {keepalive: true} : {}),
           signal: active,
           body: post ? JSON.stringify(body) : undefined
         });

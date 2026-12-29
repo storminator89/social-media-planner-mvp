@@ -103,5 +103,5 @@ export function createPlannerEditorial({
       }
     });
   }
-  return {openEditorialPlan, refreshBriefing, showCampaigns, editProposal};
+  return {openEditorialPlan, refreshBriefing, showCampaigns, editProposal, scheduleProposals: commits.schedule};
 }

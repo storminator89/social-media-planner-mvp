@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {hash,randomBytes} from 'node:crypto';
 import {validateLinkedInAuthorization} from '../../public/linkedin-connection.js';
+import {readLinkedInPages,previewLinkedInPageSlot,approveSocialSlot} from '../../public/queue-batch-social.js';
 import {normalizeAIInput} from '../../modules/ai/contracts.mjs';
 import test from 'node:test';
 import {createAutomationHandler} from '../../modules/automation/http.mjs';
@@ -1117,6 +1118,38 @@ for(const cancel of [true,false])test('Sites wake-up · organization video only 
   await run();
   assert.equal(h.writes.length,cancel?0:1);
   if(!cancel)assert.equal(h.writes[0].author,'urn:li:organization:123');
+});
+
+test('weekly Page reviews bind the organization through the hosted hourly queue, never the member profile',async t=>{
+  const h=await harness(t,{includeLinkedIn:true});
+  await linkPage(h);
+  h.env.TAKT_CLOUD_QUEUE_MINUTES='60';
+  const tick=()=>h.read('/mcp',{jsonrpc:'2.0',method:'tools/call',id:1,
+    params:{name:'run_due_queue',arguments:{}}});
+  await tick();
+  const body='ForgeIdeas · Werkstattbericht';
+  const {source}=await h.plan({provider:'linkedin',body});
+  const item={provider:'linkedin',...source,scheduledAt:new Date(due).toISOString(),timezone,text:body,media:null};
+  const paths=[];
+  const options={now:()=>now,fetcher:async(path,init)=>{
+    paths.push(path);
+    const result=await h.call(path,init.body?JSON.parse(init.body):undefined);
+    return Response.json(result.data,{status:result.status});
+  }};
+  const {pages}=await readLinkedInPages(options);
+  assert.throws(()=>previewLinkedInPageSlot(item,{...pages[0]},options));
+  const proof=await previewLinkedInPageSlot(item,pages[0],options);
+  assert.equal(proof.targetLabel,'Unternehmensseite · ForgeIdeas');
+  assert.equal(proof.hourly,true);
+  assert.equal(proof.issue,undefined);
+  assert.deepEqual(await approveSocialSlot(item,proof,options),{state:'scheduled'});
+  assert.deepEqual(paths,['pages','preview','schedule'].map(action=>linkedin+action));
+  assert.equal(h.writes.length,0);
+  h.setTime(due+45*minute);
+  await tick();
+  await tick();
+  assert.equal(h.writes.length,1);
+  assert.equal(h.writes[0].author,'urn:li:organization:123');
 });
 
 for(const cancel of [true,false])test('cloud queue · approved company posts without per-post registration, cancel='+cancel,async t=>{

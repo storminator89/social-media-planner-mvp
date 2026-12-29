@@ -120,7 +120,8 @@ async function preview(item,immediate,{board,signal,fetcher=globalThis.fetch,now
     if (!active(account,time) || time >= expiresAtMs) throw Error('SOCIAL_REVIEW_EXPIRED');
     if (signal?.aborted || !matches(slot,item)) throw changed();
     const reason = immediate ? null : data.canSchedule ? timing(slot,time,account) : data.scheduleIssue ?? 'unavailable';
-    const review = Object.freeze({id,targetLabel,expiresAtMs,board,...(reason ? {issue:scheduleIssueMessage(reason)} : {})});
+    const review = Object.freeze({id,targetLabel,expiresAtMs,board,...(data.hourly && {hourly:true}),
+      ...(reason ? {issue:scheduleIssueMessage(reason)} : {})});
     reviews.set(review,{slot,account,signal});
     return review;
   } catch (error) {

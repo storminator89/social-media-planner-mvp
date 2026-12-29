@@ -43,6 +43,14 @@ Die Screenshots zeigen die aktuelle Oberfläche mit Beispieldaten aus der fiktiv
 
 </details>
 
+### Eine Woche freigeben
+
+Im gehosteten Takt öffnest du **Planung → Woche prüfen**. Du siehst pro Termin den genauen Kanaltext, das Medium und das Zielkonto. Für LinkedIn und Pinterest wählst du bei Bedarf einmal die Unternehmensseite oder Pinnwand für die Woche aus. Über **Woche freigeben** bestätigst du alle versandbereiten Varianten. Einzelne kannst du vorher abwählen.
+
+[![Wochenfreigabe mit fünf Kanalvarianten, einer LinkedIn-Unternehmensseite und den Versandzeiten für ein Beispielatelier](docs/bilder/wochenfreigabe.png)](docs/bilder/wochenfreigabe.png)
+
+Nach der Bestätigung läuft der Versand bei geschlossenem Browser weiter. Der Kalender unterscheidet **Freigegeben** und **Veröffentlicht**. [Kanäle, Zeitfenster und offene Freigaben](docs/versand.md#woche-freigeben)
+
 ### Medien je Kanal
 
 Im Editor kannst du denselben Beitrag mit unterschiedlichen Anhängen vorbereiten, etwa einem Foto für Facebook und einem Hochkantvideo für Instagram. Öffne dazu den jeweiligen Kanalreiter und wähle **Medien je Kanal**. [Varianten und Medien verwalten](docs/redaktion.md#medien-je-kanal)

@@ -1,4 +1,5 @@
 import {linkedInPages} from './linkedin.mjs';
+import {receiptScope} from '../providers/receipt-scope.mjs';
 import {boundedJSON,OAuthHttpError,OAUTH_HTTP_HEADERS, trustedRequestOwner} from '../oauth/http-primitives.mjs';
 import {canSchedule,claim,conflicts,finish,getPublication,history,insertReview,receipt,sameGrant,savedVariant,scheduleIssue} from './publication-store.mjs';
 import {dispatch,socialSite,publishingTargets,validSocialPost} from './publishing.mjs';
@@ -165,7 +166,7 @@ export async function handleSocialPublishing(request,env,{transport,clock=Date.n
       write && (origin!==url.origin || request.headers.get('X-Planner-Request')!=='1')) return fail('CROSS_ORIGIN_REQUEST',403);
   const bookmark=url.searchParams.get('bookmark');
   if (url.hash || (action==='status'?url.searchParams.size!==1:action==='boards'?
-      url.search && (url.searchParams.size!==1 || !validPinBookmark(bookmark)):url.search)) return invalid();
+      url.search && (url.searchParams.size!==1 || !validPinBookmark(bookmark)):!journal && url.search)) return invalid();
   if (write && !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get('Content-Type')??'')) return fail('JSON_REQUIRED',415);
   try {
     const owner=trustedRequestOwner(request);
@@ -177,13 +178,15 @@ export async function handleSocialPublishing(request,env,{transport,clock=Date.n
     }
     const scope={provider,owner,siteOrigin:url.origin,siteId:sites[provider],transport,clock};
     if (journal) {
-      const result=await history(env.DB,{...scope,sites});
+      const filter=url.search && await receiptScope(request,env.DB,owner);
+      if (url.search && !filter) return invalid();
+      const result=await history(env.DB,{...scope,sites},filter);
       const accounts=await Promise.allSettled(providers.map(id=>directTargets[id](env,{...scope,provider:id})));
       const readyProviders=providers.filter((_,i)=>!!accounts[i].value);
       const renewals=await Promise.allSettled(providers.filter((_,i)=>accounts[i].value===null)
         .map(id=>renewablePublisher(id,env,scope)));
       const renewableProviders=renewals.map(item=>item.value).filter(Boolean);
-      return reply({...result,readyProviders,...(renewableProviders.length?{renewableProviders}:{})});
+      return reply({...result,...(filter && {scope:filter}),readyProviders,...(renewableProviders.length?{renewableProviders}:{})});
     }
     const limit=provider==='reddit' && action==='preview'?128000:25000;
     const body=write?await boundedJSON(request,limit):{id:url.searchParams.get('id'),bookmark};

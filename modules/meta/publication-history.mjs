@@ -25,7 +25,7 @@ export function metaPublicationState(status) {
   return ['preparing','sending'].includes(status) ? 'unconfirmed' : status;
 }
 
-export async function readMetaPublicationHistory(db, siteOrigin, owner) {
+export async function readMetaPublicationHistory(db, siteOrigin, owner, scope = null) {
   const rows = await db.prepare(`SELECT r.id,r.provider,r.status,r.source_post_id,r.source_variant_id,r.source_channel_id,
       r.recorded_at_ms,r.remote_id,r.target_label,r.warning,
       CASE WHEN r.source_variant_id IS NULL THEN NULL
@@ -40,7 +40,9 @@ export async function readMetaPublicationHistory(db, siteOrigin, owner) {
     LEFT JOIN planner_posts AS p ON p.owner_id=v.owner_id AND p.id=v.post_id
     LEFT JOIN planner_channels AS c ON c.owner_id=v.owner_id AND c.id=v.channel_id
     WHERE r.site_origin=? AND r.owner_id=? AND r.status<>'review'
-    ORDER BY r.recorded_at_ms DESC,r.id DESC LIMIT ?`).bind(siteOrigin,owner,historyLimit+1).all();
+      ${scope ? 'AND r.source_post_id IN (SELECT value FROM json_each(?))' : ''}
+    ORDER BY r.recorded_at_ms DESC,r.id DESC LIMIT ?`).bind(siteOrigin,owner,
+      ...(scope ? [JSON.stringify(scope.posts)] : []),historyLimit+1).all();
   const receipts = rows.results.slice(0,historyLimit).map(row => ({
     id:row.id,
     provider:row.provider,

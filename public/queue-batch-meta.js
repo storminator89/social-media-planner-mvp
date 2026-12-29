@@ -49,14 +49,14 @@ function refusal(status,value,immediate=false) {
   return status === expected ? message : null;
 }
 
-function source(item,immediate) {
+function source(item,immediate,week=false) {
   const {provider,text,postId,channelId,revision,scheduledAt,timezone,media} = item;
   if (immediate) {
     if (item.mode !== 'immediate' || scheduledAt !== null || timezone !== null ||
         Object.keys(item).sort().join(',') !== 'channelId,media,mode,postId,provider,revision,scheduledAt,text,timezone' ||
         channelId !== provider && CHANNELS.some(channel=>channel.id===channelId)) throw Error(invalid);
   } else if (item.mode !== undefined || !instant(scheduledAt) || !isTimeZone(timezone) || timezone.length > 100) throw Error(invalid);
-  if(provider==='facebook' && media?.type==='video/mp4')throw Error(invalid);
+  if(provider==='facebook' && media?.type==='video/mp4' && (!week || immediate))throw Error(invalid);
   const items = normalizeMediaItems(media === null ? [] : [media]);
   if (!metaHandoffReference(postId,channelId,revision) || !canSendMetaMedia(provider,items) ||
       items.length && (!label(items[0].name) || !items[0].alt.isWellFormed()) ||
@@ -66,7 +66,8 @@ function source(item,immediate) {
   return {body,media:items[0] ?? null,scheduledAt,timezone};
 }
 
-function windowIssue(scheduledAt,time) {
+function windowIssue(scheduledAt,time,native=false) {
+  if (native && scheduleTooSoon(scheduledAt,time,true)) return scheduleIssueMessage('facebook_too_soon');
   if (scheduleTooSoon(scheduledAt,time)) return scheduleIssueMessage('too_soon');
   if (Date.parse(scheduledAt) - time > 30 * 86400000) return scheduleIssueMessage('too_late');
 }
@@ -108,22 +109,25 @@ function readPreview(value,expected,account,time) {
     if (hasSlot || hasIssue || !metaId(targetId)) throw Error(invalid);
     return Object.freeze({id,targetLabel,expiresAtMs:Math.min(expiresAtMs,account.expiresAtMs)});
   }
+  const native = facebook && value.schedule?.nativeFacebook===true;
+  const hourly = value.schedule?.hourly===true;
   let issue;
   if (hasSlot) {
     if (hasIssue || value.schedule?.scheduledAt !== scheduledAt || value.schedule.timezone !== timezone ||
-        Object.keys(value.schedule).length !== (facebook && value.schedule.nativeFacebook===true ? 3 : 2)) throw Error(invalid);
-    issue = windowIssue(scheduledAt,time);
+        Object.keys(value.schedule).length !== (native || hourly ? 3 : 2)) throw Error(invalid);
+    issue = windowIssue(scheduledAt,time,native);
     if (!issue && Date.parse(scheduledAt) >= account.expiresAtMs) issue = scheduleIssueMessage('access_expires');
   } else {
     issue = scheduleIssueMessage(hasIssue ? value.scheduleIssue : 'unavailable');
   }
-  return Object.freeze({id,targetLabel,expiresAtMs,...(issue ? {issue} : {})});
+  return Object.freeze({id,targetLabel,expiresAtMs,...(native && {nativeFacebook:true}),
+    ...(hourly && {hourly:true}),...(issue ? {issue} : {})});
 }
 
-async function preview(item,immediate,{fetcher=globalThis.fetch,now=Date.now,signal}={}) {
+async function preview(item,immediate,{fetcher=globalThis.fetch,now=Date.now,signal}={},week=false) {
   let message;
   try {
-    const expected = source(item,immediate);
+    const expected = source(item,immediate,week);
     const status = await readiness(expected.body.provider,{fetcher,signal});
     const time = now();
     message = grantIssue(status,expected.body.provider,time);
@@ -136,9 +140,9 @@ async function preview(item,immediate,{fetcher=globalThis.fetch,now=Date.now,sig
       throw Error(message);
     }
     const review = readPreview(result.value,expected,status.connection,now());
-    if (signal?.aborted || JSON.stringify(expected) !== JSON.stringify(source(item,immediate))) throw Error(invalid);
+    if (signal?.aborted || JSON.stringify(expected) !== JSON.stringify(source(item,immediate,week))) throw Error(invalid);
     // Keep the approved source out of the DOM. A copied ID cannot authorize a different variant.
-    previews.set(review,{expected,immediate,account:immediate ? status.connection : null,signal});
+    previews.set(review,{expected,immediate,week,account:immediate ? status.connection : null,signal});
     return review;
   } catch {
     throw Error(message ?? invalid);
@@ -146,11 +150,13 @@ async function preview(item,immediate,{fetcher=globalThis.fetch,now=Date.now,sig
 }
 
 export const previewMetaSlot = (item,options) => preview(item,false,options);
+export const previewMetaWeekSlot = (item,options) => preview(item,false,options,true);
 export const previewMetaNow = (item,options) => preview(item,true,options);
 
 async function schedule(review,{body,scheduledAt,timezone},fetcher) {
   try {
-    const {status,value} = await batchRequest(publishing+'schedule',{id:review.id,confirm:true},{fetcher});
+    const {status,value} = await batchRequest(publishing+'schedule',{id:review.id,confirm:true},
+      {fetcher,timeoutMs:review.nativeFacebook ? 55000 : 15000});
     if (status !== 200) {
       const message = refusal(status,value);
       return message ? blocked(message) : unknown();
@@ -158,7 +164,8 @@ async function schedule(review,{body,scheduledAt,timezone},fetcher) {
     if (value?.id !== review.id || value.provider !== body.provider || value.state !== 'scheduled' || value.scheduled !== true ||
         value.scheduledAt !== scheduledAt || value.timezone !== timezone || value.targetLabel !== review.targetLabel ||
         value.postId !== body.source.postId || value.channelId !== body.source.channelId || !id(value.variantId) ||
-        !instant(value.recordedAt) || Object.keys(value).length !== (body.provider==='facebook' && value.nativeFacebook===true ? 12 : 11)) return unknown();
+        !instant(value.recordedAt) || value.nativeFacebook !== review.nativeFacebook ||
+        Object.keys(value).length !== (review.nativeFacebook ? 12 : 11)) return unknown();
     return {state:'scheduled'};
   } catch {
     return unknown();
@@ -212,14 +219,14 @@ async function submit(item,review,entry,{fetcher,now,signal}) {
 async function approve(item,review,immediate,{fetcher=globalThis.fetch,now=Date.now,signal}={}) {
   const entry = previews.get(review);
   try {
-    if (!entry || entry.immediate !== immediate || JSON.stringify(source(item,immediate)) !== JSON.stringify(entry.expected)) return blocked(changed);
+    if (!entry || entry.immediate !== immediate || JSON.stringify(source(item,immediate,entry.week)) !== JSON.stringify(entry.expected)) return blocked(changed);
     if (entry.result) return entry.result;
     if (immediate && entry.signal) signal = signal ? AbortSignal.any([entry.signal,signal]) : entry.signal;
     if (immediate && signal?.aborted) return blocked(changed);
     if (review.issue) return blocked(review.issue);
     const time = now();
     if (!Number.isSafeInteger(time) || time < 0 || time >= review.expiresAtMs) return blocked(expired);
-    const issue = !immediate && windowIssue(entry.expected.scheduledAt,time);
+    const issue = !immediate && windowIssue(entry.expected.scheduledAt,time,review.nativeFacebook);
     if (issue) return blocked(issue);
   } catch {
     return blocked(changed);

@@ -88,7 +88,7 @@ function renderDraftRows(rows,channels,channel,renderDelivery){
 }
 
 export function renderChannelQueue(state,{channel='all',query='',tag='',status='planned',now=new Date(),available=true,journal,
-  renderAgenda,renderDelivery=()=>'',actionsExpanded=false,modeControls=''}={}){
+  renderAgenda,renderDelivery=()=>'',actionsExpanded=false,modeControls='',weekAction=''}={}){
   if(!available)return '<p class="queue-unavailable" role="status">Planung nicht verfügbar. Bitte lade die Seite neu.</p>';
   const {channelName,zone,rows,counts}=channelQueue(state,{channel,query,tag,status,now,journal});
   const filtered=!!query||!!tag;
@@ -106,6 +106,7 @@ export function renderChannelQueue(state,{channel='all',query='',tag='',status='
     <header class="queue-toolbar channel-queue-controls">
       ${modeControls}
       <div class="queue-toolbar-actions">
+        ${draftView?'':weekAction}
         ${context?`<span class="queue-context">${context}</span>`:''}
         ${renderStatusFilters(status,counts)}
         ${rows.length?fillSlots:''}
