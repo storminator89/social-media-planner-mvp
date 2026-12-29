@@ -2222,7 +2222,8 @@ const aiPost=plannerLoaded&&!localFallback?takePost():null;
 const studioDraftLink=/^#drafts\?post=(studio-[A-Za-z0-9_-]{1,93}|review-[a-f0-9-]{36}-[0-9]{1,12})$/.exec(location.hash)?.[1];
 const queuePostLink=/^#queue\?post=([A-Za-z0-9_-]{1,100})$/.exec(location.hash)?.[1];
 const deliveryAlertLink=location.hash==='#versandwarnungen';
-const designerLink=location.hash==='#designer';
+const designerRoute=hash=>/^#designer(?:\?season=([a-z]{3,16}))?$/.exec(hash);
+const designerLink=designerRoute(location.hash);
 if(queuePostLink){
   view='queue';
   queueStatus=queueStatusForPost(queuePostLink);
@@ -2798,7 +2799,7 @@ if(plannerLoaded && !localFallback && !document.querySelector('dialog[open]')){
 // The graphics editor is loaded on demand. A design and its rendered images
 // have separate lifecycles. Always hand images through the transactional picker.
 let designerOpening=false;
-async function showDesigner(button){
+async function showDesigner(button,season){
   if(designerOpening||$('#takt-designer'))return;
   $('#more-dialog')?.close();
   if($('#nav-library'))$('#nav-library').open=false;
@@ -2829,6 +2830,7 @@ async function showDesigner(button){
     const {openDesigner}=await import('./designer/index.js');
     if(blocked()||inEditor!==$('#composer').open)return;
     await openDesigner({
+      season,
       channel:channels[0]||(channel!=='all'?channel:undefined),channels,inEditor,source,images,replacing,
       assist(options){
         openAIDesk({...options,inEditor:true,channels,...(inEditor?{brands:composerBrands}:{})});
@@ -2862,7 +2864,7 @@ async function showDesigner(button){
         if(caption&&(!$('#post-text').value.trim()||replacing&&previousCaption===$('#post-text').value))applyCaption(caption);
       },
       closed(){
-        if(location.hash==='#designer')history.replaceState(null,'','#'+view);
+        if(designerRoute(location.hash))history.replaceState(null,'','#'+view);
         if(!$('#composer').open)button?.focus({preventScroll:true});
       }
     });
@@ -2873,5 +2875,8 @@ document.addEventListener('click',event=>{
   const button=event.target.closest?.('[data-open-designer]');
   if(button)void showDesigner(button);
 });
-window.addEventListener('hashchange',()=>{if(location.hash==='#designer')void showDesigner()});
-if(designerLink&&!document.querySelector('dialog[open]'))void showDesigner();
+window.addEventListener('hashchange',()=>{
+  const route=designerRoute(location.hash);
+  if(route)void showDesigner(undefined,route[1]);
+});
+if(designerLink&&!document.querySelector('dialog[open]'))void showDesigner(undefined,designerLink[1]);

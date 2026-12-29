@@ -34,6 +34,7 @@ const offerKeys = [
   'offer',
   'brand-card',
   'offer-table',
+  'product-slides',
   'offer-import',
   'offer-logo',
   'offer-image',

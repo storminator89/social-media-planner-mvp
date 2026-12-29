@@ -1,7 +1,15 @@
 import {allProducts, buildFlyer} from './market.js';
 import {assignFiles, keepsLayout, productKey} from './product-list.js';
 import {uploadPhoto} from './photos.js';
-import {displayPrice, marketStyles, offerStyle, productLabels, readProducts, saleInfo} from './offers.js';
+import {
+  displayPrice,
+  marketStyles,
+  offerStyle,
+  productLabels,
+  readProducts,
+  saleInfo,
+  seasonalCirculars
+} from './offers.js';
 import {btn, esc, popup, small, decide} from './ui.js';
 import {paint} from './render.js';
 
@@ -17,8 +25,17 @@ function table(rows) {
     )
     .join('')}</tbody></table>`;
 }
-const sample =
-  'Produkt;Neuer Preis;Einheit;Alter Preis;Grundpreis;Tiefstpreis\nRispentomaten;1,49;500 g;1,99;2,98 €/kg;1,89\nErdbeeren;2,49;250 g;2,99;9,96 €/kg;2,99\nBananen;1,29;pro kg;1,79;;1,59';
+export function sampleList(style, size) {
+  const heading = 'Produkt;Neuer Preis;Einheit;Alter Preis;Grundpreis;Tiefstpreis';
+  const seasonal = seasonalCirculars.find(t => t.season === style);
+  if (!seasonal)
+    return (
+      heading +
+      '\nRispentomaten;1,49;500 g;1,99;2,98 €/kg;1,89\nErdbeeren;2,49;250 g;2,99;9,96 €/kg;2,99\nBananen;1,29;pro kg;1,79;;1,59'
+    );
+  const examples = allProducts({pages: [seasonal.create(size)]});
+  return [heading, ...examples.map(p => fields.map(key => p[key]).join(';'))].join('\n');
+}
 
 export function offerTable({root, s, pictures, notify, library, retail}, paste = false) {
   const initial = offerStyle(s.page.template) ?? {style: 'original', capacity: 1};
@@ -26,11 +43,19 @@ export function offerTable({root, s, pictures, notify, library, retail}, paste =
   let recent = [];
   let rows = allProducts(s.data).map(p => ({...p, original: p.name}));
   if (!rows.length) rows = [empty()];
+  const choices = season =>
+    Object.entries(marketStyles)
+      .filter(([, t]) => !!t.season === season)
+      .map(
+        ([id, t]) => `<option value="${id}" ${id === initial.style ? 'selected' : ''}>${esc(t.name)}</option>`
+      )
+      .join('');
   const styles =
     (single ? '<option value="original" selected>Diese Vorlage</option>' : '') +
-    Object.entries(marketStyles)
-      .map(([id, t]) => `<option value="${id}" ${id === initial.style ? 'selected' : ''}>${esc(t.name)}</option>`)
-      .join('');
+    choices(false) +
+    '<optgroup label="Saison">' +
+    choices(true) +
+    '</optgroup>';
   const per = [1, 2, 3, 4, 5, 6]
     .map(n => `<option value="${n}" ${n === initial.capacity ? 'selected' : ''}>${n}</option>`)
     .join('');
@@ -43,7 +68,7 @@ export function offerTable({root, s, pictures, notify, library, retail}, paste =
         <label>Pro Seite<select name="capacity">${per}</select></label>
         ${btn('use-csv', 'table', 'Liste einfügen', 'gd-soft')}</div>
       <section class="gd-import" hidden>
-        <label>Aus Excel oder als CSV<textarea rows="6" name="paste" maxlength="64000" placeholder="${esc(sample)}"></textarea></label>
+        <label>Aus Excel oder als CSV<textarea rows="6" name="paste" maxlength="64000" placeholder="${esc(sampleList(initial.style, s.size))}"></textarea></label>
         <div class="gd-row">
           ${btn('pick-csv', 'upload', 'CSV laden', 'gd-outline')}
           <input type="file" name="upload" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" hidden>
@@ -153,7 +178,9 @@ export function offerTable({root, s, pictures, notify, library, retail}, paste =
       confirm.disabled = area.hidden;
       const keep = keepsLayout(s.data, s.index, settings(), rows.length);
       const count = data.pages.length === 1 ? '1 Seite' : data.pages.length + ' Seiten';
-      confirm.querySelector('span').textContent = keep ? 'Angebote übernehmen' : 'Durch ' + count + ' ersetzen';
+      confirm.querySelector('span').textContent = keep
+        ? 'Angebote übernehmen'
+        : 'Durch ' + count + ' ersetzen';
       const shots = allProducts(data).filter(p => p.source).length;
       message(
         area.hidden
@@ -181,7 +208,8 @@ export function offerTable({root, s, pictures, notify, library, retail}, paste =
       const index = Number(target.dataset.row);
       const item = rows[index],
         field = target.dataset.cell;
-      const calculated = (field === 'price' || field === 'unit') && item.base && item.base === saleInfo(item).base;
+      const calculated =
+        (field === 'price' || field === 'unit') && item.base && item.base === saleInfo(item).base;
       if (calculated) item.autoBase = true;
       if (field === 'base') item.autoBase = false;
       item[field] = target.value;
@@ -194,6 +222,7 @@ export function offerTable({root, s, pictures, notify, library, retail}, paste =
       timer = setTimeout(preview, 150);
     } else if (target !== csv && target.type !== 'file') {
       setLayout();
+      if (target === control('style')) csv.placeholder = sampleList(settings().style, s.size);
       preview();
     }
   }
@@ -229,7 +258,11 @@ export function offerTable({root, s, pictures, notify, library, retail}, paste =
       if (!chosen.size)
         throw Error('Kein Treffer. Der Dateiname muss dem Artikel entsprechen, z. B. Erdbeeren.jpg.');
       const info = `${chosen.size} von ${files.length} Dateien passen zu ${matches.size} Artikeln. Die zugeordneten Fotos werden in der Mediathek gespeichert.`;
-      if (!(await decide(modal, 'Fotos nach Dateiname zuordnen?', info, 'Fotos übernehmen', {icon: 'image-plus'})))
+      if (
+        !(await decide(modal, 'Fotos nach Dateiname zuordnen?', info, 'Fotos übernehmen', {
+          icon: 'image-plus'
+        }))
+      )
         return;
       const imported = new Map();
       const stop = e => e.preventDefault();
@@ -263,7 +296,7 @@ export function offerTable({root, s, pictures, notify, library, retail}, paste =
     const key = button.dataset.gd;
     if (key === 'use-csv') return showImport(!area.hidden);
     if (key === 'sample') {
-      csv.value = sample;
+      csv.value = sampleList(settings().style, s.size);
       return;
     }
     if (key === 'pick-csv') return control('upload').click();

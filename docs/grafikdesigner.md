@@ -6,7 +6,7 @@
 
 ## Eine Vorlage anpassen
 
-Wähle zuerst ein Format, dann ein Motiv. Unter den 123 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei Motiven mit dem Hinweis **4 Seiten** kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
+Wähle zuerst ein Format, dann ein Motiv. Unter den 130 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei Motiven mit dem Hinweis **4 Seiten** kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
 
 [![Drei ausgewählte Seiten aus dem Reisekarussell](bilder/designer-karussell.jpg)](bilder/designer-karussell.jpg)
 
@@ -27,9 +27,18 @@ Mit dem Herz unter einer Vorlage legst du sie unter **Favoriten** ab. **Zuletzt*
 | Motiv | Direkt anpassen |
 | --- | --- |
 | Angebot | Produktfoto, Menge, Streichpreis, neuer Preis und Marktlogo. Der Rabatt reagiert auf die eingegebenen Preise und gegebenenfalls den Tiefstpreis. |
+| Wochenprospekt | Trage bis zu sechs Produkte pro Seite ein oder übernimm bis zu 60 Artikel aus deiner Preisliste. Passende Fotos findet Takt über den vollständigen Artikelnamen. |
 | Plakat | Datum, Ort, Titel und Bild der Veranstaltung. |
 | Story | Gutscheinwert, Code oder Aktionsaufruf. Für Instagram und Facebook öffnet **Story in 9:16** die Vorlage direkt mit 1080 × 1920 Pixeln. Ein Klick auf das Bild verwendet die oben gewählte Größe. |
 | Karussell | **4 Seiten** öffnet die Auswahl für ein Rezept, eine Anleitung oder Tipps. Wähle dort einzelne Seiten aus. |
+
+### Vom Prospekt zum Produktpost
+
+1. Öffne einen Saisonprospekt, zum Beispiel **Sommer → Sommerfrische**. Über **Angebote → Liste einfügen** übernimmst du deine Preise. Die Tabelle bietet unter **Saison** alle sieben Gestaltungen.
+2. Wähle **Angebote → Einzelmotive erstellen**. Takt zeigt dir für jedes Produkt der aktuellen Seite eine Vorschau mit deinem Logo, dem Aktionszeitraum und den Preisen.
+3. Lass die gewünschten Motive ausgewählt und klicke auf **Als neues Design speichern**. Ein Motiv ergibt einen Einzelbeitrag, mehrere ergeben ein Karussell. Der Prospekt bleibt separat gespeichert.
+
+[![Die Motivauswahl mit Wassermelone, Eis, Orangenlimonade und Pfirsichen](bilder/designer-einzelmotive.jpg)](bilder/designer-einzelmotive.jpg)
 
 Vor der Veröffentlichung ersetzt du die Beispiele für Preise, Codes, Fristen und Teilnahmebedingungen. Der Designer erstellt Grafiken. Einen interaktiven Umfrage-Sticker fügst du in der jeweiligen Plattform hinzu.
 

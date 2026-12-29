@@ -1,4 +1,5 @@
 import {storeHeader, arrangeProducts} from './market-layout.js';
+import {seasonalStyles, seasonTrim, finishCircular, circularTemplates} from './season-market.js';
 import {designLimits} from '../workflows/design-model.mjs';
 import {artboard, left, right} from './artboard.js';
 import {changeText} from './text.js';
@@ -13,6 +14,7 @@ export const productLabels = Object.freeze({
   reference: '30-Tage-Tiefstpreis'
 });
 export const marketStyles = Object.freeze({
+  ...seasonalStyles,
   markt: {
     name: 'Wochenmarkt',
     bg: '#005a3a',
@@ -173,11 +175,31 @@ export function showPrevious(offer) {
     price = cents(offer.price);
   return !!offer.old?.trim() && !!offer.price?.trim() && (old === null || price === null || old > price);
 }
+// A label can describe the product on either side of one exact quantity.
+// Don't infer a weight from multipacks, ranges or competing measurements.
+function packSize(unit) {
+  const parts = (unit || '')
+    .trim()
+    .split(/[·/]/)
+    .map(s => s.trim());
+  if (parts.length > 2) return null;
+  const words = s =>
+    /^[\p{L}][\p{L} -]+$/u.test(s) && !/^(?:ab|bis|ca|statt|etwa|circa|oder|je|kg|ml|liter)$/i.test(s);
+  let amount = parts[0];
+  if (parts.length === 2) {
+    if (words(parts[0])) amount = parts[1];
+    else if (!words(parts[1])) return null;
+  } else {
+    const [size, detail, ...rest] = amount.split(/\bmit\b/i);
+    if (detail !== undefined && !rest.length && words(detail.trim())) amount = size.trim();
+  }
+  return /^(\d{1,6})(?:[.,](\d{1,3}))?\s*(kg|g|l|ml|liter)$/i.exec(amount);
+}
 export function saleInfo(offer) {
   const n = cents(offer.price),
     was = cents(offer.reference?.trim() || offer.old);
   if (!n) return {};
-  const quantity = /^(\d{1,6})(?:[.,](\d{1,3}))?\s*(kg|g|l|ml|liter)$/i.exec(offer.unit?.trim() || '');
+  const quantity = packSize(offer.unit);
   let base;
   const count = quantity && Number(quantity[1]) * 1000 + Number((quantity[2] || '').padEnd(3, '0'));
   if (count) {
@@ -357,8 +379,10 @@ export function makeCatalog(
 ) {
   const theme = marketStyles[style];
   const area = artboard(`offers-${style}-${capacity}`, size, theme.bg);
+  if (theme.season) seasonTrim(area, theme.season);
   storeHeader(area, {brand, range, title, logo, address, page, total}, theme);
   arrangeProducts(area, products, theme, productCard);
+  if (theme.season) finishCircular(area, theme.season);
   for (const [index, product] of products.entries()) {
     const slot = 'item' + index;
     if (product.reference) setReference(area.page, slot, product.reference);
@@ -411,6 +435,7 @@ export function replaceSource(layer, source) {
     delete layer.tilt;
   }
 }
+export const seasonalCirculars = circularTemplates(makeCatalog, marketExamples);
 export const marketTemplates = [
   ['ernte', 4, 'Frische der Woche', 'Frische der Woche', 'GRÜNMARKT', [0, 1, 7, 8]],
   ['knall', 4, 'Preisknaller', 'ANGEBOTE DER WOCHE', 'MARKTHALLE', [2, 10, 4, 6]],

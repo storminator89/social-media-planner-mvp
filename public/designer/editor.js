@@ -290,13 +290,13 @@ export function editor(shared, entry, index = 0, saveNow = false) {
       ctx.photoTarget = target;
       panels.show('photos');
     },
-    copy(data) {
+    copy(data, index = s.index) {
       return task('Kopie wird gespeichert', async () => {
         await save();
         if (saver.unsaved) return;
         const copy = {id: uid(), version: null, data};
         copy.version = await library.save(copy.id, null, copy.data);
-        open(copy, s.index);
+        open(copy, index);
       });
     }
   });

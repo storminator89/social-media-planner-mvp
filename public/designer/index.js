@@ -4,6 +4,7 @@ import {loadDesignFonts, pictureStore} from './render.js';
 import {preferences} from './typography.js';
 import {gallery} from './gallery.js';
 import {templatePreferences} from './template-search.js';
+import {seasonById} from './seasons.js';
 import {editor} from './editor.js';
 import {icon, btn, esc} from './ui.js';
 
@@ -42,11 +43,12 @@ export async function openDesigner(host) {
     running = false,
     messageId;
   const pictures = pictureStore();
+  const initialSeason = seasonById(host.season);
   const settings = {
     section: host.section || 'templates',
     size: defaultSize(host.channel),
-    category: host.category || 'Alle',
-    season: '',
+    category: initialSeason ? 'Saison' : host.category || 'Alle',
+    season: initialSeason?.id || '',
     weekly: new Set(),
     query: ''
   };

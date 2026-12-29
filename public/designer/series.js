@@ -1,4 +1,4 @@
-import {btn, icon, popup} from './ui.js';
+import {btn, esc, icon, popup} from './ui.js';
 import {thumbnails} from './thumbnails.js';
 import {newDesign, updatePageNumbers} from './templates.js';
 import {applyMarket} from './market.js';
@@ -6,17 +6,24 @@ import {designLimits} from '../workflows/design-model.mjs';
 
 export function chooseSlides(ctx, item, size, available = designLimits.pages, source = null) {
   const doc = applyMarket(newDesign(item, size, source), ctx.library.index.market?.profile);
-  const title = ctx.s ? 'Einfügen' : 'Design öffnen';
+  return chooseDesignPages(ctx, doc, {heading: item.name, available});
+}
+
+export function chooseDesignPages(
+  ctx,
+  doc,
+  {heading, available = designLimits.pages, title = ctx.s ? 'Einfügen' : 'Design öffnen', labels = []}
+) {
   const all = doc.pages;
   const dlg = popup(
     ctx.root,
-    item.name,
+    heading,
     `<div class="gd-pop-body gd-slides">
    ${all
      .map(
        (p, i) => `<button type="button" class="gd-slide" aria-pressed="${i < available}" data-slide="${i}">
       <span class="gd-sheet"><canvas aria-hidden="true"></canvas></span>
-      <span>Seite ${i + 1} ${icon('check')}</span></button>`
+      <span><span>${esc(labels[i] || 'Seite ' + (i + 1))}</span> ${icon('check')}</span></button>`
      )
      .join('')}
    </div>
@@ -39,7 +46,7 @@ export function chooseSlides(ctx, item, size, available = designLimits.pages, so
     apply.disabled = !n || n > available;
   }
   picks.forEach((b, i) => {
-    thumbs.add(b.querySelector('canvas'), () => all[i], size, 500);
+    thumbs.add(b.querySelector('canvas'), () => all[i], doc.size, 500);
     b.onclick = () => {
       b.setAttribute('aria-pressed', String(!checked(b)));
       refresh();
