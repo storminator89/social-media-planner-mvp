@@ -1,5 +1,6 @@
 import {clamp, uid, normalizeLayer, orderLayers} from './layers.js';
 import {layerStyle, applyStyle} from './styling.js';
+import {photoPaintColors} from './photo-presets.js';
 import {collage} from './collage.js';
 import {exchangePhotos} from './grids.js';
 import {offerAction, offerInput} from './retail.js';
@@ -510,7 +511,13 @@ export function inputAction(ctx, input, commit = false) {
   } else if (has('quick')) s.setText(input.dataset.quick, input.value);
   else if (has('image-search')) searchImages(root, input.value);
   else if (has('edit-text') && s.item?.type === 'text') s.setText(s.item.id, input.value);
-  else if (has('edge')) {
+  else if (has('fx-ink')) {
+    const key = input.dataset.fxInk;
+    if (s.item?.type === 'photo' && photoPaintColors.includes(key) && /^#[0-9a-f]{6}$/i.test(input.value)) {
+      s.patch({[key]: input.value}, key, 'input');
+      if (commit) ctx.update('change');
+    }
+  } else if (has('edge')) {
     if (s.item?.type === 'photo')
       s.patch(
         l => {

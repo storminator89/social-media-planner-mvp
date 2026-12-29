@@ -211,6 +211,10 @@ export const designArtwork = Object.freeze({
   pasta: 'Pasta mit Tomate',
   alley: 'Altstadt am Mittelmeer',
   spritz: 'Aperitif am Meer',
+  burger: 'Cheeseburger',
+  butterroll: 'Buttercroissant',
+  smoothie: 'Erdbeerdrink',
+  mango: 'Mango',
   tomato: 'Tomaten',
   avocado: 'Avocado',
   berries: 'Erdbeeren',
@@ -246,6 +250,13 @@ export const textEffects = Object.freeze({
   hollow: 'Hohl',
   gradient: 'Verlauf',
   split: 'Doppeldruck'
+});
+export const photoShadows = Object.freeze({
+  soft: 'Schweben',
+  block: 'Versatz',
+  glow: 'Leuchten',
+  sticker: 'Sticker',
+  print: 'Druck'
 });
 // Slot order is part of the persisted design format.
 export const collageLayouts = Object.freeze({
@@ -425,6 +436,21 @@ function layerOptions(item, keys) {
     number('blur', 0, 1);
     number('border', 0, 0.15);
     optional('edgeColor', color);
+    choice('shadowStyle', photoShadows);
+    for (const name of ['shadowColor', 'duoLow', 'duoHigh', 'shadeColor']) optional(name, color);
+    expect(Object.hasOwn(item, 'duoLow') === Object.hasOwn(item, 'duoHigh'));
+    for (const name of [
+      'shadowOpacity',
+      'shadowBlur',
+      'shadowDistance',
+      'shadowWidth',
+      'duoMix',
+      'shadeDepth',
+      'shadeAmount'
+    ])
+      number(name, 0, 1);
+    number('shadowAngle', -180, 180);
+    number('shadeAngle', -180, 180);
     optional('grid', grid => {
       fields(grid, ['id', 'layout', 'slot', 'gap', 'inset']);
       id(grid.id);

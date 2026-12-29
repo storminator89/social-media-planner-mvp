@@ -6,7 +6,7 @@
 
 ## Eine Vorlage anpassen
 
-Wähle zuerst ein Format, dann ein Motiv. Unter den 87 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei Motiven mit dem Hinweis **4 Seiten** kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
+Wähle zuerst ein Format, dann ein Motiv. Unter den 95 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei Motiven mit dem Hinweis **4 Seiten** kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
 
 [![Drei ausgewählte Seiten aus dem Reisekarussell](bilder/designer-karussell.jpg)](bilder/designer-karussell.jpg)
 
@@ -77,6 +77,18 @@ Ziehe ein Foto auf ein bestehendes Bild, um das Motiv im Rahmen zu wechseln. Der
 - **Ausschnitt** — Doppelklicke auf das Foto. Verschiebe und drehe es oder zoome mit dem Mausrad oder zwei Fingern. Probiere den automatischen Ausschnitt und passe ihn bei Bedarf an. Mit Esc verwirfst du die Änderungen am Ausschnitt.
 - **Filter** — Vergleiche die Vorschauen für dein eigenes Foto, passe die Stärke an und übertrage den Look auf weitere Fotos der Seite.
 - **Rahmen** — Wähle zum Beispiel Bogen, Briefmarke oder Herz. Das Foto bleibt austauschbar.
+
+### Schatten, zwei Farben und Verläufe
+
+Wähle ein Foto und öffne **Bild bearbeiten → Effekte**. Die Kacheln zeigen dein Bild. Bewege die Maus über eine Variante, um sie auf dem Motiv zu sehen. Mit einem Klick übernimmst du sie. Halte **Vorher** gedrückt, um das unbearbeitete Foto zu vergleichen.
+
+- **Schatten & Kontur** lässt ein Produkt schweben oder versieht es mit einem Sticker-Rand. Bei einem freigestellten Foto folgt der Rand dem Motiv. Probiere es mit **Burger des Tages**.
+- **Duotone** färbt dunkle und helle Bildteile getrennt. Wähle beide Farben selbst oder tausche sie über den mittleren Knopf.
+- **Farbverlauf** schafft Kontrast hinter einer Überschrift. Stelle die Farbe, Richtung, Deckkraft und Reichweite ein. Bei **Küstenzeit** liegt der Verlauf hinter dem weißen Text.
+
+[![Produktfoto mit eigener Vorschau für Schatten, Sticker und Duotone](bilder/designer-effekte.jpg)](bilder/designer-effekte.jpg)
+
+Du kannst alle drei Effekte kombinieren und unabhängig voneinander zurücksetzen. Der Zuschnitt bleibt erhalten.
 
 ### Ein Motiv freistellen
 

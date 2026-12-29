@@ -5,6 +5,7 @@ import {replaceProductPhoto, replaceSource} from './offers.js';
 import {setShopLogo, weeklyPage} from './market.js';
 import {sourceBox} from './render.js';
 import {frameOptions} from './photo-tools.js';
+import {presetPhoto} from './photo-presets.js';
 import {btn, icon, esc} from './ui.js';
 
 export const uploadControl =
@@ -13,7 +14,8 @@ function picture(key, title) {
   return `<button type="button" class="gd-pic" data-gd="use-image" data-value="${esc(key)}"
     title="${esc(title)}" aria-label="${esc(title)}" draggable="true"><canvas data-art="${esc(key)}" aria-hidden="true"></canvas></button>`;
 }
-const isProduct = key => marketArtwork.includes(key);
+const isProduct = key =>
+  marketArtwork.includes(key) || ['burger', 'butterroll', 'smoothie', 'mango'].includes(key);
 export function photosPanel({host, photoTarget: target}) {
   const own = host.images().filter(isSavedImage);
   const items = Object.entries(designArtwork);
@@ -55,7 +57,7 @@ export function searchImages(panel, text) {
   }
   panel.querySelector('[data-no-photos]').hidden = !!count;
 }
-export function previewArt(container, thumbs) {
+export function previewArt(container, thumbs, item) {
   for (const canvas of container.querySelectorAll('canvas[data-art]')) {
     const source = canvas.dataset.art;
     const filter = canvas.dataset.filter || 'original';
@@ -67,7 +69,19 @@ export function previewArt(container, thumbs) {
       {x: 0, y: 0, w: 220, h: 220},
       {source, fit: contain ? 'contain' : 'cover', filter, frame: canvas.dataset.mask || 'rect'}
     );
-    thumbs.add(canvas, () => ({background: 'transparent', layers: [photo]}), {width: 220, height: 220}, 220);
+    const preset = canvas.dataset.fx;
+    const shadow = preset?.startsWith('shadow:');
+    const example =
+      preset && item?.type === 'photo'
+        ? presetPhoto({...item, x: 0, y: 0, w: 220, h: 220, angle: 0, opacity: 1}, ...preset.split(':'))
+        : photo;
+    if (shadow) Object.assign(example, {x: 31, y: 29, w: 158, h: 158});
+    thumbs.add(
+      canvas,
+      () => ({background: shadow ? '#e4e1f3' : 'transparent', layers: [example]}),
+      {width: 220, height: 220},
+      220
+    );
   }
 }
 async function inspectFile(file) {

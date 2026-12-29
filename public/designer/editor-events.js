@@ -3,6 +3,7 @@ import {hits} from './layers.js';
 import {uploadPhoto, insertPhoto} from './photos.js';
 import {popup, esc} from './ui.js';
 import {previewOriginal} from './photo-tools.js';
+import {presetPhoto} from './photo-presets.js';
 
 const keyMap = [
   ['Strg + F', 'Suchen und ersetzen'],
@@ -163,7 +164,8 @@ export function eventBindings(ctx) {
   };
   const stageNode = root.querySelector('.gd-viewer');
   ctx.dispatch = dispatch;
-  const presets = '[data-gd="filter"],[data-gd="frame"],[data-gd="effect"]';
+  const presets =
+    '[data-gd="filter"],[data-gd="frame"],[data-gd="effect"],[data-gd="photo-preset"]:not([data-reset-fx])';
   let previewButton = null;
   listen('pointermove', e => {
     const option = e.target.closest(presets);
@@ -182,6 +184,8 @@ export function eventBindings(ctx) {
     const {gd, value} = option.dataset;
     if (item?.type === 'photo' && gd === 'filter') stage.layerPreview({...item, filter: value, intensity: 1});
     if (item?.type === 'photo' && gd === 'frame') stage.layerPreview({...item, frame: value, radius: 0});
+    if (item?.type === 'photo' && gd === 'photo-preset')
+      stage.layerPreview(presetPhoto(item, ...value.split(':')));
     if (item?.type === 'text' && gd === 'effect') stage.layerPreview({...item, effect: value});
   });
   listen('pointerout', e => {

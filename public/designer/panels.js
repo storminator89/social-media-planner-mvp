@@ -252,7 +252,7 @@ export function sidePanels(ctx) {
           290
         );
       }
-    previewArt(body, thumbs);
+    previewArt(body, thumbs, s.item);
     body.scrollTop = scroll;
     if (keep && next === 'layers')
       body.querySelector('.gd-layer[aria-pressed="true"]')?.scrollIntoView({block: 'nearest'});
