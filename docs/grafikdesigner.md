@@ -6,7 +6,7 @@
 
 ## Eine Vorlage anpassen
 
-Wähle zuerst ein Format, dann ein Motiv. Unter den 200 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei Motiven mit dem Hinweis **4 Seiten** kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
+Wähle zuerst ein Format, dann ein Motiv. Unter den 209 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei Motiven mit dem Hinweis **4 Seiten** kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
 
 [![Drei ausgewählte Seiten aus dem Reisekarussell](bilder/designer-karussell.jpg)](bilder/designer-karussell.jpg)
 
@@ -170,6 +170,21 @@ Doppelklicke auf eine Überschrift und markiere einzelne Wörter. Ändere Schrif
 - 62 Familien liegen lokal in Takt. Bei 30 davon lässt sich die Stärke stufenweise verstellen. Mit der Suche nach `Adobe` findest du **Source Sans 3**, **Source Serif 4** und **Source Code Pro**. Für diese frei lizenzierten Schriften ist kein Konto bei einem Schriftdienst erforderlich. [Schriftdateien und Lizenzen](lizenzen/Schriften.md)
 - Unter **Text** findest du Kombinationen für Überschrift und zweite Zeile. Mit **KI-Text** kannst du den ausgewählten Text überarbeiten. Unter **Fotos** kannst du bei eingerichtetem [OpenAI-Zugang](ki-studio.md#persönlicher-openai-zugang) ein **KI-Bild erstellen**. Eine Anfrage startet erst, wenn du die Erstellung auslöst.
 - Unter **Effekte** kannst du zum Beispiel einen Farbverlauf, eine Kontur oder gebogenen Text einstellen. Für eine Checkliste markierst du mehrere Zeilen und wählst das Listenformat. Die Eingabetaste führt die Liste fort.
+
+## Text auf Pfad
+
+Wähle unter **Vorlagen → Schriftkunst** zum Beispiel **Vom Hof**, **Ofenwarm** oder **City Run**. Du kannst auch in einem vorhandenen Design eine Textebene auswählen und **Textpfad** öffnen. Derselbe Befehl steht unter **Effekte → Text auf Pfad**.
+
+1. Ändere den Text. Wähle eine der neun Formen oder **Neu zeichnen**. Ziehe eine Linie mit der Maus oder dem Finger. Einzelne Klicks setzen Punkte, ein Klick auf die Linie ergänzt einen Punkt.
+2. Ziehe einen Punkt, um die Kurve anzupassen. Mit gedrückter Umschalttaste bleibt die Bewegung auf einer Achse. **Glätten** rundet die Ecken. **Pfad schließen** verbindet Anfang und Ende.
+3. **Verteilen** nutzt die ganze Linie. Schalte es für natürliche Abstände aus. **Startposition** verschiebt den Text auf der freien Strecke oder dreht ihn um den Ring. **Aufrecht** lässt die Buchstaben senkrecht stehen. **Umkehren** kehrt die Laufrichtung um.
+4. Prüfe **Schrift** ohne Hilfslinien oder **Im Design** zusammen mit den anderen Ebenen. Takt verkleinert die Schrift bei Bedarf. **Übernehmen** speichert alle Änderungen als einen Arbeitsschritt. **Gerader Text** entfernt die Kurve.
+
+Wenn die Zeichenfläche den Fokus hat, wählt die Eingabetaste den nächsten Punkt. Die Pfeiltasten verschieben ihn um etwa einen Pixel, mit Umschalttaste um zehn. Entf löscht den Punkt. Die Leertaste wechselt zwischen Pfad und Schrift. Bei Kreuzungen können Buchstaben einander überdecken. Hier helfen eine kleinere Schrift oder ein größerer Abstand zwischen den Punkten.
+
+Der Schriftzug bleibt eine Textebene mit Farben, Schriftarten und Wortformatierung. Zeilenumbrüche erscheinen auf der Linie als Leerzeichen. Auch Serienfelder und verknüpfte Aktionspreise bleiben bearbeitbar.
+
+![Text auf einem runden Siegel im Designer](bilder/designer-textpfad.jpg)
 
 ## Fotofüllungen und Mischmodi
 

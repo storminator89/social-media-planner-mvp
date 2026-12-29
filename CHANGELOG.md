@@ -1,3 +1,9 @@
+## Editable typography on paths
+
+- Compose text on nine adjustable paths or draw a custom line with a mouse, touch or pen. Preview the curve, type alone or complete page and keep an undo history inside the editor.
+- Retain grapheme clusters, inline styles, image fills, gradients, typewriter effects and retail calculations on text paths. Validate a bounded, resolution-independent path before saving.
+- Add nine posters and check their layouts at all 77 named sizes. Cover editing, undo, style copying and restoring saved curves in the authenticated browser test.
+
 ## Seasonal campaign animation
 
 - Suggest a matching page animation for every seasonal template and offer all fifteen looks in any design. Mix duration, transition, product movement and eleven new animated accents.

@@ -1,13 +1,15 @@
 import {lineAt, controlAt} from './travel-board.js';
 import {cleanPoints, pathPoints, relativePoint, travelTable, simplifyPath} from './travel.js';
 
-export function trackPath(canvas, {size, home, dialog}, controller) {
+export function trackPath(canvas, {size, home, dialog, bounded = false}, controller) {
   let drag = null;
   const {show, apply, select, report, state, editing} = controller;
   const positions = p => pathPoints(p, size, home);
   const local = p => ({x: p.x - home.x, y: p.y - home.y});
-  const snap = (p, u) =>
-    Math.hypot(p.x - home.x, p.y - home.y) <= 7 * u ? [0, 0] : relativePoint(p, size, home);
+  const snap = (p, u) => {
+    if (bounded) return relativePoint(p, size, home).map(n => Math.max(0, Math.min(10000, n)));
+    return Math.hypot(p.x - home.x, p.y - home.y) <= 7 * u ? [0, 0] : relativePoint(p, size, home);
+  };
   function point(e) {
     const bounds = canvas.getBoundingClientRect();
     return {
@@ -107,10 +109,10 @@ export function trackPath(canvas, {size, home, dialog}, controller) {
     let pos;
     if (near) {
       pos = near.index;
-      points.splice(2 * pos, 0, ...relativePoint(near, size));
+      points.splice(2 * pos, 0, ...(bounded ? snap(near, unit) : relativePoint(near, size)));
     } else {
       const p = snap(origin, unit);
-      if (!points.length && (p[0] || p[1])) points.push(0, 0);
+      if (!bounded && !points.length && (p[0] || p[1])) points.push(0, 0);
       pos = points.length / 2;
       points.push(...p);
     }

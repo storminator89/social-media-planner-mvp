@@ -1,3 +1,4 @@
+import {letterTemplates} from './templates-lettering.js';
 import {tableTemplates} from './templates-tables.js';
 import {chartTemplates} from './templates-charts.js';
 import {codeTemplates} from './templates-qr.js';
@@ -40,6 +41,7 @@ const all = [
   ...campaignTemplates,
   ...studioTemplates,
   ...photoTemplates,
+  ...letterTemplates,
   ...codeTemplates,
   ...tableTemplates,
   ...chartTemplates,
@@ -60,6 +62,7 @@ const featured = [
   'mothersday-event',
   'christmas-event',
   'mask-coast',
+  'typepath-farm',
   'carnival-event',
   'offers-school-4',
   'newyear-event',
@@ -74,6 +77,7 @@ const featured = [
   'offers-spring-4',
   'pick',
   'table-lunch',
+  'typepath-race',
   'morning',
   'oktoberfest-offer',
   'postcards',

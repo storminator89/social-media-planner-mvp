@@ -57,7 +57,7 @@ export function layerStyle(layer) {
   if (layer.type === 'photo') {
     for (const key of ['frame', 'border', 'edgeColor']) if (Object.hasOwn(layer, key)) keys.photo.push(key);
   } else if (layer.type === 'text') {
-    for (const key of ['weight', 'valign', 'bend', 'strength'])
+    for (const key of ['weight', 'valign', 'bend', 'strength', 'letterPath'])
       if (Object.hasOwn(layer, key)) keys.text.push(key);
   }
   return {
@@ -66,7 +66,11 @@ export function layerStyle(layer) {
       ...Object.fromEntries(
         ['opacity', ...keys[layer.type]].map(k => [
           k,
-          k === 'recolor' ? structuredClone(layer[k]) : k === 'swatches' ? [...layer[k]] : layer[k]
+          ['letterPath', 'recolor'].includes(k)
+            ? structuredClone(layer[k])
+            : k === 'swatches'
+              ? [...layer[k]]
+              : layer[k]
         ])
       ),
       ...(layer.blend ? {blend: layer.blend} : {}),
@@ -80,7 +84,7 @@ export function applyStyle(layer, style) {
   if (!style || style.type !== layer.type || layer.locked) return;
   const optional =
     layer.type === 'text'
-      ? ['weight', 'valign', 'bend', 'strength']
+      ? ['weight', 'valign', 'bend', 'strength', 'letterPath']
       : layer.type === 'photo'
         ? ['frame', 'border', 'edgeColor', ...lookKeys]
         : [];
@@ -91,6 +95,7 @@ export function applyStyle(layer, style) {
   const {gradient, photoFill, ...values} = style.values;
   if (photoFill && layer.shape !== 'ink') layer.photoFill = structuredClone(photoFill);
   Object.assign(layer, values);
+  if (values.letterPath) layer.letterPath = structuredClone(values.letterPath);
   if (values.recolor) layer.recolor = structuredClone(values.recolor);
   if (values.swatches) layer.swatches = [...values.swatches];
   if (gradient && layer.shape !== 'ink') layer.gradient = structuredClone(gradient);

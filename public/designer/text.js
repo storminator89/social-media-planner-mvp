@@ -1,3 +1,4 @@
+import {letterPlan} from './letter-curves.js';
 import {gradientPaint} from './gradients.js';
 import {designFonts, designLimits, designWeights} from '../workflows/design-model.mjs';
 import {clamp, round, radians} from './layers.js';
@@ -279,7 +280,8 @@ export function textSizing(ctx) {
   return (doc, index) => {
     for (const page of index == null ? doc.pages : [doc.pages[index]]) {
       for (const item of page?.layers || []) {
-        if (item.type !== 'text' || !item.autoHeight || item.locked || item.hidden) continue;
+        if (item.type !== 'text' || item.letterPath || !item.autoHeight || item.locked || item.hidden)
+          continue;
         const key = JSON.stringify([
           item.w,
           item.size,
@@ -323,7 +325,7 @@ function lettering(ctx, layer, layout, run, x, mid, fill) {
   const amount = (layer.strength ?? 1) * stroke;
   ctx.save();
   configure(ctx, layer, size, style);
-  if (style.highlight || (layer.bend && layer.effect === 'highlight')) {
+  if (style.highlight || ((layer.bend || layer.letterPath) && layer.effect === 'highlight')) {
     ctx.fillStyle = style.highlight || layer.accent;
     ctx.fillRect(x, mid - lh * 0.5, width, lh);
   }
@@ -407,8 +409,74 @@ function arc(ctx, layer, layout, row, mid, fill, textEnd, texture) {
   }
 }
 
+const curved = new WeakMap();
+export function pathLayout(ctx, layer) {
+  const key = JSON.stringify([
+    layer.text,
+    layer.font,
+    typefaces(layer).map(f => loaded.has(f)),
+    layer.size,
+    layer.w,
+    layer.h,
+    layer.leading,
+    layer.tracking,
+    layer.weight,
+    layer.bold,
+    layer.italic,
+    layer.marks,
+    layer.letterPath,
+    layer.align
+  ]);
+  const cached = curved.get(layer);
+  if (cached?.key === key) return cached.value;
+  ctx.save();
+  const glyphs = [];
+  const runs = textRuns(layer);
+  let i = 0;
+  for (const {segment, index} of segments.segment(layer.text)) {
+    while (i < runs.length - 1 && index >= runs[i].to) i++;
+    const style = runs[i].style;
+    const text = segment.replace(/\s/gu, ' ');
+    configure(ctx, layer, 100, style);
+    const advance = Math.max(0.025, ctx.measureText(text).width / 100);
+    glyphs.push({from: index, to: index + segment.length, text, style, advance});
+  }
+  const value = letterPlan(layer, glyphs);
+  configure(ctx, layer, 100, {});
+  const cap = ctx.measureText('H');
+  value.baseline = (value.size * (cap.actualBoundingBoxAscent || 72)) / 200;
+  value.lh = value.size * layer.leading;
+  ctx.restore();
+  curved.set(layer, {key, value});
+  return value;
+}
+function drawPathText(ctx, layer, textEnd, texture) {
+  const layout = pathLayout(ctx, layer);
+  for (const glyph of layout.glyphs) {
+    if (glyph.to > textEnd) break;
+    ctx.save();
+    try {
+      ctx.translate(glyph.x, glyph.y);
+      ctx.rotate(glyph.angle);
+      let fill = texture ? texture() : layer.color;
+      if (layer.effect === 'gradient') {
+        const left = -glyph.along * layer.w;
+        if (layer.gradient) fill = gradientPaint(ctx, layer.gradient, layer.w, layer.h, left, -glyph.y);
+        else {
+          fill = ctx.createLinearGradient(left, 0, left + layer.w, 0);
+          fill.addColorStop(0, layer.color);
+          fill.addColorStop(1, layer.accent);
+        }
+      }
+      lettering(ctx, layer, layout, glyph, -glyph.width / 2, 0, fill);
+    } finally {
+      ctx.restore();
+    }
+  }
+}
 // A partial reveal keeps the full original wrapping, alignment and glyph metrics.
 export function drawText(ctx, layer, textEnd = Infinity, texture) {
+  if (layer.letterPath) return drawPathText(ctx, layer, textEnd, texture);
   const layout = layoutText(ctx, layer);
   const {lines, height, size, lh, tallest} = layout;
   let top = textTop(layer, height) + (tallest ?? size) / 2;

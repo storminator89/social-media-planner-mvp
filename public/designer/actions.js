@@ -2,6 +2,7 @@ import {chartDialog} from './chart-dialog.js';
 import {qrDialog} from './qr-dialog.js';
 import {fillDialog} from './fill-dialog.js';
 import {designBlends} from '../workflows/design-model.mjs';
+import {letterDialog} from './letter-dialog.js';
 import {motionDialog} from './motion-dialog.js';
 import {seriesDialog} from './series-dialog.js';
 import {gradientAction, gradientInput} from './gradient-panel.js';
@@ -254,7 +255,11 @@ function onSelection(ctx, key, value, e) {
       return;
     }
     case 'align-text':
-      return s.patch({align: value});
+      return s.patch(l => {
+        l.align = value;
+        if (l.letterPath?.trip === 'once' && !l.letterPath.distributed)
+          l.letterPath.offset = {left: 0, center: 500, right: 1000}[value];
+      });
     case 'adjust-fill':
     case 'photo-fill':
       return fillDialog(ctx);
@@ -297,6 +302,14 @@ export async function action(ctx, key, value = '', e) {
   if (!keepTyping(key, value)) stage.stopText();
   if (key === 'arrange') return arrangeDialog(ctx);
   if (key === 'animate') return motionDialog(ctx);
+  if (key === 'text-path') return letterDialog(ctx);
+  if (key === 'unbend')
+    return s.patch(l => {
+      if (l.type === 'text') {
+        delete l.letterPath;
+        delete l.bend;
+      }
+    });
   if (key.startsWith('guide-')) return guideAction(ctx, key, value);
   if (key === 'panel' && value === 'guides' && ctx.panel !== 'guides') {
     stage.rulers.show();

@@ -45,9 +45,10 @@ Die Screenshots zeigen die aktuelle Oberfläche mit Beispieldaten aus der fiktiv
 
 ### Vom Wochenangebot zum Beitrag
 
-Öffne **Mehr → Designer** oder starte im Beitragseditor. Wähle aus 200 Vorlagen und 77 Formaten.
+Öffne **Mehr → Designer** oder starte im Beitragseditor. Wähle aus 209 Vorlagen und 77 Formaten.
 
 - Unter **[Saison](docs/grafikdesigner.md#saisonaktionen)** findest du Angebote, Wochenprospekte, Plakate, Storys und Karussells für 15 Anlässe, darunter Black Friday, Silvester und Schulanfang.
+- **[Schriftkunst](docs/grafikdesigner.md#text-auf-pfad)** setzt frei änderbaren Text auf Kreise, Bögen und eigene Linien. Nutze eine der neun Vorlagen oder zeichne den Schriftzug selbst.
 - **[Diagramme & Tabellen](docs/grafikdesigner.md#diagramme-und-tabellen)** zeigen Preise, Öffnungszeiten und Umfragen. Du kannst Zellen direkt bearbeiten, Daten aus Excel übernehmen und das Ergebnis sofort im Motiv sehen.
 - **[QR-Codes](docs/grafikdesigner.md#qr-codes)** verbinden den Wochenprospekt, die Speisekarte oder das Ticketmotiv mit deiner Website. Für mehrere Filialen kannst du die Ziele aus einer Tabellenspalte übernehmen.
 - **[Farbtausch](docs/grafikdesigner.md#farben-im-foto-tauschen)** passt bis zu fünf Farbtöne im Foto an und speichert auf Wunsch eine zweite Variante als eigene Seite.
