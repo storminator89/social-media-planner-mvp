@@ -367,6 +367,20 @@ Lass das Produkt schweben oder bewege einen Preisstern samt Schrift. Öffne **An
 
 Ein Pfad hat bis zu 64 Punkte. Freihandstriche werden auf höchstens 48 Punkte reduziert. Die Punkte bewegen sich mit der Ebene, wenn du diese später verschiebst. Bei einer Gruppe gilt der Zeitbereich der ersten Ebene für alle sichtbaren Mitglieder. Die Drehrichtung und die Größe wirken auf die gesamte Gruppe.
 
+## PDF und Druckbögen
+
+Öffne **Verwenden**. Stelle bei einem Karussell zuerst **Alle Seiten**, **Diese Seite** oder **Auswahl** ein und klicke dann auf **PDF**. Mit den Pfeilen blätterst du durch die Ausgabe. Die Seiten im Designer bleiben bearbeitbar.
+
+[![Vier Schulangebote mit Schnittmarken auf einem A4-Druckbogen](bilder/designer-druckbogen.jpg)](bilder/designer-druckbogen.jpg)
+
+- **Digital** legt pro Motiv eine PDF-Seite im ursprünglichen Seitenverhältnis an. **Hoch** behält die Bildgröße bei. **Kompakt** begrenzt die längere Kante auf 1920 Pixel.
+- **Druck** bietet A3 bis A6, DIN lang, 10 × 15 cm und US Letter. Für einen Angebotsbogen wähle z. B. A4 und vier Motive. Die automatische Ausrichtung nutzt die Papierfläche passend zum Bildformat. Ändere bei Bedarf Ausrichtung und Rand.
+- Pro Bogen sind 1, 2, 4, 6, 8, 9 oder 12 Motive möglich. **Ein Motiv pro Bogen wiederholen** füllt für jede gewählte Seite ein eigenes Blatt mit identischen Exemplaren, etwa für Gutscheine. Die Option **Schnittmarken** reserviert Platz zwischen den Motiven.
+- **Vollständig zeigen** bewahrt die Bildränder. **Fläche füllen und zuschneiden** schneidet je nach Seitenverhältnis etwas ab. Bei einem Motiv pro Blatt passt **Randlos mit 3 mm Beschnitt** das Layout an das Papier an und erweitert den Bogen um Beschnitt und Marken. Die gestrichelte Hilfslinie in der Vorschau zeigt das Endformat. Kontrolliere vor allem selbst verschobene Ebenen vor der Ausgabe.
+- **PDF laden** erzeugt die Datei im Browser. Für maßgenaue Ausdrucke wähle im Druckdialog 100 % bzw. Originalgröße und das passende Papier. Für die zusätzlichen Schnittmarken der randlosen Ausgabe brauchst du einen größeren Bogen.
+
+Das PDF enthält gerasterte RGB-Motive auf weißem Grund. Text, Fotos und QR-Codes werden dabei Teil des Bildes. Die Qualitätsstufen für den Druck zielen auf 300 bzw. 150 ppi. Bei sehr großen Motiven begrenzt Takt die Auflösung und zeigt die tatsächlich gewählte Pixeldichte an. Die Detailqualität eines Fotos hängt vom Original ab. Die Dateigrenze beträgt 120 MiB. Prüfe für Druckereien die Anforderungen an Farbprofil und PDF-Standard.
+
 ## Formate und Ausgabe
 
 Die Formatwahl enthält 77 Voreinstellungen für alle elf Takt-Kanäle, darunter ein Instagram-Karussell mit 1080 × 1350 Pixeln, eine Story mit 1080 × 1920 und eine Facebook-Linkvorschau mit 1200 × 630. Eigene Größen dürfen je Seite 160 bis 4096 Pixel und insgesamt bis zu zwölf Megapixel haben. Das längste Seitenverhältnis beträgt 6 zu 1.
@@ -377,6 +391,7 @@ Wenn du das Format wechselst, kannst du eine Kopie anlegen und für diesen Kanal
 
 | Unter **Verwenden** | Ergebnis |
 | --- | --- |
+| **PDF** | Die Auswahl als digitalen Katalog, Plakate oder Angebotsbögen herunterladen. |
 | **Video** | Die gewählten Seiten als Clip animieren, herunterladen oder in einen Beitrag übernehmen. |
 | **Beitrag planen** oder **In Beitrag übernehmen** | Öffnet den Editor oder fügt die gewählten Bilder in den geöffneten Beitrag ein. Die Veröffentlichung braucht weiterhin deine Freigabe. |
 | **In Mediathek** | Speichert die fertigen Bilder mit Alternativtext. Die Ebenen bleiben unter **Meine Designs** bearbeitbar. |

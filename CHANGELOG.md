@@ -1,3 +1,10 @@
+## Catalog PDFs and printable offer sheets
+
+- Export selected pages as a digital catalog, repeated vouchers, seven paper sizes and one to twelve motifs per sheet. Preview the actual page order, automatic orientation, print density and crop marks.
+- Reflow a full-bleed design at the trim size and extend background layers into the three-millimetre bleed. Preserve the editable original.
+- Generate raster RGB PDFs locally, with no external font or file requests. Bound canvas allocation, reuse images in the PDF, preflight QR placeholders and support cancellation.
+- Exercise sheet geometry across all presets, image reuse, binary offsets and the authenticated browser download.
+
 ## Motion paths for layers and groups
 
 - Draw, insert or reposition points with a pen, touch, mouse, keyboard or numeric fields. Start with six motion presets and adjust timing, orientation, smoothing, rotation and size in a local preview.
