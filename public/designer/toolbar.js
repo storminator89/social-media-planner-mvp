@@ -22,11 +22,63 @@ export function watchToolbar(row, signal) {
     left.disabled = row.scrollLeft <= 1;
     right.disabled = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1;
   };
+  // Page controls as whole units. Changing the selected layer must never
+  // introduce a scrollbar that changes the height of the drawing area.
+  let stride = 0;
   function sync() {
-    const style = getComputedStyle(wrap);
+    const style = getComputedStyle(wrap),
+      bar = getComputedStyle(row);
     const available = wrap.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const room = available - (row.offsetWidth - row.clientWidth);
-    left.hidden = right.hidden = row.scrollWidth <= room + 1;
+    const room = available - parseFloat(bar.paddingLeft) - parseFloat(bar.paddingRight) - 2;
+    const children = [...row.children],
+      paged = children[0]?.classList.contains('gd-tool-page');
+    const tools = paged ? children.flatMap(p => [...p.children]) : children;
+    const gap = parseFloat(bar.columnGap);
+    const widths = tools.map(el => {
+      const css = getComputedStyle(el);
+      return el.getBoundingClientRect().width + parseFloat(css.marginLeft) + parseFloat(css.marginRight);
+    });
+    const length = widths.reduce((sum, w) => sum + w + gap, -gap);
+    const fit = length <= room;
+    const previous = stride ? Math.round(row.scrollLeft / stride) : 0;
+    const focus = document.activeElement,
+      hasFocus = row.contains(focus);
+    left.hidden = right.hidden = fit;
+    row.classList.toggle('gd-paged', !fit);
+    const groups = [[]];
+    let used = 0;
+    const limit = fit
+      ? Infinity
+      : room - 2 * (left.getBoundingClientRect().width + parseFloat(style.columnGap)) - 1;
+    for (const [i, tool] of tools.entries()) {
+      if (used && used + gap + widths[i] > limit) {
+        groups.push([]);
+        used = 0;
+      }
+      groups.at(-1).push(tool);
+      used += widths[i] + (used ? gap : 0);
+    }
+    const rebuild = fit
+      ? paged
+      : !paged ||
+        children.length !== groups.length ||
+        children.some((el, i) => el.childElementCount !== groups[i].length);
+    if (rebuild) {
+      if (fit) row.replaceChildren(...tools);
+      else
+        row.replaceChildren(
+          ...groups.map(group => {
+            const page = document.createElement('div');
+            page.className = 'gd-tool-page';
+            page.append(...group);
+            return page;
+          })
+        );
+      if (hasFocus) focus.focus({preventScroll: true});
+    }
+    stride = fit ? 0 : (row.scrollWidth - row.clientWidth) / Math.max(1, groups.length - 1);
+    const current = hasFocus ? groups.findIndex(group => group.some(el => el.contains(focus))) : previous;
+    row.scrollLeft = stride * Math.min(Math.max(0, current), groups.length - 1);
     edges();
   }
   const observer = new ResizeObserver(sync);
@@ -37,7 +89,7 @@ export function watchToolbar(row, signal) {
     button.addEventListener(
       'click',
       () => {
-        const by = Math.max(100, row.clientWidth - 85) * (button === left ? -1 : 1);
+        const by = stride * (button === left ? -1 : 1);
         row.scrollBy({
           left: by,
           behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
@@ -118,6 +170,11 @@ function toolbarContent(s, stage) {
   if (s.locked) return btn('lock', 'unlock', 'Entsperren');
   let main;
   if (item?.type === 'text') main = textTools(item);
+  else if (item?.type === 'blank')
+    main =
+      btn('fill-layer', 'text', 'Text', '', 'text') +
+      btn('fill-layer', 'image', 'Foto', '', 'photo') +
+      btn('fill-layer', 'shape', 'Form', '', 'shape');
   else if (item?.type === 'photo') main = photoTools(item);
   else if (item?.type === 'shape') main = shapeTools(item);
   else main = s.grouped ? btn('ungroup', 'ungroup', 'Gruppe auflösen') : btn('group', 'group', 'Gruppieren');

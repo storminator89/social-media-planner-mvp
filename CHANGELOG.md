@@ -1,3 +1,9 @@
+## Custom layers and template shortcuts
+
+- Add text, photos, uploads, shapes, color overlays and empty layers from the layer panel. Empty layers keep their name, transform and stacking position when filled. Added thumbnails, renaming, precise drag placement and touch multi-selection.
+- Search template and carousel content from either view. Recent templates and favorites stay in the local browser under the current account.
+- Keep toolbar groups and category labels whole on compact displays.
+
 ## Photo effects and compact screens
 
 - Added editable shadows, sticker outlines, duotone and gradient overlays. Adjustments follow copied styles and exports. The original image remains in the media library.

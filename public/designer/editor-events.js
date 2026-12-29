@@ -32,6 +32,7 @@ const keyMap = [
   ['Strg + 0', 'Einpassen'],
   ['Strg + Z / ⇧ Z', 'Rückgängig, wiederholen'],
   ['Strg + S', 'Speichern'],
+  ['F2', 'Ebene umbenennen'],
   ['Esc', 'Auswahl schließen']
 ];
 export function keyboardHelp(root) {
@@ -110,6 +111,7 @@ function shortcuts(e, ctx) {
   if (k === 't') return fire('add-type', 'body');
   if (k === 'r' || k === 'c') return fire('shape', k === 'r' ? 'rect' : 'ellipse');
   if (!s.ids.length) return;
+  if (k === 'f2' && s.item && !s.locked) return fire('rename-layer');
   if (k === 'enter' && s.item?.type === 'text') return fire('edit');
   if (k === 'backspace' || k === 'delete') return fire('remove');
   if (k === 'pageup' || k === 'pagedown')
@@ -254,12 +256,17 @@ export function eventBindings(ctx) {
   listen('input', e => {
     if (e.target.matches('input,textarea,select')) inputAction(ctx, e.target);
   });
+  listen('cancel', e => {
+    if (e.target.matches('[data-photo-input]')) ctx.uploadTarget = null;
+  });
   listen('change', e => {
     const field = e.target;
     if (field.matches('[data-photo-input]')) {
       const file = field.files?.[0];
       field.value = '';
-      upload(file);
+      const target = ctx.uploadTarget;
+      ctx.uploadTarget = null;
+      upload(file, target || ctx.photoTarget);
     } else if (field.matches('input,textarea,select')) inputAction(ctx, field, true);
   });
   listen('paste', e => {
@@ -267,7 +274,15 @@ export function eventBindings(ctx) {
     const file = e.clipboardData?.files?.[0];
     if (file?.type.startsWith('image/')) {
       e.preventDefault();
-      upload(file, ctx.photoTarget || (s.item?.type === 'photo' && !s.locked ? {id: s.item.id} : null));
+      upload(
+        file,
+        ctx.photoTarget ||
+          (s.item?.type === 'blank' && !s.locked
+            ? {blank: s.item, asLayer: true}
+            : s.item?.type === 'photo' && !s.locked
+              ? {id: s.item.id}
+              : null)
+      );
     }
   });
   listen('dragstart', e => {
@@ -283,7 +298,14 @@ export function eventBindings(ctx) {
           : null;
     if (dragged) e.dataTransfer.setData('text/plain', 'Takt');
   });
+  function layerDrop(e) {
+    const row = e.target.closest('[data-layer-id]');
+    if (!row) return;
+    const {top, height} = row.getBoundingClientRect();
+    return {row, above: e.clientY < top + height / 2};
+  }
   function clearDrop() {
+    root.querySelector('[data-drop-side]')?.removeAttribute('data-drop-side');
     root.classList.remove('gd-dropping');
     stage.dropPreview(null);
   }
@@ -299,6 +321,14 @@ export function eventBindings(ctx) {
     const inside = e.target.closest('.gd-viewer');
     if ((inside && e.dataTransfer.types.includes('Files')) || dragged) {
       e.preventDefault();
+      if (dragged?.layerId) {
+        const place = layerDrop(e);
+        const active = root.querySelector('[data-drop-side]');
+        if (active !== place?.row) active?.removeAttribute('data-drop-side');
+        if (place && place.row.dataset.layerId !== dragged.layerId)
+          place.row.dataset.dropSide = place.above ? 'above' : 'below';
+        return;
+      }
       if (inside && (dragged?.source || e.dataTransfer.types.includes('Files')) && !stage.crop) {
         const target = targetAt(e);
         root.classList.toggle('gd-dropping', !target);
@@ -321,14 +351,13 @@ export function eventBindings(ctx) {
       return;
     }
     if (current?.layerId) {
-      const target = e.target.closest('[data-layer-id]')?.dataset.layerId;
-      const from = s.layers.findIndex(l => l.id === current.layerId),
-        to = s.layers.findIndex(l => l.id === target);
-      if (from >= 0 && to >= 0 && from !== to && !s.layers[from].locked) {
-        s.change((doc, page) => page.layers.splice(to, 0, ...page.layers.splice(from, 1)), {
-          select: [current.layerId]
-        });
-      }
+      const place = layerDrop(e);
+      if (place)
+        s.moveLayer(
+          s.layers.find(l => l.id === current.layerId),
+          s.layers.find(l => l.id === place.row.dataset.layerId),
+          place.above
+        );
       return;
     }
     if (!e.target.closest('.gd-viewer')) return;

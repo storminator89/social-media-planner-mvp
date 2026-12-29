@@ -16,6 +16,18 @@ Unter **Inhalte** siehst du die Fotos und Texte der aktuellen Seite. Klicke auf 
 
 Wenn dein Firmenname auf mehreren Seiten steht, öffne **Suchen und ersetzen**. Prüfe die Fundstellen vor dem Übernehmen. Preisfelder pflegst du unter **Angebote**.
 
+Mit dem Herz unter einer Vorlage legst du sie unter **Favoriten** ab. **Zuletzt** zeigt die letzten zwölf verwendeten Vorlagen. Takt merkt sich beides in diesem Browser pro Konto. Du kannst im geöffneten Design unter **Vorlagen** suchen. Die Suche findet auch Texte auf den hinteren Seiten eines Karussells.
+
+## Eigene Ebenen hinzufügen
+
+Öffne **Ebenen → Ebene hinzufügen**. Wähle **Text**, **Foto**, **Hochladen**, **Form**, **Farbfläche** oder **Leere Ebene**. Auch wenn ein Bild ausgewählt ist, legt **Hochladen** hier eine neue Ebene an.
+
+[![Ebenenbereich mit sechs Möglichkeiten für neue Inhalte und einer Vorschau je Ebene](bilder/designer-ebenen.jpg)](bilder/designer-ebenen.jpg)
+
+- **Leere Ebene** reserviert einen transparenten Platz. Verschiebe und benenne sie. Über **Ebene füllen** kannst du ihr später ein Bild, eine Form oder Text geben. Ungefüllte Ebenen bleiben im Export unsichtbar.
+- Wähle die Ebene und klicke auf den Stift oder drücke **F2**, um sie zu benennen. Ein leerer Name stellt die automatische Bezeichnung wieder her.
+- Ziehe eine Zeile an die gewünschte Stelle oder nutze die Pfeile. Oben liegt vorne. Über **Mehrere auswählen** kannst du auch per Touch gruppieren. Schloss und Auge sperren eine Ebene oder blenden sie aus.
+
 ## Wochenangebote
 
 1. Wähle **Frische der Woche** für mehrere Artikel oder **Vorher & jetzt** für ein einzelnes Produkt. Die Vorschau zeigt sofort das gewählte Beitragsformat.

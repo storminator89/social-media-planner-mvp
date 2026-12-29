@@ -6,6 +6,7 @@ export const designLimits = Object.freeze({
   designs: 200,
   pages: 10,
   layers: 80,
+  layerName: 60,
   total: 650,
   text: 1200,
   bytes: 384 * 1024
@@ -352,6 +353,7 @@ function between(n, min, max) {
 }
 const shared = ['id', 'type', 'x', 'y', 'w', 'h', 'angle', 'opacity', 'locked', 'hidden'];
 const types = {
+  blank: [...shared],
   text: [
     ...shared,
     'text',
@@ -417,6 +419,10 @@ function layerOptions(item, keys) {
   const number = (name, min, max) => optional(name, value => between(value, min, max));
   const choice = (name, options) =>
     optional(name, value => expect(typeof value === 'string' && Object.hasOwn(options, value)));
+  optional('label', value => {
+    string(value, designLimits.layerName);
+    expect(value.trim() && !/[\t\r\n\u2028\u2029]/.test(value));
+  });
   if (item.type === 'text') {
     number('weight', 100, 1000);
     number('bend', -180, 180);
@@ -477,6 +483,7 @@ function validateLayer(item, media) {
   between(item.angle, -180, 180);
   between(item.opacity, 0, 1);
   expect(typeof item.locked === 'boolean' && typeof item.hidden === 'boolean');
+  if (item.type === 'blank') return;
   if (item.type === 'text') {
     color(item.color);
     string(item.text, designLimits.text);

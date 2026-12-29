@@ -50,6 +50,9 @@ export async function directEditing({page, wait, locate, click, read, shot}) {
   await page.setViewportSize({width: 1440, height: 940});
   await click('back');
   await click('section', 'templates');
+  await click('favorite-template', 'weekend');
+  await click('category', 'Favoriten');
+  assert.equal(await page.locator('.gd-cards .gd-card').count(), 1);
   await click('preview-series', 'weekend');
   await wait('.gd-series-modal canvas[data-ready]');
   await locate('[data-slide="2"]').click();
@@ -173,5 +176,34 @@ export async function directEditing({page, wait, locate, click, read, shot}) {
   assert.equal(await inline.textContent(), 'Erster\nZweiter!');
   await page.keyboard.press('Control+Enter');
   await wait('[data-save=saved]');
-  console.log('Carousel, rich text, collage, frame, crop, cutout, media copy and undo passed.');
+  await click('panel', 'layers');
+  const stack = async () => (await read()).entry.data.pages[1].layers;
+  const before = await stack();
+  await click('new-layer');
+  await click('add-layer', 'blank');
+  await click('rename-layer');
+  const label = locate('dialog [name=label]');
+  await label.fill('Eigenes Logo');
+  await label.press('Enter');
+  await click('order', 'down');
+  await wait('[data-save=saved]');
+  const blank = (await stack()).at(-2);
+  assert.equal(blank.type, 'blank');
+  assert.equal(blank.label, 'Eigenes Logo');
+  await click('fill-layer', 'photo');
+  await click('use-image', 'art:burger');
+  await wait('.gd-layer-panel');
+  await wait('[data-save=saved]');
+  const after = await stack();
+  assert.equal(after.at(-2).id, blank.id);
+  assert.equal(after.at(-2).source, 'art:burger');
+  assert.equal(after.at(-2).label, blank.label);
+  assert.deepEqual(
+    after.filter(l => l.id !== blank.id),
+    before
+  );
+  await click('undo');
+  await wait('[data-save=saved]');
+  assert.deepEqual((await stack()).at(-2), blank);
+  console.log('Carousel, rich text, collage, frame, crop, cutout, layers, favorites and undo passed.');
 }

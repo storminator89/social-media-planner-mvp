@@ -30,6 +30,7 @@ export function applyPhotoLook(target, source) {
 export function layerStyle(layer) {
   if (!layer) return null;
   const keys = {
+    blank: [],
     shape: ['color', 'radius', 'outline'],
     photo: ['radius', ...Object.keys(photoLook(layer))],
     text: [
