@@ -149,6 +149,7 @@ function photoTools(item) {
     divider +
     btn('panel', 'adjustments', 'Bild bearbeiten', 'gd-plain', 'photo') +
     btn('crop', 'crop', 'Zuschneiden') +
+    small('retouch', 'heal', 'Foto retuschieren') +
     small('photo-tab', 'mask', 'Rahmen', 'frame') +
     small('flip', 'flip', 'Horizontal spiegeln')
   );

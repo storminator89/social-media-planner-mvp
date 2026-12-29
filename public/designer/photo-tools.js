@@ -1,4 +1,5 @@
 import {photoFrames, photoFilters} from '../workflows/design-model.mjs';
+import {retouchPhoto} from './retouch.js';
 import {cutout} from './cutout.js';
 import {effectControls} from './effect-controls.js';
 import {presetPhoto, photoPaintKeys} from './photo-presets.js';
@@ -109,7 +110,8 @@ export function photoPanel({s, stage, photoTab}) {
         ? frameControls(item)
         : `
       <div class="gd-row gd-photo-edits">
-        ${btn('compare', 'eye', 'Vorher', 'gd-outline', '', 'title="Gedrückt halten für das Original" aria-pressed="false"')}
+        ${btn('retouch', 'heal', 'Retusche', 'gd-outline')}
+        ${small('compare', 'eye', 'Vorher · Gedrückt halten für das Original', '', 'aria-pressed="false"')}
         ${btn('cutout', 'cutout', 'Freistellen', 'gd-outline')}
       </div>
       ${tab === 'tone' ? toneControls(item) : tab === 'effects' ? effectControls(item) : filterControls(item)}
@@ -207,6 +209,8 @@ export function photoAction(ctx, key, value) {
   const item = s.item;
   if (item?.type !== 'photo' || item.locked) return;
   switch (key) {
+    case 'retouch':
+      return retouchPhoto(ctx);
     case 'cutout':
       return cutout(ctx);
     case 'photo-tab':

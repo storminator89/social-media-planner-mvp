@@ -12,6 +12,12 @@ export const formatTitle = size => {
   return [channelName(format?.platform), format?.name].filter(Boolean).join(' · ');
 };
 const custom = {
+  heal: 'M3.3 14.3 14.3 3.3q2.2-2.2 4.4 0l2 2q2.2 2.2 0 4.4l-11 11q-2.2 2.2-4.4 0l-2-2q-2.2-2.2 0-4.4z M7 11l6 6M11 7l6 6 M11.4 11.4h.3 M12.7 12.7h.3',
+  stamp: 'M4 20h16M6 17a2 2 0 0 1-2-2v-2h6V9L8 6a4 4 0 1 1 8 0l-2 3v4h6v2a2 2 0 0 1-2 2z',
+  mosaic: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h-3z M21 14v3 M14 21h2 M20 21h1',
+  sun: 'M17 12a5 5 0 1 1-10 0a5 5 0 1 1 10 0 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1 1 M18 18l1 1 M5 19l1-1 M18 6l1-1',
+  half: 'M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0 M12 3v18 M15 5v14 M18 7v10',
+  droplet: 'M12 2q-7 8-7 12a7 7 0 1 0 14 0q0-4-7-12z M8 14q0 3 3 4',
   motion: 'M3 7h6M2 12h5m-4 5h6M13 5l9 7-9 7V5z',
   film: 'M3 4h18v16H3z M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4',
   play: 'M7 4l12 8-12 8z',
