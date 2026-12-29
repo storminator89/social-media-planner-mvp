@@ -17,6 +17,43 @@ test('invalid single ranges return owner-only 416 without reading object or disc
 test('foreign and anonymous ranges reveal neither length nor object existence and never access bucket',async t=>{const s=await setup(t);s.env.BUCKET.get=s.env.BUCKET.head=()=>assert.fail('Ownership must precede bucket access');for(const owner of ['bob',null])for(const method of ['GET','HEAD'])for(const Range of ['bytes=0-1','bytes=999-','bytes=x-y']){const r=await s.get({Range},{owner,method});assert.equal(r.status,owner?404:401);assert.equal(r.headers.get('Content-Range'),null);assert.equal(r.headers.get('Content-Length'),null);assert.equal(r.headers.get('Accept-Ranges'),null);assert.doesNotMatch(await r.text(),/257|planner-media/);}});
 test('range request uses exact R2 offset/length and rejects ignored storage range',async t=>{const s=await setup(t),get=s.env.BUCKET.get.bind(s.env.BUCKET);let received;s.env.BUCKET.get=(key,options)=>{received=options;return get(key,options);};const good=await s.get({Range:'bytes=33-77'});assert.equal(good.status,206);assert.deepEqual(received,{range:{offset:33,length:45}});await good.arrayBuffer();s.env.BUCKET.get=key=>get(key);const bad=await s.get({Range:'bytes=33-77'});assert.equal(bad.status,500);assert.equal(bad.headers.get('Content-Range'),null);assert.doesNotMatch(await bad.text(),/planner-media/);});
 
+test('R2 may describe the entire image even when no storage range was requested',async t=>{
+  const {env}=await setup(t);
+  const image=Uint8Array.of(255,216,255,224,1,2,3,4,255,217);
+  const saved=await handlePlannerRequest(request('/media',{
+    method:'POST',body:image,headers:{'Content-Type':'image/jpeg','X-Planner-File-Name':'preview.jpg'}
+  }),env);
+  assert.equal(saved.status,201);
+  const {id}=await saved.json();
+  const read=env.BUCKET.get.bind(env.BUCKET);
+  env.BUCKET.get=async (key,options)=>{
+    assert.equal(options,undefined);
+    const object=await read(key);
+    return {...object,range:{offset:0,length:object.size}};
+  };
+  for(const headers of [{},{Range:'bytes=3-5','If-Range':'other'},{Range:'bytes=1-3,5-8'}]){
+    const result=await handlePlannerRequest(request('/media/'+id,{headers}),env);
+    assert.equal(result.status,200);
+    security(result);
+    assert.equal(result.headers.get('Content-Type'),'image/jpeg');
+    assert.equal(result.headers.get('Content-Length'),String(image.length));
+    assert.equal(result.headers.get('Content-Range'),null);
+    assert.deepEqual(new Uint8Array(await result.arrayBuffer()),image);
+  }
+});
+
+test('full reads still reject partial, missing or malformed R2 range bounds',async t=>{
+  const s=await setup(t),read=s.env.BUCKET.get.bind(s.env.BUCKET);
+  const length=original.length;
+  for(const range of [{offset:1,length},{offset:0,length:length-1},{offset:0,length:length+1},{length},{offset:'0',length}]){
+    s.env.BUCKET.get=async key=>({...await read(key),range});
+    const result=await s.get();
+    assert.equal(result.status,500);
+    assert.equal(result.headers.get('Content-Range'),null);
+    assert.equal((await result.json()).error.code,'INVALID_MEDIA');
+  }
+});
+
 test('full GET and HEAD reject mismatched storage metadata',async t=>{
   const s=await setup(t);
   for(const name of ['get','head']){
