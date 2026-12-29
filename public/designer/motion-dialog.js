@@ -1,17 +1,17 @@
 import {checkCodes} from './qr-paint.js';
 import {formatFor} from '../workflows/design-formats.mjs';
-import {hits} from './layers.js';
+import {travelDialog} from './travel-dialog.js';
 import {suggestedCaption} from './market.js';
 import {popup} from './ui.js';
 import {downloadFile} from './output.js';
 import {motionLayout, pageForm, layerForm, outputForm, seconds, targets} from './motion-ui.js';
 import {motionPlayer} from './motion-player.js';
-import {pageMotion, itemMotion, timed, timeline, rangeFor} from './motion.js';
+import {pageMotion, itemMotion, timed, timeline, rangeFor, sceneHit} from './motion.js';
 import {encodeMotion, supportedMotionFormats, postLimit} from './motion-encode.js';
 
 export function commitMotion(s, pages, indices) {
   function sync(a, b) {
-    if (b.motion) a.motion = {...b.motion};
+    if (b.motion) a.motion = structuredClone(b.motion);
     else delete a.motion;
   }
   s.change(doc => {
@@ -133,7 +133,10 @@ export function motionDialog(ctx, options = {}) {
     if (!target) return;
     for (const layer of target.layers) {
       if (!patch) delete layer.motion;
-      else layer.motion = {...itemMotion(layer), ...patch};
+      else {
+        layer.motion = {...itemMotion(layer), ...structuredClone(patch)};
+        if (patch.path === null) delete layer.motion.path;
+      }
     }
     dirty = true;
     player.reset(player.frame);
@@ -302,6 +305,18 @@ export function motionDialog(ctx, options = {}) {
         report('Auf ' + pages.length + ' Seiten angewendet.');
         if (!reduced()) player.start(0, player.line.frames, rest(index));
         return;
+      case 'motion-path': {
+        player.pause();
+        const target = current();
+        if (!loaded || !target) return;
+        travelDialog(modal, {page: page(), target, size, pictures}, path => {
+          const {start, end} = itemMotion(target.layers[0]);
+          changeTarget(path && target.layers.length > 1 ? {path, start, end} : {path});
+          build();
+          replay();
+        });
+        return;
+      }
       case 'motion-reset':
         changeTarget(null);
         build();
@@ -351,7 +366,7 @@ export function motionDialog(ctx, options = {}) {
     if (!loaded) return;
     player.show(player.frame);
     const box = e.target.getBoundingClientRect();
-    const [item] = hits(page().layers, {
+    const item = sceneHit(page(), size, player.frame - track().start, {
       x: ((e.clientX - box.left) * size.width) / box.width,
       y: ((e.clientY - box.top) * size.height) / box.height
     });

@@ -354,6 +354,19 @@ Unter **Video** kannst du den stummen Clip mit 25 Bildern pro Sekunde herunterla
 
 Der Export läuft lokal mit WebCodecs. Abhängig vom Browser stehen MP4 mit H.264 bis 1080p und WebM mit VP8 bis 720p zur Verfügung. Transparente Bereiche erscheinen im Video weiß. Die Auflösung steht am jeweiligen Format. Für die Übernahme in Takt gilt die Videogrenze von 8 MiB, für den Download 64 MiB. Bei größeren Dateien kürze die Dauer oder wähle eine kleinere Auflösung. Der direkte Versand hängt vom gewählten Kanal ab.
 
+### Bewegungspfade
+
+Lass das Produkt schweben oder bewege einen Preisstern samt Schrift. Öffne **Animieren → Ebene**, wähle das Foto oder die ganze Gruppe und klicke auf **Bewegungspfad**.
+
+[![Die Figur Acht zeigt den Weg des Produkts, rechts sind die Pfadeinstellungen zu sehen](bilder/designer-bewegungspfad.jpg)](bilder/designer-bewegungspfad.jpg)
+
+1. Beginne mit **Schweben**, **Bogen**, **Welle**, **Kreis**, **Acht** oder **Aufprall**. Alternativ zeichnest du den Verlauf direkt ins Bild oder setzt einzelne Punkte.
+2. Ziehe einen Punkt oder füge auf der Linie einen ein. Unter **Punktposition** gibst du X und Y in Prozent der Seite ein. Im Bild wechselt die Eingabetaste zum nächsten Punkt. Verschiebe ihn mit den Pfeiltasten, mit Umschalt in größeren Schritten. Die Entf-Taste entfernt ihn.
+3. Wähle **Einmal**, **Hin & zurück** oder **Runde**. Für eine Schleife eignet sich ein gleichmäßiges Tempo. **Glätten** rundet Ecken ab. Mit **Am Pfad ausrichten** folgt die Ausrichtung der Bewegungsrichtung. Passe Drehung und Größe an und prüfe das Ergebnis mit der Wiedergabetaste.
+4. Übernimm den Pfad und bestätige anschließend die Animation. **Pfad bearbeiten → Pfad löschen** entfernt nur den Weg. Die Animation bleibt im Design bearbeitbar. Bilddateien zeigen die ursprüngliche Position.
+
+Ein Pfad hat bis zu 64 Punkte. Freihandstriche werden auf höchstens 48 Punkte reduziert. Die Punkte bewegen sich mit der Ebene, wenn du diese später verschiebst. Bei einer Gruppe gilt der Zeitbereich der ersten Ebene für alle sichtbaren Mitglieder. Die Drehrichtung und die Größe wirken auf die gesamte Gruppe.
+
 ## Formate und Ausgabe
 
 Die Formatwahl enthält 77 Voreinstellungen für alle elf Takt-Kanäle, darunter ein Instagram-Karussell mit 1080 × 1350 Pixeln, eine Story mit 1080 × 1920 und eine Facebook-Linkvorschau mit 1200 × 630. Eigene Größen dürfen je Seite 160 bis 4096 Pixel und insgesamt bis zu zwölf Megapixel haben. Das längste Seitenverhältnis beträgt 6 zu 1.

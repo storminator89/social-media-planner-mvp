@@ -732,6 +732,23 @@ function validateGradient(fill) {
   expect(stops[0].at === 0 && last === 100);
 }
 
+// Compact, page-relative coordinates keep paths independent of export size.
+function checkTravel(path) {
+  fields(path, ['points', 'smooth', 'pace', 'trip', 'orient', 'spin', 'zoom', 'group']);
+  expect(['once', 'back', 'loop'].includes(path.trip));
+  expect(['even', 'ease', 'in', 'out'].includes(path.pace));
+  for (const k of ['smooth', 'orient', 'group']) expect(typeof path[k] === 'boolean');
+  expect(Number.isInteger(path.zoom) && Number.isInteger(path.spin));
+  between(path.zoom, 25, 300);
+  between(path.spin, -720, 720);
+  const pts = path.points;
+  expect(Array.isArray(pts) && pts.length >= 4 && pts.length <= 128 && pts.length % 2 === 0);
+  for (let i = 0; i < pts.length; i += 2) {
+    for (const n of [pts[i], pts[i + 1]]) expect(Number.isInteger(n) && Math.abs(n) <= 15000);
+    if (i) expect(pts[i] !== pts[i - 2] || pts[i + 1] !== pts[i - 1]);
+  }
+}
+
 // Optional, allowlisted properties keep existing schema 1 designs editable.
 function layerOptions(item, keys) {
   const optional = (name, validate) => {
@@ -744,7 +761,12 @@ function layerOptions(item, keys) {
     optional(name, value => expect(typeof value === 'string' && Object.hasOwn(options, value)));
   if (item.type !== 'blank')
     optional('motion', value => {
-      fields(value, ['effect', 'start', 'end', 'exit']);
+      const base = ['effect', 'start', 'end', 'exit'];
+      if (value && Object.hasOwn(value, 'path')) {
+        base.push('path');
+        checkTravel(value.path);
+      }
+      fields(value, base);
       inList(value.effect, motionEffects);
       expect(['none', 'fade', 'lift', 'shrink'].includes(value.exit));
       if (value.effect === 'type') expect(item.type === 'text');

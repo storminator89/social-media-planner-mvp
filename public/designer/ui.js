@@ -23,6 +23,9 @@ const custom = {
   play: 'M7 4l12 8-12 8z',
   pause: 'M7 5h2v14H7zM15 5h2v14h-2z',
   restart: 'M5 6V2m0 4h5M5 6a9 9 0 1 1-2 9',
+  target: 'M12 5a7 7 0 1 1 0 14a7 7 0 1 1 0-14M12 2v5M12 17v5M2 12h5M17 12h5M11 12h2',
+  route:
+    'M4 20a2 2 0 1 1 0-4 2 2 0 1 1 0 4 M20 8a2 2 0 1 1 0-4 2 2 0 1 1 0 4 M6 18h10a3 3 0 1 0 0-6H8a3 3 0 1 1 0-6h10',
   'draw-line': 'M3 19 21 5',
   'draw-arc': 'M2 19 Q7 -4 22 14',
   'draw-oval': 'M2 12a10 7.5 0 1 0 20 0a10 7.5 0 1 0 -20 0',

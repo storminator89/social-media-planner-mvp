@@ -1,3 +1,9 @@
+## Motion paths for layers and groups
+
+- Draw, insert or reposition points with a pen, touch, mouse, keyboard or numeric fields. Start with six motion presets and adjust timing, orientation, smoothing, rotation and size in a local preview.
+- Apply paths to individual layers or move a group around a common centre. Support undo, responsive resizing, picking in the paused preview and the same motion in video output. Keep still exports independent of animation.
+- Validate bounded relative coordinates and path settings. Cover motion interpolation, gesture reduction, preset layouts, saving and re-opening a path and video export.
+
 ## Editable product colourways
 
 - Pick a colour from a photo or the sampled palette and adjust up to five source and target pairs, strength and range. Preview the selection, isolate one or more colours and check the whole design before applying.
