@@ -88,6 +88,7 @@ const custom = {
   chartarea: 'M3 20h18V7l-6 6-5-7-7 9z',
   chartstack: 'M2 7h20v10H2z M8 7v10 M16 7v10',
   table: 'M3 4h18v16H3z M3 9h18 M3 15h18 M10 9v11 M16 9v11',
+  paper: 'M5 9V3h14v6 M5 17H2v-7q0-2 2-2h16q2 0 2 2v7h-3 M6 14h12v7H6z M17 11h1',
   shop: 'M4 10v11h16V10 M2 10l2-7h16l2 7q-2.5 4-5 0-2.5 4-5 0-2.5 4-5 0-2.5 4-5 0 M9 21v-6h6v6',
   label: 'M4 5h6l2 2h8v12H4Z M10 12h4',
   sort: 'M8 3v18 M4 7l4-4 4 4 M16 21V3 M12 17l4 4 4-4'

@@ -41,8 +41,8 @@ export function drawLayer(ctx, item, image, textEnd) {
   }
 }
 
-export function paint(canvas, page, size, pictures, {maxSide, omit} = {}) {
-  const scale = maxSide ? Math.min(1, maxSide / Math.max(size.width, size.height)) : 1;
+export function paint(canvas, page, size, pictures, {maxSide, omit, pixelScale = 1} = {}) {
+  const scale = maxSide ? Math.min(1, maxSide / Math.max(size.width, size.height)) : pixelScale;
   const width = Math.max(1, Math.round(size.width * scale)),
     height = Math.max(1, Math.round(size.height * scale));
   if (canvas.width !== width) canvas.width = width;
@@ -158,7 +158,7 @@ export async function exportImage(
   page,
   size,
   pictures,
-  {type = 'image/jpeg', maxBytes = 8 * 1024 * 1024, quality = 0.95} = {}
+  {type = 'image/jpeg', maxBytes = 8 * 1024 * 1024, quality = 0.95, pixelScale = 1} = {}
 ) {
   checkCodes(page);
   await pictures.page(page);
@@ -166,7 +166,7 @@ export async function exportImage(
   try {
     const background =
       type === 'image/jpeg' && page.background === 'transparent' ? '#ffffff' : page.background;
-    if (paint(canvas, {...page, background}, size, pictures).size)
+    if (paint(canvas, {...page, background}, size, pictures, {pixelScale}).size)
       throw Error('Bitte die fehlenden Bilder ersetzen.');
     const encode = q =>
       new Promise((resolve, reject) =>

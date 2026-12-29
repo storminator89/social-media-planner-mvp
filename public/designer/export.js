@@ -1,3 +1,4 @@
+import {paperDialog} from './paper-dialog.js';
 import {motionDialog} from './motion-dialog.js';
 import {formatFor} from '../workflows/design-formats.mjs';
 import {btn, esc, icon, formatTitle, pixels, popup} from './ui.js';
@@ -34,7 +35,7 @@ export function outputOptions(ctx) {
     </div>
     <div class="gd-share-controls">
       <div class="gd-row gd-share-kind"><b>Dateiformat</b><div class="gd-mode-row">
-        ${btn('file-type', '', 'JPEG', 'gd-tab', 'image/jpeg')}${btn('file-type', '', 'PNG', 'gd-tab', 'image/png')}${btn('video-export', 'film', 'Video', 'gd-tab')}
+        ${btn('file-type', '', 'JPEG', 'gd-tab', 'image/jpeg')}${btn('file-type', '', 'PNG', 'gd-tab', 'image/png')}${btn('pdf-export', '', 'PDF', 'gd-tab')}${btn('video-export', 'film', 'Video', 'gd-tab')}
       </div></div>
       ${
         multi
@@ -89,6 +90,7 @@ export function outputOptions(ctx) {
     q('[data-gd="plan"]').disabled = full || missingAlt || !indices.length;
     q('[data-gd="download"]').disabled = !indices.length;
     q('[data-gd="formats"]').disabled = !indices.length;
+    q('[data-gd="pdf-export"]').disabled = !indices.length;
     q('[data-gd="save-master"]').disabled = !indices.length;
     const hint = q('[data-output-hint]');
     const transparency = indices.some(i => pages[i].background === 'transparent');
@@ -151,6 +153,7 @@ export function outputOptions(ctx) {
       show();
       return;
     }
+    if (key === 'pdf-export') return paperDialog(modal, ctx, selection());
     if (key === 'video-export') {
       const indices = selection();
       if (!indices.length) {
