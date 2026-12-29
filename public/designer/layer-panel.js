@@ -9,6 +9,7 @@ export function layerTitle(item) {
   if (item.label) return item.label;
   if (item.type === 'text')
     return item.text.trim().replace(/\s+/g, ' ').slice(0, 55).toWellFormed() || 'Leerer Text';
+  if (item.type === 'qr') return item.link ? 'QR · ' + new URL(item.link).host : 'QR-Link ergänzen';
   if (item.type === 'photo') return designArtwork[item.source.slice(4)] || 'Foto';
   if (item.shape === 'ink') return designBrushes[item.stroke.brush] + ' · Zeichnung';
   return designShapes[item.shape] || kinds[item.type];
@@ -18,6 +19,7 @@ const options = [
   ['photo', 'image', 'Foto'],
   ['file', 'upload', 'Hochladen'],
   ['shape', 'shape', 'Form'],
+  ['qr', 'qr', 'QR-Code'],
   ['wash', 'palette', 'Farbfläche'],
   ['blank', 'box', 'Leere Ebene']
 ];

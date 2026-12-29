@@ -203,7 +203,10 @@ function toolbarContent(s, stage) {
     main =
       btn('fill-layer', 'text', 'Text', '', 'text') +
       btn('fill-layer', 'image', 'Foto', '', 'photo') +
-      btn('fill-layer', 'shape', 'Form', '', 'shape');
+      btn('fill-layer', 'shape', 'Form', '', 'shape') +
+      btn('fill-layer', 'qr', 'QR-Code', '', 'qr');
+  else if (item?.type === 'qr')
+    main = btn('edit-qr', 'qr', item.link ? 'QR-Code bearbeiten' : 'Link hinterlegen', 'gd-soft');
   else if (item?.type === 'photo') main = photoTools(item);
   else if (item?.type === 'shape') main = shapeTools(item);
   else

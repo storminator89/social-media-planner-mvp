@@ -208,6 +208,25 @@ export async function designerBrowser(context, origin, shots) {
     await click('category', 'Alle');
     await click('format');
     await locate('[data-format="instagram-feed"]').click();
+    await search.fill('QR-Code');
+    await click('template', 'qr-market');
+    await click('edit-qr', 'link');
+    const destination = locate('[data-qr-link]'),
+      confirmQr = locate('.gd-qr-modal [type=submit]');
+    assert.equal(await confirmQr.isDisabled(), true);
+    await destination.fill('http://example.org/');
+    assert.equal(await confirmQr.isDisabled(), true);
+    await destination.fill('example.org/wochenkarte');
+    await click('qr-pattern', 'dots');
+    await confirmQr.click();
+    await wait('[data-save=saved]');
+    await click('edit-qr', 'link');
+    assert.equal(await destination.inputValue(), 'https://example.org/wochenkarte');
+    assert.equal(await el('qr-pattern', 'dots').getAttribute('aria-pressed'), 'true');
+    await locate('.gd-qr-modal [data-gd=dismiss]').first().click();
+    await click('back');
+    await click('section', 'templates');
+    await search.fill('');
     await click('template', 'mask-coast');
     await click('quick-photo', 'title');
     await wait('[data-ink-photo][data-ready]');

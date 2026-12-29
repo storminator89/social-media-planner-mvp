@@ -14,7 +14,8 @@ export function artboard(template, size, background) {
   const wide = w / h > 1.16,
     tall = h / w > 1.48,
     banner = w / h > 2.42;
-  const inset = (format.usage === 'story' || format.usage === 'cover' || format.platform === 'tiktok') && tall;
+  const inset =
+    (format.usage === 'story' || format.usage === 'cover' || format.platform === 'tiktok') && tall;
   const page = {template, background, alt: '', layers: []};
   const scaled = n => round((n * Math.min(w, h)) / 100);
   const position = (portrait, landscape, panorama) =>
@@ -70,6 +71,7 @@ export function artboard(template, size, background) {
     text,
     shape,
     photo,
+    qr: (id, pos, props = {}) => put('qr', id, pos, {...props, square: true}),
     full,
     label,
     rule,

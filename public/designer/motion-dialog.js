@@ -1,3 +1,4 @@
+import {checkCodes} from './qr-paint.js';
 import {formatFor} from '../workflows/design-formats.mjs';
 import {hits} from './layers.js';
 import {suggestedCaption} from './market.js';
@@ -157,6 +158,7 @@ export function motionDialog(ctx, options = {}) {
     progress.value = 0;
     busy(true);
     try {
+      pages.forEach((page, i) => checkCodes(page, indices[i]));
       if (post) {
         report('Design wird gespeichert …');
         save();

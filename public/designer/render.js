@@ -1,3 +1,4 @@
+import {drawQr, checkCodes} from './qr-paint.js';
 import {imageSource, patternFor} from './photo-fill.js';
 import {gradientPaint} from './gradients.js';
 import {designArtwork, designFonts, marketArtwork} from '../workflows/design-model.mjs';
@@ -31,6 +32,7 @@ export function drawLayer(ctx, item, image, textEnd) {
     const texture = item.photoFill && image ? patternFor(ctx, item, image) : null;
     if (item.type === 'text') drawText(ctx, item, textEnd, texture);
     else if (item.type === 'shape') drawShape(ctx, item, texture);
+    else if (item.type === 'qr') drawQr(ctx, item);
     else drawPhoto(ctx, item, image);
   } finally {
     ctx.restore();
@@ -156,6 +158,7 @@ export async function exportImage(
   pictures,
   {type = 'image/jpeg', maxBytes = 8 * 1024 * 1024, quality = 0.95} = {}
 ) {
+  checkCodes(page);
   await pictures.page(page);
   const canvas = document.createElement('canvas');
   try {

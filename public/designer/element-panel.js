@@ -34,7 +34,7 @@ export function elementPanel(ctx) {
     ${group ? btn('browse-elements', 'chevron-left', 'Alle Elemente', 'gd-plain') : ''}
     <label class="gd-search">${icon('search')}<input type="search" data-element-query aria-label="Elemente suchen" placeholder="${group === own ? 'Eigene Elemente' : group || 'Elemente'} suchen" maxlength="80" value="${esc(query)}"></label>
     ${group === own && canSave(ctx.s) ? saveButton() : ''}
-    ${!group ? `<div class="gd-piece-links" ${query ? 'hidden' : ''}>${drawEntry()}${btn('browse-elements', 'folder', own, 'gd-soft', own)}</div>` : ''}
+    ${!group ? `<div class="gd-piece-links" ${query ? 'hidden' : ''}>${drawEntry()}${btn('new-qr', 'qr', 'QR-Code', 'gd-soft')}${btn('browse-elements', 'folder', own, 'gd-soft', own)}</div>` : ''}
     <div data-piece-list></div>
   </div>`;
 }
@@ -109,6 +109,11 @@ export function fillElements(ctx, body, thumbs) {
     (group === own && !query
       ? `<div class="gd-empty">${icon('folder')}<b>Noch keine eigenen Elemente</b>${canSave(ctx.s) ? '' : 'Wähle eine oder mehrere Ebenen im Motiv aus.'}</div>`
       : `<div class="gd-empty" role="status">Keine Treffer${btn('browse-elements', '', 'Alle Elemente', 'gd-soft')}</div>`);
+  if (query && !group && matches('QR-Link QR Code QR-Code QRCode Adresse URL Webseite Website Speisekarte')) {
+    const empty = list.querySelector('.gd-empty');
+    if (empty) empty.remove();
+    list.insertAdjacentHTML('afterbegin', btn('new-qr', 'qr', 'QR-Code', 'gd-soft'));
+  }
   drawShapes(list);
   for (const canvas of list.querySelectorAll('.gd-piece-face canvas')) {
     const item = shown.get(canvas.parentElement.dataset.value);

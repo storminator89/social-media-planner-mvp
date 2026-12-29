@@ -513,8 +513,53 @@ function between(n, min, max) {
   expect(Number.isFinite(n) && n >= min && n <= max);
 }
 const shared = ['id', 'type', 'x', 'y', 'w', 'h', 'angle', 'opacity', 'locked', 'hidden'];
+export const qrPatterns = Object.freeze({square: 'Klassisch', rounded: 'Rund', dots: 'Punkte'});
+export const qrDefaults = Object.freeze({link: '', qrInk: '#161631', qrPaper: '#ffffff', pattern: 'square'});
+export const qrLinkLimit = 287;
+export function qrLink(raw) {
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  const invalid = () => {
+    throw Error('Bitte eine öffentliche HTTPS-Adresse ohne Zugangsdaten eingeben.');
+  };
+  if (!value || value.length > 1024 || !value.isWellFormed() || /[\u0000-\u001f\u007f\\]/.test(value))
+    invalid();
+  const address = /^[a-z][a-z\d+.\-]*:/i.test(value) ? value : 'https://' + value;
+  if (!/^https:\/\/[^/\s@?#]+(?:[/?#]|$)/i.test(address)) invalid();
+  let parsed;
+  try {
+    parsed = new URL(address);
+  } catch {
+    invalid();
+  }
+  const {hostname, href, username, password, protocol} = parsed;
+  if (
+    protocol !== 'https:' ||
+    username ||
+    password ||
+    !hostname.includes('.') ||
+    hostname.endsWith('.local') ||
+    hostname.endsWith('.localhost') ||
+    /^\d+\.\d+\.\d+\.\d+$/.test(hostname) ||
+    hostname.split('.').some(s => !s || s.length > 63 || s.startsWith('-') || s.endsWith('-'))
+  )
+    invalid();
+  if (href.length > qrLinkLimit)
+    throw Error('Bitte den Link auf höchstens ' + qrLinkLimit + ' Zeichen kürzen.');
+  return href;
+}
+export function qrContrast(ink, paper) {
+  const light = hex => {
+    const [r, g, b] = [1, 3, 5].map(i => {
+      const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  return (light(paper) + 0.05) / (light(ink) + 0.05);
+}
 const types = {
   blank: [...shared],
+  qr: [...shared, 'link', 'qrInk', 'qrPaper', 'pattern'],
   text: [
     ...shared,
     'text',
@@ -726,6 +771,23 @@ function validateLayer(item, media) {
   between(item.opacity, 0, 1);
   expect(typeof item.locked === 'boolean' && typeof item.hidden === 'boolean');
   if (item.type === 'blank') return;
+  if (item.type === 'qr') {
+    string(item.link, qrLinkLimit);
+    if (item.link) {
+      let normalized;
+      try {
+        normalized = qrLink(item.link);
+      } catch {
+        expect(false);
+      }
+      expect(normalized === item.link);
+    }
+    color(item.qrInk);
+    color(item.qrPaper);
+    expect(qrContrast(item.qrInk, item.qrPaper) >= 5);
+    inList(item.pattern, qrPatterns);
+    return;
+  }
   if (item.type === 'text') {
     color(item.color);
     string(item.text, designLimits.text);
@@ -789,10 +851,15 @@ function validatePrompts({prompts, pages}) {
       expect(item && !item.locked && !item.hidden && item.opacity > 0);
       const l = key === layerKey ? item : {type: 'fill', source: item.photoFill?.source};
       if (key !== layerKey) expect(l.source);
-      else expect(['text', 'photo'].includes(item.type));
+      else expect(['text', 'photo', 'qr'].includes(item.type));
       if (first)
         expect(
-          first.type === l.type && (l.type === 'text' ? first.text === l.text : first.source === l.source)
+          first.type === l.type &&
+            (l.type === 'text'
+              ? first.text === l.text
+              : l.type === 'qr'
+                ? first.link === l.link
+                : first.source === l.source)
         );
       else first = l;
     }

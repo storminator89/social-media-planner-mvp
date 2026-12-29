@@ -1,3 +1,9 @@
+## Editable QR campaigns
+
+- Generate QR codes locally with editable HTTPS destinations, quiet zones, three patterns, contrast checks, a pixel-size hint and standalone PNG download. No remote QR service, link tracking or shortener is involved.
+- Add six responsive campaigns and support different destinations per row in bulk creation, reusable templates, image exports, format sets and animated clips. Keep unassigned codes editable and block output containing visible placeholders.
+- Check every built-in format, all supported QR versions, independent reference matrices, URL validation and the save and reopen flow.
+
 ## Photo type and layer blending
 
 - Add ten responsive photo-art templates. Set a library image or embedded picture as an editable text or shape fill, adjust its crop in place and use twelve blend modes with live previews.

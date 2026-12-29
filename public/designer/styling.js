@@ -31,6 +31,7 @@ export function layerStyle(layer) {
   if (!layer) return null;
   const keys = {
     blank: [],
+    qr: ['qrInk', 'qrPaper', 'pattern'],
     shape: ['color', 'radius', 'outline'],
     photo: ['radius', ...Object.keys(photoLook(layer))],
     text: [

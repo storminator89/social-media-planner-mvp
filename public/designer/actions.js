@@ -1,3 +1,4 @@
+import {qrDialog} from './qr-dialog.js';
 import {fillDialog} from './fill-dialog.js';
 import {designBlends} from '../workflows/design-model.mjs';
 import {motionDialog} from './motion-dialog.js';
@@ -330,10 +331,18 @@ export async function action(ctx, key, value = '', e) {
     case 'remix-style':
     case 'edit-style':
       return styleAction(ctx, key, value, e);
+    case 'new-qr':
+      return qrDialog(ctx);
+    case 'edit-qr': {
+      const target = value ? s.layers.find(l => l.id === value) : s.item;
+      if (target?.type === 'qr') return qrDialog(ctx, target);
+      return;
+    }
     case 'new-layer':
       return newLayerMenu(ctx);
     case 'add-layer':
     case 'fill-layer':
+      if (value === 'qr') return qrDialog(ctx, key === 'fill-layer' ? s.item : null);
       return addLayer(ctx, value, key === 'fill-layer');
     case 'multi-layers':
       ctx.multiLayers = !ctx.multiLayers;

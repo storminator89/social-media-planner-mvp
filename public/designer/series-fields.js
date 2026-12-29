@@ -39,12 +39,14 @@ export function seriesFields(page) {
   const slots = productSlots(page);
   const available = page.layers
     .filter(
-      l => !l.hidden && !l.locked && l.opacity > 0 && (l.photoFill || ['text', 'photo'].includes(l.type))
+      l =>
+        !l.hidden && !l.locked && l.opacity > 0 && (l.photoFill || ['text', 'photo', 'qr'].includes(l.type))
     )
     .sort(byPosition);
   const fields = [];
   let names = 0,
-    photos = 0;
+    photos = 0,
+    codes = 0;
   const named = new Set();
   function add(field) {
     const first = field.label;
@@ -56,6 +58,18 @@ export function seriesFields(page) {
   for (const layer of available) {
     const {id} = layer,
       isPhoto = layer.type === 'photo';
+    if (layer.type === 'qr') {
+      const suffix = ++codes > 1 ? ' ' + codes : '';
+      add({
+        id,
+        link: true,
+        label: layer.label || 'QR-Link',
+        terms: ['QR-Link', 'QR-Code', 'Link', 'URL', 'Webseite', 'Ziel'].map(term => term + suffix),
+        value: layer.link,
+        tokens: []
+      });
+      continue;
+    }
     if (layer.photoFill) {
       const name =
         layer.label ||

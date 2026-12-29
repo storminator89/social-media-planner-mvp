@@ -6,7 +6,7 @@
 
 ## Eine Vorlage anpassen
 
-Wähle zuerst ein Format, dann ein Motiv. Unter den 180 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei Motiven mit dem Hinweis **4 Seiten** kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
+Wähle zuerst ein Format, dann ein Motiv. Unter den 186 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei Motiven mit dem Hinweis **4 Seiten** kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
 
 [![Drei ausgewählte Seiten aus dem Reisekarussell](bilder/designer-karussell.jpg)](bilder/designer-karussell.jpg)
 
@@ -218,6 +218,20 @@ Das Freistellen läuft lokal im Browser. **Als Kopie verwenden** speichert eine 
 Öffne **Fotos → Collage**. Wähle eines der zwölf Raster für zwei bis sechs Fotos. Passe Abstände und Außenrand an und ordne die Bilder in der Vorschau an. Für spätere Änderungen klicke auf ein Foto des Rasters und dann auf **Collage**.
 
 [![Collage mit austauschbaren Bildern und wählbaren Rastern](bilder/designer-collage.jpg)](bilder/designer-collage.jpg)
+
+## QR-Codes
+
+Wähle unter **Vorlagen → QR-Code** einen Wochenprospekt, eine Speisekarte, Konzerttickets, einen Gutschein, eine Stellenanzeige oder ein Hotelangebot. Öffne **Inhalte → QR-Link hinterlegen**. Für ein beliebiges anderes Design wählst du **Elemente → QR-Code**.
+
+1. Gib die öffentliche Webadresse ein. Eine Domain ohne Protokoll bekommt automatisch `https://`. Prüfe den angezeigten Zielhost. Der Code enthält die Adresse direkt, ohne Kurzlink oder Umleitung über Takt.
+2. Wähle **Klassisch**, **Rund** oder **Punkte** und ein Farbpaar. Eigene Farben sind möglich. Achte auf den Kontrast und den Größenhinweis.
+3. Übernimm den Code. Ein Doppelklick öffnet ihn erneut. **PNG** im Dialog speichert den Code einzeln. **Verwenden** exportiert das ganze Motiv.
+
+[![Wochenprospekt mit austauschbarem QR-Code im Designer](bilder/designer-qr.jpg)](bilder/designer-qr.jpg)
+
+Für Filialen oder Veranstaltungen kannst du **Serie aus Tabelle** verwenden. Füge eine Spalte `QR-Link` mit einer Adresse je Zeile hinzu. Für weitere Codes auf derselben Seite heißen die Spalten `QR-Link 2`, `QR-Link 3` und so weiter. Ein leeres Ziel bleibt ein Platzhalter. Vor der Ausgabe musst du es ausfüllen oder die Ebene ausblenden.
+
+Der Code entsteht direkt im Browser. URLs dürfen nach dem Kodieren bis zu 287 Zeichen lang sein. Vermeide persönliche Daten und Zugangscodes in öffentlichen Links. Prüfe das fertige Motiv in der geplanten Größe mit einer Kamera, besonders nach Drehungen, Überlagerungen oder starker Verkleinerung.
 
 ## Eigene Elemente
 

@@ -38,7 +38,7 @@ export const fieldToggle = (field, index, images) => `
 <div class="gd-master-choice" data-row="${index}">
   <label>
     <input type="checkbox" data-enable="${index}" ${field.selected ? 'checked' : ''}>
-    ${icon(field.photo ? 'image' : 'text')}
+    ${icon(field.photo ? 'image' : field.link ? 'qr' : 'text')}
     <span>${esc((field.photo ? images.name(field.source) : field.value) || field.label)}</span>
     ${targetCount(field)}
   </label>
@@ -52,7 +52,7 @@ export function fieldInput(field, index) {
     <canvas aria-hidden="true"></canvas>${name}${icon('image-plus')}
   </button>`;
   const attrs = `data-master-value="${index}" maxlength="${field.role ? 100 : designLimits.text}"`;
-  const large = !field.role && (field.value.length > 42 || field.value.includes('\n'));
+  const large = !field.link && !field.role && (field.value.length > 42 || field.value.includes('\n'));
   const decimal = ['price', 'old', 'reference'].includes(field.role);
   return `<label class="gd-master-text" data-row="${index}">${name}
   ${large ? `<textarea rows="3" ${attrs}>${esc(field.value)}</textarea>` : `<input type="text" ${attrs} ${decimal ? 'inputmode="decimal"' : ''} value="${esc(field.value)}">`}

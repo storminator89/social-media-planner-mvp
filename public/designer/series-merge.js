@@ -1,4 +1,4 @@
-import {inspectDesign, designLimits, fieldLayer} from '../workflows/design-model.mjs';
+import {inspectDesign, designLimits, fieldLayer, qrLink} from '../workflows/design-model.mjs';
 import {sheetKey} from './sheet-table.js';
 import {altField} from './series-fields.js';
 import {rewrite} from './text-tools.js';
@@ -82,7 +82,13 @@ export function seriesRenderer({page, fields, table, links, images}) {
       if (!tokens && typeof value !== 'string') fail('Bitte die Spaltenzuordnung prüfen.');
       const edits = () =>
         tokens ? tokenValues(field, headers, row) : [{from: 0, to: field.value.length, value}];
-      if (photo) {
+      if (field.link) {
+        try {
+          item.link = value.trim() ? qrLink(value) : '';
+        } catch {
+          fail('Bitte die HTTPS-Adresse für „' + field.label + '“ prüfen.');
+        }
+      } else if (photo) {
         const custom = overrides.get(id);
         const source = custom
           ? images.entries.find(entry => entry.source === custom)?.source

@@ -23,6 +23,7 @@ const custom = {
   'draw-rect': 'M3 5H21V19H3Z',
   'draw-triangle': 'M12 3 22 20H2Z',
   eraser: 'M9 20H7l-4.5-4.5a2 2 0 0 1 0-3L12 3a2 2 0 0 1 3 0l6 6a2 2 0 0 1 0 3l-8 8H9ZM7 8.5 17 18M12 20h10',
+  qr: 'M3 3h7v7H3z M6 6h1v1H6z M14 3h7v7h-7z M17 6h1v1h-1z M3 14h7v7H3z M6 17h1v1H6z M14 14h3v3h4v4h-3 M14 18v3 M21 14h-1',
   draw: 'm3 17 4 4 13-13a3 3 0 0 0-4-4L3 17Zm0 0-1 5 5-1M13 7l4 4M14 21q3-6 7-3t-3 3',
   styles:
     'M5 21a3 3 0 0 1-3-3V4a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v14a3 3 0 0 1-3 3H5ZM5.5 17.5v.1M9 10l6-6 5 5-11.5 11.5M14.8 14.5H21a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1H5M2 9h7M2 14h7',
