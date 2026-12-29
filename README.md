@@ -45,7 +45,12 @@ Die Screenshots zeigen die aktuelle Oberfläche mit Beispieldaten aus der fiktiv
 
 ### Vom Wochenangebot zum Beitrag
 
-Öffne **Mehr → Designer** oder starte im Beitragseditor. Wähle aus 170 Vorlagen und 77 Formaten. Unter **[Saison](docs/grafikdesigner.md#saisonaktionen)** findest du Angebote, Wochenprospekte, Plakate, Storys und Karussells für 15 Anlässe, darunter Black Friday, Silvester und Schulanfang. Aus einem Prospekt erstellst du einzelne Produktbilder oder ein Karussell, ohne die Preise neu einzutippen. Unter **Inhalte** tauschst du Fotos und Texte direkt aus. Unter **[Elemente](docs/grafikdesigner.md#eigene-elemente)** findest du 48 editierbare Preisetiketten, Sticker, Verzierungen und Fotomontagen. Eigene Ebenen speicherst du für das nächste Motiv. Unter **[Stile](docs/grafikdesigner.md#stile)** testest du Farben und Schriften am eigenen Motiv und überträgst sie bei Bedarf auf alle Seiten. Mit [Farbverläufen](docs/grafikdesigner.md#farbverläufe) gibst du Text, Formen und Hintergründen bis zu fünf Farben.
+Öffne **Mehr → Designer** oder starte im Beitragseditor. Wähle aus 170 Vorlagen und 77 Formaten.
+
+- Unter **[Saison](docs/grafikdesigner.md#saisonaktionen)** findest du Angebote, Wochenprospekte, Plakate, Storys und Karussells für 15 Anlässe, darunter Black Friday, Silvester und Schulanfang.
+- **[Serie aus Tabelle](docs/grafikdesigner.md#serie-aus-tabelle)** macht aus einem Motiv bis zu zehn bearbeitbare Seiten. Probiere es mit der [Excel-Preisliste für acht Aktionen](docs/vorlagen/Takt-Aktionspreise.xlsx) oder fülle deine eigenen Texte und Bilder aus einer Tabelle.
+- Unter **Inhalte** tauschst du Fotos und Texte aus. **[Elemente](docs/grafikdesigner.md#eigene-elemente)** bietet 48 editierbare Preisetiketten, Sticker, Verzierungen und Fotomontagen. Eigene Ebenen speicherst du für das nächste Motiv.
+- Mit **[Stile](docs/grafikdesigner.md#stile)** testest du Farben und Schriften am eigenen Motiv und überträgst sie bei Bedarf auf alle Seiten. [Farbverläufe](docs/grafikdesigner.md#farbverläufe) geben Text, Formen und Hintergründen bis zu fünf Farben.
 
 Über **Verwenden → Beitrag planen** landen deine Motive samt Alternativtext im Editor.
 

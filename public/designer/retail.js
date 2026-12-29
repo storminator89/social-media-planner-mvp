@@ -145,6 +145,7 @@ export function offersPanel(s, library, retail) {
       })
       .join('')}</div>
     ${weekly && slots.length && seasonOfFlyer(page) ? btn('product-slides', 'layers', 'Einzelmotive erstellen', 'gd-soft') : ''}
+    ${slots.length === 1 ? btn('series', 'table', 'Serie aus Tabelle', 'gd-soft') : ''}
     ${weekly ? btn('week-copy', 'copy', 'Nächste Woche kopieren', 'gd-outline') : ''}
   </div>`;
 }

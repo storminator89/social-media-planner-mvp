@@ -178,6 +178,9 @@ function toolbarContent(s, stage) {
       colorButton('Hintergrundfarbe', 'background') +
       btn('panel', 'palette', 'Farben', 'gd-plain', 'colors') +
       divider +
+      (s.layers.some(l => !l.hidden && !l.locked && ['text', 'photo'].includes(l.type))
+        ? btn('series', 'table', 'Serie', 'gd-plain', '', 'title="Serie aus Tabelle"')
+        : '') +
       btn('safe', 'size', 'Schutzbereich', 'gd-plain', '', `aria-pressed="${stage.safe}"`) +
       divider +
       small('duplicate-page', 'copy', 'Seite duplizieren') +

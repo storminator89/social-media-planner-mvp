@@ -1,3 +1,4 @@
+import {seriesDialog} from './series-dialog.js';
 import {gradientAction, gradientInput} from './gradient-panel.js';
 import {clearFill} from './gradients.js';
 import {elementAction, editElementColor} from './element-panel.js';
@@ -315,6 +316,8 @@ export async function action(ctx, key, value = '', e) {
       return renameLayer(ctx);
     case 'back':
       return ctx.leave(true);
+    case 'series':
+      return seriesDialog(ctx);
     case 'find':
       return findAndReplace(ctx);
     case 'collage':
