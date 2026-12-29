@@ -323,7 +323,7 @@ export function gallery(ctx) {
         item.category !== 'Angebote' &&
         item.category !== 'Vorher & jetzt' &&
         item.id !== 'shop-series' &&
-        item.create(settings.size).layers.some(l => l.type === 'photo');
+        item.create(settings.size).layers.some(l => l.type === 'photo' || l.photoFill);
       if (key === 'preview-series') {
         const doc = await chooseSlides(
           {root, pictures, library},

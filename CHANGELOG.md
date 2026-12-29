@@ -1,3 +1,9 @@
+## Photo type and layer blending
+
+- Add ten responsive photo-art templates. Set a library image or embedded picture as an editable text or shape fill, adjust its crop in place and use twelve blend modes with live previews.
+- Let a single layer expose separate copy and image fields for spreadsheets and private templates. Apply the same media ownership checks to all image references, including hidden fills.
+- Keep fills and blending consistent between design previews, still output and animated clips.
+
 ## Designer animation and short clips
 
 - Animate a single design, a carousel or selected pages. Adjust page and layer timing, preserve price groups, preview page transitions and add one of five optional seasonal effects.

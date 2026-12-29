@@ -42,10 +42,11 @@ const paths = {
   scribble:
     'M2 32 Q31 -1 90 8 Q97 10 93 23 Q86 33 31 65 Q64 48 94 52 Q100 56 96 65 Q83 77 55 95 Q63 83 77 72 Q52 73 18 98 Q6 97 8 82 Q16 65 67 30 Q31 39 5 46Z'
 };
-export function drawShape(ctx, item) {
+export function drawShape(ctx, item, texture) {
   if (item.shape === 'ink') return drawStroke(ctx, item);
   const {w, h, color, shape, radius, outline} = item;
-  const ink = (width, height) => (item.gradient ? gradientPaint(ctx, item.gradient, width, height) : color);
+  const ink = (width, height) =>
+    texture ? texture() : item.gradient ? gradientPaint(ctx, item.gradient, width, height) : color;
   ctx.fillStyle = ctx.strokeStyle = ink(w, h);
   ctx.lineWidth = Math.min(w, h) * 0.034;
   ctx.lineJoin = 'round';
@@ -74,7 +75,8 @@ export function drawShape(ctx, item) {
     }
     ctx.moveTo(20, 0);
     ctx.arc(0, 0, 20, 0, Math.PI * 2);
-    if (item.gradient)
+    if (texture) ctx.fillStyle = ctx.strokeStyle = texture();
+    else if (item.gradient)
       ctx.fillStyle = ctx.strokeStyle = gradientPaint(ctx, item.gradient, 100, 100, -50, -50);
   } else if (shape === 'dots' || shape === 'checkers') {
     const n = shape === 'dots' ? 8 : 6;
@@ -99,7 +101,8 @@ export function drawShape(ctx, item) {
     ctx.lineWidth = Math.min(w, h) * 0.009;
     ctx.translate(w / 2, h / 2);
     ctx.scale(w / 100, h / 100);
-    if (item.gradient) ctx.strokeStyle = gradientPaint(ctx, item.gradient, 100, 100, -50, -50);
+    if (texture) ctx.strokeStyle = texture();
+    else if (item.gradient) ctx.strokeStyle = gradientPaint(ctx, item.gradient, 100, 100, -50, -50);
     ctx.lineWidth = 0.9;
     for (let i = 0; i < 12; i++) {
       ctx.beginPath();
@@ -108,7 +111,7 @@ export function drawShape(ctx, item) {
     }
     return;
   } else if (shape === 'haze' || shape === 'wash') {
-    if (item.gradient) {
+    if (item.gradient || texture) {
       ctx.fillRect(0, 0, w, h);
       return;
     }
@@ -125,7 +128,7 @@ export function drawShape(ctx, item) {
   } else if (Object.hasOwn(paths, shape)) {
     ctx.scale(w / 100, h / 100);
     ctx.lineWidth = 3.4;
-    if (item.gradient) ctx.fillStyle = ctx.strokeStyle = ink(100, 100);
+    if (item.gradient || texture) ctx.fillStyle = ctx.strokeStyle = ink(100, 100);
     const path = new Path2D(paths[shape]);
     if (outline) ctx.stroke(path);
     else ctx.fill(path);

@@ -39,6 +39,7 @@ export function supportsGradient(item) {
 }
 
 export function assignFill(item, fill) {
+  delete item.photoFill;
   item.gradient = structuredClone(fill);
   if (!item.type) item.background = fill.stops[0].color;
   else item.color = fill.stops[0].color;

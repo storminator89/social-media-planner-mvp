@@ -6,7 +6,7 @@
 
 ## Eine Vorlage anpassen
 
-Wähle zuerst ein Format, dann ein Motiv. Unter den 170 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei Motiven mit dem Hinweis **4 Seiten** kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
+Wähle zuerst ein Format, dann ein Motiv. Unter den 180 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei Motiven mit dem Hinweis **4 Seiten** kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
 
 [![Drei ausgewählte Seiten aus dem Reisekarussell](bilder/designer-karussell.jpg)](bilder/designer-karussell.jpg)
 
@@ -170,6 +170,20 @@ Doppelklicke auf eine Überschrift und markiere einzelne Wörter. Ändere Schrif
 - 62 Familien liegen lokal in Takt. Bei 30 davon lässt sich die Stärke stufenweise verstellen. Mit der Suche nach `Adobe` findest du **Source Sans 3**, **Source Serif 4** und **Source Code Pro**. Für diese frei lizenzierten Schriften ist kein Konto bei einem Schriftdienst erforderlich. [Schriftdateien und Lizenzen](lizenzen/Schriften.md)
 - Unter **Text** findest du Kombinationen für Überschrift und zweite Zeile. Mit **KI-Text** kannst du den ausgewählten Text überarbeiten. Unter **Fotos** kannst du bei eingerichtetem [OpenAI-Zugang](ki-studio.md#persönlicher-openai-zugang) ein **KI-Bild erstellen**. Eine Anfrage startet erst, wenn du die Erstellung auslöst.
 - Unter **Effekte** kannst du zum Beispiel einen Farbverlauf, eine Kontur oder gebogenen Text einstellen. Für eine Checkliste markierst du mehrere Zeilen und wählst das Listenformat. Die Eingabetaste führt die Liste fort.
+
+## Fotofüllungen und Mischmodi
+
+Wähle unter **Vorlagen → Fotokunst** eines der zehn Motive. Bei „Meeresluft“ kannst du beispielsweise über **Inhalte** die Küste durch deinen letzten Urlaubsstrand ersetzen. Klicke auf einen Schriftzug und ändere den Text. Der Ausschnitt bleibt erhalten.
+
+1. Wähle eine Textebene oder eine Form. Öffne **Textfarbe → Fotofüllung**, **Füllfarbe → Fotofüllung** oder beim Text **Effekte → Fotofüllung**.
+2. Wähle ein Bild aus der Mediathek, lade ein eigenes hoch oder nutze eines der mitgelieferten Motive. Ziehe das Foto in **Detail** oder **Im Design** an die gewünschte Stelle. Mit den Pfeiltasten verschiebst du es präzise, mit Umschalt in größeren Schritten. Der Regler, das Mausrad oder `+` und `−` ändern den Zoom.
+3. Bestätige mit **Übernehmen**. Zum Nachjustieren öffnet das Fotosymbol in der Werkzeugleiste wieder den Ausschnitt. Für eine einfarbige Schrift oder Form entfernst du die Fotofüllung über das Kreuz im Farbmenü.
+
+[![Die Fotofüllung einer editierbaren Vorlage anpassen](bilder/designer-fotoschrift.jpg)](bilder/designer-fotoschrift.jpg)
+
+**Deckkraft** zeigt zwölf Mischmodi als Vorschau am aktuellen Motiv. Probiere etwa **Multiplizieren** für einen Aufdruck auf hellem Papier. **Normal** stellt die übliche Darstellung wieder her. Eine Fotofüllung ersetzt einen bisherigen Verlauf oder eine hohle Schrift. Einzelne Buchstabenfarben bleiben im Text gespeichert und sind nach dem Entfernen der Füllung wieder sichtbar.
+
+In einer **eigenen Vorlage** kannst du für Schriftzug und Foto getrennte Schnellfelder festlegen. Bei **Serie aus Tabelle** lässt sich z. B. „Titel“ mit der Überschrift und „Bild“ mit einer Datei aus der Mediathek verknüpfen. Der Bildausschnitt gilt für die Serie und lässt sich anschließend auf jeder Seite einzeln anpassen.
 
 ## Fotos bearbeiten
 

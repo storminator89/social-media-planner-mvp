@@ -1,3 +1,5 @@
+import {fillDialog} from './fill-dialog.js';
+import {designBlends} from '../workflows/design-model.mjs';
 import {motionDialog} from './motion-dialog.js';
 import {seriesDialog} from './series-dialog.js';
 import {gradientAction, gradientInput} from './gradient-panel.js';
@@ -251,8 +253,21 @@ function onSelection(ctx, key, value, e) {
     }
     case 'align-text':
       return s.patch({align: value});
+    case 'adjust-fill':
+    case 'photo-fill':
+      return fillDialog(ctx);
+    case 'photo-fill-reset':
+      return s.patch(l => delete l.photoFill);
+    case 'blend':
+      if (!Object.hasOwn(designBlends, value) || !s.item || s.item.type === 'blank') return;
+      stage.layerPreview(null);
+      return s.patch(l => {
+        if (value === 'normal') delete l.blend;
+        else l.blend = value;
+      });
     case 'effect':
       return s.patch(l => {
+        if (value === 'gradient' || value === 'hollow') delete l.photoFill;
         if (value !== 'gradient') clearFill(l);
         l.effect = value;
       });
@@ -345,6 +360,10 @@ export async function action(ctx, key, value = '', e) {
       if (s.selected.length === 2) return s.change(() => exchangePhotos(...s.selected));
       return;
     case 'quick-photo':
+      if (s.layers.find(l => l.id === value)?.photoFill) {
+        s.select([value]);
+        return fillDialog(ctx);
+      }
       return ctx.choosePhoto({id: value, quick: true});
     case 'quick-type':
       s.select([value]);

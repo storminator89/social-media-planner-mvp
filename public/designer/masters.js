@@ -1,4 +1,4 @@
-import {designLimits, inspectDesign} from '../workflows/design-model.mjs';
+import {designLimits, inspectDesign, fieldLayer} from '../workflows/design-model.mjs';
 import {seriesFields, altField} from './series-fields.js';
 import {seriesRenderer} from './series-merge.js';
 import {resizeDesign, updatePageNumbers} from './templates.js';
@@ -15,7 +15,7 @@ export function templateFields(data) {
   for (const [index, page] of data.pages.entries()) {
     const layers = new Map(page.layers.map(l => [l.id, l]));
     for (const field of seriesFields(page)) {
-      const layer = layers.get(field.id);
+      const layer = layers.get(fieldLayer(field.id));
       if (!layer || field.id === altField) continue;
       const prompt = existing.get(ref(index, field.id));
       // Repeated page headers and logos with identical content can be filled
@@ -24,7 +24,7 @@ export function templateFields(data) {
         prompt ||
         (field.slot
           ? ref(index, field.id)
-          : JSON.stringify([field.id, field.label, layer.type, layer.text, layer.source]));
+          : JSON.stringify([field.id, field.label, layer.type, field.value, field.source]));
       if (!groups.has(key))
         groups.set(key, {
           ...field,

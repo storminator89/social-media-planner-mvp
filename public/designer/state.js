@@ -88,6 +88,8 @@ export function editorState(entry, index = 0, {onChange = () => {}, refresh = ()
   function property(name, value, range, options = {}) {
     return patch(
       item => {
+        if (name === 'color' && item.photoFill && (item.type !== 'text' || !partial(item, range)))
+          delete item.photoFill;
         if (name === 'color' && item.gradient && (item.type !== 'text' || !partial(item, range)))
           clearFill(item);
         if (inlineStyles.includes(name) && item.type === 'text') {

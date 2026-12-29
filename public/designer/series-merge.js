@@ -1,4 +1,4 @@
-import {inspectDesign, designLimits} from '../workflows/design-model.mjs';
+import {inspectDesign, designLimits, fieldLayer} from '../workflows/design-model.mjs';
 import {sheetKey} from './sheet-table.js';
 import {altField} from './series-fields.js';
 import {rewrite} from './text-tools.js';
@@ -74,7 +74,7 @@ export function seriesRenderer({page, fields, table, links, images}) {
     for (const field of bound) {
       const {id, photo, role, slot} = field,
         choice = links.get(id);
-      const item = items.get(id);
+      const item = items.get(fieldLayer(id));
       if (item && (item.locked || item.hidden || !item.opacity))
         fail('Diese Ebene kann nicht verändert werden.');
       const tokens = choice === 'tokens';
@@ -96,7 +96,8 @@ export function seriesRenderer({page, fields, table, links, images}) {
           error.photo = id;
           throw error;
         }
-        replaceSource(item, source);
+        if (item.photoFill && id !== item.id) item.photoFill.source = source;
+        else replaceSource(item, source);
       } else if (role) {
         if (!products.has(slot)) products.set(slot, {});
         products.get(slot)[role] = value;

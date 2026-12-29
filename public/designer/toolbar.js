@@ -213,13 +213,14 @@ function toolbarContent(s, stage) {
       : btn('arrange', 'gridlines', 'Anordnen', 'gd-soft') +
         btn('group', 'group', 'Gruppieren') +
         btn('save-element', 'folder', 'Als Element speichern', 'gd-plain');
+  if (item?.photoFill) main = small('adjust-fill', 'image', 'Fotofüllung ändern') + divider + main;
   if (s.selected.length === 2 && s.selected.every(l => l.type === 'photo'))
     main = btn('swap-images', 'flip', 'Fotos tauschen') + divider + main;
   return (
     main +
     divider +
     (item?.type === 'blank' ? '' : btn('animate', 'motion', 'Animieren', 'gd-plain')) +
-    small('panel', 'opacity', 'Deckkraft', 'opacity') +
+    small('panel', 'opacity', 'Deckkraft & Mischmodus', 'opacity') +
     btn('panel', '', 'Position', 'gd-plain', 'position') +
     small('tools', 'more', 'Aktionen')
   );

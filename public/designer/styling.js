@@ -58,6 +58,8 @@ export function layerStyle(layer) {
     type: layer.type,
     values: {
       ...Object.fromEntries(['opacity', ...keys[layer.type]].map(k => [k, layer[k]])),
+      ...(layer.blend ? {blend: layer.blend} : {}),
+      ...(layer.photoFill ? {photoFill: structuredClone(layer.photoFill)} : {}),
       ...(layer.gradient ? {gradient: structuredClone(layer.gradient)} : {})
     }
   };
@@ -73,7 +75,10 @@ export function applyStyle(layer, style) {
         : [];
   for (const key of optional) delete layer[key];
   delete layer.gradient;
-  const {gradient, ...values} = style.values;
+  delete layer.blend;
+  delete layer.photoFill;
+  const {gradient, photoFill, ...values} = style.values;
+  if (photoFill && layer.shape !== 'ink') layer.photoFill = structuredClone(photoFill);
   Object.assign(layer, values);
   if (gradient && layer.shape !== 'ink') layer.gradient = structuredClone(gradient);
 }

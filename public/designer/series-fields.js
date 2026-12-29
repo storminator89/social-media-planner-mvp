@@ -1,4 +1,4 @@
-import {designArtwork, designLimits} from '../workflows/design-model.mjs';
+import {designArtwork, designLimits, fillField} from '../workflows/design-model.mjs';
 import {sheetKey} from './sheet-table.js';
 import {productLabels, productSlots, readProduct, marketExamples} from './offers.js';
 import {seasonStock} from './season-stock.js';
@@ -38,7 +38,9 @@ const byPosition = (a, b) => a.y - b.y || a.x - b.x;
 export function seriesFields(page) {
   const slots = productSlots(page);
   const available = page.layers
-    .filter(l => !l.hidden && !l.locked && l.opacity > 0 && ['text', 'photo'].includes(l.type))
+    .filter(
+      l => !l.hidden && !l.locked && l.opacity > 0 && (l.photoFill || ['text', 'photo'].includes(l.type))
+    )
     .sort(byPosition);
   const fields = [];
   let names = 0,
@@ -54,6 +56,22 @@ export function seriesFields(page) {
   for (const layer of available) {
     const {id} = layer,
       isPhoto = layer.type === 'photo';
+    if (layer.photoFill) {
+      const name =
+        layer.label ||
+        (layer.type === 'text' ? (labels[id]?.[0] || layer.text).slice(0, 22).trim().toWellFormed() : '');
+      const terms = ++photos === 1 ? aliases.photo : ['Foto ' + photos, 'Bild ' + photos];
+      add({
+        id: fillField(id),
+        label: name ? 'Füllung · ' + name : 'Fotofüllung',
+        value: '',
+        terms: ['Fotofüllung ' + photos, ...terms],
+        tokens: [],
+        photo: true,
+        source: layer.photoFill.source
+      });
+      if (layer.type !== 'text') continue;
+    }
     if ((id === 'number' || id === 'folio') && /^\d+ +\/ +\d+$/.test(layer.text)) continue;
     const match = /^(item[0-5])-(.+)$/.exec(id);
     const slot = match && slots.includes(match[1]) ? match[1] : null;
