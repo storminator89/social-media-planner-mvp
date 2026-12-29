@@ -3,6 +3,7 @@ import {alertRequest} from '../alerts/api.mjs';
 import {readRequestBytes} from '../security/request-body.mjs';
 import {validOwnerId,foreignBrowserRequest} from '../security/http-policy.mjs';
 import {deskDocument} from './desk.mjs';
+import {assertDesignScope,designRequest} from '../designer/api.mjs';
 import {PlannerRepository} from './repository.mjs';
 import {PlannerError,LIMITS,validId,resolveLocalTime} from './domain.mjs';
 import {MANUAL_PUBLICATION_PATH,confirmManualPublication,listManualPublications,removeManualPublication} from './manual-publication.mjs';
@@ -87,6 +88,9 @@ export async function handlePlannerRequest(request,env,{clock=Date.now,pushTrans
     const activeOnly=request.headers.get('X-Planner-View')==='active';
     const repo=new PlannerRepository(env.DB,{hasBucket:!!env.BUCKET,activeOnly});
     const path=url.pathname.slice(PREFIX.length);
+    if(path==='/designs'||path.startsWith('/designs/')){
+      return json(await designRequest(request,env.DB,{owner,url,path,read:max=>bodyJSON(request,max),clock}));
+    }
     if(path==='/delivery-alerts'||path==='/delivery-alerts/test'){
       const read=()=>bodyJSON(request,6144);
       return json(await alertRequest(request,env,{owner,origin:url.origin,path,clock,pushTransport,read}));
@@ -110,6 +114,7 @@ export async function handlePlannerRequest(request,env,{clock=Date.now,pushTrans
     }
     if(path==='/resolve-time'&&request.method==='POST'){const body=await bodyJSON(request);return json({scheduledAt:resolveLocalTime(body.local,body.timezone,body.disambiguation)});}
     if(path==='/media'&&request.method==='POST'){
+      if(request.headers.has('X-Planner-Design-Scope'))await assertDesignScope(request,owner,url.origin);
       if(!env.BUCKET)throw new PlannerError(503,'MEDIA_UNAVAILABLE','Medienspeicher ist noch nicht verfügbar.');
       const mimeType=request.headers.get('content-type')?.split(';')[0]??'';
       if(!MEDIA_TYPES.includes(mimeType))throw new PlannerError(415,'UNSUPPORTED_MEDIA','Erlaubt sind PNG, JPEG, GIF, WebP, MP4 und WebM.');

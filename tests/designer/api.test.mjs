@@ -1,0 +1,267 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {handlePlannerRequest} from '../../modules/data/api.mjs';
+import {designLimits} from '../../modules/workflows/design-model.mjs';
+import {D1TestAdapter, R2TestAdapter, request, png} from '../data/support.mjs';
+
+const photo = source => ({
+  id: 'hero',
+  type: 'photo',
+  x: 10,
+  y: 15,
+  w: 1000,
+  h: 1340,
+  angle: 0,
+  opacity: 1,
+  locked: false,
+  hidden: false,
+  source,
+  radius: 10,
+  fit: 'cover',
+  zoom: 1,
+  panX: 0.5,
+  panY: 0.5,
+  flip: false,
+  brightness: 1,
+  contrast: 1,
+  saturation: 1
+});
+function art(source = 'art:coffee') {
+  return {
+    schema: 1,
+    name: 'Im Atelier',
+    size: {id: 'instagram-feed', width: 1080, height: 1350},
+    pages: [{alt: 'Atelier', template: 'blank', background: '#fffAbc', layers: [photo(source)]}]
+  };
+}
+async function fixture(t) {
+  const DB = new D1TestAdapter(),
+    BUCKET = new R2TestAdapter();
+  t.after(() => DB.sql.close());
+  const sql = readFileSync(new URL('../../drizzle/0046_graphic_designs.sql', import.meta.url), 'utf8');
+  assert.equal(sql, readFileSync(new URL('../../server/0017_graphic_designs.sql', import.meta.url), 'utf8'));
+  DB.sql.exec(sql);
+  const api = (path, options) => handlePlannerRequest(request(path, options), {DB, BUCKET});
+  const list = async (owner = 'alice') => {
+    const response = await api('/designs', {owner});
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('Cache-Control'), /no-store/);
+    return response.json();
+  };
+  const id = crypto.randomUUID();
+  const {scope} = await list();
+  const send = async (method, body, {path = '/designs/' + id, owner = 'alice', key = scope, headers = {}} = {}) =>
+    api(path, {owner, body, method, headers: {'X-Planner-Design-Scope': key, ...headers}});
+  const media = async (owner = 'alice') =>
+    (await api('/media', {method: 'POST', owner, body: png, headers: {'content-type': 'image/png'}})).json();
+  return {DB, BUCKET, api, send, list, media, id, scope};
+}
+async function expectCode(response, status, code) {
+  assert.equal(response.status, status);
+  assert.equal((await response.json()).error.code, code);
+}
+test('new designs are durable per owner, independently of planner revisions and across changes to the active account', async t => {
+  const {id, api, send, list, scope, BUCKET} = await fixture(t);
+  const data = art();
+  const {scope: other} = await list('bob');
+  assert.notEqual(scope, other);
+  await expectCode(await api('/designs', {owner: null}), 401, 'SIGN_IN_REQUIRED');
+  await expectCode(await send('PUT', {data, version: null}, {owner: 'bob'}), 409, 'DESIGN_ACCOUNT_CHANGED');
+  await expectCode(
+    await send('POST', png, {path: '/media', owner: 'bob', headers: {'Content-Type': 'image/png'}}),
+    409,
+    'DESIGN_ACCOUNT_CHANGED'
+  );
+  assert.equal(BUCKET.data.size, 0);
+  const created = await (await send('PUT', {data, version: null})).json();
+  assert.equal(created.id, id);
+  const saved = await (await send('GET')).json();
+  assert.deepEqual(saved.data, data);
+  assert.equal(saved.count, 1);
+  assert.equal((await list()).designs[0].version, created.version);
+  assert.deepEqual((await list('bob')).designs, []);
+  await expectCode(await send('GET', undefined, {owner: 'bob', key: other}), 404, 'DESIGN_MISSING');
+  await expectCode(
+    await send('DELETE', {version: created.version}, {owner: 'bob', key: other}),
+    409,
+    'DESIGN_CHANGED'
+  );
+  assert.deepEqual(await (await api('/revision')).json(), {revision: 0});
+});
+test('optimistic concurrency excludes stale saves, deletes, retries and resurrection', async t => {
+  const {send, list} = await fixture(t);
+  const data = art();
+  const {version} = await (await send('PUT', {data, version: null})).json();
+  await expectCode(await send('PUT', {data, version: null}), 409, 'DESIGN_CHANGED');
+  const results = await Promise.all(['Eins', 'Zwei'].map(name => send('PUT', {data: {...data, name}, version})));
+  assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
+  await expectCode(await send('DELETE', {version}), 409, 'DESIGN_CHANGED');
+  const latest = (await list()).designs[0];
+  assert.ok(['Eins', 'Zwei'].includes(latest.name));
+  assert.equal((await send('DELETE', {version: latest.version})).status, 200);
+  await expectCode(await send('PUT', {data, version: latest.version}), 409, 'DESIGN_CHANGED');
+  assert.deepEqual((await list()).designs, []);
+});
+test('source images, linked renders and lookups stay in one account. Removing a design retains the final images', async t => {
+  const {send, list, id, media, api} = await fixture(t);
+  const mine = await media(),
+    other = await media('bob'),
+    second = await media();
+  await expectCode(
+    await send('PUT', {version: null, data: art('media:' + other.id)}),
+    400,
+    'DESIGN_IMAGE_MISSING'
+  );
+  const data = art('media:' + mine.id);
+  data.pages.push(art().pages[0]);
+  const {version} = await (await send('PUT', {version: null, data})).json();
+  function link(...ids) {
+    return send(
+      'PUT',
+      {version, items: ids.map((mediaId, page) => ({mediaId, page}))},
+      {path: '/designs/' + id + '/outputs'}
+    );
+  }
+  await expectCode(await link(mine.id, other.id), 409, 'DESIGN_CHANGED');
+  assert.deepEqual((await list()).outputs, []);
+  await expectCode(await link(mine.id, mine.id), 400, 'INVALID_DESIGN');
+  assert.equal((await link(mine.id, second.id)).status, 200);
+  assert.equal((await link(mine.id, second.id)).status, 200);
+  assert.equal((await list()).outputs.length, 2);
+  assert.deepEqual((await list('bob')).outputs, []);
+  const latest = await (await send('PUT', {version, data})).json();
+  await expectCode(await link(mine.id, second.id), 409, 'DESIGN_CHANGED');
+  assert.equal((await send('DELETE', {version: latest.version})).status, 200);
+  assert.deepEqual((await list()).outputs, []);
+  for (const item of [mine, second]) {
+    assert.equal((await api('/media/' + item.id)).status, 200);
+    assert.equal((await api('/media/' + item.id, {owner: 'bob'})).status, 404);
+  }
+});
+test('strict request and schema bounds reject URLs, forged preset sizes and unexpected properties before saving', async t => {
+  const {send, list, api, id} = await fixture(t);
+  await expectCode(
+    await send('PUT', {}, {headers: {origin: 'https://elsewhere.example'}}),
+    403,
+    'CROSS_ORIGIN_REQUEST'
+  );
+  await expectCode(
+    await send('GET', undefined, {headers: {'Sec-Fetch-Site': 'same-site'}}),
+    403,
+    'CROSS_ORIGIN_REQUEST'
+  );
+  await expectCode(
+    await api('/designs/' + id, {method: 'PUT', body: {}, headers: {'X-Planner-Request': '0'}}),
+    403,
+    'CROSS_ORIGIN_REQUEST'
+  );
+  const put = data => send('PUT', {data, version: null});
+  for (const value of [
+    art('data:text/plain,x'),
+    art('https://elsewhere.example/pixel'),
+    art('art:constructor'),
+    art('media:../path'),
+    {...art(), size: {id: 'instagram-feed', width: 1080, height: 1000}},
+    {...art(), size: {id: 'custom', width: 4096, height: 4096}},
+    {...art(), owner: 'bob'},
+    {...art(), pages: []},
+    {...art(), pages: Array(11).fill(art().pages[0])}
+  ])
+    await expectCode(await put(value), 400, 'INVALID_DESIGN');
+  for (const values of [
+    {x: null},
+    {w: 0},
+    {angle: 270},
+    {zoom: 6},
+    {hidden: 1},
+    {fit: 'url(a)'},
+    {unknown: true},
+    {type: 'constructor'}
+  ]) {
+    const data = art();
+    Object.assign(data.pages[0].layers[0], values);
+    await expectCode(await put(data), 400, 'INVALID_DESIGN');
+  }
+  await expectCode(await put({...art(), name: 'x'.repeat(designLimits.bytes + 300)}), 413, 'PAYLOAD_TOO_LARGE');
+  assert.deepEqual((await list()).designs, []);
+});
+test('limit is per account and still permits updates', async t => {
+  const {send, id, DB} = await fixture(t);
+  const data = art();
+  const {version} = await (await send('PUT', {data, version: null})).json();
+  for (let i = 1; i < designLimits.designs; i++)
+    DB.sql
+      .prepare(
+        'INSERT INTO planner_designs SELECT owner_id,?,version,updated_at,name,size_json,page_count,product_photos,document FROM planner_designs WHERE id=?'
+      )
+      .run(crypto.randomUUID(), id);
+  await expectCode(
+    await send('PUT', {data, version: null}, {path: '/designs/' + crypto.randomUUID()}),
+    413,
+    'DESIGN_LIMIT'
+  );
+  assert.equal((await send('PUT', {version, data})).status, 200);
+});
+test('market defaults are optional and owner-specific, including their logo and revision', async t => {
+  const {send, list, media} = await fixture(t);
+  const own = await media(),
+    other = await media('bob');
+  const save = (profile, version = null) => send('PUT', {profile, version}, {path: '/designs/market'});
+  const data = {
+    brand: 'Gemüsekiste',
+    address: 'Am Markt 5',
+    logo: 'media:' + own.id,
+    colors: ['#17342F', '#FFC655']
+  };
+  await expectCode(await save({...data, logo: 'media:' + other.id}), 400, 'INVALID_DESIGN');
+  await expectCode(await save({...data, colors: ['red']}), 400, 'INVALID_DESIGN');
+  const fonts = {title: 'sourceserif4', name: 'inter', price: 'black'};
+  await expectCode(await save({...data, matte: 'blue'}), 400, 'INVALID_DESIGN');
+  await expectCode(await save({...data, matte: 'light', logo: ''}), 400, 'INVALID_DESIGN');
+  for (const invalid of [
+    null,
+    [],
+    {...fonts, price: 'invalid'},
+    {...fonts, title: 'constructor'},
+    {price: 'black'},
+    {...fonts, src: 'https://test.invalid'}
+  ]) {
+    await expectCode(await save({...data, fonts: invalid}), 400, 'INVALID_DESIGN');
+  }
+  const {version} = await (await save(data)).json();
+  assert.deepEqual((await list()).market.profile, data);
+  assert.deepEqual((await list('bob')).market, {version: null, profile: null});
+  await expectCode(await save(null), 409, 'MARKET_CHANGED');
+  const next = await (await save({...data, fonts, matte: 'dark'}, version)).json();
+  assert.deepEqual((await list()).market.profile.fonts, fonts);
+  assert.equal((await list()).market.profile.matte, 'dark');
+  assert.equal((await list('bob')).market.profile, null);
+  assert.equal((await save(null, next.version)).status, 200);
+  assert.equal((await list()).market.profile, null);
+  await expectCode(await save(data, version), 409, 'MARKET_CHANGED');
+});
+
+test('only visible matching product photos are suggested, scoped by owner and removed with their design', async t => {
+  const {send, list, media} = await fixture(t);
+  const own = await media();
+  const {newDesign, templateById} = await import('../../public/designer/templates.js');
+  const data = newDesign(templateById('offers-ernte-4'));
+  const layer = data.pages[0].layers.find(l => l.id === 'item0-photo');
+  layer.source = 'media:' + own.id;
+  const path = '/designs/product-photos';
+  const recent = async (options = {}) => (await send('GET', undefined, {path, ...options})).json();
+  const save = async (version = null) => (await send('PUT', {version, data})).json();
+  let {version} = await save();
+  assert.deepEqual(await recent(), {photos: [{name: 'Rispentomaten', mediaId: own.id}]});
+  await expectCode(await send('GET', undefined, {path, owner: 'bob'}), 409, 'DESIGN_ACCOUNT_CHANGED');
+  assert.deepEqual(await recent({owner: 'bob', key: (await list('bob')).scope}), {photos: []});
+  layer.hidden = true;
+  version = (await save(version)).version;
+  assert.deepEqual(await recent(), {photos: []});
+  layer.hidden = false;
+  version = (await save(version)).version;
+  assert.equal((await recent()).photos.length, 1);
+  assert.equal((await send('DELETE', {version})).status, 200);
+  assert.deepEqual(await recent(), {photos: []});
+});

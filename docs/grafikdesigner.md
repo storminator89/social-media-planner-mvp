@@ -1,0 +1,96 @@
+# Grafiken für Beiträge gestalten
+
+Öffne **Mehr → Designer** oder rufe `/#designer` auf. Im Beitragseditor startet **Designer** mit einem passenden Format für den ersten gewählten Kanal. Über die Mediathek kannst du auch bei einem vorhandenen Bild anfangen.
+
+[![Die Vorlagengalerie mit Formatauswahl, Suche und Beispielmotiven](bilder/designer-vorlagen.jpg)](bilder/designer-vorlagen.jpg)
+
+## Wochenangebote
+
+1. Wähle **Frische der Woche** für mehrere Artikel oder **Vorher & jetzt** für ein einzelnes Produkt. Die Vorschau zeigt sofort das gewählte Beitragsformat.
+2. Öffne oben im Bereich **Angebote** den Markt. Trage Namen, Adresse oder Öffnungszeiten und Aktionszeitraum ein. Lade dein Logo hoch. Mit **Markt für neue Designs merken** übernimmst du Logo, Namen und Hinweis für zukünftige Angebote.
+3. Klicke auf einen Artikel. Ändere Produktname, Menge und Preise. Klicke auf **Produktfoto ändern**, um dein eigenes Bild aus der Mediathek oder von deinem Gerät einzusetzen.
+4. Über **Verwenden** prüfst du die Bilder und den vorgeschlagenen Text. Wähle **Beitrag planen**, um Kanal und Termin im normalen Beitragseditor festzulegen.
+5. Für die nächste Aktion öffnest du das gespeicherte Design unter **Meine Designs**. Mit **Nächste Woche kopieren** erhältst du eine eigene bearbeitbare Kopie. Kontrolliere den vorgeschlagenen Zeitraum, besonders vor Feiertagen.
+
+[![Produkteditor mit Logo, vier Artikeln, Preisvergleich und Grundpreis](bilder/designer-wochenangebote.jpg)](bilder/designer-wochenangebote.jpg)
+
+### Den Markt einmal einrichten
+
+Unter **Farben & Schriften** kannst du mit **Farben aus Logo** die Hausfarben direkt im Browser ermitteln. Die Fläche hinter dem Logo kannst du hell, dunkel oder transparent einstellen. Wähle die Schriften für Überschrift, Artikelname und Preis unabhängig voneinander. Aktiviere **Farben mitmerken** und **Schriften mitmerken** und speichere den Markt. Die Galerie zeigt die nächsten Angebotsvorlagen in diesem Stil. In der Schriftauswahl findest du die gespeicherten Familien auch über die Suche nach `Markt`.
+
+### Viele Artikel auf einmal
+
+Kopiere deine Tabelle einschließlich der Überschriften aus Excel oder einem Tabellenprogramm. Öffne **Liste einfügen** und füge sie ein. Du kannst auch eine UTF-8-Datei mit **CSV laden** einlesen. Takt versteht Tabulatoren, Semikolon und Komma. Bei Dezimalkommas empfiehlt sich Semikolon als Trennzeichen.
+
+```csv
+Produkt;Neuer Preis;Einheit;Alter Preis;Grundpreis;Tiefstpreis
+Rispentomaten;1,49;500 g;1,99;2,98 €/kg;1,89
+Erdbeeren;2,49;250 g;2,99;9,96 €/kg;2,99
+Bananen;1,29;pro kg;1,59;;1,49
+```
+
+Über **Liste prüfen** bekommst du eine bearbeitbare Tabelle und eine Vorschau. Produkt und neuer Preis sind erforderlich. Wähle ein bis sechs Artikel pro Seite. Das ergibt bei zehn Seiten bis zu 60 Artikel. Takt zeigt dir vor dem Übernehmen an, ob das bestehende Layout erhalten bleibt oder neue Seiten aufgebaut werden. **Rückgängig** stellt den vorherigen Stand wieder her.
+
+[![Angebotstabelle und Seitenvorschau nach einer Übernahme aus der Tabellenkalkulation](bilder/designer-tabelle.jpg)](bilder/designer-tabelle.jpg)
+
+**Fotos zuordnen** gleicht die Dateinamen mit den Artikeln ab. Benenne deine Bilder beispielsweise `Erdbeeren.jpg` und `Rispentomaten.png`. Takt zeigt die Trefferzahl vor dem Upload. Bei verschiedenen Packungsgrößen ergänze die Größe im Artikelnamen und im Dateinamen. Über **Fotos wiederverwenden** findest du passende Motive aus deinen früheren Angeboten. Kontrolliere Produkt und Packungsgröße vor dem Freigeben. Die mitgelieferten Produktbilder sind illustrative, KI-generierte Beispiele.
+
+### Alter und neuer Preis
+
+[![Erdbeeren mit altem Preis, Angebotspreis, Prozentangabe und Grundpreis](bilder/designer-preis.jpg)](bilder/designer-preis.jpg)
+
+- Trage den alten Preis nur ein, wenn der Vergleich zutrifft. Die Vorlagen kennzeichnen ihn bei einer Reduzierung als Streichpreis. Die Prozentangabe im Motiv rundet auf volle Prozent ab.
+- Hinterlege bei Bedarf den **30-Tage-Tiefstpreis**. Ein eingetragener Tiefstpreis dient als Bezugswert für den Rabatt. Takt kennt deine tatsächliche Preishistorie nicht.
+- Bei einfachen Gewichts- und Volumenangaben kann Takt den Grundpreis vorschlagen. Prüfe Packungsgröße, Einheit, Rundung und die Pflichtangaben für dein Sortiment selbst. Für Sonderfälle kannst du den Grundpreis als Text eintragen.
+
+## Typografie und Bilder
+
+Doppelklicke auf eine Überschrift und markiere einzelne Wörter. Ändere Farbe, Hervorhebung oder Schriftstil direkt an der Auswahl. Ziehe am Rahmen zum Skalieren, an den Seiten zum Verändern der Textbreite. Bei längeren Texten passt der Designer die Schrift in den Rahmen ein.
+
+[![Schriftauswahl mit Favoriten und Vorschau des eigenen Textes](bilder/designer-schriften.jpg)](bilder/designer-schriften.jpg)
+
+- Die Schriftauswahl zeigt deinen eigenen Text als Vorschau. Suche nach Namen, filtere nach Stil oder merke dir Favoriten mit dem Herz. **Überall ersetzen** wechselt dieselbe Schrift auf allen Seiten und lässt gesperrte Elemente aus.
+- 62 Familien liegen lokal in Takt. Bei 30 davon lässt sich die Stärke stufenweise verstellen. Mit der Suche nach `Adobe` findest du **Source Sans 3**, **Source Serif 4** und **Source Code Pro**. Für diese frei lizenzierten Schriften ist kein Konto bei einem Schriftdienst erforderlich. [Schriftdateien und Lizenzen](lizenzen/Schriften.md)
+- Unter **Text** findest du Kombinationen für Überschrift und zweite Zeile. Mit **KI-Text** kannst du den ausgewählten Text überarbeiten. Unter **Fotos** kannst du bei eingerichtetem [OpenAI-Zugang](ki-studio.md#persönlicher-openai-zugang) ein **KI-Bild erstellen**. Eine Anfrage startet erst, wenn du die Erstellung auslöst.
+- Ziehe Bilder auf die Arbeitsfläche. Du kannst den Ausschnitt anpassen, spiegeln und Farbe oder Helligkeit ändern. Eigene Fotos dürfen bis zu 20 MiB groß sein. Der Designer unterstützt JPEG, PNG und WebP.
+- Wähle mehrere Elemente mit der Umschalttaste aus. Richte sie aus, verteile sie oder gruppiere sie. Unter **Ebenen** kannst du Objekte sperren, ausblenden oder neu anordnen.
+
+| Aufgabe | Tastatur |
+| --- | --- |
+| Text, Rechteck oder Kreis hinzufügen | `T`, `R` oder `C` |
+| Überdecktes Objekt auswählen | `Alt` + Klick |
+| Gruppieren oder Gruppe lösen | `Strg + G` oder `Strg + Umschalt + G` |
+| Stil kopieren, dann auf ein anderes Element anwenden | `Strg + Alt + C`, `Strg + Alt + V` |
+| Um einen oder zehn Pixel verschieben | Pfeiltaste oder Umschalt + Pfeiltaste |
+| Duplizieren | `Strg + D` |
+| Schritt zurück oder wiederholen | `Strg + Z` oder `Strg + Umschalt + Z` |
+| Ansicht verschieben | Leertaste halten und ziehen |
+
+Auf dem Mac nutze die Befehlstaste für die Strg-Kürzel. Weitere Befehle findest du über das Fragezeichen im Designer.
+
+## Formate und Ausgabe
+
+Die Formatwahl enthält 77 Voreinstellungen für alle elf Takt-Kanäle, darunter ein Instagram-Karussell mit 1080 × 1350 Pixeln, eine Story mit 1080 × 1920 und eine Facebook-Linkvorschau mit 1200 × 630. Eigene Größen dürfen je Seite 160 bis 4096 Pixel und insgesamt bis zu zwölf Megapixel haben. Das längste Seitenverhältnis beträgt 6 zu 1.
+
+Wenn du das Format wechselst, kannst du eine Kopie anlegen und für diesen Kanal weiterbearbeiten. **Schutzbereich** blendet Orientierungslinien für Ränder oder Bedienelemente ein. Sie erscheinen nur im Editor. Prüfe Ausschnitt und Umbrüche bei jedem Wechsel.
+
+[![Vorschauen für unterschiedliche Seitenverhältnisse vor dem ZIP-Download](bilder/designer-formate.jpg)](bilder/designer-formate.jpg)
+
+| Unter **Verwenden** | Ergebnis |
+| --- | --- |
+| **Beitrag planen** oder **In Beitrag übernehmen** | Öffnet den Editor oder fügt die gewählten Bilder in den geöffneten Beitrag ein. Die Veröffentlichung braucht weiterhin deine Freigabe. |
+| **In Mediathek** | Speichert die fertigen Bilder mit Alternativtext. Die Ebenen bleiben unter **Meine Designs** bearbeitbar. |
+| **Download** | Gibt JPEG oder PNG aus. PNG kann Transparenz bewahren. Mehrere Seiten erhältst du als ZIP. |
+| **Mehrere Formate als ZIP** | Passt jede gewählte Seite an bis zu acht Formate an. Bei mehr als 120 MiB teile die Auswahl auf. |
+
+Über das Stiftsymbol an einem aus dem Designer stammenden Bild kannst du das verknüpfte Design wieder öffnen und das Bild im Beitrag ersetzen. Einen selbst verfassten Beitragstext behält Takt bei. Wenn ein unveränderter Angebotstext zu genau diesem Einzelbild gehört, kannst du ihn beim Ersetzen ebenfalls aktualisieren. Ein bereits veröffentlichter Post bleibt unverändert.
+
+Ein Format ist eine Arbeitsfläche. Ob ein Netzwerk die direkte Übergabe unterstützt, hängt vom verbundenen Konto und vom Medientyp ab. Verwende für den Instagram-Direktversand JPEG im erlaubten Seitenverhältnis. Für besondere Platzierungen wie ein Profilbild, ein Kanalbanner oder ein Video-Cover kannst du die Grafik herunterladen und im jeweiligen Netzwerk einsetzen. Der [Kanalüberblick](social-providers.md) beschreibt den Versand.
+
+### Speicherung
+
+Takt speichert Änderungen automatisch im aktuellen Planer. Warte vor dem Schließen, bis der Speicherstatus die Sicherung bestätigt. Bei einer parallelen Bearbeitung in einem anderen Tab kannst du eine Kopie speichern. Ein gelöschtes Design entfernt keine bereits exportierten Bilder. Die lokale Vorschau hat einen gemeinsam genutzten Beispielzugang. Für getrennte Anmeldungen siehe [Eigene Domain](eigene-domain.md).
+
+### Orientierung bei den Formaten
+
+[Instagram-Fotos](https://help.instagram.com/1631821640426723) · [Meta-Medien-API](https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media/) · [LinkedIn](https://business.linkedin.com/marketing-solutions/success/ads-guide/single-image-ads) · [Pinterest](https://help.pinterest.com/en/business/article/pinterest-product-specs) · [YouTube-Vorschaubilder](https://support.google.com/youtube/answer/72431) · [YouTube-Kanalbanner](https://support.google.com/youtube/answer/10456525) · [X](https://help.x.com/en/managing-your-account/how-to-customize-your-profile) · [Bluesky](https://docs.bsky.app/docs/advanced-guides/posts) · [Mastodon](https://docs.joinmastodon.org/user/posting/) · [Größenübersicht von Hootsuite](https://blog.hootsuite.com/social-media-image-sizes-guide/)

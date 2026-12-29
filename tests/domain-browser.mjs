@@ -10,11 +10,13 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {makeFixture, opaque, origin} from './identity/support.mjs';
 import {createProviderFixture} from './youtube-oauth/youtube-provider-fixture.mjs';
+import {designerBrowser, testDesignAssets} from './designer/browser.mjs';
 import worker from '../dist/domain/index.js';
 
 const {chromium} = await import(process.env.SOCIAL_QA_PLAYWRIGHT || 'playwright');
 const provider = await createProviderFixture();
 const f = await makeFixture(null, {provider});
+f.env.DESIGN_ASSETS = testDesignAssets;
 f.env.TAKT_AI_VAULT_KEY = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64');
 const dir = mkdtempSync(join(tmpdir(), 'takt-domain-test-'));
 const host = new URL(origin).host,
@@ -213,6 +215,7 @@ try {
   await page.locator('#delivery-alerts [data-da=close]').click();
   console.log('A push notification reopens delivery alerts after Google sign-in.');
   await saveDraft(page);
+  if(process.env.TAKT_TEST_DESIGNER)await designerBrowser(context,origin,shots);
   await page.locator('[data-action=settings]:visible').first().click();
   await page.getByRole('link', {name: 'Mein Konto'}).click();
   await page.getByRole('heading', {name: 'Dein Konto'}).waitFor();
@@ -245,6 +248,12 @@ try {
   await member.goto(invitation);
   await enter(member);
   assert.deepEqual(await drafts(member), []);
+  if(process.env.TAKT_TEST_DESIGNER){
+    const index=await member.evaluate(async()=> (await fetch('/api/planner/designs')).json());
+    assert.deepEqual(index.designs,[]);
+    assert.deepEqual(index.outputs,[]);
+    assert.equal(index.market.profile,null);
+  }
   await member.evaluate(() => {
     sessionStorage.setItem('takt.demo', 'private');
     localStorage.setItem('takt.demo', 'private');

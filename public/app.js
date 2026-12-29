@@ -2222,6 +2222,7 @@ const aiPost=plannerLoaded&&!localFallback?takePost():null;
 const studioDraftLink=/^#drafts\?post=(studio-[A-Za-z0-9_-]{1,93}|review-[a-f0-9-]{36}-[0-9]{1,12})$/.exec(location.hash)?.[1];
 const queuePostLink=/^#queue\?post=([A-Za-z0-9_-]{1,100})$/.exec(location.hash)?.[1];
 const deliveryAlertLink=location.hash==='#versandwarnungen';
+const designerLink=location.hash==='#designer';
 if(queuePostLink){
   view='queue';
   queueStatus=queueStatusForPost(queuePostLink);
@@ -2793,3 +2794,84 @@ if(plannerLoaded && !localFallback && !document.querySelector('dialog[open]')){
     }
   }catch(error){notify(error.message);}
 }
+
+// The graphics editor is loaded on demand. A design and its rendered images
+// have separate lifecycles. Always hand images through the transactional picker.
+let designerOpening=false;
+async function showDesigner(button){
+  if(designerOpening||$('#takt-designer'))return;
+  $('#more-dialog')?.close();
+  if($('#nav-library'))$('#nav-library').open=false;
+  if(!plannerLoaded||localFallback||!store?.rememberGalleryImage){
+    notify('Für den Designer ist die Verbindung zum Takt-Speicher erforderlich.');return;
+  }
+  const inEditor=$('#composer').open;
+  const replacing=inEditor&&button?.hasAttribute('data-designer-replace');
+  const blocked=()=>saving||workspacePlannerReading||workspaceRestoring||mediaLoading||
+    !!document.querySelector('dialog[open]:not(#composer):not(#takt-designer)');
+  if(blocked())return;
+  if(inEditor&&(composerChannelMedia||!replacing&&composerImages.length>=10||composerImages.items.some(isVideoMedia))){
+    notify('Bitte zuerst die Bildauswahl im Beitrag prüfen.');return;
+  }
+  const images=()=>savedImageCatalog(galleryState(),{available:plannerLoaded&&!localFallback}).items.map(item=>item.media);
+  const imageId=button?.dataset.designImage;
+  const target=replacing?composerImages.ticket('replace'):null;
+  const previousCaption=inEditor?$('#post-text').value:'';
+  if(replacing&&(!imageId||composerImages.selected?.id!==imageId))return;
+  const source=imageId&&images().find(media=>media.id===imageId);
+  if(imageId&&!source){notify('Dieses Bild ist nicht mehr verfügbar.');return;}
+  const generation=composerGeneration;
+  const original=inEditor?editorSnapshot():null;
+  const textTarget=activeTextTarget;
+  const channels=inEditor?editorPost().channels:[];
+  designerOpening=true;
+  try{
+    const {openDesigner}=await import('./designer/index.js');
+    if(blocked()||inEditor!==$('#composer').open)return;
+    await openDesigner({
+      channel:channels[0]||(channel!=='all'?channel:undefined),channels,inEditor,source,images,replacing,
+      assist(options){
+        openAIDesk({...options,inEditor:true,channels,...(inEditor?{brands:composerBrands}:{})});
+      },
+      hasText:!!previousCaption.trim(),linkedCaption:replacing&&composerImages.length===1?previousCaption:null,
+      remaining:replacing?1:inEditor?10-composerImages.length:10,
+      remember(record){
+        store.rememberGalleryImage(record);
+        document.dispatchEvent(new Event('takt-gallery-changed'));
+      },
+      async attach(media,caption,platform){
+        if(blocked()||!plannerLoaded||localFallback||generation!==composerGeneration||inEditor!==$('#composer').open||
+          (replacing&&(!composerImages.current(target)||media.length!==1))||
+          (inEditor&&(editorSnapshot()!==original||activeTextTarget!==textTarget||composerChannelMedia))){
+          throw Error('Beitrag geändert. Die Bilder sind in der Mediathek verfügbar.');
+        }
+        let created=false;
+        if(!inEditor){
+          const enabled=state.channels.find(c=>c.id===platform&&c.enabled!==false);
+          const targets=enabled?[enabled.id]:defaultPostChannels(state.channels,channel,false);
+          openComposer(null,null,false,{fromLibrary:true,channels:targets});
+          created=$('#composer').open&&!editingId&&!composerImages.length;
+          if(!created)throw Error('Bitte die Bilder aus der Mediathek wählen.');
+        }
+        try{
+          if(!await openSavedImages(media,replacing?'replace':'add'))throw Error('Bilder in der Mediathek gespeichert. Bitte erneut auswählen.');
+        }catch(error){
+          if(created&&!composerImages.length&&!$('#post-text').value)closeComposer();
+          throw error;
+        }
+        if(caption&&(!$('#post-text').value.trim()||replacing&&previousCaption===$('#post-text').value))applyCaption(caption);
+      },
+      closed(){
+        if(location.hash==='#designer')history.replaceState(null,'','#'+view);
+        if(!$('#composer').open)button?.focus({preventScroll:true});
+      }
+    });
+  }catch(error){notify(error.message||'Designer konnte nicht geöffnet werden.');}
+  finally{designerOpening=false;}
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest?.('[data-open-designer]');
+  if(button)void showDesigner(button);
+});
+window.addEventListener('hashchange',()=>{if(location.hash==='#designer')void showDesigner()});
+if(designerLink&&!document.querySelector('dialog[open]'))void showDesigner();

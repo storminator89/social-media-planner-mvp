@@ -1,0 +1,153 @@
+import {designArtwork, marketArtwork} from '../workflows/design-model.mjs';
+import {isSavedImage} from '../saved-images.js';
+import {centerBox, createLayer, shorter, clamp} from './layers.js';
+import {replaceProductPhoto} from './offers.js';
+import {setShopLogo, weeklyPage} from './market.js';
+import {sourceBox} from './render.js';
+import {btn, icon, esc} from './ui.js';
+import {filters} from './appearances.js';
+
+export const uploadControl =
+  '<input type="file" data-photo-input hidden accept="image/png,image/jpeg,image/webp">';
+function picture(key, title) {
+  return `<button type="button" class="gd-pic" data-gd="use-image" data-value="${esc(key)}"
+    title="${esc(title)}" aria-label="${esc(title)}" draggable="true"><canvas data-art="${esc(key)}" aria-hidden="true"></canvas></button>`;
+}
+const isProduct = key => marketArtwork.includes(key);
+export function photosPanel({host, photoTarget: target}) {
+  const own = host.images().filter(isSavedImage);
+  const items = Object.entries(designArtwork);
+  const products = items.filter(([k]) => isProduct(k));
+  const art = items.filter(([k]) => !isProduct(k));
+  const set = (name, body) =>
+    `<div class="gd-photo-set"><h3>${name}</h3><div class="gd-pictures">${body}</div></div>`;
+  const stock = entries => entries.map(([key, title]) => picture('art:' + key, title)).join('');
+  return `<div class="gd-panel-stack">
+    ${target ? `<div class="gd-row gd-photo-target"><b>${target.logo ? 'Logo wählen' : target.slot ? 'Produktfoto wählen' : 'Foto ersetzen'}</b>${btn('add-mode', '', 'Abbrechen')}</div>` : ''}
+    ${btn('upload', 'upload', target?.logo ? 'Logo hochladen' : 'Bild hochladen', 'gd-primary')}
+    ${host.assist && !target?.logo && !target?.slot ? btn('assist', 'sparkles', 'KI-Bild erstellen', 'gd-outline', 'image') : ''}
+    <label class="gd-search">${icon('search')}<input data-image-search type="search" aria-label="Bilder suchen" placeholder="Bilder suchen"></label>
+    ${own.length ? set('Mediathek', own.map(item => picture('media:' + item.id, item.alt || item.name)).join('')) : ''}
+    ${target?.logo ? '' : target?.slot ? set('Produkte', stock(products)) + set('Motive', stock(art)) : set('Motive', stock(art)) + set('Produkte', stock(products))}
+    <small data-no-photos hidden>Kein passendes Foto gefunden.</small>
+    </div>`;
+}
+export function searchImages(panel, text) {
+  let count = 0;
+  for (const set of panel.querySelectorAll('.gd-photo-set')) {
+    let any = false;
+    for (const button of set.querySelectorAll('.gd-pic')) {
+      button.hidden = !button.title.toLowerCase().includes(text.trim().toLowerCase());
+      if (!button.hidden) {
+        any = true;
+        count++;
+      }
+    }
+    set.hidden = !any;
+  }
+  panel.querySelector('[data-no-photos]').hidden = !!count;
+}
+export function previewArt(container, thumbs) {
+  for (const canvas of container.querySelectorAll('canvas[data-art]')) {
+    const source = canvas.dataset.art;
+    const [, brightness, contrast, saturation] = filters[canvas.dataset.filter] || filters.original;
+    const contain =
+      !canvas.dataset.filter &&
+      (isProduct(source.slice(4)) || canvas.closest('.gd-logo-image') || canvas.closest('.gd-product-photo'));
+    const photo = createLayer(
+      'photo',
+      {x: 0, y: 0, w: 220, h: 220},
+      {source, fit: contain ? 'contain' : 'cover', brightness, contrast, saturation}
+    );
+    thumbs.add(canvas, () => ({background: 'transparent', layers: [photo]}), {width: 220, height: 220}, 220);
+  }
+}
+async function inspectFile(file) {
+  if (
+    !file?.size ||
+    file.size > 20 * 1024 * 1024 ||
+    !['image/png', 'image/webp', 'image/jpeg'].includes(file.type)
+  )
+    throw Error('Bitte JPEG, PNG oder WebP mit höchstens 20 MB auswählen.');
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    if (
+      !img.naturalWidth ||
+      !img.naturalHeight ||
+      img.naturalWidth * img.naturalHeight > 40_000_000 ||
+      Math.max(img.naturalWidth, img.naturalHeight) > 16384
+    )
+      throw Error();
+  } catch {
+    throw Error('Das Bild ist beschädigt oder zu groß. Bitte maximal 40 Megapixel wählen.');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+export async function uploadPhoto(library, file) {
+  await inspectFile(file);
+  const name = (file.name || 'Bild')
+    .replace(/[\u0000-\u001f\u007f/\\]/g, ' ')
+    .trim()
+    .slice(0, 200)
+    .toWellFormed();
+  const safe = name || 'Bild';
+  const alt =
+    safe
+      .replace(/\.\w+$/, '')
+      .replace(/[_-]+/g, ' ')
+      .trim() || 'Bild';
+  const saved = await library.upload(new File([file], safe, {type: file.type}), alt);
+  return 'media:' + saved.id;
+}
+export async function insertPhoto(ctx, source, target, position) {
+  const {s, pictures, selectPanel} = ctx;
+  const image = await pictures.load(source);
+  if (!image) return;
+  if (target?.logo) {
+    if (!source.startsWith('media:')) throw Error('Bitte ein eigenes Logo wählen.');
+    s.change(
+      doc => {
+        for (const page of doc.pages.filter(weeklyPage)) setShopLogo(page, doc.size, source);
+      },
+      {select: []}
+    );
+    ctx.retail.brand = true;
+    selectPanel('offers');
+  } else if (target?.slot) {
+    s.change(
+      (doc, page) => {
+        if (!replaceProductPhoto(page, target.slot, source)) throw Error('Der Bildrahmen fehlt.');
+      },
+      {select: []}
+    );
+    ctx.retail.slot = target.slot;
+    selectPanel('offers');
+  } else if (target?.id) {
+    s.change(
+      (doc, page) => {
+        const item = page.layers.find(l => l.id === target.id);
+        if (!item || item.type !== 'photo' || item.locked) throw Error('Bildrahmen nicht verfügbar.');
+        Object.assign(item, {source, zoom: 1, panX: 0.5, panY: 0.5});
+      },
+      {select: [target.id]}
+    );
+    selectPanel(ctx.narrow() ? '' : 'photo');
+  } else {
+    const {w, h} = sourceBox(image, source),
+      k = (shorter(s.size) * 0.65) / Math.max(w, h);
+    const frame = centerBox(
+      s.size,
+      w * k,
+      h * k,
+      position ? clamp(position.x / s.size.width, 0.05, 0.95) : 0.5,
+      position ? clamp(position.y / s.size.height, 0.05, 0.95) : 0.5
+    );
+    s.add([createLayer('photo', frame, {source})]);
+    selectPanel(ctx.narrow() ? '' : 'photos');
+  }
+  ctx.photoTarget = null;
+}

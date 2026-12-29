@@ -96,7 +96,8 @@ export function renderMediaLibrary(state, {available = true, query = '', kind = 
         <small title="${escape(sourceTitles.join(' · '))}">${usageCount ? usageCount+(usageCount===1?' Beitrag':' Beiträge') : 'In der Mediathek'}</small>
       </div>
       ${match ? `<p class="editorial-match"><strong>${escape(match.label)}</strong> · ${escape(match.text)}</p>` : ''}
-      ${canPlan ? `<button type="button" class="button subtle" aria-label="Beitrag planen mit ${escape(media.name)}" data-library-copy="${escape(id)}">${actionIcon('plus')}Beitrag planen</button>` : ''}
+      ${canPlan ? `<div class="library-media-actions"><button type="button" class="button subtle" aria-label="Beitrag planen mit ${escape(media.name)}" data-library-copy="${escape(id)}">${actionIcon('plus')}Beitrag planen</button>
+        ${kind==='image'?`<button type="button" class="icon-button" data-open-designer data-design-image="${escape(id)}" aria-label="Im Designer öffnen, ${escape(media.name)}" title="Im Designer öffnen" aria-haspopup="dialog">${actionIcon('layers')}</button>`:''}</div>` : ''}
     </div>
   </article>`;
   });
@@ -105,13 +106,14 @@ export function renderMediaLibrary(state, {available = true, query = '', kind = 
     <div class="segmented" role="group" aria-label="Medientyp">
       ${Object.entries(kinds).map(([key, item]) => `<button type="button" data-library-kind="${key}" aria-pressed="${kind === key}" class="button${kind === key ? ' selected' : ''}">${actionIcon(item.icon)}${item.label}</button>`).join('')}
     </div>
+    <button class="button subtle" type="button" data-open-designer aria-haspopup="dialog">${actionIcon('layers')}Designer</button>
     <button class="button subtle" type="button" data-new-ai-image>${actionIcon('sparkles')}KI-Bild erstellen</button>
     <p role="status"${filtered.length ? '' : ' class="sr-only"'}>${filtered.length} ${filtered.length === 1 ? 'Datei' : 'Dateien'}</p>
   </div>${cards.length ? `<div class="library-media-grid">${cards.join('')}</div>` :
     `<div class="editorial-empty editorial-empty--media${canReset ? ' editorial-empty-filtered' : ''}">
       <h2>${canReset ? 'Keine passenden Medien' : 'Noch keine gespeicherten Medien'}</h2>
       <button type="button" class="button ${canReset ? 'subtle' : 'primary'}" data-action="${canReset ? 'library-reset' : 'new-post'}">${actionIcon(canReset ? 'refresh' : 'plus')}${canReset ? 'Filter zurücksetzen' : 'Beitrag erstellen'}</button>
-      ${canReset?'':'<button class="button subtle" type="button" data-new-ai-image>'+actionIcon('sparkles')+'KI-Bild erstellen</button>'}
+      ${canReset?'':'<button class="button subtle" type="button" data-open-designer aria-haspopup="dialog">'+actionIcon('layers')+'Designer</button><button class="button subtle" type="button" data-new-ai-image>'+actionIcon('sparkles')+'KI-Bild erstellen</button>'}
     </div>`}`;
 }
 

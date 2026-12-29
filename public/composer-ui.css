@@ -106,6 +106,10 @@
 #composer #media-editor {border-radius:18px;background:#fafbfe;border:1px solid var(--line);box-shadow:none}
 #composer #media-editor .media-thumbnail,#composer #media-strip .carousel-thumb {border-radius:12px}
 #composer #media-editor .button {border-radius:13px}
+#composer #media-editor .design-thumbnail{position:relative;display:grid;place-items:center;min-height:0;border:0;border-radius:12px;padding:0;cursor:pointer;background:transparent}
+#composer #media-editor .design-thumbnail span{position:absolute;bottom:5px;right:5px;border-radius:50%;width:29px;height:29px;display:grid;place-items:center;background:var(--ink,#211f34);color:white;box-shadow:0 1px 5px #08082835}
+#composer #media-editor .design-thumbnail svg{height:16px;width:16px}
+#composer #media-editor .design-thumbnail:hover span{background:#5345bf}
 #composer #media-editor .media-alt label {color:var(--muted);font-size:.84rem}
 #composer .attachment-review:not([hidden]) {background:#fff5e7;padding:15px 16px;border:0;border-radius:16px}
 #composer .attachment-review h3 {font-size:.94rem;color:#824628}

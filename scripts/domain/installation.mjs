@@ -1,4 +1,4 @@
-import {mkdir, readFile, writeFile, lstat, realpath} from 'node:fs/promises';
+import {mkdir, readFile, writeFile, lstat, realpath, rename} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {join, relative} from 'node:path';
 import {storageKeys} from './keys.mjs';
@@ -13,6 +13,13 @@ import {
 } from '../../modules/identity/policy.mjs';
 
 export class InstallationError extends Error {}
+const designBinding = Object.freeze({
+  binding: 'DESIGN_ASSETS',
+  directory: '../../public/designer/assets',
+  run_worker_first: true,
+  html_handling: 'none',
+  not_found_handling: 'none'
+});
 export const projectRoot = fileURLToPath(new URL('../../', import.meta.url));
 export async function planDomain({
   origin,
@@ -40,6 +47,7 @@ export async function planDomain({
   const config = {
     name: id,
     main: '../../dist/domain/index.js',
+    assets: designBinding,
     compatibility_date: '2025-11-01',
     workers_dev: false,
     preview_urls: false,
@@ -159,7 +167,22 @@ async function existing(origin, root) {
 }
 
 export async function updateDomain(origin, root = projectRoot) {
-  return syncMigrations(await existing(origin, root), root);
+  const plan = await existing(origin, root);
+  const path = join(plan.dest, 'wrangler.json');
+  if (!(await lstat(path)).isFile()) throw new InstallationError('Ungültige Worker-Konfiguration.');
+  const original = await readFile(path, 'utf8');
+  const config = JSON.parse(original);
+  if (!Object.hasOwn(config, 'assets')) {
+    const temp = path + '.' + generateSecret() + '.tmp';
+    const updated = JSON.stringify({...config, assets: designBinding}, null, 2) + '\n';
+    if (original !== (await readFile(path, 'utf8')))
+      throw new InstallationError('Konfiguration geändert. Bitte erneut versuchen.');
+    await writeFile(temp, updated, {flag: 'wx', mode: 0o600});
+    await rename(temp, path);
+  } else if (!Object.entries(designBinding).every(([key, v]) => config.assets?.[key] === v)) {
+    throw new InstallationError('Vorhandene Assets-Konfiguration prüfen. Takt benötigt DESIGN_ASSETS.');
+  }
+  return syncMigrations(plan, root);
 }
 
 export async function operatorInvite(origin, root = projectRoot, now = Date.now()) {

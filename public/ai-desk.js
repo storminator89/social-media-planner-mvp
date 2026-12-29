@@ -14,6 +14,7 @@ const prompts={
   connections:['Profiltext','Beitrag','Kürzen'],automation:['Serie','Wochenplan','Ideen'],'post-groups':['Analyse','Serie','Hook']
 };
 const tasks={
+  Grafiktext:'Formuliere einen einzigen kurzen, gut lesbaren Text für eine Social-Media-Grafik. Behalte Namen, Fakten und Zahlen exakt bei. Antworte nur mit dem fertigen Text, ohne Anführungszeichen, Hashtags oder Markdown.',
   Beitrag:'Schreibe einen klaren Social-Media-Beitrag.',Ideen:'Entwickle fünf unterschiedliche Ideen mit je einem konkreten Einstieg.',
   Hook:'Schlage drei kurze, konkrete Einstiege ohne Clickbait vor.',Überarbeiten:'Formuliere klarer und persönlicher. Erhalte Fakten und Links.',
   Kürzen:'Kürze auf die Hälfte, ohne Fakten oder Links zu verlieren.',Wochenplan:'Erstelle einen konkreten Plan für fünf Tage mit Thema, Format und Einstieg je Tag.',
@@ -117,7 +118,7 @@ function setMode(next){
     if(text&&field('motif').value===motif(ctx.source)){
       field('motif').value=motif(text);
       field('caption').value=text;
-      field('caption').parentElement.hidden=false;
+      field('caption').parentElement.hidden=!!ctx.artwork;
     }
   }
   if(field('credential'))field('credential').value='';
@@ -239,7 +240,7 @@ function result(value){
       `<div class="aid-row"><a download="${esc(asset.name)}">${icon('download')}Download</a>
       ${(image||ctx.audio)?button('use',image?ctx.imageLabel||'Beitrag planen':'Als Tonspur','check','solid'):''}</div>`;
     if(image){
-      field('caption').parentElement.hidden=false;
+      field('caption').parentElement.hidden=!!ctx.artwork;
       field('caption').value=ctx.caption??ctx.source??'';
       cmd('store-alt').hidden=true;
       field('alt').oninput=()=>{cmd('store-alt').hidden=!field('alt').value.trim()||field('alt').value.trim()===ctx.media?.alt};
@@ -426,7 +427,7 @@ panel.addEventListener('click',async event=>{
   const answer=field('answer')?.value.trim();
   if(!answer)return;
   if(action==='read'){field('script').value=answer.slice(0,2400);setMode('voice');return}
-  if(action==='illustrate'){ctx.caption=answer;field('caption').value=answer;field('caption').parentElement.hidden=false;field('motif').value=motif(answer);setMode('image');return}
+  if(action==='illustrate'){ctx.caption=answer;field('caption').value=answer;field('caption').parentElement.hidden=!!ctx.artwork;field('motif').value=motif(answer);setMode('image');return}
   if(action==='copy'){
     try{await navigator.clipboard.writeText(answer);if(panel.open)message('Kopiert.')}
     catch{field('answer')?.select();if(panel.open)message('Text markiert. Bitte kopieren.')}

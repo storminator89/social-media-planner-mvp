@@ -5,6 +5,7 @@ const types=new Map([
   ['.css','text/css; charset=utf-8'],
   ['.svg','image/svg+xml'],
   ['.woff','font/woff'],
+  ['.woff2','font/woff2'],
   ['.webp','image/webp']
 ]);
 

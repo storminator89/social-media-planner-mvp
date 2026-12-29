@@ -63,6 +63,8 @@ Das Skript legt einen privaten lokalen Ordner unter `.takt-domains/` an. Sichere
 
 ## Bereitstellen
 
+Der Worker liefert den Designer aus derselben Domain wie Takt. Wrangler lädt die mitgelieferten Schriften und Motive aus `public/designer/assets` als statische Dateien hoch. Dafür enthält die erzeugte Konfiguration das Binding `DESIGN_ASSETS`. Bei einer vorhandenen Installation ergänzt der unten beschriebene Schritt mit `--sync` dieses Binding. Führe das Deployment aus dem vollständigen Projekt aus. Eigene Entwürfe und Medien bleiben im kundeneigenen D1- und R2-Speicher.
+
 Kontrolliere vorab die Datenbank, den Bucket, den Host und `main` in der erzeugten Konfiguration. Die Migration `9000_domain.sql` bindet die Datenbank an die Domain und aktiviert den Zugriffsschutz. Der Worker prüft die Bindung auch vor Hintergrundläufen. Die Vorschau- und `workers.dev`-Adressen bleiben deaktiviert.
 
 ```sh

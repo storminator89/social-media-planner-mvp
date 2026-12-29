@@ -35,10 +35,10 @@ export function createComposerGallery({
     );
   }
 
-  function openSavedImages(selection = null) {
+  function openSavedImages(selection = null, intent = 'add') {
     if (!canChooseSavedImage() || picker()?.isOpen) return;
     const {generation, media, cover, missing} = read();
-    const ticket = images.ticket('add');
+    const ticket = images.ticket(intent);
     targets.savedImageTarget = {ticket, generation, media, mediaState: media ? {...media} : null, cover, missing};
     if (selection) return applySavedImage(selection);
     picker().open({intent: ticket.intent, remaining: 10 - images.length});

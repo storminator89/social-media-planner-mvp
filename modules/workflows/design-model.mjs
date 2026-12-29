@@ -1,0 +1,432 @@
+import {formatFor} from './design-formats.mjs';
+
+// The same versioned, data-only format is read by the canvas and the server.
+// A photo names an embedded asset or a planner media ID, never a URL, HTML or CSS.
+export const designLimits = Object.freeze({
+  designs: 200,
+  pages: 10,
+  layers: 80,
+  total: 650,
+  text: 1200,
+  bytes: 384 * 1024
+});
+export const designFonts = Object.freeze({
+  sans: 'DM Sans',
+  black: 'Archivo Black',
+  serif: 'DM Serif Display',
+  poster: 'Anton',
+  hand: 'Caveat',
+  mono: 'Space Mono',
+  inter: 'Inter',
+  montserrat: 'Montserrat',
+  outfit: 'Outfit',
+  spacegrotesk: 'Space Grotesk',
+  poppins: 'Poppins',
+  manrope: 'Manrope',
+  sourcesans3: 'Source Sans 3',
+  nunito: 'Nunito',
+  quicksand: 'Quicksand',
+  josefinsans: 'Josefin Sans',
+  raleway: 'Raleway',
+  sora: 'Sora',
+  rubik: 'Rubik',
+  figtree: 'Figtree',
+  sourceserif4: 'Source Serif 4',
+  playfairdisplay: 'Playfair Display',
+  cormorantgaramond: 'Cormorant Garamond',
+  lora: 'Lora',
+  bitter: 'Bitter',
+  librebaskerville: 'Libre Baskerville',
+  fraunces: 'Fraunces',
+  bodonimoda: 'Bodoni Moda',
+  abrilfatface: 'Abril Fatface',
+  youngserif: 'Young Serif',
+  bebasneue: 'Bebas Neue',
+  oswald: 'Oswald',
+  barlowcondensed: 'Barlow Condensed',
+  leaguespartan: 'League Spartan',
+  bungee: 'Bungee',
+  alfaslabone: 'Alfa Slab One',
+  righteous: 'Righteous',
+  antonsc: 'Anton SC',
+  lilitaone: 'Lilita One',
+  archivonarrow: 'Archivo Narrow',
+  blackopsone: 'Black Ops One',
+  unbounded: 'Unbounded',
+  racingsansone: 'Racing Sans One',
+  concertone: 'Concert One',
+  paytoneone: 'Paytone One',
+  pacifico: 'Pacifico',
+  dancingscript: 'Dancing Script',
+  kalam: 'Kalam',
+  courgette: 'Courgette',
+  sacramento: 'Sacramento',
+  cookie: 'Cookie',
+  lobster: 'Lobster',
+  patrickhand: 'Patrick Hand',
+  shadowsintolight: 'Shadows Into',
+  kaushanscript: 'Kaushan Script',
+  parisienne: 'Parisienne',
+  sourcecodepro: 'Source Code Pro',
+  jetbrainsmono: 'JetBrains Mono',
+  orbitron: 'Orbitron',
+  silkscreen: 'Silkscreen',
+  rajdhani: 'Rajdhani',
+  chakrapetch: 'Chakra Petch'
+});
+export const designWeights = Object.freeze({
+  sans: [400, 900],
+  inter: [100, 900],
+  montserrat: [100, 900],
+  outfit: [100, 900],
+  spacegrotesk: [300, 700],
+  manrope: [200, 800],
+  sourcesans3: [200, 900],
+  nunito: [200, 1000],
+  quicksand: [300, 700],
+  josefinsans: [100, 700],
+  raleway: [100, 900],
+  sora: [100, 800],
+  rubik: [300, 900],
+  figtree: [300, 900],
+  sourceserif4: [200, 900],
+  playfairdisplay: [400, 900],
+  cormorantgaramond: [300, 700],
+  lora: [400, 700],
+  bitter: [100, 900],
+  librebaskerville: [400, 700],
+  fraunces: [100, 900],
+  bodonimoda: [400, 900],
+  oswald: [200, 700],
+  leaguespartan: [100, 900],
+  archivonarrow: [400, 700],
+  unbounded: [200, 900],
+  dancingscript: [400, 700],
+  sourcecodepro: [200, 900],
+  jetbrainsmono: [100, 800],
+  orbitron: [400, 900]
+});
+export const fontCategories = Object.freeze({
+  sans: 'Sans',
+  serif: 'Serifen',
+  mono: 'Technisch',
+  hand: 'Handschrift',
+  black: 'Plakat',
+  poster: 'Plakat',
+  inter: 'Sans',
+  montserrat: 'Sans',
+  outfit: 'Sans',
+  spacegrotesk: 'Sans',
+  poppins: 'Sans',
+  manrope: 'Sans',
+  sourcesans3: 'Sans',
+  nunito: 'Sans',
+  quicksand: 'Sans',
+  josefinsans: 'Sans',
+  raleway: 'Sans',
+  sora: 'Sans',
+  rubik: 'Sans',
+  figtree: 'Sans',
+  sourceserif4: 'Serifen',
+  playfairdisplay: 'Serifen',
+  cormorantgaramond: 'Serifen',
+  lora: 'Serifen',
+  bitter: 'Serifen',
+  librebaskerville: 'Serifen',
+  fraunces: 'Serifen',
+  bodonimoda: 'Serifen',
+  abrilfatface: 'Serifen',
+  youngserif: 'Serifen',
+  bebasneue: 'Plakat',
+  oswald: 'Plakat',
+  barlowcondensed: 'Plakat',
+  leaguespartan: 'Plakat',
+  bungee: 'Plakat',
+  alfaslabone: 'Plakat',
+  righteous: 'Plakat',
+  antonsc: 'Plakat',
+  lilitaone: 'Plakat',
+  archivonarrow: 'Plakat',
+  blackopsone: 'Plakat',
+  unbounded: 'Plakat',
+  racingsansone: 'Plakat',
+  concertone: 'Plakat',
+  paytoneone: 'Plakat',
+  pacifico: 'Handschrift',
+  dancingscript: 'Handschrift',
+  kalam: 'Handschrift',
+  courgette: 'Handschrift',
+  sacramento: 'Handschrift',
+  cookie: 'Handschrift',
+  lobster: 'Handschrift',
+  patrickhand: 'Handschrift',
+  shadowsintolight: 'Handschrift',
+  kaushanscript: 'Handschrift',
+  parisienne: 'Handschrift',
+  sourcecodepro: 'Technisch',
+  jetbrainsmono: 'Technisch',
+  orbitron: 'Technisch',
+  silkscreen: 'Technisch',
+  rajdhani: 'Technisch',
+  chakrapetch: 'Technisch'
+});
+export const marketArtwork = Object.freeze([
+  'tomato',
+  'avocado',
+  'berries',
+  'bread',
+  'banana',
+  'cheese',
+  'apple',
+  'orange',
+  'peppers',
+  'cucumber',
+  'milk',
+  'pastry',
+  'grapes',
+  'peach',
+  'broccoli',
+  'carrot',
+  'lemon',
+  'potato',
+  'rolls',
+  'pretzel',
+  'butter',
+  'eggs',
+  'honey',
+  'beans'
+]);
+export const designArtwork = Object.freeze({
+  sprint: 'Laufschuh',
+  speaker: 'Porträt',
+  coast: 'Küste',
+  coffee: 'Kaffeepause',
+  bloom: 'Blüte',
+  clay: 'Keramik',
+  tomato: 'Tomaten',
+  avocado: 'Avocado',
+  berries: 'Erdbeeren',
+  bread: 'Brot',
+  banana: 'Bananen',
+  cheese: 'Käse',
+  apple: 'Äpfel',
+  orange: 'Orangen',
+  peppers: 'Paprika',
+  cucumber: 'Gurke',
+  milk: 'Milch',
+  pastry: 'Croissant',
+  grapes: 'Weintrauben',
+  peach: 'Pfirsiche',
+  broccoli: 'Brokkoli',
+  carrot: 'Karotten',
+  lemon: 'Zitronen',
+  potato: 'Kartoffeln',
+  rolls: 'Brötchen',
+  pretzel: 'Brezel',
+  butter: 'Butter',
+  eggs: 'Eier',
+  honey: 'Honig',
+  beans: 'Kaffeebohnen'
+});
+export const textEffects = Object.freeze({
+  none: 'Ohne',
+  shadow: 'Schatten',
+  echo: 'Versatz',
+  outline: 'Kontur',
+  highlight: 'Hinterlegt',
+  neon: 'Leuchten'
+});
+export const designShapes = Object.freeze({
+  rect: 'Rechteck',
+  ellipse: 'Kreis',
+  triangle: 'Dreieck',
+  star: 'Stern',
+  spark: 'Funkeln',
+  burst: 'Siegel',
+  flower: 'Blume',
+  heart: 'Herz',
+  ring: 'Ring',
+  arch: 'Bogen',
+  arrow: 'Pfeil',
+  line: 'Linie',
+  wave: 'Welle',
+  dots: 'Punkte',
+  checkers: 'Karo',
+  sun: 'Sonne',
+  orbit: 'Umlaufbahn',
+  scribble: 'Schwung',
+  wash: 'Verlauf',
+  haze: 'Licht',
+  stripes: 'Streifen',
+  quote: 'Anführungszeichen'
+});
+
+function expect(ok) {
+  if (!ok) throw new TypeError('Design prüfen. Eine Größe oder ein Element ist ungültig.');
+}
+function fields(value, names) {
+  expect(value && typeof value === 'object' && !Array.isArray(value));
+  expect(Object.keys(value).length === names.length && names.every(name => Object.hasOwn(value, name)));
+}
+function string(value, max) {
+  expect(
+    typeof value === 'string' &&
+      value.length <= max &&
+      value.isWellFormed() &&
+      !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)
+  );
+}
+function id(value) {
+  expect(typeof value === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(value));
+}
+function color(value) {
+  expect(typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value));
+}
+function between(n, min, max) {
+  expect(Number.isFinite(n) && n >= min && n <= max);
+}
+const shared = ['id', 'type', 'x', 'y', 'w', 'h', 'angle', 'opacity', 'locked', 'hidden'];
+const types = {
+  text: [
+    ...shared,
+    'text',
+    'font',
+    'size',
+    'color',
+    'bold',
+    'italic',
+    'underline',
+    'strike',
+    'align',
+    'leading',
+    'tracking',
+    'effect',
+    'accent',
+    'marks'
+  ],
+  photo: [
+    ...shared,
+    'source',
+    'radius',
+    'fit',
+    'zoom',
+    'panX',
+    'panY',
+    'flip',
+    'brightness',
+    'contrast',
+    'saturation'
+  ],
+  shape: [...shared, 'shape', 'color', 'radius', 'outline']
+};
+function checkMarks(item) {
+  expect(Array.isArray(item.marks) && item.marks.length <= 100);
+  let end = 0;
+  for (const mark of item.marks) {
+    fields(mark, ['from', 'to', 'style']);
+    expect(
+      Number.isInteger(mark.from) &&
+        Number.isInteger(mark.to) &&
+        mark.from >= end &&
+        mark.to > mark.from &&
+        mark.to <= item.text.length
+    );
+    end = mark.to;
+    expect(mark.style && typeof mark.style === 'object' && !Array.isArray(mark.style));
+    for (const [name, value] of Object.entries(mark.style)) {
+      if (name === 'color' || name === 'highlight') color(value);
+      else expect(['bold', 'italic', 'strike', 'underline'].includes(name) && typeof value === 'boolean');
+    }
+  }
+}
+function validateLayer(item, media) {
+  expect(typeof item?.type === 'string' && Object.hasOwn(types, item.type));
+  const keys = [...types[item.type]];
+  if (item.type === 'photo' && Object.hasOwn(item, 'matte')) {
+    expect(['light', 'dark'].includes(item.matte));
+    keys.push('matte');
+  }
+  if (item.type === 'text' && Object.hasOwn(item, 'weight')) {
+    between(item.weight, 100, 1000);
+    keys.push('weight');
+  }
+  if (Object.hasOwn(item, 'group')) {
+    keys.push('group');
+    id(item.group);
+  }
+  fields(item, keys);
+  id(item.id);
+  for (const name of ['x', 'y']) between(item[name], -16384, 16384);
+  for (const name of ['w', 'h']) between(item[name], 1, 16384);
+  between(item.angle, -180, 180);
+  between(item.opacity, 0, 1);
+  expect(typeof item.locked === 'boolean' && typeof item.hidden === 'boolean');
+  if (item.type === 'text') {
+    color(item.color);
+    string(item.text, designLimits.text);
+    expect(typeof item.font === 'string' && Object.hasOwn(designFonts, item.font));
+    expect(['left', 'center', 'right'].includes(item.align));
+    for (const key of ['bold', 'italic', 'strike', 'underline']) expect(typeof item[key] === 'boolean');
+    expect(typeof item.effect === 'string' && Object.hasOwn(textEffects, item.effect));
+    color(item.accent);
+    checkMarks(item);
+    between(item.size, 1, 4096);
+    between(item.leading, 0.75, 2);
+    between(item.tracking, -0.1, 0.5);
+    return;
+  }
+  between(item.radius, 0, 50);
+  if (item.type === 'shape') {
+    color(item.color);
+    expect(typeof item.shape === 'string' && Object.hasOwn(designShapes, item.shape));
+    expect(typeof item.outline === 'boolean');
+    return;
+  }
+  expect(['cover', 'contain'].includes(item.fit) && typeof item.flip === 'boolean');
+  between(item.zoom, 1, 5);
+  between(item.panX, 0, 1);
+  between(item.panY, 0, 1);
+  between(item.brightness, 0, 2);
+  between(item.contrast, 0, 2);
+  between(item.saturation, 0, 2);
+  string(item.source, 106);
+  if (item.source.startsWith('art:')) {
+    expect(Object.hasOwn(designArtwork, item.source.slice(4)));
+  } else {
+    expect(item.source.startsWith('media:'));
+    const key = item.source.slice(6);
+    id(key);
+    media.add(key);
+  }
+}
+
+export function inspectDesign(data) {
+  fields(data, ['schema', 'name', 'size', 'pages']);
+  expect(data.schema === 1);
+  string(data.name, 90);
+  expect(data.name.trim() && !/[\r\n]/.test(data.name));
+  fields(data.size, ['id', 'width', 'height']);
+  expect(formatFor(data.size));
+  expect(Array.isArray(data.pages) && data.pages.length >= 1 && data.pages.length <= designLimits.pages);
+  const media = new Set();
+  let total = 0;
+  for (const page of data.pages) {
+    fields(page, ['background', 'layers', 'alt', 'template']);
+    if (page.background !== 'transparent') color(page.background);
+    string(page.alt, 500);
+    id(page.template);
+    expect(Array.isArray(page.layers) && page.layers.length <= designLimits.layers);
+    total += page.layers.length;
+    expect(total <= designLimits.total);
+    const ids = new Set();
+    for (const item of page.layers) {
+      validateLayer(item, media);
+      expect(!ids.has(item.id));
+      ids.add(item.id);
+    }
+  }
+  if (new TextEncoder().encode(JSON.stringify(data)).length > designLimits.bytes) {
+    throw new TypeError('Das Design ist zu groß. Bitte weniger Elemente verwenden.');
+  }
+  return [...media];
+}

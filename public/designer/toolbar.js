@@ -1,0 +1,98 @@
+import {designFonts} from '../workflows/design-model.mjs';
+import {atStyle} from './text.js';
+import {btn, esc, icon, small, divider} from './ui.js';
+
+const marks = [
+  ['bold', 'B', 'Fett'],
+  ['italic', 'I', 'Kursiv'],
+  ['underline', 'U', 'Unterstrichen'],
+  ['strike', 'S', 'Durchgestrichen'],
+  ['case', 'Aa', 'Groß- und Kleinschreibung']
+];
+const nextAlign = {left: 'center', center: 'right', right: 'left'};
+export function activeValue(item, range, key) {
+  return range && range.from !== range.to ? atStyle(item, range.from, key) : item[key];
+}
+export function darkSample(button, color) {
+  const sample = button.querySelector('.gd-sample');
+  if (!sample) return;
+  sample.classList.toggle('gd-transparent', color === 'transparent');
+  sample.style.backgroundColor = color === 'transparent' ? '' : color;
+}
+function colorButton(label, value = 'color', word = false) {
+  return `<button type="button" class="gd-btn gd-icon gd-paint${word ? ' gd-text-color' : ''}" data-gd="colors" data-value="${value}" title="${label}" aria-label="${label}">${word ? 'A' : ''}<span class="gd-sample"></span></button>`;
+}
+export function fontSizeHTML(item) {
+  return `<div class="gd-fontsize">${small('font-step', 'minus', 'Schrift verkleinern', '-1')}
+    <input data-font-size type="number" step="0.5" min="1" max="4096" aria-label="Schriftgröße" value="${Math.round(item.size * 10) / 10}">
+    ${small('font-step', 'plus', 'Schrift vergrößern', '1')}</div>`;
+}
+function textTools(item) {
+  return `<button type="button" class="gd-btn gd-family" title="Schriftart wählen" data-gd="panel" data-value="fonts" aria-label="Schriftart, ${esc(designFonts[item.font])}"><span>${esc(designFonts[item.font])}</span>${icon('chevron-down')}</button>
+    ${fontSizeHTML(item)}
+    ${colorButton('Textfarbe', 'color', true)}
+    ${marks.map(([key, label, title]) => btn(key === 'case' ? 'case' : 'mark', '', label, 'gd-format-mark gd-' + key, key, `title="${title}" aria-label="${title}"`)).join('')}
+    ${small('align-text', item.align, 'Text ausrichten', nextAlign[item.align])}
+    ${small('panel', 'spacing', 'Schriftstärke und Abstände', 'spacing')}
+    ${btn('panel', '', 'Effekte', 'gd-plain', 'effects')}`;
+}
+function shapeTools(item) {
+  return (
+    colorButton('Füllfarbe') +
+    btn('panel', 'shape', 'Form', 'gd-plain', 'shape') +
+    btn('outline', '', 'Kontur', 'gd-plain', '', `aria-pressed="${item.outline}"`)
+  );
+}
+function photoTools(crop) {
+  return (
+    btn('replace', 'image-plus', 'Ersetzen') +
+    divider +
+    btn('crop', 'crop', crop ? 'Fertig' : 'Zuschneiden', '', '', `aria-pressed="${!!crop}"`) +
+    btn('panel', 'adjustments', 'Anpassen', 'gd-plain', 'photo') +
+    small('flip', 'flip', 'Horizontal spiegeln')
+  );
+}
+function toolbarContent(s, stage) {
+  const item = s.item;
+  if (!s.ids.length) {
+    return (
+      colorButton('Hintergrundfarbe', 'background') +
+      btn('panel', 'palette', 'Farben', 'gd-plain', 'colors') +
+      divider +
+      btn('safe', 'size', 'Schutzbereich', 'gd-plain', '', `aria-pressed="${stage.safe}"`) +
+      divider +
+      small('duplicate-page', 'copy', 'Seite duplizieren') +
+      small('remove-page', 'trash', 'Seite löschen', '', s.data.pages.length <= 1 ? 'disabled' : '')
+    );
+  }
+  if (s.locked) return btn('lock', 'unlock', 'Entsperren');
+  let main;
+  if (item?.type === 'text') main = textTools(item);
+  else if (item?.type === 'photo') main = photoTools(stage.crop);
+  else if (item?.type === 'shape') main = shapeTools(item);
+  else main = s.grouped ? btn('ungroup', 'ungroup', 'Gruppe auflösen') : btn('group', 'group', 'Gruppieren');
+  return (
+    main +
+    divider +
+    small('panel', 'opacity', 'Deckkraft', 'opacity') +
+    btn('panel', '', 'Position', 'gd-plain', 'position') +
+    small('tools', 'more', 'Aktionen')
+  );
+}
+export function updateMarks(container, item, range) {
+  if (item?.type !== 'text') return;
+  for (const key of ['bold', 'italic', 'underline', 'strike']) {
+    container
+      .querySelector('[data-gd="mark"][data-value="' + key + '"]')
+      ?.setAttribute('aria-pressed', String(activeValue(item, range, key)));
+  }
+  darkSample(container, activeValue(item, range, 'color'));
+}
+export function drawToolbar(container, s, stage) {
+  const html = toolbarContent(s, stage);
+  const old = container.scrollLeft;
+  container.innerHTML = html;
+  container.scrollLeft = old;
+  if (s.item?.type === 'text') updateMarks(container, s.item, stage.edit.range);
+  else darkSample(container, s.item?.color ?? s.page.background);
+}
