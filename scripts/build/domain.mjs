@@ -16,8 +16,18 @@ export async function buildDomain() {
       body: await readFile(source, 'utf8')
     };
   }
-  for (const asset of Object.values(assets)) {
+  for (const [path, asset] of Object.entries(assets)) {
     if (asset.type.startsWith('text/html') && !asset.body.includes('<head>')) throw Error('Missing document head');
+    // Keep the domain Worker below the free-tier code limit. Only approved
+    // artwork and typefaces use the static binding, never planner uploads.
+    if (path.startsWith('/designer/assets/')) {
+      if (
+        !/^\/designer\/assets\/(art|fonts)\/[a-z\d-]+\.(?:webp|woff2?)$/.test(path) ||
+        asset.encoding !== 'base64'
+      )
+        throw Error('Unexpected public design asset');
+      assets[path] = {type: asset.type, designAsset: true};
+    }
   }
   const output = await createBundle(
     'worker/domain.mjs',

@@ -52,7 +52,11 @@ function renderImage($, image, images, mediaSource) {
   media.hidden = false;
   media.className = 'media-editor';
   const readOnly = imageAltIsReadOnly(image);
-  media.innerHTML = `<img class="media-thumbnail" src="${esc(mediaSource(image))}" alt="${esc(image.alt)}"><div class="media-alt"><label for="media-alt">Alternativtext${readOnly ? ' (schreibgeschützt)' : ''}</label><input id="media-alt" maxlength="${readOnly ? 2000 : 500}" ${readOnly ? 'readonly' : ''} placeholder="Was ist auf dem Bild zu sehen?" value="${esc(image.alt || '')}"></div>${readOnly ? `<button type="button" class="button subtle" data-action="edit-saved-alt">${icon('edit')}Beschreibung ändern</button>` : ''}<button type="button" class="button subtle media-edit-action" data-action="edit-image">${icon('crop')}Bild bearbeiten / ersetzen</button>${renderImageReorderControls(images.length, images.index)}<button type="button" class="icon-button" data-action="remove-media" aria-label="Bild entfernen">${icon('x')}</button>`;
+  const thumbnail=`<img class="media-thumbnail" src="${esc(mediaSource(image))}" alt="${esc(image.alt)}">`;
+  const visual = readOnly && image.id
+    ? `<button type="button" class="design-thumbnail" data-open-designer data-designer-replace data-design-image="${esc(image.id)}" title="Im Designer öffnen" aria-label="Bild im Designer öffnen">${thumbnail}<span>${icon('edit')}</span></button>`
+    : thumbnail;
+  media.innerHTML = `${visual}<div class="media-alt"><label for="media-alt">Alternativtext${readOnly ? ' (schreibgeschützt)' : ''}</label><input id="media-alt" maxlength="${readOnly ? 2000 : 500}" ${readOnly ? 'readonly' : ''} placeholder="Was ist auf dem Bild zu sehen?" value="${esc(image.alt || '')}"></div>${readOnly ? `<button type="button" class="button subtle" data-action="edit-saved-alt">${icon('edit')}Beschreibung ändern</button>` : ''}<button type="button" class="button subtle media-edit-action" data-action="edit-image">${icon('crop')}Bild bearbeiten / ersetzen</button>${renderImageReorderControls(images.length, images.index)}<button type="button" class="icon-button" data-action="remove-media" aria-label="Bild entfernen">${icon('x')}</button>`;
 }
 
 function renderDemo(media, cover) {
@@ -85,7 +89,7 @@ export function renderMediaPanel({
 }) {
   const rich = !!channelMedia;
   $('#media-total').hidden = rich || !images.length;
-  for (const id of ['add-media', 'add-video', 'add-media-batch', 'choose-saved-image', 'generate-post-image']) {
+  for (const id of ['add-media', 'add-video', 'add-media-batch', 'choose-saved-image', 'generate-post-image','design-post-image']) {
     const el = $('#' + id);
     if (el) el.disabled = rich || saving;
   }

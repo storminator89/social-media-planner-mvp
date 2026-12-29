@@ -26,6 +26,33 @@ test('standard VAPID + encrypted browser payload, no account, content or URL in 
   });
 });
 
+test('Workers without redirect:error send once and refuse a redirect without exposing the subscription', async t => {
+  const {enrollment, api} = setup(t);
+  await enrollment(browser().subscription);
+  const NativeRequest = globalThis.Request;
+  const sent = [];
+  const transport = async request => {
+    sent.push(request);
+    return Response.redirect('https://other.invalid/', 307);
+  };
+  try {
+    globalThis.Request = class extends NativeRequest {
+      constructor(url, init) {
+        if (init?.redirect === 'error') throw new TypeError('unsupported redirect option');
+        super(url, init);
+      }
+    };
+    const result = await api('POST', {endpoint}, {path: '/test', transport});
+    assert.equal(result.status, 503);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].url, endpoint);
+    assert.equal(sent[0].redirect, 'manual');
+    assert.equal(sent[0].headers.get('Cache-Control'), 'no-store, no-cache');
+  } finally {
+    globalThis.Request = NativeRequest;
+  }
+});
+
 test('accept only known browser push origins and bounded subscription paths', () => {
   const firefox = 'https://updates.push.services.mozilla.com/wpush/v2/testBrowserSubscription_123';
   const edge = 'https://wns2-by2p.notify.windows.com/w/?token=validEncoded%2Btoken%3D%3D';

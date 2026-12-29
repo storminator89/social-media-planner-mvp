@@ -1,3 +1,11 @@
+## Takt Designer
+
+- Added editable social artwork, 67 templates, 77 size presets and 62 locally hosted typefaces. Text selection, reusable styles, snapping, layers, photo framing, undo and autosave work inside the planner.
+- Added weekly offer sheets, product and photo imports, reusable store details, previous and current prices, price references and multi-page exports.
+- Connected the designer to the media library, post editor and optional AI tools. Linked artwork can be edited again while preserving a custom caption.
+- Added owner-scoped storage and optimistic concurrency for designs. Self-hosted domains use a dedicated static asset binding for bundled fonts and artwork.
+- Fixed Web Push on Workers runtimes that only support manual redirects. Redirect responses remain rejected.
+
 ## Local v76 candidate: optional draft label groups
 
 - Added session-only `Gruppierung: Nach Labels` inside the existing draft Filter controls, with a visible active marker and unchanged flat default.

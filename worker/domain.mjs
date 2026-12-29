@@ -86,6 +86,20 @@ export function createDomainHandler({
     // Static code and artwork contain no configuration, identity or user data.
     // Always gate documents, callbacks, media and every planner operation.
     if (read(request) && Object.hasOwn(assets, path) && asset && !asset.type.startsWith('text/html')) {
+      if (asset.designAsset) {
+        const source = new URL(path.slice('/designer/assets'.length), url.origin);
+        // The pinned workerd date supports manual redirects. Accept only the
+        // object itself, never a redirect or an HTML fallback.
+        const object = await env.DESIGN_ASSETS.fetch(
+          new Request(source, {method: request.method, redirect: 'manual'})
+        );
+        if (object.status !== 200) return notFound();
+        return secure(
+          new Response(request.method === 'HEAD' ? null : object.body, {
+            headers: {'Content-Type': asset.type, 'Cache-Control': 'private, no-store'}
+          })
+        );
+      }
       return serveAsset(request, url, assets);
     }
     const config = await domainConfig(env);

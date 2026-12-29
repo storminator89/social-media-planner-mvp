@@ -1,0 +1,257 @@
+// TAKT_TEST_DESIGNER=1 node tests/domain-browser.mjs
+// A browser test through the signed-in production Worker on local TLS only.
+import assert from 'node:assert/strict';
+import {readFileSync, mkdirSync} from 'node:fs';
+import {join} from 'node:path';
+
+export const testDesignAssets = {
+  async fetch(request) {
+    assert.equal(request.redirect, 'manual');
+    const path = new URL(request.url).pathname;
+    if (!/^\/(?:art|fonts)\/[a-z0-9-]+\.(?:webp|woff2?)$/.test(path)) return new Response(null, {status: 404});
+    return new Response(readFileSync(new URL('../../public/designer/assets' + path, import.meta.url)));
+  }
+};
+export async function designerBrowser(context, origin, shots) {
+  const page = await context.newPage();
+  const during = new Set();
+  page.on('response', response => {
+    const url = new URL(response.url());
+    if (url.pathname.startsWith('/designer/') || url.pathname.startsWith('/api/planner/designs')) {
+      if (!response.ok()) during.add(response.status() + ' ' + url.pathname);
+      if (url.origin !== origin) during.add('Third party ' + url.host);
+    }
+  });
+  const locate = selector => page.locator(selector).first();
+  const el = (key, val) => locate('[data-gd="' + key + '"]' + (val ? '[data-value="' + val + '"]' : ''));
+  const click = (key, val) => el(key, val).click();
+  const wait = selector => locate(selector).waitFor({state: 'visible'});
+  const field = name => locate('[data-offer="' + name + '"]');
+  const dialogGone = () => locate('#takt-designer').waitFor({state: 'detached'});
+  async function shot(label) {
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    });
+    if (!shots) return;
+    mkdirSync(shots, {recursive: true});
+    await page.screenshot({path: join(shots, 'designer-' + label + '.jpg'), quality: 92, animations: 'disabled'});
+  }
+  async function launch() {
+    await page.goto(origin + '/#designer');
+    await wait('#takt-designer .gd-card canvas[data-ready]');
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('.gd-card canvas')].slice(0, 6).every(c => c.dataset.ready)
+    );
+  }
+  try {
+    await launch();
+    await shot('vorlagen');
+    const loaded = await page.evaluate(async () => {
+      const {designFonts} = await import('/workflows/design-model.mjs');
+      const {loadDesignFonts} = await import('/designer/render.js');
+      await loadDesignFonts(Object.keys(designFonts));
+      return Object.keys(designFonts).length;
+    });
+    assert.ok(loaded >= 62);
+    await click('template', 'offers-ernte-4');
+    await field('price').fill('1,25');
+    await field('old').fill('2');
+    await field('old').press('Tab');
+    assert.equal(await field('base').inputValue(), '2,50 €/kg');
+    assert.equal(await field('old').inputValue(), '2,00 €');
+    await click('brand-card');
+    await locate('[data-store=brand]').fill('Markt am Park');
+    await locate('[data-store=address]').fill('In der Altstadt · Mo – Sa');
+    await click('remember-market');
+    await wait('.gd-retail [data-gd=forget-market]');
+    await click('brand-card');
+    await wait('[data-save=saved]');
+    await shot('wochenangebote');
+    const canvas = locate('.gd-paper canvas'),
+      pos = await canvas.boundingBox();
+    await page.mouse.dblclick(pos.x + pos.width * 0.4, pos.y + pos.height * 0.15);
+    const inline = locate('.gd-inline');
+    await inline.waitFor();
+    assert.ok(await inline.evaluate(e => e.scrollHeight <= e.clientHeight + 1));
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('Unsere Angebote');
+    await page.keyboard.press('Control+Home');
+    await page.keyboard.press('Control+Shift+ArrowRight');
+    await page.keyboard.press('Control+u');
+    await page.keyboard.press('Control+Enter');
+    // Keep generation under explicit control. This local provider fixture
+    // never contacts a real model, but uses the normal application dialogs.
+    let generated = 0;
+    await page.route('**/api/ai/**', async route => {
+      const request = route.request(),
+        path = new URL(request.url()).pathname;
+      if (path === '/api/ai/openai') return route.fulfill({json: {connected: false}});
+      if (path === '/api/ai/status') return route.fulfill({json: {enabled: true, imageEnabled: true}});
+      if (path === '/api/ai/generate') {
+        generated++;
+        const {prompt, source} = request.postDataJSON();
+        assert.match(prompt, /Social-Media-Grafik/);
+        assert.equal(source, 'Unsere Angebote');
+        return route.fulfill({json: {result: {text: 'Frisch im Angebot'}}});
+      }
+      return route.fallback();
+    });
+    const ai = cmd => locate('.ai-desk[open] [data-cmd="' + cmd + '"]');
+    await click('panel', 'text');
+    await click('assist', 'text');
+    await ai('generate').waitFor();
+    assert.equal(generated, 0);
+    await ai('generate').click();
+    await ai('insert').click();
+    assert.equal(generated, 1);
+    assert.equal(await locate('[data-edit-text]').inputValue(), 'Frisch im Angebot');
+    await click('undo');
+    await wait('[data-save=saved]');
+    await click('panel', 'fonts');
+    await locate('[data-font-query]').fill('lobster');
+    await el('font', 'lobster').hover();
+    await click('font', 'lobster');
+    await wait('[data-gd="font"][data-value=lobster][aria-pressed=true]');
+    await wait('[data-save=saved]');
+    const read = () =>
+      page.evaluate(async () => {
+        const index = await (await fetch('/api/planner/designs')).json();
+        const entry = await (
+          await fetch('/api/planner/designs/' + index.designs[0].id, {
+            headers: {'X-Planner-Design-Scope': index.scope}
+          })
+        ).json();
+        return {entry, market: index.market.profile, links: index.outputs};
+      });
+    const first = await read();
+    const title = first.entry.data.pages[0].layers.find(l => l.id === 'title');
+    assert.equal(first.market.brand, 'Markt am Park');
+    assert.equal(title.text, 'Unsere Angebote');
+    assert.equal(title.font, 'lobster');
+    assert.equal(title.marks[0]?.from, 0);
+    assert.ok([6, 7].includes(title.marks[0]?.to));
+    assert.equal(title.marks[0]?.style.underline, true);
+    await locate('[data-font-query]').fill('');
+    await page.mouse.move(0, 0);
+    await shot('schriften');
+    await locate('[data-font-query]').fill('Source Sans 3');
+    await click('font', 'sourcesans3');
+    await click('panel', 'spacing');
+    const strength = locate('[data-range=weight]');
+    await strength.press('End');
+    await strength.press('ArrowLeft');
+    await wait('[data-save=saved]');
+    const heavy = (await read()).entry.data.pages[0].layers.find(l => l.id === 'title');
+    assert.equal(heavy.font, 'sourcesans3');
+    assert.equal(heavy.weight, 890);
+    await shot('schriftstaerke');
+    await click('export');
+    await click('plan');
+    await dialogGone();
+    const thumb = locate('#media-editor [data-designer-replace]');
+    await thumb.waitFor();
+    const mediaId = () => thumb.getAttribute('data-design-image');
+    const before = await mediaId();
+    const body = locate('#post-text');
+    assert.match(await body.inputValue(), /1,25 €/);
+    await thumb.click(); // Reopen the linked editable version in the same slot
+    await field('price').fill('1,59');
+    await field('price').press('Tab');
+    await click('export');
+    await wait('[name=with-caption]:checked');
+    await click('plan');
+    await dialogGone();
+    assert.notEqual(await mediaId(), before);
+    assert.deepEqual(await locate('#media-total').innerText(), '1 / 10 Bilder');
+    assert.match(await body.inputValue(), /1,59 €/);
+    const custom = 'Ein eigener Beitrag mit vielen Details.';
+    await body.fill(custom);
+    await locate('#design-post-image').click();
+    await click('template', 'pick');
+    await wait('[data-store-name]');
+    assert.equal(await locate('[data-store-name]').innerText(), 'Markt am Park');
+    await shot('preis');
+    await click('offer-import');
+    await click('sample');
+    await click('read-csv');
+    await locate('.gd-catalog [name=style]').selectOption('ernte');
+    await locate('.gd-catalog [name=capacity]').selectOption('2');
+    await shot('tabelle');
+    await click('apply-products');
+    await click('export');
+    await click('formats');
+    await wait('.gd-set-grid canvas[data-ready]');
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('.gd-set-grid canvas')].every(c => c.dataset.ready)
+    );
+    await shot('formate');
+    const [download] = await Promise.all([page.waitForEvent('download', {timeout: 60000}), click('set-zip')]);
+    const zip = readFileSync(await download.path());
+    assert.equal(zip.readUInt32LE(0), 0x04034b50);
+    assert.equal(zip.readUInt16LE(zip.length - 12), 6);
+    await click('export');
+    await click('plan');
+    await dialogGone();
+    assert.equal(await body.inputValue(), custom);
+    assert.equal(await locate('#media-total').innerText(), '3 / 10 Bilder');
+    const saved = await read();
+    assert.equal(saved.links.length, 4);
+    assert.equal(saved.entry.data.pages.length, 2);
+    assert.equal(saved.entry.data.pages[0].layers.find(l => l.id === 'item1-photo').source, 'art:berries');
+    await page.setViewportSize({width: 390, height: 844});
+    await locate('#design-post-image').click();
+    await click('template', 'pick');
+    await click('panel', 'text');
+    await click('add-type', 'title');
+    await page.keyboard.type('Frische');
+    await click('panel', 'fonts');
+    await click('font', 'lobster');
+    await wait('[data-save=saved]');
+    await click('export');
+    await wait('.gd-output canvas[data-ready]');
+    await shot('mobil');
+    const overflow = await page.evaluate(() =>
+      [...document.querySelectorAll('.gd-output,.gd-editor-bar,.gd-rail,.gd-design-area')]
+        .filter(e => e.scrollWidth > e.clientWidth + 1)
+        .map(e => e.className)
+    );
+    assert.deepEqual(overflow, []);
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({width: 1440, height: 940});
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 420;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#7555ff';
+      ctx.fillRect(0, 0, 420, 420);
+      return canvas.toDataURL().split(',')[1];
+    });
+    await page.route('**/api/ai/image', route =>
+      route.fulfill({contentType: 'image/png', body: Buffer.from(png, 'base64')})
+    );
+    await click('panel', 'photos');
+    await click('assist', 'image');
+    await locate('.ai-desk[open] [name=motif]').fill('Eine violette Fläche');
+    await ai('generate').click();
+    await wait('.ai-desk[open] .aid-gallery span:has-text("In Mediathek gespeichert")');
+    assert.ok(!(await locate('.ai-desk[open] [name=caption]').isVisible()));
+    await locate('.ai-desk[open] [name=alt]').fill('Violette Fläche');
+    await ai('use').click();
+    await locate('.ai-desk[open]').waitFor({state: 'detached'});
+    await wait('[data-save=saved]');
+    const illustrated = (await read()).entry.data.pages[0];
+    assert.ok(illustrated.layers.some(item => item.type === 'photo' && item.source.startsWith('media:')));
+    assert.equal(await body.inputValue(), custom);
+    assert.deepEqual([...during], []);
+    console.log(
+      loaded +
+        ' fonts, weekly deals, editable layers, mobile export, multi-format ZIP and post integration passed.'
+    );
+  } catch (error) {
+    await shot('failed').catch(() => {});
+    throw error;
+  } finally {
+    await page.close();
+  }
+}

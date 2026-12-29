@@ -2,7 +2,7 @@
 
 Schreibe einen Beitrag, passe Text und Medien für jeden Kanal an und plane die Veröffentlichung im Kalender. Für ein kurzes Video kannst du im selben Arbeitsbereich ein Storyboard erstellen, Szenen vertonen und den fertigen Short als Entwurf übernehmen.
 
-[Lokal starten](#lokal-starten) · [Screenshots](#einblicke) · [Google & eigene Domain](docs/eigene-domain.md) · [11 Kanäle](#konten-verbinden) · [Installation](docs/installation.md) · [API](docs/automations-api.md) · [MCP](docs/mcp.md)
+[Lokal starten](#lokal-starten) · [Screenshots](#einblicke) · [Designer](docs/grafikdesigner.md) · [Google & eigene Domain](docs/eigene-domain.md) · [11 Kanäle](#konten-verbinden) · [Installation](docs/installation.md) · [API](docs/automations-api.md) · [MCP](docs/mcp.md)
 
 [![Takt mit einem Beitrag für Instagram und Facebook, der Terminuhr und der Wochenübersicht](docs/bilder/uebersicht.jpg)](docs/bilder/uebersicht.jpg)
 
@@ -42,6 +42,15 @@ Die Screenshots zeigen die aktuelle Oberfläche mit Beispieldaten aus der fiktiv
 | [![KI-Plan mit Thema, drei Kanälen und freien oder belegten Terminen](docs/bilder/wochenplan.jpg)](docs/bilder/wochenplan.jpg) | [![Mobile Entwürfe mit Suche, Kanalfiltern und Serienplanung](docs/bilder/entwuerfe.jpg)](docs/bilder/entwuerfe.jpg) |
 
 </details>
+
+### Vom Wochenangebot zum Beitrag
+
+Öffne **Mehr → Designer** oder starte im Beitragseditor. Wähle aus 67 Vorlagen und 77 Formaten, bearbeite Text direkt im Bild und prüfe jede Seite vor dem Export. Über **Verwenden → Beitrag planen** landen deine Motive samt Alternativtext im Editor.
+
+| [Gestalten](docs/grafikdesigner.md) | [Angebote vorbereiten](docs/grafikdesigner.md#wochenangebote) |
+| --- | --- |
+| [![Galerie mit editierbaren Produktmotiven, Plakaten, Veranstaltungen und Angeboten](docs/bilder/designer-vorlagen.jpg)](docs/bilder/designer-vorlagen.jpg) | [![Wochenangebot mit vier Produkten, altem und neuem Preis sowie Grundpreis](docs/bilder/designer-wochenangebote.jpg)](docs/bilder/designer-wochenangebote.jpg) |
+| 62 lokale Schriften, eigene Bilder, Farben, Ebenen und Vorlagen für alle elf Kanäle. | Liste aus Excel einfügen, Produktfotos zuordnen und für die nächste Woche kopieren. |
 
 ### Eine Woche freigeben
 

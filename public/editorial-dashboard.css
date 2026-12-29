@@ -249,6 +249,9 @@ body[data-planner-view="media"] .filter-actions .search-field {
   font-size: 13px;
 }
 
+.library-media-actions {display:flex;align-items:center;margin-top:auto;gap:6px;min-width:0}
+.library-media-actions .button {flex:1;min-width:0}
+.library-media-actions .icon-button {flex:none}
 .library-media-meta .button {
   justify-content: center;
   margin-top: auto;

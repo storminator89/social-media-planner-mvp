@@ -1,0 +1,230 @@
+import {designShapes, designWeights, textEffects} from '../workflows/design-model.mjs';
+import {fontWeight} from './text.js';
+import {createLayer, centerBox, shorter} from './layers.js';
+import {activeValue} from './toolbar.js';
+import {btn, esc, icon, small} from './ui.js';
+import {drawLayer} from './render.js';
+
+const palette = [
+  '#ffffff',
+  '#f7f4e8',
+  '#d0d6df',
+  '#8f93a0',
+  '#1b1933',
+  '#000000',
+  '#ffd0ca',
+  '#ff8a75',
+  '#f4472e',
+  '#d61427',
+  '#b63557',
+  '#6c1843',
+  '#fff165',
+  '#ffde89',
+  '#ffb239',
+  '#ea701e',
+  '#9a5329',
+  '#442317',
+  '#deff5d',
+  '#b0e8a9',
+  '#64c777',
+  '#00a26a',
+  '#03755e',
+  '#043533',
+  '#bdebf4',
+  '#4ad0ef',
+  '#0094de',
+  '#1c59ed',
+  '#2544c2',
+  '#10135d',
+  '#f9c9f3',
+  '#ff82bd',
+  '#d772ec',
+  '#9d82fe',
+  '#7241dd',
+  '#462c83'
+];
+function range(label, field, layer, min, max, step = 1, scale = 1, suffix = '') {
+  const value = Math.round(layer[field] * scale * 100) / 100;
+  return `<label class="gd-slider"><span>${label}<output>${value}${suffix}</output></span>
+    <input type="range" min="${min}" max="${max}" step="${step}" value="${value}" data-range="${field}" data-unit="${suffix}" data-scale="${scale}"></label>`;
+}
+const radius = l => range('Ecken', 'radius', l, 0, 50, 1, 1, '%');
+function swatch(color, key, chosen) {
+  return `<button type="button" class="gd-swatch" title="${esc(color)}" aria-label="Farbe ${esc(color)}"
+   data-gd="${key}" data-value="${esc(color)}" aria-pressed="${color === chosen}">${color === chosen ? icon('check') : ''}</button>`;
+}
+export function paintSamples(container) {
+  container.querySelectorAll('.gd-swatch').forEach(button => {
+    button.style.backgroundColor = button.dataset.value;
+  });
+}
+function documentColors(s) {
+  const colors = new Set();
+  for (const p of s.data.pages) {
+    if (p.background !== 'transparent') colors.add(p.background);
+    for (const l of p.layers) {
+      if (l.color) colors.add(l.color);
+      if (l.effect && l.effect !== 'none') colors.add(l.accent);
+      for (const mark of l.marks || [])
+        for (const v of [mark.style.color, mark.style.highlight]) if (v) colors.add(v);
+    }
+  }
+  return [...colors].slice(0, 30);
+}
+export function currentColor(s, ink, range) {
+  if (ink === 'background' || !s.item) return s.page.background;
+  if (ink === 'accent') return s.item.accent;
+  return activeValue(s.item, range, ink) || '#ffe770';
+}
+export function colorPanel(s, field, range, photoColors = [], brandColors = []) {
+  const color = currentColor(s, field, range),
+    item = s.item;
+  const hue = color === 'transparent' ? '#ffffff' : color;
+  const options =
+    item?.type === 'text'
+      ? [
+          ['color', 'Text'],
+          ['highlight', 'Markierung'],
+          ['accent', 'Effekt']
+        ]
+      : [];
+  const swatches = values =>
+    `<div class="gd-palette">${values.map(c => swatch(c, 'swatch', color)).join('')}</div>`;
+  return `<div class="gd-panel-stack">
+    ${options.length ? `<div class="gd-mode-row">${options.map(([k, label]) => btn('colors', '', label, 'gd-tab', k, `aria-pressed="${k === field}"`)).join('')}</div>` : ''}
+    <div class="gd-color-row"><input type="color" aria-label="Farbe wählen" value="${hue}" data-hue>
+      <input type="text" aria-label="Hex-Farbcode" data-hex value="${hue}" maxlength="7" spellcheck="false">
+      ${typeof window.EyeDropper === 'function' ? small('eyedropper', 'palette', 'Farbe vom Bildschirm aufnehmen') : ''}
+    </div>
+    ${field === 'background' ? btn('transparent', '', 'Transparenter Hintergrund', 'gd-outline', '', `aria-pressed="${color === 'transparent'}"`) : ''}
+    ${field === 'highlight' ? btn('no-mark', '', 'Markierung entfernen', 'gd-outline') : ''}
+    ${brandColors.length ? `<h3>Marktfarben</h3>${swatches(brandColors)}` : ''}
+    <h3>Im Design</h3>${swatches(documentColors(s))}
+    ${photoColors.length ? `<h3>Aus Bildern</h3>${swatches(photoColors)}` : ''}
+    <h3>Palette</h3>${swatches(palette)}
+  </div>`;
+}
+export function shapeGrid(chosen = '') {
+  return `<div class="gd-shape-grid">${Object.entries(designShapes)
+    .map(
+      ([k, name]) =>
+        `<button type="button" data-gd="shape" data-value="${k}" title="${name}" aria-label="${name}" aria-pressed="${chosen === k}"><canvas aria-hidden="true"></canvas></button>`
+    )
+    .join('')}</div>`;
+}
+export function drawShapes(container) {
+  container.querySelectorAll('.gd-shape-grid canvas').forEach(canvas => {
+    const shape = canvas.parentElement.dataset.value;
+    canvas.width = canvas.height = 120;
+    const ctx = canvas.getContext('2d');
+    const box = shape === 'line' ? {x: 8, y: 54, w: 104, h: 12} : {x: 10, y: 10, w: 100, h: 100};
+    drawLayer(ctx, createLayer('shape', box, {shape, color: '#302854'}));
+  });
+}
+export function shapeElement(s, shape) {
+  const edge = shorter(s.size) * 0.35;
+  const w = ['line', 'arrow', 'scribble', 'wave'].includes(shape) ? edge * 1.35 : edge;
+  const h = shape === 'line' ? edge * 0.06 : w > edge ? edge * 0.52 : edge;
+  const color = s.page.background === '#6852df' ? '#ffbf6b' : '#6852df';
+  return createLayer('shape', centerBox(s.size, w, h), {shape, color});
+}
+const effectLook = ['none', 'shadow', 'echo', 'outline', 'highlight', 'neon'];
+function numeric(label, field, value, min, max) {
+  return `<label>${label}<input type="number" step="any" min="${min}" max="${max}" data-position="${field}" value="${Math.round(value * 100) / 100}"></label>`;
+}
+function position(s) {
+  const item = s.item;
+  const buttons = (options, action) =>
+    options.map(([key, label]) => btn(action, '', label, 'gd-outline', key)).join('');
+  return `<div class="gd-panel-stack"><h3>Reihenfolge</h3>
+   <div class="gd-alignment gd-order-buttons">
+   ${buttons(
+     [
+       ['up', 'Nach vorne'],
+       ['down', 'Nach hinten'],
+       ['front', 'Ganz vor'],
+       ['back', 'Ganz zurück']
+     ],
+     'order'
+   )}</div>
+   <h3>Ausrichten</h3><div class="gd-alignment">
+   ${buttons(
+     [
+       ['left', 'Links'],
+       ['center', 'Mittig'],
+       ['right', 'Rechts'],
+       ['top', 'Oben'],
+       ['middle', 'Zentral'],
+       ['bottom', 'Unten']
+     ],
+     'align'
+   )}</div>
+   ${
+     s.ids.length > 2
+       ? `<h3>Verteilen</h3><div class="gd-alignment gd-order-buttons">${buttons(
+           [
+             ['spread-x', 'Horizontal'],
+             ['spread-y', 'Vertikal']
+           ],
+           'align'
+         )}</div>`
+       : ''
+   }
+   ${
+     item
+       ? `<h3>Maße in Pixeln</h3>
+    <div class="gd-two-fields">${numeric('Breite', 'w', item.w, 1, 16384)}${numeric('Höhe', 'h', item.h, 1, 16384)}
+    ${numeric('X', 'x', item.x, -16384, 16384)}${numeric('Y', 'y', item.y, -16384, 16384)}</div>
+    ${range('Drehung', 'angle', item, -180, 180, 1, 1, '°')}`
+       : ''
+   }
+  </div>`;
+}
+export const filters = {
+  original: ['Original', 1, 1, 1],
+  warm: ['Kräftig', 1.06, 1.14, 1.33],
+  quiet: ['Sanft', 1.12, 0.87, 0.82],
+  noir: ['Schwarzweiß', 1, 1.12, 0],
+  news: ['Druck', 1.11, 1.6, 0.24],
+  vintage: ['Retro', 1.02, 0.87, 1.3]
+};
+export function lookPanel(key, s, cropping) {
+  const item = s.item;
+  switch (key) {
+    case 'position':
+      return position(s);
+    case 'opacity':
+      return range('Deckkraft', 'opacity', s.selected[0], 0, 100, 1, 100, '%');
+    case 'spacing':
+      return `<div class="gd-panel-stack">
+      ${designWeights[item.font] ? range('Schriftstärke', 'weight', {weight: fontWeight(item)}, ...designWeights[item.font], 10) : ''}
+      ${range('Zeilenabstand', 'leading', item, 0.75, 2, 0.01)}
+      ${range('Buchstabenabstand', 'tracking', item, -10, 50, 1, 100, '%')}
+      ${btn('normal-space', 'refresh', 'Zurücksetzen', 'gd-outline')}</div>`;
+    case 'shape':
+      return `<div class="gd-panel-stack">${radius(item)}${shapeGrid(item.shape)}</div>`;
+    case 'effects':
+      return `<div class="gd-panel-stack"><div class="gd-effects">${effectLook.map(k => `<button data-gd="effect" data-value="${k}" aria-pressed="${item.effect === k}"><b>Aa</b><span>${esc(textEffects[k])}</span></button>`).join('')}</div>
+      ${btn('colors', 'palette', 'Effektfarbe', 'gd-outline', 'accent')}</div>`;
+    case 'photo':
+      return `<div class="gd-panel-stack">
+      <div class="gd-mode-row">${['cover', 'contain'].map((fit, i) => btn('photo-fit', '', i ? 'Einpassen' : 'Füllen', 'gd-tab', fit, `aria-pressed="${item.fit === fit}"`)).join('')}</div>
+      ${btn('crop', 'crop', cropping ? 'Ausschnitt übernehmen' : 'Ausschnitt verschieben', 'gd-outline', '', `aria-pressed="${!!cropping}"`)}
+      ${range('Zoom', 'zoom', item, 100, 500, 1, 100, '%')}
+      <div class="gd-two-fields">${range('Horizontal', 'panX', item, 0, 100, 1, 100)}${range('Vertikal', 'panY', item, 0, 100, 1, 100)}</div>
+      ${radius(item)}
+      <h3>Filter</h3><div class="gd-filters">${Object.entries(filters)
+        .map(
+          ([k, [name, b, c, sat]]) =>
+            `<button data-gd="filter" data-value="${k}" aria-pressed="${b === item.brightness && c === item.contrast && sat === item.saturation}"><canvas data-filter="${k}" data-art="${esc(item.source)}"></canvas><span>${name}</span></button>`
+        )
+        .join('')}</div>
+      ${range('Helligkeit', 'brightness', item, 0, 200, 1, 100, '%')}
+      ${range('Kontrast', 'contrast', item, 0, 200, 1, 100, '%')}
+      ${range('Sättigung', 'saturation', item, 0, 200, 1, 100, '%')}
+      ${btn('reset-photo', 'refresh', 'Bild zurücksetzen', 'gd-outline')}
+     </div>`;
+    default:
+      return '';
+  }
+}

@@ -11,7 +11,7 @@ async function readAsset(path,type){
   const file=await open(path,flags);
   try{
     if(!(await file.stat()).isFile())throw Error('Unsupported public asset');
-    if(['.webp','.woff'].includes(extname(path)))return {type,encoding:'base64',body:await file.readFile('base64')};
+    if(['.webp','.woff','.woff2'].includes(extname(path)))return {type,encoding:'base64',body:await file.readFile('base64')};
     return {type,body:await file.readFile('utf8')};
   }finally{await file.close()}
 }

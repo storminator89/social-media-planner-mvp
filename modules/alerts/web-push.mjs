@@ -1,4 +1,5 @@
 import {decode, encode, joinBytes, utf8} from './keys.mjs';
+import {providerRequest} from '../oauth/provider-request.mjs';
 
 // Push subscriptions arrive from a browser. Treat endpoints as untrusted,
 // including when reloaded from storage. No arbitrary webhook, URL credentials,
@@ -89,7 +90,7 @@ export async function sendPush(
   const body = await encrypt(subscription, payload);
   const auth = await authorization(keys, new URL(subscription.endpoint).origin, now);
   const test = payload.type === 'test';
-  const request = new Request(subscription.endpoint, {
+  const request = providerRequest(subscription.endpoint, {
     method: 'POST',
     redirect: 'error',
     credentials: 'omit',
@@ -106,6 +107,7 @@ export async function sendPush(
   });
   const result = await transport(request);
   void result.body?.cancel().catch(() => {});
+  if (result.redirected || (result.url && result.url !== request.url)) return 'failed';
   if (result.status === 404 || result.status === 410) return 'expired';
   if (result.ok) return 'accepted';
   return 'failed';

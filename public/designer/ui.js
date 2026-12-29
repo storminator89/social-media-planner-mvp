@@ -1,0 +1,102 @@
+import {actionIcon, channelIconName} from '../takt-icons.js';
+import {escapeHTML as html} from '../html.js';
+import {CHANNELS} from '../data-client/planner-targets.mjs';
+import {formatFor} from '../workflows/design-formats.mjs';
+
+export const esc = html;
+export const channelName = id => CHANNELS.find(c => c.id === id)?.name ?? '';
+export const network = id => (id ? actionIcon(channelIconName(id)) : icon('size'));
+export const pixels = size => size.width + ' × ' + size.height + ' px';
+export const formatTitle = size => {
+  const format = formatFor(size);
+  return [channelName(format?.platform), format?.name].filter(Boolean).join(' · ');
+};
+const custom = {
+  design: 'M3 3h7v18H3z M14 3h7v7h-7z M14 14h7v7h-7z',
+  shape: 'M7 3h9l5 8H2L7 3z M3 15h7v6H3z M21 18a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0z',
+  text: 'M4 8V5h16v3 M12 5v15 M8 20h8',
+  type: 'M2 19L8 4l6 15 M4 14h8 M16 11c5-2 6 0 6 3v5 M22 16c-9-3-7 6 0 2',
+  palette:
+    'M12 3a9 9 0 1 0 0 18c1.8 0 2.2-1.6 1.3-3-1-1.6-.4-3 1.6-3H17c6 0 5-12-5-12Z M6 13h.1 M8 9h.1 M12 7h.1 M16 9h.1',
+  size: 'M3 8V3h5 M16 3h5v5 M21 16v5h-5 M8 21H3v-5 M8 8h8v8H8z',
+  shrink: 'M3 8h5V3 M16 3v5h5 M21 16h-5v5 M8 21v-5H3',
+  full: 'M3 8V3h5 M16 3h5v5 M21 16v5h-5 M8 21H3v-5',
+  unlock: 'M7 10V7a5 5 0 0 1 9.8-1 M5 10h14v11H5z M12 14v3',
+  hidden:
+    'M3 3l18 18 M8 5a12 12 0 0 1 14 7 14 14 0 0 1-3 4 M6 6a13 13 0 0 0-4 6 11 11 0 0 0 15 6 M10 10a3 3 0 0 0 4 4',
+  group: 'M4 7v10 M7 20h10 M20 17V7 M17 4H7 M2 2h5v5H2z M17 2h5v5h-5z M2 17h5v5H2z M17 17h5v5h-5z M9 9h6v6H9z',
+  ungroup: 'M2 2h8v8H2z M14 14h8v8h-8z M15 9l6-6 M15 4v5h5 M3 21l6-6 M9 20v-5H4',
+  left: 'M4 5h16 M4 10h10 M4 15h16 M4 20h10',
+  center: 'M3 5h18 M7 10h10 M3 15h18 M7 20h10',
+  right: 'M4 5h16 M10 10h10 M4 15h16 M10 20h10',
+  spacing: 'M3 6l3-3 3 3 M6 3v18 M3 18l3 3 3-3 M12 5h9 M12 12h9 M12 19h9',
+  minus: 'M5 12h14',
+  more: 'M5 12h.2 M12 12h.2 M19 12h.2',
+  rotate: 'M4 11a8 8 0 1 1 2 6 M4 4v7h7',
+  save: 'M6 17a5 5 0 0 1 0-10 7 7 0 0 1 13 2 4 4 0 0 1-1 8 M8 15l3 3 6-7',
+  upload: 'M4 16v5h16v-5 M12 16V3 M6 9l6-6 6 6',
+  adjustments:
+    'M4 7h5 M13 7h7 M4 17h9 M17 17h3 M13 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  move: 'M2 12h20 M12 2v20 M5 9l-3 3 3 3 M19 9l3 3-3 3 M9 5l3-3 3 3 M9 19l3 3 3-3',
+  brush: 'M3 3h15v6H3z M18 6h3v7h-9v3 M10 16h4v6h-4z',
+  gridlines: 'M3 3h18v18H3z M9 3v18 M15 3v18 M3 9h18 M3 15h18',
+  opacity: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M5.7 18.3 18.3 5.7 M10 20l10-10 M15 20l5-5',
+  hand: 'M6 13V6a1.5 1.5 0 0 1 3 0v5-8a1.5 1.5 0 0 1 3 0v8-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v9q0 7-6.5 7c-5 0-7-6-9-9q0-3 3.5 0Z',
+  box: 'M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5 M9 12h6 M12 9v6',
+  table: 'M3 4h18v16H3z M3 9h18 M3 15h18 M10 9v11 M16 9v11',
+  shop: 'M4 10v11h16V10 M2 10l2-7h16l2 7q-2.5 4-5 0-2.5 4-5 0-2.5 4-5 0-2.5 4-5 0 M9 21v-6h6v6',
+  label: 'M4 5h6l2 2h8v12H4Z M10 12h4',
+  sort: 'M8 3v18 M4 7l4-4 4 4 M16 21V3 M12 17l4 4 4-4'
+};
+export function icon(name) {
+  if (!name) return '';
+  if (!Object.hasOwn(custom, name)) return actionIcon(name);
+  return `<svg class="takt-icon gd-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${custom[name]}" /></svg>`;
+}
+export function btn(action, name, label, style = '', value = '', attrs = '') {
+  return `<button type="button" class="gd-btn ${style}" data-gd="${esc(action)}" data-value="${esc(value)}" ${attrs}>${icon(name)}${label ? `<span>${esc(label)}</span>` : ''}</button>`;
+}
+export function small(action, name, label, value = '', attrs = '') {
+  return btn(action, name, '', 'gd-icon', value, `title="${esc(label)}" aria-label="${esc(label)}" ${attrs}`);
+}
+export function tabs(entries, current, action) {
+  return entries
+    .map(([value, name, logo]) => btn(action, logo, name, 'gd-tab', value, `aria-pressed="${current === value}"`))
+    .join('');
+}
+export const divider = '<span class="gd-divider"></span>';
+export const closeIcon = () => small('dismiss', 'x', 'Schließen');
+export function titlebar(name, extra = '') {
+  return `<header class="gd-pop-title"><h2>${esc(name)}</h2>${extra}${closeIcon()}</header>`;
+}
+
+export function popup(parent, label, body, style = '') {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'gd-root gd-popup ' + style;
+  dialog.setAttribute('aria-label', label);
+  dialog.innerHTML = titlebar(label) + body;
+  parent.append(dialog);
+  dialog.addEventListener('click', e => {
+    if (dialog === e.target || e.target.closest('[data-gd="dismiss"]')) dialog.close();
+    e.stopPropagation();
+  });
+  for (const name of ['keydown', 'input', 'change', 'pointerdown', 'paste'])
+    dialog.addEventListener(name, e => e.stopPropagation());
+  dialog.addEventListener('close', () => dialog.remove(), {once: true});
+  dialog.showModal();
+  return dialog;
+}
+export function decide(parent, title, text, yes, options = {}) {
+  return new Promise(resolve => {
+    const dlg = popup(
+      parent,
+      title,
+      `<div class="gd-pop-body"><p>${esc(text)}</p></div>
+      <footer class="gd-pop-foot">${btn('dismiss', '', options.cancel || 'Abbrechen')}${btn('confirm', options.icon || '', yes, options.danger ? 'gd-danger' : 'gd-primary')}</footer>`,
+      'gd-confirm'
+    );
+    dlg.querySelector('[data-gd="confirm"]').onclick = () => dlg.close('yes');
+    dlg.onclose = () => resolve(dlg.returnValue === 'yes');
+    dlg.querySelector('.gd-pop-foot button').focus();
+  });
+}

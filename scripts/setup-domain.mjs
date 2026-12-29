@@ -13,7 +13,7 @@ try {
   if (values.sync) {
     if (Object.keys(values).length !== 2) throw new InstallationError('Bei --sync nur die --origin angeben.');
     const count = await updateDomain(values.origin);
-    console.log(`${count} Migrationen vorbereitet. Einstellungen und Schlüssel unverändert.`);
+    console.log(`${count} Migrationen und DESIGN_ASSETS vorbereitet. Zugangsdaten unverändert.`);
   } else if (!values['database-id']) {
     console.log(`\nNeue private Speicher anlegen\n  wrangler d1 create ${database}\n  wrangler r2 bucket create ${bucket}
 Danach denselben Aufruf um --database-id und die neue D1-ID ergänzen.`);

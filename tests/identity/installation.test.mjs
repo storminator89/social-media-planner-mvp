@@ -111,3 +111,28 @@ test('reject accidental D1 reuse, route changes, unknown modes and symlinked dep
     await assert.rejects(installDomain(plan, other));
   }
 });
+
+test('sync adds the public Designer asset binding to old domain configurations without replacing customer settings', async t => {
+  const root = await temp(t);
+  const plan = await planDomain({origin, name: 'Designer', registration: 'open', 'database-id': randomUUID()});
+  await installDomain(plan, root);
+  const path = join(root, plan.directory, 'wrangler.json');
+  const get = async () => JSON.parse(await readFile(path, 'utf8'));
+  const config = await get();
+  assert.equal(config.assets.binding, 'DESIGN_ASSETS');
+  assert.equal(config.assets.directory, '../../public/designer/assets');
+  assert.equal(config.assets.run_worker_first, true);
+  assert.equal(config.assets.html_handling, 'none');
+  const legacy = structuredClone(config);
+  delete legacy.assets;
+  legacy.vars.TAKT_CUSTOM = 'a customer setting';
+  await writeFile(path, JSON.stringify(legacy));
+  await updateDomain(origin, root);
+  assert.deepEqual(await get(), {...legacy, assets: config.assets});
+  await updateDomain(origin, root);
+  assert.deepEqual(await get(), {...legacy, assets: config.assets});
+  const own = {...legacy, assets: {directory: './customer-assets'}};
+  await writeFile(path, JSON.stringify(own));
+  await assert.rejects(updateDomain(origin, root), /DESIGN_ASSETS/);
+  assert.deepEqual(await get(), own);
+});
