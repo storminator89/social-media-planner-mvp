@@ -168,8 +168,12 @@ export async function servePlannerMedia(request,env,repo,owner,mediaId){
   }
   const object=await env.BUCKET.get(media.object_key,range?{range}:undefined);
   if(!object)throw new PlannerError(404,'NOT_FOUND','Medium nicht gefunden.');
-  // Never label an ignored or inconsistent storage range as a partial response.
-  if(!object.body||object.size!==size||(range?(object.range?.offset!==range.offset||object.range?.length!==range.length):object.range!=null)){
+  // R2 can describe a full read as [0, size). Some stores omit that metadata.
+  // An explicit range always requires an exact match, even for bytes=0-.
+  const expected=range??{offset:0,length:size};
+  const matches=object.range==null ? range===null :
+    object.range.offset===expected.offset&&object.range.length===expected.length;
+  if(!object.body||object.size!==size||!matches){
     void object.body?.cancel().catch(()=>{});throw new PlannerError(500,'INVALID_MEDIA','Medienbereich konnte nicht bestätigt werden.');
   }
   if(range){headers['Content-Length']=String(range.length);headers['Content-Range']=`bytes ${range.offset}-${range.offset+range.length-1}/${size}`;}
