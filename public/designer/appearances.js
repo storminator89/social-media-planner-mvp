@@ -158,6 +158,8 @@ function position(s) {
      ],
      'order'
    )}</div>
+   ${btn('panel', 'gridlines', 'Hilfslinien', 'gd-soft', 'guides')}
+   ${s.ids.length >= 2 && !s.grouped ? btn('arrange', 'gridlines', 'Als Raster anordnen', 'gd-outline') : ''}
    <h3>Ausrichten</h3><div class="gd-alignment">
    ${buttons(
      [

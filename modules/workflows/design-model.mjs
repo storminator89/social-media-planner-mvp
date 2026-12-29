@@ -8,6 +8,7 @@ export const designLimits = Object.freeze({
   layers: 80,
   layerName: 60,
   prompts: 64,
+  guides: 32,
   total: 650,
   text: 1200,
   bytes: 384 * 1024
@@ -743,6 +744,22 @@ export function inspectDesign(data) {
   let total = 0;
   for (const page of data.pages) {
     const keys = ['background', 'layers', 'alt', 'template'];
+    if (page && Object.hasOwn(page, 'guides')) {
+      expect(!element);
+      keys.push('guides');
+      fields(page.guides, ['x', 'y', 'locked']);
+      const {x, y, locked} = page.guides;
+      expect(typeof locked === 'boolean');
+      for (const marks of [x, y]) {
+        expect(Array.isArray(marks) && marks.length <= designLimits.guides);
+        let last = 0;
+        for (const v of marks) {
+          expect(Number.isInteger(v) && v > last && v < 1000000);
+          last = v;
+        }
+      }
+      expect(x.length + y.length > 0);
+    }
     if (page && Object.hasOwn(page, 'gradient')) {
       expect(!element && page.background !== 'transparent');
       keys.push('gradient');

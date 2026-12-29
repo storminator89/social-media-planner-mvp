@@ -136,6 +136,17 @@ Bananen;1,29;pro kg;1,59;;1,49
 - Hinterlege bei Bedarf den **30-Tage-Tiefstpreis**. Ein eingetragener Tiefstpreis dient als Bezugswert für den Rabatt. Takt kennt deine tatsächliche Preishistorie nicht.
 - Bei einfachen Gewichts- und Volumenangaben kann Takt den Grundpreis vorschlagen. In der Tabelle ist **Grundpreise ergänzen** vorausgewählt und ergänzt leere Felder. Prüfe Packungsgröße, Einheit, Rundung und die Pflichtangaben für dein Sortiment selbst. Für Sonderfälle kannst du den Grundpreis als Text eintragen.
 
+## Anordnen und Hilfslinien
+
+Markiere mehrere Fotos oder Elemente und wähle **Anordnen**. Stelle Spaltenzahl, Rand und Abstand in der Vorschau ein. Wähle als Fläche die aktuelle Auswahl oder die ganze Seite. Bei **Fotos bündig zuschneiden** füllen die Bilder die Zellen. Mit **Jedes Motiv einpassen** bleiben vollständige Motive und gruppierte Preisetiketten zusammen. Übernimm das Raster mit einem Klick. Einmal **Rückgängig** stellt die vorige Anordnung wieder her.
+
+[![Lineale und Hilfslinien am Beispiel einer Black-Friday-Aktion](bilder/designer-lineale.jpg)](bilder/designer-lineale.jpg)
+
+- Öffne **Hilfslinien** auf der leeren Arbeitsfläche oder unter **Position**. Mit **Umschalt + R** blendest du Lineale und Linien ein oder aus.
+- Ziehe vom oberen oder linken Lineal eine Linie ins Motiv. Verschiebe sie an ihrer Markierung, wähle die genaue Pixelposition im Seitenmenü oder nutze die Pfeiltasten. **Umschalt** ändert sie in Zehnerschritten. Ziehe sie aus dem Motiv heraus oder drücke **Entf**, um sie zu entfernen.
+- Wähle **Drittel** oder lege unter **Eigenes Raster** bis zu zwölf Spalten und Zeilen mit Rand und Zwischenraum fest. Übertrage das Raster bei Bedarf auf alle entsperrten Seiten. Speichere bis zu 32 Linien je Richtung und Seite.
+- Beim Verschieben helfen die Markierungen, Kanten und Abstände an benachbarten Objekten auszurichten. Halte **Alt**, um das Einrasten vorübergehend auszuschalten. Die Linien bleiben beim Export unsichtbar.
+
 ## Stile
 
 Öffne ein Motiv und wähle links **Stile**. Probiere einen der 16 Stile mit der Maus oder der Tabulatortaste aus. Die Arbeitsfläche zeigt, wie dein Beitrag damit aussieht. Klicke oder tippe auf eine Vorschau, um sie anzuwenden. Mit **Rückgängig** stellst du die vorige Fassung wieder her.

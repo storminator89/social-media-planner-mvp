@@ -1,3 +1,9 @@
+## Designer layout tools
+
+- Arrange selected photos and grouped elements in a grid. Preview cropping, margins, gaps and order, apply in one undoable step and optionally keep the guides.
+- Drag guides from the rulers, enter pixel positions, lock a layout and share it across pages. Store relative guide coordinates with the design and exclude them from exports.
+- Snap to equal spacing between neighboring objects and show matching distances while moving them. Hold Alt to bypass snapping.
+
 ## Private design templates
 
 - Save a complete design or selected pages as a private template. Choose up to 64 named text or photo fields from the live preview, including shared headers and independent product prices.

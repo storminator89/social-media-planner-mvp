@@ -1,3 +1,4 @@
+import {spacingSnap} from './spacing-snaps.js';
 import {strokeHit} from './stroke-geometry.js';
 import {designLimits} from '../workflows/design-model.mjs';
 import {frameContains} from './frames.js';
@@ -143,13 +144,19 @@ export function findGroup(layers, item) {
 
 // Work from the snapshot at pointerdown. Incremental deltas cause drift
 // when the pointer leaves a snap guide or crosses a rotation boundary.
-export function snapMove(box, dx, dy, size, others, threshold) {
+export function snapMove(box, dx, dy, size, others, threshold, marks) {
   const rect = outerBounds(box),
     guides = [];
   const sides = (start, len) => [start + len / 2, start, start + len];
   function snap(value, axis, length, max) {
     const from = sides(rect[axis] + value, rect[length]);
-    const targets = [max / 2, 0, max, ...others.flatMap(o => sides(o[axis], o[length]))];
+    const targets = [
+      ...(marks?.[axis] || []),
+      max / 2,
+      0,
+      max,
+      ...others.flatMap(o => sides(o[axis], o[length]))
+    ];
     let best = threshold,
       delta = 0,
       guide;
@@ -161,6 +168,11 @@ export function snapMove(box, dx, dy, size, others, threshold) {
           delta = to - start;
           guide = to;
         }
+    }
+    const spacing = spacingSnap({...rect, x: rect.x + dx, y: rect.y + dy}, others, axis, threshold);
+    if (spacing && Math.abs(spacing.delta) <= best) {
+      guides.push(spacing);
+      return value + spacing.delta;
     }
     if (guide !== undefined) guides.push({axis, value: guide});
     return value + delta;
