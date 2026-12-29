@@ -2,6 +2,8 @@ import {template} from './artboard.js';
 import {seasons, seasonMeta} from './seasons.js';
 import {soft, pop, stars, confetti, checker, petals} from './season-ornaments.js';
 
+import {actionStories} from './action-stories.js';
+
 const cream = '#fff8e4',
   night = '#191431';
 const tight = {tracking: -0.05, leading: 0.98};
@@ -28,6 +30,7 @@ function coupon({shape, text, at, banner}, badge, ink, title, value) {
   });
 }
 const layouts = {
+  ...actionStories,
   christmas: [
     'Zeit zum Schenken',
     'Gutschein Fest Weihnachten Shop Versand Geschenkkarte Geschenkidee',

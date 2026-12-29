@@ -82,9 +82,45 @@ test('example price lists reflect the chosen seasonal theme and import with pric
 test('the gallery and insert filter expose the same themed assets, text search and five editable page types', () => {
   assert.deepEqual(
     seasons.map(s => s.name),
-    ['Weihnachten', 'Ostern', 'Karneval', 'Halloween', 'Sommer', 'Frühling', 'Herbst']
+    [
+      'Black Friday',
+      'Silvester',
+      'Valentinstag',
+      'Muttertag',
+      'Vatertag',
+      'Schulanfang',
+      'Grillsaison',
+      'Oktoberfest',
+      'Weihnachten',
+      'Ostern',
+      'Karneval',
+      'Halloween',
+      'Sommer',
+      'Frühling',
+      'Herbst'
+    ]
   );
-  assert.equal(browse().length, 35);
+  assert.equal(browse().length, 75);
+  for (const [phrase, id] of [
+    ['Black Week', 'blackfriday'],
+    ['Cyber Monday', 'blackfriday'],
+    ['Jahreswechsel', 'newyear'],
+    ['Valentinstag', 'valentine'],
+    ['Muttertag', 'mothersday'],
+    ['Herrentag', 'fathersday'],
+    ['Back to School', 'school'],
+    ['Einschulung', 'school'],
+    ['BBQ', 'grill'],
+    ['Wiesn', 'oktoberfest']
+  ]) {
+    const matches = browse('', phrase);
+    // Other collections can also contain relevant material (e.g. spring flowers for Mother's Day).
+    assert.deepEqual(
+      matches.filter(t => t.season === id).map(t => t.id),
+      browse(id).map(t => t.id),
+      phrase
+    );
+  }
   assert.equal(browse('unknown').length, 0);
   assert.equal(browse('', 'Fasching').length, 5);
   assert.equal(browse('spring', 'fruehling tulpen').length, 4);
@@ -112,7 +148,7 @@ test('the gallery and insert filter expose the same themed assets, text search a
       }
     }
   }
-  assert.ok(pictures.size >= 36);
+  assert.ok(pictures.size >= 76);
 });
 test('story shortcut keeps the current network and content fits the safe text area for tall formats', () => {
   for (const p of ['instagram', 'facebook']) {

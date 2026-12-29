@@ -45,7 +45,7 @@ Die Screenshots zeigen die aktuelle Oberfläche mit Beispieldaten aus der fiktiv
 
 ### Vom Wochenangebot zum Beitrag
 
-Öffne **Mehr → Designer** oder starte im Beitragseditor. Wähle aus 130 Vorlagen und 77 Formaten. Unter **[Saison](docs/grafikdesigner.md#saisonaktionen)** findest du Angebote, Wochenprospekte, Plakate, Storys und Karussells für sieben Anlässe. Aus einem Prospekt erstellst du einzelne Produktbilder oder ein Karussell, ohne die Preise neu einzutippen. Unter **Inhalte** tauschst du Fotos und Texte direkt aus. Bei Karussells kannst du einzelne Seiten auswählen. Über **Verwenden → Beitrag planen** landen deine Motive samt Alternativtext im Editor.
+Öffne **Mehr → Designer** oder starte im Beitragseditor. Wähle aus 170 Vorlagen und 77 Formaten. Unter **[Saison](docs/grafikdesigner.md#saisonaktionen)** findest du Angebote, Wochenprospekte, Plakate, Storys und Karussells für 15 Anlässe, darunter Black Friday, Silvester und Schulanfang. Aus einem Prospekt erstellst du einzelne Produktbilder oder ein Karussell, ohne die Preise neu einzutippen. Unter **Inhalte** tauschst du Fotos und Texte direkt aus. Bei Karussells kannst du einzelne Seiten auswählen. Über **Verwenden → Beitrag planen** landen deine Motive samt Alternativtext im Editor.
 
 | [Gestalten](docs/grafikdesigner.md) | [Angebote vorbereiten](docs/grafikdesigner.md#wochenangebote) |
 | --- | --- |

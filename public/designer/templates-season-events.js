@@ -2,11 +2,14 @@ import {template, left} from './artboard.js';
 import {seasons, seasonMeta} from './seasons.js';
 import {stars, petals} from './season-ornaments.js';
 
+import {actionPosters} from './action-posters.js';
+
 const cream = '#fff7e2',
   lilac = '#d9c9ff';
 const compact = {tracking: -0.048, leading: 0.95};
 const uppercase = {bold: true, tracking: 0.081};
 const events = {
+  ...actionPosters,
   christmas: [
     'Lichtermarkt',
     '#082c26',

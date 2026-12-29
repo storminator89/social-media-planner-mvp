@@ -2,11 +2,14 @@ import {template, left, right} from './artboard.js';
 import {seasons, seasonMeta} from './seasons.js';
 import {pop, soft, stars, checker, petals, confetti} from './season-ornaments.js';
 
+import {actionGuides} from './action-guides.js';
+
 const cream = '#fff8e6',
   night = '#17142f';
 const dense = {tracking: -0.045, leading: 0.98};
 const mono = {tracking: 0.07, bold: true};
 const guide = {
+  ...actionGuides,
   christmas: {
     name: 'Apfelpunsch für zwei',
     brand: 'WINTERKÜCHE',
@@ -254,7 +257,11 @@ function jacket(a, t, g) {
   if (t.id === 'spring') slot = at([13, 13, 74, 49], [51, 17, 45, 77]);
   if (t.id === 'christmas') slot = at([11, 12, 78, 50], [51, 17, 45, 77]);
   header(a, g, 1, t.ink);
-  photo('hero', g.cover, slot, {frame: g.frame, angle: tilt, panY: t.id === 'carnival' ? 0.37 : 0.5});
+  photo('hero', g.cover, slot, {
+    frame: g.frame,
+    angle: tilt,
+    panY: t.id === 'carnival' ? 0.37 : g.cover === 'beats' ? 0.17 : 0.5
+  });
   if (t.id === 'christmas') stars(a, g.accent);
   if (t.id === 'spring') petals(a, '#fffa8a', '#fb5029');
   if (t.id === 'carnival') confetti(a, [t.accent, '#d7c6ff', '#ff7488']);
@@ -291,9 +298,9 @@ function spread(a, t, g, [source, tag, title, copy], i, bg, fg) {
     });
   } else {
     photo('hero', source, at([6, 13, 88, 40], [51, 16, 45, 78]), {
-      frame: last ? g.frame : 'rect',
+      frame: source === 'motherhug' ? 'arch' : last ? g.frame : 'rect',
       angle: last ? -2 : 0,
-      panY: source === 'carnival' ? 0.35 : source === 'ghost' ? 0.32 : 0.5
+      panY: {carnival: 0.35, ghost: 0.32, beats: 0.16, motherhug: 0.17, fireworks: 0.19}[source] ?? 0.5
     });
   }
   const pos = at([6, 56, 42, 7], [4, 20, 27, 10]);
