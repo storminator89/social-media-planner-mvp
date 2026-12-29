@@ -1,6 +1,6 @@
 import {paint} from './render.js';
 
-export function thumbnails(pictures) {
+export function thumbnails(pictures, root = null) {
   const pending = new WeakMap();
   const observer = new IntersectionObserver(
     entries => {
@@ -12,7 +12,9 @@ export function thumbnails(pictures) {
         }
       }
     },
-    {rootMargin: '240px 50px'}
+    // Inside a scroll port the document viewport's margin is clipped.
+    // Prefetch a little below the visible row without drawing every tile.
+    {root, rootMargin: '240px 50px'}
   );
   async function draw(canvas, job) {
     if (!canvas.isConnected || !job) return;

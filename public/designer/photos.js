@@ -15,7 +15,20 @@ function picture(key, title) {
     title="${esc(title)}" aria-label="${esc(title)}" draggable="true"><canvas data-art="${esc(key)}" aria-hidden="true"></canvas></button>`;
 }
 const isProduct = key =>
-  marketArtwork.includes(key) || ['burger', 'butterroll', 'smoothie', 'mango'].includes(key);
+  marketArtwork.includes(key) ||
+  [
+    'burger',
+    'butterroll',
+    'smoothie',
+    'mango',
+    'stollen',
+    'bunny',
+    'krapfen',
+    'pumpkin',
+    'sorbet',
+    'tulips',
+    'apples'
+  ].includes(key);
 export function photosPanel({host, photoTarget: target}) {
   const own = host.images().filter(isSavedImage);
   const items = Object.entries(designArtwork);

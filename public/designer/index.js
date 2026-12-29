@@ -46,6 +46,7 @@ export async function openDesigner(host) {
     section: host.section || 'templates',
     size: defaultSize(host.channel),
     category: host.category || 'Alle',
+    season: '',
     weekly: new Set(),
     query: ''
   };

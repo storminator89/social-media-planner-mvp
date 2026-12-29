@@ -38,6 +38,8 @@ export function setMarketFonts(page, fonts) {
     }
   }
 }
+const priceTag = (page, slot) =>
+  page.layers.find(l => l.type === 'shape' && (l.id === slot + '-ticket' || l.id === slot + '-tag'));
 export function shopInfo(page) {
   const logo = page.layers.find(l => l.id === 'logo' && l.type === 'photo')?.source;
   return {
@@ -48,7 +50,7 @@ export function shopInfo(page) {
     logo: logo?.startsWith('media:') ? logo : '',
     colors: [
       page.background === 'transparent' ? '#ffffff' : page.background,
-      page.layers.find(l => l.id === 'item0-ticket' || l.id === 'item0-tag')?.color || '#dc3e28'
+      priceTag(page, 'item0')?.color || page.layers.find(l => l.id === 'item0-seal')?.color || '#dc3e28'
     ]
   };
 }
@@ -104,10 +106,19 @@ export function storeColors(page, colors) {
       if (l.type === 'shape' && ['pattern', 'halo', 'star'].includes(l.id)) l.color = color;
     }
   }
-  if (tag) {
+  // Only a price printed on a ticket should inherit the ticket's ink.
+  // On stand-alone specials the accent is on the discount seal instead.
+  for (const slot of productSlots(page)) {
+    const ticket = priceTag(page, slot);
+    const plate = ticket || page.layers.find(l => l.type === 'shape' && l.id === slot + '-seal');
+    if (tag && plate) plate.color = tag;
     for (const layer of page.layers) {
-      if (/^item\d-(?:ticket|tag)$/.test(layer.id) && layer.type === 'shape') layer.color = tag;
-      if (/^item\d-(?:price|now)$/.test(layer.id) && layer.type === 'text') layer.color = contrastInk(tag);
+      if (layer.type !== 'text') continue;
+      if (layer.id === slot + '-price' || layer.id === slot + '-now') {
+        const surface = ticket ? tag : bg;
+        if (surface) layer.color = contrastInk(surface);
+      }
+      if (!ticket && tag && plate && layer.id === slot + '-saving') layer.color = contrastInk(tag);
     }
   }
 }
@@ -235,7 +246,9 @@ export function suggestedCaption(doc) {
   const page = doc.pages[0];
   if (!page || !weeklyPage(page)) return '';
   const {brand, title, range, address} = shopInfo(page);
-  const products = allProducts(doc).map(p => [p.name, p.unit, displayPrice(p.price)].filter(Boolean).join(' · '));
+  const products = allProducts(doc).map(p =>
+    [p.name, p.unit, displayPrice(p.price)].filter(Boolean).join(' · ')
+  );
   return [[title, brand, range].filter(Boolean).join(' · '), products.join('\n'), address]
     .filter(Boolean)
     .join('\n\n');

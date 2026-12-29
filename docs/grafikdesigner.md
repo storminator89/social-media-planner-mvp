@@ -6,7 +6,7 @@
 
 ## Eine Vorlage anpassen
 
-Wähle zuerst ein Format, dann ein Motiv. Unter den 95 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei Motiven mit dem Hinweis **4 Seiten** kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
+Wähle zuerst ein Format, dann ein Motiv. Unter den 123 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei Motiven mit dem Hinweis **4 Seiten** kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
 
 [![Drei ausgewählte Seiten aus dem Reisekarussell](bilder/designer-karussell.jpg)](bilder/designer-karussell.jpg)
 
@@ -17,6 +17,21 @@ Unter **Inhalte** siehst du die Fotos und Texte der aktuellen Seite. Klicke auf 
 Wenn dein Firmenname auf mehreren Seiten steht, öffne **Suchen und ersetzen**. Prüfe die Fundstellen vor dem Übernehmen. Preisfelder pflegst du unter **Angebote**.
 
 Mit dem Herz unter einer Vorlage legst du sie unter **Favoriten** ab. **Zuletzt** zeigt die letzten zwölf verwendeten Vorlagen. Takt merkt sich beides in diesem Browser pro Konto. Du kannst im geöffneten Design unter **Vorlagen** suchen. Die Suche findet auch Texte auf den hinteren Seiten eines Karussells.
+
+## Saisonaktionen
+
+Öffne **Vorlagen → Saison**. Wähle Weihnachten, Ostern, Karneval, Halloween, Sommer, Frühling oder Herbst. Über die Suche findest du auch „Fasching“, „Fastnacht“ und „Fruehling“. Die Themen stehen im Editor unter **Vorlagen** ebenfalls bereit.
+
+[![Die sieben Saisonfilter und die Motive für Weihnachten mit Christstollen, Lichtermarkt, Gutschein und Apfelpunsch](bilder/designer-saison.jpg)](bilder/designer-saison.jpg)
+
+| Motiv | Direkt anpassen |
+| --- | --- |
+| Angebot | Produktfoto, Menge, Streichpreis, neuer Preis und Marktlogo. Der Rabatt reagiert auf die eingegebenen Preise und gegebenenfalls den Tiefstpreis. |
+| Plakat | Datum, Ort, Titel und Bild der Veranstaltung. |
+| Story | Gutscheinwert, Code oder Aktionsaufruf. Für Instagram und Facebook öffnet **Story in 9:16** die Vorlage direkt mit 1080 × 1920 Pixeln. Ein Klick auf das Bild verwendet die oben gewählte Größe. |
+| Karussell | **4 Seiten** öffnet die Auswahl für ein Rezept, eine Anleitung oder Tipps. Wähle dort einzelne Seiten aus. |
+
+Vor der Veröffentlichung ersetzt du die Beispiele für Preise, Codes, Fristen und Teilnahmebedingungen. Der Designer erstellt Grafiken. Einen interaktiven Umfrage-Sticker fügst du in der jeweiligen Plattform hinzu.
 
 ## Eigene Ebenen hinzufügen
 

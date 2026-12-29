@@ -12,6 +12,7 @@ export const formatTitle = size => {
   return [channelName(format?.platform), format?.name].filter(Boolean).join(' · ');
 };
 const custom = {
+  portrait: 'M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2Z M11 19h2',
   heart: 'M12 21 3.8 13A5.9 5.9 0 0 1 12 4.6 5.9 5.9 0 0 1 20.2 13Z',
   mask: 'M3 21v-9a9 9 0 0 1 18 0v9Z M3 17l6-6 7 7 M14 16l3-3 4 4 M14 8h.1',
   'flip-y': 'M3 12h18 M5 9h14L5 3Z M5 15h14L5 21Z',

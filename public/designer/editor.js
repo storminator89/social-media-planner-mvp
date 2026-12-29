@@ -69,7 +69,7 @@ export function editor(shared, entry, index = 0, saveNow = false) {
     narrow,
     panel: '',
     ink: 'color',
-    filter: 'Alle',
+    filter: settings.category === 'Saison' && settings.season ? 'season:' + settings.season : 'Alle',
     retail: {
       slot: null,
       brand: false,

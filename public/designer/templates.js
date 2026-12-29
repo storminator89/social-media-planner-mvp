@@ -12,10 +12,18 @@ import {seriesTemplates} from './templates-series.js';
 import {storyTemplates} from './templates-stories.js';
 import {campaignTemplates} from './templates-campaigns.js';
 import {studioTemplates} from './templates-studio.js';
+import {seasonSales} from './templates-season-sales.js';
+import {seasonEvents} from './templates-season-events.js';
+import {seasonStories} from './templates-season-stories.js';
+import {seasonSeries} from './templates-season-series.js';
 import {changeText} from './text.js';
 
 const all = [
   ...marketTemplates,
+  ...seasonSales,
+  ...seasonEvents,
+  ...seasonStories,
+  ...seasonSeries,
   ...campaignTemplates,
   ...studioTemplates,
   ...storyTemplates,
@@ -31,18 +39,25 @@ const featured = [
   'scoop',
   'weekend',
   'smash',
+  'christmas-event',
+  'carnival-event',
   'sun-oil',
   'open-mic',
   'team',
+  'easter-offer',
   'pick',
   'morning',
   'postcards',
+  'halloween-story',
+  'summer-event',
   'sonic',
   'pink-shake',
   'seaside',
   'fruit-pick',
   'afterfive',
   'zest',
+  'spring-offer',
+  'autumn-series',
   'ruby',
   'recipe',
   'sprint',

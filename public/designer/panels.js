@@ -1,5 +1,6 @@
 import {layerList, layerPreviews} from './layer-panel.js';
 import {templateCards, toggleTemplate} from './gallery.js';
+import {seasons} from './seasons.js';
 import {searchTemplates, templateCategories} from './template-search.js';
 import {templateById, blankPage} from './templates.js';
 import {marketStyles, offerStyle, productSlots, readProduct, makeCatalog} from './offers.js';
@@ -65,9 +66,11 @@ function actions(s) {
   </div>`;
 }
 function templateFilter(ctx) {
-  const options = templateCategories(ctx.templatePrefs)
-    .map(([name]) => `<option ${name === ctx.filter ? 'selected' : ''}>${esc(name)}</option>`)
-    .join('');
+  const option = ([id, name]) =>
+    `<option value="${esc(id)}" ${id === ctx.filter ? 'selected' : ''}>${esc(name)}</option>`;
+  const options =
+    templateCategories(ctx.templatePrefs).map(option).join('') +
+    `<optgroup label="Saison">${seasons.map(t => option(['season:' + t.id, t.name])).join('')}</optgroup>`;
   return `<div class="gd-panel-stack">
     <div class="gd-insert-search">
       <label class="gd-search">${icon('search')}<input type="search" data-template-query aria-label="Vorlage suchen" placeholder="Vorlage suchen" value="${esc(ctx.templateQuery || '')}"></label>
@@ -83,7 +86,13 @@ function browseTemplates(ctx, body, thumbs) {
   function display(top) {
     const size = s.size;
     const items = searchTemplates(
-      {size, category: ctx.filter, query: ctx.templateQuery},
+      {
+        size,
+        ...(ctx.filter.startsWith('season:')
+          ? {category: 'Saison', season: ctx.filter.slice(7)}
+          : {category: ctx.filter}),
+        query: ctx.templateQuery
+      },
       templatePrefs,
       formatTitle(size)
     );

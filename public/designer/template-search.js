@@ -1,4 +1,5 @@
 import {templates, categories} from './templates.js';
+import {seasons} from './seasons.js';
 import {formatFor} from '../workflows/design-formats.mjs';
 
 const ids = new Set(templates.map(t => t.id));
@@ -55,6 +56,7 @@ export function templatePreferences(scope, storage = () => window.localStorage) 
 export function templateCategories(prefs) {
   return [
     ['Alle', 'Alle'],
+    ['Saison', 'Saison', 'calendar'],
     ['Favoriten', 'Favoriten', 'heart'],
     ...(prefs.recent.size ? [['Zuletzt', 'Zuletzt', 'clock']] : []),
     ...categories.map(name => [name, name])
@@ -105,11 +107,15 @@ function keywords(item, size) {
   }
   return cache.get(item.id);
 }
-export function searchTemplates({size, category = 'Alle', query = ''}, prefs, formatName = '') {
+const seasonIndex = new Map(seasons.map((theme, i) => [theme.id, i]));
+const order = ['Angebot', 'Plakat', 'Story', 'Karussell'];
+export function searchTemplates({size, category = 'Alle', season = '', query = ''}, prefs, formatName = '') {
   const matches = searchTerms(query);
   const recent = [...prefs.recent];
   const result = templates.filter(t => {
-    if (
+    if (category === 'Saison') {
+      if (!t.season || (season && season !== t.season)) return false;
+    } else if (
       category === 'Favoriten'
         ? !prefs.liked.has(t.id)
         : category === 'Zuletzt'
@@ -121,6 +127,11 @@ export function searchTemplates({size, category = 'Alle', query = ''}, prefs, fo
       return false;
     return !query.trim() || matches(formatName + ' ' + keywords(t, size));
   });
+  if (category === 'Saison')
+    result.sort(
+      (a, b) =>
+        seasonIndex.get(a.season) - seasonIndex.get(b.season) || order.indexOf(a.kind) - order.indexOf(b.kind)
+    );
   if (category === 'Zuletzt') result.sort((a, b) => recent.indexOf(a.id) - recent.indexOf(b.id));
   if (category === 'Alle') {
     const format = formatFor(size);
