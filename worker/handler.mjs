@@ -36,10 +36,10 @@ function recoveryGuard(request,path,mode){
 }
 
 async function privateRequest(request,env,url,owner,options,prepareMorning){
-  const {clock,assets,oauthTransport,aiTransport,publicTransport,recovery}=options;
+  const {clock,assets,oauthTransport,aiTransport,publicTransport,recovery,pushTransport}=options;
   const path=url.pathname;
   if(path===BLUESKY_METADATA_PATH)return serveBlueskyMetadata(request,env);
-  if(path==='/mcp')return handleMcp(request,env,{owner,clock,hosted:true,transport:oauthTransport,prepareMorning});
+  if(path==='/mcp')return handleMcp(request,env,{owner,clock,hosted:true,transport:oauthTransport,pushTransport,prepareMorning});
   if(path==='/api/automation/setup'){
     if(request.method!=='GET')return error(405,'METHOD_NOT_ALLOWED','Nur lesender Zugriff ist verfügbar.');
     if(url.search)return error(400,'INVALID_REQUEST','Dieser Endpunkt erwartet keine URL-Parameter.');
@@ -51,20 +51,20 @@ async function privateRequest(request,env,url,owner,options,prepareMorning){
     const pause=recoveryGuard(request,path,recovery);
     if(pause)return pause;
     if(workspacePath(path))return handleHostedWorkspaces(request,env,{clock});
-    return handlePlannerRequest(request,env,{clock});
+    return handlePlannerRequest(request,env,{clock,pushTransport});
   }
   return path.startsWith('/api/')?notFound():serveAsset(request,url,assets);
 }
 
 /** Hosted-only entry. Trust identity solely behind Sites Dispatch. */
 export function createSitesHandler({assets={},providerStatus=handleProviderStatus,oauthTransport,xAuthorizeAction,aiTransport,
-  publicTransport=request=>globalThis.fetch(request),clock=Date.now,runMetaSchedule,recovery}={}){
-  const options={assets,providerStatus,oauthTransport,xAuthorizeAction,aiTransport,publicTransport,clock,recovery};
+  publicTransport=request=>globalThis.fetch(request),clock=Date.now,runMetaSchedule,recovery,pushTransport}={}){
+  const options={assets,providerStatus,oauthTransport,xAuthorizeAction,aiTransport,publicTransport,clock,recovery,pushTransport};
   const prepareMorning=(env,{owner,origin})=>runMorningTick(env,{owner,origin,clock,aiTransport,publicTransport,oauthTransport});
   return {
     async scheduled(_controller,env){
       const [delivery]=await Promise.allSettled([
-        runSchedules(env,{transport:oauthTransport,clock},runMetaSchedule),
+        runSchedules(env,{transport:oauthTransport,clock,pushTransport},runMetaSchedule),
         prepareMorning(env,{owner:env.TAKT_LINKEDIN_SETUP_OWNER,origin:env.TAKT_SITE_ORIGIN})
       ]);
       if(delivery.status==='rejected')throw delivery.reason;
@@ -91,7 +91,7 @@ export function createSitesHandler({assets={},providerStatus=handleProviderStatu
       const callback=await oauthReturn(request,env,path,options);
       if(callback)return callback;
       if(path==='/api/cloud/morning-check')return secure(await serviceCheck(request,env,clock,checkMorningStorage));
-      if(path==='/api/cloud/tick')return secure(await serviceTick(request,env,{clock,transport:oauthTransport,prepareMorning:morningTask}));
+      if(path==='/api/cloud/tick')return secure(await serviceTick(request,env,{clock,transport:oauthTransport,pushTransport,prepareMorning:morningTask}));
 
       // Everything below, including static assets, belongs to an authenticated user.
       const hostedDocument=landingDocument(request,url,assets);

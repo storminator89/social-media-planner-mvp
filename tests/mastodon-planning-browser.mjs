@@ -53,7 +53,8 @@ async function check(width) {
     assert.equal(await page.locator('#planning-channel-count').textContent(),String(CHANNELS.length));
     assert.deepEqual(await filter.locator('option').evaluateAll(options=>options.map(o=>o.value)),['all',...CHANNELS.map(c=>c.id)]);
     await page.locator('#planning-filters > summary').click();
-    await filter.selectOption('mastodon');
+    await page.locator('#network-lens button[value=mastodon]').click();
+    await page.keyboard.press('Escape');
     assert.equal(await filter.inputValue(),'mastodon');
     const composer=page.locator('#composer'),draft='Synthetic Mastodon draft '+width;
     async function verifyStatus(summary,detail) {

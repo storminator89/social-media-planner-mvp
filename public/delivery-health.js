@@ -23,7 +23,7 @@ export function deliverySummary(data,zone){
   return {rows,risk,total,incomplete:data.incomplete};
 }
 
-export function deliveryMarkup(summary,notify,canNotify){
+export function deliveryMarkup(summary,notify,canNotify,canManage=false){
   const {rows,risk,total,incomplete}=summary;
   if(!total&&!incomplete)return '';
   const title=risk?(risk===1?'1 Versand prüfen':risk+' Aufträge prüfen'):
@@ -34,14 +34,15 @@ export function deliveryMarkup(summary,notify,canNotify){
       <ul>${rows.map(r=>`<li>${icon(channelIconName(r.provider))}<strong>${names.get(r.provider)}</strong>
         <span>${r.label}</span><small>${r.detail}</small></li>`).join('')}</ul>
       ${incomplete?'<p role="status">Ein Teil der Aufträge konnte nicht geprüft werden.</p>':''}
-      ${canNotify?`<button type="button" class="button quiet" data-watch-alerts aria-pressed="${notify}">${icon('inbox')}${notify?'Browserhinweise an':'Bei Problemen im Browser melden'}</button>`:''}
+      ${canManage?`<button type="button" class="button quiet" data-watch-settings>${icon('bell')}Versandwarnungen</button>`:''}
+      ${canNotify&&(!canManage||notify)?`<button type="button" class="button quiet" data-watch-alerts aria-pressed="${notify}">${icon('inbox')}${notify?'Hinweise bei geöffneter Übersicht ausschalten':'Bei Problemen im Browser melden'}</button>`:''}
     </details>
     <div><button type="button" class="button quiet" data-watch-journal>Verlauf ${icon('chevron-right')}</button>
       <button type="button" class="icon-button" data-watch-refresh aria-label="Terminstatus aktualisieren">${icon('refresh')}</button></div>
     </div>`;
 }
 
-export function createDeliveryWatch(openJournal){
+export function createDeliveryWatch(openJournal,openAlerts){
   let root,zone,active,interval,prior='',last;
   function enabled(){
     try{return localStorage.getItem(key)==='yes'&&window.Notification?.permission==='granted';}catch{return false;}
@@ -49,11 +50,11 @@ export function createDeliveryWatch(openJournal){
   function draw(summary,preserve){
     const focus=root.contains(document.activeElement)?document.activeElement:null;
     const opened=root.querySelector('details')?.open;
-    const html=deliveryMarkup(summary,enabled(),!!window.Notification&&Notification.permission!=='denied');
+    const html=deliveryMarkup(summary,enabled(),!!window.Notification&&Notification.permission!=='denied',!!openAlerts);
     root.hidden=!html;
     root.innerHTML=html;
     if(preserve&&opened!==undefined&&html)root.querySelector('details').open=opened;
-    if(focus)for(const attr of ['data-watch-alerts','data-watch-journal','data-watch-refresh']){
+    if(focus)for(const attr of ['data-watch-alerts','data-watch-settings','data-watch-journal','data-watch-refresh']){
       if(focus.hasAttribute(attr))root.querySelector('['+attr+']')?.focus({preventScroll:true});
     }
   }
@@ -84,6 +85,7 @@ export function createDeliveryWatch(openJournal){
     const button=event.target.closest('button');
     if(!button)return;
     if(button.hasAttribute('data-watch-journal'))openJournal();
+    if(button.hasAttribute('data-watch-settings'))openAlerts?.();
     if(button.hasAttribute('data-watch-refresh'))void check();
     if(button.hasAttribute('data-watch-alerts')){
       try{

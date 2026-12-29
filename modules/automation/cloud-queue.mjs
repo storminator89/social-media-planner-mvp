@@ -3,13 +3,13 @@ import {runSchedules} from '../../worker/schedules.mjs';
 
 // No payload can specify a principal, grant, destination, clock or message.
 // Both adapters use the existing guarded provider runners and atomic claims.
-export async function cloudTick(env,{owner,origin,clock=Date.now,transport,prepareMorning}) {
+export async function cloudTick(env,{owner,origin,clock=Date.now,transport,pushTransport,prepareMorning}) {
   if(!cloudMinutes(env)||!owner||owner!==env.TAKT_LINKEDIN_SETUP_OWNER||origin!==env.TAKT_SITE_ORIGIN||
      !origin.startsWith('https://')||!env.DB?.prepare)throw Error('QUEUE_DISABLED');
   // Both jobs finish even when one fails. A failed editorial review must
   // never turn a successful provider delivery into a retriable queue error.
   const [delivery]=await Promise.allSettled([
-    runSchedules(env,{owner,origin,clock,transport}),
+    runSchedules(env,{owner,origin,clock,transport,pushTransport}),
     Promise.resolve().then(()=>prepareMorning?.(env,{owner,origin}))
   ]);
   if(delivery.status==='rejected')throw delivery.reason;
@@ -42,11 +42,11 @@ async function acceptsServiceRequest(request,env,header,value) {
   return true;
 }
 
-export async function serviceTick(request,env,{clock,transport,prepareMorning}) {
+export async function serviceTick(request,env,{clock,transport,pushTransport,prepareMorning}) {
   if(!await acceptsServiceRequest(request,env,'X-Takt-Queue','tick-v1')||request.headers.has('X-Takt-Morning'))return new Response(null,{status:403});
   const url=new URL(request.url);
   try {
-    return Response.json(await cloudTick(env,{owner:env.TAKT_LINKEDIN_SETUP_OWNER,origin:url.origin,clock,transport,prepareMorning}));
+    return Response.json(await cloudTick(env,{owner:env.TAKT_LINKEDIN_SETUP_OWNER,origin:url.origin,clock,transport,pushTransport,prepareMorning}));
   } catch {
     return Response.json({error:'QUEUE_INCOMPLETE'},{status:503});
   }

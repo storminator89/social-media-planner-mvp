@@ -66,6 +66,8 @@
   <link rel="stylesheet" href="./release.css">
   <link rel="stylesheet" href="./strategy.css">
   <link rel="stylesheet" href="./week-release.css">
+  <link rel="stylesheet" href="./delivery-alerts.css">
+  <link rel="stylesheet" href="./planning-controls.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -101,13 +103,13 @@
       <button class="profile" data-action="settings" title="Einstellungen" aria-label="Einstellungen"><span data-icon="settings"></span><strong>Einstellungen</strong></button></div>
     </aside>
     <div class="main-shell">
-      <header class="topbar"><a class="mobile-brand" href="#home" aria-label="Takt, zur Übersicht"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>takt.</strong></a><div class="topbar-right"><button type="button" class="icon-button" id="open-planner-search" aria-label="Schnellsuche öffnen" title="Schnellsuche"><span data-icon="search"></span><span class="launcher-text">Suchen …</span><kbd>Strg K</kbd></button><span class="demo-chip" hidden></span><button class="icon-button" data-action="help" aria-label="Tastenkürzel"><span data-icon="help"></span></button></div></header>
+      <header class="topbar"><a class="mobile-brand" href="#home" aria-label="Takt, zur Übersicht"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>takt.</strong></a><div class="topbar-right"><button type="button" class="icon-button" id="open-planner-search" aria-label="Schnellsuche öffnen" title="Schnellsuche"><span data-icon="search"></span><span class="launcher-text">Suchen …</span><kbd>Strg K</kbd></button><button type="button" class="icon-button" id="open-delivery-alerts" title="Versandwarnungen" aria-label="Versandwarnungen" aria-controls="delivery-alerts" aria-haspopup="dialog" hidden><span data-icon="bell"></span><span data-da-count aria-hidden="true" hidden></span></button><span class="demo-chip" hidden></span><button class="icon-button" data-action="help" aria-label="Tastenkürzel"><span data-icon="help"></span></button></div></header>
       <main id="main" tabindex="-1">
         <section class="page-heading takt-scene-banner">
           <div class="page-identity"><h1 id="page-title" tabindex="-1">Übersicht</h1></div>
           <div class="page-actions">
             <button type="button" class="button subtle" id="daily-jump" title="Zum heutigen Briefing" aria-label="Zum heutigen Briefing" aria-controls="daily-home"><span data-icon="chevron-down"></span><span>Briefing</span></button>
-            <details class="ui-disclosure workspace-tools" id="workspace-tools"><summary aria-label="Werkzeuge" title="Werkzeuge"><span data-icon="settings"></span><span class="workspace-tools-label">Werkzeuge</span></summary>
+            <details class="ui-disclosure workspace-tools" id="workspace-tools"><summary aria-label="Werkzeuge" title="Weitere Werkzeuge"><span data-icon="more"></span><span class="workspace-tools-label">Werkzeuge</span></summary>
               <div class="ui-disclosure-body">
                 <a href="/post-groups.html" class="button subtle"><span data-icon="layers" aria-hidden="true"></span>Kanalstatus</a>
                 <button type="button" id="open-posting-times" class="button subtle"><span data-icon="clock" aria-hidden="true"></span>Posting-Zeiten</button>
@@ -116,7 +118,7 @@
                 <button type="button" class="button subtle csv-drafts-entry" data-action="import-planning"><span data-icon="download" aria-hidden="true"></span>CSV oder JSON importieren</button>
                 <button type="button" class="button subtle" data-action="open-folder-import"><span data-icon="folder" aria-hidden="true"></span>Entwurfsordner öffnen</button>
                 <input type="file" id="folder-import-file" webkitdirectory multiple hidden>
-                <button type="button" id="open-workspaces" disabled class="button subtle"><span data-icon="layers" aria-hidden="true"></span>Arbeitsfassungen</button>
+                <button type="button" id="open-workspaces" disabled class="button subtle"><span data-icon="layers" aria-hidden="true"></span><span data-workspaces-label>Arbeitsfassungen</span></button>
                 <button type="button" class="button subtle" data-action="settings"><span data-icon="settings" aria-hidden="true"></span>Einstellungen &amp; Export</button>
               </div>
             </details>
@@ -126,25 +128,47 @@
         </section>
         <p id="workspace-global-notice" class="workspace-warning" role="status" hidden></p>
         <section class="overview" hidden aria-label="Überblick"><span id="planned-stat">0</span><span id="draft-stat">0</span><span id="planning-channel-count">–</span></section>
-        <div class="view-toolbar"><nav class="view-tabs" aria-label="Planungsansicht"><button data-view="calendar" class="view-tab active"><span data-icon="calendar"></span>Kalender</button><button data-view="list" class="view-tab"><span data-icon="list"></span>Liste</button></nav><div id="network-lens" role="group" aria-label="Schnellfilter nach Kanal" hidden></div><div class="filter-actions"><div class="search-field"><span data-icon="search"></span><input id="search" type="search" placeholder="Beiträge suchen" aria-label="Beiträge durchsuchen" autocomplete="off"></div><details id="planning-filters" class="ui-disclosure planning-filters"><summary><span data-icon="filter" aria-hidden="true"></span>Filter<span id="active-filter-count" hidden></span><span id="draft-grouping-status" hidden>Nach Labels</span></summary><div class="ui-disclosure-body"><div id="idea-label-filter-wrap" class="select-wrap" hidden></div><div id="channel-filter-wrap" class="select-wrap"><span data-icon="filter"></span><select id="channel-filter" aria-label="Nach Kanal filtern"><option value="all">Alle Kanäle</option></select><span data-icon="chevron-down"></span></div><div id="post-label-filter-wrap" class="select-wrap post-label-filter-wrap"><label for="post-label-filter" class="sr-only">Beiträge nach Label filtern</label><select id="post-label-filter"><option value="">Alle Labels</option></select><span data-icon="chevron-down"></span></div><label id="calendar-status-wrap" class="select-wrap" hidden><select id="calendar-status" aria-label="Planungsstatus filtern"><option value="all">Alle Einträge</option><option value="published">Veröffentlicht</option><option value="failed">Fehlgeschlagen</option><option value="pending">Ausgang offen</option><option value="other">Sonstige Aktivitäten</option><option value="planned">Eingeplant</option><option value="review">Termin prüfen</option><option value="past">Termin vergangen</option></select><span data-icon="chevron-down"></span></label><label id="draft-grouping-wrap" for="draft-grouping" hidden>Gruppierung<span class="select-wrap"><select id="draft-grouping"><option value="none">Nicht gruppiert</option><option value="labels">Nach Labels</option></select><span data-icon="chevron-down"></span></span></label><button type="button" id="reset-view-filters" class="button subtle" data-action="clear-filters" hidden><span data-icon="x" aria-hidden="true"></span>Filter zurücksetzen</button></div></details></div></div>
-        <section class="planner-panel" aria-label="Content-Planung"><div id="calendar-toolbar" class="calendar-toolbar">
-          <div class="calendar-period">
-            <div class="calendar-date-summary"><h2 id="period-title" tabindex="-1"></h2><span id="timezone" class="timezone-label"></span></div>
+        <div class="view-toolbar">
+          <div id="calendar-toolbar">
+            <details id="calendar-date" class="ui-disclosure">
+              <summary title="Zu Datum springen"><h2 id="period-title" tabindex="-1"></h2></summary>
+              <div class="ui-disclosure-body">
+                <label for="jump-date">Zu Datum springen</label>
+                <input id="jump-date" type="date" aria-label="Zu Datum springen" aria-describedby="timezone">
+                <span id="timezone" class="timezone-label"></span>
+              </div>
+            </details>
             <div class="period-arrows" role="group" aria-label="Zeitraum wechseln">
               <button type="button" id="previous" class="icon-button" aria-label="Vorheriger Zeitraum"><span data-icon="chevron-left"></span></button>
-              <button type="button" id="today" class="button subtle"><span data-icon="calendar"></span>Heute</button>
+              <button type="button" id="today" class="button subtle">Heute</button>
               <button type="button" id="next" class="icon-button" aria-label="Nächster Zeitraum"><span data-icon="chevron-right"></span></button>
             </div>
+            <details id="calendar-display" class="ui-disclosure">
+              <summary title="Ansicht wechseln"><span data-icon="calendar"></span><span data-icon="list"></span><span id="calendar-mode">Woche</span></summary>
+              <div class="ui-disclosure-body">
+                <div class="range-options" role="group" aria-label="Kalenderzeitraum">
+                  <button type="button" data-range="day" aria-pressed="false"><span data-icon="clock"></span>Tag</button>
+                  <button type="button" data-range="week" class="selected" aria-pressed="true"><span data-icon="calendar"></span>Woche</button>
+                  <button type="button" data-range="month" aria-pressed="false"><span data-icon="grid"></span>Monat</button>
+                </div>
+                <nav class="view-tabs" aria-label="Planungsansicht"><button data-view="calendar" class="view-tab active"><span data-icon="calendar"></span>Kalender</button><button data-view="list" class="view-tab"><span data-icon="list"></span>Liste</button></nav>
+              </div>
+            </details>
           </div>
-          <div class="calendar-options">
-            <label class="calendar-jump"><span class="sr-only">Zu Datum springen</span><input id="jump-date" type="date" aria-label="Zu Datum springen"></label>
-            <div class="segmented" role="group" aria-label="Kalenderzeitraum">
-              <button type="button" data-range="day" aria-pressed="false"><span data-icon="clock"></span>Tag</button>
-              <button type="button" data-range="week" class="selected" aria-pressed="true"><span data-icon="calendar"></span>Woche</button>
-              <button type="button" data-range="month" aria-pressed="false"><span data-icon="grid"></span>Monat</button>
-            </div>
+          <div class="filter-actions"><label class="search-field" for="search"><span data-icon="search"></span><input id="search" type="search" placeholder="Suchen" aria-label="Beiträge durchsuchen" autocomplete="off"></label>
+              <details id="planning-filters" class="ui-disclosure planning-filters"><summary><span data-icon="filter" aria-hidden="true"></span><span class="filter-label">Filter</span><span id="active-filter-count" hidden></span><span id="draft-grouping-status" hidden>Nach Labels</span></summary>
+              <div class="ui-disclosure-body"><div id="idea-label-filter-wrap" class="select-wrap" hidden></div>
+              <div id="channel-filter-wrap" class="select-wrap"><span data-icon="filter"></span><select id="channel-filter" aria-label="Nach Kanal filtern"><option value="all">Alle Kanäle</option></select><span data-icon="chevron-down"></span></div>
+              <div id="network-lens" role="group" aria-label="Schnellfilter nach Kanal" hidden></div>
+              <div id="post-label-filter-wrap" class="select-wrap post-label-filter-wrap"><label for="post-label-filter" class="sr-only">Beiträge nach Label filtern</label><select id="post-label-filter"><option value="">Alle Labels</option></select><span data-icon="chevron-down"></span></div>
+              <label id="calendar-status-wrap" class="select-wrap" hidden><select id="calendar-status" aria-label="Planungsstatus filtern"><option value="all">Alle Einträge</option><option value="published">Veröffentlicht</option><option value="failed">Fehlgeschlagen</option><option value="pending">Ausgang offen</option><option value="other">Sonstige Aktivitäten</option><option value="planned">Eingeplant</option><option value="review">Termin prüfen</option><option value="past">Termin vergangen</option></select><span data-icon="chevron-down"></span></label>
+              <label id="draft-grouping-wrap" for="draft-grouping" hidden>Gruppierung<span class="select-wrap"><select id="draft-grouping"><option value="none">Nicht gruppiert</option><option value="labels">Nach Labels</option></select><span data-icon="chevron-down"></span></span></label>
+              <button type="button" id="reset-view-filters" class="button subtle" data-action="clear-filters" hidden><span data-icon="x" aria-hidden="true"></span>Filter zurücksetzen</button>
+              </div>
+            </details>
           </div>
-        </div><div id="post-filter-summary" class="post-filter-summary" hidden><p id="post-filter-result" role="status" aria-live="polite"></p><button type="button" class="button subtle" data-action="clear-filters"><span data-icon="x" aria-hidden="true"></span>Filter zurücksetzen</button></div><aside id="planning-clock-notice" class="planning-clock-notice" hidden aria-label="Aktualität der Zeithinweise"><div><p id="planning-clock-message" role="status" aria-live="polite"></p></div><button type="button" id="refresh-planning-clock" class="button subtle" aria-describedby="planning-clock-message" disabled><span data-icon="refresh" aria-hidden="true"></span>Anzeige aktualisieren</button></aside><div id="content" aria-live="polite"></div></section>
+        </div>
+        <section class="planner-panel" aria-label="Content-Planung"><div id="post-filter-summary" class="post-filter-summary" hidden><p id="post-filter-result" role="status" aria-live="polite"></p><button type="button" class="button subtle" data-action="clear-filters"><span data-icon="x" aria-hidden="true"></span>Filter zurücksetzen</button></div><aside id="planning-clock-notice" class="planning-clock-notice" hidden aria-label="Aktualität der Zeithinweise"><div><p id="planning-clock-message" role="status" aria-live="polite"></p></div><button type="button" id="refresh-planning-clock" class="button subtle" aria-describedby="planning-clock-message" disabled><span data-icon="refresh" aria-hidden="true"></span>Anzeige aktualisieren</button></aside><div id="content" aria-live="polite"></div></section>
         <section id="connections-panel" class="connections-view" aria-label="Kontoverbindungen" hidden></section>
         <p class="overview-note storage-note" role="status" hidden></p>
       </main>
@@ -393,6 +417,7 @@
   <dialog id="posting-times-dialog" class="posting-times-dialog" aria-labelledby="posting-times-title"></dialog>
   <dialog id="batch-connections" aria-labelledby="batch-connections-title"></dialog>
   <dialog id="batch-schedule" aria-labelledby="batch-title"></dialog>
+  <dialog id="delivery-alerts" aria-labelledby="da-title"></dialog>
   <dialog id="week-release" aria-labelledby="week-release-title"></dialog>
   <dialog id="channel-media-dialog" class="channel-media-dialog" aria-labelledby="channel-media-title"><h2 id="channel-media-title">Medien je Kanal</h2><div data-channel-media-content></div></dialog>
   <dialog id="workspace-dialog" class="workspace-dialog" aria-labelledby="workspace-title"><header class="info-head"><h2 id="workspace-title" tabindex="-1">Deine Arbeitsfassungen</h2><button type="button" class="icon-button workspace-close" data-workspace-action="close" aria-label="Arbeitsfassungen schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header><div data-workspace-content></div></dialog>

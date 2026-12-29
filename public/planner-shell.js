@@ -1,12 +1,12 @@
 import {plannerViews} from './planner-search.js';
 import {escapeText as esc} from './html.js';
-import {dateLabel, platform} from './planner-presentation.js';
+import {channelName, dateLabel, platform} from './planner-presentation.js';
 
 // One definition owns each view's header, toolbar and search behavior.
 // Search labels remain explicit even when the displayed placeholder is shorter.
 const search = {
-  calendar: ['Beiträge suchen', 'Beiträge durchsuchen'],
-  list: ['Beiträge suchen', 'Beiträge durchsuchen'],
+  calendar: ['Suchen', 'Beiträge durchsuchen'],
+  list: ['Suchen', 'Beiträge durchsuchen'],
   drafts: ['Entwürfe durchsuchen'],
   ideas: ['Ideen suchen', 'Ideen durchsuchen'],
   archive: ['Archiv durchsuchen'],
@@ -102,7 +102,9 @@ export function renderPlannerShell(
   $('#reset-view-filters').dataset.action = view === 'ideas' ? 'clear-idea-filters' : 'clear-filters';
 }
 
-export function renderPeriod({$, $$, zone, channel, calendarStatus}, {anchor, range, period: p}) {
+export function renderPeriod({$, $$, zone, channel, calendarStatus, view}, {anchor, range, period: p}) {
+  const periodName = {day: 'Tag', week: 'Woche', month: 'Monat'}[range];
+  $('#calendar-mode').textContent = view === 'list' ? 'Liste · ' + periodName : periodName;
   $('#calendar-status').value = calendarStatus;
   $('#channel-filter').value = channel;
   $('#timezone').textContent = zone;
@@ -125,7 +127,10 @@ export function renderPeriod({$, $$, zone, channel, calendarStatus}, {anchor, ra
   });
 }
 
-export function updateResultCount({$, view, postTag}, count, filtered) {
+export function updateResultCount({$, view, postTag, channel, calendarStatus}, count, filtered) {
   $('#post-filter-summary').hidden = !filtered || (view === 'drafts' && count === 0);
-  $('#post-filter-result').textContent = `${count} Treffer${postTag !== '' ? ` · ${postTag}` : ''}`;
+  const status = (view === 'calendar' || view === 'list') && calendarStatus !== 'all'
+    ? $('#calendar-status').selectedOptions?.[0]?.label : null;
+  $('#post-filter-result').textContent = [`${count} Treffer`,channel && channel !== 'all' && channelName(channel),status,postTag]
+    .filter(Boolean).join(' · ');
 }

@@ -51,9 +51,9 @@ export function createPostCards({
   function appointmentAction(post) {
     const title = esc(post.calendarTitle ?? displayTitle(post));
     if (held?.has(post.id)) {
-      return `<button type="button" class="calendar-reschedule" data-week-receipt="${esc(post.id)}" data-week-day="${esc(shownTime(post).local.slice(0,10))}" aria-haspopup="dialog" aria-controls="week-release" aria-label="Versand für ${title} ansehen">Versand ansehen</button>`;
+      return `<button type="button" class="calendar-reschedule" title="Versand ansehen" data-week-receipt="${esc(post.id)}" data-week-day="${esc(shownTime(post).local.slice(0,10))}" aria-haspopup="dialog" aria-controls="week-release" aria-label="Versand für ${title} ansehen">${icon('eye')}Versand ansehen</button>`;
     }
-    return `<button type="button" class="calendar-reschedule" data-reschedule-post="${esc(post.id)}" aria-label="${title} verschieben">Verschieben</button>`;
+    return `<button type="button" class="calendar-reschedule" title="Termin verschieben" data-reschedule-post="${esc(post.id)}" aria-label="${title} verschieben">${icon('calendar')}Verschieben</button>`;
   }
   function calendarContext(post) {
     const t = shownTime(post);
@@ -85,19 +85,24 @@ export function createPostCards({
       : variantCount(post);
     const preview = content || (!title ? (post.calendarTitle ?? displayTitle(post)) : '');
     const deliveryStatus = deliveryInfo(post);
-    return `${view === 'calendar' ? '<div class="calendar-post-wrap">' : ''}<button class="post-card" data-post-id="${esc(post.id)}" ${typeof occurrence === 'string' ? `data-draft-occurrence="${esc(occurrence)}" ` : ''}${isCalendar ? dragAttributes(post) : ''} ${(deliveryStatus ? `aria-description="${esc(deliveryStatus.description)}"` : '')} aria-label="${title ? esc(title) + ', ' : ''}${original ? 'Original-Entwurf, ' : ''}${esc(post.calendarTitle ?? displayTitle(post))}, ${draft ? 'Entwurf' + (updated ? ', bearbeitet ' + esc(updated) : '') : `geplant ${esc(clock)} Uhr, ${esc(zone)}`}${esc(postLabelDescription(post))}">
+    const footer = `<div class="post-card-footer">
+      ${draft ? '' : badge(post, deliveryStatus)}
+      ${variants && (!isCalendar || targets.length > 1) ? `<span class="variant-count" title="${variants} individuelle Kanaltexte">${icon('layers')}${variants}</span>` : ''}
+      ${draft ? `<span class="draft-continue">${icon('edit')} Bearbeiten</span>` : ''}
+    </div>`;
+    const editor = `<button class="post-card" data-post-id="${esc(post.id)}" ${typeof occurrence === 'string' ? `data-draft-occurrence="${esc(occurrence)}" ` : ''}${isCalendar ? dragAttributes(post) : ''} ${(deliveryStatus ? `aria-description="${esc(deliveryStatus.description)}"` : '')} aria-label="${title ? esc(title) + ', ' : ''}${original ? 'Original-Entwurf, ' : ''}${esc(post.calendarTitle ?? displayTitle(post))}, ${draft ? 'Entwurf' + (updated ? ', bearbeitet ' + esc(updated) : '') : `geplant ${esc(clock)} Uhr, ${esc(zone)}`}${esc(postLabelDescription(post))}">
     <div class="post-card-head">
       <span class="post-time" title="${draft ? 'Zuletzt bearbeitet · ' : ''}${esc(zone)}">${icon(draft ? 'edit' : 'clock')}${updated ? `<time datetime="${esc(post.updatedAt)}">${esc(updated)}</time>` : draft ? 'Entwurf' : esc(clock)}</span>
       ${post.status === 'draft' && !post.channels.length ? '<span class="draft-continue">Ohne Kanal</span>' : stack(post.calendarChannels ?? post.channels)}
     </div>
     ${cover(post)}${title ? `<strong class="post-card-title">${esc(title)}</strong>` : ''}${original ? '<span class="original-draft-badge">Original-Entwurf</span>' : ''}
     ${preview ? `<p class="post-card-text">${esc(preview)}</p>` : ''}${calendarContext(post)}${postLabels(post)}
-    <div class="post-card-footer">
-      ${draft ? '' : badge(post, deliveryStatus)}
-      ${variants ? `<span class="variant-count" title="${variants} individuelle Kanaltexte">${icon('layers')}${variants}</span>` : ''}
-      ${draft ? `<span class="draft-continue">${icon('edit')} Bearbeiten</span>` : ''}
-    </div>
-  </button>${isCalendar ? appointmentAction(post) + '</div>' : ''}`;
+    ${isCalendar ? '' : footer}
+  </button>`;
+    if (!isCalendar) return editor;
+    return `<div class="calendar-post-wrap appointment">${editor}
+      <div class="appointment-actions">${footer}${appointmentAction(post)}</div>
+    </div>`;
   }
 
   function monthCard(p) {

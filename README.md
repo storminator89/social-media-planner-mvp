@@ -51,6 +51,19 @@ Im gehosteten Takt öffnest du **Planung → Woche prüfen**. Du siehst pro Term
 
 Nach der Bestätigung läuft der Versand bei geschlossenem Browser weiter. Der Kalender unterscheidet **Freigegeben** und **Veröffentlicht**. [Kanäle, Zeitfenster und offene Freigaben](docs/versand.md#woche-freigeben)
 
+### Versandwarnungen
+
+Über die **Glocke** im Planer siehst du, bei welchen Terminen eine Freigabe fehlt, ein Zugang vor dem Versand abläuft oder ein Anbieter die Veröffentlichung nicht bestätigt hat. Ein Klick öffnet den passenden Beleg, das Konto oder den Beitrag in der Queue.
+
+Mit **Aktivieren → Erlauben → Test senden** richtest du Web Push für diesen Browser ein. Bei geschlossenem Takt-Tab prüft der eingerichtete Zeitdienst weiter und meldet neue Probleme gesammelt. [Warnungen und Hintergrundbetrieb einrichten](docs/versand.md#versandwarnungen)
+
+<details>
+<summary><strong>Warnungen und fehlende Freigaben ansehen</strong></summary>
+
+[![Versandwarnungen mit einem offenen Facebook-Beleg, einer abgelaufenen LinkedIn-Verbindung und einer fehlenden Freigabe](docs/bilder/versandwarnungen.png)](docs/bilder/versandwarnungen.png)
+
+</details>
+
 ### Medien je Kanal
 
 Im Editor kannst du denselben Beitrag mit unterschiedlichen Anhängen vorbereiten, etwa einem Foto für Facebook und einem Hochkantvideo für Instagram. Öffne dazu den jeweiligen Kanalreiter und wähle **Medien je Kanal**. [Varianten und Medien verwalten](docs/redaktion.md#medien-je-kanal)

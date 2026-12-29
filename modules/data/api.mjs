@@ -1,4 +1,5 @@
 import {deliveryHealth} from '../automation/delivery-health.mjs';
+import {alertRequest} from '../alerts/api.mjs';
 import {readRequestBytes} from '../security/request-body.mjs';
 import {validOwnerId,foreignBrowserRequest} from '../security/http-policy.mjs';
 import {deskDocument} from './desk.mjs';
@@ -66,7 +67,7 @@ async function manualPublication(request,url,env,owner,clock){
   }
 }
 /** Returns null for non-planner routes; integrate before the app's normal router. */
-export async function handlePlannerRequest(request,env,{clock=Date.now}={}){
+export async function handlePlannerRequest(request,env,{clock=Date.now,pushTransport}={}){
   const url=new URL(request.url);if(url.pathname!==PREFIX&&!url.pathname.startsWith(PREFIX+'/'))return null;
   try{
     const owner=principal(request);
@@ -86,6 +87,10 @@ export async function handlePlannerRequest(request,env,{clock=Date.now}={}){
     const activeOnly=request.headers.get('X-Planner-View')==='active';
     const repo=new PlannerRepository(env.DB,{hasBucket:!!env.BUCKET,activeOnly});
     const path=url.pathname.slice(PREFIX.length);
+    if(path==='/delivery-alerts'||path==='/delivery-alerts/test'){
+      const read=()=>bodyJSON(request,6144);
+      return json(await alertRequest(request,env,{owner,origin:url.origin,path,clock,pushTransport,read}));
+    }
     if(path==='/delivery-health'){
       if(request.method!=='GET')throw new PlannerError(405,'METHOD_NOT_ALLOWED','Nur lesender Zugriff ist verfügbar.');
       if(url.search)throw new PlannerError(400,'INVALID_REQUEST','Keine Abfrageparameter erwartet.');

@@ -66,7 +66,7 @@ export function createWorkspaceUI({statusContainer,dialog,openButton,capture,can
    if(focus)(statusContainer.querySelector(`[data-workspace-action="${focus}"]`)||details?.querySelector('summary')||statusContainer.querySelector('[data-workspace-action="open"]'))?.focus();
    else if(summaryFocused)details?.querySelector('summary')?.focus();
   }
-  openButton.textContent=s.pendingWrite||s.phase==='closed'?'Arbeitsfassungen · Hinweis':'Arbeitsfassungen';
+  (openButton.querySelector?.('[data-workspaces-label]')||openButton).textContent=s.pendingWrite||s.phase==='closed'?'Arbeitsfassungen · Hinweis':'Arbeitsfassungen';
   const notice=document.querySelector('#workspace-global-notice');
   if(notice){notice.hidden=s.open||!['closed','uncertain'].includes(s.phase);notice.textContent=s.message;}
   if(dialog.open)renderDialog();

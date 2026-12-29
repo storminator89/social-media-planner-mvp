@@ -7,7 +7,6 @@ body[data-planner-view="queue"] .bottom-note {display:none}
 }
 
 .queue-toolbar-actions .channel-queue-actions {width:auto;max-width:100%}
-.queue-toolbar-actions .channel-queue-actions[open] {flex-basis:100%}
 .queue-toolbar-actions .channel-queue-actions > summary {
   display:flex;
   align-items:center;
@@ -18,7 +17,6 @@ body[data-planner-view="queue"] .bottom-note {display:none}
 }
 .channel-queue-actions > summary::-webkit-details-marker {display:none}
 .channel-queue-actions[open] > summary .takt-icon {transform:rotate(180deg)}
-.queue-toolbar-actions .channel-queue-actions .ui-disclosure-body {padding-block:8px 0}
 .queue-context {max-width:100%;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
 .queue-empty,.queue-unavailable {padding:24px var(--queue-inline-padding,24px);color:var(--muted);line-height:1.5}
 body[data-planner-view="queue"] .planner-panel {min-height:0}
