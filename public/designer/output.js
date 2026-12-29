@@ -1,3 +1,4 @@
+import {checkCodes} from './qr-paint.js';
 import {BLUESKY_MAX_IMAGE_BYTES, PINTEREST_MAX_IMAGE_BYTES} from '../data-client/planner-targets.mjs';
 import {isSavedImage} from '../saved-images.js';
 import {exportImage} from './render.js';
@@ -48,6 +49,7 @@ export async function createOutputs(ctx, options, progress) {
   const result = [];
   // Preflight every page before storing the first image to avoid partial
   // carousels when a source has gone missing.
+  for (const index of indices) checkCodes(data.pages[index], index);
   for (const index of indices) await pictures.page(data.pages[index]);
   for (const index of indices) {
     const page = data.pages[index],

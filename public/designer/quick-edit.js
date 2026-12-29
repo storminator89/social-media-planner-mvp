@@ -11,7 +11,9 @@ export function quickPanel(s) {
   const available = s.layers.filter(l => !l.locked && !l.hidden);
   const fields = available.filter(l => l.type === 'text').sort((a, b) => a.y - b.y || a.x - b.x);
   const photos = available.filter(imageSource);
+  const codes = available.filter(l => l.type === 'qr');
   return `<div class="gd-panel-stack gd-quick-edit">
+    ${codes.map(l => btn('edit-qr', 'qr', l.link ? 'QR · ' + new URL(l.link).host : 'QR-Link hinterlegen', 'gd-soft', l.id)).join('')}
     ${
       photos.length
         ? `<section><h3>Fotos</h3><div class="gd-quick-pics">${photos
@@ -37,8 +39,8 @@ export function quickPanel(s) {
             .join('')}</div></section>`
         : ''
     }
-    ${!photos.length && !fields.length ? '<small>Keine bearbeitbaren Texte oder Fotos auf dieser Seite.</small>' : ''}
-    ${photos.length || fields.length ? btn('series', 'table', 'Serie aus Tabelle', 'gd-soft') : ''}
+    ${!photos.length && !fields.length && !codes.length ? '<small>Keine bearbeitbaren Inhalte auf dieser Seite.</small>' : ''}
+    ${photos.length || fields.length || codes.length ? btn('series', 'table', 'Serie aus Tabelle', 'gd-soft') : ''}
     ${findButton()}
   </div>`;
 }

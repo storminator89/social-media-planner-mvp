@@ -111,7 +111,9 @@ export function seriesDialog(ctx) {
           ? page?.alt
           : field.photo
             ? images.name(item ? imageSource(item) : field.source)
-            : item?.text;
+            : field.link
+              ? item?.link
+              : item?.text;
       const content = description ?? field.value;
       label.dataset.bound = !!links.get(field.id) || !!override.get(view)?.has(field.id);
       const sample = label.querySelector('small');

@@ -1,3 +1,4 @@
+import {codeTemplates} from './templates-qr.js';
 import {photoTemplates} from './templates-textures.js';
 import {defaultSize, designSize, formatFor} from '../workflows/design-formats.mjs';
 import {createLayer, normalizeLayer, shorter, centerBox} from './layers.js';
@@ -37,6 +38,7 @@ const all = [
   ...campaignTemplates,
   ...studioTemplates,
   ...photoTemplates,
+  ...codeTemplates,
   ...storyTemplates,
   ...seriesTemplates,
   ...priceTemplates,
@@ -58,6 +60,7 @@ const featured = [
   'offers-school-4',
   'newyear-event',
   'sun-oil',
+  'qr-menu',
   'open-mic',
   'team',
   'grill-story',
@@ -68,6 +71,7 @@ const featured = [
   'morning',
   'oktoberfest-offer',
   'postcards',
+  'qr-market',
   'fathersday-series',
   'halloween-story',
   'summer-event',

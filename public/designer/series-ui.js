@@ -46,7 +46,7 @@ export function renderLinks(fields, headers, links) {
     .map(field => {
       const active = links.get(field.id);
       return `<div class="gd-bind" data-bound="${!!active}" data-bind-id="${field.id}">
-   <span class="gd-batch-symbol">${icon(field.photo ? 'image' : field.id === altField ? 'label' : 'type')}</span>
+   <span class="gd-batch-symbol">${icon(field.photo ? 'image' : field.link ? 'qr' : field.id === altField ? 'label' : 'type')}</span>
    ${field.photo ? `<button type="button" class="gd-bind-image" data-gd="batch-image" data-value="${field.id}" title="Foto für diese Zeile ändern" aria-label="${esc(field.label)} für diese Zeile ändern"><span><b>${esc(field.label)}</b><small></small></span>${icon('image-plus')}</button>` : `<span><b>${esc(field.label)}</b><small></small></span>`}
    <span class="gd-bind-choice"><select data-bind="${field.id}" aria-label="Spalte für ${esc(field.label)}">
     ${option('', field.id === altField ? 'Automatisch' : 'Wie Vorlage', active)}

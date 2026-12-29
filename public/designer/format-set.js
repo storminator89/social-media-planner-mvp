@@ -4,6 +4,7 @@ import {btn, esc, formatTitle, network, pixels, popup, small} from './ui.js';
 import {pickFormat} from './formats.js';
 import {thumbnails} from './thumbnails.js';
 import {downloadFile, pictureArchive, exportName} from './output.js';
+import {checkCodes} from './qr-paint.js';
 import {exportImage} from './render.js';
 
 const key = f => f.id + '-' + f.width + 'x' + f.height;
@@ -28,6 +29,7 @@ export function batchName(doc, size, index, type) {
 }
 export async function renderBatch(data, pictures, indices, type, sizes, progress) {
   if (!sizes.length || sizes.length > 8 || !indices.length) throw Error('Bitte bis zu acht Formate wählen.');
+  for (const index of indices) checkCodes(data.pages[index], index);
   const files = [];
   let bytes = 0;
   // Render serially. Several complete carousels in 4K should not occupy
