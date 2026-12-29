@@ -1,6 +1,7 @@
-import {designShapes, designArtwork} from '../workflows/design-model.mjs';
-import {templateCards} from './gallery.js';
-import {templates, templateById, categories, blankPage} from './templates.js';
+import {layerList, layerPreviews} from './layer-panel.js';
+import {templateCards, toggleTemplate} from './gallery.js';
+import {searchTemplates, templateCategories} from './template-search.js';
+import {templateById, blankPage} from './templates.js';
 import {marketStyles, offerStyle, productSlots, readProduct, makeCatalog} from './offers.js';
 import {
   weeklyPage,
@@ -14,7 +15,7 @@ import {
   setLogoMatte
 } from './market.js';
 import {pagePalette} from './palette.js';
-import {btn, esc, icon, small, decide} from './ui.js';
+import {btn, esc, icon, small, decide, formatTitle} from './ui.js';
 import {drawShapes, shapeGrid, colorPanel, lookPanel, paintSamples} from './appearances.js';
 import {fontPanel, listFonts, pairStyles, typePanel} from './typography.js';
 import {photosPanel, previewArt} from './photos.js';
@@ -48,40 +49,12 @@ const names = {
   actions: 'Aktionen'
 };
 
-function nameOf(item) {
-  if (item.type === 'text') return item.text.trim().replace(/\s+/g, ' ').slice(0, 55) || 'Leerer Text';
-  if (item.type === 'photo') return designArtwork[item.source.slice(4)] || 'Foto';
-  return designShapes[item.shape];
-}
-function layerList(s) {
-  const kinds = {text: 'text', photo: 'image', shape: 'shape'};
-  return `<div class="gd-panel-stack">
-   <div class="gd-mode-row">
-     ${btn('order', 'chevron-up', 'Vor', '', 'up', !s.ids.length || s.locked ? 'disabled' : '')}
-     ${btn('order', 'chevron-down', 'Zurück', '', 'down', !s.ids.length || s.locked ? 'disabled' : '')}
-   </div>
-   <div class="gd-layer-list">${
-     s.layers
-       .slice()
-       .reverse()
-       .map(l => {
-         const title = nameOf(l);
-         return `<div class="gd-layer-row" draggable="${!l.locked}" data-layer-id="${l.id}" data-muted="${l.hidden}">
-       <button class="gd-layer" data-gd="layer" data-value="${l.id}" aria-pressed="${s.ids.includes(l.id)}" title="${esc(title)}">
-       ${icon(kinds[l.type])}<span>${esc(title)}</span>${l.group ? icon('group') : ''}</button>
-       ${small('layer-lock', l.locked ? 'lock' : 'unlock', (l.locked ? 'Entsperren, ' : 'Sperren, ') + title, l.id, `aria-pressed="${l.locked}"`)}
-       ${small('visible', l.hidden ? 'hidden' : 'eye', (l.hidden ? 'Einblenden, ' : 'Ausblenden, ') + title, l.id)}
-       </div>`;
-       })
-       .join('') || '<small>Noch keine Elemente.</small>'
-   }</div>
-   ${btn('colors', 'palette', 'Hintergrund', 'gd-outline', 'background')}</div>`;
-}
 function actions(s) {
   const item = s.item;
   return `<div class="gd-actions">
     ${item?.type === 'text' ? btn('edit', 'edit', 'Text bearbeiten') : ''}
     ${item?.type === 'photo' ? btn('replace', 'image-plus', 'Foto ersetzen') + btn('background-photo', 'full', 'Als Hintergrund') : ''}
+    ${item && !item.locked ? btn('rename-layer', 'edit', 'Ebene umbenennen') : ''}
     ${btn('duplicate', 'copy', 'Duplizieren')}
     ${btn('lock', s.locked ? 'unlock' : 'lock', s.locked ? 'Entsperren' : 'Sperren')}
     ${btn('hide', 'hidden', 'Ausblenden')}
@@ -92,13 +65,66 @@ function actions(s) {
   </div>`;
 }
 function templateFilter(ctx) {
-  const options = ['Alle', ...categories]
-    .map(name => `<option ${name === ctx.filter ? 'selected' : ''}>${esc(name)}</option>`)
+  const options = templateCategories(ctx.templatePrefs)
+    .map(([name]) => `<option ${name === ctx.filter ? 'selected' : ''}>${esc(name)}</option>`)
     .join('');
   return `<div class="gd-panel-stack">
-    <select aria-label="Vorlagenkategorie" data-template-filter>${options}</select>
-    <div class="gd-inserts">${templateCards(templates.filter(t => ctx.filter === 'Alle' || t.category === ctx.filter))}</div>
+    <div class="gd-insert-search">
+      <label class="gd-search">${icon('search')}<input type="search" data-template-query aria-label="Vorlage suchen" placeholder="Vorlage suchen" value="${esc(ctx.templateQuery || '')}"></label>
+      <select aria-label="Vorlagenkategorie" data-template-filter>${options}</select>
+    </div>
+    <div class="gd-inserts"></div>
   </div>`;
+}
+function browseTemplates(ctx, body, thumbs) {
+  const {s, templatePrefs, library} = ctx;
+  const list = body.querySelector('.gd-inserts');
+  const field = body.querySelector('[data-template-query]');
+  function display(top) {
+    const size = s.size;
+    const items = searchTemplates(
+      {size, category: ctx.filter, query: ctx.templateQuery},
+      templatePrefs,
+      formatTitle(size)
+    );
+    thumbs.clear();
+    if (top) body.scrollTop = 0;
+    list.innerHTML = items.length
+      ? templateCards(items, templatePrefs)
+      : `<div role="status" class="gd-empty">${ctx.filter === 'Favoriten' && !templatePrefs.liked.size ? 'Mit dem Herz merkst du dir Vorlagen' : 'Keine Treffer'}${btn('reset-templates', 'design', 'Alle Vorlagen', 'gd-soft')}</div>`;
+    for (const [i, canvas] of list.querySelectorAll('canvas').entries()) {
+      thumbs.add(
+        canvas,
+        () => applyMarket({size, pages: [items[i].create(size)]}, library.index.market?.profile).pages[0],
+        size,
+        290
+      );
+    }
+  }
+  field.oninput = () => {
+    ctx.templateQuery = field.value;
+    display(true);
+  };
+  list.onclick = e => {
+    const button = e.target.closest('button');
+    if (button?.dataset.gd === 'favorite-template') {
+      e.stopPropagation();
+      toggleTemplate(list, button.dataset.value, templatePrefs);
+      if (ctx.filter === 'Favoriten') {
+        const at = [...list.querySelectorAll('[data-gd="favorite-template"]')].indexOf(button);
+        display(false);
+        const rest = list.querySelectorAll('[data-gd="favorite-template"]');
+        (rest[Math.min(at, rest.length - 1)] || field).focus({preventScroll: true});
+      }
+    } else if (button?.dataset.gd === 'reset-templates') {
+      e.stopPropagation();
+      field.value = ctx.templateQuery = '';
+      body.querySelector('[data-template-filter]').value = ctx.filter = 'Alle';
+      display(true);
+      field.focus();
+    }
+  };
+  display(false);
 }
 export async function insertTemplate(ctx, id) {
   const {s, root, library} = ctx;
@@ -145,6 +171,7 @@ export async function insertTemplate(ctx, id) {
     },
     {select: [], event: 'page'}
   );
+  ctx.templatePrefs.use(item.id);
   if (productPage(page)) ctx.selectPanel('offers');
   else if (ctx.narrow()) ctx.selectPanel('');
 }
@@ -169,6 +196,7 @@ export function sidePanels(ctx) {
     if (next && !accepts(next, s)) next = '';
     const scroll = keep && next === ctx.panel ? body.scrollTop : 0;
     ctx.panel = next;
+    if (next !== 'layers') ctx.multiLayers = false;
     if (next !== 'colors') ctx.colorSwap = null;
     if (next !== 'photos') ctx.photoTarget = null;
     const items = tools.filter(([key]) =>
@@ -197,7 +225,7 @@ export function sidePanels(ctx) {
         case 'photo':
           return photoPanel(ctx);
         case 'layers':
-          return layerList(s);
+          return layerList(ctx);
         case 'actions':
           return actions(s);
         case 'templates':
@@ -234,28 +262,24 @@ export function sidePanels(ctx) {
       look.ontoggle = () => {
         if (look.isConnected) ctx.retail.look = look.open;
       };
+    if (next === 'layers') layerPreviews(body, thumbs, s);
     if (next === 'fonts') listFonts(body, ctx);
     if (next === 'text') pairStyles(body);
     if (next === 'shape' || next === 'shapes') drawShapes(body);
     if (next === 'colors') paintSamples(body);
-    if (next === 'templates')
-      for (const card of body.querySelectorAll('[data-gd="template"]')) {
-        const size = s.size;
-        thumbs.add(
-          card.querySelector('canvas'),
-          () =>
-            applyMarket(
-              {size, pages: [templateById(card.dataset.value).create(size)]},
-              ctx.library.index.market?.profile
-            ).pages[0],
-          size,
-          290
-        );
-      }
+    if (next === 'templates') browseTemplates(ctx, body, thumbs);
     previewArt(body, thumbs, s.item);
     body.scrollTop = scroll;
-    if (keep && next === 'layers')
-      body.querySelector('.gd-layer[aria-pressed="true"]')?.scrollIntoView({block: 'nearest'});
+    if (keep && next === 'layers') {
+      const active = body.querySelector('.gd-layer[aria-pressed="true"]');
+      const top = body.querySelector('.gd-layer-top').getBoundingClientRect().bottom;
+      if (s.item?.type === 'blank' || !s.layers.length) body.scrollTop = 0;
+      else if (active) {
+        const rect = active.getBoundingClientRect();
+        if (rect.top < top) body.scrollTop += rect.top - top - 4;
+        else if (rect.bottom > body.getBoundingClientRect().bottom) active.scrollIntoView({block: 'nearest'});
+      }
+    }
   }
   function refresh(event) {
     if (['select', 'page', 'restore', 'format'].includes(event)) ctx.colorSwap = null;

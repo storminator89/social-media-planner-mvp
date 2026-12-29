@@ -3,6 +3,7 @@ import {designLibrary} from './library.js';
 import {loadDesignFonts, pictureStore} from './render.js';
 import {preferences} from './typography.js';
 import {gallery} from './gallery.js';
+import {templatePreferences} from './template-search.js';
 import {editor} from './editor.js';
 import {icon, btn, esc} from './ui.js';
 
@@ -48,7 +49,19 @@ export async function openDesigner(host) {
     weekly: new Set(),
     query: ''
   };
-  const shared = {root, host, settings, pictures, open, back, exit, task, notify, handoff, busy: () => running};
+  const shared = {
+    root,
+    host,
+    settings,
+    pictures,
+    open,
+    back,
+    exit,
+    task,
+    notify,
+    handoff,
+    busy: () => running
+  };
   function notify(message, error = false) {
     if (closed) return;
     const container = [...root.querySelectorAll('dialog[open]')].at(-1) || root;
@@ -142,9 +155,13 @@ export async function openDesigner(host) {
       if (closed) return;
       shared.library = library;
       shared.prefs = preferences(library.index.scope);
+      shared.templatePrefs = templatePreferences(library.index.scope);
       if (host.replacing) {
         const linked = library.index.outputs.find(o => o.mediaId === host.source.id);
-        if (linked && library.index.designs.some(d => d.id === linked.designId && d.version === linked.version)) {
+        if (
+          linked &&
+          library.index.designs.some(d => d.id === linked.designId && d.version === linked.version)
+        ) {
           const entry = await library.get(linked.designId);
           if (closed) return;
           if (entry.version === linked.version) {

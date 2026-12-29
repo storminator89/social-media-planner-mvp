@@ -18,7 +18,7 @@ export function pictureUrl(source) {
 }
 
 export function drawLayer(ctx, item, image) {
-  if (item.hidden || !item.opacity) return;
+  if (item.type === 'blank' || item.hidden || !item.opacity) return;
   ctx.save();
   ctx.globalAlpha = item.opacity;
   ctx.translate(item.x + item.w / 2, item.y + item.h / 2);

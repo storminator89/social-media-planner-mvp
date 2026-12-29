@@ -20,6 +20,7 @@ import {partial, atStyle} from './text.js';
 import {searchImages, insertPhoto} from './photos.js';
 import {loadFont} from './render.js';
 import {insertTemplate} from './panels.js';
+import {addLayer, newLayerMenu, renameLayer} from './layer-panel.js';
 import {activeValue} from './toolbar.js';
 import {pickFormat} from './formats.js';
 import {resizeDesign} from './templates.js';
@@ -126,7 +127,11 @@ function onSelection(ctx, key, value, e) {
       );
     case 'layer':
       return s.select(
-        e?.shiftKey ? (s.ids.includes(value) ? s.ids.filter(k => k !== value) : [...s.ids, value]) : [value]
+        ctx.multiLayers || e?.shiftKey || e?.ctrlKey || e?.metaKey
+          ? s.ids.includes(value)
+            ? s.ids.filter(k => k !== value)
+            : [...s.ids, value]
+          : [value]
       );
     case 'layer-lock':
     case 'visible': {
@@ -250,6 +255,16 @@ export async function action(ctx, key, value = '', e) {
   if (!keepTyping(key, value)) stage.stopText();
   if (offerKeys.includes(key)) return offerAction(ctx, key, value);
   switch (key) {
+    case 'new-layer':
+      return newLayerMenu(ctx);
+    case 'add-layer':
+    case 'fill-layer':
+      return addLayer(ctx, value, key === 'fill-layer');
+    case 'multi-layers':
+      ctx.multiLayers = !ctx.multiLayers;
+      return ctx.update('change');
+    case 'rename-layer':
+      return renameLayer(ctx);
     case 'back':
       return ctx.leave(true);
     case 'find':
@@ -384,10 +399,12 @@ export async function action(ctx, key, value = '', e) {
       }
       return;
     case 'add-mode':
+      if (ctx.photoTarget?.asLayer) return selectPanel('layers');
       if (ctx.photoTarget?.quick) return selectPanel('quick');
       ctx.photoTarget = null;
       return selectPanel(ctx.narrow() ? '' : 'photos');
     case 'upload':
+      ctx.uploadTarget = null;
       return root.querySelector('[data-photo-input]').click();
     case 'use-image':
       return task('Bild wird geladen', () => insertPhoto(ctx, value, ctx.photoTarget));
@@ -497,7 +514,7 @@ export function inputAction(ctx, input, commit = false) {
     if (name) s.change(doc => (doc.name = name), {key: 'name', event: 'input'});
     if (commit) input.value = s.data.name;
   } else if (has('zoom')) stage.zoom(input.valueAsNumber / 100);
-  else if (has('template-filter')) {
+  else if (has('template-filter') && ctx.filter !== input.value) {
     ctx.filter = input.value;
     ctx.selectPanel('templates');
   }

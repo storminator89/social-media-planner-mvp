@@ -41,7 +41,9 @@ export function createLayer(type, box, properties = {}) {
             contrast: 1,
             saturation: 1
           }
-        : {shape: 'rect', color: '#7057e6', radius: 0, outline: false};
+        : type === 'blank'
+          ? {}
+          : {shape: 'rect', color: '#7057e6', radius: 0, outline: false};
   return normalizeLayer({
     id: properties.id || uid(),
     type,
@@ -123,7 +125,14 @@ export function containsPoint(item, point) {
 }
 export function hits(layers, point) {
   return layers
-    .filter(item => !item.hidden && !item.locked && item.opacity > 0 && containsPoint(item, point))
+    .filter(
+      item =>
+        item.type !== 'blank' &&
+        !item.hidden &&
+        !item.locked &&
+        item.opacity > 0 &&
+        containsPoint(item, point)
+    )
     .reverse();
 }
 export function findGroup(layers, item) {

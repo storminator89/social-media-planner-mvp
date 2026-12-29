@@ -25,7 +25,7 @@ export function photosPanel({host, photoTarget: target}) {
     `<div class="gd-photo-set"><h3>${name}</h3><div class="gd-pictures">${body}</div></div>`;
   const stock = entries => entries.map(([key, title]) => picture('art:' + key, title)).join('');
   return `<div class="gd-panel-stack">
-    ${target ? `<div class="gd-row gd-photo-target"><b>${target.logo ? 'Logo wählen' : target.slot ? 'Produktfoto wählen' : target.frame ? 'Rahmen füllen' : 'Foto ersetzen'}</b>${btn('add-mode', '', 'Abbrechen')}</div>` : ''}
+    ${target ? `<div class="gd-row gd-photo-target"><b>${target.asLayer ? 'Foto für Ebene' : target.logo ? 'Logo wählen' : target.slot ? 'Produktfoto wählen' : target.frame ? 'Rahmen füllen' : 'Foto ersetzen'}</b>${btn('add-mode', '', 'Abbrechen')}</div>` : ''}
     ${btn('upload', 'upload', target?.logo ? 'Logo hochladen' : 'Bild hochladen', 'gd-primary')}
     ${
       target
@@ -170,9 +170,11 @@ export async function insertPhoto(ctx, source, target, position) {
     );
     const shape = target?.frame;
     const box = shape ? centerBox(s.size, shorter(s.size) * 0.66, shorter(s.size) * 0.66) : frame;
-    s.add([createLayer('photo', box, shape ? {source, frame: shape} : {source})]);
+    const photo = createLayer('photo', box, shape ? {source, frame: shape} : {source});
+    if (target?.blank) s.fill(target.blank, photo);
+    else s.add([photo]);
     if (shape) ctx.photoTab = 'frame';
-    selectPanel(ctx.narrow() ? '' : shape ? 'photo' : 'photos');
+    selectPanel(ctx.narrow() ? '' : target?.asLayer ? 'layers' : shape ? 'photo' : 'photos');
   }
   ctx.photoTarget = null;
 }

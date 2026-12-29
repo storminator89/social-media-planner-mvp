@@ -52,7 +52,11 @@ function quickButtons(s, cropping) {
     slot ? small('offer', 'tag', 'Angebot anpassen', slot) : '',
     item?.type === 'text' ? small('edit', 'edit', 'Text bearbeiten') : '',
     item?.type === 'photo' ? small('replace', 'image-plus', 'Foto ersetzen') : '',
-    item ? small('paint-style', 'brush', 'Stil übertragen') : '',
+    item?.type === 'blank'
+      ? small('panel', 'layers', 'Ebene füllen', 'layers')
+      : item
+        ? small('paint-style', 'brush', 'Stil übertragen')
+        : '',
     s.grouped
       ? small('ungroup', 'ungroup', 'Gruppe auflösen')
       : s.ids.length > 1
@@ -247,6 +251,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
             : 'select';
     place(frame, box, scale);
     frame.dataset.state = state;
+    frame.classList.toggle('gd-selection-empty', s.item?.type === 'blank');
     frame.classList.toggle('gd-small-x', !!box && box.w * scale < 56);
     frame.classList.toggle('gd-small-y', !!box && box.h * scale < 56);
     frame.dataset.busy = String(!!ghost);

@@ -70,5 +70,6 @@ export async function insertSeries(ctx, item) {
     event: 'page',
     select: []
   });
+  ctx.templatePrefs.use(item.id);
   if (ctx.narrow()) ctx.selectPanel('');
 }

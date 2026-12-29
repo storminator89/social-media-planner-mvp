@@ -1,14 +1,26 @@
 import {formatButton, pickFormat} from './formats.js';
-import {templates, templateById, categories, newDesign} from './templates.js';
+import {templateById, newDesign} from './templates.js';
 import {icon, small, btn, esc, decide, formatTitle, tabs, pixels} from './ui.js';
 import {applyMarket, copyWeek, weeklyPage} from './market.js';
 import {chooseSlides} from './series.js';
 import {thumbnails} from './thumbnails.js';
 import {uid} from './layers.js';
-import {formatFor} from '../workflows/design-formats.mjs';
+import {searchTerms, searchTemplates, templateCategories} from './template-search.js';
 
 export const wordmark = `<span class="gd-word">takt<span>.</span></span>`;
-export function templateCards(items, preview = false) {
+function favoriteName(item, liked) {
+  return item.name + (liked ? ' aus Favoriten entfernen' : ' merken');
+}
+export function toggleTemplate(container, id, prefs) {
+  const button = container.querySelector('[data-gd="favorite-template"][data-value="' + id + '"]');
+  if (!button) return;
+  prefs.toggle(id);
+  const liked = prefs.liked.has(id);
+  button.title = favoriteName(templateById(id), liked);
+  button.setAttribute('aria-label', button.title);
+  button.setAttribute('aria-pressed', String(liked));
+}
+export function templateCards(items, prefs, preview = false) {
   return items
     .map(t => {
       const n = t.slides?.length + 1;
@@ -16,11 +28,15 @@ export function templateCards(items, preview = false) {
       const card = `<button type="button" class="gd-card" data-gd="template" data-value="${t.id}">
           <span class="gd-sheet"><canvas aria-hidden="true"></canvas>
           ${n && !preview ? `<span class="gd-page-count">${label}</span>` : ''}</span><b>${esc(t.name)}</b></button>`;
-      return n && preview
-        ? `<div class="gd-set-card">${card}
-          <button type="button" class="gd-page-count" data-gd="preview-series" data-value="${t.id}"
-            aria-label="${esc(t.name)} · ${n} Seiten ansehen">${label}</button></div>`
-        : card;
+      const liked = prefs.liked.has(t.id);
+      const pages =
+        n && preview
+          ? `<button type="button" class="gd-page-count" data-gd="preview-series" data-value="${t.id}"
+          aria-label="${esc(t.name)} · ${n} Seiten ansehen">${label}</button>`
+          : '';
+      return `<div class="gd-set-card">${card}${pages}
+        ${small('favorite-template', 'heart', favoriteName(t, liked), t.id, `aria-pressed="${liked}"`)}
+      </div>`;
     })
     .join('');
 }
@@ -38,12 +54,7 @@ function tile(meta) {
   </article>`;
 }
 
-const fold = value =>
-  value
-    .toLocaleLowerCase('de-DE')
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '');
-export function gallery({root, settings, host, library, pictures, open, exit, task}) {
+export function gallery({root, settings, host, library, pictures, open, exit, task, templatePrefs}) {
   const thumbs = thumbnails(pictures);
   const items = library.index;
   const get = id => library.get(id);
@@ -74,6 +85,33 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
   const q = sel => root.querySelector(sel);
   const search = q('input[type=search]'),
     cards = q('.gd-cards');
+  const filters = q('.gd-categories');
+  function fitCategories() {
+    if (filters.hidden || !filters.clientWidth) return;
+    const buttons = [...filters.querySelectorAll('button')],
+      more = filters.querySelector('label');
+    if (!more) return;
+    for (const button of buttons) button.hidden = false;
+    more.hidden = false;
+    const gap = parseFloat(getComputedStyle(filters).columnGap);
+    const widths = buttons.map(b => b.getBoundingClientRect().width + gap);
+    const total = widths.reduce((sum, w) => sum + w, -gap);
+    if (total <= filters.clientWidth - 1) {
+      more.hidden = true;
+      return;
+    }
+    let remaining = filters.clientWidth - more.getBoundingClientRect().width - 1;
+    const active = buttons.findIndex(b => b.getAttribute('aria-pressed') === 'true');
+    if (active >= 0) remaining -= widths[active];
+    for (const [i, button] of buttons.entries()) {
+      if (i === active) continue;
+      if (remaining >= widths[i]) remaining -= widths[i];
+      else button.hidden = true;
+    }
+  }
+  const categoryObserver = new ResizeObserver(fitCategories);
+  categoryObserver.observe(filters);
+  filters.onchange = e => void act('category', e.target.value);
   search.value = settings.query;
   function show() {
     const saved = settings.section === 'owned';
@@ -97,67 +135,35 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
       : current
         ? `<div class="gd-source">${icon('shop')}<b>${esc(current.name)}</b>${btn('next-week', 'calendar', 'Für nächste Woche kopieren', 'gd-soft', current.id)}</div>`
         : '';
-    q('.gd-categories').hidden = saved;
-    q('.gd-categories').innerHTML = tabs(
-      ['Alle', ...categories].map(id => [id, id]),
-      settings.category,
-      'category'
-    );
-    q('.gd-categories [aria-pressed=true]')?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+    filters.hidden = saved;
+    const groups = templateCategories(templatePrefs);
+    filters.innerHTML =
+      tabs(groups, settings.category, 'category') +
+      `<label class="gd-category-picker">Mehr ${icon('chevron-down')}
+           <select aria-label="Alle Kategorien">${groups.map(([id, name]) => `<option value="${esc(id)}" ${id === settings.category ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>
+        </label>`;
+    fitCategories();
     showCards();
   }
   function showCards() {
     thumbs.clear();
     const saved = settings.section === 'owned',
       size = settings.size;
-    const terms = fold(settings.query).split(/\s+/).filter(Boolean);
-    const matches = words => terms.every(t => fold(words).includes(t));
-    const format = formatFor(size);
+    const matches = searchTerms(settings.query);
     const searchItems = saved
       ? items.designs.filter(d => matches(d.name + ' ' + formatTitle(d.size)))
-      : templates.filter(item => {
-          if (
-            settings.category !== 'Alle' &&
-            settings.category !== item.category &&
-            !(settings.category === 'Angebote' && item.id === 'shop-series')
-          )
-            return false;
-          const market = item.id.startsWith('offers-') || item.category === 'Vorher & jetzt';
-          const searchText = [
-            item.name,
-            item.category,
-            item.tags || '',
-            item.slides ? 'Karussell Carousel Serie Slides mehrseitig' : '',
-            market
-              ? 'supermarkt angebote lebensmittel wochenkatalog prospekt preise rabatt vorher jetzt supermarkt flyer'
-              : '',
-            item.category === 'Produkte' ? 'preis angebot shop verkauf' : '',
-            formatTitle(size),
-            ...item.create(size).layers.map(l => l.text)
-          ].join(' ');
-          return matches(searchText);
-        });
-    if (!saved && settings.category === 'Alle') {
-      const feature =
-        format.usage === 'avatar'
-          ? 'Profil'
-          : format.usage === 'banner'
-            ? 'Profil'
-            : format.platform === 'youtube'
-              ? 'Tipps'
-              : null;
-      if (feature)
-        searchItems.sort((a, b) => Number(b.category === feature) - Number(a.category === feature));
-    }
+      : searchTemplates(settings, templatePrefs, formatTitle(size));
     cards.classList.toggle('gd-mixed', saved);
     cards.classList.toggle('gd-wide', !saved && size.width / size.height > 1.3);
     cards.classList.toggle('gd-tall', !saved && size.height / size.width > 1.46);
     if (!searchItems.length) {
-      cards.innerHTML = `<div class="gd-empty">${icon('folder')}<b>${saved && !items.designs.length ? 'Noch keine eigenen Designs' : 'Keine Treffer'}</b>
+      cards.innerHTML = `<div class="gd-empty">${icon('folder')}<b>${saved && !items.designs.length ? 'Noch keine eigenen Designs' : !saved && settings.category === 'Favoriten' && !templatePrefs.liked.size ? 'Mit dem Herz merkst du dir Vorlagen' : 'Keine Treffer'}</b>
       ${btn('reset', 'design', 'Alle Vorlagen', 'gd-soft')}</div>`;
       return;
     }
-    cards.innerHTML = saved ? searchItems.map(tile).join('') : templateCards(searchItems, true);
+    cards.innerHTML = saved
+      ? searchItems.map(tile).join('')
+      : templateCards(searchItems, templatePrefs, true);
     [...cards.querySelectorAll('canvas')].forEach((canvas, i) => {
       const item = searchItems[i];
       thumbs.add(
@@ -183,8 +189,10 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
   }
   search.oninput = () => {
     settings.query = search.value;
-    if (settings.query) settings.category = 'Alle';
-    show();
+    if (settings.query && !['Alle', 'Favoriten', 'Zuletzt'].includes(settings.category)) {
+      settings.category = 'Alle';
+      show();
+    } else showCards();
   };
   function reset() {
     settings.category = 'Alle';
@@ -196,10 +204,26 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
   function create(item, withPhoto) {
     const data = newDesign(item, settings.size, withPhoto ? source : null);
     if (item && weeklyPage(data.pages[0])) applyMarket(data, items.market?.profile);
+    if (item) templatePrefs.use(item.id);
     open({id: uid(), version: null, data});
   }
   async function act(key, id) {
     if (key === 'close') return exit();
+    if (key === 'favorite-template') {
+      toggleTemplate(cards, id, templatePrefs);
+      if (settings.category === 'Favoriten') {
+        const buttons = [...cards.querySelectorAll('[data-gd="favorite-template"]')];
+        const at = buttons.indexOf(document.activeElement);
+        showCards();
+        if (at >= 0) {
+          const left = cards.querySelectorAll('[data-gd="favorite-template"]');
+          (left[Math.min(at, left.length - 1)] || cards.querySelector('button'))?.focus({
+            preventScroll: true
+          });
+        }
+      }
+      return;
+    }
     if (key === 'format') {
       const next = await pickFormat(root, settings.size);
       if (next) {
@@ -250,7 +274,10 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
           undefined,
           fit ? source : null
         );
-        if (doc) open({id: uid(), version: null, data: doc});
+        if (doc) {
+          templatePrefs.use(item.id);
+          open({id: uid(), version: null, data: doc});
+        }
         return;
       }
       return create(item, fit);
@@ -290,6 +317,7 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
   show();
   return {
     close() {
+      categoryObserver.disconnect();
       thumbs.clear();
       root.onclick = null;
     },

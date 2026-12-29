@@ -119,6 +119,54 @@ export function editorState(entry, index = 0, {onChange = () => {}, refresh = ()
   function duplicate(items = selected()) {
     return add(copies(items, shorter(data().size) * 0.035).map(item => ({...item, locked: false})));
   }
+  function rename(item, name) {
+    if (!layers().includes(item) || item.locked) return false;
+    const label = name.toWellFormed().replace(/\s+/g, ' ').trim();
+    return change(() => {
+      if (label) item.label = label;
+      else delete item.label;
+    });
+  }
+  // An empty layer reserves a slot in the stack. Fill exactly that slot,
+  // even when other layers were added above it. A resolved image from an
+  // old page must not land on a duplicate with the same ID.
+  function fill(blank, content) {
+    const at = layers().indexOf(blank);
+    if (at < 0 || blank.type !== 'blank' || blank.locked || content.type === 'blank')
+      throw Error('Die leere Ebene ist nicht mehr verfügbar.');
+    const item = normalizeLayer({...content, ...blank, type: content.type});
+    if (item.type === 'photo') item.fit = 'contain';
+    if (item.type === 'text') {
+      item.size = Math.min(item.size, item.h * 0.75);
+      item.y += (item.h - Math.min(item.h, content.h)) / 2;
+      item.h = Math.min(item.h, content.h);
+      normalizeLayer(item);
+    }
+    return change(
+      (doc, active) => {
+        active.layers[at] = item;
+      },
+      {select: [item.id], event: 'add'}
+    );
+  }
+  function moveLayer(source, target, above) {
+    if (
+      source === target ||
+      !source ||
+      source.locked ||
+      !layers().includes(source) ||
+      !layers().includes(target)
+    )
+      return false;
+    return change(
+      (doc, active) => {
+        const stack = active.layers;
+        stack.splice(stack.indexOf(source), 1);
+        stack.splice(stack.indexOf(target) + Number(above), 0, source);
+      },
+      {select: [source.id]}
+    );
+  }
   function remove() {
     if (locked()) return;
     return change(
@@ -189,6 +237,9 @@ export function editorState(entry, index = 0, {onChange = () => {}, refresh = ()
     travel,
     navigate,
     add,
+    rename,
+    fill,
+    moveLayer,
     duplicate,
     remove,
     group,
