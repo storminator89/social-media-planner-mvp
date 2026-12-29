@@ -7,6 +7,7 @@ export const designLimits = Object.freeze({
   pages: 10,
   layers: 80,
   layerName: 60,
+  prompts: 64,
   total: 650,
   text: 1200,
   bytes: 384 * 1024
@@ -666,10 +667,51 @@ function validateLayer(item, media) {
   }
 }
 
+// Quick fields are local references to editable layers of this master.
+// Never follow paths, share references between users or silently rewrite locked artwork.
+function validatePrompts({prompts, pages}) {
+  expect(Array.isArray(prompts) && prompts.length <= designLimits.prompts);
+  const seen = new Set();
+  for (const prompt of prompts) {
+    fields(prompt, ['label', 'targets']);
+    string(prompt.label, designLimits.layerName);
+    expect(prompt.label.trim() && !/[\r\n]/.test(prompt.label));
+    expect(
+      Array.isArray(prompt.targets) && prompt.targets.length && prompt.targets.length <= designLimits.total
+    );
+    let first;
+    for (const target of prompt.targets) {
+      expect(Array.isArray(target) && target.length === 2);
+      const [i, key] = target;
+      expect(Number.isInteger(i) && i >= 0 && i < pages.length);
+      id(key);
+      const ref = i + ':' + key;
+      expect(!seen.has(ref));
+      seen.add(ref);
+      const l = pages[i].layers.find(l => l.id === key);
+      expect(l && !l.locked && !l.hidden && l.opacity > 0 && ['text', 'photo'].includes(l.type));
+      if (first)
+        expect(
+          first.type === l.type && (l.type === 'text' ? first.text === l.text : first.source === l.source)
+        );
+      else first = l;
+    }
+  }
+}
+
 export function inspectDesign(data) {
-  const element = Object.hasOwn(data ?? {}, 'kind');
-  fields(data, ['schema', 'name', 'size', 'pages', ...(element ? ['kind'] : [])]);
-  if (element) expect(data.kind === 'element');
+  const typed = Object.hasOwn(data ?? {}, 'kind');
+  const element = typed && data.kind === 'element';
+  const master = typed && data.kind === 'template';
+  fields(data, [
+    'schema',
+    'name',
+    'size',
+    'pages',
+    ...(typed ? ['kind'] : []),
+    ...(master ? ['prompts'] : [])
+  ]);
+  if (typed) expect(element || master);
   expect(data.schema === 1);
   string(data.name, 90);
   expect(data.name.trim() && !/[\r\n]/.test(data.name));
@@ -730,6 +772,7 @@ export function inspectDesign(data) {
       ids.add(item.id);
     }
   }
+  if (master) validatePrompts(data);
   if (new TextEncoder().encode(JSON.stringify(data)).length > designLimits.bytes) {
     throw new TypeError('Das Design ist zu groß. Bitte weniger Elemente verwenden.');
   }

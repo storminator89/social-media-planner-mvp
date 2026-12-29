@@ -57,6 +57,7 @@ export function templateCategories(prefs) {
   return [
     ['Alle', 'Alle'],
     ['Saison', 'Saison', 'calendar'],
+    ['Eigene', 'Eigene', 'folder'],
     ['Favoriten', 'Favoriten', 'heart'],
     ...(prefs.recent.size ? [['Zuletzt', 'Zuletzt', 'clock']] : []),
     ...categories.map(name => [name, name])

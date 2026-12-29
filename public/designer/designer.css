@@ -931,11 +931,14 @@ dialog.gd-root:not([open]) {
   padding: 32px;
 }
 .gd-mixed .gd-sheet {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   height: clamp(190px, 18vw, 265px);
   padding: 12px;
 }
 .gd-mixed .gd-sheet canvas,
 .gd-page-button canvas {
+  min-height: 0;
+  min-width: 0;
   object-fit: contain;
   height: 100%;
 }
@@ -5931,4 +5934,194 @@ dialog.gd-root:not([open]) {
 }
 .gd-root.gd-series-picker .gd-pop-foot {
   justify-content: flex-end;
+}
+
+/* Private templates and live, editable copies */
+.gd-root .gd-more-outputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+}
+.gd-root .gd-more-outputs .gd-btn {
+  min-height: 34px;
+  padding-inline: 0;
+  font-size: 13px;
+}
+.gd-root .gd-master-card {
+  min-width: 0;
+}
+.gd-root .gd-master-card .gd-sheet {
+  background: var(--gd-panel, #f2f3f7);
+}
+.gd-root .gd-master-setup {
+  gap: 17px;
+  padding: 24px;
+  min-width: 0;
+  scroll-padding-block: 18px;
+}
+.gd-root .gd-master-setup > label,
+.gd-root .gd-master-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.gd-root .gd-master-setup > label input,
+.gd-root .gd-master-text input,
+.gd-root .gd-master-text textarea,
+.gd-root .gd-master-setup select {
+  min-width: 0;
+  font-weight: 450;
+}
+.gd-root .gd-master-setup .gd-format {
+  background: var(--gd-soft, #f5f6fa);
+  color: var(--gd-ink);
+  border-color: transparent;
+  width: 100%;
+  max-width: none;
+  justify-content: flex-start;
+}
+.gd-root .gd-master-setup .gd-format small {
+  color: var(--gd-muted);
+}
+.gd-root .gd-master-setup .gd-format > span {
+  flex: 1;
+}
+.gd-root .gd-master-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.gd-root .gd-master-fields h3 {
+  margin: 0 0 3px;
+  font-size: 14px;
+}
+.gd-root .gd-master-fields p {
+  font-size: 13px;
+  margin: 0;
+  color: var(--gd-muted);
+}
+.gd-root .gd-master-choice {
+  border-radius: 12px;
+  background: #f6f7fa;
+}
+.gd-root .gd-master-choice:has(:checked) {
+  background: var(--gd-tint);
+}
+.gd-root .gd-master-choice label,
+.gd-root .gd-master-photo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 540;
+  cursor: pointer;
+  font-size: 13px;
+  min-height: 48px;
+  padding: 8px 12px;
+  min-width: 0;
+}
+.gd-root .gd-master-choice label > span,
+.gd-root .gd-master-photo > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.gd-root .gd-master-choice label > .takt-icon {
+  color: var(--gd-active);
+  width: 16px;
+}
+.gd-root .gd-master-choice input[type='text'] {
+  margin: 0 10px 10px;
+  width: calc(100% - 20px);
+  min-height: 37px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.gd-root .gd-master-fields small {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  vertical-align: middle;
+  font-size: 11px;
+  font-weight: 550;
+  margin-inline-start: 4px;
+}
+.gd-root .gd-master-fields small svg {
+  width: 13px;
+  height: 13px;
+}
+.gd-root .gd-master-photo {
+  border-radius: 13px;
+  border: 0;
+  background: #f6f7fa;
+}
+.gd-root .gd-master-photo:hover,
+.gd-root .gd-master-choice:hover {
+  background: #eeecfa;
+}
+.gd-root .gd-master-photo canvas {
+  border-radius: 8px;
+  width: 50px;
+  height: 50px;
+  background: #fff;
+}
+.gd-root .gd-master-photo > svg {
+  color: var(--gd-active);
+}
+.gd-root .gd-master-text {
+  margin-bottom: 5px;
+  overflow-wrap: anywhere;
+}
+.gd-root .gd-master-picks b {
+  font-size: 13px;
+}
+.gd-root .gd-master-picks > div {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  gap: 5px;
+}
+.gd-root .gd-master-picks .gd-tab {
+  min-width: 34px;
+  min-height: 34px;
+  background: #f3f4f9;
+  font-size: 12px;
+  padding: 4px 9px;
+}
+.gd-root .gd-master-picks .gd-tab[aria-pressed='true'] {
+  color: white;
+  background: var(--gd-ink);
+}
+.gd-root .gd-master .gd-pop-title h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gd-root .gd-master .gd-batch-foot .gd-batch-error {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .gd-root .gd-master-setup {
+    padding: 16px;
+    gap: 13px;
+  }
+  .gd-root .gd-more-outputs {
+    justify-content: center;
+    gap: 4px;
+  }
+  .gd-root .gd-master .gd-batch-foot {
+    justify-content: flex-end;
+  }
+  .gd-root .gd-master .gd-batch-foot small {
+    white-space: normal;
+  }
+}
+.gd-root .gd-master [data-excluded] canvas {
+  opacity: 0.34;
+  filter: grayscale(1);
 }

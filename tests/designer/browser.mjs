@@ -101,8 +101,30 @@ export async function designerBrowser(context, origin, shots) {
     await wait('.gd-page[data-value="3"]');
     await click('page', '1');
     assert.equal(await field('price').inputValue(), '2,59 €');
+    await click('export');
+    await locate('.gd-output [name=scope]').selectOption('one');
+    await click('save-master');
+    await wait('.gd-master .gd-batch-frame canvas[data-ready]');
+    await locate('[data-master-name]').fill('Mein Schulstart');
+    await locate('[data-enable="0"]').check();
+    await locate('[data-field-name="0"]').fill('Filiale');
+    await click('master-apply');
+    await locate('.gd-master').waitFor({state: 'detached'});
     await click('back');
     await click('section', 'templates');
+    await click('category', 'Eigene');
+    await wait('.gd-master-card canvas[data-ready]');
+    await click('use-master');
+    await wait('.gd-master .gd-batch-frame canvas[data-ready]');
+    assert.equal(await locate('.gd-master-text > span').innerText(), 'Filiale');
+    await locate('[data-master-value="0"]').fill('Laden am See');
+    await click('master-apply');
+    await wait('[data-save=saved]');
+    assert.equal(await locate('[data-filename]').inputValue(), 'Mein Schulstart');
+    assert.equal(await field('price').inputValue(), '2,59 €');
+    await click('back');
+    await click('section', 'templates');
+    await click('category', 'Saison');
     await click('season', 'carnival');
     assert.equal(await page.locator('.gd-cards .gd-card').count(), 5);
     await click('template', 'offers-carnival-4');
@@ -323,6 +345,11 @@ export async function designerBrowser(context, origin, shots) {
     assert.match(await body.inputValue(), /1,59 €/);
     const custom = 'Ein eigener Beitrag mit vielen Details.';
     await body.fill(custom);
+    // Let the previously long caption finish shrinking before the next
+    // pointer interaction with the media row directly below it.
+    await page.evaluate(
+      () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    );
     await locate('#design-post-image').click();
     await click('template', 'pick');
     await wait('[data-store-name]');

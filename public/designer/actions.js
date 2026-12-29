@@ -33,6 +33,7 @@ import {pickFormat} from './formats.js';
 import {resizeDesign} from './templates.js';
 import {decide} from './ui.js';
 import {copyWeek} from './market.js';
+import {masterAction, saveTemplate} from './master-dialog.js';
 import {outputOptions} from './export.js';
 import {findAndReplace} from './quick-edit.js';
 import {cropAction, photoAction} from './photo-tools.js';
@@ -343,6 +344,14 @@ export async function action(ctx, key, value = '', e) {
       return ctx.leave(false);
     case 'save':
       return ctx.save();
+    case 'use-master':
+      return masterAction(ctx, 'use-master', value);
+    case 'save-master':
+      return saveTemplate(ctx, s.data, () => {
+        ctx.filter = 'Eigene';
+        ctx.templateQuery = '';
+        ctx.selectPanel('templates');
+      });
     case 'export':
       return outputOptions(ctx);
     case 'help':

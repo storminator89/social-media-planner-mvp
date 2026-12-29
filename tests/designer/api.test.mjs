@@ -122,6 +122,59 @@ test('reusable elements are account-scoped, indexed separately and cannot be out
   assert.deepEqual((await list()).designs, []);
 });
 
+test('private multi-page masters retain media ownership, type, scope and optimistic concurrency', async t => {
+  const {send, list, media, id} = await fixture(t);
+  const a = await media(),
+    b = await media('bob');
+  const template = record => {
+    const doc = art('media:' + record.id);
+    return {
+      ...doc,
+      kind: 'template',
+      pages: [doc.pages[0], structuredClone(doc.pages[0])],
+      prompts: [
+        {
+          label: 'Titelfoto',
+          targets: [
+            [0, 'hero'],
+            [1, 'hero']
+          ]
+        }
+      ]
+    };
+  };
+  await expectCode(await send('PUT', {version: null, data: template(b)}), 400, 'DESIGN_IMAGE_MISSING');
+  const data = template(a);
+  const {version} = await (await send('PUT', {version: null, data})).json();
+  assert.ok(version);
+  const [stored] = (await list()).designs;
+  assert.equal(stored.kind, 'template');
+  assert.equal(stored.count, 2);
+  assert.deepEqual((await (await send('GET')).json()).data, data);
+  const bob = await list('bob');
+  assert.deepEqual(bob.designs, []);
+  await expectCode(await send('GET', undefined, {owner: 'bob', key: bob.scope}), 404, 'DESIGN_MISSING');
+  await expectCode(await send('PUT', {data: art(), version}), 409, 'DESIGN_CHANGED');
+  const replacement = asElement([photo('art:coffee')], 'Bild');
+  await expectCode(await send('PUT', {version, data: replacement}), 409, 'DESIGN_CHANGED');
+  await expectCode(
+    await send('PUT', {version, data: {...data, prompts: [{label: 'X', targets: [[2, 'hero']]}]}}),
+    400,
+    'INVALID_DESIGN'
+  );
+  assert.notEqual(
+    (await send('POST', {version, items: [{mediaId: a.id, page: 1}]}, {path: '/designs/' + id + '/outputs'}))
+      .status,
+    200
+  );
+  assert.deepEqual((await list()).outputs, []);
+  const latest = await (await send('PUT', {version, data: {...data, name: 'Neue Fassung'}})).json();
+  assert.ok(latest.version);
+  await expectCode(await send('PUT', {version, data}), 409, 'DESIGN_CHANGED');
+  await expectCode(await send('DELETE', {version}), 409, 'DESIGN_CHANGED');
+  assert.equal((await send('DELETE', {version: latest.version})).status, 200);
+  assert.deepEqual((await list()).designs, []);
+});
 test('elements check photo ownership and only allow the single transparent snapshot format', async t => {
   const {send, media} = await fixture(t);
   const theirs = await media('bob'),
