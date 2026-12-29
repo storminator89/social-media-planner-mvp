@@ -6,7 +6,7 @@
 
 ## Eine Vorlage anpassen
 
-Wähle zuerst ein Format, dann ein Motiv. Unter den 186 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei Motiven mit dem Hinweis **4 Seiten** kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
+Wähle zuerst ein Format, dann ein Motiv. Unter den 200 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei Motiven mit dem Hinweis **4 Seiten** kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
 
 [![Drei ausgewählte Seiten aus dem Reisekarussell](bilder/designer-karussell.jpg)](bilder/designer-karussell.jpg)
 
@@ -218,6 +218,23 @@ Das Freistellen läuft lokal im Browser. **Als Kopie verwenden** speichert eine 
 Öffne **Fotos → Collage**. Wähle eines der zwölf Raster für zwei bis sechs Fotos. Passe Abstände und Außenrand an und ordne die Bilder in der Vorschau an. Für spätere Änderungen klicke auf ein Foto des Rasters und dann auf **Collage**.
 
 [![Collage mit austauschbaren Bildern und wählbaren Rastern](bilder/designer-collage.jpg)](bilder/designer-collage.jpg)
+
+## Diagramme und Tabellen
+
+Wähle unter **Vorlagen → Tabellen** die „Marktpreise“. Klicke links unter **Inhalte** auf **Tabelle bearbeiten** oder doppelklicke die Tabelle im Motiv. Ändere einen Preis und klicke auf **Markieren**. Die gewählte Zeile fällt nun farblich auf. Du kannst sie nach oben schieben, duplizieren oder löschen.
+
+[![Marktpreise mit markierter Zeile und bearbeitbaren Preisen](bilder/designer-preistabelle.jpg)](bilder/designer-preistabelle.jpg)
+
+- **Elemente → Diagramme & Tabellen** fügt deinem eigenen Entwurf eine Datenebene hinzu. Mit **Detail** und **Im Design** wechselst du zwischen der einzelnen Ebene und dem fertigen Beitrag.
+- Unter **Daten** kannst du Zellen direkt bearbeiten, einen kopierten Bereich ab der gewählten Zelle einsetzen oder mit **Einfügen** die ganze Tabelle inklusive Kopfzeile ersetzen. Das Upload-Symbol öffnet außerdem Excel, CSV oder TSV. Bei mehreren Tabellenblättern wählst du eines aus.
+- Klicke auf einen Spaltenbuchstaben, um nach dieser Spalte zu sortieren. Ein zweiter Klick dreht die Reihenfolge um. Über das Download-Symbol speicherst du deine Tabelle als Excel-Datei.
+- Unter **Design** wählst du Schriftart, Größe, Farben und Hintergrund. Für Tabellen gibt es Linien, Streifen, ein Raster und Karten. Über die Pfeile kannst du Eingaben vor dem Übernehmen rückgängig machen.
+
+Bei **Vorlagen → Diagramme** findest du sieben Beispiele. Öffne „Eure Eissorten“ und ändere die Stimmen. Die Ringsegmente und die Summe passen sich direkt an. Bei „Unser Wachstum“ folgt die Prozentangabe dem ersten und letzten Wert, solange du den Stickertext nicht überschreibst oder sperrst. Bei „Bestseller“ gilt das für die Anzahl im Titel.
+
+[![Live-Vorschau des Ringdiagramms in einer Eisdielen-Umfrage](bilder/designer-diagramm.jpg)](bilder/designer-diagramm.jpg)
+
+Pro Grafik sind bis zu 16 Datenzeilen plus Kopfzeile und sechs Spalten möglich. Nutze die erste Spalte für Beschriftungen und die übrigen Spalten für Messwerte in derselben Einheit. Preise wie `2,49 €` und Prozentangaben wie `25 %` sind möglich. Für Ring, Kreis und Anteile verwende eine Wertespalte mit bis zu sechs nicht negativen Werten, darunter mindestens einen Wert über null. Die Daten bleiben im Design bearbeitbar. Der Import ist eine Momentaufnahme. Änderungen der Originaldatei werden erst nach einem erneuten Import sichtbar.
 
 ## QR-Codes
 

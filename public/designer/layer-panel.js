@@ -1,4 +1,10 @@
-import {designBrushes, designShapes, designArtwork, designLimits} from '../workflows/design-model.mjs';
+import {
+  chartTypes,
+  designBrushes,
+  designShapes,
+  designArtwork,
+  designLimits
+} from '../workflows/design-model.mjs';
 import {btn, esc, icon, small, popup} from './ui.js';
 import {centerBox, createLayer, pageLayersAllowed, shorter} from './layers.js';
 import {shapeElement} from './appearances.js';
@@ -9,6 +15,12 @@ export function layerTitle(item) {
   if (item.label) return item.label;
   if (item.type === 'text')
     return item.text.trim().replace(/\s+/g, ' ').slice(0, 55).toWellFormed() || 'Leerer Text';
+  if (item.type === 'chart')
+    return (
+      chartTypes[item.chart] +
+      ' · ' +
+      (item.cells[0].filter(Boolean).join(' / ').slice(0, 55).toWellFormed() || 'Daten')
+    );
   if (item.type === 'qr') return item.link ? 'QR · ' + new URL(item.link).host : 'QR-Link ergänzen';
   if (item.type === 'photo') return designArtwork[item.source.slice(4)] || 'Foto';
   if (item.shape === 'ink') return designBrushes[item.stroke.brush] + ' · Zeichnung';
@@ -19,6 +31,7 @@ const options = [
   ['photo', 'image', 'Foto'],
   ['file', 'upload', 'Hochladen'],
   ['shape', 'shape', 'Form'],
+  ['chart', 'chart', 'Daten'],
   ['qr', 'qr', 'QR-Code'],
   ['wash', 'palette', 'Farbfläche'],
   ['blank', 'box', 'Leere Ebene']

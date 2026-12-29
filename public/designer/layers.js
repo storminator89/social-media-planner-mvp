@@ -1,5 +1,6 @@
 import {spacingSnap} from './spacing-snaps.js';
 import {strokeHit} from './stroke-geometry.js';
+import {chartDefaults} from './chart-data.js';
 import {designLimits, qrDefaults} from '../workflows/design-model.mjs';
 import {frameContains} from './frames.js';
 
@@ -43,11 +44,13 @@ export function createLayer(type, box, properties = {}) {
             contrast: 1,
             saturation: 1
           }
-        : type === 'qr'
-          ? qrDefaults
-          : type === 'blank'
-            ? {}
-            : {shape: 'rect', color: '#7057e6', radius: 0, outline: false};
+        : type === 'chart'
+          ? chartDefaults()
+          : type === 'qr'
+            ? qrDefaults
+            : type === 'blank'
+              ? {}
+              : {shape: 'rect', color: '#7057e6', radius: 0, outline: false};
   return normalizeLayer({
     id: properties.id || uid(),
     type,

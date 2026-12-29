@@ -1,3 +1,9 @@
+## Editable data graphics
+
+- Add seven responsive table templates and seven chart layouts. Create and edit data layers in any design, change the visualization, highlight rows and preview the result in place.
+- Edit cells via the keyboard, paste ranges, import XLSX, CSV or TSV, sort and duplicate records, and download an XLSX copy. Keep source values and units intact with explicit size and numeric validation.
+- Keep the growth and ranking captions in sync with their source unless manually changed or locked. Preserve editable datasets through styles, undo, resizing, still export and video.
+
 ## Editable QR campaigns
 
 - Generate QR codes locally with editable HTTPS destinations, quiet zones, three patterns, contrast checks, a pixel-size hint and standalone PNG download. No remote QR service, link tracking or shortener is involved.

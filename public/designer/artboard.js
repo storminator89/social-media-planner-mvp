@@ -71,6 +71,7 @@ export function artboard(template, size, background) {
     text,
     shape,
     photo,
+    chart: (id, pos, props) => put('chart', id, pos, props),
     qr: (id, pos, props = {}) => put('qr', id, pos, {...props, square: true}),
     full,
     label,

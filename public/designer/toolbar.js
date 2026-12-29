@@ -204,7 +204,10 @@ function toolbarContent(s, stage) {
       btn('fill-layer', 'text', 'Text', '', 'text') +
       btn('fill-layer', 'image', 'Foto', '', 'photo') +
       btn('fill-layer', 'shape', 'Form', '', 'shape') +
+      btn('fill-layer', 'chart', 'Daten', '', 'chart') +
       btn('fill-layer', 'qr', 'QR-Code', '', 'qr');
+  else if (item?.type === 'chart')
+    main = btn('edit-chart', item.chart === 'table' ? 'table' : 'chart', 'Daten bearbeiten', 'gd-soft');
   else if (item?.type === 'qr')
     main = btn('edit-qr', 'qr', item.link ? 'QR-Code bearbeiten' : 'Link hinterlegen', 'gd-soft');
   else if (item?.type === 'photo') main = photoTools(item);

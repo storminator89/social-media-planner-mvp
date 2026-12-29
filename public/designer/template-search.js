@@ -102,7 +102,7 @@ function keywords(item, size) {
           ? 'supermarkt angebote lebensmittel wochenkatalog prospekt preise rabatt vorher jetzt flyer'
           : '',
         item.category === 'Produkte' ? 'preis angebot shop verkauf' : '',
-        ...layers.map(l => l.text)
+        ...layers.map(l => (l.type === 'chart' ? l.cells.flat().join(' ') : l.text))
       ].join(' ')
     );
   }

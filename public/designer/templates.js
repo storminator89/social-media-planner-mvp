@@ -1,3 +1,5 @@
+import {tableTemplates} from './templates-tables.js';
+import {chartTemplates} from './templates-charts.js';
 import {codeTemplates} from './templates-qr.js';
 import {photoTemplates} from './templates-textures.js';
 import {defaultSize, designSize, formatFor} from '../workflows/design-formats.mjs';
@@ -39,6 +41,8 @@ const all = [
   ...studioTemplates,
   ...photoTemplates,
   ...codeTemplates,
+  ...tableTemplates,
+  ...chartTemplates,
   ...storyTemplates,
   ...seriesTemplates,
   ...priceTemplates,
@@ -59,6 +63,7 @@ const featured = [
   'carnival-event',
   'offers-school-4',
   'newyear-event',
+  'chart-scoop',
   'sun-oil',
   'qr-menu',
   'open-mic',
@@ -68,6 +73,7 @@ const featured = [
   'easter-offer',
   'offers-spring-4',
   'pick',
+  'table-lunch',
   'morning',
   'oktoberfest-offer',
   'postcards',
@@ -84,6 +90,7 @@ const featured = [
   'spring-offer',
   'offers-christmas-4',
   'autumn-series',
+  'table-market',
   'ruby',
   'recipe',
   'sprint',
@@ -93,6 +100,7 @@ const featured = [
   'artisan',
   'better-photos',
   'summer-club',
+  'chart-calendar',
   'trunk-show',
   'golden',
   'earth',

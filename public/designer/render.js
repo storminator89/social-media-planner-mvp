@@ -1,3 +1,4 @@
+import {drawChart} from './chart-paint.js';
 import {drawQr, checkCodes} from './qr-paint.js';
 import {imageSource, patternFor} from './photo-fill.js';
 import {gradientPaint} from './gradients.js';
@@ -32,6 +33,7 @@ export function drawLayer(ctx, item, image, textEnd) {
     const texture = item.photoFill && image ? patternFor(ctx, item, image) : null;
     if (item.type === 'text') drawText(ctx, item, textEnd, texture);
     else if (item.type === 'shape') drawShape(ctx, item, texture);
+    else if (item.type === 'chart') drawChart(ctx, item);
     else if (item.type === 'qr') drawQr(ctx, item);
     else drawPhoto(ctx, item, image);
   } finally {
@@ -131,8 +133,8 @@ export function pictureStore() {
       .map(imageSource)
       .filter(Boolean);
     const fonts = value.layers
-      .filter(l => l.type === 'text' && !l.hidden && l.opacity > 0)
-      .flatMap(typefaces);
+      .filter(l => (l.type === 'text' || l.type === 'chart') && !l.hidden && l.opacity > 0)
+      .flatMap(layer => (layer.type === 'chart' ? [layer.font] : typefaces(layer)));
     if (value.style?.fonts.length) fonts.push(...value.style.fonts);
     return Promise.all([loadDesignFonts(fonts), ...[...new Set(refs)].map(load)]);
   }

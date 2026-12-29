@@ -263,6 +263,25 @@ export function styledPage(original, spec, mode = 'both') {
   const hero = page.layers.some(l => l.id === 'item0-glow');
   for (const [i, l] of page.layers.entries()) {
     if (!mutable(l)) continue;
+    if (l.type === 'chart') {
+      if (type) l.font = fonts[1] || fonts[0] || l.font;
+      if (paint) {
+        if (l.paper !== 'transparent') l.paper = card;
+        const surface = l.paper === 'transparent' ? substrate(page, i, l, colors) || bg : l.paper;
+        l.ink = readable(surface, ink, bg);
+        const first = accentFor(surface, accent, alt, ink);
+        const second = accentFor(surface, alt, ink, accent);
+        const base = first === second ? blend(second, l.ink, 0.58) : second;
+        l.swatches = [
+          first,
+          base,
+          l.ink,
+          blend(first, l.ink, 0.48),
+          blend(base, l.ink, 0.45),
+          blend(first, base, 0.4)
+        ];
+      }
+    }
     if (l.type === 'shape' && paint) {
       if (/^item\d+-card$/.test(l.id))
         l.color = hero && l.id === 'item0-card' ? blend(card, alt, 0.32) : card;
