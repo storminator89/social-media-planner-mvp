@@ -3,6 +3,7 @@ import {drawLayer} from './render.js';
 import {gradientPaint} from './gradients.js';
 import {motionPlan, pose, frameAt, fps} from './motion.js';
 import {overlay} from './motion-overlays.js';
+import {campaigns} from './motion-campaigns.js';
 
 const segments = new Intl.Segmenter('de', {granularity: 'grapheme'});
 function pagePlan(page, size) {
@@ -93,10 +94,21 @@ function composite(ctx, a, b, t, kind) {
     ctx.restore();
   }
 }
+// Decorate the artwork below the foreground type and data. A QR code
+// always stays above particles, including when moved within a group.
+export function accentPosition(plans, track) {
+  let at = plans.length;
+  if (Object.hasOwn(campaigns, track.look)) {
+    while (at > 0 && ['text', 'chart', 'qr'].includes(plans[at - 1].layer.type)) at--;
+  }
+  const qr = plans.findIndex(p => p.layer.type === 'qr');
+  return qr < 0 ? at : Math.min(qr, at);
+}
 export function motionRenderer(canvas, size, pages, pictures, line) {
   const {width, height} = canvas;
   const target = canvas.getContext('2d', {alpha: false});
   const plans = pages.map(page => pagePlan(page, size));
+  const order = plans.map((list, i) => accentPosition(list, line.tracks[i]));
   const scratch = () => {
     const c = document.createElement('canvas');
     c.width = width;
@@ -117,8 +129,11 @@ export function motionRenderer(canvas, size, pages, pictures, line) {
       g.fillStyle = gradientPaint(g, page.gradient, size.width, size.height);
       g.fillRect(0, 0, size.width, size.height);
     }
-    for (const plan of plans[track.index]) animatedLayer(g, plan, frame, pictures);
+    const layers = plans[track.index];
+    const split = order[track.index];
+    for (let i = 0; i < split; i++) animatedLayer(g, layers[i], frame, pictures);
     overlay(g, track.overlay, size, frame / fps, track.index);
+    for (let i = split; i < layers.length; i++) animatedLayer(g, layers[i], frame, pictures);
     g.resetTransform();
   }
   return {

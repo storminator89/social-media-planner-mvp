@@ -1,4 +1,11 @@
-import {motionLooks, motionEffects, motionTransitions, motionOverlays} from '../workflows/design-model.mjs';
+import {templateById} from './templates.js';
+import {
+  motionLooks,
+  motionEffects,
+  motionTransitions,
+  motionOverlays,
+  motionCampaigns
+} from '../workflows/design-model.mjs';
 import {layerTitle} from './layer-panel.js';
 import {btn, esc, icon, small, tabs, pixels} from './ui.js';
 import {fps, clock, isVisible, itemMotion, pageMotion} from './motion.js';
@@ -65,9 +72,29 @@ export function motionLayout(pages, indices) {
   ${btn('motion-cancel', 'x', 'Abbrechen', 'gd-outline', '', 'hidden')}
  </footer>`;
 }
+function campaignButton(page, look) {
+  const active = Object.hasOwn(motionCampaigns, look);
+  const id = active ? look : templateById(page.template)?.season;
+  const selected = Object.hasOwn(motionCampaigns, id);
+  const action = selected
+    ? btn(
+        'motion-theme',
+        active ? 'check' : 'film',
+        motionCampaigns[id] + (active ? '' : ' animieren'),
+        'gd-theme-suggest',
+        id,
+        `aria-pressed="${active}"`
+      )
+    : '';
+  return `<div class="gd-theme-action" data-picked="${active}">${action}
+ <label class="gd-theme-pick">${selected ? '' : icon('film') + '<span>Aktionsstil wählen</span>'}${icon('chevron-down')}
+ <select data-theme-select aria-label="Aktionsstil wählen">
+ <option value="" disabled ${active ? '' : 'selected'}>Aktionsstil wählen</option>
+ ${choices(motionCampaigns, active ? id : '')}</select></label></div>`;
+}
 export function pageForm(page, multi, index) {
   const {look, frames, transition, overlay} = pageMotion(page);
-  return `${lookTiles(look)}
+  return `${campaignButton(page, look)}${lookTiles(look)}
   <label class="gd-motion-speed"><span>Dauer <output>${seconds(frames)}</output></span>
    <input type="range" data-frames min="25" max="300" step="5" value="${frames}" aria-label="Seitendauer in Sekunden" aria-valuetext="${seconds(frames)}">
   </label>

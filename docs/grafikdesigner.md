@@ -354,6 +354,17 @@ Unter **Video** kannst du den stummen Clip mit 25 Bildern pro Sekunde herunterla
 
 Der Export läuft lokal mit WebCodecs. Abhängig vom Browser stehen MP4 mit H.264 bis 1080p und WebM mit VP8 bis 720p zur Verfügung. Transparente Bereiche erscheinen im Video weiß. Die Auflösung steht am jeweiligen Format. Für die Übernahme in Takt gilt die Videogrenze von 8 MiB, für den Download 64 MiB. Bei größeren Dateien kürze die Dauer oder wähle eine kleinere Auflösung. Der direkte Versand hängt vom gewählten Kanal ab.
 
+### Aktionsstile
+
+Öffne **Animieren → Seite**. Bei einer Saisonvorlage schlägt Takt den passenden Anlass vor. Klicke z. B. auf **Black Friday animieren** für Lichtspuren und einen Vorhangübergang. Über den Pfeil wählst du einen anderen Anlass. Bei freien Entwürfen findest du alle 15 Varianten unter **Aktionsstil wählen**.
+
+[![Die Black Week mit vier Produkten, Lichtspuren und Vorhangübergang](bilder/designer-aktionsclips.jpg)](bilder/designer-aktionsclips.jpg)
+
+- Der Stil kombiniert Ebenenbewegung, Dauer, Effekt und Übergang. Verändere die Einstellungen oder wende den Stil auf alle ausgewählten Seiten an. Für einen Wochenprospekt wählst du zuerst **Einzelmotive erstellen** und übernimmst die gewünschten Produkte.
+- Probiere etwa Herzen zum Valentinstag, Funken für die Grillsaison oder fallende Blätter im Herbst. Unter **Effekt** lässt sich das Motiv auch unabhängig vom Anlass auswählen. Die Deko wird unter QR-Codes gezeichnet.
+- Eigene Pfade und manuelle Einstellungen einer Ebene haben Vorrang. Mit **Ebene zurücksetzen** übernimmt sie wieder das Verhalten des gewählten Stils. Ein Klick auf einen anderen Look wie **Ruhig** löst die Verknüpfung mit dem Aktionsstil. Prüfe bei Bedarf auch die eingestellte Dauer und den Übergang.
+- **Übernehmen** speichert deine Animation. **Als Video** führt zum Export. Die statischen Grafiken, Preise und Produkttexte bleiben unverändert.
+
 ### Bewegungspfade
 
 Lass das Produkt schweben oder bewege einen Preisstern samt Schrift. Öffne **Animieren → Ebene**, wähle das Foto oder die ganze Gruppe und klicke auf **Bewegungspfad**.

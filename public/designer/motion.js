@@ -1,3 +1,4 @@
+import {campaignMotion} from './motion-campaigns.js';
 import {alongPath, travelTable} from './travel.js';
 import {union, clamp, containsPoint} from './layers.js';
 
@@ -90,11 +91,25 @@ export function motionPlan(page, size) {
     const leader = items.find(l => l.type === 'photo') || items.find(l => l.type === 'text') || items[0];
     const box = union(items);
     const full = box.w >= size.width * 0.97 && box.h >= size.height * 0.97;
+    const preset = campaignMotion(look, items, box, size, photo);
+    const groupOverride = items.some(
+      l =>
+        l.motion?.path ||
+        itemMotion(l).effect !== 'auto' ||
+        itemMotion(l).start !== 0 ||
+        itemMotion(l).end !== 1000 ||
+        itemMotion(l).exit !== 'none'
+    );
     for (const l of items) {
       const control = itemMotion(l),
         auto = control.effect === 'auto';
-      const path = control.path ? travelTable(control.path, size) : null;
-      let effect = auto ? (path ? 'still' : automatic(look, leader, index)) : control.effect;
+      const movement = control.path || (!groupOverride && preset?.path);
+      const path = movement ? travelTable(movement, size) : null;
+      let effect = auto
+        ? path
+          ? 'still'
+          : (preset?.effect ?? automatic(look, leader, index))
+        : control.effect;
       if (auto && (full || items.some(x => x.locked))) effect = 'still';
       if (auto && items.length > 1 && (effect === 'type' || effect === 'trace')) effect = 'fade';
       const hero =
@@ -118,7 +133,7 @@ export function motionPlan(page, size) {
               Math.max(1, Math.floor((duration - 1) * (expressive ? 0.72 : 0.51)))
             );
       const outro = control.exit === 'none' ? 0 : Math.min(10, Math.floor((duration - 1) * 0.25));
-      const pivot = path && !control.path.group && items.length > 1 ? union([l]) : box;
+      const pivot = path && !movement.group && items.length > 1 ? union([l]) : box;
       layers.set(l, {
         layer: l,
         box: pivot,

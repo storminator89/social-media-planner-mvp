@@ -1,3 +1,4 @@
+import {actionTiming} from './motion-campaigns.js';
 import {checkCodes} from './qr-paint.js';
 import {formatFor} from '../workflows/design-formats.mjs';
 import {travelDialog} from './travel-dialog.js';
@@ -128,6 +129,14 @@ export function motionDialog(ctx, options = {}) {
     dirty = true;
     player.reset(rest(index));
   }
+  function applyCampaign(key, fromPick) {
+    const settings = actionTiming(key);
+    if (!settings) return;
+    pageUpdate(settings);
+    build();
+    q(fromPick ? '[data-theme-select]' : '[data-gd=motion-theme]')?.focus({preventScroll: true});
+    replay();
+  }
   function changeTarget(patch) {
     const target = current();
     if (!target) return;
@@ -236,6 +245,7 @@ export function motionDialog(ctx, options = {}) {
   }
   function change(e) {
     const el = e.target;
+    if (el.matches('[data-theme-select]')) return applyCampaign(el.value, true);
     if (el.matches('[data-video-format]')) {
       format = Number(el.value);
       return;
@@ -292,12 +302,24 @@ export function motionDialog(ctx, options = {}) {
       case 'motion-page':
         selectScene(Number(value));
         return;
-      case 'motion-look':
-        pageUpdate({look: value});
-        for (const b of form.querySelectorAll('[data-gd=motion-look]'))
-          b.setAttribute('aria-pressed', String(b === action));
+      case 'motion-theme':
+        return applyCampaign(value, false);
+      case 'motion-look': {
+        const previous = actionTiming(pageMotion(page()).look);
+        const patch = {look: value};
+        if (previous && previous.overlay === pageMotion(page()).overlay) patch.overlay = 'none';
+        pageUpdate(patch);
+        if (previous) {
+          build();
+          form
+            .querySelector('[data-gd=motion-look][data-value="' + value + '"]')
+            ?.focus({preventScroll: true});
+        } else
+          for (const b of form.querySelectorAll('[data-gd=motion-look]'))
+            b.setAttribute('aria-pressed', String(b === action));
         replay();
         return;
+      }
       case 'motion-all':
         for (const p of pages) p.motion = {...pageMotion(page())};
         dirty = true;
