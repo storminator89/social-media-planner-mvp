@@ -92,7 +92,7 @@ Hinterlege unter **Autopilot → Ziel & Quellen** ein öffentliches GitHub-Proje
 
 Bei WebM und unterstützten WebCodecs berechnet Takt die Zeitpunkte für Bild und Stimme aus dem Drehbuch. Für andere Formate prüft der Echtzeitexport den Versatz und bricht bei deutlichen Abweichungen ab. Prüfe das Ergebnis vor dem Speichern. Bei einem Abbruch kannst du im selben Fenster mit den bereits passenden Sprachsegmenten erneut exportieren.
 
-Mit **Einplanen** übernimmst du bis zu sechs Terminvorschläge gemeinsam in den Kalender. Das Zielkonto und die Freigabe für den tatsächlichen Versand wählst du weiterhin separat. Erneutes Öffnen desselben Treffers führt zur vorhandenen Kampagne.
+Mit **Einplanen** übernimmst du bis zu sechs Terminvorschläge gemeinsam in den Kalender. Die Zielkonten und den Versand bestätigst du anschließend unter [Woche prüfen](versand.md#woche-freigeben). Erneutes Öffnen desselben Treffers führt zur vorhandenen Kampagne.
 
 ### Neue Releases vorbereiten
 
@@ -130,7 +130,7 @@ Sobald mindestens zwei Kanäle ausgewählt sind, bietet **Eigener Text je Kanal*
 
 Im Prüfbereich ist **Entwurf** vorausgewählt. Wenn du für jeden Kanal einen eigenen Zeitpunkt möchtest, aktiviere **Termine je Kanal**. Takt erstellt dann pro gewähltem Beitrag und Netzwerk einen einzelnen Eintrag mit dem passenden Text und gegebenenfalls dem ausgewählten Bild. Für einen einzigen Kanal mit gespeicherten Zeiten heißt die Option **Posting-Zeiten nutzen**. Sie sucht am vorgeschlagenen Tag den ersten freien Termin aus den hinterlegten [Posting-Zeiten](#intelligente-posting-zeiten). Die Anzeige folgt der Zeitzone des Planers. Ohne passenden Slot bleibt die ursprüngliche Uhrzeit sichtbar. Alle Termine sind vor dem Speichern änderbar.
 
-Mit **Kalender → Einplanen** übernimmst du alle ausgewählten Termine in einem Schritt. Bei einer Kollision, einer Pause oder einer ungültigen Uhrzeit wird die gesamte Auswahl angehalten. Das Einplanen gibt keinen Versand frei. Bereite die [Übergabe an das Netzwerk](versand.md) anschließend getrennt vor.
+Mit **Kalender → Einplanen** übernimmst du alle ausgewählten Termine in einem Schritt. Bei einer Kollision, einer Pause oder einer ungültigen Uhrzeit wird die gesamte Auswahl angehalten. Das Einplanen gibt keinen Versand frei. Unter [Planung → Woche prüfen](versand.md#woche-freigeben) kannst du die gespeicherten Varianten aller geeigneten Kanäle gemeinsam für den Versand freigeben.
 
 ### Wochenplan aktivieren
 

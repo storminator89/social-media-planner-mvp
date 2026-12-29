@@ -2,6 +2,9 @@ import {createComposerAttachments} from './composer-attachments.js';
 import {createPlannerEditorial} from './planner-editorial.js';
 import {createQueueRefresh} from './queue-refresh.js';
 import {createQueueReviews, queueBatchCurrent} from './queue-reviews.js';
+import {mountWeekRelease} from './week-release.js';
+import {heldAppointments} from './week-release-model.js';
+import {calendarDeliveryBadges, weekReviewButton} from './week-release-view.js';
 import {createYouTubeHandoff, youtubeReceiptId} from './youtube-handoff.js';
 import {createEditorialHandoff} from './planner-handoff.js';
 import {renderComposerPreview} from './composer-preview.js';
@@ -271,12 +274,15 @@ function scheduleNeedsReview(post){return !!post.scheduleBinding&&inspectSchedul
 
 function renderCalendarSummary(visiblePosts){
   const enabled = new Set(state.channels.filter(c=>c.enabled).map(c=>c.id));
+  const held=heldAppointments(state,activitySnapshot);
   let eligible = 0;
   for(const post of visiblePosts){
-    if(post.status==='activity'||dateShiftProblem(post)||!enabled.has(post.channels[0]))continue;
+    if(post.status==='activity'||held.has(post.id)||dateShiftProblem(post)||!enabled.has(post.channels[0]))continue;
     if(++eligible===2)break;
   }
-  return activitySummary(visiblePosts,activitySnapshot,eligible>=2);
+  const filtered=channel!=='all'||!!query||!!postTag||calendarStatus!=='all';
+  return activitySummary(visiblePosts,activitySnapshot,eligible>=2,
+    range!=='month'&&weekReleaseAvailable()?weekReviewButton(filtered):'');
 }
 function downloadCalendar(){
   if(!plannerLoaded||!['calendar','list'].includes(view))return;
@@ -431,7 +437,8 @@ function render(){
   const root=$('#content');
 
   if(view==='home'){
-    root.innerHTML=renderHomeOverview(state,new Date(),{available:plannerLoaded,expanded:homeExpanded,icon,series});
+    root.innerHTML=renderHomeOverview(state,new Date(),{available:plannerLoaded,expanded:homeExpanded,icon,series,
+      weekAction:weekReleaseAvailable()?weekReviewButton():''});
     root.dataset.planningRenderedAt=planningRenderedAt;
     if(plannerLoaded&&!localFallback&&config.storageMode==='server'){
       void homeActions.show($('#home-actions'),state);
@@ -465,10 +472,13 @@ function render(){
     return;
   }
 
-  const cards=createPostCards({...model,cover,emptyState,isPreservedOriginalCopy,scheduleNeedsReview});
+  const deliveryBadges=calendarView&&weekReleaseAvailable()?calendarDeliveryBadges(state,activitySnapshot,channel):null;
+  const cards=createPostCards({...model,cover,emptyState,isPreservedOriginalCopy,scheduleNeedsReview,deliveryBadges,
+    held:deliveryBadges?heldAppointments(state,activitySnapshot):undefined});
   if(view==='queue'){
     root.innerHTML=renderPlanningQueue(model,{
       queueMode,queueStatus,journal,journalFilter,renderAgenda:cards.renderAgenda,
+      weekAction:weekReleaseAvailable()?weekReviewButton(channel!=='all'||!!query||!!postTag):'',
       renderDelivery:plannerLoaded&&queueMode!=='journal'?currentQueueDeliveryRenderer():undefined,
       actionsExpanded:expandedActions.has('queue')
     });
@@ -1522,11 +1532,41 @@ const {refresh:refreshJournal,reset:resetJournal}=journalController;
 
 // Home and editorial reviews can request a scoped read. Only refreshJournal
 // replaces the complete Queue snapshot and its delivery controls.
-function readJournalSnapshot(plannerState,providers=null,signal) {
+function readJournalSnapshot(plannerState,providers=null,signal,weekPosts=null) {
   return readPublicationSnapshot(plannerState,{
-    hosted:config.enableHostedProviderCallbacks===true,manual:manualPublications,providers,signal
+    hosted:config.enableHostedProviderCallbacks===true,manual:manualPublications,providers,signal,weekPosts
   });
 }
+
+function weekReleaseAvailable(){
+  return plannerLoaded&&!localFallback&&config.storageMode==='server'&&config.enableHostedProviderCallbacks===true;
+}
+
+mountWeekRelease({
+  dialog:$('#week-release'),root:$('#content'),readHistory:readJournalSnapshot,notify,
+  scheduleDrafts:options=>scheduleProposals(options),
+  read:()=>({
+    state,view,zone:currentZone(),getStoredMediaSize:store.getStoredMediaSize,
+    anchor:['calendar','list'].includes(view)?anchor:null,
+    available:weekReleaseAvailable()&&!saving&&!mediaLoading&&!workspacePlannerReading&&!workspaceRestoring&&
+      !store.mutationRequiresReload&&!queueAccounts.busy&&['calendar','list','queue','home'].includes(view)
+  }),
+  onClose(changed){
+    if(!changed)return;
+    resetJournal();
+    if(view==='queue')void refreshJournal();
+    if(view==='home'){void homeActions.refresh();deliveryWatch.show($('#delivery-watch'),state);}
+    if(['calendar','list'].includes(view)){activityRequest=null;refreshCalendarActivity();}
+  },
+  goTo({action,postId,channelId,provider},week){
+    if(action==='plan'){
+      anchor=week.first;range='week';channel='all';postTag=query='';calendarStatus='all';goView('calendar');
+    }else if(action==='connections'){
+      goView('connections');connectionsPanel.focusAccount(provider);
+    }else if(action==='edit')editProposal(postId);
+    else if(action==='queue'){resetJournal();focusDelivery(postId,channelId);}
+  }
+});
 
 const openEditorialHandoff = createEditorialHandoff({
   query: $, showInfo, manualPublications, currentZone, readJournalSnapshot, refreshJournal,
@@ -1895,7 +1935,10 @@ function bindScheduleActions({action}) {
     postTag = '';
     $('#search').value = '';
   }
-  action('date-shift', () => dateShiftUI?.open(periodPosts(relevantPosts()).map(post => post.id)));
+  action('date-shift', () => {
+    const held=heldAppointments(state,activitySnapshot);
+    dateShiftUI?.open(periodPosts(relevantPosts()).filter(post=>!held.has(post.id)).map(post=>post.id));
+  });
   action('queue-calendar', button => openQueueCalendar(button));
   action('find-posting-time', () => {
     if (!saving && !mediaLoading && queuePanel?.openSearch())
@@ -2145,7 +2188,7 @@ queuePanel=createSavedQueuePanel({
   onApply:post=>{$('#calendar-reschedule-summary').hidden=true;composerTiming.select(post);$('#post-date').value=post.scheduledAt.slice(0,10);$('#post-time').value=post.scheduledAt.slice(11);populateZoneSelect($('#post-zone'),post.timeZone);renderPreview();}
 });
 
-const {refreshBriefing,showCampaigns,openEditorialPlan,editProposal}=createPlannerEditorial({
+const {refreshBriefing,showCampaigns,openEditorialPlan,editProposal,scheduleProposals}=createPlannerEditorial({
   query:$,persist,notify,render,openComposer,blocked:calendarRescheduleBusy,
   setSaving:value=>{saving=value},
   refreshMorning:()=>{void homeMorning?.refresh()},

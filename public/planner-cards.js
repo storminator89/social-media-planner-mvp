@@ -25,18 +25,35 @@ export function createPostCards({
   postTag = '',
   calendarStatus = 'all',
   cover,
+  deliveryBadges,
+  held,
   emptyState,
   isPreservedOriginalCopy = () => false,
   scheduleNeedsReview
 }) {
   const isQueue = view === 'queue';
   const isCalendar = view === 'calendar';
-  function badge(post) {
+  function badge(post, delivery) {
+    if (delivery) return delivery.html;
     const status = planningStatus(post, {needsReview: scheduleNeedsReview(post)});
     return `<span class="status ${status.kind}" title="Planungsstatus · kein Veröffentlichungsnachweis">${status.label}</span>`;
   }
   function shownTime(post) {
     return post.calendarTime || calendarTime(post, zone);
+  }
+
+  function dragAttributes(post) {
+    return held?.has(post.id) ? '' : `draggable="true" data-calendar-post="${esc(post.id)}"`;
+  }
+  function deliveryInfo(post) {
+    return !isQueue && post.status === 'scheduled' && deliveryBadges?.(post);
+  }
+  function appointmentAction(post) {
+    const title = esc(post.calendarTitle ?? displayTitle(post));
+    if (held?.has(post.id)) {
+      return `<button type="button" class="calendar-reschedule" data-week-receipt="${esc(post.id)}" data-week-day="${esc(shownTime(post).local.slice(0,10))}" aria-haspopup="dialog" aria-controls="week-release" aria-label="Versand für ${title} ansehen">Versand ansehen</button>`;
+    }
+    return `<button type="button" class="calendar-reschedule" data-reschedule-post="${esc(post.id)}" aria-label="${title} verschieben">Verschieben</button>`;
   }
   function calendarContext(post) {
     const t = shownTime(post);
@@ -60,12 +77,15 @@ export function createPostCards({
       draft && editedAt?.format && Number.isFinite(Date.parse(post.updatedAt))
         ? editedAt.format(new Date(post.updatedAt))
         : '';
-    const content = post.calendarText ?? (channel === 'all' ? post.text : effectiveText(post, channel));
+    const targets = post.calendarChannels ?? post.channels;
+    const selected = isCalendar && channel === 'all' && targets.length === 1 ? targets[0] : channel;
+    const content = post.calendarText ?? (selected === 'all' ? post.text : effectiveText(post, selected));
     const variants = post.calendarChannels
       ? post.calendarChannels.filter(id => hasTextVariant(post, id)).length
       : variantCount(post);
     const preview = content || (!title ? (post.calendarTitle ?? displayTitle(post)) : '');
-    return `${view === 'calendar' ? '<div class="calendar-post-wrap">' : ''}<button class="post-card" data-post-id="${esc(post.id)}" ${typeof occurrence === 'string' ? `data-draft-occurrence="${esc(occurrence)}" ` : ''}${view === 'calendar' ? `draggable="true" data-calendar-post="${esc(post.id)}"` : ''} aria-label="${title ? esc(title) + ', ' : ''}${original ? 'Original-Entwurf, ' : ''}${esc(post.calendarTitle ?? displayTitle(post))}, ${draft ? 'Entwurf' + (updated ? ', bearbeitet ' + esc(updated) : '') : `geplant ${esc(clock)} Uhr, ${esc(zone)}`}${esc(postLabelDescription(post))}">
+    const deliveryStatus = deliveryInfo(post);
+    return `${view === 'calendar' ? '<div class="calendar-post-wrap">' : ''}<button class="post-card" data-post-id="${esc(post.id)}" ${typeof occurrence === 'string' ? `data-draft-occurrence="${esc(occurrence)}" ` : ''}${isCalendar ? dragAttributes(post) : ''} ${(deliveryStatus ? `aria-description="${esc(deliveryStatus.description)}"` : '')} aria-label="${title ? esc(title) + ', ' : ''}${original ? 'Original-Entwurf, ' : ''}${esc(post.calendarTitle ?? displayTitle(post))}, ${draft ? 'Entwurf' + (updated ? ', bearbeitet ' + esc(updated) : '') : `geplant ${esc(clock)} Uhr, ${esc(zone)}`}${esc(postLabelDescription(post))}">
     <div class="post-card-head">
       <span class="post-time" title="${draft ? 'Zuletzt bearbeitet · ' : ''}${esc(zone)}">${icon(draft ? 'edit' : 'clock')}${updated ? `<time datetime="${esc(post.updatedAt)}">${esc(updated)}</time>` : draft ? 'Entwurf' : esc(clock)}</span>
       ${post.status === 'draft' && !post.channels.length ? '<span class="draft-continue">Ohne Kanal</span>' : stack(post.calendarChannels ?? post.channels)}
@@ -73,11 +93,11 @@ export function createPostCards({
     ${cover(post)}${title ? `<strong class="post-card-title">${esc(title)}</strong>` : ''}${original ? '<span class="original-draft-badge">Original-Entwurf</span>' : ''}
     ${preview ? `<p class="post-card-text">${esc(preview)}</p>` : ''}${calendarContext(post)}${postLabels(post)}
     <div class="post-card-footer">
-      ${draft ? '' : badge(post)}
+      ${draft ? '' : badge(post, deliveryStatus)}
       ${variants ? `<span class="variant-count" title="${variants} individuelle Kanaltexte">${icon('layers')}${variants}</span>` : ''}
       ${draft ? `<span class="draft-continue">${icon('edit')} Bearbeiten</span>` : ''}
     </div>
-  </button>${view === 'calendar' ? `<button type="button" class="calendar-reschedule" data-reschedule-post="${esc(post.id)}" aria-label="${esc(post.calendarTitle ?? displayTitle(post))} verschieben">Verschieben</button></div>` : ''}`;
+  </button>${isCalendar ? appointmentAction(post) + '</div>' : ''}`;
   }
 
   function monthCard(p) {
@@ -87,7 +107,7 @@ export function createPostCards({
     const time = esc(p.calendarTime.local.slice(11, 16));
     const needsReview = scheduleNeedsReview(p);
     const status = planningStatus(p, {needsReview});
-    return `<div class="calendar-post-wrap month-post-wrap"><button class="month-post" draggable="true" data-calendar-post="${esc(p.id)}" data-post-id="${esc(p.id)}" aria-label="${title}, ${time} Uhr ${esc(zone)}, ${status.label}${esc(postLabelDescription(p, needsReview))}" title="${title} · ${status.label}">${needsReview ? '<span class="schedule-review-badge" aria-label="Termin prüfen">!</span>' : ''}${platform((p.calendarChannels ?? p.channels)[0], 'tiny')}<span>${time} ${title}</span></button><button type="button" class="calendar-reschedule" data-reschedule-post="${esc(p.id)}" aria-label="${title} verschieben">Verschieben</button></div>`;
+    return `<div class="calendar-post-wrap month-post-wrap"><button class="month-post" ${dragAttributes(p)} data-post-id="${esc(p.id)}" aria-label="${title}, ${time} Uhr ${esc(zone)}, ${status.label}${esc(postLabelDescription(p, needsReview))}" title="${title} · ${status.label}">${needsReview ? '<span class="schedule-review-badge" aria-label="Termin prüfen">!</span>' : ''}${platform((p.calendarChannels ?? p.channels)[0], 'tiny')}<span>${time} ${title}</span></button>${appointmentAction(p)}</div>`;
   }
 
   function agendaRow(post, renderDelivery) {
@@ -98,9 +118,10 @@ export function createPostCards({
       ? ''
       : (post.calendarChannels ?? post.channels).map(channelName).filter(Boolean).join(' · ');
     const descriptionId = esc('planning-hint-' + post.id);
+    const deliveryStatus = deliveryInfo(post);
     const time = post.calendarTime.local.slice(11, 16);
     const title = (isQueue && post.title?.trim()) || post.calendarTitle || displayTitle(post);
-    const editor = `<button class="agenda-post" data-post-id="${esc(post.id)}" ${isQueue ? `aria-describedby="${descriptionId}"` : ''} aria-label="${esc(title)}, ${esc(time)} Uhr, ${esc(zone)}${esc(postLabelDescription(post))}"><span class="agenda-time">${esc(time)}</span>${cover(post, 'agenda-cover')}<div class="agenda-body"><strong>${esc(title)}</strong>${context ? `<p>${esc(context)}</p>` : ''}${calendarContext(post)}${postLabels(post)}${isQueue ? renderPlanningHint(post, state.channels, {compact: true}) : ''}</div>${delivery ? '' : stack(post.calendarChannels ?? post.channels)}${badge(post)}${icon('chevron-right')}</button>`;
+    const editor = `<button class="agenda-post" data-post-id="${esc(post.id)}" ${isQueue ? `aria-describedby="${descriptionId}"` : (deliveryStatus ? `aria-description="${esc(deliveryStatus.description)}"` : '')} aria-label="${esc(title)}, ${esc(time)} Uhr, ${esc(zone)}${esc(postLabelDescription(post))}"><span class="agenda-time">${esc(time)}</span>${cover(post, 'agenda-cover')}<div class="agenda-body"><strong>${esc(title)}</strong>${context ? `<p>${esc(context)}</p>` : ''}${calendarContext(post)}${postLabels(post)}${isQueue ? renderPlanningHint(post, state.channels, {compact: true}) : ''}</div>${delivery ? '' : stack(post.calendarChannels ?? post.channels)}${badge(post, deliveryStatus)}${icon('chevron-right')}</button>`;
     if (isQueue) {
       const priority = queuePriorityAvailable(state, post, channel)
         ? `<button type="button" class="button subtle queue-priority-action" data-queue-priority="${esc(post.id)}" aria-label="${esc(title)} priorisieren">Priorisieren</button>`
@@ -110,7 +131,7 @@ export function createPostCards({
       return `<article class="queue-planned-card">${editor}<div class="queue-planned-actions">${actions}${priority}</div></article>`;
     }
     if (!isCalendar) return editor;
-    return `<div class="calendar-post-wrap">${editor}<button type="button" class="calendar-reschedule" data-reschedule-post="${esc(post.id)}" aria-label="${esc(title)} verschieben">Verschieben</button></div>`;
+    return `<div class="calendar-post-wrap">${editor}${appointmentAction(post)}</div>`;
   }
 
   function renderAgenda(posts, {renderDelivery = () => ''} = {}) {

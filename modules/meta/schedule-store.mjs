@@ -143,15 +143,16 @@ export function scheduleReceipt(job, publication) {
   };
 }
 
-export async function listScheduleJobs(db, siteOrigin, owner) {
+export async function listScheduleJobs(db, siteOrigin, owner, scope = null) {
   const {results} = await stmt(db, `SELECT job.*,r.provider,r.status,r.source_post_id,r.source_variant_id,
       r.source_channel_id,r.target_label,r.recorded_at_ms,r.remote_id,r.warning
     FROM meta_scheduled_publications AS job
     JOIN meta_publications AS r ON r.id=job.id AND r.site_origin=job.site_origin AND r.owner_id=job.owner_id
     WHERE job.site_origin=? AND job.owner_id=?
+      ${scope ? 'AND r.source_post_id IN (SELECT value FROM json_each(?))' : ''}
     ORDER BY CASE WHEN job.state='active' AND r.status IN ('review','processing') THEN job.scheduled_at_ms END ASC NULLS LAST,
       MAX(job.updated_at_ms,COALESCE(r.recorded_at_ms,0)) DESC, job.id
-    LIMIT ?`, siteOrigin, owner, listLimit + 1).all();
+    LIMIT ?`, siteOrigin, owner, ...(scope ? [JSON.stringify(scope.posts)] : []), listLimit + 1).all();
   return {jobs: results.slice(0,listLimit).map(row => scheduleReceipt(row,row)), hasMore: results.length > listLimit};
 }
 

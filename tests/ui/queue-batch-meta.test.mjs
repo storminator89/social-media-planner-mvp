@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {approveMetaSlot,previewMetaSlot} from '../../public/queue-batch-meta.js';
+import {approveMetaSlot,previewMetaSlot,previewMetaWeekSlot} from '../../public/queue-batch-meta.js';
 import {batchRequest} from '../../public/queue-batch-request.js';
 import {scheduleIssueMessage} from '../../public/schedule-feedback.js';
 
@@ -42,6 +42,40 @@ function fixture({provider='facebook',media=null,direct=false,due=start+600000}=
   return {item,options,calls,responses,review,receipt,meta,ig,load:()=>previewMetaSlot(item,options),
     approve:value=>approveMetaSlot(item,value,options)};
 }
+
+test('a weekly Facebook Reel requires a sealed preview and the full native lead at confirmation',async()=>{
+  const h=fixture({media:video,due:start+11*60000});
+  h.review.schedule.nativeFacebook=true;
+  h.receipt.nativeFacebook=true;
+  await assert.rejects(h.load(),rejectSecret);
+  assert.equal(h.calls.length,0);
+  const result=await previewMetaWeekSlot(h.item,h.options);
+  assert.equal(result.nativeFacebook,true);
+  assert.equal((await approveMetaSlot(h.item,result,{...h.options,now:()=>start+1})).state,'blocked');
+  assert.deepEqual(h.calls.map(c=>c.path),[ready,preview]);
+  assert.deepEqual(await h.approve(result),{state:'scheduled'});
+  assert.equal(h.calls[2].keepalive,true);
+  const mismatch=fixture({media:video,due:start+3600000});
+  mismatch.review.schedule.nativeFacebook=true;
+  const other=await previewMetaWeekSlot(mismatch.item,mismatch.options);
+  assert.equal((await mismatch.approve(other)).state,'unconfirmed');
+});
+
+test('hourly and native Meta schedules are exclusive and bound to the reviewed provider',async()=>{
+  const h=fixture({provider:'instagram',media:picture});
+  h.review.schedule.hourly=true;
+  const result=await previewMetaWeekSlot(h.item,h.options);
+  assert.equal(result.hourly,true);
+  assert.equal(result.nativeFacebook,undefined);
+  assert.deepEqual(await h.approve(result),{state:'scheduled'});
+  h.review.schedule.nativeFacebook=true;
+  await assert.rejects(previewMetaWeekSlot(h.item,h.options),rejectSecret);
+  delete h.review.schedule.hourly;
+  await assert.rejects(previewMetaWeekSlot(h.item,h.options),rejectSecret);
+  const fb=fixture({due:start+3600000});
+  Object.assign(fb.review.schedule,{hourly:true,nativeFacebook:true});
+  await assert.rejects(previewMetaWeekSlot(fb.item,fb.options),rejectSecret);
+});
 
 test('batch preview and explicit approval bind the saved source, Page or direct target and exact appointment',async () => {
   for (const config of [{},{media:picture,direct:true},{provider:'instagram',media:picture},

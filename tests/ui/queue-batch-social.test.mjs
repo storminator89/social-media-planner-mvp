@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {previewSocialSlot,approveSocialSlot} from '../../public/queue-batch-social.js';
+import {previewSocialSlot,approveSocialSlot,readLinkedInPages,previewLinkedInPageSlot} from '../../public/queue-batch-social.js';
 import {scheduleIssueMessage} from '../../public/schedule-feedback.js';
 
 const time = Date.parse('2026-12-10T09:30:00.000Z');
@@ -46,6 +46,31 @@ for (const provider of ['threads','linkedin']) test(provider+' previews the save
     [base+'preview',{source:{postId:'winter-1',channelId:'studio',revision:7}}],
     [base+'schedule',{id,confirm:true}]
   ]);
+});
+
+test('Page reviews reject copied choices, a changed organization and any implicit member fallback',async()=>{
+  const org={id:'945',name:'Atelier'},other={id:'773',name:'Stadtgarten'};
+  const connected={configured:true,connected:true,pages:[org,other]};
+  for(const payload of [{...connected,connected:false},{...connected,configured:false},{...connected,pages:[org,org]},
+      {...connected,pages:[{id:'member',name:'Falsch'}]},{...connected,pages:[{id:'4',name:'<b>Kanal</b>'}]}]){
+    await assert.rejects(readLinkedInPages(options(payload)));
+  }
+  const {pages}=await readLinkedInPages(options(connected));
+  assert.equal(pages.length,2);
+  assert.ok(Object.isFrozen(pages[0]));
+  const input={...item,provider:'linkedin'};
+  const data={...review,provider:'linkedin',organizationId:org.id,targetLabel:'Unternehmensseite · '+org.name,hourly:true};
+  assert.throws(()=>previewLinkedInPageSlot(input,org,options(data)));
+  assert.throws(()=>previewLinkedInPageSlot(item,pages[0],options(data)));
+  await assert.rejects(previewLinkedInPageSlot(input,pages[1],options(data)),safe);
+  for(const patch of [{organizationId:other.id},{targetLabel:'Atelier'},{organizationId:undefined},{state:'scheduled'}]){
+    await assert.rejects(previewLinkedInPageSlot(input,pages[0],options({...data,...patch})),safe);
+  }
+  await assert.rejects(previewSocialSlot(input,options(data)),safe);
+  const selected=await previewLinkedInPageSlot(input,pages[0],options(data));
+  assert.equal(selected.page.id,org.id);
+  assert.equal(selected.hourly,true);
+  assert.equal((await approveSocialSlot(input,{...selected,page:pages[1]},options(receipt))).state,'blocked');
 });
 
 const changes = [{provider:'linkedin'},{postId:'other'},{channelId:'other'},{revision:8},

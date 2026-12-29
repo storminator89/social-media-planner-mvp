@@ -17,6 +17,29 @@ const requestOptions = {
   headers: {Accept: 'application/json', 'X-Planner-Request': '1'}
 };
 
+// Only the week review may replace a truncated account feed with a scoped
+// one. Never infer completeness from a missing row on the first page.
+async function scopedHistory(source, scope, signal) {
+  const {revision, posts} = scope;
+  if (!Number.isSafeInteger(revision) || revision < 0 || !posts.length || posts.length > 64 ||
+      posts.some(id => typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(id)) ||
+      new Set(posts).size !== posts.length) throw Error();
+  const [path, decode] = {
+    meta: [metaPath + 'history', readMetaHistory],
+    schedule: [metaPath + 'schedule', readMetaSchedule],
+    social: ['/api/providers/social/publishing/history', readSocialHistory]
+  }[source];
+  const query = new URLSearchParams({revision, posts: posts.join(',')});
+  const {response, value} = await boundedRequest(path + '?' + query, {...requestOptions, signal});
+  if (response.status !== 200 || response.redirected ||
+      !/^application\/json(?:\s*;|$)/i.test(response.headers.get('Content-Type') ?? '') ||
+      value?.scope?.revision !== revision || JSON.stringify(value.scope.posts) !== JSON.stringify(posts))
+    throw Error();
+  const page = decode(value);
+  if (page.hasMore || (page.jobs ?? page.receipts).some(row => !posts.includes(row.postId))) throw Error();
+  return page;
+}
+
 // Providers retain their distinct status and content-type contracts. Every
 // successful payload still passes through its channel-specific decoder.
 export async function loadMetaHistory({signal} = {}) {
@@ -145,11 +168,17 @@ function sources(plannerState, {hosted, manual, providers, load, signal}) {
 
 export async function readPublicationSnapshot(
   plannerState,
-  {hosted, manual, providers = null, signal, load = readers}
+  {hosted, manual, providers = null, signal, load = readers, weekPosts = null}
 ) {
   const requests = sources(plannerState, {hosted, manual, providers, load, signal});
   const entries = Object.entries(requests);
-  const results = await Promise.allSettled(entries.map(async ([, read]) => read()));
+  const scope = weekPosts && {revision: plannerState.revision, posts: [...weekPosts]};
+  const results = await Promise.allSettled(entries.map(async ([source, read]) => {
+    const first = await read();
+    if (!scope || !first?.hasMore || !['meta','schedule','social'].includes(source)) return first;
+    try { return await scopedHistory(source, scope, signal); }
+    catch { return first; } // Keep known receipts and leave the incomplete source blocked.
+  }));
   if (signal?.aborted) throw Object.assign(Error('Anfrage abgebrochen.'), {name: 'AbortError'});
   const historyCoverage = {};
   const data = {};
@@ -176,6 +205,7 @@ export async function readPublicationSnapshot(
   return {
     phase: 'ready',
     plannerState,
+    ...(scope && {weekPosts: scope.posts}),
     manual: data.manual ?? [],
     meta: data.meta?.receipts ?? [],
     bluesky: data.bluesky?.receipts ?? [],

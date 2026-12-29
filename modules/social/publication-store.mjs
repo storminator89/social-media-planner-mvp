@@ -241,7 +241,7 @@ export function receipt(row) {
     ...(Object.hasOwn(row,'source_matches')?{sourceMatches:row.source_matches===null?null:row.source_matches===1}:{})};
 }
 
-export async function history(db,{siteOrigin,owner,sites}) {
+export async function history(db,{siteOrigin,owner,sites},scope=null) {
   const part=(table,match,filter)=>`SELECT r.id,r.provider,r.state,r.recorded_at_ms,r.remote_id,r.due_at_ms,
     r.target_label,r.source_post_id,r.source_channel_id,r.scheduled_at,r.timezone,
     ${table==='pinterest_publications'?'r.board_name':'NULL'} AS board_name,
@@ -255,8 +255,9 @@ export async function history(db,{siteOrigin,owner,sites}) {
   // TikTok receives only the video. Editing the clipboard text later must not invite another upload.
   const videos=part('tiktok_publications',`EXISTS (SELECT 1 ${matchesContent('tiktok',false)}) AND ${matchesVideo}`,'r.site_id=?');
   const {results}=await statement(db,`SELECT * FROM (${texts} UNION ALL ${pins} UNION ALL ${reddit} UNION ALL ${videos})
+    ${scope ? 'WHERE source_post_id IN (SELECT value FROM json_each(?))' : ''}
     ORDER BY CASE WHEN state='scheduled' THEN due_at_ms END ASC NULLS LAST,recorded_at_ms DESC,id LIMIT 201`,
     siteOrigin,owner,sites.linkedin,sites.threads,siteOrigin,owner,sites.pinterest,siteOrigin,owner,sites.reddit,
-    siteOrigin,owner,sites.tiktok).all();
+    siteOrigin,owner,sites.tiktok,...(scope ? [JSON.stringify(scope.posts)] : [])).all();
   return {receipts:results.slice(0,200).map(receipt),hasMore:results.length>200};
 }

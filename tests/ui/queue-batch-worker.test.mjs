@@ -10,6 +10,10 @@ import {approvePinSlot,previewPinSlot,readBatchBoards} from '../../public/queue-
 import {createBatchSession} from '../../public/queue-batch-session.js';
 import {approveSocialSlot,previewSocialSlot} from '../../public/queue-batch-social.js';
 import {readQueueMetaLogins} from '../../public/queue-login-meta.js';
+import {readPublicationSnapshot} from '../../public/publication-history.js';
+import {releaseWeek,weekEntries} from '../../public/week-release-model.js';
+import {prepareWeek,approveWeekItem,previewWeekItem} from '../../public/week-release-providers.js';
+import {createWeekSession} from '../../public/week-release-session.js';
 import {createSitesHandler} from '../../worker/handler.mjs';
 import {D1TestAdapter,R2TestAdapter} from '../data/support.mjs';
 import {createProviderFixture,fixtureResponse} from '../oauth/linkedin-provider-fixture.mjs';
@@ -211,7 +215,7 @@ async function setup(t,{withPin=false,moreBoards=false,reportedBoardId}={}) {
     assert.ok(!schedule.hasMore&&!journal.hasMore);
     return [...schedule.jobs,...journal.receipts];
   }
-  return {options:{fetcher,now},tick,items,submissions,posts,batchWrites,saved,save,json,jobs,candidates,targets,pins,boards};
+  return {options:{fetcher,now},tick,items,submissions,posts,batchWrites,saved,save,json,jobs,candidates,targets,pins,boards,store};
 }
 
 function openSession(t,h,fetcher=h.options.fetcher){
@@ -473,3 +477,91 @@ for(const change of ['a renamed board','an expired review']){
     assert.deepEqual(h.submissions,[]);
   });
 }
+
+test('one weekly approval stores independent jobs for five channels and a later single target, then dispatches unattended exactly once',async t=>{
+  const h=await setup(t,{withPin:true});
+  // Use the real browser adapters and Worker handlers with isolated D1 and R2.
+  globalThis.fetch.mock.mockImplementation(h.options.fetcher);
+  const later=due+180*minute;
+  const slot=new Date(later).toISOString();
+  const extra=structuredClone(h.saved.posts[0]);
+  const fb=extra.variants.find(v=>v.channelId==='channel-facebook');
+  Object.assign(extra,{id:'later',scheduledAt:slot,variants:[{...fb,id:'extra-facebook',
+    scheduledAt:slot,body:'Noch ein Ateliertermin'}]});
+  h.saved.posts.push(extra);
+  await h.save(h.saved);
+  const plan=await h.store.load();
+  const entries=weekEntries(plan,releaseWeek(new Date('2030-05-04T12:00')),timezone);
+  assert.equal(entries.length,2);
+  const prepare=()=>prepareWeek(plan,entries,{
+    signal:new AbortController().signal,siteOrigin:origin,now:h.options.now,getStoredMediaSize:h.store.getStoredMediaSize,
+    readHistory:(state,providers,signal,weekPosts)=>readPublicationSnapshot(state,{hosted:true,providers,signal,weekPosts,manual:{list:async()=>[]}})
+  });
+  const data=await prepare();
+  let view;
+  const session=createWeekSession(data.rows,{...data,now:h.options.now,current:()=>true,
+    onChange:next=>view=next,preview:previewWeekItem,approve:approveWeekItem});
+  t.after(()=>session.close());
+  await session.start();
+  assert.equal(view.counts.posts,2);
+  assert.equal(view.counts.total,6);
+  assert.equal(view.counts.ready,5,JSON.stringify(view.rows.map(r=>[r.provider,r.state,r.message])));
+  assert.equal(view.rows.find(r=>r.provider==='linkedin').state,'choose');
+  await session.chooseTarget('linkedin','member');
+  assert.equal(view.counts.selected,6,JSON.stringify(view.rows.map(r=>[r.provider,r.state,r.message])));
+  assert.deepEqual(await h.jobs(),[]);
+  assert.deepEqual(h.posts,[]);
+  await Promise.all([session.confirm(),session.confirm()]);
+  assert.equal(view.counts.accepted,6,JSON.stringify(view.rows.map(r=>[r.provider,r.state,r.message])));
+  assert.equal(h.batchWrites.filter(path=>path.endsWith('/schedule')).length,6);
+  assert.equal(session.close(),true);
+  assert.equal((await h.jobs()).length,6);
+  assert.deepEqual((await prepare()).rows.map(r=>r.state),Array(6).fill('scheduled'));
+  assert.deepEqual(h.submissions,[]);
+  await h.tick(due-1);
+  assert.deepEqual(h.submissions,[]);
+  await h.tick(due);
+  await h.tick(due+minute);
+  assert.equal(h.submissions.length,5);
+  await h.tick(later);
+  await h.tick(later+minute);
+  assert.equal(h.submissions.length,6);
+  assert.deepEqual(h.submissions.at(-1),{provider:'facebook',text:extra.variants[0].body,time:later});
+  assert.deepEqual(h.posts.sort(),[...h.targets,'facebook'].sort());
+  assert.deepEqual((await prepare()).rows.map(r=>r.state),Array(6).fill('published'));
+
+  // When the global account history is truncated, the dedicated lookup
+  // must find only the selected source IDs, including old and completed jobs.
+  const truncated=async()=>({hasMore:true,receipts:[],jobs:[],readyProviders:[]});
+  const lookup=(posts,revision=plan.revision)=>readPublicationSnapshot({...plan,revision},{
+    hosted:true,providers:h.targets,weekPosts:posts,manual:{list:async()=>[]},
+    load:{meta:truncated,schedule:truncated,social:truncated}
+  });
+  const subset=await lookup([postId]);
+  assert.equal(subset.historyCoverage.meta,true);
+  assert.equal(subset.historyCoverage.schedule,true);
+  assert.equal(subset.historyCoverage.social,true);
+  assert.equal(subset.meta.length,2);
+  assert.equal(subset.schedule.jobs.length,2);
+  assert.equal(subset.social.length,3);
+  assert.ok([...subset.meta,...subset.schedule.jobs,...subset.social].every(row=>row.postId===postId));
+  assert.equal((await lookup([postId,'later'])).schedule.jobs.length,3);
+  for(const [ids,revision] of [[[postId],plan.revision-1],[['missing']],[[postId,postId]]]){
+    const invalid=await lookup(ids,revision);
+    for(const source of ['meta','schedule','social'])assert.equal(invalid.historyCoverage[source],false);
+  }
+  for(const base of [meta+'history',meta+'schedule',social+'history']){
+    const query='?revision='+plan.revision+'&posts='+postId;
+    for(const [url,headers] of [[base+query,{}],[base+query+'&posts=other',{'X-Planner-Request':'1'}],
+      [base+query+'&target=external',{'X-Planner-Request':'1'}],[base+query+',other',{'X-Planner-Request':'1'}]]){
+      assert.equal((await h.options.fetcher(url,{headers})).status,400);
+    }
+  }
+  globalThis.fetch.mock.mockImplementation(async url=>Response.json({
+    receipts:[],hasMore:false,readyProviders:[],jobs:[],enabled:true,runnerReady:true,
+    scope:{revision:plan.revision,posts:['later']}
+  }));
+  const wrong=await lookup([postId]);
+  for(const source of ['meta','schedule','social'])assert.equal(wrong.historyCoverage[source],false);
+  assert.equal(h.submissions.length,6);
+});

@@ -67,6 +67,7 @@ function clearHistory(journal,latest,postId,channelId,provider) {
 // The click handler and the final check always create a fresh reader.
 function createReader(state,journal,{now=Date.now(),channel='all',getStoredMediaSize},mode) {
   const unavailable=()=>[];
+  if (journal?.weekPosts && mode!=='week') return unavailable;
   if (channel!=='all' || !Number.isSafeInteger(state?.revision) || state.revision<0 ||
       journal?.phase!=='ready' || journal.plannerState!==state ||
       journal.historyCoverage?.manual!==true || !Array.isArray(journal.manual)) return unavailable;
@@ -76,7 +77,8 @@ function createReader(state,journal,{now=Date.now(),channel='all',getStoredMedia
     const posts=new Map();
     for (const post of state.posts) posts.set(post.id,posts.has(post.id)?null:post);
     const latest=latestDeliveries(journal);
-    return postId=>readCandidates(state,journal,posts.get(postId),latest,now,getStoredMediaSize,mode);
+    return postId=>journal.weekPosts&&!journal.weekPosts.includes(postId)?[]:
+      readCandidates(state,journal,posts.get(postId),latest,now,getStoredMediaSize,mode);
   } catch {
     return unavailable;
   }
@@ -84,6 +86,12 @@ function createReader(state,journal,{now=Date.now(),channel='all',getStoredMedia
 
 export function createBatchCandidateReader(state,journal,options={}) {
   return createReader(state,journal,options,'schedule');
+}
+
+// A week may include single-channel posts and the remaining unsent variants
+// of a partially approved appointment. Keep the Queue's joint minimum intact.
+export function createWeekCandidateReader(state,journal,options={}) {
+  return createReader(state,journal,options,'week');
 }
 
 export function batchCandidates(state,journal,postId,options) {
@@ -141,10 +149,11 @@ function connectionRoute(state,journal,post,ref,now,size) {
 // Each server preview still verifies the saved variant, grant and appointment.
 function readCandidates(state,journal,post,latest,now,getStoredMediaSize,mode) {
   const immediate=mode==='immediate',connections=mode==='connections';
+  const week=mode==='week',minimum=week?1:2;
   try {
     const postId=post?.id;
     if (!validId(postId) || post.cover || Object.hasOwn(post,'media') || post.publishedAt || post.publishedUrl ||
-        !Array.isArray(post.channels) || post.channels.length<2 || !post.channels.every(validId) ||
+        !Array.isArray(post.channels) || post.channels.length<minimum || !post.channels.every(validId) ||
         new Set(post.channels).size!==post.channels.length ||
         (immediate ? !draftEligible(post) : !eligibleTime(post,state,now))) return [];
     if (connections && !jointSelection(state,journal,post)) return [];
@@ -163,8 +172,10 @@ function readCandidates(state,journal,post,latest,now,getStoredMediaSize,mode) {
       if (immediate && (!joint.has(provider) || !composerReviewHistoryReady(state,journal,
           {postId,provider,channelId,revision:state.revision}))) continue;
       const media=files[0]??null;
-      // Video requires the explicit Page selection and individual review.
-      if(media?.type==='video/mp4' && ['facebook','linkedin'].includes(provider)) continue;
+      // Only the weekly flow has an explicit LinkedIn Page picker and a
+      // dedicated, schedule-only Facebook Reel preview.
+      if(!week && media?.type==='video/mp4' && ['facebook','linkedin'].includes(provider)) continue;
+      if(week && media && (!Number.isSafeInteger(size(media.id)) || size(media.id)<1)) continue;
       if (media && (!media.name.trim() || !media.name.isWellFormed() || !media.alt.isWellFormed() ||
           /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(media.name))) continue;
       if (metaHref && media && (getStoredMediaSize || connections || immediate)) {
@@ -187,7 +198,7 @@ function readCandidates(state,journal,post,latest,now,getStoredMediaSize,mode) {
         ...(immediate?{mode:'immediate',scheduledAt:null,timezone:null}:{scheduledAt:post.scheduledInstant,timezone:post.timeZone})});
     }
     if (connections && candidates.length!==post.channels.length) return [];
-    return candidates.length>=2?candidates:[];
+    return candidates.length>=minimum?candidates:[];
   } catch {
     // Invalid local times, bindings and ambiguous saved media require review.
     return [];

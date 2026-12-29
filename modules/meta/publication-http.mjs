@@ -2,6 +2,7 @@ import {cloudMinutes} from '../automation/cloud-config.mjs';
 import {boundedJSON, trustedRequestOwner} from '../oauth/http-primitives.mjs';
 import {getMetaConnection} from './oauth-store.mjs';
 import {readMetaPublicationHistory} from './publication-history.mjs';
+import {receiptScope} from '../providers/receipt-scope.mjs';
 import {
   facebookReelMode,
   cancelScheduleJob,
@@ -93,16 +94,20 @@ async function publishedSnapshot(env, owner, siteOrigin, id) {
   });
 }
 
-async function readPublication({env, url, owner, action, clock, loadConnection, transport, publishingEnabled}) {
+async function readPublication({env, request, url, owner, action, clock, loadConnection, transport, publishingEnabled}) {
+  let scope = null;
+  if (url.search && (action === 'history' || action === 'schedule')) {
+    scope = await receiptScope(request, env.DB, owner);
+    if (!scope) return fail(400, 'INVALID_REQUEST');
+  }
   if (action === 'history') {
-    if (url.search) return fail(400, 'INVALID_REQUEST');
-    return json(await readMetaPublicationHistory(env.DB, url.origin, owner));
+    const history = await readMetaPublicationHistory(env.DB, url.origin, owner, scope);
+    return json(scope ? {...history, scope} : history);
   }
 
   if (action === 'schedule') {
     const enabled = schedulingEnabled(env);
-    if (url.search) return fail(400, 'INVALID_REQUEST');
-    let history = await listScheduleJobs(env.DB, url.origin, owner);
+    let history = await listScheduleJobs(env.DB, url.origin, owner, scope);
     const due = history.jobs.filter(
       job =>
         job.provider === 'facebook' &&
@@ -117,7 +122,7 @@ async function readPublication({env, url, owner, action, clock, loadConnection, 
             reconcileFacebook(env, {owner, siteOrigin: url.origin, clock}, job.id, loadConnection, transport)
           )
       );
-      history = await listScheduleJobs(env.DB, url.origin, owner);
+      history = await listScheduleJobs(env.DB, url.origin, owner, scope);
     }
     return json({
       enabled,
@@ -128,6 +133,7 @@ async function readPublication({env, url, owner, action, clock, loadConnection, 
           : {}),
       ...(facebookScheduling(env) ? {nativeFacebook: true} : {}),
       runnerReady: enabled && (await scheduleAvailability(env.DB, url.origin, clock(), env)),
+      ...(scope && {scope}),
       ...history
     });
   }
