@@ -31,6 +31,7 @@ dist/
 .wrangler/
 .sites-runtime/
 .dev.vars*
+.takt-domains/
 
 # Generated from the explicit portable module list in scripts/build/shared.mjs
 /public/workflows/

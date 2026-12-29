@@ -2,11 +2,18 @@
 
 [Zurück zur README](../README.md)
 
-Für die lokale Vorschau genügt der [Schnellstart](../README.md#lokal-starten). Diese Anleitung beschreibt den Betrieb des Planer-Workers hinter Sites Dispatch.
+Für die lokale Vorschau genügt der [Schnellstart](../README.md#lokal-starten). Wähle für den gehosteten Betrieb den Zugang passend zur Installation.
+
+| Zugang | Anleitung | Worker |
+| --- | --- | --- |
+| Google mit Registrierung, optional eigene Kundensubdomains | [Eigene Domain und Google einrichten](eigene-domain.md) | `dist/domain/index.js` |
+| Private Site mit bestehender ChatGPT-Anmeldung | [Sites Dispatch einrichten](#planer-bereitstellen) | `dist/server/index.js` |
+
+Der folgende Abschnitt gilt für Sites Dispatch. Nur der Worker für die eigene Domain prüft selbst Google-Anmeldungen. Der Sites-Worker vertraut den von Dispatch gesetzten Identitätsheadern und darf niemals frei im Internet erreichbar sein.
 
 ## Planer bereitstellen
 
-1. Verwende eine aktuelle, gepatchte Version von Node.js ab 22.13. Baue den ausgecheckten Stand mit `npm run build`. Dabei entstehen die vier unten aufgeführten Einstiegspunkte. Der Befehl lädt nichts hoch.
+1. Verwende eine aktuelle, gepatchte Version von Node.js ab 22.13. Baue den ausgecheckten Stand mit `npm run build`. Der Befehl lädt nichts hoch.
 2. Richte eine private Site mit authentifiziertem Dispatch ein. Binde die D1-Datenbank als `DB` und für Bilder und Videos einen privaten R2-Bucket als `BUCKET` ein.
 3. Sichere bei einem Update zuerst die Datenbank, Medien und Schlüssel. Wende auf der gehosteten Datenbank nur ausstehende SQL-Migrationen in der Reihenfolge des [Drizzle-Journals](../drizzle/meta/_journal.json) an. Der aktuelle Stand endet bei [0045_delivery_alerts](../drizzle/0045_delivery_alerts.sql). Die lokale SQLite-Datenbank hat eine eigene Migrationshistorie.
 4. Setze `TAKT_SITE_ID` und `TAKT_SITE_ORIGIN` für die Site. Registriere die Rückkehradressen für die benötigten Dienste und hinterlege die passenden Secrets auf dem Server. Die folgenden Befehle helfen bei der Vorbereitung.
@@ -40,7 +47,7 @@ Bei einer gehosteten Installation behältst du die Site-ID, die Speicherbindunge
 
 ## Sicherer Betrieb
 
-- Den gehosteten Worker nur hinter Sites Dispatch betreiben. Der vorgeschaltete Dienst authentifiziert den Nutzer und setzt `oai-authenticated-user-id`. Der Worker vertraut dieser Kennung. Ein frei erreichbarer Worker ohne diese Vertrauensgrenze ist unsicher.
+- Den Sites-Worker nur hinter Sites Dispatch betreiben. Der vorgeschaltete Dienst authentifiziert den Nutzer und setzt `oai-authenticated-user-id`. Der separate Domain-Worker entfernt eingehende Identitätsheader und stellt die Kennung selbst aus der geprüften Sitzung bereit.
 - Für `TAKT_SITE_ORIGIN` die exakte HTTPS-Adresse der Site ohne Pfad oder abschließenden Schrägstrich verwenden. Bei einem Domainwechsel auch die Anmelderückleitungen der Anbieter anpassen.
 - Zugangsdaten ausschließlich in den vorgesehenen Server-Secrets oder der geschützten Kontoeinrichtung hinterlegen. Die lokale Vorschau auf einem unterstützten, aktuell gepatchten Node.js betreiben. Bei einem bestehenden lokalen Arbeitsverzeichnis auch die Rechte älterer Medien und Backups prüfen.
 - Skripte und Stylesheets von derselben Site laden. Inline-Skripte, Inline-Styles und das Einbetten in Frames sind gesperrt. Private Antworten werden mit `no-store` ausgeliefert.
