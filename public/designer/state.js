@@ -1,3 +1,4 @@
+import {clearFill} from './gradients.js';
 import {designLimits, inspectDesign} from '../workflows/design-model.mjs';
 import {designHistory} from './history.js';
 import {
@@ -12,7 +13,7 @@ import {
 } from './layers.js';
 import {adjustProduct, productSlots, refreshDiscount} from './offers.js';
 import {blankPage, updatePageNumbers} from './templates.js';
-import {changeText, formatRange, inlineStyles} from './text.js';
+import {changeText, formatRange, inlineStyles, partial} from './text.js';
 
 // One change boundary for pointer, keyboard, template, panel and text edits.
 // During a pointer gesture the canvas only previews proposed geometry.
@@ -87,6 +88,8 @@ export function editorState(entry, index = 0, {onChange = () => {}, refresh = ()
   function property(name, value, range, options = {}) {
     return patch(
       item => {
+        if (name === 'color' && item.gradient && (item.type !== 'text' || !partial(item, range)))
+          clearFill(item);
         if (inlineStyles.includes(name) && item.type === 'text') {
           formatRange(item, name, value, range?.from, range?.to);
         } else if (Object.hasOwn(item, name)) item[name] = value;

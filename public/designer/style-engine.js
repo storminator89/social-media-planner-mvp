@@ -286,7 +286,20 @@ export function styledPage(original, spec, mode = 'both') {
       );
     if (type) setType(l, fonts, largest);
   }
-  if (paint) protectHeadings(page);
+  if (paint) {
+    protectHeadings(page);
+    // Keep the user's direction, opacity and stop positions when changing a
+    // palette. Tinted surfaces stay close to the foreground's contrast base.
+    for (const layer of [page, ...page.layers]) {
+      if (!layer.gradient || (layer.type && !mutable(layer))) continue;
+      const start = layer.type ? layer.color : page.background;
+      const end =
+        layer.type === 'text'
+          ? layer.accent
+          : blend(start, start.toLowerCase() === accent.toLowerCase() ? alt : accent, 0.28);
+      for (const stop of layer.gradient.stops) stop.color = blend(start, end, stop.at / 100);
+    }
+  }
   return page;
 }
 

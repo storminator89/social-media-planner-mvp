@@ -1,3 +1,5 @@
+import {supportsGradient} from './gradients.js';
+import {gradientsPanel, showGradients, paintGradientLink} from './gradient-panel.js';
 import {adjustPanel, elementPanel, fillElements} from './element-panel.js';
 import {drawPanel, drawingOptions, paintNibs} from './stroke-panel.js';
 import {stylePanel, showLooks} from './style-panel.js';
@@ -53,6 +55,7 @@ const names = {
   draw: 'Zeichnen',
   stroke: 'Strich bearbeiten',
   opacity: 'Deckkraft',
+  gradient: 'Farbverlauf',
   adjust: 'Element bearbeiten',
   actions: 'Aktionen'
 };
@@ -195,6 +198,7 @@ export async function insertTemplate(ctx, id) {
 const accepts = (panel, s) => {
   if (panel === 'quick') return !productPage(s.page);
   if (panel === 'offers') return productPage(s.page);
+  if (panel === 'gradient') return !s.ids.length || supportsGradient(s.item);
   if (['layers', 'templates', 'styles', 'text', 'shapes', 'draw', 'photos', 'colors'].includes(panel))
     return true;
   if (!s.ids.length || (s.locked && panel !== 'actions')) return false;
@@ -221,6 +225,7 @@ export function sidePanels(ctx) {
     ctx.recolor = null;
     stage.drawingMode(next === 'draw' ? drawingOptions(ctx) : null);
     stage.editNodes(next === 'stroke');
+    stage.editGradient(next === 'gradient');
     if (wasDrawing || next === 'draw') ctx.update('tools');
     drawer.classList.toggle('gd-draw-open', next === 'draw' || next === 'stroke');
     if (next !== 'layers') ctx.multiLayers = false;
@@ -239,8 +244,11 @@ export function sidePanels(ctx) {
       button.setAttribute(
         'aria-pressed',
         String(
-          (next === 'draw' || next === 'stroke' || next === 'adjust' ? 'shapes' : next) ===
-            button.dataset.value
+          (next === 'gradient'
+            ? 'colors'
+            : next === 'draw' || next === 'stroke' || next === 'adjust'
+              ? 'shapes'
+              : next) === button.dataset.value
         )
       );
     const active = rail.querySelector('[aria-pressed=true]');
@@ -273,6 +281,8 @@ export function sidePanels(ctx) {
           return layerList(ctx);
         case 'actions':
           return actions(s);
+        case 'gradient':
+          return gradientsPanel(ctx);
         case 'styles':
           return stylePanel(ctx);
         case 'templates':
@@ -310,6 +320,8 @@ export function sidePanels(ctx) {
     };
     body.innerHTML = markup();
     if (next === 'draw' || next === 'stroke') paintNibs(body);
+    if (next === 'gradient') showGradients(ctx, body);
+    if (next === 'colors' || next === 'effects') paintGradientLink(s, body);
     if (next === 'styles') showLooks(ctx, body, thumbs);
     const look = body.querySelector('.gd-brand-look');
     if (look)
@@ -342,11 +354,15 @@ export function sidePanels(ctx) {
     if (event === 'page' || event === 'restore') {
       if (
         productPage(s.page) &&
-        !['layers', 'styles', 'draw', 'shapes'].includes(target) &&
+        !['layers', 'styles', 'draw', 'shapes', 'gradient', 'colors'].includes(target) &&
         (event === 'page' || !s.ids.length)
       )
         target = 'offers';
       ctx.retail.slot = null;
+    }
+    if (event === 'page' || event === 'add' || event === 'select') {
+      ctx.gradIndex = 0;
+      if (target === 'gradient' && event !== 'page') target = 'colors';
     }
     if (event === 'select' || event === 'add') {
       if (target === 'draw' && s.ids.length) target = '';

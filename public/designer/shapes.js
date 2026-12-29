@@ -1,3 +1,4 @@
+import {gradientPaint} from './gradients.js';
 import {drawStroke} from './stroke-paint.js';
 // Paths use the layer's own coordinate system so handles match the result.
 export function boxPath(ctx, w, h, radius) {
@@ -44,7 +45,8 @@ const paths = {
 export function drawShape(ctx, item) {
   if (item.shape === 'ink') return drawStroke(ctx, item);
   const {w, h, color, shape, radius, outline} = item;
-  ctx.fillStyle = ctx.strokeStyle = color;
+  const ink = (width, height) => (item.gradient ? gradientPaint(ctx, item.gradient, width, height) : color);
+  ctx.fillStyle = ctx.strokeStyle = ink(w, h);
   ctx.lineWidth = Math.min(w, h) * 0.034;
   ctx.lineJoin = 'round';
   ctx.beginPath();
@@ -72,6 +74,8 @@ export function drawShape(ctx, item) {
     }
     ctx.moveTo(20, 0);
     ctx.arc(0, 0, 20, 0, Math.PI * 2);
+    if (item.gradient)
+      ctx.fillStyle = ctx.strokeStyle = gradientPaint(ctx, item.gradient, 100, 100, -50, -50);
   } else if (shape === 'dots' || shape === 'checkers') {
     const n = shape === 'dots' ? 8 : 6;
     for (let i = 0; i < n; i++)
@@ -95,6 +99,7 @@ export function drawShape(ctx, item) {
     ctx.lineWidth = Math.min(w, h) * 0.009;
     ctx.translate(w / 2, h / 2);
     ctx.scale(w / 100, h / 100);
+    if (item.gradient) ctx.strokeStyle = gradientPaint(ctx, item.gradient, 100, 100, -50, -50);
     ctx.lineWidth = 0.9;
     for (let i = 0; i < 12; i++) {
       ctx.beginPath();
@@ -103,6 +108,10 @@ export function drawShape(ctx, item) {
     }
     return;
   } else if (shape === 'haze' || shape === 'wash') {
+    if (item.gradient) {
+      ctx.fillRect(0, 0, w, h);
+      return;
+    }
     ctx.scale(w / 100, h / 100);
     const g =
       shape === 'haze'
@@ -116,6 +125,7 @@ export function drawShape(ctx, item) {
   } else if (Object.hasOwn(paths, shape)) {
     ctx.scale(w / 100, h / 100);
     ctx.lineWidth = 3.4;
+    if (item.gradient) ctx.fillStyle = ctx.strokeStyle = ink(100, 100);
     const path = new Path2D(paths[shape]);
     if (outline) ctx.stroke(path);
     else ctx.fill(path);

@@ -507,6 +507,26 @@ function checkMarks(item) {
     }
   }
 }
+function validateGradient(fill) {
+  fields(fill, ['kind', 'axis', 'stops']);
+  expect(['linear', 'radial', 'conic'].includes(fill.kind));
+  expect(Array.isArray(fill.axis) && fill.axis.length === 4);
+  for (const n of fill.axis) expect(Number.isInteger(n) && n >= 0 && n <= 1000);
+  const [x, y, u, v] = fill.axis;
+  expect(Math.hypot(u - x, v - y) >= 12);
+  const {stops} = fill;
+  expect(Array.isArray(stops) && stops.length >= 2 && stops.length <= 5);
+  let last = -1;
+  for (const stop of stops) {
+    fields(stop, ['color', 'at', 'opacity']);
+    color(stop.color);
+    expect(Number.isInteger(stop.at) && stop.at > last && stop.at <= 100);
+    expect(Number.isInteger(stop.opacity) && stop.opacity >= 0 && stop.opacity <= 100);
+    last = stop.at;
+  }
+  expect(stops[0].at === 0 && last === 100);
+}
+
 // Optional, allowlisted properties keep existing schema 1 designs editable.
 function layerOptions(item, keys) {
   const optional = (name, validate) => {
@@ -521,6 +541,8 @@ function layerOptions(item, keys) {
     string(value, designLimits.layerName);
     expect(value.trim() && !/[\t\r\n\u2028\u2029]/.test(value));
   });
+  if ((item.type === 'shape' && item.shape !== 'ink') || (item.type === 'text' && item.effect === 'gradient'))
+    optional('gradient', validateGradient);
   if (item.type === 'shape' && item.shape === 'ink') {
     // Compact normalized coordinates, not arbitrary paths or render commands.
     expect(Object.hasOwn(item, 'stroke'));
@@ -679,6 +701,11 @@ export function inspectDesign(data) {
   let total = 0;
   for (const page of data.pages) {
     const keys = ['background', 'layers', 'alt', 'template'];
+    if (page && Object.hasOwn(page, 'gradient')) {
+      expect(!element && page.background !== 'transparent');
+      keys.push('gradient');
+      validateGradient(page.gradient);
+    }
     if (page && Object.hasOwn(page, 'style')) {
       keys.push('style');
       fields(page.style, ['colors', 'fonts']);

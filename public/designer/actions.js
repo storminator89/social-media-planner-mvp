@@ -1,3 +1,5 @@
+import {gradientAction, gradientInput} from './gradient-panel.js';
+import {clearFill} from './gradients.js';
 import {elementAction, editElementColor} from './element-panel.js';
 import {reshapeStroke} from './stroke-nodes.js';
 import {chooseTip, strokeInput} from './stroke-panel.js';
@@ -93,12 +95,22 @@ export function editColor(ctx, color, event = 'change') {
   if (ink === 'background' || !s.item) {
     s.change(
       (doc, page) => {
+        delete page.gradient;
         page.background = color;
       },
       {event, key: 'background'}
     );
   } else if (!s.locked) {
-    s.property(ink, color, stage.edit.range, {key: 'color/' + ink, event});
+    if (s.item.gradient && ink === 'accent' && s.item.type === 'text') {
+      s.patch(
+        l => {
+          l.accent = color;
+          l.gradient.stops.at(-1).color = color;
+        },
+        'color/accent',
+        event
+      );
+    } else s.property(ink, color, stage.edit.range, {key: 'color/' + ink, event});
   }
 }
 function onSelection(ctx, key, value, e) {
@@ -235,7 +247,10 @@ function onSelection(ctx, key, value, e) {
     case 'align-text':
       return s.patch({align: value});
     case 'effect':
-      return s.patch({effect: value});
+      return s.patch(l => {
+        if (value !== 'gradient') clearFill(l);
+        l.effect = value;
+      });
     case 'bend':
       return s.patch({bend: Number(value)});
     case 'normal-space':
@@ -259,6 +274,7 @@ export async function action(ctx, key, value = '', e) {
   }
   if (!keepTyping(key, value)) stage.stopText();
   if (offerKeys.includes(key)) return offerAction(ctx, key, value);
+  if (key === 'open-gradient' || key.startsWith('grad-')) return gradientAction(ctx, key, value);
   switch (key) {
     case 'browse-elements':
     case 'use-element':
@@ -542,6 +558,7 @@ export async function action(ctx, key, value = '', e) {
 export function inputAction(ctx, input, commit = false) {
   const {s, root, stage} = ctx;
   const has = k => input.hasAttribute('data-' + k);
+  if (has('grad-input')) return gradientInput(ctx, input, commit);
   if (has('piece-text') && ctx.panel === 'adjust' && s.ids.includes(input.dataset.pieceText)) {
     if (!commit) s.setText(input.dataset.pieceText, input.value);
     return;

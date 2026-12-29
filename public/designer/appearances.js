@@ -1,3 +1,4 @@
+import {gradientLink} from './gradient-panel.js';
 import {newLayerStyle} from './style-engine.js';
 import {designShapes, designWeights, textEffects} from '../workflows/design-model.mjs';
 import {fontWeight, atStyle} from './text.js';
@@ -64,8 +65,10 @@ function documentColors(s) {
   const colors = new Set();
   for (const p of s.data.pages) {
     if (p.background !== 'transparent') colors.add(p.background);
+    for (const stop of p.gradient?.stops || []) colors.add(stop.color);
     for (const l of p.layers) {
       if (l.color) colors.add(l.color);
+      for (const stop of l.gradient?.stops || []) colors.add(stop.color);
       if (l.border && l.edgeColor) colors.add(l.edgeColor);
       for (const name of ['shadowColor', 'duoLow', 'duoHigh', 'shadeColor']) if (l[name]) colors.add(l[name]);
       if (l.effect && l.effect !== 'none') colors.add(l.accent);
@@ -97,6 +100,7 @@ export function colorPanel(s, field, range, photoColors = [], brandColors = [], 
     `<div class="gd-palette">${values.map(c => swatch(c, 'swatch', color)).join('')}</div>`;
   return `<div class="gd-panel-stack">
     ${options.length ? `<div class="gd-mode-row">${options.map(([k, label]) => btn('colors', '', label, 'gd-tab', k, `aria-pressed="${k === field}"`)).join('')}</div>` : ''}
+    ${gradientLink(s, field)}
     <div class="gd-color-row"><input type="color" aria-label="Farbe wählen" value="${hue}" data-hue>
       <input type="text" aria-label="Hex-Farbcode" data-hex value="${hue}" maxlength="7" spellcheck="false">
       ${typeof window.EyeDropper === 'function' ? small('eyedropper', 'palette', 'Farbe vom Bildschirm aufnehmen') : ''}
@@ -237,7 +241,7 @@ export function lookPanel(key, s, selection) {
     case 'effects':
       return `<div class="gd-panel-stack"><div class="gd-effects">${effectLook.map(k => `<button data-gd="effect" data-value="${k}" aria-pressed="${item.effect === k}"><b>Aa</b><span>${esc(textEffects[k])}</span></button>`).join('')}</div>
       ${!['none', 'gradient'].includes(item.effect) ? range('Stärke', 'strength', {strength: item.strength ?? 1}, 5, 250, 1, 100, '%') : ''}
-      ${!['none', 'hollow'].includes(item.effect) ? btn('colors', 'palette', item.effect === 'gradient' ? 'Zweite Farbe' : 'Effektfarbe', 'gd-outline', 'accent') : ''}
+      ${item.effect === 'gradient' ? gradientLink(s, 'color') : !['none', 'hollow'].includes(item.effect) ? btn('colors', 'palette', 'Effektfarbe', 'gd-outline', 'accent') : ''}
       <div class="gd-separator"></div>
       ${range('Biegung', 'bend', {bend: item.bend || 0}, -180, 180, 1, 1, '°')}
       <div class="gd-mode-row">${tabs(

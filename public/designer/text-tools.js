@@ -50,6 +50,7 @@ export function clearStyles(item, range) {
     item.marks = [];
     item.bold = item.italic = item.underline = item.strike = false;
     item.effect = 'none';
+    delete item.gradient;
     for (const k of ['weight', 'strength', 'bend']) delete item[k];
   } else {
     for (const k of [

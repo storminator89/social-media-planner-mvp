@@ -5185,3 +5185,209 @@ dialog.gd-root:not([open]) {
     padding-block: 7px;
   }
 }
+
+/* Editable fills. Controls and guides stay outside the exported canvas. */
+.gd-root .gd-grad-link {
+  justify-content: flex-start;
+  gap: 12px;
+}
+.gd-root .gd-grad-link svg {
+  margin-left: auto;
+}
+.gd-root .gd-grad-link .gd-grad-demo {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #673cbd, #fc6782, #ffdb8d);
+  flex: none;
+}
+.gd-root .gd-grad-top {
+  display: flex;
+  justify-content: space-between;
+}
+.gd-root .gd-grad-top button {
+  min-height: 32px;
+  padding: 3px 6px;
+  font-size: 13px;
+}
+.gd-root .gd-grad-live {
+  position: relative;
+  min-width: 0;
+  margin-inline: 9px;
+  padding-bottom: 15px;
+}
+.gd-root .gd-grad-live canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: repeating-conic-gradient(#dbdbe5 0 25%, #f7f7ff 0 50%) 0 0/16px 16px;
+  border-radius: 12px;
+}
+.gd-root .gd-grad-stops {
+  position: relative;
+  margin: 0 10px;
+}
+.gd-root .gd-grad-stops .gd-grad-stop {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  width: 23px;
+  height: 23px;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid white;
+  box-shadow:
+    0 1px 5px #18143333,
+    0 0 0 1px #9993a9;
+}
+.gd-root .gd-grad-stop[aria-pressed='true'] {
+  outline: 2px solid #2e235a;
+  outline-offset: 1px;
+  z-index: 1;
+}
+.gd-root .gd-grad-stop:hover {
+  z-index: 2;
+}
+.gd-root .gd-grad-buttons {
+  display: grid;
+  grid-template-columns: 37px minmax(0, 1fr) repeat(3, 36px);
+  gap: 4px;
+  align-items: center;
+}
+.gd-root .gd-grad-buttons .gd-btn.gd-icon {
+  width: 36px;
+  padding: 3px;
+  min-height: 38px;
+}
+.gd-root .gd-grad-buttons label input[type='color'] {
+  width: 36px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+  cursor: pointer;
+}
+.gd-root .gd-grad-buttons input[type='text'] {
+  height: 38px;
+  min-height: 38px;
+  min-width: 0;
+  padding: 4px;
+  font-size: 14px;
+  text-align: center;
+}
+.gd-root .gd-grad-panel .gd-slider {
+  gap: 4px;
+}
+.gd-root .gd-grad-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.gd-root .gd-grad-presets button {
+  width: 100%;
+  aspect-ratio: 1.55;
+  border-radius: 10px;
+  overflow: hidden;
+  background-color: #d6d5e0;
+  border: 1px solid #2319400e;
+}
+.gd-root .gd-grad-presets button:hover {
+  outline: 2px solid #9178ee;
+  outline-offset: 1px;
+}
+.gd-root .gd-grad-axis {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  overflow: clip;
+  overflow-clip-margin: 19px;
+}
+.gd-root .gd-grad-axis span {
+  position: absolute;
+  transform-origin: left center;
+  height: 2px;
+  background: #fff;
+  box-shadow:
+    0 0 2px #191225,
+    0 1px 3px #20193370;
+}
+.gd-root .gd-grad-axis button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  border: 3px solid white;
+  box-shadow:
+    0 0 0 1px #392663b0,
+    0 2px 6px #0003;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  width: 20px;
+  height: 20px;
+  cursor: grab;
+  border-radius: 50%;
+  padding: 0;
+  touch-action: none;
+}
+.gd-root .gd-grad-axis button::before {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+}
+.gd-root .gd-grad-axis button:active {
+  cursor: grabbing;
+}
+.gd-root .gd-grad-axis [data-grad-point='1'] {
+  border-radius: 5px;
+}
+@media (max-width: 860px) {
+  .gd-root .gd-grad-panel {
+    gap: 9px;
+  }
+  .gd-root .gd-grad-live canvas {
+    height: 58px;
+  }
+  .gd-root .gd-grad-presets {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .gd-root .gd-grad-presets button {
+    height: 44px;
+    aspect-ratio: auto;
+  }
+  .gd-root .gd-grad-axis button {
+    width: 23px;
+    height: 23px;
+  }
+}
+.gd-root .gd-grad-custom {
+  display: flex;
+  gap: 7px;
+}
+.gd-root .gd-grad-custom button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border-radius: 11px;
+  background-color: #ded5fe;
+}
+.gd-root .gd-grad-custom span {
+  background: #ffffffeb;
+  color: #171831;
+  font-size: 12px;
+  padding: 4px 9px;
+  border-radius: 12px;
+  line-height: 1.3;
+}
+.gd-root .gd-grad-stops .gd-grad-stop:not(:first-child, :last-child) {
+  touch-action: none;
+  cursor: ew-resize;
+}
+.gd-root .gd-grad-stop::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}

@@ -1,3 +1,5 @@
+import {drawFillAxis, gradientsFor, previewAxis} from './gradient-handles.js';
+import {assignFill} from './gradients.js';
 import {drawControls, moveControl} from './stroke-nodes.js';
 import {startStroke} from './stroke-input.js';
 import {safeArea} from '../workflows/design-formats.mjs';
@@ -31,6 +33,7 @@ export const surfaceHTML = `<div class="gd-viewer" tabindex="0" role="group" ari
     <div class="gd-drop-target" hidden><span>Foto ersetzen</span></div>
     <div class="gd-guides"></div>
     <div class="gd-stroke-nodes"></div>
+    <div class="gd-grad-axis" hidden></div>
     <div class="gd-selection" hidden>${handles}</div>
     <div class="gd-float" hidden></div>
     <div class="gd-measure" hidden></div>
@@ -114,6 +117,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     cropCanvas = first('.gd-crop-preview'),
     drawingCanvas = first('.gd-draw-canvas'),
     controls = first('.gd-stroke-nodes'),
+    gradAxis = first('.gd-grad-axis'),
     nib = first('.gd-nib'),
     dropFrame = first('.gd-drop-target'),
     hover = first('.gd-hover'),
@@ -131,6 +135,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     brush = null,
     drawing = null,
     editingNodes = false,
+    editingFill = false,
     ghost = null,
     grab = false,
     crop = null,
@@ -200,6 +205,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     paintID = null;
     const maxSide = clamp(pageSize() * scale * (window.devicePixelRatio || 1) * 1.5, 1024, 4096);
     let active = pagePreview || s.page;
+    if (ghost?.gradient && !ghost.items) active = {...active, gradient: ghost.gradient};
     if (drag?.ink?.removed)
       active = {...active, layers: active.layers.filter(l => !drag.ink.removed.has(l.id))};
     const draft = crop && (ghost?.items?.[0] || crop.draft);
@@ -260,7 +266,10 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     const selectedNode =
       editingNodes && !s.locked && items.length === 1 && items[0].shape === 'ink' ? items[0] : null;
     drawControls(controls, selectedNode, scale);
-    const box = drawing || selectedNode ? null : ghost?.marquee || selectionBox(items);
+    const axis = editingFill && !edit.active && !crop && !drop ? gradientsFor(s) : null;
+    if (axis && ghost?.gradient) axis.fill = ghost.gradient;
+    drawFillAxis(gradAxis, axis, scale);
+    const box = drawing || selectedNode || axis ? null : ghost?.marquee || selectionBox(items);
     const state = ghost?.marquee
       ? 'marquee'
       : edit.active
@@ -452,6 +461,12 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     grab = value;
     viewer.classList.toggle('gd-grab', value);
   }
+  function editGradient(value) {
+    if (editingFill === value) return;
+    if (drag?.kind === 'gradient') cancel();
+    editingFill = value;
+    overlay();
+  }
   function editNodes(value) {
     if (value === editingNodes) return;
     editingNodes = value;
@@ -481,7 +496,8 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
   }
   function pointerDown(e) {
     const node = e.target.closest('[data-ink-point]');
-    if (e.button > 1 || (!node && e.target.closest('button,.gd-inline'))) return;
+    const gradHandle = e.target.closest('[data-grad-point]');
+    if (e.button > 1 || (!node && !gradHandle && e.target.closest('button,.gd-inline'))) return;
     if (e.pointerType === 'touch') {
       touches.set(e.pointerId, e);
       if (touches.size >= 2) {
@@ -541,6 +557,14 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
         showTip(e);
       } catch (error) {
         notify(error.message);
+      }
+      return;
+    }
+    if (gradHandle && editingFill) {
+      const active = gradientsFor(s);
+      if (active) {
+        drag = {...start, kind: 'gradient', ...active, index: Number(gradHandle.dataset.gradPoint)};
+        lastTap = null;
       }
       return;
     }
@@ -632,7 +656,8 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     }
     const to = point(e);
     if (!ghost && Math.hypot(dx, dy) < (e.pointerType === 'touch' ? 6 : 3)) return;
-    if (drag.kind === 'node')
+    if (drag.kind === 'gradient') ghost = previewAxis(drag, to);
+    else if (drag.kind === 'node')
       ghost = {items: [moveControl(drag.item, drag.index, to.x - drag.from.x, to.y - drag.from.y)]};
     else if (drag.kind === 'box') ghost = {marquee: marquee(drag.from, to)};
     else ghost = previewTransform(drag, to, e, s.size, scale);
@@ -650,6 +675,11 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     if (e.type !== 'pointerup') return;
     try {
       if (prior.ink) return prior.ink.finish();
+      if (prior.kind === 'gradient') {
+        if (final?.gradient && (s.item || s.page) === prior.layer && !s.locked)
+          s.change(() => assignFill(prior.layer, final.gradient));
+        return;
+      }
       if (crop && final?.items) {
         adjustCrop(final.items[0]);
       } else if (final?.items) {
@@ -756,6 +786,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     cancel,
     point,
     editNodes,
+    editGradient,
     drawingMode,
     get drawing() {
       return drawing;

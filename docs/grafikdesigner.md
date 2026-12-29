@@ -174,6 +174,17 @@ Die Kopie enthält sichtbare, ausgefüllte Ebenen. Der Hintergrund der Seite ble
 
 **Eigene Elemente** gehören zum aktuellen Konto und belegen zusammen mit **Meine Designs** bis zu 200 Speicherplätze. Fotos aus der Mediathek bleiben verknüpft. Wenn du das Originalfoto entfernst, fehlt es auch im gespeicherten Element. Deine anderen Entwürfe bleiben bestehen, wenn du ein gespeichertes Element entfernst.
 
+## Farbverläufe
+
+Wähle einen Text, eine Form oder den Seitenhintergrund. Klicke auf die Farbe und dann auf **Farbverlauf**. Bewege den Zeiger über die zwölf Vorschläge, um sie am eigenen Motiv zu testen. Bei passenden Bildern oder einem hinterlegten Marktprofil stehen auch deren Farben zur Wahl.
+
+[![Die Überschrift der Black-Friday-Aktion bekommt einen goldenen Verlauf mit fünf Farbpunkten](bilder/designer-farbverlauf.jpg)](bilder/designer-farbverlauf.jpg)
+
+- **Linear** färbt entlang einer Linie, **Radial** vom Mittelpunkt nach außen und **Winkel** rund um den Startpunkt.
+- Ziehe den runden Anfang und das eckige Ende im Motiv. Per Tabulator und Pfeiltasten kannst du beide Punkte fein verschieben. Mit der Umschalttaste bewegst du sie in größeren Schritten.
+- Wähle einen Farbpunkt, ändere Farbe und Deckkraft oder füge mit **+** einen Zwischenwert hinzu. Zwischen zwei und fünf Farbpunkte sind möglich. Verschiebe innere Punkte mit dem Finger, der Maus oder dem Regler **Position**.
+- **Einfarbig** übernimmt die Farbe des ausgewählten Punktes. **Fertig** blendet die Hilfslinie aus. Sie ist im Export immer unsichtbar.
+
 ## Zeichnen
 
 Öffne **Elemente → Zeichnen** oder drücke `D`. Wähle eine Farbe und die Strichstärke. Mit der Maus, einem Stift oder dem Finger zeichnest du direkt auf dem Motiv.
