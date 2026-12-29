@@ -9122,6 +9122,7 @@ dialog.gd-root:not([open]) {
 .gd-root .gd-command-list.gd-command-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: max-content;
   gap: 7px;
   align-content: start;
 }
