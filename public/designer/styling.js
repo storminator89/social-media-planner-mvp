@@ -20,7 +20,11 @@ export const filterDefaults = Object.freeze({filter: 'original', intensity: 1});
 export const fitPhoto = Object.freeze({...cropDefaults, ...toneDefaults, ...filterDefaults, radius: 0});
 const lookKeys = [...Object.keys(toneDefaults), ...Object.keys(filterDefaults), ...photoPaintKeys];
 export function photoLook(layer) {
-  return Object.fromEntries(lookKeys.filter(k => Object.hasOwn(layer, k)).map(k => [k, layer[k]]));
+  return Object.fromEntries(
+    lookKeys
+      .filter(k => Object.hasOwn(layer, k))
+      .map(k => [k, k === 'recolor' ? structuredClone(layer[k]) : layer[k]])
+  );
 }
 export function applyPhotoLook(target, source) {
   const look = photoLook(source);
@@ -60,7 +64,10 @@ export function layerStyle(layer) {
     type: layer.type,
     values: {
       ...Object.fromEntries(
-        ['opacity', ...keys[layer.type]].map(k => [k, k === 'swatches' ? [...layer[k]] : layer[k]])
+        ['opacity', ...keys[layer.type]].map(k => [
+          k,
+          k === 'recolor' ? structuredClone(layer[k]) : k === 'swatches' ? [...layer[k]] : layer[k]
+        ])
       ),
       ...(layer.blend ? {blend: layer.blend} : {}),
       ...(layer.photoFill ? {photoFill: structuredClone(layer.photoFill)} : {}),
@@ -84,6 +91,7 @@ export function applyStyle(layer, style) {
   const {gradient, photoFill, ...values} = style.values;
   if (photoFill && layer.shape !== 'ink') layer.photoFill = structuredClone(photoFill);
   Object.assign(layer, values);
+  if (values.recolor) layer.recolor = structuredClone(values.recolor);
   if (values.swatches) layer.swatches = [...values.swatches];
   if (gradient && layer.shape !== 'ink') layer.gradient = structuredClone(gradient);
 }

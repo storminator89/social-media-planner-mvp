@@ -205,6 +205,20 @@ Wähle ein Foto und öffne **Bild bearbeiten → Effekte**. Die Kacheln zeigen d
 
 Du kannst alle drei Effekte kombinieren und unabhängig voneinander zurücksetzen. Der Zuschnitt bleibt erhalten.
 
+### Farben im Foto tauschen
+
+Wähle ein Foto und öffne **Bild bearbeiten → Farbtausch**. In der Vorlage **Lauftreff** kannst du zum Beispiel den Schuh türkis und den Hintergrund violett färben.
+
+1. Klicke im Foto auf eine Farbe oder wähle einen Vorschlag aus der Fotopalette.
+2. Wähle die neue Farbe oder gib rechts ihren Hex-Code ein. Die Vorschläge berücksichtigen auch deine Marktfarben.
+3. Unter **Auswahl** siehst du die betroffenen Bildstellen in Violett. Verschiebe **Farbbereich**, um ähnliche Töne einzubeziehen, und prüfe das Ergebnis unter **Im Design**.
+4. Über **+** oder Umschalt + Klick ins Foto kannst du bis zu fünf Farbpaare bestimmen. Mit **Rest in Schwarzweiß** hebst du die gewählten Farben hervor.
+5. **Übernehmen** ändert das aktuelle Motiv. **Als neue Seite** fügt dahinter eine Kopie mit den neuen Farben ein. Bei zehn Seiten ist das Design voll.
+
+[![Bildbearbeitung mit türkisfarbenem Schuh und violettem Hintergrund](bilder/designer-farbtausch.jpg)](bilder/designer-farbtausch.jpg)
+
+Ein Farbpaar wirkt auf alle passenden Stellen im Foto. Möchtest du nur einen Bereich verändern, nutze den Pinsel **Färben**. Die Farbpaare bleiben auf der Fotoebene editierbar, auch nach dem Speichern. Ein Wechsel des Fotos behält den Look bei. Zum Entfernen öffnest du den Farbtausch erneut und wählst **Zurücksetzen → Übernehmen**.
+
 ### Fotos retuschieren
 
 Wähle ein Foto und öffne **Bild bearbeiten → Retusche**. Die Retusche zeigt das ganze Ausgangsfoto. Im Design bleiben der gewählte Ausschnitt, der Rahmen und die Filter erhalten.

@@ -788,6 +788,26 @@ function layerOptions(item, keys) {
     optional('autoHeight', value => expect(typeof value === 'boolean'));
     optional('valign', v => expect(['top', 'middle', 'bottom'].includes(v)));
   } else if (item.type === 'photo') {
+    optional('recolor', value => {
+      fields(value, ['isolate', 'spots']);
+      expect(
+        typeof value.isolate === 'boolean' &&
+          Array.isArray(value.spots) &&
+          value.spots.length >= 1 &&
+          value.spots.length <= 5
+      );
+      const colors = new Set();
+      for (const spot of value.spots) {
+        fields(spot, ['from', 'to', 'range', 'strength']);
+        color(spot.from);
+        color(spot.to);
+        expect(!colors.has(spot.from.toLowerCase()));
+        colors.add(spot.from.toLowerCase());
+        expect(Number.isInteger(spot.range) && Number.isInteger(spot.strength));
+        between(spot.range, 1, 100);
+        between(spot.strength, 0, 100);
+      }
+    });
     optional('matte', v => expect(['light', 'dark'].includes(v)));
     optional('flipY', v => expect(typeof v === 'boolean'));
     choice('frame', photoFrames);

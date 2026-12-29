@@ -65,6 +65,7 @@ export function colorTargets(doc, color) {
       if (item.locked || item.hidden) continue;
       if (item.type === 'photo') {
         if (item.border) add(item, 'edgeColor');
+        for (const pair of item.recolor?.spots || []) add(pair, 'to');
         for (const name of ['shadowColor', 'duoLow', 'duoHigh', 'shadeColor']) add(item, name);
         continue;
       }

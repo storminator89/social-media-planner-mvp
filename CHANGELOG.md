@@ -1,3 +1,9 @@
+## Editable product colourways
+
+- Pick a colour from a photo or the sampled palette and adjust up to five source and target pairs, strength and range. Preview the selection, isolate one or more colours and check the whole design before applying.
+- Keep the original media, layer crop and existing effects. Apply in place or create a new page in a single undo step. Carry colour mappings into filters, frames, reusable looks, stills and video.
+- Cover neutral shades, hue wrap, transparency, validation, undo and page duplication. Include the authenticated editing flow and a German guide.
+
 ## Local photo retouching
 
 - Add eight brushes for local healing, cloning, pixelation, soft focus, lighting, tint, greyscale and restoration. Crop the working rectangle and process large strokes off the main thread where supported.
