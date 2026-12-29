@@ -3,12 +3,14 @@
 import assert from 'node:assert/strict';
 import {readFileSync, mkdirSync} from 'node:fs';
 import {join} from 'node:path';
+import {directEditing} from './direct-browser.mjs';
 
 export const testDesignAssets = {
   async fetch(request) {
     assert.equal(request.redirect, 'manual');
     const path = new URL(request.url).pathname;
-    if (!/^\/(?:art|fonts)\/[a-z0-9-]+\.(?:webp|woff2?)$/.test(path)) return new Response(null, {status: 404});
+    if (!/^\/(?:art|fonts)\/[a-z0-9-]+\.(?:webp|woff2?)$/.test(path))
+      return new Response(null, {status: 404});
     return new Response(readFileSync(new URL('../../public/designer/assets' + path, import.meta.url)));
   }
 };
@@ -35,7 +37,11 @@ export async function designerBrowser(context, origin, shots) {
     });
     if (!shots) return;
     mkdirSync(shots, {recursive: true});
-    await page.screenshot({path: join(shots, 'designer-' + label + '.jpg'), quality: 92, animations: 'disabled'});
+    await page.screenshot({
+      path: join(shots, 'designer-' + label + '.jpg'),
+      quality: 92,
+      animations: 'disabled'
+    });
   }
   async function launch() {
     await page.goto(origin + '/#designer');
@@ -243,6 +249,7 @@ export async function designerBrowser(context, origin, shots) {
     const illustrated = (await read()).entry.data.pages[0];
     assert.ok(illustrated.layers.some(item => item.type === 'photo' && item.source.startsWith('media:')));
     assert.equal(await body.inputValue(), custom);
+    await directEditing({page, wait, locate, click, read, shot});
     assert.deepEqual([...during], []);
     console.log(
       loaded +

@@ -2,8 +2,9 @@ import {designFonts, fontCategories} from '../workflows/design-model.mjs';
 import {btn, esc, icon, small} from './ui.js';
 import {centerBox, createLayer, shorter, uid, clamp} from './layers.js';
 import {contrastInk} from '../brand-style.js';
-import {changeText} from './text.js';
+import {atStyle, formatRange, partial, typefaces} from './text.js';
 import {loadDesignFonts} from './render.js';
+import {findButton} from './quick-edit.js';
 
 const headings = {
   title: ['Überschrift', 0.116],
@@ -41,6 +42,8 @@ export function newType(s, kind = 'title') {
     size,
     text,
     bold: kind !== 'body',
+    autoHeight: true,
+    valign: 'top',
     color: light ? '#ffffff' : '#161630',
     tracking: kind === 'title' ? -0.035 : 0,
     leading: 1.13
@@ -63,13 +66,28 @@ export async function insertPair(s, index) {
   const second = createLayer(
     'text',
     centerBox(s.size, a * 0.95, em * 0.99, 0.5, 0.5 + (b * 0.21) / s.size.height),
-    {text: subtitle, font: bottom, color: alt, size: em * (bottom === 'hand' ? 0.85 : 0.58), group, bold: false}
+    {
+      text: subtitle,
+      font: bottom,
+      color: alt,
+      size: em * (bottom === 'hand' ? 0.85 : 0.58),
+      group,
+      bold: false
+    }
   );
   s.add([backing, first, second]);
 }
-export function resizeType(layer, value) {
+export function resizeType(layer, value, range) {
   if (layer.type !== 'text') return;
   const next = clamp(value, 1, 4096);
+  if (partial(layer, range)) {
+    const scale = clamp(next / layer.size, 0.1, 10);
+    formatRange(layer, 'scale', scale, range.from, range.to);
+    const height = Math.max(layer.h, scale * layer.size);
+    layer.y -= (height - layer.h) / 2;
+    layer.h = height;
+    return;
+  }
   const ratio = next / layer.size;
   if (ratio > 1) {
     const height = clamp(layer.h * ratio, 1, 16384);
@@ -78,16 +96,7 @@ export function resizeType(layer, value) {
   }
   layer.size = next;
 }
-export function changeCase(item, range) {
-  if (item.type !== 'text') return;
-  const {from, to} = range && range.from !== range.to ? range : {from: 0, to: item.text.length};
-  const text = item.text.slice(from, to);
-  const next =
-    text === text.toLocaleUpperCase('de-DE') ? text.toLocaleLowerCase('de-DE') : text.toLocaleUpperCase('de-DE');
-  const before = item.marks;
-  changeText(item, item.text.slice(0, from) + next + item.text.slice(to));
-  if (text.length === next.length) item.marks = before;
-}
+export {changeCase} from './text-tools.js';
 export function typePanel(s, assist) {
   const item = !s.locked && s.item?.type === 'text' ? s.item : null;
   const writing = assist && item && !/^item\d-(?:price|old|unit|base|reference|saving)$/.test(item.id);
@@ -103,6 +112,7 @@ export function typePanel(s, assist) {
    <div class="gd-headings">${Object.entries(headings)
      .map(([k, [name]]) => btn('add-type', '', name, 'gd-heading gd-head-' + k, k))
      .join('')}</div>
+   ${findButton()}
    <h3>Kombinationen</h3>
    <div class="gd-pairs">${pairs.map(([, , title, subtitle], i) => `<button data-gd="pair" data-value="${i}"><b>${esc(title)}</b><span>${esc(subtitle)}</span></button>`).join('')}</div></div>`;
 }
@@ -146,9 +156,13 @@ export function preferences(scope) {
     }
   };
 }
-export function fontPanel({s, prefs}) {
+function chosenFont(s, stage) {
+  const range = stage.edit.range;
+  return partial(s.item, range) ? atStyle(s.item, range.from, 'font') : s.item.font;
+}
+export function fontPanel({s, prefs, stage}) {
   const groups = ['Alle', 'Favoriten', ...new Set(Object.values(fontCategories))];
-  const font = s.item.font;
+  const font = chosenFont(s, stage);
   const count = matchingType(s.data, font).length;
   return `<div class="gd-font-browser">
     <label class="gd-search">${icon('search')}<input type="search" aria-label="Schrift suchen" placeholder="${Object.keys(designFonts).length} Schriften" value="${esc(prefs.query)}" data-font-query></label>
@@ -157,7 +171,17 @@ export function fontPanel({s, prefs}) {
     <div class="gd-font-results"></div></div>`;
 }
 export function matchingType(doc, font) {
-  return doc.pages.flatMap(p => p.layers.filter(l => l.type === 'text' && l.font === font && !l.locked));
+  return doc.pages.flatMap(p =>
+    p.layers.filter(l => l.type === 'text' && typefaces(l).includes(font) && !l.locked)
+  );
+}
+export function replaceFont(layer, before, after) {
+  if (layer.font === before) layer.font = after;
+  for (const mark of layer.marks) {
+    if (mark.style.font === before) mark.style.font = after;
+    if (mark.style.font === layer.font) delete mark.style.font;
+  }
+  layer.marks = layer.marks.filter(m => Object.keys(m.style).length);
 }
 export function listFonts(panel, {s, prefs, stage, library}) {
   const list = panel.querySelector('.gd-font-results');
@@ -179,10 +203,13 @@ export function listFonts(panel, {s, prefs, stage, library}) {
       stage.previewFont();
     }
   };
-  const sample = s.item?.text.trim().split('\n')[0]?.slice(0, 38).toWellFormed() || 'Deine Idee';
-  const recent = new Set(s.layers.filter(l => l.type === 'text').map(l => l.font));
+  const range = stage.edit.range;
+  const current = chosenFont(s, stage);
+  const text = partial(s.item, range) ? s.item.text.slice(range.from, range.to) : s.item.text;
+  const sample = text.trim().split('\n')[0]?.slice(0, 38).toWellFormed() || 'Deine Idee';
+  const recent = new Set(s.layers.filter(l => l.type === 'text').flatMap(typefaces));
   const saved = new Set(Object.values(library?.index.market?.profile?.fonts || {}));
-  const order = k => (k === s.item?.font ? 0 : prefs.liked.has(k) ? 1 : saved.has(k) ? 2 : recent.has(k) ? 3 : 4);
+  const order = k => (k === current ? 0 : prefs.liked.has(k) ? 1 : saved.has(k) ? 2 : recent.has(k) ? 3 : 4);
   const listKeys = Object.keys(designFonts)
     .filter(k => {
       const q = (
@@ -206,7 +233,7 @@ export function listFonts(panel, {s, prefs, stage, library}) {
     ? listKeys
         .map(
           k => `<div class="gd-font-row" data-font="${k}">
-    <button type="button" class="gd-type-sample" data-gd="font" data-value="${k}" aria-label="${esc(designFonts[k])}" aria-pressed="${k === s.item?.font}">
+    <button type="button" class="gd-type-sample" data-gd="font" data-value="${k}" aria-label="${esc(designFonts[k])}" aria-pressed="${k === current}">
       <small>${esc(designFonts[k])}${saved.has(k) ? ' · Markt' : ''}</small><span>${esc(sample)}</span></button>
     ${small('favorite', 'heart', designFonts[k] + (prefs.liked.has(k) ? ' aus Favoriten entfernen' : ' merken'), k, `aria-pressed="${prefs.liked.has(k)}"`)}
   </div>`

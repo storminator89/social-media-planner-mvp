@@ -2,17 +2,26 @@ import {formatButton, pickFormat} from './formats.js';
 import {templates, templateById, categories, newDesign} from './templates.js';
 import {icon, small, btn, esc, decide, formatTitle, tabs, pixels} from './ui.js';
 import {applyMarket, copyWeek, weeklyPage} from './market.js';
+import {chooseSlides} from './series.js';
 import {thumbnails} from './thumbnails.js';
 import {uid} from './layers.js';
 import {formatFor} from '../workflows/design-formats.mjs';
 
 export const wordmark = `<span class="gd-word">takt<span>.</span></span>`;
-export function templateCards(items) {
+export function templateCards(items, preview = false) {
   return items
-    .map(
-      t => `<button type="button" class="gd-card" data-gd="template" data-value="${t.id}">
-    <span class="gd-sheet"><canvas aria-hidden="true"></canvas></span><b>${esc(t.name)}</b></button>`
-    )
+    .map(t => {
+      const n = t.slides?.length + 1;
+      const label = n ? `${icon('layers')} ${n} Seiten` : '';
+      const card = `<button type="button" class="gd-card" data-gd="template" data-value="${t.id}">
+          <span class="gd-sheet"><canvas aria-hidden="true"></canvas>
+          ${n && !preview ? `<span class="gd-page-count">${label}</span>` : ''}</span><b>${esc(t.name)}</b></button>`;
+      return n && preview
+        ? `<div class="gd-set-card">${card}
+          <button type="button" class="gd-page-count" data-gd="preview-series" data-value="${t.id}"
+            aria-label="${esc(t.name)} · ${n} Seiten ansehen">${label}</button></div>`
+        : card;
+    })
     .join('');
 }
 function tile(meta) {
@@ -107,11 +116,18 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
     const searchItems = saved
       ? items.designs.filter(d => matches(d.name + ' ' + formatTitle(d.size)))
       : templates.filter(item => {
-          if (settings.category !== 'Alle' && settings.category !== item.category) return false;
+          if (
+            settings.category !== 'Alle' &&
+            settings.category !== item.category &&
+            !(settings.category === 'Angebote' && item.id === 'shop-series')
+          )
+            return false;
           const market = item.id.startsWith('offers-') || item.category === 'Vorher & jetzt';
           const searchText = [
             item.name,
             item.category,
+            item.tags || '',
+            item.slides ? 'Karussell Carousel Serie Slides mehrseitig' : '',
             market
               ? 'supermarkt angebote lebensmittel wochenkatalog prospekt preise rabatt vorher jetzt supermarkt flyer'
               : '',
@@ -130,7 +146,8 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
             : format.platform === 'youtube'
               ? 'Tipps'
               : null;
-      if (feature) searchItems.sort((a, b) => Number(b.category === feature) - Number(a.category === feature));
+      if (feature)
+        searchItems.sort((a, b) => Number(b.category === feature) - Number(a.category === feature));
     }
     cards.classList.toggle('gd-mixed', saved);
     cards.classList.toggle('gd-wide', !saved && size.width / size.height > 1.3);
@@ -140,7 +157,7 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
       ${btn('reset', 'design', 'Alle Vorlagen', 'gd-soft')}</div>`;
       return;
     }
-    cards.innerHTML = saved ? searchItems.map(tile).join('') : templateCards(searchItems);
+    cards.innerHTML = saved ? searchItems.map(tile).join('') : templateCards(searchItems, true);
     [...cards.querySelectorAll('canvas')].forEach((canvas, i) => {
       const item = searchItems[i];
       thumbs.add(
@@ -215,7 +232,7 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
       return;
     }
     if (key === 'blank' || key === 'with-photo') return create(null, key === 'with-photo');
-    if (key === 'template') {
+    if (key === 'template' || key === 'preview-series') {
       const item = templateById(id);
       // A gallery photo replaces a suitable main picture, never a product
       // belonging to an entirely different food or a customer's logo.
@@ -223,7 +240,19 @@ export function gallery({root, settings, host, library, pictures, open, exit, ta
         source &&
         item.category !== 'Angebote' &&
         item.category !== 'Vorher & jetzt' &&
+        item.id !== 'shop-series' &&
         item.create(settings.size).layers.some(l => l.type === 'photo');
+      if (key === 'preview-series') {
+        const doc = await chooseSlides(
+          {root, pictures, library},
+          item,
+          settings.size,
+          undefined,
+          fit ? source : null
+        );
+        if (doc) open({id: uid(), version: null, data: doc});
+        return;
+      }
       return create(item, fit);
     }
     if (key === 'resume' || key === 'copy-design' || key === 'next-week') {

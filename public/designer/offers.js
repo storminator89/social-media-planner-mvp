@@ -306,7 +306,15 @@ function productCard(board, frame, product, index, theme, hero) {
   shape(id('card'), 'rect', theme.card, frame, {group, radius: 5});
   if (figure) photo(id('photo'), figure, productBox, {group, fit: 'contain'});
   else shape(id('photo'), 'orbit', theme.tag, productBox, {group, opacity: 0.38, square: true});
-  text(id('name'), product.name, labelBox, 16 * k, theme.color, theme.head === 'serif' ? 'serif' : 'sans', strong);
+  text(
+    id('name'),
+    product.name,
+    labelBox,
+    16 * k,
+    theme.color,
+    theme.head === 'serif' ? 'serif' : 'sans',
+    strong
+  );
   text(
     id('unit'),
     product.unit,
@@ -369,16 +377,39 @@ export function catalogPages(size, options) {
     throw Error('Zu viele Produkte für zehn Seiten.');
   const total = Math.ceil(products.length / capacity);
   return Array.from({length: total}, (_, i) =>
-    makeCatalog(size, {...options, page: i + 1, total, products: products.slice(i * capacity, (i + 1) * capacity)})
+    makeCatalog(size, {
+      ...options,
+      page: i + 1,
+      total,
+      products: products.slice(i * capacity, (i + 1) * capacity)
+    })
   );
 }
 
 export function replaceProductPhoto(page, slot, source) {
   const index = page.layers.findIndex(l => l.id === slot + '-photo');
   if (index < 0) return false;
+  const layer = page.layers[index];
+  if (layer.locked) throw Error('Bitte das Produktfoto zuerst entsperren.');
+  if (layer.type === 'photo') {
+    replaceSource(layer, source);
+    return true;
+  }
   const {id, group, x, y, w, h} = page.layers[index];
-  page.layers[index] = createLayer('photo', {x, y, w, h}, {id, ...(group ? {group} : {}), source, fit: 'contain'});
+  page.layers[index] = createLayer(
+    'photo',
+    {x, y, w, h},
+    {id, ...(group ? {group} : {}), source, fit: 'contain'}
+  );
   return true;
+}
+export function replaceSource(layer, source) {
+  // Keep the frame and look. Reusing the previous crop can put a different
+  // product out of view, so start every new picture at its fitted size.
+  if (layer.source !== source) {
+    Object.assign(layer, {source, zoom: 1, panX: 0.5, panY: 0.5});
+    delete layer.tilt;
+  }
 }
 export const marketTemplates = [
   ['ernte', 4, 'Frische der Woche', 'Frische der Woche', 'GRÜNMARKT', [0, 1, 7, 8]],
@@ -408,7 +439,13 @@ export const marketTemplates = [
   name,
   category: 'Angebote',
   create: (size, items) =>
-    makeCatalog(size, {style, capacity, title, brand, products: items ?? examples?.map(i => marketExamples[i])})
+    makeCatalog(size, {
+      style,
+      capacity,
+      title,
+      brand,
+      products: items ?? examples?.map(i => marketExamples[i])
+    })
 }));
 
 // The legal reference is always a separate, user-supplied value. Never

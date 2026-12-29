@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+
+// Continue in the same authenticated browser. All writes land in the
+// isolated planner fixture, including the transparent copy in the library.
+export async function directEditing({page, wait, locate, click, read, shot}) {
+  await page.setViewportSize({width: 1440, height: 940});
+  await click('back');
+  await click('section', 'templates');
+  await click('preview-series', 'weekend');
+  await wait('.gd-series-modal canvas[data-ready]');
+  await locate('[data-slide="2"]').click();
+  await shot('karussell');
+  await click('use-pages');
+  await wait('[data-quick="brand"]');
+  assert.equal(await page.locator('[data-gd="page"]').count(), 3);
+  await click('page', '2');
+  assert.equal(await locate('[data-quick="folio"]').inputValue(), '03  /  03');
+  await page.keyboard.press('Control+f');
+  await locate('[data-find]').fill('COSTA');
+  await locate('[data-replace]').fill('TRAUMZIEL');
+  assert.equal(await locate('[data-find-count]').innerText(), '3 Treffer');
+  await click('apply-replace');
+  await click('page', '0');
+  assert.equal(await locate('[data-quick="brand"]').inputValue(), 'TRAUMZIEL  /  REISETAGEBUCH');
+  await shot('inhalte');
+  await click('quick-type', 'title');
+  await page.keyboard.press('Control+Home');
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.press('Shift+ArrowRight');
+  await click('panel', 'fonts');
+  await locate('[data-font-query]').fill('Lobster');
+  await click('font', 'lobster');
+  await page.waitForFunction(() =>
+    document.querySelector('.gd-inline span')?.style.fontFamily.includes('Lobster')
+  );
+  await click('panel', 'effects');
+  await click('effect', 'gradient');
+  await click('bend', '100');
+  await wait('[data-save=saved]');
+  const word = (await read()).entry.data.pages[0].layers.find(l => l.id === 'title');
+  assert.equal(word.bend, 100);
+  assert.equal(word.marks[0].style.font, 'lobster');
+  assert.equal(word.marks[0].to, 2);
+  await click('add-page');
+  await click('panel', 'photos');
+  await click('collage');
+  await wait('[data-grid-preview][width]');
+  await click('layout', 'mix');
+  await shot('collage');
+  await click('layout', 'quad');
+  await click('pick-image', 'art:gelato');
+  await click('apply-grid');
+  await wait('[data-gd="collage"][data-value=edit]');
+  await click('panel', 'photo');
+  await wait('[data-filter=original][data-ready]');
+  await click('filter', 'noir');
+  await click('photo-tab', 'frame');
+  await click('frame', 'arch');
+  await click('crop');
+  await click('turn', '90');
+  await click('auto-crop');
+  await page.keyboard.press('Escape');
+  await wait('[data-gd=crop]');
+  await wait('[data-save=saved]');
+  const current = async () => (await read()).entry.data.pages[1].layers[0];
+  const photo = await current();
+  assert.equal(photo.grid.layout, 'quad');
+  assert.equal(photo.frame, 'arch');
+  assert.equal(photo.filter, 'noir');
+  assert.equal(photo.tilt ?? 0, 0);
+  await click('crop');
+  await click('flip-y');
+  await click('finish-crop');
+  await wait('[data-save=saved]');
+  assert.equal((await current()).flipY, true);
+  await click('undo');
+  await click('photo-tab', 'filter');
+  await click('filter', 'original');
+  await click('cutout');
+  await wait('.gd-matte-paper canvas');
+  await shot('freistellen');
+  const transparent = () =>
+    locate('.gd-matte-paper canvas').evaluate(c => c.getContext('2d').getImageData(1, 1, 1, 1).data[3]);
+  assert.equal(await transparent(), 0);
+  await click('tool', 'restore');
+  await locate('.gd-matte-paper canvas').click({position: {x: 3, y: 3}});
+  await page.waitForFunction(
+    () =>
+      document.querySelector('.gd-matte-paper canvas').getContext('2d').getImageData(1, 1, 1, 1).data[3] ===
+      255
+  );
+  await click('undo-matte');
+  await click('apply-cutout');
+  await locate('.gd-matte').waitFor({state: 'detached'});
+  await wait('[data-save=saved]');
+  const saved = await current();
+  assert.match(saved.source, /^media:/);
+  assert.equal(saved.frame, 'arch');
+  assert.equal(saved.flipY ?? false, false);
+  await click('undo');
+  await wait('[data-save=saved]');
+  assert.equal((await current()).source, 'art:gelato');
+  await click('panel', 'text');
+  await click('add-type', 'body');
+  const inline = locate('.gd-inline');
+  const initial = await inline.boundingBox();
+  await page.keyboard.type('Erster');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Zweiter');
+  assert.ok((await inline.boundingBox()).height > initial.height * 1.5);
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+Shift+z');
+  await page.keyboard.type('!');
+  assert.equal(await inline.textContent(), 'Erster\nZweiter!');
+  await page.keyboard.press('Control+Enter');
+  await wait('[data-save=saved]');
+  console.log('Carousel, rich text, collage, frame, crop, cutout, media copy and undo passed.');
+}

@@ -1,10 +1,14 @@
-import {fontStyle, fontWeight, layoutText, textRuns} from './text.js';
+import {fontStyle, glyphSize, glyphOffset, layoutText, textRuns, textTop} from './text.js';
 import {designLimits} from '../workflows/design-model.mjs';
+import {continueList} from './text-tools.js';
 
 // Plaintext editing keeps foreign formatting, URLs and HTML out of the model.
 // Only the designer's own, validated marks are projected back into spans.
 const decorations = (layer, style = {}) =>
-  [(style.underline ?? layer.underline) ? 'underline' : '', (style.strike ?? layer.strike) ? 'line-through' : '']
+  [
+    (style.underline ?? layer.underline) ? 'underline' : '',
+    (style.strike ?? layer.strike) ? 'line-through' : ''
+  ]
     .filter(Boolean)
     .join(' ') || 'none';
 
@@ -24,7 +28,8 @@ function textPoint(node, pos) {
   return [node, node.childNodes.length];
 }
 export function inlineEditor({s, anchor, canvas, selectionChange, notify}) {
-  let active = null,
+  let softBreak = false,
+    active = null,
     range = null,
     composing = false;
   const node = document.createElement('div');
@@ -60,18 +65,22 @@ export function inlineEditor({s, anchor, canvas, selectionChange, notify}) {
     selection.removeAllRanges();
     selection.addRange(r);
   }
+  let currentSize = 1;
+  const styles = new WeakMap();
   function rows() {
     const item = layer();
     if (!item) return;
     const parts = textRuns(item).map(({text, style}) => {
       const span = document.createElement('span');
       Object.assign(span.style, {
-        fontWeight: String(fontWeight(item, style)),
-        fontStyle: (style.italic ?? item.italic) ? 'italic' : 'normal',
+        font: fontStyle(item, currentSize, style),
+        lineHeight: 'inherit',
+        verticalAlign: -glyphOffset(currentSize, style) + 'px',
         color: style.color ?? item.color,
         textDecoration: decorations(item, style),
         backgroundColor: style.highlight || ''
       });
+      styles.set(span, style);
       span.textContent = text;
       return span;
     });
@@ -80,14 +89,18 @@ export function inlineEditor({s, anchor, canvas, selectionChange, notify}) {
   function layout(scale) {
     const item = layer();
     if (!item) return;
-    const {size, lh, lines} = layoutText(canvas.getContext('2d'), item);
+    const {size, lh, lines, height} = layoutText(canvas.getContext('2d'), item);
+    currentSize = size;
     const px = n => n + 'px';
     Object.assign(node.style, {
       width: px(item.w + 1),
       height: px(item.h),
       left: px((item.x + item.w / 2) * scale - item.w / 2),
       top: px((item.y + item.h / 2) * scale - item.h / 2),
-      padding: px(Math.max(0, (item.h - lh * Math.max(1, lines.length)) / 2)) + ' 0 0',
+      padding:
+        px(
+          Math.max(0, textTop(item, height || size) + ((height || size) - lh * Math.max(1, lines.length)) / 2)
+        ) + ' 0 0',
       transform: 'rotate(' + item.angle + 'deg) scale(' + scale + ')',
       font: fontStyle(item, size),
       whiteSpace: lines.length <= 1 ? 'pre' : 'pre-wrap',
@@ -100,13 +113,23 @@ export function inlineEditor({s, anchor, canvas, selectionChange, notify}) {
       textShadow: item.effect === 'shadow' || item.effect === 'neon' ? '0 0 .1em ' + item.accent : '',
       backgroundColor: item.effect === 'highlight' ? item.accent : ''
     });
+    // Scale existing spans while typing without replacing the active DOM
+    // selection or interrupting an input method composition.
+    for (const span of node.children) {
+      if (span.tagName !== 'SPAN') continue;
+      const style = styles.get(span) || {};
+      span.style.fontSize = px(glyphSize(size, style));
+      span.style.verticalAlign = px(-glyphOffset(size, style));
+    }
   }
   function end() {
     if (!active) return;
     if (composing) sync();
     node.remove();
+    node.classList.remove('gd-previewing');
     active = null;
     range = null;
+    selectionChange?.(null);
     composing = false;
     s.history.reset();
   }
@@ -143,6 +166,9 @@ export function inlineEditor({s, anchor, canvas, selectionChange, notify}) {
   }
   document.addEventListener('selectionchange', track, {signal: controller.signal});
   node.addEventListener('pointerdown', e => e.stopPropagation());
+  node.addEventListener('keydown', e => {
+    softBreak = e.key === 'Enter' && e.shiftKey;
+  });
   node.addEventListener('compositionstart', () => {
     composing = true;
   });
@@ -154,11 +180,13 @@ export function inlineEditor({s, anchor, canvas, selectionChange, notify}) {
     if (!composing) sync();
   });
   // Insert line feeds and clipboard text as plain text in every engine.
-  function insert(value) {
+  function insert(value, nextLine = false) {
     track();
     const item = layer();
     if (!item || !range) return;
-    const {from, to} = range;
+    const edit = nextLine && continueList(item, range);
+    const {from, to} = edit || range;
+    if (edit) value = edit.value;
     const next = item.text.slice(0, from) + value + item.text.slice(to);
     try {
       s.setText(active, next, 'inline');
@@ -177,9 +205,17 @@ export function inlineEditor({s, anchor, canvas, selectionChange, notify}) {
     insert((e.clipboardData?.getData('text/plain') || '').replace(/\r\n?/g, '\n'));
   });
   node.addEventListener('beforeinput', e => {
+    if (e.isComposing || composing || !e.cancelable) return;
     if (e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak') {
       e.preventDefault();
-      insert('\n');
+      insert('\n', !softBreak);
+      softBreak = false;
+    }
+    // Keep multi-font spans under our control. Browser-native replacement
+    // of them can paste formatting back as inline styles and lose newlines.
+    if (e.inputType === 'insertText' && typeof e.data === 'string') {
+      e.preventDefault();
+      insert(e.data);
     }
     if (e.inputType === 'insertFromDrop') e.preventDefault();
   });
@@ -189,6 +225,17 @@ export function inlineEditor({s, anchor, canvas, selectionChange, notify}) {
     focus,
     layout,
     track,
+    preview(show) {
+      node.classList.toggle('gd-previewing', !!show);
+    },
+    setRange(next) {
+      range = next;
+      if (active) {
+        rows();
+        focus();
+        selectionChange?.(range);
+      }
+    },
     update(scale, refocus = false) {
       if (!active) return;
       const hadFocus = document.activeElement === node;

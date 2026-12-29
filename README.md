@@ -45,12 +45,12 @@ Die Screenshots zeigen die aktuelle Oberfläche mit Beispieldaten aus der fiktiv
 
 ### Vom Wochenangebot zum Beitrag
 
-Öffne **Mehr → Designer** oder starte im Beitragseditor. Wähle aus 67 Vorlagen und 77 Formaten, bearbeite Text direkt im Bild und prüfe jede Seite vor dem Export. Über **Verwenden → Beitrag planen** landen deine Motive samt Alternativtext im Editor.
+Öffne **Mehr → Designer** oder starte im Beitragseditor. Wähle aus 87 Vorlagen und 77 Formaten. Unter **Inhalte** tauschst du Fotos und Texte direkt aus. Bei Karussells kannst du einzelne Seiten auswählen. Über **Verwenden → Beitrag planen** landen deine Motive samt Alternativtext im Editor.
 
 | [Gestalten](docs/grafikdesigner.md) | [Angebote vorbereiten](docs/grafikdesigner.md#wochenangebote) |
 | --- | --- |
 | [![Galerie mit editierbaren Produktmotiven, Plakaten, Veranstaltungen und Angeboten](docs/bilder/designer-vorlagen.jpg)](docs/bilder/designer-vorlagen.jpg) | [![Wochenangebot mit vier Produkten, altem und neuem Preis sowie Grundpreis](docs/bilder/designer-wochenangebote.jpg)](docs/bilder/designer-wochenangebote.jpg) |
-| 62 lokale Schriften, eigene Bilder, Farben, Ebenen und Vorlagen für alle elf Kanäle. | Liste aus Excel einfügen, Produktfotos zuordnen und für die nächste Woche kopieren. |
+| Einzelne Wörter gestalten, Bilder freistellen und aus Fotos eine Collage machen. | Liste aus Excel einfügen, Produktfotos zuordnen und für die nächste Woche kopieren. |
 
 ### Eine Woche freigeben
 

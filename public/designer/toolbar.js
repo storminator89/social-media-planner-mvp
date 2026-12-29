@@ -1,5 +1,5 @@
 import {designFonts} from '../workflows/design-model.mjs';
-import {atStyle} from './text.js';
+import {atStyle, partial} from './text.js';
 import {btn, esc, icon, small, divider} from './ui.js';
 
 const marks = [
@@ -24,7 +24,7 @@ function colorButton(label, value = 'color', word = false) {
 }
 export function fontSizeHTML(item) {
   return `<div class="gd-fontsize">${small('font-step', 'minus', 'Schrift verkleinern', '-1')}
-    <input data-font-size type="number" step="0.5" min="1" max="4096" aria-label="Schriftgröße" value="${Math.round(item.size * 10) / 10}">
+    <input data-font-size type="number" step="0.1" min="1" max="4096" aria-label="Schriftgröße" value="${Math.round(item.size * 10) / 10}">
     ${small('font-step', 'plus', 'Schrift vergrößern', '1')}</div>`;
 }
 function textTools(item) {
@@ -33,6 +33,7 @@ function textTools(item) {
     ${colorButton('Textfarbe', 'color', true)}
     ${marks.map(([key, label, title]) => btn(key === 'case' ? 'case' : 'mark', '', label, 'gd-format-mark gd-' + key, key, `title="${title}" aria-label="${title}"`)).join('')}
     ${small('align-text', item.align, 'Text ausrichten', nextAlign[item.align])}
+    ${small('panel', 'bullets', 'Listen', 'lists')}
     ${small('panel', 'spacing', 'Schriftstärke und Abstände', 'spacing')}
     ${btn('panel', '', 'Effekte', 'gd-plain', 'effects')}`;
 }
@@ -43,17 +44,28 @@ function shapeTools(item) {
     btn('outline', '', 'Kontur', 'gd-plain', '', `aria-pressed="${item.outline}"`)
   );
 }
-function photoTools(crop) {
+function photoTools(item) {
   return (
     btn('replace', 'image-plus', 'Ersetzen') +
+    (item.grid ? btn('collage', 'design', 'Collage', '', 'edit') : '') +
     divider +
-    btn('crop', 'crop', crop ? 'Fertig' : 'Zuschneiden', '', '', `aria-pressed="${!!crop}"`) +
-    btn('panel', 'adjustments', 'Anpassen', 'gd-plain', 'photo') +
+    btn('panel', 'adjustments', 'Bild bearbeiten', 'gd-plain', 'photo') +
+    btn('crop', 'crop', 'Zuschneiden') +
+    small('photo-tab', 'mask', 'Rahmen', 'frame') +
     small('flip', 'flip', 'Horizontal spiegeln')
   );
 }
 function toolbarContent(s, stage) {
   const item = s.item;
+  if (stage.crop)
+    return (
+      btn('cancel-crop', 'x', 'Abbrechen') +
+      divider +
+      small('turn', 'undo', '90° nach links', '-90') +
+      small('turn', 'redo', '90° nach rechts', '90') +
+      divider +
+      btn('finish-crop', 'check', 'Fertig', 'gd-primary')
+    );
   if (!s.ids.length) {
     return (
       colorButton('Hintergrundfarbe', 'background') +
@@ -68,9 +80,11 @@ function toolbarContent(s, stage) {
   if (s.locked) return btn('lock', 'unlock', 'Entsperren');
   let main;
   if (item?.type === 'text') main = textTools(item);
-  else if (item?.type === 'photo') main = photoTools(stage.crop);
+  else if (item?.type === 'photo') main = photoTools(item);
   else if (item?.type === 'shape') main = shapeTools(item);
   else main = s.grouped ? btn('ungroup', 'ungroup', 'Gruppe auflösen') : btn('group', 'group', 'Gruppieren');
+  if (s.selected.length === 2 && s.selected.every(l => l.type === 'photo'))
+    main = btn('swap-images', 'flip', 'Fotos tauschen') + divider + main;
   return (
     main +
     divider +
@@ -81,6 +95,16 @@ function toolbarContent(s, stage) {
 }
 export function updateMarks(container, item, range) {
   if (item?.type !== 'text') return;
+  const at = partial(item, range) ? range.from : -1;
+  const font = designFonts[atStyle(item, at, 'font')];
+  const family = container.querySelector('.gd-family');
+  if (family) {
+    family.querySelector('span').textContent = font;
+    family.setAttribute('aria-label', 'Schriftart, ' + font);
+  }
+  const size = container.querySelector('[data-font-size]');
+  if (size && document.activeElement !== size)
+    size.value = Math.round(item.size * atStyle(item, at, 'scale') * 10) / 10;
   for (const key of ['bold', 'italic', 'underline', 'strike']) {
     container
       .querySelector('[data-gd="mark"][data-value="' + key + '"]')

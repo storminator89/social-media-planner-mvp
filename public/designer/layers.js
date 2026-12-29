@@ -1,4 +1,5 @@
 import {designLimits} from '../workflows/design-model.mjs';
+import {frameContains} from './frames.js';
 
 export const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 export const round = n => Math.round(n * 100) / 100;
@@ -112,8 +113,9 @@ export function containsPoint(item, point) {
   const x = (p.x - item.x) / item.w,
     y = (p.y - item.y) / item.h;
   if (x < 0 || x > 1 || y < 0 || y > 1) return false;
+  if (item.type === 'photo') return frameContains(item, x, y);
   const r = Math.hypot(x - 0.5, y - 0.5);
-  if (item.shape === 'ellipse' || item.shape === 'ring' || (item.type === 'photo' && item.radius === 50)) {
+  if (item.shape === 'ellipse' || item.shape === 'ring') {
     return r <= 0.5 && (!(item.outline || item.shape === 'ring') || r >= 0.36);
   }
   if (item.shape === 'rect' && item.outline) return Math.min(x, y, 1 - x, 1 - y) < 0.08;
@@ -205,9 +207,18 @@ export function rotateItems(items, pivot, delta) {
 }
 export function copies(items, offset) {
   const groups = new Map();
+  const grids = new Map();
   return items.map(item => {
     const copy = structuredClone(item);
     copy.id = uid();
+    if (copy.grid) {
+      const {id} = copy.grid;
+      if (items.filter(l => l.grid?.id === id).length < 2) delete copy.grid;
+      else {
+        if (!grids.has(id)) grids.set(id, uid());
+        copy.grid.id = grids.get(id);
+      }
+    }
     if (copy.group) {
       if (!groups.has(copy.group)) groups.set(copy.group, uid());
       copy.group = groups.get(copy.group);
@@ -253,7 +264,8 @@ export function alignItems(items, edge, size) {
   let cursor = box[axis];
   batches.sort((a, b) => a.box[axis] - b.box[axis]);
   for (const group of batches) {
-    const delta = (distribute ? cursor : box[axis] + anchor * (box[length] - group.box[length])) - group.box[axis];
+    const delta =
+      (distribute ? cursor : box[axis] + anchor * (box[length] - group.box[length])) - group.box[axis];
     for (const item of group.layers) {
       item[axis] += delta;
       normalizeLayer(item);

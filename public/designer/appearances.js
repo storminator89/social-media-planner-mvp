@@ -1,9 +1,10 @@
 import {designShapes, designWeights, textEffects} from '../workflows/design-model.mjs';
-import {fontWeight} from './text.js';
+import {fontWeight, atStyle} from './text.js';
 import {createLayer, centerBox, shorter} from './layers.js';
 import {activeValue} from './toolbar.js';
-import {btn, esc, icon, small} from './ui.js';
+import {btn, esc, icon, small, tabs} from './ui.js';
 import {drawLayer} from './render.js';
+import {colorTargets} from './palette.js';
 
 const palette = [
   '#ffffff',
@@ -43,7 +44,7 @@ const palette = [
   '#7241dd',
   '#462c83'
 ];
-function range(label, field, layer, min, max, step = 1, scale = 1, suffix = '') {
+export function range(label, field, layer, min, max, step = 1, scale = 1, suffix = '') {
   const value = Math.round(layer[field] * scale * 100) / 100;
   return `<label class="gd-slider"><span>${label}<output>${value}${suffix}</output></span>
     <input type="range" min="${min}" max="${max}" step="${step}" value="${value}" data-range="${field}" data-unit="${suffix}" data-scale="${scale}"></label>`;
@@ -64,6 +65,7 @@ function documentColors(s) {
     if (p.background !== 'transparent') colors.add(p.background);
     for (const l of p.layers) {
       if (l.color) colors.add(l.color);
+      if (l.border && l.edgeColor) colors.add(l.edgeColor);
       if (l.effect && l.effect !== 'none') colors.add(l.accent);
       for (const mark of l.marks || [])
         for (const v of [mark.style.color, mark.style.highlight]) if (v) colors.add(v);
@@ -76,9 +78,10 @@ export function currentColor(s, ink, range) {
   if (ink === 'accent') return s.item.accent;
   return activeValue(s.item, range, ink) || '#ffe770';
 }
-export function colorPanel(s, field, range, photoColors = [], brandColors = []) {
+export function colorPanel(s, field, range, photoColors = [], brandColors = [], swap) {
   const color = currentColor(s, field, range),
     item = s.item;
+  const count = swap?.to === color && swap.from !== color ? colorTargets(s.data, swap.from).length : 0;
   const hue = color === 'transparent' ? '#ffffff' : color;
   const options =
     item?.type === 'text'
@@ -98,6 +101,7 @@ export function colorPanel(s, field, range, photoColors = [], brandColors = []) 
     </div>
     ${field === 'background' ? btn('transparent', '', 'Transparenter Hintergrund', 'gd-outline', '', `aria-pressed="${color === 'transparent'}"`) : ''}
     ${field === 'highlight' ? btn('no-mark', '', 'Markierung entfernen', 'gd-outline') : ''}
+    ${count ? btn('replace-ink', 'brush', swap.from.toUpperCase() + ' überall ersetzen (' + count + ')', 'gd-soft') : ''}
     ${brandColors.length ? `<h3>Marktfarben</h3>${swatches(brandColors)}` : ''}
     <h3>Im Design</h3>${swatches(documentColors(s))}
     ${photoColors.length ? `<h3>Aus Bildern</h3>${swatches(photoColors)}` : ''}
@@ -128,7 +132,7 @@ export function shapeElement(s, shape) {
   const color = s.page.background === '#6852df' ? '#ffbf6b' : '#6852df';
   return createLayer('shape', centerBox(s.size, w, h), {shape, color});
 }
-const effectLook = ['none', 'shadow', 'echo', 'outline', 'highlight', 'neon'];
+const effectLook = Object.keys(textEffects);
 function numeric(label, field, value, min, max) {
   return `<label>${label}<input type="number" step="any" min="${min}" max="${max}" data-position="${field}" value="${Math.round(value * 100) / 100}"></label>`;
 }
@@ -180,50 +184,69 @@ function position(s) {
    }
   </div>`;
 }
-export const filters = {
-  original: ['Original', 1, 1, 1],
-  warm: ['Kräftig', 1.06, 1.14, 1.33],
-  quiet: ['Sanft', 1.12, 0.87, 0.82],
-  noir: ['Schwarzweiß', 1, 1.12, 0],
-  news: ['Druck', 1.11, 1.6, 0.24],
-  vintage: ['Retro', 1.02, 0.87, 1.3]
-};
-export function lookPanel(key, s, cropping) {
+export function lookPanel(key, s, selection) {
   const item = s.item;
   switch (key) {
     case 'position':
       return position(s);
     case 'opacity':
       return range('Deckkraft', 'opacity', s.selected[0], 0, 100, 1, 100, '%');
+    case 'lists':
+      return `<div class="gd-actions">${btn('letters', 'bullets', 'Aufzählung', '', 'bullet')}
+      ${btn('letters', 'numbered', 'Nummerierung', '', 'number')}
+      ${btn('letters', 'checklist', 'Checkliste', '', 'check')}</div>`;
     case 'spacing':
       return `<div class="gd-panel-stack">
       ${designWeights[item.font] ? range('Schriftstärke', 'weight', {weight: fontWeight(item)}, ...designWeights[item.font], 10) : ''}
       ${range('Zeilenabstand', 'leading', item, 0.75, 2, 0.01)}
       ${range('Buchstabenabstand', 'tracking', item, -10, 50, 1, 100, '%')}
-      ${btn('normal-space', 'refresh', 'Zurücksetzen', 'gd-outline')}</div>`;
+      ${btn('normal-space', 'refresh', 'Abstände zurücksetzen', 'gd-outline')}
+      <h3>Im Textfeld</h3>
+      <div class="gd-mode-row">${tabs(
+        [
+          ['fixed', 'Feste Höhe'],
+          ['auto', 'Mitwachsen']
+        ],
+        item.autoHeight ? 'auto' : 'fixed',
+        'text-height'
+      )}</div>
+      <div class="gd-mode-row">${tabs(
+        [
+          ['top', 'Oben'],
+          ['middle', 'Mittig'],
+          ['bottom', 'Unten']
+        ],
+        item.valign || 'middle',
+        'valign'
+      )}</div>
+      <h3>Zeichen</h3>
+      <div class="gd-mode-row">${tabs(
+        [
+          ['super', 'x²  Hoch'],
+          ['sub', 'x₂  Tief']
+        ],
+        atStyle(item, selection?.from || 0, 'script'),
+        'script'
+      )}</div>
+      ${btn('clear-styles', 'clearType', 'Formatierung löschen', 'gd-outline')}</div>`;
     case 'shape':
       return `<div class="gd-panel-stack">${radius(item)}${shapeGrid(item.shape)}</div>`;
     case 'effects':
       return `<div class="gd-panel-stack"><div class="gd-effects">${effectLook.map(k => `<button data-gd="effect" data-value="${k}" aria-pressed="${item.effect === k}"><b>Aa</b><span>${esc(textEffects[k])}</span></button>`).join('')}</div>
-      ${btn('colors', 'palette', 'Effektfarbe', 'gd-outline', 'accent')}</div>`;
-    case 'photo':
-      return `<div class="gd-panel-stack">
-      <div class="gd-mode-row">${['cover', 'contain'].map((fit, i) => btn('photo-fit', '', i ? 'Einpassen' : 'Füllen', 'gd-tab', fit, `aria-pressed="${item.fit === fit}"`)).join('')}</div>
-      ${btn('crop', 'crop', cropping ? 'Ausschnitt übernehmen' : 'Ausschnitt verschieben', 'gd-outline', '', `aria-pressed="${!!cropping}"`)}
-      ${range('Zoom', 'zoom', item, 100, 500, 1, 100, '%')}
-      <div class="gd-two-fields">${range('Horizontal', 'panX', item, 0, 100, 1, 100)}${range('Vertikal', 'panY', item, 0, 100, 1, 100)}</div>
-      ${radius(item)}
-      <h3>Filter</h3><div class="gd-filters">${Object.entries(filters)
-        .map(
-          ([k, [name, b, c, sat]]) =>
-            `<button data-gd="filter" data-value="${k}" aria-pressed="${b === item.brightness && c === item.contrast && sat === item.saturation}"><canvas data-filter="${k}" data-art="${esc(item.source)}"></canvas><span>${name}</span></button>`
-        )
-        .join('')}</div>
-      ${range('Helligkeit', 'brightness', item, 0, 200, 1, 100, '%')}
-      ${range('Kontrast', 'contrast', item, 0, 200, 1, 100, '%')}
-      ${range('Sättigung', 'saturation', item, 0, 200, 1, 100, '%')}
-      ${btn('reset-photo', 'refresh', 'Bild zurücksetzen', 'gd-outline')}
-     </div>`;
+      ${!['none', 'gradient'].includes(item.effect) ? range('Stärke', 'strength', {strength: item.strength ?? 1}, 5, 250, 1, 100, '%') : ''}
+      ${!['none', 'hollow'].includes(item.effect) ? btn('colors', 'palette', item.effect === 'gradient' ? 'Zweite Farbe' : 'Effektfarbe', 'gd-outline', 'accent') : ''}
+      <div class="gd-separator"></div>
+      ${range('Biegung', 'bend', {bend: item.bend || 0}, -180, 180, 1, 1, '°')}
+      <div class="gd-mode-row">${tabs(
+        [
+          ['100', 'Bogen'],
+          ['0', 'Gerade'],
+          ['-100', 'Mulde']
+        ],
+        String(item.bend || 0),
+        'bend'
+      )}</div>
+      </div>`;
     default:
       return '';
   }

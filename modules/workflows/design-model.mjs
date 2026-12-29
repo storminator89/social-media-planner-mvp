@@ -203,6 +203,14 @@ export const designArtwork = Object.freeze({
   coffee: 'Kaffeepause',
   bloom: 'Blüte',
   clay: 'Keramik',
+  gelato: 'Himbeere & Pistazie',
+  soda: 'Blutorangen-Limonade',
+  stereo: 'Kopfhörer',
+  serum: 'Serum',
+  beach: 'Strand & Sonnenschirme',
+  pasta: 'Pasta mit Tomate',
+  alley: 'Altstadt am Mittelmeer',
+  spritz: 'Aperitif am Meer',
   tomato: 'Tomaten',
   avocado: 'Avocado',
   berries: 'Erdbeeren',
@@ -234,7 +242,53 @@ export const textEffects = Object.freeze({
   echo: 'Versatz',
   outline: 'Kontur',
   highlight: 'Hinterlegt',
-  neon: 'Leuchten'
+  neon: 'Leuchten',
+  hollow: 'Hohl',
+  gradient: 'Verlauf',
+  split: 'Doppeldruck'
+});
+// Slot order is part of the persisted design format.
+export const collageLayouts = Object.freeze({
+  diptych: 2,
+  rows: 2,
+  left: 3,
+  top: 3,
+  columns: 3,
+  strips: 3,
+  quad: 4,
+  focus: 4,
+  film: 4,
+  mix: 5,
+  wall: 6,
+  stack: 6
+});
+export const photoFrames = Object.freeze({
+  rect: 'Rechteck',
+  oval: 'Oval',
+  arch: 'Bogen',
+  petals: 'Blüte',
+  scallop: 'Siegel',
+  postage: 'Briefmarke',
+  ticket: 'Ticket',
+  heart: 'Herz',
+  diamond: 'Raute',
+  squircle: 'Kissen',
+  pebble: 'Kiesel',
+  sunburst: 'Stern'
+});
+export const photoFilters = Object.freeze({
+  original: 'Original',
+  warm: 'Kräftig',
+  quiet: 'Sanft',
+  noir: 'Schwarzweiß',
+  news: 'Druck',
+  vintage: 'Retro',
+  coast: 'Riviera',
+  amber: 'Honig',
+  mist: 'Nebel',
+  midnight: 'Nacht',
+  paper: 'Sepia',
+  citrus: 'Sommer'
 });
 export const designShapes = Object.freeze({
   rect: 'Rechteck',
@@ -335,21 +389,57 @@ function checkMarks(item) {
     expect(mark.style && typeof mark.style === 'object' && !Array.isArray(mark.style));
     for (const [name, value] of Object.entries(mark.style)) {
       if (name === 'color' || name === 'highlight') color(value);
+      else if (name === 'font') expect(typeof value === 'string' && Object.hasOwn(designFonts, value));
+      else if (name === 'scale') between(value, 0.1, 10);
+      else if (name === 'script') expect(['super', 'sub'].includes(value));
       else expect(['bold', 'italic', 'strike', 'underline'].includes(name) && typeof value === 'boolean');
     }
+  }
+}
+// Optional, allowlisted properties keep existing schema 1 designs editable.
+function layerOptions(item, keys) {
+  const optional = (name, validate) => {
+    if (!Object.hasOwn(item, name)) return;
+    validate(item[name]);
+    keys.push(name);
+  };
+  const number = (name, min, max) => optional(name, value => between(value, min, max));
+  const choice = (name, options) =>
+    optional(name, value => expect(typeof value === 'string' && Object.hasOwn(options, value)));
+  if (item.type === 'text') {
+    number('weight', 100, 1000);
+    number('bend', -180, 180);
+    number('strength', 0, 2.5);
+    optional('autoHeight', value => expect(typeof value === 'boolean'));
+    optional('valign', v => expect(['top', 'middle', 'bottom'].includes(v)));
+  } else if (item.type === 'photo') {
+    optional('matte', v => expect(['light', 'dark'].includes(v)));
+    optional('flipY', v => expect(typeof v === 'boolean'));
+    choice('frame', photoFrames);
+    choice('filter', photoFilters);
+    number('intensity', 0, 1);
+    number('tilt', -180, 180);
+    number('temperature', -1, 1);
+    number('hue', -180, 180);
+    number('vignette', 0, 1);
+    number('blur', 0, 1);
+    number('border', 0, 0.15);
+    optional('edgeColor', color);
+    optional('grid', grid => {
+      fields(grid, ['id', 'layout', 'slot', 'gap', 'inset']);
+      id(grid.id);
+      expect(typeof grid.layout === 'string' && Object.hasOwn(collageLayouts, grid.layout));
+      expect(Number.isInteger(grid.slot));
+      between(grid.slot, 0, collageLayouts[grid.layout] - 1);
+      between(grid.gap, 0, 5);
+      between(grid.inset, 0, 12);
+    });
   }
 }
 function validateLayer(item, media) {
   expect(typeof item?.type === 'string' && Object.hasOwn(types, item.type));
   const keys = [...types[item.type]];
-  if (item.type === 'photo' && Object.hasOwn(item, 'matte')) {
-    expect(['light', 'dark'].includes(item.matte));
-    keys.push('matte');
-  }
-  if (item.type === 'text' && Object.hasOwn(item, 'weight')) {
-    between(item.weight, 100, 1000);
-    keys.push('weight');
-  }
+  layerOptions(item, keys);
   if (Object.hasOwn(item, 'group')) {
     keys.push('group');
     id(item.group);

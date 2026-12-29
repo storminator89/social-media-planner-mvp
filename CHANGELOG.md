@@ -1,3 +1,9 @@
+## Direct editing and carousel templates
+
+- Added 20 original, editable templates, including four selectable four-page carousels, and eight bundled example photos. The gallery now contains 87 templates.
+- Added quick content editing, word-level typefaces and sizes, text effects and lists, style transfer, and cross-page search and replace.
+- Added reversible cropping, filters, frames, a local background eraser with transparent media copies, and 12 editable collage grids. Existing designs use the same schema and storage.
+
 ## Takt Designer
 
 - Added editable social artwork, 67 templates, 77 size presets and 62 locally hosted typefaces. Text selection, reusable styles, snapping, layers, photo framing, undo and autosave work inside the planner.

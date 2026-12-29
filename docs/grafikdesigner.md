@@ -4,6 +4,18 @@
 
 [![Die Vorlagengalerie mit Formatauswahl, Suche und Beispielmotiven](bilder/designer-vorlagen.jpg)](bilder/designer-vorlagen.jpg)
 
+## Eine Vorlage anpassen
+
+Wähle zuerst ein Format, dann ein Motiv. Unter den 87 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei Motiven mit dem Hinweis **4 Seiten** kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
+
+[![Drei ausgewählte Seiten aus dem Reisekarussell](bilder/designer-karussell.jpg)](bilder/designer-karussell.jpg)
+
+Unter **Inhalte** siehst du die Fotos und Texte der aktuellen Seite. Klicke auf ein Foto zum Austauschen oder tippe direkt in ein Textfeld. Mit **Aa** springst du in den Text auf der Arbeitsfläche. Jede Änderung ist sofort im Motiv zu sehen.
+
+[![Foto und Texte des Reisemotivs direkt im Bereich Schnell ändern](bilder/designer-inhalte.jpg)](bilder/designer-inhalte.jpg)
+
+Wenn dein Firmenname auf mehreren Seiten steht, öffne **Suchen und ersetzen**. Prüfe die Fundstellen vor dem Übernehmen. Preisfelder pflegst du unter **Angebote**.
+
 ## Wochenangebote
 
 1. Wähle **Frische der Woche** für mehrere Artikel oder **Vorher & jetzt** für ein einzelnes Produkt. Die Vorschau zeigt sofort das gewählte Beitragsformat.
@@ -47,21 +59,49 @@ Bananen;1,29;pro kg;1,59;;1,49
 - Hinterlege bei Bedarf den **30-Tage-Tiefstpreis**. Ein eingetragener Tiefstpreis dient als Bezugswert für den Rabatt. Takt kennt deine tatsächliche Preishistorie nicht.
 - Bei einfachen Gewichts- und Volumenangaben kann Takt den Grundpreis vorschlagen. In der Tabelle ist **Grundpreise ergänzen** vorausgewählt und ergänzt leere Felder. Prüfe Packungsgröße, Einheit, Rundung und die Pflichtangaben für dein Sortiment selbst. Für Sonderfälle kannst du den Grundpreis als Text eintragen.
 
-## Typografie und Bilder
+## Text gestalten
 
-Doppelklicke auf eine Überschrift und markiere einzelne Wörter. Ändere Farbe, Hervorhebung oder Schriftstil direkt an der Auswahl. Ziehe am Rahmen zum Skalieren, an den Seiten zum Verändern der Textbreite. Bei längeren Texten passt der Designer die Schrift in den Rahmen ein.
+Doppelklicke auf eine Überschrift und markiere einzelne Wörter. Ändere Schrift, Größe, Farbe und Hervorhebung für die Auswahl. Du kannst einzelne Zeichen auch hoch- oder tiefstellen. Ziehe an einer Ecke zum Skalieren, an den Seiten zum Verändern der Textbreite. Neue freie Textfelder wachsen beim Tippen mit. In Vorlagen passt der Designer längere Texte in den vorhandenen Rahmen ein.
 
 [![Schriftauswahl mit Favoriten und Vorschau des eigenen Textes](bilder/designer-schriften.jpg)](bilder/designer-schriften.jpg)
 
 - Die Schriftauswahl zeigt deinen eigenen Text als Vorschau. Suche nach Namen, filtere nach Stil oder merke dir Favoriten mit dem Herz. **Überall ersetzen** wechselt dieselbe Schrift auf allen Seiten und lässt gesperrte Elemente aus.
 - 62 Familien liegen lokal in Takt. Bei 30 davon lässt sich die Stärke stufenweise verstellen. Mit der Suche nach `Adobe` findest du **Source Sans 3**, **Source Serif 4** und **Source Code Pro**. Für diese frei lizenzierten Schriften ist kein Konto bei einem Schriftdienst erforderlich. [Schriftdateien und Lizenzen](lizenzen/Schriften.md)
 - Unter **Text** findest du Kombinationen für Überschrift und zweite Zeile. Mit **KI-Text** kannst du den ausgewählten Text überarbeiten. Unter **Fotos** kannst du bei eingerichtetem [OpenAI-Zugang](ki-studio.md#persönlicher-openai-zugang) ein **KI-Bild erstellen**. Eine Anfrage startet erst, wenn du die Erstellung auslöst.
-- Ziehe Bilder auf die Arbeitsfläche. Du kannst den Ausschnitt anpassen, spiegeln und Farbe oder Helligkeit ändern. Eigene Fotos dürfen bis zu 20 MiB groß sein. Der Designer unterstützt JPEG, PNG und WebP.
+- Unter **Effekte** kannst du zum Beispiel einen Farbverlauf, eine Kontur oder gebogenen Text einstellen. Für eine Checkliste markierst du mehrere Zeilen und wählst das Listenformat. Die Eingabetaste führt die Liste fort.
+
+## Fotos bearbeiten
+
+Ziehe ein Foto auf ein bestehendes Bild, um das Motiv im Rahmen zu wechseln. Der Designer unterstützt JPEG, PNG und WebP bis 20 MiB pro Datei.
+
+- **Ausschnitt** — Doppelklicke auf das Foto. Verschiebe und drehe es oder zoome mit dem Mausrad oder zwei Fingern. Probiere den automatischen Ausschnitt und passe ihn bei Bedarf an. Mit Esc verwirfst du die Änderungen am Ausschnitt.
+- **Filter** — Vergleiche die Vorschauen für dein eigenes Foto, passe die Stärke an und übertrage den Look auf weitere Fotos der Seite.
+- **Rahmen** — Wähle zum Beispiel Bogen, Briefmarke oder Herz. Das Foto bleibt austauschbar.
+
+### Ein Motiv freistellen
+
+Wähle das Bild und öffne **Freistellen**. Das funktioniert am besten bei einem farblich gleichmäßigen Hintergrund. Klicke bei Bedarf mit **Farbe wählen** auf den Hintergrund. Regle die Toleranz und korrigiere Details mit **Entfernen** und **Zurückmalen**. Das Schachbrett zeigt die transparenten Bereiche.
+
+[![Ein Eis vor transparentem Hintergrund mit Werkzeugen für die Kanten](bilder/designer-freistellen.jpg)](bilder/designer-freistellen.jpg)
+
+Das Freistellen läuft lokal im Browser. **Als Kopie verwenden** speichert eine PNG-Datei in der Mediathek und tauscht das Foto im Motiv aus. Das Original bleibt erhalten. Die Kopie hat bis zu 2560 Pixel an der langen Seite und rund vier Megapixel.
+
+### Eine Fotocollage erstellen
+
+Öffne **Fotos → Collage**. Wähle eines der zwölf Raster für zwei bis sechs Fotos. Passe Abstände und Außenrand an und ordne die Bilder in der Vorschau an. Für spätere Änderungen klicke auf ein Foto des Rasters und dann auf **Collage**.
+
+[![Collage mit austauschbaren Bildern und wählbaren Rastern](bilder/designer-collage.jpg)](bilder/designer-collage.jpg)
+
+## Elemente und Tastatur
+
 - Wähle mehrere Elemente mit der Umschalttaste aus. Richte sie aus, verteile sie oder gruppiere sie. Unter **Ebenen** kannst du Objekte sperren, ausblenden oder neu anordnen.
 
 | Aufgabe | Tastatur |
 | --- | --- |
 | Text, Rechteck oder Kreis hinzufügen | `T`, `R` oder `C` |
+| Auf allen Seiten suchen und ersetzen | `Strg + F` |
+| Nummern, Aufzählung oder Checkliste im Text | `Strg + Umschalt + 7`, `8` oder `9` |
+| Textbearbeitung abschließen | `Strg + Eingabe` |
 | Überdecktes Objekt auswählen | `Alt` + Klick |
 | Gruppieren oder Gruppe lösen | `Strg + G` oder `Strg + Umschalt + G` |
 | Stil kopieren, dann auf ein anderes Element anwenden | `Strg + Alt + C`, `Strg + Alt + V` |
