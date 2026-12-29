@@ -192,6 +192,7 @@ export function editor(shared, entry, index = 0, saveNow = false) {
     q('[data-gd="undo"]').disabled = !s.history.canUndo;
     q('[data-gd="redo"]').disabled = !s.history.canRedo;
     stage.visualize();
+    if (event === 'stroke') return;
     if (typing) {
       if (event === 'inline' && ctx.panel === 'quick') {
         const field = q('[data-quick="' + s.item.id + '"]');

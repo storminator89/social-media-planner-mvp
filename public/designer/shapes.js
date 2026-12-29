@@ -1,3 +1,4 @@
+import {drawStroke} from './stroke-paint.js';
 // Paths use the layer's own coordinate system so handles match the result.
 export function boxPath(ctx, w, h, radius) {
   ctx.beginPath();
@@ -28,6 +29,7 @@ const paths = {
     'M2 32 Q31 -1 90 8 Q97 10 93 23 Q86 33 31 65 Q64 48 94 52 Q100 56 96 65 Q83 77 55 95 Q63 83 77 72 Q52 73 18 98 Q6 97 8 82 Q16 65 67 30 Q31 39 5 46Z'
 };
 export function drawShape(ctx, item) {
+  if (item.shape === 'ink') return drawStroke(ctx, item);
   const {w, h, color, shape, radius, outline} = item;
   ctx.fillStyle = ctx.strokeStyle = color;
   ctx.lineWidth = Math.min(w, h) * 0.034;
@@ -63,7 +65,15 @@ export function drawShape(ctx, item) {
       for (let j = 0; j < n; j++) {
         if (shape === 'dots') {
           ctx.moveTo((w * (i + 0.73)) / n, (h * (j + 0.5)) / n);
-          ctx.ellipse((w * (i + 0.5)) / n, (h * (j + 0.5)) / n, (w * 0.23) / n, (h * 0.23) / n, 0, 0, Math.PI * 2);
+          ctx.ellipse(
+            (w * (i + 0.5)) / n,
+            (h * (j + 0.5)) / n,
+            (w * 0.23) / n,
+            (h * 0.23) / n,
+            0,
+            0,
+            Math.PI * 2
+          );
         } else if ((i + j) % 2 === 0) ctx.rect((i * w) / n, (j * h) / n, w / n + 0.1, h / n + 0.1);
       }
   } else if (shape === 'stripes') {
@@ -82,7 +92,9 @@ export function drawShape(ctx, item) {
   } else if (shape === 'haze' || shape === 'wash') {
     ctx.scale(w / 100, h / 100);
     const g =
-      shape === 'haze' ? ctx.createRadialGradient(50, 50, 0, 50, 50, 50) : ctx.createLinearGradient(0, 100, 0, 0);
+      shape === 'haze'
+        ? ctx.createRadialGradient(50, 50, 0, 50, 50, 50)
+        : ctx.createLinearGradient(0, 100, 0, 0);
     g.addColorStop(0, color);
     g.addColorStop(1, color + '00');
     ctx.fillStyle = g;

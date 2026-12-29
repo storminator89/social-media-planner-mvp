@@ -1,3 +1,4 @@
+import {nudgeControl} from './stroke-nodes.js';
 import {action, inputAction, keepTyping} from './actions.js';
 import {hits} from './layers.js';
 import {uploadPhoto, insertPhoto} from './photos.js';
@@ -8,6 +9,8 @@ import {presetPhoto} from './photo-presets.js';
 const keyMap = [
   ['Strg + F', 'Suchen und ersetzen'],
   ['T · R · C', 'Text, Rechteck, Kreis'],
+  ['D', 'Zeichnen ein/aus'],
+  ['Umschalt + Ziehen', 'Gerader Strich beim Zeichnen'],
   ['Doppelklick', 'Text oder Ausschnitt bearbeiten'],
   ['Umschalt + Klick', 'Mehrfachauswahl'],
   ['Strg + Klick', 'Element in Gruppe auswählen'],
@@ -72,6 +75,7 @@ function shortcuts(e, ctx) {
     return;
   }
   if (stage.busy) return;
+  if (nudgeControl(ctx, e)) return;
   if (stage.crop && k === 'enter' && !e.target.closest('button')) return fire('finish-crop');
   if (stage.crop && !cmd && !e.target.closest('button')) return;
   if (cmd && shift && s.item?.type === 'text' && !s.locked && ['Digit7', 'Digit8', 'Digit9'].includes(e.code))
@@ -88,6 +92,9 @@ function shortcuts(e, ctx) {
     return;
   }
   if ((k === 'enter' || k === ' ') && e.target.closest('button')) return;
+  if (!cmd && !e.altKey && k === 'd') return fire('start-draw');
+  if (stage.drawing && k === 'enter') return fire('close-panel');
+  if (stage.drawing && ![' ', '?', '0'].includes(k)) return;
   if (cmd) {
     if (k === '0') return fire('fit');
     if (k === 'a') {

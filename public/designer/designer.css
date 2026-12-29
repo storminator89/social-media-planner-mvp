@@ -4642,3 +4642,277 @@ dialog.gd-root:not([open]) {
     gap: 10px;
   }
 }
+
+/* Freehand drawing */
+.gd-root .gd-paper > canvas.gd-draw-canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.gd-root .gd-viewer.gd-drawing:not(.gd-grab, .gd-grabbing) .gd-paper canvas {
+  cursor: crosshair;
+}
+.gd-root .gd-nib {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  border-radius: 50%;
+  border: 1px solid #fff;
+  box-shadow: 0 0 0 1px #17133199;
+  z-index: 3;
+}
+.gd-root .gd-draw-start {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin: 0 0 18px;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #e4dff8;
+  background: #f4f1ff;
+  color: #362a75;
+  border-radius: 13px;
+  font-size: 14px;
+}
+.gd-root .gd-draw-start:hover {
+  background: #e8e4ff;
+}
+.gd-root .gd-draw-start svg {
+  width: 53px;
+  height: 31px;
+  flex: none;
+}
+.gd-root .gd-draw-start kbd {
+  font-weight: 600;
+  font-size: 11px;
+  line-height: 1.6;
+  margin-left: auto;
+  border: 1px solid #e0dcef;
+  background: white;
+  border-radius: 5px;
+  padding: 2px 6px;
+}
+.gd-root .gd-draw-panel {
+  display: grid;
+  gap: 18px;
+  padding: 1px 2px 12px;
+}
+.gd-root .gd-tips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.gd-root .gd-tip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 1px solid var(--gd-line);
+  background: #fff;
+  font-size: 11.5px;
+  font-weight: 650;
+  min-width: 0;
+  min-height: 65px;
+  border-radius: 11px;
+  padding: 7px 8px;
+  color: var(--gd-ink);
+}
+.gd-root .gd-tip:hover {
+  background: var(--gd-bg);
+}
+.gd-root .gd-tip[aria-pressed='true'] {
+  background: #f5f3ff;
+  color: var(--gd-active);
+  border-color: var(--gd-active);
+  box-shadow: 0 0 0 1px var(--gd-active);
+}
+.gd-root .gd-tip canvas,
+.gd-root .gd-tip svg {
+  width: 100%;
+  height: 25px;
+  max-width: 99px;
+  object-fit: contain;
+}
+.gd-root .gd-tip svg {
+  width: 20px;
+}
+.gd-root .gd-draw-paints {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  gap: 5px;
+}
+.gd-root .gd-draw-paints button,
+.gd-root .gd-panel-body .gd-draw-paints input[type='color'] {
+  height: auto;
+  width: 100%;
+  aspect-ratio: 1/1;
+  max-width: 34px;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid #1616311f;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.gd-root .gd-draw-paints button:hover,
+.gd-root .gd-draw-paints button[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 3.5px var(--gd-active);
+}
+.gd-root .gd-panel-body .gd-draw-paints input[type='color'] {
+  border: 0;
+  background: conic-gradient(#ff5757, #ffd744, #63bb77, #59a4fd, #a168e3, #ff5757);
+}
+.gd-root .gd-draw-paints input::-webkit-color-swatch-wrapper {
+  padding: 4px;
+}
+.gd-root .gd-draw-paints input::-webkit-color-swatch {
+  border-radius: 50%;
+  border: 1px solid #fff;
+}
+.gd-root .gd-panel-body .gd-stroke-width {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) 4.2em;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+.gd-root .gd-stroke-width input {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--gd-active);
+}
+.gd-root .gd-stroke-width output {
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.gd-root .gd-erase-note {
+  font-size: 13px;
+  color: var(--gd-muted);
+}
+.gd-root .gd-stroke-options .gd-check {
+  font-size: 12px;
+}
+@media (max-width: 860px) and (height>560px), (max-width: 860px) and (orientation: portrait) {
+  .gd-root .gd-draw-start {
+    padding: 5px 12px;
+    margin-bottom: 12px;
+  }
+  .gd-root .gd-draw-start kbd {
+    display: none;
+  }
+  .gd-root .gd-tips {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .gd-root .gd-tip {
+    min-height: 45px;
+    padding: 3px;
+    gap: 1px;
+    font-size: clamp(9.8px, 2.6vw, 11.5px);
+  }
+  .gd-root .gd-tip canvas,
+  .gd-root .gd-tip svg {
+    height: 19px;
+  }
+  .gd-root .gd-draw-panel {
+    gap: 12px;
+    max-width: 640px;
+    margin: auto;
+  }
+  .gd-root .gd-draw-open .gd-panel-title {
+    min-height: 38px;
+    padding-block: 2px;
+  }
+  .gd-root .gd-draw-open .gd-panel-body {
+    padding-bottom: 0;
+  }
+}
+@media (max-height: 700px) and (min-width: 861px),
+  (max-width: 860px) and (max-height: 560px) and (orientation: landscape) {
+  .gd-root .gd-tip {
+    min-height: 52px;
+    padding: 3px;
+  }
+  .gd-root .gd-draw-panel {
+    gap: 11px;
+  }
+}
+
+.gd-root .gd-stroke-nodes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  overflow: clip;
+  overflow-clip-margin: 14px;
+}
+.gd-root .gd-stroke-node {
+  display: block;
+  position: absolute;
+  pointer-events: auto;
+  background: white;
+  width: 13px;
+  height: 13px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid #6b50ea;
+  cursor: grab;
+  box-shadow: 0 1px 5px #14172e30;
+  touch-action: none;
+}
+.gd-root .gd-stroke-node::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+}
+.gd-root .gd-stroke-node[data-ink-point='-1'] {
+  border-style: dashed;
+}
+.gd-root .gd-stroke-node:hover,
+.gd-root .gd-stroke-node:focus-visible {
+  border-color: #fff;
+  background: #6b50ea;
+  box-shadow: 0 0 0 1px #6b50ea;
+}
+.gd-root .gd-curve-tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.gd-root .gd-draw-assist .gd-check {
+  font-size: 12px;
+  color: var(--gd-muted);
+}
+.gd-root .gd-draw-assist {
+  margin-top: -6px;
+}
+@media (max-width: 860px) and (height>560px), (max-width: 860px) and (orientation: portrait) {
+  .gd-root .gd-draw-assist {
+    margin-top: 0;
+  }
+}
+@media (pointer: coarse) {
+  .gd-root .gd-stroke-node {
+    width: 16px;
+    height: 16px;
+  }
+}
+.gd-root .gd-design-area:has(.gd-fitted) .gd-toolbar .gd-btn[data-ink-fit] {
+  display: none;
+}
+@media (min-width: 861px) {
+  .gd-root .gd-toolbar .gd-btn[data-ink-fit] {
+    display: none;
+  }
+}

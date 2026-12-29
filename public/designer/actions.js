@@ -1,3 +1,5 @@
+import {reshapeStroke} from './stroke-nodes.js';
+import {chooseTip, strokeInput} from './stroke-panel.js';
 import {styleAction} from './style-panel.js';
 import {clamp, uid, normalizeLayer, orderLayers} from './layers.js';
 import {layerStyle, applyStyle} from './styling.js';
@@ -257,6 +259,20 @@ export async function action(ctx, key, value = '', e) {
   if (!keepTyping(key, value)) stage.stopText();
   if (offerKeys.includes(key)) return offerAction(ctx, key, value);
   switch (key) {
+    case 'start-draw':
+      if (ctx.panel === 'draw') return selectPanel('');
+      if (s.ids.length) s.select([]);
+      selectPanel('draw');
+      stage.focus();
+      return;
+    case 'curve-preset':
+      if (s.item?.shape === 'ink' && !s.locked) return s.patch(reshapeStroke(s.item, value));
+      return;
+    case 'edit-stroke':
+      return selectPanel('stroke');
+    case 'choose-tip':
+    case 'tip-color':
+      return chooseTip(ctx, key, value);
     case 'new-style':
     case 'style-mode':
     case 'use-style':
@@ -517,6 +533,7 @@ export async function action(ctx, key, value = '', e) {
 export function inputAction(ctx, input, commit = false) {
   const {s, root, stage} = ctx;
   const has = k => input.hasAttribute('data-' + k);
+  if (has('stroke')) return strokeInput(ctx, input, commit);
   if (has('filename')) {
     const name = input.value.trim();
     if (name) s.change(doc => (doc.name = name), {key: 'name', event: 'input'});

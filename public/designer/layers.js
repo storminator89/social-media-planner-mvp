@@ -1,3 +1,4 @@
+import {strokeHit} from './stroke-geometry.js';
 import {designLimits} from '../workflows/design-model.mjs';
 import {frameContains} from './frames.js';
 
@@ -112,6 +113,7 @@ export function selectionBox(items) {
 
 export function containsPoint(item, point) {
   const p = rotate(point, center(item), -item.angle);
+  if (item.shape === 'ink') return strokeHit(item, p.x - item.x, p.y - item.y);
   const x = (p.x - item.x) / item.w,
     y = (p.y - item.y) / item.h;
   if (x < 0 || x > 1 || y < 0 || y > 1) return false;
