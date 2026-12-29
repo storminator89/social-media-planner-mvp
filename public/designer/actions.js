@@ -34,6 +34,8 @@ import {resizeDesign} from './templates.js';
 import {decide} from './ui.js';
 import {copyWeek} from './market.js';
 import {masterAction, saveTemplate} from './master-dialog.js';
+import {arrangeDialog} from './arrange-panel.js';
+import {guideAction} from './ruler-panel.js';
 import {outputOptions} from './export.js';
 import {findAndReplace} from './quick-edit.js';
 import {cropAction, photoAction} from './photo-tools.js';
@@ -275,6 +277,12 @@ export async function action(ctx, key, value = '', e) {
     if (key === 'end-brush') return;
   }
   if (!keepTyping(key, value)) stage.stopText();
+  if (key === 'arrange') return arrangeDialog(ctx);
+  if (key.startsWith('guide-')) return guideAction(ctx, key, value);
+  if (key === 'panel' && value === 'guides' && ctx.panel !== 'guides') {
+    stage.rulers.show();
+    stage.fit();
+  }
   if (offerKeys.includes(key)) return offerAction(ctx, key, value);
   if (key === 'open-gradient' || key.startsWith('grad-')) return gradientAction(ctx, key, value);
   switch (key) {

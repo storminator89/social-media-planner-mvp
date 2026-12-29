@@ -6125,3 +6125,288 @@ dialog.gd-root:not([open]) {
   opacity: 0.34;
   filter: grayscale(1);
 }
+
+/* Pixel rulers, guide handles and smart spacing. No part of this overlay is rasterised into the artwork. */
+.gd-root .gd-rulers {
+  position: absolute;
+  grid-row: 2;
+  grid-column: 1;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  overflow: hidden;
+  --ruler: 21px;
+  touch-action: none;
+  outline: none;
+}
+.gd-root .gd-rulers canvas {
+  display: block;
+  position: absolute;
+  inset: 0 auto auto 0;
+  max-width: none;
+  max-height: none;
+  pointer-events: auto;
+}
+.gd-root .gd-rulers [data-ruler='x'] {
+  height: var(--ruler);
+  width: 100%;
+  border-bottom: 1px solid #dcdcea;
+  cursor: row-resize;
+}
+.gd-root .gd-rulers [data-ruler='y'] {
+  width: var(--ruler);
+  height: 100%;
+  border-right: 1px solid #dcdcea;
+  cursor: col-resize;
+}
+.gd-root .gd-rulers .gd-btn.gd-icon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  width: var(--ruler);
+  height: var(--ruler);
+  border-radius: 0;
+  min-height: 0;
+  padding: 0;
+  background: #e4e3f6;
+  color: #4f4698;
+}
+.gd-root .gd-rulers .gd-btn.gd-icon .takt-icon {
+  width: 14px;
+  height: 14px;
+}
+.gd-root .gd-rulers output {
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+  white-space: nowrap;
+  line-height: 1;
+  font-size: 12px;
+  background: #403276;
+  color: white;
+  padding: 6px 9px;
+  border-radius: 6px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.gd-root .gd-guide-tabs button {
+  position: absolute;
+  display: block;
+  touch-action: none;
+  pointer-events: auto;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  width: 17px;
+  height: var(--ruler);
+}
+.gd-root .gd-guide-tabs button:after {
+  content: '';
+  position: absolute;
+  background: #6547eb;
+  inset: 6px 5px 0;
+  clip-path: polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%);
+}
+.gd-root .gd-guide-tabs button[data-guide-axis='x'] {
+  top: 0;
+  transform: translateX(-50%);
+  cursor: col-resize;
+}
+.gd-root .gd-guide-tabs button[data-guide-axis='y'] {
+  left: 0;
+  transform: translate(2px, -50%) rotate(-90deg);
+  cursor: row-resize;
+}
+.gd-root .gd-guide-tabs button:is(:hover, :focus-visible):after {
+  background: #e32583;
+}
+.gd-root .gd-guide-tabs button:disabled {
+  opacity: 0.52;
+  pointer-events: none;
+}
+.gd-root .gd-pin {
+  position: absolute;
+  background: #08b7ed;
+  box-shadow: 0 0 1px #16337550;
+  pointer-events: none;
+}
+.gd-root .gd-pin-x {
+  width: 1px;
+  inset-block: 0;
+}
+.gd-root .gd-pin-y {
+  height: 1px;
+  inset-inline: 0;
+}
+.gd-root .gd-pin[data-preview] {
+  background: #bc36b6;
+}
+.gd-root .gd-gap-size {
+  position: absolute;
+  background: #e82985;
+  display: grid;
+  place-items: center;
+}
+.gd-root .gd-gap-size:before,
+.gd-root .gd-gap-size:after {
+  content: '';
+  position: absolute;
+  background: inherit;
+}
+.gd-root .gd-gap-x {
+  height: 1px;
+}
+.gd-root .gd-gap-y {
+  width: 1px;
+}
+.gd-root .gd-gap-x:before,
+.gd-root .gd-gap-x:after {
+  height: 7px;
+  width: 1px;
+  top: -3px;
+}
+.gd-root .gd-gap-x:before {
+  left: 0;
+}
+.gd-root .gd-gap-x:after {
+  right: 0;
+}
+.gd-root .gd-gap-y:before,
+.gd-root .gd-gap-y:after {
+  width: 7px;
+  height: 1px;
+  left: -3px;
+}
+.gd-root .gd-gap-y:before {
+  top: 0;
+}
+.gd-root .gd-gap-y:after {
+  bottom: 0;
+}
+.gd-root .gd-gap-size b {
+  background: #ad0a5d;
+  color: white;
+  font-size: 11px;
+  line-height: 1.25;
+  font-weight: 600;
+  position: absolute;
+  white-space: nowrap;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-style: normal;
+}
+.gd-root .gd-gap-x b {
+  bottom: 6px;
+}
+.gd-root .gd-gap-y b {
+  left: 6px;
+}
+.gd-root .gd-ruler-tools {
+  gap: 19px;
+}
+.gd-root .gd-ruler-tools h3 {
+  margin: 0 0 7px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.gd-root .gd-ruler-tools > .gd-row .gd-btn:not(.gd-icon) {
+  flex: 1;
+}
+.gd-root .gd-rule-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.gd-root .gd-rule-preset {
+  min-height: 68px;
+  display: grid;
+  justify-items: center;
+  place-content: center;
+  gap: 6px;
+  background: #f4f4f9;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 6px 0;
+  border-radius: 10px;
+}
+.gd-root .gd-rule-preset:hover {
+  color: var(--gd-active);
+  background: var(--gd-tint);
+}
+.gd-root .gd-rule-preset svg {
+  width: 31px;
+  height: 22px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.4;
+}
+.gd-root .gd-ruler-tools details summary {
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.gd-root .gd-ruler-tools details > .gd-two-fields {
+  margin: 12px 0;
+}
+.gd-root .gd-ruler-tools details > .gd-btn {
+  width: 100%;
+}
+.gd-root .gd-rule-values {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gd-root .gd-rule-values .gd-btn {
+  font-size: 12px;
+  min-height: 34px;
+  padding: 4px 8px;
+  gap: 4px;
+}
+.gd-root .gd-rule-values > div {
+  display: flex;
+  align-items: center;
+  border-radius: 9px;
+  background: #f2f2f7;
+}
+.gd-root .gd-rule-values .gd-btn.gd-icon {
+  width: 28px;
+  height: 34px;
+  padding: 3px;
+}
+.gd-root .gd-rule-values .gd-btn .takt-icon {
+  width: 14px;
+  height: 14px;
+}
+.gd-root .gd-tidy .gd-batch-preview canvas {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px #1619301a);
+}
+.gd-root .gd-arrange-step {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 650;
+}
+.gd-root .gd-arrange-step span {
+  flex: 1;
+}
+.gd-root .gd-arrange-step input {
+  max-width: 70px;
+  text-align: center;
+}
+.gd-root .gd-arrange-controls .gd-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gd-root .gd-arrange-controls label[hidden] {
+  display: none;
+}
+.gd-root .gd-tidy .gd-pop-foot small:not(.gd-batch-error) {
+  white-space: nowrap;
+}

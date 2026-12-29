@@ -122,6 +122,13 @@ export async function designerBrowser(context, origin, shots) {
     await wait('[data-save=saved]');
     assert.equal(await locate('[data-filename]').inputValue(), 'Mein Schulstart');
     assert.equal(await field('price').inputValue(), '2,59 €');
+    await click('panel', 'guides');
+    await click('guide-pattern', '3');
+    await wait('.gd-rulers [data-guide-mark=x333333]');
+    await wait('[data-save=saved]');
+    await click('undo');
+    await locate('.gd-rulers [data-guide-mark=x333333]').waitFor({state: 'detached'});
+    await wait('[data-save=saved]');
     await click('back');
     await click('section', 'templates');
     await click('category', 'Saison');

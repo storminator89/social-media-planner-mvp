@@ -33,7 +33,7 @@ export function enclosed(layers, rect) {
     .map(l => l.id);
 }
 
-export function previewTransform(gesture, to, {shiftKey, altKey}, size, scale) {
+export function previewTransform(gesture, to, {shiftKey, altKey}, size, scale, marks) {
   const {kind, box, from, items, others, image} = gesture;
   if (kind === 'rotate') {
     const c = center(box);
@@ -63,16 +63,36 @@ export function previewTransform(gesture, to, {shiftKey, altKey}, size, scale) {
       if (Math.abs(dx) > Math.abs(dy)) dy = 0;
       else dx = 0;
     }
-    const {x, y, guides} = snapMove(box, dx, dy, size, others, altKey || shiftKey ? 0 : 4 / scale);
+    const {x, y, guides} = snapMove(box, dx, dy, size, others, altKey || shiftKey ? 0 : 4 / scale, marks);
     return {items: items.map(item => normalizeLayer({...item, x: item.x + x, y: item.y + y})), guides};
   }
   const corner = kind.length === 2;
   const proportional = corner ? !shiftKey : shiftKey;
+  const guides = [];
+  if (!altKey && marks && !proportional && !box.angle) {
+    const target = {...to};
+    for (const axis of ['x', 'y']) {
+      const horizontal = axis === 'x';
+      const edge = horizontal ? /[ew]/.test(kind) : /[ns]/.test(kind);
+      if (!edge) continue;
+      const start = box[axis] + (kind.includes(horizontal ? 'e' : 's') ? box[horizontal ? 'w' : 'h'] : 0);
+      const near = start + to[axis] - from[axis];
+      const closest = marks[axis]?.reduce(
+        (best, mark) => (Math.abs(mark - near) < Math.abs(best - near) ? mark : best),
+        Infinity
+      );
+      if (Math.abs(closest - near) < 4 / scale) {
+        target[axis] = from[axis] + closest - start;
+        guides.push({axis, value: closest});
+      }
+    }
+    to = target;
+  }
   const next = resizeBox(box, kind, from, to, proportional, Math.min(8 / scale, box.w, box.h));
   const result = scaleItems(items, box, next, corner || proportional);
   if (result.length === 1 && result[0].autoHeight && !proportional && ['n', 's'].includes(kind))
     result[0].autoHeight = false;
-  return {items: result, dimensions: selectionBox(result)};
+  return {items: result, dimensions: selectionBox(result), guides};
 }
 
 export function gestureFor(s, kind, from, image) {

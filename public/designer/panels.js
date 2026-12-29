@@ -1,3 +1,4 @@
+import {rulerPanel} from './ruler-panel.js';
 import {supportsGradient} from './gradients.js';
 import {gradientsPanel, showGradients, paintGradientLink} from './gradient-panel.js';
 import {adjustPanel, elementPanel, fillElements} from './element-panel.js';
@@ -47,6 +48,7 @@ const names = {
   ...Object.fromEntries(tools.map(([k, name]) => [k, name])),
   quick: 'Schnell ändern',
   position: 'Position',
+  guides: 'Hilfslinien',
   photo: 'Bild anpassen',
   effects: 'Texteffekte',
   fonts: 'Schriftart',
@@ -212,6 +214,7 @@ export async function insertTemplate(ctx, id) {
   else if (ctx.narrow()) ctx.selectPanel('');
 }
 const accepts = (panel, s) => {
+  if (panel === 'guides') return true;
   if (panel === 'quick') return !productPage(s.page);
   if (panel === 'offers') return productPage(s.page);
   if (panel === 'gradient') return !s.ids.length || supportsGradient(s.item);
@@ -293,6 +296,8 @@ export function sidePanels(ctx) {
           return quickPanel(s);
         case 'photo':
           return photoPanel(ctx);
+        case 'guides':
+          return rulerPanel(ctx);
         case 'layers':
           return layerList(ctx);
         case 'actions':
@@ -370,7 +375,7 @@ export function sidePanels(ctx) {
     if (event === 'page' || event === 'restore') {
       if (
         productPage(s.page) &&
-        !['layers', 'styles', 'draw', 'shapes', 'gradient', 'colors'].includes(target) &&
+        !['layers', 'styles', 'draw', 'shapes', 'gradient', 'colors', 'guides'].includes(target) &&
         (event === 'page' || !s.ids.length)
       )
         target = 'offers';

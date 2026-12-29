@@ -181,6 +181,14 @@ function toolbarContent(s, stage) {
       (s.layers.some(l => !l.hidden && !l.locked && ['text', 'photo'].includes(l.type))
         ? btn('series', 'table', 'Serie', 'gd-plain', '', 'title="Serie aus Tabelle"')
         : '') +
+      btn(
+        'panel',
+        'gridlines',
+        'Hilfslinien',
+        'gd-plain',
+        'guides',
+        'title="Lineale und Hilfslinien · Umschalt + R"'
+      ) +
       btn('safe', 'size', 'Schutzbereich', 'gd-plain', '', `aria-pressed="${stage.safe}"`) +
       divider +
       small('duplicate-page', 'copy', 'Seite duplizieren') +
@@ -201,7 +209,8 @@ function toolbarContent(s, stage) {
     main = s.grouped
       ? btn('panel', 'adjustments', 'Bearbeiten', 'gd-soft', 'adjust') +
         btn('ungroup', 'ungroup', 'Gruppe auflösen')
-      : btn('group', 'group', 'Gruppieren') +
+      : btn('arrange', 'gridlines', 'Anordnen', 'gd-soft') +
+        btn('group', 'group', 'Gruppieren') +
         btn('save-element', 'folder', 'Als Element speichern', 'gd-plain');
   if (s.selected.length === 2 && s.selected.every(l => l.type === 'photo'))
     main = btn('swap-images', 'flip', 'Fotos tauschen') + divider + main;

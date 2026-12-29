@@ -2,6 +2,8 @@ import {drawFillAxis, gradientsFor, previewAxis} from './gradient-handles.js';
 import {assignFill} from './gradients.js';
 import {drawControls, moveControl} from './stroke-nodes.js';
 import {startStroke} from './stroke-input.js';
+import {createRulers} from './rulers.js';
+import {gapMarks} from './ruler-paint.js';
 import {safeArea} from '../workflows/design-formats.mjs';
 import {findGroup, clamp, hits, selectionBox, outerBounds, containsPoint, radians} from './layers.js';
 import {gestureFor, previewTransform, enclosed, marquee} from './transforms.js';
@@ -153,6 +155,17 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     return {x: (e.clientX - ref.left) / scale, y: (e.clientY - ref.top) / scale};
   };
   const pageSize = () => Math.max(s.size.width, s.size.height);
+  const rulers = createRulers({
+    s,
+    viewer,
+    paper,
+    signal: controller.signal,
+    notify,
+    scale: () => scale,
+    busy: () => !!(drag || pinch || crop),
+    stopText,
+    dispatch
+  });
   function visibility() {
     const area = safeArea(s.size);
     safe.classList.toggle('gd-circle', !!area.circle);
@@ -253,7 +266,12 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
   }
   function redrawGuides(values = []) {
     guides.replaceChildren();
-    for (const {axis, value} of values) {
+    for (const g of values) {
+      if (g.gaps) {
+        gapMarks(guides, g, scale);
+        continue;
+      }
+      const {axis, value} = g;
       const line = document.createElement('span');
       line.className = 'gd-line-' + axis;
       line.style[axis === 'x' ? 'left' : 'top'] = px(value * scale);
@@ -344,8 +362,8 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     viewer.classList.toggle('gd-fitted', manual === null);
     const {width: w, height: h} = viewer.getBoundingClientRect();
     if (w < 1 || h < 1) return;
-    const padX = w > 600 ? 58 : 32,
-      padY = h > 500 ? 52 : 32;
+    const padX = w > 600 ? 58 : rulers.visible ? 50 : 32,
+      padY = h > 500 ? 52 : rulers.visible ? 50 : 32;
     const auto = clamp(Math.min((w - padX) / s.size.width, (h - padY) / s.size.height), 0.015, 2);
     scale = manual ?? auto;
     Object.assign(room.style, {
@@ -358,6 +376,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     const zoom = first('[data-zoom]');
     if (zoom) zoom.value = Math.round(scale * 100);
     visibility();
+    rulers.display();
     overlay();
     edit.layout(scale);
     schedule();
@@ -432,6 +451,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     schedule();
   }
   function visualize() {
+    rulers.refresh();
     previewFont();
     if (edit.active && edit.active !== s.item?.id) edit.end();
     if (crop && (crop.base !== s.item || s.locked)) crop = null;
@@ -442,6 +462,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     schedule();
   }
   function cancel() {
+    if (rulers.cancel()) return true;
     if (brush) {
       styleBrush(null);
       return true;
@@ -495,6 +516,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     nib.style.backgroundColor = erase ? '#ffffff66' : drawing.color + '88';
   }
   function pointerDown(e) {
+    if (rulers.busy) return;
     const node = e.target.closest('[data-ink-point]');
     const gradHandle = e.target.closest('[data-grad-point]');
     if (e.button > 1 || (!node && !gradHandle && e.target.closest('button,.gd-inline'))) return;
@@ -660,7 +682,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     else if (drag.kind === 'node')
       ghost = {items: [moveControl(drag.item, drag.index, to.x - drag.from.x, to.y - drag.from.y)]};
     else if (drag.kind === 'box') ghost = {marquee: marquee(drag.from, to)};
-    else ghost = previewTransform(drag, to, e, s.size, scale);
+    else ghost = previewTransform(drag, to, e, s.size, scale, rulers.coords());
     overlay();
     schedule();
   }
@@ -722,6 +744,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
     'scroll',
     () => {
       if (!drag) overlay();
+      rulers.refresh();
       if (crop) schedule();
     },
     {passive: true}
@@ -767,6 +790,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
   observer.observe(viewer, {box: 'border-box'});
   fit();
   return {
+    rulers,
     fit,
     zoom,
     load,
@@ -814,7 +838,7 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
       return crop?.base;
     },
     get busy() {
-      return !!(drag || pinch);
+      return !!(drag || pinch || rulers.busy);
     },
     close() {
       loading++;
