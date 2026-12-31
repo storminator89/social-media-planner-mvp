@@ -65,6 +65,9 @@ export function readVector(source) {
       return;
     }
     if (el.childElementCount) unsupportedSvg();
+    // Some generated SVGs include empty, invisible placeholders. Their
+    // element, attributes and transform must still pass the import policy.
+    if (tag === 'path' && intensity === 0 && !a.d?.trim()) return;
     const paths = transformed(primitive(tag, a), m);
     if (paths.length > vectorLimits.paths) vectorFailure();
     const rule = a['fill-rule'] || 'nonzero',

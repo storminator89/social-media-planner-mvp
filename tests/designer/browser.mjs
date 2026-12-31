@@ -620,9 +620,10 @@ export async function designerBrowser(context, origin, shots) {
     await click('trace-apply');
     await wait('.gd-vector [data-svg-color="#211e36"]');
     await openSymbol(
-      '<svg xmlns="http://www.w3.org/2000/svg"><g transform="translate(2 5)"><path fill="#186f47" d="M5 10H40V60H5Z"/><circle fill="#ffd690" cx="20" cy="24" r="8"/></g></svg>'
+      '<svg xmlns="http://www.w3.org/2000/svg"><g transform="translate(2 5)"><path opacity="0" fill="#ffff00" /><path fill="#186f47" d="M5 10H40V60H5Z"/><circle fill="#ffd690" cx="20" cy="24" r="8"/></g></svg>'
     );
     await wait('[data-svg-color="#186f47"]');
+    assert.equal(await page.locator('.gd-vector [data-svg-color="#ffff00"]').count(), 0);
     await click('vector-anchor', '2');
     await click('vector-place');
     await wait('[data-save=saved]');

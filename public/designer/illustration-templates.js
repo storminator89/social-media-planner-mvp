@@ -3,11 +3,13 @@ import {illustrations} from './illustration-index.js';
 import {printBoard, printColors} from './illustration-layout.js';
 import {editorialPrints} from './illustration-editorial.js';
 import {posterPrints} from './illustration-posters.js';
+import {specialPrints} from './illustration-specials.js';
 import {retailPrint} from './illustration-retail.js';
 
 const layouts = {
   ...editorialPrints,
   ...posterPrints,
+  ...specialPrints,
   market: retailPrint,
   label: retailPrint,
   burst: retailPrint
@@ -15,6 +17,14 @@ const layouts = {
 
 const byId = new Map(illustrations.map(art => [art.id, art]));
 const names = {
+  cover: 'Titelseite',
+  podium: 'Podium',
+  sport: 'Sprint',
+  sweet: 'Konfetti',
+  press: 'Zeitung',
+  bloom: 'Blüte',
+  night: 'Sternennacht',
+  banner: 'Kulisse',
   arch: 'Bogen',
   serif: 'Magazin',
   float: 'Schwebe',
