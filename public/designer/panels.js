@@ -1,3 +1,5 @@
+import {showInks, artPreview, printParts} from './vector-palette.js';
+import {tintable} from './vector-inks.js';
 import {switchLayout} from './switch-dialog.js';
 import {switchEntry} from './switch-view.js';
 import {canSwitchLayout} from './switch-layout.js';
@@ -274,7 +276,13 @@ export function sidePanels(ctx) {
       else if (box.right > railBox.right) rail.scrollLeft += box.right - railBox.right + 4;
     }
     drawer.hidden = !next;
-    root.querySelector('.gd-editor').classList.toggle('gd-has-panel', !!next);
+    const editor = root.querySelector('.gd-editor');
+    editor.classList.toggle('gd-has-panel', !!next);
+    const tinting = next === 'adjust' && tintable(s.selected);
+    editor.classList.toggle(
+      'gd-tinting',
+      tinting || (['quick', 'offers', 'styles'].includes(next) && tintable(s.selected))
+    );
     thumbs.clear();
     if (!next) {
       body.replaceChildren();
@@ -285,7 +293,9 @@ export function sidePanels(ctx) {
       ? 'Zuschneiden'
       : group === 'Eigene'
         ? 'Eigene Elemente'
-        : group || names[next];
+        : tinting
+          ? 'Motivfarben'
+          : group || names[next];
     const markup = () => {
       switch (next) {
         case 'quick':
@@ -339,6 +349,9 @@ export function sidePanels(ctx) {
     if (next === 'gradient') showGradients(ctx, body);
     if (next === 'colors' || next === 'effects') paintGradientLink(s, body);
     if (next === 'styles') showLooks(ctx, body, thumbs);
+    if (next === 'adjust') showInks(ctx, body, thumbs);
+    const productArt = body.querySelector('[data-product-art]');
+    if (productArt) artPreview(thumbs, productArt, printParts(s.page), s.size, 140);
     const look = body.querySelector('.gd-brand-look');
     if (look)
       look.ontoggle = () => {

@@ -1,3 +1,5 @@
+import {inkPanelBack} from './vector-palette.js';
+import {tintable} from './vector-inks.js';
 import {illustrationPicker} from './illustration-picker.js';
 import {clipboardShelf} from './clipboard-ui.js';
 import {designLimits, designShapes, designArtwork} from '../workflows/design-model.mjs';
@@ -210,9 +212,20 @@ export function adjustPanel(ctx) {
   const photos = items.filter(l => l.type === 'photo'),
     texts = items.filter(l => l.type === 'text');
   const editable = photos.length || texts.length || colors.length;
-  return `<div class="gd-panel-stack gd-piece-edit">
-    ${btn('panel', 'chevron-left', 'Elemente', 'gd-plain', 'shapes')}
-    ${colors.length ? `<div class="gd-piece-palette">${colors.map(c => `<input type="color" data-piece-color="${esc(c)}" value="${esc(c)}" title="${esc(c)}" aria-label="Farbe ${esc(c)} ändern">`).join('')}</div>` : ''}
+  const inks = tintable(items);
+  const palette = colors.length
+    ? `<div class="gd-piece-palette">${colors.map(c => `<input type="color" data-piece-color="${esc(c)}" value="${esc(c)}" title="${esc(c)}" aria-label="Farbe ${esc(c)} ändern">`).join('')}</div>`
+    : '';
+  return `<div class="gd-panel-stack gd-piece-edit ${inks ? 'gd-ink-editor' : ''}">
+    ${inks ? '<div class="gd-ink-bar">' : ''}${inkPanelBack(ctx.s) || btn('panel', 'chevron-left', 'Elemente', 'gd-plain', 'shapes')}${inks ? '</div>' : ''}
+    ${
+      inks && colors.length > 12
+        ? `<details class="gd-ink-details" ${ctx.inksOpen ? 'open' : ''}>
+      <summary>${icon('palette')}${colors.length} Einzelfarben ${icon('chevron-down')}</summary>
+      ${palette}
+    </details>`
+        : palette
+    }
     ${
       texts.length
         ? `<div class="gd-piece-copy">${texts
@@ -225,6 +238,7 @@ export function adjustPanel(ctx) {
         : ''
     }
     ${photos.map((l, i) => btn('element-photo', 'image-plus', (designArtwork[l.source.slice(4)] || 'Foto ' + (i + 1)) + ' ersetzen', 'gd-outline', l.id)).join('')}
+    ${inks ? '<div class="gd-ink-grid" role="group" aria-label="Farbvarianten"></div>' : ''}
     ${editable && canSave(ctx.s) ? saveButton() : ''}
   </div>`;
 }

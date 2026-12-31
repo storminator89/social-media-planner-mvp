@@ -27,6 +27,19 @@ Gesperrte oder ausgeblendete Teile bleiben geschützt. Blende sie vor dem Tausch
 
 Mit dem Kettensymbol neben **Layout** kopierst du den Link zur Originalvorlage. Zum Beispiel öffnet `/#designer?motiv=sailday` das Segelboot als neues, ungespeichertes Design. Der Link enthält weder persönliche Texte noch Entwurfsdaten. Für den Zugriff gelten die normalen Anmeldebedingungen deiner Takt-Instanz.
 
+### Motivfarben
+
+Öffne die Palette neben **Layout**. Bei einer Illustration aus **Elemente** wählst du die Gruppe und dann **Bearbeiten**. Unter **Stile** kannst du weiterhin Schriften und Seitenfarben unabhängig vom Motiv wechseln.
+
+- Fahre mit der Maus über eine Variante, um sie im Beitrag zu sehen. Klicke oder tippe zum Übernehmen.
+- **Meine Marke** erscheint, sobald du Markenfarben hinterlegt hast. **Seitenfarben** übernimmt die Palette eines angewendeten Seitenstils. Eigene Stile sind ebenfalls verfügbar.
+- Mit den gekreuzten Pfeilen tauschst du die Akzentfarben. Über die einzelnen Farbfelder änderst du alle Formen, die dieselbe Farbe verwenden. Bei mehr als zwölf Farben öffnest du dazu **Einzelfarben**.
+- **Original** stellt die Farben der Vorlage wieder her. Das funktioniert auch bei separat eingefügten oder duplizierten Motiven. **Rückgängig** führt dich schrittweise zu deinen eigenen Änderungen zurück.
+
+[![Die Motivfarben am Beispiel des Segelboots](bilder/designer-motivfarben.jpg)](bilder/designer-motivfarben.jpg)
+
+Gesperrte und ausgeblendete Teile, Verläufe oder Fotofüllungen schließen eine Gruppe vom gemeinsamen Umfärben aus. Bei eigenen SVG-Gruppen bezieht sich **Original** auf den Beginn der aktuellen Bearbeitung.
+
 Alle Motive liegen lokal im Produkt. Bearbeiten, Umfärben und Exportieren benötigen keinen KI-Schlüssel.
 
 ## Themen

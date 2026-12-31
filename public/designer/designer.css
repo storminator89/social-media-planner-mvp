@@ -18518,3 +18518,146 @@ dialog.gd-root:not([open]) {
     outline: 2px solid Highlight;
   }
 }
+
+/* Preview the selected drawing on its own, without altering the page. */
+.gd-root .gd-ink-editor .gd-piece-palette {
+  gap: 7px;
+}
+.gd-root .gd-panel .gd-ink-editor .gd-piece-palette input[type='color'] {
+  width: 30px;
+  height: 30px;
+}
+.gd-root .gd-ink-editor .gd-piece-palette input[type='color']:hover {
+  border-color: var(--gd-active);
+}
+.gd-root .gd-ink-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(88px, 100%), 1fr));
+  gap: 14px 8px;
+}
+.gd-root .gd-ink-tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--gd-ink);
+  text-align: center;
+  border: 0;
+  cursor: pointer;
+  border-radius: 12px;
+}
+.gd-root .gd-ink-tile span {
+  position: relative;
+  display: block;
+  background: #f7f7fa;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  aspect-ratio: 1;
+  transition:
+    background 0.18s,
+    border-color 0.18s;
+}
+.gd-root .gd-ink-tile b {
+  font-size: 11.5px;
+  font-weight: 580;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gd-root .gd-ink-tile canvas,
+.gd-root [data-product-art] {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.gd-root .gd-ink-tile i {
+  display: none;
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  background: var(--gd-active);
+  color: white;
+  box-shadow: 0 0 0 2px white;
+  place-items: center;
+}
+.gd-root .gd-ink-tile i svg {
+  width: 13px;
+  height: 13px;
+}
+.gd-root .gd-ink-tile:hover span {
+  background: #efedff;
+  border-color: #bfb9e5;
+}
+.gd-root .gd-ink-tile[aria-pressed='true'] span {
+  border-color: var(--gd-active);
+  box-shadow: 0 0 0 1px var(--gd-active);
+}
+.gd-root .gd-ink-tile[aria-pressed='true'] b {
+  color: var(--gd-active);
+}
+.gd-root .gd-ink-tile[aria-pressed='true'] i {
+  display: grid;
+}
+@media (max-width: 440px) {
+  .gd-root .gd-print-tools .gd-soft {
+    padding-inline: 5px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .gd-root .gd-ink-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Leave the whole poster visible while browsing swatches. Selection
+   controls return as soon as the user goes back to the artboard. */
+.gd-root .gd-tinting .gd-viewer:not(:hover) :is(.gd-selection, .gd-float) {
+  visibility: hidden;
+}
+
+.gd-root .gd-ink-details summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  min-height: 40px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+  background: var(--gd-bg);
+  border-radius: 11px;
+}
+.gd-root .gd-ink-details summary::-webkit-details-marker {
+  display: none;
+}
+.gd-root .gd-ink-details summary svg:last-child {
+  margin-left: auto;
+}
+.gd-root .gd-ink-details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.gd-root .gd-ink-details .gd-piece-palette {
+  margin: 12px 0 2px;
+}
+
+.gd-root .gd-ink-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.gd-root .gd-ink-bar .gd-plain {
+  font-size: 13px;
+  margin-right: auto;
+  padding-inline: 6px;
+  min-height: 37px;
+}
+.gd-root .gd-ink-bar .gd-icon {
+  background: var(--gd-bg);
+  flex: none;
+}

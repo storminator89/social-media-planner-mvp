@@ -1,3 +1,5 @@
+import {printParts} from './vector-palette.js';
+import {tintable} from './vector-inks.js';
 import {btn, esc, icon, small} from './ui.js';
 import {printVariant} from './illustration-templates.js';
 import {canSwitchLayout} from './switch-layout.js';
@@ -8,6 +10,7 @@ export function switchEntry(page) {
     return `<div class="gd-print-tools">
     ${btn('switch-subject', 'image', 'Motiv', 'gd-soft', '', 'aria-label="Motiv wechseln" title="Motiv wechseln"')}
     ${layouts ? btn('switch-layout', 'design', 'Layout', 'gd-soft', '', 'aria-label="Layout wechseln" title="Layout wechseln"') : ''}
+    ${tintable(printParts(page)) ? small('print-inks', 'palette', 'Motivfarben') : ''}
     ${small('print-link', 'link', 'Link zur Originalvorlage kopieren')}
   </div>`;
   return layouts ? btn('switch-layout', 'design', 'Layout wechseln', 'gd-soft gd-switch-trigger') : '';
