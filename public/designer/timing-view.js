@@ -13,6 +13,7 @@ export function trackLayout() {
   ${small('time-redo', 'redo', 'Wiederholen (Strg+Umschalt+Z)')}
   </div>
   <div class="gd-track-shortcuts gd-track-trimming">
+  ${small('time-keys', 'keyframe', 'Keyframes bearbeiten')}
   ${small('time-start', 'timingStart', 'Anfang an die Abspielposition setzen')}
   ${small('time-end', 'timingEnd', 'Ende an die Abspielposition setzen')}
   ${small('time-all', 'timingSpan', 'Ganze Seite ausfüllen')}
@@ -105,6 +106,7 @@ export function trackMarkup(row, i) {
    </div>
    <div class="gd-track-lane" data-scrub>
     <div class="gd-track-clip">
+      <i class="gd-track-diamonds" aria-hidden="true"></i>
       <button type="button" data-grip="start" aria-label="Anfang von ${label} verschieben"></button>
       <button type="button" data-grip="move" aria-label="${label} verschieben"><span></span></button>
       <button type="button" data-grip="end" aria-label="Ende von ${label} verschieben"></button>
@@ -126,6 +128,19 @@ export function paintTrack(line, row, frames) {
   clip.style.left = (start * 100) / frames + '%';
   clip.style.width = ((end - start) * 100) / frames + '%';
   clip.querySelector('span').textContent = description;
+  const diamonds = clip.querySelector('.gd-track-diamonds');
+  const points = row.layers[0].motion?.keys?.points;
+  const positions = points?.map(p => p.at).join() || '';
+  if (diamonds.dataset.at !== positions) {
+    diamonds.dataset.at = positions;
+    diamonds.replaceChildren(
+      ...(points || []).map(p => {
+        const mark = line.ownerDocument.createElement('i');
+        mark.style.left = p.at / 100 + '%';
+        return mark;
+      })
+    );
+  }
   for (const button of clip.querySelectorAll('button')) {
     button.title = button.getAttribute('aria-label') + ' · ' + span + ' · ← →';
     button.setAttribute('aria-description', span + '. Mit Pfeiltasten verschieben.');

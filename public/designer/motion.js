@@ -1,3 +1,4 @@
+import {applyKeys} from './keyframes.js';
 import {campaignMotion} from './motion-campaigns.js';
 import {alongPath, travelTable} from './travel.js';
 import {union, clamp, containsPoint} from './layers.js';
@@ -95,18 +96,20 @@ export function motionPlan(page, size) {
     const groupOverride = items.some(
       l =>
         l.motion?.path ||
+        l.motion?.keys ||
         itemMotion(l).effect !== 'auto' ||
         itemMotion(l).start !== 0 ||
         itemMotion(l).end !== 1000 ||
         itemMotion(l).exit !== 'none'
     );
+    const linked = items.filter(l => l.motion?.keys?.group).map(l => rangeFor(frames, l.motion));
     for (const l of items) {
       const control = itemMotion(l),
         auto = control.effect === 'auto';
       const movement = control.path || (!groupOverride && preset?.path);
       const path = movement ? travelTable(movement, size) : null;
       let effect = auto
-        ? path
+        ? path || control.keys
           ? 'still'
           : (preset?.effect ?? automatic(look, leader, index))
         : control.effect;
@@ -134,8 +137,23 @@ export function motionPlan(page, size) {
             );
       const outro = control.exit === 'none' ? 0 : Math.min(10, Math.floor((duration - 1) * 0.25));
       const pivot = (effect === 'settle' || (path && !movement.group)) && items.length > 1 ? union([l]) : box;
+      let keys;
+      if (control.keys) {
+        const {points, group} = control.keys;
+        const center = group ? box : union([l]);
+        keys = {
+          points,
+          width: size.width,
+          height: size.height,
+          cx: center.x + center.w / 2,
+          cy: center.y + center.h / 2,
+          first: group ? Math.min(...linked.map(q => q.first)) : first,
+          last: group ? Math.max(...linked.map(q => q.last)) : last
+        };
+      }
       layers.set(l, {
         layer: l,
+        keys,
         box: pivot,
         hero,
         effect,
@@ -215,6 +233,7 @@ export function pose(plan, frame) {
   }
   if (exit === 'lift') value.y -= box.h * 0.32 * leave ** 2;
   if (exit === 'shrink') value.scale *= 1 - 0.37 * leave ** 2;
+  applyKeys(value, plan, frame);
   return value;
 }
 // Undo the exact canvas transform when picking a moving item. Hidden

@@ -79,7 +79,7 @@ export function timingPanel({
     command('arrange').querySelector('span').textContent = hasOffer(pages[index()])
       ? 'Preisfolge'
       : 'Nacheinander';
-    for (const key of ['start', 'end', 'all']) command(key).disabled = !row;
+    for (const key of ['keys', 'start', 'end', 'all']) command(key).disabled = !row;
     q('[data-time-span]').textContent = row ? describeTrack(row, track().frames).span : '';
     command('minus').disabled = zoom === 1;
     command('plus').disabled = zoom === 6;

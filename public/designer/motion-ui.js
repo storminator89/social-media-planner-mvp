@@ -152,6 +152,7 @@ export function layerForm(page, target, list) {
     </div>
     <div class="gd-travel-entry">
     ${btn('motion-path', 'route', target.layers.some(l => l.motion?.path) ? 'Pfad bearbeiten' : 'Bewegungspfad', 'gd-soft')}
+    ${btn('motion-keys', 'keyframe', 'Keyframes' + (target.layers[0].motion?.keys ? ' · ' + target.layers[0].motion.keys.points.length : ''), 'gd-soft')}
     ${small('motion-reset', 'undo', 'Ebene zurücksetzen')}</div>`;
 }
 export function outputForm(formats, format, frames, caption, canAttach) {

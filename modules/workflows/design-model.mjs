@@ -766,6 +766,34 @@ function validateGradient(fill) {
 }
 
 // Compact, page-relative coordinates keep paths independent of export size.
+export const keyframeLimit = 24;
+export const keyframeCurves = Object.freeze({
+  smooth: 'Sanft',
+  even: 'Gleichmäßig',
+  in: 'Beschleunigen',
+  out: 'Abbremsen',
+  hold: 'Halten',
+  bounce: 'Federn'
+});
+function checkKeyframes(value) {
+  fields(value, ['points', 'group']);
+  expect(typeof value.group === 'boolean');
+  const list = value.points;
+  expect(Array.isArray(list) && list.length > 0 && list.length <= keyframeLimit);
+  let previous = -1;
+  for (const point of list) {
+    fields(point, ['at', 'x', 'y', 'scale', 'angle', 'opacity', 'ease']);
+    for (const key of ['at', 'x', 'y', 'scale', 'angle', 'opacity']) expect(Number.isInteger(point[key]));
+    between(point.at, previous + 1, 10000);
+    previous = point.at;
+    between(point.x, -20000, 20000);
+    between(point.y, -20000, 20000);
+    between(point.angle, -720, 720);
+    between(point.scale, 5, 500);
+    between(point.opacity, 0, 100);
+    inList(point.ease, keyframeCurves);
+  }
+}
 function checkTravel(path) {
   fields(path, ['points', 'smooth', 'pace', 'trip', 'orient', 'spin', 'zoom', 'group']);
   expect(['once', 'back', 'loop'].includes(path.trip));
@@ -825,6 +853,10 @@ function layerOptions(item, keys) {
       if (value && Object.hasOwn(value, 'path')) {
         base.push('path');
         checkTravel(value.path);
+      }
+      if (value && Object.hasOwn(value, 'keys')) {
+        base.push('keys');
+        checkKeyframes(value.keys);
       }
       fields(value, base);
       inList(value.effect, motionEffects);

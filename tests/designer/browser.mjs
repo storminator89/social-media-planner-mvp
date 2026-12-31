@@ -161,6 +161,14 @@ export async function designerBrowser(context, origin, shots) {
     await wait('.gd-tracks [data-scale] span');
     await click('time-arrange');
     await wait('.gd-tracks .gd-track-line.is-current');
+    await click('time-keys');
+    await wait('[data-key-image]');
+    await locate('[data-key-presets]').selectOption('pulse');
+    await click('key-loop');
+    await click('key-use');
+    await wait('.gd-track-line.is-current .gd-track-diamonds i');
+    await click('time-undo');
+    assert.equal(await page.locator('.gd-track-line.is-current .gd-track-diamonds i').count(), 0);
     const activeHandle = locate('.gd-tracks .is-current [data-grip=start]');
     const clipStart = Number(await locate('[data-time-key=start]').inputValue());
     await activeHandle.press('ArrowRight');

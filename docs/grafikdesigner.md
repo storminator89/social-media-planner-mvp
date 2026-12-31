@@ -542,6 +542,20 @@ Wähle **Animieren → Zeitleiste** oder suche mit **Strg + K** nach **Zeitleist
 - Mit **+** vergrößerst du den Zeitbereich bis auf 600 %. Ein Klick auf die Prozentzahl zeigt wieder die ganze Seite. Mit den Pfeiltasten am Griff bewegst du ihn um ein Bild, mit **Umschalt** um fünf Bilder. Ein Bild entspricht 0,04 Sekunden.
 - Korrigiere Schritte direkt in der Zeitleiste mit **Strg + Z** und **Strg + Umschalt + Z**. **Übernehmen** speichert den Ablauf zusammen mit dem Design. Die Animation des Durchstreichens erscheint nur im Video. Im Standbild gilt die Formatierung des Textes.
 
+### Keyframes
+
+Lege für ein Produkt, einen Preis oder eine ganze Gruppe fest, wie es sich im Video bewegt. Öffne **Animieren → Ebene → Keyframes**. Du kannst auch direkt in der **Zeitleiste** eine Spur auswählen und auf die Raute mit dem Plus klicken.
+
+[![Die Kopfhörer bewegen sich zwischen vier Zeitmarken](bilder/designer-keyframes.jpg)](bilder/designer-keyframes.jpg)
+
+1. Probiere unter **Bewegung wählen** zum Beispiel **Schweben**. Das Muster belegt die ausgewählte Spur mit bearbeitbaren Zeitmarken. Für eine eigene Bewegung ziehst du den Abspielkopf an die gewünschte Stelle.
+2. Ziehe das Objekt im Bild. Passe Größe, Drehung und Deckkraft an. Auf einem Touchscreen kannst du mit zwei Fingern gleichzeitig skalieren und drehen. Für die exakte Position stehen X und Y als Abstand vom Ausgangspunkt in Prozent der Seitenbreite und -höhe bereit.
+3. Die Raute mit dem Plus setzt eine Zeitmarke. Änderungen zwischen zwei Marken erzeugen automatisch eine weitere. Ziehe eine Raute nach links oder rechts, um den Zeitpunkt zu ändern. Mit den Pfeiltasten am Punkt verschiebst du ihn um ein Bild, mit **Umschalt** um fünf.
+4. Über **Bis zum nächsten Keyframe** bestimmst du, wie die Bewegung verläuft. **Halten** lässt die Werte bis zum nächsten Punkt stehen. Über **Strg + C** und **Strg + V** kannst du die Werte an einer anderen Stelle im selben Fenster einsetzen. **Wie am Anfang** übernimmt die erste Einstellung für das Ende.
+5. Starte die Vorschau. Klicke **Übernehmen** und dann im Animationsfenster ebenfalls **Übernehmen**. Eine einzelne Marke entfernst du mit dem Minus, die gesamte Bewegung mit **Alle entfernen**.
+
+Bis zu 24 Zeitmarken pro Spur passen sich einer geänderten Dauer an. Für eine Gruppe bezieht sich die Bewegung auf den gemeinsamen Zeitraum. Die einzelnen Einblendzeiten und selbst gezeichnete Bewegungspfade bleiben erhalten. Zum Zurücksetzen einer einzelnen Eigenschaft kannst du den Wert an einer Zeitmarke direkt eingeben.
+
 ### Aktionsstile
 
 Öffne **Animieren → Seite**. Bei einer Saisonvorlage schlägt Takt den passenden Anlass vor. Klicke z. B. auf **Black Friday animieren** für Lichtspuren und einen Vorhangübergang. Über den Pfeil wählst du einen anderen Anlass. Bei freien Entwürfen findest du alle 15 Varianten unter **Aktionsstil wählen**.
