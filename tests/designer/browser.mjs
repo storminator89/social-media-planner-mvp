@@ -476,8 +476,9 @@ export async function designerBrowser(context, origin, shots) {
     await click('combine-shapes');
     await wait('.gd-mix-scene canvas');
     await click('mix-mode', 'intersect');
-    assert.equal(await el('mix-use').isDisabled(), true);
-    await click('mix-mode', 'merge');
+    // The sample circle sits fully inside the rectangle. Subtraction leaves a hole.
+    assert.equal(await el('mix-use').isDisabled(), false);
+    await click('mix-mode', 'minus');
     await click('mix-use');
     await wait('[data-save=saved]');
     const combined = (await read()).entry.data.pages.flatMap(p => p.layers).filter(l => l.shape === 'vector');
