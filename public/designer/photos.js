@@ -69,7 +69,8 @@ export function searchImages(panel, text) {
     for (const button of set.querySelectorAll('.gd-pic')) {
       const source = button.dataset.value || '';
       const outside = filter && source.startsWith('art:') && !filter.pictures.includes(source.slice(4));
-      button.hidden = !!outside || !match(button.title);
+      button.hidden =
+        !!outside || !match(button.title + (button.dataset.terms ? ' ' + button.dataset.terms : ''));
       if (!button.hidden) {
         any = true;
         count++;

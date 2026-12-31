@@ -9,9 +9,11 @@ import {sampleList} from './catalog.js';
 import {chooseSeriesImage} from './series-images.js';
 import {isSavedImage} from '../saved-images.js';
 import {designLimits} from '../workflows/design-model.mjs';
-import {seriesFields, guessBindings, templateTable, imageDirectory, altField} from './series-fields.js';
+import {tableFields, illustrationExample, subjectLabel, subjectToken} from './series-subject.js';
+import {guessBindings, templateTable, imageDirectory, altField} from './series-fields.js';
 import {seriesRenderer, seriesDocument} from './series-merge.js';
 import {seriesPreview} from './series-preview.js';
+import {pickSeriesTheme, seriesEntry} from './series-themes.js';
 import {seriesIntro, renderLinks, renderRows} from './series-ui.js';
 
 function example(fields, page, size, images) {
@@ -32,10 +34,13 @@ function example(fields, page, size, images) {
 
 export function seriesDialog(ctx) {
   const {s, root, library, host} = ctx;
-  const fields = seriesFields(s.page);
+  const fields = tableFields(s.data, s.index);
   if (!fields.length) throw Error('Bitte zuerst einen Text oder ein Foto entsperren oder hinzufügen.');
   const images = imageDirectory(s.data, host.images().filter(isSavedImage));
-  const modal = popup(root, 'Serie aus Tabelle', seriesIntro, 'gd-batch');
+  const picture = fields.some(f => f.tokens.length)
+    ? undefined
+    : fields.find(field => field.subject?.choices.length);
+  const modal = popup(root, picture ? 'Serie erstellen' : 'Serie aus Tabelle', seriesIntro, 'gd-batch');
   const q = selector => modal.querySelector(selector);
   const action = name => q('[data-gd="batch-' + name + '"]');
   const input = q('[data-batch-paste]'),
@@ -109,11 +114,13 @@ export function seriesDialog(ctx) {
       const description =
         field.id === altField
           ? page?.alt
-          : field.photo
-            ? images.name(item ? imageSource(item) : field.source)
-            : field.link
-              ? item?.link
-              : item?.text;
+          : field.subject
+            ? subjectLabel(page, images)
+            : field.photo
+              ? images.name(item ? imageSource(item) : field.source)
+              : field.link
+                ? item?.link
+                : item?.text;
       const content = description ?? field.value;
       label.dataset.bound = !!links.get(field.id) || !!override.get(view)?.has(field.id);
       const sample = label.querySelector('small');
@@ -272,7 +279,13 @@ export function seriesDialog(ctx) {
       message(error.message, true);
     }
   };
-  action('sample').onclick = () => review(example(fields, s.page, s.size, images));
+  const sample = action('sample');
+  if (picture) {
+    const retail = picture.subject.retail;
+    seriesEntry(modal, ctx.pictures, picture);
+    sample.onclick = () =>
+      retail ? review(illustrationExample(picture)) : pickSeriesTheme(modal, ctx.pictures, picture, review);
+  } else sample.onclick = () => review(example(fields, s.page, s.size, images));
   action('read').onclick = () => review(input.value);
   action('read').disabled = true;
   input.oninput = () => {
@@ -330,10 +343,23 @@ export function seriesDialog(ctx) {
     if (!button) return;
     const {gd, value} = button.dataset;
     if (gd === 'batch-view' || gd === 'batch-row-view') currentView(Number(value));
-    if (gd === 'batch-image')
-      chooseSeriesImage(ctx, modal, images, view, override.get(view)?.get(value), source =>
-        changePhoto(value, source)
+    if (gd === 'batch-image') {
+      const field = fields.find(f => f.id === value);
+      if (!field?.photo) return;
+      const picture = field.subject && pages.get(view);
+      const current = subjectToken(picture || (field.subject ? s.page : null));
+      const drawings = field.subject?.choices;
+      chooseSeriesImage(
+        ctx,
+        modal,
+        images,
+        view,
+        override.get(view)?.get(value),
+        source => changePhoto(value, source),
+        drawings?.length ? 'Motiv für Zeile ' + (view + 1) : undefined,
+        {drawings, current}
       );
+    }
     if (gd === 'batch-toggle') {
       const all = selected.size === Math.min(max, table.rows.length);
       selected.clear();

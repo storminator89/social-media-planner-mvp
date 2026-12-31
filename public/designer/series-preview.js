@@ -1,4 +1,5 @@
 import {fieldLayer, fillField} from '../workflows/design-model.mjs';
+import {subjectRegion} from './series-subject.js';
 import {hits} from './layers.js';
 import {paint} from './render.js';
 import {esc, icon} from './ui.js';
@@ -12,6 +13,8 @@ export function seriesPreview({s, pictures}, modal, {choose, fields, noun = 'Zei
   const strip = modal.querySelector('.gd-batch-thumbs');
   const repair = document.createElement('div');
   const ids = new Set(fields.map(f => f.id));
+  const subject = fields.find(f => f.subject);
+  let region;
   const {size} = s;
   let page,
     serial = 0;
@@ -34,7 +37,8 @@ export function seriesPreview({s, pictures}, modal, {choose, fields, noun = 'Zei
     {once: true}
   );
   function highlight(id) {
-    const item = page?.layers.find(l => l.id === fieldLayer(id));
+    const item =
+      subject && id === subject.id ? region?.bounds : page?.layers.find(l => l.id === fieldLayer(id));
     outline.hidden = !item;
     if (!item) return;
     Object.assign(outline.style, {
@@ -53,6 +57,7 @@ export function seriesPreview({s, pictures}, modal, {choose, fields, noun = 'Zei
       y: ((event.clientY - r.top) * size.height) / r.height
     };
     for (const layer of hits(page.layers, point)) {
+      if (region?.items.includes(layer)) return subject.id;
       if (ids.has(layer.id)) return layer.id;
       if (ids.has(fillField(layer.id))) return fillField(layer.id);
     }
@@ -67,6 +72,7 @@ export function seriesPreview({s, pictures}, modal, {choose, fields, noun = 'Zei
   };
   function preview(result) {
     page = result.page;
+    region = subject && page ? subjectRegion(page) : null;
     box.hidden = !page;
     repair.hidden = !!page;
     highlight();

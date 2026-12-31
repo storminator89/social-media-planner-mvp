@@ -1,3 +1,9 @@
+## Illustrated series
+
+- Start a themed carousel directly from an illustrated poster. Choose from twelve collections with all 100 editable subjects. Keep the brand, layout and original document intact.
+- Import an offer list or poster sheet directly into a drawing. Mix illustrations and library photos by name, preview each row, and replace a single image without modifying the remaining rows.
+- Include a twelve-tab workbook with thumbnail previews. Keep the subject picker stable at narrow widths and distinguish explicit photo and illustration columns.
+
 ## Photo subjects
 
 - Replace the subject in any of the 100 illustrated designs with a library image, an upload or local artwork. Preview 13 framing options, undo the swap or open an independent copy. Keep media out of shared stock links.

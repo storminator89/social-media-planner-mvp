@@ -230,7 +230,7 @@ export function templateTable(fields, images) {
     if (field.tokens.length) {
       for (const {name} of field.tokens) insert(name, '');
     } else if (field.id !== altField || field.value) {
-      insert(field.label, field.photo ? images.name(field.source) : field.value);
+      insert(field.label, field.photo && field.source ? images.name(field.source) : field.value);
     }
   }
   if (!values.size || values.size > designLimits.layers)

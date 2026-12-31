@@ -45,9 +45,10 @@ export function renderLinks(fields, headers, links) {
   return fields
     .map(field => {
       const active = links.get(field.id);
+      const name = field.subject ? 'Motiv' : 'Foto';
       return `<div class="gd-bind" data-bound="${!!active}" data-bind-id="${field.id}">
    <span class="gd-batch-symbol">${icon(field.photo ? 'image' : field.link ? 'qr' : field.id === altField ? 'label' : 'type')}</span>
-   ${field.photo ? `<button type="button" class="gd-bind-image" data-gd="batch-image" data-value="${field.id}" title="Foto für diese Zeile ändern" aria-label="${esc(field.label)} für diese Zeile ändern"><span><b>${esc(field.label)}</b><small></small></span>${icon('image-plus')}</button>` : `<span><b>${esc(field.label)}</b><small></small></span>`}
+   ${field.photo ? `<button type="button" class="gd-bind-image" data-gd="batch-image" data-value="${field.id}" title="${name} für diese Zeile ändern" aria-label="${esc(field.label)} für diese Zeile ändern"><span><b>${esc(field.label)}</b><small></small></span>${icon('image-plus')}</button>` : `<span><b>${esc(field.label)}</b><small></small></span>`}
    <span class="gd-bind-choice"><select data-bind="${field.id}" aria-label="Spalte für ${esc(field.label)}">
     ${option('', field.id === altField ? 'Automatisch' : 'Wie Vorlage', active)}
     ${field.tokens.length ? option('tokens', 'Platzhalter', active) : ''}
@@ -81,6 +82,6 @@ export function renderRows(table, selected, focus, editing, errors) {
 export function photoRepair(error) {
   return `<div class="gd-batch-repair">
   <strong>${esc(error.message)}</strong>
-  ${btn('batch-image', 'image-plus', 'Foto auswählen', 'gd-primary', error.photo)}
+  ${btn('batch-image', 'image-plus', error.subject ? 'Motiv wählen' : 'Foto auswählen', 'gd-primary', error.photo)}
  </div>`;
 }

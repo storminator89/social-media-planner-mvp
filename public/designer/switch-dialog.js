@@ -2,7 +2,7 @@ import {chooseSeriesImage} from './series-images.js';
 import {imageDirectory} from './series-fields.js';
 import {isSavedImage} from '../saved-images.js';
 import {createLayer} from './layers.js';
-import {illustrationLayers} from './illustration-art.js';
+import {previewIllustration} from './illustration-art.js';
 import {printVariant} from './illustration-templates.js';
 import {previewSwipe} from './preview-swipe.js';
 import {popup, btn} from './ui.js';
@@ -120,15 +120,7 @@ function openSwitcher(ctx, {initial = '', fallback = null, subject = false, pick
         continue;
       }
       if (subject) {
-        thumbs.add(
-          node,
-          () => ({
-            background: 'transparent',
-            layers: illustrationLayers(choices[i].art, {x: 40, y: 40, w: 920, h: 920})
-          }),
-          {width: 1000, height: 1000},
-          260
-        );
+        previewIllustration(thumbs, node, choices[i].art);
         continue;
       }
       thumbs.add(
