@@ -92,7 +92,7 @@ export function seriesRenderer({page, fields, table, links, images}) {
         const custom = overrides.get(id);
         const source = custom
           ? images.entries.find(entry => entry.source === custom)?.source
-          : images.lookup(value);
+          : images.lookup(value, {byProduct: !!slot && choice === links.get(slot + '-name')});
         if (!source) {
           const error = Error(
             value

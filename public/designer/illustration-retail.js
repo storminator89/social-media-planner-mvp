@@ -19,8 +19,8 @@ export function retailPrint(b) {
     burst = layout === 'burst';
   const product = goods[id];
   if (label) field(at([0, 29, 100, 34], [50, 0, 50, 100]), paper, wide ? 'rtb' : 'lr');
-  if (burst) shape('sun', 'burst', paper, at([7, 20, 86, 47], [46, 5, 52, 87]), {angle: 7});
-  if (!burst && !label) shape('arch', 'arch', paper, at([13, 23, 74, 41], [51, 13, 44, 79]));
+  if (burst) shape('sun', 'burst', paper, at([7, 27.8, 86, 37], [47, 5, 50, 87]), {angle: 4});
+  if (!burst && !label) shape('arch', 'arch', paper, at([13, 27.8, 74, 36.2], [51, 13, 44, 79]));
   header(b, brand, fg);
   if (wide && label) b.page.layers.find(l => l.id === 'week').color = '#171530';
   text('title', hint, at([4, 8, 92, 7], [4, 14, 39, 9]), banner ? 7 : 4, fg, 'jetbrainsmono', {

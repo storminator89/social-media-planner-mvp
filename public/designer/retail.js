@@ -1,4 +1,5 @@
 import {printParts} from './vector-palette.js';
+import {printVariant} from './illustration-templates.js';
 import {switchEntry} from './switch-view.js';
 import {
   adjustProduct,
@@ -42,6 +43,10 @@ function dealLine(p, price, base) {
 }
 function itemFields(page, key) {
   const product = readProduct(page, key);
+  const sub =
+    key === 'item0' &&
+    printVariant(page.template)?.retail &&
+    page.layers.find(l => l.id === 'sub' && l.type === 'text' && !l.hidden && !l.locked && l.opacity);
   const has = name => page.layers.some(l => l.id === key + '-' + name);
   const input = (name, size = 100) => {
     if (!has(name) && !(name === 'reference' && has('base'))) return '';
@@ -52,11 +57,12 @@ function itemFields(page, key) {
   };
   return `<div class="gd-item-fields" data-slot="${esc(key)}">
     ${input('name')}
+    ${sub ? `<label>Kurztext<input type="text" data-quick="sub" maxlength="400" value="${esc(sub.text)}"></label>` : ''}
     <div class="gd-two-fields">${input('old', 40)}${input('price', 40)}</div>
     <div class="gd-two-fields">${input('unit')}${input('base')}</div>
     <div class="gd-row gd-calculated">${dealLine(product, has('old'), has('base'))}</div>
     ${has('base') ? `<details class="gd-reference" ${product.reference ? 'open' : ''}><summary>30-Tage-Tiefstpreis</summary>${input('reference', 40)}</details>` : ''}
-    ${page.layers.some(l => l.id === key + '-photo' && l.panorama && !l.hidden && !l.locked) ? btn('panorama', 'panorama', 'Panorama bearbeiten', 'gd-soft', key + '-photo') + btn('offer-image', 'image', 'Nur dieses Foto ersetzen', 'gd-outline', key) : has('photo') ? btn('offer-image', 'image', 'Produktfoto ändern', 'gd-outline', key) : ''}</div>`;
+    ${page.layers.some(l => l.id === key + '-photo' && l.panorama && !l.hidden && !l.locked) ? btn('panorama', 'panorama', 'Panorama bearbeiten', 'gd-soft', key + '-photo') + btn('offer-image', 'image', 'Nur dieses Foto ersetzen', 'gd-outline', key) : has('photo') ? btn('offer-image', 'image', 'Produktfoto ändern', 'gd-outline', key) : key === 'item0' && printParts(page).length ? btn('print-picture', 'image-plus', 'Produktfoto einsetzen', 'gd-outline') : ''}</div>`;
 }
 function thumb(source, id = '') {
   return source

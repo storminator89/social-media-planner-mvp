@@ -585,7 +585,8 @@ export async function action(ctx, key, value = '', e) {
     case 'print-link':
       return copyPrintLink(ctx);
     case 'switch-subject':
-      return switchSubject(ctx);
+    case 'print-picture':
+      return switchSubject(ctx, key === 'print-picture');
     case 'switch-layout':
       return switchLayout(ctx);
     case 'template':

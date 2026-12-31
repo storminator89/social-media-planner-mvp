@@ -40,6 +40,23 @@ Mit dem Kettensymbol neben **Layout** kopierst du den Link zur Originalvorlage. 
 
 Gesperrte und ausgeblendete Teile, Verläufe oder Fotofüllungen schließen eine Gruppe vom gemeinsamen Umfärben aus. Bei eigenen SVG-Gruppen bezieht sich **Original** auf den Beginn der aktuellen Bearbeitung.
 
+### Eigenes Foto einsetzen
+
+1. Öffne eine der 100 Vorlagen und wähle **Inhalte → Motiv → Foto wählen**. Bei den sechs Angeboten führt **Angebote → Produktfoto einsetzen** direkt zur Bildauswahl.
+2. Wähle ein Bild aus der Mediathek, ein mitgeliefertes Motiv oder lade ein Foto hoch. Ein hochgeladenes Bild bleibt auch nach dem Abbrechen in der Mediathek.
+3. Probiere **Ganzes Foto** für ein freigestelltes Produkt oder einen Rahmen wie die Briefmarke für ein Reisefoto. Vergleiche **Original** und **Vorschau**.
+4. Übernimm das Bild oder öffne eine Kopie. Texte, Preise und weitere Ebenen bleiben erhalten. Mit **Rückgängig** holst du die bearbeitete Zeichnung zurück. Über **Motiv** kannst du auch später wieder eine Illustration in ihren Originalfarben einsetzen.
+
+[![Die Orangen als Produktfoto neben der Illustration und der vollständigen Angebotsvorschau](bilder/designer-produktfoto.jpg)](bilder/designer-produktfoto.jpg)
+
+#### Acht Wochenangebote aus einer Tabelle
+
+Öffne `/#designer?motiv=citrusbox`. Setze zuerst ein Produktfoto ein, zum Beispiel die mitgelieferten **Orangen**. Öffne dann **Angebote → Serie aus Tabelle** und lade die [Excel-Beispieldatei](vorlagen/Takt-Marktserie.xlsx) oder die [CSV-Datei](vorlagen/Takt-Marktserie.csv). Die acht Beispielzeilen funktionieren mit allen sechs illustrierten Angeboten in jedem der drei Angebotslayouts.
+
+- **Artikel**, **Kurztext**, **Menge**, **Preis**, **Statt** und **Tiefstpreis** füllen die Produktfelder. **Marke** und **Zeitraum** stehen oben im Angebot.
+- **Foto** enthält den Namen eines mitgelieferten Motivs oder den genauen Dateinamen aus deiner Mediathek. Ein eindeutiger eigener Dateiname hat Vorrang. Ohne Fotospalte kann Takt vorhandene Zuordnungen anhand des Artikels verwenden.
+- Prüfe Bilder, Texte, Zeitraum, Grundpreise und Preishistorie vor dem Veröffentlichen. Alle Werte der Beispielserie sind fiktiv. Wähle **8 Seiten erstellen**, um die Serie als eigenes Design zu öffnen.
+
 Alle Motive liegen lokal im Produkt. Bearbeiten, Umfärben und Exportieren benötigen keinen KI-Schlüssel.
 
 ## Themen

@@ -1,7 +1,11 @@
+import {chooseSeriesImage} from './series-images.js';
+import {imageDirectory} from './series-fields.js';
+import {isSavedImage} from '../saved-images.js';
+import {createLayer} from './layers.js';
 import {illustrationLayers} from './illustration-art.js';
 import {printVariant} from './illustration-templates.js';
 import {previewSwipe} from './preview-swipe.js';
-import {popup} from './ui.js';
+import {popup, btn} from './ui.js';
 import {thumbnails} from './thumbnails.js';
 import {layoutSession, switchPage} from './switch-layout.js';
 import {layoutTile, layoutTitle, switchView} from './switch-view.js';
@@ -15,22 +19,29 @@ const currentId = template => {
   const settings = offerStyle(template);
   return settings ? 'catalog-' + settings.style : template;
 };
-export function switchSubject(ctx) {
-  return switchLayout(ctx, '', null, true);
+export function switchSubject(ctx, pick = false) {
+  return openSwitcher(ctx, {subject: true, pick});
 }
-export function switchLayout(ctx, initial = '', fallback = null, subject = false) {
+export function switchLayout(ctx, initial = '', fallback = null) {
+  return openSwitcher(ctx, {initial, fallback});
+}
+function openSwitcher(ctx, {initial = '', fallback = null, subject = false, pick = false}) {
   const {root, s, pictures, notify} = ctx;
   const snapshot = structuredClone(s.data);
   const start = s.index;
-  const session = layoutSession(snapshot, start, subject);
+  let session = layoutSession(snapshot, start, subject);
   const requested = currentId(initial);
   if (!session || (initial && !session.active.choices.some(c => c.id === requested))) {
     if (fallback) return fallback();
-    if (subject) return notify('Das Motiv fehlt oder enthält gesperrte bzw. ausgeblendete Teile.', true);
+    if (subject) return notify('Prüfe, ob das Motiv sichtbar, entsperrt und einzeln bearbeitbar ist.', true);
     return notify('Für diese Seite ist kein passendes Layout verfügbar.');
   }
-  const {active} = session;
-  const old = subject ? 'subject-' + active.variant.subject.id : currentId(active.page.template);
+  let {active} = session;
+  const old = subject
+    ? active.photo
+      ? 'subject-photo'
+      : 'subject-' + active.variant.subject.id
+    : currentId(active.page.template);
   const first = subject ? old : initial ? requested : active.choices.find(c => c.id !== old)?.id || old;
   const options = {
     colors: !!(active.sales && ctx.retail?.colors),
@@ -43,6 +54,22 @@ export function switchLayout(ctx, initial = '', fallback = null, subject = false
     'gd-layout-switch' + (subject ? ' gd-subject-switch' : '')
   );
   const q = selector => modal.querySelector(selector);
+  const frame = q('[name=switch-frame]');
+  const initialMode = active.photo && active.photo.fit !== 'contain' ? active.photo.frame : 'contain';
+  let images,
+    chosen = active.photo?.source;
+  if (subject) {
+    q('.gd-pop-title h2').insertAdjacentHTML(
+      'afterend',
+      btn('switch-photo', 'image-plus', 'Foto wählen', 'gd-soft gd-switch-photo')
+    );
+    frame.value = initialMode;
+    frame.onchange = () => {
+      options.frame = frame.value;
+      before = false;
+      void refresh();
+    };
+  }
   const list = q('.gd-switch-list'),
     field = q('[type=search]'),
     group = q('[name=layout-type]');
@@ -79,6 +106,19 @@ export function switchLayout(ctx, initial = '', fallback = null, subject = false
     const oldLeft = list.scrollLeft;
     list.innerHTML = choices.map(layoutTile).join('') || '<p class="gd-empty">Keine Treffer.</p>';
     for (const [i, node] of list.querySelectorAll('canvas').entries()) {
+      if (choices[i].photo) {
+        const image = choices[i].photo;
+        thumbs.add(
+          node,
+          () => ({
+            background: 'transparent',
+            layers: [createLayer('photo', {x: 0, y: 0, w: 300, h: 300}, {source: image, fit: 'contain'})]
+          }),
+          {width: 300, height: 300},
+          260
+        );
+        continue;
+      }
       if (subject) {
         thumbs.add(
           node,
@@ -109,7 +149,11 @@ export function switchLayout(ctx, initial = '', fallback = null, subject = false
   function controls() {
     const pages = session.matching(id);
     all.parentElement.hidden = pages.length < 2;
-    if (subject) all.closest('.gd-switch-options').hidden = pages.length < 2;
+    if (subject) {
+      frame.hidden = id !== 'subject-photo';
+      frame.disabled = before;
+      all.closest('.gd-switch-options').hidden = pages.length < 2 && frame.hidden;
+    }
     all.nextElementSibling.textContent =
       pages.length === snapshot.pages.length
         ? 'Alle ' + pages.length + ' Seiten'
@@ -158,7 +202,13 @@ export function switchLayout(ctx, initial = '', fallback = null, subject = false
       note.textContent = before
         ? ''
         : [
-            subject ? preview.layout.art.labels.length + ' Ebenen' : count ? count + ' Artikel' : '',
+            subject
+              ? preview.layout.photo
+                ? '1 Bildebene'
+                : preview.layout.art.labels.length + ' Ebenen'
+              : count
+                ? count + ' Artikel'
+                : '',
 
             extras
               ? extras + (extras === 1 ? ' weitere Ebene' : ' weitere Ebenen') + ' an gleicher Stelle'
@@ -169,7 +219,12 @@ export function switchLayout(ctx, initial = '', fallback = null, subject = false
       ready = preview;
       modal.dataset.ready = 'true';
       button('copy').disabled = before;
-      button('use').disabled = before || (subject && id === old && !all.checked);
+      const unchanged =
+        subject &&
+        id === old &&
+        !all.checked &&
+        (!preview.layout.photo || JSON.stringify(page) === JSON.stringify(snapshot.pages[index]));
+      button('use').disabled = before || unchanged;
     } catch (e) {
       if (!current()) return;
       stage.hidden = true;
@@ -209,6 +264,36 @@ export function switchLayout(ctx, initial = '', fallback = null, subject = false
     ctx.selectPanel(ctx.narrow() ? '' : active.sales || active.retail ? 'offers' : 'quick');
     ctx.stage.focus();
   }
+  function selectPhoto() {
+    images ??= imageDirectory(snapshot, ctx.host.images().filter(isSavedImage));
+    chooseSeriesImage(
+      ctx,
+      modal,
+      images,
+      start,
+      chosen,
+      source => {
+        const next = layoutSession(snapshot, start, true, source || '');
+        if (!next) return;
+        session = next;
+        active = next.active;
+        chosen = source || active.photo?.source;
+        index = start;
+        before = false;
+        cached = null;
+        id = source ? 'subject-photo' : old;
+        if (!source) {
+          delete options.frame;
+          frame.value = initialMode;
+        }
+        if (field) field.value = '';
+        if (group) group.value = '';
+        filter();
+        void refresh();
+      },
+      active.retail ? 'Produktfoto wählen' : 'Foto wählen'
+    );
+  }
   function filter() {
     list.scrollTop = list.scrollLeft = 0;
     drawList();
@@ -245,6 +330,7 @@ export function switchLayout(ctx, initial = '', fallback = null, subject = false
     const b = e.target.closest('button');
     if (!b || b.disabled || ctx.busy()) return;
     const {gd: key, value} = b.dataset;
+    if (key === 'switch-photo' && subject) return selectPhoto();
     if (key === 'switch-example' && fallback) {
       modal.close();
       void fallback();
@@ -268,4 +354,5 @@ export function switchLayout(ctx, initial = '', fallback = null, subject = false
   const selected = list.querySelector('[aria-pressed=true]');
   selected?.scrollIntoView({block: 'nearest', inline: 'nearest'});
   void refresh();
+  if (pick && subject) selectPhoto();
 }

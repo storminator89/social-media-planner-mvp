@@ -1,3 +1,9 @@
+## Photo subjects
+
+- Replace the subject in any of the 100 illustrated designs with a library image, an upload or local artwork. Preview 13 framing options, undo the swap or open an independent copy. Keep media out of shared stock links.
+- Protect captions in 25 layouts and 77 sizes. Carry the crop and filters across layout changes, and keep price and quantity fields editable in all six offers.
+- Add short product descriptions and a sample spreadsheet for eight offers. Resolve explicit photo names before inferred product associations and flag ambiguous private filenames.
+
 ## Illustration colors
 
 - Preview and apply sixteen ink palettes, saved looks, page colors and the brand kit to an editable vector group. Reverse the two accents or restore the original drawing, including copies.

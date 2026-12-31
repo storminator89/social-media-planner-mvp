@@ -18661,3 +18661,49 @@ dialog.gd-root:not([open]) {
   background: var(--gd-bg);
   flex: none;
 }
+
+/* Photo replacement in the same live poster preview */
+.gd-root.gd-subject-switch .gd-pop-title .gd-switch-photo {
+  min-height: 38px;
+  padding-inline: 12px;
+  font-size: 13px;
+  flex: none;
+}
+.gd-root.gd-subject-switch .gd-switch-options [name='switch-frame'] {
+  margin: 0;
+  width: auto;
+  max-width: 100%;
+  min-height: 38px;
+  font-size: 13px;
+  padding: 6px 9px;
+}
+.gd-root.gd-subject-switch .gd-switch-options select[hidden] {
+  display: none;
+}
+@media (max-width: 480px) {
+  .gd-root.gd-subject-switch .gd-pop-title {
+    gap: 5px;
+    padding-inline: 10px;
+  }
+  .gd-root.gd-subject-switch .gd-pop-title h2 {
+    font-size: 17px;
+  }
+  .gd-root.gd-subject-switch .gd-pop-title .gd-switch-photo {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .gd-root.gd-subject-switch .gd-switch-options [name='switch-frame'] {
+    font-size: 12px;
+    min-height: 34px;
+  }
+}
+
+/* The row height on a phone follows the available viewport height.
+   A fixed square would overflow the row and cover the caption. */
+@media (max-width: 675px) and (orientation: portrait) {
+  .gd-root.gd-subject-switch .gd-switch-choice > span {
+    aspect-ratio: auto;
+    height: 100%;
+  }
+}
