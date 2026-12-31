@@ -200,6 +200,10 @@ export const marketArtwork = Object.freeze([
   'beans'
 ]);
 export const designArtwork = Object.freeze({
+  tillbasket: 'Marktkorb · Salat, Tomaten und Baguette · Freigestellt',
+  violetsole: 'Sneaker · Lavendel und Silber · Freigestellt',
+  balmglass: 'Parfüm · Kirsche und Bernstein · Freigestellt',
+  softgrid: 'Glasobjekt · Blaue Schleife',
   tracklight: 'Nachtlauf · Läuferin im Streiflicht',
   chromelily: 'Chromlilie · Blüte aus Silber',
   figseason: 'Feigen · Auf dem Markt',

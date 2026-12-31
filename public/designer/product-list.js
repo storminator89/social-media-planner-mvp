@@ -80,15 +80,28 @@ function changePicture(page, slot, source) {
     ? createLayer('photo', {x, y, w, h}, {...options, source, fit: 'contain'})
     : createLayer('shape', {x, y, w, h}, {...options, shape: 'orbit', color: '#828494', opacity: 0.36});
 }
+// Different pages of a retail series deliberately use distinct photos,
+// type, crops and colours. Updating the table must not clone the current
+// slide over the others. Never copy unrelated editorial or multi-item pages.
+function originalPages(doc, index, count) {
+  const active = doc.pages[index];
+  const series = page => /^edition-(week|deli)(?:-[2-4])?$/.exec(page.template)?.[1];
+  const family = series(active);
+  return Array.from({length: count}, (_, i) => {
+    const candidate = doc.pages[i] || (family && doc.pages[i % doc.pages.length]);
+    const sameLayout =
+      candidate && (candidate.template === active.template || (family && series(candidate) === family));
+    const seed = sameLayout && productSlots(candidate).length === 1 ? candidate : active;
+    const page = structuredClone(seed);
+    const number = page.layers.find(l => l.id === 'number' && l.type === 'text' && !l.locked);
+    if (family && number && /^\d+ \/ \d+$/.test(number.text))
+      updateField(page, 'number', i + 1 + ' / ' + count);
+    return page;
+  });
+}
 export function fillLayout(doc, index, settings, products) {
   const pages =
-    settings.style === 'original'
-      ? products.map((_, i) =>
-          structuredClone(
-            doc.pages[i]?.template === doc.pages[index].template ? doc.pages[i] : doc.pages[index]
-          )
-        )
-      : structuredClone(doc.pages);
+    settings.style === 'original' ? originalPages(doc, index, products.length) : structuredClone(doc.pages);
   let row = 0;
   for (const page of pages) {
     let changed = false;
