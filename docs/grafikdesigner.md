@@ -4,6 +4,18 @@
 
 [![Die Vorlagengalerie mit Formatauswahl, Suche und Beispielmotiven](bilder/designer-vorlagen.jpg)](bilder/designer-vorlagen.jpg)
 
+## Illustrationen
+
+Öffne **Vorlagen → Illustrationen** oder rufe `/#designer?collection=illustrationen` auf. Die Sammlung enthält 35 fertige Beiträge für Streetfood, Handel, Reisen und Musik. Suche nach einem Motiv wie „Segelboot“ oder nutze die Themenauswahl.
+
+[![Die Galerie mit den ersten Illustrationen auf Desktop](bilder/designer-illustrationen.jpg)](bilder/designer-illustrationen.jpg)
+
+- Öffne ein fertiges Motiv. Text, Termin und Preisfelder lassen sich direkt im Design ändern.
+- Für ein einzelnes Motiv in deinem eigenen Layout öffne **Elemente → Illustrationen**. Klicke auf das Motiv oder ziehe es an die gewünschte Stelle.
+- Verschiebe und skaliere die Gruppe als Ganzes. Über **Bearbeiten** änderst du die Farben. **Gruppe auflösen** gibt jede Form einzeln frei, zum Beispiel die Sonne, den Rumpf oder ein Segel. Bei ausgewählter Vektorgruppe kannst du sie auch als **SVG** exportieren.
+
+Alle Motive liegen lokal im Produkt. Bearbeiten, Umfärben und Exportieren benötigen keinen KI-Schlüssel.
+
 ## Themen
 
 Öffne **Vorlagen → Themen** oder direkt `/#designer?collection=themen`. Tippe auf das Titelbild des gewünschten Bereichs. Über den Namen oben wechselst du zwischen zwölf Themen.

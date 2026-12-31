@@ -1,3 +1,9 @@
+## Layered illustrations
+
+- Ship 35 editable posters, 35 reusable groups with 920 vector layers, and linked discount fields in six market designs.
+- Share curated topic filters and German subject search between the illustration gallery and Elements. Keep masters numeric, decode them on use, and support the existing SVG export.
+- Verify that every drawing is different, groups detach cleanly, recoloring survives reflow and new copies keep their original colors.
+
 ## Designer topics
 
 - Organize all templates and local artwork into twelve browsable collections, including a direct link to the topic overview. Share topic filters between the chooser and the editor.
