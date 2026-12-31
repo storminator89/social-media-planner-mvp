@@ -1,3 +1,4 @@
+export {channelImages} from './variant-attach.js';
 import {designClipboard} from './clipboard.js';
 import {styleLibrary} from './style-catalog.js';
 import {defaultSize} from '../workflows/design-formats.mjs';
@@ -174,10 +175,10 @@ export async function openDesigner(host) {
     }
     return running ? load() : task('Design wird geöffnet', load);
   }
-  async function handoff(media, caption, channel) {
+  async function handoff(media, caption, channel, channelMedia) {
     root.close();
     try {
-      await host.attach(media, caption, channel);
+      await host.attach(media, caption, channel, channelMedia);
       exit();
     } catch (error) {
       if (!closed) root.showModal();

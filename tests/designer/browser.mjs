@@ -808,6 +808,53 @@ export async function designerBrowser(context, origin, shots) {
     assert.ok(illustrated.layers.some(item => item.type === 'photo' && item.source.startsWith('media:')));
     assert.equal(await body.inputValue(), custom);
     await directEditing({page, wait, locate, click, read, shot});
+    await page.goto('about:blank');
+    await launch();
+    await click('template', 'offers-ernte-4');
+    await wait('[data-save=new]');
+    await click('export');
+    await click('formats');
+    await click('set-plan');
+    await wait('.gd-post-list canvas[data-ready]');
+    await locate('.gd-post-add select').selectOption('linkedin');
+    await locate('[data-route-size=linkedin]').selectOption('linkedin-landscape');
+    const order = async () =>
+      page.locator('.gd-post-list [data-route]').evaluateAll(nodes => nodes.map(el => el.dataset.route));
+    assert.deepEqual(await order(), ['instagram', 'facebook', 'linkedin']);
+    await locate('[name=post-caption]').fill(custom);
+    await click('route-back');
+    await locate('.gd-variant-post').waitFor({state: 'detached'});
+    await click('set-plan');
+    assert.equal(await locate('[name=post-caption]').inputValue(), custom);
+    assert.deepEqual(await order(), ['instagram', 'facebook', 'linkedin']);
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('.gd-post-list canvas')].every(c => c.dataset.ready)
+    );
+    await shot('kanalbilder');
+    await click('route-open');
+    await dialogGone();
+    assert.equal(await body.inputValue(), custom);
+    const media = new Set();
+    for (const [id, width, height] of [
+      ['instagram', 1080, 1350],
+      ['facebook', 1080, 1080],
+      ['linkedin', 1200, 627]
+    ]) {
+      await locate('#text-tab-' + id).click();
+      await page.waitForFunction(
+        ([w, h]) => {
+          const img = document.querySelector('#preview-cover img');
+          return img?.complete && img.naturalWidth === w && img.naturalHeight === h;
+        },
+        [width, height]
+      );
+      media.add(await locate('#preview-cover img').getAttribute('src'));
+    }
+    assert.equal(media.size, 3);
+    await locate('#text-tab-base').click();
+    await locate('#remove-channel-images').click();
+    assert.equal(await body.inputValue(), custom);
+    assert.equal(await page.locator('#composer-channels input:checked:enabled').count(), 3);
     assert.deepEqual([...during], []);
     console.log(
       loaded +

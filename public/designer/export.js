@@ -180,7 +180,8 @@ export function outputOptions(ctx, intent = 'export') {
         ctx,
         selection(),
         type,
-        alts.map((a, i) => (!pages[i].alt && a === suggestedAlt(pages[i], name) ? '' : a))
+        alts.map((a, i) => (!pages[i].alt && a === suggestedAlt(pages[i], name) ? '' : a)),
+        q('[name=with-caption]')?.checked ? caption.value.trim() : ''
       );
     if (!['store', 'download', 'plan'].includes(key)) return;
     const indices = selection(),

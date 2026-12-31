@@ -1,6 +1,8 @@
 import {designFormats, formatFor} from '../workflows/design-formats.mjs';
 import {variantKey, variantPage} from './variant-model.js';
 import {variantShelf} from './variant-edits.js';
+import {postChoices} from './variant-post.js';
+import {variantPost} from './variant-post-dialog.js';
 import {variantDialog} from './variant-dialog.js';
 import {btn, esc, formatTitle, network, pixels, popup, small} from './ui.js';
 import {pickFormat} from './formats.js';
@@ -50,7 +52,7 @@ export async function renderBatch(data, pictures, indices, type, sizes, progress
   return pictureArchive(files);
 }
 
-export function formatSet(parent, ctx, indices, type, alts) {
+export function formatSet(parent, ctx, indices, type, alts, caption) {
   const {s, pictures, task, notify, library} = ctx;
   const data = structuredClone(s.data);
   if (alts)
@@ -76,11 +78,15 @@ export function formatSet(parent, ctx, indices, type, alts) {
       <div class="gd-set-grid"></div>
     </div>
     <footer class="gd-pop-foot gd-set-foot"><small role="status"></small>
-      ${btn('set-save', 'copy', 'Kopien speichern', 'gd-outline')}${btn('set-zip', 'download', 'ZIP herunterladen', 'gd-primary')}
+      ${btn('set-save', 'copy', 'Kopien speichern', 'gd-outline')}${btn('set-zip', 'download', 'ZIP herunterladen', 'gd-outline')}
+      ${btn('set-plan', 'calendar', ctx.host.inEditor ? 'Zum Beitrag' : 'Beitrag planen', 'gd-primary')}
     </footer>`,
     'gd-format-set'
   );
   let view = 0;
+  // Keep the working caption, page choices and additional channels while
+  // switching between size comparison and the final handoff.
+  const planState = {};
   const q = selector => modal.querySelector(selector);
   const grid = q('.gd-set-grid'),
     note = q('[role=status]'),
@@ -105,6 +111,10 @@ export function formatSet(parent, ctx, indices, type, alts) {
           ' ' +
           (type === 'image/png' ? 'PNG' : 'JPEG');
     download.disabled = !selected.size || selected.size > 8;
+    const plan = q('[data-gd=set-plan]');
+    plan.hidden = download.disabled || !postChoices(ctx.host, choices(), indices).available;
+    download.classList.toggle('gd-primary', plan.hidden);
+    download.classList.toggle('gd-outline', !plan.hidden);
     save.disabled = download.disabled || n === selected.size;
     if (n && selected.size <= 8) note.textContent = n + ' von ' + selected.size + ' unter „Meine Designs“';
     save.querySelector('span').textContent =
@@ -169,6 +179,32 @@ export function formatSet(parent, ctx, indices, type, alts) {
       show();
       q('[data-gd=set-edit][data-value="' + old + '"]').focus({preventScroll: true});
       return;
+    }
+    if (action === 'set-plan') {
+      const available = postChoices(ctx.host, choices(), indices);
+      if (!available.available) return;
+      const signature = JSON.stringify(choices().map(key));
+      if (planState.signature === signature) available.rows = planState.rows;
+      planState.signature = signature;
+      planState.rows = available.rows;
+      return variantPost(modal, ctx, {
+        data,
+        choices: available,
+        indices,
+        shelf,
+        type,
+        caption,
+        close,
+        planState,
+        changed: sizes => {
+          for (const size of sizes) {
+            if (!formats.some(f => f.id === size.id)) formats.push(size);
+            if (selected.size < 8) selected.add(key(size));
+          }
+          planState.signature = JSON.stringify(choices().map(key));
+          show();
+        }
+      });
     }
     if (action === 'set-save') {
       await task('Kopien werden gespeichert', async progress => {
