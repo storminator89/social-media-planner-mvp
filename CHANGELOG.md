@@ -1,3 +1,9 @@
+## Eight art-directed campaign templates
+
+- Ship eight original images and editable layouts for social posts, events, food and retail in a dedicated Edition shelf. Serve the artwork locally with no generation call during use.
+- Keep price, discount, reference price, shop identity and photo editable. Preserve custom positioning and apply the intended photo framing when untouched artwork changes format.
+- Cover the gallery, branded layouts, direct links, pricing and resizing with editor and browser tests.
+
 ## Compare and recover private design versions
 
 - Keep bounded automatic checkpoints, one rolling autosave and explicitly named revisions per owner. Use transactional snapshots and compare-and-swap updates for restores. Preserve export associations and recheck image ownership.

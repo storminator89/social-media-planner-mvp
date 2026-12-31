@@ -14,6 +14,7 @@ export const plannerEntries = Object.freeze([
   '/#drafts',
   '/#media',
   '/#designer',
+  '/#designer?collection=edition',
   '/#archive',
   '/#insights',
   '/#connections'

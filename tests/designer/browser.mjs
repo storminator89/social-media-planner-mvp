@@ -55,6 +55,17 @@ export async function designerBrowser(context, origin, shots) {
   try {
     await launch();
     await shot('vorlagen');
+    await click('category', 'Edition');
+    await wait('.gd-card[data-value="edition-peach"] canvas[data-ready]');
+    await wait('.gd-card[data-value="edition-bloom"] canvas[data-ready]');
+    await shot('edition');
+    await click('template', 'edition-peach');
+    await wait('[data-save=new]');
+    assert.equal(await field('price').inputValue(), '2,49 €');
+    assert.equal(await field('old').inputValue(), '3,49 €');
+    await click('back');
+    await click('section', 'templates');
+    await click('category', 'Alle');
     await click('brief');
     const proof = async () => wait('.gd-brief-dialog[data-ready=true]');
     await proof();

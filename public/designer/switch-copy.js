@@ -44,7 +44,9 @@ export function articleFields(page, base) {
     members
   };
 }
-const targets = templates.filter(t => !t.slides && ['Events', 'Aktionen'].includes(t.category));
+const targets = templates.filter(
+  t => !t.slides && !t.retail && ['Events', 'Aktionen', 'Edition'].includes(t.category)
+);
 // Besides flexible layouts, match existing covers by their actual roles.
 // A date or address is only placed into its corresponding field.
 function pairSlots(content, page) {

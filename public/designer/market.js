@@ -99,6 +99,7 @@ export function storeColors(page, colors) {
     const color = contrastInk(bg);
     const standalone = !page.layers.some(l => l.id === 'item0-card');
     for (const l of page.layers) {
+      if (l.id === 'title-paper' && l.type === 'shape') l.color = bg;
       const onBackground =
         ['title', 'week', 'brand', 'address', 'number'].includes(l.id) ||
         (standalone && /^item\d-(?:name|unit|base|reference|old|was)$/.test(l.id));
