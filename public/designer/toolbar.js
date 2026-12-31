@@ -1,3 +1,4 @@
+import {canTrace} from './pen-geometry.js';
 import {canWriteSvg} from './vector-assembly.js';
 import {canTransfer} from './page-layers.js';
 import {paintKey} from './gradient-presets.js';
@@ -140,7 +141,8 @@ function shapeTools(item) {
       btn('start-draw', 'plus', 'Zeichnen')
     );
   return (
-    colorButton('Füllfarbe') +
+    colorButton(item.shape === 'vector' && item.outline ? 'Strichfarbe' : 'Füllfarbe') +
+    (canTrace(item) ? btn('edit-pen', 'nib', 'Pfad bearbeiten', 'gd-soft') : '') +
     btn('panel', 'shape', 'Form', 'gd-plain', 'shape') +
     btn('outline', '', 'Kontur', 'gd-plain', '', `aria-pressed="${item.outline}"`)
   );

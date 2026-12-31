@@ -443,6 +443,17 @@ export async function designerBrowser(context, origin, shots) {
         ).json();
         return {entry, market: index.market.profile, links: index.outputs};
       });
+    await click('new-pen');
+    await wait('.gd-pen-view canvas');
+    await click('pen-seed', 'heart');
+    await click('pen-apply');
+    await wait('[data-save=saved]');
+    const path = (await read()).entry.data.pages.flatMap(p => p.layers).find(l => l.shape === 'vector');
+    assert.ok(path?.vector.paths[0].closed);
+    await click('undo');
+    await wait('[data-save=saved]');
+    assert.ok(!(await read()).entry.data.pages.some(p => p.layers.some(l => l.shape === 'vector')));
+    if (!(await locate('[data-element-query]').isVisible())) await click('panel', 'shapes');
     await click('new-vector');
     await wait('.gd-vector .gd-vector-palette input');
     const vectorFile = locate('[data-vector-file]');

@@ -1,3 +1,9 @@
+## Draw and reshape paths
+
+- Add editable cubic paths, corners, smooth and independent handles, cutouts, stroke controls and three starting shapes. Edit existing shapes and imported SVG parts in page coordinates.
+- Keep a private gesture history until the user applies the path. Support touch zoom, precise numeric positions, keyboard nudges and a clean preview. Keep shortcuts working after the last undo.
+- Exercise curve subdivision, rotated shapes, cancellation, grouped edits and saved paths in the authenticated Designer.
+
 ## Editable vector logos
 
 - Read a bounded SVG shape subset locally and convert paths, arcs, primitives and transformed groups into normalized cubic geometry. Never store or embed source SVG. Support filled shapes, open strokes, precise hit detection and editable colors.
