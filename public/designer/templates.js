@@ -40,6 +40,9 @@ import {editionPosters} from './edition-posters.js';
 import {editionOffers} from './edition-offers.js';
 import {editionLaunches} from './edition-launch.js';
 import {editionSeries} from './edition-series.js';
+import {freeObjects} from './freistil-objects.js';
+import {freePosters} from './freistil-posters.js';
+import {freeSeries} from './freistil-series.js';
 
 const all = [
   ...marketTemplates,
@@ -47,6 +50,9 @@ const all = [
   ...editionOffers,
   ...editionLaunches,
   ...editionSeries,
+  ...freeObjects,
+  ...freePosters,
+  ...freeSeries,
   ...seasonalCirculars,
   ...seasonSales,
   ...seasonEvents,
@@ -69,10 +75,22 @@ const all = [
   ...businessTemplates
 ];
 const featured = [
+  'freistil-wau',
+  'freistil-flora',
+  'freistil-pomodoro',
+  'freistil-sprung',
   'offers-ernte-4',
   'edition-run',
+  'freistil-pool',
   'edition-peach',
+  'freistil-kino',
+  'freistil-bunt',
   'edition-bloom',
+  'freistil-tape',
+  'freistil-festa',
+  'freistil-kiosk',
+  'freistil-matinee',
+  'freistil-eis',
   'pano-rail',
   'edition-knot',
   'edition-week',
@@ -202,7 +220,7 @@ export function updatePageNumbers(pages) {
     const series =
       page.template?.startsWith('brief-') ||
       page.template?.startsWith('feature-') ||
-      ['Karussell', 'Panorama', 'Edition'].includes(templateById(page.template)?.category);
+      ['Karussell', 'Panorama', 'Edition', 'Freistil'].includes(templateById(page.template)?.category);
     if (!series && !page.template?.startsWith('offers-')) continue;
     const pad = n => String(n).padStart(2, '0');
     for (const item of page.layers) {

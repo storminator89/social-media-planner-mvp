@@ -1,3 +1,9 @@
+## Freistil campaign art and stickers
+
+- Add ten editable posters and two carousel sets for cultural events, local markets, families and summer promotions. Surface them in the default gallery, search and an allowlisted Freistil link.
+- Ship eight local WebP assets and twelve reusable, editable groups. Keep custom imagery, prices and page order intact when editing the four-slide menu.
+- Check every named size, gallery availability, asset references and product table updates. Include the artwork catalog in the browser exercise.
+
 ## Weekly market and editorial carousels
 
 - Add four single post templates and four editable carousels to Edition. Include original transparent artwork for fashion, fragrance, events and a local market.

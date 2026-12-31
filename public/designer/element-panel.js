@@ -11,7 +11,7 @@ import {colorTargets} from './palette.js';
 import {paint} from './render.js';
 
 const own = 'Eigene';
-const groups = [own, 'Preise', 'Sticker', 'Gutscheine', 'Deko', 'Fotos', 'Formen'];
+const groups = [own, 'Preise', 'Freistil', 'Sticker', 'Gutscheine', 'Deko', 'Fotos', 'Formen'];
 const recipes = new Map(elementRecipes.map(item => [item.id, item]));
 const stock = new Map();
 function materialize(item) {

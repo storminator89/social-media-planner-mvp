@@ -200,6 +200,14 @@ export const marketArtwork = Object.freeze([
   'beans'
 ]);
 export const designArtwork = Object.freeze({
+  palmdog: 'Ballondackel · Chromblau · Hund · Freistil · Freigestellt',
+  citronpool: 'Zitronenpool · Sommer · Freistil · Freigestellt',
+  popflower: 'Plüschblume · Smiley · Freistil · Freigestellt',
+  tapespin: 'Mixtape · Glaskassette · Freistil · Freigestellt',
+  poppyhead: 'Mohn und Marmor · Skulptur · Freistil',
+  nightcorn: 'Popcornmond · Sommerkino · Freistil',
+  tomatoprint: 'Tomaten · Risodruck · Freistil',
+  jumpzine: 'Sprung · Tanzcollage · Freistil',
   tillbasket: 'Marktkorb · Salat, Tomaten und Baguette · Freigestellt',
   violetsole: 'Sneaker · Lavendel und Silber · Freigestellt',
   balmglass: 'Parfüm · Kirsche und Bernstein · Freigestellt',
