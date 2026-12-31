@@ -146,6 +146,13 @@ export function commandTools(tool, {s, assist, market, week}) {
     '',
     'Excel Serienerstellung mehrere Designs CSV XLSX Platzhalter'
   );
+  tool(
+    'Marken',
+    'brand-kit',
+    'brands',
+    '',
+    'Brand Kit Marke Markenlogo Markt Filiale Farben Typografie Schrift Profile Kunde Corporate Design'
+  );
   panel('Stile', 'styles', 'styles', 'Farben Paletten Schriftpaare Marke Design ändern');
   panel('Ebenen', 'layers', 'layers', 'Reihenfolge Auswahl sperren ausblenden anordnen');
   tool('Neue Ebene', 'plus', 'new-layer', '', 'Leere Ebene einfügen');

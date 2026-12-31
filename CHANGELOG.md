@@ -1,3 +1,9 @@
+## Manage brands and branches
+
+- Keep up to twenty owner-scoped brand profiles with three media logos, eight colors and separate title, text and price fonts. Load prior market defaults in place and preserve other kits on quick saves.
+- Preview a branch in the artwork, select individual properties, compare the original, move a logo or place it automatically and apply to one or all pages with one undo. Separate application from setting the default for new weekly offers.
+- Verify media ownership and revision in one database statement. Cover stale tabs, invalid inputs, legacy rows, deleted media, every built-in template and the signed-in editor.
+
 ## Turn logos and photos into editable paths
 
 - Trace PNG, JPEG and WebP files locally or convert an existing cropped photo. Choose up to eight colors, a stamp or a silhouette. Pick the backdrop, recolor, compare, pan and zoom before committing.

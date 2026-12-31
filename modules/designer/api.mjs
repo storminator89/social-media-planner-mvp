@@ -1,26 +1,14 @@
 import {PlannerError} from '../data/domain.mjs';
-import {designFonts, designLimits, inspectDesign} from '../workflows/design-model.mjs';
+import {designLimits, inspectDesign} from '../workflows/design-model.mjs';
+import {invalid, requireBody, uuid} from './request-shape.mjs';
+import {brandIndex, saveBrands, storeMarket} from './brands.mjs';
 
-const key = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
-const uuid = value => typeof value === 'string' && key.test(value);
 const changed = () =>
   new PlannerError(
     409,
     'DESIGN_CHANGED',
     'Eine andere Sitzung hat das Design geändert oder gelöscht. Speichere deine Fassung als Kopie.'
   );
-const invalid = () =>
-  new PlannerError(400, 'INVALID_DESIGN', 'Bitte Größe, Bilder und Inhalte des Designs prüfen.');
-function requireBody(body, properties) {
-  if (
-    !body ||
-    typeof body !== 'object' ||
-    Array.isArray(body) ||
-    Object.keys(body).length !== properties.length ||
-    !properties.every(p => Object.hasOwn(body, p))
-  )
-    throw invalid();
-}
 function mediaIn(data) {
   try {
     return inspectDesign(data);
@@ -80,81 +68,8 @@ async function library(db, owner, origin) {
     scope: await designScope(owner, origin),
     designs: designs.results.map(summary),
     outputs: outputs.results,
-    market: {version: row?.version ?? null, profile: row ? JSON.parse(row.profile) : null}
+    market: await brandIndex(db, owner, row)
   };
-}
-async function storeMarket(db, owner, body) {
-  requireBody(body, ['version', 'profile']);
-  const {version: previous, profile} = body;
-  if (previous !== null && !uuid(previous)) throw invalid();
-  if (profile !== null) {
-    const hasFonts = Object.hasOwn(profile, 'fonts');
-    const hasMatte = Object.hasOwn(profile, 'matte');
-    requireBody(profile, [
-      'brand',
-      'address',
-      'logo',
-      'colors',
-      ...(hasFonts ? ['fonts'] : []),
-      ...(hasMatte ? ['matte'] : [])
-    ]);
-    if (hasMatte && (!profile.logo || !['light', 'dark'].includes(profile.matte))) throw invalid();
-    if (hasFonts) {
-      requireBody(profile.fonts, ['title', 'name', 'price']);
-      if (Object.values(profile.fonts).some(id => typeof id !== 'string' || !Object.hasOwn(designFonts, id)))
-        throw invalid();
-    }
-    const {brand, address, logo, colors} = profile;
-    for (const text of [brand, address, logo]) {
-      if (
-        typeof text !== 'string' ||
-        text.length > 140 ||
-        !text.isWellFormed() ||
-        /[\u0000-\u001f\u007f]/.test(text)
-      )
-        throw invalid();
-    }
-    if (
-      !brand.trim() ||
-      !Array.isArray(colors) ||
-      colors.length > 2 ||
-      colors.some(c => typeof c !== 'string' || !/^#[\da-f]{6}$/i.test(c))
-    )
-      throw invalid();
-    if (
-      logo &&
-      (!/^media:[\w-]{1,100}$/.test(logo) ||
-        !(await db
-          .prepare(
-            `SELECT 1 FROM planner_media WHERE owner_id=? AND id=?
-      AND mime_type IN ('image/jpeg','image/webp','image/png')`
-          )
-          .bind(owner, logo.slice(6))
-          .first()))
-    )
-      throw invalid();
-  }
-  const version = crypto.randomUUID(),
-    json = JSON.stringify(profile);
-  const changed =
-    previous === null
-      ? await db
-          .prepare(
-            'INSERT INTO planner_market_profiles(owner_id,version,profile) VALUES(?,?,?) ON CONFLICT(owner_id) DO NOTHING'
-          )
-          .bind(owner, version, json)
-          .run()
-      : await db
-          .prepare('UPDATE planner_market_profiles SET version=?,profile=? WHERE owner_id=? AND version=?')
-          .bind(version, json, owner, previous)
-          .run();
-  if (changed.meta?.changes !== 1)
-    throw new PlannerError(
-      409,
-      'MARKET_CHANGED',
-      'Marktprofil wurde zwischenzeitlich geändert. Bitte den Designer neu öffnen.'
-    );
-  return {version, profile};
 }
 async function openDesign(db, owner, id) {
   const row = await db
@@ -320,6 +235,10 @@ export async function designRequest(request, db, {owner, url, path, read, clock}
   if (path === '/designs/product-photos' && request.method === 'GET') {
     await assertDesignScope(request, owner, url.origin);
     return recentProducts(db, owner);
+  }
+  if (path === '/designs/brands' && request.method === 'PUT') {
+    await assertDesignScope(request, owner, url.origin);
+    return saveBrands(db, owner, await read(64 * 1024));
   }
   if (path === '/designs/market' && request.method === 'PUT') {
     await assertDesignScope(request, owner, url.origin);

@@ -17,6 +17,7 @@ export function stylePanel(ctx) {
   const prefs = (ctx.looks ??= defaultPrefs());
   const more = ctx.s.data.pages.length > 1;
   return `<div class="gd-styles">
+    ${btn('brands', 'brand-kit', 'Marken', 'gd-soft gd-panel-brands')}
     <div class="gd-style-options">
       <div class="gd-style-modes" role="group" aria-label="Stil anwenden">${tabs(modes, prefs.mode, 'style-mode')}</div>
       <div class="gd-row">

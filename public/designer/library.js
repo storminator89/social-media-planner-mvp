@@ -92,10 +92,14 @@ export async function designLibrary({fetcher = globalThis.fetch.bind(globalThis)
   async function setMarket(profile) {
     index.market = await call('/market', 'PUT', {version: index.market.version, profile});
   }
+  async function saveBrands({kits, active}) {
+    index.market = await call('/brands', 'PUT', {version: index.market.version, kits, active});
+    return index.market;
+  }
   async function recentProducts() {
     return (await call('/product-photos')).photos;
   }
-  return {index, get, save, remove, upload, associate, setMarket, recentProducts};
+  return {index, get, save, remove, upload, associate, setMarket, saveBrands, recentProducts};
 }
 
 // Serialize all writes, including the final flush before closing or handing a
