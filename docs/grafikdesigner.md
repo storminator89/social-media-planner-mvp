@@ -6,7 +6,7 @@
 
 ## Eine Vorlage anpassen
 
-Wähle zuerst ein Format, dann ein Motiv. Unter den 209 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei Motiven mit dem Hinweis **4 Seiten** kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
+Wähle zuerst ein Format, dann ein Motiv. Unter den 212 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei mehrseitigen Motiven kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
 
 [![Drei ausgewählte Seiten aus dem Reisekarussell](bilder/designer-karussell.jpg)](bilder/designer-karussell.jpg)
 
@@ -29,6 +29,20 @@ Klicke unten auf den Seitenzähler oder drücke **G**. Ziehe Seiten an ihre neue
 - Mit **Übernehmen** bestätigst du den gesamten Umbau in einem Schritt. Automatische Seitenzahlen werden angepasst. Eigene Beschriftungen und gesperrte Seitenzahlen bleiben erhalten. Ein Design darf bis zu zehn Seiten enthalten.
 
 Mit **Alt + Pfeiltaste links oder rechts** verschiebst du die Auswahl. **Alt + Pos1** oder **Alt + Ende** legt sie an den Anfang oder Schluss. **Strg + D** dupliziert sie. **Strg + Z** macht den letzten Schritt rückgängig. Auf dem Mac nutzt du die Befehlstaste für die Strg-Kürzel.
+
+## Panorama-Karussell
+
+Unter **Vorlagen → Panorama** findest du drei Serien mit jeweils drei Seiten. Probiere **Beeren vom Hof**, **Quer durch die Alpen** oder **Frühstück in Paris**. Die durchgehenden Fotos sind KI-generierte Beispielmotive. Prüfe vor dem Veröffentlichen Produkte, Preise, Rabatte und Zeitraum.
+
+![Beeren im Panorama mit drei einzeln bearbeitbaren Preisen](bilder/designer-panorama.jpg)
+
+1. Öffne **Fotos → Panorama-Karussell** oder wähle ein Bild und **Bild bearbeiten → Panorama**. Mit **Foto auswählen** kannst du ein eigenes Foto hochladen oder aus der Mediathek übernehmen.
+2. Erstelle ein neues Karussell mit zwei bis zehn Seiten. In einem mehrseitigen Design kannst du auch **In diesem Design** wählen und die Startseite bestimmen. Liegt schon ein Foto über dem ganzen Hintergrund, entferne den Haken bei **In den Hintergrund**.
+3. Nutze das ganze Blatt oder ein Bildband. Stelle die Höhe ein, ziehe das Bild an die richtige Stelle oder verwende die Pfeiltasten. Mit zwei Fingern, Mausrad oder Regler änderst du den Zoom.
+4. Über **Vorschau** kannst du mit dem Finger wischen, die Maus ziehen oder mit den Pfeiltasten blättern. Prüfe besonders die Bildkanten und die Lesbarkeit der Preise.
+5. Ändere einzelne Preise direkt unter **Angebote**. Bei Mengen wie „250 g Schale“ oder „0,5 l-Flasche“ berechnet Takt den Grundpreis. Eigene Grundpreise bleiben erhalten.
+
+**Panorama bearbeiten** setzt einen gemeinsamen Bildausschnitt für die zusammenhängende Serie. Lass ihre Seiten dafür vollständig und in der ursprünglichen Reihenfolge. **Nur dieses Foto ersetzen** löst das eine Bild aus dem Panorama. Andere Seiten bleiben unverändert.
 
 ## Ebenen auf mehrere Seiten übertragen
 

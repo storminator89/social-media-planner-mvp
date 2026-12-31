@@ -1,4 +1,5 @@
 import {photoFrames, photoFilters} from '../workflows/design-model.mjs';
+import {detachPanorama} from './panorama.js';
 import {retouchPhoto} from './retouch.js';
 import {recolorDialog} from './recolor-dialog.js';
 import {cutout} from './cutout.js';
@@ -115,6 +116,7 @@ export function photoPanel({s, stage, photoTab}) {
         ${small('compare', 'eye', 'Vorher · Gedrückt halten für das Original', '', 'aria-pressed="false"')}
         ${btn('cutout', 'cutout', 'Freistellen', 'gd-outline')}
       </div>
+      <div class="gd-row gd-photo-edits">${btn('panorama', 'panorama', item.panorama ? 'Panorama bearbeiten' : 'Panorama', item.panorama ? 'gd-soft' : 'gd-outline')}${item.panorama ? small('detach-panorama', 'image', 'Einzelfoto mit ganzem Motiv verwenden') : ''}</div>
       ${btn('recolor', 'palette', item.recolor ? 'Farbtausch · ' + item.recolor.spots.length : 'Farbtausch', item.recolor ? 'gd-soft' : 'gd-outline')}
       ${tab === 'tone' ? toneControls(item) : tab === 'effects' ? effectControls(item) : filterControls(item)}
       ${counts ? btn('look-page', 'brush', 'Auf ' + counts + ' weitere' + (counts === 1 ? 's Foto' : ' Fotos') + ' anwenden', 'gd-outline') : ''}
@@ -213,6 +215,8 @@ export function photoAction(ctx, key, value) {
   switch (key) {
     case 'recolor':
       return recolorDialog(ctx);
+    case 'detach-panorama':
+      return s.patch(detachPanorama);
     case 'retouch':
       return retouchPhoto(ctx);
     case 'cutout':

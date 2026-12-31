@@ -22,9 +22,12 @@ export function quickPanel(s) {
             .map(
               (item, i) =>
                 `<button type="button" class="gd-pic" data-gd="quick-photo" data-value="${item.id}" aria-label="Foto ${i + 1} ersetzen" title="${esc(designArtwork[imageSource(item).slice(4)] || 'Foto ersetzen')}">
-       <canvas data-art="${esc(imageSource(item))}" aria-hidden="true"></canvas><span>${icon('image-plus')}</span></button>`
+       <canvas data-layer-preview="${esc(item.id)}" data-art="${esc(imageSource(item))}" aria-hidden="true"></canvas><span>${icon('image-plus')}</span></button>`
             )
-            .join('')}</div></section>`
+            .join('')}</div>${photos
+            .filter(l => l.panorama)
+            .map(l => btn('panorama', 'panorama', 'Panorama bearbeiten', 'gd-soft', l.id))
+            .join('')}</section>`
         : ''
     }
     ${

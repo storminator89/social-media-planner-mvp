@@ -45,8 +45,9 @@ Die Screenshots zeigen die aktuelle Oberfläche mit Beispieldaten aus der fiktiv
 
 ### Vom Wochenangebot zum Beitrag
 
-Öffne **Mehr → Designer** oder starte im Beitragseditor. Wähle aus 209 Vorlagen und 77 Formaten. Mit **Strg + K** oder **⌘ + K** [findest du Vorlagen, Ebenen und Werkzeuge](docs/grafikdesigner.md#im-designer-suchen).
+Öffne **Mehr → Designer** oder starte im Beitragseditor. Wähle aus 212 Vorlagen und 77 Formaten. Mit **Strg + K** oder **⌘ + K** [findest du Vorlagen, Ebenen und Werkzeuge](docs/grafikdesigner.md#im-designer-suchen).
 
+- **[Panorama-Karussell](docs/grafikdesigner.md#panorama-karussell)** verteilt ein Foto nahtlos auf zwei bis zehn Seiten. Bearbeite die Preise einzeln und wische vor dem Export durch die Vorschau.
 - **[Seitenübersicht](docs/grafikdesigner.md#seiten-kombinieren)** öffnest du mit **G**. Kombiniere Seiten aus verschiedenen Designs und Vorlagen zu einem Karussell oder Prospekt. Mit **[Auf Seiten](docs/grafikdesigner.md#ebenen-auf-mehrere-seiten-übertragen)** änderst du zum Beispiel den Filialnamen oder den Stil aller Preisschilder auf einmal.
 - Unter **[Saison](docs/grafikdesigner.md#saisonaktionen)** findest du Angebote, Wochenprospekte, Plakate, Storys und Karussells für 15 Anlässe, darunter Black Friday, Silvester und Schulanfang.
 - **[Schriftkunst](docs/grafikdesigner.md#text-auf-pfad)** setzt frei änderbaren Text auf Kreise, Bögen und eigene Linien. Nutze eine der neun Vorlagen oder zeichne den Schriftzug selbst.

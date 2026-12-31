@@ -1,3 +1,9 @@
+## Swipeable photo panoramas
+
+- Spread one photo over two to ten carousel pages. Adjust its crop as a unit with touch, wheel or keyboard, preview the swipe and keep captions and prices editable.
+- Add three original three-page templates and three generated wide images for a farm shop, mountain railway and bakery. Recognise common, unambiguous German package descriptions in unit prices.
+- Compare rendered edges to a continuous canvas. Test page limits, cropping, changes of aspect ratio, source replacement, locked layers and undo.
+
 ## Selective updates across designer pages
 
 - Apply content, styles or geometry to matching layers. Place independent copies at the original position or align them at nine anchors with an adjustable inset.

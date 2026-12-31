@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync, mkdirSync} from 'node:fs';
 import {join} from 'node:path';
+import {assertPanoramaEdges} from './panorama-browser.mjs';
 import {directEditing} from './direct-browser.mjs';
 import {inspectComposerOriginal} from '../../public/composer-original-profile.js';
 
@@ -304,6 +305,29 @@ export async function designerBrowser(context, origin, shots) {
     await click('category', 'Alle');
     await click('format');
     await locate('[data-format="instagram-feed"]').click();
+    await assertPanoramaEdges(page);
+    await search.fill('Beeren vom Hof');
+    await click('template', 'pano-berries');
+    await field('price').fill('2,49');
+    await field('price').press('Tab');
+    await wait('[data-save=saved]');
+    assert.equal(await field('base').inputValue(), '4,98 €/kg');
+    await click('panorama', 'item0-photo');
+    await wait('.gd-pano-rail canvas[data-ready]');
+    assert.equal(await page.locator('.gd-pano-rail canvas').count(), 3);
+    await click('pano-view', 'swipe');
+    await click('pano-next');
+    await page.waitForFunction(() => document.querySelector('[data-which]').textContent === '2 / 3');
+    await click('pano-view', 'edit');
+    await locate('.gd-pano-zoom input').fill('135');
+    await click('pano-use');
+    await locate('dialog.gd-pano').waitFor({state: 'detached'});
+    await wait('[data-save=saved]');
+    await click('undo');
+    await wait('[data-save=saved]');
+    await click('back');
+    await click('section', 'templates');
+    await click('category', 'Alle');
     await search.fill('Unser Wachstum');
     await click('template', 'chart-growth');
     await click('edit-chart', 'growth');

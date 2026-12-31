@@ -1,3 +1,4 @@
+import {panoramaTemplates} from './templates-panorama.js';
 import {letterTemplates} from './templates-lettering.js';
 import {tableTemplates} from './templates-tables.js';
 import {chartTemplates} from './templates-charts.js';
@@ -39,6 +40,7 @@ const all = [
   ...seasonStories,
   ...seasonSeries,
   ...campaignTemplates,
+  ...panoramaTemplates,
   ...studioTemplates,
   ...photoTemplates,
   ...letterTemplates,
@@ -56,6 +58,7 @@ const all = [
 const featured = [
   'offers-ernte-4',
   'blackfriday-offer',
+  'pano-rail',
   'scoop',
   'weekend',
   'smash',
@@ -66,6 +69,7 @@ const featured = [
   'carnival-event',
   'offers-school-4',
   'newyear-event',
+  'pano-berries',
   'chart-scoop',
   'sun-oil',
   'qr-menu',
@@ -76,6 +80,7 @@ const featured = [
   'easter-offer',
   'offers-spring-4',
   'pick',
+  'pano-pastry',
   'table-lunch',
   'typepath-race',
   'morning',
@@ -165,7 +170,7 @@ const pagesById = new Map(templates.flatMap(t => [t, ...(t.slides || [])]).map(t
 export const templateById = id => pagesById.get(id);
 export function updatePageNumbers(pages) {
   for (const [i, page] of pages.entries()) {
-    const series = templateById(page.template)?.category === 'Karussell';
+    const series = ['Karussell', 'Panorama'].includes(templateById(page.template)?.category);
     if (!series && !page.template?.startsWith('offers-')) continue;
     const pad = n => String(n).padStart(2, '0');
     for (const item of page.layers) {
@@ -200,6 +205,18 @@ export function newDesign(item, size = defaultSize(), source) {
     page.alt = source.alt?.slice(0, 500) || '';
   }
   const pages = [page, ...(item?.slides || []).map(slide => slide.create(size))];
+  if (source) {
+    const linked = page.layers.find(
+      l => l.type === 'photo' && l.panorama?.part === 0 && l.source === 'media:' + source.id
+    );
+    if (linked)
+      for (const [index, p] of pages.entries()) {
+        const match = p.layers.find(
+          l => l.id === linked.id && l.panorama?.part === index && l.panorama.count === linked.panorama.count
+        );
+        if (match) match.source = linked.source;
+      }
+  }
   return {schema: 1, name: item?.name || 'Mein Design', size: designSize(size), pages};
 }
 function layoutFor(page, size) {
@@ -229,8 +246,9 @@ function freeFit(layer, from, to) {
   const x = ((layer.x + layer.w / 2) / from.width) * to.width;
   const y = ((layer.y + layer.h / 2) / from.height) * to.height;
   const bg = layer.type !== 'text' && layer.w >= from.width * 0.995 && layer.h >= from.height * 0.995;
-  const w = bg ? to.width : layer.w * scale,
-    h = bg ? to.height : layer.h * scale;
+  const stretch = bg || (layer.panorama && layer.w >= from.width * 0.995 && Math.abs(layer.x) < 0.1);
+  const w = stretch ? to.width : layer.w * scale,
+    h = bg ? to.height : stretch ? (layer.h * to.height) / from.height : layer.h * scale;
   return normalizeLayer({
     ...layer,
     x: x - w / 2,

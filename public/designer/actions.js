@@ -42,6 +42,7 @@ import {pickFormat} from './formats.js';
 import {resizeDesign} from './templates.js';
 import {decide} from './ui.js';
 import {copyWeek} from './market.js';
+import {panoramaDialog} from './panorama-dialog.js';
 import {masterAction, saveTemplate} from './master-dialog.js';
 import {arrangeDialog} from './arrange-panel.js';
 import {guideAction} from './ruler-panel.js';
@@ -385,6 +386,9 @@ export async function action(ctx, key, value = '', e) {
       return seriesDialog(ctx);
     case 'find':
       return findAndReplace(ctx);
+    case 'panorama':
+      if (value) s.select([value]);
+      return panoramaDialog(ctx);
     case 'collage':
       return collage(ctx, value === 'edit');
     case 'show-frames': {

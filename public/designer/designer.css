@@ -10059,3 +10059,287 @@ dialog.gd-root:not([open]) {
     font-size: 13px;
   }
 }
+.gd-root.gd-pano {
+  width: min(1140px, calc(100vw - 40px));
+  max-height: 94dvh;
+  overflow: hidden;
+}
+.gd-root .gd-pano-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 28vw, 340px);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.gd-root .gd-pano-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  background: #eff0f5;
+  padding: 20px;
+  min-width: 0;
+  min-height: 354px;
+  height: clamp(360px, 57dvh, 580px);
+}
+.gd-root .gd-pano-stage .gd-mode-row {
+  width: auto;
+  flex: none;
+  background: #dfe1e9;
+  padding: 4px;
+  align-self: center;
+}
+.gd-root .gd-pano-stage .gd-mode-row .gd-btn {
+  white-space: nowrap;
+  min-height: 35px;
+  font-size: 14px;
+  padding: 7px 13px;
+}
+.gd-root .gd-pano-zone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+}
+.gd-root .gd-pano-window {
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  box-shadow:
+    0 10px 24px #12143721,
+    0 1px 5px #1214371c;
+  background: white;
+}
+.gd-root .gd-pano-stage[aria-busy] .gd-pano-window {
+  opacity: 0.5;
+}
+.gd-root .gd-pano-rail {
+  display: flex;
+  height: 100%;
+  user-select: none;
+  pointer-events: none;
+}
+.gd-root .gd-pano-rail > div {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  scroll-snap-align: start;
+}
+.gd-root .gd-pano-rail canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.gd-root .gd-pano-window:active {
+  cursor: grabbing;
+}
+.gd-root .gd-pano-stage[data-view='edit'] .gd-pano-rail > div + div:before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 1px;
+  background: #fff9;
+  box-shadow: 0 0 0 1px #15163032;
+  pointer-events: none;
+}
+.gd-root .gd-pano-stage[data-view='swipe'] .gd-pano-window {
+  touch-action: pan-x pan-y;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+}
+.gd-root .gd-pano-stage[data-view='swipe'] .gd-pano-window.is-dragging {
+  scroll-snap-type: none;
+}
+.gd-root .gd-pano-navigation,
+.gd-root .gd-pano-zoom {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 14px;
+  min-height: 42px;
+  font-variant-numeric: tabular-nums;
+}
+.gd-root .gd-pano-zoom {
+  width: min(380px, 100%);
+  padding: 3px 4px;
+  background: white;
+  border-radius: 25px;
+  box-shadow: 0 2px 6px #13143f12;
+}
+.gd-root .gd-pano-zoom input {
+  flex: 1;
+  min-width: 0;
+}
+.gd-root .gd-pano-zoom output {
+  width: 50px;
+  text-align: right;
+}
+.gd-root .gd-pano-zoom .gd-icon {
+  width: 36px;
+  min-height: 36px;
+  border-radius: 22px;
+  border: 0;
+}
+.gd-root .gd-pano-zoom .gd-icon[aria-pressed='true'] {
+  color: var(--gd-active);
+  background: #edecff;
+}
+.gd-root .gd-pano-navigation .gd-icon {
+  border: 0;
+  border-radius: 50%;
+}
+.gd-root .gd-pano-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  min-width: 0;
+  align-items: stretch;
+}
+.gd-root .gd-pano-form .gd-pictures {
+  display: grid;
+  gap: 6px;
+}
+.gd-root .gd-pano-form .gd-pic[aria-pressed='true'] {
+  outline: 3px solid var(--gd-active);
+  outline-offset: 1px;
+}
+.gd-root .gd-pano-place {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gd-root .gd-pano-place label {
+  flex: 1;
+  min-width: 0;
+}
+.gd-root .gd-pano-place label:last-child {
+  flex: 1.75;
+}
+.gd-root .gd-pano-form select {
+  min-width: 0;
+  width: 100%;
+  padding-inline: 9px;
+  min-height: 42px;
+  font-size: 14px;
+}
+.gd-root .gd-pano-form label {
+  font-size: 14px;
+  gap: 6px;
+}
+.gd-root .gd-pano-form small {
+  color: var(--gd-muted);
+}
+.gd-root.gd-pano .gd-pop-foot [role='status'] {
+  margin-right: auto;
+  min-width: 0;
+}
+@media (max-width: 840px) {
+  .gd-root.gd-pano {
+    width: min(630px, 100vw);
+    max-height: 100dvh;
+  }
+  .gd-root .gd-pano-body {
+    display: block;
+  }
+  .gd-root .gd-pano-stage {
+    height: clamp(240px, 44dvh, 465px);
+    min-height: 0;
+    padding: 12px;
+    gap: 6px;
+  }
+  .gd-root .gd-pano-form {
+    padding: 16px;
+    gap: 14px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+  .gd-root .gd-pano-form > :not(.gd-pictures, .gd-btn) {
+    grid-column: 1/-1;
+  }
+  .gd-root .gd-pano-form .gd-btn {
+    font-size: 14px;
+    padding: 8px;
+  }
+  .gd-root .gd-pano-form .gd-pictures {
+    max-width: 238px;
+  }
+}
+@media (max-width: 580px), (max-height: 540px) {
+  .gd-root.gd-pano {
+    width: 100vw;
+    border-radius: 0;
+  }
+  .gd-root.gd-pano .gd-pop-title,
+  .gd-root.gd-pano .gd-pop-foot {
+    padding: 6px 12px;
+  }
+  .gd-root.gd-pano h2 {
+    font-size: 17px;
+  }
+  .gd-root .gd-pano-stage .gd-mode-row .gd-btn {
+    min-height: 29px;
+    font-size: 13px;
+    padding: 4px 10px;
+  }
+  .gd-root.gd-pano .gd-pop-foot .gd-btn {
+    font-size: 14px;
+    min-height: 40px;
+    padding-inline: 12px;
+  }
+}
+@media (max-height: 520px) and (min-width: 570px) {
+  .gd-root .gd-pano-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 248px;
+    max-height: calc(100dvh - 100px);
+  }
+  .gd-root .gd-pano-form {
+    display: flex;
+    align-items: stretch;
+    overflow: auto;
+    padding: 12px;
+    gap: 10px;
+  }
+  .gd-root .gd-pano-stage {
+    height: 100%;
+    min-height: 190px;
+    padding: 6px;
+    gap: 0;
+  }
+  .gd-root .gd-pano-form > * {
+    flex-shrink: 0;
+  }
+  .gd-root.gd-pano .gd-pop-title {
+    padding-block: 1px;
+  }
+  .gd-root .gd-pano-form .gd-pictures {
+    max-width: 190px;
+  }
+  .gd-root .gd-pano-form label,
+  .gd-root .gd-pano-form select {
+    font-size: 13px;
+  }
+}
+.gd-root.gd-pano .gd-pano-form select {
+  appearance: auto;
+}
+.gd-root .gd-quick-edit .gd-quick-pics + .gd-btn {
+  margin-top: 9px;
+}
+@media (min-width: 540px) and (max-width: 569px) and (max-height: 520px) {
+  .gd-root .gd-pano-stage {
+    height: calc(100dvh - 106px);
+    min-height: 188px;
+    padding-block: 4px;
+    gap: 3px;
+  }
+}

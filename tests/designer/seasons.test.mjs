@@ -47,6 +47,9 @@ test('all template unit prices follow price changes, including descriptive units
   }
   assert.ok(checked > 20);
   for (const [unit, expected] of [
+    ['250 g Schale', '4,00 €/kg'],
+    ['250-g-Beutel', '4,00 €/kg'],
+    ['0,5 l-Flasche', '2,00 €/l'],
     ['500 g mit Marzipan', '2,00 €/kg'],
     ['Vollmilch · 150 g', '6,67 €/kg'],
     ['2 kg · aus der Region', '0,50 €/kg'],
@@ -55,6 +58,9 @@ test('all template unit prices follow price changes, including descriptive units
     assert.equal(saleInfo({unit, price: '1'}).base, expected);
   }
   for (const unit of [
+    '2 × 500 g Schale',
+    'ab 2 kg Netz',
+    '500 g Packung mit 150 g extra',
     '2 × 500 g',
     '1,5 – 2 l',
     '500 g mit 20 g extra',
