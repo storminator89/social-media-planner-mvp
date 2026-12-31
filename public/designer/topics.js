@@ -3,7 +3,7 @@ import {illustrations} from './illustration-index.js';
 // Ordered by the editorial fit of a design. A layout or a photo can be
 // useful in several collections. Keep the lists independent of UI locale.
 function topic(id, name, hint, tint, designs, pictures) {
-  const assortment = designs.split(' ');
+  const assortment = designs ? designs.split(' ') : [];
   const drawings = illustrations.filter(item => item.topic === id).map(item => 'motiv-' + item.id);
   assortment.splice(2, 0, ...drawings);
   return {id, name, hint, tint, designs: assortment, pictures: pictures.split(' ')};
@@ -104,6 +104,102 @@ export const topics = Object.freeze([
     'night',
     'freistil-kino freistil-matinee freistil-festa freistil-pool freistil-wau freistil-flora festival fete open-mic christmas-event newyear-event valentine-event mothersday-event fathersday-event oktoberfest-event carnival-event halloween-event blackfriday-event newyear-offer christmas-offer carnival-offer halloween-offer newyear-story oktoberfest-story christmas-story carnival-story halloween-story newyear-series valentine-series',
     'nightcorn poppyhead jumpzine tapespin citronpool palmdog popflower fireworks dinner cheers xmasmarket carnival ghost wiesn lanterns wiesnheart'
+  ),
+  topic(
+    'frische',
+    'Frischemarkt',
+    'Gemüse Fisch Milchprodukte Obst Wochenangebote Angebot Supermarkt',
+    'lemon',
+    '',
+    'bgberrybasket bgcherrypair bgtomatovine bgyoungcheese bgsalmoncut bgasparagus bgpineland bggrapeharvest bgegghtile'
+  ),
+  topic(
+    'drinks',
+    'Drinks & Saftbar',
+    'Cocktail Bar Getränkemarkt Limonade Saft Tee Café',
+    'lilac',
+    '',
+    'bgmatchaswirl bgcitrussoda bgbubblepop bgmintzero bgorchardjuice bgoatpack bgsparklewater bgpeachtea'
+  ),
+  topic(
+    'werk',
+    'Werkstatt & Handwerk',
+    'Reparaturen Werkstatt Handwerk Service DIY Auto Schreiner Elektro',
+    'saffron',
+    '',
+    'bgroadster bgwheelcheck bgdrillbit bgplumbers bgpaintroller bgoakwork bgbikebench bgsparkwire'
+  ),
+  topic(
+    'gesund',
+    'Gesundheit & Pflege',
+    'Apotheke Gesundheit Hören Sehen Arzt Zahnarzt Physiotherapie Wellness',
+    'sky',
+    '',
+    'bgheartcare bgdentalshine bgrestmoon bgkneestride bglabmorn bgearecho bgforestspa bgmedicalbag bgvisionlens'
+  ),
+  topic(
+    'wohn',
+    'Wohnen & Räume',
+    'Möbel Immobilien Innenarchitektur Zuhause Deko Einrichtung',
+    'terracotta',
+    '',
+    'bgloungechair bgdoorway bgcouchsoft bgwallclock bgkeyswing bgkitchencut bglinenlamp bgknottedrug'
+  ),
+  topic(
+    'lernen',
+    'Lernen & Entdecken',
+    'Bildung Schule Weiterbildung Wissenschaft Lesen Kurs Buch Bücher',
+    'night',
+    '',
+    'bgbookforest bgspaceglass bgpenciltip bgatomlab bgwordglobe bgcapflight bgstackbooks bgorigamicrane'
+  ),
+  topic(
+    'tiere',
+    'Tierwelt',
+    'Tierarzt Tiere Hund Katze Haustier Natur Tierschutz Pflege',
+    'melon',
+    '',
+    'bgfluffywalk bgcatsleep bgbunnyhop bgfishglobe bgcoralpaws bgparakeet bgponyfield bghoneyflight'
+  ),
+  topic(
+    'liebe',
+    'Hochzeit & Liebe',
+    'Einladung Hochzeit Verlobung Paar Geschenk Hochzeitstag Floristik',
+    'rose',
+    '',
+    'bgswanpair bgwovenband bgbowcake bgfoldinvite bglovebouquet bgbridecar bgtoastpair bgribbonkey'
+  ),
+  topic(
+    'wild',
+    'Draußen',
+    'Outdoor Wandern Wald Natur Berge Zelten Sport Wildtiere Abenteuer',
+    'butter',
+    '',
+    'bgcampglow bgriverpaddle bgtrailboot bgforestfox bgsummitrope bgsnowbird bgcampkit bgfunga bgtrailfinder'
+  ),
+  topic(
+    'stadt',
+    'Stadtleben',
+    'Stadt Kultur Museum Kino Programm Verkehr öffentlicher Raum',
+    'blue',
+    '',
+    'bgtramrail bglatekiosk bgskyroof bgmuseumsteps bgneonmovie bgtrainstop bgcityferry bgnightbridge'
+  ),
+  topic(
+    'spiel',
+    'Spiele & Freizeit',
+    'Games Party Würfel Spielhalle Turnier E-Sport Spielabend',
+    'lilac',
+    '',
+    'bgdiceclub bgarcadehall bgchesswing bgdartboard bgbowlroll bgtablekick bgpuzzleparty bgjoystick'
+  ),
+  topic(
+    'zukunft',
+    'Grüne Ideen',
+    'Nachhaltigkeit Energie Klima Secondhand Reparatur Umwelt Solar',
+    'lemon',
+    '',
+    'bgsunroof bgwindcoast bgplugride bgrepairphone bgwaterseed bgclothloop bgboxreturn bgroofgarden bgnightenergy'
   )
 ]);
 export const topicById = id => topics.find(entry => entry.id === id);

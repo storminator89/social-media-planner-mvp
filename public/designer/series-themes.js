@@ -2,15 +2,18 @@ import {popup, esc, icon} from './ui.js';
 import {thumbnails} from './thumbnails.js';
 import {previewIllustration} from './illustration-art.js';
 import {topics} from './topics.js';
-import {subjectSets, illustrationExample} from './series-subject.js';
+import {subjectSets, illustrationExample, atelierShelf} from './series-subject.js';
 
 export function seriesEntry(modal, pictures, field) {
   const button = modal.querySelector('[data-gd=batch-sample]');
   const {retail, choices} = field.subject;
   const groups = subjectSets(field);
-  const items = retail
-    ? choices.filter(c => ['citrusbox', 'avocadopair', 'milklove'].includes(c.art.id)).map(c => c.art)
-    : Array.from(groups.values(), entries => entries[0]).slice(0, 3);
+  const shelf = atelierShelf(field);
+  const items = shelf.length
+    ? shelf.slice(0, 3)
+    : retail
+      ? choices.filter(c => ['citrusbox', 'avocadopair', 'milklove'].includes(c.art.id)).map(c => c.art)
+      : Array.from(groups.values(), entries => entries[0]).slice(0, 3);
   const count =
     groups.size +
     ' ' +
@@ -20,7 +23,7 @@ export function seriesEntry(modal, pictures, field) {
     ' ' +
     (choices.length === 1 ? 'Motiv' : 'Motive');
   button.className = 'gd-series-start';
-  button.innerHTML = `<span><b>${retail ? 'Angebotsserie' : 'Motivserien'}</b><small>${retail ? '4 Beispielangebote' : esc(count)}</small></span>
+  button.innerHTML = `<span><b>${retail ? 'Angebotsserie' : 'Motivserien'}</b><small>${retail ? (shelf.length || 4) + ' Beispielangebote' : esc(count)}</small></span>
     <span aria-hidden="true">${items.map(() => '<canvas></canvas>').join('')}</span>${icon('chevron-right')}`;
   if (!retail) button.setAttribute('aria-haspopup', 'dialog');
   modal.querySelector('.gd-batch-start').prepend(button);

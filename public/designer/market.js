@@ -49,7 +49,12 @@ export function shopInfo(page) {
     title: content(page, 'title'),
     logo: logo?.startsWith('media:') ? logo : '',
     colors: [
-      page.background === 'transparent' ? '#ffffff' : page.background,
+      page.layers.find(
+        l =>
+          ['print-stock', 'name-stock'].includes(l.id) &&
+          l.type === 'shape' &&
+          page.template?.startsWith('motiv-')
+      )?.color ?? (page.background === 'transparent' ? '#ffffff' : page.background),
       priceTag(page, 'item0')?.color || page.layers.find(l => l.id === 'item0-seal')?.color || '#dc3e28'
     ]
   };
@@ -92,9 +97,54 @@ export function setShopLogo(page, size, source) {
   brand.w = name.w;
   page.layers.push(logo);
 }
+// The studio offers have separate paper and photographic areas. Keep
+// light lettering on the darkened photograph as the retailer tints the paper.
+function tintStock(page, bg) {
+  const plates = new Set([
+    'name-stock',
+    'shop-strip',
+    'front-ticket',
+    'date-strip',
+    'print-stock',
+    'title-stock',
+    'scallops'
+  ]);
+  const ink = contrastInk(bg);
+  const allCopy = page.layers.some(l =>
+    ['front-ticket', 'title-stock', 'date-strip', 'name-stock'].includes(l.id)
+  );
+  const onTable = new Set([
+    'item0-price',
+    'item0-old',
+    'item0-unit',
+    'item0-base',
+    'item0-reference',
+    'address',
+    'counter-rule'
+  ]);
+  if (page.layers.some(l => l.id === 'counter-rule')) onTable.add('sub');
+  if (page.layers.some(l => l.id === 'shop-strip')) {
+    onTable.add('brand');
+    onTable.add('week');
+  }
+  for (const l of page.layers) {
+    if (l.type === 'shape' && plates.has(l.id)) l.color = bg;
+    else if (
+      onTable.has(l.id) ||
+      (allCopy && ((l.type === 'text' && l.id !== 'item0-saving') || l.id === 'index' || l.id === 'star'))
+    )
+      l.color = ink;
+  }
+}
 export function storeColors(page, colors) {
   const [bg, tag] = colors;
-  if (bg) {
+  const set =
+    page.template?.startsWith('motiv-') &&
+    page.layers.some(l => l.id === 'print-stock' || l.id === 'name-stock');
+  if (bg && set) {
+    page.background = bg;
+    tintStock(page, bg);
+  } else if (bg) {
     page.background = bg;
     const color = contrastInk(bg);
     const standalone = !page.layers.some(l => l.id === 'item0-card');

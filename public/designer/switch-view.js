@@ -1,10 +1,19 @@
-import {photoFrames} from '../workflows/design-model.mjs';
+import {designArtwork, photoFrames} from '../workflows/design-model.mjs';
 import {printParts} from './vector-palette.js';
 import {tintable} from './vector-inks.js';
 import {btn, esc, icon, small} from './ui.js';
 import {printVariant} from './illustration-templates.js';
 import {canSwitchLayout} from './switch-layout.js';
 
+function sceneButton(page) {
+  const scene = page.layers.find(l => l.id === 'print-scene' && l.type === 'photo' && !l.locked && !l.hidden);
+  if (!scene) return '';
+  const name = designArtwork[scene.source.slice(4)]?.split(' · ')[0] || 'Eigenes Foto';
+  return `<button type="button" class="gd-change-scene" data-gd="change-scene" aria-label="Kulisse wechseln" title="${esc(name)}">
+  <canvas data-art="${esc(scene.source)}" aria-hidden="true"></canvas>
+  <span><b>Kulisse</b><small>${esc(name)}</small></span>${icon('chevron-right')}
+ </button>`;
+}
 export function switchEntry(page) {
   const layouts = canSwitchLayout(page);
   if (printVariant(page?.template))
@@ -13,7 +22,7 @@ export function switchEntry(page) {
     ${layouts ? btn('switch-layout', 'design', 'Layout', 'gd-soft', '', 'aria-label="Layout wechseln" title="Layout wechseln"') : ''}
     ${tintable(printParts(page)) ? small('print-inks', 'palette', 'Motivfarben') : ''}
     ${small('print-link', 'link', 'Link zur Originalvorlage kopieren')}
-  </div>`;
+  </div>${sceneButton(page)}`;
   return layouts ? btn('switch-layout', 'design', 'Layout wechseln', 'gd-soft gd-switch-trigger') : '';
 }
 export function layoutTitle(item) {

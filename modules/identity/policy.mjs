@@ -17,11 +17,23 @@ const printedSubjects = [
   'planboard liftoff robopal teamshake megaphone datacube letterpress trophywin',
   'rocketduck dinoplay littlepaws orcapool circuslion kitewind schoolbag longdog',
   'sunmask citrusbird pearbranch freshbunch sunflower pottedpal watercan butterflyfly',
-  'filmshow discoball showbooth fizznight giftwrap fireworks stagemask paperlight'
+  'filmshow discoball showbooth fizznight giftwrap fireworks stagemask paperlight',
+  'berrybasket cherrypair tomatovine youngcheese salmoncut asparagus pineland grapeharvest egghtile',
+  'matchaswirl citrussoda bubblepop mintzero orchardjuice oatpack sparklewater peachtea',
+  'roadster wheelcheck drillbit plumbers paintroller oakwork bikebench sparkwire',
+  'heartcare dentalshine restmoon kneestride labmorn earecho forestspa medicalbag visionlens',
+  'loungechair doorway couchsoft wallclock keyswing kitchencut linenlamp knottedrug',
+  'bookforest spaceglass penciltip atomlab wordglobe capflight stackbooks origamicrane',
+  'fluffywalk catsleep bunnyhop fishglobe coralpaws parakeet ponyfield honeyflight',
+  'swanpair wovenband bowcake foldinvite lovebouquet bridecar toastpair ribbonkey',
+  'campglow riverpaddle trailboot forestfox summitrope snowbird campkit funga trailfinder',
+  'tramrail latekiosk skyroof museumsteps neonmovie trainstop cityferry nightbridge',
+  'diceclub arcadehall chesswing dartboard bowlroll tablekick puzzleparty joystick',
+  'sunroof windcoast plugride repairphone waterseed clothloop boxreturn roofgarden nightenergy'
 ].flatMap(row => row.split(' '));
 
 // Only known public placements may extend a stock illustration URL.
-// Keep the two catalogues separate rather than serializing 7,800 URLs.
+// Keep the two catalogues separate rather than serializing every combination.
 export const stockFormats = Object.freeze([...designFormats.map(item => item.id), 'motiv', 'story-video']);
 
 // Fixed read-only destinations. A push or bookmark can resume a screen
@@ -41,6 +53,7 @@ export const plannerEntries = Object.freeze([
   '/#designer?collection=freistil',
   '/#designer?collection=themen',
   '/#designer?collection=illustrationen',
+  '/#designer?collection=atelier',
   ...printedSubjects.map(id => '/#designer?motiv=' + id),
   '/#archive',
   '/#insights',

@@ -1,4 +1,5 @@
 import {illustrations} from './illustration-index.js';
+import {sceneKeys} from './atelier-library.js';
 import {topics} from './topics.js';
 import {esc, tabs, icon} from './ui.js';
 import {illustrationLayers, previewIllustration} from './illustration-art.js';
@@ -8,9 +9,10 @@ import {uid} from './layers.js';
 const byId = new Map(illustrations.map(art => [art.id, art]));
 const counts = new Map();
 for (const art of illustrations) counts.set(art.topic, (counts.get(art.topic) || 0) + 1);
-export function illustrationPicker(id) {
+export function illustrationPicker(id, withScenes = false) {
   const choices = [
     ['', 'Alle Themen', illustrations.length],
+    ...(withScenes ? [['atelier', 'Atelier', sceneKeys().length]] : []),
     ...topics.filter(t => counts.has(t.id)).map(t => [t.id, t.name, counts.get(t.id)])
   ];
   return `<label class="gd-drawing-topic"><select data-illustration-topic aria-label="Illustrationen nach Thema">${choices.map(([key, label, count]) => `<option value="${key}" ${id === key ? 'selected' : ''}>${esc(label)} · ${count}</option>`).join('')}</select>${icon('chevron-down')}</label>`;
@@ -18,12 +20,13 @@ export function illustrationPicker(id) {
 
 export function illustrationBar({topic, topicView}) {
   return (
-    illustrationPicker(topic) +
+    illustrationPicker(topic, true) +
     `<div class="gd-topic-views" role="group" aria-label="Illustrationen anzeigen">${tabs(
       [
         ['design', 'Vorlagen'],
         ['art', 'Einzelmotive'],
-        ['clips', 'Clips']
+        ['clips', 'Clips'],
+        ...(sceneKeys(topic).length ? [['scenes', 'Kulissen']] : [])
       ],
       topicView,
       'topic-view'

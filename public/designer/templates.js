@@ -89,16 +89,22 @@ const all = [
   ...businessTemplates
 ];
 const featured = [
+  'motiv-bowlroll',
   'motiv-silkface',
+  'motiv-berrybasket',
   'thema-look',
   'thema-ramen',
   'motiv-catvinyl',
+  'motiv-bookforest',
   'thema-camp',
+  'motiv-swanpair',
   'freistil-wau',
   'thema-beat',
   'thema-cart',
   'thema-clay',
   'motiv-sailday',
+  'motiv-skyroof',
+  'motiv-snowbird',
   'thema-tennis',
   'thema-berry',
   'motiv-tacotime',

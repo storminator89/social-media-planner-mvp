@@ -1,3 +1,4 @@
+import {isScene, sceneTerms, sceneChoices} from './atelier-library.js';
 import {topics, topicById} from './topics.js';
 import {searchTerms} from './template-search.js';
 import {inspectFile} from './raster-file.js';
@@ -33,16 +34,36 @@ export const isProduct = key =>
     'marketrush'
   ].includes(key) ||
   !!seasonalProduct(key);
-export function photosPanel({host, photoTarget: target, pictureTopic}) {
+function example(key, current) {
+  const title = esc(designArtwork[key]);
+  const active = current === 'art:' + key;
+  return `<button type="button" class="gd-pic gd-scene-choice" data-gd="use-image" data-value="art:${key}" title="${title}" aria-label="${title}" aria-pressed="${active}">
+   <canvas data-art="art:${key}" data-scene-preview aria-hidden="true"></canvas>
+   ${active ? '<span>' + icon('check') + '</span>' : ''}
+   </button>`;
+}
+export function photosPanel({host, photoTarget: target, pictureTopic, s}) {
   const own = host.images().filter(isSavedImage);
   const items = Object.entries(designArtwork);
   const products = items.filter(([k]) => isProduct(k));
-  const art = items.filter(([k]) => !isProduct(k));
+  const changingScene = target?.id === 'print-scene';
+  const selected = changingScene
+    ? (target.topic ?? 'atelier')
+    : target?.slot && pictureTopic === 'atelier'
+      ? ''
+      : pictureTopic;
+  const art = items.filter(([k]) => !isProduct(k) && !isScene(k));
+  const choices = changingScene ? sceneChoices(s?.page) : [];
+  const active = changingScene && s?.page?.layers.find(l => l.id === 'print-scene')?.source;
+  const scenes = items.filter(([k]) => isScene(k) && !choices.includes(k));
   const set = (name, body) =>
     `<div class="gd-photo-set"><h3>${name}</h3><div class="gd-pictures">${body}</div></div>`;
   const stock = entries => entries.map(([key, title]) => picture('art:' + key, title)).join('');
+  const section = () =>
+    (choices.length ? set('Mit deinem Motiv', choices.map(key => example(key, active)).join('')) : '') +
+    set(choices.length ? 'Weitere Kulissen' : 'Kulissen', stock(scenes));
   return `<div class="gd-panel-stack">
-    ${target ? `<div class="gd-row gd-photo-target"><b>${target.asLayer ? 'Foto für Ebene' : target.logo ? 'Logo wählen' : target.slot ? 'Produktfoto wählen' : target.frame ? 'Rahmen füllen' : 'Foto ersetzen'}</b>${btn('add-mode', '', 'Abbrechen')}</div>` : ''}
+    ${target ? `<div class="gd-row gd-photo-target"><b>${changingScene ? 'Kulisse wechseln' : target.asLayer ? 'Foto für Ebene' : target.logo ? 'Logo wählen' : target.slot ? 'Produktfoto wählen' : target.frame ? 'Rahmen füllen' : 'Foto ersetzen'}</b>${btn('add-mode', '', 'Abbrechen')}</div>` : ''}
     ${btn('upload', 'upload', target?.logo ? 'Logo hochladen' : 'Bild hochladen', 'gd-primary')}
     ${
       target
@@ -54,23 +75,35 @@ export function photosPanel({host, photoTarget: target, pictureTopic}) {
     }
     ${host.assist && !target?.logo && !target?.slot ? btn('assist', 'sparkles', 'KI-Bild erstellen', 'gd-outline', 'image') : ''}
     <label class="gd-search">${icon('search')}<input data-image-search type="search" aria-label="Bilder suchen" placeholder="Bilder suchen"></label>
-    ${target?.logo ? '' : `<select aria-label="Bildthema" data-picture-topic><option value="">Alle Themen</option>${topics.map(t => `<option value="${esc(t.id)}" ${pictureTopic === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>`}
+    ${target?.logo ? '' : `<select aria-label="Bildthema" data-picture-topic><option value="">Alle Themen</option>${own.length ? '<option value="media" ' + (selected === 'media' ? 'selected' : '') + '>Mediathek</option>' : ''}<option value="atelier" ${selected === 'atelier' ? 'selected' : ''}>Kulissen</option>${topics.map(t => `<option value="${esc(t.id)}" ${selected === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>`}
+    ${changingScene ? section() : ''}
     ${own.length ? set('Mediathek', own.map(item => picture('media:' + item.id, item.alt || item.name)).join('')) : ''}
     ${target?.logo ? '' : target?.slot ? set('Produkte', stock(products)) + set('Motive', stock(art)) : set('Motive', stock(art)) + set('Produkte', stock(products))}
+    ${changingScene || target?.logo ? '' : section()}
     <small data-no-photos hidden>Kein passendes Foto gefunden.</small>
     </div>`;
 }
 export function searchImages(panel, text) {
   let count = 0;
-  const filter = topicById(panel.querySelector('[data-picture-topic]')?.value);
+  const topic = panel.querySelector('[data-picture-topic]')?.value;
+  const filter = topicById(topic);
   const match = searchTerms(text);
   for (const set of panel.querySelectorAll('.gd-photo-set')) {
     let any = false;
     for (const button of set.querySelectorAll('.gd-pic')) {
       const source = button.dataset.value || '';
-      const outside = filter && source.startsWith('art:') && !filter.pictures.includes(source.slice(4));
+      const art = source.startsWith('art:') ? source.slice(4) : '';
+      const outside =
+        topic === 'media'
+          ? !!art
+          : topic === 'atelier'
+            ? !isScene(art)
+            : filter && art && !filter.pictures.includes(art);
       button.hidden =
-        !!outside || !match(button.title + (button.dataset.terms ? ' ' + button.dataset.terms : ''));
+        !!outside ||
+        !match(
+          button.title + ' ' + sceneTerms(art) + (button.dataset.terms ? ' ' + button.dataset.terms : '')
+        );
       if (!button.hidden) {
         any = true;
         count++;
@@ -80,9 +113,25 @@ export function searchImages(panel, text) {
   }
   panel.querySelector('[data-no-photos]').hidden = !!count;
 }
-export function previewArt(container, thumbs, item, page) {
+export function previewArt(container, thumbs, item, page, size) {
   for (const canvas of container.querySelectorAll('canvas[data-art]')) {
     const source = canvas.dataset.art;
+    if (canvas.hasAttribute('data-scene-preview') && size && page) {
+      thumbs.add(
+        canvas,
+        () => {
+          const look = structuredClone(page);
+          replaceSource(
+            look.layers.find(l => l.id === 'print-scene'),
+            source
+          );
+          return look;
+        },
+        size,
+        320
+      );
+      continue;
+    }
     const section =
       canvas.dataset.layerPreview &&
       page?.layers.find(l => l.id === canvas.dataset.layerPreview && l.type === 'photo' && l.panorama);
@@ -178,7 +227,9 @@ export async function insertPhoto(ctx, source, target, position) {
       },
       {select: target.parts ?? [target.id]}
     );
-    selectPanel(target.parts ? 'adjust' : target.quick ? 'quick' : ctx.narrow() ? '' : 'photo');
+    selectPanel(
+      target.back || (target.parts ? 'adjust' : target.quick ? 'quick' : ctx.narrow() ? '' : 'photo')
+    );
   } else {
     const {w, h} = sourceBox(image, source),
       k = (shorter(s.size) * 0.65) / Math.max(w, h);

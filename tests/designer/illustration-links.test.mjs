@@ -94,7 +94,7 @@ test('animated story links always open a new editable 9:16 stock poster without 
   }
 });
 
-test('all 100 standalone drawings are editable, transparent and isolated from one another', () => {
+test('all 200 standalone drawings are editable, transparent and isolated from one another', () => {
   let count = 0;
   for (const art of illustrations) {
     const target = path + art.id + '&format=motiv';
@@ -127,7 +127,7 @@ test('all 100 standalone drawings are editable, transparent and isolated from on
     assert.notEqual(copy.id, entry.id);
     assert.equal(copy.data.pages[0].layers[0].color, original[0]);
   }
-  assert.equal(count, 2573);
+  assert.equal(count, 5616);
 });
 test('standalone artwork stays centered on the selected canvas and retains all native layers', () => {
   for (const [index, size] of designFormats.entries()) {

@@ -129,7 +129,8 @@ export function searchTemplates(
   const recent = [...prefs.recent];
   const collection = category === 'Themen' ? topicById(topic) : undefined;
   const result = templates.filter(t => {
-    if (category === 'Illustrationen' && topic && topic !== t.topic) return false;
+    if (category === 'Illustrationen' && topic && (topic === 'atelier' ? !t.scene : topic !== t.topic))
+      return false;
     if (collection) {
       if (!collection.designs.includes(t.id)) return false;
     } else if (category === 'Saison') {

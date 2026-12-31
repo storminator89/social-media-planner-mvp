@@ -46,7 +46,7 @@ function series(doc, input, saved = [], index = 0) {
 const id = page => printVariant(page.template).subject.id;
 const text = (page, code) => page.layers.find(l => l.id === code).text;
 
-test('all 100 drawings round-trip as one named column without changing individual ink colors or master prompts', () => {
+test('all 200 drawings round-trip as one named column without changing individual ink colors or master prompts', () => {
   const keys = new Set();
   for (const art of illustrations) {
     const doc = fresh(art.id);
@@ -64,10 +64,10 @@ test('all 100 drawings round-trip as one named column without changing individua
     assert.deepEqual(doc, snapshot);
     keys.add(art.label);
   }
-  assert.equal(keys.size, 100);
+  assert.equal(keys.size, 200);
 });
 
-test('each of the 100 catalogue names can insert a different, editable group on a new page', () => {
+test('each of the 200 catalogue names can insert a different, editable group on a new page', () => {
   const doc = fresh('sailday');
   for (let offset = 0; offset < illustrations.length; offset += designLimits.pages) {
     const entries = illustrations.slice(offset, offset + designLimits.pages);
@@ -188,13 +188,13 @@ test('a locked part, hidden plate, layer cap, or additional photo must not redir
   assert.throws(() => series(doc, 'Motiv\n' + largest.label).render(0), /Motiv/);
   assert.equal(page.layers.length, designLimits.layers);
 });
-test('the twelve built-in series use all 100 originals exactly once and keep the shop name', () => {
+test('the 24 built-in series use all 200 originals exactly once and keep the shop name', () => {
   const doc = fresh('sailday');
   const page = doc.pages[0];
   page.layers.find(l => l.id === 'brand').text = 'MEIN LADEN';
   const picture = tableFields(doc, 0).find(f => f.subject);
   const groups = subjectSets(picture);
-  assert.equal(groups.size, 12);
+  assert.equal(groups.size, 24);
   assert.equal([...groups.keys()][0], 'travel');
   const ids = new Set();
   for (const [key, arts] of groups) {
@@ -210,6 +210,6 @@ test('the twelve built-in series use all 100 originals exactly once and keep the
       ids.add(id(p));
     }
   }
-  assert.equal(ids.size, 100);
+  assert.equal(ids.size, 200);
   assert.throws(() => illustrationExample(picture, 'unknown'));
 });

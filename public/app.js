@@ -2239,7 +2239,7 @@ const aiPost=plannerLoaded&&!localFallback?takePost():null;
 const studioDraftLink=/^#drafts\?post=(studio-[A-Za-z0-9_-]{1,93}|review-[a-f0-9-]{36}-[0-9]{1,12})$/.exec(location.hash)?.[1];
 const queuePostLink=/^#queue\?post=([A-Za-z0-9_-]{1,100})$/.exec(location.hash)?.[1];
 const deliveryAlertLink=location.hash==='#versandwarnungen';
-const designerRoute=hash=>/^#designer(?:\?(?:season=([a-z]{3,16})|collection=(edition|freistil|themen|illustrationen)|motiv=([a-z]{3,18})(?:&format=([a-z0-9-]{3,48}))?))?$/.exec(hash);
+const designerRoute=hash=>/^#designer(?:\?(?:season=([a-z]{3,16})|collection=(edition|freistil|themen|illustrationen|atelier)|motiv=([a-z]{3,18})(?:&format=([a-z0-9-]{3,48}))?))?$/.exec(hash);
 const designerLink=designerRoute(location.hash);
 if(queuePostLink){
   view='queue';

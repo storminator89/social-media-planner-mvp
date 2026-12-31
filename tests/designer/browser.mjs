@@ -94,7 +94,7 @@ export async function designerBrowser(context, origin, shots) {
     await wait('[data-save=new]');
     await click('switch-subject');
     await wait('.gd-subject-switch[data-ready]');
-    assert.equal(await page.locator('.gd-subject-switch .gd-switch-choice').count(), 100);
+    assert.equal(await page.locator('.gd-subject-switch .gd-switch-choice').count(), 200);
     await locate('.gd-subject-switch [name=layout-type]').selectOption('Musik & Nachtleben');
     await locate('.gd-switch-filter input').fill('Katze');
     await click('switch-to', 'subject-catvinyl');
@@ -117,7 +117,7 @@ export async function designerBrowser(context, origin, shots) {
     await click('series');
     await click('batch-sample');
     await wait('[data-series-theme=travel] canvas[data-ready]');
-    assert.equal(await page.locator('[data-series-theme]').count(), 12);
+    assert.equal(await page.locator('[data-series-theme]').count(), 24);
     const themeSize = page.viewportSize();
     await page.setViewportSize({width: 320, height: 569});
     const tiles = page.locator('[data-series-theme]');

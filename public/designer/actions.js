@@ -446,6 +446,8 @@ export async function action(ctx, key, value = '', e) {
     case 'swap-images':
       if (s.selected.length === 2) return s.change(() => exchangePhotos(...s.selected));
       return;
+    case 'change-scene':
+      return ctx.choosePhoto({id: 'print-scene', back: ctx.panel});
     case 'quick-photo':
       if (s.layers.find(l => l.id === value)?.photoFill) {
         s.select([value]);
@@ -615,6 +617,7 @@ export async function action(ctx, key, value = '', e) {
       }
       return;
     case 'add-mode':
+      if (ctx.photoTarget?.back) return selectPanel(ctx.photoTarget.back);
       if (ctx.photoTarget?.asLayer) return selectPanel('layers');
       if (ctx.photoTarget?.parts) return selectPanel('adjust');
       if (ctx.photoTarget?.quick) return selectPanel('quick');
@@ -752,7 +755,8 @@ export function inputAction(ctx, input, commit = false) {
   } else if (has('quick')) s.setText(input.dataset.quick, input.value);
   else if (has('image-search')) searchImages(root, input.value);
   else if (has('picture-topic')) {
-    ctx.pictureTopic = input.value;
+    if (ctx.photoTarget?.id === 'print-scene') ctx.photoTarget.topic = input.value;
+    else ctx.pictureTopic = input.value;
     searchImages(root, root.querySelector('[data-image-search]')?.value || '');
   } else if (has('edit-text') && s.item?.type === 'text') s.setText(s.item.id, input.value);
   else if (has('fx-ink')) {

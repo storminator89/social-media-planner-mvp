@@ -48,10 +48,10 @@ test('Authentication allows exactly the built-in illustration links. Each opens 
     assert.equal(linkedIllustration(ctx, id), undefined);
   }
   assert.equal(originalLink({template: 'blank'}, origin), undefined);
-  assert.equal(templates.filter(t => t.category === 'Illustrationen').length, 100);
+  assert.equal(templates.filter(t => t.category === 'Illustrationen').length, 200);
 });
 
-test('All 100 drawings are interchangeable and never inject example copy or new layout fields', () => {
+test('All 200 drawings are interchangeable and never inject example copy or new layout fields', () => {
   const d = start(),
     p = d.pages[0];
   p.layers.find(l => l.id === 'title').text = 'Meine nächste Reise';
@@ -62,7 +62,7 @@ test('All 100 drawings are interchangeable and never inject example copy or new 
   p.layers.unshift(extra);
   const before = structuredClone(d);
   const session = layoutSession(d, 0, true);
-  assert.equal(session.active.choices.length, 100);
+  assert.equal(session.active.choices.length, 200);
   for (const art of illustrations) {
     const copy = session.render('subject-' + art.id, false).data;
     const page = copy.pages[0],

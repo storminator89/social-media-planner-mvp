@@ -20,7 +20,7 @@ const put = (doc, source = media, options = {}, all = false) =>
 const restore = (doc, id) => layoutSession(doc, 0, true).render('subject-' + id, false).data;
 const fields = p => p.layers.filter(l => l.shape !== 'vector' && l !== printPhoto(p));
 
-test('every one of the 100 templates takes a real photo layer without putting private media in links or stock', () => {
+test('every one of the 200 templates takes a real photo layer without putting private media in links or stock', () => {
   const frames = ['contain', ...Object.keys(photoFrames)];
   for (const [i, art] of illustrations.entries()) {
     const doc = fresh(art.id),
@@ -192,13 +192,13 @@ test('an explicit photo name wins over a prior product association and exact pri
   assert.equal(printPhoto(page).source, 'art:orange');
 });
 
-test('the market sample generates eight priced photo offers from all six designs and three layouts', () => {
+test('the market sample generates eight priced photo offers from all nineteen designs and both families of layouts', () => {
   const text = readFileSync(new URL('../../docs/vorlagen/Takt-Marktserie.csv', import.meta.url), 'utf8');
   const table = tableWithHeader(text);
   const photos = ['orange', 'apple', 'tomato', 'bread', 'milk', 'avocado', 'peppers', 'honey'];
   assert.equal(table.rows.length, photos.length);
   const retail = illustrations.filter(item => printVariant('motiv-' + item.id).retail);
-  assert.equal(retail.length, 6);
+  assert.equal(retail.length, 19);
   for (const item of retail) {
     const src = put(fresh(item.id), 'art:orange', {frame: 'contain'});
     const session = layoutSession(src, 0);

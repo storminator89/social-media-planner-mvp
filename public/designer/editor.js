@@ -79,7 +79,7 @@ export function editor(shared, entry, index = 0, saveNow = false) {
     narrow,
     panel: '',
     ink: 'color',
-    pictureTopic: ['Themen', 'Illustrationen'].includes(settings.category) ? settings.topic : '',
+    pictureTopic: settings.category === 'Themen' ? settings.topic : '',
     filter:
       settings.category === 'Illustrationen'
         ? 'Illustrationen'

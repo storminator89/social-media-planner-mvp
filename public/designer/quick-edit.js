@@ -11,7 +11,7 @@ export const findButton = () => btn('find', 'search', 'Suchen und ersetzen', 'gd
 export function quickPanel(s) {
   const available = s.layers.filter(l => !l.locked && !l.hidden);
   const fields = available.filter(l => l.type === 'text').sort((a, b) => a.y - b.y || a.x - b.x);
-  const photos = available.filter(imageSource);
+  const photos = available.filter(l => l.id !== 'print-scene' && imageSource(l));
   const charts = available.filter(l => l.type === 'chart');
   const codes = available.filter(l => l.type === 'qr');
   return `<div class="gd-panel-stack gd-quick-edit">
