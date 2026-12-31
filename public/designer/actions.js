@@ -44,6 +44,7 @@ import {clearStyles, toggleList} from './text-tools.js';
 import {partial, atStyle} from './text.js';
 import {searchImages, insertPhoto} from './photos.js';
 import {loadFont} from './render.js';
+import {switchLayout} from './switch-dialog.js';
 import {insertTemplate} from './panels.js';
 import {addLayer, newLayerMenu, renameLayer} from './layer-panel.js';
 import {activeValue} from './toolbar.js';
@@ -569,6 +570,8 @@ export async function action(ctx, key, value = '', e) {
       }
       return;
     }
+    case 'switch-layout':
+      return switchLayout(ctx);
     case 'template':
       return insertTemplate(ctx, value);
     case 'add-type': {

@@ -1,3 +1,4 @@
+import {canSwitchLayout} from './switch-layout.js';
 import {canCombine} from './combine-shapes.js';
 import {canTrace} from './pen-geometry.js';
 import {canTransfer} from './page-layers.js';
@@ -5,6 +6,14 @@ import {designLimits} from '../workflows/design-model.mjs';
 // The palette can open editors or add a new item. Publishing, removal,
 // and destructive replacement stay in the normal confirmation flows.
 export function commandTools(tool, {s, assist, market, week}) {
+  if (canSwitchLayout(s.page))
+    tool(
+      'Layout wechseln',
+      'design',
+      'switch-layout',
+      '',
+      'Vorlage wechseln Variante eigene Inhalte Angebote Texte übernehmen Design'
+    );
   const panel = (name, key, icon, tags = '', target = '') => tool(name, icon, 'panel', key, tags, target);
   tool(
     'Beitragsvorschau',

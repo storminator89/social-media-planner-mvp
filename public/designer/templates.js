@@ -1,3 +1,5 @@
+import {rebuildDetails} from './switch-details.js';
+import {featureFrame} from './feature-layout.js';
 import {briefFrame} from './brief-layout.js';
 import {designLimits} from '../workflows/design-model.mjs';
 import {mockupPage, currentMockup, readPrint} from './mockup-model.js';
@@ -175,6 +177,7 @@ export function updatePageNumbers(pages) {
   for (const [i, page] of pages.entries()) {
     const series =
       page.template?.startsWith('brief-') ||
+      page.template?.startsWith('feature-') ||
       ['Karussell', 'Panorama'].includes(templateById(page.template)?.category);
     if (!series && !page.template?.startsWith('offers-')) continue;
     const pad = n => String(n).padStart(2, '0');
@@ -224,9 +227,9 @@ export function newDesign(item, size = defaultSize(), source) {
   }
   return {schema: 1, name: item?.name || 'Mein Design', size: designSize(size), pages};
 }
-function layoutFor(page, size) {
-  const brief = briefFrame(page, size);
-  if (brief) return brief;
+export function layoutFor(page, size) {
+  const brief = briefFrame(page, size) || featureFrame(page, size);
+  if (brief) return rebuildDetails(page, brief);
   const mock = currentMockup(page);
   if (mock) return mockupPage(size, mock.key, mock.print.source, readPrint(mock.print));
   const market = offerStyle(page.template);

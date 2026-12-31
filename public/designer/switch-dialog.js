@@ -1,0 +1,239 @@
+import {popup} from './ui.js';
+import {thumbnails} from './thumbnails.js';
+import {layoutSession, switchPage} from './switch-layout.js';
+import {layoutTile, layoutTitle, switchView} from './switch-view.js';
+import {searchTerms} from './template-search.js';
+import {offerStyle} from './offers.js';
+import {paint} from './render.js';
+
+const currentId = template => {
+  const settings = offerStyle(template);
+  return settings ? 'catalog-' + settings.style : template;
+};
+export function switchLayout(ctx, initial = '', fallback = null) {
+  const {root, s, pictures, notify} = ctx;
+  const snapshot = structuredClone(s.data);
+  const start = s.index;
+  const session = layoutSession(snapshot, start);
+  const requested = currentId(initial);
+  if (!session || (initial && !session.active.choices.some(c => c.id === requested))) {
+    if (fallback) return fallback();
+    return notify('Für diese Seite ist kein passendes Layout verfügbar.');
+  }
+  const {active} = session;
+  const old = currentId(active.page.template);
+  const first = initial ? requested : active.choices.find(c => c.id !== old)?.id || old;
+  const options = {
+    colors: !!(active.sales && ctx.retail?.colors),
+    fonts: !!(active.sales && ctx.retail?.fonts)
+  };
+  const modal = popup(root, 'Layout wechseln', switchView(active, fallback), 'gd-layout-switch');
+  const q = selector => modal.querySelector(selector);
+  const list = q('.gd-switch-list'),
+    field = q('[type=search]'),
+    group = q('[name=layout-type]');
+  const stage = q('.gd-switch-sheet canvas'),
+    note = q('small[role=status]'),
+    error = q('[role=alert]');
+  const all = q('[name=switch-all]'),
+    header = q('.gd-switch-context strong');
+  const thumbs = thumbnails(pictures, list, 2);
+  const button = key => q('[data-gd="switch-' + key + '"]');
+  const press = (key, value) =>
+    modal
+      .querySelectorAll('[data-gd="switch-' + key + '"]')
+      .forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === value)));
+  let id = first,
+    index = start,
+    before = false,
+    ready,
+    revision = 0,
+    renderedIndex = start;
+  function drawList() {
+    renderedIndex = index;
+    const source = session.at(index);
+    const match = searchTerms(field?.value || '');
+    const choices = active.choices.filter(
+      l =>
+        source.choices.some(c => c.id === l.id) &&
+        (!group?.value || group.value === l.group) &&
+        match(layoutTitle(l) + ' ' + l.group + ' ' + (l.template?.tags || ''))
+    );
+    thumbs.clear();
+    const oldScroll = list.scrollTop;
+    list.innerHTML = choices.map(layoutTile).join('') || '<p class="gd-empty">Keine Treffer.</p>';
+    for (const [i, node] of list.querySelectorAll('canvas').entries())
+      thumbs.add(node, () => switchPage(source, choices[i].id, options).page, active.size, 320);
+    list.scrollTop = oldScroll;
+    press('to', id);
+  }
+  function controls() {
+    const pages = session.matching(id);
+    all.parentElement.hidden = pages.length < 2;
+    all.nextElementSibling.textContent =
+      pages.length === snapshot.pages.length
+        ? 'Alle ' + pages.length + ' Seiten'
+        : pages.length + ' passende Seiten';
+    if (!pages.includes(index) || !all.checked) index = start;
+    if (renderedIndex !== index) drawList();
+    const paging = pages.length > 1 && all.checked;
+    q('.gd-switch-pager').hidden = !paging;
+    q('.gd-switch-pager b').textContent = 'Seite ' + (index + 1);
+    button('prev').disabled = pages.indexOf(index) === 0;
+    button('next').disabled = pages.at(-1) === index;
+    press('view', before ? 'before' : 'after');
+    press('to', id);
+    if (!field?.value && !group?.value)
+      list.querySelector('[aria-pressed=true]')?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+    for (const b of modal.querySelectorAll('[data-gd=switch-opt]'))
+      b.setAttribute('aria-pressed', String(options[b.dataset.value]));
+  }
+  async function refresh() {
+    const token = ++revision;
+    const current = () => modal.open && revision === token;
+    controls();
+    ready = null;
+    delete modal.dataset.ready;
+    button('copy').disabled = button('use').disabled = true;
+    error.hidden = true;
+    note.textContent = '';
+    try {
+      const preview = session.render(id, all.checked, options);
+      const page = (before ? snapshot : preview.data).pages[index];
+      const info = preview.checks.find(c => c.index === index);
+      const title = before ? 'Original' : layoutTitle(preview.layout);
+      header.textContent = title;
+      await pictures.page(page);
+      if (!current()) return;
+      if (paint(stage, page, active.size, pictures, {maxSide: 1400}).size)
+        throw Error('Ein Bild fehlt. Bitte die Mediathek prüfen.');
+      stage.setAttribute('aria-label', title + ' · Seite ' + (index + 1));
+      stage.hidden = false;
+      const count = session.at(index).sales?.entries.length;
+      const extras = info.additional;
+      note.textContent = before
+        ? ''
+        : [
+            count ? count + ' Artikel' : '',
+
+            extras
+              ? extras + (extras === 1 ? ' weitere Ebene' : ' weitere Ebenen') + ' an gleicher Stelle'
+              : ''
+          ]
+            .filter(Boolean)
+            .join(' · ');
+      ready = preview;
+      modal.dataset.ready = 'true';
+      button('copy').disabled = button('use').disabled = before;
+    } catch (e) {
+      if (!current()) return;
+      stage.hidden = true;
+      header.textContent = '';
+      error.textContent = e.message || 'Diese Variante ist nicht verfügbar.';
+      error.hidden = false;
+    }
+  }
+  function advance(dir) {
+    const pages = session.matching(id);
+    if (!all.checked) return;
+    const next = pages[pages.indexOf(index) + dir];
+    if (next === undefined) return;
+    index = next;
+    void refresh();
+  }
+  async function use(copy) {
+    if (!ready || before || ctx.busy()) return;
+    if (s.index !== start || JSON.stringify(s.data) !== JSON.stringify(snapshot)) {
+      modal.close();
+      return notify('Die Seite wurde geändert. Bitte erneut öffnen.', true);
+    }
+    const {data, layout} = ready;
+    modal.close();
+    if (layout.template) ctx.templatePrefs.use(layout.id);
+    if (copy) {
+      data.name = snapshot.name.slice(0, 55).trim() + ' · ' + layout.name.slice(0, 31);
+      data.name = data.name.toWellFormed();
+      return ctx.copy(data, index);
+    }
+    s.change(
+      doc => {
+        doc.pages = data.pages;
+      },
+      {event: 'format', index, select: []}
+    );
+    ctx.selectPanel(ctx.narrow() ? '' : active.sales ? 'offers' : 'quick');
+    ctx.stage.focus();
+  }
+  function filter() {
+    list.scrollTop = list.scrollLeft = 0;
+    drawList();
+  }
+  if (field) field.oninput = filter;
+  if (group) group.onchange = filter;
+  all.onchange = () => {
+    before = false;
+    void refresh();
+  };
+  modal.addEventListener('keydown', e => {
+    if (e.target.closest('input,select') || e.altKey || e.metaKey || e.ctrlKey) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const direction = e.key === 'ArrowLeft' ? -1 : 1;
+      const choices = Array.from(list.querySelectorAll('button'));
+      const at = choices.findIndex(b => b.dataset.value === id);
+      const next = choices[at + direction];
+      if (next) {
+        next.focus();
+        next.click();
+      }
+    }
+  });
+  modal.addEventListener(
+    'close',
+    () => {
+      revision++;
+      thumbs.clear();
+    },
+    {once: true}
+  );
+  modal.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled || ctx.busy()) return;
+    const {gd: key, value} = b.dataset;
+    if (key === 'switch-example' && fallback) {
+      modal.close();
+      void fallback();
+      return;
+    }
+    if (key === 'switch-prev' || key === 'switch-next') return advance(key === 'switch-next' ? 1 : -1);
+    if (key === 'switch-copy' || key === 'switch-use') return void use(key === 'switch-copy');
+    if (key === 'switch-to') {
+      id = value;
+      before = false;
+    } else if (key === 'switch-opt' && Object.hasOwn(options, value)) {
+      options[value] = !options[value];
+      before = false;
+      drawList();
+    } else if (key === 'switch-view') before = value === 'before';
+    else return;
+    void refresh();
+  });
+  let swipe;
+  stage.onpointerdown = e => {
+    if (e.isPrimary) {
+      swipe = e.clientX;
+      stage.setPointerCapture(e.pointerId);
+    }
+  };
+  stage.onpointercancel = () => {
+    swipe = undefined;
+  };
+  stage.onpointerup = e => {
+    if (e.isPrimary && Math.abs(e.clientX - swipe) > 36) advance(swipe > e.clientX ? 1 : -1);
+    swipe = undefined;
+  };
+  drawList();
+  const selected = list.querySelector('[aria-pressed=true]');
+  selected?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+  void refresh();
+}

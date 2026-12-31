@@ -1,3 +1,4 @@
+import {switchEntry} from './switch-view.js';
 import {imageSource} from './photo-fill.js';
 import {btn, esc, icon, popup, small} from './ui.js';
 import {rewrite, textMatches} from './text-tools.js';
@@ -14,6 +15,7 @@ export function quickPanel(s) {
   const charts = available.filter(l => l.type === 'chart');
   const codes = available.filter(l => l.type === 'qr');
   return `<div class="gd-panel-stack gd-quick-edit">
+    ${switchEntry(s.page)}
     ${charts.map(l => btn('edit-chart', l.chart === 'table' ? 'table' : 'chart', (l.chart === 'table' ? 'Tabelle' : 'Diagramm') + ' bearbeiten', 'gd-soft', l.id)).join('')}
     ${codes.map(l => btn('edit-qr', 'qr', l.link ? 'QR · ' + new URL(l.link).host : 'QR-Link hinterlegen', 'gd-soft', l.id)).join('')}
     ${
