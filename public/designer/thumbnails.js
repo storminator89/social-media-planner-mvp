@@ -23,7 +23,7 @@ export function thumbnails(pictures, root = null) {
       if (!canvas.isConnected || pending.get(canvas) !== job) return;
       await pictures.page(data);
       if (!canvas.isConnected || pending.get(canvas) !== job) return;
-      paint(canvas, data, job.size, pictures, {maxSide: job.max});
+      paint(canvas, data, job.size, pictures, {maxSide: job.max, region: job.region});
       canvas.dataset.ready = 'true';
     } catch {
       if (canvas.isConnected && pending.get(canvas) === job) {
@@ -35,9 +35,10 @@ export function thumbnails(pictures, root = null) {
     }
   }
   return {
-    add(canvas, page, size, max = 480) {
-      canvas.style.aspectRatio = size.width + ' / ' + size.height;
-      pending.set(canvas, {page, size, max});
+    add(canvas, page, size, max = 480, region) {
+      const view = region || size;
+      canvas.style.aspectRatio = view.width + ' / ' + view.height;
+      pending.set(canvas, {page, size, max, region});
       observer.observe(canvas);
     },
     clear() {

@@ -30,6 +30,19 @@ Klicke unten auf den Seitenzähler oder drücke **G**. Ziehe Seiten an ihre neue
 
 Mit **Alt + Pfeiltaste links oder rechts** verschiebst du die Auswahl. **Alt + Pos1** oder **Alt + Ende** legt sie an den Anfang oder Schluss. **Strg + D** dupliziert sie. **Strg + Z** macht den letzten Schritt rückgängig. Auf dem Mac nutzt du die Befehlstaste für die Strg-Kürzel.
 
+## Ebenen auf mehrere Seiten übertragen
+
+Die Filiale wechselt, das Sortiment bleibt. Ändere den Namen auf einer Seite und wähle über der Arbeitsfläche **Auf Seiten**. Die Funktion findest du in mehrseitigen Designs auch unter **… → Auf Seiten übertragen**.
+
+![Der Marktname wird auf zwei ausgewählten Seiten einer Schulstart-Serie aktualisiert](bilder/designer-auf-seiten.jpg)
+
+- **Inhalt** übernimmt einen Text, ein Foto, einen QR-Link oder die Daten eines gleichartigen Diagramms. Artikelfelder und Seitenzahlen sind geschützt.
+- **Stil** überträgt zum Beispiel die Schrift der Preisschilder. Jeder Artikel behält seinen Preis.
+- **Position** gleicht Größe, Platzierung und Drehung an.
+- **Als Kopie** fügt eine neue Ebene oder eine ganze Auswahl ein. Wähle die bisherige Position oder richte das Logo zum Beispiel rechts unten mit vier Prozent Abstand aus.
+
+Bei selbst aufgebauten Seiten hilft ein eindeutiger Ebenenname. Benenne die Ebenen mit **F2** auf jeder Seite gleich, etwa „Filiale“. Gesperrte und ausgeblendete Ziele bleiben unverändert. **Detail** vergrößert den Ausschnitt, **Vorher** zeigt den Vergleich. Wähle die gewünschten Seiten und bestätige. Du kannst alles in einem Schritt rückgängig machen.
+
 ## Im Designer suchen
 
 Öffne die Lupe oben im Editor oder drücke **Strg + K** (Mac **⌘ + K**). Außerhalb eines Textfelds geht auch **/**. Mit den Pfeiltasten wählst du einen Treffer, mit **Enter** öffnest du ihn. **Esc** führt zurück.

@@ -1,3 +1,4 @@
+import {canTransfer} from './page-layers.js';
 import {paintKey} from './gradient-presets.js';
 import {designFonts} from '../workflows/design-model.mjs';
 import {atStyle, partial} from './text.js';
@@ -230,6 +231,9 @@ function toolbarContent(s, stage) {
     (item?.type === 'blank' ? '' : btn('animate', 'motion', 'Animieren', 'gd-plain')) +
     small('panel', 'opacity', 'Deckkraft & Mischmodus', 'opacity') +
     btn('panel', '', 'Position', 'gd-plain', 'position') +
+    (s.data.pages.length > 1 && canTransfer(s.selected)
+      ? btn('pass-layers', 'pages', 'Auf Seiten', 'gd-plain')
+      : '') +
     small('tools', 'more', 'Aktionen')
   );
 }
