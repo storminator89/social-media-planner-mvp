@@ -1,3 +1,4 @@
+import {editableScene} from './switch-scene.js';
 import {designArtwork, photoFrames} from '../workflows/design-model.mjs';
 import {printParts} from './vector-palette.js';
 import {tintable} from './vector-inks.js';
@@ -6,7 +7,7 @@ import {printVariant} from './illustration-templates.js';
 import {canSwitchLayout} from './switch-layout.js';
 
 function sceneButton(page) {
-  const scene = page.layers.find(l => l.id === 'print-scene' && l.type === 'photo' && !l.locked && !l.hidden);
+  const scene = editableScene(page);
   if (!scene) return '';
   const name = designArtwork[scene.source.slice(4)]?.split(' · ')[0] || 'Eigenes Foto';
   return `<button type="button" class="gd-change-scene" data-gd="change-scene" aria-label="Kulisse wechseln" title="${esc(name)}">
@@ -36,15 +37,15 @@ export function layoutTile(item) {
    <b>${esc(item.group === 'Saison' && item.template ? item.name : item.label)}</b>
  </button>`;
 }
-export function switchView({choices, subject}, fallback) {
+export function switchView({choices, subject, scene}, fallback) {
   const groups = [...new Set(choices.filter(c => !c.photo).map(c => c.group))];
   return `<div class="gd-switch-body">
  <div class="gd-switch-side">
    ${
      choices.length > 7
        ? `<div class="gd-switch-filter">
-     <label class="gd-search">${icon('search')}<input type="search" aria-label="${subject ? 'Motiv suchen' : 'Layout suchen'}" placeholder="Suchen" maxlength="80"></label>
-     <select name="layout-type" aria-label="${subject ? 'Thema' : 'Art des Layouts'}"><option value="">${subject ? 'Alle Themen' : 'Alle'}</option>${groups.map(g => `<option>${esc(g)}</option>`).join('')}</select>
+     <label class="gd-search">${icon('search')}<input type="search" aria-label="${scene ? 'Kulisse suchen' : subject ? 'Motiv suchen' : 'Layout suchen'}" placeholder="Suchen" maxlength="80"></label>
+     <select name="layout-type" aria-label="${scene || subject ? 'Thema' : 'Art des Layouts'}"><option value="">${scene ? 'Alle ' + choices.length : subject ? 'Alle Themen' : 'Alle'}</option>${scene ? '<option value="recommended" selected>Vorschläge</option>' : ''}${groups.map(g => `<option>${esc(g)}</option>`).join('')}</select>
     </div>`
        : ''
    }
@@ -64,14 +65,16 @@ export function switchView({choices, subject}, fallback) {
    </div>
    <div class="gd-switch-options">
     ${
-      subject
-        ? `<select name="switch-frame" aria-label="Fotorahmen" hidden>
+      scene
+        ? ''
+        : subject
+          ? `<select name="switch-frame" aria-label="Fotorahmen" hidden>
     <option value="contain">Ganzes Foto</option>${Object.entries(photoFrames)
       .map(
         ([id, label]) => `<option value="${esc(id)}">${id === 'rect' ? 'Fläche füllen' : esc(label)}</option>`
       )
       .join('')}</select>`
-        : `
+          : `
     <button type="button" data-gd="switch-opt" data-value="colors" title="Eigene Farben übernehmen" aria-pressed="false">${icon('palette')}Farben<span class="gd-switch-keep">behalten</span></button>
     <button type="button" data-gd="switch-opt" data-value="fonts" title="Eigene Schriften übernehmen" aria-pressed="false">${icon('type')}Schriften<span class="gd-switch-keep">behalten</span></button>
     `
@@ -82,6 +85,6 @@ export function switchView({choices, subject}, fallback) {
  </div>
  <footer class="gd-pop-foot gd-switch-foot">
    ${fallback ? btn('switch-example', '', 'Beispiel verwenden', 'gd-textual') : ''}
-   ${subject ? btn('switch-copy', 'copy', 'Kopie öffnen', 'gd-outline') + btn('switch-use', 'check', 'Übernehmen', 'gd-primary') : btn('switch-use', 'check', 'Übernehmen', 'gd-outline') + btn('switch-copy', 'copy', 'Kopie öffnen', 'gd-primary')}
+   ${subject || scene ? btn('switch-copy', 'copy', 'Kopie öffnen', 'gd-outline') + btn('switch-use', 'check', 'Übernehmen', 'gd-primary') : btn('switch-use', 'check', 'Übernehmen', 'gd-outline') + btn('switch-copy', 'copy', 'Kopie öffnen', 'gd-primary')}
  </footer>`;
 }

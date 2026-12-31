@@ -225,6 +225,10 @@ export async function openDesigner(host) {
       if (host.subject && !host.replacing) {
         const entry = linkedIllustration(shared, host.subject, host.stockFormat);
         if (entry) {
+          if (host.stockFormat === 'kulisse') {
+            settings.topic = 'atelier';
+            settings.topicView = 'scenes';
+          }
           await editorReady();
           if (!closed) open(entry);
           return;

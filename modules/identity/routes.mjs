@@ -2,13 +2,22 @@ import {readRequestBytes} from '../security/request-body.mjs';
 import {listMembers, setAccess} from './members.mjs';
 import {beginGoogle, finishGoogle} from './google.mjs';
 import {beginSession, endSession, loginAllowed, newInvite, cancelInvites, listAccess} from './accounts.mjs';
-import {callbackPath, loginAge, sessionAge, opaquePattern, plannerEntries, stockFormats} from './policy.mjs';
+import {
+  callbackPath,
+  loginAge,
+  sessionAge,
+  opaquePattern,
+  plannerEntries,
+  stockFormats,
+  hasStockScene
+} from './policy.mjs';
 import {flowCookie, sessionCookie, readCookie, cookie, redirect, signInPage, accountPage} from './pages.mjs';
 
 export function safeDestination(path, assets) {
   if (path === '/konto' || path === '/' || plannerEntries.includes(path)) return path;
   if (typeof path === 'string' && path.startsWith('/#designer?motiv=')) {
     const parts = path.split('&format=');
+    if (parts[1] === 'kulisse' && !hasStockScene(parts[0])) return '/';
     if (parts.length === 2 && plannerEntries.includes(parts[0]) && stockFormats.includes(parts[1])) return path;
     return '/';
   }

@@ -14,7 +14,7 @@ import {pictureDesign} from '../../public/designer/topic-gallery.js';
 import {pictureUrl} from '../../public/designer/render.js';
 import {photosPanel} from '../../public/designer/photos.js';
 import {quickPanel} from '../../public/designer/quick-edit.js';
-import {layoutSession} from '../../public/designer/switch-layout.js';
+import {layoutSession, sceneSession} from '../../public/designer/switch-layout.js';
 import {replaceSource, readProduct} from '../../public/designer/offers.js';
 import {applyMarket} from '../../public/designer/market.js';
 import {guessBindings, imageDirectory, seriesFields} from '../../public/designer/series-fields.js';
@@ -88,6 +88,11 @@ test('each picker offers five different backgrounds alongside the original with 
       assert.equal(html.match(/data-scene-preview/g)?.length, 6);
       assert.equal(html.match(/data-value="art:bg[a-z]+"/g)?.length, 100);
       assert.match(html, /value="atelier" selected/);
+      assert.match(html, /data-gd="switch-scene"/);
+      assert.doesNotMatch(
+        photosPanel({host: {images: () => []}, s, photoTarget: {slot: 'item0'}}),
+        /data-gd="switch-scene"/
+      );
     }
     assert.deepEqual(doc, saved);
     replaceSource(scene, 'art:' + options[4]);
@@ -123,6 +128,71 @@ test('backdrop, subject and layout are independent, including private uploads, d
     page.layers.splice(0, 1);
     const swapped = layoutSession(doc, 0, true, 'media:product').render('subject-photo', false).data;
     assert.equal(background(swapped.pages[0]), undefined);
+  }
+});
+
+test('background suggestions and search compare all 100 backdrops, keeping edits and crops on the original', () => {
+  for (const id of ['berrybasket', 'bowlroll', 'forestfox']) {
+    const doc = book(id);
+    const page = doc.pages[0];
+    const scene = background(page);
+    Object.assign(scene, {zoom: 1.55, panX: 0.65, panY: 0.2, tilt: 5});
+    const original = structuredClone(doc);
+    const session = sceneSession(doc, 0);
+    const {choices, current} = session.active;
+    assert.equal(current, 'bg' + id);
+    assert.deepEqual(
+      choices.filter(c => c.recommended).map(c => c.id),
+      sceneChoices(page)
+    );
+    assert.equal(choices.length, 100);
+    assert.deepEqual(new Set(choices.map(c => c.id)), new Set(sceneKeys()));
+    assert.deepEqual(session.render(current, false).data, original);
+    assert.throws(() => session.render('media:wall', false));
+    assert.throws(() => session.render('constructor', true));
+    for (const choice of choices) {
+      const expected = structuredClone(doc);
+      replaceSource(background(expected.pages[0]), 'art:' + choice.id);
+      assert.deepEqual(session.render(choice.id, false).data, expected);
+    }
+    assert.deepEqual(doc, original);
+  }
+});
+
+test('bulk scene comparison changes only available backgrounds and leaves product photos, prices, logo and hidden pages alone', () => {
+  const doc = layoutSession(book('berrybasket'), 0, true, 'media:fruit').render('subject-photo', false).data;
+  applyMarket(doc, {
+    brand: 'Landmarkt',
+    address: 'Kirchplatz 2',
+    logo: 'media:logo',
+    colors: ['#122466', '#ffffff']
+  });
+  replaceSource(background(doc.pages[0]), 'media:mywall');
+  doc.pages.push(
+    ...['bowlroll', 'skyroof', 'cherrypair', 'bookforest', 'sailday'].map(id => book(id).pages[0])
+  );
+  background(doc.pages[2]).locked = true;
+  background(doc.pages[3]).hidden = true;
+  background(doc.pages[4]).opacity = 0;
+  const original = structuredClone(doc);
+  const target = 'bgcherrypair';
+  const session = sceneSession(doc, 0);
+  assert.equal(session.active.current, '');
+  assert.equal(session.active.retail, true);
+  assert.deepEqual(session.matching(target), [0, 1]);
+  for (let i = 2; i < doc.pages.length; i++) assert.equal(sceneSession(doc, i), undefined);
+  for (const all of [true, false]) {
+    const {selected, checks, data} = session.render(target, all);
+    assert.deepEqual(selected, all ? [0, 1] : [0]);
+    assert.deepEqual(
+      checks.map(f => f.index),
+      selected
+    );
+    const expected = structuredClone(doc);
+    for (const i of selected) replaceSource(background(expected.pages[i]), 'art:' + target);
+    assert.deepEqual(inspectDesign(data).sort(), ['fruit', 'logo']);
+    assert.deepEqual(data, expected);
+    assert.deepEqual(doc, original);
   }
 });
 

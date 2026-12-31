@@ -11,7 +11,7 @@ import {searchTerms, searchTemplates, templateCategories} from './template-searc
 import {illustrationBar, illustrationCards, isolatedIllustration} from './illustration-picker.js';
 import {designFormats} from '../workflows/design-formats.mjs';
 import {topicBar, topicContent, pictureDesign} from './topic-gallery.js';
-import {sceneKeys} from './atelier-library.js';
+import {isScene, sceneKeys} from './atelier-library.js';
 import {topicById} from './topics.js';
 import {seasonById} from './seasons.js';
 import {seasonPicker, storySize} from './season-picker.js';
@@ -90,6 +90,12 @@ function freshEntry(ctx, item, source, size) {
 export function linkedIllustration(ctx, id, stockFormat) {
   if (typeof id !== 'string' || !/^[a-z]{3,18}$/.test(id)) return;
   if (stockFormat === 'motiv') return isolatedIllustration(id);
+  if (stockFormat === 'kulisse') {
+    const scene = templateById('motiv-' + id)?.scene;
+    if (!isScene(scene)) return;
+    const size = designFormats.find(item => item.id === 'instagram-feed');
+    return {id: uid(), version: null, data: pictureDesign(scene, size)};
+  }
   const video = stockFormat === 'story-video';
   const format = video ? 'instagram-story' : stockFormat;
   const size = format === undefined ? ctx.settings.size : designFormats.find(item => item.id === format);

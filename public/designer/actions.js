@@ -46,7 +46,7 @@ import {clearStyles, toggleList} from './text-tools.js';
 import {partial, atStyle} from './text.js';
 import {searchImages, insertPhoto} from './photos.js';
 import {loadFont} from './render.js';
-import {switchLayout, switchSubject} from './switch-dialog.js';
+import {switchLayout, switchSubject, switchScene} from './switch-dialog.js';
 import {copyPrintLink} from './print-link.js';
 import {insertTemplate} from './panels.js';
 import {addLayer, newLayerMenu, renameLayer} from './layer-panel.js';
@@ -586,6 +586,8 @@ export async function action(ctx, key, value = '', e) {
       return applyInks(ctx, value, key === 'flip-inks');
     case 'print-link':
       return copyPrintLink(ctx);
+    case 'switch-scene':
+      return switchScene(ctx);
     case 'switch-subject':
     case 'print-picture':
       return switchSubject(ctx, key === 'print-picture');

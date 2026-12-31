@@ -1,3 +1,4 @@
+import {sceneSource, previewScene} from './switch-scene.js';
 import {subjectSource, replaceSubject} from './switch-subject.js';
 import {printVariant, printChoices, printPhoto} from './illustration-templates.js';
 import {printContent, printReflow} from './switch-illustration.js';
@@ -148,6 +149,7 @@ function restoreExtras(result, source) {
 export function switchPage(source, id, options = {}) {
   const choice = source?.choices.find(c => c.id === id);
   if (!choice) throw Error('Bitte ein passendes Layout wählen.');
+  if (source.scene) return {page: previewScene(source.page, id), additional: 0};
   if (source.subject) {
     const page = replaceSubject(source, choice, options);
     inspectDesign({schema: 1, name: 'Motiv', size: source.size, pages: [page]});
@@ -169,6 +171,15 @@ export function switchPage(source, id, options = {}) {
 export function layoutSession(doc, index, subject = false, picked = '') {
   const image = subject && (picked || printPhoto(doc.pages[index])?.source);
   const sources = doc.pages.map((_, i) => (subject ? subjectSource(doc, i, image) : layoutSource(doc, i)));
+  return comparisonSession(doc, index, sources);
+}
+
+export function sceneSession(doc, index) {
+  const sources = doc.pages.map((page, i) => sceneSource(doc, i, printVariant(page.template)?.retail));
+  return comparisonSession(doc, index, sources);
+}
+
+function comparisonSession(doc, index, sources) {
   const active = sources[index];
   if (!active?.choices.length) return;
   const ids = new Map(sources.filter(Boolean).flatMap(s => s.choices.map(c => [c.id, c])));

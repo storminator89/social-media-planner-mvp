@@ -1,3 +1,4 @@
+import {editableScene} from './switch-scene.js';
 import {isScene, sceneTerms, sceneChoices} from './atelier-library.js';
 import {topics, topicById} from './topics.js';
 import {searchTerms} from './template-search.js';
@@ -53,14 +54,14 @@ export function photosPanel({host, photoTarget: target, pictureTopic, s}) {
       ? ''
       : pictureTopic;
   const art = items.filter(([k]) => !isProduct(k) && !isScene(k));
-  const choices = changingScene ? sceneChoices(s?.page) : [];
+  const choices = changingScene && editableScene(s?.page) ? sceneChoices(s.page) : [];
   const active = changingScene && s?.page?.layers.find(l => l.id === 'print-scene')?.source;
   const scenes = items.filter(([k]) => isScene(k) && !choices.includes(k));
-  const set = (name, body) =>
-    `<div class="gd-photo-set"><h3>${name}</h3><div class="gd-pictures">${body}</div></div>`;
+  const set = (name, body, compare = false) =>
+    `<div class="gd-photo-set">${compare ? `<div class="gd-scene-heading"><h3>${name}</h3>${btn('switch-scene', 'eye', 'Vergleichen', 'gd-textual', '', 'aria-label="Kulissen vergleichen"')}</div>` : `<h3>${name}</h3>`}<div class="gd-pictures">${body}</div></div>`;
   const stock = entries => entries.map(([key, title]) => picture('art:' + key, title)).join('');
   const section = () =>
-    (choices.length ? set('Mit deinem Motiv', choices.map(key => example(key, active)).join('')) : '') +
+    (choices.length ? set('Mit deinem Motiv', choices.map(key => example(key, active)).join(''), true) : '') +
     set(choices.length ? 'Weitere Kulissen' : 'Kulissen', stock(scenes));
   return `<div class="gd-panel-stack">
     ${target ? `<div class="gd-row gd-photo-target"><b>${changingScene ? 'Kulisse wechseln' : target.asLayer ? 'Foto für Ebene' : target.logo ? 'Logo wählen' : target.slot ? 'Produktfoto wählen' : target.frame ? 'Rahmen füllen' : 'Foto ersetzen'}</b>${btn('add-mode', '', 'Abbrechen')}</div>` : ''}
