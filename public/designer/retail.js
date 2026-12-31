@@ -88,6 +88,7 @@ function storeCard(page, library, retail) {
     ${
       retail.brand
         ? `<div class="gd-brand-fields">
+      ${btn('brands', 'brand-kit', 'Marken', 'gd-soft gd-panel-brands')}
       <div class="gd-row">${btn('offer-logo', 'image-plus', info.logo ? 'Logo ändern' : 'Logo hochladen', 'gd-outline')}
         ${info.logo ? small('offer-no-logo', 'trash', 'Logo entfernen') : ''}</div>
       ${field('brand', 'Marktname')}${field('address', 'Adresse oder Hinweis')}

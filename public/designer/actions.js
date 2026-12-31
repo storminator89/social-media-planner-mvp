@@ -7,6 +7,7 @@ import {rememberSelection, clipboardDialog} from './clipboard-ui.js';
 import {pasteClip} from './clipboard.js';
 import {pageLayersDialog} from './page-layers-dialog.js';
 import {pageDialog} from './page-dialog.js';
+import {brandHub} from './brand-dialog.js';
 import {commandDialog} from './command-dialog.js';
 import {chartDialog} from './chart-dialog.js';
 import {qrDialog} from './qr-dialog.js';
@@ -312,6 +313,15 @@ export async function action(ctx, key, value = '', e) {
   if (key === 'paste' || key === 'paste-clip') {
     pasteClip(ctx, key === 'paste' ? ctx.board.latest : ctx.board.get(value));
     if (ctx.narrow()) ctx.selectPanel('');
+    return;
+  }
+  if (key === 'brands') {
+    const changed = await brandHub(ctx);
+    if (changed) {
+      ctx.retail.colors = !!ctx.library.index.market?.profile?.colors.length;
+      ctx.retail.fonts = !!ctx.library.index.market?.profile?.fonts;
+      if (ctx.panel) ctx.selectPanel(ctx.panel);
+    }
     return;
   }
   if (key === 'post-preview') return postPreview(ctx);

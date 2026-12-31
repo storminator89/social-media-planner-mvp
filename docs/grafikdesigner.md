@@ -240,6 +240,20 @@ Die Datei wird lokal gelesen. Takt speichert beim Einfügen die Formen als numer
 - Wähle die Ebene und klicke auf den Stift oder drücke **F2**, um sie zu benennen. Ein leerer Name stellt die automatische Bezeichnung wieder her.
 - Ziehe eine Zeile an die gewünschte Stelle oder nutze die Pfeile. Oben liegt vorne. Über **Mehrere auswählen** kannst du auch per Touch gruppieren. Schloss und Auge sperren eine Ebene oder blenden sie aus.
 
+## Marken und Filialen
+
+Öffne **Marken** oben im Designer. Beim ersten Mal erscheint direkt das Formular. Im Beitrag findest du die Auswahl über **Stile → Marken** oder die Suche mit **Strg + K**. Bei Wochenangeboten kannst du auch den Marktnamen unter **Angebote** öffnen.
+
+[![Marke mit zwei Logovarianten, Farben und drei Schriften im Designer](bilder/designer-marken.jpg)](bilder/designer-marken.jpg)
+
+- Im **Profil** hinterlegst du Namen und Adresse oder einen kurzen Hinweis. Wähle bis zu drei Logos aus der Mediathek oder von deinem Gerät. Klicke eine Variante an, um sie zum Hauptlogo zu machen. Neue Dateien gelangen beim Speichern in die Mediathek. Einfache SVG-Logos werden dafür als PNG gerendert.
+- Unter **Farben** kannst du Töne aus dem Hauptlogo übernehmen. Ändere einen Farbcode oder verschiebe eine Farbe mit den Pfeilen. Die erste Farbe dient als Hintergrund, die zweite für Preisschilder und Akzente. Du kannst bis zu acht Töne hinterlegen. **Schriften** bietet getrennte Einstellungen für Überschrift, Text und Preis.
+- Mit **Neue Marke** oder **Duplizieren** legst du bis zu 20 Marken pro Konto an. **Als Standard** setzt die Auswahl für neue Angebotsvorlagen. **Standard entfernen** lässt die Marke gespeichert. Bisherige Marktprofile erscheinen automatisch in der Liste.
+- Wähle in einem geöffneten Design eine Filiale aus. Bestimme, ob du Name und Adresse, Farben, Schrift oder Logo übernehmen möchtest. Die Vorschau zeigt nur die verfügbaren Optionen. Wechsle zwischen Original und Entwurf mit **Vorher**. Nutze das Positionsraster bei freien Layouts oder belasse das Logo am Platz in der Angebotsvorlage.
+- Bei mehreren Seiten kannst du die aktuelle Seite oder alle Seiten ändern. **Übernehmen** lässt sich in einem Schritt rückgängig machen. Die Auswahl im Beitrag ändert den Standard für zukünftige Angebote nur auf deinen ausdrücklichen Wunsch. Das Löschen einer Marke lässt vorhandene Designs und Bilder unangetastet.
+
+Marken sind Gestaltungsvorgaben in deinem Konto. Für getrennte Zugriffsrechte pro Kunde brauchst du weiterhin getrennte Konten.
+
 ## Wochenangebote
 
 1. Wähle **Frische der Woche** für mehrere Artikel oder **Vorher & jetzt** für ein einzelnes Produkt. Die Vorschau zeigt sofort das gewählte Beitragsformat.

@@ -573,6 +573,25 @@ export async function designerBrowser(context, origin, shots) {
     await locate('[data-store=address]').fill('In der Altstadt · Mo – Sa');
     await click('remember-market');
     await wait('.gd-retail [data-gd=forget-market]');
+    await click('brands');
+    await wait('.gd-kit-hub [data-gd="kit-duplicate"]');
+    await click('kit-duplicate');
+    await wait('.gd-kit-editor [data-kit-field=brand]');
+    await locate('[data-kit-field=brand]').fill('Markt am Fluss');
+    await click('kit-store');
+    await wait('.gd-kit-hub [data-gd="kit-apply"]:enabled');
+    assert.equal(await locate('.gd-kit-heading h3').textContent(), 'Markt am Fluss');
+    await click('kit-apply');
+    await wait('[data-save=saved]');
+    const switchedMarket = await read();
+    assert.equal(switchedMarket.market.brand, 'Markt am Park');
+    assert.equal(
+      switchedMarket.entry.data.pages[0].layers.find(l => l.id === 'brand').text,
+      'Markt am Fluss'
+    );
+    await click('undo');
+    await wait('[data-save=saved]');
+    assert.equal((await read()).entry.data.pages[0].layers.find(l => l.id === 'brand').text, 'Markt am Park');
     await click('brand-card');
     await wait('[data-save=saved]');
     await shot('wochenangebote');

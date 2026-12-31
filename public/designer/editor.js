@@ -1,3 +1,4 @@
+import {brandHub} from './brand-dialog.js';
 import {uid} from './layers.js';
 import {editorState} from './state.js';
 import {autosave} from './library.js';
@@ -55,6 +56,9 @@ function editorHTML(name) {
   </div>`;
 }
 const conflict = err => err?.code === 'DESIGN_CHANGED';
+export function brandLibrary(shared) {
+  return brandHub(shared);
+}
 export function editor(shared, entry, index = 0, saveNow = false) {
   const {root, settings, library, pictures, open, back, exit, task, notify} = shared;
   const q = selector => root.querySelector(selector);

@@ -89,6 +89,7 @@ export function gallery(ctx) {
   root.innerHTML = `<div class="gd-home">
     <header class="gd-bar">${wordmark}<span class="gd-bar-name">Designer</span>
       <div class="gd-home-tabs"></div>
+      ${btn('brands', 'brand-kit', 'Marken', 'gd-gallery-brands', '', 'title="Marken verwalten" aria-label="Marken verwalten"')}
       ${small('close', 'x', 'Designer schließen')}</header>
     <div class="gd-home-scroll"><main class="gd-home-body">
       <div class="gd-gallery-tools">
@@ -260,6 +261,14 @@ export function gallery(ctx) {
   }
   async function act(key, id) {
     if (key === 'close') return exit();
+    if (key === 'brands') {
+      try {
+        if (await ctx.manageBrands()) show();
+      } catch (error) {
+        ctx.notify(error.message, true);
+      }
+      return;
+    }
     if (key.endsWith('-master'))
       return masterAction(ctx, key, id, () => {
         if (key === 'save-master') {

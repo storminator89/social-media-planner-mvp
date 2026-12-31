@@ -370,6 +370,112 @@ test('market defaults are optional and owner-specific, including their logo and 
   await expectCode(await save(data, version), 409, 'MARKET_CHANGED');
 });
 
+test('a single-market record upgrades on explicit write only and preserves other brands and their logos', async t => {
+  const {DB, send, list, media} = await fixture(t);
+  const logo = 'media:' + (await media()).id,
+    alternate = 'media:' + (await media()).id;
+  const profile = {brand: 'Markt im Tal', address: 'Ring 10', logo, colors: ['#17342F', '#FFC655']};
+  const first = crypto.randomUUID();
+  DB.sql
+    .prepare('INSERT INTO planner_market_profiles VALUES(?,?,?)')
+    .run('alice', first, JSON.stringify(profile));
+  const before = (await list()).market;
+  assert.deepEqual(before.profile, profile);
+  assert.equal(before.active, first);
+  assert.equal(
+    DB.sql.prepare('SELECT profile FROM planner_market_profiles').get().profile,
+    JSON.stringify(profile)
+  );
+  const second = {
+    ...before.kits[0],
+    id: crypto.randomUUID(),
+    brand: 'West',
+    colors: [...profile.colors, '#429951'],
+    variants: [alternate],
+    fonts: {title: 'sourceserif4', name: 'inter', price: 'black'},
+    matte: 'dark'
+  };
+  const update = {version: first, active: second.id, kits: [before.kits[0], second]};
+  const save = (value, options) => send('PUT', value, {path: '/designs/brands', ...options});
+  const res = await save(update);
+  assert.equal(res.status, 200);
+  const edited = await res.json();
+  assert.deepEqual((await list()).market, edited);
+  assert.deepEqual(edited.kits, update.kits);
+  assert.equal(edited.profile.brand, 'West');
+  assert.ok(!('variants' in edited.profile));
+  assert.deepEqual((await list('bob')).market, {version: null, profile: null});
+  await expectCode(await save(update), 409, 'MARKET_CHANGED');
+  await expectCode(
+    await save({...update, version: edited.version}, {owner: 'bob'}),
+    409,
+    'DESIGN_ACCOUNT_CHANGED'
+  );
+  const remember = (version, profile) => send('PUT', {version, profile}, {path: '/designs/market'});
+  const quick = await (
+    await remember(edited.version, {...profile, brand: 'West', colors: ['#003040', '#fffccc']})
+  ).json();
+  assert.deepEqual(quick.kits[0], before.kits[0]);
+  assert.deepEqual(quick.kits[1].variants, [alternate]);
+  assert.equal(quick.profile.colors[2], '#429951');
+  const clear = await (await remember(quick.version, null)).json();
+  assert.equal(clear.profile, null);
+  assert.equal(clear.active, null);
+  assert.deepEqual(clear.kits, quick.kits);
+  const third = await (await remember(clear.version, {...profile, address: 'Andere Filiale'})).json();
+  assert.equal(third.kits.length, 3);
+  assert.deepEqual(third.kits.slice(0, 2), quick.kits);
+  const deleted = await (await save({version: third.version, active: null, kits: []})).json();
+  assert.deepEqual((await list()).market, deleted);
+  assert.equal(deleted.profile, null);
+  assert.ok(!deleted.kits);
+});
+test('brands validate variants in the same scoped write and exclude deleted logo files on read', async t => {
+  const {DB, send, list, media} = await fixture(t);
+  const id = crypto.randomUUID(),
+    logo = 'media:' + (await media()).id,
+    other = 'media:' + (await media('bob')).id;
+  const kit = {id, brand: 'Kleine Rösterei', address: '', logo: '', colors: ['#fe1234'], variants: [logo]};
+  const store = body => send('PUT', body, {path: '/designs/brands'});
+  const initial = {version: null, active: id, kits: [kit]};
+  for (const value of [
+    {...initial, active: crypto.randomUUID()},
+    {...initial, kits: [kit, kit]},
+    {...initial, kits: 'not a list'},
+    {...initial, owner: 'bob'},
+    {...initial, kits: []},
+    {...initial, kits: Array.from({length: 21}, () => ({...kit, id: crypto.randomUUID()}))},
+    ...[
+      null,
+      {...kit, id: 'a'},
+      {...kit, brand: ''},
+      {...kit, brand: ' '.repeat(3)},
+      {...kit, address: 'a\nb'},
+      {...kit, colors: Array(9).fill('#cccccc')},
+      {...kit, variants: [other]},
+      {...kit, logo: other},
+      {...kit, variants: [logo, logo]},
+      {...kit, variants: ['https://example.org/a']},
+      {...kit, matte: 'dark'},
+      {...kit, site: 'no'},
+      {...kit, fonts: {title: '__proto__', name: 'inter', price: 'black'}}
+    ].map(bad => ({...initial, kits: [bad]}))
+  ])
+    await expectCode(await store(value), 400, 'INVALID_DESIGN');
+  assert.equal((await list()).market.version, null);
+  const accepted = await store(initial);
+  assert.equal(accepted.status, 200);
+  const saved = await accepted.json();
+  const second = {...kit, id: crypto.randomUUID(), logo, variants: [], matte: 'dark'};
+  assert.equal((await store({version: saved.version, active: second.id, kits: [kit, second]})).status, 200);
+  DB.sql.prepare('DELETE FROM planner_media WHERE owner_id=? AND id=?').run('alice', logo.slice(6));
+  const {market} = await list();
+  assert.equal(market.profile.logo, '');
+  assert.equal(market.profile.matte, undefined);
+  assert.deepEqual(market.kits[0].variants, []);
+  assert.equal((await store({version: market.version, active: id, kits: market.kits})).status, 200);
+});
+
 test('only visible matching product photos are suggested, scoped by owner and removed with their design', async t => {
   const {send, list, media} = await fixture(t);
   const own = await media();
