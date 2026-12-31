@@ -1,4 +1,3 @@
-import {canTransfer} from './page-layers.js';
 import {showBlends} from './blend-panel.js';
 import {rulerPanel} from './ruler-panel.js';
 import {supportsGradient} from './gradients.js';
@@ -61,30 +60,9 @@ const names = {
   stroke: 'Strich bearbeiten',
   opacity: 'Deckkraft',
   gradient: 'Farbverlauf',
-  adjust: 'Element bearbeiten',
-  actions: 'Aktionen'
+  adjust: 'Element bearbeiten'
 };
 
-function actions(s, board) {
-  const item = s.item;
-  return `<div class="gd-actions">
-    ${item?.type === 'text' ? btn('edit', 'edit', 'Text bearbeiten') : ''}
-    ${item?.type === 'photo' ? btn('replace', 'image-plus', 'Foto ersetzen') + btn('background-photo', 'full', 'Als Hintergrund') : ''}
-    ${item && !item.locked ? btn('rename-layer', 'edit', 'Ebene umbenennen') : ''}
-    ${s.selected.some(l => l.type !== 'blank' && !l.hidden && l.opacity > 0) ? btn('save-element', 'folder', 'Als Element speichern') : ''}
-    ${s.data.pages.length > 1 && canTransfer(s.selected) ? btn('pass-layers', 'pages', 'Auf Seiten übertragen') : ''}
-    ${btn('duplicate', 'copy', 'Duplizieren')}
-    ${btn('copy', 'clipboard', 'In Ablage kopieren')}
-    ${s.locked ? '' : btn('cut', 'scissors', 'Ausschneiden')}
-    ${board.entries.length ? btn('clipboard', 'stack', 'Zwischenablage · ' + board.entries.length) : ''}
-    ${btn('lock', s.locked ? 'unlock' : 'lock', s.locked ? 'Entsperren' : 'Sperren')}
-    ${btn('hide', 'hidden', 'Ausblenden')}
-    ${item ? btn('copy-style', 'brush', 'Stil kopieren') + btn('paste-style', 'palette', 'Stil einfügen') : ''}
-    ${btn('panel', 'move', 'Position', '', 'position')}
-    ${btn('panel', 'layers', 'Ebenen', '', 'layers')}
-    ${btn('remove', 'trash', 'Löschen', 'gd-red')}
-  </div>`;
-}
 function templateFilter(ctx) {
   const option = ([id, name]) =>
     `<option value="${esc(id)}" ${id === ctx.filter ? 'selected' : ''}>${esc(name)}</option>`;
@@ -226,7 +204,7 @@ const accepts = (panel, s) => {
   if (panel === 'gradient') return !s.ids.length || supportsGradient(s.item);
   if (['layers', 'templates', 'styles', 'text', 'shapes', 'draw', 'photos', 'colors'].includes(panel))
     return true;
-  if (!s.ids.length || (s.locked && panel !== 'actions')) return false;
+  if (!s.ids.length || s.locked) return false;
   if (['spacing', 'effects', 'fonts', 'lists'].includes(panel)) return s.item?.type === 'text';
   if (panel === 'adjust') return s.ids.length > 1;
   if (panel === 'photo') return s.item?.type === 'photo';
@@ -306,8 +284,6 @@ export function sidePanels(ctx) {
           return rulerPanel(ctx);
         case 'layers':
           return layerList(ctx);
-        case 'actions':
-          return actions(s, ctx.board);
         case 'gradient':
           return gradientsPanel(ctx);
         case 'styles':

@@ -57,16 +57,28 @@ Die Filiale wechselt, das Sortiment bleibt. Ändere den Namen auf einer Seite un
 
 Bei selbst aufgebauten Seiten hilft ein eindeutiger Ebenenname. Benenne die Ebenen mit **F2** auf jeder Seite gleich, etwa „Filiale“. Gesperrte und ausgeblendete Ziele bleiben unverändert. **Detail** vergrößert den Ausschnitt, **Vorher** zeigt den Vergleich. Wähle die gewünschten Seiten und bestätige. Du kannst alles in einem Schritt rückgängig machen.
 
+## Aktionen direkt am Motiv
+
+Klicke mit der rechten Maustaste ins Motiv oder tippe bei einer Auswahl auf **…**. Auch **Umschalt + F10** öffnet das Menü.
+
+![Auswahl zwischen Foto und Preisaufkleber am selben Punkt](bilder/designer-ebenenauswahl.jpg)
+
+- Liegt das Foto unter einem Aufkleber, öffne **Hier auswählen**. Fahre mit der Maus über die Miniaturen oder bewege die Auswahl mit den Pfeiltasten. Der Rahmen im Motiv zeigt dir die jeweilige Ebene. Ein Klick wählt auch innerhalb einer Gruppe nur diese Ebene aus.
+- Unter **Anordnen** rückst du die Auswahl schrittweise oder direkt ganz nach vorn oder hinten. Gesperrte Ebenen lassen sich gezielt auswählen und entsperren.
+- **Hier einfügen** setzt die letzte Kopie aus der Designer-Ablage an die angeklickte Stelle. Ziehe einen anderen Eintrag aus **Elemente → Zwischenablage** ins Motiv.
+- Unter **Weitere Aktionen** kannst du zum Beispiel den Stil kopieren, die Auswahl dauerhaft speichern oder auf andere Seiten übertragen.
+- **←** führt zum übergeordneten Menü, **Esc** zurück zum Motiv.
+
 ## Zwischenablage
 
-Wähle ein Logo, ein Foto, Text oder mehrere Ebenen und drücke **Strg + C** oder **⌘ + C**. Per Touch geht das über **… → In Ablage kopieren**. Wechsle über den Zurück-Pfeil in ein anderes Design.
+Wähle ein Logo, ein Foto, Text oder mehrere Ebenen und drücke **Strg + C** oder **⌘ + C**. Per Touch geht das über **… → Kopieren**. Wechsle über den Zurück-Pfeil in ein anderes Design.
 
 ![Kopierte Ebenen im Designer mit Originalposition und Vorschau](bilder/designer-ablage.jpg)
 
 - Öffne **Elemente → Zwischenablage** oder drücke **Strg + Umschalt + V**. Wähle eine Vorschau und füge sie an der Originalposition oder zentriert ein. Ziehe einen der drei jüngsten Einträge direkt aus **Elemente** an die gewünschte Stelle.
 - Für Text oder Fotos kannst du den Inhalt austauschen und das bestehende Layout behalten. Wähle zuerst das Ziel im Motiv und dann in der Ablage **Nur Text ersetzen** oder **Nur Foto ersetzen**. Bei einem Preis aktualisiert Takt auch den zugehörigen Rabatt.
 - **Strg + V** fügt die letzte per Tastatur kopierte Auswahl ein. Text von außerhalb wird zu einem eigenen Textfeld. Innerhalb eines Textfelds kannst du normal schreiben und einfügen. **Strg + X** schneidet entsperrte Ebenen aus. Am Mac gilt jeweils **⌘**.
-- Die acht letzten Auswahlen bleiben bis zum Schließen des Designers im aktuellen Tab. Für spätere Sitzungen nutze **… → Als Element speichern**.
+- Die acht letzten Auswahlen bleiben bis zum Schließen des Designers im aktuellen Tab. Für spätere Sitzungen nutze **… → Weitere Aktionen → Als Element speichern**.
 
 ## Im Designer suchen
 

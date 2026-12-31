@@ -1,3 +1,4 @@
+import {canvasSelection} from './canvas-options.js';
 import {drawFillAxis, gradientsFor, previewAxis} from './gradient-handles.js';
 import {assignFill} from './gradients.js';
 import {drawControls, moveControl} from './stroke-nodes.js';
@@ -779,10 +780,14 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
   listen(viewer, 'contextmenu', e => {
     if (e.target.closest('.gd-inline')) return;
     e.preventDefault();
-    if (drawing || editingNodes) return;
-    const item = hits(s.layers, point(e))[0];
-    if (item && !s.ids.includes(item.id)) s.select(findGroup(s.layers, item).map(l => l.id));
-    if (item) dispatch('tools');
+    if (drawing || editingNodes || crop || pinch || ghost || rulers.busy || e.target.closest('button'))
+      return;
+    if (drag || brush) cancel();
+    stopText();
+    lastTap = null;
+    const ids = paper.contains(e.target) ? canvasSelection(s, point(e)) : [];
+    if (ids.length !== s.ids.length || ids.some((id, i) => s.ids[i] !== id)) s.select(ids);
+    dispatch('tools', '', e);
   });
   listen(viewer, 'dblclick', e => {
     if (!e.target.closest('.gd-inline')) e.preventDefault();
@@ -813,6 +818,9 @@ export function surface({s, root, pictures, notify, update, dispatch, selectionC
       return !!brush;
     },
     dropPreview,
+    previewOutline(item) {
+      place(hover, item ? selectionBox([item]) : null, scale);
+    },
     cancel,
     point,
     editNodes,

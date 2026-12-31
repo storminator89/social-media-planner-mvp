@@ -21,8 +21,7 @@ export function rememberSelection(ctx, cut, e) {
     }
   }
   if (cut) s.remove();
-  if (ctx.panel === 'actions') ctx.selectPanel(ctx.narrow() ? '' : 'shapes');
-  else if (ctx.panel === 'shapes' && !cut) ctx.update('select');
+  if (ctx.panel === 'shapes' && !cut) ctx.update('select');
   notify(cut ? 'Ausgeschnitten.' : 'In die Zwischenablage kopiert.');
 }
 
@@ -30,7 +29,7 @@ function addPreviews(ctx, root, thumbs) {
   for (const canvas of root.querySelectorAll('canvas[data-clip]')) {
     const sample = clipSample(ctx.board.get(canvas.dataset.clip));
     const colored = sample.page.layers.filter(l => l.color && /^#[a-f0-9]{6}$/i.test(l.color));
-    if (colored.length && colored.every(l => contrastInk(l.color) === '#000000'))
+    if (colored.length && colored.filter(l => contrastInk(l.color) === '#000000').length > colored.length / 2)
       canvas.parentElement.classList.add('gd-clip-dark');
     thumbs.add(canvas, () => sample.page, sample.size, 440);
   }
@@ -186,7 +185,7 @@ export function clipboardDialog(ctx) {
     'close',
     () => {
       thumbs.clear();
-      if (['actions', 'shapes'].includes(ctx.panel)) ctx.update('select');
+      if (ctx.panel === 'shapes') ctx.update('select');
     },
     {once: true}
   );

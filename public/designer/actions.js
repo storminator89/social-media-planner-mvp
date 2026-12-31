@@ -1,3 +1,4 @@
+import {canvasMenu} from './canvas-menu.js';
 import {rememberSelection, clipboardDialog} from './clipboard-ui.js';
 import {pasteClip} from './clipboard.js';
 import {pageLayersDialog} from './page-layers-dialog.js';
@@ -447,7 +448,7 @@ export async function action(ctx, key, value = '', e) {
     case 'close-panel':
       return selectPanel('');
     case 'tools':
-      return selectPanel(ctx.panel === 'actions' ? '' : 'actions');
+      return canvasMenu(ctx, e);
     case 'undo':
     case 'redo': {
       const owner = stage.edit.active,
