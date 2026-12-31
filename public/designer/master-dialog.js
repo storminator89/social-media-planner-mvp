@@ -377,7 +377,7 @@ function masterDialog(ctx, source, {parent, editing = false, refresh, entry}) {
           if (ctx.narrow()) ctx.selectPanel('');
         } else {
           modal.close();
-          ctx.open({id: uid(), version: null, data}, 0, true);
+          await ctx.open({id: uid(), version: null, data}, 0, true);
         }
       }
     } catch (error) {

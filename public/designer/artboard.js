@@ -82,14 +82,14 @@ export function artboard(template, size, background) {
   };
 }
 
-export const white = '#ffffff',
-  ink = '#14142b',
-  paper = '#fff9ed',
-  crimson = '#fb4e2f',
-  blue = '#2441d6',
-  citrus = '#e5ff51';
-export const left = {align: 'left'},
-  right = {align: 'right'};
+export const white = '#ffffff';
+export const ink = '#14142b';
+export const paper = '#fff9ed';
+export const crimson = '#fb4e2f';
+export const blue = '#2441d6';
+export const citrus = '#e5ff51';
+export const left = {align: 'left'};
+export const right = {align: 'right'};
 export const display = {align: 'left', tracking: -0.047, leading: 0.98};
 export function template(id, name, category, background, draw, options = {}) {
   return {

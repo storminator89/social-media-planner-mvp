@@ -1,3 +1,4 @@
+import {packDesigner} from './designer.mjs';
 import {open,readdir,readFile} from 'node:fs/promises';
 import {constants} from 'node:fs';
 import {extname,join,relative,sep} from 'node:path';
@@ -38,5 +39,7 @@ export async function collectAssets(directory=publicRoot){
   // A hosted build must always use the authenticated bootstrap, even for
   // a frozen UI being served by the current backend during recovery.
   assets['/bootstrap.mjs'].body=await readFile(new URL('../../worker/bootstrap.mjs',import.meta.url),'utf8');
+  // Frozen recovery snapshots retain their own, unmodified module graph.
+  if(directory===publicRoot)packDesigner(assets);
   return assets;
 }

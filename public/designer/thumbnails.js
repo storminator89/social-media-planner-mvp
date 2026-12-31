@@ -1,16 +1,33 @@
 import {paint} from './render.js';
 
-export function thumbnails(pictures, root = null) {
+export function thumbnails(pictures, root = null, parallel = Infinity) {
+  let queue = [],
+    running = 0;
+  function pump() {
+    while (queue.length && running < parallel) {
+      const canvas = queue.shift();
+      if (!canvas.isConnected || !pending.has(canvas)) continue;
+      observer.unobserve(canvas);
+      running++;
+      void draw(canvas, pending.get(canvas)).finally(() => {
+        running--;
+        pump();
+      });
+    }
+  }
   const pending = new WeakMap();
   const observer = new IntersectionObserver(
     entries => {
       for (const entry of entries) {
         const canvas = entry.target;
-        if (entry.isIntersecting) {
-          observer.unobserve(canvas);
-          void draw(canvas, pending.get(canvas));
-        }
+        if (!entry.isIntersecting) {
+          queue = queue.filter(node => node !== canvas);
+        } else if (!queue.includes(canvas)) queue.push(canvas);
       }
+      // Render the visible covers before secondary carousel previews.
+      if (Number.isFinite(parallel))
+        queue.sort((a, b) => Number(!!a.dataset.extraPage) - Number(!!b.dataset.extraPage));
+      pump();
     },
     // Inside a scroll port the document viewport's margin is clipped.
     // Prefetch a little below the visible row without drawing every tile.
@@ -42,6 +59,7 @@ export function thumbnails(pictures, root = null) {
       observer.observe(canvas);
     },
     clear() {
+      queue = [];
       observer.disconnect();
     }
   };

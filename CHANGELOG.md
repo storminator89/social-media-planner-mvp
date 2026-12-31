@@ -1,3 +1,9 @@
+## On-demand hosted designer
+
+- Group the private gallery and editor as two independently loaded ES modules. Keep all existing import URLs and the separate retouch worker. No new dependency, CDN, runtime code evaluation or account storage.
+- Load only visible fonts and images as needed, prioritize cover thumbnails over secondary slides, and prepare edit tools on card hover, focus or touch. Recovery snapshots keep their own assets.
+- Check every source module export, all 212 template documents and chunk imports against the production build. Reject missing or cyclic dependencies before writing a release.
+
 ## Designer actions at the selection
 
 - Open a compact menu by right-click, the more button or Shift + F10. Pick individual overlapping layers with a live outline and miniatures. Reorder, lock, edit or paste at the clicked point without moving the canvas.
