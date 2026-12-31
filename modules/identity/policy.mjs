@@ -1,6 +1,23 @@
 // Configuration comes from the operator. A request can never choose a tenant,
 // an upstream origin, an OAuth client or the storage bindings.
 export const callbackPath = '/auth/google/callback';
+// Only public stock identifiers can leave the sign-in page. These are
+// catalogue entries, never a user's document ID, search term or URL.
+const printedSubjects = [
+  'ramenbowl burgerstack tacotime pizzaslice forkswirl fishbar sushipair baobox chefhat',
+  'greenshop citrusbox avocadopair marketstand milklove wheatbundle cartdash giftprice gardencrate',
+  'sailday mountainhut citypassport vancamp castletrip flyhigh palmview snowline snorkelbay',
+  'catvinyl soundfruit beatsdeck mixplate micnight brasssolo rockstar pianotime',
+  'silkface heelsup bagdrop scentpump goldring kicksole shadesclub freshcut',
+  'racingwheel tabletennis goalboots roadrun rockhold heavybells yogaday skatelife',
+  'cafetower breadrise italiancup gelatotime cakeparty pieclub macaronday filtercoffee pinkshake',
+  'pixelhouse wheelpot knitcraft lightarch paintmix analogcam foldcrane workshopkit',
+  'planboard liftoff robopal teamshake megaphone datacube letterpress trophywin',
+  'rocketduck dinoplay littlepaws orcapool circuslion kitewind schoolbag longdog',
+  'sunmask citrusbird pearbranch freshbunch sunflower pottedpal watercan butterflyfly',
+  'filmshow discoball showbooth fizznight giftwrap fireworks stagemask paperlight'
+].flatMap(row => row.split(' '));
+
 // Fixed read-only destinations. A push or bookmark can resume a screen
 // without carrying post IDs, invite tokens or arbitrary URL data into OAuth.
 export const plannerEntries = Object.freeze([
@@ -18,6 +35,7 @@ export const plannerEntries = Object.freeze([
   '/#designer?collection=freistil',
   '/#designer?collection=themen',
   '/#designer?collection=illustrationen',
+  ...printedSubjects.map(id => '/#designer?motiv=' + id),
   '/#archive',
   '/#insights',
   '/#connections'

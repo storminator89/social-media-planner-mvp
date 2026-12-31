@@ -23,11 +23,11 @@ export function printColors(entry) {
   return {bg, fg, accent, onAccent, paper};
 }
 
-export function printBoard(a, entry) {
+export function printBoard(a, entry, subject = entry) {
   const {at, text, shape, banner, wide} = a;
   const {bg, fg, accent, onAccent, paper} = printColors(entry);
   function figure(box) {
-    a.page.layers.push(...illustrationLayers(entry, a.box(box)));
+    a.page.layers.push(...illustrationLayers(subject, a.box(box)));
   }
   function mast({
     color = fg,

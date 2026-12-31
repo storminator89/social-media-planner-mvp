@@ -47,7 +47,7 @@ Die Screenshots zeigen die aktuelle Oberfläche mit Beispieldaten aus der fiktiv
 
 Öffne **Mehr → Designer** oder starte im Beitragseditor. Wähle aus 356 Vorlagen und 77 Formaten. Mit **Strg + K** oder **⌘ + K** [findest du Vorlagen, Ebenen und Werkzeuge](docs/grafikdesigner.md#im-designer-suchen).
 
-- Unter **[Illustrationen](docs/grafikdesigner.md#illustrationen)** findest du 100 fertige Vorlagen aus zwölf Themenbereichen. Ändere einzelne Formen oder ziehe das ganze Motiv über **Elemente → Illustrationen** in deinen Beitrag.
+- Unter **[Illustrationen](docs/grafikdesigner.md#illustrationen)** findest du 100 fertige Vorlagen aus zwölf Themenbereichen. [Wechsle das Motiv](docs/grafikdesigner.md#motiv-wechseln) mit Vorschau, bearbeite einzelne Formen oder ziehe die Grafik über **Elemente → Illustrationen** in deinen Beitrag.
 - **[Themen](docs/grafikdesigner.md#themen)** bündelt alle Vorlagen in zwölf Bildwelten. Wähle zum Beispiel Markt, Reisen oder Musik. Unter **Motive** startest du mit einem einzelnen Foto oder freigestellten Produkt.
 - **[Freistil](docs/grafikdesigner.md#freistil)** bringt Collagen, Plakate und zwei Karussells direkt in die Vorlagenauswahl. Unter **Elemente → Freistil** ziehst du einzelne Aufkleber in jedes Design und änderst die Schrift.
 - **[Edition](docs/grafikdesigner.md#edition)** enthält zwölf Einzelmotive und vier Karussells. Passe Datum und Treffpunkt für den nächsten Lauf an oder ersetze im Wochenangebot Produktfoto, Preis und Logo.

@@ -1,3 +1,4 @@
+import {illustrationLayers} from './illustration-art.js';
 import {printVariant} from './illustration-templates.js';
 import {previewSwipe} from './preview-swipe.js';
 import {popup} from './ui.js';
@@ -14,24 +15,33 @@ const currentId = template => {
   const settings = offerStyle(template);
   return settings ? 'catalog-' + settings.style : template;
 };
-export function switchLayout(ctx, initial = '', fallback = null) {
+export function switchSubject(ctx) {
+  return switchLayout(ctx, '', null, true);
+}
+export function switchLayout(ctx, initial = '', fallback = null, subject = false) {
   const {root, s, pictures, notify} = ctx;
   const snapshot = structuredClone(s.data);
   const start = s.index;
-  const session = layoutSession(snapshot, start);
+  const session = layoutSession(snapshot, start, subject);
   const requested = currentId(initial);
   if (!session || (initial && !session.active.choices.some(c => c.id === requested))) {
     if (fallback) return fallback();
+    if (subject) return notify('Das Motiv fehlt oder enthält gesperrte bzw. ausgeblendete Teile.', true);
     return notify('Für diese Seite ist kein passendes Layout verfügbar.');
   }
   const {active} = session;
-  const old = currentId(active.page.template);
-  const first = initial ? requested : active.choices.find(c => c.id !== old)?.id || old;
+  const old = subject ? 'subject-' + active.variant.subject.id : currentId(active.page.template);
+  const first = subject ? old : initial ? requested : active.choices.find(c => c.id !== old)?.id || old;
   const options = {
     colors: !!(active.sales && ctx.retail?.colors),
     fonts: !!(active.sales && ctx.retail?.fonts)
   };
-  const modal = popup(root, 'Layout wechseln', switchView(active, fallback), 'gd-layout-switch');
+  const modal = popup(
+    root,
+    subject ? 'Motiv wechseln' : 'Layout wechseln',
+    switchView(active, fallback),
+    'gd-layout-switch' + (subject ? ' gd-subject-switch' : '')
+  );
   const q = selector => modal.querySelector(selector);
   const list = q('.gd-switch-list'),
     field = q('[type=search]'),
@@ -62,13 +72,25 @@ export function switchLayout(ctx, initial = '', fallback = null) {
       l =>
         source.choices.some(c => c.id === l.id) &&
         (!group?.value || group.value === l.group) &&
-        match(layoutTitle(l) + ' ' + l.group + ' ' + (l.template?.tags || ''))
+        match(layoutTitle(l) + ' ' + l.group + ' ' + (l.tags || l.template?.tags || ''))
     );
     thumbs.clear();
     const oldScroll = list.scrollTop;
     const oldLeft = list.scrollLeft;
     list.innerHTML = choices.map(layoutTile).join('') || '<p class="gd-empty">Keine Treffer.</p>';
-    for (const [i, node] of list.querySelectorAll('canvas').entries())
+    for (const [i, node] of list.querySelectorAll('canvas').entries()) {
+      if (subject) {
+        thumbs.add(
+          node,
+          () => ({
+            background: 'transparent',
+            layers: illustrationLayers(choices[i].art, {x: 40, y: 40, w: 920, h: 920})
+          }),
+          {width: 1000, height: 1000},
+          260
+        );
+        continue;
+      }
       thumbs.add(
         node,
         async () => {
@@ -79,6 +101,7 @@ export function switchLayout(ctx, initial = '', fallback = null) {
         active.size,
         320
       );
+    }
     list.scrollTop = oldScroll;
     list.scrollLeft = oldLeft;
     press('to', id);
@@ -86,6 +109,7 @@ export function switchLayout(ctx, initial = '', fallback = null) {
   function controls() {
     const pages = session.matching(id);
     all.parentElement.hidden = pages.length < 2;
+    if (subject) all.closest('.gd-switch-options').hidden = pages.length < 2;
     all.nextElementSibling.textContent =
       pages.length === snapshot.pages.length
         ? 'Alle ' + pages.length + ' Seiten'
@@ -134,7 +158,7 @@ export function switchLayout(ctx, initial = '', fallback = null) {
       note.textContent = before
         ? ''
         : [
-            count ? count + ' Artikel' : '',
+            subject ? preview.layout.art.labels.length + ' Ebenen' : count ? count + ' Artikel' : '',
 
             extras
               ? extras + (extras === 1 ? ' weitere Ebene' : ' weitere Ebenen') + ' an gleicher Stelle'
@@ -144,7 +168,8 @@ export function switchLayout(ctx, initial = '', fallback = null) {
             .join(' · ');
       ready = preview;
       modal.dataset.ready = 'true';
-      button('copy').disabled = button('use').disabled = before;
+      button('copy').disabled = before;
+      button('use').disabled = before || (subject && id === old && !all.checked);
     } catch (e) {
       if (!current()) return;
       stage.hidden = true;
@@ -162,7 +187,7 @@ export function switchLayout(ctx, initial = '', fallback = null) {
     void refresh();
   }
   async function use(copy) {
-    if (!ready || before || ctx.busy()) return;
+    if (!ready || before || ctx.busy() || (!copy && button('use').disabled)) return;
     if (s.index !== start || JSON.stringify(s.data) !== JSON.stringify(snapshot)) {
       modal.close();
       return notify('Die Seite wurde geändert. Bitte erneut öffnen.', true);
@@ -181,7 +206,7 @@ export function switchLayout(ctx, initial = '', fallback = null) {
       },
       {event: 'format', index, select: []}
     );
-    ctx.selectPanel(ctx.narrow() ? '' : active.sales ? 'offers' : 'quick');
+    ctx.selectPanel(ctx.narrow() ? '' : active.sales || active.retail ? 'offers' : 'quick');
     ctx.stage.focus();
   }
   function filter() {

@@ -1,3 +1,9 @@
+## Switch illustrations
+
+- Preview a different drawing inside an existing poster or offer, keeping its layout, added layers, text, logo and price fields. Apply one undoable change to compatible pages or open a separate copy.
+- Open a stock illustration as a fresh design through an allowlisted link. Keep draft IDs, edits and account data out of links and OAuth requests.
+- Decode vector thumbnails only when needed. Test direct links, layout and size changes, protected parts and near-limit pages.
+
 ## 100 illustrated templates
 
 - Add 65 original subjects, bringing the gallery to 100 ready-to-use posts and 100 corresponding vector groups across twelve topics. Name all 2,573 parts in German.
