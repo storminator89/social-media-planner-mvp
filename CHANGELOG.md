@@ -1,3 +1,9 @@
+## Preview artwork in six product scenes
+
+- Show a page, layer selection, brand logo or private image on a sidewalk sign, circular, coffee cup, shopping bag, phone or can. Preview the actual artwork on every tile.
+- Drag, pinch or use the keyboard to position artwork, adjust the material and compare the blank scene. Keep the print area aligned during channel resizing.
+- Download locally or add a new editable page. Upload only the selected artwork on explicit adoption. Reuse an existing image when switching scenes, and preserve the source design.
+
 ## Place photos and logos on flat and curved surfaces
 
 - Shape a photo in place with four draggable corners, a grid and exact coordinates. Start from eight presets and adjust curvature, wrap and shading.

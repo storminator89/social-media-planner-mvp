@@ -47,6 +47,13 @@ export function commandTools(tool, {s, assist, market, week}) {
     panel('Angebote bearbeiten', 'offers', 'shop', 'Preise Markt Produkt Artikel Rabatt Flyer Prospekt');
   else if (s.layers.length) panel('Inhalte ändern', 'quick', 'adjustments', 'Text Foto schnell austauschen');
   tool(
+    'Mockups',
+    'mockup',
+    'mockup',
+    '',
+    'Produktvorschau Aufsteller Prospekt Becher Logo Tasche Display Smartphone Verpackung Dose Aufdruck'
+  );
+  tool(
     'Panorama-Karussell',
     'panorama',
     'panorama',

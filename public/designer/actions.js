@@ -1,3 +1,4 @@
+import {mockupDialog} from './mockup-dialog.js';
 import {combineDialog} from './combine-dialog.js';
 import {penDialog} from './pen-dialog.js';
 import {vectorDialog, vectorSave} from './vector-dialog.js';
@@ -416,6 +417,8 @@ export async function action(ctx, key, value = '', e) {
       return seriesDialog(ctx);
     case 'find':
       return findAndReplace(ctx);
+    case 'mockup':
+      return mockupDialog(ctx);
     case 'panorama':
       if (value) s.select([value]);
       return panoramaDialog(ctx);

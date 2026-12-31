@@ -150,6 +150,7 @@ function shapeTools(item) {
 }
 function photoTools(item) {
   return (
+    (item.id === 'mockup-print' ? btn('mockup', 'mockup', 'Mockup bearbeiten', 'gd-soft') : '') +
     btn('replace', 'image-plus', 'Ersetzen') +
     (item.grid ? btn('collage', 'design', 'Collage', '', 'edit') : '') +
     divider +

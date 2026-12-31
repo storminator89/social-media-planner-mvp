@@ -25,6 +25,7 @@ const custom = {
   scissors: 'M8 6a3 3 0 1 0-6 0 3 3 0 0 0 6 0 M8 18a3 3 0 1 0-6 0 3 3 0 0 0 6 0 M7 8l14 13 M7 16 21 3',
   stack: 'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5',
   perspective: 'M4 3l16 4v10L4 21V3zM4 12h16M12 5v14 M2 3h4M2 21h4',
+  mockup: 'M12 2.4 21 7.5V17L12 22 3 17V7.5zM3 7.5l9 5 9-5M12 12.5V22M7.5 5l9 5v4.5',
   panorama: 'M2 5Q12 8 22 5V19Q12 16 2 19ZM8.5 6.5V17M15.5 6.5V17',
   handle: 'M9 5h.2M15 5h.2M9 12h.2M15 12h.2M9 19h.2M15 19h.2',
   pages: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',

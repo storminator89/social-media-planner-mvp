@@ -200,6 +200,12 @@ export const marketArtwork = Object.freeze([
   'beans'
 ]);
 export const designArtwork = Object.freeze({
+  mockboard: 'Aufsteller · Blumenladen und Bäckerei · Mockup',
+  mockpaper: 'Prospekt · Wochenangebote am Markt · Mockup',
+  mockcup: 'Kaffeebecher · Café · Mockup',
+  mockbag: 'Stofftasche · Frische Einkäufe · Mockup',
+  mockphone: 'Smartphone · Display · Mockup',
+  mockcan: 'Getränkedose · Sommer · Mockup',
   pastries: 'Frühstück · Croissant, Zimtschnecke und Schokobrötchen · Panorama',
   alpinerail: 'Alpenbahn · Herbst im Gebirge · Panorama',
   berryfarm: 'Beerenmarkt · Erdbeeren, Heidelbeeren und Himbeeren · Panorama',
@@ -947,7 +953,17 @@ function layerOptions(item, keys) {
     optional('valign', v => expect(['top', 'middle', 'bottom'].includes(v)));
   } else if (item.type === 'photo') {
     optional('projection', value => {
-      fields(value, ['corners', 'curve', 'wrap', 'shade']);
+      const imprint = Object.hasOwn(value ?? {}, 'imprint');
+      fields(value, ['corners', 'curve', 'wrap', 'shade', ...(imprint ? ['imprint'] : [])]);
+      if (imprint) {
+        const display = Object.hasOwn(value.imprint ?? {}, 'display');
+        fields(value.imprint, ['aspect', 'scale', 'stretch', ...(display ? ['display'] : [])]);
+        if (display) color(value.imprint.display);
+        const {aspect, scale, stretch} = value.imprint;
+        expect(Number.isInteger(aspect) && Number.isInteger(scale) && typeof stretch === 'boolean');
+        between(aspect, 100, 100000);
+        between(scale, 10, 250);
+      }
       expect(validCorners(value.corners));
       for (const name of ['curve', 'wrap', 'shade']) expect(Number.isInteger(value[name]));
       between(value.curve, -45, 45);

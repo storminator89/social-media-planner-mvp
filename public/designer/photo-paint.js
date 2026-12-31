@@ -151,6 +151,10 @@ function drawBase(ctx, item, image) {
   const {w, h} = item;
   framePath(ctx, item);
   ctx.clip();
+  if (item.projection?.imprint?.display) {
+    ctx.fillStyle = item.projection.imprint.display;
+    ctx.fillRect(0, 0, w, h);
+  }
   if (!image) {
     ctx.fillStyle = '#e7e5ef';
     ctx.fillRect(0, 0, w, h);

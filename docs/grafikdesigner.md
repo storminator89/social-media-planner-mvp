@@ -361,6 +361,20 @@ Wähle unter **Vorlagen → Fotokunst** eines der zehn Motive. Bei „Meeresluft
 
 In einer **eigenen Vorlage** kannst du für Schriftzug und Foto getrennte Schnellfelder festlegen. Bei **Serie aus Tabelle** lässt sich z. B. „Titel“ mit der Überschrift und „Bild“ mit einer Datei aus der Mediathek verknüpfen. Der Bildausschnitt gilt für die Serie und lässt sich anschließend auf jeder Seite einzeln anpassen.
 
+## Mockups
+
+Unter **Fotos → Mockups** und **Verwenden → Mockups** kannst du ein Angebot in einer echten Umgebung zeigen. Probiere etwa **Frische der Woche** auf einem Prospekt oder dem Aufsteller vor dem Laden.
+
+1. Wähle eine Seite, die markierten Ebenen, ein Logo aus **Marken** oder ein Bild aus der Mediathek. Über das Upload-Symbol öffnest du eine Datei vom Gerät. Ein unterstütztes SVG lässt sich als Aufdruck verwenden.
+2. Wechsle zwischen Aufsteller, Prospekt, Becher, Stofftasche, Handy und Dose. Die kleinen Vorschauen zeigen schon dein Motiv.
+3. **Einpassen** zeigt das vollständige Motiv. **Füllen** füllt die Fläche mit einem Ausschnitt. **Dehnen** passt Breite und Höhe einzeln an. Ziehe den Aufdruck in der Vorschau an die richtige Stelle. Mit zwei Fingern oder dem Regler änderst du die Größe.
+4. Über das Auge siehst du die leere Szene. Mit **Material durchscheinen lassen** bleiben Schatten und Papierstruktur sichtbar. Auf dem Handy kannst du die Displayfarbe wählen.
+5. Mit **Download** bekommst du direkt ein JPEG. **Seite hinzufügen** legt die Szene als eigene Seite im Design an. Foto und Aufdruck sind separate Ebenen. Die ursprüngliche Seite bleibt bearbeitbar.
+
+Takt speichert neue Aufdrucke aus Seiten, Auswahlen oder SVG-Dateien beim Übernehmen als Bild in der privaten Mediathek. Der Aufdruck zeigt den Stand zum Zeitpunkt der Übernahme. Ändert sich ein Preis, wähle den Aufdruck, öffne **Mockup bearbeiten** und wähle unter **Motiv** die aktualisierte Seite. **Als Kopie** erhält den bisherigen Stand zum Vergleichen.
+
+[![Die Wochenangebote als Prospekt und die sechs Szenen mit eigenem Motiv](bilder/designer-mockups.jpg)](bilder/designer-mockups.jpg)
+
 ## Fotos bearbeiten
 
 Ziehe ein Foto auf ein bestehendes Bild, um das Motiv im Rahmen zu wechseln. Der Designer unterstützt JPEG, PNG und WebP bis 20 MiB pro Datei.

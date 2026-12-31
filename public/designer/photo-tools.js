@@ -119,6 +119,7 @@ export function photoPanel({s, stage, photoTab}) {
         ${btn('cutout', 'cutout', 'Freistellen', 'gd-outline')}
       </div>
       <div class="gd-row gd-photo-edits">${btn('panorama', 'panorama', item.panorama ? 'Panorama bearbeiten' : 'Panorama', item.panorama ? 'gd-soft' : 'gd-outline')}${item.panorama ? small('detach-panorama', 'image', 'Einzelfoto mit ganzem Motiv verwenden') : ''}</div>
+      ${item.id === 'mockup-print' ? btn('mockup', 'mockup', 'Mockup bearbeiten', 'gd-soft') : ''}
       ${btn('perspective', 'perspective', item.projection ? 'Perspektive bearbeiten' : 'Perspektive', item.projection ? 'gd-soft' : 'gd-outline')}
       ${btn('trace-photo', 'trace', 'In Pfade umwandeln', 'gd-outline')}
       ${btn('recolor', 'palette', item.recolor ? 'Farbtausch · ' + item.recolor.spots.length : 'Farbtausch', item.recolor ? 'gd-soft' : 'gd-outline')}
