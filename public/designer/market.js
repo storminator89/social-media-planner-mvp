@@ -242,6 +242,14 @@ export function suggestedAlt(page, name) {
         .join('. ');
   return (text || name).replace(/\s+/g, ' ').trim().slice(0, 500).toWellFormed();
 }
+// Preview and handoff must agree on whether a previously generated caption
+// still belongs to this design. A user edit always wins.
+export function captionOffer({host, initialCaption}, doc) {
+  const initial = suggestedCaption(doc);
+  const changed = !!(host.replacing && initialCaption && initialCaption !== initial);
+  const matching = changed && doc.pages.length === 1 && host.linkedCaption === initialCaption;
+  return {changed, matching, proposed: host.hasText && !matching ? '' : initial};
+}
 export function suggestedCaption(doc) {
   const page = doc.pages[0];
   if (!page || !weeklyPage(page)) return '';

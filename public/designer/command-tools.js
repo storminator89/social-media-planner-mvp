@@ -4,6 +4,15 @@ import {designLimits} from '../workflows/design-model.mjs';
 // and destructive replacement stay in the normal confirmation flows.
 export function commandTools(tool, {s, assist, market, week}) {
   const panel = (name, key, icon, tags = '', target = '') => tool(name, icon, 'panel', key, tags, target);
+  tool(
+    'Beitragsvorschau',
+    'eye',
+    'post-preview',
+    '',
+    'Vollbild Kanal Feed Instagram Story ansehen prüfen Vorschau Sicherheitsbereich Karussell Swipe',
+    '',
+    'P'
+  );
   tool('Text hinzufügen', 'text', 'add-type', 'body', 'Schreiben Textfeld Beschriftung einfügen', '', 'T');
   tool('Überschrift hinzufügen', 'type', 'add-type', 'title', 'Titel Headline Text');
   if (market)

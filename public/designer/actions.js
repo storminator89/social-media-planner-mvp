@@ -1,3 +1,4 @@
+import {postPreview} from './post-preview.js';
 import {canvasMenu} from './canvas-menu.js';
 import {rememberSelection, clipboardDialog} from './clipboard-ui.js';
 import {pasteClip} from './clipboard.js';
@@ -296,7 +297,7 @@ function onSelection(ctx, key, value, e) {
 export async function action(ctx, key, value = '', e) {
   const {s, stage, root, selectPanel, task, notify} = ctx;
   const hadText = !!stage.edit.active;
-  if ((key === 'command' || key === 'page-grid') && stage.crop)
+  if ((key === 'command' || key === 'page-grid' || key === 'post-preview') && stage.crop)
     return notify('Schließe zuerst den Zuschnitt ab.');
   if (cropAction(ctx, key, value)) return;
   if (stage.painting && key !== 'paint-style') {
@@ -310,6 +311,7 @@ export async function action(ctx, key, value = '', e) {
     if (ctx.narrow()) ctx.selectPanel('');
     return;
   }
+  if (key === 'post-preview') return postPreview(ctx);
   if (key === 'command') return commandDialog(ctx);
   if (key === 'page-grid') return pageDialog(ctx);
   if (key === 'pass-layers') return pageLayersDialog(ctx);

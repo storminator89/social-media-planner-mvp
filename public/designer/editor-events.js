@@ -15,6 +15,8 @@ const keyMap = [
   ['T · R · C', 'Text, Rechteck, Kreis'],
   ['D', 'Zeichnen ein/aus'],
   ['G', 'Seitenübersicht'],
+  ['P', 'Beitragsvorschau'],
+  ['P', 'Beitragsvorschau'],
   ['Umschalt + R', 'Lineale und Hilfslinien ein/aus'],
   ['Alt + Ziehen', 'Beim Verschieben frei platzieren'],
   ['Umschalt + Ziehen', 'Gerader Strich beim Zeichnen'],
@@ -135,6 +137,7 @@ function shortcuts(e, ctx) {
   }
   if (k === '?') return fire('help');
   if (!cmd && !e.altKey && k === '/') return fire('command');
+  if (!shift && !e.altKey && k === 'p') return fire('post-preview');
   if (k === 't') return fire('add-type', 'body');
   if (k === 'r' || k === 'c') return fire('shape', k === 'r' ? 'rect' : 'ellipse');
   if (!s.ids.length) return;

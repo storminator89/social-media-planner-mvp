@@ -18,6 +18,17 @@ Wenn dein Firmenname auf mehreren Seiten steht, öffne **Suchen und ersetzen**. 
 
 Mit dem Herz unter einer Vorlage legst du sie unter **Favoriten** ab. **Zuletzt** zeigt die letzten zwölf verwendeten Vorlagen. Takt merkt sich beides in diesem Browser pro Konto. Du kannst im geöffneten Design unter **Vorlagen** suchen. Die Suche findet auch Texte auf den hinteren Seiten eines Karussells.
 
+## Beitragsvorschau
+
+Wähle oben das **Auge** oder drücke **P**. Wechsle zwischen Kanal und Format. So siehst du zum Beispiel, wo auf einem Story-Bild Name und Nachrichtenfeld liegen könnten. Mit **Nur Motiv** blendest du das Drumherum aus. Die Größen und Bedienelemente sind Annäherungen. Das Aussehen und die Freigabe zur Veröffentlichung hängen vom jeweiligen Dienst ab.
+
+[![Die Vorschau des Schulanfang-Karussells mit eingeblendetem Schutzrand in einer Story](bilder/designer-vorschau.jpg)](bilder/designer-vorschau.jpg)
+
+- Wische, ziehe das Bild oder blättere mit **←** und **→**. Mit **Pos1** und **Ende** erreichst du die erste und letzte Seite. Auf großen Bildschirmen kannst du eine Miniatur direkt auswählen.
+- **Schutzrand** hebt die Fläche hervor, die für Inhalte empfohlen wird. **Rand prüfen** zeigt Texte, QR-Codes und Diagramme an, die über den Rand ragen oder zu nah an den Bedienelementen liegen könnten. Im Originalformat springst du von dort zur betroffenen Ebene. Der Hinweis prüft die Lage der Ebene, nicht die Lesbarkeit oder den Kontrast.
+- Wenn du aus einem Beitrag kommst, erscheint der passende Kanaltext. Unter **Beitragstext** kannst du ihn vollständig lesen. Bei Angeboten aktualisiert Takt den automatisch übernommenen Text für ein verknüpftes Einzelbild, solange du ihn unverändert gelassen hast. Eigene Fassungen bleiben erhalten.
+- **Als Kopie** speichert eine eigene Fassung aller Seiten. **Übernehmen** ändert das Format des aktuellen Entwurfs in einem rückgängig zu machenden Schritt. Mit **Original** kehrst du in der Vorschau zum Ausgangsformat zurück. **Esc** schließt sie ohne Änderung. Die Vorschau selbst speichert und veröffentlicht nichts.
+
 ## Seiten kombinieren
 
 Klicke unten auf den Seitenzähler oder drücke **G**. Ziehe Seiten an ihre neue Position. Auf einem Touchscreen nutzt du dafür den Griff oben links. Mit den Häkchen wählst du mehrere Seiten aus, mit **Umschalt + Klick** einen ganzen Bereich.
