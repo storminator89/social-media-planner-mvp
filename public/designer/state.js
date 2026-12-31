@@ -74,6 +74,17 @@ export function editorState(entry, index = 0, {onChange = () => {}, refresh = ()
     refresh(event);
     return true;
   }
+  // This is an exact, server-confirmed snapshot. Do not typeset it again,
+  // renumber its pages or feed it back into the autosave queue.
+  function restoreVersion(snapshot, index) {
+    inspectDesign(snapshot);
+    history.change(cursor(), () => {
+      entry.data = structuredClone(snapshot);
+    });
+    pageIndex = clamp(index, 0, entry.data.pages.length - 1);
+    ids = [];
+    refresh('format');
+  }
   function travel(how) {
     if (how === 'undo' ? !history.canUndo : !history.canRedo) return;
     ({pageIndex, ids} = history[how](cursor()));
@@ -244,6 +255,7 @@ export function editorState(entry, index = 0, {onChange = () => {}, refresh = ()
     setText,
     travel,
     navigate,
+    restoreVersion,
     add,
     rename,
     fill,

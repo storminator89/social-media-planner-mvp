@@ -43,6 +43,21 @@ Die Aufteilung und Gestaltung läuft im Browser. Über **KI-Text** und das Funke
 
 Vorlagen mit eigenen Besonderheiten wie zusammenhängenden Panoramafotos bleiben im ursprünglichen Editor. Takt bietet den Wechsel nur an, wenn es für die aktuelle Seite eine passende Anordnung gibt.
 
+## Versionsverlauf
+
+Öffne im Designer die **Uhr** neben dem Speicherstatus. Auf einem schmalen Bildschirm findest du den **Versionsverlauf** unter **Verwenden**. Du kannst auch mit **Strg + K** oder **⌘ + K** danach suchen.
+
+[![Die freigegebene und die aktuelle Produktgrafik mit verschiedenen Preisen im direkten Vergleich](bilder/designer-versionsverlauf.jpg)](bilder/designer-versionsverlauf.jpg)
+
+- Mit **Stand merken** gibst du der aktuellen Fassung einen Namen, etwa »Freigabe Filiale Nord«. Du kannst auch eine ältere Fassung auswählen und **Benennen**. Benannte Versionen bleiben bis zum Löschen erhalten.
+- **Vergleich** zeigt die ausgewählte und die aktuelle Fassung nebeneinander oder untereinander. Blättere mit den Pfeilen oder wische über die Vorschau. Unter **Änderungen** siehst du zum Beispiel den alten und den neuen Preis. Ein Klick auf eine Seitennummer öffnet die betroffene Seite.
+- **Kopie öffnen** legt einen neuen Entwurf mit allen Ebenen an. **Wiederherstellen** ersetzt nach Bestätigung alle Seiten des aktuellen Designs. Der bisherige Stand bleibt zunächst im Verlauf. Du kannst die Wiederherstellung sofort mit **Rückgängig** zurücknehmen.
+- Öffnest du über das Stiftsymbol ein älteres Beitragsbild, bietet Takt **Bildversion als Kopie öffnen** an, solange die verknüpfte Version noch vorhanden ist. Eine Bearbeitung ändert fertige Bilder oder veröffentlichte Beiträge nicht.
+
+Takt sammelt automatisch den letzten Zwischenstand, etwa alle zehn Minuten einen weiteren Stand bei Änderungen sowie Fassungen vor der Wiederherstellung und nach einer verknüpften Bildausgabe. Es bleiben bis zu 16 automatische Versionen pro Design und 120 pro Konto. Du kannst zusätzlich acht Versionen pro Design und insgesamt 40 pro Konto benennen.
+
+Der Verlauf beginnt mit den ersten Änderungen nach dem Update. Er gehört zum privaten Design und wird mit ihm gelöscht. Fotos bleiben Verweise auf die Mediathek. Fehlt ein benötigtes Foto, kann die Fassung nicht vollständig wiederhergestellt werden. Nach einem Konflikt mit einer anderen Sitzung öffne das Design erneut oder sichere deine lokalen Änderungen als Kopie.
+
 ## Beitragsvorschau
 
 Wähle oben das **Auge** oder drücke **P**. Wechsle zwischen Kanal und Format. So siehst du zum Beispiel, wo auf einem Story-Bild Name und Nachrichtenfeld liegen könnten. Mit **Nur Motiv** blendest du das Drumherum aus. Die Größen und Bedienelemente sind Annäherungen. Das Aussehen und die Freigabe zur Veröffentlichung hängen vom jeweiligen Dienst ab.

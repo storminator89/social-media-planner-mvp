@@ -1,6 +1,7 @@
 import {PlannerError} from '../data/domain.mjs';
 import {designLimits, inspectDesign} from '../workflows/design-model.mjs';
 import {invalid, requireBody, uuid} from './request-shape.mjs';
+import {versionedUpdate, versionIndex, editVersion, readVersion} from './versions.mjs';
 import {brandIndex, saveBrands, storeMarket} from './brands.mjs';
 
 const changed = () =>
@@ -108,7 +109,7 @@ async function recentProducts(db, owner) {
     .all();
   return {photos: results};
 }
-async function writeDesign(db, owner, id, body, clock) {
+async function writeDesign(db, owner, id, body, clock, restore = null) {
   requireBody(body, ['version', 'data']);
   const {version: previous, data} = body;
   if (previous !== null && !uuid(previous)) throw invalid();
@@ -139,23 +140,29 @@ async function writeDesign(db, owner, id, body, clock) {
     data.kind ? '[]' : productPhotos(data),
     JSON.stringify(data)
   ];
-  const result =
-    previous === null
-      ? await db
-          .prepare(
-            `INSERT INTO planner_designs(owner_id,id,version,updated_at,name,size_json,page_count,product_photos,document)
+  let result;
+  if (previous === null) {
+    result = await db
+      .prepare(
+        `INSERT INTO planner_designs(owner_id,id,version,updated_at,name,size_json,page_count,product_photos,document)
       SELECT ?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM planner_designs WHERE owner_id=?)<?
       ON CONFLICT(owner_id,id) DO NOTHING`
-          )
-          .bind(owner, id, ...values, owner, designLimits.designs)
-          .run()
-      : await db
-          .prepare(
-            `UPDATE planner_designs SET version=?,updated_at=?,name=?,size_json=?,page_count=?,product_photos=?,document=?
-      WHERE owner_id=? AND id=? AND version=? AND COALESCE(json_extract(size_json,'$.kind'),'design')=?`
-          )
-          .bind(...values, owner, id, previous, data.kind || 'design')
-          .run();
+      )
+      .bind(owner, id, ...values, owner, designLimits.designs)
+      .run();
+  } else {
+    const update = db
+      .prepare(
+        `UPDATE planner_designs SET version=?,updated_at=?,name=?,size_json=?,page_count=?,product_photos=?,document=?
+      WHERE owner_id=? AND id=? AND version=? AND COALESCE(json_extract(size_json,'$.kind'),'design')=?
+        AND (? IS NULL OR EXISTS(SELECT 1 FROM planner_design_history h
+          WHERE h.owner_id=planner_designs.owner_id AND h.design_id=planner_designs.id AND h.version=?))`
+      )
+      .bind(...values, owner, id, previous, data.kind || 'design', restore, restore);
+    result = data.kind
+      ? await update.run()
+      : await versionedUpdate(db, update, {owner, id, previous, version, updatedAt, restore});
+  }
   if (result.meta?.changes !== 1) {
     if (previous === null) {
       const row = await db
@@ -243,6 +250,28 @@ export async function designRequest(request, db, {owner, url, path, read, clock}
   if (path === '/designs/market' && request.method === 'PUT') {
     await assertDesignScope(request, owner, url.origin);
     return storeMarket(db, owner, await read(4096));
+  }
+  const history = /^\/designs\/([a-f0-9-]{36})\/history(?:\/([a-f0-9-]{36})(\/restore)?)?$/.exec(path);
+  if (history && uuid(history[1]) && (!history[2] || uuid(history[2]))) {
+    const [, id, target, restore] = history;
+    await assertDesignScope(request, owner, url.origin);
+    if (!restore && request.method === 'GET') {
+      if (!target) return versionIndex(db, owner, id);
+      const data = await readVersion(db, owner, id, target);
+      mediaIn(data);
+      return {id, version: target, data};
+    }
+    if (restore && request.method === 'PUT') {
+      const body = await read(512);
+      requireBody(body, ['version']);
+      if (!uuid(body.version) || body.version === target) throw invalid();
+      const data = await readVersion(db, owner, id, target);
+      if (data.kind) throw invalid();
+      return writeDesign(db, owner, id, {version: body.version, data}, clock, target);
+    }
+    if (target && !restore && (request.method === 'PUT' || request.method === 'DELETE'))
+      return editVersion(db, owner, id, target, await read(2048), request.method === 'DELETE', clock);
+    throw new PlannerError(405, 'METHOD_NOT_ALLOWED', 'Aktion für diese Version nicht verfügbar.');
   }
   const match = /^\/designs\/([a-f0-9-]{36})(\/outputs)?$/.exec(path);
   if (!match || !uuid(match[1])) throw new PlannerError(404, 'NOT_FOUND', 'Unbekanntes Design.');

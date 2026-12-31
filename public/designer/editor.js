@@ -22,6 +22,7 @@ const bar = name => `<header class="gd-bar gd-editor-bar">
   ${small('command', 'search', 'Im Designer suchen (Strg + K)')}
   <input data-filename aria-label="Designname" placeholder="Mein Design" autocomplete="off" maxlength="90" value="${esc(name)}">
   <button type="button" class="gd-btn gd-status" data-gd="save" aria-live="polite"></button>
+  ${small('versions', 'clock', 'Versionsverlauf')}
   ${small('post-preview', 'eye', 'Beitragsvorschau (P)')}
   ${btn('export', 'upload', 'Verwenden', 'gd-cta')}
   ${small('exit', 'x', 'Designer schließen')}
@@ -308,7 +309,7 @@ export function editor(shared, entry, index = 0, saveNow = false) {
         if (saveOriginal || saver.unsaved) await save();
         if (saver.unsaved) return;
         const copy = {id: uid(), version: null, data};
-        copy.version = await library.save(copy.id, null, copy.data);
+        copy.version = await library.saveNew(copy.id, copy.data);
         open(copy, index);
       });
     }
