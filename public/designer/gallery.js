@@ -7,6 +7,8 @@ import {chooseSlides} from './series.js';
 import {thumbnails} from './thumbnails.js';
 import {uid} from './layers.js';
 import {searchTerms, searchTemplates, templateCategories} from './template-search.js';
+import {topicBar, topicContent, pictureDesign} from './topic-gallery.js';
+import {topicById} from './topics.js';
 import {seasonById} from './seasons.js';
 import {seasonPicker, storySize} from './season-picker.js';
 
@@ -101,6 +103,7 @@ export function gallery(ctx) {
       </div>
       <div class="gd-continue"></div><div class="gd-categories" aria-label="Kategorien"></div>
       <div class="gd-seasons" role="group" aria-label="Saisonthema" hidden></div>
+      <div class="gd-topic-bar" hidden></div>
       <div class="gd-cards"></div>
     </main></div></div>`;
   const q = sel => root.querySelector(sel);
@@ -122,6 +125,8 @@ export function gallery(ctx) {
     cards = q('.gd-cards');
   const filters = q('.gd-categories');
   const seasons = q('.gd-seasons');
+  const topicNav = q('.gd-topic-bar');
+  topicNav.onchange = e => void act('topic', e.target.value);
   seasons.onchange = event => void act('season', event.target.value);
   function fitCategories() {
     if (filters.hidden || !filters.clientWidth) return;
@@ -166,7 +171,13 @@ export function gallery(ctx) {
       ? 'Meine Designs suchen'
       : settings.category === 'Eigene'
         ? 'Eigene Vorlage suchen'
-        : 'Vorlage suchen';
+        : settings.category === 'Themen'
+          ? !settings.topic
+            ? 'Thema suchen'
+            : settings.topicView === 'art'
+              ? 'Motiv suchen'
+              : 'Vorlage suchen'
+          : 'Vorlage suchen';
     const current = source ? null : weekly();
     q('.gd-continue').innerHTML = source
       ? `<div class="gd-source">
@@ -180,6 +191,8 @@ export function gallery(ctx) {
     filters.hidden = saved;
     seasons.hidden = saved || settings.category !== 'Saison';
     seasons.innerHTML = seasons.hidden ? '' : seasonPicker(settings.season);
+    topicNav.innerHTML = saved || settings.category !== 'Themen' ? '' : topicBar(settings);
+    topicNav.hidden = !topicNav.childElementCount;
     const groups = templateCategories(templatePrefs);
     filters.innerHTML =
       tabs(groups, settings.category, 'category') +
@@ -195,6 +208,7 @@ export function gallery(ctx) {
     const saved = settings.section === 'owned' || master,
       size = settings.size;
     const matches = searchTerms(settings.query);
+    if (topicContent(cards, settings, thumbs)) return;
     const searchItems = saved
       ? (master ? items.templates : items.designs).filter(d => matches(d.name + ' ' + formatTitle(d.size)))
       : searchTemplates(settings, templatePrefs, formatTitle(size));
@@ -242,7 +256,10 @@ export function gallery(ctx) {
   }
   search.oninput = () => {
     settings.query = search.value;
-    if (settings.query && !['Alle', 'Favoriten', 'Zuletzt', 'Saison', 'Eigene'].includes(settings.category)) {
+    if (
+      settings.query &&
+      !['Alle', 'Favoriten', 'Zuletzt', 'Saison', 'Eigene', 'Themen'].includes(settings.category)
+    ) {
       settings.category = 'Alle';
       show();
     } else showCards();
@@ -311,7 +328,33 @@ export function gallery(ctx) {
       show();
       return;
     }
+    if (key === 'topic-art') {
+      if (!topicById(settings.topic)?.pictures.includes(id)) return;
+      return open({id: uid(), version: null, data: pictureDesign(id, settings.size)});
+    }
+    if (key === 'topic' || key === 'topic-view') {
+      const from = settings.topic;
+      if (key === 'topic') {
+        if (id && !topicById(id)) return;
+        settings.topic = id;
+        if (!from || !id) settings.topicView = 'design';
+      } else settings.topicView = id === 'art' ? 'art' : 'design';
+      settings.query = search.value = '';
+      show();
+      q('.gd-home-scroll').scrollTop = 0;
+      const focus =
+        key === 'topic-view'
+          ? topicNav.querySelector('button[aria-pressed=true]')
+          : settings.topic
+            ? topicNav.querySelector('select')
+            : cards.querySelector('[data-gd="topic"][data-value="' + from + '"]');
+      focus?.focus({preventScroll: true});
+      if (!settings.topic) focus?.scrollIntoView({block: 'nearest'});
+      return;
+    }
     if (key === 'category') {
+      settings.topic = '';
+      settings.topicView = 'design';
       settings.category = id;
       settings.season = '';
       settings.query = '';

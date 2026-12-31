@@ -739,7 +739,10 @@ export function inputAction(ctx, input, commit = false) {
     }
   } else if (has('quick')) s.setText(input.dataset.quick, input.value);
   else if (has('image-search')) searchImages(root, input.value);
-  else if (has('edit-text') && s.item?.type === 'text') s.setText(s.item.id, input.value);
+  else if (has('picture-topic')) {
+    ctx.pictureTopic = input.value;
+    searchImages(root, root.querySelector('[data-image-search]')?.value || '');
+  } else if (has('edit-text') && s.item?.type === 'text') s.setText(s.item.id, input.value);
   else if (has('fx-ink')) {
     const key = input.dataset.fxInk;
     if (s.item?.type === 'photo' && photoPaintColors.includes(key) && /^#[0-9a-f]{6}$/i.test(input.value)) {

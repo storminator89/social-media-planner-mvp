@@ -30,7 +30,8 @@ import {pagePalette} from './palette.js';
 import {btn, esc, icon, small, decide, formatTitle} from './ui.js';
 import {drawShapes, colorPanel, lookPanel, paintSamples} from './appearances.js';
 import {fontPanel, listFonts, pairStyles, typePanel} from './typography.js';
-import {photosPanel, previewArt} from './photos.js';
+import {topics} from './topics.js';
+import {photosPanel, previewArt, searchImages} from './photos.js';
 import {offersPanel} from './retail.js';
 import {thumbnails} from './thumbnails.js';
 import {quickPanel} from './quick-edit.js';
@@ -70,7 +71,11 @@ function templateFilter(ctx) {
   const option = ([id, name]) =>
     `<option value="${esc(id)}" ${id === ctx.filter ? 'selected' : ''}>${esc(name)}</option>`;
   const options =
-    templateCategories(ctx.templatePrefs).map(option).join('') +
+    templateCategories(ctx.templatePrefs)
+      .filter(([id]) => id !== 'Themen')
+      .map(option)
+      .join('') +
+    `<optgroup label="Themen">${topics.map(t => option(['topic:' + t.id, t.name])).join('')}</optgroup>` +
     `<optgroup label="Saison">${seasons.map(t => option(['season:' + t.id, t.name])).join('')}</optgroup>`;
   return `<div class="gd-panel-stack">
     ${switchEntry(ctx.s.page)}
@@ -107,7 +112,9 @@ function browseTemplates(ctx, body, thumbs) {
         size,
         ...(ctx.filter.startsWith('season:')
           ? {category: 'Saison', season: ctx.filter.slice(7)}
-          : {category: ctx.filter}),
+          : ctx.filter.startsWith('topic:')
+            ? {category: 'Themen', topic: ctx.filter.slice(6)}
+            : {category: ctx.filter}),
         query: ctx.templateQuery
       },
       templatePrefs,
@@ -344,6 +351,7 @@ export function sidePanels(ctx) {
     if (next === 'shape') drawShapes(body);
     if (next === 'colors') paintSamples(body);
     if (next === 'templates') browseTemplates(ctx, body, thumbs);
+    if (body.querySelector('[data-picture-topic]')) searchImages(body, '');
     previewArt(body, thumbs, s.item, s.page);
     body.scrollTop = scroll;
     if (keep && next === 'layers') {

@@ -1,3 +1,9 @@
+## Designer topics
+
+- Organize all templates and local artwork into twelve browsable collections, including a direct link to the topic overview. Share topic filters between the chooser and the editor.
+- Add sixteen original photos and cutouts with sixteen editable designs. Keep six sets of product and price fields linked to the offer tools.
+- Validate all collection references, image-only design creation and reflow across all formats. Exercise a topic change in the browser.
+
 ## Freistil campaign art and stickers
 
 - Add ten editable posters and two carousel sets for cultural events, local markets, families and summer promotions. Surface them in the default gallery, search and an allowlisted Freistil link.
