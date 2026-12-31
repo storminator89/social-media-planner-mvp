@@ -43,7 +43,13 @@ import {editionSeries} from './edition-series.js';
 import {freeObjects} from './freistil-objects.js';
 import {freePosters} from './freistil-posters.js';
 import {freeSeries} from './freistil-series.js';
-import {illustrationTemplates, printTemplate} from './illustration-templates.js';
+import {
+  illustrationTemplates,
+  printTemplate,
+  printPhoto,
+  printVariant,
+  photoTemplate
+} from './illustration-templates.js';
 import {themeStories} from './themen-stories.js';
 import {themeObjects} from './themen-objects.js';
 import {themeProducts} from './themen-products.js';
@@ -322,7 +328,11 @@ export function layoutFor(page, size) {
     const total = page.layers.some(l => l.id === 'number') ? 2 : 1;
     return makeCatalog(size, {...market, products, logo, total});
   }
-  const layout = templateById(page.template)?.create(size);
+  const photo = printPhoto(page);
+  const preset = photo
+    ? photoTemplate(printVariant(page.template), photo.source)
+    : templateById(page.template);
+  const layout = preset?.create(size);
   if (layout) {
     for (const slot of productSlots(layout)) {
       setReference(layout, slot, readProduct(page, slot).reference);

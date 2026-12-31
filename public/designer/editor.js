@@ -211,7 +211,7 @@ export function editor(shared, entry, index = 0, saveNow = false) {
     stage.visualize();
     if (event === 'stroke') return;
     if (typing) {
-      if (event === 'inline' && ctx.panel === 'quick') {
+      if (event === 'inline' && (ctx.panel === 'quick' || ctx.panel === 'offers')) {
         const field = q('[data-quick="' + s.item.id + '"]');
         if (field) field.value = s.item.text;
       }

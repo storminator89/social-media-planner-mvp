@@ -1,3 +1,4 @@
+import {photoFrames} from '../workflows/design-model.mjs';
 import {printParts} from './vector-palette.js';
 import {tintable} from './vector-inks.js';
 import {btn, esc, icon, small} from './ui.js';
@@ -27,7 +28,7 @@ export function layoutTile(item) {
  </button>`;
 }
 export function switchView({choices, subject}, fallback) {
-  const groups = [...new Set(choices.map(c => c.group))];
+  const groups = [...new Set(choices.filter(c => !c.photo).map(c => c.group))];
   return `<div class="gd-switch-body">
  <div class="gd-switch-side">
    ${
@@ -55,7 +56,12 @@ export function switchView({choices, subject}, fallback) {
    <div class="gd-switch-options">
     ${
       subject
-        ? ''
+        ? `<select name="switch-frame" aria-label="Fotorahmen" hidden>
+    <option value="contain">Ganzes Foto</option>${Object.entries(photoFrames)
+      .map(
+        ([id, label]) => `<option value="${esc(id)}">${id === 'rect' ? 'Fläche füllen' : esc(label)}</option>`
+      )
+      .join('')}</select>`
         : `
     <button type="button" data-gd="switch-opt" data-value="colors" title="Eigene Farben übernehmen" aria-pressed="false">${icon('palette')}Farben<span class="gd-switch-keep">behalten</span></button>
     <button type="button" data-gd="switch-opt" data-value="fonts" title="Eigene Schriften übernehmen" aria-pressed="false">${icon('type')}Schriften<span class="gd-switch-keep">behalten</span></button>

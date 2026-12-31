@@ -69,6 +69,17 @@ export async function designerBrowser(context, origin, shots) {
     await click('switch-to', 'subject-catvinyl');
     await wait('.gd-subject-switch[data-ready] canvas[aria-label^="Katze mit Schallplatte"]');
     await shot('motivwechsel');
+    await click('switch-photo');
+    await wait('.gd-series-picker');
+    await locate('.gd-series-picker [type=search]').fill('Gipfelnacht');
+    await locate('.gd-series-picker [data-art-choice="art:campvista"]').click();
+    await wait('.gd-subject-switch[data-ready] canvas[aria-label^="Foto"]');
+    await locate('[name=switch-frame]').selectOption('postage');
+    await wait('.gd-subject-switch[data-ready] canvas[aria-label^="Foto"]');
+    assert.equal(await locate('[name=switch-frame]').inputValue(), 'postage');
+    await click('switch-view', 'before');
+    await wait('.gd-subject-switch[data-ready] canvas[aria-label^="Original"]');
+    assert.ok(await el('switch-use').isDisabled());
     await locate('.gd-subject-switch [data-gd=dismiss]').click();
     await locate('.gd-subject-switch').waitFor({state: 'detached'});
     assert.equal(await locate('[data-quick="title"]').inputValue(), 'Wind voraus');

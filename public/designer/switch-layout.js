@@ -1,5 +1,5 @@
 import {subjectSource, replaceSubject} from './switch-subject.js';
-import {printVariant, printChoices} from './illustration-templates.js';
+import {printVariant, printChoices, printPhoto} from './illustration-templates.js';
 import {printContent, printReflow} from './switch-illustration.js';
 import {layoutFor} from './templates.js';
 import {productPage} from './market.js';
@@ -15,6 +15,8 @@ function protectedFrame(page) {
 }
 export function canSwitchLayout(page) {
   if (!page?.layers?.length || protectedFrame(page)) return false;
+  const photo = printPhoto(page);
+  if (photo && (photo.hidden || photo.locked || !photo.opacity)) return false;
   if (productPage(page)) return !!retailerFields(page);
   return page.layers.some(
     l =>
@@ -59,7 +61,7 @@ export function layoutSource(doc, index) {
       behind,
       print,
       ...(variant.retail ? {sales: retailerFields(page)} : {article: articleFields(page, base)}),
-      choices: printChoices(variant)
+      choices: printChoices(variant, print.photo?.source)
     };
   }
   let article, sales, choices;
@@ -147,7 +149,7 @@ export function switchPage(source, id, options = {}) {
   const choice = source?.choices.find(c => c.id === id);
   if (!choice) throw Error('Bitte ein passendes Layout wählen.');
   if (source.subject) {
-    const page = replaceSubject(source, choice);
+    const page = replaceSubject(source, choice, options);
     inspectDesign({schema: 1, name: 'Motiv', size: source.size, pages: [page]});
     return {page, additional: 0};
   }
@@ -164,9 +166,9 @@ export function switchPage(source, id, options = {}) {
 
 // Do not mutate documents while comparing variants. Use exactly the pages
 // that were validated and previewed for one undo step or a private copy.
-export function layoutSession(doc, index, subject = false) {
-  const makeSource = subject ? subjectSource : layoutSource;
-  const sources = doc.pages.map((_, i) => makeSource(doc, i));
+export function layoutSession(doc, index, subject = false, picked = '') {
+  const image = subject && (picked || printPhoto(doc.pages[index])?.source);
+  const sources = doc.pages.map((_, i) => (subject ? subjectSource(doc, i, image) : layoutSource(doc, i)));
   const active = sources[index];
   if (!active?.choices.length) return;
   const ids = new Map(sources.filter(Boolean).flatMap(s => s.choices.map(c => [c.id, c])));

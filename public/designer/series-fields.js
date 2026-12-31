@@ -8,7 +8,7 @@ const labels = {
   address: ['Adresse', 'Hinweis'],
   week: ['Zeitraum', 'Woche'],
   title: ['Titel', 'Überschrift', 'Headline'],
-  sub: ['Untertitel', 'Subline'],
+  sub: ['Untertitel', 'Subline', 'Kurztext', 'Produktbeschreibung'],
   subtitle: ['Untertitel', 'Subline'],
   body: ['Text', 'Beschreibung'],
   date: ['Datum', 'Termin'],
@@ -178,6 +178,10 @@ export function imageDirectory(doc, images = []) {
     add('art:' + key, name);
     if (!catalog.has(sheetKey(key))) catalog.set(sheetKey(key), 'art:' + key);
   }
+  // Keep the catalogue names separate from product associations. An
+  // explicit photo column must still resolve "Avocado" to that image even
+  // when this page currently pairs the product with a different photo.
+  const artwork = new Map(catalog);
   for (const {name, id} of images) add('media:' + id, name);
   for (const {name, source} of [...marketExamples, ...seasonStock]) catalog.set(sheetKey(name), source);
   const explicit = new Set();
@@ -209,9 +213,11 @@ export function imageDirectory(doc, images = []) {
       entries.unshift({source, label});
     },
     name: source => names.get(source) || '',
-    lookup(value) {
+    lookup(value, {byProduct = false} = {}) {
       const key = sheetKey(value);
-      return (own.has(key) ? own.get(key) : catalog.get(key)) || '';
+      if (own.has(key)) return own.get(key) || '';
+      if (!byProduct && artwork.has(key)) return artwork.get(key);
+      return catalog.get(key) || '';
     }
   };
 }
