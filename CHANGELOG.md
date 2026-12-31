@@ -1,3 +1,9 @@
+## 100 illustrated templates
+
+- Add 65 original subjects, bringing the gallery to 100 ready-to-use posts and 100 corresponding vector groups across twelve topics. Name all 2,573 parts in German.
+- Add eight responsive compositions. Switch between 22 poster layouts or three linked offer layouts, preserving the edited illustration, copy and prices.
+- Check uniqueness, topic coverage and part names. Ignore invisible empty paths on import after attribute validation.
+
 ## Layered illustrations
 
 - Ship 35 editable posters, 35 reusable groups with 920 vector layers, and linked discount fields in six market designs.

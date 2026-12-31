@@ -4,7 +4,7 @@ import {curved} from './freistil-shared.js';
 
 function arch(b) {
   const {at, shape, wide, fg, accent, paper, text, entry, figure, mast, strap, foot} = b;
-  shape('porch', 'arch', paper, at([13, 15, 74, 55], [51, 5, 43, 91]));
+  shape('porch', 'arch', paper, at([13, 24, 74, 46], [51, 5, 43, 91]));
   mast({alignment: wide ? 'left' : 'center'});
   text(
     'title',
@@ -15,7 +15,7 @@ function arch(b) {
     'fraunces',
     curved('arch', {weight: 820, tracking: -0.05})
   );
-  figure(at([12, 28, 76, 40], [52, 17, 41, 70]));
+  figure(at([12, 30, 76, 38], [52, 17, 41, 70]));
   const sparks = at(
     [
       [8, 25, 9, 10],

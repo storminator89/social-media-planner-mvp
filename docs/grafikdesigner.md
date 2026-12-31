@@ -6,11 +6,12 @@
 
 ## Illustrationen
 
-Öffne **Vorlagen → Illustrationen** oder rufe `/#designer?collection=illustrationen` auf. Die Sammlung enthält 35 fertige Beiträge für Streetfood, Handel, Reisen und Musik. Suche nach einem Motiv wie „Segelboot“ oder nutze die Themenauswahl.
+Öffne **Vorlagen → Illustrationen** oder rufe `/#designer?collection=illustrationen` auf. Du findest 100 fertige Beiträge mit jeweils einem eigenen Motiv. Suche etwa nach „Segelboot“, „Macarons“ oder „Bouldern“. Über **Alle Themen** kannst du die Auswahl auf einen von zwölf Bereichen eingrenzen.
 
 [![Die Galerie mit den ersten Illustrationen auf Desktop](bilder/designer-illustrationen.jpg)](bilder/designer-illustrationen.jpg)
 
-- Öffne ein fertiges Motiv. Text, Termin und Preisfelder lassen sich direkt im Design ändern.
+- Öffne eine Vorlage. Ändere Text, Termin und gegebenenfalls Preise direkt im Design. Unter **Layout wechseln** siehst du die Vorschau mit deinen eigenen Inhalten. Für Poster gibt es 22 Anordnungen, für Angebote drei mit verknüpften Preisfeldern.
+- Die 2.573 Formen haben deutsche Ebenennamen. Beim Segelboot findest du in **Ebenen** etwa „Großsegel“, „Bootsrumpf“ und „Möwe links“. So kannst du gezielt kleine Details verändern.
 - Für ein einzelnes Motiv in deinem eigenen Layout öffne **Elemente → Illustrationen**. Klicke auf das Motiv oder ziehe es an die gewünschte Stelle.
 - Verschiebe und skaliere die Gruppe als Ganzes. Über **Bearbeiten** änderst du die Farben. **Gruppe auflösen** gibt jede Form einzeln frei, zum Beispiel die Sonne, den Rumpf oder ein Segel. Bei ausgewählter Vektorgruppe kannst du sie auch als **SVG** exportieren.
 

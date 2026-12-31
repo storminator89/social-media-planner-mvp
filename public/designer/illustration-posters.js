@@ -17,13 +17,13 @@ function block(b) {
   );
   figure(at([5, 28, 90, 42], [48, 6, 48, 60]));
   strap({
-    box: at([5, 74, 90, 13], [4, 74, 44, 21]),
+    box: at([5, 73, 90, 12.5], [4, 74, 44, 21]),
     color: onAccent,
     face: 'leaguespartan',
     align: 'left',
     fs: 7.5
   });
-  shape('plate', 'rect', onAccent, at([5, 87, 90, 0.33], [51, 76, 0.22, 17]));
+  shape('plate', 'rect', onAccent, at([5, 86.8, 90, 0.28], [51, 76, 0.22, 17]));
   action({box: at([5, 88, 90, 9], [55, 74, 41, 20]), color: onAccent, align: wide ? 'right' : 'left'});
 }
 function tilt(b) {

@@ -18,7 +18,11 @@ const gallery = (topic = '', query = '') =>
 
 test('Each original illustration is an editable poster and an independent vector element', () => {
   const list = gallery();
-  assert.ok(list.length >= 35);
+  assert.equal(list.length, 100);
+  for (const topic of topics) {
+    const count = gallery(topic.id).length;
+    assert.ok(count === 8 || count === 9, topic.id);
+  }
   assert.equal(illustrations.length, list.length);
   assert.equal(new Set(illustrations.map(m => m.id)).size, list.length);
   const drawings = new Set();
@@ -32,6 +36,12 @@ test('Each original illustration is an editable poster and an independent vector
     subjects.add(art.label);
     const layers = piece.create();
     assert.ok(layers.length >= 6);
+    assert.deepEqual(
+      layers.map(l => l.label),
+      art.labels,
+      art.id
+    );
+    assert.equal(new Set(art.labels).size, layers.length, art.id);
     assert.ok(layers.every(l => l.shape === 'vector' && !l.locked && !l.hidden && l.label.length > 0));
     const result = vectorDocument(layers);
     assert.ok(result.includes('<path') && !result.includes('<image'));
@@ -100,7 +110,7 @@ test('Print layouts move edited artwork as one subject and never recreate delete
   page.layers.find(l => l.id === 'title').text = 'Mein Segelkurs';
   const snapshot = structuredClone(d);
   const workspace = layoutSession(d, 0);
-  assert.ok(workspace.active.choices.length >= 14);
+  assert.ok(workspace.active.choices.length >= 22);
   for (const choice of workspace.active.choices) {
     const next = workspace.render(choice.id, false, {}).data;
     assert.ok(templateById(next.pages[0].template));
