@@ -36,9 +36,13 @@ import {seasonEvents} from './templates-season-events.js';
 import {seasonStories} from './templates-season-stories.js';
 import {seasonSeries} from './templates-season-series.js';
 import {changeText} from './text.js';
+import {editionPosters} from './edition-posters.js';
+import {editionOffers} from './edition-offers.js';
 
 const all = [
   ...marketTemplates,
+  ...editionPosters,
+  ...editionOffers,
   ...seasonalCirculars,
   ...seasonSales,
   ...seasonEvents,
@@ -62,6 +66,14 @@ const all = [
 ];
 const featured = [
   'offers-ernte-4',
+  'edition-run',
+  'edition-peach',
+  'edition-bloom',
+  'edition-pasta',
+  'edition-notes',
+  'edition-matcha',
+  'edition-fig',
+  'edition-bake',
   'blackfriday-offer',
   'pano-rail',
   'scoop',
@@ -317,6 +329,27 @@ export function adaptPage(page, from, to) {
       if (item.align === a.align) layer.align = b.align;
     }
     if (item.opacity === a.opacity) layer.opacity = b.opacity;
+    // The safe crop can move from a vertical shot to a wide banner. Carry
+    // art direction across only while the original photo and framing match.
+    if (
+      item.type === 'photo' &&
+      a.type === 'photo' &&
+      b.type === 'photo' &&
+      item.source === a.source &&
+      a.source === b.source &&
+      item.source.startsWith('art:') &&
+      !item.panorama &&
+      !item.projection &&
+      !item.tilt &&
+      ['panX', 'panY', 'zoom', 'fit', 'flip'].every(k => item[k] === a[k])
+    ) {
+      layer.panX = b.panX;
+      layer.panY = b.panY;
+      layer.zoom = b.zoom;
+      layer.fit = b.fit;
+    }
+    if (a.gradient && b.gradient && JSON.stringify(item.gradient) === JSON.stringify(a.gradient))
+      layer.gradient = structuredClone(b.gradient);
     if (item.type === 'photo' && item.shadeAngle === a.shadeAngle && b.shadeAngle !== undefined)
       layer.shadeAngle = b.shadeAngle;
     if (item.type === 'photo' && item.shadeDepth === a.shadeDepth && b.shadeDepth !== undefined)

@@ -347,6 +347,7 @@ export function gallery(ctx) {
         source &&
         item.category !== 'Angebote' &&
         item.category !== 'Vorher & jetzt' &&
+        !item.retail &&
         item.id !== 'shop-series' &&
         item.create(settings.size).layers.some(l => l.type === 'photo' || l.photoFill);
       if (key === 'preview-series') {

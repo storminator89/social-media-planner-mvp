@@ -4002,7 +4002,7 @@ dialog.gd-root:not([open]) {
 }
 .gd-root .gd-set-card [data-gd='favorite-template'] {
   position: absolute;
-  right: -2px;
+  right: 0;
   bottom: -3px;
   width: 30px;
   height: 30px;

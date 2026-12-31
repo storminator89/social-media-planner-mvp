@@ -4,9 +4,20 @@
 
 [![Die Vorlagengalerie mit Formatauswahl, Suche und Beispielmotiven](bilder/designer-vorlagen.jpg)](bilder/designer-vorlagen.jpg)
 
+## Edition
+
+Öffne **Vorlagen → Edition** oder hänge `/#designer?collection=edition` an die Adresse deiner Takt-Instanz an. Im schmalen Fenster findest du die Kategorie unter **Mehr**.
+
+[![Die acht bearbeitbaren Motive der Edition im Designer](bilder/designer-edition.jpg)](bilder/designer-edition.jpg)
+
+- **Nightrun**, **Nocturne**, **Im Atelier** und **Matcha** eignen sich für Veranstaltungen, Porträts und die Tageskarte. Ersetze den Text über **Inhalte** oder per Doppelklick direkt im Motiv.
+- **Sonnenreif**, **Ernte der Woche**, **Morgengold** und **Pranzo** findest du auch unter **Angebote**. Ersetze die Beispieldaten durch deine Preise, Mengen und die tatsächliche Angebotsdauer. Unter **Layout wechseln** kannst du dieselben Daten in einem anderen Motiv ausprobieren.
+
+Die acht Bilder wurden mit `gpt-image-2.6-sunburst` erzeugt und liegen als WebP im Lieferumfang. Beim Öffnen oder Bearbeiten brauchst du keinen KI-Schlüssel. Wenn du das Seitenformat änderst, passt Takt den Ausschnitt des ursprünglichen Bildes an. Einen selbst gesetzten Fokus behält es bei.
+
 ## Eine Vorlage anpassen
 
-Wähle zuerst ein Format, dann ein Motiv. Unter den 212 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei mehrseitigen Motiven kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
+Wähle zuerst ein Format, dann ein Motiv. Unter den 220 Vorlagen findest du zum Beispiel Produktanzeigen, Aktionspreise, Rezeptkarten, Reisefotos und Konzertplakate. Bei mehrseitigen Motiven kannst du vor dem Öffnen einzelne Seiten abwählen. Die Seitennummern passen sich an.
 
 [![Drei ausgewählte Seiten aus dem Reisekarussell](bilder/designer-karussell.jpg)](bilder/designer-karussell.jpg)
 

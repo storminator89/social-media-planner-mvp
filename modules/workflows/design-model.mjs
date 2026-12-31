@@ -200,6 +200,14 @@ export const marketArtwork = Object.freeze([
   'beans'
 ]);
 export const designArtwork = Object.freeze({
+  tracklight: 'Nachtlauf · Läuferin im Streiflicht',
+  chromelily: 'Chromlilie · Blüte aus Silber',
+  figseason: 'Feigen · Auf dem Markt',
+  peachfloat: 'Pfirsiche · Mit Wassertropfen · Freigestellt',
+  pastabloom: 'Spaghetti · Tomate und Basilikum',
+  teaclub: 'Erdbeer-Matcha · Eistee',
+  fieldnotes: 'Architektin · Porträt im Atelier',
+  paperhands: 'Croissant · Frisch aus dem Ofen',
   mockboard: 'Aufsteller · Blumenladen und Bäckerei · Mockup',
   mockpaper: 'Prospekt · Wochenangebote am Markt · Mockup',
   mockcup: 'Kaffeebecher · Café · Mockup',
