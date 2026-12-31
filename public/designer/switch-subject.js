@@ -18,7 +18,7 @@ const choices = illustrations.map(art => ({
 // groups inserted from Elements must stay independent.
 export function subjectSource(doc, index, image) {
   const page = doc.pages[index],
-    variant = printVariant(page?.template);
+    variant = printVariant(page?.template, page);
   if (!variant) return;
   const photo = printPhoto(page);
   if (

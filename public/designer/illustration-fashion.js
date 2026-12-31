@@ -4,10 +4,11 @@ export const fashionGraphics = [
   {
     id: "silkface",
     title: "Seidentage",
-    sub: "Ein Tuch, fünf Arten es zu tragen",
+    sub: "Ein Tuch, fünf Looks",
     brand: "STUDIO NINA",
     hint: "STYLING · 15 UHR",
-    layout: "cover",
+    layout: "cameo",
+    previousLayout: "cover",
     label: "Seidentuch und Ohrringe",
     style: "rose",
     tags: "Frau Kopf Profil Schmuck Haar Tuch Mode Styling",
@@ -17,7 +18,7 @@ export const fashionGraphics = [
   {
     id: "heelsup",
     title: "Très Chic",
-    sub: "Abendschuhe aus der Manufaktur",
+    sub: "Handgemachte Heels",
     brand: "ATELIER 11",
     hint: "AB FREITAG IM LADEN",
     layout: "zine",

@@ -6,6 +6,7 @@ import {printBoard, printColors} from './illustration-layout.js';
 import {editorialPrints} from './illustration-editorial.js';
 import {posterPrints} from './illustration-posters.js';
 import {specialPrints} from './illustration-specials.js';
+import {paperNames, paperPrint} from './illustration-papers.js';
 import {retailPrint} from './illustration-retail.js';
 
 import {studioNames, studioPrint} from './atelier-posters.js';
@@ -18,6 +19,7 @@ const layouts = {
   ...editorialPrints,
   ...posterPrints,
   ...specialPrints,
+  ...Object.fromEntries(Object.keys(paperNames).map(id => [id, paperPrint])),
   market: retailPrint,
   label: retailPrint,
   burst: retailPrint
@@ -50,6 +52,7 @@ const names = {
   ribbon: 'Schleife',
   zine: 'Fanzine',
   orbit: 'Umlaufbahn',
+  ...paperNames,
   market: 'Markt',
   label: 'Banderole',
   burst: 'Siegel'
@@ -91,20 +94,41 @@ export const illustrationTemplates = illustrations.map(entry => makePrint(entry)
 
 // Only the original layouts belong in the catalogue. Save the selected
 // arrangement in the template key so resize and undo can reconstruct it.
-export function printVariant(key) {
+// The earliest posters stored their default frame without the layout suffix.
+// Keep those compositions on resize and subject changes. The names below
+// identify decorative stock shapes, independent of user copy or palette.
+const formerFrames = {
+  tilt: ['stripe0', 'stripe1', 'stripe2'],
+  split: ['ticks', 'field'],
+  stamp: ['print', 'mark'],
+  round: ['medal'],
+  ribbon: ['tape'],
+  zine: ['burst', 'bars'],
+  orbit: ['orbit0', 'orbit1', 'glow'],
+  cover: ['folio', 'shade', 'barcode'],
+  podium: ['podium', 'plinth', 'spotlight'],
+  sweet: ['cherry0', 'cherry1', 'burst'],
+  banner: ['curtain'],
+  night: ['beam0', 'beam1', 'beam2', 'twinkle', 'shine']
+};
+function previousLayout(entry, page) {
+  const keys = formerFrames[entry.previousLayout];
+  if (keys && page?.layers?.some(l => l.type === 'shape' && keys.includes(l.id))) return entry.previousLayout;
+}
+export function printVariant(key, page) {
   if (typeof key !== 'string' || !key.startsWith('motiv-')) return;
   const [, id, chosen, replacement, ...rest] = key.split('-');
   const entry = byId.get(id);
   const subject = byId.get(replacement ?? id);
   if (!entry || !subject || rest.length || replacement === id) return;
-  const layout = chosen ?? entry.layout;
+  const layout = chosen ?? previousLayout(entry, page) ?? entry.layout;
   if (!Object.hasOwn(layouts, layout) || Object.hasOwn(setNames, layout) !== Boolean(entry.scene)) return;
   const retail = isRetail(layouts[entry.layout]);
   if (retail !== isRetail(layouts[layout])) return;
   return {entry, layout, retail, subject};
 }
-export function printTemplate(key) {
-  const choice = printVariant(key);
+export function printTemplate(key, page) {
+  const choice = printVariant(key, page);
   return choice && makePrint(choice.entry, choice.layout, choice.subject);
 }
 export function subjectTemplate({entry, layout}, id) {

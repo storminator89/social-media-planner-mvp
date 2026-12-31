@@ -13,8 +13,8 @@ import {searchTerms} from './template-search.js';
 import {offerStyle} from './offers.js';
 import {paint} from './render.js';
 
-const currentId = template => {
-  const variant = printVariant(template);
+const currentId = (template, page) => {
+  const variant = printVariant(template, page);
   if (variant) return 'print-' + variant.layout;
   const settings = offerStyle(template);
   return settings ? 'catalog-' + settings.style : template;
@@ -47,7 +47,7 @@ function openSwitcher(ctx, {initial = '', fallback = null, subject = false, pick
       ? active.photo
         ? 'subject-photo'
         : 'subject-' + active.variant.subject.id
-      : currentId(active.page.template);
+      : currentId(active.page.template, active.page);
   const first = subject ? old : initial ? requested : active.choices.find(c => c.id !== old)?.id || old;
   const options = {
     colors: !!(active.sales && ctx.retail?.colors),

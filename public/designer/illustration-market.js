@@ -69,7 +69,7 @@ export const marketGraphics = [
   {
     id: "wheatbundle",
     title: "Ährenbrot",
-    sub: "Roggen und Dinkel aus der Region",
+    sub: "Roggen und Dinkel",
     brand: "BACKSTUBE",
     hint: "AM SAMSTAG",
     layout: "market",
@@ -95,7 +95,7 @@ export const marketGraphics = [
   {
     id: "giftprice",
     title: "Gutschein",
-    sub: "Verschenke einen Wochenmarkt",
+    sub: "Marktfreude verschenken",
     brand: "DIE MARKTHALLE",
     hint: "VOR ORT EINLÖSEN",
     layout: "ticket",

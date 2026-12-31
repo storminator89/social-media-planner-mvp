@@ -1,3 +1,4 @@
+import {printLayers} from './illustration-reflow.js';
 import {rebuildDetails} from './switch-details.js';
 import {featureFrame} from './feature-layout.js';
 import {briefFrame} from './brief-layout.js';
@@ -336,8 +337,10 @@ export function layoutFor(page, size) {
   }
   const photo = printPhoto(page);
   const preset = photo
-    ? photoTemplate(printVariant(page.template), photo.source)
-    : templateById(page.template);
+    ? photoTemplate(printVariant(page.template, page), photo.source)
+    : typeof page.template === 'string' && page.template.startsWith('motiv-')
+      ? printTemplate(page.template, page)
+      : templateById(page.template);
   const layout = preset?.create(size);
   if (layout) {
     for (const slot of productSlots(layout)) {
@@ -366,7 +369,7 @@ function freeFit(layer, from, to) {
     ...(layer.type === 'text' ? {size: layer.size * scale} : {})
   });
 }
-export function adaptPage(page, from, to) {
+export function adaptPage(page, from, to, capacity = designLimits.layers) {
   const before = layoutFor(page, from),
     after = layoutFor(page, to);
   // A freely composed group is one object for reflow. Positioning each of
@@ -441,6 +444,8 @@ export function adaptPage(page, from, to) {
     if (item.radius === a.radius && b.radius !== undefined) layer.radius = b.radius;
     return normalizeLayer(layer);
   });
+  if (after?.template?.startsWith('motiv-') && before)
+    return {...page, layers: printLayers(page, before, after, layers, capacity)};
   if (after?.template === 'mockup') {
     const matte = after.layers.find(l => l.id === 'mockup-matte');
     const i = layers.findIndex(l => l.id === 'mockup-matte');
@@ -451,5 +456,12 @@ export function adaptPage(page, from, to) {
 }
 export function resizeDesign(data, size) {
   if (!formatFor(size)) throw Error('Diese Bildgröße ist nicht verfügbar.');
-  return {...data, size: designSize(size), pages: data.pages.map(p => adaptPage(p, data.size, size))};
+  let spare = designLimits.total - data.pages.reduce((n, p) => n + p.layers.length, 0);
+  const pages = data.pages.map(page => {
+    const capacity = Math.min(designLimits.layers, page.layers.length + spare);
+    const next = adaptPage(page, data.size, size, capacity);
+    spare += page.layers.length - next.layers.length;
+    return next;
+  });
+  return {...data, size: designSize(size), pages};
 }

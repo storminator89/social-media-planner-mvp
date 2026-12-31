@@ -4,7 +4,7 @@ import {edge, darken} from './edition-shared.js';
 // photographic light extend into the outer margins of the actual bitmap.
 export function studioSet(b) {
   const {shape, at, wide, full, entry, page} = b;
-  const scene = full('print-scene', entry.scene, {label: 'Kulisse'});
+  const scene = entry.scene ? full('print-scene', entry.scene, {label: 'Kulisse'}) : null;
   function stock(id, ink, box, sides = '', props = {}) {
     const panel = shape(id, 'rect', ink, box, props);
     if (sides) edge(b, panel, sides);

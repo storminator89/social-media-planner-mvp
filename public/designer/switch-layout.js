@@ -49,7 +49,7 @@ export function layoutSource(doc, index) {
   if (!canSwitchLayout(page)) return null;
   const seed = layoutFor(page, size);
   const base = seed && new Map(seed.layers.map(l => [l.id, l]));
-  const variant = printVariant(page.template);
+  const variant = printVariant(page.template, page);
   if (variant && base) {
     const print = printContent(page, base);
     const {retained, behind} = originalExtras(page, base, print.members);

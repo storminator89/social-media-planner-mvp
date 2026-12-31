@@ -54,7 +54,11 @@ export function printReflow(source, choice, {colors}) {
   const drawing = frame
     ? [{...structuredClone(photo), x: frame.x, y: frame.y, w: frame.w, h: frame.h}]
     : fitPicture(images, union(parts));
-  if (colors) page.background = source.page.background;
+  if (colors) {
+    page.background = source.page.background;
+    if (source.page.gradient) page.gradient = structuredClone(source.page.gradient);
+    else delete page.gradient;
+  }
   const pairs = [];
   const layers = [];
   for (const item of page.layers) {
