@@ -53,12 +53,29 @@ export async function designerBrowser(context, origin, shots) {
     );
   }
   try {
+    await page.goto(origin + '/#designer?motiv=sailday&format=instagram-story');
+    await wait('[data-save=new]');
+    assert.match(await el('format').getAttribute('aria-label'), /1080\s*×\s*1920/);
+    await click('back');
+    await wait('[data-gd="template"] canvas[data-ready]');
+    await click('close');
+    await dialogGone();
     await launch();
     await shot('vorlagen');
     await click('category', 'Illustrationen');
     await wait('.gd-card[data-value="motiv-catvinyl"] canvas[data-ready]');
     await locate('.gd-topic-bar [data-illustration-topic]').selectOption('travel');
     await wait('.gd-card[data-value="motiv-sailday"] canvas[data-ready]');
+    await click('topic-view', 'art');
+    await wait('[data-gd="open-drawing"][data-value="sailday"] canvas[data-ready]');
+    assert.equal(await page.locator('[data-gd="open-drawing"]').count(), 9);
+    await shot('vektormotive');
+    await click('open-drawing', 'sailday');
+    await wait('.gd-ink-grid [data-gd=apply-inks] canvas[data-ready]');
+    await wait('[data-save=new]');
+    await click('back');
+    await wait('[data-gd="open-drawing"][data-value="sailday"] canvas[data-ready]');
+    await click('topic-view', 'design');
     await click('template', 'motiv-sailday');
     await wait('[data-save=new]');
     await click('switch-subject');

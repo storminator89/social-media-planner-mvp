@@ -326,7 +326,15 @@ export function editor(shared, entry, index = 0, saveNow = false) {
   bindings = eventBindings(ctx);
   showStatus(entry.version ? 'saved' : 'new');
   update('start');
-  panels.show(!narrow() ? (productPage(s.page) ? 'offers' : !s.layers.length ? 'templates' : 'quick') : '');
+  if (entry.selectDrawing) s.select(s.layers.map(l => l.id));
+  const firstPanel = entry.selectDrawing
+    ? 'adjust'
+    : productPage(s.page)
+      ? 'offers'
+      : !s.layers.length
+        ? 'templates'
+        : 'quick';
+  panels.show(narrow() ? '' : firstPanel);
   if (saveNow) saver.schedule();
   stage.focus();
   window.addEventListener(

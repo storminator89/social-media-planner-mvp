@@ -1,5 +1,5 @@
 import {BROWSER_HEADERS} from '../security/http-policy.mjs';
-import {opaquePattern, plannerEntries} from './policy.mjs';
+import {opaquePattern, plannerEntries, stockFormats} from './policy.mjs';
 
 export const sessionCookie = '__Host-takt-account';
 export const flowCookie = '__Host-takt-login';
@@ -113,7 +113,7 @@ export function signInPage(config, destination, notice = '', status = 200) {
     <h1 id="heading">Willkommen</h1>
     <p id="registration">${text}</p>
     ${message ? `<p role="status">${message}</p>` : ''}
-    <form method="post" action="/auth/google" target="_top" id="login" data-views="${plannerEntries.join(' ')}">
+    <form method="post" action="/auth/google" target="_top" id="login" data-views="${plannerEntries.join(' ')}" data-formats="${htmlEscape(stockFormats.join(' '))}">
       <input type="hidden" name="destination" value="${htmlEscape(destination)}">
       <input type="hidden" name="invite" value="" autocomplete="off">
       <button class="google">${googleLogo}Mit Google fortfahren</button>

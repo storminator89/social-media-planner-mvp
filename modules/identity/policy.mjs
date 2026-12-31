@@ -1,3 +1,5 @@
+import {designFormats} from '../workflows/design-formats.mjs';
+
 // Configuration comes from the operator. A request can never choose a tenant,
 // an upstream origin, an OAuth client or the storage bindings.
 export const callbackPath = '/auth/google/callback';
@@ -17,6 +19,10 @@ const printedSubjects = [
   'sunmask citrusbird pearbranch freshbunch sunflower pottedpal watercan butterflyfly',
   'filmshow discoball showbooth fizznight giftwrap fireworks stagemask paperlight'
 ].flatMap(row => row.split(' '));
+
+// Only known public placements may extend a stock illustration URL.
+// Keep the two catalogues separate rather than serializing 7,800 URLs.
+export const stockFormats = Object.freeze([...designFormats.map(item => item.id), 'motiv']);
 
 // Fixed read-only destinations. A push or bookmark can resume a screen
 // without carrying post IDs, invite tokens or arbitrary URL data into OAuth.

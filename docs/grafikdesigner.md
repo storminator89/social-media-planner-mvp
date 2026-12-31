@@ -15,6 +15,16 @@
 - Für ein einzelnes Motiv in deinem eigenen Layout öffne **Elemente → Illustrationen**. Klicke auf das Motiv oder ziehe es an die gewünschte Stelle.
 - Verschiebe und skaliere die Gruppe als Ganzes. Über **Bearbeiten** änderst du die Farben. **Gruppe auflösen** gibt jede Form einzeln frei, zum Beispiel die Sonne, den Rumpf oder ein Segel. Bei ausgewählter Vektorgruppe kannst du sie auch als **SVG** exportieren.
 
+### Einzelmotive
+
+Öffne **Illustrationen → Einzelmotive**. Suche und Themenauswahl bleiben beim Wechsel zwischen **Vorlagen** und **Einzelmotive** erhalten. Unter jeder Zeichnung siehst du die Zahl der Ebenen.
+
+[![Die neun einzeln bearbeitbaren Motive für Reisen und Hotels](bilder/designer-vektormotive.jpg)](bilder/designer-vektormotive.jpg)
+
+1. Wähle oben links dein Format und öffne das Motiv. Takt legt die Gruppe mittig auf eine transparente Fläche.
+2. Am großen Bildschirm öffnet sich **Motivfarben**. Auf kleinen Bildschirmen öffnest du die Farbauswahl über **Bearbeiten**. Mit **Gruppe auflösen** erreichst du jede einzelne Form.
+3. Über **Verwenden** kannst du ein PNG mit transparentem Hintergrund herunterladen. Über **SVG** in der Werkzeugleiste exportierst du die ausgewählte Vektorgruppe. Für die spätere Verwendung in Takt speicherst du sie unter **Elemente → Eigene Elemente**.
+
 ### Motiv wechseln
 
 1. Öffne **Inhalte → Motiv**. Bei einer Preisvorlage findest du **Motiv** unter **Angebote**. Deine bisherige Illustration und weitere Motive aus demselben Thema stehen oben.
@@ -25,7 +35,16 @@
 
 Gesperrte oder ausgeblendete Teile bleiben geschützt. Blende sie vor dem Tausch ein und löse die Sperre. Ist eine Seite fast voll, zeigt Takt nur Motive, die in die verbleibenden Ebenen passen.
 
-Mit dem Kettensymbol neben **Layout** kopierst du den Link zur Originalvorlage. Zum Beispiel öffnet `/#designer?motiv=sailday` das Segelboot als neues, ungespeichertes Design. Der Link enthält weder persönliche Texte noch Entwurfsdaten. Für den Zugriff gelten die normalen Anmeldebedingungen deiner Takt-Instanz.
+Mit dem Kettensymbol neben **Layout** kopierst du den Link zur Originalvorlage im gewählten Standardformat. Der Link öffnet ein neues, ungespeichertes Design und enthält nur die öffentliche Motiv- und Formatkennung. Eigene Fotos, Farben und Texte bleiben privat. Für den Zugriff gelten die normalen Anmeldebedingungen deiner Takt-Instanz.
+
+| Link auf deiner Takt-Instanz | Ergebnis |
+| --- | --- |
+| `/#designer?motiv=sailday` | Beitrag im Format 4:5 |
+| `/#designer?motiv=sailday&format=instagram-square` | Quadrat im Format 1:1 |
+| `/#designer?motiv=sailday&format=instagram-story` | Story im Format 9:16 |
+| `/#designer?motiv=sailday&format=motiv` | Segelboot mit elf Ebenen auf transparenter Fläche, 1600 × 1600 px |
+
+Beim Kopieren aus einer selbst definierten Größe öffnet der Vorlagenlink das Standardformat 4:5.
 
 ### Motivfarben
 

@@ -5,7 +5,13 @@ const login = byId('login');
 if (login) {
   // Only restore fixed planner screens. Never send the full browser URL.
   const hash = location.hash;
-  if (login.elements.destination.value === '/' && login.dataset.views.split(' ').includes('/' + hash)) {
+  const parts = ('/' + hash).split('&format=');
+  const knownFormat =
+    parts.length === 1 ||
+    (parts.length === 2 &&
+      parts[0].startsWith('/#designer?motiv=') &&
+      login.dataset.formats.split(' ').includes(parts[1]));
+  if (login.elements.destination.value === '/' && knownFormat && login.dataset.views.split(' ').includes(parts[0])) {
     login.elements.destination.value = '/' + hash;
   } else if (hash.startsWith('#einladung=')) {
     // Send the invitation in the same-origin form body only.

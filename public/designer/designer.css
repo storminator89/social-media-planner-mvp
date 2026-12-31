@@ -18446,28 +18446,44 @@ dialog.gd-root:not([open]) {
   }
 }
 
+.gd-root .gd-drawing-topic {
+  position: relative;
+  display: block;
+  max-width: 100%;
+}
+.gd-root .gd-drawing-topic svg {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
 .gd-root [data-illustration-topic] {
   display: block;
+  width: 100%;
+  appearance: none;
   min-height: 42px;
   max-width: 100%;
   border: 1px solid var(--gd-line, #dedfec);
   border-radius: 12px;
-  background-color: white;
+  background: white;
   color: var(--gd-ink, #1c1c38);
   font: inherit;
   font-weight: 650;
-  padding: 0 12px;
+  padding: 0 36px 0 12px;
 }
-.gd-root .gd-shelf [data-illustration-topic] {
+.gd-root .gd-shelf .gd-drawing-topic {
   width: 100%;
   margin-block: 0 10px;
 }
-.gd-root .gd-topic-bar > [data-illustration-topic] {
+.gd-root .gd-topic-bar > .gd-drawing-topic {
   width: auto;
   margin: 0;
 }
 @media (max-width: 560px) {
-  .gd-root .gd-topic-bar > [data-illustration-topic] {
+  .gd-root .gd-topic-bar > .gd-drawing-topic {
     width: 100%;
   }
 }
@@ -18922,4 +18938,22 @@ dialog.gd-root:not([open]) {
   .gd-root .gd-series-start canvas {
     width: 28px;
   }
+}
+
+.gd-root .gd-card.gd-drawing .gd-sheet {
+  aspect-ratio: 1;
+  background: conic-gradient(#f6f7fb 25%, #fff 0 50%, #f6f7fb 0 75%, #fff 0) 0 0/24px 24px;
+  padding: 8%;
+}
+.gd-root .gd-card.gd-drawing small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--gd-muted);
+}
+.gd-root .gd-card.gd-drawing small svg {
+  width: 13px;
+  height: 13px;
 }

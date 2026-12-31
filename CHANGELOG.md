@@ -1,3 +1,8 @@
+## Standalone illustrations and format links
+
+- Open any of the 100 grouped drawings on a transparent canvas. Keep the current topic and search when switching between posters and individual motifs.
+- Copy stock template links with the selected public format. Keep private edits and custom dimensions out of links. Validate both the drawing and format before and after authentication.
+
 ## Illustrated series
 
 - Start a themed carousel directly from an illustrated poster. Choose from twelve collections with all 100 editable subjects. Keep the brand, layout and original document intact.
