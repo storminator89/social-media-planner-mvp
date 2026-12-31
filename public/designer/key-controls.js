@@ -19,7 +19,7 @@ function control(key, slider = true) {
   const attrs = `min="${min}" max="${max}" step="${step}" data-prop="${key}"`;
   return `<div class="gd-key-parameter">
     <label><span>${name}</span><span class="gd-key-number">
-      <input type="number" inputmode="decimal" ${attrs} aria-label="${name} in ${unit}"><span>${unit}</span> 
+      <input type="number" inputmode="decimal" ${attrs} aria-label="${name} in ${unit}"><span>${unit}</span>
     </span></label>
     ${slider ? `<input type="range" ${attrs} aria-label="${name}">` : ''}
    </div>`;
@@ -49,7 +49,7 @@ export function keyLayout(name, first, last) {
       <div class="gd-key-limits"><small data-key-first></small><span data-key-count></span><small data-key-last></small></div>
     </div></div>
     <div class="gd-key-inspector">
-      <div class="gd-key-identity"> ${icon('layers')}<b>${esc(name)}</b>${small('key-reverse', 'restart', 'Bewegung umkehren')}</div>
+      <div class="gd-key-identity">${icon('layers')}<b>${esc(name)}</b>${small('key-reverse', 'restart', 'Bewegung umkehren')}</div>
       <div class="gd-key-presets">
         ${icon('motion')}<span>Bewegung wählen</span>${icon('chevron-down')}
         <select data-key-presets aria-label="Bewegung wählen">
