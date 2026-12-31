@@ -52,7 +52,7 @@ export async function openDesigner(host) {
     category: initialSeason ? 'Saison' : host.category || 'Alle',
     season: initialSeason?.id || '',
     topic: '',
-    topicView: 'design',
+    topicView: host.subject && host.stockFormat === 'motiv' ? 'art' : 'design',
     weekly: new Set(),
     query: ''
   };
@@ -209,7 +209,7 @@ export async function openDesigner(host) {
       shared.templatePrefs = templatePreferences(library.index.scope);
       shared.styleLibrary = styleLibrary(library.index.scope);
       if (host.subject && !host.replacing) {
-        const entry = linkedIllustration(shared, host.subject);
+        const entry = linkedIllustration(shared, host.subject, host.stockFormat);
         if (entry) {
           await editorReady();
           if (!closed) open(entry);

@@ -7,7 +7,8 @@ import {chooseSlides} from './series.js';
 import {thumbnails} from './thumbnails.js';
 import {uid} from './layers.js';
 import {searchTerms, searchTemplates, templateCategories} from './template-search.js';
-import {illustrationPicker} from './illustration-picker.js';
+import {illustrationBar, illustrationCards, isolatedIllustration} from './illustration-picker.js';
+import {designFormats} from '../workflows/design-formats.mjs';
 import {topicBar, topicContent, pictureDesign} from './topic-gallery.js';
 import {topicById} from './topics.js';
 import {seasonById} from './seasons.js';
@@ -83,10 +84,14 @@ function freshEntry(ctx, item, source, size) {
 
 // Stock links always create a fresh, unsaved copy, independent of the
 // workspace's last design, post selection and active channel.
-export function linkedIllustration(ctx, id) {
+export function linkedIllustration(ctx, id, stockFormat) {
   if (typeof id !== 'string' || !/^[a-z]{3,18}$/.test(id)) return;
+  if (stockFormat === 'motiv') return isolatedIllustration(id);
+  const size =
+    stockFormat === undefined ? ctx.settings.size : designFormats.find(item => item.id === stockFormat);
+  if (!size) return;
   const item = templateById('motiv-' + id);
-  if (item?.category === 'Illustrationen') return freshEntry(ctx, item, null, ctx.settings.size);
+  if (item?.category === 'Illustrationen') return freshEntry(ctx, item, null, size);
 }
 
 export function gallery(ctx) {
@@ -170,6 +175,10 @@ export function gallery(ctx) {
   categoryObserver.observe(filters);
   filters.onchange = e => void act('category', e.target.value);
   search.value = settings.query;
+  const drawings = () =>
+    settings.section === 'templates' &&
+    settings.category === 'Illustrationen' &&
+    settings.topicView === 'art';
   function show() {
     const saved = settings.section === 'owned';
     q('.gd-home-tabs').innerHTML = tabs(
@@ -192,7 +201,9 @@ export function gallery(ctx) {
             : settings.topicView === 'art'
               ? 'Motiv suchen'
               : 'Vorlage suchen'
-          : 'Vorlage suchen';
+          : drawings()
+            ? 'Motiv suchen'
+            : 'Vorlage suchen';
     const current = source ? null : weekly();
     q('.gd-continue').innerHTML = source
       ? `<div class="gd-source">
@@ -209,7 +220,7 @@ export function gallery(ctx) {
     topicNav.innerHTML = saved
       ? ''
       : settings.category === 'Illustrationen'
-        ? illustrationPicker(settings.topic)
+        ? illustrationBar(settings)
         : settings.category === 'Themen'
           ? topicBar(settings)
           : '';
@@ -245,6 +256,12 @@ export function gallery(ctx) {
     if (!searchItems.length) {
       cards.innerHTML = `<div class="gd-empty">${icon('folder')}<b>${saved && !items.designs.length ? 'Noch keine eigenen Designs' : !saved && settings.category === 'Favoriten' && !templatePrefs.liked.size ? 'Mit dem Herz merkst du dir Vorlagen' : 'Keine Treffer'}</b>
       ${btn('reset', 'design', 'Alle Vorlagen', 'gd-soft')}</div>`;
+      return;
+    }
+    if (drawings()) {
+      cards.classList.add('gd-topic-images');
+      cards.classList.remove('gd-wide', 'gd-tall');
+      illustrationCards(cards, searchItems, thumbs);
       return;
     }
     cards.innerHTML = saved
@@ -351,6 +368,11 @@ export function gallery(ctx) {
       show();
       return;
     }
+    if (key === 'open-drawing' && drawings()) {
+      const entry = isolatedIllustration(id, settings.size);
+      if (entry) return open(entry);
+      return;
+    }
     if (key === 'topic-art') {
       if (!topicById(settings.topic)?.pictures.includes(id)) return;
       return open({id: uid(), version: null, data: pictureDesign(id, settings.size)});
@@ -360,9 +382,9 @@ export function gallery(ctx) {
       if (key === 'topic') {
         if (id && !topicById(id)) return;
         settings.topic = id;
-        if (!from || !id) settings.topicView = 'design';
+        if (settings.category !== 'Illustrationen' && (!from || !id)) settings.topicView = 'design';
       } else settings.topicView = id === 'art' ? 'art' : 'design';
-      settings.query = search.value = '';
+      if (key !== 'topic-view' || settings.category !== 'Illustrationen') settings.query = search.value = '';
       show();
       q('.gd-home-scroll').scrollTop = 0;
       const focus =

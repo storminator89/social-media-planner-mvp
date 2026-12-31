@@ -1,14 +1,18 @@
+import {formatFor} from '../workflows/design-formats.mjs';
 import {printVariant} from './illustration-templates.js';
 import {popup} from './ui.js';
 
 // Always link to public stock. In particular, never copy the current URL,
 // custom text, substitutions, draft IDs or attached account identifiers.
-export function originalLink(page, origin) {
+export function originalLink(page, origin, size) {
   const variant = printVariant(page?.template);
-  if (variant) return new URL('/#designer?motiv=' + variant.entry.id, origin).href;
+  if (!variant) return;
+  const preset = formatFor(size);
+  const suffix = preset?.platform && preset.id !== 'instagram-feed' ? '&format=' + preset.id : '';
+  return new URL('/#designer?motiv=' + variant.entry.id + suffix, origin).href;
 }
 export async function copyPrintLink({s, root, notify}) {
-  const url = originalLink(s.page, location.origin);
+  const url = originalLink(s.page, location.origin, s.size);
   if (!url) return;
   try {
     await navigator.clipboard.writeText(url);

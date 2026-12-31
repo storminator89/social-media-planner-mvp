@@ -199,6 +199,19 @@ try {
     ]
   });
   const context = await newBrowser();
+  if (process.env.TAKT_TEST_DESIGNER) {
+    for (const [stock, allowed] of [
+      ['sailday&format=instagram-story', true],
+      ['sailday&format=motiv', true],
+      ['sailday&format=instagram-story&post=private', false]
+    ]) {
+      const login = await context.newPage();
+      const path = '/#designer?motiv=' + stock;
+      await login.goto(origin + path);
+      assert.equal(await login.locator('#login [name=destination]').inputValue(), allowed ? path : '/');
+      await login.close();
+    }
+  }
   const page = await context.newPage();
   await page.goto(origin + '/#versandwarnungen');
   if (!process.env.TAKT_TEST_FAST)
