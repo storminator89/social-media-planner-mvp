@@ -1,10 +1,16 @@
 import {btn, esc, icon, small} from './ui.js';
+import {printVariant} from './illustration-templates.js';
 import {canSwitchLayout} from './switch-layout.js';
 
 export function switchEntry(page) {
-  return canSwitchLayout(page)
-    ? btn('switch-layout', 'design', 'Layout wechseln', 'gd-soft gd-switch-trigger')
-    : '';
+  const layouts = canSwitchLayout(page);
+  if (printVariant(page?.template))
+    return `<div class="gd-print-tools">
+    ${btn('switch-subject', 'image', 'Motiv', 'gd-soft', '', 'aria-label="Motiv wechseln" title="Motiv wechseln"')}
+    ${layouts ? btn('switch-layout', 'design', 'Layout', 'gd-soft', '', 'aria-label="Layout wechseln" title="Layout wechseln"') : ''}
+    ${small('print-link', 'link', 'Link zur Originalvorlage kopieren')}
+  </div>`;
+  return layouts ? btn('switch-layout', 'design', 'Layout wechseln', 'gd-soft gd-switch-trigger') : '';
 }
 export function layoutTitle(item) {
   if (item.style) return item.name + ' · Prospekt';
@@ -17,15 +23,15 @@ export function layoutTile(item) {
    <b>${esc(item.group === 'Saison' && item.template ? item.name : item.label)}</b>
  </button>`;
 }
-export function switchView({choices}, fallback) {
+export function switchView({choices, subject}, fallback) {
   const groups = [...new Set(choices.map(c => c.group))];
   return `<div class="gd-switch-body">
  <div class="gd-switch-side">
    ${
      choices.length > 7
        ? `<div class="gd-switch-filter">
-     <label class="gd-search">${icon('search')}<input type="search" aria-label="Layout suchen" placeholder="Suchen" maxlength="80"></label>
-     <select name="layout-type" aria-label="Art des Layouts"><option value="">Alle</option>${groups.map(g => `<option>${esc(g)}</option>`).join('')}</select>
+     <label class="gd-search">${icon('search')}<input type="search" aria-label="${subject ? 'Motiv suchen' : 'Layout suchen'}" placeholder="Suchen" maxlength="80"></label>
+     <select name="layout-type" aria-label="${subject ? 'Thema' : 'Art des Layouts'}"><option value="">${subject ? 'Alle Themen' : 'Alle'}</option>${groups.map(g => `<option>${esc(g)}</option>`).join('')}</select>
     </div>`
        : ''
    }
@@ -44,15 +50,20 @@ export function switchView({choices}, fallback) {
     <strong></strong><small role="status"></small>
    </div>
    <div class="gd-switch-options">
+    ${
+      subject
+        ? ''
+        : `
     <button type="button" data-gd="switch-opt" data-value="colors" title="Eigene Farben übernehmen" aria-pressed="false">${icon('palette')}Farben<span class="gd-switch-keep">behalten</span></button>
     <button type="button" data-gd="switch-opt" data-value="fonts" title="Eigene Schriften übernehmen" aria-pressed="false">${icon('type')}Schriften<span class="gd-switch-keep">behalten</span></button>
+    `
+    }
     <label class="gd-check"><input name="switch-all" type="checkbox"><span>Alle Seiten</span></label>
    </div>
  </div>
  </div>
  <footer class="gd-pop-foot gd-switch-foot">
    ${fallback ? btn('switch-example', '', 'Beispiel verwenden', 'gd-textual') : ''}
-   ${btn('switch-use', 'check', 'Übernehmen', 'gd-outline')}
-   ${btn('switch-copy', 'copy', 'Kopie öffnen', 'gd-primary')}
+   ${subject ? btn('switch-copy', 'copy', 'Kopie öffnen', 'gd-outline') + btn('switch-use', 'check', 'Übernehmen', 'gd-primary') : btn('switch-use', 'check', 'Übernehmen', 'gd-outline') + btn('switch-copy', 'copy', 'Kopie öffnen', 'gd-primary')}
  </footer>`;
 }

@@ -1,3 +1,4 @@
+import {subjectSource, replaceSubject} from './switch-subject.js';
 import {printVariant, printChoices} from './illustration-templates.js';
 import {printContent, printReflow} from './switch-illustration.js';
 import {layoutFor} from './templates.js';
@@ -145,6 +146,11 @@ function restoreExtras(result, source) {
 export function switchPage(source, id, options = {}) {
   const choice = source?.choices.find(c => c.id === id);
   if (!choice) throw Error('Bitte ein passendes Layout wählen.');
+  if (source.subject) {
+    const page = replaceSubject(source, choice);
+    inspectDesign({schema: 1, name: 'Motiv', size: source.size, pages: [page]});
+    return {page, additional: 0};
+  }
   const {page, pairs} = source.print
     ? printReflow(source, choice, options)
     : source.sales
@@ -158,8 +164,9 @@ export function switchPage(source, id, options = {}) {
 
 // Do not mutate documents while comparing variants. Use exactly the pages
 // that were validated and previewed for one undo step or a private copy.
-export function layoutSession(doc, index) {
-  const sources = doc.pages.map((_, i) => layoutSource(doc, i));
+export function layoutSession(doc, index, subject = false) {
+  const makeSource = subject ? subjectSource : layoutSource;
+  const sources = doc.pages.map((_, i) => makeSource(doc, i));
   const active = sources[index];
   if (!active?.choices.length) return;
   const ids = new Map(sources.filter(Boolean).flatMap(s => s.choices.map(c => [c.id, c])));

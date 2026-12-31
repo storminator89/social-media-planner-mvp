@@ -75,6 +75,20 @@ function tile(meta) {
   </article>`;
 }
 
+function freshEntry(ctx, item, source, size) {
+  const data = newDesign(item, size, source);
+  if (item && weeklyPage(data.pages[0])) applyMarket(data, ctx.library.index.market?.profile);
+  return {id: uid(), version: null, data};
+}
+
+// Stock links always create a fresh, unsaved copy, independent of the
+// workspace's last design, post selection and active channel.
+export function linkedIllustration(ctx, id) {
+  if (typeof id !== 'string' || !/^[a-z]{3,18}$/.test(id)) return;
+  const item = templateById('motiv-' + id);
+  if (item?.category === 'Illustrationen') return freshEntry(ctx, item, null, ctx.settings.size);
+}
+
 export function gallery(ctx) {
   const {root, settings, host, library, pictures, open, exit, task, templatePrefs} = ctx;
   const items = library.index;
@@ -283,10 +297,9 @@ export function gallery(ctx) {
     show();
   }
   function create(item, withPhoto, size = settings.size) {
-    const data = newDesign(item, size, withPhoto ? source : null);
-    if (item && weeklyPage(data.pages[0])) applyMarket(data, items.market?.profile);
+    const entry = freshEntry(ctx, item, withPhoto ? source : null, size);
     if (item) templatePrefs.use(item.id);
-    return open({id: uid(), version: null, data});
+    return open(entry);
   }
   async function act(key, id) {
     if (key === 'close') return exit();

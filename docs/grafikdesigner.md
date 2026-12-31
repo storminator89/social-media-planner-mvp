@@ -10,10 +10,22 @@
 
 [![Die Galerie mit den ersten Illustrationen auf Desktop](bilder/designer-illustrationen.jpg)](bilder/designer-illustrationen.jpg)
 
-- Öffne eine Vorlage. Ändere Text, Termin und gegebenenfalls Preise direkt im Design. Unter **Layout wechseln** siehst du die Vorschau mit deinen eigenen Inhalten. Für Poster gibt es 22 Anordnungen, für Angebote drei mit verknüpften Preisfeldern.
+- Öffne eine Vorlage. Ändere Text, Termin und gegebenenfalls Preise direkt im Design. Mit **Layout** probierst du eine neue Anordnung aus. Für Poster gibt es 22 Anordnungen, für Angebote drei mit verknüpften Preisfeldern.
 - Die 2.573 Formen haben deutsche Ebenennamen. Beim Segelboot findest du in **Ebenen** etwa „Großsegel“, „Bootsrumpf“ und „Möwe links“. So kannst du gezielt kleine Details verändern.
 - Für ein einzelnes Motiv in deinem eigenen Layout öffne **Elemente → Illustrationen**. Klicke auf das Motiv oder ziehe es an die gewünschte Stelle.
 - Verschiebe und skaliere die Gruppe als Ganzes. Über **Bearbeiten** änderst du die Farben. **Gruppe auflösen** gibt jede Form einzeln frei, zum Beispiel die Sonne, den Rumpf oder ein Segel. Bei ausgewählter Vektorgruppe kannst du sie auch als **SVG** exportieren.
+
+### Motiv wechseln
+
+1. Öffne **Inhalte → Motiv**. Bei einer Preisvorlage findest du **Motiv** unter **Angebote**. Deine bisherige Illustration und weitere Motive aus demselben Thema stehen oben.
+2. Suche nach einem Begriff oder wähle ein Thema. Wechsle zwischen **Original** und **Vorschau**. Texte, Preise, Logo und zusätzliche Ebenen bleiben erhalten.
+3. Wähle **Übernehmen** oder **Kopie öffnen**. Bei mehreren passenden Seiten kannst du das Motiv gemeinsam austauschen. Mit **Rückgängig** nimmst du den Wechsel in einem Schritt zurück.
+
+[![Motivwechsel mit Themenfilter und Vorschau](bilder/designer-motivwechsel.jpg)](bilder/designer-motivwechsel.jpg)
+
+Gesperrte oder ausgeblendete Teile bleiben geschützt. Blende sie vor dem Tausch ein und löse die Sperre. Ist eine Seite fast voll, zeigt Takt nur Motive, die in die verbleibenden Ebenen passen.
+
+Mit dem Kettensymbol neben **Layout** kopierst du den Link zur Originalvorlage. Zum Beispiel öffnet `/#designer?motiv=sailday` das Segelboot als neues, ungespeichertes Design. Der Link enthält weder persönliche Texte noch Entwurfsdaten. Für den Zugriff gelten die normalen Anmeldebedingungen deiner Takt-Instanz.
 
 Alle Motive liegen lokal im Produkt. Bearbeiten, Umfärben und Exportieren benötigen keinen KI-Schlüssel.
 

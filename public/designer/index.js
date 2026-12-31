@@ -5,7 +5,7 @@ import {defaultSize} from '../workflows/design-formats.mjs';
 import {designLibrary} from './library.js';
 import {loadDesignFonts, pictureStore} from './render.js';
 import {preferences} from './typography.js';
-import {gallery} from './gallery.js';
+import {gallery, linkedIllustration} from './gallery.js';
 import {templatePreferences} from './template-search.js';
 import {seasonById} from './seasons.js';
 import {icon, btn, esc} from './ui.js';
@@ -48,7 +48,7 @@ export async function openDesigner(host) {
   const initialSeason = seasonById(host.season);
   const settings = {
     section: host.section || 'templates',
-    size: defaultSize(host.channel),
+    size: defaultSize(host.subject ? 'instagram' : host.channel),
     category: initialSeason ? 'Saison' : host.category || 'Alle',
     season: initialSeason?.id || '',
     topic: '',
@@ -208,6 +208,14 @@ export async function openDesigner(host) {
       shared.prefs = preferences(library.index.scope);
       shared.templatePrefs = templatePreferences(library.index.scope);
       shared.styleLibrary = styleLibrary(library.index.scope);
+      if (host.subject && !host.replacing) {
+        const entry = linkedIllustration(shared, host.subject);
+        if (entry) {
+          await editorReady();
+          if (!closed) open(entry);
+          return;
+        }
+      }
       if (host.replacing) {
         const linked = library.index.outputs.find(o => o.mediaId === host.source.id);
         if (

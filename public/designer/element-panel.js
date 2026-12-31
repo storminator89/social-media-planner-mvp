@@ -170,7 +170,16 @@ export function fillElements(ctx, body, thumbs) {
   drawShapes(list);
   for (const canvas of list.querySelectorAll('.gd-piece-face canvas')) {
     const item = shown.get(canvas.parentElement.dataset.value);
-    if (item.create) {
+    if (item.create && item.category === 'Illustrationen') {
+      // Decode geometry only for visible tiles. Store a full document only
+      // when the user actually inserts the group.
+      thumbs.add(
+        canvas,
+        () => ({layers: item.create(), background: 'transparent'}),
+        {width: 1000, height: 1000},
+        300
+      );
+    } else if (item.create) {
       const data = materialize(item);
       thumbs.add(canvas, () => data.pages[0], data.size, 300);
     } else thumbs.add(canvas, async () => (await documentFor(ctx, item, true)).pages[0], item.size, 300);

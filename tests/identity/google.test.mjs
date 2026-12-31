@@ -135,7 +135,7 @@ test('unverified email, foreign client, wrong issuer, time, signature, nonce and
 
 test('a fresh sign-in restores a known planning screen without telling Google which one', async t => {
   const f = await makeFixture(t);
-  for (const screen of ['versandwarnungen', 'drafts', 'queue', 'calendar']) {
+  for (const screen of ['versandwarnungen', 'drafts', 'queue', 'calendar', 'designer?motiv=sailday']) {
     const destination = '/#' + screen;
     const start = await f.begin({destination});
     assert.ok(!start.target.href.includes(screen));
@@ -151,6 +151,9 @@ test('login rejects cross-origin writes, arbitrary returns and credential-bearin
   for (const destination of [
     '//bad.example',
     '/#versandwarnungen?post=private',
+    '/#designer?motiv=unlisted',
+    '/#designer?motiv=sailday&post=private',
+    '/#designer?motiv=//bad.example',
     '/#einladung=secret',
     '/#queue\r\nLocation: https://bad.example',
     '/studio.html?secret=a',

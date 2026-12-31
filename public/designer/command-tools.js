@@ -1,3 +1,4 @@
+import {printVariant} from './illustration-templates.js';
 import {canSwitchLayout} from './switch-layout.js';
 import {canCombine} from './combine-shapes.js';
 import {canTrace} from './pen-geometry.js';
@@ -6,6 +7,10 @@ import {designLimits} from '../workflows/design-model.mjs';
 // The palette can open editors or add a new item. Publishing, removal,
 // and destructive replacement stay in the normal confirmation flows.
 export function commandTools(tool, {s, assist, market, week}) {
+  if (printVariant(s.page?.template)) {
+    tool('Motiv wechseln', 'image', 'switch-subject', '', 'Illustration ersetzen Bild austauschen Vorlage');
+    tool('Link zur Originalvorlage kopieren', 'link', 'print-link', '', 'Vorlage teilen Illustration');
+  }
   if (canSwitchLayout(s.page))
     tool(
       'Layout wechseln',

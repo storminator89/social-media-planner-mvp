@@ -18471,3 +18471,50 @@ dialog.gd-root:not([open]) {
     width: 100%;
   }
 }
+
+/* Illustration shortcuts and subject picker */
+.gd-root .gd-print-tools {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.gd-root .gd-print-tools .gd-soft {
+  flex: 1;
+  padding-inline: 8px;
+  gap: 6px;
+  justify-content: center;
+  min-height: 40px;
+  font-size: 14px;
+}
+.gd-root .gd-print-tools .gd-icon {
+  flex: none;
+}
+.gd-root .gd-retail .gd-print-tools {
+  margin-block: 4px 12px;
+}
+.gd-root .gd-print-url {
+  padding: 18px;
+}
+.gd-root .gd-print-url input[readonly] {
+  width: 100%;
+}
+.gd-root.gd-subject-switch .gd-switch-choice > span {
+  aspect-ratio: 1;
+  background: var(--gd-bg);
+}
+.gd-root.gd-subject-switch .gd-switch-options[hidden] {
+  display: none;
+}
+.gd-root.gd-subject-switch .gd-switch-choice canvas {
+  filter: none;
+}
+
+/* The input's containing label already has a visible focus ring. */
+.gd-root label.gd-search:focus-within input[type='search']:focus-visible {
+  outline: none;
+}
+@media (forced-colors: active) {
+  .gd-root label.gd-search:focus-within {
+    outline: 2px solid Highlight;
+  }
+}
