@@ -49,9 +49,13 @@ export async function openDesigner(host) {
   const settings = {
     section: host.section || 'templates',
     size: defaultSize(host.subject ? 'instagram' : host.channel),
-    category: initialSeason ? 'Saison' : host.category || 'Alle',
+    category: initialSeason
+      ? 'Saison'
+      : host.category === 'Atelier'
+        ? 'Illustrationen'
+        : host.category || 'Alle',
     season: initialSeason?.id || '',
-    topic: '',
+    topic: host.category === 'Atelier' ? 'atelier' : '',
     topicView:
       host.subject && host.stockFormat === 'motiv'
         ? 'art'

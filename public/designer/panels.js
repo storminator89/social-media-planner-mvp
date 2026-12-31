@@ -365,7 +365,7 @@ export function sidePanels(ctx) {
     if (next === 'colors') paintSamples(body);
     if (next === 'templates') browseTemplates(ctx, body, thumbs);
     if (body.querySelector('[data-picture-topic]')) searchImages(body, '');
-    previewArt(body, thumbs, s.item, s.page);
+    previewArt(body, thumbs, s.item, s.page, s.size);
     body.scrollTop = scroll;
     if (keep && next === 'layers') {
       const active = body.querySelector('.gd-layer[aria-pressed="true"]');

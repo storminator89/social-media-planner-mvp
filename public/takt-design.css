@@ -99,7 +99,7 @@ body .mobile-nav button.active {background:var(--purple-light);color:var(--purpl
   position:absolute;
   z-index:-1;
   inset:-15% -11% -15% 50%;
-  background:url(./art/orbit.webp) no-repeat center / contain;
+  background:url(./designer/assets/art/orbit.webp) no-repeat center / contain;
   transform:rotate(-9deg);
 }
 .deck-copy {width:64%;text-wrap:balance;overflow-wrap:anywhere}

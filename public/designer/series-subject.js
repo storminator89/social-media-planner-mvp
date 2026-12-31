@@ -1,3 +1,5 @@
+import {designArtwork} from '../workflows/design-model.mjs';
+import {examplePrice} from './atelier-offers.js';
 import {seriesFields} from './series-fields.js';
 import {sheetText, sheetKey} from './sheet-table.js';
 import {subjectSource, replaceSubject} from './switch-subject.js';
@@ -111,8 +113,48 @@ export function subjectSets(field) {
   return groups;
 }
 
+export function atelierShelf(field) {
+  const {variant, retail, choices} = field.subject;
+  if (!retail || !variant.entry.scene) return [];
+  return choices.map(c => c.art).filter(art => art?.topic === variant.entry.topic && examplePrice(art));
+}
+
 export function illustrationExample(field, topic = field.subject.variant.subject.topic) {
-  const {retail} = field.subject;
+  const {retail, page, variant} = field.subject;
+  const shelf = atelierShelf(field);
+  if (shelf.length) {
+    // A selected shop photo is a brand decision. Replace only the original set.
+    const showStock = page.layers.some(
+      l => l.id === 'print-scene' && !l.hidden && !l.locked && l.source === 'art:' + variant.entry.scene
+    );
+    return sheetText([
+      [
+        'Artikel',
+        'Kurztext',
+        'Menge',
+        'Preis',
+        'Statt',
+        'Tiefstpreis',
+        'Motiv',
+        'Titel',
+        ...(showStock ? ['Kulisse'] : [])
+      ],
+      ...shelf.map(art => {
+        const {price, old, unit} = examplePrice(art);
+        return [
+          art.title,
+          art.sub,
+          unit,
+          price,
+          old,
+          '',
+          art.label,
+          art.hint,
+          ...(showStock ? [designArtwork[art.scene]] : [])
+        ];
+      })
+    ]);
+  }
   if (retail)
     return sheetText([
       ['Artikel', 'Kurztext', 'Menge', 'Preis', 'Statt', 'Tiefstpreis', 'Motiv'],

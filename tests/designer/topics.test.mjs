@@ -12,7 +12,7 @@ const shelf = (topic, query = '') =>
   searchTemplates({size, category: 'Themen', topic, query}, templatePreferences());
 
 test('The topic browser indexes the local gallery and artwork without duplicating assets', () => {
-  assert.equal(topics.length, 12);
+  assert.equal(topics.length, 24);
   assert.equal(new Set(topics.map(t => t.id)).size, topics.length);
   const ids = new Set(templates.map(t => t.id));
   const links = new Set();

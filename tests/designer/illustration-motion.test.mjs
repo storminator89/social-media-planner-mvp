@@ -24,7 +24,7 @@ const playing = plan =>
     const state = pose(plan, frame);
     return Object.keys(rest).some(k => Math.abs(state[k] - rest[k]) > 1e-4);
   });
-test('all 100 stock illustrations have specific tracks and a seamless loop, with static labels and prices', () => {
+test('all 200 stock illustrations have specific tracks and a seamless loop, with static labels and prices', () => {
   assert.deepEqual(Object.keys(drawingCues).sort(), illustrations.map(art => art.id).sort());
   for (const art of illustrations) {
     const data = animated(art.id);

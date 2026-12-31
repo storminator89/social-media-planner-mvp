@@ -1,3 +1,15 @@
+import {frischeGraphics} from './illustration-frische.js';
+import {drinksGraphics} from './illustration-drinks.js';
+import {werkGraphics} from './illustration-werk.js';
+import {gesundGraphics} from './illustration-gesund.js';
+import {wohnGraphics} from './illustration-wohn.js';
+import {lernenGraphics} from './illustration-lernen.js';
+import {tiereGraphics} from './illustration-tiere.js';
+import {liebeGraphics} from './illustration-liebe.js';
+import {wildGraphics} from './illustration-wild.js';
+import {stadtGraphics} from './illustration-stadt.js';
+import {spielGraphics} from './illustration-spiel.js';
+import {zukunftGraphics} from './illustration-zukunft.js';
 import {foodGraphics} from './illustration-food.js';
 import {marketGraphics} from './illustration-market.js';
 import {travelGraphics} from './illustration-travel.js';
@@ -23,5 +35,17 @@ export const illustrations = Object.freeze([
   ...businessGraphics.map(item => ({...item, topic: 'business'})),
   ...familyGraphics.map(item => ({...item, topic: 'family'})),
   ...gardenGraphics.map(item => ({...item, topic: 'garden'})),
-  ...eventsGraphics.map(item => ({...item, topic: 'events'}))
+  ...eventsGraphics.map(item => ({...item, topic: 'events'})),
+  ...frischeGraphics.map(item => ({...item, topic: 'frische'})),
+  ...drinksGraphics.map(item => ({...item, topic: 'drinks'})),
+  ...werkGraphics.map(item => ({...item, topic: 'werk'})),
+  ...gesundGraphics.map(item => ({...item, topic: 'gesund'})),
+  ...wohnGraphics.map(item => ({...item, topic: 'wohn'})),
+  ...lernenGraphics.map(item => ({...item, topic: 'lernen'})),
+  ...tiereGraphics.map(item => ({...item, topic: 'tiere'})),
+  ...liebeGraphics.map(item => ({...item, topic: 'liebe'})),
+  ...wildGraphics.map(item => ({...item, topic: 'wild'})),
+  ...stadtGraphics.map(item => ({...item, topic: 'stadt'})),
+  ...spielGraphics.map(item => ({...item, topic: 'spiel'})),
+  ...zukunftGraphics.map(item => ({...item, topic: 'zukunft'}))
 ]);

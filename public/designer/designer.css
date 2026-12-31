@@ -19006,3 +19006,83 @@ dialog.gd-root:not([open]) {
     bottom: 2px;
   }
 }
+.gd-root .gd-change-scene {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--gd-line);
+  border-radius: 14px;
+  background: #fff;
+  padding: 7px 12px 7px 7px;
+  gap: 12px;
+}
+.gd-root .gd-change-scene:hover {
+  border-color: var(--gd-active);
+  background: #f7f6ff;
+}
+.gd-root .gd-change-scene canvas {
+  width: 54px;
+  height: 46px;
+  border-radius: 9px;
+  object-fit: cover;
+  background: #eff0fa;
+}
+.gd-root .gd-change-scene span {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 3px;
+}
+.gd-root .gd-change-scene small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--gd-muted);
+}
+.gd-root .gd-change-scene svg {
+  width: 18px;
+  color: var(--gd-muted);
+}
+.gd-root .gd-retail .gd-change-scene {
+  margin-bottom: 10px;
+}
+@media (max-width: 400px) {
+  .gd-root .gd-topic-views[role='group'] button {
+    padding: 0 4px;
+    font-size: 12px;
+  }
+}
+.gd-root .gd-panel-body .gd-scene-choice {
+  display: grid;
+  padding: 0;
+  place-items: center;
+  aspect-ratio: auto;
+}
+.gd-root .gd-scene-choice canvas {
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+.gd-root .gd-scene-choice[aria-pressed='true'] {
+  outline: 2px solid var(--gd-active);
+  outline-offset: 2px;
+}
+.gd-root .gd-scene-choice span {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 21px;
+  height: 21px;
+  background: var(--gd-active);
+  color: white;
+  border: 1px solid white;
+}
+.gd-root .gd-scene-choice span svg {
+  width: 13px;
+  height: 13px;
+}

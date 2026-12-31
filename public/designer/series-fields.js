@@ -94,15 +94,17 @@ export function seriesFields(page) {
     const suffix = slot && slots.length > 1 ? ' ' + (slots.indexOf(slot) + 1) : '';
     const base = role ? (role === 'photo' ? 'Foto' : productLabels[role]) : '';
     const terms =
-      isPhoto && id === 'logo'
-        ? ['Logo', 'Firmenlogo']
-        : role
-          ? [base, ...aliases[role]].map(v => v + suffix)
-          : isPhoto
-            ? ++photos === 1
-              ? aliases.photo
-              : ['Foto ' + photos, 'Bild ' + photos]
-            : [...(Object.hasOwn(labels, id) ? labels[id] : []), 'Text ' + ++names];
+      isPhoto && id === 'print-scene'
+        ? ['Kulisse', 'Hintergrund', 'Hintergrundbild', 'Szene']
+        : isPhoto && id === 'logo'
+          ? ['Logo', 'Firmenlogo']
+          : role
+            ? [base, ...aliases[role]].map(v => v + suffix)
+            : isPhoto
+              ? ++photos === 1
+                ? aliases.photo
+                : ['Foto ' + photos, 'Bild ' + photos]
+              : [...(Object.hasOwn(labels, id) ? labels[id] : []), 'Text ' + ++names];
     const value = role && role !== 'photo' ? readProduct(page, slot)[role] : layer.text || '';
     add({
       id,

@@ -1,3 +1,4 @@
+import {keepScene} from './atelier-scene.js';
 import {printPhoto} from './illustration-templates.js';
 import {union, scaleItems} from './layers.js';
 import {changeText} from './text.js';
@@ -13,6 +14,10 @@ export function printContent(page, base) {
   for (const item of page.layers) {
     const initial = base.get(item.id);
     if (!initial) continue;
+    if (item.id === 'print-scene' && initial.type === 'photo' && item.type === 'photo') {
+      fields.push(item);
+      continue;
+    }
     if (item === photo || (initial.shape === 'vector' && item.shape === 'vector')) images.push(item);
     else if (
       (item.type === 'text' && initial.type === 'text') ||
@@ -39,6 +44,7 @@ function fitPicture(layers, target) {
 export function printReflow(source, choice, {colors}) {
   const {images, fields, photo} = source.print;
   const page = choice.template.create(source.size);
+  keepScene(page, source.page);
   const logo = fields.find(item => item.id === 'logo');
   if (logo) setShopLogo(page, source.size, logo.source);
   if (source.sales) setReference(page, 'item0', source.sales.entries[0].reference);

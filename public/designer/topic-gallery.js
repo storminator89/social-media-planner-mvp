@@ -2,6 +2,7 @@ import {designArtwork, marketArtwork} from '../workflows/design-model.mjs';
 import {pictureUrl} from './render.js';
 import {centerBox, createLayer, shorter} from './layers.js';
 import {newDesign} from './templates.js';
+import {sceneKeys, sceneTerms} from './atelier-library.js';
 import {topics, topicById} from './topics.js';
 import {searchTerms} from './template-search.js';
 import {small, tabs, icon, esc, btn} from './ui.js';
@@ -54,7 +55,8 @@ export function topicContent(cards, settings, thumbs) {
   const active = category === 'Themen' && section === 'templates';
   const current = active && topicById(topic);
   const grid = active && !current;
-  const pictures = current && topicView === 'art';
+  const scenes = section === 'templates' && category === 'Illustrationen' && topicView === 'scenes';
+  const pictures = scenes || (current && topicView === 'art');
   cards.classList.toggle('gd-topic-grid', grid);
   cards.classList.toggle('gd-topic-images', !!pictures);
   if (!grid && !pictures) return false;
@@ -65,7 +67,9 @@ export function topicContent(cards, settings, thumbs) {
       .map(cover)
       .join('');
   else {
-    const ids = current.pictures.filter(id => matches(designArtwork[id]));
+    const ids = (scenes ? sceneKeys(topic) : current.pictures).filter(id =>
+      matches(designArtwork[id] + ' ' + sceneTerms(id))
+    );
     cards.innerHTML = ids
       .map(
         id => `<button class="gd-card" type="button" data-gd="topic-art" data-value="${id}" title="${esc(designArtwork[id])}">
@@ -74,7 +78,7 @@ export function topicContent(cards, settings, thumbs) {
       .join('');
     for (const [i, canvas] of cards.querySelectorAll('canvas').entries()) {
       const key = ids[i],
-        size = {width: 400, height: 400};
+        size = scenes ? {width: 320, height: 400} : {width: 400, height: 400};
       thumbs.add(canvas, () => pictureDesign(key, size).pages[0], size, 400);
     }
   }

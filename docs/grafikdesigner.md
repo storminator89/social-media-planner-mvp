@@ -6,14 +6,27 @@
 
 ## Illustrationen
 
-Öffne **Vorlagen → Illustrationen** oder rufe `/#designer?collection=illustrationen` auf. Du findest 100 fertige Beiträge mit jeweils einem eigenen Motiv. Suche etwa nach „Segelboot“, „Macarons“ oder „Bouldern“. Über **Alle Themen** kannst du die Auswahl auf einen von zwölf Bereichen eingrenzen.
+Öffne **Vorlagen → Illustrationen** oder rufe `/#designer?collection=illustrationen` auf. Du findest 200 fertige Beiträge mit jeweils einem eigenen Motiv. Suche etwa nach „Segelboot“, „Macarons“ oder „Bouldern“. Über **Alle Themen** kannst du die Auswahl auf einen von 24 Bereichen eingrenzen.
 
 [![Die Galerie mit den ersten Illustrationen auf Desktop](bilder/designer-illustrationen.jpg)](bilder/designer-illustrationen.jpg)
 
-- Öffne eine Vorlage. Ändere Text, Termin und gegebenenfalls Preise direkt im Design. Mit **Layout** probierst du eine neue Anordnung aus. Für Poster gibt es 22 Anordnungen, für Angebote drei mit verknüpften Preisfeldern.
-- Die 2.573 Formen haben deutsche Ebenennamen. Beim Segelboot findest du in **Ebenen** etwa „Großsegel“, „Bootsrumpf“ und „Möwe links“. So kannst du gezielt kleine Details verändern.
+- Öffne eine Vorlage. Ändere Text, Termin und gegebenenfalls Preise direkt im Design. Mit **Layout** probierst du eine neue Anordnung aus. Die ersten 100 Vorlagen bieten 22 Plakatlayouts und drei Angebotslayouts. Im Atelier stehen 50 Plakatlayouts und sechs Angebotslayouts zur Auswahl. Die Preisfelder bleiben beim Wechsel verknüpft.
+- Die 5.616 Formen haben deutsche Ebenennamen. Beim Segelboot findest du in **Ebenen** etwa „Großsegel“, „Bootsrumpf“ und „Möwe links“. So kannst du gezielt kleine Details verändern.
 - Für ein einzelnes Motiv in deinem eigenen Layout öffne **Elemente → Illustrationen**. Klicke auf das Motiv oder ziehe es an die gewünschte Stelle.
 - Verschiebe und skaliere die Gruppe als Ganzes. Über **Bearbeiten** änderst du die Farben. **Gruppe auflösen** gibt jede Form einzeln frei, zum Beispiel die Sonne, den Rumpf oder ein Segel. Bei ausgewählter Vektorgruppe kannst du sie auch als **SVG** exportieren.
+
+### Atelier
+
+Wähle unter **Illustrationen → Alle Themen** den Eintrag **Atelier** oder öffne `/#designer?collection=atelier`. Die 100 Vorlagen verbinden frei bearbeitbare Zeichnungen mit eigenen Kulissen. Die Materialien sind mitgeliefert. Zum Gestalten, Animieren und Exportieren brauchst du keinen KI-Schlüssel.
+
+[![Die Atelier-Auswahl mit Vorlagen für eine Bowlingnacht, den Wochenmarkt, eine Lesung und eine Hochzeit](bilder/designer-atelier.jpg)](bilder/designer-atelier.jpg)
+
+- **Vorlagen** öffnet das ganze Plakat. **Einzelmotive** öffnet die Zeichnung auf transparenter Fläche. **Clips** zeigt die Animation und **Kulissen** die Hintergründe.
+- Öffne ein Plakat und klicke in **Inhalte** auf **Kulisse**. Bei einer Preisvorlage findest du den Schalter unter **Angebote**. Oben siehst du die Auswahl mit deinen aktuellen Texten und Bildern. Klicke auf eine Variante, um nur die Kulisse zu wechseln. Die übrigen Ebenen bleiben erhalten.
+- Weitere Hintergründe findest du unter **Fotos → Kulissen**. Über die Bildauswahl kannst du auch ein eigenes Bild hochladen oder eines aus der Mediathek auswählen. Die Auswahl **Alle Themen** setzt den Filter zurück.
+- Für mehrere Angebote starte mit `/#designer?motiv=berrybasket` und wähle **Angebote → Serie aus Tabelle → Angebotsserie**. Der Frischemarkt bietet neun Artikel, der Getränkemarkt vier. Mit der Originalkulisse erhält jede Seite ein eigenes Bild. Hast du die Kulisse bereits gewechselt, behält die ganze Serie diese Kulisse. Die Beispielpreise und Laufzeiten prüfst du vor dem Veröffentlichen.
+
+[![Die aktuelle Bowling-Einladung mit sechs direkt vergleichbaren Hintergründen](bilder/designer-kulissen.jpg)](bilder/designer-kulissen.jpg)
 
 ### Einzelmotive
 
@@ -62,7 +75,7 @@ Gesperrte und ausgeblendete Teile, Verläufe oder Fotofüllungen schließen eine
 
 ### Eigenes Foto einsetzen
 
-1. Öffne eine der 100 Vorlagen und wähle **Inhalte → Motiv → Foto wählen**. Bei den sechs Angeboten führt **Angebote → Produktfoto einsetzen** direkt zur Bildauswahl.
+1. Öffne eine der 200 Vorlagen und wähle **Inhalte → Motiv → Foto wählen**. Bei den 19 Angeboten führt **Angebote → Produktfoto einsetzen** direkt zur Bildauswahl.
 2. Wähle ein Bild aus der Mediathek, ein mitgeliefertes Motiv oder lade ein Foto hoch. Ein hochgeladenes Bild bleibt auch nach dem Abbrechen in der Mediathek.
 3. Probiere **Ganzes Foto** für ein freigestelltes Produkt oder einen Rahmen wie die Briefmarke für ein Reisefoto. Vergleiche **Original** und **Vorschau**.
 4. Übernimm das Bild oder öffne eine Kopie. Texte, Preise und weitere Ebenen bleiben erhalten. Mit **Rückgängig** holst du die bearbeitete Zeichnung zurück. Über **Motiv** kannst du auch später wieder eine Illustration in ihren Originalfarben einsetzen.
@@ -77,7 +90,7 @@ Gesperrte und ausgeblendete Teile, Verläufe oder Fotofüllungen schließen eine
 
 [![Die Bewegung des Segelboots in der Vorschau mit der Einstellung Motiv beleben](bilder/designer-motivanimation.jpg)](bilder/designer-motivanimation.jpg)
 
-Du kannst **Motiv beleben** auch in einem vorhandenen Design mit einer der 100 Illustrationen wählen. **Alle Motive beleben** übernimmt die Seiteneinstellungen für die ausgewählten Seiten, die mindestens eine passende Zeichnung enthalten. Fotoseiten ohne Zeichnung behalten ihre Einstellungen.
+Du kannst **Motiv beleben** auch in einem vorhandenen Design mit einer der 200 Illustrationen wählen. **Alle Motive beleben** übernimmt die Seiteneinstellungen für die ausgewählten Seiten, die mindestens eine passende Zeichnung enthalten. Fotoseiten ohne Zeichnung behalten ihre Einstellungen.
 
 Das Motiv muss als vollständige Gruppe vorliegen. Gesperrte, ausgeblendete oder mit eigenen Bewegungen versehene Teile haben Vorrang. Takt lässt in diesem Fall die ganze Zeichnung bei der automatischen Bewegung aus. Ein Farbwechsel und das Umbenennen der Ebenen bleiben möglich.
 
@@ -89,11 +102,11 @@ Das Motiv muss als vollständige Gruppe vorliegen. Gesperrte, ausgeblendete oder
 4. Über **Zeilen** kannst du einzelne Seiten abwählen und mit dem Stift ihre Daten ändern. Klicke unter **Felder** auf das Bildsymbol neben **Motiv**, um die Illustration oder das Foto einer einzelnen Zeile zu ändern.
 5. Mit **Seiten erstellen** öffnest du die Auswahl als neues Design. Zeichnungen behalten ihre einzeln bearbeitbaren Formen. Die Vorlage bleibt unverändert.
 
-[![Die zwölf Themen mit jeweils drei Vorschaubildern und der Seitenzahl](bilder/designer-motivserien.jpg)](bilder/designer-motivserien.jpg)
+[![Die Themenauswahl mit jeweils drei Vorschaubildern und der Seitenzahl](bilder/designer-motivserien.jpg)](bilder/designer-motivserien.jpg)
 
 #### Eigene Motivlisten
 
-Für Excel gibt es eine [Arbeitsmappe mit allen 100 Illustrationen](vorlagen/Takt-100-Motivideen.xlsx). Pro Thema findest du ein Blatt mit Vorschaubildern, Titeln, Motivnamen, Kurztexten, Terminen und Beispielmarken. Passe die Angaben an, öffne in Takt **Serie → Excel oder CSV öffnen** und wähle das Blatt aus. Setze **Marke** auf **Wie Vorlage**, wenn deine eigene Markenebene erhalten bleiben soll.
+Für Excel findest du hier die [erste Sammlung mit 100 Illustrationen](vorlagen/Takt-100-Motivideen.xlsx) und das [Atelier mit 100 weiteren Motiven und Kulissen](vorlagen/Takt-Atelier.xlsx). Das Atelier hat 13 Blätter. Für **Frischemarkt** und **Getränkemarkt** öffnest du eine Angebotsvorlage, für die weiteren Blätter ein Plakat. Die Spalte **Kulisse** steuert den Hintergrund. Bei Bedarf setzt du sie auf **Wie Vorlage**. Pro Thema findest du ein Blatt mit Vorschaubildern, Titeln, Motivnamen, Kurztexten, Terminen und Beispielmarken. Passe die Angaben an, öffne in Takt **Serie → Excel oder CSV öffnen** und wähle das Blatt aus. Setze **Marke** auf **Wie Vorlage**, wenn deine eigene Markenebene erhalten bleiben soll.
 
 - **Motiv** akzeptiert den Namen einer Illustration, eines mitgelieferten Fotos oder den Dateinamen aus deiner Mediathek. Bilder aus der Arbeitsmappe sind zur Vorschau da. Takt lädt die Grafik anhand des Namens.
 - Gibt es eine Illustration und ein Foto mit demselben Namen, verwendet **Motiv** die Illustration. Die Spaltenüberschrift **Foto** wählt gezielt das Bild und **Illustration** die Zeichnung. Unklare Treffer kannst du direkt in der Vorschau ersetzen.
@@ -101,7 +114,7 @@ Für Excel gibt es eine [Arbeitsmappe mit allen 100 Illustrationen](vorlagen/Tak
 
 #### Acht Wochenangebote aus einer Tabelle
 
-Öffne `/#designer?motiv=citrusbox`. Wähle **Angebote → Serie aus Tabelle → Angebotsserie** für vier fertige Beispiele. Für acht Produkte öffne direkt über **Excel oder CSV öffnen** die [Excel-Beispieldatei](vorlagen/Takt-Marktserie.xlsx) oder die [CSV-Datei](vorlagen/Takt-Marktserie.csv). Die acht Beispielzeilen funktionieren mit allen sechs illustrierten Angeboten in jedem der drei Angebotslayouts.
+Öffne `/#designer?motiv=citrusbox`. Wähle **Angebote → Serie aus Tabelle → Angebotsserie** für vier fertige Beispiele. Für acht Produkte öffne direkt über **Excel oder CSV öffnen** die [Excel-Beispieldatei](vorlagen/Takt-Marktserie.xlsx) oder die [CSV-Datei](vorlagen/Takt-Marktserie.csv). Die acht Beispielzeilen funktionieren mit allen 19 illustrierten Angeboten in jedem der drei Angebotslayouts.
 
 - **Artikel**, **Kurztext**, **Menge**, **Preis**, **Statt** und **Tiefstpreis** füllen die Produktfelder. **Marke** und **Zeitraum** stehen oben im Angebot.
 - **Foto** enthält den Namen eines mitgelieferten Bildes oder den genauen Dateinamen aus deiner Mediathek. Ein eindeutiger eigener Dateiname hat Vorrang. Ohne Fotospalte kann Takt vorhandene Zuordnungen anhand des Artikels verwenden.
@@ -113,9 +126,9 @@ Die mitgelieferten Motive liegen lokal im Produkt. Bearbeiten, Umfärben und Exp
 
 ## Themen
 
-Öffne **Vorlagen → Themen** oder direkt `/#designer?collection=themen`. Tippe auf das Titelbild des gewünschten Bereichs. Über den Namen oben wechselst du zwischen zwölf Themen.
+Öffne **Vorlagen → Themen** oder direkt `/#designer?collection=themen`. Tippe auf das Titelbild des gewünschten Bereichs. Über den Namen oben wechselst du zwischen 24 Themen.
 
-[![Die zwölf Themen mit Motiven für Gastronomie, Handel, Reisen, Mode, Veranstaltungen und mehr](bilder/designer-themen.jpg)](bilder/designer-themen.jpg)
+[![Themen mit Motiven für Gastronomie, Handel, Reisen, Mode, Veranstaltungen und mehr](bilder/designer-themen.jpg)](bilder/designer-themen.jpg)
 
 - **Vorlagen** öffnet fertige Entwürfe im gewählten Beitragsformat. In „Voller Korb“, „Beerenzeit“ und weiteren Angeboten passt du Produkt, Menge und Preise an. Takt berechnet den Rabatt und bei passenden Mengen den Grundpreis.
 - **Motive** öffnet ein einzelnes Bild. Freigestellte Produkte lassen Platz für Text und lassen sich sofort verschieben. Fotos füllen zunächst die Fläche aus.

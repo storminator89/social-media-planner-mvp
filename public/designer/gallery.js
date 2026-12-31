@@ -11,6 +11,7 @@ import {searchTerms, searchTemplates, templateCategories} from './template-searc
 import {illustrationBar, illustrationCards, isolatedIllustration} from './illustration-picker.js';
 import {designFormats} from '../workflows/design-formats.mjs';
 import {topicBar, topicContent, pictureDesign} from './topic-gallery.js';
+import {sceneKeys} from './atelier-library.js';
 import {topicById} from './topics.js';
 import {seasonById} from './seasons.js';
 import {seasonPicker, storySize} from './season-picker.js';
@@ -205,11 +206,13 @@ export function gallery(ctx) {
             : settings.topicView === 'art'
               ? 'Motiv suchen'
               : 'Vorlage suchen'
-          : illustrationMode('art')
-            ? 'Motiv suchen'
-            : illustrationMode('clips')
-              ? 'Clip suchen'
-              : 'Vorlage suchen';
+          : illustrationMode('scenes')
+            ? 'Kulisse suchen'
+            : illustrationMode('art')
+              ? 'Motiv suchen'
+              : illustrationMode('clips')
+                ? 'Clip suchen'
+                : 'Vorlage suchen';
     const current = source ? null : weekly();
     q('.gd-continue').innerHTML = source
       ? `<div class="gd-source">
@@ -391,18 +394,26 @@ export function gallery(ctx) {
       return;
     }
     if (key === 'topic-art') {
-      if (!topicById(settings.topic)?.pictures.includes(id)) return;
+      const keys = illustrationMode('scenes')
+        ? sceneKeys(settings.topic)
+        : topicById(settings.topic)?.pictures;
+      if (!keys?.includes(id)) return;
       return open({id: uid(), version: null, data: pictureDesign(id, settings.size)});
     }
     if (key === 'topic' || key === 'topic-view') {
       const from = settings.topic;
       if (key === 'topic') {
-        if (id && !topicById(id)) return;
+        if (id && !topicById(id) && !(id === 'atelier' && settings.category === 'Illustrationen')) return;
+        if (illustrationMode('scenes') && !sceneKeys(id).length) settings.topicView = 'design';
         settings.topic = id;
         if (settings.category !== 'Illustrationen' && (!from || !id)) settings.topicView = 'design';
       } else
         settings.topicView =
-          id === 'art' || (id === 'clips' && settings.category === 'Illustrationen') ? id : 'design';
+          id === 'art' ||
+          ((id === 'clips' || (id === 'scenes' && sceneKeys(settings.topic).length)) &&
+            settings.category === 'Illustrationen')
+            ? id
+            : 'design';
       if (key !== 'topic-view' || settings.category !== 'Illustrationen') settings.query = search.value = '';
       show();
       q('.gd-home-scroll').scrollTop = 0;

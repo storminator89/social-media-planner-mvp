@@ -40,7 +40,7 @@
 #delivery-alerts .da-note.is-error {background:#ffe9ed;color:#8e1e35}
 #delivery-alerts .da-partial {display:flex;align-items:center;gap:10px;background:#fff2d6;color:#80520d;margin:10px 0}
 #delivery-alerts .da-monitor {
-  background:linear-gradient(112deg,#181a39 12%,#2c2851dc),url('./art/orbit.webp') center 55%/cover;
+  background:linear-gradient(112deg,#181a39 12%,#2c2851dc),url('./designer/assets/art/orbit.webp') center 55%/cover;
   color:#fff;border-radius:20px;padding:19px;
 }
 #delivery-alerts .da-summary strong {

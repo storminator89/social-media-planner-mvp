@@ -1,3 +1,4 @@
+import {designArtwork} from '../workflows/design-model.mjs';
 import {outerBounds, round} from './layers.js';
 import {template} from './artboard.js';
 import {illustrations} from './illustration-index.js';
@@ -7,7 +8,13 @@ import {posterPrints} from './illustration-posters.js';
 import {specialPrints} from './illustration-specials.js';
 import {retailPrint} from './illustration-retail.js';
 
+import {studioNames, studioPrint} from './atelier-posters.js';
+import {counterPrint, counterNames} from './atelier-offers.js';
+
+const setNames = {...studioNames, ...counterNames};
 const layouts = {
+  ...Object.fromEntries(Object.keys(studioNames).map(id => [id, studioPrint])),
+  ...Object.fromEntries(Object.keys(counterNames).map(id => [id, counterPrint])),
   ...editorialPrints,
   ...posterPrints,
   ...specialPrints,
@@ -16,6 +23,9 @@ const layouts = {
   burst: retailPrint
 };
 
+function isRetail(draw) {
+  return draw === retailPrint || draw === counterPrint;
+}
 const byId = new Map(illustrations.map(art => [art.id, art]));
 const names = {
   cover: 'Titelseite',
@@ -48,7 +58,7 @@ const names = {
 // fields and layout. Never turn a replaced subject into a new catalogue tile.
 function makePrint(entry, layout = entry.layout, subject = entry, photo = '') {
   const draw = layouts[layout];
-  const image = photo ? {id: pictureId(draw === retailPrint), source: photo} : null;
+  const image = photo ? {id: pictureId(isRetail(draw)), source: photo} : null;
   const options = layout === entry.layout ? entry : {...entry, layout};
   const suffix =
     subject.id === entry.id ? (layout === entry.layout ? '' : '-' + layout) : '-' + layout + '-' + subject.id;
@@ -62,11 +72,18 @@ function makePrint(entry, layout = entry.layout, subject = entry, photo = '') {
       if (image) reserveType(board.page, image.id);
     },
     {
-      tags: [entry.tags, entry.title, entry.sub, entry.brand, entry.hint, 'SVG Illustration Vektor'].join(
-        ' '
-      ),
+      tags: [
+        entry.tags,
+        entry.title,
+        entry.sub,
+        entry.brand,
+        entry.hint,
+        'SVG Illustration Vektor',
+        entry.scene ? 'Atelier Hintergrund ' + designArtwork[entry.scene] : ''
+      ].join(' '),
       topic: entry.topic,
-      ...(draw === retailPrint ? {retail: true} : {})
+      ...(entry.scene ? {scene: entry.scene} : {}),
+      ...(isRetail(draw) ? {retail: true} : {})
     }
   );
 }
@@ -81,9 +98,9 @@ export function printVariant(key) {
   const subject = byId.get(replacement ?? id);
   if (!entry || !subject || rest.length || replacement === id) return;
   const layout = chosen ?? entry.layout;
-  if (!Object.hasOwn(layouts, layout)) return;
-  const retail = layouts[entry.layout] === retailPrint;
-  if (retail !== (layouts[layout] === retailPrint)) return;
+  if (!Object.hasOwn(layouts, layout) || Object.hasOwn(setNames, layout) !== Boolean(entry.scene)) return;
+  const retail = isRetail(layouts[entry.layout]);
+  if (retail !== isRetail(layouts[layout])) return;
   return {entry, layout, retail, subject};
 }
 export function printTemplate(key) {
@@ -134,8 +151,8 @@ export function photoTemplate({entry, layout, subject}, source) {
   return makePrint(entry, layout, subject, source);
 }
 export function printChoices({entry, retail, subject}, photo = '') {
-  return Object.entries(names)
-    .filter(([id]) => (layouts[id] === retailPrint) === retail)
+  return Object.entries(entry.scene ? setNames : names)
+    .filter(([id]) => isRetail(layouts[id]) === retail)
     .map(([layout, name]) => ({
       id: 'print-' + layout,
       name,
