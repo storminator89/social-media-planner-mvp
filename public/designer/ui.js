@@ -12,6 +12,7 @@ export const formatTitle = size => {
   return [channelName(format?.platform), format?.name].filter(Boolean).join(' · ');
 };
 const custom = {
+  nib: 'M4 20 7 6l10 3 3 8-16 3ZM4 20l6-6m1-4a2 2 0 1 1 0 4 2 2 0 1 1 0-4ZM10 4l2-2 10 10-2 2',
   duplicate:
     'M6 4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2 M2 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z M7 14h6 M10 11v6',
   tofront: 'M3 3h12v12H3z M9 18v3h12V9h-3 M9 12V6 M6 9l3-3 3 3',

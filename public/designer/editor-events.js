@@ -15,8 +15,8 @@ const keyMap = [
   ['Strg + F', 'Suchen und ersetzen'],
   ['T · R · C', 'Text, Rechteck, Kreis'],
   ['D', 'Zeichnen ein/aus'],
+  ['B', 'Pfad zeichnen'],
   ['G', 'Seitenübersicht'],
-  ['P', 'Beitragsvorschau'],
   ['P', 'Beitragsvorschau'],
   ['Umschalt + R', 'Lineale und Hilfslinien ein/aus'],
   ['Alt + Ziehen', 'Beim Verschieben frei platzieren'],
@@ -139,6 +139,7 @@ function shortcuts(e, ctx) {
   if (k === '?') return fire('help');
   if (!cmd && !e.altKey && k === '/') return fire('command');
   if (!shift && !e.altKey && k === 'p') return fire('post-preview');
+  if (!shift && !e.altKey && k === 'b') return fire('new-pen');
   if (k === 't') return fire('add-type', 'body');
   if (k === 'r' || k === 'c') return fire('shape', k === 'r' ? 'rect' : 'ellipse');
   if (!s.ids.length) return;
@@ -189,7 +190,8 @@ export function eventBindings(ctx) {
           root.open &&
           root.contains(stageNode) &&
           !root.querySelector('dialog[open]') &&
-          document.activeElement === document.body &&
+          (document.activeElement === document.body ||
+            (root.contains(document.activeElement) && document.activeElement.matches('button:disabled'))) &&
           !ctx.busy()
         )
           stage.focus();

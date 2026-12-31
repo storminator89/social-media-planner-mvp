@@ -18,7 +18,7 @@ function star(ctx, w, h, n, inset) {
   }
   ctx.closePath();
 }
-const paths = {
+export const shapePaths = {
   leaf: 'M0 100Q0 21 100 0 Q98 88 17 95 L68 34 Z',
   bolt: 'M46 0H93L61 37H93L15 100L39 54H6Z',
   bubble: 'M22 0H78Q100 0 100 27V54Q100 81 78 81H48L17 100L22 81Q0 81 0 54V27Q0 0 22 0Z',
@@ -127,11 +127,11 @@ export function drawShape(ctx, item, texture) {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 100, 100);
     return;
-  } else if (Object.hasOwn(paths, shape)) {
+  } else if (Object.hasOwn(shapePaths, shape)) {
     ctx.scale(w / 100, h / 100);
     ctx.lineWidth = 3.4;
     if (item.gradient || texture) ctx.fillStyle = ctx.strokeStyle = ink(100, 100);
-    const path = new Path2D(paths[shape]);
+    const path = new Path2D(shapePaths[shape]);
     if (outline) ctx.stroke(path);
     else ctx.fill(path);
     return;

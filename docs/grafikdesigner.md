@@ -168,6 +168,20 @@ Gestalte eine Seite. Wähle **Serie** in der Werkzeugleiste über der Seite. Das
 - Die Spalte **Foto** kann den vollständigen Dateinamen eines Bildes aus der Mediathek enthalten. Für bekannte Produktnamen findet Takt auch ohne eigene Fotospalte passende Bilder. Gesperrte und ausgeblendete Texte und Fotos stehen für die direkte Zuordnung nicht zur Wahl.
 - Takt liest XLSX-Dateien bis 4 MB im Browser. Pro Tabelle sind bis zu 80 Spalten, 100 Datenzeilen und 64.000 Zeichen möglich. Kopiere bei Formeln die berechneten Werte als Text. Takt speichert die ausgewählten Motive und ausdrücklich hochgeladene Fotos. Die Tabellendatei selbst bleibt auf deinem Gerät.
 
+## Pfad zeichnen
+
+Öffne **Elemente → Pfad** oder drücke **B**. Klicke für eine Ecke und ziehe für eine Kurve. Klicke zum Schließen auf den ersten Punkt oder wähle **Pfad schließen**. Als Einstieg kannst du **Welle**, **Herz** oder **Etikett** nehmen.
+
+[![Bearbeitung der einzelnen Zacken eines um zwölf Grad gedrehten Rabattstickers](bilder/designer-pfad.jpg)](bilder/designer-pfad.jpg)
+
+- Unter **Punkte** kannst du einen Punkt mit der Maus, dem Finger, den Pfeiltasten oder über X und Y versetzen. **Umschalt** und eine Pfeiltaste verschieben ihn um zehn Pixel. Ein Klick auf das **+** einer Kante fügt einen Punkt ein und erhält die Kurve.
+- **Kurve** erzeugt Griffe und **Ecke** zieht sie wieder ein. Ziehe einen Griff mit **Alt**, um beide Seiten unabhängig voneinander zu formen. Mit **Umschalt** rastet seine Richtung in 45-Grad-Schritten ein.
+- Wähle **Kontur** für Linien mit einstellbarer Stärke, Enden und Ecken. Unter **Fläche** kannst du mit **Neuer Teilpfad** zum Beispiel ein Loch für ein Preisschild zeichnen. Aktiviere **Überlappungen ausstanzen**, damit die Aussparung transparent bleibt.
+- Mit zwei Fingern oder dem Mausrad zoomst du auf einen Ausschnitt. Bei gedrückter Leertaste verschiebst du die Ansicht. Mit dem Auge kannst du die fertige Form ohne die Bearbeitungspunkte prüfen.
+- **Einfügen** oder **Übernehmen** speichert alle Änderungen zusammen. Im Dialog haben Rückgängig und Wiederholen einen eigenen Verlauf. **Abbrechen** lässt die bisherige Ebene unverändert.
+
+Um eine vorhandene Form anzupassen, markiere sie und wähle **Pfad bearbeiten**. Bei einem gruppierten SVG wählst du mit **Strg + Klick** ein einzelnes Teil aus. Das Übernehmen wandelt eine Grundform in einen Pfad um. Eine neue Farbe ersetzt eine bisherige Foto- oder Verlaufsfüllung.
+
 ## SVG und Logos
 
 Öffne **Elemente → SVG & Logos** oder ziehe eine SVG-Datei auf die Arbeitsfläche. Wähle **Eigene SVG öffnen** oder eines von sechs Signets. Klicke eine Farbe an, um alle gleichfarbigen Teile zu ändern. Mit **Markenfarben** verwendest du die gespeicherten Farben deines Markts. **Original** stellt die Farben der Grafik wieder her.
@@ -363,7 +377,7 @@ Wähle unter **Vorlagen → Tabellen** die „Marktpreise“. Klicke links unter
 
 [![Marktpreise mit markierter Zeile und bearbeitbaren Preisen](bilder/designer-preistabelle.jpg)](bilder/designer-preistabelle.jpg)
 
-- **Elemente → Diagramme & Tabellen** fügt deinem eigenen Entwurf eine Datenebene hinzu. Mit **Detail** und **Im Design** wechselst du zwischen der einzelnen Ebene und dem fertigen Beitrag.
+- **Elemente → Diagramme** fügt deinem eigenen Entwurf eine Datenebene hinzu. Mit **Detail** und **Im Design** wechselst du zwischen der einzelnen Ebene und dem fertigen Beitrag.
 - Unter **Daten** kannst du Zellen direkt bearbeiten, einen kopierten Bereich ab der gewählten Zelle einsetzen oder mit **Einfügen** die ganze Tabelle inklusive Kopfzeile ersetzen. Das Upload-Symbol öffnet außerdem Excel, CSV oder TSV. Bei mehreren Tabellenblättern wählst du eines aus.
 - Klicke auf einen Spaltenbuchstaben, um nach dieser Spalte zu sortieren. Ein zweiter Klick dreht die Reihenfolge um. Über das Download-Symbol speicherst du deine Tabelle als Excel-Datei.
 - Unter **Design** wählst du Schriftart, Größe, Farben und Hintergrund. Für Tabellen gibt es Linien, Streifen, ein Raster und Karten. Über die Pfeile kannst du Eingaben vor dem Übernehmen rückgängig machen.

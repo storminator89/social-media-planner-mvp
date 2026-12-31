@@ -1,3 +1,4 @@
+import {canTrace} from './pen-geometry.js';
 import {canTransfer} from './page-layers.js';
 import {designLimits} from '../workflows/design-model.mjs';
 // The palette can open editors or add a new item. Publishing, removal,
@@ -20,6 +21,17 @@ export function commandTools(tool, {s, assist, market, week}) {
     '',
     'SVG Logo Marke Symbol Zeichen Icon Bilddatei importieren'
   );
+  tool(
+    'Pfad zeichnen',
+    'nib',
+    'new-pen',
+    '',
+    'Zeichenstift Pfad Bézier Bezier Kurven Vektor Anker Figur freihand',
+    '',
+    'B'
+  );
+  if (canTrace(s.item) && !s.locked)
+    tool('Pfad bearbeiten', 'nib', 'edit-pen', '', 'Punkte Kurve Bezier Anker Knoten');
   tool('Text hinzufügen', 'text', 'add-type', 'body', 'Schreiben Textfeld Beschriftung einfügen', '', 'T');
   tool('Überschrift hinzufügen', 'type', 'add-type', 'title', 'Titel Headline Text');
   if (market)
