@@ -31,6 +31,17 @@ async function stableViewport({page, locate, click}) {
     });
     assert.deepEqual(positions, [JSON.stringify(box)]);
     if (y > 0.8) {
+      await locate('.gd-viewer').focus();
+      await page.keyboard.press('Shift+F10');
+      await locate('.gd-context [data-act="edit"]').waitFor();
+      assert.deepEqual(await bounds(), box);
+      await locate('.gd-context [data-arg="order"]').click();
+      await locate('.gd-context [data-act="back"]').waitFor();
+      await page.keyboard.press('ArrowLeft');
+      await locate('.gd-context [data-act="edit"]').waitFor();
+      await page.keyboard.press('Escape');
+      assert.deepEqual(await bounds(), box);
+      assert.equal(await locate('.gd-viewer').evaluate(el => document.activeElement === el), true);
       await locate('[data-tool-scroll="right"]').click();
       await page.waitForFunction(() => document.querySelector('.gd-toolbar').scrollLeft > 10);
     }

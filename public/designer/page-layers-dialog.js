@@ -187,7 +187,6 @@ export function pageLayersDialog(ctx) {
       try {
         plan.apply(options, ids);
         modal.close();
-        if (ctx.panel === 'actions') ctx.selectPanel('');
         ctx.notify(ids.length === 1 ? '1 Seite geändert.' : ids.length + ' Seiten geändert.');
       } catch (err) {
         warn(err.message);

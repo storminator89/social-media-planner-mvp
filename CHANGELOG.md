@@ -1,3 +1,8 @@
+## Designer actions at the selection
+
+- Open a compact menu by right-click, the more button or Shift + F10. Pick individual overlapping layers with a live outline and miniatures. Reorder, lock, edit or paste at the clicked point without moving the canvas.
+- Keep touch actions reachable in a bottom sheet. Shield underlying actions from a dismiss tap. Cover menu geometry, stacking bounds, grouping, keyboard traversal and canvas stability in tests.
+
 ## Designer clipboard
 
 - Keep eight recent layer selections and copied styles available across designs in one editor session. Preserve grouping and scale to the destination format, or replace text or a photo inside its target.

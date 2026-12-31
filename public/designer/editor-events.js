@@ -21,6 +21,7 @@ const keyMap = [
   ['Doppelklick', 'Text oder Ausschnitt bearbeiten'],
   ['Umschalt + Klick', 'Mehrfachauswahl'],
   ['Strg + Klick', 'Element in Gruppe auswählen'],
+  ['Rechtsklick · ⇧ + F10', 'Aktionen und überlagerte Ebenen'],
   ['Alt + Klick', 'Darunterliegendes Element'],
   ['Enter', 'Text bearbeiten oder abschließen'],
   ['Strg + B / I / U', 'Fett, kursiv, unterstrichen'],
@@ -84,6 +85,13 @@ function shortcuts(e, ctx) {
     return;
   }
   if (stage.busy) return;
+  if (
+    !inline &&
+    !stage.crop &&
+    !stage.drawing &&
+    (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))
+  )
+    return fire('tools');
   if (nudgeAxis(ctx, e) || nudgeControl(ctx, e)) return;
   if (stage.crop && k === 'enter' && !e.target.closest('button')) return fire('finish-crop');
   if (stage.crop && !cmd && !e.target.closest('button')) return;
@@ -185,6 +193,7 @@ export function eventBindings(ctx) {
   };
   const stageNode = root.querySelector('.gd-viewer');
   ctx.dispatch = dispatch;
+  ctx.resumeShortcut = e => shortcuts(e, ctx);
   const presets =
     '[data-gd="filter"],[data-gd="frame"],[data-gd="effect"],[data-gd="photo-preset"]:not([data-reset-fx])';
   let previewButton = null;
@@ -427,6 +436,7 @@ export function eventBindings(ctx) {
   });
   return {
     close() {
+      ctx.closeMenu?.();
       controller.abort();
     }
   };
