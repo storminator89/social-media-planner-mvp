@@ -1,3 +1,4 @@
+import {canCombine} from './combine-shapes.js';
 import {canTrace} from './pen-geometry.js';
 import {canWriteSvg} from './vector-assembly.js';
 import {canTransfer} from './page-layers.js';
@@ -226,6 +227,7 @@ function toolbarContent(s, stage) {
       : btn('arrange', 'gridlines', 'Anordnen', 'gd-soft') +
         btn('group', 'group', 'Gruppieren') +
         btn('save-element', 'folder', 'Als Element speichern', 'gd-plain');
+  if (canCombine(s.selected)) main = btn('combine-shapes', 'combine', 'Kombinieren', 'gd-soft') + main;
   if (canWriteSvg(s.selected))
     main += btn('vector-export', 'download', 'SVG', 'gd-plain', '', 'title="Vektorgrafik herunterladen"');
   if (item?.photoFill) main = small('adjust-fill', 'image', 'Fotofüllung ändern') + divider + main;

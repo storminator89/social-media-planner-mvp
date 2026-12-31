@@ -168,6 +168,27 @@ Gestalte eine Seite. Wähle **Serie** in der Werkzeugleiste über der Seite. Das
 - Die Spalte **Foto** kann den vollständigen Dateinamen eines Bildes aus der Mediathek enthalten. Für bekannte Produktnamen findet Takt auch ohne eigene Fotospalte passende Bilder. Gesperrte und ausgeblendete Texte und Fotos stehen für die direkte Zuordnung nicht zur Wahl.
 - Takt liest XLSX-Dateien bis 4 MB im Browser. Pro Tabelle sind bis zu 80 Spalten, 100 Datenzeilen und 64.000 Zeichen möglich. Kopiere bei Formeln die berechneten Werte als Text. Takt speichert die ausgewählten Motive und ausdrücklich hochgeladene Fotos. Die Tabellendatei selbst bleibt auf deinem Gerät.
 
+## Formen kombinieren
+
+Markiere mit **Umschalt + Klick** zwei bis 16 gefüllte Formen. Bei überlappenden Motiven kannst du die Mehrfachauswahl unter **Ebenen** nutzen. Klicke über der Arbeitsfläche oder im Kontextmenü auf **Kombinieren**. Für ein Ticket nimm ein Rechteck und schiebe je einen Kreis halb über den linken und rechten Rand.
+
+[![Die Vorschau zeigt den Gutschein mit zwei seitlichen Einkerbungen und einem Loch](bilder/designer-kombinieren.jpg)](bilder/designer-kombinieren.jpg)
+
+- **Vereinen** verbindet die Flächen. Getrennte Formen bleiben als Teilpfade erhalten.
+- **Abziehen** stanzt die übrigen Formen aus der gewählten Grundform. Wähle für das Ticket das Rechteck.
+- **Schnittmenge** behält nur die gemeinsame Fläche aller Formen.
+- **Ausschließen** lässt Bereiche stehen, die von einer ungeraden Zahl von Formen bedeckt sind.
+
+Die **Grundform** bestimmt Füllung und Position im Ebenenstapel. Unter **Im Design** kannst du mit **Vorher** vergleichen. Mit **Auf neuer Seite** legst du eine Variante hinter dem Original an. Ansonsten ersetzt **Übernehmen** die ausgewählten Formen in einem rückgängig zu machenden Schritt. Mit **Pfad bearbeiten** kannst du die Schnittpunkte anschließend verschieben.
+
+Für Konturen kannst du im Zeichenstift auf **Fläche** umschalten. Sehr komplizierte Pfade oder fast deckungsgleiche Kanten können zu viele oder mehrdeutige Schnittpunkte erzeugen. Kombiniere dann weniger Formen oder versetze die Kante leicht.
+
+## Gutscheine
+
+Unter **Elemente → Gutscheine → Alle 12** findest du unter anderem eine Kaffee-Stempelkarte, einen Rabattcode, einen Einkaufsgutschein und einen Geschenkanhänger. Ziehe einen Gutschein auf ein Foto. Text und Farben sind unter **Element bearbeiten** austauschbar. Die ausgestanzten Löcher lassen den Hintergrund durchscheinen. Die Beispielpreise und Codes dienen der Gestaltung. Takt löst keine Gutscheine ein.
+
+[![Zwölf bearbeitbare Gutscheine für Supermarkt, Café, Onlineshop und Veranstaltungen](bilder/designer-gutscheine.jpg)](bilder/designer-gutscheine.jpg)
+
 ## Pfad zeichnen
 
 Öffne **Elemente → Pfad** oder drücke **B**. Klicke für eine Ecke und ziehe für eine Kurve. Klicke zum Schließen auf den ersten Punkt oder wähle **Pfad schließen**. Als Einstieg kannst du **Welle**, **Herz** oder **Etikett** nehmen.
@@ -404,7 +425,7 @@ Der Code entsteht direkt im Browser. URLs dürfen nach dem Kodieren bis zu 287 Z
 
 ## Eigene Elemente
 
-Öffne im Motiv **Elemente** und suche nach „Streichpreis“, „Gutschein“ oder „Kaffee“. Zu den 34 Grundformen kommen jeweils zwölf Preisetiketten, Sticker, gezeichnete Motive und Fotomontagen. Über **Alle 12** siehst du die ganze Kategorie.
+Öffne im Motiv **Elemente** und suche nach „Streichpreis“, „Gutschein“ oder „Kaffee“. Zu den Grundformen kommen jeweils zwölf Preisetiketten, Sticker, Gutscheine, gezeichnete Motive und Fotomontagen. Über **Alle 12** siehst du die ganze Kategorie.
 
 [![Die Elementauswahl mit Preisen, Stickern, Deko und Fotorahmen](bilder/designer-elemente.jpg)](bilder/designer-elemente.jpg)
 
