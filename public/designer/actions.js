@@ -2,6 +2,7 @@ import {mockupDialog} from './mockup-dialog.js';
 import {combineDialog} from './combine-dialog.js';
 import {penDialog} from './pen-dialog.js';
 import {vectorDialog, vectorSave} from './vector-dialog.js';
+import {versionDialog} from './version-dialog.js';
 import {postPreview} from './post-preview.js';
 import {canvasMenu} from './canvas-menu.js';
 import {rememberSelection, clipboardDialog} from './clipboard-ui.js';
@@ -306,7 +307,10 @@ function onSelection(ctx, key, value, e) {
 export async function action(ctx, key, value = '', e) {
   const {s, stage, root, selectPanel, task, notify} = ctx;
   const hadText = !!stage.edit.active;
-  if ((key === 'command' || key === 'page-grid' || key === 'post-preview') && stage.crop)
+  if (
+    (key === 'command' || key === 'versions' || key === 'page-grid' || key === 'post-preview') &&
+    stage.crop
+  )
     return notify('Schließe zuerst den Zuschnitt ab.');
   if (cropAction(ctx, key, value)) return;
   if (stage.painting && key !== 'paint-style') {
@@ -329,6 +333,7 @@ export async function action(ctx, key, value = '', e) {
     }
     return;
   }
+  if (key === 'versions') return versionDialog(ctx);
   if (key === 'post-preview') return postPreview(ctx);
   if (key === 'command') return commandDialog(ctx);
   if (key === 'page-grid') return pageDialog(ctx);

@@ -225,6 +225,13 @@ export function commandTools(tool, {s, assist, market, week}) {
     '',
     'Beschnitt Schnittmarken A4 A5 Prospekt Katalog Drucken Gutschein'
   );
+  tool(
+    'Versionsverlauf',
+    'clock',
+    'versions',
+    '',
+    'Zwischenstand sichern benennen wiederherstellen früher Fassung Änderungen vergleichen'
+  );
   tool('Video erstellen', 'film', 'export-video', '', 'MP4 WebM Film Clip Bewegung Download Animation');
   tool(
     'Als eigene Vorlage speichern',

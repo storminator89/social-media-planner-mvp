@@ -323,6 +323,13 @@
       "when": 1794070000037,
       "tag": "0046_graphic_designs",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "6",
+      "when": 1794070000038,
+      "tag": "0047_design_history",
+      "breakpoints": true
     }
   ]
 }

@@ -60,6 +60,7 @@ export function outputOptions(ctx, intent = 'export') {
        ${btn('mockup', 'mockup', 'Mockups', 'gd-textual')}
        ${btn('save-master', 'design', 'Als Vorlage speichern', 'gd-textual')}
        ${btn('formats', 'size', 'Mehrere Formate', 'gd-textual')}
+       ${btn('output-versions', 'clock', 'Versionsverlauf', 'gd-textual')}
       </div>
       <small role="status" aria-live="polite"></small>
     </div></div>`,
@@ -164,6 +165,10 @@ export function outputOptions(ctx, intent = 'export') {
         previous: modal,
         caption: q('[name=with-caption]')?.checked ? caption.value.trim() : ''
       });
+    }
+    if (key === 'output-versions') {
+      modal.close();
+      return ctx.dispatch('versions');
     }
     if (key === 'mockup') return mockupDialog(ctx, {previous: modal, index: page});
     if (key === 'save-master') {

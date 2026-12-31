@@ -79,6 +79,7 @@ export function gallery(ctx) {
   const source = host.source;
   const linked = source && items.outputs.find(o => o.mediaId === source.id);
   const newer = linked && items.designs.some(d => d.id === linked.designId && d.version !== linked.version);
+  let revisionAvailable = false;
   const weekly = () => items.designs.find(d => settings.weekly.has(d.id));
   const copy = entry => ({
     ...entry,
@@ -171,6 +172,7 @@ export function gallery(ctx) {
       ? `<div class="gd-source">
       <img alt="" src="/api/planner/media/${encodeURIComponent(source.id)}">
       <b>${esc(source.name)}</b>${linked ? btn('resume', 'edit', newer ? 'Neuere Fassung öffnen' : 'Design bearbeiten', 'gd-primary', linked.designId) : ''}
+      ${newer ? btn('edit-export', 'clock', 'Bildversion als Kopie öffnen', 'gd-outline', '', revisionAvailable ? '' : 'hidden') : ''}
       ${btn('with-photo', 'image', 'Mit Foto starten', 'gd-soft')}</div>`
       : current
         ? `<div class="gd-source">${icon('shop')}<b>${esc(current.name)}</b>${btn('next-week', 'calendar', 'Für nächste Woche kopieren', 'gd-soft', current.id)}</div>`
@@ -363,6 +365,13 @@ export function gallery(ctx) {
       }
       return create(item, fit, key === 'portrait-story' ? storySize(settings.size) : settings.size);
     }
+    if (key === 'edit-export' && newer && revisionAvailable) {
+      return task('Bildversion wird geöffnet', async () => {
+        const data = await library.versions.read(linked.designId, linked.version);
+        await pictures.page(data.pages[linked.page]);
+        return open(copy({data}), linked.page, true);
+      });
+    }
     if (key === 'resume' || key === 'copy-design' || key === 'next-week') {
       return task('Design wird geöffnet', async () => {
         const record = await get(id);
@@ -378,7 +387,7 @@ export function gallery(ctx) {
         !(await decide(
           root,
           'Design löschen?',
-          `„${meta.name}“ wird gelöscht. Fertige Bilder und Beiträge bleiben erhalten.`,
+          `„${meta.name}“ wird mit allen Versionen gelöscht. Fertige Bilder und Beiträge bleiben erhalten.`,
           'Löschen',
           {danger: true, icon: 'trash'}
         ))
@@ -396,6 +405,21 @@ export function gallery(ctx) {
     if (ref) void act(ref.dataset.gd, ref.dataset.value);
   };
   show();
+  if (newer) {
+    // Look up just this image's source, never the history of the whole gallery.
+    const latest = items.designs.find(d => d.id === linked.designId);
+    void library.versions
+      .index(latest)
+      .then(history => {
+        if (!cards.isConnected) return;
+        revisionAvailable = history.versions.some(v => v.version === linked.version && linked.page < v.count);
+        const button = q('[data-gd=edit-export]');
+        if (button) button.hidden = !revisionAvailable;
+      })
+      .catch(() => {
+        /* The current design and the raster source remain usable. */
+      });
+  }
   return {
     close() {
       intent.abort();

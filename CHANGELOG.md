@@ -1,3 +1,9 @@
+## Compare and recover private design versions
+
+- Keep bounded automatic checkpoints, one rolling autosave and explicitly named revisions per owner. Use transactional snapshots and compare-and-swap updates for restores. Preserve export associations and recheck image ownership.
+- Compare pages and structured changes, jump to an affected page, undo a restore or open a separate copy. Reopen older exports at their original revision when available.
+- Add matching additive SQLite and D1 migrations. Test migration integrity, two-owner isolation, failure rollback, contention, retention, recovery, touch gestures and signed-in browser workflows.
+
 ## Switch layouts while keeping real content
 
 - Preview compatible layouts with the current page’s photos, copy, prices and units. Keep colors and fonts independently. Compare the original with each alternative before changing the design or opening a new copy.

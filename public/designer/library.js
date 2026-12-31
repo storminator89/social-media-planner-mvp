@@ -1,3 +1,4 @@
+import {versionLibrary} from './version-library.js';
 import {createPlannerClient, PlannerClientError} from '../data-client/client.mjs';
 import {isSavedImage} from '../saved-images.js';
 import {inspectDesign} from '../workflows/design-model.mjs';
@@ -123,7 +124,20 @@ export async function designLibrary({fetcher = globalThis.fetch.bind(globalThis)
   async function recentProducts() {
     return (await call('/product-photos')).photos;
   }
-  return {index, get, save, saveNew, remove, upload, associate, setMarket, saveBrands, recentProducts};
+  const versions = versionLibrary(call, get, rememberDesign);
+  return {
+    index,
+    versions,
+    get,
+    save,
+    saveNew,
+    remove,
+    upload,
+    associate,
+    setMarket,
+    saveBrands,
+    recentProducts
+  };
 }
 
 // Serialize all writes, including the final flush before closing or handing a
@@ -197,6 +211,14 @@ export function autosave(library, entry, {status = () => {}, delay = 700} = {}) 
     schedule,
     flush,
     retry,
+    adopt(version, replace) {
+      if (pending || dirty || failed || !entry.version)
+        throw Error('Änderungen sind noch nicht gespeichert.');
+      replace();
+      entry.version = version;
+      last = JSON.stringify(entry.data);
+      status('saved');
+    },
     dispose() {
       clearTimeout(timer);
     },
