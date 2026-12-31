@@ -95,8 +95,8 @@ export function gallery(ctx) {
       <div class="gd-gallery-tools">
         <div class="gd-format-host"></div>
         <label class="gd-search">${icon('search')}<input type="search" aria-label="Designs durchsuchen" placeholder="Vorlage suchen"></label>
-        <div class="gd-start-actions">${btn('weekly', 'shop', 'Wochenangebote', 'gd-outline')}
-        ${btn('blank', 'plus', 'Leere Fläche', 'gd-primary')}</div>
+        <div class="gd-start-actions">${btn('brief', 'sparkles', 'Aus Text', 'gd-soft', '', 'aria-label="Aus Text gestalten"')}${btn('weekly', 'shop', 'Wochenangebote', 'gd-outline')}
+        ${btn('blank', 'plus', 'Leere Fläche', 'gd-primary', '', 'aria-label="Leere Fläche" title="Leere Fläche"')}</div>
       </div>
       <div class="gd-continue"></div><div class="gd-categories" aria-label="Kategorien"></div>
       <div class="gd-seasons" role="group" aria-label="Saisonthema" hidden></div>
@@ -261,6 +261,7 @@ export function gallery(ctx) {
   }
   async function act(key, id) {
     if (key === 'close') return exit();
+    if (key === 'brief') return ctx.fromText();
     if (key === 'brands') {
       try {
         if (await ctx.manageBrands()) show();

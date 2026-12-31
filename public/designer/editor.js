@@ -1,3 +1,4 @@
+export {briefDialog} from './brief-dialog.js';
 import {brandHub} from './brand-dialog.js';
 import {uid} from './layers.js';
 import {editorState} from './state.js';

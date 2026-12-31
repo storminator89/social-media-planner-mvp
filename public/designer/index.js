@@ -62,6 +62,7 @@ export async function openDesigner(host) {
     pictures,
     prepareEditor,
     manageBrands,
+    fromText,
     open,
     back,
     exit,
@@ -135,13 +136,14 @@ export async function openDesigner(host) {
   }
   // Templates and saved designs can be browsed without starting the edit,
   // export and video tools. There is only one entry into a live editor.
-  let editor, preparing, brands;
+  let editor, preparing, brands, fromTextDialog;
   function editorReady() {
     if (!preparing) {
       preparing = Promise.all([import('./editor.js'), loadDesignFonts()])
         .then(([api]) => {
           editor = api.editor;
           brands = api.brandLibrary;
+          fromTextDialog = api.briefDialog;
         })
         .catch(error => {
           preparing = null;
@@ -149,6 +151,10 @@ export async function openDesigner(host) {
         });
     }
     return preparing;
+  }
+  async function fromText() {
+    if (!editor) await task('Layouts werden geladen', editorReady);
+    if (!closed && fromTextDialog) return fromTextDialog(shared);
   }
   async function manageBrands() {
     if (!editor) await task('Marken werden geladen', editorReady);

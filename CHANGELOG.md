@@ -1,3 +1,9 @@
+## Turn text into editable artwork
+
+- Transform a caption, optional brand and photos into six live layouts. Compose a single image or up to ten slides. Split at the cursor with Ctrl/Cmd + Enter and proof pages by swiping.
+- Preview files in memory, retain scoped upload receipts on retry and protect unsaved text on close. Start optional text and image generation through the existing model picker.
+- Exercise all 77 sizes, paragraph boundaries, resizing and page order. Check narrow viewports and an authenticated preview in the browser.
+
 ## Plan one post with a different design for each channel
 
 - Pick a layout and one or more eligible pages for each network. Keep the post editor’s existing channel order, caption and appointment. Label manual image handoffs.

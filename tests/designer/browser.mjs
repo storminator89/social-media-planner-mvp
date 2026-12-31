@@ -55,6 +55,45 @@ export async function designerBrowser(context, origin, shots) {
   try {
     await launch();
     await shot('vorlagen');
+    await click('brief');
+    const proof = async () => wait('.gd-brief-dialog[data-ready=true]');
+    await proof();
+    await click('brief-example', '0');
+    await proof();
+    assert.equal(await page.locator('.gd-brief-grid canvas[data-ready]').count(), 6);
+    await shot('aus-text');
+    await click('brief-example', '2');
+    await proof();
+    assert.equal(await page.locator('.gd-brief-pages button').count(), 4);
+    await locate('[name=brief-copy]').fill('Kaffee & Kuchen\nAb 15 Uhr\n---\nSommerfest\nAb 18 Uhr');
+    await proof();
+    assert.equal(await page.locator('.gd-brief-pages button').count(), 2);
+    await click('brief-at', '0');
+    await proof();
+    await page.setViewportSize({width: 320, height: 570});
+    await click('brief-layout', 'focus');
+    await proof();
+    assert.equal(
+      await page
+        .locator('.gd-brief-dialog,.gd-brief-body,.gd-brief-proofs,.gd-brief-format,.gd-brief-grid')
+        .evaluateAll(nodes => nodes.some(node => node.scrollWidth > node.clientWidth + 1)),
+      false
+    );
+    await click('brief-preview');
+    await wait('.gd-brief-proof[open]');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await locate('.gd-brief-proof .gd-brief-pager b').textContent(), '2 / 2');
+    await page.keyboard.press('Escape');
+    await locate('.gd-brief-proof').waitFor({state: 'detached'});
+    await page.keyboard.press('Escape');
+    await wait('.gd-brief-dialog .gd-confirm');
+    await page.keyboard.press('Escape');
+    await locate('.gd-brief-dialog .gd-confirm').waitFor({state: 'detached'});
+    assert.match(await locate('[name=brief-copy]').inputValue(), /Sommerfest/);
+    await page.keyboard.press('Escape');
+    await click('confirm');
+    await locate('.gd-brief-dialog').waitFor({state: 'detached'});
+    await page.setViewportSize({width: 1440, height: 940});
     const loaded = await page.evaluate(async () => {
       const {designFonts} = await import('/workflows/design-model.mjs');
       const {loadDesignFonts} = await import('/designer/render.js');
