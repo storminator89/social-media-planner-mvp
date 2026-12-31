@@ -26,7 +26,7 @@ const bar = name => `<header class="gd-bar gd-editor-bar">
 const footer = `<footer class="gd-footer">
    <div class="gd-page-controls">
      ${small('page-left', 'chevron-left', 'Seite nach links verschieben')}
-     <span data-page-count></span>
+     <button type="button" class="gd-btn gd-page-launch" data-gd="page-grid" title="Seitenübersicht (G)" aria-label="Seitenübersicht (G)">${icon('pages')}<span data-page-count></span></button>
      ${small('page-right', 'chevron-right', 'Seite nach rechts verschieben')}
    </div>
    <div class="gd-timeline" aria-label="Seiten"></div>

@@ -1,3 +1,4 @@
+import {pageDialog} from './page-dialog.js';
 import {commandDialog} from './command-dialog.js';
 import {chartDialog} from './chart-dialog.js';
 import {qrDialog} from './qr-dialog.js';
@@ -295,7 +296,8 @@ function onSelection(ctx, key, value, e) {
 export async function action(ctx, key, value = '', e) {
   const {s, stage, root, selectPanel, task, notify} = ctx;
   const hadText = !!stage.edit.active;
-  if (key === 'command' && stage.crop) return notify('Schließe zuerst den Zuschnitt ab.');
+  if ((key === 'command' || key === 'page-grid') && stage.crop)
+    return notify('Schließe zuerst den Zuschnitt ab.');
   if (cropAction(ctx, key, value)) return;
   if (stage.painting && key !== 'paint-style') {
     stage.styleBrush(null);
@@ -303,6 +305,7 @@ export async function action(ctx, key, value = '', e) {
   }
   if (!keepTyping(key, value)) stage.stopText();
   if (key === 'command') return commandDialog(ctx);
+  if (key === 'page-grid') return pageDialog(ctx);
   if (key === 'arrange') return arrangeDialog(ctx);
   if (key === 'animate') return motionDialog(ctx);
   if (key === 'text-path') return letterDialog(ctx);

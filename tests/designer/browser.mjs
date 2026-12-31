@@ -245,6 +245,18 @@ export async function designerBrowser(context, origin, shots) {
     await wait('[data-save=saved]');
     assert.equal(await page.locator('.gd-page').count(), 2);
     assert.equal(await field('price').inputValue(), '1,70 €');
+    await click('page-grid');
+    await wait('[data-slot="1"] canvas[data-ready]');
+    await locate('[data-slot="0"] [data-main]').click();
+    await locate('[data-slot="1"] [data-pick]').click();
+    await click('sort-copy');
+    assert.equal(await page.locator('.gd-sorter-slot').count(), 4);
+    await click('sort-use');
+    await wait('[data-save=saved]');
+    assert.equal(await page.locator('.gd-page').count(), 4);
+    await click('undo');
+    await wait('[data-save=saved]');
+    assert.equal(await page.locator('.gd-page').count(), 2);
     await click('panel', 'styles');
     await wait('[data-value=port] canvas[data-ready]');
     await locate('[data-style-all]').check();

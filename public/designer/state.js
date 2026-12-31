@@ -62,7 +62,7 @@ export function editorState(entry, index = 0, {onChange = () => {}, refresh = ()
           // and locked text, even if a different layout uses the same ID.
           updatePageNumbers(doc.pages);
         }
-        typeset?.(doc, event === 'format' || event === 'all-styles' ? null : (nextIndex ?? pageIndex));
+        typeset?.(doc, ['format', 'all-styles', 'page'].includes(event) ? null : (nextIndex ?? pageIndex));
         inspectDesign(doc);
       },
       key ? String(pageIndex) + '/' + key : ''
