@@ -251,7 +251,7 @@ export async function designerBrowser(context, origin, shots) {
     await page.keyboard.press('End');
     await wait('.gd-post-track figure:last-child canvas[data-ready]');
     assert.equal(await locate('.gd-post-nav span').textContent(), '2 / 2');
-    await locate('[data-preview-platform]').selectOption('instagram');
+    await click('see-channel', 'instagram');
     await locate('[data-preview-format]').selectOption('instagram-story');
     await click('margin-post');
     await wait('.gd-post-limit');
