@@ -1,3 +1,4 @@
+import {timingPanel} from './timing-panel.js';
 import {actionTiming} from './motion-campaigns.js';
 import {checkCodes} from './qr-paint.js';
 import {formatFor} from '../workflows/design-formats.mjs';
@@ -65,7 +66,22 @@ export function motionDialog(ctx, options = {}) {
     id = '';
     if (tab !== 'output') build();
   };
-  const player = motionPlayer({modal, pages, size, pictures, onScene: scene, report});
+  let timing;
+  const player = motionPlayer({
+    modal,
+    pages,
+    size,
+    pictures,
+    onScene: scene,
+    report,
+    onFrame: state => timing?.tick(state),
+    onReset: () =>
+      timing?.changed(
+        modal.querySelector('[data-frames]:focus,[data-time-key]:focus')
+          ? 'trim-' + index + id + (modal.ownerDocument.activeElement?.dataset?.timeKey || '')
+          : ''
+      )
+  });
   const page = () => pages[index];
   const track = () => player.line.tracks[index];
   const current = () => {
@@ -77,15 +93,15 @@ export function motionDialog(ctx, options = {}) {
     if (!bar) return;
     const control = itemMotion(current().layers[0]);
     const length = pageMotion(page()).frames;
+    const {first, last} = rangeFor(length, control);
     for (const input of bar.querySelectorAll('input')) {
       const value = control[input.dataset.timeKey];
       input.value = String(value);
-      input.setAttribute('aria-valuetext', seconds((length * value) / 1000));
+      input.setAttribute('aria-valuetext', seconds(input.dataset.timeKey === 'start' ? first : last + 1));
     }
     bar.style.setProperty('--from', control.start / 10 + '%');
     bar.style.setProperty('--to', control.end / 10 + '%');
-    q('[data-window]').textContent =
-      seconds((length * control.start) / 1000) + ' – ' + seconds((length * control.end) / 1000);
+    q('[data-window]').textContent = seconds(first) + ' – ' + seconds(last + 1);
   }
   function controls() {
     const output = tab === 'output';
@@ -110,6 +126,8 @@ export function motionDialog(ctx, options = {}) {
           : outputForm(formats, format, player.line.frames, caption, canAttach);
     showTrim();
     controls();
+    if (tab === 'output') timing?.setOpen(false);
+    else timing?.sync();
   }
   function rest(i) {
     const t = timeline(pages).tracks[i];
@@ -290,6 +308,13 @@ export function motionDialog(ctx, options = {}) {
     if (!action) return;
     const {gd: key, value} = action.dataset;
     switch (key) {
+      case 'motion-timing':
+        if (tab === 'output') {
+          tab = id ? 'layer' : 'page';
+          build();
+        }
+        timing?.setOpen(!timing.visible());
+        return;
       case 'motion-tab':
       case 'motion-to-video':
         player.pause();
@@ -380,6 +405,7 @@ export function motionDialog(ctx, options = {}) {
     'close',
     () => {
       job?.abort();
+      timing?.destroy();
       player.close();
     },
     {once: true}
@@ -407,6 +433,26 @@ export function motionDialog(ctx, options = {}) {
       loaded = true;
       formats = options;
       player.load(initial);
+      timing = timingPanel({
+        modal,
+        player,
+        pages,
+        indices,
+        index: () => index,
+        selection: () => (tab === 'layer' ? id : ''),
+        select: target => {
+          id = target;
+          tab = 'layer';
+          build();
+        },
+        build,
+        mark: () => {
+          dirty = true;
+        },
+        report,
+        reduced
+      });
+      if (options.timing) timing.setOpen(true);
       build();
       report(readyText());
       q('.gd-motion-workspace').inert = false;

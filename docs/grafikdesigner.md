@@ -530,6 +530,18 @@ Unter **Video** kannst du den stummen Clip mit 25 Bildern pro Sekunde herunterla
 
 Der Export läuft lokal mit WebCodecs. Abhängig vom Browser stehen MP4 mit H.264 bis 1080p und WebM mit VP8 bis 720p zur Verfügung. Transparente Bereiche erscheinen im Video weiß. Die Auflösung steht am jeweiligen Format. Für die Übernahme in Takt gilt die Videogrenze von 8 MiB, für den Download 64 MiB. Bei größeren Dateien kürze die Dauer oder wähle eine kleinere Auflösung. Der direkte Versand hängt vom gewählten Kanal ab.
 
+### Zeitleiste und Preisfolge
+
+Wähle **Animieren → Zeitleiste** oder suche mit **Strg + K** nach **Zeitleiste**. Auf dem Smartphone schaltest du mit **Effekte** zurück zur Ebenenauswahl. Alle Zeiten in den Spuren beziehen sich auf die aktuelle Seite. Der Regler direkt am Video bewegt sich durch den ganzen Clip.
+
+[![Die Zeitleiste der Kopfhöreraktion mit Produkt, bisherigem Preis und Angebot](bilder/designer-zeitleiste.jpg)](bilder/designer-zeitleiste.jpg)
+
+- **Preisfolge** setzt auf der aktuellen Angebotsseite die Reihenfolge für Bild, Produktname, bisherigen Preis, Angebot und Rabatt. Mehrere Produkte erscheinen leicht versetzt. Bei anderen Motiven blendet **Nacheinander** die Ebenen gruppenweise ein. Die beiden Befehle setzen vorhandene Ein- und Ausstiege der betroffenen Ebenen neu. Bewegungspfade bleiben erhalten.
+- Ziehe einen Zeitblock in der Mitte, um ihn zu verschieben. Mit dem linken und rechten Griff kürzt oder verlängerst du ihn. Der Pfeil neben einer Gruppe öffnet die einzelnen Spuren. Beim Verschieben der ganzen Gruppe bleiben die Abstände erhalten.
+- Tippe in die Skala oder ziehe dort die Abspielposition. Über die drei Schnittwerkzeuge legst du für die ausgewählte Spur Anfang, Ende oder die ganze Seitendauer fest. Den Magneten kannst du mit **Alt** vorübergehend ausschalten.
+- Mit **+** vergrößerst du den Zeitbereich bis auf 600 %. Ein Klick auf die Prozentzahl zeigt wieder die ganze Seite. Mit den Pfeiltasten am Griff bewegst du ihn um ein Bild, mit **Umschalt** um fünf Bilder. Ein Bild entspricht 0,04 Sekunden.
+- Korrigiere Schritte direkt in der Zeitleiste mit **Strg + Z** und **Strg + Umschalt + Z**. **Übernehmen** speichert den Ablauf zusammen mit dem Design. Die Animation des Durchstreichens erscheint nur im Video. Im Standbild gilt die Formatierung des Textes.
+
 ### Aktionsstile
 
 Öffne **Animieren → Seite**. Bei einer Saisonvorlage schlägt Takt den passenden Anlass vor. Klicke z. B. auf **Black Friday animieren** für Lichtspuren und einen Vorhangübergang. Über den Pfeil wählst du einen anderen Anlass. Bei freien Entwürfen findest du alle 15 Varianten unter **Aktionsstil wählen**.

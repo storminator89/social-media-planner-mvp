@@ -133,7 +133,7 @@ export function motionPlan(page, size) {
               Math.max(1, Math.floor((duration - 1) * (expressive ? 0.72 : 0.51)))
             );
       const outro = control.exit === 'none' ? 0 : Math.min(10, Math.floor((duration - 1) * 0.25));
-      const pivot = path && !movement.group && items.length > 1 ? union([l]) : box;
+      const pivot = (effect === 'settle' || (path && !movement.group)) && items.length > 1 ? union([l]) : box;
       layers.set(l, {
         layer: l,
         box: pivot,
@@ -160,9 +160,13 @@ export function pose(plan, frame) {
   const inverse = 1 - smooth(t);
   const loop = (frame - begin) / Math.max(1, last - begin);
   const value = {x: 0, y: 0, turn: 0, scale: 1, alpha: 1 - leave, portion: 1};
-  if (effect === 'pulse') value.scale = 1 + 0.055 * Math.sin(2 * Math.PI * loop) ** 4;
+  if (effect === 'settle') value.scale = 1 + 0.075 * (1 - Math.min(1, loop * 2.7)) ** 3;
+  else if (effect === 'pulse') value.scale = 1 + 0.055 * Math.sin(2 * Math.PI * loop) ** 4;
   else if (effect === 'swing') value.turn = 0.085 * Math.sin(4 * Math.PI * loop);
-  else if (t < 1) {
+  else if (effect === 'strike') {
+    const stroke = clamp((t - 0.18) / 0.82, 0, 1);
+    value.portion = stroke * stroke * (3 - 2 * stroke);
+  } else if (t < 1) {
     value.alpha *= Math.min(1, t * 3);
     switch (effect) {
       case 'fade':
@@ -220,7 +224,8 @@ export function sceneHit(page, size, frame, point) {
   for (const plan of plans.reverse()) {
     if (plan.layer.locked) continue;
     const value = pose(plan, frame);
-    if (!value || value.alpha <= 0 || value.scale <= 0 || value.portion <= 0) continue;
+    if (!value || value.alpha <= 0 || value.scale <= 0 || (value.portion <= 0 && plan.effect !== 'strike'))
+      continue;
     const {box, layer} = plan;
     const mx = box.x + box.w / 2,
       my = box.y + box.h / 2;

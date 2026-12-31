@@ -487,6 +487,8 @@ export const motionEffects = Object.freeze({
   pulse: 'Pulsieren',
   swing: 'Pendeln',
   type: 'Tippen',
+  strike: 'Durchstreichen',
+  settle: 'Sanfter Zoom',
   trace: 'Zeichnen'
 });
 export const motionTransitions = Object.freeze({
@@ -827,7 +829,7 @@ function layerOptions(item, keys) {
       fields(value, base);
       inList(value.effect, motionEffects);
       expect(['none', 'fade', 'lift', 'shrink'].includes(value.exit));
-      if (value.effect === 'type') expect(item.type === 'text');
+      if (value.effect === 'type' || value.effect === 'strike') expect(item.type === 'text');
       if (value.effect === 'trace') expect(item.type === 'shape' && item.shape === 'ink');
       expect(Number.isInteger(value.start) && Number.isInteger(value.end));
       between(value.start, 0, 950);

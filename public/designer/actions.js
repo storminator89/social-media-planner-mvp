@@ -329,6 +329,7 @@ export async function action(ctx, key, value = '', e) {
   if (key === 'page-grid') return pageDialog(ctx);
   if (key === 'pass-layers') return pageLayersDialog(ctx);
   if (key === 'arrange') return arrangeDialog(ctx);
+  if (key === 'animate-timeline') return motionDialog(ctx, {timing: true});
   if (key === 'animate') return motionDialog(ctx);
   if (key === 'text-path') return letterDialog(ctx);
   if (key === 'unbend')

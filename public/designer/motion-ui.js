@@ -109,7 +109,9 @@ export function pageForm(page, multi, index) {
 export function targets(page) {
   const result = [],
     seen = new Set();
-  const pickable = page.layers.filter(isVisible).filter(l => !l.locked);
+  const pickable = page.layers
+    .filter(isVisible)
+    .filter(l => !l.locked && (l.type !== 'text' || l.text.trim()));
   for (const l of [...pickable].reverse()) {
     if (l.group && !seen.has(l.group)) {
       seen.add(l.group);
@@ -129,7 +131,10 @@ export function layerForm(page, target, list) {
   const {effect, start, end, exit} = itemMotion(target.layers[0]);
   const {frames} = pageMotion(page);
   const effects = {...motionEffects};
-  if (!target.layers.every(l => l.type === 'text')) delete effects.type;
+  if (!target.layers.every(l => l.type === 'text')) {
+    delete effects.type;
+    delete effects.strike;
+  }
   if (!target.layers.every(l => l.shape === 'ink')) delete effects.trace;
   const labels = Object.fromEntries(list.map(t => [t.id, t.name]));
   const mixed = target.layers.some(

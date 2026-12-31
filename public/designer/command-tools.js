@@ -64,6 +64,13 @@ export function commandTools(tool, {s, assist, market, week}) {
   );
   tool('Foto hochladen', 'upload', 'upload', '', 'Eigenes Bild importieren Logo Datei Upload');
   tool('Zeichnen', 'draw', 'start-draw', '', 'Stift Pinsel Freihand malen Linie', '', 'D');
+  tool(
+    'Zeitleiste',
+    'timeline',
+    'animate-timeline',
+    '',
+    'Dauer Timing Zeitspur Videoschnitt Preisfolge Start Ende'
+  );
   tool('Animieren', 'motion', 'animate', '', 'Animation Bewegungspfad Übergang Aktionsstil');
   tool(
     'Text auf Pfad',
