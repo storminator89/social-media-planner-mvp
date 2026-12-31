@@ -7,7 +7,7 @@ import {printVariant} from './illustration-templates.js';
 import {previewSwipe} from './preview-swipe.js';
 import {popup, btn} from './ui.js';
 import {thumbnails} from './thumbnails.js';
-import {layoutSession, switchPage} from './switch-layout.js';
+import {layoutSession, sceneSession, switchPage} from './switch-layout.js';
 import {layoutTile, layoutTitle, switchView} from './switch-view.js';
 import {searchTerms} from './template-search.js';
 import {offerStyle} from './offers.js';
@@ -19,29 +19,35 @@ const currentId = template => {
   const settings = offerStyle(template);
   return settings ? 'catalog-' + settings.style : template;
 };
+export function switchScene(ctx) {
+  return openSwitcher(ctx, {scene: true});
+}
 export function switchSubject(ctx, pick = false) {
   return openSwitcher(ctx, {subject: true, pick});
 }
 export function switchLayout(ctx, initial = '', fallback = null) {
   return openSwitcher(ctx, {initial, fallback});
 }
-function openSwitcher(ctx, {initial = '', fallback = null, subject = false, pick = false}) {
+function openSwitcher(ctx, {initial = '', fallback = null, subject = false, pick = false, scene = false}) {
   const {root, s, pictures, notify} = ctx;
   const snapshot = structuredClone(s.data);
   const start = s.index;
-  let session = layoutSession(snapshot, start, subject);
+  let session = scene ? sceneSession(snapshot, start) : layoutSession(snapshot, start, subject);
   const requested = currentId(initial);
   if (!session || (initial && !session.active.choices.some(c => c.id === requested))) {
     if (fallback) return fallback();
+    if (scene) return notify('Die Kulisse ist nicht verfügbar.', true);
     if (subject) return notify('Prüfe, ob das Motiv sichtbar, entsperrt und einzeln bearbeitbar ist.', true);
     return notify('Für diese Seite ist kein passendes Layout verfügbar.');
   }
   let {active} = session;
-  const old = subject
-    ? active.photo
-      ? 'subject-photo'
-      : 'subject-' + active.variant.subject.id
-    : currentId(active.page.template);
+  const old = scene
+    ? active.current
+    : subject
+      ? active.photo
+        ? 'subject-photo'
+        : 'subject-' + active.variant.subject.id
+      : currentId(active.page.template);
   const first = subject ? old : initial ? requested : active.choices.find(c => c.id !== old)?.id || old;
   const options = {
     colors: !!(active.sales && ctx.retail?.colors),
@@ -49,9 +55,9 @@ function openSwitcher(ctx, {initial = '', fallback = null, subject = false, pick
   };
   const modal = popup(
     root,
-    subject ? 'Motiv wechseln' : 'Layout wechseln',
+    scene ? 'Kulissen vergleichen' : subject ? 'Motiv wechseln' : 'Layout wechseln',
     switchView(active, fallback),
-    'gd-layout-switch' + (subject ? ' gd-subject-switch' : '')
+    'gd-layout-switch' + (scene ? ' gd-scene-switch' : subject ? ' gd-subject-switch' : '')
   );
   const q = selector => modal.querySelector(selector);
   const frame = q('[name=switch-frame]');
@@ -98,7 +104,8 @@ function openSwitcher(ctx, {initial = '', fallback = null, subject = false, pick
     const choices = active.choices.filter(
       l =>
         source.choices.some(c => c.id === l.id) &&
-        (!group?.value || group.value === l.group) &&
+        (!group?.value ||
+          (scene && group.value === 'recommended' ? l.recommended : group.value === l.group)) &&
         match(layoutTitle(l) + ' ' + l.group + ' ' + (l.tags || l.template?.tags || ''))
     );
     thumbs.clear();
@@ -138,9 +145,13 @@ function openSwitcher(ctx, {initial = '', fallback = null, subject = false, pick
     list.scrollLeft = oldLeft;
     press('to', id);
   }
+  function revealChoice() {
+    list.querySelector('[aria-pressed=true]')?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+  }
   function controls() {
     const pages = session.matching(id);
     all.parentElement.hidden = pages.length < 2;
+    if (scene) all.closest('.gd-switch-options').hidden = pages.length < 2;
     if (subject) {
       frame.hidden = id !== 'subject-photo';
       frame.disabled = before;
@@ -159,8 +170,7 @@ function openSwitcher(ctx, {initial = '', fallback = null, subject = false, pick
     button('next').disabled = pages.at(-1) === index;
     press('view', before ? 'before' : 'after');
     press('to', id);
-    if (!field?.value && !group?.value)
-      list.querySelector('[aria-pressed=true]')?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+    if (scene || (!field?.value && !group?.value)) revealChoice();
     for (const b of modal.querySelectorAll('[data-gd=switch-opt]'))
       b.setAttribute('aria-pressed', String(options[b.dataset.value]));
   }
@@ -211,11 +221,12 @@ function openSwitcher(ctx, {initial = '', fallback = null, subject = false, pick
       ready = preview;
       modal.dataset.ready = 'true';
       button('copy').disabled = before;
-      const unchanged =
-        subject &&
-        id === old &&
-        !all.checked &&
-        (!preview.layout.photo || JSON.stringify(page) === JSON.stringify(snapshot.pages[index]));
+      const unchanged = scene
+        ? preview.selected.every(i => session.at(i).current === id)
+        : subject &&
+          id === old &&
+          !all.checked &&
+          (!preview.layout.photo || JSON.stringify(page) === JSON.stringify(snapshot.pages[index]));
       button('use').disabled = before || unchanged;
     } catch (e) {
       if (!current()) return;
@@ -290,8 +301,35 @@ function openSwitcher(ctx, {initial = '', fallback = null, subject = false, pick
     list.scrollTop = list.scrollLeft = 0;
     drawList();
   }
-  if (field) field.oninput = filter;
-  if (group) group.onchange = filter;
+  // Search across the whole library from suggestions. Keep an explicitly
+  // chosen theme until the user changes it.
+  let expanded = false;
+  if (field)
+    field.oninput = () => {
+      if (scene && group) {
+        if (field.value.trim() && group.value === 'recommended') {
+          group.value = '';
+          expanded = true;
+        } else if (!field.value.trim() && expanded) {
+          group.value = 'recommended';
+          expanded = false;
+        }
+      }
+      filter();
+    };
+  if (group)
+    group.onchange = () => {
+      expanded = false;
+      filter();
+    };
+  function stepChoice(direction, focus) {
+    const choices = Array.from(list.querySelectorAll('button'));
+    const at = choices.findIndex(b => b.dataset.value === id);
+    const next = at < 0 && direction < 0 ? choices.at(-1) : choices[at + direction];
+    if (!next) return;
+    if (focus) next.focus();
+    next.click();
+  }
   all.onchange = () => {
     before = false;
     void refresh();
@@ -300,20 +338,16 @@ function openSwitcher(ctx, {initial = '', fallback = null, subject = false, pick
     if (e.target.closest('input,select') || e.altKey || e.metaKey || e.ctrlKey) return;
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault();
-      const direction = e.key === 'ArrowLeft' ? -1 : 1;
-      const choices = Array.from(list.querySelectorAll('button'));
-      const at = choices.findIndex(b => b.dataset.value === id);
-      const next = choices[at + direction];
-      if (next) {
-        next.focus();
-        next.click();
-      }
+      stepChoice(e.key === 'ArrowLeft' ? -1 : 1, true);
     }
   });
+  const resize = scene && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(revealChoice) : null;
+  resize?.observe(list);
   modal.addEventListener(
     'close',
     () => {
       revision++;
+      resize?.disconnect();
       thumbs.clear();
     },
     {once: true}
@@ -341,10 +375,9 @@ function openSwitcher(ctx, {initial = '', fallback = null, subject = false, pick
     else return;
     void refresh();
   });
-  previewSwipe(stage, advance);
+  previewSwipe(stage, dir => (scene && !all.checked ? stepChoice(dir, false) : advance(dir)));
   drawList();
-  const selected = list.querySelector('[aria-pressed=true]');
-  selected?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+  revealChoice();
   void refresh();
   if (pick && subject) selectPhoto();
 }

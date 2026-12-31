@@ -17,7 +17,7 @@ const path = '/#designer?motiv=';
 const privatePath = origin + '/draft?source=private#token';
 
 test('a stock link carries only an existing illustration and public format across sign-in', () => {
-  assert.deepEqual(stockFormats, [...designFormats.map(f => f.id), 'motiv', 'story-video']);
+  assert.deepEqual(stockFormats, [...designFormats.map(f => f.id), 'motiv', 'story-video', 'kulisse']);
   for (const [i, format] of designFormats.entries()) {
     const id = illustrations[i % illustrations.length].id;
     const target = path + id + (format.id === 'instagram-feed' ? '' : '&format=' + format.id);
@@ -66,6 +66,37 @@ test('unexpected formats, duplicate parameters and unknown drawings cannot open 
   }
   assert.equal(safeDestination('/#home&format=motiv', {}), '/');
   assert.equal(safeDestination('/#designer?collection=illustrationen&format=motiv', {}), '/');
+});
+
+test('an Atelier scene link starts a fresh, full-resolution backdrop without carrying over text, brand or source media', () => {
+  for (const art of illustrations) {
+    const target = path + art.id + '&format=kulisse';
+    const entry = linkedIllustration(ctx, art.id, 'kulisse');
+    if (!art.scene) {
+      assert.equal(entry, undefined);
+      assert.equal(safeDestination(target, {}), '/');
+      continue;
+    }
+    assert.equal(safeDestination(target, {}), target);
+    assert.equal(safeDestination(target + '&format=motiv', {}), '/');
+    assert.equal(safeDestination(target + '#extra', {}), '/');
+    assert.equal(entry.version, null);
+    const {size, pages} = entry.data;
+    assert.deepEqual(inspectDesign(entry.data), []);
+    assert.deepEqual([size.width, size.height], [1080, 1350]);
+    assert.equal(pages.length, 1);
+    assert.equal(pages[0].layers.length, 1);
+    const scene = pages[0].layers[0];
+    assert.deepEqual(
+      [scene.type, scene.source, scene.x, scene.y, scene.w, scene.h],
+      ['photo', 'art:' + art.scene, 0, 0, 1080, 1350]
+    );
+    scene.source = 'media:private';
+    const again = linkedIllustration(ctx, art.id, 'kulisse');
+    assert.notEqual(again.id, entry.id);
+    assert.equal(again.data.pages[0].layers[0].source, 'art:' + art.scene);
+  }
+  assert.equal(linkedIllustration(ctx, 'constructor', 'kulisse'), undefined);
 });
 
 test('animated story links always open a new editable 9:16 stock poster without copying private edits', () => {

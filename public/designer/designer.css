@@ -19054,6 +19054,22 @@ dialog.gd-root:not([open]) {
     font-size: 12px;
   }
 }
+.gd-root .gd-panel-body .gd-scene-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.gd-root .gd-panel-body .gd-scene-heading h3 {
+  margin: 0;
+}
+.gd-root .gd-scene-heading .gd-btn {
+  min-height: 36px;
+  padding: 5px 7px;
+  font-size: 13px;
+  gap: 5px;
+}
 .gd-root .gd-panel-body .gd-scene-choice {
   display: grid;
   padding: 0;

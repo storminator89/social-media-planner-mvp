@@ -23,10 +23,15 @@ Wähle unter **Illustrationen → Alle Themen** den Eintrag **Atelier** oder öf
 
 - **Vorlagen** öffnet das ganze Plakat. **Einzelmotive** öffnet die Zeichnung auf transparenter Fläche. **Clips** zeigt die Animation und **Kulissen** die Hintergründe.
 - Öffne ein Plakat und klicke in **Inhalte** auf **Kulisse**. Bei einer Preisvorlage findest du den Schalter unter **Angebote**. Oben siehst du die Auswahl mit deinen aktuellen Texten und Bildern. Klicke auf eine Variante, um nur die Kulisse zu wechseln. Die übrigen Ebenen bleiben erhalten.
+- Mit **Vergleichen** siehst du die sechs Vorschläge in groß. Wische über die Vorschau oder nutze die Pfeiltasten. Die Suche durchsucht alle 100 Kulissen. Wähle ein Thema, um die Suche einzugrenzen. Mit **Original** und **Vorschau** wechselst du zwischen den beiden Fassungen.
+- **Übernehmen** ändert das aktuelle Plakat. **Kopie öffnen** legt einen eigenen Entwurf an. Bei einer Serie kannst du die Kulisse auf alle passenden Seiten anwenden und die Änderung gemeinsam rückgängig machen. Gesperrte und ausgeblendete Kulissen bleiben erhalten.
+- Eine Kulisse lässt sich auch einzeln öffnen. Zum Beispiel startet `/#designer?motiv=bowlroll&format=kulisse` mit der leeren Bowlingbahn als bearbeitbare Fotoebene im Format 1080 × 1350. Füge eigene Texte, Motive oder Produktfotos hinzu.
 - Weitere Hintergründe findest du unter **Fotos → Kulissen**. Über die Bildauswahl kannst du auch ein eigenes Bild hochladen oder eines aus der Mediathek auswählen. Die Auswahl **Alle Themen** setzt den Filter zurück.
 - Für mehrere Angebote starte mit `/#designer?motiv=berrybasket` und wähle **Angebote → Serie aus Tabelle → Angebotsserie**. Der Frischemarkt bietet neun Artikel, der Getränkemarkt vier. Mit der Originalkulisse erhält jede Seite ein eigenes Bild. Hast du die Kulisse bereits gewechselt, behält die ganze Serie diese Kulisse. Die Beispielpreise und Laufzeiten prüfst du vor dem Veröffentlichen.
 
 [![Die aktuelle Bowling-Einladung mit sechs direkt vergleichbaren Hintergründen](bilder/designer-kulissen.jpg)](bilder/designer-kulissen.jpg)
+
+[![Eine neue Kulisse im großen Vergleich mit dem Preisplakat für Erdbeeren](bilder/designer-kulissenvergleich.jpg)](bilder/designer-kulissenvergleich.jpg)
 
 ### Einzelmotive
 

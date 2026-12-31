@@ -143,7 +143,8 @@ test('a fresh sign-in restores a known planning screen without telling Google wh
     'designer?motiv=sailday',
     'designer?motiv=catvinyl&format=instagram-story',
     'designer?motiv=sailday&format=motiv',
-    'designer?motiv=sailday&format=story-video'
+    'designer?motiv=sailday&format=story-video',
+    'designer?motiv=bowlroll&format=kulisse'
   ]) {
     const destination = '/#' + screen;
     const start = await f.begin({destination});
@@ -164,6 +165,8 @@ test('login rejects cross-origin writes, arbitrary returns and credential-bearin
     '/#designer?motiv=unlisted&format=instagram-story',
     '/#calendar&format=instagram-square',
     '/#designer?motiv=sailday&format=custom',
+    '/#designer?motiv=sailday&format=kulisse',
+    '/#designer?motiv=bowlroll&format=kulisse&post=private',
     '/#designer?motiv=sailday&format=story-video&redirect=other',
     '/#designer?motiv=sailday&format=motiv&format=instagram-story',
     '/#designer?motiv=sailday&format=instagram-story&post=private',

@@ -18,6 +18,8 @@ const printedSubjects = [
   'rocketduck dinoplay littlepaws orcapool circuslion kitewind schoolbag longdog',
   'sunmask citrusbird pearbranch freshbunch sunflower pottedpal watercan butterflyfly',
   'filmshow discoball showbooth fizznight giftwrap fireworks stagemask paperlight',
+].flatMap(row => row.split(' '));
+const atelierSubjects = [
   'berrybasket cherrypair tomatovine youngcheese salmoncut asparagus pineland grapeharvest egghtile',
   'matchaswirl citrussoda bubblepop mintzero orchardjuice oatpack sparklewater peachtea',
   'roadster wheelcheck drillbit plumbers paintroller oakwork bikebench sparkwire',
@@ -34,7 +36,14 @@ const printedSubjects = [
 
 // Only known public placements may extend a stock illustration URL.
 // Keep the two catalogues separate rather than serializing every combination.
-export const stockFormats = Object.freeze([...designFormats.map(item => item.id), 'motiv', 'story-video']);
+export const stockFormats = Object.freeze([
+  ...designFormats.map(item => item.id),
+  'motiv',
+  'story-video',
+  'kulisse'
+]);
+const atelierPaths = atelierSubjects.map(id => '/#designer?motiv=' + id);
+export const hasStockScene = path => atelierPaths.includes(path);
 
 // Fixed read-only destinations. A push or bookmark can resume a screen
 // without carrying post IDs, invite tokens or arbitrary URL data into OAuth.
@@ -55,6 +64,7 @@ export const plannerEntries = Object.freeze([
   '/#designer?collection=illustrationen',
   '/#designer?collection=atelier',
   ...printedSubjects.map(id => '/#designer?motiv=' + id),
+  ...atelierPaths,
   '/#archive',
   '/#insights',
   '/#connections'
