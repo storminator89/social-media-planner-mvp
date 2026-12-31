@@ -1,3 +1,9 @@
+## Designer page overview
+
+- Select, reorder, duplicate and remove pages together using mouse, keyboard or touch. Stage edits locally, undo inside the overview and apply the result as one edit.
+- Insert independent pages at any position from the current account’s designs, personal templates and Takt’s built-in templates. Reflow content at the destination size without rewriting the source.
+- Test stable block ordering, custom page numbers, selection history, stale edits, document limits and size adaptation for retail and carousel pages at all 77 named formats.
+
 ## Designer quick search
 
 - Find tools, layers across pages, templates, elements, images and fonts with the magnifier, Ctrl/Cmd K or slash outside text fields.

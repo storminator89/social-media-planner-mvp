@@ -127,6 +127,15 @@ export function commandTools(tool, {s, assist, market, week}) {
     'Schnellfelder Markenlayout wiederverwenden'
   );
   tool('Tastenkürzel', 'help', 'help', '', 'Shortcuts Tastatur Hilfe', '', '?');
+  tool(
+    'Seitenübersicht',
+    'pages',
+    'page-grid',
+    '',
+    'Seiten sortieren verschieben importieren aus anderem Design oder Vorlage übernehmen Karussell ordnen einfügen Übersicht Raster',
+    '',
+    'G'
+  );
   if (s.data.pages.length < designLimits.pages) {
     tool('Seite hinzufügen', 'plus', 'add-page', '', 'Leere Seite einfügen Karussell');
     tool('Seite duplizieren', 'copy', 'duplicate-page', '', 'Kopie Kopieren');

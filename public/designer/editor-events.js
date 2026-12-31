@@ -13,6 +13,7 @@ const keyMap = [
   ['Strg + F', 'Suchen und ersetzen'],
   ['T · R · C', 'Text, Rechteck, Kreis'],
   ['D', 'Zeichnen ein/aus'],
+  ['G', 'Seitenübersicht'],
   ['Umschalt + R', 'Lineale und Hilfslinien ein/aus'],
   ['Alt + Ziehen', 'Beim Verschieben frei platzieren'],
   ['Umschalt + Ziehen', 'Gerader Strich beim Zeichnen'],
@@ -99,6 +100,7 @@ function shortcuts(e, ctx) {
   }
   if ((k === 'enter' || k === ' ') && e.target.closest('button')) return;
   if (!cmd && !e.altKey && shift && k === 'r') return fire('guide-visible');
+  if (!cmd && !e.altKey && !shift && k === 'g') return fire('page-grid');
   if (!cmd && !e.altKey && k === 'd') return fire('start-draw');
   if (stage.drawing && k === 'enter') return fire('close-panel');
   if (stage.drawing && ![' ', '?', '0'].includes(k)) return;

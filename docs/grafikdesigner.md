@@ -18,6 +18,18 @@ Wenn dein Firmenname auf mehreren Seiten steht, öffne **Suchen und ersetzen**. 
 
 Mit dem Herz unter einer Vorlage legst du sie unter **Favoriten** ab. **Zuletzt** zeigt die letzten zwölf verwendeten Vorlagen. Takt merkt sich beides in diesem Browser pro Konto. Du kannst im geöffneten Design unter **Vorlagen** suchen. Die Suche findet auch Texte auf den hinteren Seiten eines Karussells.
 
+## Seiten kombinieren
+
+Klicke unten auf den Seitenzähler oder drücke **G**. Ziehe Seiten an ihre neue Position. Auf einem Touchscreen nutzt du dafür den Griff oben links. Mit den Häkchen wählst du mehrere Seiten aus, mit **Umschalt + Klick** einen ganzen Bereich.
+
+![Seitenübersicht mit zwei ausgewählten Seiten in einem Schulstart-Karussell](bilder/designer-seiten.jpg)
+
+- Öffne **Importieren**. Wähle ein gespeichertes Design oder suche unter **Vorlagen** nach einem Motiv. Ist genau ein eigenes Design verfügbar, öffnet sich die Seitenauswahl direkt. Über das Ordnersymbol gelangst du zur Sammlung.
+- Wähle die gewünschten Seiten, die Position und **Einfügen**. Takt zeigt die Seiten in deinem aktuellen Format. Die Kopien sind unabhängig, inklusive der Texte, Preise, Fotos, Animationen und Hilfslinien.
+- Mit **Übernehmen** bestätigst du den gesamten Umbau in einem Schritt. Automatische Seitenzahlen werden angepasst. Eigene Beschriftungen und gesperrte Seitenzahlen bleiben erhalten. Ein Design darf bis zu zehn Seiten enthalten.
+
+Mit **Alt + Pfeiltaste links oder rechts** verschiebst du die Auswahl. **Alt + Pos1** oder **Alt + Ende** legt sie an den Anfang oder Schluss. **Strg + D** dupliziert sie. **Strg + Z** macht den letzten Schritt rückgängig. Auf dem Mac nutzt du die Befehlstaste für die Strg-Kürzel.
+
 ## Im Designer suchen
 
 Öffne die Lupe oben im Editor oder drücke **Strg + K** (Mac **⌘ + K**). Außerhalb eines Textfelds geht auch **/**. Mit den Pfeiltasten wählst du einen Treffer, mit **Enter** öffnest du ihn. **Esc** führt zurück.

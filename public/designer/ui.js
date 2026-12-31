@@ -12,6 +12,8 @@ export const formatTitle = size => {
   return [channelName(format?.platform), format?.name].filter(Boolean).join(' · ');
 };
 const custom = {
+  handle: 'M9 5h.2M15 5h.2M9 12h.2M15 12h.2M9 19h.2M15 19h.2',
+  pages: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   heal: 'M3.3 14.3 14.3 3.3q2.2-2.2 4.4 0l2 2q2.2 2.2 0 4.4l-11 11q-2.2 2.2-4.4 0l-2-2q-2.2-2.2 0-4.4z M7 11l6 6M11 7l6 6 M11.4 11.4h.3 M12.7 12.7h.3',
   stamp: 'M4 20h16M6 17a2 2 0 0 1-2-2v-2h6V9L8 6a4 4 0 1 1 8 0l-2 3v4h6v2a2 2 0 0 1-2 2z',
   mosaic: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h-3z M21 14v3 M14 21h2 M20 21h1',
