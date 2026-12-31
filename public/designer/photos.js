@@ -1,3 +1,5 @@
+import {topics, topicById} from './topics.js';
+import {searchTerms} from './template-search.js';
 import {inspectFile} from './raster-file.js';
 import {seasonalProduct} from './season-stock.js';
 import {designArtwork, marketArtwork} from '../workflows/design-model.mjs';
@@ -18,9 +20,20 @@ function picture(key, title) {
 }
 export const isProduct = key =>
   marketArtwork.includes(key) ||
-  ['burger', 'butterroll', 'smoothie', 'mango'].includes(key) ||
+  [
+    'burger',
+    'butterroll',
+    'smoothie',
+    'mango',
+    'ramenrush',
+    'berrywave',
+    'smokybit',
+    'orbitbeat',
+    'dewglass',
+    'marketrush'
+  ].includes(key) ||
   !!seasonalProduct(key);
-export function photosPanel({host, photoTarget: target}) {
+export function photosPanel({host, photoTarget: target, pictureTopic}) {
   const own = host.images().filter(isSavedImage);
   const items = Object.entries(designArtwork);
   const products = items.filter(([k]) => isProduct(k));
@@ -41,6 +54,7 @@ export function photosPanel({host, photoTarget: target}) {
     }
     ${host.assist && !target?.logo && !target?.slot ? btn('assist', 'sparkles', 'KI-Bild erstellen', 'gd-outline', 'image') : ''}
     <label class="gd-search">${icon('search')}<input data-image-search type="search" aria-label="Bilder suchen" placeholder="Bilder suchen"></label>
+    ${target?.logo ? '' : `<select aria-label="Bildthema" data-picture-topic><option value="">Alle Themen</option>${topics.map(t => `<option value="${esc(t.id)}" ${pictureTopic === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>`}
     ${own.length ? set('Mediathek', own.map(item => picture('media:' + item.id, item.alt || item.name)).join('')) : ''}
     ${target?.logo ? '' : target?.slot ? set('Produkte', stock(products)) + set('Motive', stock(art)) : set('Motive', stock(art)) + set('Produkte', stock(products))}
     <small data-no-photos hidden>Kein passendes Foto gefunden.</small>
@@ -48,10 +62,14 @@ export function photosPanel({host, photoTarget: target}) {
 }
 export function searchImages(panel, text) {
   let count = 0;
+  const filter = topicById(panel.querySelector('[data-picture-topic]')?.value);
+  const match = searchTerms(text);
   for (const set of panel.querySelectorAll('.gd-photo-set')) {
     let any = false;
     for (const button of set.querySelectorAll('.gd-pic')) {
-      button.hidden = !button.title.toLowerCase().includes(text.trim().toLowerCase());
+      const source = button.dataset.value || '';
+      const outside = filter && source.startsWith('art:') && !filter.pictures.includes(source.slice(4));
+      button.hidden = !!outside || !match(button.title);
       if (!button.hidden) {
         any = true;
         count++;
@@ -80,7 +98,10 @@ export function previewArt(container, thumbs, item, page) {
     const filter = canvas.dataset.filter || 'original';
     const contain =
       !canvas.dataset.filter &&
-      (isProduct(source.slice(4)) || canvas.closest('.gd-logo-image') || canvas.closest('.gd-product-photo'));
+      (isProduct(source.slice(4)) ||
+        designArtwork[source.slice(4)]?.includes('Freigestellt') ||
+        canvas.closest('.gd-logo-image') ||
+        canvas.closest('.gd-product-photo'));
     const photo = createLayer(
       'photo',
       {x: 0, y: 0, w: 220, h: 220},

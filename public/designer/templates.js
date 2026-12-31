@@ -43,6 +43,9 @@ import {editionSeries} from './edition-series.js';
 import {freeObjects} from './freistil-objects.js';
 import {freePosters} from './freistil-posters.js';
 import {freeSeries} from './freistil-series.js';
+import {themeStories} from './themen-stories.js';
+import {themeObjects} from './themen-objects.js';
+import {themeProducts} from './themen-products.js';
 
 const all = [
   ...marketTemplates,
@@ -53,6 +56,9 @@ const all = [
   ...freeObjects,
   ...freePosters,
   ...freeSeries,
+  ...themeStories,
+  ...themeObjects,
+  ...themeProducts,
   ...seasonalCirculars,
   ...seasonSales,
   ...seasonEvents,
@@ -75,12 +81,28 @@ const all = [
   ...businessTemplates
 ];
 const featured = [
+  'thema-look',
+  'thema-ramen',
+  'thema-camp',
+  'thema-beat',
+  'thema-cart',
+  'thema-clay',
+  'thema-tennis',
+  'thema-berry',
   'freistil-wau',
   'freistil-flora',
   'freistil-pomodoro',
   'freistil-sprung',
+  'thema-tokyo',
+  'thema-club',
+  'thema-skin',
+  'thema-ball',
   'offers-ernte-4',
   'edition-run',
+  'thema-cloud',
+  'thema-wind',
+  'thema-bee',
+  'thema-smash',
   'freistil-pool',
   'edition-peach',
   'freistil-kino',
@@ -220,7 +242,9 @@ export function updatePageNumbers(pages) {
     const series =
       page.template?.startsWith('brief-') ||
       page.template?.startsWith('feature-') ||
-      ['Karussell', 'Panorama', 'Edition', 'Freistil'].includes(templateById(page.template)?.category);
+      ['Karussell', 'Panorama', 'Edition', 'Freistil', 'Themen'].includes(
+        templateById(page.template)?.category
+      );
     if (!series && !page.template?.startsWith('offers-')) continue;
     const pad = n => String(n).padStart(2, '0');
     for (const item of page.layers) {

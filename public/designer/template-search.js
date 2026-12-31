@@ -1,4 +1,5 @@
 import {templates, categories} from './templates.js';
+import {topicById, topicNamesFor} from './topics.js';
 import {seasons} from './seasons.js';
 import {formatFor} from '../workflows/design-formats.mjs';
 
@@ -56,11 +57,12 @@ export function templatePreferences(scope, storage = () => window.localStorage) 
 export function templateCategories(prefs) {
   return [
     ['Alle', 'Alle'],
+    ['Themen', 'Themen', 'design'],
     ['Saison', 'Saison', 'calendar'],
     ['Eigene', 'Eigene', 'folder'],
     ['Favoriten', 'Favoriten', 'heart'],
     ...(prefs.recent.size ? [['Zuletzt', 'Zuletzt', 'clock']] : []),
-    ...categories.map(name => [name, name])
+    ...categories.filter(name => name !== 'Themen').map(name => [name, name])
   ];
 }
 
@@ -97,6 +99,7 @@ export function keywords(item, size) {
         item.name,
         item.category,
         item.tags || '',
+        topicNamesFor(item.id),
         item.slides ? 'Karussell Carousel Serie Slides mehrseitig' : '',
         market
           ? 'supermarkt angebote lebensmittel wochenkatalog prospekt preise rabatt vorher jetzt flyer'
@@ -110,11 +113,18 @@ export function keywords(item, size) {
 }
 const seasonIndex = new Map(seasons.map((theme, i) => [theme.id, i]));
 const order = ['Angebot', 'Prospekt', 'Plakat', 'Story', 'Karussell'];
-export function searchTemplates({size, category = 'Alle', season = '', query = ''}, prefs, formatName = '') {
+export function searchTemplates(
+  {size, category = 'Alle', season = '', topic = '', query = ''},
+  prefs,
+  formatName = ''
+) {
   const matches = searchTerms(query);
   const recent = [...prefs.recent];
+  const collection = category === 'Themen' ? topicById(topic) : undefined;
   const result = templates.filter(t => {
-    if (category === 'Saison') {
+    if (collection) {
+      if (!collection.designs.includes(t.id)) return false;
+    } else if (category === 'Saison') {
       if (!t.season || (season && season !== t.season)) return false;
     } else if (
       category === 'Favoriten'
@@ -129,6 +139,7 @@ export function searchTemplates({size, category = 'Alle', season = '', query = '
       return false;
     return !query.trim() || matches(formatName + ' ' + keywords(t, size));
   });
+  if (collection) result.sort((a, b) => collection.designs.indexOf(a.id) - collection.designs.indexOf(b.id));
   if (category === 'Saison')
     result.sort(
       (a, b) =>

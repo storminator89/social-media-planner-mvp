@@ -4,6 +4,16 @@
 
 [![Die Vorlagengalerie mit Formatauswahl, Suche und Beispielmotiven](bilder/designer-vorlagen.jpg)](bilder/designer-vorlagen.jpg)
 
+## Themen
+
+Öffne **Vorlagen → Themen** oder direkt `/#designer?collection=themen`. Tippe auf das Titelbild des gewünschten Bereichs. Über den Namen oben wechselst du zwischen zwölf Themen.
+
+[![Die zwölf Themen mit Motiven für Gastronomie, Handel, Reisen, Mode, Veranstaltungen und mehr](bilder/designer-themen.jpg)](bilder/designer-themen.jpg)
+
+- **Vorlagen** öffnet fertige Entwürfe im gewählten Beitragsformat. In „Voller Korb“, „Beerenzeit“ und weiteren Angeboten passt du Produkt, Menge und Preise an. Takt berechnet den Rabatt und bei passenden Mengen den Grundpreis.
+- **Motive** öffnet ein einzelnes Bild. Freigestellte Produkte lassen Platz für Text und lassen sich sofort verschieben. Fotos füllen zunächst die Fläche aus.
+- Im offenen Design findest du denselben Themenfilter unter **Fotos** und **Vorlagen**. Suchst du eine Alternative für ein vorhandenes Bild, wähle es zuerst an.
+
 ## Freistil
 
 Öffne **Vorlagen → Freistil** oder direkt `/#designer?collection=freistil`. Zehn Plakate und zwei Karussells kombinieren Fotos mit frei beweglichen Formen, Schriftzügen und Aufklebern. Alle Motive funktionieren ohne eigenen KI-Schlüssel. Die acht Bildmotive wurden mit `gpt-image-2.6-sunburst` erstellt.

@@ -200,6 +200,22 @@ export const marketArtwork = Object.freeze([
   'beans'
 ]);
 export const designArtwork = Object.freeze({
+  ramenrush: 'Ramen · Japanische Nudeln, Ei & Chili · Freigestellt',
+  berrywave: 'Erdbeerwelle · Erdbeere in Sahne · Freigestellt',
+  nightmix: 'Am Mischpult · DJ und Vinyl im Club',
+  orbitbeat: 'Kopfhörer · Chrom und Violett · Freigestellt',
+  campvista: 'Gipfelnacht · Zelt in den Dolomiten',
+  tinyjapan: 'Japan im Kleinen · Fuji und Tempel · Freigestellt',
+  forehand: 'Matchball · Tennis von oben',
+  orbitball: 'Anstoß · Fußball auf Rasen · Freigestellt',
+  citruslook: 'Sonnenbrille · Mode in Rot und Gelb',
+  dewglass: 'Serum · Kosmetik mit Blättern und Wasser · Freigestellt',
+  workclay: 'Drehscheibe · Hände beim Töpfern',
+  microcloud: 'Cloud · Prozessor aus Glas · Freigestellt',
+  sundog: 'Fahrtwind · Hund mit Sonnenbrille im Cabrio',
+  marketrush: 'Einkaufswagen · Frisches Gemüse und Brot · Freigestellt',
+  smokybit: 'Smashburger · Am Grill',
+  bloombee: 'Hummel aus Filz · Blüte · Freigestellt',
   palmdog: 'Ballondackel · Chromblau · Hund · Freistil · Freigestellt',
   citronpool: 'Zitronenpool · Sommer · Freistil · Freigestellt',
   popflower: 'Plüschblume · Smiley · Freistil · Freigestellt',

@@ -78,7 +78,13 @@ export function editor(shared, entry, index = 0, saveNow = false) {
     narrow,
     panel: '',
     ink: 'color',
-    filter: settings.category === 'Saison' && settings.season ? 'season:' + settings.season : 'Alle',
+    pictureTopic: settings.category === 'Themen' ? settings.topic : '',
+    filter:
+      settings.category === 'Themen' && settings.topic
+        ? 'topic:' + settings.topic
+        : settings.category === 'Saison' && settings.season
+          ? 'season:' + settings.season
+          : 'Alle',
     retail: {
       slot: null,
       brand: false,

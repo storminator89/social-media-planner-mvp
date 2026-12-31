@@ -2239,7 +2239,7 @@ const aiPost=plannerLoaded&&!localFallback?takePost():null;
 const studioDraftLink=/^#drafts\?post=(studio-[A-Za-z0-9_-]{1,93}|review-[a-f0-9-]{36}-[0-9]{1,12})$/.exec(location.hash)?.[1];
 const queuePostLink=/^#queue\?post=([A-Za-z0-9_-]{1,100})$/.exec(location.hash)?.[1];
 const deliveryAlertLink=location.hash==='#versandwarnungen';
-const designerRoute=hash=>/^#designer(?:\?(?:season=([a-z]{3,16})|collection=(edition|freistil)))?$/.exec(hash);
+const designerRoute=hash=>/^#designer(?:\?(?:season=([a-z]{3,16})|collection=(edition|freistil|themen)))?$/.exec(hash);
 const designerLink=designerRoute(location.hash);
 if(queuePostLink){
   view='queue';
@@ -2852,7 +2852,7 @@ async function showDesigner(button,season,collection){
     if(blocked()||inEditor!==$('#composer').open)return;
     await openDesigner({
       season,
-      category:collection==='edition'?'Edition':collection==='freistil'?'Freistil':undefined,
+      category:collection ? collection.charAt(0).toUpperCase()+collection.slice(1) : undefined,
       postingChannels:postingChannels(),
       channel:channels[0]||(channel!=='all'?channel:undefined),channels,inEditor,source,images,replacing,
       previewText(id){
