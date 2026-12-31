@@ -55,6 +55,16 @@ export async function designerBrowser(context, origin, shots) {
   try {
     await launch();
     await shot('vorlagen');
+    await click('category', 'Freistil');
+    await wait('.gd-card[data-value="freistil-sprung"] canvas[data-ready]');
+    await click('template', 'freistil-wau');
+    await wait('[data-save=new]');
+    await click('panel', 'shapes');
+    await click('browse-elements', 'Freistil');
+    await wait('[data-gd=use-element][data-value=free-vacation] canvas[data-ready]');
+    await shot('freistil');
+    await click('back');
+    await click('section', 'templates');
     await click('category', 'Edition');
     await wait('.gd-card[data-value="edition-peach"] canvas[data-ready]');
     await wait('.gd-card[data-value="edition-bloom"] canvas[data-ready]');

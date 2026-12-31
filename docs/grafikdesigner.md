@@ -4,6 +4,19 @@
 
 [![Die Vorlagengalerie mit Formatauswahl, Suche und Beispielmotiven](bilder/designer-vorlagen.jpg)](bilder/designer-vorlagen.jpg)
 
+## Freistil
+
+Öffne **Vorlagen → Freistil** oder direkt `/#designer?collection=freistil`. Zehn Plakate und zwei Karussells kombinieren Fotos mit frei beweglichen Formen, Schriftzügen und Aufklebern. Alle Motive funktionieren ohne eigenen KI-Schlüssel. Die acht Bildmotive wurden mit `gpt-image-2.6-sunburst` erstellt.
+
+[![Die Galerie Freistil mit Ballondackel, Konzert, Kinoprogramm und Sommerkarte](bilder/designer-freistil.jpg)](bilder/designer-freistil.jpg)
+
+- Öffne **Eiszeit**, um eine vierseitige Sommerkarte zu erstellen. Wähle die passenden Seiten. Unter **Angebote** tauschst du Fotos, Artikel, Mengen, Preise und Angebotszeitraum. Prüfe alle Beispieldaten und erforderlichen Preisangaben vor der Veröffentlichung.
+- Bei **Filmwoche** änderst du die Filmtitel und Uhrzeiten. Ziehe die Seiten in der **Seitenübersicht** an die richtige Position.
+- Suche unter **Fotos** nach „Freistil“ für die einzelnen Bildmotive. „Freigestellt“ findet unter anderem die Kassette, die Plüschblume, den Ballonhund und den Pool in der Zitrone.
+- Unter **Elemente → Freistil** findest du zwölf Collagen. Ziehe deine Auswahl auf die Seite und ersetze die Beschriftung im Feld des Elements. Um die Einzelteile zu verschieben, löse die Gruppe auf.
+
+[![Zwölf bearbeitbare Aufkleber und Collagen](bilder/designer-freistil-elemente.jpg)](bilder/designer-freistil-elemente.jpg)
+
 ## Edition
 
 Öffne **Vorlagen → Edition** oder hänge `/#designer?collection=edition` an die Adresse deiner Takt-Instanz an. Im schmalen Fenster findest du die Kategorie unter **Mehr**.
