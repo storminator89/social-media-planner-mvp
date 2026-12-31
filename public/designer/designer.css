@@ -18957,3 +18957,52 @@ dialog.gd-root:not([open]) {
   width: 13px;
   height: 13px;
 }
+
+/* Play a single clip without obscuring the poster, even on a narrow phone. */
+.gd-root .gd-clip-cards .gd-card b {
+  padding-left: 42px;
+  min-height: 36px;
+  line-height: 36px;
+}
+.gd-root .gd-clip-cards [data-gd='clip-preview'] {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  color: #4738ad;
+  background: #e9e7ff;
+}
+.gd-root .gd-clip-cards [data-gd='clip-preview'] .takt-icon {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+.gd-root .gd-clip-cards [data-gd='clip-preview']:is(:focus-visible, :hover, [aria-pressed='true']) {
+  background: #201b41;
+  color: #fff;
+}
+.gd-root .gd-clip-cards [data-gd='favorite-template'] {
+  bottom: 3px;
+}
+@media (max-width: 540px) {
+  .gd-root .gd-topic-views[role='group'] button {
+    flex: auto;
+    padding: 0 6px;
+    min-height: 38px;
+  }
+  .gd-root .gd-clip-cards .gd-card b {
+    font-size: 12px;
+    padding-right: 29px;
+    padding-left: 38px;
+  }
+  .gd-root .gd-clip-cards [data-gd='clip-preview'] {
+    width: 33px;
+    height: 33px;
+    min-height: 33px;
+    bottom: 2px;
+  }
+}

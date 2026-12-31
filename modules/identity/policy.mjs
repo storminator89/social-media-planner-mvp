@@ -22,7 +22,7 @@ const printedSubjects = [
 
 // Only known public placements may extend a stock illustration URL.
 // Keep the two catalogues separate rather than serializing 7,800 URLs.
-export const stockFormats = Object.freeze([...designFormats.map(item => item.id), 'motiv']);
+export const stockFormats = Object.freeze([...designFormats.map(item => item.id), 'motiv', 'story-video']);
 
 // Fixed read-only destinations. A push or bookmark can resume a screen
 // without carrying post IDs, invite tokens or arbitrary URL data into OAuth.

@@ -9,7 +9,8 @@ import {popup} from './ui.js';
 import {downloadFile} from './output.js';
 import {motionLayout, pageForm, layerForm, outputForm, seconds, targets} from './motion-ui.js';
 import {motionPlayer} from './motion-player.js';
-import {pageMotion, itemMotion, timed, timeline, rangeFor, sceneHit} from './motion.js';
+import {canMoveDrawing} from './motion-drawings.js';
+import {pageMotion, spreadMotion, itemMotion, timed, timeline, rangeFor, sceneHit} from './motion.js';
 import {encodeMotion, supportedMotionFormats, postLimit} from './motion-encode.js';
 
 export function commitMotion(s, pages, indices) {
@@ -53,7 +54,7 @@ export function motionDialog(ctx, options = {}) {
   };
   let index = initial,
     id = !previous && selected.length ? (s.grouped ? 'g:' + selected[0].group : 'l:' + selected[0].id) : '';
-  let tab = previous ? 'output' : id ? 'layer' : 'page';
+  let tab = previous ? 'output' : id && !canMoveDrawing(selected) ? 'layer' : 'page';
   let formats,
     format = 0,
     loaded = false,
@@ -167,6 +168,8 @@ export function motionDialog(ctx, options = {}) {
         if (patch.keys === null) delete layer.motion.keys;
       }
     }
+    const preset = form.querySelector('[data-gd="motion-look"][data-value=illustration]');
+    if (preset && tab === 'layer') preset.hidden = !canMoveDrawing(target.layers);
     dirty = true;
     player.reset(player.frame);
   }
@@ -332,11 +335,13 @@ export function motionDialog(ctx, options = {}) {
       case 'motion-theme':
         return applyCampaign(value, false);
       case 'motion-look': {
+        const wasDrawing = pageMotion(page()).look === 'illustration';
         const previous = actionTiming(pageMotion(page()).look);
         const patch = {look: value};
         if (previous && previous.overlay === pageMotion(page()).overlay) patch.overlay = 'none';
         pageUpdate(patch);
-        if (previous) {
+        if (previous || wasDrawing || value === 'illustration') {
+          if (value === 'illustration') tab = 'page';
           build();
           form
             .querySelector('[data-gd=motion-look][data-value="' + value + '"]')
@@ -347,13 +352,14 @@ export function motionDialog(ctx, options = {}) {
         replay();
         return;
       }
-      case 'motion-all':
-        for (const p of pages) p.motion = {...pageMotion(page())};
+      case 'motion-all': {
+        const count = spreadMotion(pages, page());
         dirty = true;
         player.reset(rest(index));
-        report('Auf ' + pages.length + ' Seiten angewendet.');
+        report('Auf ' + count + (count === 1 ? ' Seite' : ' Seiten') + ' angewendet.');
         if (!reduced()) player.start(0, player.line.frames, rest(index));
         return;
+      }
       case 'time-keys':
       case 'motion-keys': {
         player.pause();

@@ -42,9 +42,10 @@ Mit dem Kettensymbol neben **Layout** kopierst du den Link zur Originalvorlage i
 | `/#designer?motiv=sailday` | Beitrag im Format 4:5 |
 | `/#designer?motiv=sailday&format=instagram-square` | Quadrat im Format 1:1 |
 | `/#designer?motiv=sailday&format=instagram-story` | Story im Format 9:16 |
+| `/#designer?motiv=sailday&format=story-video` | Bearbeitbare Story mit der viersekündigen Bewegung des Segelboots |
 | `/#designer?motiv=sailday&format=motiv` | Segelboot mit elf Ebenen auf transparenter Fläche, 1600 × 1600 px |
 
-Beim Kopieren aus einer selbst definierten Größe öffnet der Vorlagenlink das Standardformat 4:5.
+Beim Kopieren aus einer selbst definierten Größe öffnet der Vorlagenlink das Standardformat 4:5. Bei einer Instagram-Story mit **Motiv beleben** enthält der Link die Kennung `story-video`. Er öffnet die Originalvorlage mit der Standarddauer. Individuelle Zeiten, Pfade und Effekte bleiben in deinem Design.
 
 ### Motivfarben
 
@@ -67,6 +68,18 @@ Gesperrte und ausgeblendete Teile, Verläufe oder Fotofüllungen schließen eine
 4. Übernimm das Bild oder öffne eine Kopie. Texte, Preise und weitere Ebenen bleiben erhalten. Mit **Rückgängig** holst du die bearbeitete Zeichnung zurück. Über **Motiv** kannst du auch später wieder eine Illustration in ihren Originalfarben einsetzen.
 
 [![Die Orangen als Produktfoto neben der Illustration und der vollständigen Angebotsvorschau](bilder/designer-produktfoto.jpg)](bilder/designer-produktfoto.jpg)
+
+### Motive animieren
+
+1. Wähle im Designer ein Format und öffne **Illustrationen → Clips**. Die Wiedergabetaste neben dem Namen spielt die Vorschau einmal ab. Mit der gleichen Taste beendest du sie vorzeitig. Ein Klick auf das Bild öffnet eine eigene bearbeitbare Vorlage.
+2. Unter **Animieren → Seite** ist **Motiv beleben** schon gewählt. Beim Segelboot schaukelt der Rumpf mit beiden Segeln, während sich das Wasser und die Möwen separat bewegen. Auf Angeboten bleiben die Preise fest. Passe die Dauer an und bestätige mit **Übernehmen**.
+3. Über **Animieren → Als Video** kannst du den Clip herunterladen oder in einen Beitrag übernehmen. Takt rendert das Video ohne Ton im Browser. Die verfügbaren Formate hängen vom Browser ab. Ein transparenter Hintergrund erscheint im Video weiß.
+
+[![Die Bewegung des Segelboots in der Vorschau mit der Einstellung Motiv beleben](bilder/designer-motivanimation.jpg)](bilder/designer-motivanimation.jpg)
+
+Du kannst **Motiv beleben** auch in einem vorhandenen Design mit einer der 100 Illustrationen wählen. **Alle Motive beleben** übernimmt die Seiteneinstellungen für die ausgewählten Seiten, die mindestens eine passende Zeichnung enthalten. Fotoseiten ohne Zeichnung behalten ihre Einstellungen.
+
+Das Motiv muss als vollständige Gruppe vorliegen. Gesperrte, ausgeblendete oder mit eigenen Bewegungen versehene Teile haben Vorrang. Takt lässt in diesem Fall die ganze Zeichnung bei der automatischen Bewegung aus. Ein Farbwechsel und das Umbenennen der Ebenen bleiben möglich.
 
 ### Motivserien
 

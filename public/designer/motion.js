@@ -1,3 +1,4 @@
+import {drawingTracks, drawPose, animatedIllustrations} from './motion-drawings.js';
 import {applyKeys} from './keyframes.js';
 import {campaignMotion} from './motion-campaigns.js';
 import {alongPath, travelTable} from './travel.js';
@@ -7,6 +8,16 @@ export const fps = 25;
 export const pageMotion = page =>
   page.motion || {look: 'still', frames: 100, transition: 'cut', overlay: 'none'};
 export const itemMotion = layer => layer.motion || {effect: 'auto', start: 0, end: 1000, exit: 'none'};
+// A mixed carousel can contain photographs and manually animated pages.
+// Applying the drawing look preserves the settings of unrelated pages.
+export function spreadMotion(pages, current) {
+  const settings = pageMotion(current);
+  const eligible = pages.filter(
+    page => settings.look !== 'illustration' || animatedIllustrations(page).length
+  );
+  for (const page of eligible) page.motion = {...settings};
+  return eligible.length;
+}
 export function timeline(pages) {
   let position = 0;
   const tracks = pages.map((page, index) => {
@@ -74,6 +85,7 @@ function automatic(look, l, i) {
 // Keep a group's center, delay and entrance in sync without changing paint order.
 export function motionPlan(page, size) {
   const {frames, look} = pageMotion(page);
+  const drawings = look === 'illustration' ? drawingTracks(page, size) : null;
   const groups = new Map();
   const visible = page.layers.filter(isVisible);
   for (const l of visible) {
@@ -151,10 +163,12 @@ export function motionPlan(page, size) {
           last: group ? Math.max(...linked.map(q => q.last)) : last
         };
       }
+      const part = drawings?.get(l);
       layers.set(l, {
         layer: l,
         keys,
-        box: pivot,
+        part,
+        box: part?.box ?? pivot,
         hero,
         effect,
         begin,
@@ -233,6 +247,7 @@ export function pose(plan, frame) {
   }
   if (exit === 'lift') value.y -= box.h * 0.32 * leave ** 2;
   if (exit === 'shrink') value.scale *= 1 - 0.37 * leave ** 2;
+  if (plan.part) drawPose(value, plan.part, loop);
   applyKeys(value, plan, frame);
   return value;
 }

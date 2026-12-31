@@ -496,7 +496,8 @@ export const motionLooks = Object.freeze({
   launch: 'Auftakt',
   reveal: 'Enthüllen',
   story: 'Erzählen',
-  sketch: 'Skizze'
+  sketch: 'Skizze',
+  illustration: 'Motiv beleben'
 });
 export const motionCampaigns = Object.freeze({
   blackfriday: 'Black Friday',

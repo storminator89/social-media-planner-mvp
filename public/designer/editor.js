@@ -1,3 +1,4 @@
+export {drawClip} from './motion-card.js';
 export {briefDialog} from './brief-dialog.js';
 import {brandHub} from './brand-dialog.js';
 import {uid} from './layers.js';

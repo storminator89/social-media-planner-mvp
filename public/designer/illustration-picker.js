@@ -22,7 +22,8 @@ export function illustrationBar({topic, topicView}) {
     `<div class="gd-topic-views" role="group" aria-label="Illustrationen anzeigen">${tabs(
       [
         ['design', 'Vorlagen'],
-        ['art', 'Einzelmotive']
+        ['art', 'Einzelmotive'],
+        ['clips', 'Clips']
       ],
       topicView,
       'topic-view'

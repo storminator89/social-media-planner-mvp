@@ -15,7 +15,7 @@ function block(b) {
     'poster',
     {tracking: -0.032, align: wide ? 'left' : 'center'}
   );
-  figure(at([5, 28, 90, 42], [48, 6, 48, 60]));
+  figure(at([5, 28 + b.clearance, 90, 42 - b.clearance], [48, 6, 48, 60]));
   strap({
     box: at([5, 73, 90, 12.5], [4, 74, 44, 21]),
     color: onAccent,
