@@ -1,3 +1,4 @@
+import {printParts} from './vector-palette.js';
 import {switchEntry} from './switch-view.js';
 import {
   adjustProduct,
@@ -142,7 +143,7 @@ export function offersPanel(s, library, retail) {
         const current = retail.slot === key;
         return `<div class="gd-product" data-product="${key}" data-open="${current}">
         <button type="button" class="gd-product-head" data-gd="offer" data-value="${key}" aria-expanded="${current}">
-          <span class="gd-product-photo">${thumb(product.source, key + '-photo')}</span>
+          <span class="gd-product-photo">${!product.source && key === 'item0' && printParts(page).length ? '<canvas data-product-art aria-hidden="true"></canvas>' : thumb(product.source, key + '-photo')}</span>
           <b>${esc(product.name || 'Artikel')}</b><em>${esc(product.price)}</em>
           ${icon(current ? 'chevron-up' : 'chevron-down')}</button>
         ${current ? itemFields(page, key) : ''}

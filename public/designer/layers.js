@@ -235,12 +235,19 @@ export function rotateItems(items, pivot, delta) {
     return normalizeLayer({...item, x: c.x - item.w / 2, y: c.y - item.h / 2, angle: item.angle + delta});
   });
 }
+// Preserve the stock color reference across insert, copy and paste.
+// Each copy gets a fresh UUID. Never carry the previous UUID forward.
+export function artKey(item) {
+  if (item.shape !== 'vector') return '';
+  return /^(art-[a-z0-9]{1,32}-[0-9]{1,2})(?:-[a-f0-9-]{36})?$/.exec(item.id)?.[1] || '';
+}
 export function copies(items, offset) {
   const groups = new Map();
   const grids = new Map();
   return items.map(item => {
     const copy = structuredClone(item);
-    copy.id = uid();
+    const master = artKey(item);
+    copy.id = master ? master + '-' + uid() : uid();
     if (copy.grid) {
       const {id} = copy.grid;
       if (items.filter(l => l.grid?.id === id).length < 2) delete copy.grid;

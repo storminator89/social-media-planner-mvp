@@ -1,3 +1,4 @@
+import {applyInks, selectIllustration} from './vector-palette.js';
 import {mockupDialog} from './mockup-dialog.js';
 import {combineDialog} from './combine-dialog.js';
 import {penDialog} from './pen-dialog.js';
@@ -576,6 +577,11 @@ export async function action(ctx, key, value = '', e) {
       }
       return;
     }
+    case 'print-inks':
+      return selectIllustration(ctx);
+    case 'apply-inks':
+    case 'flip-inks':
+      return applyInks(ctx, value, key === 'flip-inks');
     case 'print-link':
       return copyPrintLink(ctx);
     case 'switch-subject':

@@ -225,6 +225,7 @@ function protectHeadings(page) {
       if (
         mat.type !== 'shape' ||
         !mutable(mat) ||
+        mat.shape === 'vector' ||
         mat.outline ||
         mat.opacity < 0.55 ||
         /^item\d+-/.test(mat.id)
@@ -262,7 +263,9 @@ export function styledPage(original, spec, mode = 'both') {
   const choices = [accent, alt, ink, card].filter(c => contrast(c, bg) > 1.25);
   const hero = page.layers.some(l => l.id === 'item0-glow');
   for (const [i, l] of page.layers.entries()) {
-    if (!mutable(l)) continue;
+    // A multi-path drawing or an imported logo has its own palette.
+    // Mapping its parts to four decorative roles would erase detail.
+    if (!mutable(l) || l.shape === 'vector') continue;
     if (l.type === 'chart') {
       if (type) l.font = fonts[1] || fonts[0] || l.font;
       if (paint) {
@@ -310,7 +313,7 @@ export function styledPage(original, spec, mode = 'both') {
     // Keep the user's direction, opacity and stop positions when changing a
     // palette. Tinted surfaces stay close to the foreground's contrast base.
     for (const layer of [page, ...page.layers]) {
-      if (!layer.gradient || (layer.type && !mutable(layer))) continue;
+      if (!layer.gradient || layer.shape === 'vector' || (layer.type && !mutable(layer))) continue;
       const start = layer.type ? layer.color : page.background;
       const end =
         layer.type === 'text'

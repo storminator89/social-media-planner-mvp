@@ -72,6 +72,19 @@ export async function designerBrowser(context, origin, shots) {
     await locate('.gd-subject-switch [data-gd=dismiss]').click();
     await locate('.gd-subject-switch').waitFor({state: 'detached'});
     assert.equal(await locate('[data-quick="title"]').inputValue(), 'Wind voraus');
+    await click('print-inks');
+    await wait('.gd-ink-grid canvas[data-ready]');
+    assert.equal(await page.locator('.gd-ink-tile').count(), 17);
+    const swatches = () =>
+      page.locator('.gd-ink-editor [data-piece-color]').evaluateAll(list => list.map(el => el.value));
+    const originalInks = await swatches();
+    await locate('[data-gd=apply-inks][data-value=port].gd-ink-tile').hover();
+    await page.mouse.move(0, 0);
+    assert.deepEqual(await swatches(), originalInks);
+    assert.equal(await locate('.gd-float').isVisible(), false);
+    await wait('[data-save=new]');
+    await shot('motivfarben');
+    await click('panel', 'quick');
     await click('back');
     await click('section', 'templates');
     await click('category', 'Themen');

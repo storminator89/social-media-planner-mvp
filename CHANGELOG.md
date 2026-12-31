@@ -1,3 +1,9 @@
+## Illustration colors
+
+- Preview and apply sixteen ink palettes, saved looks, page colors and the brand kit to an editable vector group. Reverse the two accents or restore the original drawing, including copies.
+- Preserve independent source inks, contours and highlights. Keep vector drawings and imported logos out of automatic whole-page styling.
+- Show a live illustration thumbnail for retail offers. Keep the poster visible while choosing colors on narrow screens.
+
 ## Switch illustrations
 
 - Preview a different drawing inside an existing poster or offer, keeping its layout, added layers, text, logo and price fields. Apply one undoable change to compatible pages or open a separate copy.
