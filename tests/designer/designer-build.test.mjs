@@ -62,13 +62,20 @@ test('the hosted designer keeps the exports and editable output of every source 
   assert.doesNotMatch(chunk('index'), /from '\.\/editor\.js'/);
   assert.doesNotMatch(chunk('editor'), /\/\/ \/designer\/templates\.js/);
   assert.doesNotMatch(chunk('retouch-engine'), /from '\.\/(index|editor)\.js'/);
+  for (const name of ['trace-worker', 'trace-engine', 'trace-colors', 'trace-paths'])
+    assert.doesNotMatch(chunk(name), /from '\.\/(index|editor)\.js'/);
   assert.doesNotMatch(chunk('retouch-worker'), /from '\.\/(index|editor)\.js'/);
   assert.equal(typeof (await release('/designer/index.js')).openDesigner, 'function');
   assert.equal(typeof (await release('/designer/editor.js')).editor, 'function');
   const modules = js.filter(
     path =>
       path.startsWith('/designer/') &&
-      !['/designer/retouch-worker.js', '/designer/index.js', '/designer/editor.js'].includes(path)
+      ![
+        '/designer/trace-worker.js',
+        '/designer/retouch-worker.js',
+        '/designer/index.js',
+        '/designer/editor.js'
+      ].includes(path)
   );
   for (const key of modules) {
     const [packed, native] = await Promise.all([release(key), direct(key)]);

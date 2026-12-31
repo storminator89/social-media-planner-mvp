@@ -1,3 +1,4 @@
+import {traceFile} from './trace-dialog.js';
 import {btn, esc, icon, popup, small} from './ui.js';
 import {paint} from './render.js';
 import {downloadFile, exportName} from './output.js';
@@ -36,8 +37,8 @@ function body() {
    </div>
  </div>
  <div class="gd-vector-settings">
-  <input type="file" data-vector-file hidden accept=".svg,image/svg+xml">
-  ${btn('vector-upload', 'upload', 'Eigene SVG öffnen', 'gd-soft')}
+  <input type="file" data-vector-file hidden accept=".svg,image/svg+xml,image/png,image/webp,image/jpeg">
+  ${btn('vector-upload', 'upload', 'Logo öffnen · SVG oder Bild', 'gd-soft')}
   <div class="gd-vector-samples">${mini}</div>
   <div class="gd-vector-meta"><b></b><small></small></div>
   <div class="gd-vector-palette"></div>
@@ -160,10 +161,15 @@ export function vectorDialog(ctx, file, drop) {
     pending = true;
     save.disabled = add.disabled = true;
     try {
-      const data = await svgFile(file);
+      const raster = ['image/png', 'image/webp', 'image/jpeg'].includes(file.type);
+      const data = raster ? await traceFile(ctx, dlg, file) : await svgFile(file);
       if (!dlg.open || token !== task) return;
       pending = false;
-      display(data, exportName(file.name.replace(/\.svg$/i, '')), -1);
+      if (!data) {
+        repaint();
+        return;
+      }
+      display(data, exportName(file.name.replace(/\.(svg|png|jpe?g|webp)$/i, '')), -1);
     } catch (error) {
       if (!dlg.open || token !== task) return;
       pending = false;

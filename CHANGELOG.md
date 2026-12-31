@@ -1,3 +1,9 @@
+## Turn logos and photos into editable paths
+
+- Trace PNG, JPEG and WebP files locally or convert an existing cropped photo. Choose up to eight colors, a stamp or a silhouette. Pick the backdrop, recolor, compare, pan and zoom before committing.
+- Render numeric vector layers and offer a clean SVG export. Preserve the source photo as a hidden layer and restore it in one undo.
+- Bound palette reduction and contour fitting in a local worker with a fallback. Test holes, fine lines, color choices, mobile gestures, stale results and authenticated import.
+
 ## Combine vector shapes and customize vouchers
 
 - Combine up to 16 filled shapes with union, subtraction, intersection and exclusive-or. Preview each result, choose the base fill and compare the effect in the artwork. Apply once, undo or keep an independent page.

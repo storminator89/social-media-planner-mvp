@@ -1,3 +1,4 @@
+import {inspectFile} from './raster-file.js';
 import {seasonalProduct} from './season-stock.js';
 import {designArtwork, marketArtwork} from '../workflows/design-model.mjs';
 import {isSavedImage} from '../saved-images.js';
@@ -105,31 +106,6 @@ export function previewArt(container, thumbs, item, page) {
       {width: 220, height: 220},
       220
     );
-  }
-}
-async function inspectFile(file) {
-  if (
-    !file?.size ||
-    file.size > 20 * 1024 * 1024 ||
-    !['image/png', 'image/webp', 'image/jpeg'].includes(file.type)
-  )
-    throw Error('Bitte JPEG, PNG oder WebP mit höchstens 20 MB auswählen.');
-  const url = URL.createObjectURL(file);
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    if (
-      !img.naturalWidth ||
-      !img.naturalHeight ||
-      img.naturalWidth * img.naturalHeight > 40_000_000 ||
-      Math.max(img.naturalWidth, img.naturalHeight) > 16384
-    )
-      throw Error();
-  } catch {
-    throw Error('Das Bild ist beschädigt oder zu groß. Bitte maximal 40 Megapixel wählen.');
-  } finally {
-    URL.revokeObjectURL(url);
   }
 }
 export async function uploadPhoto(library, file) {

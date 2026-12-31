@@ -20,7 +20,7 @@ export function commandTools(tool, {s, assist, market, week}) {
     'route',
     'new-vector',
     '',
-    'SVG Logo Marke Symbol Zeichen Icon Bilddatei importieren'
+    'SVG PNG JPG WebP JPEG Logo Marke Symbol Zeichen Icon Vektorisieren Bilddatei importieren'
   );
   tool(
     'Pfad zeichnen',
@@ -72,6 +72,14 @@ export function commandTools(tool, {s, assist, market, week}) {
     '',
     'Rund gebogen Welle Kreis Schrift Biegung Textpfad Kurve',
     'text'
+  );
+  tool(
+    'In Pfade umwandeln',
+    'trace',
+    'trace-photo',
+    '',
+    'Foto vektorisieren Bitmap Vektor SVG Kontur Schablone Silhouette Logo Bild Stempel',
+    'photo'
   );
   tool('Foto freistellen', 'cutout', 'cutout', '', 'Hintergrund entfernen ausschneiden transparent', 'photo');
   tool('Foto zuschneiden', 'crop', 'crop', '', 'Motiv Bildausschnitt Crop Zoom drehen', 'photo');

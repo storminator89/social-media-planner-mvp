@@ -203,9 +203,24 @@ Unter **Elemente → Gutscheine → Alle 12** findest du unter anderem eine Kaff
 
 Um eine vorhandene Form anzupassen, markiere sie und wähle **Pfad bearbeiten**. Bei einem gruppierten SVG wählst du mit **Strg + Klick** ein einzelnes Teil aus. Das Übernehmen wandelt eine Grundform in einen Pfad um. Eine neue Farbe ersetzt eine bisherige Foto- oder Verlaufsfüllung.
 
+## Bilder in Pfade umwandeln
+
+Öffne **Elemente → SVG & Logos → Logo öffnen · SVG oder Bild**. Wähle eine PNG-, JPEG- oder WebP-Datei. Ein bereits platziertes Foto kannst du direkt über **Bild bearbeiten → In Pfade umwandeln** öffnen.
+
+[![Ein stilisiertes Landschaftsmotiv mit vier bearbeitbaren Farbfeldern und transparentem Hintergrund](bilder/designer-vektorisieren.jpg)](bilder/designer-vektorisieren.jpg)
+
+- **Farben** vereinfacht das Motiv auf bis zu acht Farbtöne. Klicke ein Farbfeld an, um eine Farbe zu ersetzen. Falls eingerichtet, kannst du auch **Markenfarben** wählen.
+- **Stempel** trennt helle und dunkle Flächen. Ändere die Helligkeitsgrenze, bis auch feine Linien sichtbar sind. **Silhouette** übernimmt die Außenform mit Aussparungen.
+- Bei gleichmäßigem Rand schlägt Takt vor, den Hintergrund zu entfernen. Für eine andere Farbe wähle die Pipette und klicke ins Original. Die Toleranz bestimmt, welche ähnlichen Töne verschwinden.
+- Vergleiche **Original** und **Ergebnis**. Zoome mit dem Mausrad oder zwei Fingern und verschiebe den Ausschnitt. Die Prozentzahl passt das Motiv wieder ein. Mit **Details** und **Rundung** bestimmst du die Konturen.
+
+Bei einer neuen Datei führt **Weiter** zur Platzierung und zum SVG-Download. Bei einem vorhandenen Foto prüfst du **Im Design** die komplette Seite. Mit **Als Ebenen** ersetzt du die Ansicht durch editierbare Formen. Das Original bleibt ausgeblendet in **Ebenen** und ein Rückgängig-Schritt stellt es wieder her.
+
+Die Umwandlung läuft lokal. Für eine neue Datei wird dabei kein Foto hochgeladen. Die Analyse nutzt bis zu 640 Pixel für die längste Seite, die Ausgabe besteht aus frei skalierbaren Pfaden. Bei detailreichen Bildern vereinfacht Takt die Linien. Geeignet sind besonders klar abgegrenzte Logos, Skizzen und freigestellte Produkte. Die Bildgrenzen sind 20 MB, 40 Megapixel und 16.384 Pixel pro Seite.
+
 ## SVG und Logos
 
-Öffne **Elemente → SVG & Logos** oder ziehe eine SVG-Datei auf die Arbeitsfläche. Wähle **Eigene SVG öffnen** oder eines von sechs Signets. Klicke eine Farbe an, um alle gleichfarbigen Teile zu ändern. Mit **Markenfarben** verwendest du die gespeicherten Farben deines Markts. **Original** stellt die Farben der Grafik wieder her.
+Öffne **Elemente → SVG & Logos** oder ziehe eine SVG-Datei auf die Arbeitsfläche. Wähle **Logo öffnen · SVG oder Bild** oder eines von sechs Signets. Klicke eine Farbe an, um alle gleichfarbigen Teile zu ändern. Mit **Markenfarben** verwendest du die gespeicherten Farben deines Markts. **Original** stellt die Farben der Grafik wieder her.
 
 [![Die bearbeitbare Feldfrisch-Grafik mit Farbfeldern und neun Positionen](bilder/designer-svg.jpg)](bilder/designer-svg.jpg)
 
