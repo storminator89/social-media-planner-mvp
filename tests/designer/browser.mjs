@@ -433,6 +433,16 @@ export async function designerBrowser(context, origin, shots) {
     await wait('[data-gd=grad-new]');
     await wait('[data-save=saved]');
     await click('panel', 'shapes');
+    const read = () =>
+      page.evaluate(async () => {
+        const index = await (await fetch('/api/planner/designs')).json();
+        const entry = await (
+          await fetch('/api/planner/designs/' + index.designs[0].id, {
+            headers: {'X-Planner-Design-Scope': index.scope}
+          })
+        ).json();
+        return {entry, market: index.market.profile, links: index.outputs};
+      });
     await click('new-vector');
     await wait('.gd-vector .gd-vector-palette input');
     const vectorFile = locate('[data-vector-file]');
@@ -560,16 +570,6 @@ export async function designerBrowser(context, origin, shots) {
     await click('font', 'lobster');
     await wait('[data-gd="font"][data-value=lobster][aria-pressed=true]');
     await wait('[data-save=saved]');
-    const read = () =>
-      page.evaluate(async () => {
-        const index = await (await fetch('/api/planner/designs')).json();
-        const entry = await (
-          await fetch('/api/planner/designs/' + index.designs[0].id, {
-            headers: {'X-Planner-Design-Scope': index.scope}
-          })
-        ).json();
-        return {entry, market: index.market.profile, links: index.outputs};
-      });
     const first = await read();
     const title = first.entry.data.pages[0].layers.find(l => l.id === 'title');
     assert.equal(first.market.brand, 'Markt am Park');
