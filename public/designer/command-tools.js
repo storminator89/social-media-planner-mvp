@@ -196,6 +196,13 @@ export function commandTools(tool, {s, assist, market, week}) {
     'Formatgröße Abmessungen Größenänderung Story Kanal Instagram Facebook'
   );
   tool(
+    'Mehrere Formate',
+    'pages',
+    'variant-sets',
+    '',
+    'Größen ändern Schutzbereich Story Feed Kopien speichern Varianten ZIP exportieren'
+  );
+  tool(
     'Design verwenden',
     'upload',
     'export',

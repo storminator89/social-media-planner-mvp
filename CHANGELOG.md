@@ -1,3 +1,9 @@
+## Adjust multiple formats and keep editable copies
+
+- Preview single or batch resizes, choose automatic reflow, fit, fill or safe placement and fine-tune elements, groups and pages with a mouse, touch or keyboard. Keep freely grouped artwork together across aspect ratios.
+- Use the same page geometry for the editor, saved copies and the ZIP. Keep the original unchanged by default and let the user explicitly change it with one undo step.
+- Preflight up to eight documents. Reconcile a lost write response against the exact scoped record and skip confirmed copies on retry.
+
 ## Save personal product scenes
 
 - Detect a bright print surface in a local or library photo, refine it with a magnifying glass or mark four corners by hand. Adjust the material, bend and aspect with a live proof.

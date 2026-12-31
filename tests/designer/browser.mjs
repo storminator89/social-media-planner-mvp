@@ -739,6 +739,16 @@ export async function designerBrowser(context, origin, shots) {
     await page.waitForFunction(() =>
       [...document.querySelectorAll('.gd-set-grid canvas')].every(c => c.dataset.ready)
     );
+    await click('set-edit', '1');
+    await wait('.gd-variant[data-ready="true"]');
+    await click('fit-mode', 'safe');
+    assert.equal(await locate('[data-gd="fit-margin"]').getAttribute('aria-pressed'), 'true');
+    await click('fit-apply');
+    await locate('.gd-variant').waitFor({state: 'detached'});
+    await wait('.gd-set-edited');
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('.gd-set-grid canvas')].every(c => c.dataset.ready)
+    );
     await shot('formate');
     const [download] = await Promise.all([page.waitForEvent('download', {timeout: 60000}), click('set-zip')]);
     const zip = readFileSync(await download.path());

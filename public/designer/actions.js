@@ -48,7 +48,10 @@ import {insertTemplate} from './panels.js';
 import {addLayer, newLayerMenu, renameLayer} from './layer-panel.js';
 import {activeValue} from './toolbar.js';
 import {pickFormat} from './formats.js';
-import {resizeDesign} from './templates.js';
+import {variantDialog} from './variant-dialog.js';
+import {formatSet} from './format-set.js';
+import {formatFor} from '../workflows/design-formats.mjs';
+import {formatTitle, pixels} from './ui.js';
 import {decide} from './ui.js';
 import {copyWeek} from './market.js';
 import {panoramaDialog} from './panorama-dialog.js';
@@ -533,16 +536,38 @@ export async function action(ctx, key, value = '', e) {
       return;
     case 'week-copy':
       return ctx.copy(copyWeek(s.data));
+    case 'variant-sets':
     case 'format': {
-      const result = await pickFormat(root, s.size, true);
-      if (!result) return;
-      const next = resizeDesign(s.data, result.size);
-      if (result.copy) {
-        next.name =
-          s.data.name.slice(0, 63).toWellFormed() + ' · ' + next.size.width + ' × ' + next.size.height;
-        return ctx.copy(next);
+      const indices = s.data.pages.map((_, i) => i);
+      const type = s.data.pages.some(p => p.background === 'transparent') ? 'image/png' : 'image/jpeg';
+      if (key === 'variant-sets') return formatSet(root, ctx, indices, type);
+      const initial = s.data;
+      while (root.isConnected && initial === s.data) {
+        const result = await pickFormat(root, s.size, true);
+        if (!result || !root.isConnected || s.data !== initial) return;
+        if (result.multiple) return formatSet(root, ctx, indices, type);
+        const size = formatFor(result.size);
+        const answer = await variantDialog(root, {
+          pictures: ctx.pictures,
+          data: initial,
+          size,
+          indices,
+          at: s.index,
+          action: result.copy ? 'Kopie öffnen' : 'Größe ändern'
+        });
+        if (!answer) continue;
+        if (!root.isConnected || initial !== s.data) return;
+        const {doc, at} = answer;
+        if (result.copy) {
+          doc.name =
+            initial.name.slice(0, 43).trim().toWellFormed() +
+            ' · ' +
+            (size.platform ? formatTitle(size) : pixels(size)).slice(0, 43).toWellFormed();
+          return ctx.copy(doc, at);
+        }
+        return s.change(next => Object.assign(next, doc), {event: 'format', index: at, select: []});
       }
-      return s.change(doc => Object.assign(doc, next), {event: 'format', select: []});
+      return;
     }
     case 'template':
       return insertTemplate(ctx, value);

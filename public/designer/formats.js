@@ -1,4 +1,10 @@
-import {designFormats, formatFor, canvasAllowed, designBounds, designSize} from '../workflows/design-formats.mjs';
+import {
+  designFormats,
+  formatFor,
+  canvasAllowed,
+  designBounds,
+  designSize
+} from '../workflows/design-formats.mjs';
 import {btn, esc, icon, formatTitle, pixels, network, channelName, popup} from './ui.js';
 
 const platforms = [...new Set(designFormats.map(s => s.platform))];
@@ -25,7 +31,7 @@ export function pickFormat(parent, current, editing = false) {
         <p>160 bis 4.096 Pixel je Seite · bis 12 Megapixel · maximal 6∶1 oder 1∶6</p>
         <p role="status"></p><button class="gd-btn gd-primary" type="submit">Größe übernehmen</button>
       </form>
-      </section></div>${editing ? `<footer class="gd-pop-foot"><label class="gd-check"><input type="checkbox" name="copy" checked> Als neue Version kopieren</label></footer>` : ''}`,
+      </section></div>${editing ? `<footer class="gd-pop-foot gd-format-actions">${btn('variant-sets', 'pages', 'Mehrere Formate', 'gd-soft')}<label class="gd-check"><input type="checkbox" name="copy" checked> Als neue Version kopieren</label></footer>` : ''}`,
       'gd-format-modal'
     );
     const list = modal.querySelector('.gd-size-list'),
@@ -68,6 +74,11 @@ export function pickFormat(parent, current, editing = false) {
     }
     modal.addEventListener('click', e => {
       const target = e.target.closest('button');
+      if (target?.dataset.gd === 'variant-sets') {
+        choice = {multiple: true};
+        modal.close();
+        return;
+      }
       if (target?.dataset.channel) {
         platform = target.dataset.channel;
         search.value = '';

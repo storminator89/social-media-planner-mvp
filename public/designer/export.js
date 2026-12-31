@@ -59,7 +59,7 @@ export function outputOptions(ctx, intent = 'export') {
       <div class="gd-more-outputs">
        ${btn('mockup', 'mockup', 'Mockups', 'gd-textual')}
        ${btn('save-master', 'design', 'Als Vorlage speichern', 'gd-textual')}
-       ${btn('formats', 'size', 'Mehrere Formate als ZIP', 'gd-textual')}
+       ${btn('formats', 'size', 'Mehrere Formate', 'gd-textual')}
       </div>
       <small role="status" aria-live="polite"></small>
     </div></div>`,
@@ -174,7 +174,14 @@ export function outputOptions(ctx, intent = 'export') {
       if (!subset.length) return;
       return saveTemplate(ctx, {...s.data, pages: subset}, () => modal.close(), modal);
     }
-    if (key === 'formats') return formatSet(modal, ctx, selection(), type);
+    if (key === 'formats')
+      return formatSet(
+        modal,
+        ctx,
+        selection(),
+        type,
+        alts.map((a, i) => (!pages[i].alt && a === suggestedAlt(pages[i], name) ? '' : a))
+      );
     if (!['store', 'download', 'plan'].includes(key)) return;
     const indices = selection(),
       download = key === 'download';
