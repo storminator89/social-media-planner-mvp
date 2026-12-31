@@ -1,3 +1,4 @@
+import {keyDialog} from './key-dialog.js';
 import {timingPanel} from './timing-panel.js';
 import {actionTiming} from './motion-campaigns.js';
 import {checkCodes} from './qr-paint.js';
@@ -163,6 +164,7 @@ export function motionDialog(ctx, options = {}) {
       else {
         layer.motion = {...itemMotion(layer), ...structuredClone(patch)};
         if (patch.path === null) delete layer.motion.path;
+        if (patch.keys === null) delete layer.motion.keys;
       }
     }
     dirty = true;
@@ -352,6 +354,22 @@ export function motionDialog(ctx, options = {}) {
         report('Auf ' + pages.length + ' Seiten angewendet.');
         if (!reduced()) player.start(0, player.line.frames, rest(index));
         return;
+      case 'time-keys':
+      case 'motion-keys': {
+        player.pause();
+        const target = current();
+        if (!loaded || !target) return;
+        keyDialog(
+          modal,
+          {page: page(), target, size, pictures, local: player.frame - track().start},
+          keys => {
+            changeTarget({keys});
+            build();
+            replay();
+          }
+        );
+        return;
+      }
       case 'motion-path': {
         player.pause();
         const target = current();

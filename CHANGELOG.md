@@ -1,3 +1,9 @@
+## Animate elements with keyframes
+
+- Edit up to 24 time markers per track in the same scene used for export. Adjust position, scale, rotation, opacity and easing with direct manipulation, exact fields, keys and touch gestures.
+- Start from eight editable motions, rearrange markers, mirror the first pose at the end and undo individual edits. Keep the existing trim, paths, print layout and per-product timing intact.
+- Check stored motion data and cover transforms, picking, clip boundaries, grouping, persistence and responsive editing.
+
 ## Edit animation tracks and reveal retail prices
 
 - Drag, trim and align individual elements or groups in a zoomable timeline. Preview each frame, use the keyboard and undo timing changes before applying them to the design.

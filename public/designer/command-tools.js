@@ -69,7 +69,7 @@ export function commandTools(tool, {s, assist, market, week}) {
     'timeline',
     'animate-timeline',
     '',
-    'Dauer Timing Zeitspur Videoschnitt Preisfolge Start Ende'
+    'Dauer Timing Zeitspur Videoschnitt Preisfolge Start Ende Keyframes Schlüsselbilder'
   );
   tool('Animieren', 'motion', 'animate', '', 'Animation Bewegungspfad Übergang Aktionsstil');
   tool(
