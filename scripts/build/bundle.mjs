@@ -3,11 +3,11 @@ import {resolve, dirname, relative, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const namedImports = /^import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"];?\s*$/gm;
+export const namedImports = /^import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"];?\s*$/gm;
 const declaration = /^export\s+(?=(?:async\s+)?(?:function|class|const|let)\s+([\w$]+))/gm;
 const exportList = /^export\s*\{([^}]+)\}[ \t]*;[ \t]*$/gm;
 
-function bindings(list) {
+export function bindings(list) {
   const members = list.trim().replace(/,$/, '').split(',');
   return members.map(member => {
     const match = /^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/.exec(member.trim());
@@ -16,7 +16,7 @@ function bindings(list) {
   });
 }
 
-function collectExports(source, path) {
+export function collectExports(source, path) {
   const names = new Map();
   function expose(local, external) {
     if (names.has(external)) throw Error('Duplicate export ' + external + ' in ' + path);
@@ -34,7 +34,7 @@ function collectExports(source, path) {
   return {source, names};
 }
 
-function property(key, local) {
+export function property(key, local) {
   return key === local ? key : key + ':' + local;
 }
 

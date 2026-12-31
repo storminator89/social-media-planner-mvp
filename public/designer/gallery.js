@@ -102,7 +102,20 @@ export function gallery(ctx) {
       <div class="gd-cards"></div>
     </main></div></div>`;
   const q = sel => root.querySelector(sel);
-  const thumbs = thumbnails(pictures, q('.gd-home-scroll'));
+  const thumbs = thumbnails(pictures, q('.gd-home-scroll'), 4);
+  const intent = new AbortController();
+  function warm(e) {
+    if (
+      !e.target.closest(
+        '.gd-card,[data-gd="blank"],[data-gd="with-photo"],[data-gd="portrait-story"],[data-gd="preview-series"]'
+      )
+    )
+      return;
+    intent.abort();
+    ctx.prepareEditor();
+  }
+  for (const name of ['pointerover', 'focusin', 'pointerdown'])
+    root.addEventListener(name, warm, {signal: intent.signal});
   const search = q('input[type=search]'),
     cards = q('.gd-cards');
   const filters = q('.gd-categories');
@@ -243,7 +256,7 @@ export function gallery(ctx) {
     const data = newDesign(item, size, withPhoto ? source : null);
     if (item && weeklyPage(data.pages[0])) applyMarket(data, items.market?.profile);
     if (item) templatePrefs.use(item.id);
-    open({id: uid(), version: null, data});
+    return open({id: uid(), version: null, data});
   }
   async function act(key, id) {
     if (key === 'close') return exit();
@@ -334,7 +347,7 @@ export function gallery(ctx) {
         );
         if (doc) {
           templatePrefs.use(item.id);
-          open({id: uid(), version: null, data: doc});
+          return open({id: uid(), version: null, data: doc});
         }
         return;
       }
@@ -345,7 +358,7 @@ export function gallery(ctx) {
         const record = await get(id);
         const entry = key === 'resume' ? record : copy(record);
         if (key === 'next-week') entry.data = copyWeek(record.data);
-        open(entry, key === 'resume' && id === linked?.designId ? linked.page : 0, key !== 'resume');
+        return open(entry, key === 'resume' && id === linked?.designId ? linked.page : 0, key !== 'resume');
       });
     }
     if (key === 'remove-design') {
@@ -375,6 +388,7 @@ export function gallery(ctx) {
   show();
   return {
     close() {
+      intent.abort();
       categoryObserver.disconnect();
       thumbs.clear();
       root.onclick = null;

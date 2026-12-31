@@ -7,7 +7,6 @@ import {preferences} from './typography.js';
 import {gallery} from './gallery.js';
 import {templatePreferences} from './template-search.js';
 import {seasonById} from './seasons.js';
-import {editor} from './editor.js';
 import {icon, btn, esc} from './ui.js';
 
 function styleSheet() {
@@ -60,6 +59,7 @@ export async function openDesigner(host) {
     host,
     settings,
     pictures,
+    prepareEditor,
     open,
     back,
     exit,
@@ -131,10 +131,42 @@ export async function openDesigner(host) {
     current = gallery(shared);
     root.querySelector('.gd-home-tabs button[aria-pressed=true]')?.focus({preventScroll: true});
   }
+  // Templates and saved designs can be browsed without starting the edit,
+  // export and video tools. There is only one entry into a live editor.
+  let editor, preparing;
+  function editorReady() {
+    if (!preparing) {
+      preparing = Promise.all([import('./editor.js'), loadDesignFonts()])
+        .then(([api]) => {
+          editor = api.editor;
+        })
+        .catch(error => {
+          preparing = null;
+          throw error;
+        });
+    }
+    return preparing;
+  }
+  function prepareEditor() {
+    if (!closed && !editor && !navigator.connection?.saveData) void editorReady().catch(() => {});
+  }
   function open(entry, pageIndex = 0, saveNow = false) {
-    current?.close();
-    settings.size = {...entry.data.size};
-    current = editor(shared, entry, pageIndex, saveNow);
+    function show() {
+      if (closed) return;
+      current?.close();
+      settings.size = {...entry.data.size};
+      current = editor(shared, entry, pageIndex, saveNow);
+    }
+    if (editor) return show();
+    async function load() {
+      try {
+        await editorReady();
+      } catch {
+        throw Error('Das Bearbeitungswerkzeug konnte nicht geladen werden. Bitte erneut versuchen.');
+      }
+      show();
+    }
+    return running ? load() : task('Design wird geöffnet', load);
   }
   async function handoff(media, caption, channel) {
     root.close();
@@ -155,10 +187,7 @@ export async function openDesigner(host) {
     root.innerHTML = `<div class="gd-start" role="status">${icon('design')} Designer wird geladen …${btn('exit', 'x', 'Schließen')}</div>`;
     root.querySelector('[data-gd="exit"]').onclick = exit;
     try {
-      const [library] = await Promise.all([
-        designLibrary({remember: host.remember, fetcher: host.fetcher}),
-        loadDesignFonts()
-      ]);
+      const library = await designLibrary({remember: host.remember, fetcher: host.fetcher});
       if (closed) return;
       shared.library = library;
       shared.prefs = preferences(library.index.scope);
@@ -173,6 +202,8 @@ export async function openDesigner(host) {
           const entry = await library.get(linked.designId);
           if (closed) return;
           if (entry.version === linked.version) {
+            await editorReady();
+            if (closed) return;
             open(entry, linked.page);
             return;
           }
