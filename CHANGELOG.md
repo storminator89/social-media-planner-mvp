@@ -1,3 +1,9 @@
+## Selective updates across designer pages
+
+- Apply content, styles or geometry to matching layers. Place independent copies at the original position or align them at nine anchors with an adjustable inset.
+- Compare each destination with its original and inspect small details at higher resolution. Keep locked layers, product text and page counters safe.
+- Cover ambiguous names, grouped copies, rotated bounds, document limits, conflicting edits, persistence and undo in unit and signed-in browser tests.
+
 ## Designer page overview
 
 - Select, reorder, duplicate and remove pages together using mouse, keyboard or touch. Stage edits locally, undo inside the overview and apply the result as one edit.

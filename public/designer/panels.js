@@ -1,3 +1,4 @@
+import {canTransfer} from './page-layers.js';
 import {showBlends} from './blend-panel.js';
 import {rulerPanel} from './ruler-panel.js';
 import {supportsGradient} from './gradients.js';
@@ -71,6 +72,7 @@ function actions(s) {
     ${item?.type === 'photo' ? btn('replace', 'image-plus', 'Foto ersetzen') + btn('background-photo', 'full', 'Als Hintergrund') : ''}
     ${item && !item.locked ? btn('rename-layer', 'edit', 'Ebene umbenennen') : ''}
     ${s.selected.some(l => l.type !== 'blank' && !l.hidden && l.opacity > 0) ? btn('save-element', 'folder', 'Als Element speichern') : ''}
+    ${s.data.pages.length > 1 && canTransfer(s.selected) ? btn('pass-layers', 'pages', 'Auf Seiten übertragen') : ''}
     ${btn('duplicate', 'copy', 'Duplizieren')}
     ${btn('lock', s.locked ? 'unlock' : 'lock', s.locked ? 'Entsperren' : 'Sperren')}
     ${btn('hide', 'hidden', 'Ausblenden')}

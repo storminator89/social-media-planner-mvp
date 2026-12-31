@@ -1,3 +1,4 @@
+import {canTransfer} from './page-layers.js';
 import {designLimits} from '../workflows/design-model.mjs';
 // The palette can open editors or add a new item. Publishing, removal,
 // and destructive replacement stay in the normal confirmation flows.
@@ -141,6 +142,14 @@ export function commandTools(tool, {s, assist, market, week}) {
     tool('Seite duplizieren', 'copy', 'duplicate-page', '', 'Kopie Kopieren');
   }
   if (week) tool('Nächste Woche', 'calendar', 'week-copy', '', 'Wochenangebot Prospekt kopieren neue Woche');
+  if (s.data.pages.length > 1 && canTransfer(s.selected))
+    tool(
+      'Auf Seiten übertragen',
+      'pages',
+      'pass-layers',
+      '',
+      'Alle Seiten synchronisieren Inhalt Datum Logo Marke Stil Position überall kopieren aktualisieren'
+    );
   if (s.ids.length && !s.locked) {
     panel('Position', 'move', 'position', 'Ausrichten Anordnen Vorne Hinten Ebene Mitte');
     panel('Deckkraft', 'opacity', 'opacity', 'Transparenz Mischmodus Überblenden');

@@ -41,15 +41,17 @@ export function drawLayer(ctx, item, image, textEnd) {
   }
 }
 
-export function paint(canvas, page, size, pictures, {maxSide, omit, pixelScale = 1} = {}) {
-  const scale = maxSide ? Math.min(1, maxSide / Math.max(size.width, size.height)) : pixelScale;
-  const width = Math.max(1, Math.round(size.width * scale)),
-    height = Math.max(1, Math.round(size.height * scale));
+export function paint(canvas, page, size, pictures, {maxSide, omit, pixelScale = 1, region} = {}) {
+  const view = region || size;
+  const scale = maxSide ? Math.min(region ? 3 : 1, maxSide / Math.max(view.width, view.height)) : pixelScale;
+  const width = Math.max(1, Math.round(view.width * scale)),
+    height = Math.max(1, Math.round(view.height * scale));
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
   const ctx = canvas.getContext('2d');
-  ctx.setTransform(width / size.width, 0, 0, height / size.height, 0, 0);
-  ctx.clearRect(0, 0, size.width, size.height);
+  ctx.setTransform(width / view.width, 0, 0, height / view.height, 0, 0);
+  ctx.clearRect(0, 0, view.width, view.height);
+  if (region) ctx.translate(-view.x, -view.y);
   ctx.imageSmoothingQuality = 'high';
   if (page.background !== 'transparent') {
     ctx.fillStyle = page.gradient

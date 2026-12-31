@@ -1,3 +1,4 @@
+import {pageLayersDialog} from './page-layers-dialog.js';
 import {pageDialog} from './page-dialog.js';
 import {commandDialog} from './command-dialog.js';
 import {chartDialog} from './chart-dialog.js';
@@ -306,6 +307,7 @@ export async function action(ctx, key, value = '', e) {
   if (!keepTyping(key, value)) stage.stopText();
   if (key === 'command') return commandDialog(ctx);
   if (key === 'page-grid') return pageDialog(ctx);
+  if (key === 'pass-layers') return pageLayersDialog(ctx);
   if (key === 'arrange') return arrangeDialog(ctx);
   if (key === 'animate') return motionDialog(ctx);
   if (key === 'text-path') return letterDialog(ctx);
