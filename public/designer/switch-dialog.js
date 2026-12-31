@@ -1,3 +1,4 @@
+import {previewSwipe} from './preview-swipe.js';
 import {popup} from './ui.js';
 import {thumbnails} from './thumbnails.js';
 import {layoutSession, switchPage} from './switch-layout.js';
@@ -47,6 +48,7 @@ export function switchLayout(ctx, initial = '', fallback = null) {
     index = start,
     before = false,
     ready,
+    cached,
     revision = 0,
     renderedIndex = start;
   function drawList() {
@@ -61,10 +63,21 @@ export function switchLayout(ctx, initial = '', fallback = null) {
     );
     thumbs.clear();
     const oldScroll = list.scrollTop;
+    const oldLeft = list.scrollLeft;
     list.innerHTML = choices.map(layoutTile).join('') || '<p class="gd-empty">Keine Treffer.</p>';
     for (const [i, node] of list.querySelectorAll('canvas').entries())
-      thumbs.add(node, () => switchPage(source, choices[i].id, options).page, active.size, 320);
+      thumbs.add(
+        node,
+        async () => {
+          // Allow swipes and taps to reach the stage between tile renders.
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          if (node.isConnected) return switchPage(source, choices[i].id, options).page;
+        },
+        active.size,
+        320
+      );
     list.scrollTop = oldScroll;
+    list.scrollLeft = oldLeft;
     press('to', id);
   }
   function controls() {
@@ -98,7 +111,11 @@ export function switchLayout(ctx, initial = '', fallback = null) {
     error.hidden = true;
     note.textContent = '';
     try {
-      const preview = session.render(id, all.checked, options);
+      // A page swipe or a comparison needs just one new canvas, not a
+      // complete layout pass on all ten pages of the document.
+      const key = JSON.stringify([id, all.checked, options]);
+      if (cached?.key !== key) cached = {key, preview: session.render(id, all.checked, options)};
+      const {preview} = cached;
       const page = (before ? snapshot : preview.data).pages[index];
       const info = preview.checks.find(c => c.index === index);
       const title = before ? 'Original' : layoutTitle(preview.layout);
@@ -218,20 +235,7 @@ export function switchLayout(ctx, initial = '', fallback = null) {
     else return;
     void refresh();
   });
-  let swipe;
-  stage.onpointerdown = e => {
-    if (e.isPrimary) {
-      swipe = e.clientX;
-      stage.setPointerCapture(e.pointerId);
-    }
-  };
-  stage.onpointercancel = () => {
-    swipe = undefined;
-  };
-  stage.onpointerup = e => {
-    if (e.isPrimary && Math.abs(e.clientX - swipe) > 36) advance(swipe > e.clientX ? 1 : -1);
-    swipe = undefined;
-  };
+  previewSwipe(stage, advance);
   drawList();
   const selected = list.querySelector('[aria-pressed=true]');
   selected?.scrollIntoView({block: 'nearest', inline: 'nearest'});

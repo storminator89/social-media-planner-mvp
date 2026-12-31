@@ -1,3 +1,4 @@
+import {previewSwipe} from './preview-swipe.js';
 import {paint} from './render.js';
 import {layoutText} from './text.js';
 import {btn, small, popup} from './ui.js';
@@ -97,20 +98,6 @@ export function briefPreview(parent, images, {pages, size}, selected, use) {
       use(at);
     }
   });
-  let start;
-  const canvas = dlg.querySelector('canvas');
-  canvas.onpointerdown = e => {
-    if (e.isPrimary) {
-      start = e.clientX;
-      canvas.setPointerCapture(e.pointerId);
-    }
-  };
-  canvas.onpointerup = e => {
-    if (e.isPrimary && Math.abs(start - e.clientX) > 32) go(at + (start > e.clientX ? 1 : -1));
-    start = undefined;
-  };
-  canvas.onpointercancel = () => {
-    start = undefined;
-  };
+  previewSwipe(dlg.querySelector('canvas'), direction => go(at + direction));
   go(at);
 }

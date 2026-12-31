@@ -17148,7 +17148,7 @@ dialog.gd-root:not([open]) {
   grid-template-columns: minmax(0, 1fr);
 }
 .gd-root .gd-brief-full canvas {
-  touch-action: pan-y;
+  touch-action: pinch-zoom;
 }
 .gd-root.gd-brief-proof .gd-brief-pager {
   margin-right: auto;
@@ -17541,7 +17541,7 @@ dialog.gd-root:not([open]) {
 }
 .gd-root .gd-switch-sheet canvas {
   filter: drop-shadow(0 9px 14px #19183518);
-  touch-action: pan-y;
+  touch-action: pinch-zoom;
 }
 .gd-root .gd-switch-sheet p {
   padding: 10px 24px;
