@@ -5,7 +5,16 @@ import {seconds} from './motion-ui.js';
 import {icon} from './ui.js';
 import {clamp} from './layers.js';
 
-export function motionPlayer({modal, pages, pictures, size, onScene, report}) {
+export function motionPlayer({
+  modal,
+  pages,
+  pictures,
+  size,
+  onScene,
+  report,
+  onFrame = () => {},
+  onReset = () => {}
+}) {
   const find = key => modal.querySelector(key);
   const canvas = find('[data-movie]');
   const play = find('[data-gd=motion-play]');
@@ -51,6 +60,7 @@ export function motionPlayer({modal, pages, pictures, size, onScene, report}) {
     seek.setAttribute('aria-valuetext', time.textContent);
     canvas.dataset.frame = String(frame);
     canvas.dataset.scene = String(index);
+    onFrame(state);
   }
   function reset(position = frame) {
     line = timeline(pages);
@@ -64,6 +74,7 @@ export function motionPlayer({modal, pages, pictures, size, onScene, report}) {
     renderer?.close();
     renderer = motionRenderer(canvas, size, pages, pictures, line);
     draw(position);
+    onReset();
   }
   function show(position) {
     if (!ready) return;
@@ -140,6 +151,9 @@ export function motionPlayer({modal, pages, pictures, size, onScene, report}) {
     show,
     start,
     pause,
+    get running() {
+      return running;
+    },
     get frame() {
       return frame;
     },

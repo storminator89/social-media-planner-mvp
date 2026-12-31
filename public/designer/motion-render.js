@@ -63,7 +63,12 @@ function animatedLayer(ctx, plan, frame, pictures) {
       ctx.rect(box.x - pad, box.y - pad, (box.w + pad * 2) * portion, box.h + pad * 2);
       ctx.clip();
     }
-    const item = effect === 'trace' && portion < 1 ? {...layer, stroke: inkPrefix(layer, portion)} : layer;
+    const item =
+      effect === 'strike'
+        ? {...layer, strikeProgress: portion}
+        : effect === 'trace' && portion < 1
+          ? {...layer, stroke: inkPrefix(layer, portion)}
+          : layer;
     const until = plan.breaks?.[Math.floor(portion * plan.breaks.length)];
     drawLayer(ctx, item, photo, until);
   } finally {

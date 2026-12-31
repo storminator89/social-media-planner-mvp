@@ -1,3 +1,9 @@
+## Edit animation tracks and reveal retail prices
+
+- Drag, trim and align individual elements or groups in a zoomable timeline. Preview each frame, use the keyboard and undo timing changes before applying them to the design.
+- Sequence products, strike previous prices and reveal offers with one action. Keep motion paths and the printable artwork intact.
+- Exercise all templates, group envelopes, frame boundaries, guarded text effects, history, touch input and video export.
+
 ## Manage brands and branches
 
 - Keep up to twenty owner-scoped brand profiles with three media logos, eight colors and separate title, text and price fonts. Load prior market defaults in place and preserve other kits on quick saves.

@@ -352,7 +352,14 @@ function lettering(ctx, layer, layout, run, x, mid, fill) {
   ctx.fillStyle = layer.photoFill ? fill : (style.color ?? fill);
   if (layer.effect !== 'hollow') ctx.fillText(text, x, y);
   if (style.underline ?? layer.underline) ctx.fillRect(x, y + em * 0.09, width, stroke);
-  if (style.strike ?? layer.strike) ctx.fillRect(x, y - em * 0.29, width, stroke);
+  // Use the original character offsets across rich text, arcs and curved labels.
+  const length =
+    layer.strikeProgress === undefined
+      ? (style.strike ?? layer.strike)
+        ? 1
+        : 0
+      : clamp((layer.strikeProgress * layer.text.length - run.from) / Math.max(1, text.length), 0, 1);
+  if (length > 0) ctx.fillRect(x, y - em * 0.29, width * length, stroke);
   ctx.restore();
 }
 
@@ -375,6 +382,7 @@ function arc(ctx, layer, layout, row, mid, fill, textEnd, texture) {
     const ratio = run.width / (glyphs.reduce((sum, g) => sum + g.width, 0) || 1);
     let pos = run.from;
     for (const glyph of glyphs) {
+      glyph.from = pos;
       pos += glyph.text.length;
       if (pos > textEnd) return;
       const distance = glyph.width * ratio;
