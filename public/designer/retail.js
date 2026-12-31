@@ -54,10 +54,12 @@ function itemFields(page, key) {
     <div class="gd-two-fields">${input('unit')}${input('base')}</div>
     <div class="gd-row gd-calculated">${dealLine(product, has('old'), has('base'))}</div>
     ${has('base') ? `<details class="gd-reference" ${product.reference ? 'open' : ''}><summary>30-Tage-Tiefstpreis</summary>${input('reference', 40)}</details>` : ''}
-    ${has('photo') ? btn('offer-image', 'image', 'Produktfoto ändern', 'gd-outline', key) : ''}</div>`;
+    ${page.layers.some(l => l.id === key + '-photo' && l.panorama && !l.hidden && !l.locked) ? btn('panorama', 'panorama', 'Panorama bearbeiten', 'gd-soft', key + '-photo') + btn('offer-image', 'image', 'Nur dieses Foto ersetzen', 'gd-outline', key) : has('photo') ? btn('offer-image', 'image', 'Produktfoto ändern', 'gd-outline', key) : ''}</div>`;
 }
-function thumb(source) {
-  return source ? `<canvas data-art="${esc(source)}" aria-hidden="true"></canvas>` : icon('image-plus');
+function thumb(source, id = '') {
+  return source
+    ? `<canvas data-layer-preview="${esc(id)}" data-art="${esc(source)}" aria-hidden="true"></canvas>`
+    : icon('image-plus');
 }
 function storeCard(page, library, retail) {
   const info = shopInfo(page);
@@ -137,7 +139,7 @@ export function offersPanel(s, library, retail) {
         const current = retail.slot === key;
         return `<div class="gd-product" data-product="${key}" data-open="${current}">
         <button type="button" class="gd-product-head" data-gd="offer" data-value="${key}" aria-expanded="${current}">
-          <span class="gd-product-photo">${thumb(product.source)}</span>
+          <span class="gd-product-photo">${thumb(product.source, key + '-photo')}</span>
           <b>${esc(product.name || 'Artikel')}</b><em>${esc(product.price)}</em>
           ${icon(current ? 'chevron-up' : 'chevron-down')}</button>
         ${current ? itemFields(page, key) : ''}

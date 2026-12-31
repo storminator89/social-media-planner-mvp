@@ -194,7 +194,9 @@ function packSize(unit) {
     const [size, detail, ...rest] = amount.split(/\bmit\b/i);
     if (detail !== undefined && !rest.length && words(detail.trim())) amount = size.trim();
   }
-  return /^(\d{1,6})(?:[.,](\d{1,3}))?\s*(kg|g|l|ml|liter)$/i.exec(amount);
+  return /^(\d{1,6})(?:[.,](\d{1,3}))?(?:\s*|-)(kg|g|l|ml|liter)(?:[ -](?:Schale|Glas|Flasche|Becher|Dose|Beutel|Packung|Paket|Karton|Netz|Sack))?$/i.exec(
+    amount
+  );
 }
 export function saleInfo(offer) {
   const n = cents(offer.price),
@@ -406,6 +408,7 @@ export function replaceSource(layer, source) {
   if (layer.source !== source) {
     Object.assign(layer, {source, zoom: 1, panX: 0.5, panY: 0.5});
     delete layer.tilt;
+    delete layer.panorama;
   }
 }
 export const seasonalCirculars = circularTemplates(makeCatalog, marketExamples);

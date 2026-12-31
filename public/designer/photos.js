@@ -36,7 +36,7 @@ export function photosPanel({host, photoTarget: target}) {
         : `<div class="gd-row gd-photo-edits">
       ${btn('collage', 'design', 'Collage', 'gd-soft')}
       ${btn('show-frames', 'mask', 'Rahmen', 'gd-soft', '', 'aria-expanded="false"')}
-      </div><div data-frames hidden>${frameOptions()}</div>`
+      </div>${btn('panorama', 'panorama', 'Panorama-Karussell', 'gd-outline')}<div data-frames hidden>${frameOptions()}</div>`
     }
     ${host.assist && !target?.logo && !target?.slot ? btn('assist', 'sparkles', 'KI-Bild erstellen', 'gd-outline', 'image') : ''}
     <label class="gd-search">${icon('search')}<input data-image-search type="search" aria-label="Bilder suchen" placeholder="Bilder suchen"></label>
@@ -60,9 +60,22 @@ export function searchImages(panel, text) {
   }
   panel.querySelector('[data-no-photos]').hidden = !!count;
 }
-export function previewArt(container, thumbs, item) {
+export function previewArt(container, thumbs, item, page) {
   for (const canvas of container.querySelectorAll('canvas[data-art]')) {
     const source = canvas.dataset.art;
+    const section =
+      canvas.dataset.layerPreview &&
+      page?.layers.find(l => l.id === canvas.dataset.layerPreview && l.type === 'photo' && l.panorama);
+    if (section) {
+      const adjusted = {...section, x: 0, y: 0, angle: 0, opacity: 1, blend: 'normal'};
+      thumbs.add(
+        canvas,
+        () => ({background: 'transparent', layers: [adjusted]}),
+        {width: section.w, height: section.h},
+        256
+      );
+      continue;
+    }
     const filter = canvas.dataset.filter || 'original';
     const contain =
       !canvas.dataset.filter &&

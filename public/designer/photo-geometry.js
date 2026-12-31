@@ -1,5 +1,16 @@
 import {center, rotate, radians, clamp, normalizeLayer} from './layers.js';
 
+// Each carousel slide clips a different portion of one virtual frame.
+// Project the slide offset into photo space, including horizontal mirroring.
+// The bitmap and the renderer always stay the size of one real slide.
+function sliceOffset(item) {
+  const part = item.fit === 'cover' && item.panorama;
+  if (!part) return {x: 0, y: 0};
+  const angle = radians(item.tilt || 0);
+  const x = ((part.count - 1) / 2 - part.part) * item.w * (item.flip ? -1 : 1);
+  return {x: x * Math.cos(angle), y: -x * Math.sin(angle)};
+}
+
 export function photoPlacement(item, box) {
   // Project the frame on the axes of a straightened photo. Cover always
   // reaches all four corners, even at the most extreme allowed pan.
@@ -8,20 +19,22 @@ export function photoPlacement(item, box) {
     s = Math.abs(Math.sin(a));
   const across = item.w * c + item.h * s,
     down = item.h * c + item.w * s;
+  const extra = item.fit === 'cover' && item.panorama ? (item.panorama.count - 1) * item.w : 0;
+  const offset = sliceOffset(item);
   const scale =
     item.fit === 'cover'
-      ? Math.max(across / box.w, down / box.h)
+      ? Math.max((across + extra * c) / box.w, (down + extra * s) / box.h)
       : Math.min(item.w / (box.w * c + box.h * s), item.h / (box.h * c + box.w * s)) *
         (item.matte ? 0.84 : 1);
   const w = box.w * scale * item.zoom,
     h = box.h * scale * item.zoom;
-  const dx = across - w,
-    dy = down - h;
+  const dx = across + extra * c - w,
+    dy = down + extra * s - h;
   return {
     w,
     h,
-    x: (item.w - w) / 2 + dx * (item.panX - 0.5),
-    y: (item.h - h) / 2 + dy * (item.panY - 0.5),
+    x: (item.w - w) / 2 + offset.x + dx * (item.panX - 0.5),
+    y: (item.h - h) / 2 + offset.y + dy * (item.panY - 0.5),
     dx,
     dy,
     across,
@@ -54,6 +67,9 @@ export function panPhoto(item, box, from, to) {
 }
 export function zoomPhoto(item, box, to, anchor = center(item)) {
   const p = intoPhoto(item, anchor);
+  const offset = sliceOffset(item);
+  p.x -= offset.x;
+  p.y -= offset.y;
   const zoom = clamp(to, 1, 5);
   const k = zoom / item.zoom;
   const before = photoPlacement(item, box);

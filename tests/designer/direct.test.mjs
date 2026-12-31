@@ -176,10 +176,14 @@ test('carousel pages keep their own layout on all formats and follow the page or
     const ids = s.data.pages.map(p => p.template);
     assert.equal(ids[2], item.id);
     const folio = s.data.pages[0].layers.find(l => ['number', 'folio'].includes(l.id));
-    assert.match(folio.text, /^0?1 +\/ +0?4$/);
+    const expected =
+      folio.id === 'number'
+        ? '1 / ' + data.pages.length
+        : '01  /  ' + String(data.pages.length).padStart(2, '0');
+    assert.equal(folio.text, expected);
     folio.locked = true;
-    s.pageAction('move', 0, 3);
-    assert.match(folio.text, /^0?1 +\/ +0?4$/);
+    s.pageAction('move', 0, data.pages.length - 1);
+    assert.equal(folio.text, expected);
     for (const format of designFormats.slice(0, 8)) {
       const resized = resizeDesign(s.data, format);
       assert.deepEqual(

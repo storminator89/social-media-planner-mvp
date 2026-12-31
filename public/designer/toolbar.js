@@ -150,6 +150,7 @@ function photoTools(item) {
     (item.grid ? btn('collage', 'design', 'Collage', '', 'edit') : '') +
     divider +
     btn('panel', 'adjustments', 'Bild bearbeiten', 'gd-plain', 'photo') +
+    (item.panorama ? btn('panorama', 'panorama', 'Panorama', 'gd-soft') : '') +
     btn('crop', 'crop', 'Zuschneiden') +
     small('retouch', 'heal', 'Foto retuschieren') +
     small('photo-tab', 'mask', 'Rahmen', 'frame') +

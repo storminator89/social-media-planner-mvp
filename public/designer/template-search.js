@@ -123,7 +123,8 @@ export function searchTemplates({size, category = 'Alle', season = '', query = '
           ? !prefs.recent.has(t.id)
           : category !== 'Alle' &&
             category !== t.category &&
-            !(category === 'Angebote' && t.id === 'shop-series')
+            !(category === 'Karussell' && t.category === 'Panorama') &&
+            !(category === 'Angebote' && (t.id === 'shop-series' || t.retail === true))
     )
       return false;
     return !query.trim() || matches(formatName + ' ' + keywords(t, size));

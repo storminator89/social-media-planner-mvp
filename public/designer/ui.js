@@ -12,6 +12,7 @@ export const formatTitle = size => {
   return [channelName(format?.platform), format?.name].filter(Boolean).join(' · ');
 };
 const custom = {
+  panorama: 'M2 5Q12 8 22 5V19Q12 16 2 19ZM8.5 6.5V17M15.5 6.5V17',
   handle: 'M9 5h.2M15 5h.2M9 12h.2M15 12h.2M9 19h.2M15 19h.2',
   pages: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   heal: 'M3.3 14.3 14.3 3.3q2.2-2.2 4.4 0l2 2q2.2 2.2 0 4.4l-11 11q-2.2 2.2-4.4 0l-2-2q-2.2-2.2 0-4.4z M7 11l6 6M11 7l6 6 M11.4 11.4h.3 M12.7 12.7h.3',

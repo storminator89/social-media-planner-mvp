@@ -9,6 +9,13 @@ export function commandTools(tool, {s, assist, market, week}) {
   if (market)
     panel('Angebote bearbeiten', 'offers', 'shop', 'Preise Markt Produkt Artikel Rabatt Flyer Prospekt');
   else if (s.layers.length) panel('Inhalte ändern', 'quick', 'adjustments', 'Text Foto schnell austauschen');
+  tool(
+    'Panorama-Karussell',
+    'panorama',
+    'panorama',
+    '',
+    'Bild auf mehrere Seiten verteilen Foto teilen nahtlos Wischen Slider Bildband'
+  );
   tool('Foto hochladen', 'upload', 'upload', '', 'Eigenes Bild importieren Logo Datei Upload');
   tool('Zeichnen', 'draw', 'start-draw', '', 'Stift Pinsel Freihand malen Linie', '', 'D');
   tool('Animieren', 'motion', 'animate', '', 'Animation Bewegungspfad Übergang Aktionsstil');

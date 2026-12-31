@@ -200,6 +200,9 @@ export const marketArtwork = Object.freeze([
   'beans'
 ]);
 export const designArtwork = Object.freeze({
+  pastries: 'Frühstück · Croissant, Zimtschnecke und Schokobrötchen · Panorama',
+  alpinerail: 'Alpenbahn · Herbst im Gebirge · Panorama',
+  berryfarm: 'Beerenmarkt · Erdbeeren, Heidelbeeren und Himbeeren · Panorama',
   sprint: 'Laufschuh',
   speaker: 'Porträt',
   coast: 'Küste',
@@ -859,6 +862,12 @@ function layerOptions(item, keys) {
     optional('autoHeight', value => expect(typeof value === 'boolean'));
     optional('valign', v => expect(['top', 'middle', 'bottom'].includes(v)));
   } else if (item.type === 'photo') {
+    optional('panorama', value => {
+      fields(value, ['part', 'count']);
+      expect(Number.isInteger(value.part) && Number.isInteger(value.count));
+      between(value.count, 2, designLimits.pages);
+      between(value.part, 0, value.count - 1);
+    });
     optional('recolor', value => {
       fields(value, ['isolate', 'spots']);
       expect(

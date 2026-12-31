@@ -75,6 +75,25 @@ function transformPhoto(ctx, item) {
 
 function drawSource(ctx, item, image, all = false) {
   const {w, h} = item;
+  // Keep the exact same source rectangle for all contiguous slices. Browsers
+  // otherwise resample each sub-rectangle separately when downscaling. The
+  // canvas still clips to a single frame. For costly filters use only the
+  // visible region plus its kernel halo, even at the largest zoom.
+  if (!all && item.panorama && item.fit === 'cover' && !item.matte && !item.blur) {
+    const tone = photoTone(item);
+    if (
+      tone.brightness === 1 &&
+      tone.contrast === 1 &&
+      tone.saturation === 1 &&
+      !tone.temperature &&
+      !tone.hue
+    ) {
+      const {part, count} = item.panorama;
+      ctx.translate(-part * w, 0);
+      drawSource(ctx, {...item, panorama: undefined, w: w * count}, image);
+      return;
+    }
+  }
   let src = sourceBox(image, item.source);
   const target = photoPlacement(item, src);
   if (item.recolor) ({image, src} = mappedPhoto(image, src, item.recolor));
