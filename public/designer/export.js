@@ -1,3 +1,4 @@
+import {mockupDialog} from './mockup-dialog.js';
 import {paperDialog} from './paper-dialog.js';
 import {motionDialog} from './motion-dialog.js';
 import {formatFor} from '../workflows/design-formats.mjs';
@@ -56,6 +57,7 @@ export function outputOptions(ctx, intent = 'export') {
         ${btn('download', 'download', 'Download', 'gd-outline')}
       </div>
       <div class="gd-more-outputs">
+       ${btn('mockup', 'mockup', 'Mockups', 'gd-textual')}
        ${btn('save-master', 'design', 'Als Vorlage speichern', 'gd-textual')}
        ${btn('formats', 'size', 'Mehrere Formate als ZIP', 'gd-textual')}
       </div>
@@ -163,6 +165,7 @@ export function outputOptions(ctx, intent = 'export') {
         caption: q('[name=with-caption]')?.checked ? caption.value.trim() : ''
       });
     }
+    if (key === 'mockup') return mockupDialog(ctx, {previous: modal, index: page});
     if (key === 'save-master') {
       const subset = selection().map(i => ({
         ...pages[i],

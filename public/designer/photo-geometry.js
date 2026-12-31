@@ -12,6 +12,17 @@ function sliceOffset(item) {
 }
 
 export function photoPlacement(item, box) {
+  // A tilted sign occupies a wider bounding box than its printed surface.
+  // Compute the crop and pan in print space, before warping the bitmap.
+  const print = item.projection?.imprint;
+  if (print && !item.panorama) {
+    const ratio = item.w / item.h;
+    const w = print.stretch ? box.h * ratio : (box.w * ratio) / (print.aspect / 10000);
+    return photoPlacement(
+      {...item, projection: undefined, zoom: (item.zoom * print.scale) / 100},
+      {...box, w}
+    );
+  }
   // Project the frame on the axes of a straightened photo. Cover always
   // reaches all four corners, even at the most extreme allowed pan.
   const a = radians(item.tilt || 0);

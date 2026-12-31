@@ -1,3 +1,5 @@
+import {designLimits} from '../workflows/design-model.mjs';
+import {mockupPage, currentMockup, readPrint} from './mockup-model.js';
 import {panoramaTemplates} from './templates-panorama.js';
 import {letterTemplates} from './templates-lettering.js';
 import {tableTemplates} from './templates-tables.js';
@@ -220,6 +222,8 @@ export function newDesign(item, size = defaultSize(), source) {
   return {schema: 1, name: item?.name || 'Mein Design', size: designSize(size), pages};
 }
 function layoutFor(page, size) {
+  const mock = currentMockup(page);
+  if (mock) return mockupPage(size, mock.key, mock.print.source, readPrint(mock.print));
   const market = offerStyle(page.template);
   if (market) {
     const products = productSlots(page).map(slot => readProduct(page, slot));
@@ -287,6 +291,12 @@ export function adaptPage(page, from, to) {
     if (item.radius === a.radius && b.radius !== undefined) layer.radius = b.radius;
     return normalizeLayer(layer);
   });
+  if (after?.template === 'mockup') {
+    const matte = after.layers.find(l => l.id === 'mockup-matte');
+    const i = layers.findIndex(l => l.id === 'mockup-matte');
+    if (i === -1 && matte && layers.length < designLimits.layers) layers.unshift(matte);
+    if (i >= 0 && !matte && before?.layers.some(l => l.id === 'mockup-matte')) layers.splice(i, 1);
+  }
   return {...page, layers};
 }
 export function resizeDesign(data, size) {

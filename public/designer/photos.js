@@ -37,7 +37,7 @@ export function photosPanel({host, photoTarget: target}) {
         : `<div class="gd-row gd-photo-edits">
       ${btn('collage', 'design', 'Collage', 'gd-soft')}
       ${btn('show-frames', 'mask', 'Rahmen', 'gd-soft', '', 'aria-expanded="false"')}
-      </div>${btn('panorama', 'panorama', 'Panorama-Karussell', 'gd-outline')}<div data-frames hidden>${frameOptions()}</div>`
+      </div><div class="gd-row gd-photo-edits">${btn('mockup', 'mockup', 'Mockups', 'gd-outline')}${btn('panorama', 'panorama', 'Panorama', 'gd-outline', '', 'aria-label="Panorama-Karussell"')}</div><div data-frames hidden>${frameOptions()}</div>`
     }
     ${host.assist && !target?.logo && !target?.slot ? btn('assist', 'sparkles', 'KI-Bild erstellen', 'gd-outline', 'image') : ''}
     <label class="gd-search">${icon('search')}<input data-image-search type="search" aria-label="Bilder suchen" placeholder="Bilder suchen"></label>
