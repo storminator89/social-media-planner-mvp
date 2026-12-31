@@ -2,7 +2,7 @@ import {paperDialog} from './paper-dialog.js';
 import {motionDialog} from './motion-dialog.js';
 import {formatFor} from '../workflows/design-formats.mjs';
 import {btn, esc, icon, formatTitle, pixels, popup} from './ui.js';
-import {suggestedAlt, suggestedCaption} from './market.js';
+import {suggestedAlt, suggestedCaption, captionOffer} from './market.js';
 import {thumbnails} from './thumbnails.js';
 import {createOutputs} from './output.js';
 import {saveTemplate} from './master-dialog.js';
@@ -14,10 +14,7 @@ export function outputOptions(ctx, intent = 'export') {
   const format = formatFor(size),
     multi = pages.length > 1;
   const channels = host.inEditor ? host.channels : [format.platform].filter(Boolean);
-  const initial = suggestedCaption(s.data);
-  const changed = host.replacing && ctx.initialCaption && ctx.initialCaption !== initial;
-  const matching = changed && !multi && host.linkedCaption === ctx.initialCaption;
-  const proposed = host.hasText && !matching ? '' : initial;
+  const {changed, matching, proposed} = captionOffer(ctx, s.data);
   const alts = pages.map(p => p.alt || suggestedAlt(p, name));
   const attaching = host.replacing
     ? 'Bild im Beitrag ersetzen'

@@ -1,3 +1,9 @@
+## Preview a design in its channel
+
+- Inspect the active slide or browse a carousel by touch, pointer or keyboard. Simulate all 77 placements including stories, banners, short covers and profile crops. Keep the controls and optional margin check out of the media.
+- Reuse the composer variant and handoff rules for current offer prices. Keep previews in memory. Apply a placement in a single undo step or save it as a new design.
+- Test all formats and stale edits, the hosted composer workflow and text escaping. Prevent wrapped page counters for seasonal stories.
+
 ## On-demand hosted designer
 
 - Group the private gallery and editor as two independently loaded ES modules. Keep all existing import URLs and the separate retouch worker. No new dependency, CDN, runtime code evaluation or account storage.

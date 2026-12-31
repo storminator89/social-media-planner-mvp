@@ -243,7 +243,7 @@ function header(a, g, page, fg) {
     'folio',
     '0' + page + '  /  04',
     at([72, 2, 22, 6], [68, 2, 28, 8]),
-    banner ? 6 : 3.3,
+    banner ? 6 : a.inset ? 2.92 : 3.3,
     fg,
     'jetbrainsmono',
     right

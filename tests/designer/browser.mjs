@@ -246,6 +246,22 @@ export async function designerBrowser(context, origin, shots) {
     await wait('[data-save=saved]');
     assert.equal(await page.locator('.gd-page').count(), 2);
     assert.equal(await field('price').inputValue(), '1,70 €');
+    await click('post-preview');
+    await wait('.gd-post-track figure:first-child canvas[data-ready]');
+    await page.keyboard.press('End');
+    await wait('.gd-post-track figure:last-child canvas[data-ready]');
+    assert.equal(await locate('.gd-post-nav span').textContent(), '2 / 2');
+    await locate('[data-preview-platform]').selectOption('instagram');
+    await locate('[data-preview-format]').selectOption('instagram-story');
+    await click('margin-post');
+    await wait('.gd-post-limit');
+    const protectedHeight = await locate('.gd-post-limit').evaluate(
+      el => el.offsetHeight / el.parentElement.offsetHeight
+    );
+    assert.ok(Math.abs(protectedHeight - 0.66) < 0.02);
+    await page.keyboard.press('Escape');
+    await locate('.gd-post-preview').waitFor({state: 'detached'});
+    assert.equal(await field('price').inputValue(), '1,70 €');
     await click('page-grid');
     await wait('[data-slot="1"] canvas[data-ready]');
     await locate('[data-slot="0"] [data-main]').click();
@@ -565,8 +581,14 @@ export async function designerBrowser(context, origin, shots) {
     await thumb.click(); // Reopen the linked editable version in the same slot
     await field('price').fill('1,59');
     await field('price').press('Tab');
+    await click('post-preview');
+    await wait('.gd-post-track canvas[data-ready]');
+    await click('post-text');
+    assert.match(await locate('.gd-post-long').textContent(), /1,59 €/);
+    await locate('.gd-post-preview dialog [data-gd=dismiss]').click();
+    await locate('.gd-post-preview > .gd-pop-title [data-gd=dismiss]').click();
     await click('export');
-    await wait('[name=with-caption]:checked');
+    await wait('[name=with-caption]:checked'); // matches the suggested caption in preview
     await click('plan');
     await dialogGone();
     assert.notEqual(await mediaId(), before);
@@ -584,6 +606,11 @@ export async function designerBrowser(context, origin, shots) {
     await wait('[data-store-name]');
     assert.equal(await locate('[data-store-name]').innerText(), 'Markt am Park');
     await shot('preis');
+    await click('post-preview');
+    await click('post-text');
+    assert.equal(await locate('.gd-post-long').textContent(), custom);
+    await locate('.gd-post-preview dialog [data-gd=dismiss]').click();
+    await locate('.gd-post-preview > .gd-pop-title [data-gd=dismiss]').click();
     await click('offer-import');
     await click('sample');
     await click('read-csv');

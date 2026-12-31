@@ -2832,6 +2832,11 @@ async function showDesigner(button,season){
     await openDesigner({
       season,
       channel:channels[0]||(channel!=='all'?channel:undefined),channels,inEditor,source,images,replacing,
+      previewText(id){
+        if(!inEditor||composerGeneration!==generation||!$('#composer').open)return '';
+        const draft=editorPost();
+        return id?effectiveText(draft,id):draft.text;
+      },
       assist(options){
         openAIDesk({...options,inEditor:true,channels,...(inEditor?{brands:composerBrands}:{})});
       },
