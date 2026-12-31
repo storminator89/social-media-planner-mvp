@@ -62,7 +62,7 @@ function rock(b) {
   liner(cream, at([4, 1.7, 65, 6.8], [4, 2.4, 39, 11]), 'left', {face: 'jetbrainsmono'});
   shape('expedition', 'triangle', melt, at([81, 2, 12, 6], [88, 3.3, 8, 8.8]), {square: true});
   stock('label', cream, at([0, 58, 100, 42], [0, 16, 48, 84]), wide ? 'lb' : 'lrb');
-  figure(at([4.3, 11.5, 91.4, 45.8], [50, 18, 48, 76]));
+  figure(at([4.3, 12, 91.4, 44], [50, 18, 48, 76]));
   headline(at([4.2, 59.7, 53.5, 23.1], [4, 19, 42, 26]), 'poster', ink, 22, {
     align: 'left',
     tracking: -0.026

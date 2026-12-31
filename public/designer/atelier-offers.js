@@ -129,12 +129,12 @@ function counter(b) {
           : pop
             ? [6, 31.7, 70, 35.8]
             : [5, 30.4, 76, 37.1],
-    [51, 17, 46, 74]
+    [50.5, 16, 43, 69]
   );
   figure(frame);
   discount(
     b,
-    at(bill ? [67, 19, 27, 22] : serif ? [62, 41.5, 28, 21] : [69, 45, 27, 21], [74, 59, 23.5, 37]),
+    at(bill ? [67, 19, 27, 22] : serif ? [62, 41.5, 28, 21] : [69, 45, 27, 21], [76, 62, 22.5, 34]),
     saving,
     badge,
     serif ? 'ellipse' : pop ? 'seal' : noir ? 'hex' : bill ? 'burst' : 'ellipse',

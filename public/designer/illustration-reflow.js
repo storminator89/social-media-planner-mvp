@@ -33,7 +33,14 @@ export function printLayers(page, before, after, layers, capacity) {
     ) {
       // Preserve explicitly selected colors and fonts. Copy a new default
       // only if the previous stock treatment is still in effect.
-      for (const key of ['color', 'font']) if (to[key] && original[key] === from[key]) layer[key] = to[key];
+      for (const key of ['color', 'font', 'accent'])
+        if (to[key] && original[key] === from[key]) layer[key] = to[key];
+      // Margin fades only belong on inset story formats. Preserve custom
+      // fills and avoid introducing a gradient on a recolored panel.
+      if (Boolean(from.gradient) !== Boolean(to.gradient) && sameDecoration(original, from)) {
+        if (to.gradient) layer.gradient = structuredClone(to.gradient);
+        else delete layer.gradient;
+      }
     }
     return true;
   });
