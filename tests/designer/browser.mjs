@@ -473,6 +473,23 @@ export async function designerBrowser(context, origin, shots) {
     assert.equal(shapes.length, 2);
     assert.ok(shapes[0].group && shapes[0].group === shapes[1].group);
     assert.ok(shapes.every(l => l.vector.paths.length === 1));
+    await click('combine-shapes');
+    await wait('.gd-mix-scene canvas');
+    await click('mix-mode', 'intersect');
+    // The sample circle sits fully inside the rectangle. Subtraction leaves a hole.
+    assert.equal(await el('mix-use').isDisabled(), false);
+    await click('mix-mode', 'minus');
+    await click('mix-use');
+    await wait('[data-save=saved]');
+    const combined = (await read()).entry.data.pages.flatMap(p => p.layers).filter(l => l.shape === 'vector');
+    assert.equal(combined.length, 1);
+    assert.equal(combined[0].vector.paths.length, 2);
+    await click('undo');
+    await wait('[data-save=saved]');
+    assert.deepEqual(
+      (await read()).entry.data.pages.flatMap(p => p.layers).filter(l => l.shape === 'vector'),
+      shapes
+    );
     await click('undo');
     await wait('[data-save=saved]');
     assert.ok(!(await read()).entry.data.pages.some(p => p.layers.some(l => l.shape === 'vector')));

@@ -1,3 +1,5 @@
+import {canCombine} from './combine-shapes.js';
+import {canTrace} from './pen-geometry.js';
 import {center, containsPoint, findGroup, union, clamp} from './layers.js';
 import {canTransfer} from './page-layers.js';
 import {designLimits} from '../workflows/design-model.mjs';
@@ -37,6 +39,7 @@ function editOptions(s) {
   if (s.locked) return [];
   if (!item)
     return [
+      ...(canCombine(s.selected) ? [row('combine-shapes', 'Formen kombinieren', 'combine')] : []),
       s.grouped
         ? row('ungroup', 'Gruppe auflösen', 'ungroup', '', 'Ctrl+⇧+G')
         : row('group', 'Gruppieren', 'group', '', 'Ctrl+G'),
@@ -59,7 +62,11 @@ function editOptions(s) {
     case 'shape':
       return item.shape === 'ink'
         ? [row('edit-stroke', 'Pfad bearbeiten', 'draw')]
-        : [panel('Form ändern', 'shape', 'shape'), row('colors', 'Farbe ändern', 'palette', 'color')];
+        : [
+            ...(canTrace(item) ? [row('edit-pen', 'Pfad bearbeiten', 'nib')] : []),
+            panel('Form ändern', 'shape', 'shape'),
+            row('colors', 'Farbe ändern', 'palette', 'color')
+          ];
     default:
       return [];
   }

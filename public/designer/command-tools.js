@@ -1,3 +1,4 @@
+import {canCombine} from './combine-shapes.js';
 import {canTrace} from './pen-geometry.js';
 import {canTransfer} from './page-layers.js';
 import {designLimits} from '../workflows/design-model.mjs';
@@ -30,6 +31,14 @@ export function commandTools(tool, {s, assist, market, week}) {
     '',
     'B'
   );
+  if (canCombine(s.selected))
+    tool(
+      'Formen kombinieren',
+      'combine',
+      'combine-shapes',
+      '',
+      'Vereinen Verbinden Ausstanzen Abziehen Subtrahieren Schneiden Schnittmenge Ausschließen Kurven Pfade Logo'
+    );
   if (canTrace(s.item) && !s.locked)
     tool('Pfad bearbeiten', 'nib', 'edit-pen', '', 'Punkte Kurve Bezier Anker Knoten');
   tool('Text hinzufügen', 'text', 'add-type', 'body', 'Schreiben Textfeld Beschriftung einfügen', '', 'T');

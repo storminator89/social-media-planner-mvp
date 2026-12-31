@@ -1,3 +1,9 @@
+## Combine vector shapes and customize vouchers
+
+- Combine up to 16 filled shapes with union, subtraction, intersection and exclusive-or. Preview each result, choose the base fill and compare the effect in the artwork. Apply once, undo or keep an independent page.
+- Preserve the original Bézier runs between intersections, handle holes and coincident edges, bound geometric work and validate the resulting drawing before applying it.
+- Add twelve editable vouchers, tags and loyalty cards with transparent perforations. Cover geometry, selection, all supported sizes and the authenticated browser.
+
 ## Draw and reshape paths
 
 - Add editable cubic paths, corners, smooth and independent handles, cutouts, stroke controls and three starting shapes. Edit existing shapes and imported SVG parts in page coordinates.

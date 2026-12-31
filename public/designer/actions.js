@@ -1,3 +1,4 @@
+import {combineDialog} from './combine-dialog.js';
 import {penDialog} from './pen-dialog.js';
 import {vectorDialog, vectorSave} from './vector-dialog.js';
 import {postPreview} from './post-preview.js';
@@ -369,6 +370,8 @@ export async function action(ctx, key, value = '', e) {
       if (target?.type === 'chart') return chartDialog(ctx, target);
       return;
     }
+    case 'combine-shapes':
+      return combineDialog(ctx);
     case 'new-pen':
       return penDialog(ctx);
     case 'edit-pen':
