@@ -88,6 +88,14 @@ export function commandTools(tool, {s, assist, market, week}) {
     'Foto vektorisieren Bitmap Vektor SVG Kontur Schablone Silhouette Logo Bild Stempel',
     'photo'
   );
+  tool(
+    'Perspektive',
+    'perspective',
+    'perspective',
+    '',
+    'Foto Kanten Verzerren Winkel Rundung Bogen Oberflächen Warp Mockup',
+    'photo'
+  );
   tool('Foto freistellen', 'cutout', 'cutout', '', 'Hintergrund entfernen ausschneiden transparent', 'photo');
   tool('Foto zuschneiden', 'crop', 'crop', '', 'Motiv Bildausschnitt Crop Zoom drehen', 'photo');
   tool(

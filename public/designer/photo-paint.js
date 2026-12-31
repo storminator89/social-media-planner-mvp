@@ -1,3 +1,4 @@
+import {projectPhoto} from './project-raster.js';
 import {marketArtwork} from '../workflows/design-model.mjs';
 import {framePath} from './frames.js';
 import {photoPlacement} from './photo-geometry.js';
@@ -141,7 +142,10 @@ function drawSource(ctx, item, image, all = false) {
 }
 
 export function drawPhoto(ctx, item, image) {
-  styledPhoto(ctx, item, image, drawBase);
+  styledPhoto(ctx, item, image, item.projection ? projectedBase : drawBase);
+}
+function projectedBase(ctx, item, image) {
+  projectPhoto(ctx, item, image, drawBase);
 }
 function drawBase(ctx, item, image) {
   const {w, h} = item;
