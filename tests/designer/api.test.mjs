@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {handlePlannerRequest} from '../../modules/data/api.mjs';
 import {newDesign, templateById} from '../../public/designer/templates.js';
+import {sceneData, asScene} from '../../public/designer/scene-model.js';
 import {asElement} from '../../public/designer/elements.js';
 import {designLimits} from '../../modules/workflows/design-model.mjs';
 import {D1TestAdapter, R2TestAdapter, request, png} from '../data/support.mjs';
@@ -66,6 +67,63 @@ async function expectCode(response, status, code) {
   assert.equal(response.status, status);
   assert.equal((await response.json()).error.code, code);
 }
+test('private scenes keep a single owned photo, validate print geometry and stay separate from saved posts', async t => {
+  const {id, send, list, media} = await fixture(t);
+  const a = await media(),
+    b = await media('bob');
+  const plane = {
+    width: 1050,
+    height: 1550,
+    aspect: 8200,
+    corners: [2200, 2000, 8000, 2000, 8000, 8000, 2200, 8000],
+    curve: 2,
+    shade: 3,
+    wrap: 26,
+    radius: 5,
+    ink: true
+  };
+  const scene = item => sceneData('Markt am Park', 'media:' + item.id, plane);
+  await expectCode(await send('PUT', {version: null, data: scene(b)}), 400, 'DESIGN_IMAGE_MISSING');
+  const data = scene(a);
+  const {version} = await (await send('PUT', {version: null, data})).json();
+  assert.ok(version);
+  const [stored] = (await list()).designs;
+  assert.equal(stored.kind, 'scene');
+  assert.equal(stored.count, 1);
+  assert.deepEqual(asScene((await (await send('GET')).json()).data), {
+    name: data.name,
+    source: 'media:' + a.id,
+    surface: plane
+  });
+  const bob = await list('bob');
+  assert.deepEqual(bob.designs, []);
+  await expectCode(await send('GET', undefined, {owner: 'bob', key: bob.scope}), 404, 'DESIGN_MISSING');
+  await expectCode(await send('PUT', {version, data: art()}), 409, 'DESIGN_CHANGED');
+  assert.notEqual(
+    (await send('POST', {version, items: [{mediaId: a.id, page: 0}]}, {path: '/designs/' + id + '/outputs'}))
+      .status,
+    200
+  );
+  assert.deepEqual((await list()).outputs, []);
+  for (const patch of [
+    {width: 1200},
+    {height: 1},
+    {wrap: 96},
+    {ink: 1},
+    {aspect: 0},
+    {url: 'not-an-asset'},
+    {corners: [0, 0, 500, 500, 0, 5000, 10000, 0]}
+  ]) {
+    const invalid = structuredClone(data);
+    Object.assign(invalid.pages[0].layers[0].surface, patch);
+    await expectCode(await send('PUT', {version, data: invalid}), 400, 'INVALID_DESIGN');
+  }
+  const next = await (await send('PUT', {version, data: {...data, name: 'Filiale Mitte'}})).json();
+  assert.ok(next.version);
+  await expectCode(await send('DELETE', {version}), 409, 'DESIGN_CHANGED');
+  assert.equal((await send('DELETE', {version: next.version})).status, 200);
+  assert.deepEqual((await list()).designs, []);
+});
 test('new designs are durable per owner, independently of planner revisions and across changes to the active account', async t => {
   const {id, api, send, list, scope, BUCKET} = await fixture(t);
   const data = art();

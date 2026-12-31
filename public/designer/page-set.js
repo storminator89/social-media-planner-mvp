@@ -9,7 +9,8 @@ const units = (n, form = 'Seiten') => (n === 1 ? '1 Seite' : n + ' ' + form);
 
 export function preparedPages(source, size) {
   inspectDesign(source);
-  if (source.kind === 'element') throw Error('Bitte wähle ein Design oder eine Vorlage.');
+  if (source.kind === 'element' || source.kind === 'scene')
+    throw Error('Bitte wähle ein Design oder eine Vorlage.');
   const resize = source.size.width !== size.width || source.size.height !== size.height;
   return source.pages.map(p => {
     const copy = structuredClone(p);

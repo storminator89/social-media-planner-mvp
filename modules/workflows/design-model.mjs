@@ -952,6 +952,17 @@ function layerOptions(item, keys) {
     optional('autoHeight', value => expect(typeof value === 'boolean'));
     optional('valign', v => expect(['top', 'middle', 'bottom'].includes(v)));
   } else if (item.type === 'photo') {
+    optional('surface', value => {
+      fields(value, ['width', 'height', 'corners', 'aspect', 'curve', 'wrap', 'shade', 'radius', 'ink']);
+      const {width, height, corners, aspect, curve, wrap, shade, radius, ink} = value;
+      expect([width, height, aspect, curve, wrap, shade, radius].every(Number.isInteger));
+      expect(formatFor({id: 'custom', width, height}) && validCorners(corners) && typeof ink === 'boolean');
+      between(aspect, 1000, 60000);
+      between(curve, -45, 45);
+      between(wrap, 0, 95);
+      between(shade, 0, 100);
+      between(radius, 0, 49);
+    });
     optional('projection', value => {
       const imprint = Object.hasOwn(value ?? {}, 'imprint');
       fields(value, ['corners', 'curve', 'wrap', 'shade', ...(imprint ? ['imprint'] : [])]);
@@ -1177,6 +1188,7 @@ export function inspectDesign(data) {
   const typed = Object.hasOwn(data ?? {}, 'kind');
   const element = typed && data.kind === 'element';
   const master = typed && data.kind === 'template';
+  const scene = typed && data.kind === 'scene';
   fields(data, [
     'schema',
     'name',
@@ -1185,7 +1197,7 @@ export function inspectDesign(data) {
     ...(typed ? ['kind'] : []),
     ...(master ? ['prompts'] : [])
   ]);
-  if (typed) expect(element || master);
+  if (typed) expect(element || master || scene);
   expect(data.schema === 1);
   string(data.name, 90);
   expect(data.name.trim() && !/[\r\n]/.test(data.name));
@@ -1272,6 +1284,31 @@ export function inspectDesign(data) {
       expect(!ids.has(item.id));
       ids.add(item.id);
     }
+  }
+  if (scene) {
+    const page = data.pages[0],
+      background = page.layers[0];
+    expect(data.pages.length === 1 && data.size.id === 'custom' && data.name.length <= 60);
+    expect(
+      page.template === 'mockup' &&
+        page.layers.length === 1 &&
+        background.type === 'photo' &&
+        background.id === 'mockup-scene'
+    );
+    expect(
+      background.source.startsWith('media:') &&
+        background.surface?.width === data.size.width &&
+        background.surface.height === data.size.height
+    );
+    expect(
+      !background.hidden &&
+        background.locked &&
+        background.opacity === 1 &&
+        background.x === 0 &&
+        background.y === 0 &&
+        background.w === data.size.width &&
+        background.h === data.size.height
+    );
   }
   if (master) validatePrompts(data);
   if (new TextEncoder().encode(JSON.stringify(data)).length > designLimits.bytes) {

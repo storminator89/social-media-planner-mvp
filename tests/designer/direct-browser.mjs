@@ -104,6 +104,11 @@ export async function directEditing({page, wait, locate, click, read, shot}) {
   await click('panel', 'photos');
   await click('mockup');
   await wait('.gd-mockup[data-ready="true"]');
+  await click('mock-custom');
+  await wait('.gd-scenes');
+  assert.equal(await locate('[data-scene-input]').getAttribute('accept'), 'image/png,image/webp,image/jpeg');
+  await page.keyboard.press('Escape');
+  await locate('.gd-scenes').waitFor({state: 'detached'});
   await click('mock-scene', 'cup');
   await wait('.gd-mockup[data-ready="true"]');
   const scale = locate('[data-mock-slider="scale"]');

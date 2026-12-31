@@ -43,7 +43,7 @@ function summary(row) {
     version: row.version,
     updatedAt: row.updated_at,
     size,
-    ...(kind === 'element' || kind === 'template' ? {kind} : {}),
+    ...(['element', 'template', 'scene'].includes(kind) ? {kind} : {}),
     count: row.page_count
   };
 }

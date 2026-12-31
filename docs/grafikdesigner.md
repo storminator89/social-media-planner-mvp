@@ -375,6 +375,19 @@ Takt speichert neue Aufdrucke aus Seiten, Auswahlen oder SVG-Dateien beim Übern
 
 [![Die Wochenangebote als Prospekt und die sechs Szenen mit eigenem Motiv](bilder/designer-mockups.jpg)](bilder/designer-mockups.jpg)
 
+### Eigene Szenen
+
+Du möchtest jede Woche dasselbe Schaufenster mit dem neuen Angebot zeigen? Fotografiere den leeren Aufsteller oder das Fenster einmal. Bei einer hellen, gut abgegrenzten Fläche kann Takt die vier Ecken automatisch erkennen.
+
+1. Öffne dein Angebot und wähle **Fotos → Mockups → Eigene Szene**. Wähle ein Bild aus der Mediathek oder ziehe eine JPEG-, PNG- oder WebP-Datei in das Fenster.
+2. Prüfe den Vorschlag. Ziehe die vier Punkte mit der Lupe an die Kanten oder tippe nach **Ecken setzen** im Uhrzeigersinn ab oben links. Mit den Pfeiltasten verschiebst du einen Punkt, mit Umschalt in größeren Schritten.
+3. Wähle bei Bedarf **Becher**, **Dose** oder **Display**. Für ein schräg aufgenommenes Plakat hilft das tatsächliche Format, etwa **DIN hoch**. Mit dem Augensymbol vergleichst du den Aufdruck mit dem Foto.
+4. Gib der Szene einen Namen und wähle **Szene speichern**. Takt legt neue Fotos in deiner privaten Mediathek ab und merkt sich die Fläche. Für die nächste Woche öffnest du die Szene mit einem neuen Motiv. Die kleinen Vorschauen zeigen schon dein aktuelles Angebot.
+
+Die Erkennung läuft lokal im Browser. Die Szene enthält nur das Foto und die Einstellungen der Fläche. Du kannst sie später bearbeiten oder löschen. Bereits übernommene Seiten und das Bild in der Mediathek bleiben erhalten.
+
+[![Die Druckfläche für den Aufsteller am Ladeneingang festlegen](bilder/designer-szene.jpg)](bilder/designer-szene.jpg)
+
 ## Fotos bearbeiten
 
 Ziehe ein Foto auf ein bestehendes Bild, um das Motiv im Rahmen zu wechseln. Der Designer unterstützt JPEG, PNG und WebP bis 20 MiB pro Datei.

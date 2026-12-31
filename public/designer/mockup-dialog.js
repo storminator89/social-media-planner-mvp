@@ -1,7 +1,9 @@
+import {sceneLibrary} from './scene-library.js';
 import {designLimits} from '../workflows/design-model.mjs';
 import {mockupSources, proofArtwork, saveArtwork} from './mockup-art.js';
 import {
   mockupPage,
+  sameScene,
   sceneSource,
   readPrint,
   currentMockup,
@@ -78,15 +80,28 @@ export function mockupDialog(ctx, {previous, index = ctx.s.index} = {}) {
     const available = pictures.get(sceneSource(key));
     let msg = busy ? 'Wird vorbereitet …' : error;
     if (!msg && !available)
-      msg = q('[data-value="' + key + '"]').classList.contains('gd-unavailable')
-        ? 'Szene erneut wählen.'
-        : 'Szene wird geladen …';
+      msg =
+        typeof key === 'object'
+          ? 'Bitte das Foto erneut öffnen.'
+          : q('[data-value="' + key + '"]').classList.contains('gd-unavailable')
+            ? 'Szene erneut wählen.'
+            : 'Szene wird geladen …';
     if (!msg && loading) msg = 'Motiv wird geladen …';
     page = null;
     if (proof && available) {
       const base = mockupPage(size, key, proof.source, settings, proof.alt);
       page = edit && !edit.print.locked ? reviseMockup(original, base, settings) : base;
     }
+    const custom = button('custom'),
+      own = typeof key === 'object';
+    custom.disabled = !proof || busy || loading;
+    custom.setAttribute('aria-pressed', String(own));
+    const total = ctx.library.index.scenes?.length;
+    custom.querySelector('span').textContent = own
+      ? key.name
+      : total
+        ? 'Eigene Szenen · ' + total
+        : 'Eigene Szene';
     stage.update(page, proof, before);
     stage.message(msg);
     dialog.dataset.ready = page && !busy && !loading ? 'true' : 'false';
@@ -124,7 +139,7 @@ export function mockupDialog(ctx, {previous, index = ctx.s.index} = {}) {
         : '';
   }
   function remember(from, group = '') {
-    if (from.key === key && JSON.stringify(from.settings) === JSON.stringify(settings)) return;
+    if (sameScene(from.key, key) && JSON.stringify(from.settings) === JSON.stringify(settings)) return;
     if (!group || group !== last || Date.now() > until) {
       past.push(from);
       if (past.length > 64) past.shift();
@@ -180,7 +195,7 @@ export function mockupDialog(ctx, {previous, index = ctx.s.index} = {}) {
       const tone = item.page?.background || edit?.print.projection?.imprint?.display;
       proof = {...data, compact, display: tone && tone !== 'transparent' ? tone : '#181822'};
       settings =
-        edit && edit.key === key && edit.print.source === item.source
+        edit && sameScene(edit.key, key) && edit.print.source === item.source
           ? readPrint(edit.print)
           : smartFit(key, proof);
     } catch (e) {
@@ -238,7 +253,11 @@ export function mockupDialog(ctx, {previous, index = ctx.s.index} = {}) {
     try {
       if (download) {
         const blob = await exportImage(current, size, proof.pictures, {maxBytes: 20 * 1024 * 1024});
-        if (valid()) downloadFile(blob, exportName(name) + '-' + key + '.jpg');
+        if (valid())
+          downloadFile(
+            blob,
+            exportName(name) + '-' + (typeof key === 'string' ? key : exportName(key.name)) + '.jpg'
+          );
         return;
       }
       const update = replace(),
@@ -284,6 +303,14 @@ export function mockupDialog(ctx, {previous, index = ctx.s.index} = {}) {
     const {gd, value} = b.dataset;
     error = '';
     switch (gd) {
+      case 'mock-custom':
+        if (proof)
+          void sceneLibrary(dialog, ctx, proof).then(next => {
+            if (!valid()) return;
+            if (next) scene(next);
+            else show();
+          });
+        break;
       case 'mock-scene':
         if (key !== value) scene(value);
         else {
@@ -322,5 +349,6 @@ export function mockupDialog(ctx, {previous, index = ctx.s.index} = {}) {
     }
   });
   dialog.addEventListener('close', () => files.keep([]));
+  if (typeof key === 'object') stage.loadScene(key);
   void load();
 }
