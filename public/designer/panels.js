@@ -1,3 +1,6 @@
+import {switchLayout} from './switch-dialog.js';
+import {switchEntry} from './switch-view.js';
+import {canSwitchLayout} from './switch-layout.js';
 import {showBlends} from './blend-panel.js';
 import {rulerPanel} from './ruler-panel.js';
 import {supportsGradient} from './gradients.js';
@@ -70,6 +73,7 @@ function templateFilter(ctx) {
     templateCategories(ctx.templatePrefs).map(option).join('') +
     `<optgroup label="Saison">${seasons.map(t => option(['season:' + t.id, t.name])).join('')}</optgroup>`;
   return `<div class="gd-panel-stack">
+    ${switchEntry(ctx.s.page)}
     <div class="gd-insert-search">
       <label class="gd-search">${icon('search')}<input type="search" data-template-query aria-label="Vorlage suchen" placeholder="Vorlage suchen" value="${esc(ctx.templateQuery || '')}"></label>
       <select aria-label="Vorlagenkategorie" data-template-filter>${options}</select>
@@ -148,15 +152,16 @@ function browseTemplates(ctx, body, thumbs) {
   };
   display(false);
 }
-export async function insertTemplate(ctx, id) {
+export async function insertTemplate(ctx, id, example = false) {
   const {s, root, library} = ctx;
   const item = templateById(id);
   if (!item) return;
   if (item.slides) return insertSeries(ctx, item);
+  if (!example && canSwitchLayout(s.page)) return switchLayout(ctx, id, () => insertTemplate(ctx, id, true));
   const next = offerStyle(id);
   const old = offerStyle(s.page.template);
   let page;
-  if (next && old && marketStyles[next.style]) {
+  if (next && old && marketStyles[next.style] && !example) {
     const products = productSlots(s.page).map(slot => readProduct(s.page, slot));
     const {brand, title, range, logo, address} = shopInfo(s.page);
     page = makeCatalog(s.size, {
@@ -180,7 +185,7 @@ export async function insertTemplate(ctx, id) {
     !(await decide(
       root,
       'Seite ersetzen?',
-      next && old
+      next && old && !example
         ? 'Die Artikel bleiben erhalten. Die Vorlage ordnet diese Seite neu an.'
         : 'Die Vorlage ersetzt nur die aktuelle Seite. Du kannst den Wechsel rückgängig machen.',
       'Ersetzen'

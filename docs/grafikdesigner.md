@@ -31,6 +31,18 @@ Mit dem Herz unter einer Vorlage legst du sie unter **Favoriten** ab. **Zuletzt*
 
 Die Aufteilung und Gestaltung läuft im Browser. Über **KI-Text** und das Funkensymbol bei den Fotos öffnest du auf Wunsch Takt KI. Die Generierung startest du dort separat. Erzeugte KI-Bilder landen wie gewohnt direkt in der Mediathek.
 
+## Layout wechseln
+
+Öffne **Inhalte**, **Angebote** oder **Vorlagen** und wähle **Layout wechseln**. Du kannst auch mit **Strg + K** oder **⌘ + K** danach suchen. Die Vorschau zeigt sofort deine eigenen Fotos, Preise und Texte.
+
+[![Dasselbe Produkt mit altem und neuem Preis in verschiedenen Aktionsvorlagen](bilder/designer-layoutwechsel.jpg)](bilder/designer-layoutwechsel.jpg)
+
+1. Probiere einen Stil aus und vergleiche **Original** und **Vorschau**. Mit den Pfeiltasten wechselst du zwischen den Layouts. Du kannst deine **Farben** und **Schriften** unabhängig voneinander behalten.
+2. Bei mehreren passenden Seiten kannst du sie zusammen umgestalten. Blättere durch die Vorschau oder wische über das Motiv. Prüfe eigene Ebenen wie zusätzliche Logos, sie bleiben an ihrer bisherigen Position.
+3. **Kopie öffnen** legt einen neuen bearbeitbaren Entwurf an. **Übernehmen** ändert das aktuelle Design. Mit **Rückgängig** holst du alle betroffenen Seiten auf einmal zurück.
+
+Vorlagen mit eigenen Besonderheiten wie zusammenhängenden Panoramafotos bleiben im ursprünglichen Editor. Takt bietet den Wechsel nur an, wenn es für die aktuelle Seite eine passende Anordnung gibt.
+
 ## Beitragsvorschau
 
 Wähle oben das **Auge** oder drücke **P**. Wechsle zwischen Kanal und Format. So siehst du zum Beispiel, wo auf einem Story-Bild Name und Nachrichtenfeld liegen könnten. Mit **Nur Motiv** blendest du das Drumherum aus. Die Größen und Bedienelemente sind Annäherungen. Das Aussehen und die Freigabe zur Veröffentlichung hängen vom jeweiligen Dienst ab.

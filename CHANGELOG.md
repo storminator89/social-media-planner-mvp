@@ -1,3 +1,9 @@
+## Switch layouts while keeping real content
+
+- Preview compatible layouts with the current page’s photos, copy, prices and units. Keep colors and fonts independently. Compare the original with each alternative before changing the design or opening a new copy.
+- Preserve structured fields and give tables, charts, QR codes and extra photos dedicated space. Retain custom overlays and adapt matching pages as a single undoable edit.
+- Exercise the catalog, price calculations, multi-page edits, undo and real persistence. Cover touch navigation and a signed-in offer change in browser tests.
+
 ## Turn text into editable artwork
 
 - Transform a caption, optional brand and photos into six live layouts. Compose a single image or up to ten slides. Split at the cursor with Ctrl/Cmd + Enter and proof pages by swiping.

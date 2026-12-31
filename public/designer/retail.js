@@ -1,3 +1,4 @@
+import {switchEntry} from './switch-view.js';
 import {
   adjustProduct,
   displayPrice,
@@ -134,6 +135,7 @@ export function offersPanel(s, library, retail) {
   return `<div class="gd-retail">
     ${weekly ? storeCard(page, library, retail) : ''}
     ${weekly ? `<div class="gd-row gd-sheet-actions">${btn('offer-table', 'table', 'Tabelle', 'gd-outline')}${btn('offer-import', 'upload', 'Liste einfügen', 'gd-soft')}</div>` : ''}
+    ${switchEntry(page)}
     <div class="gd-items">${slots
       .map(key => {
         const product = readProduct(page, key);
