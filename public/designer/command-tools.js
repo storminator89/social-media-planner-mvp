@@ -13,6 +13,13 @@ export function commandTools(tool, {s, assist, market, week}) {
     '',
     'P'
   );
+  tool(
+    'Vektorgrafik einfügen',
+    'route',
+    'new-vector',
+    '',
+    'SVG Logo Marke Symbol Zeichen Icon Bilddatei importieren'
+  );
   tool('Text hinzufügen', 'text', 'add-type', 'body', 'Schreiben Textfeld Beschriftung einfügen', '', 'T');
   tool('Überschrift hinzufügen', 'type', 'add-type', 'title', 'Titel Headline Text');
   if (market)

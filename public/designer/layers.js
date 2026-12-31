@@ -1,3 +1,4 @@
+import {vectorHit} from './vector-paint.js';
 import {spacingSnap} from './spacing-snaps.js';
 import {strokeHit} from './stroke-geometry.js';
 import {chartDefaults} from './chart-data.js';
@@ -119,6 +120,7 @@ export function selectionBox(items) {
 
 export function containsPoint(item, point) {
   const p = rotate(point, center(item), -item.angle);
+  if (item.shape === 'vector') return vectorHit(item, p.x - item.x, p.y - item.y);
   if (item.shape === 'ink') return strokeHit(item, p.x - item.x, p.y - item.y);
   const x = (p.x - item.x) / item.w,
     y = (p.y - item.y) / item.h;

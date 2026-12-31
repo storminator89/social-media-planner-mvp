@@ -48,6 +48,7 @@ Die Screenshots zeigen die aktuelle Oberfläche mit Beispieldaten aus der fiktiv
 Öffne **Mehr → Designer** oder starte im Beitragseditor. Wähle aus 212 Vorlagen und 77 Formaten. Mit **Strg + K** oder **⌘ + K** [findest du Vorlagen, Ebenen und Werkzeuge](docs/grafikdesigner.md#im-designer-suchen).
 
 - Mit **P** öffnest du die [Beitragsvorschau](docs/grafikdesigner.md#beitragsvorschau). Wische durch das Karussell, prüfe Text und Preise in einer Story und übernimm das passende Format als Kopie.
+- Mit **[SVG & Logos](docs/grafikdesigner.md#svg-und-logos)** färbst du eigene Vektorgrafiken oder sechs mitgelieferte Signets um und platzierst sie im Motiv. Speichere die Gruppe als eigenes Element für die nächste Aktion.
 - Per [Rechtsklick oder **…**](docs/grafikdesigner.md#aktionen-direkt-am-motiv) wählst du auch das Foto unter einem Aufkleber aus. Zeige auf eine Miniatur und der Rahmen im Motiv verrät, welche Ebene du triffst.
 - Mit der **[Zwischenablage](docs/grafikdesigner.md#zwischenablage)** übernimmst du Logos, Texte und ganze Ebenengruppen aus anderen Designs. Ziehe sie ins Motiv oder ersetze nur den Inhalt.
 - **[Panorama-Karussell](docs/grafikdesigner.md#panorama-karussell)** verteilt ein Foto nahtlos auf zwei bis zehn Seiten. Bearbeite die Preise einzeln und wische vor dem Export durch die Vorschau.

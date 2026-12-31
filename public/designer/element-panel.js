@@ -35,7 +35,7 @@ export function elementPanel(ctx) {
     ${group ? btn('browse-elements', 'chevron-left', 'Alle Elemente', 'gd-plain') : ''}
     <label class="gd-search">${icon('search')}<input type="search" data-element-query aria-label="Elemente suchen" placeholder="${group === own ? 'Eigene Elemente' : group || 'Elemente'} suchen" maxlength="80" value="${esc(query)}"></label>
     ${group === own && canSave(ctx.s) ? saveButton() : ''}
-    ${!group ? `<div class="gd-piece-links" ${query ? 'hidden' : ''}>${drawEntry()}${btn('new-qr', 'qr', 'QR-Code', 'gd-soft')}${btn('new-chart', 'chart', 'Diagramme & Tabellen', 'gd-soft gd-data-entry')}${btn('browse-elements', 'folder', own, 'gd-soft', own)}</div>` : ''}
+    ${!group ? `<div class="gd-piece-links" ${query ? 'hidden' : ''}>${drawEntry()}${btn('new-qr', 'qr', 'QR-Code', 'gd-soft')}${btn('new-chart', 'chart', 'Diagramme & Tabellen', 'gd-soft gd-data-entry')}${btn('new-vector', 'route', 'SVG & Logos', 'gd-soft gd-svg-entry')}${btn('browse-elements', 'folder', own, 'gd-soft', own)}</div>` : ''}
     <div data-piece-list></div>
   </div>`;
 }
@@ -110,6 +110,10 @@ export function fillElements(ctx, body, thumbs) {
     (group === own && !query
       ? `<div class="gd-empty">${icon('folder')}<b>Noch keine eigenen Elemente</b>${canSave(ctx.s) ? '' : 'Wähle eine oder mehrere Ebenen im Motiv aus.'}</div>`
       : `<div class="gd-empty" role="status">Keine Treffer${btn('browse-elements', '', 'Alle Elemente', 'gd-soft')}</div>`);
+  if (query && !group && matches('Vektorgrafik SVG Logo Marke Zeichen Grafik Symbol Icon importieren')) {
+    list.querySelector('.gd-empty')?.remove();
+    list.insertAdjacentHTML('afterbegin', btn('new-vector', 'route', 'SVG & Logos', 'gd-soft'));
+  }
   if (query && !group && matches('QR-Link QR Code QR-Code QRCode Adresse URL Webseite Website Speisekarte')) {
     const empty = list.querySelector('.gd-empty');
     if (empty) empty.remove();
