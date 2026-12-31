@@ -7,7 +7,7 @@ import {chartTemplates} from './templates-charts.js';
 import {codeTemplates} from './templates-qr.js';
 import {photoTemplates} from './templates-textures.js';
 import {defaultSize, designSize, formatFor} from '../workflows/design-formats.mjs';
-import {createLayer, normalizeLayer, shorter, centerBox} from './layers.js';
+import {createLayer, normalizeLayer, shorter, centerBox, union, scaleItems} from './layers.js';
 import {
   marketTemplates,
   seasonalCirculars,
@@ -265,7 +265,32 @@ function freeFit(layer, from, to) {
 export function adaptPage(page, from, to) {
   const before = layoutFor(page, from),
     after = layoutFor(page, to);
+  // A freely composed group is one object for reflow. Positioning each of
+  // its members as a fraction of the canvas would tear logos and badges apart.
+  const situated = new Map();
+  const freeGroups = new Map();
+  for (const l of page.layers)
+    if (l.group) {
+      if (!freeGroups.has(l.group)) freeGroups.set(l.group, []);
+      freeGroups.get(l.group).push(l);
+    }
+  for (const group of freeGroups.values()) {
+    if (group.length < 2 || group.some(l => l.grid || l.panorama || before?.layers.some(m => m.id === l.id)))
+      continue;
+    const rect = union(group);
+    const scale = Math.min(to.width / from.width, to.height / from.height);
+    const w = rect.w * scale,
+      h = rect.h * scale;
+    const end = {
+      x: ((rect.x + rect.w / 2) * to.width) / from.width - w / 2,
+      y: ((rect.y + rect.h / 2) * to.height) / from.height - h / 2,
+      w,
+      h
+    };
+    for (const layer of scaleItems(group, rect, end)) situated.set(layer.id, layer);
+  }
   const layers = page.layers.map(item => {
+    if (situated.has(item.id)) return situated.get(item.id);
     const a = item.grid ? gridBox(item.grid, from) : before?.layers.find(l => l.id === item.id),
       b = item.grid ? gridBox(item.grid, to) : after?.layers.find(l => l.id === item.id);
     if (!a || !b) return freeFit(item, from, to);

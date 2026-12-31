@@ -55,6 +55,9 @@ export async function designLibrary({fetcher = globalThis.fetch.bind(globalThis)
     inspectDesign(data);
     const result = await call('/' + id, 'PUT', {version, data});
     if (result.id !== id || !result.version) throw Error('Speicherung nicht bestätigt.');
+    return rememberDesign(result, data);
+  }
+  function rememberDesign(result, data) {
     const summary = {...result, size: data.size, count: data.pages.length, name: data.name};
     const collection =
       data.kind === 'scene'
@@ -65,8 +68,21 @@ export async function designLibrary({fetcher = globalThis.fetch.bind(globalThis)
             ? 'templates'
             : 'designs';
     if (data.kind) summary.kind = data.kind;
-    index[collection] = [summary, ...index[collection].filter(d => d.id !== id)];
+    index[collection] = [summary, ...index[collection].filter(d => d.id !== result.id)];
     return result.version;
+  }
+  // A response can get lost after the server commits a new copy. Confirm
+  // only the exact requested document, under the same owner and scope.
+  async function saveNew(id, data) {
+    try {
+      return await save(id, null, data);
+    } catch (error) {
+      if (error.status && error.status < 500 && error.status !== 409) throw error;
+      const record = await get(id).catch(() => null);
+      if (!record || JSON.stringify(record.data) !== JSON.stringify(data)) throw error;
+      const {data: content, ...details} = record;
+      return rememberDesign(details, content);
+    }
   }
   async function remove({id, version}) {
     await call('/' + id, 'DELETE', {version});
@@ -107,7 +123,7 @@ export async function designLibrary({fetcher = globalThis.fetch.bind(globalThis)
   async function recentProducts() {
     return (await call('/product-photos')).photos;
   }
-  return {index, get, save, remove, upload, associate, setMarket, saveBrands, recentProducts};
+  return {index, get, save, saveNew, remove, upload, associate, setMarket, saveBrands, recentProducts};
 }
 
 // Serialize all writes, including the final flush before closing or handing a

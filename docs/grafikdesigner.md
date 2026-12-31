@@ -636,9 +636,23 @@ Das PDF enthält gerasterte RGB-Motive auf weißem Grund. Text, Fotos und QR-Cod
 
 Die Formatwahl enthält 77 Voreinstellungen für alle elf Takt-Kanäle, darunter ein Instagram-Karussell mit 1080 × 1350 Pixeln, eine Story mit 1080 × 1920 und eine Facebook-Linkvorschau mit 1200 × 630. Eigene Größen dürfen je Seite 160 bis 4096 Pixel und insgesamt bis zu zwölf Megapixel haben. Das längste Seitenverhältnis beträgt 6 zu 1.
 
-Wenn du das Format wechselst, kannst du eine Kopie anlegen und für diesen Kanal weiterbearbeiten. **Schutzbereich** blendet Orientierungslinien für Ränder oder Bedienelemente ein. Sie erscheinen nur im Editor. Prüfe Ausschnitt und Umbrüche bei jedem Wechsel.
+Wähle oben links die neue Größe. Takt zeigt dir den Ausschnitt, bevor du dich festlegst. Standardmäßig öffnest du eine Kopie. Wenn du das Original ändern möchtest, entferne in der Formatwahl das Häkchen bei **Als neue Version kopieren**. Du kannst diese Änderung in einem Schritt rückgängig machen.
 
-[![Vorschauen für unterschiedliche Seitenverhältnisse vor dem ZIP-Download](bilder/designer-formate.jpg)](bilder/designer-formate.jpg)
+### Mehrere Formate
+
+Öffne **Verwenden → Mehrere Formate**. Bei einem Karussell kannst du davor einzelne Seiten für die Ausgabe wählen. Alternativ erreichst du alle Seiten direkt über die Formatwahl oben links oder über die Suche mit **Strg + K**.
+
+[![Sechs Varianten desselben Wochenangebots im Vergleich](bilder/designer-formate.jpg)](bilder/designer-formate.jpg)
+
+1. Markiere bis zu acht Formate. Über **Format hinzufügen** kannst du auch eigene Maße eintragen.
+2. Öffne mit dem Stift die Vorschau einer Variante. **Automatisch** nutzt die Anordnung der Vorlage. **Einpassen** zeigt das Motiv vollständig. **Füllen** vergrößert es bis an den Rand und kann dabei Teile abschneiden. **Schutzbereich** rückt wichtige Inhalte in den empfohlenen Innenbereich.
+3. Tippe auf die Überschrift oder eine Produktgruppe, verschiebe sie und passe die Größe an den Ecken, mit zwei Fingern oder über Plus und Minus an. Mit den Pfeiltasten verschiebst du die Auswahl pixelweise, mit Umschalt in Zehnerschritten. Mit **Esc** löst du die Auswahl. Bei **Ganzes Motiv** bewegst du die freien Elemente gemeinsam.
+4. Über **Layout für alle Seiten** überträgst du diese Anordnung auf das Karussell im gewählten Format. Bei Bedarf bearbeitest du die Seiten danach einzeln. Prüfe insbesondere Textumbrüche und das Motiv am Rand. Die gestrichelte Hilfslinie bleibt im Editor.
+5. Mit **Übernehmen** kommst du zum Vergleich zurück. **Kopien speichern** legt unter **Meine Designs** ein bearbeitbares Design pro gewähltem Format ab. Über **Öffnen** kannst du direkt damit weiterarbeiten. **ZIP herunterladen** enthält die angepassten Bilder in ihrer jeweiligen Größe.
+
+[![Schutzbereich und Layouts einer Instagram-Story mit vier Produkten](bilder/designer-format-anpassen.jpg)](bilder/designer-format-anpassen.jpg)
+
+### Ausgabe
 
 | Unter **Verwenden** | Ergebnis |
 | --- | --- |
@@ -647,7 +661,7 @@ Wenn du das Format wechselst, kannst du eine Kopie anlegen und für diesen Kanal
 | **Beitrag planen** oder **In Beitrag übernehmen** | Öffnet den Editor oder fügt die gewählten Bilder in den geöffneten Beitrag ein. Die Veröffentlichung braucht weiterhin deine Freigabe. |
 | **In Mediathek** | Speichert die fertigen Bilder mit Alternativtext. Die Ebenen bleiben unter **Meine Designs** bearbeitbar. |
 | **Download** | Gibt JPEG oder PNG aus. PNG kann Transparenz bewahren. Mehrere Seiten erhältst du als ZIP. |
-| **Mehrere Formate als ZIP** | Passt jede gewählte Seite an bis zu acht Formate an. Bei mehr als 120 MiB teile die Auswahl auf. |
+| **Mehrere Formate** | Speichert Varianten als bearbeitbare Kopien oder lädt die fertigen Bilder als ZIP herunter. Bei mehr als 120 MiB teile die Auswahl auf. |
 
 Über das Stiftsymbol an einem aus dem Designer stammenden Bild kannst du das verknüpfte Design wieder öffnen und das Bild im Beitrag ersetzen. Einen selbst verfassten Beitragstext behält Takt bei. Wenn ein unveränderter Angebotstext zu genau diesem Einzelbild gehört, kannst du ihn beim Ersetzen ebenfalls aktualisieren. Ein bereits veröffentlichter Post bleibt unverändert.
 
