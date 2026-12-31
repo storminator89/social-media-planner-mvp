@@ -57,6 +57,17 @@ Die Filiale wechselt, das Sortiment bleibt. Ändere den Namen auf einer Seite un
 
 Bei selbst aufgebauten Seiten hilft ein eindeutiger Ebenenname. Benenne die Ebenen mit **F2** auf jeder Seite gleich, etwa „Filiale“. Gesperrte und ausgeblendete Ziele bleiben unverändert. **Detail** vergrößert den Ausschnitt, **Vorher** zeigt den Vergleich. Wähle die gewünschten Seiten und bestätige. Du kannst alles in einem Schritt rückgängig machen.
 
+## Zwischenablage
+
+Wähle ein Logo, ein Foto, Text oder mehrere Ebenen und drücke **Strg + C** oder **⌘ + C**. Per Touch geht das über **… → In Ablage kopieren**. Wechsle über den Zurück-Pfeil in ein anderes Design.
+
+![Kopierte Ebenen im Designer mit Originalposition und Vorschau](bilder/designer-ablage.jpg)
+
+- Öffne **Elemente → Zwischenablage** oder drücke **Strg + Umschalt + V**. Wähle eine Vorschau und füge sie an der Originalposition oder zentriert ein. Ziehe einen der drei jüngsten Einträge direkt aus **Elemente** an die gewünschte Stelle.
+- Für Text oder Fotos kannst du den Inhalt austauschen und das bestehende Layout behalten. Wähle zuerst das Ziel im Motiv und dann in der Ablage **Nur Text ersetzen** oder **Nur Foto ersetzen**. Bei einem Preis aktualisiert Takt auch den zugehörigen Rabatt.
+- **Strg + V** fügt die letzte per Tastatur kopierte Auswahl ein. Text von außerhalb wird zu einem eigenen Textfeld. Innerhalb eines Textfelds kannst du normal schreiben und einfügen. **Strg + X** schneidet entsperrte Ebenen aus. Am Mac gilt jeweils **⌘**.
+- Die acht letzten Auswahlen bleiben bis zum Schließen des Designers im aktuellen Tab. Für spätere Sitzungen nutze **… → Als Element speichern**.
+
 ## Im Designer suchen
 
 Öffne die Lupe oben im Editor oder drücke **Strg + K** (Mac **⌘ + K**). Außerhalb eines Textfelds geht auch **/**. Mit den Pfeiltasten wählst du einen Treffer, mit **Enter** öffnest du ihn. **Esc** führt zurück.

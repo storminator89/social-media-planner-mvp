@@ -1,3 +1,9 @@
+## Designer clipboard
+
+- Keep eight recent layer selections and copied styles available across designs in one editor session. Preserve grouping and scale to the destination format, or replace text or a photo inside its target.
+- Add a visual clipboard, native copy and cut, drag to place, keyboard shortcuts and plain-text paste. The system clipboard references an in-memory selection by a random token and can include plain text for text-only selections.
+- Test isolation, external image and text paste, grouped placement, expiration, undo and the signed-in journey between designs.
+
 ## Swipeable photo panoramas
 
 - Spread one photo over two to ten carousel pages. Adjust its crop as a unit with touch, wheel or keyboard, preview the swipe and keep captions and prices editable.

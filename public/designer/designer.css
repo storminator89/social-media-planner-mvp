@@ -10343,3 +10343,137 @@ dialog.gd-root:not([open]) {
     gap: 3px;
   }
 }
+
+/* Session clipboard */
+.gd-root.gd-clipboard {
+  width: min(820px, calc(100vw - 24px));
+}
+.gd-root.gd-clipboard .gd-pop-foot[hidden] {
+  display: none;
+}
+.gd-root.gd-clipboard .gd-pop-foot select {
+  max-width: 100%;
+  margin-right: auto;
+  width: auto;
+}
+.gd-root .gd-clip-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(158px, 100%), 1fr));
+  gap: 10px;
+}
+.gd-root .gd-clip-item {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  box-shadow: none;
+  background: transparent;
+  border: 0;
+}
+.gd-root .gd-clip-item > button:first-child {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  text-align: left;
+  padding: 5px 5px 11px;
+  gap: 3px;
+  background: #fff;
+  border: 2px solid #eeeff5;
+  border-radius: 16px;
+  cursor: pointer;
+  color: inherit;
+}
+.gd-root .gd-clip-item > button:first-child:hover {
+  border-color: #d1cbe9;
+}
+.gd-root .gd-clip-item > button[aria-pressed='true']:first-child {
+  border-color: var(--gd-active);
+  background: #f6f5ff;
+}
+.gd-root .gd-clip-item strong,
+.gd-root .gd-clip-item small {
+  display: block;
+  font-size: 14px;
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  margin-inline: 6px;
+}
+.gd-root .gd-clip-item small {
+  font-size: 12px;
+  color: #686681;
+}
+.gd-root .gd-clip-item .gd-icon {
+  position: absolute;
+  top: 11px;
+  right: 11px;
+  background: white;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  box-shadow: 0 2px 6px #211b4818;
+  color: #40385b;
+  border-radius: 50%;
+}
+.gd-root .gd-clip-item .gd-icon:hover {
+  background: #ffedf1;
+  color: #aa2936;
+}
+.gd-root .gd-clip-thumb {
+  background: repeating-conic-gradient(#dddde7 0 25%, #ececf4 0 50%) 0 0/18px 18px;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.gd-root .gd-clip-item .gd-clip-thumb {
+  display: grid;
+  place-items: center;
+  height: clamp(92px, 21dvh, 158px);
+  margin-bottom: 5px;
+  position: relative;
+}
+.gd-root .gd-clip-item canvas {
+  position: absolute;
+  width: 96%;
+  height: 96%;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 3px #201c411a);
+}
+.gd-root .gd-clip-hint {
+  margin-top: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  color: #676780;
+}
+@media (max-width: 560px) {
+  .gd-root .gd-clip-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .gd-root.gd-clipboard .gd-pop-body,
+  .gd-root.gd-clipboard .gd-pop-title,
+  .gd-root.gd-clipboard .gd-pop-foot {
+    padding: 10px;
+  }
+  .gd-root.gd-clipboard .gd-pop-foot {
+    gap: 6px;
+  }
+  .gd-root.gd-clipboard .gd-pop-foot select {
+    font-size: 14px;
+    padding-left: 9px;
+    min-width: 0;
+    flex: 1;
+  }
+  .gd-root.gd-clipboard .gd-pop-foot button {
+    padding-inline: 10px;
+  }
+}
+.gd-root .gd-clip-thumb.gd-clip-dark {
+  background: repeating-conic-gradient(#282841 0 25%, #31314b 0 50%) 0 0/18px 18px;
+}
+.gd-root .gd-clip-thumb.gd-clip-dark:hover {
+  border-color: #806df2;
+}

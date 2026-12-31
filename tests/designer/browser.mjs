@@ -273,6 +273,14 @@ export async function designerBrowser(context, origin, shots) {
     assert.equal(await field('price').inputValue(), '1,70 €');
     await click('panel', 'layers');
     await click('layer', 'item0-price');
+    const originalLayers = await page.locator('[data-layer-id]').count();
+    await page.keyboard.press('Control+c');
+    await page.keyboard.press('Control+v');
+    await wait('[data-save=saved]');
+    assert.equal(await page.locator('[data-layer-id]').count(), originalLayers + 1);
+    await click('undo');
+    await wait('[data-save=saved]');
+    assert.equal(await page.locator('[data-layer-id]').count(), originalLayers);
     await click('pass-layers');
     await wait('.gd-pass [data-pass] canvas[data-ready]');
     assert.equal(await page.locator('[data-gd=pass-mode][data-value=content]').count(), 0);
@@ -293,6 +301,11 @@ export async function designerBrowser(context, origin, shots) {
     assert.equal(await page.locator('.gd-cards .gd-card').count(), 1);
     await click('portrait-story', 'carnival-story');
     await wait('.gd-viewer.gd-fitted');
+    await locate('.gd-viewer').focus();
+    await page.keyboard.press('Control+Shift+v');
+    await wait('.gd-clipboard canvas[data-ready]');
+    assert.match(await locate('.gd-clip-item strong').textContent(), /1,70/);
+    await locate('.gd-clipboard [data-gd=dismiss]').click();
     assert.match(await locate('.gd-bar .gd-format').getAttribute('aria-label'), /Story.*1080 × 1920/);
     await click('panel', 'templates');
     const filter = locate('[data-template-filter]');

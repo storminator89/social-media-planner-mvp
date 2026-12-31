@@ -1,3 +1,4 @@
+import {designClipboard} from './clipboard.js';
 import {styleLibrary} from './style-catalog.js';
 import {defaultSize} from '../workflows/design-formats.mjs';
 import {designLibrary} from './library.js';
@@ -54,6 +55,7 @@ export async function openDesigner(host) {
     query: ''
   };
   const shared = {
+    board: designClipboard(),
     root,
     host,
     settings,
@@ -113,6 +115,7 @@ export async function openDesigner(host) {
     closed = true;
     current?.close();
     clearTimeout(messageId);
+    shared.board.clear();
     pictures.close();
     if (root.open) root.close();
     root.remove();

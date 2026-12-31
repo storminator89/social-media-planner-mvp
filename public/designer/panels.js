@@ -65,7 +65,7 @@ const names = {
   actions: 'Aktionen'
 };
 
-function actions(s) {
+function actions(s, board) {
   const item = s.item;
   return `<div class="gd-actions">
     ${item?.type === 'text' ? btn('edit', 'edit', 'Text bearbeiten') : ''}
@@ -74,6 +74,9 @@ function actions(s) {
     ${s.selected.some(l => l.type !== 'blank' && !l.hidden && l.opacity > 0) ? btn('save-element', 'folder', 'Als Element speichern') : ''}
     ${s.data.pages.length > 1 && canTransfer(s.selected) ? btn('pass-layers', 'pages', 'Auf Seiten übertragen') : ''}
     ${btn('duplicate', 'copy', 'Duplizieren')}
+    ${btn('copy', 'clipboard', 'In Ablage kopieren')}
+    ${s.locked ? '' : btn('cut', 'scissors', 'Ausschneiden')}
+    ${board.entries.length ? btn('clipboard', 'stack', 'Zwischenablage · ' + board.entries.length) : ''}
     ${btn('lock', s.locked ? 'unlock' : 'lock', s.locked ? 'Entsperren' : 'Sperren')}
     ${btn('hide', 'hidden', 'Ausblenden')}
     ${item ? btn('copy-style', 'brush', 'Stil kopieren') + btn('paste-style', 'palette', 'Stil einfügen') : ''}
@@ -304,7 +307,7 @@ export function sidePanels(ctx) {
         case 'layers':
           return layerList(ctx);
         case 'actions':
-          return actions(s);
+          return actions(s, ctx.board);
         case 'gradient':
           return gradientsPanel(ctx);
         case 'styles':

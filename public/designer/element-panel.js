@@ -1,3 +1,4 @@
+import {clipboardShelf} from './clipboard-ui.js';
 import {designLimits, designShapes, designArtwork} from '../workflows/design-model.mjs';
 import {drawEntry} from './stroke-panel.js';
 import {shapeGrid, drawShapes} from './appearances.js';
@@ -142,6 +143,7 @@ export function fillElements(ctx, body, thumbs) {
       thumbs.add(canvas, () => data.pages[0], data.size, 300);
     } else thumbs.add(canvas, async () => (await documentFor(ctx, item, true)).pages[0], item.size, 300);
   }
+  if (!all) clipboardShelf(ctx, list, thumbs);
 }
 
 export function adjustPanel(ctx) {

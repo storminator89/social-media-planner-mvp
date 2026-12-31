@@ -12,6 +12,10 @@ export const formatTitle = size => {
   return [channelName(format?.platform), format?.name].filter(Boolean).join(' · ');
 };
 const custom = {
+  clipboard:
+    'M9 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3 M9 3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3H9z M8 11h8 M8 16h6',
+  scissors: 'M8 6a3 3 0 1 0-6 0 3 3 0 0 0 6 0 M8 18a3 3 0 1 0-6 0 3 3 0 0 0 6 0 M7 8l14 13 M7 16 21 3',
+  stack: 'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5',
   panorama: 'M2 5Q12 8 22 5V19Q12 16 2 19ZM8.5 6.5V17M15.5 6.5V17',
   handle: 'M9 5h.2M15 5h.2M9 12h.2M15 12h.2M9 19h.2M15 19h.2',
   pages: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',

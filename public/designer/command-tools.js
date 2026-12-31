@@ -16,6 +16,15 @@ export function commandTools(tool, {s, assist, market, week}) {
     '',
     'Bild auf mehrere Seiten verteilen Foto teilen nahtlos Wischen Slider Bildband'
   );
+  tool(
+    'Zwischenablage',
+    'clipboard',
+    'clipboard',
+    '',
+    'Verlauf Auswahl kopieren einfügen ausschneiden ablage',
+    '',
+    'Strg + ⇧ + V'
+  );
   tool('Foto hochladen', 'upload', 'upload', '', 'Eigenes Bild importieren Logo Datei Upload');
   tool('Zeichnen', 'draw', 'start-draw', '', 'Stift Pinsel Freihand malen Linie', '', 'D');
   tool('Animieren', 'motion', 'animate', '', 'Animation Bewegungspfad Übergang Aktionsstil');
