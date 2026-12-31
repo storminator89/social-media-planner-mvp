@@ -1,3 +1,4 @@
+import {briefFrame} from './brief-layout.js';
 import {designLimits} from '../workflows/design-model.mjs';
 import {mockupPage, currentMockup, readPrint} from './mockup-model.js';
 import {panoramaTemplates} from './templates-panorama.js';
@@ -172,7 +173,9 @@ const pagesById = new Map(templates.flatMap(t => [t, ...(t.slides || [])]).map(t
 export const templateById = id => pagesById.get(id);
 export function updatePageNumbers(pages) {
   for (const [i, page] of pages.entries()) {
-    const series = ['Karussell', 'Panorama'].includes(templateById(page.template)?.category);
+    const series =
+      page.template?.startsWith('brief-') ||
+      ['Karussell', 'Panorama'].includes(templateById(page.template)?.category);
     if (!series && !page.template?.startsWith('offers-')) continue;
     const pad = n => String(n).padStart(2, '0');
     for (const item of page.layers) {
@@ -222,6 +225,8 @@ export function newDesign(item, size = defaultSize(), source) {
   return {schema: 1, name: item?.name || 'Mein Design', size: designSize(size), pages};
 }
 function layoutFor(page, size) {
+  const brief = briefFrame(page, size);
+  if (brief) return brief;
   const mock = currentMockup(page);
   if (mock) return mockupPage(size, mock.key, mock.print.source, readPrint(mock.print));
   const market = offerStyle(page.template);

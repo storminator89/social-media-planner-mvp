@@ -18,6 +18,19 @@ Wenn dein Firmenname auf mehreren Seiten steht, öffne **Suchen und ersetzen**. 
 
 Mit dem Herz unter einer Vorlage legst du sie unter **Favoriten** ab. **Zuletzt** zeigt die letzten zwölf verwendeten Vorlagen. Takt merkt sich beides in diesem Browser pro Konto. Du kannst im geöffneten Design unter **Vorlagen** suchen. Die Suche findet auch Texte auf den hinteren Seiten eines Karussells.
 
+## Aus Text
+
+Öffne **Designer → Aus Text**. Kommst du aus dem Beitragseditor, steht dein Text bereits im Feld. Du kannst einen eigenen Text einfügen oder mit einem Beispiel starten. Schon die erste Zeile dient als Überschrift. Vergleiche die sechs Layouts direkt im gewünschten Format.
+
+[![Die Ankündigung für das offene Keramikatelier in sechs bearbeitbaren Layouts](bilder/designer-aus-text.jpg)](bilder/designer-aus-text.jpg)
+
+1. Wähle **Einzelbild** oder **Karussell**. Für ein Karussell trennt eine Leerzeile die Absätze. Für feste Seitengrenzen setze `---` in eine eigene Zeile oder klicke zwischen zwei Wörter und wähle die Schere. Auf der Tastatur geht das mit **Strg + Eingabe** oder **⌘ + Eingabe**. Pro Design sind bis zu zehn Seiten möglich.
+2. Wähle eine Seite und dann ihr Foto. Mehrere Dateien verteilst du ab dieser Seite in der gewählten Reihenfolge. **Auf alle Seiten** wiederholt das Motiv. Lokale Dateien werden erst mit **Bearbeiten** in die Mediathek übernommen.
+3. Über **Farben** verwendest du die Farben des Layouts, des ersten Fotos oder einer hinterlegten Marke. Eine Marke kann auch Logo, Namen und Schriften mitbringen.
+4. Über **Vorschau** prüfst du die Seiten durch Wischen oder mit den Pfeiltasten. **Bearbeiten** öffnet die Ebenen im Designer. Unter **Verwenden** kannst du das fertige Motiv in den Beitrag übernehmen.
+
+Die Aufteilung und Gestaltung läuft im Browser. Über **KI-Text** und das Funkensymbol bei den Fotos öffnest du auf Wunsch Takt KI. Die Generierung startest du dort separat. Erzeugte KI-Bilder landen wie gewohnt direkt in der Mediathek.
+
 ## Beitragsvorschau
 
 Wähle oben das **Auge** oder drücke **P**. Wechsle zwischen Kanal und Format. So siehst du zum Beispiel, wo auf einem Story-Bild Name und Nachrichtenfeld liegen könnten. Mit **Nur Motiv** blendest du das Drumherum aus. Die Größen und Bedienelemente sind Annäherungen. Das Aussehen und die Freigabe zur Veröffentlichung hängen vom jeweiligen Dienst ab.
