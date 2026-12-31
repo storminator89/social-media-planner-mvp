@@ -1,3 +1,5 @@
+import {rememberSelection, clipboardDialog} from './clipboard-ui.js';
+import {pasteClip} from './clipboard.js';
 import {pageLayersDialog} from './page-layers-dialog.js';
 import {pageDialog} from './page-dialog.js';
 import {commandDialog} from './command-dialog.js';
@@ -177,26 +179,21 @@ function onSelection(ctx, key, value, e) {
     case 'edit':
       return stage.startText(item);
     case 'paint-style':
-      ctx.style = layerStyle(item);
-      stage.styleBrush(ctx.style);
+      ctx.board.style = layerStyle(item);
+      stage.styleBrush(ctx.board.style);
       return;
     case 'copy-style':
-      ctx.style = layerStyle(item);
+      ctx.board.style = layerStyle(item);
       ctx.notify('Stil kopiert.');
       return;
     case 'paste-style': {
-      if (!ctx.style || s.selected.some(l => l.type !== ctx.style.type))
+      if (!ctx.board.style || s.selected.some(l => l.type !== ctx.board.style.type))
         throw Error('Zuerst den Stil eines passenden Elements kopieren.');
-      return s.patch(l => applyStyle(l, ctx.style));
+      return s.patch(l => applyStyle(l, ctx.board.style));
     }
     case 'copy':
     case 'cut':
-      ctx.clipboard = structuredClone(s.selected);
-      if (key === 'cut') s.remove();
-      return;
-    case 'paste':
-      if (ctx.clipboard?.length) s.duplicate(ctx.clipboard);
-      return;
+      return rememberSelection(ctx, key === 'cut', e);
     case 'background-photo':
       if (item?.type === 'photo' && !s.locked)
         s.change(
@@ -306,6 +303,12 @@ export async function action(ctx, key, value = '', e) {
     if (key === 'end-brush') return;
   }
   if (!keepTyping(key, value)) stage.stopText();
+  if (key === 'clipboard') return clipboardDialog(ctx);
+  if (key === 'paste' || key === 'paste-clip') {
+    pasteClip(ctx, key === 'paste' ? ctx.board.latest : ctx.board.get(value));
+    if (ctx.narrow()) ctx.selectPanel('');
+    return;
+  }
   if (key === 'command') return commandDialog(ctx);
   if (key === 'page-grid') return pageDialog(ctx);
   if (key === 'pass-layers') return pageLayersDialog(ctx);

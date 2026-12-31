@@ -67,6 +67,7 @@ export function editor(shared, entry, index = 0, saveNow = false) {
   const narrow = () => window.matchMedia('(max-width: 860px)').matches;
   const ctx = {
     ...shared,
+    docId: entry.id || uid(),
     narrow,
     panel: '',
     ink: 'color',

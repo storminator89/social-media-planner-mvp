@@ -1,3 +1,4 @@
+import {clipboardPayload, pasteClip, plainLayer} from './clipboard.js';
 import {nudgeAxis} from './gradient-handles.js';
 import {insertElement} from './element-panel.js';
 import {nudgeControl} from './stroke-nodes.js';
@@ -30,6 +31,7 @@ const keyMap = [
   ['Mausrad im Zuschnitt', 'Bild am Zeiger vergrößern'],
   ['Strg + G', 'Gruppieren'],
   ['Strg + Umschalt + G', 'Gruppe auflösen'],
+  ['Strg + ⇧ + V', 'Zwischenablage öffnen'],
   ['Strg + D', 'Duplizieren'],
   ['Strg + C / V / X', 'Kopieren, einfügen, ausschneiden'],
   ['Alt + Strg + C / V', 'Stil kopieren und einsetzen'],
@@ -114,8 +116,8 @@ function shortcuts(e, ctx) {
     }
     if (k === 'g') return fire(shift ? 'ungroup' : 'group');
     if (e.altKey && ['c', 'v'].includes(k)) return fire(k === 'c' ? 'copy-style' : 'paste-style');
-    if (k === 'v' && ctx.clipboard?.length) return fire('paste');
-    if (s.ids.length && ['x', 'c', 'd'].includes(k)) return fire({x: 'cut', c: 'copy', d: 'duplicate'}[k]);
+    if (k === 'v' && shift && !stage.crop) return fire('clipboard');
+    if (s.ids.length && k === 'd') return fire('duplicate');
     return;
   }
   if (k === ' ') {
@@ -286,13 +288,38 @@ export function eventBindings(ctx) {
       upload(file, target || ctx.photoTarget);
     } else if (field.matches('input,textarea,select')) inputAction(ctx, field, true);
   });
+  function canvasEvent(e) {
+    return (
+      !e.defaultPrevented &&
+      !e.target.closest('input,textarea,select,.gd-inline,[contenteditable=true],.gd-popup') &&
+      !ctx.busy() &&
+      !stage.busy &&
+      !stage.drawing &&
+      !stage.edit.active &&
+      !stage.crop &&
+      !root.querySelector('dialog[open]')
+    );
+  }
+  for (const name of ['copy', 'cut'])
+    listen(name, e => {
+      if (!canvasEvent(e) || !s.ids.length || !window.getSelection()?.isCollapsed) return;
+      dispatch(name, '', e);
+    });
   listen('paste', e => {
-    if (e.target.closest('input,textarea,select,.gd-inline')) return;
-    const file = e.clipboardData?.files?.[0];
-    if (file?.type.startsWith('image/')) {
-      e.preventDefault();
+    if (!canvasEvent(e)) return;
+    const incoming = clipboardPayload(ctx.board, e.clipboardData);
+    if (!incoming) return;
+    e.preventDefault();
+    if (incoming.clip) return pasteClip(ctx, incoming.clip);
+    if (incoming.text) {
+      const layer = plainLayer(s, incoming.text);
+      if (layer) s.add([layer]);
+      return;
+    }
+    if (incoming.expired) return notify('Das kopierte Element ist nicht mehr in der Ablage.');
+    if (incoming.file) {
       upload(
-        file,
+        incoming.file,
         ctx.photoTarget ||
           (s.item?.type === 'blank' && !s.locked
             ? {blank: s.item, asLayer: true}
@@ -314,7 +341,9 @@ export function eventBindings(ctx) {
           ? {source: value}
           : gd === 'use-element'
             ? {element: value}
-            : null;
+            : gd === 'paste-clip'
+              ? {clip: value}
+              : null;
     if (dragged) e.dataTransfer.setData('text/plain', 'Takt');
   });
   function layerDrop(e) {
@@ -348,7 +377,7 @@ export function eventBindings(ctx) {
           place.row.dataset.dropSide = place.above ? 'above' : 'below';
         return;
       }
-      if (inside && dragged?.element && !stage.crop) {
+      if (inside && (dragged?.element || dragged?.clip) && !stage.crop) {
         root.classList.add('gd-dropping');
         return;
       }
@@ -388,6 +417,7 @@ export function eventBindings(ctx) {
     const item = targetAt(e);
     const target = item ? {id: item.id} : null;
     stage.stopText();
+    if (current?.clip) return pasteClip(ctx, ctx.board.get(current.clip), 'auto', at);
     if (current?.element) {
       void task('Element wird eingefügt', () => insertElement(ctx, current.element, at));
       return;
