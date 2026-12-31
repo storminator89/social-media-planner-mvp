@@ -462,6 +462,30 @@ export async function designerBrowser(context, origin, shots) {
     await openSymbol('<svg><text>Bitte in Pfade umwandeln</text></svg>');
     await wait('.gd-vector [role=alert]');
     assert.equal(await el('vector-place').isDisabled(), true);
+    const logoPng = await page.evaluate(() => {
+      const stamp = document.createElement('canvas');
+      stamp.width = 100;
+      stamp.height = 80;
+      const g = stamp.getContext('2d');
+      g.fillStyle = 'white';
+      g.fillRect(0, 0, 100, 80);
+      g.fillStyle = '#cc2233';
+      g.fillRect(10, 10, 80, 60);
+      g.fillStyle = '#118855';
+      g.fillRect(12, 30, 30, 25);
+      return stamp.toDataURL('image/png').split(',')[1];
+    });
+    await vectorFile.setInputFiles({
+      name: 'Logo.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(logoPng, 'base64')
+    });
+    await wait('.gd-trace:not([aria-busy]) [data-trace-ink="0"]');
+    assert.ok(await locate('[data-trace-check="remove"]').isChecked());
+    await click('trace-mode', 'ink');
+    await wait('.gd-trace:not([aria-busy]) [data-trace-key="threshold"]');
+    await click('trace-apply');
+    await wait('.gd-vector [data-svg-color="#211e36"]');
     await openSymbol(
       '<svg xmlns="http://www.w3.org/2000/svg"><g transform="translate(2 5)"><path fill="#186f47" d="M5 10H40V60H5Z"/><circle fill="#ffd690" cx="20" cy="24" r="8"/></g></svg>'
     );

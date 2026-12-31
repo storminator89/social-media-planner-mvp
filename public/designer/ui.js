@@ -12,6 +12,8 @@ export const formatTitle = size => {
   return [channelName(format?.platform), format?.name].filter(Boolean).join(' · ');
 };
 const custom = {
+  picker: 'M3 21l4-1L19 8l-3-3L4 17zM13 5l6 6M16 5l3-3q3-1 3 3l-3 3',
+  trace: 'M5 5h14v14H5zM3 3h4v4H3zm14 14h4v4h-4zM5 18C7 8 15 16 19 5',
   combine: 'M3 3h12v6h6v12H9v-6H3ZM9 15V9h6',
   nib: 'M4 20 7 6l10 3 3 8-16 3ZM4 20l6-6m1-4a2 2 0 1 1 0 4 2 2 0 1 1 0-4ZM10 4l2-2 10 10-2 2',
   duplicate:

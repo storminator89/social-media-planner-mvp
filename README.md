@@ -51,6 +51,7 @@ Die Screenshots zeigen die aktuelle Oberfläche mit Beispieldaten aus der fiktiv
 - Mit **[SVG & Logos](docs/grafikdesigner.md#svg-und-logos)** färbst du eigene Vektorgrafiken oder sechs mitgelieferte Signets um und platzierst sie im Motiv. Speichere die Gruppe als eigenes Element für die nächste Aktion.
 - Mit dem [Zeichenstift](docs/grafikdesigner.md#pfad-zeichnen) erstellst du eigene Formen und passt die Kurven von SVG-Logos direkt im Motiv an.
 - Unter [Formen kombinieren](docs/grafikdesigner.md#formen-kombinieren) kannst du eigene Konturen aus mehreren Formen bauen oder mit einem der zwölf [Gutscheine](docs/grafikdesigner.md#gutscheine) beginnen.
+- [Aus einer PNG-Datei wird ein Logo mit editierbaren Farben](docs/grafikdesigner.md#bilder-in-pfade-umwandeln). Wähle Farben, Stempel oder Silhouette und speichere die Formen als Ebenen oder SVG.
 - Per [Rechtsklick oder **…**](docs/grafikdesigner.md#aktionen-direkt-am-motiv) wählst du auch das Foto unter einem Aufkleber aus. Zeige auf eine Miniatur und der Rahmen im Motiv verrät, welche Ebene du triffst.
 - Mit der **[Zwischenablage](docs/grafikdesigner.md#zwischenablage)** übernimmst du Logos, Texte und ganze Ebenengruppen aus anderen Designs. Ziehe sie ins Motiv oder ersetze nur den Inhalt.
 - **[Panorama-Karussell](docs/grafikdesigner.md#panorama-karussell)** verteilt ein Foto nahtlos auf zwei bis zehn Seiten. Bearbeite die Preise einzeln und wische vor dem Export durch die Vorschau.
