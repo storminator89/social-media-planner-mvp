@@ -1,3 +1,9 @@
+## Plan one post with a different design for each channel
+
+- Pick a layout and one or more eligible pages for each network. Keep the post editor’s existing channel order, caption and appointment. Label manual image handoffs.
+- Save editable copies and their linked images through the private design and media libraries. Confirm the full set before populating the composer. Leave scheduling to the user.
+- Check scoped media references, channel limits, subset page numbering, interrupted saves, stale copies and the signed-in browser workflow.
+
 ## Adjust multiple formats and keep editable copies
 
 - Preview single or batch resizes, choose automatic reflow, fit, fill or safe placement and fine-tune elements, groups and pages with a mouse, touch or keyboard. Keep freely grouped artwork together across aspect ratios.

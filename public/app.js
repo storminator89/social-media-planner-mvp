@@ -596,6 +596,23 @@ function renderMediaEditor() {
     draft: state.posts?.find(post => post.id === editingId)?.status === 'draft',
     saving, mediaSource, videoURLs: videoPreviewURLs, preservedOriginalLink
   });
+  if(composerChannelMedia&&!composerRestoredWorkspace&&!state.posts?.find(p=>p.id===editingId)?.channelMediaItems){
+    const lock=$('#channel-media-lock');
+    const clear=document.createElement('button');
+    clear.type='button';
+    clear.className='button subtle';
+    clear.id='remove-channel-images';
+    clear.textContent='Kanalbilder entfernen';
+    clear.disabled=saving||mediaLoading;
+    clear.onclick=()=>{
+      if(saving||mediaLoading||workspaceRestoring||workspacePlannerReading||!composerChannelMedia)return;
+      composerChannelMedia=null;channelPreviewIndex={};
+      composerImages.reset();composerMedia=null;
+      refreshMediaFocus();
+      notify('Bilder entfernt. Sie bleiben in der Mediathek.');
+    };
+    lock.replaceChildren('Je Kanal ein eigenes Motiv. ',clear);
+  }
 }
 function refreshMediaFocus(action=null){
   renderMediaEditor();renderPreview();
@@ -2825,12 +2842,17 @@ async function showDesigner(button,season){
   const original=inEditor?editorSnapshot():null;
   const textTarget=activeTextTarget;
   const channels=inEditor?editorPost().channels:[];
+  const postingChannels=()=>!replacing&&(!inEditor||(!composerImages.length&&!composerChannelMedia&&!composerCover&&
+    !editorTimeLocked()&&!composerIdeaFingerprint&&!composerRestoredWorkspace&&!composerMissingMedia&&
+    (!editingId||state.posts.find(post=>post.id===editingId)?.status==='draft')))
+    ?state.channels.filter(c=>c.enabled!==false).map(c=>c.id):[];
   designerOpening=true;
   try{
-    const {openDesigner}=await import('./designer/index.js');
+    const {openDesigner,channelImages}=await import('./designer/index.js');
     if(blocked()||inEditor!==$('#composer').open)return;
     await openDesigner({
       season,
+      postingChannels:postingChannels(),
       channel:channels[0]||(channel!=='all'?channel:undefined),channels,inEditor,source,images,replacing,
       previewText(id){
         if(!inEditor||composerGeneration!==generation||!$('#composer').open)return '';
@@ -2847,7 +2869,7 @@ async function showDesigner(button,season){
         store.rememberGalleryImage(record);
         document.dispatchEvent(new Event('takt-gallery-changed'));
       },
-      async attach(media,caption,platform){
+      async attach(media,caption,platform,byChannel){
         // A clip enters the same transaction as a local video. Do not silently
         // discard existing media, channels or the user's pending caption.
         const clip=media instanceof File&&isVideoMedia(media);
@@ -2857,16 +2879,27 @@ async function showDesigner(button,season){
           (inEditor&&(editorSnapshot()!==original||activeTextTarget!==textTarget||composerChannelMedia))){
           throw Error(clip?'Beitrag geändert. Bitte öffne ihn erneut.':'Beitrag geändert. Die Bilder sind in der Mediathek verfügbar.');
         }
+        const planned=byChannel?channelImages(byChannel,media,postingChannels(),channels,images()):null;
         let created=false;
         if(!inEditor){
           const enabled=state.channels.find(c=>c.id===platform&&c.enabled!==false);
-          const targets=enabled?[enabled.id]:defaultPostChannels(state.channels,channel,false);
+          const targets=planned?.targets??(enabled?[enabled.id]:defaultPostChannels(state.channels,channel,false));
           openComposer(null,null,false,{fromLibrary:true,channels:targets});
           created=$('#composer').open&&!editingId&&!composerImages.length;
           if(!created)throw Error(clip?'Bitte öffne einen leeren Beitrag.':'Bitte die Bilder aus der Mediathek wählen.');
         }
         try{
-          if(clip){
+          if(planned){
+            // All images and the complete ordered map have been checked. Adopt
+            // them in one synchronous edit, leaving an existing draft intact.
+            if(inEditor&&!channels.length)renderComposerChannels(planned.targets);
+            composerImages.reset(planned.map[planned.targets[0]]);
+            composerMedia=composerImages.selected;
+            composerChannelMedia=planned.targets.length>1?planned.map:null;
+            channelPreviewIndex={};
+            renderMediaEditor();renderVariantTabs();renderPreview();
+            $('#variant-announcement').textContent='Bilder für '+planned.targets.map(id=>CHANNELS.find(c=>c.id===id).name).join(', ')+' übernommen.';
+          }else if(clip){
             if(!await readVideo(media))throw Error('Video konnte nicht übernommen werden. Bitte eine andere Ausgabe wählen.');
           }else if(!await openSavedImages(media,replacing?'replace':'add'))throw Error('Bilder in der Mediathek gespeichert. Bitte erneut auswählen.');
         }catch(error){

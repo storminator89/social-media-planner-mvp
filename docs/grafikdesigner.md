@@ -652,6 +652,19 @@ Wähle oben links die neue Größe. Takt zeigt dir den Ausschnitt, bevor du dich
 
 [![Schutzbereich und Layouts einer Instagram-Story mit vier Produkten](bilder/designer-format-anpassen.jpg)](bilder/designer-format-anpassen.jpg)
 
+### Kanalbilder
+
+Öffne **Verwenden → Mehrere Formate → Beitrag planen**. Mit einem Hochformat für Instagram, einem Quadrat für Facebook und einem Querformat für LinkedIn erhältst du einen Beitrag mit drei passenden Bildern.
+
+[![Dasselbe Wochenangebot für Instagram, Facebook und LinkedIn](bilder/designer-kanalbilder.jpg)](bilder/designer-kanalbilder.jpg)
+
+1. Über **Kanal hinzufügen** kannst du weitere aktive Kanäle auswählen. Hast du den Designer aus einem Beitrag mit bereits gewählten Kanälen geöffnet, bleibt diese Auswahl erhalten. Dafür muss im Beitrag noch Platz für die komplette Auswahl sein. Bei vorhandenen Medien kannst du über die normale Ausgabe weitere Bilder ergänzen.
+2. Wähle je Kanal ein Format und bei mehreren Seiten die gewünschten Bilder. Der Stift öffnet die Layoutvorschau. Für Instagram erzeugt Takt ein JPEG. Transparente Bereiche erscheinen darin weiß. Storys, Profilbilder und Banner bleiben separate Grafiken für die manuelle Verwendung.
+3. Überprüfe den Angebotstext und die Alternativtexte. **Zum Beitrag** speichert bearbeitbare Kopien unter **Meine Designs** und die ausgewählten Bilder in der Mediathek. In einem bereits geöffneten Beitrag bleibt dein eigener Text erhalten.
+4. Wechsle im Beitragseditor zwischen den Kanälen und prüfe das jeweilige Motiv. Erst dort speicherst du einen Entwurf oder legst den Termin fest. **Manuell** heißt, dass du die Bilder selbst auf der Plattform einstellst.
+
+Mit **Kanalbilder entfernen** kannst du die neue Bildauswahl vor dem Speichern aus dem Beitrag nehmen. Die gespeicherten Dateien bleiben erhalten.
+
 ### Ausgabe
 
 | Unter **Verwenden** | Ergebnis |

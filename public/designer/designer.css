@@ -16508,3 +16508,321 @@ dialog.gd-root:not([open]) {
     gap: 9px;
   }
 }
+
+/* Channel variants share the same page proof as the editable format grid. */
+.gd-root.gd-variant-post {
+  width: min(770px, calc(100vw - 20px));
+  overflow: hidden;
+}
+.gd-root .gd-route-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+.gd-root .gd-route-body > * {
+  flex: none;
+}
+.gd-root .gd-post-list article {
+  display: grid;
+  grid-template-columns: minmax(192px, 235px) minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  border-bottom: 1px solid var(--gd-line);
+  padding: 14px 0;
+}
+.gd-root .gd-post-list article:first-child {
+  padding-top: 0;
+}
+.gd-root .gd-post-controls {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.gd-root .gd-post-name,
+.gd-root .gd-post-pick,
+.gd-root .gd-post-extra {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.gd-root .gd-post-name {
+  min-height: 32px;
+}
+.gd-root .gd-post-name > .takt-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--gd-active);
+}
+.gd-root .gd-post-name b {
+  font-size: 15px;
+}
+.gd-root .gd-post-name small {
+  font-size: 11px;
+  color: var(--gd-muted);
+  background: var(--gd-bg);
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.gd-root .gd-post-name .gd-btn {
+  margin-left: auto;
+  color: var(--gd-muted);
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+}
+.gd-root .gd-post-pick select {
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+  appearance: auto;
+  padding: 0 7px;
+  min-height: 38px;
+}
+.gd-root .gd-post-pick .gd-btn {
+  background: var(--gd-bg);
+}
+.gd-root .gd-route-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 4px;
+  overscroll-behavior-x: contain;
+}
+.gd-root .gd-route-strip:has(> button:only-child) {
+  justify-content: flex-end;
+}
+.gd-root .gd-route-strip button {
+  display: grid;
+  flex: 0 0 96px;
+  height: 117px;
+  align-items: center;
+  justify-items: center;
+  position: relative;
+  padding: 5px;
+  border: 2px solid transparent;
+  background: var(--gd-bg);
+  cursor: pointer;
+  border-radius: 9px;
+}
+.gd-root .gd-route-strip button:only-child {
+  flex-basis: 174px;
+  height: 130px;
+}
+.gd-root .gd-route-strip button canvas {
+  width: auto;
+  height: auto;
+  max-height: 101px;
+  max-width: 81px;
+  box-shadow: var(--gd-shadow);
+}
+.gd-root .gd-route-strip button:only-child canvas {
+  max-height: 114px;
+  max-width: 158px;
+}
+.gd-root .gd-route-strip button[aria-pressed='true']:not(:only-child) {
+  border-color: var(--gd-active);
+  background: var(--gd-tint);
+}
+.gd-root .gd-route-strip button span,
+.gd-root .gd-route-strip button i {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  left: 2px;
+  bottom: 2px;
+  color: var(--gd-ink);
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  width: 21px;
+  height: 21px;
+  border-radius: 6px;
+}
+.gd-root .gd-route-strip button i {
+  left: auto;
+  bottom: auto;
+  right: 2px;
+  top: 2px;
+  background: var(--gd-active);
+  color: white;
+  border-radius: 50%;
+}
+.gd-root .gd-route-strip button i svg {
+  width: 14px;
+}
+.gd-root .gd-route-strip button[aria-pressed='false'] i,
+.gd-root .gd-route-strip button:only-child i {
+  display: none;
+}
+.gd-root .gd-route-strip button:not(:only-child):hover {
+  background: var(--gd-tint);
+}
+.gd-root .gd-post-extra {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.gd-root .gd-post-extra .gd-post-add {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  gap: 6px;
+  padding: 0 10px;
+  height: 40px;
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--gd-tint);
+  color: var(--gd-active);
+  border-radius: 11px;
+}
+.gd-root .gd-post-add:focus-within {
+  box-shadow: var(--gd-focus);
+}
+.gd-root .gd-post-add select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.gd-root .gd-post-alt summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gd-muted);
+}
+.gd-root .gd-post-alt label {
+  margin-top: 9px;
+}
+.gd-root .gd-route-foot small {
+  margin-right: auto;
+  max-width: 46%;
+}
+@media (min-width: 601px) {
+  .gd-root .gd-post-single:has(article + article) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(208px, 1fr));
+    gap: 22px 14px;
+  }
+  .gd-root .gd-post-single:has(article + article) article {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0;
+    gap: 6px;
+    border: 0;
+  }
+  .gd-root .gd-post-single:has(article + article) .gd-route-strip {
+    grid-row: 1;
+    overflow: visible;
+    padding: 0;
+  }
+  .gd-root .gd-post-single:has(article + article) .gd-route-strip button:only-child {
+    flex-basis: 100%;
+    height: clamp(128px, 25dvh, 227px);
+    min-width: 0;
+    background: #f3f4f8;
+    border-radius: 13px;
+    transition: background 0.16s;
+  }
+  .gd-root .gd-post-single:has(article + article) .gd-route-strip button:only-child canvas {
+    max-width: min(100%, 302px);
+    max-height: calc(clamp(128px, 25dvh, 227px) - 25px);
+    box-shadow:
+      0 2px 6px #13142b1c,
+      0 6px 16px #2320440d;
+  }
+  .gd-root .gd-post-single .gd-route-strip button:only-child:hover {
+    background: var(--gd-tint);
+  }
+  .gd-root .gd-post-single:has(article:only-child) article {
+    grid-template-columns: 1fr 1fr;
+  }
+  .gd-root .gd-post-single:has(article:only-child) .gd-route-strip button {
+    flex-basis: 100%;
+    height: 165px;
+  }
+  .gd-root .gd-post-single:has(article:only-child) .gd-route-strip canvas {
+    max-height: 146px;
+    max-width: 246px;
+  }
+}
+@media (max-width: 740px) {
+  .gd-root .gd-route-foot small {
+    max-width: none;
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 600px) {
+  .gd-root .gd-set-foot [data-gd='set-plan'] {
+    grid-column: 1/-1;
+  }
+  .gd-root.gd-variant-post {
+    width: 100%;
+    max-height: 100dvh;
+    border-radius: 0;
+    height: 100dvh;
+  }
+  .gd-root.gd-variant-post .gd-route-body {
+    flex: 1;
+    padding: 13px;
+    gap: 12px;
+  }
+  .gd-root.gd-variant-post .gd-pop-title,
+  .gd-root.gd-variant-post .gd-route-foot {
+    padding: 10px;
+    gap: 6px;
+  }
+  .gd-root .gd-route-foot .gd-btn {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .gd-root .gd-post-list article {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+  .gd-root .gd-post-list article:has(.gd-route-strip button:only-child) {
+    grid-template-columns: minmax(0, 1fr) 90px;
+  }
+  .gd-root .gd-route-strip button,
+  .gd-root .gd-route-strip button:only-child {
+    flex-basis: 82px;
+    height: 101px;
+  }
+  .gd-root .gd-route-strip button canvas,
+  .gd-root .gd-route-strip button:only-child canvas {
+    max-width: 68px;
+    max-height: 87px;
+  }
+  .gd-root .gd-post-name,
+  .gd-root .gd-post-pick {
+    gap: 4px;
+  }
+  .gd-root .gd-post-name b {
+    font-size: 14px;
+  }
+  .gd-root .gd-post-name small {
+    padding: 2px 4px;
+    font-size: 10px;
+  }
+  .gd-root .gd-post-controls > small,
+  .gd-root .gd-route-foot small {
+    font-size: 12px;
+  }
+  .gd-root .gd-post-name > .takt-icon {
+    width: 18px;
+    height: 18px;
+  }
+}
+@media (max-height: 460px) {
+  .gd-root.gd-variant-post .gd-pop-title,
+  .gd-root.gd-variant-post .gd-route-foot {
+    padding: 6px 12px;
+  }
+  .gd-root .gd-route-foot small {
+    flex: 1;
+    font-size: 12px;
+  }
+}
