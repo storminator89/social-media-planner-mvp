@@ -52,9 +52,15 @@ test('every template renders as validated layers in every size. Edited content a
       inspectDesign(design);
       const resized = resizeDesign(original, size);
       inspectDesign(resized);
+      // Illustrated posters have format-specific decoration. Compare those
+      // layers with a fresh target and still require the deletion to stick.
+      const expected = template.id.startsWith('motiv-')
+        ? design.pages[0].layers.filter(l => l.id !== 'logo').map(l => l.id)
+        : order;
       assert.deepEqual(
         resized.pages[0].layers.map(l => l.id),
-        order
+        expected,
+        template.id + ' / ' + size.id
       );
       assert.equal(resized.pages[0].layers.find(l => l.id === headline.id).text, headline.text);
       for (const layer of design.pages[0].layers.filter(l => l.type === 'text' && l.text && !l.hidden)) {

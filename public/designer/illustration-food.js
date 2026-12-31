@@ -4,7 +4,7 @@ export const foodGraphics = [
   {
     id: "ramenbowl",
     title: "Ramen Club",
-    sub: "Shoyu mit Ei und Frühlingszwiebeln",
+    sub: "Shoyu mit Ei und Lauch",
     brand: "MISO BAR",
     hint: "MI · AB 18 UHR",
     layout: "arch",
@@ -30,10 +30,11 @@ export const foodGraphics = [
   {
     id: "tacotime",
     title: "Taco Loco",
-    sub: "Limette, Mais und jede Menge Chili",
+    sub: "Mais, Chili und Limette",
     brand: "LA CALLE",
     hint: "DIENSTAG · 2 FÜR 1",
-    layout: "tilt",
+    layout: "cantina",
+    previousLayout: "tilt",
     label: "Taco mit Limette",
     style: "mint",
     tags: "Mexiko mexikanisch Tortilla Mais Streetfood Zitrone",

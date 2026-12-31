@@ -10,10 +10,13 @@
 
 [![Die Galerie mit den ersten Illustrationen auf Desktop](bilder/designer-illustrationen.jpg)](bilder/designer-illustrationen.jpg)
 
-- Öffne eine Vorlage. Ändere Text, Termin und gegebenenfalls Preise direkt im Design. Mit **Layout** probierst du eine neue Anordnung aus. Die ersten 100 Vorlagen bieten 22 Plakatlayouts und drei Angebotslayouts. Im Atelier stehen 50 Plakatlayouts und sechs Angebotslayouts zur Auswahl. Die Preisfelder bleiben beim Wechsel verknüpft.
+- Öffne eine Vorlage. Ändere Text, Termin und gegebenenfalls Preise direkt im Design. Mit **Layout** probierst du eine neue Anordnung aus. Die ersten 100 Vorlagen bieten 41 Plakatlayouts und drei Angebotslayouts. Im Atelier stehen 50 Plakatlayouts und sechs Angebotslayouts zur Auswahl. Die Preisfelder bleiben beim Wechsel verknüpft.
+- Probiere „Spiegelsaal“, „Laufbahn“ oder „Medaillon“ mit deiner eigenen Illustration oder einem Foto aus. Beim Formatwechsel passt Takt die Schriftfarbe und die Flächen hinter dem Text an. Deine eigenen Texte, geänderten Farben und Schriften bleiben erhalten.
 - Die 5.616 Formen haben deutsche Ebenennamen. Beim Segelboot findest du in **Ebenen** etwa „Großsegel“, „Bootsrumpf“ und „Möwe links“. So kannst du gezielt kleine Details verändern.
 - Für ein einzelnes Motiv in deinem eigenen Layout öffne **Elemente → Illustrationen**. Klicke auf das Motiv oder ziehe es an die gewünschte Stelle.
 - Verschiebe und skaliere die Gruppe als Ganzes. Über **Bearbeiten** änderst du die Farben. **Gruppe auflösen** gibt jede Form einzeln frei, zum Beispiel die Sonne, den Rumpf oder ein Segel. Bei ausgewählter Vektorgruppe kannst du sie auch als **SVG** exportieren.
+
+[![Das Motiv „Seidentage“ in der Vorschau mit dem Layout „Rampenlicht“](bilder/designer-plakatlayouts.jpg)](bilder/designer-plakatlayouts.jpg)
 
 ### Atelier
 

@@ -14,7 +14,7 @@ function cover(b) {
   });
   const box = at([6, 29, 60, 44], [51, 6, 36, 84]);
   shape('shade', 'rect', fg, box, {opacity: 0.075});
-  figure(at([6, 27.5, 88, 49], [42, 8, 53, 84]));
+  figure(at([6, 27.5, 88, 49], [45.5, 8, 50.5, 84]));
   strap({
     box: at([5, 77, 90, 10], [4, 49, 36, 19]),
     face: 'sourceserif4',

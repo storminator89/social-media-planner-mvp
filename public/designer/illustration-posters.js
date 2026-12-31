@@ -30,10 +30,9 @@ function tilt(b) {
   const {at, shape, text, fg, wide, entry, figure, mast, strap, foot, paper} = b;
   const upper = at([6, 12, 88, 18], [4, 17, 42, 26]);
   for (let i = 0; i < 3; i++)
-    shape('stripe' + i, 'rect', paper, at([-16, 33 + i * 12, 134, 9], [53, 14 + i * 23, 70, 14]), {
-      angle: wide ? -8 : -14,
-      group: 'speed',
-      bleed: !wide
+    shape('stripe' + i, 'rect', paper, at([-19, 34 + i * 9.5, 138, 7.6], [53, 14 + i * 23, 70, 14]), {
+      angle: wide ? -8 : -11,
+      group: 'speed'
     });
   mast();
   figure(at([7, 30, 86, 39], [49, 8, 48, 81]));
@@ -115,7 +114,7 @@ function ribbon(b) {
     weight: 850,
     align: wide ? 'left' : 'center'
   });
-  figure(at([4, 28, 92, 42], [47, 6, 49, 86]));
+  figure(at(entry.id === 'teamshake' ? [4, 28, 92, 38.5] : [4, 28, 92, 42], [47, 6, 49, 86]));
   shape('tape', 'rect', accent, at([5, 69, 90, 13], [4, 45, 39, 20]), {angle: -5, group: 'note'});
   strap({
     group: 'note',
@@ -130,7 +129,7 @@ function ribbon(b) {
 }
 function zine(b) {
   const {at, wide, shape, text, entry, fg, figure, mast, strap, tag, accent, paper} = b;
-  shape('burst', 'burst', paper, at([4, 23, 92, 54], [46, 5, 53, 90]), {angle: 11});
+  shape('burst', 'burst', paper, at([4, 27.5, 92, 45], [46, 5, 53, 90]), {angle: 11});
   mast({box: at([5, 2, 75, 7], [4, 5, 39, 8])});
   shape('bars', 'stripes', fg, at([81, 3, 14, 5], [31, 5, 11, 6]), {angle: 6});
   text(

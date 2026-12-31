@@ -4,7 +4,7 @@ export const soundGraphics = [
   {
     id: "catvinyl",
     title: "Vinyl Cats",
-    sub: "Soul und Funk bis spät in die Nacht",
+    sub: "Soul und Funk auf Vinyl",
     brand: "DIE RILLE",
     hint: "FR · 22 UHR",
     layout: "tilt",
@@ -17,7 +17,7 @@ export const soundGraphics = [
   {
     id: "soundfruit",
     title: "Groove Bar",
-    sub: "Bässe und Drinks auf der Dachterrasse",
+    sub: "Drinks auf dem Dach",
     brand: "OBSTWERK",
     hint: "SAMSTAG · 20 UHR",
     layout: "block",
@@ -69,7 +69,7 @@ export const soundGraphics = [
   {
     id: "brasssolo",
     title: "Jazz im Hof",
-    sub: "Blech und Beats unter den Linden",
+    sub: "Blech und Beats im Hof",
     brand: "BLAUE STUNDE",
     hint: "SO · 17 UHR",
     layout: "serif",

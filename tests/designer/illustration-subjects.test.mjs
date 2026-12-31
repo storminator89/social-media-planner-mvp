@@ -92,7 +92,7 @@ test('A replacement illustration follows every placement and remains editable ac
   drawing(p)[1].vector.paths[0].knots[0] += 1;
   p.layers = p.layers.filter(l => l.id !== 'art-catvinyl-2');
   const source = layoutSource(replaced, 0);
-  assert.equal(source.choices.length, 22);
+  assert.equal(source.choices.length, 41);
   for (const choice of source.choices) {
     const page = switchPage(source, choice.id).page;
     assert.equal(printVariant(page.template).subject.id, 'catvinyl');

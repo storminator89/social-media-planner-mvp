@@ -46,9 +46,9 @@ test('every one of the 200 templates takes a real photo layer without putting pr
   }
 });
 
-test('photo frames leave lettering clear in each combination of 25 stock layouts and 77 named formats', () => {
+test('photo frames leave lettering clear in each combination of 44 stock layouts and 77 named formats', () => {
   const choices = ['sailday', 'citrusbox'].flatMap(id => printChoices(printVariant('motiv-' + id), media));
-  assert.equal(choices.length, 25);
+  assert.equal(choices.length, 44);
   for (const choice of choices)
     for (const size of designFormats) {
       const p = choice.template.create(size),
