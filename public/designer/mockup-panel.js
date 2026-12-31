@@ -55,6 +55,7 @@ export function mockupView(list, edit) {
       <div class="gd-mock-source"><label><span>Motiv</span><select data-mock-source>${sources(list)}</select></label>${small('mock-file', 'upload', 'Eigenes Bild oder SVG öffnen')}
       <input type="file" data-mock-file hidden accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"></div>
       <div class="gd-mock-scenes" role="group" aria-label="Szene">${choices()}</div>
+      ${btn('mock-custom', 'image-plus', 'Eigene Szene', 'gd-outline', '', 'aria-pressed="false"')}
       <div class="gd-mode-row" role="group" aria-label="Einpassen">
         ${tabs(
           [

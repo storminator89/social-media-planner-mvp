@@ -41,6 +41,7 @@ export async function designLibrary({fetcher = globalThis.fetch.bind(globalThis)
   if (!/^[a-f0-9]{64}$/.test(index.scope) || !Array.isArray(index.designs) || !Array.isArray(index.outputs))
     throw Error('Die Designs konnten nicht geladen werden.');
   scope = index.scope;
+  index.scenes = index.designs.filter(d => d.kind === 'scene');
   index.templates = index.designs.filter(d => d.kind === 'template');
   index.elements = index.designs.filter(d => d.kind === 'element');
   index.designs = index.designs.filter(d => !d.kind);
@@ -56,7 +57,13 @@ export async function designLibrary({fetcher = globalThis.fetch.bind(globalThis)
     if (result.id !== id || !result.version) throw Error('Speicherung nicht bestätigt.');
     const summary = {...result, size: data.size, count: data.pages.length, name: data.name};
     const collection =
-      data.kind === 'element' ? 'elements' : data.kind === 'template' ? 'templates' : 'designs';
+      data.kind === 'scene'
+        ? 'scenes'
+        : data.kind === 'element'
+          ? 'elements'
+          : data.kind === 'template'
+            ? 'templates'
+            : 'designs';
     if (data.kind) summary.kind = data.kind;
     index[collection] = [summary, ...index[collection].filter(d => d.id !== id)];
     return result.version;
@@ -65,6 +72,7 @@ export async function designLibrary({fetcher = globalThis.fetch.bind(globalThis)
     await call('/' + id, 'DELETE', {version});
     index.designs = index.designs.filter(d => d.id !== id);
     index.elements = index.elements.filter(d => d.id !== id);
+    index.scenes = index.scenes.filter(d => d.id !== id);
     index.templates = index.templates.filter(d => d.id !== id);
     index.outputs = index.outputs.filter(o => o.designId !== id);
   }

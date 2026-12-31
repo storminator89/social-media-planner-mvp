@@ -49,12 +49,16 @@ export function mockupStage(dialog, size, pictures, ready) {
       .load(source)
       .then(image => {
         if (!image || !dialog.open) return;
-        tile(key, previousProof);
+        if (typeof key === 'string') tile(key, previousProof);
         ready();
       })
       .catch(() => {
         previews.delete(key);
         if (!dialog.open) return;
+        if (typeof key !== 'string') {
+          ready();
+          return;
+        }
         const btn = q('[data-value="' + key + '"]');
         btn.classList.add('gd-unavailable');
         btn.title = 'Erneut laden';

@@ -33,16 +33,27 @@ export const scenes = Object.freeze({
     scale: 94
   }
 });
-const W = 1122,
-  H = 1402;
+export function sceneInfo(key) {
+  if (typeof key === 'string') return {...scenes[key], width: 1122, height: 1402};
+  const {name, surface} = key;
+  const area = surface.corners.map((n, i) => (n * (i % 2 ? surface.height : surface.width)) / 10000);
+  return {...surface, name, area};
+}
+export function sameScene(a, b) {
+  if (a === b) return true;
+  if (typeof a === 'string' || typeof b === 'string' || !a || !b || a.source !== b.source) return false;
+  return JSON.stringify(a.surface) === JSON.stringify(b.surface);
+}
 const ids = ['mockup-matte', 'mockup-scene', 'mockup-print'];
 export const printId = ids[2];
-export const sceneSource = key => 'art:mock' + key;
+export const sceneSource = key => (typeof key === 'string' ? 'art:mock' + key : key.source);
 export function currentMockup(page) {
   if (page.template !== 'mockup') return;
   const scene = page.layers.find(l => l.id === ids[1] && l.type === 'photo');
   const print = page.layers.find(l => l.id === printId && l.type === 'photo');
-  const key = Object.keys(scenes).find(k => scene?.source === sceneSource(k));
+  const key = scene?.surface
+    ? {source: scene.source, name: scene.label || 'Eigene Szene', surface: scene.surface}
+    : Object.keys(scenes).find(k => scene?.source === sceneSource(k));
   if (key && print) return {key, print};
 }
 function rectangle(values) {
@@ -52,12 +63,15 @@ function rectangle(values) {
     b = Math.min(...y);
   return {x: a, y: b, w: Math.max(...x) - a, h: Math.max(...y) - b};
 }
-function frame({width, height}, bounds) {
+function frame({width, height}, bounds, W, H) {
   // Shift a cover crop where possible. If it would cut off the actual print
   // (e.g. a very wide banner), fill the sides with a softer copy instead.
   const scale = Math.max(width / W, height / H);
   const margin = 0.012;
-  const wide = bounds.w * scale > width * (1 - margin * 2) || bounds.h * scale > height * (1 - margin * 2);
+  const wide =
+    Math.max(W, H) * scale > 16384 ||
+    bounds.w * scale > width * (1 - margin * 2) ||
+    bounds.h * scale > height * (1 - margin * 2);
   if (wide) {
     const fit = Math.min(width / W, height / H);
     return {x: (width - W * fit) / 2, y: (height - H * fit) / 2, w: W * fit, h: H * fit, wide};
@@ -76,19 +90,19 @@ function frame({width, height}, bounds) {
   };
 }
 export function printSettings(key, selected = false) {
-  const info = scenes[key];
+  const info = sceneInfo(key);
   return {
     mode: selected || info.scale ? 'contain' : 'stretch',
     scale: selected ? 68 : info.scale || 100,
     x: 0.5,
     y: 0.5,
     opacity: 1,
-    ink: !info.solid
+    ink: info.ink ?? !info.solid
   };
 }
 export function smartFit(key, art) {
   const settings = printSettings(key, art?.compact);
-  const target = scenes[key];
+  const target = sceneInfo(key);
   if (art?.box) {
     const ratio = ((art.box.w / art.box.h) * 10000) / target.aspect;
     if (ratio < 0.875 || ratio > 1.145) settings.mode = 'contain';
@@ -109,8 +123,9 @@ export function readPrint(item) {
 }
 export function updatePrint(print, settings, key) {
   const {mode, scale, x, y, opacity, ink} = settings;
-  const imprint = {scale, aspect: scenes[key].aspect, stretch: mode === 'stretch'};
-  if (scenes[key].solid && settings.display) imprint.display = settings.display;
+  const scene = sceneInfo(key);
+  const imprint = {scale, aspect: scene.aspect, stretch: mode === 'stretch'};
+  if (scene.solid && settings.display) imprint.display = settings.display;
   const projection = {...print.projection, imprint};
   return {
     ...print,
@@ -123,9 +138,10 @@ export function updatePrint(print, settings, key) {
   };
 }
 export function mockupPage(size, key, source, settings = printSettings(key), alt = '') {
-  const scene = scenes[key],
+  const scene = sceneInfo(key),
+    {width: W, height: H} = scene,
     rect = rectangle(scene.area);
-  const {x, y, w, h, wide} = frame(size, rect);
+  const {x, y, w, h, wide} = frame(size, rect, W, H);
   const background = {source: sceneSource(key), locked: true};
   const layers = [];
   if (wide)
@@ -136,7 +152,18 @@ export function mockupPage(size, key, source, settings = printSettings(key), alt
         {...background, id: ids[0], label: 'Hintergrund', blur: 0.74, zoom: 1.15, brightness: 0.68}
       )
     );
-  layers.push(createLayer('photo', {x, y, w, h}, {...background, id: ids[1], label: scene.name}));
+  layers.push(
+    createLayer(
+      'photo',
+      {x, y, w, h},
+      {
+        ...background,
+        id: ids[1],
+        label: scene.name,
+        ...(key.surface ? {surface: structuredClone(key.surface)} : {})
+      }
+    )
+  );
   const corners = scene.area.map((p, i) =>
     Math.round(10000 * (i % 2 ? (p - rect.y) / rect.h : (p - rect.x) / rect.w))
   );
@@ -151,7 +178,7 @@ export function mockupPage(size, key, source, settings = printSettings(key), alt
     label: 'Aufdruck',
     source,
     radius: scene.radius || 0,
-    projection: {corners, curve: scene.curve || 0, wrap: scene.wrap || 0, shade: 0}
+    projection: {corners, curve: scene.curve || 0, wrap: scene.wrap || 0, shade: scene.shade || 0}
   });
   layers.push(updatePrint(print, settings, key));
   return {
@@ -168,7 +195,7 @@ export function reviseMockup(page, replacement, settings) {
   const old = currentMockup(page),
     next = currentMockup(replacement);
   if (!old || !next || old.print.locked) throw Error('Bitte den Aufdruck entsperren.');
-  if (old.key === next.key && old.print.projection) {
+  if (sameScene(old.key, next.key) && old.print.projection) {
     const item = updatePrint({...old.print, source: next.print.source}, settings, next.key);
     return {...page, layers: page.layers.map(l => (l === old.print ? item : l))};
   }
@@ -181,7 +208,7 @@ export function reviseMockup(page, replacement, settings) {
     ...page,
     layers,
     alt:
-      page.alt === scenes[old.key].name || page.alt.startsWith(scenes[old.key].name + ' · ')
+      page.alt === sceneInfo(old.key).name || page.alt.startsWith(sceneInfo(old.key).name + ' · ')
         ? replacement.alt
         : page.alt
   };

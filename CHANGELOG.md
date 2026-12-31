@@ -1,3 +1,9 @@
+## Save personal product scenes
+
+- Detect a bright print surface in a local or library photo, refine it with a magnifying glass or mark four corners by hand. Adjust the material, bend and aspect with a live proof.
+- Store the photo reference and registration in a private scene, independent of any artwork. Show the current artwork on the saved scenes, and keep existing mockup pages intact on edit or removal.
+- Check stored geometry, media ownership and stale revisions. Keep scene records out of the regular design, template and element collections.
+
 ## Preview artwork in six product scenes
 
 - Show a page, layer selection, brand logo or private image on a sidewalk sign, circular, coffee cup, shopping bag, phone or can. Preview the actual artwork on every tile.

@@ -1,3 +1,4 @@
+import {cornerLens} from './projection-lens.js';
 import {paint} from './render.js';
 import {radians} from './layers.js';
 import {icon} from './ui.js';
@@ -40,6 +41,7 @@ export function projectionStage(dialog, {page, item, size, pictures}, edit) {
     paper = q('.gd-projection-paper');
   const mesh = q('[data-mesh]'),
     canvas = q('[data-projected]');
+  const magnify = cornerLens(surface, canvas, edit.sample);
   const pins = [...paper.querySelectorAll('[data-pin]')];
   let view,
     request = 0,
@@ -94,6 +96,11 @@ export function projectionStage(dialog, {page, item, size, pictures}, edit) {
       }
     }
     const normalized = projection.corners.map(v => v / 10000);
+    const index = drag?.pin;
+    magnify(
+      show && index < 4 ? instant({x: normalized[index * 2], y: normalized[index * 2 + 1]}) : null,
+      paper
+    );
     pins.forEach((pin, i) => {
       const [x, y] = instant(
         i === 4 ? projectPoint(plane, 0.5, 0.5) : {x: normalized[i * 2], y: normalized[i * 2 + 1]}
@@ -111,9 +118,11 @@ export function projectionStage(dialog, {page, item, size, pictures}, edit) {
   }
   function render() {
     request = 0;
-    const source = {...item};
-    if (edit.before()) delete source.projection;
-    else source.projection = edit.read();
+    const source = edit.preview ? edit.preview() : {...item};
+    if (!edit.preview) {
+      if (edit.before()) delete source.projection;
+      else source.projection = edit.read();
+    }
     const panel = edit.isolated()
       ? {background: 'transparent', layers: [{...source, x: 0, y: 0, angle: 0, opacity: 1, blend: 'normal'}]}
       : {...page, layers: page.layers.map(l => (l.id === item.id ? source : l))};
@@ -168,6 +177,7 @@ export function projectionStage(dialog, {page, item, size, pictures}, edit) {
     drag = {id: e.pointerId, x: e.clientX, y: e.clientY, pin: index, value: edit.read()};
     paper.setPointerCapture(e.pointerId);
     pins[index].focus({preventScroll: true});
+    guides();
   };
   paper.onpointermove = pointer;
   paper.onpointerup = e => {
