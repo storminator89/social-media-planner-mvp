@@ -58,11 +58,12 @@ export function templateCategories(prefs) {
   return [
     ['Alle', 'Alle'],
     ['Themen', 'Themen', 'design'],
+    ['Illustrationen', 'Illustrationen', 'nib'],
     ['Saison', 'Saison', 'calendar'],
     ['Eigene', 'Eigene', 'folder'],
     ['Favoriten', 'Favoriten', 'heart'],
     ...(prefs.recent.size ? [['Zuletzt', 'Zuletzt', 'clock']] : []),
-    ...categories.filter(name => name !== 'Themen').map(name => [name, name])
+    ...categories.filter(name => name !== 'Themen' && name !== 'Illustrationen').map(name => [name, name])
   ];
 }
 
@@ -91,8 +92,14 @@ export function keywords(item, size) {
     cache.clear();
   }
   if (!cache.has(item.id)) {
-    const layers = [item, ...(item.slides || [])].flatMap(slide => slide.create(size).layers);
-    const market = layers.some(layer => layer.id === 'item0-price') || item.category === 'Angebote';
+    // The illustration index already holds the text, retail data and tags.
+    // Avoid inflating thousands of curves on the first keystroke.
+    const layers =
+      item.category === 'Illustrationen'
+        ? []
+        : [item, ...(item.slides || [])].flatMap(slide => slide.create(size).layers);
+    const market =
+      item.retail || layers.some(layer => layer.id === 'item0-price') || item.category === 'Angebote';
     cache.set(
       item.id,
       [
@@ -122,6 +129,7 @@ export function searchTemplates(
   const recent = [...prefs.recent];
   const collection = category === 'Themen' ? topicById(topic) : undefined;
   const result = templates.filter(t => {
+    if (category === 'Illustrationen' && topic && topic !== t.topic) return false;
     if (collection) {
       if (!collection.designs.includes(t.id)) return false;
     } else if (category === 'Saison') {

@@ -18445,3 +18445,29 @@ dialog.gd-root:not([open]) {
     font-size: 12px;
   }
 }
+
+.gd-root [data-illustration-topic] {
+  display: block;
+  min-height: 42px;
+  max-width: 100%;
+  border: 1px solid var(--gd-line, #dedfec);
+  border-radius: 12px;
+  background-color: white;
+  color: var(--gd-ink, #1c1c38);
+  font: inherit;
+  font-weight: 650;
+  padding: 0 12px;
+}
+.gd-root .gd-shelf [data-illustration-topic] {
+  width: 100%;
+  margin-block: 0 10px;
+}
+.gd-root .gd-topic-bar > [data-illustration-topic] {
+  width: auto;
+  margin: 0;
+}
+@media (max-width: 560px) {
+  .gd-root .gd-topic-bar > [data-illustration-topic] {
+    width: 100%;
+  }
+}

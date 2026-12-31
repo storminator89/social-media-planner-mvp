@@ -45,8 +45,9 @@ Die Screenshots zeigen die aktuelle Oberfläche mit Beispieldaten aus der fiktiv
 
 ### Vom Wochenangebot zum Beitrag
 
-Öffne **Mehr → Designer** oder starte im Beitragseditor. Wähle aus 256 Vorlagen und 77 Formaten. Mit **Strg + K** oder **⌘ + K** [findest du Vorlagen, Ebenen und Werkzeuge](docs/grafikdesigner.md#im-designer-suchen).
+Öffne **Mehr → Designer** oder starte im Beitragseditor. Wähle aus 291 Vorlagen und 77 Formaten. Mit **Strg + K** oder **⌘ + K** [findest du Vorlagen, Ebenen und Werkzeuge](docs/grafikdesigner.md#im-designer-suchen).
 
+- **[Illustrationen](docs/grafikdesigner.md#illustrationen)** enthält 35 fertige Layouts mit eigenen, zerlegbaren Vektorgrafiken. Dieselben Motive kannst du über **Elemente → Illustrationen** in andere Beiträge ziehen.
 - **[Themen](docs/grafikdesigner.md#themen)** bündelt alle Vorlagen in zwölf Bildwelten. Wähle zum Beispiel Markt, Reisen oder Musik. Unter **Motive** startest du mit einem einzelnen Foto oder freigestellten Produkt.
 - **[Freistil](docs/grafikdesigner.md#freistil)** bringt Collagen, Plakate und zwei Karussells direkt in die Vorlagenauswahl. Unter **Elemente → Freistil** ziehst du einzelne Aufkleber in jedes Design und änderst die Schrift.
 - **[Edition](docs/grafikdesigner.md#edition)** enthält zwölf Einzelmotive und vier Karussells. Passe Datum und Treffpunkt für den nächsten Lauf an oder ersetze im Wochenangebot Produktfoto, Preis und Logo.

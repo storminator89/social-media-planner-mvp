@@ -43,6 +43,7 @@ import {editionSeries} from './edition-series.js';
 import {freeObjects} from './freistil-objects.js';
 import {freePosters} from './freistil-posters.js';
 import {freeSeries} from './freistil-series.js';
+import {illustrationTemplates} from './illustration-templates.js';
 import {themeStories} from './themen-stories.js';
 import {themeObjects} from './themen-objects.js';
 import {themeProducts} from './themen-products.js';
@@ -59,6 +60,7 @@ const all = [
   ...themeStories,
   ...themeObjects,
   ...themeProducts,
+  ...illustrationTemplates,
   ...seasonalCirculars,
   ...seasonSales,
   ...seasonEvents,
@@ -81,18 +83,22 @@ const all = [
   ...businessTemplates
 ];
 const featured = [
+  'motiv-catvinyl',
   'thema-look',
   'thema-ramen',
+  'motiv-sailday',
   'thema-camp',
   'thema-beat',
   'thema-cart',
   'thema-clay',
   'thema-tennis',
   'thema-berry',
+  'motiv-tacotime',
   'freistil-wau',
   'freistil-flora',
   'freistil-pomodoro',
   'freistil-sprung',
+  'motiv-greenshop',
   'thema-tokyo',
   'thema-club',
   'thema-skin',

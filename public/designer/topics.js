@@ -1,7 +1,12 @@
+import {illustrations} from './illustration-index.js';
+
 // Ordered by the editorial fit of a design. A layout or a photo can be
 // useful in several collections. Keep the lists independent of UI locale.
 function topic(id, name, hint, tint, designs, pictures) {
-  return {id, name, hint, tint, designs: designs.split(' '), pictures: pictures.split(' ')};
+  const assortment = designs.split(' ');
+  const drawings = illustrations.filter(item => item.topic === id).map(item => 'motiv-' + item.id);
+  assortment.splice(2, 0, ...drawings);
+  return {id, name, hint, tint, designs: assortment, pictures: pictures.split(' ')};
 }
 export const topics = Object.freeze([
   topic(

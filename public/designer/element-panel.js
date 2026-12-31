@@ -1,3 +1,4 @@
+import {illustrationPicker} from './illustration-picker.js';
 import {clipboardShelf} from './clipboard-ui.js';
 import {designLimits, designShapes, designArtwork} from '../workflows/design-model.mjs';
 import {drawEntry} from './stroke-panel.js';
@@ -11,7 +12,17 @@ import {colorTargets} from './palette.js';
 import {paint} from './render.js';
 
 const own = 'Eigene';
-const groups = [own, 'Preise', 'Freistil', 'Sticker', 'Gutscheine', 'Deko', 'Fotos', 'Formen'];
+const groups = [
+  own,
+  'Illustrationen',
+  'Preise',
+  'Freistil',
+  'Sticker',
+  'Gutscheine',
+  'Deko',
+  'Fotos',
+  'Formen'
+];
 const recipes = new Map(elementRecipes.map(item => [item.id, item]));
 const stock = new Map();
 function materialize(item) {
@@ -36,6 +47,7 @@ export function elementPanel(ctx) {
     <label class="gd-search">${icon('search')}<input type="search" data-element-query aria-label="Elemente suchen" placeholder="${group === own ? 'Eigene Elemente' : group || 'Elemente'} suchen" maxlength="80" value="${esc(query)}"></label>
     ${group === own && canSave(ctx.s) ? saveButton() : ''}
     ${!group ? `<div class="gd-piece-links" ${query ? 'hidden' : ''}>${drawEntry()}${btn('new-qr', 'qr', 'QR-Code', 'gd-soft')}${btn('new-chart', 'chart', 'Diagramme', 'gd-soft gd-data-entry', '', 'title="Diagramme und Tabellen" aria-label="Diagramme und Tabellen"')}${btn('new-vector', 'route', 'SVG & Logos', 'gd-soft gd-svg-entry')}${btn('new-pen', 'nib', 'Pfad', 'gd-soft gd-pen-entry')}${btn('browse-elements', 'folder', own, 'gd-soft', own)}</div>` : ''}
+    ${group === 'Illustrationen' ? illustrationPicker(shelf(ctx).topic) : ''}
     <div data-piece-list></div>
   </div>`;
 }
@@ -65,6 +77,14 @@ export function fillElements(ctx, body, thumbs) {
   const list = body.querySelector('[data-piece-list]');
   const search = body.querySelector('[data-element-query]');
   const links = body.querySelector('.gd-piece-links');
+  const picker = body.querySelector('[data-illustration-topic]');
+  if (picker)
+    picker.onchange = () => {
+      shelf(ctx).topic = picker.value;
+      body.scrollTop = 0;
+      thumbs.clear();
+      fillElements(ctx, body, thumbs);
+    };
   if (links) links.hidden = !!query;
   if (search)
     search.oninput = () => {
@@ -87,7 +107,11 @@ export function fillElements(ctx, body, thumbs) {
           : name === own
             ? ctx.library.index.elements
             : elementRecipes.filter(r => r.category === name);
-        const filtered = items.filter(item => matches([label, item.name, item.tags || ''].join(' ')));
+        const filtered = items.filter(
+          item =>
+            (!picker?.value || item.topic === picker.value) &&
+            matches([label, item.name, item.tags || ''].join(' '))
+        );
         if (!filtered.length) return '';
         const slice = all || forms ? filtered : filtered.slice(0, 3);
         const header =
@@ -298,7 +322,7 @@ function nameElement(ctx, data, meta, unavailable = false) {
     };
 }
 function showCategory(ctx, group) {
-  Object.assign(shelf(ctx), {group, query: ''});
+  Object.assign(shelf(ctx), {group, query: '', topic: ''});
   ctx.selectPanel('shapes');
 }
 export function elementAction(ctx, key, value) {

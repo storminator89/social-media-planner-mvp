@@ -55,6 +55,10 @@ export async function designerBrowser(context, origin, shots) {
   try {
     await launch();
     await shot('vorlagen');
+    await click('category', 'Illustrationen');
+    await wait('.gd-card[data-value="motiv-catvinyl"] canvas[data-ready]');
+    await locate('.gd-topic-bar [data-illustration-topic]').selectOption('travel');
+    await wait('.gd-card[data-value="motiv-sailday"] canvas[data-ready]');
     await click('category', 'Themen');
     await wait('.gd-topic-tile img');
     await click('topic', 'food');

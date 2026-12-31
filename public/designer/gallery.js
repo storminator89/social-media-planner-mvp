@@ -7,6 +7,7 @@ import {chooseSlides} from './series.js';
 import {thumbnails} from './thumbnails.js';
 import {uid} from './layers.js';
 import {searchTerms, searchTemplates, templateCategories} from './template-search.js';
+import {illustrationPicker} from './illustration-picker.js';
 import {topicBar, topicContent, pictureDesign} from './topic-gallery.js';
 import {topicById} from './topics.js';
 import {seasonById} from './seasons.js';
@@ -191,7 +192,13 @@ export function gallery(ctx) {
     filters.hidden = saved;
     seasons.hidden = saved || settings.category !== 'Saison';
     seasons.innerHTML = seasons.hidden ? '' : seasonPicker(settings.season);
-    topicNav.innerHTML = saved || settings.category !== 'Themen' ? '' : topicBar(settings);
+    topicNav.innerHTML = saved
+      ? ''
+      : settings.category === 'Illustrationen'
+        ? illustrationPicker(settings.topic)
+        : settings.category === 'Themen'
+          ? topicBar(settings)
+          : '';
     topicNav.hidden = !topicNav.childElementCount;
     const groups = templateCategories(templatePrefs);
     filters.innerHTML =
@@ -258,7 +265,9 @@ export function gallery(ctx) {
     settings.query = search.value;
     if (
       settings.query &&
-      !['Alle', 'Favoriten', 'Zuletzt', 'Saison', 'Eigene', 'Themen'].includes(settings.category)
+      !['Alle', 'Favoriten', 'Zuletzt', 'Saison', 'Eigene', 'Themen', 'Illustrationen'].includes(
+        settings.category
+      )
     ) {
       settings.category = 'Alle';
       show();
@@ -266,6 +275,7 @@ export function gallery(ctx) {
   };
   function reset() {
     settings.category = 'Alle';
+    settings.topic = '';
     settings.season = '';
     settings.section = 'templates';
     settings.query = '';
@@ -345,7 +355,7 @@ export function gallery(ctx) {
       const focus =
         key === 'topic-view'
           ? topicNav.querySelector('button[aria-pressed=true]')
-          : settings.topic
+          : settings.topic || settings.category === 'Illustrationen'
             ? topicNav.querySelector('select')
             : cards.querySelector('[data-gd="topic"][data-value="' + from + '"]');
       focus?.focus({preventScroll: true});

@@ -78,13 +78,15 @@ export function editor(shared, entry, index = 0, saveNow = false) {
     narrow,
     panel: '',
     ink: 'color',
-    pictureTopic: settings.category === 'Themen' ? settings.topic : '',
+    pictureTopic: ['Themen', 'Illustrationen'].includes(settings.category) ? settings.topic : '',
     filter:
-      settings.category === 'Themen' && settings.topic
-        ? 'topic:' + settings.topic
-        : settings.category === 'Saison' && settings.season
-          ? 'season:' + settings.season
-          : 'Alle',
+      settings.category === 'Illustrationen'
+        ? 'Illustrationen'
+        : settings.category === 'Themen' && settings.topic
+          ? 'topic:' + settings.topic
+          : settings.category === 'Saison' && settings.season
+            ? 'season:' + settings.season
+            : 'Alle',
     retail: {
       slot: null,
       brand: false,

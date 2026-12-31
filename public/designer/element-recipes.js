@@ -1,5 +1,6 @@
 // Recipes use ordinary Takt layers. The canvas, PNG, snapshots and library
 // thumbnails share one renderer. No remote graphics or rasterised labels.
+import {illustratedPieces} from './illustration-art.js';
 import {freistilPieces} from './freistil-pieces.js';
 import {voucherRecipes} from './voucher-recipes.js';
 import {createLayer, rotateItems, union} from './layers.js';
@@ -553,6 +554,7 @@ export const elementRecipes = Object.freeze([
     ...r,
     category: 'Freistil'
   })),
+  ...illustratedPieces,
   ...labels.map(r => ({...r, category: 'Sticker'})),
   ...voucherRecipes({recipe, shape, rect, dot, type, tilt}).map(r => ({...r, category: 'Gutscheine'})),
   ...doodles.map(r => ({...r, category: 'Deko'})),
