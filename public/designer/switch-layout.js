@@ -1,3 +1,5 @@
+import {printVariant, printChoices} from './illustration-templates.js';
+import {printContent, printReflow} from './switch-illustration.js';
 import {layoutFor} from './templates.js';
 import {productPage} from './market.js';
 import {designLimits, inspectDesign} from '../workflows/design-model.mjs';
@@ -43,6 +45,22 @@ export function layoutSource(doc, index) {
   if (!canSwitchLayout(page)) return null;
   const seed = layoutFor(page, size);
   const base = seed && new Map(seed.layers.map(l => [l.id, l]));
+  const variant = printVariant(page.template);
+  if (variant && base) {
+    const print = printContent(page, base);
+    const {retained, behind} = originalExtras(page, base, print.members);
+    return {
+      page,
+      size,
+      index,
+      count: pages.length,
+      retained,
+      behind,
+      print,
+      ...(variant.retail ? {sales: retailerFields(page)} : {article: articleFields(page, base)}),
+      choices: printChoices(variant)
+    };
+  }
   let article, sales, choices;
   if (productPage(page)) {
     sales = retailerFields(page);
@@ -127,9 +145,11 @@ function restoreExtras(result, source) {
 export function switchPage(source, id, options = {}) {
   const choice = source?.choices.find(c => c.id === id);
   if (!choice) throw Error('Bitte ein passendes Layout wählen.');
-  const {page, pairs} = source.sales
-    ? marketReflow(source, choice, options)
-    : articleReflow(source, choice, options);
+  const {page, pairs} = source.print
+    ? printReflow(source, choice, options)
+    : source.sales
+      ? marketReflow(source, choice, options)
+      : articleReflow(source, choice, options);
   for (const [from, to] of pairs) transfer(from, to, options);
   restoreExtras(page, source);
   inspectDesign({schema: 1, name: 'Layout', size: source.size, pages: [page]});

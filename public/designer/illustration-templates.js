@@ -13,14 +13,35 @@ const layouts = {
   burst: retailPrint
 };
 
-export const illustrationTemplates = illustrations.map(entry => {
-  const draw = layouts[entry.layout];
+const byId = new Map(illustrations.map(art => [art.id, art]));
+const names = {
+  arch: 'Bogen',
+  serif: 'Magazin',
+  float: 'Schwebe',
+  frame: 'Galerie',
+  split: 'Geteilt',
+  round: 'Rund',
+  block: 'Block',
+  tilt: 'Tempo',
+  stamp: 'Postmarke',
+  stack: 'Streifen',
+  ticket: 'Eintrittskarte',
+  ribbon: 'Schleife',
+  zine: 'Fanzine',
+  orbit: 'Umlaufbahn',
+  market: 'Markt',
+  label: 'Banderole',
+  burst: 'Siegel'
+};
+function makePrint(entry, layout = entry.layout) {
+  const draw = layouts[layout];
+  const options = layout === entry.layout ? entry : {...entry, layout};
   return template(
-    'motiv-' + entry.id,
+    'motiv-' + entry.id + (layout === entry.layout ? '' : '-' + layout),
     entry.title + ' · ' + entry.label,
     'Illustrationen',
     printColors(entry).bg,
-    board => draw(printBoard(board, entry)),
+    board => draw(printBoard(board, options)),
     {
       tags: [entry.tags, entry.title, entry.sub, entry.brand, entry.hint, 'SVG Illustration Vektor'].join(
         ' '
@@ -29,4 +50,34 @@ export const illustrationTemplates = illustrations.map(entry => {
       ...(draw === retailPrint ? {retail: true} : {})
     }
   );
-});
+}
+export const illustrationTemplates = illustrations.map(entry => makePrint(entry));
+
+// Only the original layouts belong in the catalogue. Save the selected
+// arrangement in the template key so resize and undo can reconstruct it.
+export function printVariant(key) {
+  if (typeof key !== 'string' || !key.startsWith('motiv-')) return;
+  const [, id, chosen, ...rest] = key.split('-');
+  const entry = byId.get(id);
+  if (!entry || rest.length) return;
+  const layout = chosen ?? entry.layout;
+  if (!Object.hasOwn(layouts, layout)) return;
+  const retail = layouts[entry.layout] === retailPrint;
+  if (retail !== (layouts[layout] === retailPrint)) return;
+  return {entry, layout, retail};
+}
+export function printTemplate(key) {
+  const choice = printVariant(key);
+  return choice && makePrint(choice.entry, choice.layout);
+}
+export function printChoices({entry, retail}) {
+  return Object.entries(names)
+    .filter(([id]) => (layouts[id] === retailPrint) === retail)
+    .map(([layout, name]) => ({
+      id: 'print-' + layout,
+      name,
+      label: name,
+      group: 'Illustrationen',
+      template: makePrint(entry, layout)
+    }));
+}

@@ -1,3 +1,5 @@
+import {layoutSession, layoutSource, switchPage} from '../../public/designer/switch-layout.js';
+import {setShopLogo} from '../../public/designer/market.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {defaultSize} from '../../modules/workflows/design-formats.mjs';
@@ -85,5 +87,54 @@ test('Illustrated deals recalculate unit prices without flattening the drawing',
       art
     );
     inspectDesign(d);
+  }
+});
+
+test('Print layouts move edited artwork as one subject and never recreate deleted parts or copy example text', () => {
+  const d = newDesign(templateById('motiv-sailday'), size);
+  const page = d.pages[0];
+  const sun = page.layers.find(l => l.label === 'Sonne');
+  sun.color = '#266723';
+  sun.vector.paths[0].knots[0] += 1;
+  page.layers = page.layers.filter(l => !['Möwe links'].includes(l.label) && l.id !== 'sub');
+  page.layers.find(l => l.id === 'title').text = 'Mein Segelkurs';
+  const snapshot = structuredClone(d);
+  const workspace = layoutSession(d, 0);
+  assert.ok(workspace.active.choices.length >= 14);
+  for (const choice of workspace.active.choices) {
+    const next = workspace.render(choice.id, false, {}).data;
+    assert.ok(templateById(next.pages[0].template));
+    const formatted = resizeDesign(next, defaultSize('linkedin'));
+    inspectDesign(formatted);
+    const items = formatted.pages[0].layers;
+    assert.equal(items.find(l => l.id === 'title').text, 'Mein Segelkurs');
+    assert.ok(!items.some(l => l.id === 'sub' || l.label === 'Möwe links'));
+    assert.equal(items.find(l => l.label === 'Sonne').color, sun.color);
+    assert.deepEqual(items.find(l => l.label === 'Sonne').vector, sun.vector);
+  }
+  assert.deepEqual(d, snapshot);
+  assert.equal(templateById('motiv-sailday-label'), undefined);
+  assert.equal(templateById('motiv-studio-frame'), undefined);
+  assert.equal(templateById('motiv-sailday-constructor'), undefined);
+});
+
+test('Moving an illustrated offer keeps its logo, text, reference price and hand-edited details', () => {
+  const d = newDesign(templateById('motiv-greenshop'), size);
+  const page = d.pages[0];
+  adjustProduct(page, 'item0', 'price', '7,95 €');
+  adjustProduct(page, 'item0', 'reference', '15,90 €');
+  setShopLogo(page, size, 'art:berries');
+  const art = page.layers.find(l => l.shape === 'vector');
+  art.hidden = true;
+  const source = layoutSource(d, 0);
+  assert.equal(source.choices.length, 3);
+  for (const option of source.choices) {
+    const result = switchPage(source, option.id);
+    const out = result.page;
+    assert.equal(result.additional, 0);
+    assert.equal(out.layers.find(l => l.id === 'logo').source, 'art:berries');
+    assert.deepEqual(readProduct(out, 'item0'), readProduct(page, 'item0'));
+    assert.equal(out.layers.find(l => l.id === art.id).hidden, true);
+    inspectDesign(resizeDesign({...d, pages: [out]}, defaultSize('linkedin')));
   }
 });

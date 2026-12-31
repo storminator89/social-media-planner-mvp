@@ -43,7 +43,7 @@ import {editionSeries} from './edition-series.js';
 import {freeObjects} from './freistil-objects.js';
 import {freePosters} from './freistil-posters.js';
 import {freeSeries} from './freistil-series.js';
-import {illustrationTemplates} from './illustration-templates.js';
+import {illustrationTemplates, printTemplate} from './illustration-templates.js';
 import {themeStories} from './themen-stories.js';
 import {themeObjects} from './themen-objects.js';
 import {themeProducts} from './themen-products.js';
@@ -242,7 +242,7 @@ const priority = t => (featured.includes(t.id) ? featured.indexOf(t.id) : featur
 export const templates = Object.freeze(all.sort((a, b) => priority(a) - priority(b)));
 export const categories = Object.freeze([...new Set(templates.map(t => t.category))]);
 const pagesById = new Map(templates.flatMap(t => [t, ...(t.slides || [])]).map(t => [t.id, t]));
-export const templateById = id => pagesById.get(id);
+export const templateById = id => pagesById.get(id) || printTemplate(id);
 export function updatePageNumbers(pages) {
   for (const [i, page] of pages.entries()) {
     const series =

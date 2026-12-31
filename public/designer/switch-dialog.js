@@ -1,3 +1,4 @@
+import {printVariant} from './illustration-templates.js';
 import {previewSwipe} from './preview-swipe.js';
 import {popup} from './ui.js';
 import {thumbnails} from './thumbnails.js';
@@ -8,6 +9,8 @@ import {offerStyle} from './offers.js';
 import {paint} from './render.js';
 
 const currentId = template => {
+  const variant = printVariant(template);
+  if (variant) return 'print-' + variant.layout;
   const settings = offerStyle(template);
   return settings ? 'catalog-' + settings.style : template;
 };
