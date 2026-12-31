@@ -1,3 +1,4 @@
+import {makeGradient} from './gradients.js';
 import {edge, darken} from './edition-shared.js';
 
 // Position copy inside the platform safe area. The set, paper and
@@ -8,6 +9,18 @@ export function studioSet(b) {
   function stock(id, ink, box, sides = '', props = {}) {
     const panel = shape(id, 'rect', ink, box, props);
     if (sides) edge(b, panel, sides);
+    // Let the photograph return behind the platform's controls. The paper
+    // stays completely opaque throughout the safe area, including prices.
+    if (scene && b.inset && (sides === 'ltr' || sides === 'lrb')) {
+      const safe = b.box([0, 0, 100, 100]);
+      const top = sides === 'ltr';
+      const margin = top ? safe.y : panel.y + panel.h - safe.y - safe.h;
+      const extent = Math.floor((margin * 1000) / panel.h);
+      if (extent > 0) {
+        const axis = top ? [500, 0, 500, extent] : [500, 1000, 500, 1000 - extent];
+        panel.gradient = makeGradient([ink, ink, ink], 'linear', axis, [18, 60, 100]);
+      }
+    }
     return panel;
   }
   function table(ink, top = 71, end = 49) {

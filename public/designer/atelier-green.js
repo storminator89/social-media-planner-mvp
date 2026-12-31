@@ -18,7 +18,7 @@ function mobility(b) {
   const {at, wide, liner, figure, headline, shape, detail, tag, light, stock} = b;
   light('green', mint, wide ? 'left' : 'top', 95, wide ? 72 : 54);
   liner(deep, at([5, 4, 60, 7], [4, 6, 38, 10]), 'left', {face: 'spacegrotesk'});
-  shape('electric', 'bolt', deep, at([79, 2, 18, 11], [83, 7, 9, 16]), {angle: 10, square: true});
+  shape('electric', 'bolt', deep, at([79, 2, 18, 11], [50.5, 5, 7, 14]), {angle: 10, square: true});
   headline(at([4.7, 13.2, 90.6, 15.2], [4, 20, 42, 22]), 'unbounded', deep, 16.3, {
     align: 'left',
     tracking: -0.062

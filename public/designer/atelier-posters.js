@@ -92,10 +92,10 @@ function inflated(b) {
   liner(cream, at([32, 3.3, 36, 6.6], [6, 6, 29, 11]), 'center');
   headline(at([3, 10.6, 94, 18.3], [3.6, 20, 43, 25]), 'lilitaone', rug && !wide ? cream : ink, 20.4, {
     effect: 'echo',
-    accent: rug ? ink : cream,
+    accent: rug && !wide ? ink : cream,
     tracking: -0.033
   });
-  shape('star', 'spark', acid, at([75, 31, 13, 11], [91, 14, 7, 10]), {angle: 12, square: true});
+  shape('star', 'spark', acid, at([75, 31, 13, 11], [41.2, 5, 6, 9]), {angle: 12, square: true});
   figure(at([6, 30, 88, 40], [50, 7, 48, 86]));
   if (rug && !wide) stock('footer', '#ffd1b2', [0, 71.8, 100, 28.2], 'lrb');
   detail(ink, at([6, 72.7, 88, 9.4], [4, 48, 43, 16]), wide ? 'left' : 'center', 'nunito', rug ? 5.25 : 5.9);
@@ -166,8 +166,8 @@ function construct(b) {
   });
   figure(at([4, 29.3, 82, 37.3], [51, 10, 47, 81]));
   detail(night, at([4.3, 70.6, 91, 9.3], [4, 46, 39, 18]), 'left');
-  tag(at([4.3, 83.5, 64, 11.5], [4, 71, 38, 18]), {fill: night, ink: cream});
-  shape('part', 'bolt', safety, at([81, 82, 13, 14], [39, 74, 5, 10]), {square: true, angle: 8});
+  tag(at([4.3, 83.5, 64, 11.5], [4, 71, 34, 18]), {fill: night, ink: cream});
+  shape('part', 'bolt', safety, at([81, 82, 13, 14], [40, 75, 5.5, 10]), {square: true, angle: 8});
 }
 function signal(b) {
   const {at, wide, light, liner, headline, figure, shape, detail, action, stock} = b;
