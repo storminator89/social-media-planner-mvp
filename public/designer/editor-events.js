@@ -1,3 +1,4 @@
+import {vectorDialog} from './vector-dialog.js';
 import {clipboardPayload, pasteClip, plainLayer} from './clipboard.js';
 import {nudgeAxis} from './gradient-handles.js';
 import {insertElement} from './element-panel.js';
@@ -255,6 +256,7 @@ export function eventBindings(ctx) {
   function upload(file, target = ctx.photoTarget, point) {
     if (!file || ctx.busy()) return;
     stage.stopText();
+    if (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name)) return vectorDialog(ctx, file, point);
     void task('Bild wird gespeichert', async () => {
       const source = await uploadPhoto(library, file);
       await insertPhoto(ctx, source, target, point);

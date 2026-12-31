@@ -781,6 +781,33 @@ function checkTravel(path) {
 }
 
 // Optional, allowlisted properties keep existing schema 1 designs editable.
+// Normalised cubic positions only. SVG, markup, styles and URLs never enter
+// a design. The same bounds apply to imported graphics and hand-drawn paths.
+export const vectorLimits = Object.freeze({paths: 256, knots: 2048, precision: 10000});
+function checkVector(vector) {
+  fields(vector, ['paths', 'rule', 'cap', 'join', 'thickness']);
+  const {paths, rule, cap, join, thickness} = vector;
+  expect(['nonzero', 'evenodd'].includes(rule));
+  expect(['round', 'square', 'butt'].includes(cap));
+  expect(['round', 'bevel', 'miter'].includes(join));
+  expect(Number.isInteger(thickness));
+  between(thickness, 1, 10000);
+  expect(Array.isArray(paths) && paths.length >= 1 && paths.length <= vectorLimits.paths);
+  let n = 0;
+  for (const path of paths) {
+    fields(path, ['closed', 'knots']);
+    expect(typeof path.closed === 'boolean');
+    const k = path.knots;
+    expect(Array.isArray(k) && k.length >= 12 && k.length % 6 === 0);
+    n += k.length / 6;
+    expect(n <= vectorLimits.knots);
+    for (let i = 0; i < k.length; i++) {
+      expect(Number.isInteger(k[i]));
+      if (i % 6 < 2) between(k[i], 0, vectorLimits.precision);
+      else between(k[i], -4 * vectorLimits.precision, 5 * vectorLimits.precision);
+    }
+  }
+}
 function layerOptions(item, keys) {
   const optional = (name, validate) => {
     if (!Object.hasOwn(item, name)) return;
@@ -813,7 +840,10 @@ function layerOptions(item, keys) {
   });
   if ((item.type === 'shape' && item.shape !== 'ink') || (item.type === 'text' && item.effect === 'gradient'))
     optional('gradient', validateGradient);
-  if (item.type === 'shape' && item.shape === 'ink') {
+  if (item.type === 'shape' && item.shape === 'vector') {
+    expect(Object.hasOwn(item, 'vector'));
+    optional('vector', checkVector);
+  } else if (item.type === 'shape' && item.shape === 'ink') {
     // Compact normalized coordinates, not arbitrary paths or render commands.
     expect(Object.hasOwn(item, 'stroke'));
     optional('stroke', stroke => {
@@ -1004,7 +1034,8 @@ function validateLayer(item, media) {
   if (item.type === 'shape') {
     color(item.color);
     expect(
-      typeof item.shape === 'string' && (item.shape === 'ink' || Object.hasOwn(designShapes, item.shape))
+      typeof item.shape === 'string' &&
+        (item.shape === 'ink' || item.shape === 'vector' || Object.hasOwn(designShapes, item.shape))
     );
     expect(typeof item.outline === 'boolean');
     return;

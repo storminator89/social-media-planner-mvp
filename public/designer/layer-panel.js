@@ -23,6 +23,7 @@ export function layerTitle(item) {
     );
   if (item.type === 'qr') return item.link ? 'QR · ' + new URL(item.link).host : 'QR-Link ergänzen';
   if (item.type === 'photo') return designArtwork[item.source.slice(4)] || 'Foto';
+  if (item.shape === 'vector') return 'Vektorform';
   if (item.shape === 'ink') return designBrushes[item.stroke.brush] + ' · Zeichnung';
   return designShapes[item.shape] || kinds[item.type];
 }

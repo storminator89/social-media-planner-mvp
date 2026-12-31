@@ -1,3 +1,4 @@
+import {vectorPaint} from './vector-paint.js';
 import {gradientPaint} from './gradients.js';
 import {drawStroke} from './stroke-paint.js';
 // Paths use the layer's own coordinate system so handles match the result.
@@ -48,6 +49,7 @@ export function drawShape(ctx, item, texture) {
   const ink = (width, height) =>
     texture ? texture() : item.gradient ? gradientPaint(ctx, item.gradient, width, height) : color;
   ctx.fillStyle = ctx.strokeStyle = ink(w, h);
+  if (shape === 'vector') return vectorPaint(ctx, item);
   ctx.lineWidth = Math.min(w, h) * 0.034;
   ctx.lineJoin = 'round';
   ctx.beginPath();

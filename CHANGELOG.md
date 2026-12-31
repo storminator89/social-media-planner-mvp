@@ -1,3 +1,9 @@
+## Editable vector logos
+
+- Read a bounded SVG shape subset locally and convert paths, arcs, primitives and transformed groups into normalized cubic geometry. Never store or embed source SVG. Support filled shapes, open strokes, precise hit detection and editable colors.
+- Place one of six original marks or a personal logo with grouped or individual parts and brand colors. Keep positioning, reuse, clipboard and undo inside the regular editor. Export solid vector selections as newly generated SVG.
+- Check stored geometry on both client and server. Cover parser limits, math, selection, rejected inputs and the authenticated browser workflow.
+
 ## Preview a design in its channel
 
 - Inspect the active slide or browse a carousel by touch, pointer or keyboard. Simulate all 77 placements including stories, banners, short covers and profile crops. Keep the controls and optional margin check out of the media.

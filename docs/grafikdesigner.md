@@ -168,6 +168,18 @@ Gestalte eine Seite. Wähle **Serie** in der Werkzeugleiste über der Seite. Das
 - Die Spalte **Foto** kann den vollständigen Dateinamen eines Bildes aus der Mediathek enthalten. Für bekannte Produktnamen findet Takt auch ohne eigene Fotospalte passende Bilder. Gesperrte und ausgeblendete Texte und Fotos stehen für die direkte Zuordnung nicht zur Wahl.
 - Takt liest XLSX-Dateien bis 4 MB im Browser. Pro Tabelle sind bis zu 80 Spalten, 100 Datenzeilen und 64.000 Zeichen möglich. Kopiere bei Formeln die berechneten Werte als Text. Takt speichert die ausgewählten Motive und ausdrücklich hochgeladene Fotos. Die Tabellendatei selbst bleibt auf deinem Gerät.
 
+## SVG und Logos
+
+Öffne **Elemente → SVG & Logos** oder ziehe eine SVG-Datei auf die Arbeitsfläche. Wähle **Eigene SVG öffnen** oder eines von sechs Signets. Klicke eine Farbe an, um alle gleichfarbigen Teile zu ändern. Mit **Markenfarben** verwendest du die gespeicherten Farben deines Markts. **Original** stellt die Farben der Grafik wieder her.
+
+[![Die bearbeitbare Feldfrisch-Grafik mit Farbfeldern und neun Positionen](bilder/designer-svg.jpg)](bilder/designer-svg.jpg)
+
+1. Unter **Im Design** bestimmst du die Größe und die Position. Bei mehreren Formen hält **Gruppieren** das Logo zusammen. **Einfügen** setzt es auf die aktuelle Seite.
+2. Wähle **Bearbeiten** an der Gruppe, um später Farben zu ändern. Über **Als Element speichern** kannst du das Logo in weiteren Entwürfen einsetzen.
+3. Über das Download-Symbol im Dialog oder **SVG** an einer Auswahl von Vektoren mit Vollfarben erhältst du eine eigenständige SVG-Datei. Fotofüllungen, Verläufe und Mischmodi lassen sich im normalen Designexport ausgeben.
+
+Die Datei wird lokal gelesen. Takt speichert beim Einfügen die Formen als numerische Kurven und Farbfelder. Füllung und Kontur können dabei eigene Ebenen ergeben. Die Grafik wird auf ihre sichtbaren Formen zugeschnitten. Für den Import eignen sich einfache Pfade, Rechtecke, Ellipsen, Kreise, Linien und Polygone. Text vorher in Pfade umwandeln. Einbettungen, externe Inhalte, CSS-Regeln, Filter, Referenzen, Verlaufsvorlagen und verzerrte Konturen werden nicht unterstützt. Die Grenzen liegen bei 512 KB pro UTF-8-Datei, 80 Ebenen pro Seite und 384 KiB pro Design.
+
 ## Eigene Ebenen hinzufügen
 
 Öffne **Ebenen → Ebene hinzufügen**. Wähle **Text**, **Foto**, **Hochladen**, **Form**, **Farbfläche** oder **Leere Ebene**. Auch wenn ein Bild ausgewählt ist, legt **Hochladen** hier eine neue Ebene an.

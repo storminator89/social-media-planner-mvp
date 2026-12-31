@@ -1,3 +1,4 @@
+import {canWriteSvg} from './vector-assembly.js';
 import {canTransfer} from './page-layers.js';
 import {paintKey} from './gradient-presets.js';
 import {designFonts} from '../workflows/design-model.mjs';
@@ -223,6 +224,8 @@ function toolbarContent(s, stage) {
       : btn('arrange', 'gridlines', 'Anordnen', 'gd-soft') +
         btn('group', 'group', 'Gruppieren') +
         btn('save-element', 'folder', 'Als Element speichern', 'gd-plain');
+  if (canWriteSvg(s.selected))
+    main += btn('vector-export', 'download', 'SVG', 'gd-plain', '', 'title="Vektorgrafik herunterladen"');
   if (item?.photoFill) main = small('adjust-fill', 'image', 'Fotofüllung ändern') + divider + main;
   if (s.selected.length === 2 && s.selected.every(l => l.type === 'photo'))
     main = btn('swap-images', 'flip', 'Fotos tauschen') + divider + main;

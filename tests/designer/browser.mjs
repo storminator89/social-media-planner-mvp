@@ -433,6 +433,39 @@ export async function designerBrowser(context, origin, shots) {
     await wait('[data-gd=grad-new]');
     await wait('[data-save=saved]');
     await click('panel', 'shapes');
+    const read = () =>
+      page.evaluate(async () => {
+        const index = await (await fetch('/api/planner/designs')).json();
+        const entry = await (
+          await fetch('/api/planner/designs/' + index.designs[0].id, {
+            headers: {'X-Planner-Design-Scope': index.scope}
+          })
+        ).json();
+        return {entry, market: index.market.profile, links: index.outputs};
+      });
+    await click('new-vector');
+    await wait('.gd-vector .gd-vector-palette input');
+    const vectorFile = locate('[data-vector-file]');
+    const openSymbol = svg =>
+      vectorFile.setInputFiles({name: 'Symbol.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg)});
+    await openSymbol('<svg><text>Bitte in Pfade umwandeln</text></svg>');
+    await wait('.gd-vector [role=alert]');
+    assert.equal(await el('vector-place').isDisabled(), true);
+    await openSymbol(
+      '<svg xmlns="http://www.w3.org/2000/svg"><g transform="translate(2 5)"><path fill="#186f47" d="M5 10H40V60H5Z"/><circle fill="#ffd690" cx="20" cy="24" r="8"/></g></svg>'
+    );
+    await wait('[data-svg-color="#186f47"]');
+    await click('vector-anchor', '2');
+    await click('vector-place');
+    await wait('[data-save=saved]');
+    const shapes = (await read()).entry.data.pages.flatMap(p => p.layers).filter(l => l.shape === 'vector');
+    assert.equal(shapes.length, 2);
+    assert.ok(shapes[0].group && shapes[0].group === shapes[1].group);
+    assert.ok(shapes.every(l => l.vector.paths.length === 1));
+    await click('undo');
+    await wait('[data-save=saved]');
+    assert.ok(!(await read()).entry.data.pages.some(p => p.layers.some(l => l.shape === 'vector')));
+    if (!(await locate('[data-element-query]').isVisible())) await click('panel', 'shapes');
     await locate('[data-element-query]').fill('Streichpreis');
     await click('use-element', 'sale-duo');
     await wait('.gd-piece-edit');
@@ -537,16 +570,6 @@ export async function designerBrowser(context, origin, shots) {
     await click('font', 'lobster');
     await wait('[data-gd="font"][data-value=lobster][aria-pressed=true]');
     await wait('[data-save=saved]');
-    const read = () =>
-      page.evaluate(async () => {
-        const index = await (await fetch('/api/planner/designs')).json();
-        const entry = await (
-          await fetch('/api/planner/designs/' + index.designs[0].id, {
-            headers: {'X-Planner-Design-Scope': index.scope}
-          })
-        ).json();
-        return {entry, market: index.market.profile, links: index.outputs};
-      });
     const first = await read();
     const title = first.entry.data.pages[0].layers.find(l => l.id === 'title');
     assert.equal(first.market.brand, 'Markt am Park');

@@ -1,3 +1,4 @@
+import {vectorDialog, vectorSave} from './vector-dialog.js';
 import {postPreview} from './post-preview.js';
 import {canvasMenu} from './canvas-menu.js';
 import {rememberSelection, clipboardDialog} from './clipboard-ui.js';
@@ -367,6 +368,10 @@ export async function action(ctx, key, value = '', e) {
       if (target?.type === 'chart') return chartDialog(ctx, target);
       return;
     }
+    case 'new-vector':
+      return vectorDialog(ctx);
+    case 'vector-export':
+      return vectorSave(s.selected, s.data.name);
     case 'new-qr':
       return qrDialog(ctx);
     case 'edit-qr': {
@@ -532,7 +537,11 @@ export async function action(ctx, key, value = '', e) {
         if (ctx.narrow()) selectPanel('');
       });
     case 'shape':
-      if (ctx.panel === 'shape' && s.item?.type === 'shape') s.patch({shape: value});
+      if (ctx.panel === 'shape' && s.item?.type === 'shape')
+        s.patch(l => {
+          delete l.vector;
+          l.shape = value;
+        });
       else {
         s.add([shapeElement(s, value)]);
         if (ctx.narrow()) selectPanel('');
