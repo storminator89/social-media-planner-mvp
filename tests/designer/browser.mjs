@@ -83,6 +83,50 @@ export async function designerBrowser(context, origin, shots) {
     await locate('.gd-subject-switch [data-gd=dismiss]').click();
     await locate('.gd-subject-switch').waitFor({state: 'detached'});
     assert.equal(await locate('[data-quick="title"]').inputValue(), 'Wind voraus');
+    await click('series');
+    await click('batch-sample');
+    await wait('[data-series-theme=travel] canvas[data-ready]');
+    assert.equal(await page.locator('[data-series-theme]').count(), 12);
+    const themeSize = page.viewportSize();
+    await page.setViewportSize({width: 320, height: 569});
+    const tiles = page.locator('[data-series-theme]');
+    assert.ok(
+      await tiles.evaluateAll(nodes =>
+        nodes.every(
+          tile => tile.scrollHeight <= tile.clientHeight + 1 && tile.scrollWidth <= tile.clientWidth + 1
+        )
+      )
+    );
+    await page.setViewportSize(themeSize);
+    await locate('[data-series-theme=travel]').click();
+    await wait('[data-gd=batch-create]:enabled');
+    assert.equal(await page.locator('.gd-batch-thumbs canvas').count(), 9);
+    await click('batch-back');
+    await locate('[data-batch-paste]').fill(
+      'Titel;Motiv\nAn Bord;Segelboot\nIm Laden;Avocado\nMusik;Katze mit Schallplatte'
+    );
+    await click('batch-read');
+    await wait('[data-gd=batch-create]:enabled');
+    assert.equal(await page.locator('.gd-batch-thumbs canvas').count(), 3);
+    await click('batch-view', '1');
+    const chosenArt = locate('[data-bind-id="@picture"] small');
+    assert.equal(await chosenArt.innerText(), 'Avocado');
+    await click('batch-image', '@picture');
+    await click('set-art-mode', 'drawing');
+    const searchArt = locate('.gd-series-picker [type=search]');
+    const beforeSearch = await searchArt.boundingBox();
+    await searchArt.fill('Orangenkiste');
+    await wait('[data-art-choice="subject-citrusbox"] canvas[data-ready]');
+    assert.deepEqual(await searchArt.boundingBox(), beforeSearch);
+    await locate('[data-art-choice="subject-citrusbox"]').click();
+    await wait('[data-gd=batch-create]:enabled');
+    assert.equal(await chosenArt.innerText(), 'Orangenkiste');
+    await click('batch-view', '2');
+    assert.equal(await chosenArt.innerText(), 'Katze mit Schallplatte');
+    await locate('.gd-batch [data-gd=dismiss]').click();
+    await locate('.gd-batch').waitFor({state: 'detached'});
+    await wait('[data-save=new]');
+    assert.equal(await locate('[data-quick="title"]').inputValue(), 'Wind voraus');
     await click('print-inks');
     await wait('.gd-ink-grid canvas[data-ready]');
     assert.equal(await page.locator('.gd-ink-tile').count(), 17);

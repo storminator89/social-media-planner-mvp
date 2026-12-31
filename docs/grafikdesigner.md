@@ -49,15 +49,35 @@ Gesperrte und ausgeblendete Teile, Verläufe oder Fotofüllungen schließen eine
 
 [![Die Orangen als Produktfoto neben der Illustration und der vollständigen Angebotsvorschau](bilder/designer-produktfoto.jpg)](bilder/designer-produktfoto.jpg)
 
+### Motivserien
+
+1. Öffne ein illustriertes Plakat, etwa das Segelboot unter `/#designer?motiv=sailday`. Setze deinen Namen oder Firmennamen in die Markenebene.
+2. Wähle **Serie → Motivserien**. In der Themenauswahl siehst du die verfügbaren Motive und Seitenzahlen. Pro Thema gibt es acht oder neun Vorschläge.
+3. Wähle zum Beispiel **Reisen & Hotels**. Takt übernimmt dein Layout und die Marke. Motive, Titel, Kurztexte und Termine stammen aus der gewählten Serie.
+4. Über **Zeilen** kannst du einzelne Seiten abwählen und mit dem Stift ihre Daten ändern. Klicke unter **Felder** auf das Bildsymbol neben **Motiv**, um die Illustration oder das Foto einer einzelnen Zeile zu ändern.
+5. Mit **Seiten erstellen** öffnest du die Auswahl als neues Design. Zeichnungen behalten ihre einzeln bearbeitbaren Formen. Die Vorlage bleibt unverändert.
+
+[![Die zwölf Themen mit jeweils drei Vorschaubildern und der Seitenzahl](bilder/designer-motivserien.jpg)](bilder/designer-motivserien.jpg)
+
+#### Eigene Motivlisten
+
+Für Excel gibt es eine [Arbeitsmappe mit allen 100 Illustrationen](vorlagen/Takt-100-Motivideen.xlsx). Pro Thema findest du ein Blatt mit Vorschaubildern, Titeln, Motivnamen, Kurztexten, Terminen und Beispielmarken. Passe die Angaben an, öffne in Takt **Serie → Excel oder CSV öffnen** und wähle das Blatt aus. Setze **Marke** auf **Wie Vorlage**, wenn deine eigene Markenebene erhalten bleiben soll.
+
+- **Motiv** akzeptiert den Namen einer Illustration, eines mitgelieferten Fotos oder den Dateinamen aus deiner Mediathek. Bilder aus der Arbeitsmappe sind zur Vorschau da. Takt lädt die Grafik anhand des Namens.
+- Gibt es eine Illustration und ein Foto mit demselben Namen, verwendet **Motiv** die Illustration. Die Spaltenüberschrift **Foto** wählt gezielt das Bild und **Illustration** die Zeichnung. Unklare Treffer kannst du direkt in der Vorschau ersetzen.
+- Mit **Excel-Vorlage** lädst du die aktuellen Felder mit deinen Werten herunter. Eigene Fotos bleiben in deiner Mediathek. Für gesperrte oder ausgeblendete Teile steht der Motivwechsel nicht zur Verfügung.
+
 #### Acht Wochenangebote aus einer Tabelle
 
-Öffne `/#designer?motiv=citrusbox`. Setze zuerst ein Produktfoto ein, zum Beispiel die mitgelieferten **Orangen**. Öffne dann **Angebote → Serie aus Tabelle** und lade die [Excel-Beispieldatei](vorlagen/Takt-Marktserie.xlsx) oder die [CSV-Datei](vorlagen/Takt-Marktserie.csv). Die acht Beispielzeilen funktionieren mit allen sechs illustrierten Angeboten in jedem der drei Angebotslayouts.
+Öffne `/#designer?motiv=citrusbox`. Wähle **Angebote → Serie aus Tabelle → Angebotsserie** für vier fertige Beispiele. Für acht Produkte öffne direkt über **Excel oder CSV öffnen** die [Excel-Beispieldatei](vorlagen/Takt-Marktserie.xlsx) oder die [CSV-Datei](vorlagen/Takt-Marktserie.csv). Die acht Beispielzeilen funktionieren mit allen sechs illustrierten Angeboten in jedem der drei Angebotslayouts.
 
 - **Artikel**, **Kurztext**, **Menge**, **Preis**, **Statt** und **Tiefstpreis** füllen die Produktfelder. **Marke** und **Zeitraum** stehen oben im Angebot.
-- **Foto** enthält den Namen eines mitgelieferten Motivs oder den genauen Dateinamen aus deiner Mediathek. Ein eindeutiger eigener Dateiname hat Vorrang. Ohne Fotospalte kann Takt vorhandene Zuordnungen anhand des Artikels verwenden.
+- **Foto** enthält den Namen eines mitgelieferten Bildes oder den genauen Dateinamen aus deiner Mediathek. Ein eindeutiger eigener Dateiname hat Vorrang. Ohne Fotospalte kann Takt vorhandene Zuordnungen anhand des Artikels verwenden.
 - Prüfe Bilder, Texte, Zeitraum, Grundpreise und Preishistorie vor dem Veröffentlichen. Alle Werte der Beispielserie sind fiktiv. Wähle **8 Seiten erstellen**, um die Serie als eigenes Design zu öffnen.
 
-Alle Motive liegen lokal im Produkt. Bearbeiten, Umfärben und Exportieren benötigen keinen KI-Schlüssel.
+[![Eine Angebotsserie mit wechselnden Zeichnungen, Produktfotos und Preisen](bilder/designer-angebotsserie.jpg)](bilder/designer-angebotsserie.jpg)
+
+Die mitgelieferten Motive liegen lokal im Produkt. Bearbeiten, Umfärben und Exportieren benötigen keinen KI-Schlüssel.
 
 ## Themen
 

@@ -1,6 +1,7 @@
 import {inspectDesign, designLimits, fieldLayer, qrLink} from '../workflows/design-model.mjs';
 import {sheetKey} from './sheet-table.js';
 import {altField} from './series-fields.js';
+import {subjectPage} from './series-subject.js';
 import {rewrite} from './text-tools.js';
 import {
   displayPrice,
@@ -68,10 +69,22 @@ export function seriesRenderer({page, fields, table, links, images}) {
     const bound = fields.filter(field => links.get(field.id) || (field.photo && overrides.has(field.id)));
     const row = table.rows[index];
     if (!row || !bound.length) fail('Bitte mindestens eine Spalte zuordnen.');
-    const result = structuredClone(page);
+    const subject = bound.find(field => field.subject);
+    let result;
+    if (subject) {
+      const col = links.get(subject.id);
+      result = subjectPage(subject, {
+        value: col ? (row[Number(col)] ?? '') : '',
+        header: headers[Number(col)] || '',
+        custom: overrides.get(subject.id),
+        byProduct: !!subject.slot && !!col && col === links.get(subject.slot + '-name'),
+        images
+      });
+    } else result = structuredClone(page);
     const items = new Map(result.layers.map(item => [item.id, item]));
     const products = new Map();
     for (const field of bound) {
+      if (field === subject) continue;
       const {id, photo, role, slot} = field,
         choice = links.get(id);
       const item = items.get(fieldLayer(id));

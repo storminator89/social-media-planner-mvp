@@ -49,6 +49,17 @@ export function illustrationLayers(entry, box) {
     )
   );
 }
+export function previewIllustration(thumbs, canvas, art) {
+  thumbs.add(
+    canvas,
+    () => ({
+      background: 'transparent',
+      layers: illustrationLayers(art, {x: 40, y: 40, w: 920, h: 920})
+    }),
+    {width: 1000, height: 1000},
+    260
+  );
+}
 export const illustratedPieces = illustrations.map(entry => ({
   id: 'figure-' + entry.id,
   category: 'Illustrationen',
