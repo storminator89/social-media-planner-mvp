@@ -8,7 +8,9 @@ export function originalLink(page, origin, size) {
   const variant = printVariant(page?.template);
   if (!variant) return;
   const preset = formatFor(size);
-  const suffix = preset?.platform && preset.id !== 'instagram-feed' ? '&format=' + preset.id : '';
+  const key =
+    preset?.id === 'instagram-story' && page.motion?.look === 'illustration' ? 'story-video' : preset?.id;
+  const suffix = preset?.platform && key !== 'instagram-feed' ? '&format=' + key : '';
   return new URL('/#designer?motiv=' + variant.entry.id + suffix, origin).href;
 }
 export async function copyPrintLink({s, root, notify}) {

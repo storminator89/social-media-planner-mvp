@@ -1,3 +1,4 @@
+import {animatedIllustrations, canMoveDrawing} from './motion-drawings.js';
 import {templateById} from './templates.js';
 import {
   motionLooks,
@@ -31,6 +32,7 @@ const marks = {
 };
 function lookTiles(look) {
   return `<div class="gd-motion-looks">${Object.entries(motionLooks)
+    .filter(([id]) => id !== 'illustration')
     .map(
       ([id, title]) =>
         `<button type="button" class="gd-motion-choice" data-gd="motion-look" data-value="${id}" aria-pressed="${look === id}"><svg class="gd-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="${marks[id]}" /></svg><span>${title}</span></button>`
@@ -72,25 +74,40 @@ export function motionLayout(pages, indices) {
   ${btn('motion-cancel', 'x', 'Abbrechen', 'gd-outline', '', 'hidden')}
  </footer>`;
 }
+function drawingButton(look, style = 'gd-soft') {
+  const picked = look === 'illustration';
+  return btn(
+    'motion-look',
+    picked ? 'check' : 'sparkles',
+    motionLooks.illustration,
+    style,
+    'illustration',
+    `aria-pressed="${picked}"`
+  );
+}
 function campaignButton(page, look) {
   const active = Object.hasOwn(motionCampaigns, look);
   const id = active ? look : templateById(page.template)?.season;
   const selected = Object.hasOwn(motionCampaigns, id);
-  const action = selected
-    ? btn(
-        'motion-theme',
-        active ? 'check' : 'film',
-        motionCampaigns[id] + (active ? '' : ' animieren'),
-        'gd-theme-suggest',
-        id,
-        `aria-pressed="${active}"`
-      )
-    : '';
-  return `<div class="gd-theme-action" data-picked="${active}">${action}
- <label class="gd-theme-pick">${selected ? '' : icon('film') + '<span>Aktionsstil wählen</span>'}${icon('chevron-down')}
+  const drawings = animatedIllustrations(page).length > 0;
+  const action =
+    drawings && !selected
+      ? drawingButton(look, 'gd-theme-suggest')
+      : selected
+        ? btn(
+            'motion-theme',
+            active ? 'check' : 'film',
+            motionCampaigns[id] + (active ? '' : ' animieren'),
+            'gd-theme-suggest',
+            id,
+            `aria-pressed="${active}"`
+          )
+        : '';
+  return `<div class="gd-theme-action" data-picked="${active || (look === 'illustration' && drawings)}">${action}
+ <label class="gd-theme-pick">${action ? '' : icon('film') + '<span>Aktionsstil wählen</span>'}${icon('chevron-down')}
  <select data-theme-select aria-label="Aktionsstil wählen">
  <option value="" disabled ${active ? '' : 'selected'}>Aktionsstil wählen</option>
- ${choices(motionCampaigns, active ? id : '')}</select></label></div>`;
+ ${choices(motionCampaigns, active ? id : '')}</select></label></div>${drawings && selected ? drawingButton(look) : ''}`;
 }
 export function pageForm(page, multi, index) {
   const {look, frames, transition, overlay} = pageMotion(page);
@@ -102,7 +119,7 @@ export function pageForm(page, multi, index) {
   ${
     multi
       ? `<label>Übergang ${index ? 'zur Seite' : 'zwischen Seiten'}<select data-transition>${choices(motionTransitions, transition)}</select></label>
-  ${btn('motion-all', 'layers', 'Auf alle Seiten anwenden', 'gd-soft')}`
+  ${btn('motion-all', 'layers', look === 'illustration' ? 'Alle Motive beleben' : 'Auf alle Seiten anwenden', 'gd-soft')}`
       : ''
   }`;
 }
@@ -140,7 +157,7 @@ export function layerForm(page, target, list) {
   const mixed = target.layers.some(
     l => JSON.stringify(itemMotion(l)) !== JSON.stringify(itemMotion(target.layers[0]))
   );
-  return `<label>Auswahl<select data-target>${choices(labels, target.id)}</select></label>
+  return `${canMoveDrawing(target.layers) ? drawingButton(pageMotion(page).look) : ''}<label>Auswahl<select data-target>${choices(labels, target.id)}</select></label>
     ${mixed ? '<small>Die Gruppe hat unterschiedliche Einstellungen.</small>' : ''}
     <div class="gd-motion-pair">
       <label>Einstieg<select data-effect>${choices(effects, effect)}</select></label>

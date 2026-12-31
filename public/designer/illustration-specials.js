@@ -38,7 +38,7 @@ function podium(b) {
     weight: 870,
     align: wide ? 'left' : 'center'
   });
-  figure(at([7, 24, 86, 42], [48, 7, 48, 66]));
+  figure(at([7, 24 + b.clearance, 86, 42 - b.clearance], [48, 7, 48, 66]));
   strap({box: at([5, 72, 90, 10], [4, 44, 37, 19]), color: wide ? fg : '#15142b', fs: 6});
   tag(at([12, 84, 76, 11], [4, 72, 39, 16]), {radius: 50});
 }

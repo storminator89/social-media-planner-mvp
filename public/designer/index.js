@@ -52,7 +52,12 @@ export async function openDesigner(host) {
     category: initialSeason ? 'Saison' : host.category || 'Alle',
     season: initialSeason?.id || '',
     topic: '',
-    topicView: host.subject && host.stockFormat === 'motiv' ? 'art' : 'design',
+    topicView:
+      host.subject && host.stockFormat === 'motiv'
+        ? 'art'
+        : host.subject && host.stockFormat === 'story-video'
+          ? 'clips'
+          : 'design',
     weekly: new Set(),
     query: ''
   };
@@ -63,6 +68,7 @@ export async function openDesigner(host) {
     settings,
     pictures,
     prepareEditor,
+    editorReady,
     manageBrands,
     fromText,
     open,
@@ -129,8 +135,11 @@ export async function openDesigner(host) {
   function back(section) {
     current?.close();
     if (section) {
+      // Return to the same filtered illustration results when closing a
+      // fresh template without changes. Never carry the filter into drafts.
+      if (section !== settings.section || section !== 'templates' || settings.category !== 'Illustrationen')
+        settings.query = '';
       settings.section = section;
-      settings.query = '';
     }
     pictures.trim([]);
     current = gallery(shared);
@@ -146,6 +155,7 @@ export async function openDesigner(host) {
           editor = api.editor;
           brands = api.brandLibrary;
           fromTextDialog = api.briefDialog;
+          return api;
         })
         .catch(error => {
           preparing = null;

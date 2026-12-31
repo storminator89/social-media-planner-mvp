@@ -1,3 +1,4 @@
+import {asClip, clipButton, clipPlayer} from './gallery-clips.js';
 import {masterAction, masterTile} from './master-dialog.js';
 import {formatButton, pickFormat} from './formats.js';
 import {templateById, newDesign} from './templates.js';
@@ -27,7 +28,7 @@ export function toggleTemplate(container, id, prefs) {
   button.setAttribute('aria-label', button.title);
   button.setAttribute('aria-pressed', String(liked));
 }
-export function templateCards(items, prefs, preview = false, seasonalSize) {
+export function templateCards(items, prefs, preview = false, seasonalSize, clips = false) {
   const story = seasonalSize && storySize(seasonalSize);
   return items
     .map(t => {
@@ -41,9 +42,10 @@ export function templateCards(items, prefs, preview = false, seasonalSize) {
         seasonalSize && t.season && !n && !(story && t.kind === 'Story')
           ? `<small>${esc(seasonById(t.season).name)} · ${esc(t.kind)}</small>`
           : '';
-      const card = `<button type="button" class="gd-card" data-gd="template" data-value="${t.id}">
+      const compact = clips && t.category === 'Illustrationen';
+      const card = `<button type="button" class="gd-card" data-gd="template" data-value="${t.id}"${compact ? ` aria-label="${esc(t.name)} bearbeiten"` : ''}>
           <span class="gd-sheet"><canvas aria-hidden="true"></canvas>${strip}
-          ${n && !preview ? `<span class="gd-page-count">${label}</span>` : ''}</span><b>${esc(t.name)}</b>${meta}</button>`;
+          ${n && !preview ? `<span class="gd-page-count">${label}</span>` : ''}</span><b>${esc(compact ? t.name.split(' · ')[0] : t.name)}</b>${meta}</button>`;
       const liked = prefs.liked.has(t.id);
       const pages =
         n && preview
@@ -55,7 +57,7 @@ export function templateCards(items, prefs, preview = false, seasonalSize) {
           ? `<button type="button" class="gd-page-count" data-gd="portrait-story" data-value="${t.id}"
         aria-label="${esc(t.name)} als ${esc(formatTitle(story))} in 9:16 öffnen">${icon('portrait')} Story in 9:16</button>`
           : '';
-      return `<div class="gd-set-card${strip ? ' gd-series-strip' : ''}">${card}${pages}${portrait}
+      return `<div class="gd-set-card${strip ? ' gd-series-strip' : ''}">${card}${pages}${portrait}${clips ? clipButton(t) : ''}
         ${small('favorite-template', 'heart', favoriteName(t, liked), t.id, `aria-pressed="${liked}"`)}
       </div>`;
     })
@@ -87,11 +89,14 @@ function freshEntry(ctx, item, source, size) {
 export function linkedIllustration(ctx, id, stockFormat) {
   if (typeof id !== 'string' || !/^[a-z]{3,18}$/.test(id)) return;
   if (stockFormat === 'motiv') return isolatedIllustration(id);
-  const size =
-    stockFormat === undefined ? ctx.settings.size : designFormats.find(item => item.id === stockFormat);
+  const video = stockFormat === 'story-video';
+  const format = video ? 'instagram-story' : stockFormat;
+  const size = format === undefined ? ctx.settings.size : designFormats.find(item => item.id === format);
   if (!size) return;
   const item = templateById('motiv-' + id);
-  if (item?.category === 'Illustrationen') return freshEntry(ctx, item, null, size);
+  if (item?.category !== 'Illustrationen') return;
+  const entry = freshEntry(ctx, item, null, size);
+  return video ? asClip(entry) : entry;
 }
 
 export function gallery(ctx) {
@@ -175,10 +180,9 @@ export function gallery(ctx) {
   categoryObserver.observe(filters);
   filters.onchange = e => void act('category', e.target.value);
   search.value = settings.query;
-  const drawings = () =>
-    settings.section === 'templates' &&
-    settings.category === 'Illustrationen' &&
-    settings.topicView === 'art';
+  const player = clipPlayer(ctx);
+  const illustrationMode = mode =>
+    settings.section === 'templates' && settings.category === 'Illustrationen' && settings.topicView === mode;
   function show() {
     const saved = settings.section === 'owned';
     q('.gd-home-tabs').innerHTML = tabs(
@@ -201,9 +205,11 @@ export function gallery(ctx) {
             : settings.topicView === 'art'
               ? 'Motiv suchen'
               : 'Vorlage suchen'
-          : drawings()
+          : illustrationMode('art')
             ? 'Motiv suchen'
-            : 'Vorlage suchen';
+            : illustrationMode('clips')
+              ? 'Clip suchen'
+              : 'Vorlage suchen';
     const current = source ? null : weekly();
     q('.gd-continue').innerHTML = source
       ? `<div class="gd-source">
@@ -235,7 +241,10 @@ export function gallery(ctx) {
     showCards();
   }
   function showCards() {
+    player.stop();
     thumbs.clear();
+    const clips = illustrationMode('clips');
+    cards.classList.toggle('gd-clip-cards', clips);
     const master = settings.section === 'templates' && settings.category === 'Eigene';
     const saved = settings.section === 'owned' || master,
       size = settings.size;
@@ -258,7 +267,7 @@ export function gallery(ctx) {
       ${btn('reset', 'design', 'Alle Vorlagen', 'gd-soft')}</div>`;
       return;
     }
-    if (drawings()) {
+    if (illustrationMode('art')) {
       cards.classList.add('gd-topic-images');
       cards.classList.remove('gd-wide', 'gd-tall');
       illustrationCards(cards, searchItems, thumbs);
@@ -266,7 +275,7 @@ export function gallery(ctx) {
     }
     cards.innerHTML = saved
       ? searchItems.map(master ? d => masterTile(d) : tile).join('')
-      : templateCards(searchItems, templatePrefs, true, seasons.hidden ? null : size);
+      : templateCards(searchItems, templatePrefs, true, seasons.hidden ? null : size, clips);
     let cover = 0;
     for (const canvas of cards.querySelectorAll('canvas')) {
       const extra = canvas.dataset.extraPage;
@@ -315,10 +324,18 @@ export function gallery(ctx) {
   }
   function create(item, withPhoto, size = settings.size) {
     const entry = freshEntry(ctx, item, withPhoto ? source : null, size);
+    if (item?.category === 'Illustrationen' && illustrationMode('clips')) asClip(entry);
     if (item) templatePrefs.use(item.id);
     return open(entry);
   }
-  async function act(key, id) {
+  async function act(key, id, button) {
+    if (key === 'clip-preview' && illustrationMode('clips')) {
+      const item = templateById(id);
+      if (item?.category === 'Illustrationen')
+        return player.toggle(button, asClip(freshEntry(ctx, item, null, settings.size)));
+      return;
+    }
+    player.stop();
     if (key === 'close') return exit();
     if (key === 'brief') return ctx.fromText();
     if (key === 'brands') {
@@ -368,7 +385,7 @@ export function gallery(ctx) {
       show();
       return;
     }
-    if (key === 'open-drawing' && drawings()) {
+    if (key === 'open-drawing' && illustrationMode('art')) {
       const entry = isolatedIllustration(id, settings.size);
       if (entry) return open(entry);
       return;
@@ -383,7 +400,9 @@ export function gallery(ctx) {
         if (id && !topicById(id)) return;
         settings.topic = id;
         if (settings.category !== 'Illustrationen' && (!from || !id)) settings.topicView = 'design';
-      } else settings.topicView = id === 'art' ? 'art' : 'design';
+      } else
+        settings.topicView =
+          id === 'art' || (id === 'clips' && settings.category === 'Illustrationen') ? id : 'design';
       if (key !== 'topic-view' || settings.category !== 'Illustrationen') settings.query = search.value = '';
       show();
       q('.gd-home-scroll').scrollTop = 0;
@@ -491,7 +510,7 @@ export function gallery(ctx) {
   }
   root.onclick = e => {
     const ref = e.target.closest('button[data-gd]');
-    if (ref) void act(ref.dataset.gd, ref.dataset.value);
+    if (ref) void act(ref.dataset.gd, ref.dataset.value, ref);
   };
   show();
   if (newer) {
@@ -511,6 +530,7 @@ export function gallery(ctx) {
   }
   return {
     close() {
+      player.stop();
       intent.abort();
       categoryObserver.disconnect();
       thumbs.clear();

@@ -1,3 +1,9 @@
+## Illustrated clips
+
+- Preview any of the 100 illustrated posters on demand. Animate named groups of paths with separate pivots, timing and motion, with the original cover at both ends of a loop.
+- Keep prices and lettering still. Respect layer timing, locks, hidden parts and manual paths. Skip unrelated pages when applying the preset across a carousel.
+- Open a fresh animated story from a verified stock link. Preserve illustration searches on return, reserve headline space in compact placements and keep the preview renderer in the lazy editor bundle.
+
 ## Standalone illustrations and format links
 
 - Open any of the 100 grouped drawings on a transparent canvas. Keep the current topic and search when switching between posters and individual motifs.

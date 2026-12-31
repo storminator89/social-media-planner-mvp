@@ -47,6 +47,7 @@ const custom = {
   motion: 'M3 7h6M2 12h5m-4 5h6M13 5l9 7-9 7V5z',
   film: 'M3 4h18v16H3z M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4',
   play: 'M7 4l12 8-12 8z',
+  stop: 'M6 6h12v12H6z',
   pause: 'M7 5h2v14H7zM15 5h2v14h-2z',
   restart: 'M5 6V2m0 4h5M5 6a9 9 0 1 1-2 9',
   target: 'M12 5a7 7 0 1 1 0 14a7 7 0 1 1 0-14M12 2v5M12 17v5M2 12h5M17 12h5M11 12h2',

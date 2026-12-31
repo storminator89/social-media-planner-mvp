@@ -26,6 +26,9 @@ export function printColors(entry) {
 export function printBoard(a, entry, subject = entry, image = null) {
   const {at, text, shape, banner, wide} = a;
   const {bg, fg, accent, onAccent, paper} = printColors(entry);
+  // A square or a safe area with a short usable height needs a little
+  // extra clearance below full-size headlines, including on motion frames.
+  const clearance = a.box([0, 0, 100, 100]).h < 1.16 * a.short ? 3 : 0;
   function figure(box) {
     if (image) a.photo(image.id, image.source, box, {fit: 'contain'});
     else a.page.layers.push(...illustrationLayers(subject, a.box(box)));
@@ -89,5 +92,21 @@ export function printBoard(a, entry, subject = entry, image = null) {
   function field(box, fill = accent, edges = 'lrb') {
     edge(a, shape('field', 'rect', fill, box), edges);
   }
-  return {...a, entry, bg, fg, accent, onAccent, paper, figure, mast, strap, action, tag, foot, field};
+  return {
+    ...a,
+    entry,
+    bg,
+    fg,
+    accent,
+    onAccent,
+    paper,
+    clearance,
+    figure,
+    mast,
+    strap,
+    action,
+    tag,
+    foot,
+    field
+  };
 }

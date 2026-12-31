@@ -17,7 +17,7 @@ const path = '/#designer?motiv=';
 const privatePath = origin + '/draft?source=private#token';
 
 test('a stock link carries only an existing illustration and public format across sign-in', () => {
-  assert.deepEqual(stockFormats, [...designFormats.map(f => f.id), 'motiv']);
+  assert.deepEqual(stockFormats, [...designFormats.map(f => f.id), 'motiv', 'story-video']);
   for (const [i, format] of designFormats.entries()) {
     const id = illustrations[i % illustrations.length].id;
     const target = path + id + (format.id === 'instagram-feed' ? '' : '&format=' + format.id);
@@ -51,6 +51,8 @@ test('unexpected formats, duplicate parameters and unknown drawings cannot open 
     null,
     'custom',
     'story',
+    'story-video&action=save',
+    'story-video#draft',
     'instagram-story&format=motiv',
     'instagram-story&post=x',
     'instagram-story\n',
@@ -64,6 +66,32 @@ test('unexpected formats, duplicate parameters and unknown drawings cannot open 
   }
   assert.equal(safeDestination('/#home&format=motiv', {}), '/');
   assert.equal(safeDestination('/#designer?collection=illustrationen&format=motiv', {}), '/');
+});
+
+test('animated story links always open a new editable 9:16 stock poster without copying private edits', () => {
+  for (const art of illustrations) {
+    const target = path + art.id + '&format=story-video';
+    assert.equal(safeDestination(target, {}), target);
+    const entry = linkedIllustration(ctx, art.id, 'story-video');
+    const {size, pages} = entry.data;
+    const page = pages[0];
+    assert.equal(entry.version, null);
+    assert.deepEqual(inspectDesign(entry.data), []);
+    assert.equal(size.id, 'instagram-story');
+    assert.equal(size.width, 1080);
+    assert.equal(size.height, 1920);
+    assert.deepEqual(page.motion, {look: 'illustration', overlay: 'none', frames: 100, transition: 'cut'});
+    page.alt = 'private';
+    page.motion.frames = 75;
+    assert.equal(originalLink(page, privatePath, size), origin + target);
+    const again = linkedIllustration(ctx, art.id, 'story-video');
+    assert.notEqual(again.id, entry.id);
+    assert.equal(again.data.pages[0].motion.frames, 100);
+    assert.notEqual(again.data.pages[0].alt, 'private');
+    const still = linkedIllustration(ctx, art.id, 'instagram-story');
+    assert.equal(still.data.pages[0].motion, undefined);
+    assert.deepEqual(still.data.pages[0].layers, page.layers);
+  }
 });
 
 test('all 100 standalone drawings are editable, transparent and isolated from one another', () => {
