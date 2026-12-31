@@ -38,11 +38,15 @@ import {seasonSeries} from './templates-season-series.js';
 import {changeText} from './text.js';
 import {editionPosters} from './edition-posters.js';
 import {editionOffers} from './edition-offers.js';
+import {editionLaunches} from './edition-launch.js';
+import {editionSeries} from './edition-series.js';
 
 const all = [
   ...marketTemplates,
   ...editionPosters,
   ...editionOffers,
+  ...editionLaunches,
+  ...editionSeries,
   ...seasonalCirculars,
   ...seasonSales,
   ...seasonEvents,
@@ -69,24 +73,32 @@ const featured = [
   'edition-run',
   'edition-peach',
   'edition-bloom',
+  'pano-rail',
+  'edition-knot',
+  'edition-week',
   'edition-pasta',
+  'blackfriday-offer',
+  'edition-sole',
+  'scoop',
+  'edition-rouge',
+  'edition-deli',
+  'weekend',
   'edition-notes',
   'edition-matcha',
-  'edition-fig',
-  'edition-bake',
-  'blackfriday-offer',
-  'pano-rail',
-  'scoop',
-  'weekend',
   'smash',
   'mothersday-event',
   'christmas-event',
+  'edition-fig',
   'mask-coast',
+  'edition-bake',
   'typepath-farm',
   'carnival-event',
   'offers-school-4',
   'newyear-event',
+  'edition-squad',
   'pano-berries',
+  'edition-lab',
+  'edition-market',
   'chart-scoop',
   'sun-oil',
   'qr-menu',
@@ -190,7 +202,7 @@ export function updatePageNumbers(pages) {
     const series =
       page.template?.startsWith('brief-') ||
       page.template?.startsWith('feature-') ||
-      ['Karussell', 'Panorama'].includes(templateById(page.template)?.category);
+      ['Karussell', 'Panorama', 'Edition'].includes(templateById(page.template)?.category);
     if (!series && !page.template?.startsWith('offers-')) continue;
     const pad = n => String(n).padStart(2, '0');
     for (const item of page.layers) {

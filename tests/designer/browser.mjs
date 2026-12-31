@@ -59,6 +59,11 @@ export async function designerBrowser(context, origin, shots) {
     await wait('.gd-card[data-value="edition-peach"] canvas[data-ready]');
     await wait('.gd-card[data-value="edition-bloom"] canvas[data-ready]');
     await shot('edition');
+    await click('preview-series', 'edition-week');
+    await page.waitForFunction(() => document.querySelectorAll('.gd-slide canvas[data-ready]').length === 4);
+    await shot('edition-wochenpost');
+    await locate('.gd-series-modal .gd-pop-foot [data-gd=dismiss]').click();
+    await locate('.gd-series-modal').waitFor({state: 'detached'});
     await click('template', 'edition-peach');
     await wait('[data-save=new]');
     assert.equal(await field('price').inputValue(), '2,49 €');

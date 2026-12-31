@@ -10,7 +10,7 @@ const pigment = '#3018bd',
   butter = '#ffeeab',
   poppy = '#c3220b';
 
-function header(a, brand, color) {
+export function header(a, brand, color) {
   const {at, banner, text} = a;
   text(
     'brand',
@@ -63,7 +63,7 @@ function footer(a, fg, unit, old, price, base, face = 'leaguespartan') {
   text('address', '', at([4, 92, 44, 7], [3.5, 88, 19, 10]), banner ? 5.7 : 3.5, fg, 'sans', left);
   refreshDiscount(a.page);
 }
-function discount(a, pos, fg, bg, cut, angle = -9) {
+export function discount(a, pos, fg, bg, cut, angle = -9) {
   const opts = {square: true, group: 'saving', angle};
   a.shape('item0-seal', cut, bg, pos, opts);
   const [x, y, w, h] = pos;

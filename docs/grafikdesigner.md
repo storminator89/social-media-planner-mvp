@@ -8,12 +8,16 @@
 
 Öffne **Vorlagen → Edition** oder hänge `/#designer?collection=edition` an die Adresse deiner Takt-Instanz an. Im schmalen Fenster findest du die Kategorie unter **Mehr**.
 
-[![Die acht bearbeitbaren Motive der Edition im Designer](bilder/designer-edition.jpg)](bilder/designer-edition.jpg)
+[![Die 16 bearbeitbaren Vorlagen der Edition im Designer](bilder/designer-edition.jpg)](bilder/designer-edition.jpg)
 
-- **Nightrun**, **Nocturne**, **Im Atelier** und **Matcha** eignen sich für Veranstaltungen, Porträts und die Tageskarte. Ersetze den Text über **Inhalte** oder per Doppelklick direkt im Motiv.
-- **Sonnenreif**, **Ernte der Woche**, **Morgengold** und **Pranzo** findest du auch unter **Angebote**. Ersetze die Beispieldaten durch deine Preise, Mengen und die tatsächliche Angebotsdauer. Unter **Layout wechseln** kannst du dieselben Daten in einem anderen Motiv ausprobieren.
+- **Nightrun**, **Nocturne**, **Im Atelier**, **Matcha** und **Knotenpunkt** eignen sich für Veranstaltungen, Porträts und die Tageskarte. Ersetze den Text über **Inhalte** oder per Doppelklick direkt im Motiv.
+- **Sonnenreif**, **Ernte der Woche**, **Morgengold**, **Pranzo**, **Drop 03**, **Cerise** und **Markttag** findest du auch unter **Angebote**. Ersetze die Beispieldaten durch deine Preise, Mengen und die tatsächliche Angebotsdauer. Unter **Layout wechseln** kannst du dieselben Daten in einem anderen Motiv ausprobieren.
 
-Die acht Bilder wurden mit `gpt-image-2.6-sunburst` erzeugt und liegen als WebP im Lieferumfang. Beim Öffnen oder Bearbeiten brauchst du keinen KI-Schlüssel. Wenn du das Seitenformat änderst, passt Takt den Ausschnitt des ursprünglichen Bildes an. Einen selbst gesetzten Fokus behält es bei.
+Bei **Wochenpost**, **A tavola**, **Fünf Kilometer** und **KI im Team** kannst du einzelne Seiten auswählen oder das ganze Karussell übernehmen. Öffne in der Wochenpost **Angebote → Tabelle** und ändere die Artikel in der Reihenfolge der Seiten. Die eigenen Farben und Bildausschnitte der Seiten bleiben erhalten.
+
+[![Die vier Seiten der Wochenpost mit Marktkorb, Pfirsichen, Butterzopf und Radieschen](bilder/designer-wochenpost.jpg)](bilder/designer-wochenpost.jpg)
+
+Die zwölf Bilder wurden mit `gpt-image-2.6-sunburst` erzeugt und liegen als WebP im Lieferumfang. Beim Öffnen oder Bearbeiten brauchst du keinen KI-Schlüssel. Wenn du das Seitenformat änderst, passt Takt den Ausschnitt des ursprünglichen Bildes an. Einen selbst gesetzten Fokus behält es bei.
 
 ## Eine Vorlage anpassen
 

@@ -1,3 +1,9 @@
+## Weekly market and editorial carousels
+
+- Add four single post templates and four editable carousels to Edition. Include original transparent artwork for fashion, fragrance, events and a local market.
+- Keep the individual layouts, photos, extra layers and colors on each page when updating offers from the table. Preserve one-step undo and page numbering.
+- Exercise all 16 templates in 77 formats and the weekly carousel in the browser.
+
 ## Eight art-directed campaign templates
 
 - Ship eight original images and editable layouts for social posts, events, food and retail in a dedicated Edition shelf. Serve the artwork locally with no generation call during use.
