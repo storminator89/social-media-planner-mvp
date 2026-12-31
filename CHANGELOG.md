@@ -1,3 +1,9 @@
+## Place photos and logos on flat and curved surfaces
+
+- Shape a photo in place with four draggable corners, a grid and exact coordinates. Start from eight presets and adjust curvature, wrap and shading.
+- Keep the original media, undo adjustments in the dialog or create a comparison page. Reuse the same projection in the editor, stills, print and video.
+- Validate stored geometry, prevent folded corners and test transparent edges, persistence and keyboard editing.
+
 ## Animate elements with keyframes
 
 - Edit up to 24 time markers per track in the same scene used for export. Adjust position, scale, rotation, opacity and easing with direct manipulation, exact fields, keys and touch gestures.

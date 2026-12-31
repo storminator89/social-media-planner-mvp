@@ -369,6 +369,17 @@ Ziehe ein Foto auf ein bestehendes Bild, um das Motiv im Rahmen zu wechseln. Der
 - **Filter** — Vergleiche die Vorschauen für dein eigenes Foto, passe die Stärke an und übertrage den Look auf weitere Fotos der Seite.
 - **Rahmen** — Wähle zum Beispiel Bogen, Briefmarke oder Herz. Das Foto bleibt austauschbar.
 
+### Perspektive
+
+Platziere ein Foto, einen Schriftzug als PNG oder ein Logo auf deiner Seite. Öffne **Bild bearbeiten → Perspektive**. Mit **Seite** kannst du das Motiv direkt auf dem Hintergrund ausrichten. **Foto** vergrößert kleine Details.
+
+1. Wähle eine Vorlage wie **Plakat**, **Dose** oder **Becher**.
+2. Ziehe die vier Ecken auf die Zielfläche. Über den mittleren Griff verschiebst du die ganze Fläche. Für exakte Kanten nutze das Raster, die Pfeiltasten oder die Prozentfelder.
+3. Passe mit **Bogen** den Verlauf der Oberkante an. **Wölbung** lässt das Motiv um einen runden Gegenstand laufen. **Schattierung** dunkelt die Seiten ab.
+4. Übernimm die Änderung oder lege zum Vergleich eine neue Seite an. Die Originaldatei bleibt in der Mediathek erhalten. Öffne **Perspektive** später erneut, um die Ecken zu verändern.
+
+[![Die Ecken eines Fotos direkt auf dem Motiv ausrichten](bilder/designer-perspektive.jpg)](bilder/designer-perspektive.jpg)
+
 ### Schatten, zwei Farben und Verläufe
 
 Wähle ein Foto und öffne **Bild bearbeiten → Effekte**. Die Kacheln zeigen dein Bild. Bewege die Maus über eine Variante, um sie auf dem Motiv zu sehen. Mit einem Klick übernimmst du sie. Halte **Vorher** gedrückt, um das unbearbeitete Foto zu vergleichen.

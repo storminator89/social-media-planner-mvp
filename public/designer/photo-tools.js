@@ -1,3 +1,4 @@
+import {projectionDialog} from './projection-dialog.js';
 import {tracePhoto} from './trace-dialog.js';
 import {photoFrames, photoFilters} from '../workflows/design-model.mjs';
 import {detachPanorama} from './panorama.js';
@@ -118,6 +119,7 @@ export function photoPanel({s, stage, photoTab}) {
         ${btn('cutout', 'cutout', 'Freistellen', 'gd-outline')}
       </div>
       <div class="gd-row gd-photo-edits">${btn('panorama', 'panorama', item.panorama ? 'Panorama bearbeiten' : 'Panorama', item.panorama ? 'gd-soft' : 'gd-outline')}${item.panorama ? small('detach-panorama', 'image', 'Einzelfoto mit ganzem Motiv verwenden') : ''}</div>
+      ${btn('perspective', 'perspective', item.projection ? 'Perspektive bearbeiten' : 'Perspektive', item.projection ? 'gd-soft' : 'gd-outline')}
       ${btn('trace-photo', 'trace', 'In Pfade umwandeln', 'gd-outline')}
       ${btn('recolor', 'palette', item.recolor ? 'Farbtausch · ' + item.recolor.spots.length : 'Farbtausch', item.recolor ? 'gd-soft' : 'gd-outline')}
       ${tab === 'tone' ? toneControls(item) : tab === 'effects' ? effectControls(item) : filterControls(item)}
@@ -168,6 +170,7 @@ export function previewOriginal(ctx, show) {
   if (item?.type !== 'photo' || ctx.stage.crop) return;
   const original = {...item, ...toneDefaults, ...filterDefaults};
   for (const key of photoPaintKeys) delete original[key];
+  delete original.projection;
   ctx.stage.layerPreview(show ? original : null);
   ctx.root.querySelector('[data-gd="compare"]')?.setAttribute('aria-pressed', String(show));
 }
@@ -215,6 +218,8 @@ export function photoAction(ctx, key, value) {
   const item = s.item;
   if (item?.type !== 'photo' || item.locked) return;
   switch (key) {
+    case 'perspective':
+      return projectionDialog(ctx);
     case 'recolor':
       return recolorDialog(ctx);
     case 'detach-panorama':

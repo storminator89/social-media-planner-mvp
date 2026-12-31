@@ -794,6 +794,26 @@ function checkKeyframes(value) {
     inList(point.ease, keyframeCurves);
   }
 }
+// Clockwise corners in photo space. Reject folded, degenerate and
+// razor-thin patches before calculating the projective transform.
+export function validCorners(points) {
+  if (
+    !Array.isArray(points) ||
+    points.length !== 8 ||
+    !Array.from(points).every(n => Number.isInteger(n) && n >= 0 && n <= 10000)
+  )
+    return false;
+  for (let i = 0; i < 8; i += 2) {
+    const j = (i + 2) % 8,
+      k = (i + 4) % 8;
+    const ax = points[j] - points[i],
+      ay = points[j + 1] - points[i + 1];
+    const bx = points[k] - points[j],
+      by = points[k + 1] - points[j + 1];
+    if (ax * by - ay * bx < 100000 || ax * ax + ay * ay < 10000) return false;
+  }
+  return true;
+}
 function checkTravel(path) {
   fields(path, ['points', 'smooth', 'pace', 'trip', 'orient', 'spin', 'zoom', 'group']);
   expect(['once', 'back', 'loop'].includes(path.trip));
@@ -926,6 +946,14 @@ function layerOptions(item, keys) {
     optional('autoHeight', value => expect(typeof value === 'boolean'));
     optional('valign', v => expect(['top', 'middle', 'bottom'].includes(v)));
   } else if (item.type === 'photo') {
+    optional('projection', value => {
+      fields(value, ['corners', 'curve', 'wrap', 'shade']);
+      expect(validCorners(value.corners));
+      for (const name of ['curve', 'wrap', 'shade']) expect(Number.isInteger(value[name]));
+      between(value.curve, -45, 45);
+      between(value.wrap, 0, 95);
+      between(value.shade, 0, 100);
+    });
     optional('panorama', value => {
       fields(value, ['part', 'count']);
       expect(Number.isInteger(value.part) && Number.isInteger(value.count));

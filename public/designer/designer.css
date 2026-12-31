@@ -14908,3 +14908,372 @@ dialog.gd-root:not([open]) {
     height: 34px;
   }
 }
+
+/* Perspective and rounded surfaces */
+.gd-root.gd-projection {
+  width: min(1110px, 96vw);
+  height: min(790px, 96dvh);
+  max-height: 97dvh;
+  overflow: hidden;
+}
+.gd-root.gd-projection .gd-pop-title,
+.gd-root.gd-projection .gd-pop-foot {
+  padding: 10px 18px;
+  gap: 6px;
+}
+.gd-root .gd-projection-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(326px, 34%, 378px);
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+}
+.gd-root .gd-projection-view {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  align-items: stretch;
+  padding: 27px 27px 13px;
+  background: #eff0f6;
+  gap: 24px;
+  overflow: hidden;
+  isolation: isolate;
+}
+.gd-root .gd-projection-stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+}
+.gd-root .gd-projection-paper {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  cursor: move;
+  -webkit-user-select: none;
+  box-shadow: 0 6px 25px #0f103024;
+  background: repeating-conic-gradient(#fff 0 25%, #e5e6ee 0 50%) 0 0/24px 24px;
+}
+.gd-root .gd-projection-paper canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.gd-root .gd-projection-pin {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  transform: translate(-50%, -50%);
+  min-width: 0;
+  min-height: 0;
+  cursor: grab;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  touch-action: none;
+  background: transparent;
+}
+.gd-root .gd-projection-pin:active {
+  cursor: grabbing;
+}
+.gd-root .gd-projection-pin:not([data-pin='4'])::before {
+  content: '';
+  display: block;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 1.5px #6253df,
+    0 2px 6px #17183052;
+}
+.gd-root .gd-projection-pin:not([data-pin='4'])[aria-pressed='true']::before,
+.gd-root .gd-projection-pin:hover:not([data-pin='4'])::before {
+  background: #6150e6;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 3px #6253df,
+    0 3px 6px #17183052;
+}
+.gd-root .gd-projection-pin[data-pin='4'] {
+  width: 32px;
+  height: 32px;
+  background: #fff;
+  color: #5541d4;
+  border-radius: 50%;
+  box-shadow: 0 1px 5px #17183042;
+}
+.gd-root .gd-projection-tools,
+.gd-root .gd-projection-fields,
+.gd-root .gd-projection-fields label,
+.gd-root .gd-projection-foot label,
+.gd-root .gd-projection-param > span {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  min-width: 0;
+}
+.gd-root .gd-projection-tools {
+  flex: none;
+  justify-content: center;
+  position: relative;
+  z-index: 2;
+}
+.gd-root .gd-projection-tools .gd-mode-row {
+  background: #fff;
+  flex: none;
+}
+.gd-root .gd-projection-tools .gd-mode-row .gd-tab[aria-pressed='true'] {
+  background: var(--gd-ink);
+  color: #fff;
+}
+.gd-root .gd-projection-tools .gd-icon[aria-pressed='true'] {
+  background: #fff;
+  color: #5541d4;
+}
+.gd-root .gd-projection-panel {
+  padding: 20px;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.gd-root .gd-projection-panel > * {
+  flex: none;
+}
+.gd-root .gd-projection-looks {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.gd-root .gd-projection-looks button {
+  display: grid;
+  place-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  padding: 12px 0 8px;
+  font-weight: 650;
+  border-radius: 10px;
+  border: 1px solid var(--gd-line);
+  background: #fafafe;
+  color: var(--gd-muted);
+}
+.gd-root .gd-projection-looks svg {
+  width: 47px;
+  max-width: 100%;
+  fill: #e2dfff;
+  stroke: #6553d9;
+  stroke-width: 1.55;
+  stroke-linejoin: round;
+}
+.gd-root .gd-projection-looks button[aria-pressed='true'],
+.gd-root .gd-projection-looks button:hover {
+  background: #f1eeff;
+  color: #4b36cb;
+  border-color: #887af2;
+}
+.gd-root .gd-projection-looks button[aria-pressed='true'] svg {
+  fill: #6653e4;
+  stroke: #4e3fc4;
+}
+.gd-root .gd-projection-fields select {
+  font-size: 12px;
+  min-width: 0;
+  flex: 1;
+  padding: 0 5px;
+}
+.gd-root .gd-projection-fields label {
+  color: var(--gd-muted);
+  background: #f6f6fb;
+  padding: 0 6px;
+  border-radius: 9px;
+  font-size: 12px;
+  gap: 3px;
+}
+.gd-root .gd-projection-fields input[type='number'] {
+  background: transparent;
+  appearance: textfield;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  padding: 0;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  width: 47px;
+  text-align: right;
+}
+.gd-root .gd-projection-fields input::-webkit-outer-spin-button,
+.gd-root .gd-projection-fields input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.gd-root .gd-projection-fields label:focus-within {
+  box-shadow: 0 0 0 2px #6450ec;
+}
+.gd-root .gd-projection-param {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+.gd-root .gd-projection-param span {
+  justify-content: space-between;
+}
+.gd-root .gd-projection-param output,
+.gd-root .gd-projection-foot small {
+  color: var(--gd-muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.gd-root .gd-projection-param input[type='range'] {
+  accent-color: #6251d9;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+}
+.gd-root .gd-projection-foot small {
+  flex: 1;
+  margin-right: auto;
+}
+.gd-root .gd-projection-foot label {
+  font-size: 13px;
+  margin: 0 12px 0 0;
+  white-space: nowrap;
+}
+.gd-root .gd-projection-foot input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: #6151e8;
+}
+@media (max-width: 750px), (max-height: 560px) {
+  .gd-root.gd-projection {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+  .gd-root.gd-projection .gd-pop-title,
+  .gd-root.gd-projection .gd-pop-foot {
+    padding: 6px 10px;
+    gap: 3px;
+  }
+  .gd-root.gd-projection .gd-pop-title h2 {
+    font-size: 17px;
+  }
+  .gd-root .gd-projection-main {
+    grid-template-columns: minmax(0, 1fr) min(48vw, 321px);
+  }
+  .gd-root .gd-projection-panel {
+    padding: 11px 12px;
+    gap: 14px;
+  }
+  .gd-root .gd-projection-view {
+    padding: 20px 20px 5px;
+    gap: 17px;
+  }
+  .gd-root .gd-projection-looks button {
+    padding: 6px 0;
+    font-size: 11px;
+    gap: 4px;
+  }
+  .gd-root .gd-projection-looks svg {
+    width: 39px;
+  }
+  .gd-root .gd-projection-tools {
+    gap: 4px;
+    margin: 0 -14px;
+  }
+  .gd-root .gd-projection-tools .gd-tab {
+    padding: 0 8px;
+    font-size: 12px;
+    min-height: 31px;
+    height: 31px;
+  }
+  .gd-root .gd-projection-tools .gd-icon,
+  .gd-root.gd-projection .gd-pop-title .gd-icon {
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+  }
+  .gd-root .gd-projection-fields label {
+    padding: 0 3px;
+  }
+  .gd-root .gd-projection-param {
+    gap: 6px;
+  }
+}
+@media (max-width: 750px) and (orientation: portrait) {
+  .gd-root .gd-projection-main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 56%) minmax(0, 44%);
+  }
+  .gd-root .gd-projection-looks {
+    grid-template-columns: repeat(8, 63px);
+    overflow: auto;
+    scrollbar-width: thin;
+    padding: 2px;
+  }
+  .gd-root .gd-projection-foot label {
+    font-size: 11px;
+    margin: 0 5px 0 0;
+  }
+  .gd-root .gd-projection-foot .gd-primary {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .gd-root .gd-projection-foot small:not(:empty) {
+    position: absolute;
+    bottom: calc(100% + 10px);
+    background: #fff;
+    left: 8px;
+    box-shadow: 0 1px 6px #17183024;
+    padding: 4px 9px;
+    border-radius: 12px;
+  }
+}
+@media (max-width: 650px) and (orientation: landscape) {
+  .gd-root .gd-projection-fields select {
+    font-size: 11px;
+  }
+  .gd-root .gd-projection-fields label {
+    font-size: 11px;
+    gap: 1px;
+  }
+  .gd-root .gd-projection-fields input[type='number'] {
+    width: 40px;
+    font-size: 11px;
+  }
+  .gd-root .gd-projection-tools .gd-tab svg {
+    display: none;
+  }
+}
+
+.gd-root .gd-projection-fields select,
+.gd-root .gd-projection-fields input[type='number'] {
+  min-height: 36px;
+}
+.gd-root .gd-projection-pin:focus-visible {
+  border-radius: 50%;
+}
+@media (max-width: 750px) {
+  .gd-root .gd-projection-panel {
+    gap: 12px;
+  }
+  .gd-root .gd-projection-param {
+    gap: 4px;
+  }
+}
