@@ -19,7 +19,9 @@ const gallery = (topic = '', query = '') =>
 test('Each original illustration is an editable poster and an independent vector element', () => {
   const list = gallery();
   assert.equal(list.length, 200);
-  for (const topic of topics) {
+  const illustratedTopics = topics.filter(topic => illustrations.some(item => item.topic === topic.id));
+  assert.equal(illustratedTopics.length, 24);
+  for (const topic of illustratedTopics) {
     const count = gallery(topic.id).length;
     assert.ok(count === 8 || count === 9, topic.id);
   }

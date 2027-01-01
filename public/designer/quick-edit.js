@@ -13,7 +13,10 @@ const photoFields = new Map([
   ['sub', 'Zusatz'],
   ['brand', 'Absender'],
   ['time', 'Termin'],
-  ['price', 'Preis']
+  ['price', 'Preis'],
+  ['kicker', 'Rubrik oder Anbieter'],
+  ['label-1', 'Erster Anbieter'],
+  ['label-2', 'Zweiter Anbieter']
 ]);
 
 // Use the real layer IDs, including on duplicated pages. Never put user text
@@ -33,7 +36,7 @@ export function quickPanel(s) {
         ? `<section><h3>Fotos</h3><div class="gd-quick-pics">${photos
             .map(
               (item, i) =>
-                `<button type="button" class="gd-pic" data-gd="quick-photo" data-value="${item.id}" aria-label="Foto ${i + 1} ersetzen" title="${esc(designArtwork[imageSource(item).slice(4)] || 'Foto ersetzen')}">
+                `<button type="button" class="gd-pic" data-gd="quick-photo" data-value="${item.id}" aria-label="${item.id.startsWith('ai-logo') ? 'Firmenlogo ersetzen' : `Foto ${i + 1} ersetzen`}" title="${esc(designArtwork[imageSource(item).slice(4)] || 'Foto ersetzen')}">
        <canvas data-layer-preview="${esc(item.id)}" data-art="${esc(imageSource(item))}" aria-hidden="true"></canvas><span>${icon('image-plus')}</span></button>`
             )
             .join('')}</div>${photos
@@ -46,7 +49,7 @@ export function quickPanel(s) {
       fields.length
         ? `<section><h3>Texte</h3><div class="gd-quick-fields">${fields
             .map((item, i) => {
-              const role = s.page.template?.startsWith('foto-') && photoFields.get(item.id);
+              const role = /^(foto|ki)-/.test(s.page.template) && photoFields.get(item.id);
               const label = role || 'Text ' + (i + 1);
               return `<div data-quick-row="${item.id}" class="gd-quick-line" data-active="${s.ids.includes(item.id)}">
         <textarea rows="${Math.max(1, Math.min(4, item.text.split('\n').length))}" data-quick="${item.id}"

@@ -4,12 +4,13 @@ import {topics, topicById} from './topics.js';
 import {searchTerms} from './template-search.js';
 import {inspectFile} from './raster-file.js';
 import {seasonalProduct} from './season-stock.js';
-import {designArtwork, marketArtwork, stockPhotos} from '../workflows/design-model.mjs';
+import {designArtwork, marketArtwork, stockPhotos, aiMarks, aiPhotos} from '../workflows/design-model.mjs';
 import {isSavedImage} from '../saved-images.js';
 import {centerBox, createLayer, shorter, clamp} from './layers.js';
 import {replaceProductPhoto, replaceSource} from './offers.js';
 import {setShopLogo, weeklyPage} from './market.js';
 import {sourceBox} from './render.js';
+import {changeText} from './text.js';
 import {frameOptions} from './photo-tools.js';
 import {presetPhoto} from './photo-presets.js';
 import {btn, icon, esc} from './ui.js';
@@ -57,7 +58,10 @@ export function photosPanel({host, photoTarget: target, pictureTopic, s}) {
     : target?.slot && pictureTopic === 'atelier'
       ? ''
       : pictureTopic;
-  const art = items.filter(([k]) => !isProduct(k) && !isScene(k));
+  const marks = Object.entries(aiMarks);
+  const ai = Object.entries(aiPhotos);
+  const changingMark = target?.id?.startsWith('ai-logo');
+  const art = items.filter(([k]) => !isProduct(k) && !isScene(k) && !Object.hasOwn(aiMarks, k) && !Object.hasOwn(aiPhotos, k));
   const choices = changingScene && editableScene(s?.page) ? sceneChoices(s.page) : [];
   const active = changingScene && s?.page?.layers.find((l) => l.id === 'print-scene')?.source;
   const scenes = items.filter(([k]) => isScene(k) && !choices.includes(k));
@@ -69,8 +73,8 @@ export function photosPanel({host, photoTarget: target, pictureTopic, s}) {
       ? set('Mit deinem Motiv', choices.map((key) => example(key, active)).join(''), true)
       : '') + set(choices.length ? 'Weitere Kulissen' : 'Kulissen', stock(scenes));
   return `<div class="gd-panel-stack">
-    ${target ? `<div class="gd-row gd-photo-target"><b>${changingScene ? 'Kulisse wechseln' : target.asLayer ? 'Foto für Ebene' : target.logo ? 'Logo wählen' : target.slot ? 'Produktfoto wählen' : target.frame ? 'Rahmen füllen' : 'Foto ersetzen'}</b>${btn('add-mode', '', 'Abbrechen')}</div>` : ''}
-    ${btn('upload', 'upload', target?.logo ? 'Logo hochladen' : 'Bild hochladen', 'gd-primary')}
+    ${target ? `<div class="gd-row gd-photo-target"><b>${changingScene ? 'Kulisse wechseln' : target.asLayer ? 'Foto für Ebene' : target.logo || changingMark ? 'Logo wählen' : target.slot ? 'Produktfoto wählen' : target.frame ? 'Rahmen füllen' : 'Foto ersetzen'}</b>${btn('add-mode', '', 'Abbrechen')}</div>` : ''}
+    ${btn('upload', 'upload', target?.logo || changingMark ? 'Logo hochladen' : 'Bild hochladen', 'gd-primary')}
     ${
       target
         ? ''
@@ -84,8 +88,10 @@ export function photosPanel({host, photoTarget: target, pictureTopic, s}) {
     ${target?.logo ? '' : `<select aria-label="Bildthema" data-picture-topic><option value="">Alle Themen</option>${own.length ? '<option value="media" ' + (selected === 'media' ? 'selected' : '') + '>Mediathek</option>' : ''}<option value="fotografie" ${selected === 'fotografie' ? 'selected' : ''}>Fotografie</option><option value="atelier" ${selected === 'atelier' ? 'selected' : ''}>Kulissen</option>${topics.map((t) => `<option value="${esc(t.id)}" ${selected === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>`}
     ${changingScene ? section() : ''}
     ${own.length ? set('Mediathek', own.map((item) => picture('media:' + item.id, item.alt || item.name)).join('')) : ''}
-    ${target?.logo ? '' : target?.slot ? set('Produkte', stock(products)) + set('Motive', stock(art)) : set('Motive', stock(art)) + set('Produkte', stock(products))}
-    ${changingScene || target?.logo ? '' : section()}
+    ${target?.logo ? '' : set('Firmenlogos', stock(marks))}
+    ${target?.logo || changingMark ? '' : set('KI-Motive', stock(ai))}
+    ${target?.logo || changingMark ? '' : target?.slot ? set('Produkte', stock(products)) + set('Motive', stock(art)) : set('Motive', stock(art)) + set('Produkte', stock(products))}
+    ${changingScene || target?.logo || changingMark ? '' : section()}
     <small data-no-photos hidden>Kein passendes Foto gefunden.</small>
     </div>`;
 }
@@ -231,6 +237,11 @@ export async function insertPhoto(ctx, source, target, position) {
       (doc, page) => {
         const item = page.layers.find((l) => l.id === target.id);
         if (!item || item.type !== 'photo' || item.locked) throw Error('Bildrahmen nicht verfügbar.');
+        const column = item.id === 'ai-logo' ? 'label-1' : item.id === 'ai-logo-second' ? 'label-2' : '';
+        const label = column && page.layers.find(l => l.id === column && l.type === 'text' && !l.locked);
+        const defaultName = aiMarks[item.source.slice(4)]?.split(' · ')[0];
+        const pickedName = aiMarks[source.slice(4)]?.split(' · ')[0];
+        if (label && pickedName && label.text === defaultName) changeText(label, pickedName);
         replaceSource(item, source);
       },
       {select: target.parts ?? [target.id]}

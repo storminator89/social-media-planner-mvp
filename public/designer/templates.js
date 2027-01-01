@@ -59,7 +59,10 @@ import {reframeStockPhoto} from './photo-focus.js';
 import {photoStories} from './photo-stories.js';
 import {photoOffers} from './photo-offers.js';
 
+import {aiTemplates} from './ai-templates.js';
+
 const all = [
+  ...aiTemplates,
   ...marketTemplates,
   ...photoStories,
   ...photoOffers,
@@ -111,6 +114,9 @@ const featured = [
   'foto-laufrunde',
   'motiv-swanpair',
   'motiv-catvinyl',
+  'ki-release-1',
+  'ki-dispatch-3',
+  'ki-compare-4',
   'thema-beat',
   'thema-cart',
   'foto-backstube',

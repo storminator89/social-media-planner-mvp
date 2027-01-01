@@ -1,3 +1,5 @@
+import {aiTemplates} from './ai-templates.js';
+import {aiMarks, aiPhotos} from '../workflows/design-model.mjs';
 import {illustrations} from './illustration-index.js';
 
 // Ordered by the editorial fit of a design. A layout or a photo can be
@@ -9,6 +11,8 @@ function topic(id, name, hint, tint, designs, pictures) {
   return {id, name, hint, tint, designs: assortment, pictures: pictures.split(' ')};
 }
 export const topics = Object.freeze([
+  topic('ki', 'KI-Redaktion', 'Modelle News Forschung generative KI Firmenlogos', 'sky',
+    aiTemplates.map(item => item.id).join(' '), [...Object.keys(aiPhotos), ...Object.keys(aiMarks)].join(' ')),
   topic(
     'food',
     'Streetfood & Küche',

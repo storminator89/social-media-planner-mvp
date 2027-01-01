@@ -13,6 +13,7 @@ import {illustrationBar, illustrationCards, isolatedIllustration} from './illust
 import {designFormats} from '../workflows/design-formats.mjs';
 import {stockPhotos} from '../workflows/design-model.mjs';
 import {topicBar, topicContent, pictureDesign} from './topic-gallery.js';
+import {aiCategory, aiFamilies} from './ai-templates.js';
 import {isScene, sceneKeys} from './atelier-library.js';
 import {topicById} from './topics.js';
 import {seasonById} from './seasons.js';
@@ -124,6 +125,14 @@ export function linkedPhoto(ctx, id, format = 'instagram-feed') {
   if (item?.category === 'Fotografie') return freshEntry(ctx, item, null, size);
 }
 
+function aiBar(active) {
+  const values = [['', 'Alle KI-Themen'], ...aiFamilies];
+  return `<label class="gd-topic-name"><b>${esc(values.find(([id]) => id === active)?.[1] || values[0][1])}</b>${icon('chevron-down')}
+    <select data-ai-family aria-label="KI-Thema wählen">${values.map(([id, name]) =>
+      `<option value="${id}" ${(active || '') === id ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>
+  </label>`;
+}
+
 export function gallery(ctx) {
   const {root, settings, host, library, pictures, open, exit, task, templatePrefs} = ctx;
   const items = library.index;
@@ -177,7 +186,12 @@ export function gallery(ctx) {
   const seasons = q('.gd-seasons');
   const topicNav = q('.gd-topic-bar');
   topicNav.onchange = (e) => {
-    if (e.target.matches('select')) void act('topic', e.target.value);
+    if (e.target.matches('[data-ai-family]')) {
+      settings.aiFamily = e.target.value;
+      topicNav.querySelector('b').textContent = e.target.selectedOptions[0].textContent;
+      showCards();
+      q('.gd-home-scroll').scrollTop = 0;
+    } else if (e.target.matches('select')) void act('topic', e.target.value);
   };
   const comparison = photoComparison(ctx, topicNav, cards, thumbs, () => {
     search.value = settings.query;
@@ -261,8 +275,10 @@ export function gallery(ctx) {
     seasons.innerHTML = seasons.hidden ? '' : seasonPicker(settings.season);
     topicNav.innerHTML = saved
       ? ''
-      : settings.category === 'Illustrationen'
-        ? illustrationBar(settings)
+      : settings.category === aiCategory
+        ? aiBar(settings.aiFamily)
+        : settings.category === 'Illustrationen'
+          ? illustrationBar(settings)
         : settings.category === 'Fotografie'
           ? photoBar(ctx)
           : settings.category === 'Themen'
@@ -358,6 +374,7 @@ export function gallery(ctx) {
         'Eigene',
         'Themen',
         'Fotografie',
+        aiCategory,
         'Illustrationen'
       ].includes(settings.category)
     ) {
@@ -498,6 +515,7 @@ export function gallery(ctx) {
       settings.topic = '';
       settings.topicView = 'design';
       settings.category = id;
+      settings.aiFamily = '';
       settings.season = '';
       settings.query = '';
       search.value = '';

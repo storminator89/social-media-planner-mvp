@@ -4,6 +4,14 @@
 
 [![Die Vorlagengalerie mit Formatauswahl, Suche und Beispielmotiven](bilder/designer-vorlagen.jpg)](bilder/designer-vorlagen.jpg)
 
+## KI-Redaktion
+
+Wähle **Designer → KI-Redaktion** oder öffne `/#designer?collection=ki`. Grenze die Galerie mit **KI-Thema wählen** ein oder suche nach einem Anbieter. Die 100 Vorlagen decken Modell-Releases, KI-Labs, generative Bilder, Video und Stimme, Vergleiche, Benchmarks, Workflows, APIs, Forschung und Redaktion ab.
+
+Öffne eine Vorlage und passe unter **Inhalte** Überschrift, Rubrik, Text, Bilder und Firmenlogos an. Bei einer Vergleichskarte kannst du jedes Logo einzeln wechseln. Der zugehörige Anbietername wird mitgewechselt, solange du ihn noch nicht manuell geändert hast. Unter **Fotos → Firmenlogos** und **KI-Motive** findest du die lokalen Grafiken auch für eigene Entwürfe. **Verwenden** übernimmt die Gestaltung in einen Beitrag.
+
+Die Texte sind redaktionelle Beispiele. Ergänze vor dem Veröffentlichen die tatsächliche Meldung und ihre Quelle. Die 45 Themenbilder stammen aus OpenAI Sunburst. Die 31 Firmenzeichen stammen aus [Lobe Icons](https://github.com/lobehub/lobe-icons) und dienen der redaktionellen Zuordnung. Die Marken gehören ihren jeweiligen Inhabern. [Lizenz der Logo-Dateien](lobe-icons-license.txt)
+
 ## Fotografie
 
 Öffne **Designer → Fotografie** oder `/#designer?collection=fotografie`. Du findest zwölf einzelne Beiträge, das **Wochenblatt** und den vierseitigen **Wochenkorb**. Die zwölf mitgelieferten Fotos zeigen KI-generierte Alltagsszenen, Personen und Lebensmittel. Unter **Nur Fotos** startest du mit einem Bild ohne Schrift.

@@ -4,6 +4,8 @@ import {seasons} from './seasons.js';
 import {stockPhotos} from '../workflows/design-model.mjs';
 import {formatFor} from '../workflows/design-formats.mjs';
 
+import {aiCategory} from './ai-templates.js';
+
 const ids = new Set(templates.map((t) => t.id));
 const recentLimit = 12;
 
@@ -59,6 +61,7 @@ export function templateCategories(prefs) {
   return [
     ['Alle', 'Alle'],
     ['Themen', 'Themen', 'design'],
+    [aiCategory, aiCategory, 'sparkles'],
     ['Fotografie', 'Fotografie', 'image'],
     ['Illustrationen', 'Illustrationen', 'nib'],
     ['Saison', 'Saison', 'calendar'],
@@ -66,7 +69,7 @@ export function templateCategories(prefs) {
     ['Favoriten', 'Favoriten', 'heart'],
     ...(prefs.recent.size ? [['Zuletzt', 'Zuletzt', 'clock']] : []),
     ...categories
-      .filter((name) => !['Themen', 'Fotografie', 'Illustrationen'].includes(name))
+      .filter((name) => !['Themen', aiCategory, 'Fotografie', 'Illustrationen'].includes(name))
       .map((name) => [name, name])
   ];
 }
@@ -129,7 +132,7 @@ export function keywords(item, size) {
 const seasonIndex = new Map(seasons.map((theme, i) => [theme.id, i]));
 const order = ['Angebot', 'Prospekt', 'Plakat', 'Story', 'Karussell'];
 export function searchTemplates(
-  {size, category = 'Alle', season = '', topic = '', query = ''},
+  {size, category = 'Alle', season = '', topic = '', query = '', aiFamily = ''},
   prefs,
   formatName = ''
 ) {
@@ -137,6 +140,7 @@ export function searchTemplates(
   const recent = [...prefs.recent];
   const collection = category === 'Themen' ? topicById(topic) : undefined;
   const result = templates.filter((t) => {
+    if (category === aiCategory && aiFamily && t.aiFamily !== aiFamily) return false;
     if (category === 'Illustrationen' && topic && (topic === 'atelier' ? !t.scene : topic !== t.topic))
       return false;
     if (collection) {
