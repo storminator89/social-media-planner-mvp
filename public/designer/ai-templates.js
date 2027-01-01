@@ -1,6 +1,7 @@
 import {template, left, right} from './artboard.js';
 import {edge} from './edition-shared.js';
 import {artDirected, aiCoverColor} from './ai-art-direction.js';
+import {drawNews, newsPalette} from './ai-news-layouts.js';
 import {aiStories} from './ai-stories.js';
 import {aiMarks} from '../workflows/design-model.mjs';
 
@@ -191,10 +192,22 @@ const legacyAiTemplates = aiStories.flatMap(([label, family, stories]) => storie
 const legacyLayouts = new Map(legacyAiTemplates.map(item => [item.id, item]));
 export const legacyAiLayout = id => legacyLayouts.get(id);
 
-export const aiTemplates = legacyAiTemplates.map(({copy, hero, ...item}) => {
+const previousCovers = legacyAiTemplates.map(({copy, hero, ...item}) => {
   const pageId = item.id + '-cover';
   const create = template(pageId, item.name, aiCategory, aiCoverColor(item.aiFamily, copy[3]),
     area => artDirected(area, item.aiFamily, copy, hero, nameOf, portraitSubjects.has(hero) ? .28 : .5)
   ).create;
   return {...item, create, pageId};
 });
+
+for (const item of previousCovers) legacyLayouts.set(item.pageId, item);
+
+export const aiTemplates = aiStories.flatMap(([, family, entries]) => entries.map((copy, index) => {
+  const id = 'ki-' + family + '-' + (index + 1);
+  const old = legacyLayouts.get(id);
+  const pageId = id + '-edition';
+  const create = template(pageId, old.name, aiCategory, newsPalette(family, index)[0],
+    area => drawNews(area, family, copy, index, nameOf)
+  ).create;
+  return {id, name: old.name, category: aiCategory, aiFamily: family, tags: old.tags, create, pageId};
+}));

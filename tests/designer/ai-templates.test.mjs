@@ -63,8 +63,11 @@ test('existing KI layouts and new covers resize with their own reference geometr
   const original = newDesign(old);
   const latest = newDesign(cover);
   assert.notEqual(latest.pages[0].template, original.pages[0].template);
-  assert.equal(latest.pages[0].layers.find(layer => layer.id === 'hero').source, 'art:ai-workdesk');
-  for (const [doc, item] of [[original, old], [latest, cover]]) {
+  assert.equal(latest.pages[0].layers.find(layer => layer.id === 'hero').source, 'art:ai-news-dispatch-5');
+  const previous = legacyAiLayout(cover.id + '-cover');
+  const secondEdition = newDesign(previous);
+  assert.equal(secondEdition.pages[0].layers.find(layer => layer.id === 'hero').source, 'art:ai-workdesk');
+  for (const [doc, item] of [[original, old], [secondEdition, previous], [latest, cover]]) {
     const [page] = resizeDesign(doc, wide).pages;
     const expected = item.create(wide);
     for (const layer of page.layers) {
@@ -72,4 +75,23 @@ test('existing KI layouts and new covers resize with their own reference geometr
       for (const axis of ['x', 'y', 'w', 'h']) assert.ok(Math.abs(match[axis] - layer[axis]) < 0.02);
     }
   }
+});
+
+test('every story has its own image and ten different compositions within its topic', () => {
+  const size = defaultSize('instagram');
+  const motifs = new Set();
+  for (const [family] of aiFamilies) {
+    const layouts = new Set();
+    for (const item of aiTemplates.filter(item => item.aiFamily === family)) {
+      const layers = item.create(size).layers;
+      const image = layers.find(layer => layer.id === 'hero');
+      assert.ok(image.source.startsWith('art:ai-news-' + family + '-'), item.id);
+      motifs.add(image.source);
+      const positions = layers.filter(layer => ['hero', 'title', 'sub', 'kicker'].includes(layer.id))
+        .map(layer => [layer.id, layer.x, layer.y, layer.w, layer.h]);
+      layouts.add(JSON.stringify(positions));
+    }
+    assert.equal(layouts.size, 10, family);
+  }
+  assert.equal(motifs.size, 100);
 });
