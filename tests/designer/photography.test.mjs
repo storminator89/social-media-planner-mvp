@@ -8,6 +8,7 @@ import {templateById, newDesign, resizeDesign, updatePageNumbers} from '../../pu
 import {templatePreferences, searchTemplates} from '../../public/designer/template-search.js';
 import {previewPhoto, previewPage, photoBar, trialStyles} from '../../public/designer/photo-preview.js';
 import {originalLink} from '../../public/designer/print-link.js';
+import {quickPanel} from '../../public/designer/quick-edit.js';
 import {linkedPhoto} from '../../public/designer/gallery.js';
 import {pictureUrl} from '../../public/designer/render.js';
 import {layoutSource, switchPage} from '../../public/designer/switch-layout.js';
@@ -263,4 +264,26 @@ test('a branded weekly carousel updates reference prices, quantities and product
     target.pages.map((p) => layer(p, 'number').text),
     ['1 / 3', '2 / 3', '3 / 3']
   );
+});
+
+test('optional photo fields have editor hints without leaking example content into a design', () => {
+  for (const [style, id, label] of [
+    ['markttag', 'time', 'Termin'],
+    ['pilzpasta', 'price', 'Preis']
+  ]) {
+    const doc = newDesign(templateById('foto-' + style), size);
+    const page = previewPage(doc.pages[0], {
+      source: 'art:kaffeezeit',
+      copy: {title: 'Kaffee für zwei', sub: 'Sonntags', brand: 'CAFÉ NORA'}
+    });
+    const field = layer(page, id);
+    assert.equal(field.text, '');
+    const before = structuredClone(doc);
+    const html = quickPanel({page, layers: page.layers, ids: []});
+    assert.ok(html.includes('aria-label="' + label + '"'));
+    assert.ok(html.includes('placeholder="' + label + '"></textarea>'));
+    assert.ok(html.includes(label + ' im Motiv formatieren'));
+    assert.deepEqual(doc, before);
+    assert.deepEqual(inspectDesign(doc), []);
+  }
 });
