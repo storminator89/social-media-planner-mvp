@@ -59,9 +59,11 @@ import {reframeStockPhoto} from './photo-focus.js';
 import {photoStories} from './photo-stories.js';
 import {photoOffers} from './photo-offers.js';
 
+import {aiCarousels} from './ai-carousels.js';
 import {aiTemplates, legacyAiLayout} from './ai-templates.js';
 
 const all = [
+  ...aiCarousels,
   ...aiTemplates,
   ...marketTemplates,
   ...photoStories,
@@ -290,6 +292,7 @@ export function updatePageNumbers(pages) {
   for (const [i, page] of pages.entries()) {
     const series =
       page.template?.startsWith('brief-') ||
+      page.template?.startsWith('ki-karussell-') ||
       page.template?.startsWith('feature-') ||
       ['Karussell', 'Panorama', 'Edition', 'Freistil', 'Themen', 'Fotografie'].includes(
         templateById(page.template)?.category

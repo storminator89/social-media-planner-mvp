@@ -12,7 +12,7 @@ test('KI-Redaktion offers 100 templates in 10 independently searchable groups wi
   const size = defaultSize('instagram');
   const list = (query, aiFamily) =>
     searchTemplates({size, category: aiCategory, query, aiFamily}, templatePreferences());
-  assert.equal(list().length, 100);
+  assert.equal(list().length, 106);
   assert.equal(new Set(aiTemplates.map(t => t.id)).size, 100);
   for (const [family] of aiFamilies) assert.equal(list('', family).length, 10);
   assert.equal(list('Mistral', 'compare').length, 1);

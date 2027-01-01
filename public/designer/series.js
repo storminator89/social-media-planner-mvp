@@ -6,7 +6,7 @@ import {designLimits} from '../workflows/design-model.mjs';
 
 export function chooseSlides(ctx, item, size, available = designLimits.pages, source = null) {
   const doc = applyMarket(newDesign(item, size, source), ctx.library.index.market?.profile);
-  return chooseDesignPages(ctx, doc, {heading: item.name, available});
+  return chooseDesignPages(ctx, doc, {heading: item.name, available, labels: item.slideLabels});
 }
 
 export function chooseDesignPages(

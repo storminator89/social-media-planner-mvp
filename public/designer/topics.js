@@ -1,3 +1,4 @@
+import {aiCarousels} from './ai-carousels.js';
 import {aiTemplates} from './ai-templates.js';
 import {aiMarks, aiPhotos} from '../workflows/design-model.mjs';
 import {illustrations} from './illustration-index.js';
@@ -12,7 +13,7 @@ function topic(id, name, hint, tint, designs, pictures) {
 }
 export const topics = Object.freeze([
   topic('ki', 'KI-Redaktion', 'Modelle News Forschung generative KI Firmenlogos', 'sky',
-    aiTemplates.map(item => item.id).join(' '), [...Object.keys(aiPhotos), ...Object.keys(aiMarks)].join(' ')),
+    [...aiCarousels, ...aiTemplates].map(item => item.id).join(' '), [...Object.keys(aiPhotos), ...Object.keys(aiMarks)].join(' ')),
   topic(
     'food',
     'Streetfood & Küche',
