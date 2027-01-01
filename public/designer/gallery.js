@@ -1,3 +1,4 @@
+import {previewPhoto, previewPage, photoComparison, photoBar, trialStyles} from './photo-preview.js';
 import {asClip, clipButton, clipPlayer} from './gallery-clips.js';
 import {masterAction, masterTile} from './master-dialog.js';
 import {formatButton, pickFormat} from './formats.js';
@@ -10,6 +11,7 @@ import {uid} from './layers.js';
 import {searchTerms, searchTemplates, templateCategories} from './template-search.js';
 import {illustrationBar, illustrationCards, isolatedIllustration} from './illustration-picker.js';
 import {designFormats} from '../workflows/design-formats.mjs';
+import {stockPhotos} from '../workflows/design-model.mjs';
 import {topicBar, topicContent, pictureDesign} from './topic-gallery.js';
 import {isScene, sceneKeys} from './atelier-library.js';
 import {topicById} from './topics.js';
@@ -32,12 +34,15 @@ export function toggleTemplate(container, id, prefs) {
 export function templateCards(items, prefs, preview = false, seasonalSize, clips = false) {
   const story = seasonalSize && storySize(seasonalSize);
   return items
-    .map(t => {
+    .map((t) => {
       const n = t.slides?.length + 1;
-      const label = n ? `${icon('layers')} ${n} Seiten` : '';
+      const below = n && !seasonalSize;
+      const label = n ? `${icon('layers')} ${n}${below ? '' : ' Seiten'}` : '';
+      const count =
+        n && !preview ? `<span class="gd-page-count" aria-label="${n} Seiten">${label}</span>` : '';
       const strip =
         seasonalSize && n
-          ? t.slides.map(s => `<canvas aria-hidden="true" data-extra-page="${s.id}"></canvas>`).join('')
+          ? t.slides.map((s) => `<canvas aria-hidden="true" data-extra-page="${s.id}"></canvas>`).join('')
           : '';
       const meta =
         seasonalSize && t.season && !n && !(story && t.kind === 'Story')
@@ -46,19 +51,19 @@ export function templateCards(items, prefs, preview = false, seasonalSize, clips
       const compact = clips && t.category === 'Illustrationen';
       const card = `<button type="button" class="gd-card" data-gd="template" data-value="${t.id}"${compact ? ` aria-label="${esc(t.name)} bearbeiten"` : ''}>
           <span class="gd-sheet"><canvas aria-hidden="true"></canvas>${strip}
-          ${n && !preview ? `<span class="gd-page-count">${label}</span>` : ''}</span><b>${esc(compact ? t.name.split(' · ')[0] : t.name)}</b>${meta}</button>`;
+          ${below ? '' : count}</span>${below ? count : ''}<b>${esc(compact ? t.name.split(' · ')[0] : t.name)}</b>${meta}</button>`;
       const liked = prefs.liked.has(t.id);
       const pages =
         n && preview
           ? `<button type="button" class="gd-page-count" data-gd="preview-series" data-value="${t.id}"
-          aria-label="${esc(t.name)} · ${n} Seiten ansehen">${label}</button>`
+          title="${n} Seiten ansehen" aria-label="${esc(t.name)} · ${n} Seiten ansehen">${label}</button>`
           : '';
       const portrait =
         story && t.kind === 'Story'
           ? `<button type="button" class="gd-page-count" data-gd="portrait-story" data-value="${t.id}"
         aria-label="${esc(t.name)} als ${esc(formatTitle(story))} in 9:16 öffnen">${icon('portrait')} Story in 9:16</button>`
           : '';
-      return `<div class="gd-set-card${strip ? ' gd-series-strip' : ''}">${card}${pages}${portrait}${clips ? clipButton(t) : ''}
+      return `<div class="gd-set-card${below ? ' gd-counted' : ''}${strip ? ' gd-series-strip' : ''}">${card}${pages}${portrait}${clips ? clipButton(t) : ''}
         ${small('favorite-template', 'heart', favoriteName(t, liked), t.id, `aria-pressed="${liked}"`)}
       </div>`;
     })
@@ -93,12 +98,12 @@ export function linkedIllustration(ctx, id, stockFormat) {
   if (stockFormat === 'kulisse') {
     const scene = templateById('motiv-' + id)?.scene;
     if (!isScene(scene)) return;
-    const size = designFormats.find(item => item.id === 'instagram-feed');
+    const size = designFormats.find((item) => item.id === 'instagram-feed');
     return {id: uid(), version: null, data: pictureDesign(scene, size)};
   }
   const video = stockFormat === 'story-video';
   const format = video ? 'instagram-story' : stockFormat;
-  const size = format === undefined ? ctx.settings.size : designFormats.find(item => item.id === format);
+  const size = format === undefined ? ctx.settings.size : designFormats.find((item) => item.id === format);
   if (!size) return;
   const item = templateById('motiv-' + id);
   if (item?.category !== 'Illustrationen') return;
@@ -106,16 +111,29 @@ export function linkedIllustration(ctx, id, stockFormat) {
   return video ? asClip(entry) : entry;
 }
 
+export function linkedPhoto(ctx, id, format = 'instagram-feed') {
+  if (typeof id !== 'string' || (id !== 'wochenkorb' && !Object.hasOwn(stockPhotos, id))) return;
+  const plain = format === 'bild';
+  const size = designFormats.find((item) => item.id === (plain ? 'instagram-feed' : format));
+  if (!size) return;
+  if (plain) {
+    if (Object.hasOwn(stockPhotos, id)) return {id: uid(), version: null, data: pictureDesign(id, size)};
+    return;
+  }
+  const item = templateById('foto-' + id);
+  if (item?.category === 'Fotografie') return freshEntry(ctx, item, null, size);
+}
+
 export function gallery(ctx) {
   const {root, settings, host, library, pictures, open, exit, task, templatePrefs} = ctx;
   const items = library.index;
-  const get = id => library.get(id);
+  const get = (id) => library.get(id);
   const source = host.source;
-  const linked = source && items.outputs.find(o => o.mediaId === source.id);
-  const newer = linked && items.designs.some(d => d.id === linked.designId && d.version !== linked.version);
+  const linked = source && items.outputs.find((o) => o.mediaId === source.id);
+  const newer = linked && items.designs.some((d) => d.id === linked.designId && d.version !== linked.version);
   let revisionAvailable = false;
-  const weekly = () => items.designs.find(d => settings.weekly.has(d.id));
-  const copy = entry => ({
+  const weekly = () => items.designs.find((d) => settings.weekly.has(d.id));
+  const copy = (entry) => ({
     ...entry,
     id: uid(),
     version: null,
@@ -138,7 +156,7 @@ export function gallery(ctx) {
       <div class="gd-topic-bar" hidden></div>
       <div class="gd-cards"></div>
     </main></div></div>`;
-  const q = sel => root.querySelector(sel);
+  const q = (sel) => root.querySelector(sel);
   const thumbs = thumbnails(pictures, q('.gd-home-scroll'), 4);
   const intent = new AbortController();
   function warm(e) {
@@ -158,8 +176,14 @@ export function gallery(ctx) {
   const filters = q('.gd-categories');
   const seasons = q('.gd-seasons');
   const topicNav = q('.gd-topic-bar');
-  topicNav.onchange = e => void act('topic', e.target.value);
-  seasons.onchange = event => void act('season', event.target.value);
+  topicNav.onchange = (e) => {
+    if (e.target.matches('select')) void act('topic', e.target.value);
+  };
+  const comparison = photoComparison(ctx, topicNav, cards, thumbs, () => {
+    search.value = settings.query;
+    show();
+  });
+  seasons.onchange = (event) => void act('season', event.target.value);
   function fitCategories() {
     if (filters.hidden || !filters.clientWidth) return;
     const buttons = [...filters.querySelectorAll('button')],
@@ -168,14 +192,14 @@ export function gallery(ctx) {
     for (const button of buttons) button.hidden = false;
     more.hidden = false;
     const gap = parseFloat(getComputedStyle(filters).columnGap);
-    const widths = buttons.map(b => b.getBoundingClientRect().width + gap);
+    const widths = buttons.map((b) => b.getBoundingClientRect().width + gap);
     const total = widths.reduce((sum, w) => sum + w, -gap);
     if (total <= filters.clientWidth - 1) {
       more.hidden = true;
       return;
     }
     let remaining = filters.clientWidth - more.getBoundingClientRect().width - 1;
-    const active = buttons.findIndex(b => b.getAttribute('aria-pressed') === 'true');
+    const active = buttons.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
     if (active >= 0) remaining -= widths[active];
     for (const [i, button] of buttons.entries()) {
       if (i === active) continue;
@@ -185,11 +209,13 @@ export function gallery(ctx) {
   }
   const categoryObserver = new ResizeObserver(fitCategories);
   categoryObserver.observe(filters);
-  filters.onchange = e => void act('category', e.target.value);
+  filters.onchange = (e) => void act('category', e.target.value);
   search.value = settings.query;
   const player = clipPlayer(ctx);
-  const illustrationMode = mode =>
+  const illustrationMode = (mode) =>
     settings.section === 'templates' && settings.category === 'Illustrationen' && settings.topicView === mode;
+  const photoMode = () =>
+    settings.section === 'templates' && settings.category === 'Fotografie' && settings.topicView === 'art';
   function show() {
     const saved = settings.section === 'owned';
     q('.gd-home-tabs').innerHTML = tabs(
@@ -220,6 +246,7 @@ export function gallery(ctx) {
                 ? 'Clip suchen'
                 : 'Vorlage suchen';
     const current = source ? null : weekly();
+    if (photoMode()) search.placeholder = 'Foto suchen';
     q('.gd-continue').innerHTML = source
       ? `<div class="gd-source">
       <img alt="" src="/api/planner/media/${encodeURIComponent(source.id)}">
@@ -236,9 +263,11 @@ export function gallery(ctx) {
       ? ''
       : settings.category === 'Illustrationen'
         ? illustrationBar(settings)
-        : settings.category === 'Themen'
-          ? topicBar(settings)
-          : '';
+        : settings.category === 'Fotografie'
+          ? photoBar(ctx)
+          : settings.category === 'Themen'
+            ? topicBar(settings)
+            : '';
     topicNav.hidden = !topicNav.childElementCount;
     const groups = templateCategories(templatePrefs);
     filters.innerHTML =
@@ -250,6 +279,7 @@ export function gallery(ctx) {
     showCards();
   }
   function showCards() {
+    comparison.stop();
     player.stop();
     thumbs.clear();
     const clips = illustrationMode('clips');
@@ -259,9 +289,11 @@ export function gallery(ctx) {
       size = settings.size;
     const matches = searchTerms(settings.query);
     if (topicContent(cards, settings, thumbs)) return;
-    const searchItems = saved
-      ? (master ? items.templates : items.designs).filter(d => matches(d.name + ' ' + formatTitle(d.size)))
+    const trial = previewPhoto(ctx);
+    let searchItems = saved
+      ? (master ? items.templates : items.designs).filter((d) => matches(d.name + ' ' + formatTitle(d.size)))
       : searchTemplates(settings, templatePrefs, formatTitle(size));
+    if (trial) searchItems = trialStyles(searchItems);
     cards.classList.toggle('gd-mixed', saved);
     cards.classList.toggle('gd-season-cards', !seasons.hidden);
     cards.classList.toggle('gd-wide', !saved && size.width / size.height > 1.3);
@@ -273,7 +305,7 @@ export function gallery(ctx) {
     }
     if (!searchItems.length) {
       cards.innerHTML = `<div class="gd-empty">${icon('folder')}<b>${saved && !items.designs.length ? 'Noch keine eigenen Designs' : !saved && settings.category === 'Favoriten' && !templatePrefs.liked.size ? 'Mit dem Herz merkst du dir Vorlagen' : 'Keine Treffer'}</b>
-      ${btn('reset', 'design', 'Alle Vorlagen', 'gd-soft')}</div>`;
+      ${trial ? btn('clear-photo-query', 'chevron-left', 'Alle Fotovorlagen', 'gd-soft') : btn('reset', 'design', 'Alle Vorlagen', 'gd-soft')}</div>`;
       return;
     }
     if (illustrationMode('art')) {
@@ -283,7 +315,7 @@ export function gallery(ctx) {
       return;
     }
     cards.innerHTML = saved
-      ? searchItems.map(master ? d => masterTile(d) : tile).join('')
+      ? searchItems.map(master ? (d) => masterTile(d) : tile).join('')
       : templateCards(searchItems, templatePrefs, true, seasons.hidden ? null : size, clips);
     let cover = 0;
     for (const canvas of cards.querySelectorAll('canvas')) {
@@ -292,7 +324,11 @@ export function gallery(ctx) {
       thumbs.add(
         canvas,
         async () => {
-          if (!saved) return applyMarket({pages: [item.create(size)], size}, items.market?.profile).pages[0];
+          if (!saved) {
+            const page = item.create(size);
+            if (trial) return previewPage(page, trial);
+            return applyMarket({pages: [page], size}, items.market?.profile).pages[0];
+          }
           const {data} = await get(item.id);
           if (!master && weeklyPage(data.pages[0])) {
             settings.weekly.add(item.id);
@@ -314,15 +350,23 @@ export function gallery(ctx) {
     settings.query = search.value;
     if (
       settings.query &&
-      !['Alle', 'Favoriten', 'Zuletzt', 'Saison', 'Eigene', 'Themen', 'Illustrationen'].includes(
-        settings.category
-      )
+      ![
+        'Alle',
+        'Favoriten',
+        'Zuletzt',
+        'Saison',
+        'Eigene',
+        'Themen',
+        'Fotografie',
+        'Illustrationen'
+      ].includes(settings.category)
     ) {
       settings.category = 'Alle';
       show();
     } else showCards();
   };
   function reset() {
+    comparison.reset();
     settings.category = 'Alle';
     settings.topic = '';
     settings.season = '';
@@ -332,7 +376,13 @@ export function gallery(ctx) {
     show();
   }
   function create(item, withPhoto, size = settings.size) {
-    const entry = freshEntry(ctx, item, withPhoto ? source : null, size);
+    const trial = item?.category === 'Fotografie' && !item.retail ? previewPhoto(ctx) : undefined;
+    const entry = freshEntry(ctx, item, trial === undefined && withPhoto ? source : null, size);
+    if (trial) {
+      const page = previewPage(entry.data.pages[0], trial);
+      const title = page.layers.find((l) => l.id === 'title')?.text.trim();
+      if (title && title !== 'Deine Überschrift') entry.data.name = title.slice(0, 80).toWellFormed();
+    }
     if (item?.category === 'Illustrationen' && illustrationMode('clips')) asClip(entry);
     if (item) templatePrefs.use(item.id);
     return open(entry);
@@ -399,10 +449,19 @@ export function gallery(ctx) {
       if (entry) return open(entry);
       return;
     }
+    if (['try-writing', 'try-anchor', 'try-photo', 'undo-photo'].includes(key)) return comparison.act(key);
+    if (key === 'clear-photo-query' && settings.category === 'Fotografie') {
+      settings.query = search.value = '';
+      showCards();
+      search.focus();
+      return;
+    }
     if (key === 'topic-art') {
       const keys = illustrationMode('scenes')
         ? sceneKeys(settings.topic)
-        : topicById(settings.topic)?.pictures;
+        : photoMode()
+          ? Object.keys(stockPhotos)
+          : topicById(settings.topic)?.pictures;
       if (!keys?.includes(id)) return;
       return open({id: uid(), version: null, data: pictureDesign(id, settings.size)});
     }
@@ -420,7 +479,8 @@ export function gallery(ctx) {
             settings.category === 'Illustrationen')
             ? id
             : 'design';
-      if (key !== 'topic-view' || settings.category !== 'Illustrationen') settings.query = search.value = '';
+      if (key !== 'topic-view' || !['Illustrationen', 'Fotografie'].includes(settings.category))
+        settings.query = search.value = '';
       show();
       q('.gd-home-scroll').scrollTop = 0;
       const focus =
@@ -434,6 +494,7 @@ export function gallery(ctx) {
       return;
     }
     if (key === 'category') {
+      if (id !== settings.category) comparison.reset();
       settings.topic = '';
       settings.topicView = 'design';
       settings.category = id;
@@ -455,6 +516,7 @@ export function gallery(ctx) {
     }
     if (key === 'reset') return reset();
     if (key === 'weekly') {
+      comparison.reset();
       settings.section = 'templates';
       settings.category = 'Angebote';
       settings.query = '';
@@ -473,7 +535,7 @@ export function gallery(ctx) {
         item.category !== 'Vorher & jetzt' &&
         !item.retail &&
         item.id !== 'shop-series' &&
-        item.create(settings.size).layers.some(l => l.type === 'photo' || l.photoFill);
+        item.create(settings.size).layers.some((l) => l.type === 'photo' || l.photoFill);
       if (key === 'preview-series') {
         const doc = await chooseSlides(
           {root, pictures, library},
@@ -506,7 +568,7 @@ export function gallery(ctx) {
       });
     }
     if (key === 'remove-design') {
-      const meta = items.designs.find(d => d.id === id);
+      const meta = items.designs.find((d) => d.id === id);
       if (
         !meta ||
         !(await decide(
@@ -525,19 +587,21 @@ export function gallery(ctx) {
       });
     }
   }
-  root.onclick = e => {
+  root.onclick = (e) => {
     const ref = e.target.closest('button[data-gd]');
     if (ref) void act(ref.dataset.gd, ref.dataset.value, ref);
   };
   show();
   if (newer) {
     // Look up just this image's source, never the history of the whole gallery.
-    const latest = items.designs.find(d => d.id === linked.designId);
+    const latest = items.designs.find((d) => d.id === linked.designId);
     void library.versions
       .index(latest)
-      .then(history => {
+      .then((history) => {
         if (!cards.isConnected) return;
-        revisionAvailable = history.versions.some(v => v.version === linked.version && linked.page < v.count);
+        revisionAvailable = history.versions.some(
+          (v) => v.version === linked.version && linked.page < v.count
+        );
         const button = q('[data-gd=edit-export]');
         if (button) button.hidden = !revisionAvailable;
       })
@@ -549,6 +613,7 @@ export function gallery(ctx) {
     close() {
       player.stop();
       intent.abort();
+      comparison.stop();
       categoryObserver.disconnect();
       thumbs.clear();
       root.onclick = null;

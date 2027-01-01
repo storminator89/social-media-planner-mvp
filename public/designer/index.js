@@ -5,7 +5,7 @@ import {defaultSize} from '../workflows/design-formats.mjs';
 import {designLibrary} from './library.js';
 import {loadDesignFonts, pictureStore} from './render.js';
 import {preferences} from './typography.js';
-import {gallery, linkedIllustration} from './gallery.js';
+import {gallery, linkedIllustration, linkedPhoto} from './gallery.js';
 import {templatePreferences} from './template-search.js';
 import {seasonById} from './seasons.js';
 import {icon, btn, esc} from './ui.js';
@@ -48,7 +48,7 @@ export async function openDesigner(host) {
   const initialSeason = seasonById(host.season);
   const settings = {
     section: host.section || 'templates',
-    size: defaultSize(host.subject ? 'instagram' : host.channel),
+    size: defaultSize(host.subject || host.photo ? 'instagram' : host.channel),
     category: initialSeason
       ? 'Saison'
       : host.category === 'Atelier'
@@ -57,7 +57,7 @@ export async function openDesigner(host) {
     season: initialSeason?.id || '',
     topic: host.category === 'Atelier' ? 'atelier' : '',
     topicView:
-      host.subject && host.stockFormat === 'motiv'
+      (host.subject && host.stockFormat === 'motiv') || (host.photo && host.stockFormat === 'bild')
         ? 'art'
         : host.subject && host.stockFormat === 'story-video'
           ? 'clips'
@@ -99,16 +99,16 @@ export async function openDesigner(host) {
     if (closed || running) return;
     running = true;
     const container = [...root.querySelectorAll('dialog[open]')].at(-1) || root;
-    const block = e => e.preventDefault();
+    const block = (e) => e.preventDefault();
     container.addEventListener('cancel', block);
     const cover = document.createElement('div');
     cover.className = 'gd-busy';
     cover.setAttribute('role', 'status');
     const status = document.createElement('span');
     cover.append(status);
-    const progress = text => (status.textContent = text);
+    const progress = (text) => (status.textContent = text);
     progress(label);
-    const lock = [...container.children].filter(el => !el.inert && el.tagName !== 'DIALOG');
+    const lock = [...container.children].filter((el) => !el.inert && el.tagName !== 'DIALOG');
     for (const element of lock) element.inert = true;
     const focus = document.activeElement;
     container.append(cover);
@@ -161,7 +161,7 @@ export async function openDesigner(host) {
           fromTextDialog = api.briefDialog;
           return api;
         })
-        .catch(error => {
+        .catch((error) => {
           preparing = null;
           throw error;
         });
@@ -207,7 +207,7 @@ export async function openDesigner(host) {
       throw error;
     }
   }
-  root.addEventListener('cancel', e => {
+  root.addEventListener('cancel', (e) => {
     if (e.target !== root) return;
     e.preventDefault();
     if (!running) (current?.escape || exit)();
@@ -222,8 +222,10 @@ export async function openDesigner(host) {
       shared.prefs = preferences(library.index.scope);
       shared.templatePrefs = templatePreferences(library.index.scope);
       shared.styleLibrary = styleLibrary(library.index.scope);
-      if (host.subject && !host.replacing) {
-        const entry = linkedIllustration(shared, host.subject, host.stockFormat);
+      if ((host.subject || host.photo) && !host.replacing) {
+        const entry = host.photo
+          ? linkedPhoto(shared, host.photo, host.stockFormat)
+          : linkedIllustration(shared, host.subject, host.stockFormat);
         if (entry) {
           if (host.stockFormat === 'kulisse') {
             settings.topic = 'atelier';
@@ -235,10 +237,10 @@ export async function openDesigner(host) {
         }
       }
       if (host.replacing) {
-        const linked = library.index.outputs.find(o => o.mediaId === host.source.id);
+        const linked = library.index.outputs.find((o) => o.mediaId === host.source.id);
         if (
           linked &&
-          library.index.designs.some(d => d.id === linked.designId && d.version === linked.version)
+          library.index.designs.some((d) => d.id === linked.designId && d.version === linked.version)
         ) {
           const entry = await library.get(linked.designId);
           if (closed) return;

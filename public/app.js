@@ -2239,7 +2239,7 @@ const aiPost=plannerLoaded&&!localFallback?takePost():null;
 const studioDraftLink=/^#drafts\?post=(studio-[A-Za-z0-9_-]{1,93}|review-[a-f0-9-]{36}-[0-9]{1,12})$/.exec(location.hash)?.[1];
 const queuePostLink=/^#queue\?post=([A-Za-z0-9_-]{1,100})$/.exec(location.hash)?.[1];
 const deliveryAlertLink=location.hash==='#versandwarnungen';
-const designerRoute=hash=>/^#designer(?:\?(?:season=([a-z]{3,16})|collection=(edition|freistil|themen|illustrationen|atelier)|motiv=([a-z]{3,18})(?:&format=([a-z0-9-]{3,48}))?))?$/.exec(hash);
+const designerRoute=hash=>/^#designer(?:\?(?:season=([a-z]{3,16})|collection=(edition|freistil|themen|illustrationen|atelier|fotografie)|(?:(?:motiv=([a-z]{3,18})|foto=([a-z]{3,18}))(?:&format=([a-z0-9-]{3,48}))?)))?$/.exec(hash);
 const designerLink=designerRoute(location.hash);
 if(queuePostLink){
   view='queue';
@@ -2816,7 +2816,7 @@ if(plannerLoaded && !localFallback && !document.querySelector('dialog[open]')){
 // The graphics editor is loaded on demand. A design and its rendered images
 // have separate lifecycles. Always hand images through the transactional picker.
 let designerOpening=false;
-async function showDesigner(button,season,collection,subject,stockFormat){
+async function showDesigner(button,season,collection,subject,photo,stockFormat){
   if(designerOpening||$('#takt-designer'))return;
   $('#more-dialog')?.close();
   if($('#nav-library'))$('#nav-library').open=false;
@@ -2853,8 +2853,9 @@ async function showDesigner(button,season,collection,subject,stockFormat){
     await openDesigner({
       season,
       subject,
+      photo,
       stockFormat,
-      category:subject?'Illustrationen':collection ? collection.charAt(0).toUpperCase()+collection.slice(1) : undefined,
+      category:photo?'Fotografie':subject?'Illustrationen':collection ? collection.charAt(0).toUpperCase()+collection.slice(1) : undefined,
       postingChannels:postingChannels(),
       channel:channels[0]||(channel!=='all'?channel:undefined),channels,inEditor,source,images,replacing,
       previewText(id){
@@ -2925,6 +2926,6 @@ document.addEventListener('click',event=>{
 });
 window.addEventListener('hashchange',()=>{
   const route=designerRoute(location.hash);
-  if(route)void showDesigner(undefined,route[1],route[2],route[3],route[4]);
+  if(route)void showDesigner(undefined,...route.slice(1));
 });
-if(designerLink&&!document.querySelector('dialog[open]'))void showDesigner(undefined,designerLink[1],designerLink[2],designerLink[3],designerLink[4]);
+if(designerLink&&!document.querySelector('dialog[open]'))void showDesigner(undefined,...designerLink.slice(1));

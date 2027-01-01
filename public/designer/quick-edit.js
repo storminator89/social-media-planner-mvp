@@ -6,6 +6,16 @@ import {designLimits, designArtwork} from '../workflows/design-model.mjs';
 
 export const findButton = () => btn('find', 'search', 'Suchen und ersetzen', 'gd-outline');
 
+// An optional date or price can be blank after trying a different picture.
+// Keep hints in the editor only, including after clearing a populated field.
+const photoFields = new Map([
+  ['title', 'Überschrift'],
+  ['sub', 'Zusatz'],
+  ['brand', 'Absender'],
+  ['time', 'Termin'],
+  ['price', 'Preis']
+]);
+
 // Use the real layer IDs, including on duplicated pages. Never put user text
 // into an attribute without escaping it or interpret it as rich clipboard HTML.
 export function quickPanel(s) {
@@ -35,14 +45,16 @@ export function quickPanel(s) {
     ${
       fields.length
         ? `<section><h3>Texte</h3><div class="gd-quick-fields">${fields
-            .map(
-              (item, i) =>
-                `<div data-quick-row="${item.id}" class="gd-quick-line" data-active="${s.ids.includes(item.id)}">
+            .map((item, i) => {
+              const role = s.page.template?.startsWith('foto-') && photoFields.get(item.id);
+              const label = role || 'Text ' + (i + 1);
+              return `<div data-quick-row="${item.id}" class="gd-quick-line" data-active="${s.ids.includes(item.id)}">
         <textarea rows="${Math.max(1, Math.min(4, item.text.split('\n').length))}" data-quick="${item.id}"
-           spellcheck="true" maxlength="${designLimits.text}" aria-label="Text ${i + 1}">${esc(item.text)}</textarea>
-        ${small('quick-type', 'type', 'Text ' + (i + 1) + ' im Motiv formatieren', item.id)}
-      </div>`
-            )
+           spellcheck="true" maxlength="${designLimits.text}" aria-label="${label}"
+           placeholder="${label}">${esc(item.text)}</textarea>
+        ${small('quick-type', 'type', label + ' im Motiv formatieren', item.id)}
+      </div>`;
+            })
             .join('')}</div></section>`
         : ''
     }

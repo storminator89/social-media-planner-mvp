@@ -85,7 +85,7 @@ function changePicture(page, slot, source) {
 // slide over the others. Never copy unrelated editorial or multi-item pages.
 function originalPages(doc, index, count) {
   const active = doc.pages[index];
-  const series = page => /^(edition-week|edition-deli|freistil-eis)(?:-[2-4])?$/.exec(page.template)?.[1];
+  const series = page => /^(edition-week|edition-deli|freistil-eis|foto-wochenkorb)(?:-[2-4])?$/.exec(page.template)?.[1];
   const family = series(active);
   return Array.from({length: count}, (_, i) => {
     const candidate = doc.pages[i] || (family && doc.pages[i % doc.pages.length]);

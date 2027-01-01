@@ -1,9 +1,10 @@
 import {templates, categories} from './templates.js';
 import {topicById, topicNamesFor} from './topics.js';
 import {seasons} from './seasons.js';
+import {stockPhotos} from '../workflows/design-model.mjs';
 import {formatFor} from '../workflows/design-formats.mjs';
 
-const ids = new Set(templates.map(t => t.id));
+const ids = new Set(templates.map((t) => t.id));
 const recentLimit = 12;
 
 // Only built-in template IDs are stored here. Neither the actual content of a
@@ -58,16 +59,19 @@ export function templateCategories(prefs) {
   return [
     ['Alle', 'Alle'],
     ['Themen', 'Themen', 'design'],
+    ['Fotografie', 'Fotografie', 'image'],
     ['Illustrationen', 'Illustrationen', 'nib'],
     ['Saison', 'Saison', 'calendar'],
     ['Eigene', 'Eigene', 'folder'],
     ['Favoriten', 'Favoriten', 'heart'],
     ...(prefs.recent.size ? [['Zuletzt', 'Zuletzt', 'clock']] : []),
-    ...categories.filter(name => name !== 'Themen' && name !== 'Illustrationen').map(name => [name, name])
+    ...categories
+      .filter((name) => !['Themen', 'Fotografie', 'Illustrationen'].includes(name))
+      .map((name) => [name, name])
   ];
 }
 
-const fold = value =>
+const fold = (value) =>
   value
     .toLocaleLowerCase('de-DE')
     .normalize('NFD')
@@ -75,10 +79,10 @@ const fold = value =>
     .replaceAll('ß', 'ss');
 export function searchTerms(query) {
   const terms = fold(query).split(/\s+/).filter(Boolean);
-  return value => {
+  return (value) => {
     if (!terms.length) return true;
     const words = fold(value);
-    return terms.every(t => words.includes(t));
+    return terms.every((t) => words.includes(t));
   };
 }
 // Build only on the first search in a given format. Search all slides, not
@@ -97,9 +101,9 @@ export function keywords(item, size) {
     const layers =
       item.category === 'Illustrationen'
         ? []
-        : [item, ...(item.slides || [])].flatMap(slide => slide.create(size).layers);
+        : [item, ...(item.slides || [])].flatMap((slide) => slide.create(size).layers);
     const market =
-      item.retail || layers.some(layer => layer.id === 'item0-price') || item.category === 'Angebote';
+      item.retail || layers.some((layer) => layer.id === 'item0-price') || item.category === 'Angebote';
     cache.set(
       item.id,
       [
@@ -112,7 +116,11 @@ export function keywords(item, size) {
           ? 'supermarkt angebote lebensmittel wochenkatalog prospekt preise rabatt vorher jetzt flyer'
           : '',
         item.category === 'Produkte' ? 'preis angebot shop verkauf' : '',
-        ...layers.map(l => (l.type === 'chart' ? l.cells.flat().join(' ') : l.text))
+        ...layers.map((l) => {
+          if (l.type === 'chart') return l.cells.flat().join(' ');
+          if (l.type === 'photo' && l.source.startsWith('art:')) return stockPhotos[l.source.slice(4)];
+          return l.text;
+        })
       ].join(' ')
     );
   }
@@ -128,7 +136,7 @@ export function searchTemplates(
   const matches = searchTerms(query);
   const recent = [...prefs.recent];
   const collection = category === 'Themen' ? topicById(topic) : undefined;
-  const result = templates.filter(t => {
+  const result = templates.filter((t) => {
     if (category === 'Illustrationen' && topic && (topic === 'atelier' ? !t.scene : topic !== t.topic))
       return false;
     if (collection) {

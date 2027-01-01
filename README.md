@@ -45,8 +45,9 @@ Die Screenshots zeigen die aktuelle Oberfläche mit Beispieldaten aus der fiktiv
 
 ### Vom Wochenangebot zum Beitrag
 
-Öffne **Mehr → Designer** oder starte im Beitragseditor. Wähle aus 456 Vorlagen und 77 Formaten. Mit **Strg + K** oder **⌘ + K** [findest du Vorlagen, Ebenen und Werkzeuge](docs/grafikdesigner.md#im-designer-suchen).
+Öffne **Mehr → Designer** oder starte im Beitragseditor. Wähle aus 469 Vorlagen und 77 Formaten. Mit **Strg + K** oder **⌘ + K** [findest du Vorlagen, Ebenen und Werkzeuge](docs/grafikdesigner.md#im-designer-suchen).
 
+- Unter **[Fotografie](docs/grafikdesigner.md#fotografie)** vergleichst du dein Foto und deine Texte in neun Layouts. Setze einen Fokuspunkt für den Zuschnitt oder starte mit einem der zwölf KI-generierten Fotomotive. Für Wochenangebote gibt es den [Wochenkorb mit vier Seiten](docs/grafikdesigner.md#wochenkorb).
 - Unter **[Illustrationen](docs/grafikdesigner.md#illustrationen)** findest du 200 fertige Vorlagen zu 24 Themen. Öffne [Einzelmotive](docs/grafikdesigner.md#einzelmotive) auf transparenter Fläche, [wechsle das Motiv](docs/grafikdesigner.md#motiv-wechseln) mit Vorschau oder gestalte eine [ganze Serie](docs/grafikdesigner.md#motivserien). Die [erste Sammlung](docs/vorlagen/Takt-100-Motivideen.xlsx) und das [Atelier](docs/vorlagen/Takt-Atelier.xlsx) enthalten je 100 Motive für Excel.
 - Unter **[Illustrationen → Atelier](docs/grafikdesigner.md#atelier)** wechselst du die Kulisse unabhängig vom Motiv. Vergleiche sechs Fassungen mit deinem Text und öffne bei Bedarf weitere Hintergründe. Für ein Wochenangebot kannst du mit „Erdbeeren“ beginnen und über **Angebotsserie** neun Seiten mit eigenen Preisfeldern anlegen.
 - In **[Illustrationen → Clips](docs/grafikdesigner.md#motive-animieren)** kannst du jede der 200 Zeichnungen abspielen. Beim Segelboot bewegen sich Boot, Möwen und Wasser unabhängig voneinander. Du kannst Texte und Farben ändern, die Bewegung anpassen und den Clip als Video für einen Beitrag übernehmen.

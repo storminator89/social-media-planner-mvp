@@ -19,7 +19,8 @@ import {
   productSlots,
   makeCatalog,
   readProduct,
-  setReference
+  setReference,
+  replaceSource
 } from './offers.js';
 import {priceTemplates} from './templates-prices.js';
 import {setShopLogo, weeklyPage} from './market.js';
@@ -54,9 +55,14 @@ import {
 import {themeStories} from './themen-stories.js';
 import {themeObjects} from './themen-objects.js';
 import {themeProducts} from './themen-products.js';
+import {reframeStockPhoto} from './photo-focus.js';
+import {photoStories} from './photo-stories.js';
+import {photoOffers} from './photo-offers.js';
 
 const all = [
   ...marketTemplates,
+  ...photoStories,
+  ...photoOffers,
   ...editionPosters,
   ...editionOffers,
   ...editionLaunches,
@@ -91,17 +97,23 @@ const all = [
 ];
 const featured = [
   'motiv-bowlroll',
+  'foto-kaffeezeit',
   'motiv-silkface',
+  'foto-wochenkorb',
   'motiv-berrybasket',
   'thema-look',
+  'foto-radmacher',
   'thema-ramen',
-  'motiv-catvinyl',
+  'freistil-wau',
+  'foto-markttag',
   'motiv-bookforest',
   'thema-camp',
+  'foto-laufrunde',
   'motiv-swanpair',
-  'freistil-wau',
+  'motiv-catvinyl',
   'thema-beat',
   'thema-cart',
+  'foto-backstube',
   'thema-clay',
   'motiv-sailday',
   'motiv-skyroof',
@@ -109,6 +121,7 @@ const featured = [
   'thema-tennis',
   'thema-berry',
   'motiv-tacotime',
+  'foto-projektteam',
   'freistil-flora',
   'freistil-pomodoro',
   'freistil-sprung',
@@ -119,6 +132,7 @@ const featured = [
   'thema-tokyo',
   'thema-club',
   'thema-skin',
+  'foto-pilzpasta',
   'thema-ball',
   'offers-ernte-4',
   'edition-run',
@@ -269,7 +283,7 @@ export function updatePageNumbers(pages) {
     const series =
       page.template?.startsWith('brief-') ||
       page.template?.startsWith('feature-') ||
-      ['Karussell', 'Panorama', 'Edition', 'Freistil', 'Themen'].includes(
+      ['Karussell', 'Panorama', 'Edition', 'Freistil', 'Themen', 'Fotografie'].includes(
         templateById(page.template)?.category
       );
     if (!series && !page.template?.startsWith('offers-')) continue;
@@ -291,7 +305,8 @@ export function newDesign(item, size = defaultSize(), source) {
   if (source) {
     const hero = page.layers.find(l => l.type === 'photo' && l.id !== 'logo');
     const mask = page.layers.find(l => l.photoFill);
-    if (hero) hero.source = 'media:' + source.id;
+    if (hero && item?.category === 'Fotografie') replaceSource(hero, 'media:' + source.id);
+    else if (hero) hero.source = 'media:' + source.id;
     else if (mask) {
       const first = mask.photoFill.source;
       for (const layer of page.layers)
@@ -434,7 +449,7 @@ export function adaptPage(page, from, to, capacity = designLimits.layers) {
       layer.panY = b.panY;
       layer.zoom = b.zoom;
       layer.fit = b.fit;
-    }
+    } else if (item.type === 'photo') reframeStockPhoto(item, layer);
     if (a.gradient && b.gradient && JSON.stringify(item.gradient) === JSON.stringify(a.gradient))
       layer.gradient = structuredClone(b.gradient);
     if (item.type === 'photo' && item.shadeAngle === a.shadeAngle && b.shadeAngle !== undefined)

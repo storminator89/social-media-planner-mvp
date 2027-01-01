@@ -199,7 +199,22 @@ export const marketArtwork = Object.freeze([
   'honey',
   'beans'
 ]);
+export const stockPhotos = Object.freeze({
+  kaffeezeit: 'Kaffeezeit · Lachende Frau im Café · Menschen · Fotografie · KI-generiert',
+  hofladen: 'Im Hofladen · Gemüsehändlerin mit Möhren · Markt · Menschen · Fotografie · KI-generiert',
+  laufrunde: 'Laufrunde · Zwei Frauen am See · Sport · Menschen · Fotografie · KI-generiert',
+  radmacher: 'Radwerkstatt · Mechaniker mit Brille und Fahrrad · Schwarz-Weiß · Menschen · Fotografie · KI-generiert',
+  markttag: 'Markttag · Paar mit Dahlien auf dem Wochenmarkt · Menschen · Fotografie · KI-generiert',
+  backstube: 'Backstube · Bäcker mit Brot am Ofen · Handwerk · Menschen · Fotografie · KI-generiert',
+  bauatelier: 'Am Modell · Architektin am Tisch im Atelier · Menschen · Fotografie · KI-generiert',
+  projektteam: 'Im Gespräch · Team am Laptop · Büro · Menschen · Fotografie · KI-generiert',
+  pilzpasta: 'Zum Mittag · Bandnudeln mit Pilzen · Restaurant · Fotografie · KI-generiert',
+  apfelkiste: 'Apfelernte · Rote Äpfel in der Obstkiste · Markt · Fotografie · KI-generiert',
+  bergkaese: 'Bergkäse · Käse am Stück auf einer Holztheke · Markt · Fotografie · KI-generiert',
+  krustenbrot: 'Krustenbrot · Angeschnittenes Brot auf Leinen · Bäckerei · Fotografie · KI-generiert'
+});
 export const designArtwork = Object.freeze({
+  ...stockPhotos,
   ramenrush: 'Ramen · Japanische Nudeln, Ei & Chili · Freigestellt',
   berrywave: 'Erdbeerwelle · Erdbeere in Sahne · Freigestellt',
   nightmix: 'Am Mischpult · DJ und Vinyl im Club',

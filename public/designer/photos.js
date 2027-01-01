@@ -4,7 +4,7 @@ import {topics, topicById} from './topics.js';
 import {searchTerms} from './template-search.js';
 import {inspectFile} from './raster-file.js';
 import {seasonalProduct} from './season-stock.js';
-import {designArtwork, marketArtwork} from '../workflows/design-model.mjs';
+import {designArtwork, marketArtwork, stockPhotos} from '../workflows/design-model.mjs';
 import {isSavedImage} from '../saved-images.js';
 import {centerBox, createLayer, shorter, clamp} from './layers.js';
 import {replaceProductPhoto, replaceSource} from './offers.js';
@@ -20,7 +20,7 @@ function picture(key, title) {
   return `<button type="button" class="gd-pic" data-gd="use-image" data-value="${esc(key)}"
     title="${esc(title)}" aria-label="${esc(title)}" draggable="true"><canvas data-art="${esc(key)}" aria-hidden="true"></canvas></button>`;
 }
-export const isProduct = key =>
+export const isProduct = (key) =>
   marketArtwork.includes(key) ||
   [
     'burger',
@@ -28,6 +28,10 @@ export const isProduct = key =>
     'smoothie',
     'mango',
     'ramenrush',
+    'apfelkiste',
+    'krustenbrot',
+    'bergkaese',
+    'pilzpasta',
     'berrywave',
     'smokybit',
     'orbitbeat',
@@ -55,14 +59,15 @@ export function photosPanel({host, photoTarget: target, pictureTopic, s}) {
       : pictureTopic;
   const art = items.filter(([k]) => !isProduct(k) && !isScene(k));
   const choices = changingScene && editableScene(s?.page) ? sceneChoices(s.page) : [];
-  const active = changingScene && s?.page?.layers.find(l => l.id === 'print-scene')?.source;
+  const active = changingScene && s?.page?.layers.find((l) => l.id === 'print-scene')?.source;
   const scenes = items.filter(([k]) => isScene(k) && !choices.includes(k));
   const set = (name, body, compare = false) =>
     `<div class="gd-photo-set">${compare ? `<div class="gd-scene-heading"><h3>${name}</h3>${btn('switch-scene', 'eye', 'Vergleichen', 'gd-textual', '', 'aria-label="Kulissen vergleichen"')}</div>` : `<h3>${name}</h3>`}<div class="gd-pictures">${body}</div></div>`;
-  const stock = entries => entries.map(([key, title]) => picture('art:' + key, title)).join('');
+  const stock = (entries) => entries.map(([key, title]) => picture('art:' + key, title)).join('');
   const section = () =>
-    (choices.length ? set('Mit deinem Motiv', choices.map(key => example(key, active)).join(''), true) : '') +
-    set(choices.length ? 'Weitere Kulissen' : 'Kulissen', stock(scenes));
+    (choices.length
+      ? set('Mit deinem Motiv', choices.map((key) => example(key, active)).join(''), true)
+      : '') + set(choices.length ? 'Weitere Kulissen' : 'Kulissen', stock(scenes));
   return `<div class="gd-panel-stack">
     ${target ? `<div class="gd-row gd-photo-target"><b>${changingScene ? 'Kulisse wechseln' : target.asLayer ? 'Foto für Ebene' : target.logo ? 'Logo wählen' : target.slot ? 'Produktfoto wählen' : target.frame ? 'Rahmen füllen' : 'Foto ersetzen'}</b>${btn('add-mode', '', 'Abbrechen')}</div>` : ''}
     ${btn('upload', 'upload', target?.logo ? 'Logo hochladen' : 'Bild hochladen', 'gd-primary')}
@@ -76,9 +81,9 @@ export function photosPanel({host, photoTarget: target, pictureTopic, s}) {
     }
     ${host.assist && !target?.logo && !target?.slot ? btn('assist', 'sparkles', 'KI-Bild erstellen', 'gd-outline', 'image') : ''}
     <label class="gd-search">${icon('search')}<input data-image-search type="search" aria-label="Bilder suchen" placeholder="Bilder suchen"></label>
-    ${target?.logo ? '' : `<select aria-label="Bildthema" data-picture-topic><option value="">Alle Themen</option>${own.length ? '<option value="media" ' + (selected === 'media' ? 'selected' : '') + '>Mediathek</option>' : ''}<option value="atelier" ${selected === 'atelier' ? 'selected' : ''}>Kulissen</option>${topics.map(t => `<option value="${esc(t.id)}" ${selected === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>`}
+    ${target?.logo ? '' : `<select aria-label="Bildthema" data-picture-topic><option value="">Alle Themen</option>${own.length ? '<option value="media" ' + (selected === 'media' ? 'selected' : '') + '>Mediathek</option>' : ''}<option value="fotografie" ${selected === 'fotografie' ? 'selected' : ''}>Fotografie</option><option value="atelier" ${selected === 'atelier' ? 'selected' : ''}>Kulissen</option>${topics.map((t) => `<option value="${esc(t.id)}" ${selected === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>`}
     ${changingScene ? section() : ''}
-    ${own.length ? set('Mediathek', own.map(item => picture('media:' + item.id, item.alt || item.name)).join('')) : ''}
+    ${own.length ? set('Mediathek', own.map((item) => picture('media:' + item.id, item.alt || item.name)).join('')) : ''}
     ${target?.logo ? '' : target?.slot ? set('Produkte', stock(products)) + set('Motive', stock(art)) : set('Motive', stock(art)) + set('Produkte', stock(products))}
     ${changingScene || target?.logo ? '' : section()}
     <small data-no-photos hidden>Kein passendes Foto gefunden.</small>
@@ -99,7 +104,9 @@ export function searchImages(panel, text) {
           ? !!art
           : topic === 'atelier'
             ? !isScene(art)
-            : filter && art && !filter.pictures.includes(art);
+            : topic === 'fotografie'
+              ? !Object.hasOwn(stockPhotos, art)
+              : filter && art && !filter.pictures.includes(art);
       button.hidden =
         !!outside ||
         !match(
@@ -123,7 +130,7 @@ export function previewArt(container, thumbs, item, page, size) {
         () => {
           const look = structuredClone(page);
           replaceSource(
-            look.layers.find(l => l.id === 'print-scene'),
+            look.layers.find((l) => l.id === 'print-scene'),
             source
           );
           return look;
@@ -135,7 +142,7 @@ export function previewArt(container, thumbs, item, page, size) {
     }
     const section =
       canvas.dataset.layerPreview &&
-      page?.layers.find(l => l.id === canvas.dataset.layerPreview && l.type === 'photo' && l.panorama);
+      page?.layers.find((l) => l.id === canvas.dataset.layerPreview && l.type === 'photo' && l.panorama);
     if (section) {
       const adjusted = {...section, x: 0, y: 0, angle: 0, opacity: 1, blend: 'normal'};
       thumbs.add(
@@ -203,7 +210,7 @@ export async function insertPhoto(ctx, source, target, position) {
   if (target?.logo) {
     if (!source.startsWith('media:')) throw Error('Bitte ein eigenes Logo wählen.');
     s.change(
-      doc => {
+      (doc) => {
         for (const page of doc.pages.filter(weeklyPage)) setShopLogo(page, doc.size, source);
       },
       {select: []}
@@ -222,7 +229,7 @@ export async function insertPhoto(ctx, source, target, position) {
   } else if (target?.id) {
     s.change(
       (doc, page) => {
-        const item = page.layers.find(l => l.id === target.id);
+        const item = page.layers.find((l) => l.id === target.id);
         if (!item || item.type !== 'photo' || item.locked) throw Error('Bildrahmen nicht verfügbar.');
         replaceSource(item, source);
       },

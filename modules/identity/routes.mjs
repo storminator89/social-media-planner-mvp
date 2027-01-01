@@ -8,6 +8,7 @@ import {
   sessionAge,
   opaquePattern,
   plannerEntries,
+  isPhotoFormat,
   stockFormats,
   hasStockScene
 } from './policy.mjs';
@@ -15,6 +16,12 @@ import {flowCookie, sessionCookie, readCookie, cookie, redirect, signInPage, acc
 
 export function safeDestination(path, assets) {
   if (path === '/konto' || path === '/' || plannerEntries.includes(path)) return path;
+  if (typeof path === 'string' && path.startsWith('/#designer?foto=')) {
+    const parts = path.split('&format=');
+    if (parts.length === 2 && plannerEntries.includes(parts[0]) && isPhotoFormat(parts[0], parts[1]))
+      return path;
+    return '/';
+  }
   if (typeof path === 'string' && path.startsWith('/#designer?motiv=')) {
     const parts = path.split('&format=');
     if (parts[1] === 'kulisse' && !hasStockScene(parts[0])) return '/';
