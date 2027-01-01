@@ -13,6 +13,7 @@ import {illustrationBar, illustrationCards, isolatedIllustration} from './illust
 import {designFormats} from '../workflows/design-formats.mjs';
 import {stockPhotos} from '../workflows/design-model.mjs';
 import {topicBar, topicContent, pictureDesign} from './topic-gallery.js';
+import {aiCarouselFamily} from './ai-carousels.js';
 import {aiCategory, aiFamilies} from './ai-templates.js';
 import {isScene, sceneKeys} from './atelier-library.js';
 import {topicById} from './topics.js';
@@ -126,7 +127,7 @@ export function linkedPhoto(ctx, id, format = 'instagram-feed') {
 }
 
 function aiBar(active) {
-  const values = [['', 'Alle KI-Themen'], ...aiFamilies];
+  const values = [['', 'Alle KI-Themen'], [aiCarouselFamily, 'Karussells'], ...aiFamilies];
   return `<label class="gd-topic-name"><b>${esc(values.find(([id]) => id === active)?.[1] || values[0][1])}</b>${icon('chevron-down')}
     <select data-ai-family aria-label="KI-Thema wählen">${values.map(([id, name]) =>
       `<option value="${id}" ${(active || '') === id ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>
