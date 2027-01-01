@@ -22,7 +22,7 @@ export const topics = Object.freeze([
     'Markt & Angebote',
     'Supermarkt Einzelhandel Laden Wochenangebote Prospekt Handel Rabatt Aktionen',
     'lemon',
-    'thema-cart foto-wochenkorb foto-hofladen foto-markttag foto-apfelkiste foto-bergkaese foto-krustenbrot thema-berry edition-week freistil-pomodoro freistil-kiosk edition-peach offers-ernte-4 typepath-farm edition-fig edition-market pick shop-series table-market pano-berries qr-market chart-market fruit-pick orchard basket fresh change ruby offers-frisch-6 offers-markt-4 offers-ernte-2 offers-fein-2 offers-ocean-4 offers-zitrus-4 offers-knall-4 offers-lokal-4 offers-korn-4 offers-knall-1 offers-frisch-1 offers-markt-6 offers-fein-4 offers-markt-2 offers-frisch-4 offers-zitrus-3 offers-knall-6 offers-ernte-6 offers-fein-3 offers-lokal-3 offers-korn-3 offers-blackfriday-4 offers-newyear-4 offers-valentine-4 offers-mothersday-4 offers-fathersday-4 offers-easter-4 offers-carnival-4 offers-halloween-4 offers-summer-4 offers-autumn-4 offers-school-4 offers-spring-4 offers-christmas-4 blackfriday-series open',
+    'thema-cart foto-wochenkorb foto-wochenblatt foto-hofladen foto-markttag foto-apfelkiste foto-bergkaese foto-krustenbrot thema-berry edition-week freistil-pomodoro freistil-kiosk edition-peach offers-ernte-4 typepath-farm edition-fig edition-market pick shop-series table-market pano-berries qr-market chart-market fruit-pick orchard basket fresh change ruby offers-frisch-6 offers-markt-4 offers-ernte-2 offers-fein-2 offers-ocean-4 offers-zitrus-4 offers-knall-4 offers-lokal-4 offers-korn-4 offers-knall-1 offers-frisch-1 offers-markt-6 offers-fein-4 offers-markt-2 offers-frisch-4 offers-zitrus-3 offers-knall-6 offers-ernte-6 offers-fein-3 offers-lokal-3 offers-korn-3 offers-blackfriday-4 offers-newyear-4 offers-valentine-4 offers-mothersday-4 offers-fathersday-4 offers-easter-4 offers-carnival-4 offers-halloween-4 offers-summer-4 offers-autumn-4 offers-school-4 offers-spring-4 offers-christmas-4 blackfriday-series open',
     'marketrush hofladen markttag apfelkiste bergkaese krustenbrot berrywave tillbasket peachfloat tomatoprint figseason mango berries apples apple grapes tomato peppers milk bread banana avocado carrot lemon cheese cucumber peach broccoli orange beans radish eggs honey butter pretzel rolls potato melon asparagus mushrooms squash berryfarm bags'
   ),
   topic(
@@ -110,7 +110,7 @@ export const topics = Object.freeze([
     'Frischemarkt',
     'Gemüse Fisch Milchprodukte Obst Wochenangebote Angebot Supermarkt',
     'lemon',
-    'foto-wochenkorb foto-hofladen foto-apfelkiste foto-bergkaese foto-krustenbrot',
+    'foto-wochenkorb foto-wochenblatt foto-hofladen foto-apfelkiste foto-bergkaese foto-krustenbrot',
     'bgberrybasket hofladen apfelkiste bergkaese krustenbrot bgcherrypair bgtomatovine bgyoungcheese bgsalmoncut bgasparagus bgpineland bggrapeharvest bgegghtile'
   ),
   topic(

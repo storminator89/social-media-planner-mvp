@@ -42,34 +42,36 @@ function featureCard(area, frame, product, theme) {
   const sticker = theme.layout === 'hero';
   shape('item0-card', 'rect', theme.hero || theme.card, frame, {radius: 5, group});
   const food = marketArtwork.includes(product.source?.slice(4));
-  const figure = stack ? box(2, 0, 96, 55) : box(0, 0, 44, 100);
-  const back = stack ? box(9, 4, 82, 49) : box(5, 6, 39, 88);
+  const figure = stack ? box(2, 0, 96, 50.5) : box(0, 0, 41, 100);
+  const back = stack ? box(9, 3, 82, 46) : box(4, 6, 36, 88);
   shape('item0-glow', sticker ? 'burst' : 'ellipse', theme.card, back, {group, square: true, opacity: 0.61});
   if (product.source) photo('item0-photo', product.source, figure, {group, fit: 'contain', angle: food ? -4 : 0});
   else shape('item0-photo', 'orbit', theme.tag, back, {group, square: true, opacity: 0.6});
-  const heading = stack ? box(4, 54, 92, 10) : box(49, 8, 48, 20);
+  const heading = stack ? box(4, 52, 92, 10) : box(49, 8, 48, 20);
   text('item0-name', product.name, heading, 22 * k, theme.color, theme.head === 'serif' ? 'serif' : 'black', {
     group,
     tracking: -0.045
   });
-  text('item0-unit', product.unit, stack ? box(4, 65, 92, 6) : box(49, 29, 48, 10), 10 * k, theme.color, 'sans', {
+  text('item0-unit', product.unit, stack ? box(4, 63, 92, 6) : box(49, 29, 48, 10), 10 * k, theme.color, 'sans', {
     group,
     bold: true
   });
-  const tag = stack ? box(29, 73, 65, 18) : box(58, 44, 37, 35);
+  // A tilted ticket extends past the nominal rectangle at both corners.
+  // Leave the unit line and the price per kg clear even in short, wide cards.
+  const tag = stack ? box(29, 72.5, 65, 16) : box(58, 44, 37, 35);
   shape('item0-ticket', 'rect', theme.tag, tag, {group, radius: sticker ? 13 : 44, angle: sticker ? -3 : 0});
-  const price = stack ? box(32, 74, 59, 15) : box(60, 47, 33, 29);
+  const price = stack ? box(32, 73.5, 59, 14) : box(60, 47, 33, 29);
   text('item0-price', product.price, price, 27 * k, theme.price, big ? 'poster' : 'black', {
     group,
     tracking: -0.03,
     angle: sticker ? -3 : 0
   });
-  text('item0-old', product.old, stack ? box(4, 77, 23, 9) : box(43, 55, 13, 13), 11 * k, theme.color, 'sans', {
+  text('item0-old', product.old, stack ? box(4, 76, 22, 9) : box(43, 55, 13, 13), 11 * k, theme.color, 'sans', {
     group,
     bold: true,
     strike: true
   });
-  text('item0-base', product.base, stack ? box(4, 91, 92, 7) : box(48, 84, 49, 11), 9 * k, theme.color, 'sans', {
+  text('item0-base', product.base, stack ? box(4, 92.4, 92, 6.4) : box(48, 84, 49, 11), 9 * k, theme.color, 'sans', {
     group
   });
 }

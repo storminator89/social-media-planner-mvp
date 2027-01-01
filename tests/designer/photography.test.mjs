@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {safeDestination} from '../../modules/identity/routes.mjs';
-import {designFormats, designSize, defaultSize} from '../../modules/workflows/design-formats.mjs';
+import {outerBounds} from '../../public/designer/layers.js';
+import {designFormats, designSize, defaultSize, safeArea} from '../../modules/workflows/design-formats.mjs';
 import {stockPhotos, inspectDesign} from '../../modules/workflows/design-model.mjs';
 import {templateById, newDesign, resizeDesign, updatePageNumbers} from '../../public/designer/templates.js';
 import {templatePreferences, searchTemplates} from '../../public/designer/template-search.js';
@@ -36,7 +37,7 @@ const path = '/#designer?foto=';
 
 test('stock photographs exist independently of the posters and stay searchable in the right collections', () => {
   assert.equal(keys.length, 12);
-  assert.equal(photos.length, keys.length + 1);
+  assert.equal(photos.length, keys.length + 2);
   assert.equal(safeDestination('/#designer?collection=fotografie', {}), '/#designer?collection=fotografie');
   const featured = catalog('', 'Alle').slice(0, 12);
   assert.ok(featured.some((t) => photos.includes(t) && t.retail));
@@ -67,7 +68,7 @@ test('stock photographs exist independently of the posters and stay searchable i
     catalog('apfel äpfel')
       .map((t) => t.id)
       .sort(),
-    ['foto-apfelkiste', 'foto-wochenkorb']
+    ['foto-apfelkiste', 'foto-wochenblatt', 'foto-wochenkorb']
   );
   for (const category of ['Angebote', 'Karussell'])
     assert.ok(catalog('Wochenkorb', category).includes(templateById('foto-wochenkorb')));
@@ -103,6 +104,8 @@ test('photo links only ever reopen allowlisted originals in public placements', 
     assert.equal(safeDestination(path + key, {}), '/');
     assert.equal(safeDestination(path + key + '&format=instagram-feed', {}), '/');
   }
+  assert.equal(linkedPhoto(ctx, 'wochenblatt', 'bild'), undefined);
+  assert.equal(safeDestination(path + 'wochenblatt&format=bild', {}), '/');
   assert.equal(linkedPhoto(ctx, 'wochenkorb', 'bild'), undefined);
   assert.equal(safeDestination(path + 'wochenkorb&format=bild', {}), '/');
   for (const format of [
@@ -264,6 +267,47 @@ test('a branded weekly carousel updates reference prices, quantities and product
     target.pages.map((p) => layer(p, 'number').text),
     ['1 / 3', '2 / 3', '3 / 3']
   );
+});
+
+test('the weekly sheet keeps all four offers, including a custom photo and a statutory reference', () => {
+  const carousel = newDesign(templateById('foto-wochenkorb'), size);
+  const original = newDesign(templateById('foto-wochenblatt'), size);
+  assert.deepEqual(allProducts(original), allProducts(carousel));
+  const rows = allProducts(carousel);
+  rows[2].source = 'media:shop-cheese';
+  rows[2].reference = '4,69 €';
+  for (const doc of [carousel, original]) {
+    const sheet = buildFlyer(doc, 0, {style: 'blatt', capacity: 4}, rows);
+    assert.equal(sheet.pages.length, 1);
+    assert.deepEqual(allProducts(sheet), rows);
+    applyMarket(sheet, {brand: 'Markt', address: 'Am Hof', colors: ['#142c24', '#ffe8d2'], logo: 'media:logo'});
+    const resized = resizeDesign(sheet, story);
+    assert.deepEqual(inspectDesign(resized), ['shop-cheese', 'logo']);
+    assert.deepEqual(allProducts(resized), rows);
+    const page = resized.pages[0];
+    assert.equal(shopInfo(page).logo, 'media:logo');
+    const safe = safeArea(story);
+    for (const l of page.layers.filter(item => item.type === 'text')) {
+      assert.ok(l.y >= safe.y * story.height - 0.1, l.id);
+      assert.ok(l.y + l.h <= (safe.y + safe.h) * story.height + 0.1, l.id);
+    }
+    assert.equal(layer(page, 'item0-photo').y, 0);
+    const bread = layer(page, 'item3-photo');
+    assert.ok(Math.abs(bread.y + bread.h - story.height) < 0.1);
+  }
+});
+
+test('tilted shelf prices clear the unit and base price on every placement', () => {
+  for (const f of designFormats) {
+    for (const id of ['offers-ernte-4', 'offers-korn-3']) {
+      const page = templateById(id).create(f);
+      const tag = outerBounds(layer(page, 'item0-ticket'));
+      const unit = layer(page, 'item0-unit');
+      const base = layer(page, 'item0-base');
+      assert.ok(tag.y > unit.y + unit.h, id + ' unit ' + f.id);
+      assert.ok(tag.y + tag.h < base.y, id + ' base ' + f.id);
+    }
+  }
 });
 
 test('optional photo fields have editor hints without leaking example content into a design', () => {

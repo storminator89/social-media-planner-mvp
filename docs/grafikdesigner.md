@@ -6,7 +6,7 @@
 
 ## Fotografie
 
-Öffne **Designer → Fotografie** oder `/#designer?collection=fotografie`. Du findest zwölf einzelne Beiträge und den vierseitigen **Wochenkorb**. Die zwölf mitgelieferten Fotos zeigen KI-generierte Alltagsszenen, Personen und Lebensmittel. Unter **Nur Fotos** startest du mit einem Bild ohne Schrift.
+Öffne **Designer → Fotografie** oder `/#designer?collection=fotografie`. Du findest zwölf einzelne Beiträge, das **Wochenblatt** und den vierseitigen **Wochenkorb**. Die zwölf mitgelieferten Fotos zeigen KI-generierte Alltagsszenen, Personen und Lebensmittel. Unter **Nur Fotos** startest du mit einem Bild ohne Schrift.
 
 [![Die Fotogalerie mit Café, Hofladen, Fahrradwerkstatt, Markt und Laufgruppe](bilder/designer-fotografie.jpg)](bilder/designer-fotografie.jpg)
 
@@ -21,7 +21,11 @@
 
 ### Wochenkorb
 
-Öffne **Wochenkorb** oder `/#designer?foto=wochenkorb`. Über die Seitenzahl unter dem Bild wählst du bei Bedarf nur einzelne Angebote aus. Unter **Angebote** passt du Markt, Logo, Zeitraum und Preise an. Mit **Liste einfügen** und dem ursprünglichen Layout kannst du die Artikel gemeinsam aktualisieren. **Nächste Woche kopieren** behält die Gestaltung und schiebt den Zeitraum weiter.
+Für vier Angebote auf einem Bild wähle **Wochenblatt** oder öffne `/#designer?foto=wochenblatt`. Die Story lässt Platz für die Bedienelemente der Plattform.
+
+Für ein Karussell öffne **Wochenkorb** oder `/#designer?foto=wochenkorb`. Über die Seitenzahl unter dem Bild wählst du bei Bedarf nur einzelne Angebote aus. Unter **Angebote** passt du Markt, Logo, Zeitraum und Preise an. Mit **Liste einfügen** und dem ursprünglichen Layout kannst du die Artikel gemeinsam aktualisieren. **Nächste Woche kopieren** behält die Gestaltung und schiebt den Zeitraum weiter.
+
+Um alle vier Seiten auf ein Bild zu setzen, wähle im Wochenkorb **Angebote → Tabelle → Gestaltung → Wochenblatt**. Prüfe die Vorschau und wähle **Durch 1 Seite ersetzen**. Mit **Rückgängig** kommst du zum Karussell zurück.
 
 Die Preise und Mengen sind Beispiele. Prüfe vor dem Veröffentlichen auch Grundpreise und den maßgeblichen Vergleichspreis. Ersetze bei Bedarf die Beispielfotos durch die tatsächlich angebotene Ware.
 

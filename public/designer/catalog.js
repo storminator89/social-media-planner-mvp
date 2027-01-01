@@ -223,8 +223,14 @@ export function offerTable({root, s, pictures, notify, library, retail}, paste =
       clearTimeout(timer);
       timer = setTimeout(preview, 150);
     } else if (target !== csv && target.type !== 'file') {
+      if (target === control('style')) {
+        // Coming from individual slides, the disabled capacity was always
+        // one. Offer a single sheet first and leave a chosen capacity alone.
+        if (target.value === 'blatt' && control('capacity').disabled && rows.length <= 6)
+          control('capacity').value = String(Math.max(1, rows.length));
+        csv.placeholder = sampleList(settings().style, s.size);
+      }
       setLayout();
-      if (target === control('style')) csv.placeholder = sampleList(settings().style, s.size);
       preview();
     }
   }

@@ -7,7 +7,7 @@ export function originalPhoto(page) {
   const name = page?.template;
   if (typeof name !== 'string' || !name.startsWith('foto-')) return;
   const id = name.slice(5);
-  if (Object.hasOwn(stockPhotos, id)) return id;
+  if (id === 'wochenblatt' || Object.hasOwn(stockPhotos, id)) return id;
   if (/^wochenkorb(?:-[2-4])?$/.test(id)) return 'wochenkorb';
 }
 

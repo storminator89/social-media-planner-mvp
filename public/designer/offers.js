@@ -1,5 +1,6 @@
 import {readTable} from './sheet-table.js';
 import {frameStockPhoto} from './photo-focus.js';
+import {photoMarket, printMarket} from './photo-market.js';
 import {storeHeader, arrangeProducts} from './market-layout.js';
 import {seasonalStyles, seasonTrim, finishCircular, circularTemplates} from './season-market.js';
 import {designLimits} from '../workflows/design-model.mjs';
@@ -17,6 +18,7 @@ export const productLabels = Object.freeze({
 });
 export const marketStyles = Object.freeze({
   ...seasonalStyles,
+  blatt: photoMarket,
   markt: {
     name: 'Wochenmarkt',
     bg: '#005a3a',
@@ -261,6 +263,7 @@ export function readProducts(source, capacity = 4) {
   });
 }
 export function offerStyle(template) {
+  if (template === 'foto-wochenblatt') return {style: 'blatt', capacity: 4};
   const m = /^offers-([a-z]+)-([123456])$/.exec(template);
   return m && Object.hasOwn(marketStyles, m[1]) ? {style: m[1], capacity: Number(m[2])} : null;
 }
@@ -355,10 +358,15 @@ export function makeCatalog(
 ) {
   const theme = marketStyles[style];
   const area = artboard(`offers-${style}-${capacity}`, size, theme.bg);
-  if (theme.season) seasonTrim(area, theme.season);
-  storeHeader(area, {brand, range, title, logo, address, page, total}, theme);
-  arrangeProducts(area, products, theme, productCard);
-  if (theme.season) finishCircular(area, theme.season);
+  const header = {brand, range, title, logo, address, page, total};
+  if (theme === photoMarket) {
+    printMarket(area, products, header);
+  } else {
+    if (theme.season) seasonTrim(area, theme.season);
+    storeHeader(area, header, theme);
+    arrangeProducts(area, products, theme, productCard);
+    if (theme.season) finishCircular(area, theme.season);
+  }
   for (const [index, product] of products.entries()) {
     const slot = 'item' + index;
     if (product.reference) setReference(area.page, slot, product.reference);
