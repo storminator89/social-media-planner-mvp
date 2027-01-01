@@ -122,6 +122,7 @@ const featured = [
   'thema-berry',
   'motiv-tacotime',
   'foto-projektteam',
+  'foto-wochenblatt',
   'freistil-flora',
   'freistil-pomodoro',
   'freistil-sprung',

@@ -48,9 +48,10 @@ const photoPaths = [
   'kaffeezeit', 'hofladen', 'laufrunde', 'radmacher', 'markttag', 'backstube',
   'bauatelier', 'projektteam', 'pilzpasta', 'apfelkiste', 'bergkaese', 'krustenbrot'
 ].map(id => '/#designer?foto=' + id);
+const photoSeries = ['/#designer?foto=wochenkorb', '/#designer?foto=wochenblatt'];
 export const isPhotoFormat = (path, format) =>
   (photoPaths.includes(path) && format === 'bild') ||
-  ((photoPaths.includes(path) || path === '/#designer?foto=wochenkorb') && designFormats.some(item => item.id === format));
+  ((photoPaths.includes(path) || photoSeries.includes(path)) && designFormats.some(item => item.id === format));
 
 // Fixed read-only destinations. A push or bookmark can resume a screen
 // without carrying post IDs, invite tokens or arbitrary URL data into OAuth.
@@ -71,7 +72,7 @@ export const plannerEntries = Object.freeze([
   '/#designer?collection=illustrationen',
   '/#designer?collection=atelier',
   '/#designer?collection=fotografie',
-  '/#designer?foto=wochenkorb',
+  ...photoSeries,
   ...photoPaths,
   ...printedSubjects.map(id => '/#designer?motiv=' + id),
   ...atelierPaths,

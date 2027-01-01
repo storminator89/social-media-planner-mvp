@@ -112,7 +112,7 @@ export function linkedIllustration(ctx, id, stockFormat) {
 }
 
 export function linkedPhoto(ctx, id, format = 'instagram-feed') {
-  if (typeof id !== 'string' || (id !== 'wochenkorb' && !Object.hasOwn(stockPhotos, id))) return;
+  if (typeof id !== 'string' || (!['wochenkorb', 'wochenblatt'].includes(id) && !Object.hasOwn(stockPhotos, id))) return;
   const plain = format === 'bild';
   const size = designFormats.find((item) => item.id === (plain ? 'instagram-feed' : format));
   if (!size) return;

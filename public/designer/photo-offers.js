@@ -1,5 +1,5 @@
 import {left, right, template} from './artboard.js';
-import {nextWeek, saleInfo, refreshDiscount} from './offers.js';
+import {makeCatalog, nextWeek, saleInfo, refreshDiscount} from './offers.js';
 import {edge} from './edition-shared.js';
 import {frameStockPhoto} from './photo-focus.js';
 
@@ -160,4 +160,26 @@ function special(id, data, pageNumber) {
 const [cover, ...slides] = produce.map((row, i) =>
   special('wochenkorb' + (i ? '-' + (i + 1) : ''), row, i + 1)
 );
-export const photoOffers = [{...cover, slides}, ...produce.slice(1).map((row) => special(row[0], row))];
+const weeklySheet = {
+  id: 'foto-wochenblatt',
+  name: 'Wochenblatt',
+  category: 'Fotografie',
+  retail: true,
+  tags: 'Frischemarkt Wochenangebote Lebensmittel vier Artikel zusammen ein Bild Übersicht',
+  create(size) {
+    const products = produce.map(([key, name, unit, old, price]) => ({
+      name, unit, old, price, source: 'art:' + key, base: saleInfo({price, unit}).base || ''
+    }));
+    const page = makeCatalog(size, {
+      products,
+      style: 'blatt',
+      capacity: 4,
+      brand: 'MARKT LINDEN',
+      title: 'Frisch vom Markt'
+    });
+    page.template = 'foto-wochenblatt';
+    return page;
+  }
+};
+
+export const photoOffers = [{...cover, slides}, weeklySheet, ...produce.slice(1).map((row) => special(row[0], row))];
