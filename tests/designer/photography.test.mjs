@@ -37,6 +37,9 @@ test('stock photographs exist independently of the posters and stay searchable i
   assert.equal(keys.length, 12);
   assert.equal(photos.length, keys.length + 1);
   assert.equal(safeDestination('/#designer?collection=fotografie', {}), '/#designer?collection=fotografie');
+  const featured = catalog('', 'Alle').slice(0, 12);
+  assert.ok(featured.some((t) => photos.includes(t) && t.retail));
+  assert.ok(featured.some((t) => photos.includes(t) && !t.retail));
   const contents = new Set();
   for (const key of keys) {
     const source = 'art:' + key;
