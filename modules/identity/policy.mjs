@@ -72,6 +72,7 @@ export const plannerEntries = Object.freeze([
   '/#designer?collection=illustrationen',
   '/#designer?collection=atelier',
   '/#designer?collection=fotografie',
+  '/#designer?collection=ki',
   ...photoSeries,
   ...photoPaths,
   ...printedSubjects.map(id => '/#designer?motiv=' + id),
