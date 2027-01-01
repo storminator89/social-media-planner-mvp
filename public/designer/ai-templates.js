@@ -1,5 +1,6 @@
 import {template, left, right} from './artboard.js';
 import {edge} from './edition-shared.js';
+import {artDirected, aiCoverColor} from './ai-art-direction.js';
 import {aiStories} from './ai-stories.js';
 import {aiMarks} from '../workflows/design-model.mjs';
 
@@ -172,7 +173,7 @@ const featuredPhotos = {
   editorial: [4, 9, 5, 7, 8, 2, 3, 1, 6, 5]
 };
 
-export const aiTemplates = aiStories.flatMap(([label, family, stories]) => stories.map((copy, i) => {
+const legacyAiTemplates = aiStories.flatMap(([label, family, stories]) => stories.map((copy, i) => {
   const style = editions[family];
   const colors = style.palette[i % style.palette.length];
   const id = 'ki-' + family + '-' + (i + 1);
@@ -180,6 +181,20 @@ export const aiTemplates = aiStories.flatMap(([label, family, stories]) => stori
   return template(
     id, copy[0], aiCategory, colors[0],
     (area) => design(area, family, style, copy, colors, photo),
-    {aiFamily: family, tags: [label, 'Künstliche Intelligenz GenAI AI News', ...copy.slice(3).map(nameOf)].join(' ')}
+    {aiFamily: family, copy, hero: photo, tags: [label, 'Künstliche Intelligenz GenAI AI News', ...copy.slice(3).map(nameOf)].join(' ')}
   );
 }));
+
+// Keep the catalogue IDs for links and favourites. New documents carry a
+// separate page layout ID so previous documents still resize against the
+// layout they were created with.
+const legacyLayouts = new Map(legacyAiTemplates.map(item => [item.id, item]));
+export const legacyAiLayout = id => legacyLayouts.get(id);
+
+export const aiTemplates = legacyAiTemplates.map(({copy, hero, ...item}) => {
+  const pageId = item.id + '-cover';
+  const create = template(pageId, item.name, aiCategory, aiCoverColor(item.aiFamily, copy[3]),
+    area => artDirected(area, item.aiFamily, copy, hero, nameOf, portraitSubjects.has(hero) ? .28 : .5)
+  ).create;
+  return {...item, create, pageId};
+});
