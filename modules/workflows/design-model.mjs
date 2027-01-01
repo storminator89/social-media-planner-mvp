@@ -247,6 +247,7 @@ export const aiMarks = Object.freeze({
   'ai-logo-ai21': 'AI21 Labs · Firmenlogo · Freigestellt'
 });
 export const aiPhotos = Object.freeze({
+  'ai-workdesk': 'Laptop und blaues Glas im Seitenlicht · KI-Redaktion · KI-generiert',
   'ai-infrastructure-1': 'Gang im Rechenzentrum · KI-Redaktion · KI-generiert',
   'ai-infrastructure-2': 'Chipfertigung mit Wafer · KI-Redaktion · KI-generiert',
   'ai-infrastructure-3': 'Roboterarm in der Fabrik · KI-Redaktion · KI-generiert',

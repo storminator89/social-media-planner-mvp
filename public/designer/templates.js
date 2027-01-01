@@ -59,7 +59,7 @@ import {reframeStockPhoto} from './photo-focus.js';
 import {photoStories} from './photo-stories.js';
 import {photoOffers} from './photo-offers.js';
 
-import {aiTemplates} from './ai-templates.js';
+import {aiTemplates, legacyAiLayout} from './ai-templates.js';
 
 const all = [
   ...aiTemplates,
@@ -284,6 +284,7 @@ const priority = t => (featured.includes(t.id) ? featured.indexOf(t.id) : featur
 export const templates = Object.freeze(all.sort((a, b) => priority(a) - priority(b)));
 export const categories = Object.freeze([...new Set(templates.map(t => t.category))]);
 const pagesById = new Map(templates.flatMap(t => [t, ...(t.slides || [])]).map(t => [t.id, t]));
+for (const item of aiTemplates) pagesById.set(item.pageId, item);
 export const templateById = id => pagesById.get(id) || printTemplate(id);
 export function updatePageNumbers(pages) {
   for (const [i, page] of pages.entries()) {
@@ -362,7 +363,7 @@ export function layoutFor(page, size) {
     ? photoTemplate(printVariant(page.template, page), photo.source)
     : typeof page.template === 'string' && page.template.startsWith('motiv-')
       ? printTemplate(page.template, page)
-      : templateById(page.template);
+      : legacyAiLayout(page.template) || templateById(page.template);
   const layout = preset?.create(size);
   if (layout) {
     for (const slot of productSlots(layout)) {

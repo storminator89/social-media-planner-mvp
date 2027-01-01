@@ -54,3 +54,22 @@ test('KI-Redaktion keeps editable fields and source images through reflow in all
     }
   }
 });
+
+test('existing KI layouts and new covers resize with their own reference geometry', async () => {
+  const {legacyAiLayout} = await import('../../public/designer/ai-templates.js');
+  const cover = aiTemplates.find(item => item.id === 'ki-dispatch-5');
+  const old = legacyAiLayout(cover.id);
+  const wide = designFormats.find(format => format.id === 'linkedin-landscape');
+  const original = newDesign(old);
+  const latest = newDesign(cover);
+  assert.notEqual(latest.pages[0].template, original.pages[0].template);
+  assert.equal(latest.pages[0].layers.find(layer => layer.id === 'hero').source, 'art:ai-workdesk');
+  for (const [doc, item] of [[original, old], [latest, cover]]) {
+    const [page] = resizeDesign(doc, wide).pages;
+    const expected = item.create(wide);
+    for (const layer of page.layers) {
+      const match = expected.layers.find(candidate => candidate.id === layer.id);
+      for (const axis of ['x', 'y', 'w', 'h']) assert.ok(Math.abs(match[axis] - layer[axis]) < 0.02);
+    }
+  }
+});
