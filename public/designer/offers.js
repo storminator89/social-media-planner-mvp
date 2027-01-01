@@ -1,4 +1,5 @@
 import {readTable} from './sheet-table.js';
+import {frameStockPhoto} from './photo-focus.js';
 import {storeHeader, arrangeProducts} from './market-layout.js';
 import {seasonalStyles, seasonTrim, finishCircular, circularTemplates} from './season-market.js';
 import {designLimits} from '../workflows/design-model.mjs';
@@ -409,6 +410,7 @@ export function replaceSource(layer, source) {
     Object.assign(layer, {source, zoom: 1, panX: 0.5, panY: 0.5});
     delete layer.tilt;
     delete layer.panorama;
+    frameStockPhoto(layer);
   }
 }
 export const seasonalCirculars = circularTemplates(makeCatalog, marketExamples);

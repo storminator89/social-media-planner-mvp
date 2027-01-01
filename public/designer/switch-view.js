@@ -3,6 +3,7 @@ import {designArtwork, photoFrames} from '../workflows/design-model.mjs';
 import {printParts} from './vector-palette.js';
 import {tintable} from './vector-inks.js';
 import {btn, esc, icon, small} from './ui.js';
+import {originalPhoto} from './print-link.js';
 import {printVariant} from './illustration-templates.js';
 import {canSwitchLayout} from './switch-layout.js';
 
@@ -24,7 +25,10 @@ export function switchEntry(page) {
     ${tintable(printParts(page)) ? small('print-inks', 'palette', 'Motivfarben') : ''}
     ${small('print-link', 'link', 'Link zur Originalvorlage kopieren')}
   </div>${sceneButton(page)}`;
-  return layouts ? btn('switch-layout', 'design', 'Layout wechseln', 'gd-soft gd-switch-trigger') : '';
+  const change = layouts ? btn('switch-layout', 'design', 'Layout wechseln', 'gd-soft gd-switch-trigger') : '';
+  if (originalPhoto(page))
+    return `<div class="gd-print-tools">${change}${small('print-link', 'link', 'Link zur Originalvorlage kopieren')}</div>`;
+  return change;
 }
 export function layoutTitle(item) {
   if (item.style) return item.name + ' · Prospekt';

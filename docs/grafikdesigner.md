@@ -4,6 +4,29 @@
 
 [![Die Vorlagengalerie mit Formatauswahl, Suche und Beispielmotiven](bilder/designer-vorlagen.jpg)](bilder/designer-vorlagen.jpg)
 
+## Fotografie
+
+Öffne **Designer → Fotografie** oder `/#designer?collection=fotografie`. Du findest zwölf einzelne Beiträge und den vierseitigen **Wochenkorb**. Die zwölf mitgelieferten Fotos zeigen KI-generierte Alltagsszenen, Personen und Lebensmittel. Unter **Nur Fotos** startest du mit einem Bild ohne Schrift.
+
+[![Die Fotogalerie mit Café, Hofladen, Fahrradwerkstatt, Markt und Laufgruppe](bilder/designer-fotografie.jpg)](bilder/designer-fotografie.jpg)
+
+### Ein Foto in neun Layouts vergleichen
+
+1. Wähle **Foto ausprobieren**. Nimm eine Aufnahme aus der Mediathek, lade eine Datei hoch oder probiere ein Beispielfoto. Uploads landen in deiner Mediathek.
+2. Unter **Texte** trägst du Überschrift, Zusatz, Absender und bei Bedarf einen Termin oder Preis ein. Alle neun Entwürfe zeigen dieselben Angaben.
+3. Mit **Fokus** markierst du im Bild, was beim Zuschneiden sichtbar bleiben soll. Klicke oder tippe zum Beispiel auf ein Gesicht. Mit den Pfeiltasten verschiebst du die Markierung, mit der Umschalttaste in größeren Schritten. **Automatisch** stellt den vorgeschlagenen Ausschnitt wieder her.
+4. Wähle die passende Vorschau und bearbeite sie im Designer. Der Vergleich selbst legt keine Designs an. Der Pfeil neben **Fokus** holt die Originalvorlagen zurück.
+
+[![Ein Caféfoto und die gleichen Texte in neun Varianten](bilder/designer-fotovergleich.jpg)](bilder/designer-fotovergleich.jpg)
+
+### Wochenkorb
+
+Öffne **Wochenkorb** oder `/#designer?foto=wochenkorb`. Über die Seitenzahl unter dem Bild wählst du bei Bedarf nur einzelne Angebote aus. Unter **Angebote** passt du Markt, Logo, Zeitraum und Preise an. Mit **Liste einfügen** und dem ursprünglichen Layout kannst du die Artikel gemeinsam aktualisieren. **Nächste Woche kopieren** behält die Gestaltung und schiebt den Zeitraum weiter.
+
+Die Preise und Mengen sind Beispiele. Prüfe vor dem Veröffentlichen auch Grundpreise und den maßgeblichen Vergleichspreis. Ersetze bei Bedarf die Beispielfotos durch die tatsächlich angebotene Ware.
+
+Mit dem Linksymbol bei **Layout wechseln** kopierst du einen Link zur Originalvorlage im gewählten Standardformat. Deine Bilder, Texte, Angebote und Kontodaten bleiben privat. Für eine Story öffne zum Beispiel `/#designer?foto=wochenkorb&format=instagram-story`, für ein reines Bild `/#designer?foto=kaffeezeit&format=bild`.
+
 ## Illustrationen
 
 Öffne **Vorlagen → Illustrationen** oder rufe `/#designer?collection=illustrationen` auf. Du findest 200 fertige Beiträge mit jeweils einem eigenen Motiv. Suche etwa nach „Segelboot“, „Macarons“ oder „Bouldern“. Über **Alle Themen** kannst du die Auswahl auf einen von 24 Bereichen eingrenzen.

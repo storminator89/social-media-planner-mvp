@@ -1,3 +1,4 @@
+import {reframeStockPhoto} from './photo-focus.js';
 import {sceneSource, previewScene} from './switch-scene.js';
 import {subjectSource, replaceSubject} from './switch-subject.js';
 import {printVariant, printChoices, printPhoto} from './illustration-templates.js';
@@ -115,6 +116,7 @@ function transfer(from, to, options) {
   // Never expose intentionally hidden content just because the template changed.
   if (from.hidden) to.hidden = true;
   for (const key of keys) if (Object.hasOwn(from, key)) to[key] = structuredClone(from[key]);
+  if (from.type === 'photo' && to.type === 'photo') reframeStockPhoto(from, to);
 }
 function availableId(name, used) {
   let id = name,
